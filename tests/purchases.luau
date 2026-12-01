@@ -1745,7 +1745,7 @@ do
 	check("stars by copies held: 1, 3, 6, 12, 25", BrainrotList.stars(1) == 1 and BrainrotList.stars(2) == 1 and BrainrotList.stars(3) == 2 and BrainrotList.stars(12) == 4 and BrainrotList.stars(25) == 5 and BrainrotList.nextStar(4) == 6 and BrainrotList.nextStar(30) == nil)
 	check("each star half again as much", BrainrotList.rate("croissantino", 1) == 40 and BrainrotList.rate("croissantino", 3) == 60 and BrainrotList.rate("croissantino", 6) == 90)
 	check("Gold twice, Diamond three times, Rainbow five times", BrainrotList.rate("croissantino", 1, "gold") == 80 and BrainrotList.rate("croissantino", 1, "diamond") == 120 and BrainrotList.rate("croissantino", 1, "rainbow") == 200)
-	check("mutations are rare, the rarest rarest", BrainrotList.roll(0.001) == "rainbow" and BrainrotList.roll(0.01) == "diamond" and BrainrotList.roll(0.05) == "gold" and BrainrotList.roll(0.5) == nil)
+	check("mutations are rare, the rarest rarest", BrainrotList.roll(0.001, clock) == "rainbow" and BrainrotList.roll(0.01, clock) == "diamond" and BrainrotList.roll(0.05, clock) == "gold" and BrainrotList.roll(0.5, clock) == nil)
 	check("a relic or a delicacy is no brainrot", BrainrotList.is("truffle") == false and BrainrotList.rate("truffle", 5) == 0 and BrainrotList.is("dragoDorato") == true)
 	check("nothing random is sold: the squad's two products are a fixed number of places and a fixed number of hours", ProductConfig.byKey.brainrotPenthouse.Reward.Type == "BrainrotSlots" and ProductConfig.byKey.brainrotFeast.Reward.Type == "BrainrotFeast")
 
@@ -1930,6 +1930,127 @@ do
 			end
 		end
 		check("Build 88: every brainrot has an ability, never stronger than 60%", every)
+	end
+
+	-- (Build 112) Christmas mutations in their season; Admin Abuse mutations from the effects; a
+	-- mutation goes with its brainrot in a trade, and counts in the Fortune.
+	do
+		local summer, december = 1751328000, 1796860800
+		check("Build 112: out of season a find comes Gold, Diamond or Rainbow, as ever", BrainrotList.roll(0.001, summer) == "rainbow" and BrainrotList.roll(0.01, summer) == "diamond" and BrainrotList.roll(0.05, summer) == "gold" and BrainrotList.roll(0.5, summer) == nil)
+		check("...at Christmas it can come Christmas Star, Candy Cane or Frosted too, the rarest rarest", BrainrotList.roll(0.001, december) == "christmasstar" and BrainrotList.roll(0.006, december) == "rainbow" and BrainrotList.roll(0.012, december) == "candycane" and BrainrotList.roll(0.03, december) == "diamond" and BrainrotList.roll(0.05, december) == "frost" and BrainrotList.roll(0.1, december) == "gold" and BrainrotList.roll(0.5, december) == nil)
+		check("...a Christmas Star earns seven times as much, a Candy Cane four, Frosted two and a half", BrainrotList.rate("croissantino", 1, "christmasstar") == 280 and BrainrotList.rate("croissantino", 1, "candycane") == 160 and BrainrotList.rate("croissantino", 1, "frost") == 100)
+		check("...and a Christmas Star beats even Rainbow", BrainrotList.better("christmasstar", "rainbow") and not BrainrotList.better("frost", "diamond"))
+		Config.set("Advent.enabled", false)
+		check("...with the Christmas Calendar off, no Christmas mutations", BrainrotList.roll(0.001, december) == "rainbow")
+		Config.set("Advent.enabled", true)
+		check("...and an Admin Abuse mutation never comes at the tables", (function()
+			for k = 0, 1999 do
+				local m = BrainrotList.roll(k / 2000, december)
+				if m and BrainrotList.Mutations[m].abuse then
+					return false
+				end
+			end
+			return true
+		end)())
+		check("every effect that brings a mutation brings a real one", (function()
+			for _, list in BrainrotList.AbuseMutation do
+				for _, m in list do
+					if not BrainrotList.Mutations[m] then
+						return false
+					end
+				end
+			end
+			return #BrainrotList.AbuseAny >= 6
+		end)())
+
+		local W = H.services.Workspace
+		local ivy = guest("Ivy", 9660)
+		local iData = profiles[ivy].Data
+		CuriosS.give(ivy, iData, "croissantino", 1, "tables")
+		CuriosS.give(ivy, iData, "fromaggio", 1, "tables")
+		curio(ivy, { op = "squadAdd", id = "fromaggio" })
+		CuriosS.random = { NextNumber = function()
+			return 0.001
+		end }
+		check("Build 112: no Admin Abuse and no effect playing: nothing is caught", next(BrainrotsS.abuseTick()) == nil)
+		W:SetAttribute("Fx_blackHole", clock)
+		local got = BrainrotsS.abuseTick()[ivy]
+		check("a black hole overhead: the brainrots walking with a guest can catch Cosmic", got ~= nil and got.croissantino == "cosmic" and got.fromaggio == "cosmic" and iData.curios.squad.mut.croissantino == "cosmic")
+		advance(0.2)
+		check("...their screen is told, and by what", (function()
+			for _, m in ivy.inbox do
+				if m.op == "mutated" and m.id == "croissantino" and m.mut == "cosmic" and m.why == "Black hole" then
+					return true
+				end
+			end
+			return false
+		end)())
+		check("...and they earn four and a half times as much", ivy:GetAttribute("BrainrotRate") == BrainrotList.rate(ivy:GetAttribute("Brainrot"), 1, "cosmic"))
+		check("...caught once: a mutation is only ever kept when it's better", BrainrotsS.abuseTick()[ivy] == nil)
+		W:SetAttribute("Fx_blackHole", nil)
+		local jax = guest("Jax", 9661)
+		local jData = profiles[jax].Data
+		CuriosS.give(jax, jData, "pigeonetto", 1, "tables")
+		jax:SetAttribute("Attraction", "luxe")
+		W:SetAttribute("Fx_meteor", clock)
+		check("put away inside an attraction, a squad catches nothing", BrainrotsS.abuseTick()[jax] == nil)
+		jax:SetAttribute("Attraction", nil)
+		check("...out in the house, a meteor shower makes it Molten", (BrainrotsS.abuseTick()[jax] or {}).pigeonetto == "molten")
+		W:SetAttribute("Fx_meteor", nil)
+		local kit = guest("Kit", 9662)
+		CuriosS.give(kit, profiles[kit].Data, "teacupo", 1, "tables")
+		CuriosS.random = { NextNumber = function()
+			return 0.02
+		end }
+		W:SetAttribute("AbuseUntil", clock + 600)
+		check("Admin Abuse with no effect: a smaller chance (not this time)", BrainrotsS.abuseTick()[kit] == nil)
+		W:SetAttribute("AbuseMega", true)
+		check("...Mega Abuse doubles it", (BrainrotsS.abuseTick()[kit] or {}).teacupo == "bubbly")
+		W:SetAttribute("AbuseMega", nil)
+		W:SetAttribute("AbuseUntil", clock - 1)
+		check("an Admin Abuse that's over gives nothing", next(BrainrotsS.abuseTick()) == nil)
+		W:SetAttribute("AbuseUntil", nil)
+		CuriosS.random = { NextNumber = function()
+			return 0.5
+		end }
+
+		-- Worth more: in the Fortune, and in a trade (the mutation goes with its last copy).
+		local FortuneS = module("ServerScriptService", "Server", "Fortune")
+		local Rules = module("ReplicatedStorage", "Shared", "Fortune")
+		local wc = Rules.RarityWorth[CurioList.byId.croissantino.rarity]
+		local wf = Rules.RarityWorth[CurioList.byId.fromaggio.rarity]
+		check("Build 112: a mutated brainrot counts for its mutation's multiple in the Fortune", FortuneS.parts(iData).collection == math.floor(wc * 4.5) + math.floor(wf * 4.5), FortuneS.parts(iData).collection)
+		local TradeS = module("ServerScriptService", "Server", "TradeService")
+		local tradeAsk = Remotes.funcs.TradeAsk.OnServerInvoke
+		local function trade(player, request)
+			advance(0.5)
+			local r
+			run(function()
+				r = tradeAsk(player, request)
+			end)
+			return r
+		end
+		trade(ivy, { op = "invite", userId = 9661 })
+		trade(jax, { op = "accept", userId = 9660 })
+		trade(ivy, { op = "offer", items = { croissantino = 1 } })
+		local v = trade(jax, { op = "offer", items = { pigeonetto = 1 } }).version
+		trade(ivy, { op = "ready", version = v })
+		trade(jax, { op = "ready", version = v })
+		advance(TradeS.Settings.countdown + 1)
+		trade(ivy, { op = "confirm", version = v })
+		local done = trade(jax, { op = "confirm", version = v })
+		check("Build 112: a mutated brainrot traded away takes its mutation with it", done ~= nil and done.ok == true and CuriosS.count(jData, "croissantino") == 1 and BrainrotsS.squadOf(jData).mut.croissantino == "cosmic" and BrainrotsS.squadOf(iData).mut.croissantino == nil)
+		check("...both ways", CuriosS.count(iData, "pigeonetto") == 1 and BrainrotsS.squadOf(iData).mut.pigeonetto == "molten" and BrainrotsS.squadOf(jData).mut.pigeonetto == nil)
+		check("...and the trade says so", (function()
+			for _, t in iData.trades or {} do
+				for _, line in t.gave or {} do
+					if string.find(line, "Cosmic", 1, true) then
+						return true
+					end
+				end
+			end
+			return false
+		end)())
 	end
 	BrainrotsS.now = function()
 		return os.time()

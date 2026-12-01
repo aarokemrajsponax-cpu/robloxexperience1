@@ -14,9 +14,11 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local AttractionList = require(ReplicatedStorage.Shared.Attractions)
 local BrainrotList = require(ReplicatedStorage.Shared.Brainrots)
+local HouseEvents = require(ReplicatedStorage.Shared.HouseEvents)
 local ProductConfig = require(ReplicatedStorage.Shared.ProductConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Analytics = require(script.Parent.Analytics)
@@ -355,7 +357,7 @@ function Brainrots.mutate(data: Profiles.Data, id: string, x: number): string?
 	if not BrainrotList.is(id) then
 		return nil
 	end
-	local m = BrainrotList.roll(x)
+	local m = BrainrotList.roll(x, Brainrots.now())
 	if not m then
 		return nil
 	end
@@ -378,6 +380,75 @@ function Brainrots.giveMutation(data: Profiles.Data, id: string, m: string?): st
 		s.mut[id] = m
 	end
 	return m
+end
+
+-- (Build 112) Admin Abuse mutations. While Admin Abuse is on, or an effect is playing, every
+-- brainrot walking with a guest (out in the house: not hidden away in an attraction) may catch a
+-- mutation from what's going on: Cosmic from a black hole, Molten from a meteor shower, Frozen in
+-- a blizzard, Glitched in the blackout, and so on (shared/Brainrots.AbuseMutation). Only ever
+-- kept when it's better than the one it has. The server rolls; the guest's screen is told.
+-- Returns who caught what (for the tests).
+function Brainrots.abuseTick(): { [Player]: { [string]: string } }
+	local now = Brainrots.now()
+	local ends = Workspace:GetAttribute("AbuseUntil")
+	local abuse = type(ends) == "number" and ends > now
+	local playing: { string } = {}
+	for fx in BrainrotList.AbuseMutation do
+		if Workspace:GetAttribute(HouseEvents.fxAttribute(fx)) ~= nil then
+			table.insert(playing, fx)
+		end
+	end
+	local caught: { [Player]: { [string]: string } } = {}
+	if not abuse and #playing == 0 then
+		return caught
+	end
+	table.sort(playing)
+	local boost = if abuse and Workspace:GetAttribute("AbuseMega") == true then 2 else 1
+	local rng = Curios.random
+	local function pick(list: { string }): string
+		return list[math.clamp(math.floor(rng:NextNumber() * #list) + 1, 1, #list)]
+	end
+	for _, player in Players:GetPlayers() do
+		local data = Profiles.get(player)
+		if not data or AttractionList.companionsHidden(player) then
+			continue
+		end
+		local s = squadOf(data)
+		local got: { [string]: string } = {}
+		local any = false
+		for i, id in s.ids do
+			if i > Brainrots.slots(data) then
+				break
+			end
+			local m: string? = nil
+			local fx: string? = nil
+			if #playing > 0 then
+				if rng:NextNumber() < BrainrotList.ABUSE_CHANCE * boost then
+					fx = pick(playing)
+					m = pick(BrainrotList.AbuseMutation[fx :: string])
+				end
+			elseif rng:NextNumber() < BrainrotList.ABUSE_QUIET * boost then
+				m = pick(BrainrotList.AbuseAny)
+			end
+			if m and BrainrotList.better(m, s.mut[id]) then
+				Brainrots.giveMutation(data, id, m)
+				got[id] = m
+				any = true
+				local effect = if fx then HouseEvents.effectById[fx] else nil
+				curioEvent:FireClient(player, {
+					op = "mutated",
+					id = id,
+					mut = m,
+					why = if effect then effect.name else "Admin Abuse",
+				})
+			end
+		end
+		if any then
+			push(player, data)
+			caught[player] = got
+		end
+	end
+	return caught
 end
 
 -- The walking one's bonus on a banked run's Gilt: paid on top, and what it was ({ id, gilt }).
@@ -532,6 +603,10 @@ function Brainrots.start()
 	Curios.changing = Brainrots.settle
 	Curios.arrived = Brainrots.arrived
 	Curios.mutate = Brainrots.mutate
+	Curios.mutationOf = function(data: Profiles.Data, id: string): string?
+		return squadOf(data).mut[id]
+	end
+	Curios.giveMutation = Brainrots.giveMutation
 	-- Each guest's walker on arrival, and what the squad earned while they were away.
 	local function hello(player: Player)
 		task.spawn(function()
@@ -571,6 +646,13 @@ function Brainrots.start()
 					pcall(Brainrots.applyBoosts, p, data)
 				end
 			end
+		end
+	end)
+	-- (Build 112) Admin Abuse mutations: a turn of the clock every few seconds.
+	task.spawn(function()
+		while true do
+			task.wait(BrainrotList.ABUSE_EVERY)
+			pcall(Brainrots.abuseTick)
 		end
 	end)
 	-- Once a minute: a full jar is said, once, so nothing is wasted.

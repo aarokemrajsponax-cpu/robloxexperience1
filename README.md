@@ -377,6 +377,57 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 112 — brainrots in 3D, new mutations, the steal called out
+
+- **The brainrot reveal is in 3D** (`client/UI/CurioReveal`): a new brainrot drops onto a turning
+  pedestal in a ViewportFrame and stands there in the round; drag it to turn it. The rarer it is
+  (and the rarer its mutation), the more happens: a Common gets a glow and a quick turn; a Rare
+  adds sparks and a ring of light; an Epic adds turning rays, a flash and a chord; a Legendary adds
+  confetti, a shockwave and its name slamming down; a Mythic adds a screen shake, cinema bars,
+  orbs circling it and gold sweeping the screen; a Secret or Limited adds rays in every colour, a
+  stamp across it and a fanfare. Christmas mutations bring snow. The Movement setting at Still
+  keeps only the moment itself. A curio that isn't a brainrot rises as its medallion and dances.
+- **Christmas mutations** (`shared/Brainrots`): Frosted (×2.5, 1 in 30), Candy Cane (×4, 1 in 100)
+  and Christmas Star (×7, 1 in 400, beats Rainbow). They're only rolled while the Christmas Calendar
+  is up, found the same way as Gold, Diamond and Rainbow: by playing. None is sold.
+- **Admin Abuse mutations** (`server/Brainrots.abuseTick`): while Admin Abuse is on, or an owner
+  effect is playing, every brainrot walking with a guest out in the house has a chance (every 15 s)
+  to catch a mutation from what's going on. The black hole, galaxy sky and UFO bring Cosmic (×4.5),
+  meteors Molten, a blizzard Frozen, the storm Electrified, the blackout, earthquake and brainrot
+  storm Glitched, rainbow mode, aurora and confetti Prismatic, bubbles Bubblegum, the gold wave Gold.
+  Admin Abuse with no effect playing gives a smaller chance of any of them, and Mega Abuse doubles
+  both. A mutation is only kept when it's better than the one held. The guest sees an IT MUTATED!
+  reveal saying which effect did it. A squad put away inside Steal a Luxe, the Basement or the
+  Executive Suite catches nothing.
+- **Mutations are worth more**: a mutated brainrot counts for its mutation's multiple in the Fortune
+  (`server/Fortune.parts`), and a trade hands the mutation over with the last copy
+  (`server/TradeService`), so a mutated brainrot trades for more and can't be copied by trading. Buy
+  prices are unchanged: nothing sold comes mutated.
+- **Steal a Luxe calls out the steal** (`client/UI/StealCall`): while a piece's Take prompt is held,
+  YOU'RE STEALING and the piece's name shake at the foot of the screen, in letters chosen by its
+  grade and worth (plain white for a pocket watch, comic gold for a Legendary, red and blue glitch
+  ghosts for an Exclusive, every colour and jolting for a Limited). A short glitch sounds as the hold
+  starts (`Sound.glitch`: the house's own blips and clicks chopped and distorted). When it's lifted,
+  the line flashes STOLEN!, a heavier glitch plays and a man's voice says the piece's name, using
+  Roblox's text-to-speech (`AudioTextToSpeech`, voice "3", US male; `Config.StealVoice`). The voice
+  could not be heard in these tests (the test harness has no text-to-speech); where Roblox or the
+  device can't give it, nothing is said and the rest goes on.
+- **The Basement pays way more** (`Config.Attractions.basement.stageGilt`): each checkpoint pays
+  60 + 25 a stage (before the ×10 scale): stage 1 850 Gilt (was 200), stage 32 8,600 (was 1,750),
+  a whole run 151,200 (was 31,200), purses on top. A stage skipped with Gems or Robux still pays
+  only the old small sum, so paying never earns more than playing.
+- **The Executive's pistol is easier** (`server/Attractions/Executive`, `client/UI/ExecutiveHud`,
+  `client/Satchel`): shots come faster (0.18 s apart, was 0.3), reach further (170, was 140) and a
+  held click or touch keeps firing. A near miss counts from further off (4 studs round a target plus
+  5% of the distance, was 2.5 and 2%), and each screen turns a shot onto the nearest target within
+  9 degrees of the aim. The server still checks every shot. Glitches fixed: on a phone with the
+  pistol in hand, a tap fired at the middle of the screen instead of where it landed, and one tap
+  could fire twice.
+- **Bigger, livelier moments**: the Boutique's closer look turns the piece round twice on its stand
+  (and again at a tap), and whatever was just bought does a little dance in its dome on the
+  Acquired moment, which now arrives bigger (`Flourish.spin`, `Flourish.dance`). Panels, notices
+  and the attraction cards spring in from further with a bigger bounce (`Flourish.pop`).
+
 ## Build 111 — the Christmas Calendar, and what the player tests found
 
 - **The Christmas Calendar** (`shared/Advent`, `server/Calendar`, `client/UI/AdventPanel`): from

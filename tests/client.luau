@@ -288,7 +288,7 @@ local events = {
 	ProximityPrompt = { "Triggered", "TriggerEnded", "PromptShown", "PromptHidden", "PromptButtonHoldBegan", "PromptButtonHoldEnded" },
 	BindableEvent = { "Event" },
 	Sound = { "Ended", "Loaded", "Played" },
-	Tool = { "Activated", "Equipped", "Unequipped" },
+	Tool = { "Activated", "Deactivated", "Equipped", "Unequipped" },
 }
 for class, list in events do
 	for _, name in list do
@@ -4533,6 +4533,33 @@ do
 	snapshot("curio-found")
 	advance(6)
 	check("and goes by itself", textOnScreen("L'Oie d'Or") == nil)
+	-- (Build 112) A brainrot comes in the round: the figure itself, on a pedestal, turning.
+	do
+		serverSays("Curio", { op = "found", id = "pigeonetto", line = "At the tables.", gilt = 0, mut = "christmasstar" })
+		advance(1)
+		local figure = find(playerGui, function(d)
+			return d:IsA("ViewportFrame") and d.Name == "Figure" and d:FindFirstChildWhichIsA("WorldModel") ~= nil
+		end)
+		check("Build 112: a brainrot is revealed in 3D, standing on its pedestal", figure ~= nil and figure:FindFirstChildWhichIsA("WorldModel"):FindFirstChild("BrainrotFigure") ~= nil and figure:FindFirstChildWhichIsA("WorldModel"):FindFirstChild("Pedestal") ~= nil)
+		check("...with its mutation said, and it can be turned by hand", textOnScreen("CHRISTMAS STAR") ~= nil and textOnScreen("Drag it to turn it") ~= nil)
+		check("...a Christmas mutation brings snow, and the hottest ones cinema bars and a stamp", find(playerGui, function(d)
+			return d.Name == "Snow"
+		end) ~= nil and find(playerGui, function(d)
+			return d.Name == "Bar"
+		end) ~= nil and textOnScreen("CHRISTMAS STAR") ~= nil)
+		snapshot("brainrot-reveal")
+		advance(8)
+		check("...and goes by itself", find(playerGui, function(d)
+			return d.Name == "CurioReveal"
+		end) == nil)
+		-- A brainrot that caught a mutation in Admin Abuse.
+		serverSays("Curio", { op = "mutated", id = "pigeonetto", mut = "cosmic", why = "Black hole" })
+		advance(1)
+		check("Build 112: a mutation caught in Admin Abuse is shown, and by what", textOnScreen("IT MUTATED!") ~= nil and textOnScreen("Black hole turned it Cosmic") ~= nil and textOnScreen("COSMIC") ~= nil)
+		snapshot("brainrot-mutated")
+		advance(8)
+		check("...and goes too", textOnScreen("IT MUTATED!") == nil)
+	end
 	-- A trade.
 	serverSays("Curio", { op = "tradeInvite", from = "Nia", userId = 77 })
 	advance(0.5)
@@ -8888,10 +8915,18 @@ coroutine.wrap(function()
 		check("...the screen's edges darkened for the moment", find(playerGui, function(d)
 			return d.Name == "LiftEdges" and d.Visible == true
 		end) ~= nil)
+		check("Build 112: YOU'RE STEALING, and the piece's name, shouted at the foot of the screen", textOnScreen("YOU'RE STEALING") ~= nil and textOnScreen("THE CODEX OF THE HOUSE") ~= nil)
+		do
+			local StealCallM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "StealCall")
+			local plain, gold, limited = StealCallM.style(1, 220), StealCallM.style(5, 9800), StealCallM.style(7, 25000)
+			check("...the rarer and dearer the piece, the bigger, wilder and shakier the letters", plain.size < gold.size and gold.size < limited.size and plain.shake < gold.shake and gold.shake < limited.shake and limited.rainbow and limited.ghosts and not plain.ghosts)
+		end
 		snapshot("luxe-lift")
 		take:InputHoldEnd()
 		advance(0.2)
 		check("let go early: said, and it's gone", textOnScreen("LET GO") ~= nil)
+		advance(0.4)
+		check("Build 112: ...the shout falls away too", textOnScreen("YOU'RE STEALING") == nil)
 		advance(1)
 		check("...a moment later, nothing on the screen", liftCard().Visible == false and find(playerGui, function(d)
 			return d.Name == "LiftEdges" and d.Visible == true
@@ -8901,6 +8936,7 @@ coroutine.wrap(function()
 		serverSays("Attraction", { op = "took", piece = "codex", name = "The Codex of the House", glyph = "📖", rarity = "Legendary", worth = 9800, at = Vector3.new(0, 0, 0), mass = 4 })
 		advance(0.3)
 		check("held all the way and the server lifts it: the card says so, with its worth", textOnScreen("LIFTED") ~= nil and textOnScreen("Legendary  ·  +9,800 to carry out") ~= nil)
+		check("Build 112: ...the shout turns to STOLEN!", textOnScreen("STOLEN!") ~= nil and textOnScreen("THE CODEX OF THE HOUSE") ~= nil)
 		snapshot("luxe-lifted")
 		advance(2)
 		check("...and then goes", liftCard().Visible == false)
@@ -9373,7 +9409,7 @@ coroutine.wrap(function()
 	advance(0.3)
 	check("a fall: back to the checkpoint, and why", textOnScreen("Back to checkpoint 8") ~= nil and textOnScreen("The steam caught you.") ~= nil)
 	advance(3)
-	check("Skip a stage says what it does and costs before anything is spent", press("Skip a stage") and (advance(0.5) or true) and textOnScreen("On to the next checkpoint. A skipped run isn't timed for the boards, but the stage you skip still pays its Gilt. The Treasury itself can't be skipped to.") ~= nil and textOnScreen("85 Gems") ~= nil and textOnScreen("Buy a skip") ~= nil)
+	check("Skip a stage says what it does and costs before anything is spent", press("Skip a stage") and (advance(0.5) or true) and textOnScreen("On to the next checkpoint. A skipped run isn't timed for the boards, but the stage you skip still pays a little Gilt. The Treasury itself can't be skipped to.") ~= nil and textOnScreen("85 Gems") ~= nil and textOnScreen("Buy a skip") ~= nil)
 	check("...this stage's own Gems price, which rises with every stage; one skip is one stage", textOnScreen("The deeper the stage, the more Gems it costs.") ~= nil and textOnScreen("Each skip bought is one stage, at any depth.") ~= nil and textOnScreen("85 Gems") ~= nil)
 	snapshot("basement-skip")
 	local sentBefore = #sent
@@ -9701,6 +9737,17 @@ coroutine.wrap(function()
 		stand.Position = off
 		ExecM.updateAim()
 		check("...off him, no box (never a box round what the shot won't stun)", box ~= nil and (box.Visible == false or box.Adornee ~= stand))
+		-- (Build 112) Aim help: a shot a few degrees off him goes straight at him; well off, it doesn't.
+		local head = root.Position + Vector3.new(0, 1.5, 0)
+		local close = head + root.CFrame.LookVector * 30 + root.CFrame.RightVector * 3
+		stand.CFrame = CFrame.new(close)
+		stand.Position = close
+		local snapped = ExecM.snap(root.CFrame.LookVector)
+		check("Build 112: aim help: a shot a few degrees off the Executive goes straight at him", (snapped - (close - head).Unit).Magnitude < 1e-3)
+		local wide = head + root.CFrame.LookVector * 30 + root.CFrame.RightVector * 16
+		stand.CFrame = CFrame.new(wide)
+		stand.Position = wide
+		check("...well off him, the shot goes where it was aimed", (ExecM.snap(root.CFrame.LookVector) - root.CFrame.LookVector).Magnitude < 1e-3)
 		stand:Destroy()
 	end
 	if DEVICE.touch then
@@ -10532,6 +10579,13 @@ coroutine.wrap(function()
 	end
 	advance(0.5)
 	check("a tap on the piece: a closer look, saying it's yours for good", preview ~= nil and textOnScreen("A closer look") ~= nil and textOnScreen("Velvet Smoking Jacket") ~= nil and textOnScreen("Permanent: yours for good") ~= nil)
+	check("Build 112: ...and it turns round on its stand as it opens", find(playerGui, function(d)
+		return d:GetAttribute("Spinning") == true
+	end) ~= nil)
+	advance(1.8)
+	check("...then faces you again, its full size", find(playerGui, function(d)
+		return d:GetAttribute("Spinning") == true
+	end) == nil)
 	snapshot("boutique-closer")
 	press("Close")
 	advance(0.5)
@@ -11387,6 +11441,11 @@ end)()
 	serverSays("Shop", { op = "acquired", item = { id = "test-piece", name = "Velvet Throne", kind = "nameplate", kindName = "Nameplates", style = {} } })
 	advance(0.6)
 	check("Build 110: a granted purchase shows its moment: ACQUIRED and the piece's name", textOnScreen("Acquired") ~= nil and textOnScreen("Velvet Throne") ~= nil)
+	advance(0.2)
+	check("Build 112: ...and what was bought does a little dance in its dome", find(playerGui, function(d)
+		return d.Name == "Art" and d:GetAttribute("Dancing") == true
+	end) ~= nil)
+	advance(1.8)
 	snapshot("acquired")
 	check("...with a Lovely key that closes it", press("LOVELY"))
 	advance(0.6)

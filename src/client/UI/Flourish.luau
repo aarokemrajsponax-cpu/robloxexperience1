@@ -6,6 +6,7 @@
 -- motion, no sweep and next to no movement). Nothing waits on it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Ease = require(ReplicatedStorage.Shared.Ease)
 
@@ -67,10 +68,11 @@ function Flourish.sheen(f: GuiObject, delay: number?)
 end
 
 -- A panel springing up: from a little smaller and lower, a touch past full size, settling.
+-- (Build 112: from further, with a bigger spring: a panel arrives with more presence.)
 function Flourish.pop(f: GuiObject, from: number?)
 	local s = scaleOf(f, "OpenScale")
-	s.Scale = from or 0.86
-	Ease.play(s, Ease.scaled(TweenInfo.new(0.46, Enum.EasingStyle.Back, Enum.EasingDirection.Out)), { Scale = 1 })
+	s.Scale = from or 0.74
+	Ease.play(s, Ease.scaled(TweenInfo.new(0.52, Enum.EasingStyle.Back, Enum.EasingDirection.Out)), { Scale = 1 })
 end
 
 -- A notice or card coming in from `offset` (pixels) to where it is now, springing a little.
@@ -203,6 +205,92 @@ function Flourish.glint(card: GuiObject)
 		local edge = card:FindFirstChildOfClass("UIStroke")
 		if edge and edge:GetAttribute("RestT") ~= nil then
 			Ease.play(edge, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = edge:GetAttribute("RestT") :: number, Color = edge:GetAttribute("RestC") :: Color3 })
+		end
+	end)
+end
+
+-- (Build 112) A turn on the display stand: `f` spins round on its upright `turns` times (its width
+-- following the turn, as a thing turning in the round does), fast and then slowing to face you,
+-- with a light catching it as it comes round and a little bounce as it lands. For a picture drawn
+-- to scale inside its frame (ProductArt's are). Nothing waits on it; Still: no spin.
+function Flourish.spin(f: GuiObject, turns: number?, seconds: number?)
+	if Ease.motionScale < 0.3 or f:GetAttribute("Spinning") then
+		return
+	end
+	f:SetAttribute("Spinning", true)
+	local base = f.Size
+	local rot = f.Rotation
+	local n = turns or 2
+	local total = seconds or 1.5
+	local t0 = os.clock()
+	local conn: RBXScriptConnection? = nil
+	local caught = false
+	conn = RunService.RenderStepped:Connect(function()
+		local k = math.clamp((os.clock() - t0) / total, 0, 1)
+		local e = 1 - (1 - k) ^ 3
+		local angle = e * n * math.pi * 2
+		local w = math.max(0.05, math.abs(math.cos(angle)))
+		f.Size = UDim2.new(base.X.Scale * w, base.X.Offset * w, base.Y.Scale, base.Y.Offset)
+		-- (A tilt only where the whole picture turns with it: a CanvasGroup's insides do.)
+		if f:IsA("CanvasGroup") then
+			f.Rotation = rot + math.sin(angle) * 5 * (1 - k)
+		end
+		if not caught and k > 0.55 then
+			caught = true
+			Flourish.sheen(f, 0)
+		end
+		if k >= 1 or not f.Parent then
+			if conn then
+				conn:Disconnect()
+			end
+			f.Size = base
+			f.Rotation = rot
+			f:SetAttribute("Spinning", nil)
+			if f.Parent then
+				Flourish.pop(f, 1.14)
+			end
+		end
+	end)
+end
+
+-- (Build 112) A little dance, when a thing has just become yours: it hops twice, squashing as it
+-- lands and stretching as it jumps, sways side to side, and settles where it was. Still: none.
+function Flourish.dance(f: GuiObject, seconds: number?)
+	if Ease.motionScale < 0.3 or f:GetAttribute("Dancing") then
+		return
+	end
+	f:SetAttribute("Dancing", true)
+	local base = f.Size
+	local at = f.Position
+	local rot = f.Rotation
+	local total = seconds or 1.6
+	local hop = math.max(10, (base.Y.Offset > 0 and base.Y.Offset or 100) * 0.16)
+	local t0 = os.clock()
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		local k = math.clamp(t / total, 0, 1)
+		local fade = 1 - k
+		-- Two hops (and a third, smaller), a sway, a squash at each landing.
+		local phase = k * 3 * math.pi
+		local up = math.abs(math.sin(phase)) * hop * fade
+		local land = 1 - math.abs(math.sin(phase))
+		local squash = 1 + 0.14 * fade * (land ^ 6)
+		local stretch = 1 + 0.1 * fade * (1 - land)
+		local sx, sy = squash / stretch, stretch / squash
+		f.Size = UDim2.new(base.X.Scale * sx, base.X.Offset * sx, base.Y.Scale * sy, base.Y.Offset * sy)
+		f.Position = at - UDim2.fromOffset(0, up)
+		if f:IsA("CanvasGroup") then
+			f.Rotation = rot + math.sin(k * 4 * math.pi) * 12 * fade
+		end
+		if k >= 1 or not f.Parent then
+			if conn then
+				conn:Disconnect()
+			end
+			f.Size = base
+			f.Position = at
+			f.Rotation = rot
+			f:SetAttribute("Dancing", nil)
 		end
 	end)
 end

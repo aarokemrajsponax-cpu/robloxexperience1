@@ -500,6 +500,44 @@ function Sound.play(name: string, volume: number?, pitch: number?)
 	end
 end
 
+-- (Build 112) A glitch: a short digital stutter, cut from the house's own blips and clicks (the
+-- synth blip, the click, the tick), each fragment a few hundredths of a second at a random pitch
+-- through heavy distortion. `strength` 1 to 3: longer and harsher. Original: made of sounds the
+-- house already plays, chopped, so nothing is copied.
+function Sound.glitch(strength: number?)
+	local k = math.clamp(strength or 1, 0.5, 3)
+	local n = math.clamp(math.floor(k * 4 + 3), 4, 16)
+	local names = { "notify", "click", "tick" }
+	task.spawn(function()
+		for i = 1, n do
+			local src = source(names[(i % #names) + 1])
+			if src and src.id ~= "" then
+				local s = Instance.new("Sound")
+				s.Name = "Glitch"
+				s.SoundId = src.id
+				s.Volume = math.min(1.2, 0.35 * src.volume * (0.8 + k * 0.2))
+				s.PlaybackSpeed = 0.45 + math.random() * (1.4 + k * 0.4)
+				local region = src.region
+				if region then
+					s.PlaybackRegionsEnabled = true
+					s.PlaybackRegion = NumberRange.new(region[1], region[2])
+					s.TimePosition = region[1]
+				end
+				s.SoundGroup = effects
+				local d = Instance.new("DistortionSoundEffect")
+				d.Level = math.min(0.95, 0.6 + k * 0.12)
+				d.Parent = s
+				s.Parent = SoundService
+				s:Play()
+				task.delay(0.05 + math.random() * 0.05, function()
+					s:Destroy()
+				end)
+			end
+			task.wait(0.018 + math.random() * 0.03)
+		end
+	end)
+end
+
 -- A sound that goes on where it is (the crackle of a fire), heard as you come near, at the guest's
 -- ambience level: Config.Assets.Loops[name].
 function Sound.loopAt(parent: Instance, name: string, volume: number, range: number): Sound?

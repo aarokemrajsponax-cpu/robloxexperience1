@@ -97,7 +97,7 @@ Voice.Concierge = {
 		{ id = "invite", cat = "attractions", place = "midnight", q = "How do I get into the Executive Suite?", a = "You need an invitation. Each of these gets you one: finish the Maison Basement; carry loot worth {inviteHaul} or more out of Steal a Luxe in a single trip; or buy one from the Quartermaster in the Anteroom for {invitePrice} Gilt. Take your free stun pistol from him too, then ride the lift up." },
 		{ id = "stride", cat = "attractions", place = "velvet", q = "What does Speed do?", a = "It makes you faster in Steal a Luxe, and only there: {stride}% a level. Walk the treadmills in the Luxe Lounge to train it." },
 		{ id = "caught", cat = "attractions", place = "velvet", q = "What if a guard catches me?", a = "Everything in your bag is lost and you're shown out to the courtyard. What you've already banked is safe." },
-		{ id = "skip", cat = "attractions", place = "obsidian", q = "Can I skip a Basement stage?", a = "Yes, and the deeper the stage, the more it costs: {skipGems} Gems for the first, {skipStep} more for each stage after it. A skip bought with Robux is one stage at any depth. A skipped run isn't timed for the boards, but the stage you skip still pays its Gilt." },
+		{ id = "skip", cat = "attractions", place = "obsidian", q = "Can I skip a Basement stage?", a = "Yes, and the deeper the stage, the more it costs: {skipGems} Gems for the first, {skipStep} more for each stage after it. A skip bought with Robux is one stage at any depth. A skipped run isn't timed for the boards, but the stage you skip still pays a little Gilt (the full checkpoint Gilt is for stages you run)." },
 		{ id = "island", cat = "house", place = "terrace", q = "How do I get to Luxury Island?", a = "By the private jet, from the Jet Lounge on the Terrace. The Island Key is for a Tycoon: {islandGilt} Gilt or {islandGems} Gems, yours for good. Every day five new pearls lie in its lagoon and the sunset is toasted at the Lookout, a little more with friends. The Jet Lounge's card shows what each pays." },
 		{ id = "gala", cat = "house", place = "ballroom", q = "What's in the Grand Ballroom?", a = "Through its doors in the Club hall, up the Grand Stair: the Flex Studio (shoot a reel of something you own; guests like it on the Flex Wall), the dance floor and its jukebox, Luxury Trivia, the Runway's themed shows, the Daily Arena, three photo sets, the Exchange and the Hall of Fame. A little Gilt for all of it, up to {galaGilt} a day." },
 		{ id = "trade", cat = "collection", place = "ballroom", q = "How do I trade?", a = "At the Exchange's stands in the Grand Ballroom, or the Trade key on a guest's card: Gilt, Gems, brainrots and curios. You both see every offer, and nothing changes hands until you both confirm the very same trade." },
@@ -494,12 +494,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 111,
+	build = 112,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The Christmas Calendar: a gift every day you visit, 25 to unwrap.",
-		"The Boutique's new wardrobe: crowns, capes, wings, auras and trails everyone sees.",
-		"New Codes key: type RICHMAS for 50,000 Gilt (until Christmas).",
+		"New brainrots now pop up in 3D. Drag them round to see every side.",
+		"Christmas mutations, and wild new ones during Admin Abuse.",
+		"Steal a Luxe calls out every steal. The Basement pays way more.",
+		"The Executive's pistol is easier: aim help, faster shots, hold to fire.",
 	},
 }
 

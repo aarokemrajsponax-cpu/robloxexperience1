@@ -49,7 +49,8 @@ end
 HouseEvents.Holidays = { "halloween", "thanksgiving", "christmas", "newYear", "valentine", "stPatrick", "easter" }
 
 -- Effects for everyone, at the owner's tap (and as surprises through Admin Abuse Night). Each plays
--- on every screen round that guest (World/AbuseFX); none changes Gilt, a score or anything kept.
+-- on every screen round that guest (World/AbuseFX); none changes Gilt or a score (though since
+-- Build 112 the brainrots walking with a guest may catch a mutation from one: server/Brainrots).
 -- None is frightening and nobody is hurt: it's spectacle (the house is rated for everyone).
 HouseEvents.Effects = {
 	{ id = "launch", name = "Rocket launch", line = "Every guest shoots into the sky.", glyph = "🚀" },

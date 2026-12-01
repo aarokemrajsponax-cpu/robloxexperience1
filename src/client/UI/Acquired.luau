@@ -253,7 +253,8 @@ local function present(spec: Spec)
 	inner.Rotation = 90
 	inner.Color = ColorSequence.new(Color3.fromRGB(46, 38, 24), OBSIDIAN)
 	inner.Parent = dome
-	local art = Instance.new("Frame")
+	-- (Build 112: drawn as one picture, so the whole of it can dance.)
+	local art = Instance.new("CanvasGroup")
 	art.Name = "Art"
 	art.BackgroundTransparency = 1
 	art.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -264,6 +265,12 @@ local function present(spec: Spec)
 	local drew = false
 	if spec.art then
 		drew = pcall(spec.art :: any, art, 132)
+		-- (Its picture fills the dome's window by proportion, so a squash as it lands squashes it.)
+		for _, d in art:GetChildren() do
+			if d:IsA("GuiObject") and d.Size.X.Offset == 132 and d.Size.Y.Offset == 132 then
+				d.Size = UDim2.fromScale(1, 1)
+			end
+		end
 	end
 	if not drew then
 		local g = Instance.new("TextLabel")
@@ -278,9 +285,15 @@ local function present(spec: Spec)
 		g.Parent = art
 	end
 	local pop = Instance.new("UIScale")
-	pop.Scale = if still then 1 else 0.6
+	pop.Scale = if still then 1 else 0.3
 	pop.Parent = dome
-	TweenService:Create(pop, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- (Build 112: a bigger arrival, and then what was bought does a little dance in its dome.)
+	TweenService:Create(pop, TweenInfo.new(0.62, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(0.6, function()
+		if art.Parent then
+			Flourish.dance(art, 1.7)
+		end
+	end)
 	local ringScale = Instance.new("UIScale")
 	ringScale.Scale = 0.7
 	ringScale.Parent = ring

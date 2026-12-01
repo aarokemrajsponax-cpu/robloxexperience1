@@ -319,7 +319,7 @@ local function show(group: Frame)
 	group.Position = startPos + UDim2.fromOffset(0, 24)
 	openScale(group)
 	Fade.to(group, Ease.scaled(Ease.info(0.3, Enum.EasingStyle.Quad)), 0, { Position = startPos })
-	Flourish.pop(group, 0.86)
+	Flourish.pop(group, 0.78) -- (Build 112: was 0.86, a bigger arrival)
 	local fill = group:FindFirstChild("Fill")
 	Flourish.sheen(if fill and fill:IsA("GuiObject") then fill else group, 0.18)
 	-- (Build 110) Its cards cascade in, and each lifts under the pointer (once it's filled in).

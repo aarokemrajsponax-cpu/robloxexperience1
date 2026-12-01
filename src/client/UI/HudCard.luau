@@ -29,7 +29,7 @@ function HudCard.style(f: Frame, accent: Color3): UIStroke
 	-- that's already up doesn't replay it).
 	if f:GetAttribute("Arrived") ~= true then
 		f:SetAttribute("Arrived", true)
-		Flourish.pop(f, 0.9)
+		Flourish.pop(f, 0.84) -- (Build 112: was 0.9)
 		Flourish.sheen(f, 0.15)
 	end
 	f.BackgroundColor3 = HudCard.BACKGROUND

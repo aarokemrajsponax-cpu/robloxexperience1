@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local CurioList = require(ReplicatedStorage.Shared.Curios)
+local Config = require(ReplicatedStorage.Shared.Config)
 local BrainrotList = require(ReplicatedStorage.Shared.Brainrots)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
@@ -97,8 +98,31 @@ local function wire(tool: Instance)
 		return
 	end
 	wired[tool] = true
+	-- (Build 112) The pistol keeps firing while the click or the touch is held, at the pistol's own
+	-- pace (the server holds every shot to it as well).
+	local held = false
 	tool.Activated:Connect(function()
 		used(tool)
+		if tool:GetAttribute("SatchelKind") == "gear" and tool:GetAttribute("SatchelId") == "sidearm" and inSuite() then
+			held = true
+			local h = hud()
+			task.spawn(function()
+				local c = (((Config.data :: any).Attractions or {}).executive or {}) :: any
+				local gap = math.max(0.12, (tonumber(c.fireGap) or 0.18) + 0.02)
+				while held and tool.Parent == Players.LocalPlayer.Character do
+					task.wait(gap)
+					if not held or not h or not h.fireFromTool() then
+						break
+					end
+				end
+			end)
+		end
+	end)
+	tool.Deactivated:Connect(function()
+		held = false
+	end)
+	tool.Unequipped:Connect(function()
+		held = false
 	end)
 end
 Satchel.used = used

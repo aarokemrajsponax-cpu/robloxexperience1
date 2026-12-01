@@ -381,6 +381,12 @@ start("Curios", function()
 	CurioState.Message:Connect(function(op: string, m: any)
 		if op == "found" and type(m.id) == "string" then
 			CurioReveal.show(m.id, tostring(m.line or ""), if type(m.gilt) == "number" then m.gilt else 0, if type(m.mut) == "string" then m.mut else nil)
+		elseif op == "mutated" and type(m.id) == "string" and type(m.mut) == "string" then
+			-- (Build 112) A brainrot walking with this guest caught a mutation in Admin Abuse.
+			local info = (require(ReplicatedStorage.Shared.Brainrots) :: any).Mutations[m.mut]
+			if info then
+				CurioReveal.show(m.id, string.format("%s turned it %s", tostring(m.why or "Admin Abuse"), info.name), 0, m.mut, true)
+			end
 		elseif op == "welcomeGift" then
 			-- (Build 93) The house's welcome gift: choose your first brainrot.
 			require(script.Parent.UI.WelcomeGiftPanel).offer(m)

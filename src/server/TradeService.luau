@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 
 local Names = require(ReplicatedStorage.Shared.Names)
 local CurioList = require(ReplicatedStorage.Shared.Curios)
+local BrainrotList = require(ReplicatedStorage.Shared.Brainrots)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Analytics = require(script.Parent.Analytics)
 local Curios = require(script.Parent.Curios)
@@ -232,20 +233,22 @@ local function swap(t: Trade): (boolean, string?)
 	end
 	money(t.a, da, t.b, db, t.offers[t.a], gaveA)
 	money(t.b, db, t.a, da, t.offers[t.b], gaveB)
-	for id, n in t.offers[t.a] do
-		if id ~= GILT and id ~= GEMS then
-			Curios.take(da, id, n)
-			Curios.give(t.b, db, id, n, "trade")
-			table.insert(gaveA, string.format("%s ×%d", CurioList.byId[id].name, n))
+	-- (Build 112) A mutated brainrot's mutation goes with its last copy: it leaves one squad for the
+	-- other (kept there if it's better than one already held), so it can't be copied by a trade.
+	local function curios(fromData: any, to: Player, toData: any, offer: Offer, gave: { string })
+		for id, n in offer do
+			if id ~= GILT and id ~= GEMS then
+				local m = Curios.mutationOf(fromData, id)
+				Curios.take(fromData, id, n)
+				Curios.give(to, toData, id, n, "trade")
+				local moved = m ~= nil and Curios.count(fromData, id) <= 0 and Curios.giveMutation(toData, id, m) ~= nil
+				local info = if moved and m then BrainrotList.Mutations[m] else nil
+				table.insert(gave, string.format("%s%s ×%d", if info then info.name .. " " else "", CurioList.byId[id].name, n))
+			end
 		end
 	end
-	for id, n in t.offers[t.b] do
-		if id ~= GILT and id ~= GEMS then
-			Curios.take(db, id, n)
-			Curios.give(t.a, da, id, n, "trade")
-			table.insert(gaveB, string.format("%s ×%d", CurioList.byId[id].name, n))
-		end
-	end
+	curios(da, t.b, db, t.offers[t.a], gaveA)
+	curios(db, t.a, da, t.offers[t.b], gaveB)
 	for _, p in { t.a, t.b } do
 		Gilt.changed(p)
 		pcall(Fortune.sync, p)

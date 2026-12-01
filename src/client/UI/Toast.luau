@@ -218,7 +218,7 @@ function Toast.show(title: string, line: string?, seconds: number?)
 	Fade.set(group, 1)
 	Fade.to(group, Ease.scaled(Ease.settle), 0)
 	-- (Build 94) It pops in, and the light sweeps across it.
-	Flourish.pop(group, 0.8)
+	Flourish.pop(group, 0.72) -- (Build 112: was 0.8)
 	local fill = group:FindFirstChild("Fill")
 	Flourish.sheen(if fill and fill:IsA("GuiObject") then fill else group, 0.1)
 	task.delay(seconds or 4, function()

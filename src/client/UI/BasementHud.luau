@@ -148,7 +148,7 @@ function BasementHud.offerSkip()
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "The Maison Basement", 11, "caps", { LayoutOrder = 1 })
 	Theme.text(content, "Skip a stage", 24, "display", { LayoutOrder = 2 })
-	Theme.text(content, "On to the next checkpoint. A skipped run isn't timed for the boards, but the stage you skip still pays its Gilt. The Treasury itself can't be skipped to.", 13, "body", { LayoutOrder = 3, TextColor3 = C.smoke })
+	Theme.text(content, "On to the next checkpoint. A skipped run isn't timed for the boards, but the stage you skip still pays a little Gilt. The Treasury itself can't be skipped to.", 13, "body", { LayoutOrder = 3, TextColor3 = C.smoke })
 	-- This stage's price, plainly, before anything is spent: it rises with every stage.
 	local stage = tonumber(view.stage) or 1
 	local gems = tonumber(view.skipGems) or Plan.skipGems(stage)

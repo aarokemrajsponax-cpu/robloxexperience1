@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 111,
-	label = "Build 111 · 1 Dec · the Christmas Calendar: a gift every day you visit; a Daily key that glows when one waits",
+	number = 112,
+	label = "Build 112 · 1 Dec · brainrots in 3D, Christmas and Admin Abuse mutations, YOU'RE STEALING, an easier pistol, bigger Basement Gilt",
 }

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local CurioList = require(ReplicatedStorage.Shared.Curios)
+local BrainrotList = require(ReplicatedStorage.Shared.Brainrots)
 local Names = require(ReplicatedStorage.Shared.Names)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
@@ -89,11 +90,19 @@ function Fortune.parts(data: Profiles.Data): Rules.Parts
 	local page = Fortune.page(data)
 	local collection = 0
 	local items = d.curios and d.curios.items
+	-- (Build 112) A mutated brainrot is worth its mutation's multiple (one copy: the mutated one).
+	local squad = d.curios and d.curios.squad
+	local muts = if type(squad) == "table" and type(squad.mut) == "table" then squad.mut else {}
 	if type(items) == "table" then
 		for id, n in items do
 			local c = CurioList.byId[id]
 			if c and type(n) == "number" and n > 0 then
-				collection += (Rules.RarityWorth[c.rarity] or 0) * math.floor(n)
+				local worth = Rules.RarityWorth[c.rarity] or 0
+				collection += worth * math.floor(n)
+				local m = BrainrotList.Mutations[muts[id] or ""]
+				if m then
+					collection += math.floor(worth * (m.mult - 1))
+				end
 			end
 		end
 	end

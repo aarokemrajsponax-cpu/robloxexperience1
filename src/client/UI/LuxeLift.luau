@@ -23,6 +23,7 @@ local Plan = require(ReplicatedStorage.Shared.Luxe)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Sound = require(script.Parent.Parent.Sound)
 local Root = require(script.Parent.Root)
+local StealCall = require(script.Parent.StealCall)
 
 local LuxeLift = {}
 
@@ -264,6 +265,8 @@ function LuxeLift.begin(prompt: ProximityPrompt)
 	if l.grade >= 4 and Sound.has("showRiser") then
 		Sound.play("showRiser", if l.grade >= 5 then 0.5 else 0.32)
 	end
+	-- (Build 112) YOU'RE STEALING, shouted at the foot of the screen in the piece's own style.
+	pcall(StealCall.begin, piece, l.hold)
 end
 
 -- The guest let go before it was lifted.
@@ -274,6 +277,7 @@ function LuxeLift.release(prompt: ProximityPrompt)
 	end
 	restoreCamera(l)
 	lift = nil
+	pcall(StealCall.release)
 	if card and (os.clock() - l.began) < l.hold then
 		parts.caption.Text = "LET GO"
 		parts.caption.TextColor3 = Color3.fromRGB(190, 186, 180)
@@ -283,6 +287,10 @@ end
 
 -- The server says it's lifted: the card says so, with its worth.
 function LuxeLift.took(m: { [string]: any })
+	-- (Build 112) STOLEN!, a glitch, and the piece's name said aloud.
+	if type(m.name) == "string" then
+		pcall(StealCall.took, m.name)
+	end
 	local l = lift
 	if l then
 		restoreCamera(l)

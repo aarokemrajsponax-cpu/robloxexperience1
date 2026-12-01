@@ -34,6 +34,7 @@ local okAnalytics, Analytics = pcall(function()
 end)
 local Names = require(ReplicatedStorage.Shared.Names)
 local Plan = require(ReplicatedStorage.Shared.Basement)
+local Config = require(ReplicatedStorage.Shared.Config)
 local FortuneRules = require(ReplicatedStorage.Shared.Fortune)
 local BasementBuild = require(script.Parent.BasementBuild)
 local Types = require(script.Parent.Types)
@@ -415,7 +416,12 @@ end
 -- Gilt share when it ends a part of the course. One sum for the screen and the payment.
 function Basement.stageRaw(n: number): number
 	local zone = Plan.Zones[Plan.zoneOf(math.clamp(n, 1, Plan.STAGES))]
-	local raw = 15 + 5 * n
+	-- (Build 112: way higher, from Config.Attractions.basement.stageGilt.)
+	local attractions = (Config.data :: any).Attractions
+	local pay = if type(attractions) == "table" and type(attractions.basement) == "table" then attractions.basement.stageGilt else nil
+	local base = if type(pay) == "table" then tonumber(pay.base) or 60 else 60
+	local per = if type(pay) == "table" then tonumber(pay.perStage) or 25 else 25
+	local raw = base + per * n
 	if zone and zone.to == n then
 		raw += FortuneRules.cash(zone.purse)
 	end

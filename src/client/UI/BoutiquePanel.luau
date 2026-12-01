@@ -125,6 +125,24 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 	local art = ProductArt.draw(artHolder, card.kind, card.style, 128)
 	art.AnchorPoint = Vector2.new(0.5, 0)
 	art.Position = UDim2.fromScale(0.5, 0)
+	-- (Build 112) On the display stand: it turns round twice as the card opens, and again at a tap.
+	local turn = Instance.new("TextButton")
+	turn.Name = "Turn"
+	turn.Text = ""
+	turn.BackgroundTransparency = 1
+	turn.AnchorPoint = Vector2.new(0.5, 0)
+	turn.Position = UDim2.fromScale(0.5, 0)
+	turn.Size = UDim2.fromOffset(132, 132)
+	turn.ZIndex = art.ZIndex + 5
+	turn.Parent = artHolder
+	turn.Activated:Connect(function()
+		Flourish.spin(art, 1, 0.9)
+	end)
+	task.delay(0.15, function()
+		if art.Parent then
+			Flourish.spin(art, 2, 1.5)
+		end
+	end)
 	Theme.text(content, card.name, 22, "display", { LayoutOrder = 3 })
 	Theme.text(content, string.upper(tostring(card.kindName or "")) .. "  ·  " .. PERMANENT, 11, "bodyBold", { LayoutOrder = 4, TextColor3 = Color3.fromRGB(255, 196, 160) })
 	Theme.text(content, card.line or "", 13, "body", { LayoutOrder = 5, TextColor3 = Brand.Colours.smoke, TextWrapped = true })

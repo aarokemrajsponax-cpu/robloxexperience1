@@ -454,8 +454,17 @@ ExecutiveHud.shoot = shoot
 
 local aimFromScreen: (position: Vector2?) -> Vector3
 
--- The pistol used from the hotbar: aimed at the mouse (or the middle of a touch screen). False
--- when there's no fight to fire in.
+-- (Build 112) Where a finger is on the screen now (the touch the pistol is fired with), so a tap
+-- fires where it lands: before, a tap with the pistol in hand fired at the middle of the screen.
+local touchAt: Vector2? = nil
+local touchSince = 0
+function ExecutiveHud.touching(at: Vector2?)
+	touchAt = at
+	touchSince = os.clock()
+end
+
+-- The pistol used from the hotbar: aimed at the mouse, or where the finger is (the middle of the
+-- screen when neither is known). False when there's no fight to fire in.
 function ExecutiveHud.fireFromTool(): boolean
 	if not fighting() then
 		return false
@@ -466,8 +475,10 @@ function ExecutiveHud.fireFromTool(): boolean
 			return UserInputService:GetMouseLocation()
 		end)
 		at = if ok and typeof(m) == "Vector2" then m else nil
+	elseif touchAt and os.clock() - touchSince < 5 then
+		at = touchAt
 	end
-	shoot(aimFromScreen(at))
+	shoot(ExecutiveHud.snap(aimFromScreen(at)))
 	return true
 end
 
@@ -528,6 +539,11 @@ end
 -- phase is about; red around anything else in the way (a wall, his shield, a briefcase), so a shot
 -- that would land on the wrong thing is seen as wrong before it's fired. The server still decides.
 local aimBox: SelectionBox? = nil
+-- (Build 112) The pistol's allowances, as the server gives them (Config.Attractions.executive).
+local function assistOf(): (number, number, number, number)
+	local c = (((Config.data :: any).Attractions or {}).executive or {}) :: any
+	return tonumber(c.range) or 170, tonumber(c.assistRadius) or 4, tonumber(c.assistSpread) or 0.05, tonumber(c.aimAssist) or 9
+end
 local function want(): string?
 	local phase = tostring(view.phase or "")
 	return if phase == "shield" then "gen" elseif phase == "detail" then "guard" elseif phase == "boss" then "boss" else nil
@@ -559,8 +575,8 @@ function ExecutiveHud.aimAt(position: Vector2?): (Instance?, boolean)
 		return nil, false
 	end
 	local head = root.Position + Vector3.new(0, 1.5, 0)
-	local dir = aimFromScreen(position)
-	local range = tonumber((((Config.data :: any).Attractions or {}).executive or {}).range) or 140
+	local dir = ExecutiveHud.snap(aimFromScreen(position))
+	local range, near, spread = assistOf()
 	local skip: { Instance } = {}
 	for _, p in Players:GetPlayers() do
 		if p.Character then
@@ -587,11 +603,11 @@ function ExecutiveHud.aimAt(position: Vector2?): (Instance?, boolean)
 		local hp = tonumber(inst:GetAttribute("Hp")) or 0
 		if type(id) == "string" and string.sub(id, 1, #wanted) == wanted and hp > 0 and inst.Parent then
 			local at: Vector3? = nil
-			local radius = 2.5
+			local radius = near
 			if inst:IsA("BasePart") then
 				at = inst.Position
 				if wanted == "gen" then
-					radius = math.max(inst.Size.X, inst.Size.Z) / 2 + 1.5
+					radius = math.max(inst.Size.X, inst.Size.Z) / 2 + near * 0.6
 				end
 			elseif inst:IsA("Model") then
 				at = inst:GetPivot().Position
@@ -600,7 +616,7 @@ function ExecutiveHud.aimAt(position: Vector2?): (Instance?, boolean)
 				local rel = at - head
 				local along = rel:Dot(dir)
 				local blocked = hit ~= nil and (hit.Position - head).Magnitude < along - radius
-				if along > 0 and along <= range and not blocked and (rel - dir * along).Magnitude <= radius + along * 0.02 and along < bestAlong then
+				if along > 0 and along <= range and not blocked and (rel - dir * along).Magnitude <= radius + along * spread and along < bestAlong then
 					best, bestAlong = inst, along
 				end
 			end
@@ -614,6 +630,59 @@ function ExecutiveHud.aimAt(position: Vector2?): (Instance?, boolean)
 		return hit.Instance, false
 	end
 	return nil, false
+end
+-- (Build 112) Aim help: a shot aimed within a few degrees of something this phase is about (a
+-- generator, a bodyguard, the Executive), with nothing solid between, goes straight at its middle.
+-- The nearest by angle wins. The server still decides what a shot hits.
+function ExecutiveHud.snap(dir: Vector3): Vector3
+	local wanted = want()
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not wanted or not root or not root:IsA("BasePart") or dir.Magnitude < 0.5 then
+		return dir
+	end
+	local range, _, _, degrees = assistOf()
+	local head = root.Position + Vector3.new(0, 1.5, 0)
+	local unit = dir.Unit
+	local limit = math.cos(math.rad(degrees))
+	local skip: { Instance } = {}
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(skip, p.Character)
+		end
+	end
+	if aimBox then
+		table.insert(skip, aimBox)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = skip
+	local best: Vector3? = nil
+	local bestDot = limit
+	for _, inst in myTagged("ExecHp") do
+		local id = inst:GetAttribute("ExecTarget")
+		local hp = tonumber(inst:GetAttribute("Hp")) or 0
+		if type(id) == "string" and string.sub(id, 1, #wanted) == wanted and hp > 0 and inst.Parent then
+			local at: Vector3? = if inst:IsA("BasePart") then inst.Position elseif inst:IsA("Model") then inst:GetPivot().Position else nil
+			if at then
+				local rel = at - head
+				local dist = rel.Magnitude
+				local dot = if dist > 0.5 then rel.Unit:Dot(unit) else -1
+				if dist <= range and dot > bestDot then
+					-- (Only if the straight line to it reaches it.)
+					local hit = Workspace:Raycast(head, rel * 1.02, params)
+					local reaches = hit == nil or (function()
+						local _, tag = taggedOf(hit.Instance)
+						return tag == id
+					end)()
+					if reaches then
+						best, bestDot = rel.Unit, dot
+					end
+				end
+			end
+		end
+	end
+	return best or dir
 end
 local function aimPoint(): Vector2?
 	if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
@@ -1188,19 +1257,34 @@ function ExecutiveHud.mount()
 	-- A click aims where it lands; so does a tap on a touch screen (a tap, not a drag of the
 	-- camera or the thumbstick: Roblox says which).
 	table.insert(conns, UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+		-- (Build 112) A finger on the world: where the pistol in hand fires (and keeps firing).
+		if input.UserInputType == Enum.UserInputType.Touch and not gameProcessed then
+			ExecutiveHud.touching(Vector2.new(input.Position.X, input.Position.Y))
+		end
 		if gameProcessed or not fighting() then
 			return
 		end
 		-- (With the pistol in hand, the click is the pistol's own: it fires once, from there.)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not pistolInHand() then
-			shoot(aimFromScreen(Vector2.new(input.Position.X, input.Position.Y)))
+			shoot(ExecutiveHud.snap(aimFromScreen(Vector2.new(input.Position.X, input.Position.Y))))
+		end
+	end))
+	table.insert(conns, UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch and not gameProcessed and touchAt then
+			ExecutiveHud.touching(Vector2.new(input.Position.X, input.Position.Y))
 		end
 	end))
 	table.insert(conns, UserInputService.TouchTapInWorld:Connect(function(position: Vector2, processedByUI: boolean)
 		if processedByUI or not fighting() then
 			return
 		end
-		shoot(aimFromScreen(position))
+		-- (Build 112: with the pistol in hand, the tap is the pistol's own, as a click is: one
+		-- tap, one shot. Before, a tap fired twice: here and from the pistol.)
+		if pistolInHand() then
+			ExecutiveHud.touching(position)
+			return
+		end
+		shoot(ExecutiveHud.snap(aimFromScreen(position)))
 	end))
 end
 

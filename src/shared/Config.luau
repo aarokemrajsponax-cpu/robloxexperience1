@@ -1006,6 +1006,11 @@ local defaults = {
 			boardSeconds = 120,
 			store = "Basement_v3", -- (Build 89: the thirty-two stage course's own boards; the sixteen's stay in Basement_v2, the first course's in Basement_v1)
 			secretGilt = 300, -- each of the four courses' secrets, the first time it's found (once, for good)
+			-- (Build 112) Each checkpoint's Gilt (before the house's scale, x10): `base` + `perStage`
+			-- for each stage deeper. Was 15 + 5 a stage (stage 1: 200 Gilt, stage 32: 1,750; a whole
+			-- run 31,200); now stage 1: 850 Gilt, stage 32: 8,600, a whole run 151,200, the purses
+			-- on top. A stage skipped with Gems or Robux still pays only the old small sum.
+			stageGilt = { base = 60, perStage = 25 },
 		},
 		-- The Executive Suite (server/Attractions/Executive): by invitation, the boss at the top.
 		executive = {
@@ -1042,8 +1047,17 @@ local defaults = {
 			attackGapEnraged = 1.4,
 			attackGapFinale = 1.0,
 			damage = 10, -- a sidearm's stun
-			fireGap = 0.3,
-			range = 140,
+			-- (Build 112: easier to shoot. Faster between shots (was 0.3 s), a held trigger keeps
+			-- firing, further reach (was 140), and a fairer allowance for a shot that passes close
+			-- to what this phase is about: `assistRadius` studs round a bodyguard or the Executive
+			-- (was 2.5), and `assistSpread` more for each stud away (was 0.02). Each guest's screen
+			-- also turns a shot onto the nearest target within `aimAssist` degrees of the aim. The
+			-- server still checks every shot: in range, nothing solid in the way.)
+			fireGap = 0.18,
+			range = 170,
+			assistRadius = 4,
+			assistSpread = 0.05,
+			aimAssist = 9,
 			noticeSeconds = 2.6, -- in sight this long, the alert is full (Build 81: the maze is bigger)
 			disguise = 0.6, -- a disguise: noticed this much as fast
 			alertFade = 0.14, -- out of sight, the alert falls this much a second
@@ -1129,6 +1143,16 @@ local defaults = {
 	-- Night the daily calendar is twenty-five Christmas gifts. Set false to keep the evenings.
 	Advent = {
 		enabled = true,
+	},
+
+	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's
+	-- text-to-speech, AudioTextToSpeech). `voiceId` is Roblox's voice: "3" is its first United
+	-- States male voice, "1" its British male, "5" its second US male. Set enabled = false for no
+	-- voice (the words on the screen and the glitch stay).
+	StealVoice = {
+		enabled = true,
+		voiceId = "3",
+		volume = 1.6,
 	},
 
 	Gilt = {

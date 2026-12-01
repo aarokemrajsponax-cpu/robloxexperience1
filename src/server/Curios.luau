@@ -48,6 +48,14 @@ Curios.favChanged = function(_player: Player) end
 Curios.mutate = function(_data: Profiles.Data, _id: string, _x: number): string?
 	return nil
 end
+-- (Build 112) A brainrot's mutation, and one given outright (set at boot by server/Brainrots): a
+-- trade hands a mutation over with the last copy, so a mutated brainrot is worth more to trade.
+Curios.mutationOf = function(_data: Profiles.Data, _id: string): string?
+	return nil
+end
+Curios.giveMutation = function(_data: Profiles.Data, _id: string, _m: string?): string?
+	return nil
+end
 
 -- The random numbers for finds (a test can make them fixed).
 Curios.random = Random.new()

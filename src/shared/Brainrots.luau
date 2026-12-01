@@ -13,12 +13,13 @@
 -- None of it touches a score: the boards stay fair.
 
 local Curios = require(script.Parent.Curios)
+local Advent = require(script.Parent.Advent)
 local Fortune = require(script.Parent.Fortune)
 
 local Brainrots = {}
 
 export type Mutation = "gold" | "diamond" | "rainbow"
-export type MutationInfo = { name: string, mult: number, chance: number, colour: Color3, rank: number, bonus: number }
+export type MutationInfo = { name: string, mult: number, chance: number, colour: Color3, rank: number, bonus: number, season: boolean?, abuse: boolean? }
 
 local rgb = Color3.fromRGB
 
@@ -74,9 +75,50 @@ Brainrots.Mutations = {
 	gold = { name = "Gold", mult = 2, chance = 1 / 12, colour = rgb(255, 204, 70), rank = 1, bonus = 0.05 },
 	diamond = { name = "Diamond", mult = 3, chance = 1 / 50, colour = rgb(150, 232, 255), rank = 2, bonus = 0.1 },
 	rainbow = { name = "Rainbow", mult = 5, chance = 1 / 200, colour = rgb(255, 120, 210), rank = 3, bonus = 0.2 },
+	-- (Build 112) Christmas mutations: only while the Christmas Calendar is up (shared/Advent),
+	-- found the same way as any other, by playing. Each makes a brainrot earn more, and worth more.
+	frost = { name = "Frosted", mult = 2.5, chance = 1 / 30, colour = rgb(190, 232, 255), rank = 1.5, bonus = 0.07, season = true },
+	candycane = { name = "Candy Cane", mult = 4, chance = 1 / 100, colour = rgb(255, 90, 100), rank = 2.5, bonus = 0.15, season = true },
+	christmasstar = { name = "Christmas Star", mult = 7, chance = 1 / 400, colour = rgb(255, 222, 120), rank = 3.5, bonus = 0.25, season = true },
+	-- (Build 112) Admin Abuse mutations: caught by the brainrots walking with a guest while an
+	-- Admin Abuse effect is playing (server/Brainrots), never rolled otherwise.
+	bubbly = { name = "Bubblegum", mult = 2.5, chance = 0, colour = rgb(255, 150, 215), rank = 1.6, bonus = 0.08, abuse = true },
+	frozen = { name = "Frozen", mult = 3, chance = 0, colour = rgb(200, 236, 255), rank = 2.1, bonus = 0.12, abuse = true },
+	electric = { name = "Electrified", mult = 3, chance = 0, colour = rgb(255, 245, 110), rank = 2.15, bonus = 0.12, abuse = true },
+	glitched = { name = "Glitched", mult = 3, chance = 0, colour = rgb(120, 255, 200), rank = 2.2, bonus = 0.12, abuse = true },
+	molten = { name = "Molten", mult = 3.5, chance = 0, colour = rgb(255, 120, 40), rank = 2.4, bonus = 0.14, abuse = true },
+	prism = { name = "Prismatic", mult = 3.5, chance = 0, colour = rgb(170, 255, 255), rank = 2.45, bonus = 0.14, abuse = true },
+	cosmic = { name = "Cosmic", mult = 4.5, chance = 0, colour = rgb(160, 110, 255), rank = 2.8, bonus = 0.18, abuse = true },
 } :: { [string]: MutationInfo }
--- Rarest first (the roll checks them in this order).
-Brainrots.MutationOrder = { "rainbow", "diamond", "gold" } :: { string }
+-- Rarest first (the roll checks them in this order; a Christmas one only in its season).
+Brainrots.MutationOrder = { "christmasstar", "rainbow", "candycane", "diamond", "frost", "gold" } :: { string }
+
+-- (Build 112) Which Admin Abuse effect brings which mutation (the effect's id, as the owner
+-- console plays it), and the chance each walking brainrot catches it on each turn of the clock.
+Brainrots.AbuseMutation = {
+	blackHole = { "cosmic" },
+	galaxy = { "cosmic" },
+	ufo = { "cosmic", "glitched" },
+	meteor = { "molten" },
+	fireIce = { "molten", "frozen" },
+	blizzard = { "frozen" },
+	storm = { "electric" },
+	earthquake = { "glitched" },
+	blackout = { "glitched", "electric" },
+	memeRain = { "glitched" },
+	rainbow = { "prism" },
+	aurora = { "prism" },
+	confetti = { "prism", "bubbly" },
+	bubbles = { "bubbly" },
+	goldWave = { "gold" },
+} :: { [string]: { string } }
+-- Each turn of the clock (ABUSE_EVERY seconds) while Admin Abuse is on, each brainrot walking with
+-- a guest has this chance to catch a mutation: from an effect playing (ABUSE_CHANCE), or, with
+-- none, from the night itself (ABUSE_QUIET, any of the Admin Abuse ones). Mega Abuse doubles both.
+Brainrots.ABUSE_EVERY = 15
+Brainrots.ABUSE_CHANCE = 0.04
+Brainrots.ABUSE_QUIET = 0.015
+Brainrots.AbuseAny = { "bubbly", "frozen", "electric", "glitched", "molten", "prism", "cosmic" } :: { string }
 
 -- Whether a curio is a brainrot (the meme set).
 function Brainrots.is(id: string): boolean
@@ -194,10 +236,16 @@ function Brainrots.runBonus(id: string, count: number, mut: string?): number
 end
 
 -- A find's mutation from a number in [0, 1) (the server rolls it), or nil for a plain one.
-function Brainrots.roll(x: number): string?
+-- (Build 112: the Christmas mutations only while the Christmas Calendar is up.)
+function Brainrots.roll(x: number, now: number?): string?
 	local edge = 0
+	local christmas = Advent.active(now)
 	for _, key in Brainrots.MutationOrder do
-		edge += Brainrots.Mutations[key].chance
+		local m = Brainrots.Mutations[key]
+		if m.season and not christmas then
+			continue
+		end
+		edge += m.chance
 		if x < edge then
 			return key
 		end

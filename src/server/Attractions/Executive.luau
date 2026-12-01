@@ -928,9 +928,12 @@ end
 
 -- (Build 87) The target this phase is about that a shot from `from` along `dir` passes closest to,
 -- within a little of it (more for a big target, and a touch more the further it is) and with no wall
--- in between; nil if none.
+-- in between; nil if none. (Build 112: a wider allowance, from Config: assistRadius, assistSpread.)
 function Executive.assist(from: Vector3, dir: Vector3, range: number, ignore: { Instance }?): string?
 	local best, bestAlong = nil, math.huge
+	local c: { [string]: any } = if suite then cfg(suite) else {}
+	local near = tonumber(c.assistRadius) or 4
+	local spread = tonumber(c.assistSpread) or 0.05
 	local function consider(id: string, at: Vector3, radius: number)
 		local rel = at - from
 		local along = rel:Dot(dir)
@@ -939,7 +942,7 @@ function Executive.assist(from: Vector3, dir: Vector3, range: number, ignore: { 
 		end
 		local miss = (rel - dir * along).Magnitude
 		-- (And the straight line to it really reaches it: nothing solid, his shield included, between.)
-		if miss <= radius + along * 0.02 and along < bestAlong and Executive.ray(from, (at - from) * 1.02, ignore or {}) == id then
+		if miss <= radius + along * spread and along < bestAlong and Executive.ray(from, (at - from) * 1.02, ignore or {}) == id then
 			best, bestAlong = id, along
 		end
 	end
@@ -948,14 +951,14 @@ function Executive.assist(from: Vector3, dir: Vector3, range: number, ignore: { 
 		for id, hp in run.generators do
 			local part = b and b.generators[tonumber(string.sub(id, 4)) or 0]
 			if hp > 0 and part then
-				consider(id, part.CFrame.Position, math.max(part.Size.X, part.Size.Z) / 2 + 1.5)
+				consider(id, part.CFrame.Position, math.max(part.Size.X, part.Size.Z) / 2 + near * 0.6)
 			end
 		end
 	else
 		local wanted = if run.phase == "detail" then "guard" elseif run.phase == "boss" then "boss" else nil
 		for id, a in run.actors do
 			if a.kind == wanted and a.hp > 0 and a.root.Parent then
-				consider(id, a.root.CFrame.Position, 2.5)
+				consider(id, a.root.CFrame.Position, near)
 			end
 		end
 	end
