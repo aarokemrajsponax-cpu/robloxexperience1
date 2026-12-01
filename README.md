@@ -377,6 +377,28 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 111 — the Christmas Calendar, and what the player tests found
+
+- **The Christmas Calendar** (`shared/Advent`, `server/Calendar`, `client/UI/AdventPanel`): from
+  the first of December to Twelfth Night the daily calendar is twenty-five Christmas gifts in a grid
+  of wrapping paper. Every day a guest visits they unwrap the next (one a day; a missed day loses
+  nothing, the next gift waits). Gilt grows towards Christmas (3,000 on the first, 25,000 on
+  Christmas Day), with XP along the way, and six Christmas pieces for the wardrobe that are only
+  ever had from it: the Candy Cane Trail (5th), the Snowfall aura (10th), the Tinsel Chain (15th),
+  the Velvet Santa Cape (20th), Northern Christmas (24th) and the Christmas Star (25th). Every gift
+  says what's inside when tapped; nothing is random or sold. Unwrapping shakes the box and plays the
+  gift's moment once the server has given it. It shares the day with the evening calendar (one a
+  day), each Christmas starts afresh, and `Config.Advent.enabled = false` turns it off.
+- **A Daily key** (the calendar) in the left keys (`QuickDock.setGiftReady`): a red pip and a breathing gold
+  edge whenever today's gift is waiting, looked at on arrival, after any panel closes and every ten
+  minutes.
+- **Player tests** (every screen rendered on phone, desktop and tablet, read as a new guest, a
+  young one and a returning one) and their fixes: How to Play opened on sorting (now the games
+  first, the card tables last); the menu's Boutique line still spoke of nameplates and money moves;
+  the level title at 10 was "Sorter" (now Socialite); the Gem Shop still had "Guide Trails" (now
+  Trails, each a streak behind you); the advent grid's keys fell off a phone's panel and its fifth
+  column was squeezed; one emoji some screens can't draw.
+
 ## Build 110 — every screen moves like the Maison
 
 - **The wardrobe is outfits, auras and trails** (`shared/Wardrobe`): the Boutique sells only what

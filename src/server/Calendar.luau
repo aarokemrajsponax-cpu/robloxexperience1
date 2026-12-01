@@ -7,7 +7,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Advent = require(ReplicatedStorage.Shared.Advent)
 local Evenings = require(ReplicatedStorage.Shared.Evenings)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Analytics = require(script.Parent.Analytics)
 local Curios = require(script.Parent.Curios)
@@ -38,12 +40,47 @@ local function page(data: Profiles.Data): Page
 	return c :: Page
 end
 
+-- (Build 111) The guest's page of this Christmas's calendar (shared/Advent), while it's up and
+-- not yet all unwrapped; nil otherwise (the evenings, as the rest of the year).
+type Xmas = { season: number, opened: number, day: number }
+local function xmas(data: Profiles.Data, t: number): Xmas?
+	if not Advent.active(t) then
+		return nil
+	end
+	local c = page(data) :: any
+	local season = Advent.season(t)
+	if type(c.xmas) ~= "table" or c.xmas.season ~= season then
+		c.xmas = { season = season, opened = 0, day = -1 }
+	end
+	local x = c.xmas
+	x.opened = if type(x.opened) == "number" and x.opened == x.opened then math.clamp(math.floor(x.opened), 0, Advent.DAYS) else 0
+	x.day = if type(x.day) == "number" and x.day == x.day then math.floor(x.day) else -1
+	if x.opened >= Advent.DAYS and x.day ~= Evenings.today(t) then
+		return nil -- (all twenty-five unwrapped: the evenings again, from the next day)
+	end
+	return x :: Xmas
+end
+
 -- What the guest's screen is told: the evenings opened this week, whether today's present is
--- waiting, and how long until the next day's.
+-- waiting, and how long until the next day's. (At Christmas: the gifts unwrapped so far.)
 function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 	local c = page(data)
 	local t = now or os.time()
 	local today = Evenings.today(t)
+	local x = xmas(data, t)
+	if x then
+		return {
+			op = "calendar",
+			advent = true,
+			opened = x.opened,
+			days = Advent.DAYS,
+			step = c.step,
+			weeks = c.weeks,
+			total = c.total,
+			ready = c.day ~= today and x.opened < Advent.DAYS,
+			nextIn = (today + 1) * 86400 - t,
+		}
+	end
 	return {
 		op = "calendar",
 		step = c.step,
@@ -59,6 +96,40 @@ end
 function Calendar.open(player: Player, data: Profiles.Data): { [string]: any }
 	local c = page(data)
 	local today = Evenings.today()
+	local x = xmas(data, os.time())
+	if x and c.day ~= today and x.opened < Advent.DAYS then
+		-- (Build 111) The next Christmas gift: the day is set before anything is given.
+		local n = x.opened + 1
+		local gift = Advent.Gifts[n]
+		c.day = today
+		x.day = today
+		x.opened = n
+		c.total += 1
+		local extra = 0
+		local piece: { [string]: any }? = nil
+		if gift.item then
+			local item = Wardrobe.get(gift.item)
+			if item and not data.owned[item.id] then
+				data.owned[item.id] = true
+				piece = { id = item.id, name = item.name, kind = item.kind, kindName = Wardrobe.KindNames[item.kind], rarity = item.rarity, style = item.style }
+			else
+				extra = Advent.OWNED_INSTEAD
+			end
+		end
+		local gilt = Gilt.give(player, data, Advent.giltOf(gift) + extra, "Christmas Calendar")
+		if gift.xp > 0 then
+			pcall(Calendar.xp, player, gift.xp)
+		end
+		pcall(Calendar.opened, player, c.total, c.weeks)
+		Analytics.custom(player, "Christmas Calendar", n, { season = x.season })
+		local s = Calendar.state(data)
+		s.ok = true
+		s.gift = n
+		s.gilt = gilt
+		s.xp = gift.xp
+		s.piece = piece
+		return s
+	end
 	if c.day == today then
 		local s = Calendar.state(data)
 		s.ok = false

@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent"
 
 export type Item = {
 	id: string,
@@ -228,6 +228,13 @@ for _, it in {
 	{ id = "trail_goldrush", name = "Gold Rush", rarity = "Legendary", robux = 399, line = "A wide streak of molten gold behind you.", style = { colour = rgb(255, 200, 70), colour2 = rgb(255, 248, 220), width = 1.6 } },
 	{ id = "trail_diamond", name = "Diamond Streak", rarity = "Epic", robux = 299, line = "Ice-white and blue, glittering behind you.", style = { colour = rgb(230, 246, 255), colour2 = rgb(140, 200, 255), width = 1.3 } },
 	{ id = "trail_borealis", name = "Borealis Ribbon", rarity = "Mythic", robux = 599, line = "Every colour of the northern lights, streaming behind you.", style = { rainbow = true, width = 1.8 } },
+	-- (Build 111) The Christmas Calendar's own pieces (shared/Advent): never sold, only unwrapped.
+	{ id = "trail_candycane", name = "Candy Cane Trail", rarity = "Limited", source = "advent", line = "Red and white, twisting behind you. A Christmas Calendar gift.", style = { colour = rgb(230, 40, 50), colour2 = rgb(255, 255, 255), width = 1.3 } },
+	{ id = "aura_snowfall", name = "Snowfall", rarity = "Limited", source = "advent", line = "Soft snow falling all round you. A Christmas Calendar gift.", style = { particle = "sparkles", colours = { rgb(255, 255, 255), rgb(200, 230, 255) }, rate = 22, aurora = { rgb(220, 240, 255), rgb(180, 220, 255) } } },
+	{ id = "look_tinselchain", name = "Tinsel Chain", rarity = "Limited", source = "advent", line = "Gold and green tinsel at your collar. A Christmas Calendar gift.", style = { accessory = "chain", colour = rgb(240, 200, 80), accent = rgb(40, 170, 80) } },
+	{ id = "look_santacape", name = "Velvet Santa Cape", rarity = "Limited", source = "advent", line = "Red velvet trimmed in white. A Christmas Calendar gift.", style = { accessory = "cape", colour = rgb(190, 20, 30), accent = rgb(250, 250, 250) } },
+	{ id = "aura_northernxmas", name = "Northern Christmas", rarity = "Limited", source = "advent", line = "Curtains of Christmas green and red round you. A Christmas Eve gift.", style = { aurora = { rgb(60, 220, 110), rgb(230, 40, 60) }, particle = "sparkles", colours = { rgb(140, 255, 170), rgb(255, 150, 150) }, rate = 14 } },
+	{ id = "look_christmasstar", name = "The Christmas Star", rarity = "Limited", source = "advent", line = "A ring of golden stars over your head. The Christmas Day gift.", style = { accessory = "halo", colour = rgb(255, 220, 120), accent = rgb(255, 255, 255) } },
 } :: { any } do
 	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
 	it.source = it.source or "boutique"

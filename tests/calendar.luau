@@ -15,6 +15,9 @@ local Evenings = module("ReplicatedStorage", "Shared", "Evenings")
 local CuriosS = module("ServerScriptService", "Server", "Curios")
 local Achievements = module("ServerScriptService", "Server", "Achievements")
 local Calendar = module("ServerScriptService", "Server", "Calendar")
+local Config = module("ReplicatedStorage", "Shared", "Config")
+-- (The evenings first, as the rest of the year; the Christmas Calendar has its own part below.)
+Config.set("Advent.enabled", false)
 local xpGiven, opened = 0, 0
 Calendar.xp = function(_, n)
 	xpGiven += n
@@ -306,6 +309,57 @@ do
 		end
 	end
 	check("Build 94: the holiday calendar, a year of it: each holiday's game, the house's season and the Suite's dressing on the right days", #wrong == 0, wrong[1])
+end
+
+---------------------------------------------------------------------------------------------------
+-- (Build 111) The Christmas Calendar: a gift for every day a guest visits, twenty-five of them
+---------------------------------------------------------------------------------------------------
+do
+	local Advent = module("ReplicatedStorage", "Shared", "Advent")
+	local Wardrobe = module("ReplicatedStorage", "Shared", "Wardrobe")
+	Config.set("Advent.enabled", true)
+	local dec10 = os.time({ year = 2026, month = 12, day = 10, hour = 18 })
+	local jan5 = os.time({ year = 2027, month = 1, day = 5, hour = 18 })
+	local jan7 = os.time({ year = 2027, month = 1, day = 7, hour = 18 })
+	local nov30 = os.time({ year = 2026, month = 11, day = 30, hour = 18 })
+	check("Build 111: the Christmas Calendar is up in December and to Twelfth Night, and not before or after", Advent.active(dec10) and Advent.active(jan5) and not Advent.active(jan7) and not Advent.active(nov30))
+	check("...each Christmas its own (the January days belong to the December before)", Advent.season(dec10) == 2026 and Advent.season(jan5) == 2026)
+	check("...twenty-five gifts, growing, with six Christmas pieces that exist in the wardrobe and are never sold", (function()
+		local pieces = 0
+		for _, g in Advent.Gifts do
+			if g.item then
+				local it = Wardrobe.get(g.item)
+				if not it or it.source ~= "advent" or it.robux ~= nil then
+					return false
+				end
+				pieces += 1
+			end
+		end
+		return #Advent.Gifts == 25 and pieces == 6 and Advent.Gifts[25].gilt > Advent.Gifts[1].gilt
+	end)())
+	local noel = H.guest("Noel", 625)
+	local nd = profiles[noel].Data
+	local today = Evenings.today()
+	if Advent.active() then
+		local st = askAs(noel, { op = "state" })
+		check("in December the calendar is the Christmas Calendar: nothing unwrapped yet, the first gift waiting", st.ok == true and st.advent == true and st.opened == 0 and st.ready == true)
+		local g0 = nd.gilt
+		local r = askAs(noel, { op = "open" })
+		check("...unwrapping gives exactly the first gift, at the house's Gilt scale", r.ok == true and r.gift == 1 and r.gilt == Advent.giltOf(Advent.Gifts[1]) and nd.gilt == g0 + Advent.giltOf(Advent.Gifts[1]))
+		check("...one a day: the evening's present isn't also given today", askAs(noel, { op = "open" }).ok == false and nd.gilt == g0 + Advent.giltOf(Advent.Gifts[1]))
+		-- Four more visits on later days: the fifth gift is the Candy Cane Trail, for the wardrobe.
+		for _ = 2, 5 do
+			nd.calendar.day = today - 1
+			nd.calendar.xmas.day = today - 1
+			r = askAs(noel, { op = "open" })
+		end
+		check("...a missed day loses nothing, and the fifth gift is a Christmas piece, now hers to wear", r.ok == true and r.gift == 5 and nd.owned.trail_candycane == true and type(r.piece) == "table" and r.piece.id == "trail_candycane")
+		check("...and the screen is told how many are unwrapped", askAs(noel, { op = "state" }).opened == 5)
+	else
+		check("(the Christmas Calendar's live part runs in December)", true)
+	end
+	Config.set("Advent.enabled", false)
+	check("turned off by the house, the calendar is the evenings again", askAs(noel, { op = "state" }).advent == nil)
 end
 
 H.finish()

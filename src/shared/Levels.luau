@@ -37,7 +37,7 @@ end
 Levels.Titles = {
 	{ from = 1, name = "Newcomer" },
 	{ from = 5, name = "Apprentice" },
-	{ from = 10, name = "Sorter" },
+	{ from = 10, name = "Socialite" }, -- (Build 111: was "Sorter": the house is played in its games now)
 	{ from = 20, name = "Adept" },
 	{ from = 30, name = "Expert" },
 	{ from = 40, name = "Master" },

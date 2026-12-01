@@ -120,7 +120,7 @@ end
 
 -- Levels
 ladder("level", "level", "⭐", "Reach level %d.", {
-	{ 2, "First Steps" }, { 5, "Apprentice" }, { 10, "Sorter" }, { 15, "On the Rise" }, { 20, "Adept" },
+	{ 2, "First Steps" }, { 5, "Apprentice" }, { 10, "Socialite" }, { 15, "On the Rise" }, { 20, "Adept" },
 	{ 25, "Quarter Century" }, { 30, "Expert" }, { 40, "Master" }, { 50, "Grandmaster" }, { 60, "Emerald" },
 	{ 75, "Virtuoso" }, { 90, "Living Legend" }, { 100, "Immortal" },
 })

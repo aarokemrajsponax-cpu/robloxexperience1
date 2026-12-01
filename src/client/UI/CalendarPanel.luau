@@ -162,6 +162,11 @@ local function tile(parent: Instance, step: number, p: Evenings.Present, state: 
 end
 
 local function draw(s: State)
+	-- (Build 111) At Christmas, the calendar is the Christmas Calendar (UI/AdventPanel).
+	if (s :: any).advent == true then
+		require(script.Parent.AdventPanel).draw(s :: any, ask :: any)
+		return
+	end
 	if Root.isOpen(NAME) then
 		Root.close(NAME)
 	end

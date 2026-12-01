@@ -494,11 +494,11 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 110,
+	build = 111,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"The Christmas Calendar: a gift every day you visit, 25 to unwrap.",
 		"The Boutique's new wardrobe: crowns, capes, wings, auras and trails everyone sees.",
-		"Buy something and watch it become yours, the moment the house confirms it.",
 		"New Codes key: type RICHMAS for 50,000 Gilt (until Christmas).",
 	},
 }
@@ -583,10 +583,11 @@ Voice.Guide = {
 	title = "How to play",
 	tabs = {
 		{ "basics", "Basics" },
-		{ "sorting", "Sorting" },
 		{ "rooms", "Rooms" },
 		{ "gilt", "Gilt & Shop" },
 		{ "extras", "Extras" },
+		-- (Build 111) The card tables last: the house is played in its games now.
+		{ "sorting", "Card tables" },
 	},
 	basics = {
 		lead = "Become The Richest Guest is played in the Maison, a grand house full of games. Play them to earn Gilt (the house's gold coins), grow your Fortune and become the wealthiest guest in the house. Spend what you earn on looks, your Suite and your collection.",
@@ -594,7 +595,7 @@ Voice.Guide = {
 		steps = {
 			{ title = "See every game", line = "Press the gold Play key at the top right. Each game has a card: what it is, how to play it, and a key that takes you there.", key = "Open it", action = "directory" },
 			{ title = "Start with Steal a Luxe", line = "Its door is the Luxe Lounge, off the Foyer. Pick up treasures, keep out of the guards' sight, and carry them to the getaway car. Every trip grows your Fortune.", place = "velvet", key = "Take me there" },
-			{ title = "Spend it", line = "Press Shop at the top right for looks, cars and more. Upstairs, your own Suite is yours to furnish.", key = "Shop", action = "shop" },
+			{ title = "Spend it", line = "Press Shop at the top right for outfits, auras and trails everyone sees you wear. Upstairs, your own Suite is yours to furnish.", key = "Shop", action = "shop" },
 		} :: { GuideItem },
 		after = "Lost at any time? Press How to play or Play at the top right, or talk to the Concierge by the front door.",
 	},

@@ -48,6 +48,7 @@ local WardrobePanel = require(script.Parent.UI.WardrobePanel)
 local LedgerPanel = require(script.Parent.UI.LedgerPanel)
 local GiftPanel = require(script.Parent.UI.GiftPanel)
 local Acquired = require(script.Parent.UI.Acquired)
+local XmasCalendar = require(game:GetService("ReplicatedStorage").Shared.Advent)
 local ProductArt = require(script.Parent.UI.ProductArt)
 local RegisterPanel = require(script.Parent.UI.RegisterPanel)
 local VaultView = require(script.Parent.World.VaultView)
@@ -442,6 +443,33 @@ start("Curios", function()
 	QuickDock.openCodes = function()
 		require(script.Parent.UI.CodesPanel).open()
 	end
+	-- (Build 111) The Calendar key, and its pip whenever today's gift is waiting: looked at on
+	-- arrival, whenever a panel closes (a gift just unwrapped), and every ten minutes (the day
+	-- turns at midnight UTC).
+	QuickDock.openCalendar = CalendarPanel.open
+	task.spawn(function()
+		local last = 0
+		local function look()
+			if os.clock() - last < 5 then
+				return
+			end
+			last = os.clock()
+			local st = CalendarPanel.state()
+			pcall(QuickDock.setGiftReady, type(st) == "table" and st.ready == true)
+		end
+		task.wait(3)
+		look()
+		local Root = require(script.Parent.UI.Root)
+		Root.PanelsChanged:Connect(function()
+			if not Root.isOpen() then
+				task.delay(0.5, look)
+			end
+		end)
+		while true do
+			task.wait(600)
+			look()
+		end
+	end)
 	QuickDock.openGems = function()
 		GemShopPanel.open()
 	end
@@ -484,7 +512,7 @@ start("Curios", function()
 		{ id = "directory", title = "Every game", line = "The Maison Directory: every game, and the way there.", glyph = "🎲", open = function()
 			require(script.Parent.UI.DirectoryPanel).open()
 		end },
-		{ id = "daily", title = "The Evening Calendar", line = "A present every day you come: seven to a week.", glyph = "🗓️", open = CalendarPanel.open },
+		{ id = "daily", title = if XmasCalendar.active() then "The Christmas Calendar" else "The Evening Calendar", line = if XmasCalendar.active() then "A Christmas gift every day you visit: twenty-five to unwrap." else "A present every day you come: seven to a week.", glyph = if XmasCalendar.active() then "🎁" else "🗓️", open = CalendarPanel.open },
 		{ id = "collection", title = "Your Collection", line = "Your brainrots, their tip jar, every curio.", glyph = "🏺", open = function()
 			CuriosPanel.open("squad")
 		end },
@@ -500,7 +528,7 @@ start("Curios", function()
 		{ id = "badges", title = "The Badge Book", line = "Every badge, and how far along you are.", glyph = "🏅", open = function()
 			BadgeBookPanel.open()
 		end },
-		{ id = "boutique", title = "The Boutique", line = "Boosters, brainrots, showpiece nameplates, money moves, auras and titles.", glyph = "🛍️", open = function()
+		{ id = "boutique", title = "The Boutique", line = "Outfits, auras and trails everyone sees you wear; brainrots and boosters.", glyph = "🛍️", open = function()
 			BoutiquePanel.open()
 		end },
 		{ id = "wardrobe", title = "Your Wardrobe", line = "Wear what you own.", glyph = "👔", open = WardrobePanel.open },

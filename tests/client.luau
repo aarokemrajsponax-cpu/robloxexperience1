@@ -3723,9 +3723,9 @@ do
 		signalOf(helpKey, "Activated"):Fire()
 	end
 	advance(1)
-	check("...five pages, and a Next key to read on", textOnScreen("Basics") ~= nil and textOnScreen("Sorting") ~= nil and textOnScreen("Rooms") ~= nil and textOnScreen("Extras") ~= nil and textOnScreen("Next: Sorting") ~= nil)
+	check("...five pages, and a Next key to read on", textOnScreen("Basics") ~= nil and textOnScreen("Card tables") ~= nil and textOnScreen("Rooms") ~= nil and textOnScreen("Extras") ~= nil and textOnScreen("Next: Rooms") ~= nil)
 	snapshot("howto-basics")
-	press("Next: Sorting")
+	press("Card tables") -- (Build 111: the card tables are the last page now)
 	advance(0.6)
 	check("Sorting: the six cases, each with what it holds", textOnScreen("WATCHES") ~= nil and textOnScreen("JEWELRY") ~= nil and textOnScreen("MONEY") ~= nil and textOnScreen("KEYS") ~= nil and textOnScreen("ACCESSORIES") ~= nil and textOnScreen("COLLECTIBLES") ~= nil and textOnScreen("Bars, notes, coins") ~= nil)
 	check("...and how it works: moving a piece, a wrong case, the gold thread, rounds, clocks", textOnScreen("Moving a piece") ~= nil and textOnScreen("A wrong case") ~= nil and textOnScreen("thread of gold") ~= nil and textOnScreen("Bank the run") ~= nil and textOnScreen("Clocks") ~= nil)
@@ -6043,7 +6043,7 @@ LocalPlayer:SetAttribute("Level", 12)
 LocalPlayer:SetAttribute("LevelXP", 300)
 LocalPlayer:SetAttribute("LevelNeed", 940)
 advance(2)
-check("the Gilt bar shows Gilt, Gems and the level, live", textOnScreen("12,500") ~= nil and textOnScreen("340") ~= nil and textOnScreen("SORTER") ~= nil)
+check("the Gilt bar shows Gilt, Gems and the level, live", textOnScreen("12,500") ~= nil and textOnScreen("340") ~= nil and textOnScreen("SOCIALITE") ~= nil)
 snapshot("gilt-bar")
 do
 	-- Folding it away: the ‹ beside it shrinks it to a pill of Gilt alone, and the pill brings it back.
@@ -6181,7 +6181,7 @@ do
 	snapshot("gem-companions")
 	-- (Build 96: table felts aren't sold any more: their shelf is gone.)
 	check("Build 96: no Table Felts shelf in the Gem Shop", not press("TABLE FELTS") and textOnScreen("Aurora Silk") == nil)
-	check("guide trails, each drawn as its thread", press("GUIDE TRAILS") and (function()
+	check("trails (Build 111: worn behind you, no longer guides), each drawn as its streak", press("TRAILS") and (function()
 		advance(0.3)
 		return textOnScreen("Prism") ~= nil and find(playerGui, function(d)
 			return d.Name == "Bead"
@@ -11433,6 +11433,36 @@ end)()
 	advance(0.3)
 	check("...and taken off, they're gone", (root == nil or root:FindFirstChild("MaisonTrail") == nil) and character:FindFirstChild("MaisonOutfit") == nil)
 	check("no errors from the wardrobe on screen", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 111) The Christmas Calendar: a grid of gifts, the next one glowing, unwrapped on the
+-- server's word and shown as its moment.
+;(function()
+	local errorsBefore = #errors
+	local RootA = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local CalendarA = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "CalendarPanel")
+	RootA.close()
+	advance(1)
+	invokeResults.CalendarAsk = { ok = true, op = "calendar", advent = true, opened = 4, days = 25, step = 0, weeks = 0, total = 4, ready = true, nextIn = 3600 }
+	CalendarA.open()
+	advance(0.8)
+	check("Build 111: the calendar at Christmas is the Christmas Calendar, the fifth gift waiting", textOnScreen("The Christmas Calendar") ~= nil and textOnScreen("Gift 5 is waiting for you") ~= nil and textOnScreen("4 of 25 unwrapped") ~= nil)
+	snapshot("advent")
+	local cells = find(playerGui, function(d)
+		return d.Name == "Gift_25"
+	end)
+	check("...all twenty-five gifts are there", cells ~= nil)
+	local trail = { id = "trail_candycane", name = "Candy Cane Trail", kind = "trail", kindName = "Trails", rarity = "Limited", style = { colour = roblox.Color3.fromRGB(230, 40, 50), colour2 = roblox.Color3.fromRGB(255, 255, 255) } }
+	invokeResults.CalendarAsk = { ok = true, op = "calendar", advent = true, gift = 5, gilt = 3000, xp = 0, piece = trail, opened = 5, days = 25, step = 0, weeks = 0, total = 5, ready = false, nextIn = 3600 }
+	check("...and the Unwrap key opens it", press("Unwrap gift 5"))
+	advance(1.4)
+	check("...its moment says what it was, from the server (the Candy Cane Trail, 3,000 Gilt)", textOnScreen("The Candy Cane Trail") ~= nil and textOnScreen("3,000 Gilt") ~= nil)
+	snapshot("advent-unwrapped")
+	advance(6)
+	check("...and the calendar now says today's is unwrapped", textOnScreen("Today's gift is unwrapped") ~= nil)
+	RootA.close()
+	advance(1)
+	check("no errors from the Christmas Calendar", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------

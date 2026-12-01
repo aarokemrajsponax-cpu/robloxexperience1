@@ -1125,6 +1125,12 @@ local defaults = {
 		gilt = 400,
 	},
 
+	-- (Build 111) The Christmas Calendar (shared/Advent): from the first of December to Twelfth
+	-- Night the daily calendar is twenty-five Christmas gifts. Set false to keep the evenings.
+	Advent = {
+		enabled = true,
+	},
+
 	Gilt = {
 		-- The Gilt ladder (Build 81), lowest to highest: quick pickups (Admin Abuse's coins, tiles
 		-- and gifts, the holidays' finds); the Grand Ballroom's games; sorting and the Grand Prix;

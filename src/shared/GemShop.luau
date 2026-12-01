@@ -46,7 +46,7 @@ local rgb = Color3.fromRGB
 -- (Build 96) Table felts aren't sold any more (the sorting tables' own pieces): whoever has one
 -- keeps it. Their shelf is gone from the shop.
 GemShop.Kinds = { "companion", "trail", "aura", "title", "boost", "exchange", "curio" }
-GemShop.KindNames = { companion = "Companions", felt = "Table Felts", trail = "Guide Trails", aura = "Auras", title = "Titles", boost = "Surges", exchange = "Gilt", curio = "Curios", season = "In Season" }
+GemShop.KindNames = { companion = "Companions", felt = "Table Felts", trail = "Trails", aura = "Auras", title = "Titles", boost = "Surges", exchange = "Gilt", curio = "Curios", season = "In Season" }
 
 -- The holidays things can be in season for: what each is called on the shop's cards.
 GemShop.Seasons = {
@@ -81,10 +81,10 @@ GemShop.List = {
 	{ id = "felt_galaxy", name = "Galaxy Velvet", kind = "felt", gems = 1000, glyph = "🌌", line = "Violet nebula into the black of space, a blue tide over it.", style = { light = rgb(118, 76, 214), mid = rgb(40, 24, 100), deep = rgb(6, 4, 24), shift = rgb(60, 160, 255), pool = rgb(220, 210, 255), rim = rgb(200, 180, 255) } },
 	{ id = "felt_inferno", name = "Obsidian Fire", kind = "felt", gems = 2500, glyph = "🔥", line = "Black glass with fire moving under it. The rarest table in the house.", style = { light = rgb(220, 96, 30), mid = rgb(80, 18, 10), deep = rgb(10, 6, 6), shift = rgb(255, 190, 70), pool = rgb(255, 200, 140), rim = rgb(255, 170, 80) } },
 	-- Guide trails: the thread of light from a held piece to its case.
-	{ id = "gtrail_diamond", name = "Diamond Dust", kind = "trail", gems = 250, glyph = "💠", line = "A thread of ice-white light, glittering.", style = { colour = rgb(214, 240, 255) } },
-	{ id = "gtrail_phoenix", name = "Phoenix", kind = "trail", gems = 500, glyph = "🔥", line = "A thread of fire, orange into gold.", style = { colour = rgb(255, 140, 60) } },
-	{ id = "gtrail_nebula", name = "Nebula", kind = "trail", gems = 500, glyph = "🌌", line = "A thread of violet starlight.", style = { colour = rgb(176, 120, 255) } },
-	{ id = "gtrail_prism", name = "Prism", kind = "trail", gems = 1000, glyph = "🌈", line = "Every colour of the rainbow, turning as it runs.", style = { colour = rgb(255, 120, 200), rainbow = true } },
+	{ id = "gtrail_diamond", name = "Diamond Dust", kind = "trail", gems = 250, glyph = "💠", line = "A streak of ice-white light, glittering, trailing behind you as you move.", style = { colour = rgb(214, 240, 255) } },
+	{ id = "gtrail_phoenix", name = "Phoenix", kind = "trail", gems = 500, glyph = "🔥", line = "A streak of fire, orange into gold, trailing behind you as you move.", style = { colour = rgb(255, 140, 60) } },
+	{ id = "gtrail_nebula", name = "Nebula", kind = "trail", gems = 500, glyph = "🌌", line = "A streak of violet starlight, trailing behind you as you move.", style = { colour = rgb(176, 120, 255) } },
+	{ id = "gtrail_prism", name = "Prism", kind = "trail", gems = 1000, glyph = "🌈", line = "Every colour of the rainbow, turning as it runs, trailing behind you as you move.", style = { colour = rgb(255, 120, 200), rainbow = true } },
 	-- Auras. `particle`: sparkles, smoke or fire, in these colours; `glyph`: little icons that
 	-- circle you instead.
 	{ id = "aura_golddust", name = "Gold Dust", kind = "aura", gems = 120, glyph = "✨", line = "A drift of gold dust, always.", style = { particle = "sparkles", colours = { rgb(255, 214, 110), rgb(255, 240, 190) }, rate = 18 } },

@@ -35,6 +35,8 @@ QuickDock.openGems = function() end
 QuickDock.inviteFriend = function() end
 -- (Build 107) The Codes key under the dock (set by Main: opens UI/CodesPanel).
 QuickDock.openCodes = function() end
+-- (Build 111) The Calendar key: the daily calendar (at Christmas, the Christmas Calendar). Set by Main.
+QuickDock.openCalendar = function() end
 -- (Build 102) The HOUSE TOUR key's press: the optional tour (set by Main).
 QuickDock.houseTour = function() end
 QuickDock.invite = function(_userId: number, _name: string) end
@@ -171,10 +173,11 @@ local WIDE_TOUCH = 1.6
 local function keyWidth(): number
 	return math.floor(SIZE * (if UserInputService.TouchEnabled then WIDE_TOUCH else WIDE) + 0.5)
 end
-local KEYS = 7 -- (Build 107: six, and Codes)
+local KEYS = 8 -- (Build 107: six, and Codes; Build 111: and Gifts)
 local GAP = 10
 
 local TweenService = game:GetService("TweenService")
+local Ease = require(game:GetService("ReplicatedStorage").Shared.Ease)
 
 -- Each key's own colour (light and deep), softened on the key (tintOf) so the dock reads at a glance.
 local ACCENTS: { [string]: { Color3 } } = {
@@ -193,6 +196,7 @@ local ACCENTS: { [string]: { Color3 } } = {
 	Eggs = { Color3.fromRGB(255, 180, 220), Color3.fromRGB(110, 150, 230) },
 	Home = { Color3.fromRGB(255, 222, 150), Color3.fromRGB(150, 110, 40) },
 	Codes = { Color3.fromRGB(255, 120, 110), Color3.fromRGB(180, 30, 40) },
+	Daily = { Color3.fromRGB(120, 230, 140), Color3.fromRGB(180, 30, 40) },
 }
 
 -- A key on the dock: a tile of dark smoked glass with a hairline edge and a soft shadow under it;
@@ -1072,6 +1076,10 @@ function QuickDock.start()
 	tile(f, 6, "✉️", "Invite", nil, function()
 		QuickDock.inviteFriend()
 	end)
+	-- (Build 111) Daily: the day's calendar gift, with a pip and a glow while one is waiting.
+	tile(f, 8, "🎄", "Daily", nil, function()
+		QuickDock.openCalendar()
+	end)
 	-- (Build 107) Codes: the last key, under the others (always last, after Watch and a holiday key).
 	tile(f, 9, "🎁", "Codes", nil, function()
 		QuickDock.openCodes()
@@ -1161,5 +1169,50 @@ function QuickDock.start()
 end
 
 
+
+-- (Build 111) Whether today's calendar gift is waiting: the Gifts key wears a red pip and its
+-- edge breathes gold until it's opened (still, with reduced motion: the pip alone says it).
+local giftGlow: Tween? = nil
+function QuickDock.setGiftReady(on: boolean)
+	local d = dock
+	local holder = d and d:FindFirstChild("Daily", true)
+	if not holder then
+		return
+	end
+	local pip = holder:FindFirstChild("GiftPip")
+	if on and not pip then
+		local p = Instance.new("TextLabel")
+		p.Name = "GiftPip"
+		p.AnchorPoint = Vector2.new(0.5, 0.5)
+		p.Position = UDim2.new(1, -6, 0, 6)
+		p.Size = UDim2.fromOffset(18, 18)
+		p.BackgroundColor3 = Color3.fromRGB(220, 40, 50)
+		p.Text = "!"
+		p.TextScaled = true
+		p.TextColor3 = Color3.new(1, 1, 1)
+		p.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
+		p.ZIndex = 30
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = p
+		p.Parent = holder
+	elseif not on and pip then
+		pip:Destroy()
+	end
+	local key = holder:FindFirstChildWhichIsA("GuiButton", true)
+	local edge = key and key:FindFirstChildOfClass("UIStroke")
+	if giftGlow then
+		giftGlow:Cancel()
+		giftGlow = nil
+	end
+	if edge then
+		if on and Ease.motionScale >= 0.3 then
+			edge.Color = Color3.fromRGB(255, 214, 120)
+			local t = TweenService:Create(edge, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 3, Transparency = 0 })
+			t:Play()
+			giftGlow = t
+		end
+	end
+end
 
 return QuickDock
