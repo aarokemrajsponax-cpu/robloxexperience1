@@ -108,6 +108,8 @@ local function drain()
 	showing = true
 	task.spawn(function()
 		while #waiting > 0 do
+			-- (A breath first: a guest's own haul moment arrives a beat after the house hears of it.)
+			task.wait(0.5)
 			local held = 0
 			while Herald.busy() and held < 20 do
 				held += task.wait(0.5)

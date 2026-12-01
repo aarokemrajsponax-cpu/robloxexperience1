@@ -338,6 +338,63 @@ local function hide(group: Frame, destroy: boolean)
 	end)
 end
 
+-- (Build 109) Every panel has the same close key: a small obsidian disc with a fine champagne
+-- ring at its top right corner (as well as any Close key it has of its own, and Esc / B).
+-- Under the pointer its ring brightens and the cross turns ivory; pressed, it sinks a touch.
+-- A decision panel (Root.sticky) has none: it waits for its choice.
+Root.noCloseKey = {} :: { [string]: boolean }
+local function closeKey(name: string, group: Frame)
+	if Root.sticky[name] or Root.noCloseKey[name] or group:GetAttribute("NoCloseKey") == true or group:FindFirstChild("CloseKey") then
+		return
+	end
+	local champagne = Color3.fromRGB(216, 188, 132)
+	local key = Instance.new("TextButton")
+	key.Name = "CloseKey"
+	key.AutoButtonColor = false
+	key.AnchorPoint = Vector2.new(1, 0)
+	key.Position = UDim2.new(1, -12, 0, 12)
+	key.Size = UDim2.fromOffset(34, 34)
+	key.BackgroundColor3 = Color3.fromRGB(20, 22, 27)
+	key.BackgroundTransparency = 0.05
+	key.Text = "×"
+	key.TextSize = 24
+	key.TextColor3 = Color3.fromRGB(217, 207, 190)
+	key.FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
+	key.ZIndex = 20
+	key.Selectable = true
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = key
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Color = champagne
+	ring.Transparency = 0.5
+	ring.Thickness = 1
+	ring.Parent = key
+	local size = Instance.new("UIScale")
+	size.Parent = key
+	key.MouseEnter:Connect(function()
+		Ease.play(ring, Ease.quick, { Transparency = 0 })
+		Ease.play(key, Ease.quick, { TextColor3 = Color3.fromRGB(244, 238, 227), BackgroundColor3 = Color3.fromRGB(38, 42, 51) })
+	end)
+	key.MouseLeave:Connect(function()
+		Ease.play(ring, Ease.quick, { Transparency = 0.5 })
+		Ease.play(key, Ease.quick, { TextColor3 = Color3.fromRGB(217, 207, 190), BackgroundColor3 = Color3.fromRGB(20, 22, 27) })
+	end)
+	key.MouseButton1Down:Connect(function()
+		Ease.play(size, Ease.info(0.1, Enum.EasingStyle.Quad), { Scale = 0.92 })
+	end)
+	key.MouseButton1Up:Connect(function()
+		Ease.play(size, Ease.info(0.22, Enum.EasingStyle.Back), { Scale = 1 })
+	end)
+	key.Activated:Connect(function()
+		if Root.isOpen(name) then
+			Root.close(name)
+		end
+	end)
+	key.Parent = group
+end
+
 -- Opens a panel on top of whatever is showing. The one beneath fades back while this is up.
 function Root.open(name: string, group: Frame, onClose: (() -> ())?, blur: boolean?)
 	for i = #stack, 1, -1 do
@@ -353,6 +410,7 @@ function Root.open(name: string, group: Frame, onClose: (() -> ())?, blur: boole
 	local panel: Panel = { name = name, group = group, onClose = onClose, blur = blur ~= false }
 	table.insert(stack, panel)
 	group.Interactable = true
+	closeKey(name, group)
 	show(group)
 	updateFocus()
 	panelChanged:Fire()

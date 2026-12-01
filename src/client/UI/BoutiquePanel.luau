@@ -55,7 +55,14 @@ local function clear(frame: Instance)
 	end
 end
 
+-- (Build 109) What the server last said to a purchase: the confirm key shows it (a moment of
+-- green, "Yours", only once the server has said it's done; garnet and why, if not).
+local lastAnswer: { ok: boolean, why: string? } = { ok = false }
 local function after(result: any, done: string?)
+	lastAnswer = {
+		ok = type(result) == "table" and result.ok == true,
+		why = if type(result) == "table" and result.short then "Not enough Gilt" elseif type(result) == "table" and type(result.why) == "string" then "Not just now" else "No answer",
+	}
 	if type(result) ~= "table" then
 		Toast.show("The Boutique", "The counter didn't answer. Try again in a moment.", 3)
 	elseif not result.ok then
@@ -131,13 +138,22 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 	Theme.list(keys, 10, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
 	if onBuy and giltPrice then
 		local enough = Closet.gilt >= giltPrice
-		Theme.key(keys, if enough then "Buy for " .. RoundPanel.number(giltPrice) .. " Gilt" else "Not enough Gilt", enough, function()
-			if not enough then
+		local buyKey: TextButton? = nil
+		buyKey = Theme.key(keys, if enough then "Buy for " .. RoundPanel.number(giltPrice) .. " Gilt" else "Not enough Gilt", enough, function()
+			if not enough or not buyKey then
 				return
 			end
-			Root.close(CARD)
-			onBuy()
-		end, 230).LayoutOrder = 1
+			local k = buyKey :: TextButton
+			Theme.keyState(k, "loading")
+			task.spawn(function()
+				onBuy()
+				Theme.keyState(k, if lastAnswer.ok then "success" else "error", if lastAnswer.ok then "Yours" else lastAnswer.why)
+				task.wait(0.25)
+				Root.close(CARD)
+			end)
+		end, 230)
+		local madeBuy = buyKey :: TextButton
+		madeBuy.LayoutOrder = 1
 	end
 	Theme.key(keys, if onBuy then "Not now" else "Close", false, function()
 		Root.close(CARD)
@@ -409,13 +425,22 @@ local function confirm(title: string, line: string, gilt: number, onYes: () -> (
 	keys.Parent = content
 	Theme.list(keys, 10, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
 	local enough = left >= 0
-	Theme.key(keys, if enough then "Buy for " .. RoundPanel.number(gilt) .. " Gilt" else "Not enough Gilt", enough, function()
-		if not enough then
+	local yesKey: TextButton? = nil
+	yesKey = Theme.key(keys, if enough then "Buy for " .. RoundPanel.number(gilt) .. " Gilt" else "Not enough Gilt", enough, function()
+		if not enough or not yesKey then
 			return
 		end
-		Root.close(CARD)
-		onYes()
-	end, 230).LayoutOrder = 1
+		local k = yesKey :: TextButton
+		Theme.keyState(k, "loading")
+		task.spawn(function()
+			onYes()
+			Theme.keyState(k, if lastAnswer.ok then "success" else "error", if lastAnswer.ok then "Yours" else lastAnswer.why)
+			task.wait(0.25)
+			Root.close(CARD)
+		end)
+	end, 230)
+	local madeYes = yesKey :: TextButton
+	madeYes.LayoutOrder = 1
 	Theme.key(keys, "Not now", false, function()
 		Root.close(CARD)
 	end, 130).LayoutOrder = 2

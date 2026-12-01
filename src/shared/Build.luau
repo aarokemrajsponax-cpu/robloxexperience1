@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 108,
-	label = "Build 108 · 28 Nov · Gilt and Gems bought with Robux count on the Wealthiest boards; the RICHMAS code",
+	number = 109,
+	label = "Build 109 · 1 Dec · the Maison design language: obsidian glass, champagne keys, a close key on every panel, holograms",
 }

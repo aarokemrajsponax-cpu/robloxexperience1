@@ -326,6 +326,14 @@ end
 -- Every other haul is the plain toast, as before. Returns the kind shown, or nil.
 Celebrate.openBoutique = function() end
 
+-- (Build 109) Whether a haul's moment is up just now (the house's announcements wait for it,
+-- so the two are never drawn over each other).
+function Celebrate.showing(): boolean
+	local gui = player:FindFirstChild("PlayerGui")
+	local s = gui and gui:FindFirstChild("MaisonCelebrate")
+	return s ~= nil and s:FindFirstChild("Haul") ~= nil
+end
+
 function Celebrate.haulKind(m: { [string]: any }): string?
 	if m.first == true then
 		return "first"

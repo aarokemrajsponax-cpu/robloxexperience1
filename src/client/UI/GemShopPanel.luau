@@ -118,8 +118,14 @@ function GemShopPanel.open(start: string?)
 	scroll.Parent = content
 	local grid = Instance.new("UIGridLayout")
 	-- (Build 91: taller, so a line that says when it's on sale reads at its own size, never squeezed.)
-	grid.CellSize = UDim2.fromOffset(if w < 520 then 150 else 176, 214)
+	-- (Build 109) The cards share the row's whole width evenly (as many across as fit at their
+	-- least), and a shelf with fewer sits centred: never a gap where a fourth card would be.
+	local least = if w < 520 then 150 else 176
+	local inner = w - 48 - 8
+	local across = math.max(1, math.floor((inner + 10) / (least + 10)))
+	grid.CellSize = UDim2.fromOffset(math.floor((inner - 10 * (across - 1)) / across), 214)
 	grid.CellPadding = UDim2.fromOffset(10, 10)
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = scroll
 	local foot = Instance.new("Frame")

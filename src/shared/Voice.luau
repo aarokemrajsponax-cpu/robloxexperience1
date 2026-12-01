@@ -494,11 +494,11 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 108,
+	build = 109,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Everything counts on the Wealthiest boards now, Robux Gilt and Gems too.",
-		"Christmas is in the house, until 28 December.",
+		"A new look: obsidian glass, champagne keys, and a close key on every panel.",
+		"Holograms at the Quartermaster's desk and the Basement Stair.",
 		"New Codes key: type RICHMAS for 50,000 Gilt (until Christmas).",
 	},
 }

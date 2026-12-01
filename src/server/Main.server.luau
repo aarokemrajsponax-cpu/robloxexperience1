@@ -1093,6 +1093,19 @@ boot("The Empire", function()
 	skips.useNow = function(player: Player): (boolean, string?)
 		return Basement.useHeldSkip(Empire.Attractions.ctx, player)
 	end
+	-- (Build 109) The holograms at the Basement Stair: the Best Times and the Skip a Stage store
+	-- (Roblox's own price, bought only through the house's purchase window and receipts).
+	local Holograms = require(script.Parent.World.Holograms)
+	Holograms.leaders = Basement.leaders
+	Holograms.skipPrice = function(): number?
+		local key = Purchases.Store.sellable(skips.KEY)
+		return if key then require(script.Parent.Purchases.Catalog).price(key) else nil
+	end
+	Holograms.offerSkip = skips.offer
+	Holograms.tell = function(player: Player, title: string, line: string)
+		require(script.Parent.Purchases.Perks).tell(player, { op = "notice", title = title, line = line })
+	end
+	Holograms.start()
 	-- Luxury Island: friends at the sunset toast, the Robux liveries, the Exchange's pieces.
 	local Island = require(script.Parent.Attractions.Island)
 	local Friends = require(script.Parent.Friends)

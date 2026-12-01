@@ -21,14 +21,15 @@ Brand.Colours = {
 	-- (Secondary lines, raised for contrast on the black glass: never grey on grey.)
 	smoke = Color3.fromHex("C2C7CF"),
 	dim = Color3.fromHex("9EA5AF"),
-	gold = Color3.fromRGB(198, 160, 82),
-	lightGold = Color3.fromRGB(236, 216, 166),
+	-- (Build 109) Champagne gold: the mark of quality, a little paler and more refined than brass.
+	gold = Color3.fromRGB(210, 178, 116),
+	lightGold = Color3.fromRGB(242, 226, 184),
 	deepGold = Color3.fromRGB(111, 87, 34),
 	felt = Color3.fromRGB(16, 17, 20),
 	burgundy = Color3.fromRGB(74, 22, 32),
 	glass = Color3.fromRGB(24, 28, 34),
 	-- The 2070 light: the gold edge as it catches, and the glow behind it.
-	brightGold = Color3.fromRGB(255, 226, 150),
+	brightGold = Color3.fromRGB(255, 236, 190),
 	glow = Color3.fromRGB(255, 196, 92),
 }
 

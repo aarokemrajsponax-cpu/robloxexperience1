@@ -314,36 +314,40 @@ local function make(p: Player, c: Curios.Curio, mutAttr: unknown, stars: number,
 		hs.Transparency = 0.05
 		hs.Parent = halo
 	end
-	-- Over its head: its name, its stars and what it earns.
+	-- Over its head: its name, its stars and what it earns. (Build 109) Set quieter: ivory name, a
+	-- champagne line, smaller, and only near. Your own squad walks round you and its tags sat over
+	-- your own name and everything you looked at, so they're for other guests to see (your squad is
+	-- named in your Collection); a guest's squad shows within 28 studs, a brainrot on a stand 48.
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "Tag"
-	tag.Size = if follower then UDim2.fromOffset(200, 40) else UDim2.fromOffset(260, 52)
+	tag.Size = if follower then UDim2.fromOffset(180, 34) else UDim2.fromOffset(240, 46)
 	tag.StudsOffset = Vector3.new(0, h * 0.55 + 0.9, 0)
 	tag.LightInfluence = 0
-	tag.MaxDistance = if follower then 40 else 70
+	tag.MaxDistance = if follower then 28 else 48
+	tag.Enabled = p ~= Players.LocalPlayer
 	tag.Parent = part
 	local name = Instance.new("TextLabel")
 	name.Name = "Name"
 	name.BackgroundTransparency = 1
-	name.Size = UDim2.new(1, 0, 0, 26)
+	name.Size = UDim2.new(1, 0, 0, if follower then 20 else 24)
 	name.Text = c.name
 	name.FontFace = Brand.Fonts.heavy
-	name.TextSize = if follower then 16 else 20
-	name.TextColor3 = colour:Lerp(Color3.new(1, 1, 1), 0.25)
-	name.TextStrokeColor3 = rgb(10, 8, 12)
-	name.TextStrokeTransparency = 0.2
+	name.TextSize = if follower then 13 else 17
+	name.TextColor3 = rgb(244, 238, 227):Lerp(colour, 0.18)
+	name.TextStrokeColor3 = rgb(8, 8, 10)
+	name.TextStrokeTransparency = 0.35
 	name.Parent = tag
 	local line = Instance.new("TextLabel")
 	line.Name = "Line"
 	line.BackgroundTransparency = 1
-	line.Position = UDim2.fromOffset(0, 26)
-	line.Size = UDim2.new(1, 0, 0, 22)
+	line.Position = UDim2.fromOffset(0, if follower then 19 else 23)
+	line.Size = UDim2.new(1, 0, 0, if follower then 15 else 19)
 	line.Text = if rate then string.format("%s%s  ·  +%s Gilt/hr", Brainrots.starText(stars), if mut then "  ·  " .. string.upper(mut.name) else "", Brainrots.short(rate)) else string.format("%s%s", Brainrots.starText(stars), if mut then "  ·  " .. string.upper(mut.name) else "")
-	line.FontFace = Brand.Fonts.heavy
-	line.TextSize = 14
-	line.TextColor3 = rgb(255, 222, 120)
-	line.TextStrokeColor3 = rgb(10, 8, 12)
-	line.TextStrokeTransparency = 0.25
+	line.FontFace = Brand.Fonts.bodyBold
+	line.TextSize = if follower then 11 else 13
+	line.TextColor3 = rgb(242, 226, 184)
+	line.TextStrokeColor3 = rgb(8, 8, 10)
+	line.TextStrokeTransparency = 0.4
 	line.Parent = tag
 	-- Sparks falling from it (more for the rarer), and light of its own for the rarest.
 	local att = Instance.new("Attachment")

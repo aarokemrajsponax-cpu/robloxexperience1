@@ -377,6 +377,35 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 109 — the Maison design language
+
+- **Obsidian glass in every room** (`client/UI/Theme`): every panel is the same smoked obsidian
+  glass; a room's jewel (ruby for the Boutique, sapphire for Gems, emerald for the Vault...) shows
+  only as a soft tint in the glass's top corner, its edge, its small capitals and its plain keys'
+  glow. The one primary key is champagne leaf. Brand gold is a paler champagne gold. The tokens
+  are in [`DESIGN.md`](DESIGN.md) and the Figma file.
+- **Motion**: keys sweep a thin band of light across themselves when pointed at, sink to 0.96
+  when pressed and spring back; tabs have a champagne indicator that glides to the chosen tab;
+  `Theme.keyState(key, "loading" | "success" | "error" | "disabled")` for a key waiting on the
+  server. The Boutique's confirm key shows loading, then "Yours" only once the server says so.
+  Still movement turns the sweeps and glides off.
+- **A close key on every panel** (`Root.open`): a 34 px obsidian disc with a champagne ring, top
+  right (the Maison Directory had no way out but Esc). Decision panels (`Root.sticky`) have none.
+- **Prompts**: every prompt in the world is drawn in the house's style (a car's Drive and Ride
+  along were Roblox's own and drew over each other); smoked glass, a champagne key cap, a line of
+  light along the foot while held.
+- **Holograms** (`server/World/Holograms`, `client/World/HologramMotion`): either side of the
+  Quartermaster's desk, How to get an invitation (every way, the house's figures) and the Gear
+  Store (from `shared/Executive.Gear`); at the Basement Stair, the Best Times (top five, refreshed
+  every 30 s) and Skip a Stage at Roblox's own price (`Purchases/Catalog`), bought only through
+  `BasementSkip.offer` (the purchase window and receipts). Each has a slow scan line and breathing
+  glass on every screen.
+- **Fixes from the owner's screenshots**: the Vault's dome names were cut to "The" (two lines,
+  a step smaller before cutting); a house announcement no longer draws over a haul's moment; the
+  brainrot name tags are quieter (your own squad's are off; others' within 28 studs); the Gem
+  Shop's cards share the row; the Luxe Lounge has pendants and a cove of light.
+- **Brainrots** are finished like collectibles: a vinyl sheen, cut-glass jewels, metal gold.
+
 ## Build 108 — everything counts on the Wealthiest boards
 
 - **Gilt and Gems bought with Robux count** on the Wealthiest boards (in this house, of all time and

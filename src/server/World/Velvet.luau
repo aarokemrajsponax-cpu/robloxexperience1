@@ -15,7 +15,7 @@ local FLOOR = Layout.FLOOR
 
 local Velvet = {}
 
-local GREEN = { color = Color3.fromRGB(16, 44, 32), material = Enum.Material.Fabric }
+local GREEN = { color = Color3.fromRGB(22, 58, 42), material = Enum.Material.Fabric }
 local MIRROR = { color = Color3.fromRGB(46, 48, 52), material = Enum.Material.Glass, reflectance = 0.55, transparency = 0 }
 
 local function mirrors(m: Model)
@@ -84,7 +84,23 @@ function Velvet.build(parent: Instance): Model
 	caseClock(root)
 	sideboard(root)
 	local fill = Kit.part(root, "FillLight", Vector3.new(1, 1, 1), CFrame.new(-56, FLOOR + 12, 46), { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }, { collide = false, query = false, shadow = false })
-	Kit.pointLight(fill, 0.4, 40, Color3.fromRGB(170, 210, 180))
+	Kit.pointLight(fill, 1.1, 60, Color3.fromRGB(255, 232, 200))
+	-- (Build 109) The lounge was near black: six warm pendants in two rows (smoked glass, a brass
+	-- cap, a soft light each), and a champagne cove of light round the ceiling's edge.
+	local top = FLOOR + V.height
+	for _, x in { V.minX + 10, (V.minX + V.maxX) / 2, V.maxX - 10 } do
+		for _, z in { V.minZ + 9, V.maxZ - 9 } do
+			local cap = Kit.part(root, "PendantCap", Vector3.new(1.2, 0.3, 1.2), CFrame.new(x, top - 2.4, z), L.brass, { collide = false, query = false, shadow = false })
+			Kit.post(root, "PendantRod", 2.2, 0.08, Vector3.new(x, top - 2.3, z), L.brass, { collide = false, query = false })
+			local shade = Kit.part(root, "Pendant", Vector3.new(1.6, 1.1, 1.6), CFrame.new(x, top - 3.1, z), { color = Color3.fromRGB(255, 214, 160), material = Enum.Material.Neon, transparency = 0.25 }, { collide = false, query = false, shadow = false, shape = Enum.PartType.Ball })
+			Kit.pointLight(shade, 1.3, 24, Color3.fromRGB(255, 214, 160))
+			local _ = cap
+		end
+	end
+	local cove = { color = Color3.fromRGB(242, 214, 160), material = Enum.Material.Neon, transparency = 0.35 }
+	Kit.span(root, "CoveNorth", Vector3.new(V.minX + 0.6, top - 1.1, V.maxZ - 0.9), Vector3.new(V.maxX - 0.6, top - 0.95, V.maxZ - 0.75), cove, { collide = false, query = false })
+	Kit.span(root, "CoveSouth", Vector3.new(V.minX + 0.6, top - 1.1, V.minZ + 0.75), Vector3.new(V.maxX - 0.6, top - 0.95, V.minZ + 0.9), cove, { collide = false, query = false })
+	Kit.span(root, "CoveWest", Vector3.new(V.minX + 0.75, top - 1.1, V.minZ + 0.6), Vector3.new(V.minX + 0.9, top - 0.95, V.maxZ - 0.6), cove, { collide = false, query = false })
 	return root
 end
 

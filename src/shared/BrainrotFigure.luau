@@ -119,6 +119,20 @@ local function piece(c: Ctx, name: string, shape: string, size: Vector3, at: CFr
 	p.CFrame = c.root.CFrame * CFrame.new(at.Position * s) * at.Rotation
 	p.Color = colour
 	p.Material = material or Enum.Material.SmoothPlastic
+	-- (Build 109) Finished like a collectible: the body in a soft vinyl sheen; jewels cut glass that
+	-- catch the light rather than glow flat; the house's gold real metal. (Eyes, flames and the
+	-- like keep their own light.)
+	if p.Material == Enum.Material.SmoothPlastic then
+		p.Reflectance = 0.06
+		if colour == GOLD then
+			p.Material = Enum.Material.Metal
+			p.Reflectance = 0.22
+		end
+	elseif p.Material == Enum.Material.Neon and name == "Jewel" then
+		p.Material = Enum.Material.Glass
+		p.Reflectance = 0.35
+		p.Transparency = 0.1
+	end
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if shape == "egg" then

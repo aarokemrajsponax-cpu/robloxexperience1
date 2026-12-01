@@ -18,6 +18,9 @@ local Brand = require(ReplicatedStorage.Shared.Brand)
 local HolidayProps = require(ReplicatedStorage.Shared.HolidayProps)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Kit = require(script.Parent.Kit)
+local Holograms = require(script.Parent.Holograms)
+local Executive = require(ReplicatedStorage.Shared.Executive)
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local Lobbies = {}
 
@@ -188,6 +191,37 @@ local function basementStair(parent: Instance)
 	local top = Kit.part(lectern, "Desk", Vector3.new(3.2, 0.3, 2.4), lcf * CFrame.new(0, 3.8, 0) * CFrame.Angles(math.rad(-18), 0, 0), L.blackLacquer)
 	prompt(top, "basement", "panel", "Best times", "The Maison Basement")
 	Kit.pointLight(top, 0.9, 12, rgb(255, 214, 160))
+	-- (Build 109) The Best Times as a hologram, the centrepiece across the stair from the lectern,
+	-- and beside it the Skip a Stage store (Roblox's own price; bought through the house's window).
+	local gold = rgb(216, 188, 132)
+	local hx = midX + 20
+	local holo = Holograms.build(m, "BestTimesHologram", CFrame.lookAt(Vector3.new(hx, y, R.maxZ - 9), Vector3.new(hx, y, R.minZ)), 11, 9, 7.6, rgb(232, 176, 92), 60)
+	Holograms.heading(holo.body, "The Maison Basement", "The Best Times", gold)
+	Holograms.foot(holo.body, "A run with a skipped stage isn't on the board.", 30)
+	Holograms.setLive("leaders", holo.body)
+	prompt(holo.screen, "basement", "panel", "Best times", "The Maison Basement")
+	local sx = midX + 33
+	local skipHolo = Holograms.build(m, "SkipStoreHologram", CFrame.lookAt(Vector3.new(sx, y, R.maxZ - 9), Vector3.new(sx, y, R.minZ)), 7, 8, 7, rgb(196, 150, 82), 60)
+	Holograms.heading(skipHolo.body, "For a stage you're stuck on", "Skip a Stage", gold)
+	Holograms.foot(skipHolo.body, "Bought in Roblox's own window. Each one is one stage.", 30)
+	Holograms.setLive("skip", skipHolo.body)
+	local buy = Instance.new("ProximityPrompt")
+	buy.Name = "SkipStorePrompt"
+	buy.ActionText = "Buy a skip"
+	buy.ObjectText = "The Maison Basement"
+	buy.KeyboardKeyCode = Enum.KeyCode.E
+	buy.GamepadKeyCode = Enum.KeyCode.ButtonX
+	buy.HoldDuration = 0
+	buy.MaxActivationDistance = 14
+	buy.RequiresLineOfSight = false
+	buy.Style = Enum.ProximityPromptStyle.Custom
+	buy.Parent = skipHolo.screen
+	buy.Triggered:Connect(function(player: Player)
+		local ok, why = Holograms.offerSkip(player)
+		if not ok then
+			Holograms.tell(player, "Skip a Stage", why or "Not just now.")
+		end
+	end)
 	local sign = Kit.part(m, "StairSign", Vector3.new(22, 3.2, 0.3), CFrame.lookAt(Vector3.new(lx, y + 9, R.maxZ - 1.4), Vector3.new(lx, y + 9, R.minZ)), L.blackLacquer, { collide = false })
 	Kit.engrave(sign, Enum.NormalId.Front, {
 		{ text = "THE MAISON BASEMENT", size = 0.55, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
@@ -220,15 +254,31 @@ local function anteroom(parent: Instance)
 		{ text = "THE EXECUTIVE SUITE", size = 0.55, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
 		{ text = "you need an invitation and your free stun pistol · ask the Quartermaster", size = 0.28, font = Brand.Fonts.body, color = rgb(230, 220, 200) },
 	}, { ppu = 50, lit = false, brightness = 1.5, maxDistance = 180 })
-	-- (Build 87) Beside the lift, at eye level, what's needed before going up, so nobody is
-	-- surprised at the doors: the lift won't take a guest without both.
-	local check = Kit.sign(m, "BeforeYouGoUp", CFrame.lookAt(Vector3.new(midX + 13, y, R.minZ + 4.5), Vector3.new(midX + 13, y, R.maxZ)), 7.2, 3.6, {
-		{ text = "BEFORE YOU GO UP", size = 0.2, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
-		{ text = "1 · An invitation", size = 0.17, font = Brand.Fonts.bodyBold, color = rgb(236, 228, 214) },
-		{ text = "2 · Your stun pistol: free at the Quartermaster's desk", size = 0.15, font = Brand.Fonts.bodyBold, color = rgb(236, 228, 214) },
-		{ text = "it fires in the Office's fight: the generators, his bodyguards, then him", size = 0.12, font = Brand.Fonts.body, color = rgb(200, 190, 176) },
-	}, 4.4)
-	check.Name = "BeforeYouGoUpBoard"
+	-- (Build 109) Either side of the Quartermaster's desk, a hologram (it takes the place of the
+	-- old "Before you go up" board, and says all it did): on his left, every way to an invitation;
+	-- on his right, his gear and its prices. Each opens his panel.
+	local ex = (Config.data :: any).Attractions.executive
+	local gold = rgb(216, 188, 132)
+	local inviteHolo = Holograms.build(m, "InvitationHologram", CFrame.lookAt(Vector3.new(dx - 11, y, R.minZ + 8), Vector3.new(dx - 11, y, R.maxZ)), 8, 10, 8.4, rgb(110, 130, 210), 70)
+	Holograms.heading(inviteHolo.body, "Before you go up", "How to get an invitation", gold)
+	local function figure(n: number): string
+		local s = tostring(math.floor(n))
+		local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+		return if out:sub(1, 1) == "," then out:sub(2) else out
+	end
+	Holograms.row(inviteHolo.body, 10, "Clear the Maison Basement", "Reach the Treasury: one invitation", nil)
+	Holograms.row(inviteHolo.body, 11, "Bank a big haul", string.format("%s Gilt or more at once, in Steal a Luxe", figure(tonumber(ex.inviteHaul) or 8000)), nil)
+	Holograms.row(inviteHolo.body, 12, "Buy one at this desk", "From the Quartermaster", string.format("%s Gilt", figure(tonumber(ex.invitePrice) or 25000)), true)
+	Holograms.row(inviteHolo.body, 13, "Take your stun pistol", "Free here, and needed for the Office", "Free")
+	Holograms.foot(inviteHolo.body, string.format("You hold up to %d. Each one takes you up once.", tonumber(ex.maxInvites) or 5), 30)
+	prompt(inviteHolo.screen, "executive", "panel", "Invitations", "The Quartermaster")
+	local gearHolo = Holograms.build(m, "GearHologram", CFrame.lookAt(Vector3.new(dx + 11, y, R.minZ + 8), Vector3.new(dx + 11, y, R.maxZ)), 8, 10, 8.4, rgb(196, 150, 82), 70)
+	Holograms.heading(gearHolo.body, "The Quartermaster", "The Gear Store", gold)
+	for i, g in Executive.Gear do
+		Holograms.row(gearHolo.body, 10 + i, string.format("%s  %s", g.glyph, g.name), g.line, if g.free or g.price <= 0 then "Free" else string.format("%s Gilt", figure(g.price)), g.free == true)
+	end
+	Holograms.foot(gearHolo.body, "Packed for your next run. Works only in the Suite.", 30)
+	prompt(gearHolo.screen, "executive", "panel", "Gear Store", "The Quartermaster")
 end
 
 -- The auction house round the rostrum: a velvet backdrop under a brass pelmet, two lots on marble

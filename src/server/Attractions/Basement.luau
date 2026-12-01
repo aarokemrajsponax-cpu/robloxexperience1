@@ -219,6 +219,11 @@ local function readBoard(ctx: Types.Ctx, which: string): { any }?
 	return out
 end
 
+-- (Build 109) The all-time Best Times as they stand (the hologram at the stair shows the top five).
+function Basement.leaders(): { any }
+	return boards.all or {}
+end
+
 function Basement.refreshBoards(ctx: Types.Ctx)
 	lastRefresh = os.clock()
 	local all, week = readBoard(ctx, "all"), readBoard(ctx, "week")

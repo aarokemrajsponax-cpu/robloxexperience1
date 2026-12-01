@@ -105,33 +105,44 @@ local function build(prompt: ProximityPrompt): TextButton
 	button.LayoutOrder = serial
 	button.AutoButtonColor = false
 	button.Text = ""
-	button.BackgroundColor3 = Color3.fromRGB(12, 13, 16)
-	button.BackgroundTransparency = 0.12
+	-- (Build 109) Smoked obsidian glass with a fine champagne ring, a champagne key cap; a hold
+	-- fills a thin line of light along its foot.
+	button.BackgroundColor3 = Color3.new(1, 1, 1)
+	button.BackgroundTransparency = 0.04
 	button.ClipsDescendants = true
+	local glass = Instance.new("UIGradient")
+	glass.Rotation = 90
+	glass.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 33, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 14, 18)),
+	})
+	glass.Parent = button
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = Brand.Colours.gold
-	stroke.Transparency = 0.35
+	stroke.Transparency = 0.5
 	stroke.Parent = button
 
-	-- (Gold rising behind the words while the prompt is held.)
+	-- (A line of champagne light drawing along the foot while the prompt is held.)
 	local fill = Instance.new("Frame")
 	fill.Name = "HoldFill"
-	fill.BackgroundColor3 = Brand.Colours.gold
-	fill.BackgroundTransparency = 0.7
+	fill.BackgroundColor3 = Brand.Colours.lightGold
+	fill.BackgroundTransparency = 0
 	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.ZIndex = 1
+	fill.AnchorPoint = Vector2.new(0, 1)
+	fill.Position = UDim2.fromScale(0, 1)
+	fill.Size = UDim2.new(0, 0, 0, 3)
+	fill.ZIndex = 3
 	fill.Parent = button
 
 	local key = Instance.new("TextLabel")
 	key.Name = "Key"
 	key.ZIndex = 2
-	key.BackgroundColor3 = Brand.Colours.gold
-	key.BackgroundTransparency = 0.05
+	key.BackgroundColor3 = Color3.new(1, 1, 1)
+	key.BackgroundTransparency = 0
 	key.AnchorPoint = Vector2.new(0, 0.5)
 	key.Position = UDim2.new(0, 8, 0.5, 0)
 	key.FontFace = Brand.Fonts.bodyBold
@@ -139,8 +150,15 @@ local function build(prompt: ProximityPrompt): TextButton
 	key.TextColor3 = Color3.fromRGB(24, 18, 8)
 	key.Parent = button
 	local keyCorner = Instance.new("UICorner")
-	keyCorner.CornerRadius = UDim.new(0, 6)
+	keyCorner.CornerRadius = UDim.new(0, 8)
 	keyCorner.Parent = key
+	local keyLeaf = Instance.new("UIGradient")
+	keyLeaf.Rotation = 90
+	keyLeaf.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(248, 234, 198)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 160, 92)),
+	})
+	keyLeaf.Parent = key
 
 	local action = Instance.new("TextLabel")
 	action.Name = "Action"
@@ -151,7 +169,7 @@ local function build(prompt: ProximityPrompt): TextButton
 	action.TextXAlignment = Enum.TextXAlignment.Left
 	action.TextYAlignment = Enum.TextYAlignment.Center
 	action.TextTruncate = Enum.TextTruncate.AtEnd
-	action.TextColor3 = Brand.Colours.lightGold
+	action.TextColor3 = Color3.fromRGB(244, 238, 227)
 	action.Parent = button
 
 	local object = Instance.new("TextLabel")
@@ -163,7 +181,7 @@ local function build(prompt: ProximityPrompt): TextButton
 	object.TextXAlignment = Enum.TextXAlignment.Left
 	object.TextYAlignment = Enum.TextYAlignment.Center
 	object.TextTruncate = Enum.TextTruncate.AtEnd
-	object.TextColor3 = Brand.Colours.smoke
+	object.TextColor3 = Color3.fromRGB(217, 207, 190)
 	object.Parent = button
 
 	-- The card laid out round its words: the key square (wider for "TAP"), then the words.
@@ -201,11 +219,11 @@ local function build(prompt: ProximityPrompt): TextButton
 	table.insert(own, prompt:GetPropertyChangedSignal("ObjectText"):Connect(fit))
 	table.insert(own, prompt:GetPropertyChangedSignal("HoldDuration"):Connect(fit))
 	table.insert(own, prompt.PromptButtonHoldBegan:Connect(function()
-		fill.Size = UDim2.fromScale(0, 1)
-		Ease.play(fill, Ease.info(math.max(0.05, prompt.HoldDuration), Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) })
+		fill.Size = UDim2.new(0, 0, 0, 3)
+		Ease.play(fill, Ease.info(math.max(0.05, prompt.HoldDuration), Enum.EasingStyle.Linear), { Size = UDim2.new(1, 0, 0, 3) })
 	end))
 	table.insert(own, prompt.PromptButtonHoldEnded:Connect(function()
-		Ease.play(fill, Ease.info(0.15, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(0, 1) })
+		Ease.play(fill, Ease.info(0.15, Enum.EasingStyle.Quad), { Size = UDim2.new(0, 0, 0, 3) })
 	end))
 
 	-- A tap or click: pressed and held for as long as the prompt asks (a moment for most), then
@@ -279,6 +297,19 @@ function Prompts.start()
 	pcall(function()
 		ProximityPromptService.MaxPromptsVisible = MOST
 	end)
+	-- (Build 109) Every prompt in the world in the house's own style (a car's Drive and Ride along
+	-- were Roblox's own, drawn over each other): set on this screen only.
+	local function ours(d: Instance)
+		if d:IsA("ProximityPrompt") and d.Style ~= Enum.ProximityPromptStyle.Custom then
+			d.Style = Enum.ProximityPromptStyle.Custom
+		end
+	end
+	pcall(function()
+		for _, d in workspace:GetDescendants() do
+			ours(d)
+		end
+		workspace.DescendantAdded:Connect(ours)
+	end)
 	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, _inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
@@ -289,9 +320,13 @@ function Prompts.start()
 		drop(prompt)
 		local card = build(prompt)
 		refresh()
-		-- (In softly.)
+		-- (In softly, rising a few pixels into place.)
 		Fade.set(card, 1)
 		Fade.to(card, Ease.panel, 0)
+		local lift = Instance.new("UIScale")
+		lift.Scale = 0.94
+		lift.Parent = card
+		Ease.play(lift, Ease.info(0.24, Enum.EasingStyle.Back), { Scale = 1 })
 	end)
 	-- Every interaction answers with a sound the moment it's pressed (the object's own sound,
 	-- where it has one, plays on top when the server answers).

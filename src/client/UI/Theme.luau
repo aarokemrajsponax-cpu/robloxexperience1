@@ -48,204 +48,49 @@ export type Mood = {
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
+-- (Build 109, the Maison design language) Every room's glass is the same obsidian smoked glass:
+-- a room's jewel shows only as a soft tint in the glass's top corner, in its edge as it turns from
+-- the light, in its small capitals and in the glow of its plain keys. The one primary key on a
+-- panel is always champagne leaf with dark words (a holiday or the Grand Prix keeps its own key
+-- colour). Gold is the mark of quality, never the whole room.
+local CHAMPAGNE_KEY = { rgb(248, 234, 198), rgb(222, 194, 140), rgb(184, 146, 78) }
+local OBSIDIAN = { rgb(22, 23, 28), rgb(12, 13, 16), rgb(15, 15, 18) }
+-- A room's light: its jewel `hue`, the lighter tone of it for small capitals (`light`), and, for a
+-- holiday or the races, its own key colours (`keys`, `keyText`, `keyEdge`).
+local function room(hue: Color3, light: Color3, keys: { Color3 }?, keyText: Color3?, keyEdge: Color3?): Mood
+	return {
+		panel = { hue:Lerp(rgb(20, 21, 26), 0.6), OBSIDIAN[1], OBSIDIAN[2], hue:Lerp(OBSIDIAN[3], 0.86) },
+		edge = { rgb(250, 238, 206), rgb(216, 188, 132):Lerp(hue, 0.4), rgb(64, 54, 40) },
+		line = light:Lerp(rgb(255, 248, 232), 0.35),
+		gold = keys or CHAMPAGNE_KEY,
+		goldText = keyText or rgb(28, 20, 6),
+		goldEdge = keyEdge or rgb(255, 241, 204),
+		plain = rgb(20, 22, 27),
+		plainGlow = hue:Lerp(rgb(216, 188, 132), 0.35),
+		plainText = rgb(244, 234, 212),
+		accent = light,
+	}
+end
 Theme.moods = {
-	house = {
-		panel = { rgb(62, 48, 28), rgb(26, 22, 20), rgb(13, 13, 16), rgb(24, 18, 11) },
-		edge = { rgb(255, 232, 168), rgb(206, 166, 86), rgb(120, 90, 38) },
-		line = C.lightGold,
-		gold = { rgb(255, 242, 200), rgb(240, 204, 120), rgb(198, 148, 64) },
-		goldText = rgb(28, 20, 6),
-		goldEdge = rgb(255, 226, 150),
-		plain = rgb(20, 18, 16),
-		plainGlow = rgb(206, 166, 86),
-		plainText = C.lightGold,
-		accent = C.gold,
-	},
-	grandPrix = {
-		panel = { rgb(104, 16, 26), rgb(40, 12, 18), rgb(13, 13, 15), rgb(30, 30, 34) },
-		edge = { rgb(255, 255, 255), rgb(232, 44, 54), rgb(120, 12, 22) },
-		line = rgb(255, 150, 150),
-		gold = { rgb(255, 140, 116), rgb(232, 58, 58), rgb(166, 22, 32) },
-		goldText = rgb(20, 6, 6),
-		goldEdge = rgb(255, 176, 166),
-		plain = rgb(22, 14, 16),
-		plainGlow = rgb(232, 44, 54),
-		plainText = rgb(255, 236, 234),
-		accent = rgb(255, 104, 100),
-	},
-	halloween = {
-		panel = { rgb(96, 36, 124), rgb(38, 16, 48), rgb(12, 10, 14), rgb(68, 30, 8) },
-		edge = { rgb(255, 180, 84), rgb(200, 112, 255), rgb(90, 30, 120) },
-		line = rgb(255, 186, 110),
-		gold = { rgb(255, 218, 146), rgb(255, 152, 52), rgb(214, 92, 20) },
-		goldText = rgb(24, 10, 4),
-		goldEdge = rgb(255, 204, 128),
-		plain = rgb(22, 14, 26),
-		plainGlow = rgb(255, 140, 40),
-		plainText = rgb(255, 222, 176),
-		accent = rgb(255, 164, 74),
-	},
-	thanksgiving = {
-		panel = { rgb(126, 62, 18), rgb(46, 28, 14), rgb(14, 11, 9), rgb(70, 42, 12) },
-		edge = { rgb(255, 220, 146), rgb(228, 142, 52), rgb(120, 60, 20) },
-		line = rgb(255, 214, 146),
-		gold = { rgb(255, 226, 156), rgb(242, 168, 72), rgb(192, 108, 36) },
-		goldText = rgb(28, 14, 4),
-		goldEdge = rgb(255, 222, 164),
-		plain = rgb(24, 16, 10),
-		plainGlow = rgb(236, 152, 60),
-		plainText = rgb(255, 232, 194),
-		accent = rgb(242, 172, 84),
-	},
-	christmas = {
-		panel = { rgb(20, 96, 58), rgb(14, 36, 26), rgb(12, 12, 14), rgb(92, 14, 28) },
-		edge = { rgb(255, 255, 255), rgb(234, 198, 112), rgb(204, 40, 54) },
-		line = rgb(255, 255, 255),
-		gold = { rgb(255, 156, 156), rgb(228, 62, 72), rgb(166, 22, 38) },
-		goldText = rgb(18, 6, 6),
-		goldEdge = rgb(255, 222, 222),
-		plain = rgb(14, 22, 18),
-		plainGlow = rgb(62, 204, 124),
-		plainText = rgb(242, 250, 244),
-		accent = rgb(242, 212, 142),
-	},
-	easter = {
-		panel = { rgb(110, 86, 148), rgb(42, 36, 58), rgb(16, 16, 22), rgb(38, 80, 70) },
-		edge = { rgb(255, 212, 238), rgb(202, 182, 255), rgb(152, 232, 204) },
-		line = rgb(255, 222, 242),
-		gold = { rgb(255, 238, 248), rgb(248, 194, 230), rgb(192, 168, 250) },
-		goldText = rgb(32, 18, 42),
-		goldEdge = rgb(255, 242, 250),
-		plain = rgb(24, 20, 32),
-		plainGlow = rgb(242, 172, 222),
-		plainText = rgb(255, 238, 250),
-		accent = rgb(248, 188, 228),
-	},
-	stPatrick = {
-		panel = { rgb(24, 116, 58), rgb(14, 42, 26), rgb(10, 14, 12), rgb(64, 54, 14) },
-		edge = { rgb(255, 232, 152), rgb(92, 222, 124), rgb(20, 90, 46) },
-		line = rgb(194, 255, 204),
-		gold = { rgb(206, 255, 206), rgb(94, 222, 124), rgb(32, 152, 72) },
-		goldText = rgb(6, 22, 10),
-		goldEdge = rgb(214, 255, 214),
-		plain = rgb(12, 24, 16),
-		plainGlow = rgb(92, 222, 124),
-		plainText = rgb(222, 255, 228),
-		accent = rgb(124, 232, 144),
-	},
-	-- The house's own rooms each in their own light (Theme.PanelLooks says which panel is which):
-	-- the Grand Ballroom in amethyst and rose, Luxury Island in sea glass, the Vault and the
-	-- collection in emerald, Gems in sapphire, the Boutique in ruby, the Wardrobe in rosé, Fortune
-	-- and Prestige in champagne, the Suite and the house's own settings in midnight and silver.
-	amethyst = {
-		panel = { rgb(98, 46, 124), rgb(40, 20, 54), rgb(14, 11, 18), rgb(82, 30, 66) },
-		edge = { rgb(255, 216, 242), rgb(204, 146, 255), rgb(98, 42, 132) },
-		line = rgb(242, 204, 255),
-		gold = { rgb(255, 232, 248), rgb(230, 168, 240), rgb(170, 96, 204) },
-		goldText = rgb(32, 10, 38),
-		goldEdge = rgb(255, 224, 250),
-		plain = rgb(24, 16, 30),
-		plainGlow = rgb(204, 146, 255),
-		plainText = rgb(246, 230, 255),
-		accent = rgb(228, 174, 255),
-	},
-	sea = {
-		panel = { rgb(22, 116, 136), rgb(14, 46, 58), rgb(10, 16, 20), rgb(16, 72, 84) },
-		edge = { rgb(232, 255, 255), rgb(104, 222, 238), rgb(20, 98, 120) },
-		line = rgb(204, 250, 255),
-		gold = { rgb(238, 255, 255), rgb(126, 226, 238), rgb(40, 152, 178) },
-		goldText = rgb(6, 26, 32),
-		goldEdge = rgb(216, 255, 255),
-		plain = rgb(12, 24, 28),
-		plainGlow = rgb(92, 212, 232),
-		plainText = rgb(226, 252, 255),
-		accent = rgb(122, 228, 242),
-	},
-	emerald = {
-		panel = { rgb(18, 100, 72), rgb(12, 40, 30), rgb(10, 14, 12), rgb(58, 64, 20) },
-		edge = { rgb(242, 255, 222), rgb(112, 212, 152), rgb(20, 82, 58) },
-		line = rgb(212, 255, 222),
-		gold = { rgb(255, 246, 206), rgb(234, 208, 124), rgb(178, 142, 62) },
-		goldText = rgb(22, 18, 6),
-		goldEdge = rgb(255, 238, 172),
-		plain = rgb(12, 24, 18),
-		plainGlow = rgb(102, 212, 152),
-		plainText = rgb(228, 255, 238),
-		accent = rgb(132, 228, 170),
-	},
-	sapphire = {
-		panel = { rgb(30, 62, 144), rgb(16, 24, 58), rgb(10, 12, 20), rgb(42, 30, 92) },
-		edge = { rgb(232, 242, 255), rgb(124, 172, 255), rgb(30, 52, 124) },
-		line = rgb(204, 222, 255),
-		gold = { rgb(238, 246, 255), rgb(154, 194, 255), rgb(72, 112, 222) },
-		goldText = rgb(8, 14, 34),
-		goldEdge = rgb(216, 232, 255),
-		plain = rgb(14, 18, 32),
-		plainGlow = rgb(122, 172, 255),
-		plainText = rgb(228, 238, 255),
-		accent = rgb(144, 190, 255),
-	},
-	ruby = {
-		panel = { rgb(132, 22, 46), rgb(50, 12, 22), rgb(14, 10, 12), rgb(82, 42, 16) },
-		edge = { rgb(255, 228, 202), rgb(232, 92, 112), rgb(112, 16, 34) },
-		line = rgb(255, 204, 204),
-		gold = { rgb(255, 242, 212), rgb(246, 202, 122), rgb(202, 142, 62) },
-		goldText = rgb(30, 10, 6),
-		goldEdge = rgb(255, 228, 172),
-		plain = rgb(26, 12, 16),
-		plainGlow = rgb(232, 92, 112),
-		plainText = rgb(255, 234, 234),
-		accent = rgb(255, 144, 154),
-	},
-	rose = {
-		panel = { rgb(152, 72, 98), rgb(58, 26, 40), rgb(16, 12, 14), rgb(112, 72, 52) },
-		edge = { rgb(255, 232, 238), rgb(238, 152, 174), rgb(122, 52, 72) },
-		line = rgb(255, 216, 228),
-		gold = { rgb(255, 240, 232), rgb(242, 186, 172), rgb(198, 122, 112) },
-		goldText = rgb(36, 14, 18),
-		goldEdge = rgb(255, 228, 224),
-		plain = rgb(28, 16, 20),
-		plainGlow = rgb(238, 152, 174),
-		plainText = rgb(255, 238, 242),
-		accent = rgb(248, 172, 192),
-	},
-	champagne = {
-		panel = { rgb(152, 122, 62), rgb(58, 46, 26), rgb(16, 14, 12), rgb(92, 72, 40) },
-		edge = { rgb(255, 250, 232), rgb(242, 216, 152), rgb(142, 112, 52) },
-		line = rgb(255, 246, 216),
-		gold = { rgb(255, 250, 234), rgb(248, 224, 162), rgb(208, 172, 92) },
-		goldText = rgb(30, 22, 8),
-		goldEdge = rgb(255, 246, 212),
-		plain = rgb(26, 22, 16),
-		plainGlow = rgb(242, 216, 152),
-		plainText = rgb(255, 248, 228),
-		accent = rgb(248, 222, 158),
-	},
-	-- The street: graphite with a hot-pink neon edge running into ice blue (the Ballroom's cards).
-	neon = {
-		panel = { rgb(74, 22, 60), rgb(24, 16, 28), rgb(10, 10, 14), rgb(18, 40, 60) },
-		edge = { rgb(255, 160, 214), rgb(255, 70, 170), rgb(60, 150, 214) },
-		line = rgb(255, 130, 204),
-		gold = { rgb(255, 244, 214), rgb(244, 206, 120), rgb(206, 150, 64) },
-		goldText = rgb(28, 20, 6),
-		goldEdge = rgb(255, 226, 150),
-		plain = rgb(18, 16, 22),
-		plainGlow = rgb(255, 70, 170),
-		plainText = rgb(255, 236, 248),
-		accent = rgb(255, 120, 200),
-	},
-	midnight = {
-		panel = { rgb(38, 48, 96), rgb(18, 22, 42), rgb(10, 11, 16), rgb(32, 30, 62) },
-		edge = { rgb(242, 246, 255), rgb(172, 182, 222), rgb(52, 62, 112) },
-		line = rgb(222, 230, 255),
-		gold = { rgb(248, 250, 255), rgb(202, 210, 238), rgb(142, 152, 198) },
-		goldText = rgb(14, 16, 30),
-		goldEdge = rgb(238, 242, 255),
-		plain = rgb(16, 18, 30),
-		plainGlow = rgb(162, 178, 238),
-		plainText = rgb(234, 240, 255),
-		accent = rgb(178, 194, 255),
-	},
+	-- The house's own: obsidian with the faintest warmth at the top, champagne everywhere it matters.
+	house = room(rgb(92, 72, 40), rgb(216, 188, 132)),
+	grandPrix = room(rgb(150, 20, 32), rgb(255, 128, 124), { rgb(255, 140, 116), rgb(232, 58, 58), rgb(166, 22, 32) }, rgb(20, 6, 6), rgb(255, 176, 166)),
+	halloween = room(rgb(110, 44, 140), rgb(255, 170, 84), { rgb(255, 218, 146), rgb(255, 152, 52), rgb(214, 92, 20) }, rgb(24, 10, 4), rgb(255, 204, 128)),
+	thanksgiving = room(rgb(150, 76, 22), rgb(242, 176, 92), { rgb(255, 226, 156), rgb(242, 168, 72), rgb(192, 108, 36) }, rgb(28, 14, 4), rgb(255, 222, 164)),
+	christmas = room(rgb(22, 110, 66), rgb(236, 206, 138), { rgb(255, 156, 156), rgb(228, 62, 72), rgb(166, 22, 38) }, rgb(18, 6, 6), rgb(255, 222, 222)),
+	easter = room(rgb(130, 102, 170), rgb(248, 196, 230), { rgb(255, 238, 248), rgb(248, 194, 230), rgb(192, 168, 250) }, rgb(32, 18, 42), rgb(255, 242, 250)),
+	stPatrick = room(rgb(28, 130, 66), rgb(140, 232, 156), { rgb(206, 255, 206), rgb(94, 222, 124), rgb(32, 152, 72) }, rgb(6, 22, 10), rgb(214, 255, 214)),
+	-- The house's rooms, each in its own jewel (Theme.PanelLooks says which panel is which).
+	amethyst = room(rgb(123, 76, 168), rgb(214, 176, 246)),
+	sea = room(rgb(46, 143, 156), rgb(140, 222, 232)),
+	emerald = room(rgb(47, 143, 107), rgb(146, 222, 182)),
+	sapphire = room(rgb(63, 102, 184), rgb(160, 190, 250)),
+	ruby = room(rgb(165, 41, 63), rgb(240, 160, 172)),
+	rose = room(rgb(196, 122, 141), rgb(246, 190, 204)),
+	champagne = room(rgb(150, 120, 64), rgb(242, 226, 184)),
+	-- The street: graphite with a hot-pink edge (the Grand Ballroom's games).
+	neon = room(rgb(196, 40, 140), rgb(255, 140, 206)),
+	midnight = room(rgb(52, 64, 128), rgb(184, 198, 250)),
 } :: { [string]: Mood }
 
 -- Each of the house's panels in its own light, and the house's treasures (pieces from the sorting
@@ -729,12 +574,12 @@ function Theme.glass(parent: Instance, name: string, size: UDim2, position: UDim
 	fill.BorderSizePixel = 0
 	fill.Parent = group
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 16)
+	corner.CornerRadius = UDim.new(0, 18)
 	corner.Parent = fill
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Transparency = 0.05
-	stroke.Thickness = 1.25
+	stroke.Transparency = 0.1
+	stroke.Thickness = 1
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = fill
 	Theme.edge(stroke)
@@ -816,7 +661,7 @@ function Theme.decor(group: Frame, cases: { string })
 	vp.Name = "Decor"
 	vp.BackgroundTransparency = 1
 	vp.AnchorPoint = Vector2.new(1, 0)
-	vp.Position = UDim2.new(1, -16, 0, 8)
+	vp.Position = UDim2.new(1, -58, 0, 8)
 	vp.Size = UDim2.fromOffset(176, 70)
 	vp.ZIndex = 2
 	vp.Ambient = Color3.fromRGB(150, 140, 130)
@@ -1431,6 +1276,37 @@ function Theme.key(parent: Instance, text: string, primary: boolean?, onPress: (
 	local glintCorner = Instance.new("UICorner")
 	glintCorner.CornerRadius = UDim.new(0, 12)
 	glintCorner.Parent = glint
+	-- (Build 109) The sweep: a thin band of light that travels across the key once when the pointer
+	-- comes onto it (brighter on champagne leaf, a whisper on lacquer). Never for Still movement.
+	local sweep = Instance.new("Frame")
+	sweep.Name = "Sweep"
+	sweep.BackgroundColor3 = Color3.new(1, 1, 1)
+	sweep.BackgroundTransparency = if primary then 0.35 else 0.75
+	sweep.BorderSizePixel = 0
+	sweep.Size = UDim2.fromScale(1, 1)
+	sweep.ZIndex = button.ZIndex + 1
+	sweep.Parent = button
+	local sweepCorner = Instance.new("UICorner")
+	sweepCorner.CornerRadius = UDim.new(0, 12)
+	sweepCorner.Parent = sweep
+	local band = Instance.new("UIGradient")
+	band.Rotation = 18
+	band.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	band.Offset = Vector2.new(-1, 0)
+	band.Parent = sweep
+	local function sweepOnce()
+		if State.get("movement") == "Still" then
+			return
+		end
+		band.Offset = Vector2.new(-1, 0)
+		Ease.play(band, Ease.info(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Offset = Vector2.new(1, 0) })
+	end
 
 	local over = false
 	local function lit(on: boolean)
@@ -1449,6 +1325,9 @@ function Theme.key(parent: Instance, text: string, primary: boolean?, onPress: (
 		if not over and hoverSound then
 			hoverSound()
 		end
+		if not over then
+			sweepOnce()
+		end
 		lit(true)
 	end)
 	button.MouseLeave:Connect(function()
@@ -1458,18 +1337,23 @@ function Theme.key(parent: Instance, text: string, primary: boolean?, onPress: (
 		if hoverSound then
 			hoverSound()
 		end
+		sweepOnce()
 		lit(true)
 	end)
 	button.SelectionLost:Connect(function()
 		lit(false)
 	end)
 	button.MouseButton1Down:Connect(function()
-		Ease.play(scale, Ease.info(0.08, Enum.EasingStyle.Quad), { Scale = 0.965 })
+		Ease.play(scale, Ease.info(0.11, Enum.EasingStyle.Quad), { Scale = 0.96 })
 	end)
 	button.MouseButton1Up:Connect(function()
 		Ease.play(scale, Ease.info(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = if over then 1.025 else 1 })
 	end)
 	button.Activated:Connect(function()
+		-- (A key waiting on the server, or turned off, takes no second press.)
+		if button:GetAttribute("KeyState") == "loading" or button:GetAttribute("KeyState") == "disabled" then
+			return
+		end
 		if clickSound then
 			clickSound()
 		end
@@ -1480,6 +1364,76 @@ function Theme.key(parent: Instance, text: string, primary: boolean?, onPress: (
 	end)
 	button.Parent = parent
 	return button
+end
+
+-- (Build 109) A key's state while what it asked for is being done. "loading": its words become
+-- three dots that breathe, and it takes no second press (it keeps its size). "success": a moment
+-- of green with `text` (the server's word that it's done, never before), then back. "error": a
+-- moment of garnet with `text` and a small shake, then back. "disabled": dimmed, no press.
+-- "idle": as it was.
+local KEY_SUCCESS = { rgb(184, 240, 206), rgb(108, 200, 150), rgb(60, 150, 104) }
+local KEY_ERROR = { rgb(110, 40, 50), rgb(70, 22, 30), rgb(46, 14, 20) }
+function Theme.keyState(button: TextButton, state: string, text: string?)
+	if not button or not button.Parent then
+		return
+	end
+	if button:GetAttribute("IdleText") == nil then
+		button:SetAttribute("IdleText", button.Text)
+	end
+	local idleText = button:GetAttribute("IdleText") :: string
+	local token = (tonumber(button:GetAttribute("StateToken")) or 0) + 1
+	button:SetAttribute("StateToken", token)
+	button:SetAttribute("KeyState", state)
+	local gold = button:GetAttribute("KeyKind") == "gold"
+	local metal = button:FindFirstChild("Metal") :: UIGradient?
+	local mood = Theme.moodOf(button)
+	local function restore()
+		if button:GetAttribute("StateToken") ~= token then
+			return
+		end
+		button:SetAttribute("KeyState", "idle")
+		button.Text = idleText
+		button.TextTransparency = 0
+		button.Rotation = 0
+		paintKey(button, gold, mood)
+	end
+	if state == "loading" then
+		button.Text = "•  •  •"
+		task.spawn(function()
+			local up = true
+			while button.Parent and button:GetAttribute("StateToken") == token do
+				Ease.play(button, Ease.info(0.45, Enum.EasingStyle.Sine), { TextTransparency = if up then 0.55 else 0 })
+				up = not up
+				task.wait(0.45)
+			end
+		end)
+	elseif state == "success" or state == "error" then
+		local ok = state == "success"
+		button.Text = Caps(text or (if ok then "Done" else "Not now"))
+		button.TextTransparency = 0
+		if gold and metal then
+			metal.Color = Theme.sequence(if ok then KEY_SUCCESS else KEY_ERROR)
+			button.TextColor3 = if ok then rgb(6, 32, 16) else rgb(255, 210, 214)
+		else
+			button.BackgroundColor3 = if ok then rgb(24, 70, 46) else rgb(70, 22, 30)
+			button.TextColor3 = if ok then rgb(206, 246, 222) else rgb(255, 210, 214)
+		end
+		if not ok and State.get("movement") ~= "Still" then
+			task.spawn(function()
+				for _, r in { 2.5, -2.5, 1.5, -1.5, 0 } do
+					Ease.play(button, Ease.info(0.05, Enum.EasingStyle.Sine), { Rotation = r })
+					task.wait(0.05)
+				end
+			end)
+		end
+		task.delay(if ok then 1.1 else 1.6, restore)
+	elseif state == "disabled" then
+		button.Text = if text then Caps(text) else idleText
+		button.TextTransparency = 0.45
+		button.BackgroundTransparency = 0.4
+	else
+		restore()
+	end
 end
 
 -- A row of section tabs that never cuts a heading short: each tab is as wide as its words (the
@@ -1514,12 +1468,35 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 	strip.ScrollBarThickness = 0
 	strip.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
 	strip.Parent = holder
-	local row = Theme.list(strip, 8, true)
+	-- (Build 109) The tabs sit in a track (laid out in a row) so the indicator beside it, under
+	-- the chosen tab, can glide freely from one to the next.
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	track.BackgroundTransparency = 1
+	track.AutomaticSize = Enum.AutomaticSize.X
+	track.Size = UDim2.new(0, 0, 0, 40)
+	track.Parent = strip
+	local row = Theme.list(track, 8, true)
 	row.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	row.VerticalAlignment = Enum.VerticalAlignment.Top
 	local inset = Instance.new("UIPadding")
 	inset.PaddingLeft = UDim.new(0, 4)
 	inset.PaddingRight = UDim.new(0, 4)
-	inset.Parent = strip
+	inset.Parent = track
+	local indicator = Instance.new("Frame")
+	indicator.Name = "Indicator"
+	indicator.BorderSizePixel = 0
+	indicator.BackgroundColor3 = C.lightGold
+	indicator.Size = UDim2.fromOffset(0, 2)
+	indicator.Position = UDim2.fromOffset(0, 42)
+	indicator.Parent = strip
+	local ig = Instance.new("UIGradient")
+	ig.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 0.7),
+	})
+	ig.Parent = indicator
 
 	local keys: { [string]: TextButton } = {}
 	local chosen = current
@@ -1549,6 +1526,30 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 				stroke.Transparency = if on then 0.1 else 0.6
 			end
 		end
+	end
+
+	-- Glides the indicator under tab `id` (its width, its place in the row).
+	local function glide(id: string, instant: boolean?)
+		local k = keys[id]
+		if not k then
+			return
+		end
+		local ok = pcall(function()
+			local per = measured(holder, "AbsoluteSize").Y / 46
+			if per <= 0 then
+				return
+			end
+			local x = (measured(k, "AbsolutePosition").X - measured(track, "AbsolutePosition").X) / per
+			local w = measured(k, "AbsoluteSize").X / per
+			local goal = { Position = UDim2.fromOffset(x + 14, 42), Size = UDim2.fromOffset(math.max(0, w - 28), 2) }
+			if instant or State.get("movement") == "Still" then
+				indicator.Position = goal.Position
+				indicator.Size = goal.Size
+			else
+				Ease.play(indicator, Ease.info(0.24, Enum.EasingStyle.Quint), goal)
+			end
+		end)
+		local _ = ok
 	end
 
 	-- Glides the row so tab `id` sits in the middle (as near as the ends allow).
@@ -1602,10 +1603,14 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 			end
 			if id ~= chosen then
 				Ease.play(stroke, Ease.quick, { Transparency = 0.1 })
+				Ease.play(k, Ease.quick, { TextColor3 = C.bone })
 			end
 		end)
 		k.MouseLeave:Connect(function()
 			Ease.play(stroke, Ease.quick, { Transparency = if id == chosen then 0.15 else 0.55 })
+			if id ~= chosen then
+				paint()
+			end
 		end)
 		k.SelectionGained:Connect(function()
 			centre(id)
@@ -1618,9 +1623,10 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 			chosen = id
 			paint()
 			centre(id)
+			glide(id)
 			onSelect(id)
 		end)
-		k.Parent = strip
+		k.Parent = track
 		keys[id] = k
 	end
 	paint()
@@ -1694,11 +1700,13 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 	strip:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
 		arrows()
 		centre(chosen, true)
+		glide(chosen, true)
 	end)
 	strip:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(arrows)
 	task.defer(function()
 		arrows()
 		centre(chosen, true)
+		glide(chosen, true)
 	end)
 
 	local tabs: Tabs = {
@@ -1708,6 +1716,7 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 			chosen = id
 			paint()
 			centre(id)
+			glide(id)
 		end,
 		show = function(id: string, on: boolean)
 			local k = keys[id]
@@ -1715,6 +1724,7 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 				k.Visible = on
 			end
 			task.defer(arrows)
+			task.defer(glide, chosen, true)
 		end,
 	}
 	return tabs

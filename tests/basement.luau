@@ -1211,4 +1211,56 @@ do
 	end
 end
 
+-- (Build 109) The holograms at the Basement Stair: the Best Times and the Skip a Stage store.
+do
+	local Holograms = module("ServerScriptService", "Server", "World", "Holograms")
+	local function find(name)
+		for _, d in workspace:GetDescendants() do
+			if d.Name == name then
+				return d
+			end
+		end
+		return nil
+	end
+	local function texts(root)
+		local out = {}
+		for _, d in root:GetDescendants() do
+			if d:IsA("TextLabel") then
+				table.insert(out, d.Text)
+			end
+		end
+		return table.concat(out, "\n")
+	end
+	local board, store = find("BestTimesHologram"), find("SkipStoreHologram")
+	check("Build 109: the Best Times and the Skip a Stage store stand at the Basement Stair as holograms", board ~= nil and store ~= nil and board:FindFirstChild("Display", true) ~= nil and store:FindFirstChild("Display", true) ~= nil)
+	Holograms.leaders = function()
+		return { { name = "Ada", score = 95.5 }, { name = "Bo", score = 101.25 } }
+	end
+	Holograms.skipPrice = function()
+		return 19
+	end
+	Holograms.refresh()
+	local boardWords, storeWords = texts(board), texts(store)
+	check("...the board shows the fastest, first to last, with their times", string.find(boardWords, "I   Ada", 1, true) ~= nil and string.find(boardWords, "1:35.50", 1, true) ~= nil and string.find(boardWords, "II   Bo", 1, true) ~= nil, boardWords)
+	check("...the store shows Roblox's own price for a skip (never one of its own)", string.find(storeWords, "19", 1, true) ~= nil and string.find(storeWords, "Skip a Stage", 1, true) ~= nil, storeWords)
+	Holograms.skipPrice = function()
+		return nil
+	end
+	Holograms.refresh()
+	check("...and no price at all while it isn't on sale", string.find(texts(store), "Soon", 1, true) ~= nil)
+	local offered, told = 0, nil
+	Holograms.offerSkip = function(_p)
+		offered += 1
+		return false, "That isn't on sale yet."
+	end
+	Holograms.tell = function(_p, _title, line)
+		told = line
+	end
+	local prompt = store:FindFirstChild("SkipStorePrompt", true)
+	if prompt then
+		prompt.Triggered:Fire(ada)
+	end
+	check("...its prompt asks the house's purchase window (and says why when it can't), granting nothing itself", prompt ~= nil and offered == 1 and told == "That isn't on sale yet.")
+end
+
 H.finish()

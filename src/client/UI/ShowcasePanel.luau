@@ -149,12 +149,12 @@ local function featured(body: GuiObject)
 	domes.Name = "Domes"
 	domes.BackgroundTransparency = 1
 	local rows = math.ceil(Rules.FEATURED / 4)
-	domes.Size = UDim2.new(1, 0, 0, rows * 112 + (rows - 1) * 10 + 6)
+	domes.Size = UDim2.new(1, 0, 0, rows * 128 + (rows - 1) * 10 + 6)
 	domes.LayoutOrder = 2
 	domes.Parent = body
 	-- (Four to a row, like the console itself.)
 	local domeGrid = Instance.new("UIGridLayout")
-	domeGrid.CellSize = UDim2.fromOffset(96, 112)
+	domeGrid.CellSize = UDim2.fromOffset(104, 128)
 	domeGrid.CellPadding = UDim2.fromOffset(12, 10)
 	domeGrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	domeGrid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -166,12 +166,13 @@ local function featured(body: GuiObject)
 		b.Name = "Dome" .. i
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = rgb(16, 30, 24)
-		b.BackgroundTransparency = 0.1
-		b.Size = UDim2.fromOffset(96, 112)
+		-- (Build 109) Obsidian, ringed in its curio's rarity (a dashed-quiet ring when empty).
+		b.BackgroundColor3 = rgb(20, 22, 27)
+		b.BackgroundTransparency = 0.05
+		b.Size = UDim2.fromOffset(104, 128)
 		b.LayoutOrder = i
 		b.Parent = domes
-		corner(b, 48)
+		corner(b, 52)
 		local edge = Instance.new("UIStroke")
 		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		edge.Color = if id then (Curios.RarityColour[(Curios.byId[id] :: any).rarity] or GOOD) else GOOD
@@ -182,9 +183,12 @@ local function featured(body: GuiObject)
 			local m = CurioArt.medallion(b, id, 60)
 			m.AnchorPoint = Vector2.new(0.5, 0)
 			m.Position = UDim2.new(0.5, 0, 0, 12)
-			Theme.text(b, (Curios.byId[id] :: any).name, 11, "bodyBold", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -10, 0, 28), Position = UDim2.fromOffset(5, 76), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
+			-- (Build 109) The whole name, on two lines if need be and a step smaller before it is
+			-- ever cut (it was cut to its first word on phones).
+			local name = Theme.text(b, (Curios.byId[id] :: any).name, 11, "bodyBold", { Name = "DomeName", AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -14, 0, 40), Position = UDim2.fromOffset(7, 78), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true })
+			Theme.fit(name, 11, 8)
 		else
-			Theme.text(b, "Empty dome", 11, "bodyBold", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 42), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.dim })
+			Theme.text(b, "Tap a curio", 11, "bodyBold", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -10, 0, 30), Position = UDim2.fromOffset(5, 49), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.dim })
 		end
 		b.Activated:Connect(function()
 			if id then
@@ -228,7 +232,8 @@ local function featured(body: GuiObject)
 		local m = CurioArt.medallion(b, id, 56)
 		m.AnchorPoint = Vector2.new(0.5, 0)
 		m.Position = UDim2.fromScale(0.5, 0)
-		Theme.text(b, (if chosen then "✓ " else "") .. (Curios.byId[id] :: any).name, 11, "body", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 58), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextColor3 = if chosen then GOOD else C.bone })
+		local label = Theme.text(b, (if chosen then "✓ " else "") .. (Curios.byId[id] :: any).name, 11, "body", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 58), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = if chosen then GOOD else C.bone })
+		Theme.fit(label, 11, 8)
 		b.Activated:Connect(function()
 			if chosen then
 				return

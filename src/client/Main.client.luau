@@ -261,7 +261,11 @@ start("Headlines", Headline.start)
 start("The herald", function()
 	local Herald = require(script.Parent.UI.Herald)
 	Herald.busy = function(): boolean
-		return Headline.showing() or State.phase ~= "play"
+		-- (Build 109: and never over a haul's own moment.)
+		local ok, haul = pcall(function()
+			return require(script.Parent.UI.Celebrate).showing()
+		end)
+		return Headline.showing() or State.phase ~= "play" or (ok and haul == true)
 	end
 	Herald.sound = function(own: boolean)
 		Sound.play(if own then "reward" else "chime")
@@ -270,6 +274,8 @@ start("The herald", function()
 end)
 -- Maison Prestige in the house: rings of light at the feet of the highest laurels.
 start("The laurels", require(script.Parent.World.Laurels).start)
+-- (Build 109) The holograms at the Quartermaster's desk and the Basement Stair: their scan and breath.
+start("The holograms", require(script.Parent.World.HologramMotion).start)
 -- Luxury Island on this screen: its light, the day's pearls, the jets in their liveries.
 start("The island", require(script.Parent.World.IslandView).start)
 -- The attractions: each one's own screen while (and only while) a guest is in it.
