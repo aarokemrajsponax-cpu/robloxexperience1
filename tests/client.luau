@@ -2132,6 +2132,19 @@ do
 			check("Build 87: on the tour's Collection card, the ringed hand points at the Collection key", GuideHandM.active() and GuideHandM.target() ~= nil and GuideHandM.target() == QuickDockM.collectionTarget() and find(playerGui, function(d)
 				return d.Name == "Ring" and d.Parent and d.Parent.Name == "Hand"
 			end) ~= nil)
+			advance(0.1)
+			do
+				-- (Build 114) The Collection key has Trade beside it in the dock's row: no hand standing
+				-- on Trade; the breathing ring, and the card past the end of the row with its notch.
+				local layer = find(playerGui, function(d)
+					return d.Name == "MaisonGuideHand"
+				end)
+				local hand = layer and layer:FindFirstChild("Hand")
+				local notch = layer and layer:FindFirstChild("Notch")
+				local card = layer and layer:FindFirstChild("Card")
+				check("Build 114: a key with a neighbour in its row: no hand over the neighbour, the card past the row, its notch toward the key", hand ~= nil and hand.Visible == false and notch ~= nil and notch.Visible == true and card ~= nil and card.Position.X.Offset >= 60, card and tostring(card.Position))
+				check("...the card in the house's look: a NEW chip, the title, a GOT IT key", card ~= nil and card:FindFirstChild("Chip", true) ~= nil and card:FindFirstChild("GotIt", true) ~= nil and textOnScreen("GOT IT") ~= nil)
+			end
 			snapshot("guide-hand")
 		end
 		if Voice.Tour[i].attraction == "luxe" and Voice.Tour[i - 1].attraction ~= "luxe" then
@@ -11100,14 +11113,21 @@ end)()
 	check("...and a key brings them back", not Afk.active())
 	GuiService.MenuOpened:Fire()
 	advance(0.6)
-	check("Roblox's menu: you earn Gilt offline with brainrots, at the top", textOnScreen("YOU EARN GILT OFFLINE WITH BRAINROTS") ~= nil)
+	check("Roblox's menu: a big card at the top, before you go (Build 114)", textOnScreen("BEFORE YOU GO") ~= nil and textOnScreen("Gilt an hour") ~= nil or textOnScreen("Brainrots earn offline") ~= nil)
+	do
+		local note = find(playerGui, function(d)
+			return d.Name == "AfkNote"
+		end)
+		check("...big: most of the width, the rate large, and where you stand today (Tour, Hot Spot, Fortune)", note ~= nil and note.Size.X.Offset >= 400 and note.Size.Y.Offset >= 240 and textOnScreen("GRAND TOUR") ~= nil and textOnScreen("HOT SPOT NOW") ~= nil and textOnScreen("YOUR FORTUNE") ~= nil, note and tostring(note.Size))
+		check("...and says plainly that nothing is lost by leaving", textOnScreen("Nothing is lost when you leave") ~= nil)
+	end
 	snapshot("afk-note")
 	GuiService.MenuClosed:Fire()
 	advance(7)
-	check("...gone a few seconds after the menu closes", textOnScreen("YOU EARN GILT OFFLINE WITH BRAINROTS") == nil)
+	check("...gone a few seconds after the menu closes", textOnScreen("BEFORE YOU GO") == nil)
 	GuiService.MenuOpened:Fire()
 	advance(0.6)
-	check("...and not shown again straight away (a reminder, not a nag)", textOnScreen("YOU EARN GILT OFFLINE WITH BRAINROTS") == nil)
+	check("...and not shown again straight away (a reminder, not a nag)", textOnScreen("BEFORE YOU GO") == nil)
 	GuiService.MenuClosed:Fire()
 	advance(0.5)
 	check("no errors with the Lucky Boxes or AFK mode", #errors == errorsBefore, errors[errorsBefore + 1])
@@ -11454,6 +11474,53 @@ end)()
 	advance(0.6)
 	check("...and it's gone", textOnScreen("Velvet Throne") == nil)
 	check("no errors from the Acquired moment", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 114) The small things: the Gilt bar never cut off, a long tip read to its end.
+;(function()
+	local errorsBefore = #errors
+	local GiltBarM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GiltBar")
+	local HintsM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hints")
+	local giltWas = LocalPlayer:GetAttribute("Gilt")
+	local bar = find(playerGui, function(d)
+		return d.Name == "GiltBar"
+	end)
+	local slot = bar and bar:FindFirstChild("Gilt")
+	local value = slot and slot:FindFirstChild("Value")
+	local plus = slot and slot:FindFirstChild("More")
+	LocalPlayer:SetAttribute("Gilt", 1537580)
+	advance(3)
+	local HudM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hud")
+	local RootM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	check("Build 114: a seven-figure Gilt shows whole (in full, or 1.54M where the keys leave too little room)", value ~= nil and (value.Text == "1,537,580" or value.Text == "1.54M") and value.Text == GiltBarM.giltText(1537580), value and value.Text)
+	check("...in a slot as wide as the figure, the + beside it and never over it", slot ~= nil and value ~= nil and plus ~= nil and slot.Size.X.Offset == GiltBarM.slotWidth(value.Text, true) and value.Size.X.Offset <= -(28 + plus.Size.X.Offset) and plus.Size.X.Offset >= 24, slot and tostring(slot.Size), value and tostring(value.Size))
+	do
+		local fold = find(playerGui, function(d)
+			return d.Name == "GiltFold"
+		end)
+		local reach = bar and fold and (12 + bar.Size.X.Offset + 8 + fold.Size.X.Offset + 10) * RootM.scale
+		check("...and the bar with its ‹ key stays clear of the keys at the top right", reach ~= nil and reach + HudM.width() <= RootM.viewport().X, reach, HudM.width(), RootM.viewport().X)
+	end
+	snapshot("gilt-long")
+	LocalPlayer:SetAttribute("Gilt", 12400000)
+	advance(3)
+	check("...from ten million, short: 12.4M (the full figure in the Fortune panel)", value ~= nil and value.Text == "12.4M", value and value.Text)
+	LocalPlayer:SetAttribute("Gilt", giltWas)
+	advance(3)
+	local long = "The Grand Prix is open: get in any car on the street and drive it to the start line by the fountain."
+	HintsM.show(long)
+	advance(0.4)
+	local tip = find(playerGui, function(d)
+		return d.Name == "Tip" and d:IsA("TextButton")
+	end)
+	local line = tip and tip:FindFirstChild("Line")
+	check("a long tip: the whole line, on as many lines as it needs (never cut off)", tip ~= nil and line ~= nil and line.Text == long and tip.Size.Y.Offset >= 56 and line.TextWrapped == true, tip and tostring(tip.Size))
+	snapshot("tip-long")
+	if tip then
+		signalOf(tip, "Activated"):Fire()
+	end
+	advance(0.5)
+	check("no errors from the Gilt bar or the tip", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 -- (Build 113) Tonight in the house: the Hot Spot pill at the top and the Grand Tour card behind it.

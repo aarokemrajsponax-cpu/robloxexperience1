@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
+local Root = require(script.Parent.Root)
 
 local GuideHand = {}
 
@@ -200,42 +201,63 @@ function GuideHand.point(target: GuiObject, title: string, line: string, onDone:
 	card.Name = "Card"
 	card.BackgroundColor3 = LACQUER
 	card.BackgroundTransparency = 0.04
-	card.Size = UDim2.fromOffset(260, 0)
+	card.Size = UDim2.fromOffset(300, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.ZIndex = 52
 	card.Parent = layer
 	local cc = Instance.new("UICorner")
-	cc.CornerRadius = UDim.new(0, 12)
+	cc.CornerRadius = UDim.new(0, 16)
 	cc.Parent = card
 	local cs = Instance.new("UIStroke")
 	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	cs.Color = GOLD
-	cs.Transparency = 0.2
+	cs.Color = Color3.fromRGB(255, 220, 140)
+	cs.Thickness = 1.5
+	cs.Transparency = 0.1
 	cs.Parent = card
 	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 10)
-	pad.PaddingBottom = UDim.new(0, 10)
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingTop = UDim.new(0, 14)
+	pad.PaddingBottom = UDim.new(0, 14)
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.PaddingRight = UDim.new(0, 16)
 	pad.Parent = card
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 6)
+	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
+	-- (Build 114) The title's row: a small champagne chip ("☝ NEW") and the title in capitals.
+	local top = Instance.new("Frame")
+	top.Name = "Top"
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.new(1, 0, 0, 20)
+	top.LayoutOrder = 1
+	top.ZIndex = 53
+	top.Parent = card
+	local chip = Instance.new("TextLabel")
+	chip.Name = "Chip"
+	chip.BackgroundColor3 = GOLD
+	chip.Size = UDim2.fromOffset(58, 20)
+	chip.FontFace = Brand.Fonts.bodyBold
+	chip.TextSize = 11
+	chip.TextColor3 = Color3.fromRGB(28, 20, 8)
+	chip.Text = "☝ NEW"
+	chip.ZIndex = 54
+	chip.Parent = top
+	local chc = Instance.new("UICorner")
+	chc.CornerRadius = UDim.new(0, 8)
+	chc.Parent = chip
 	local t = Instance.new("TextLabel")
 	t.Name = "Title"
 	t.BackgroundTransparency = 1
-	t.Size = UDim2.new(1, 0, 0, 0)
-	t.AutomaticSize = Enum.AutomaticSize.Y
-	t.FontFace = Brand.Fonts.display
-	t.TextSize = 15
-	t.TextColor3 = GOLD
+	t.Position = UDim2.fromOffset(66, 0)
+	t.Size = UDim2.new(1, -66, 1, 0)
+	t.FontFace = Brand.Fonts.bodyBold
+	t.TextSize = 13
+	t.TextColor3 = Color3.fromRGB(255, 226, 150)
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.TextWrapped = true
+	t.TextTruncate = Enum.TextTruncate.AtEnd
 	t.Text = string.upper(title)
-	t.LayoutOrder = 1
-	t.ZIndex = 53
-	t.Parent = card
+	t.ZIndex = 54
+	t.Parent = top
 	local l = Instance.new("TextLabel")
 	l.Name = "Line"
 	l.BackgroundTransparency = 1
@@ -250,24 +272,132 @@ function GuideHand.point(target: GuiObject, title: string, line: string, onDone:
 	l.LayoutOrder = 2
 	l.ZIndex = 53
 	l.Parent = card
+	local actions = Instance.new("Frame")
+	actions.Name = "Actions"
+	actions.BackgroundTransparency = 1
+	actions.Size = UDim2.new(1, 0, 0, 36)
+	actions.LayoutOrder = 3
+	actions.ZIndex = 53
+	actions.Parent = card
 	local ok = Instance.new("TextButton")
 	ok.Name = "GotIt"
 	ok.AutoButtonColor = true
-	ok.BackgroundColor3 = GOLD
-	ok.Size = UDim2.fromOffset(84, 28)
-	ok.FontFace = Brand.Fonts.bodyBold
-	ok.TextSize = 13
+	ok.BackgroundColor3 = Color3.new(1, 1, 1)
+	ok.Size = UDim2.fromOffset(110, 36)
+	ok.FontFace = Brand.Fonts.heavy
+	ok.TextSize = 14
 	ok.TextColor3 = Color3.fromRGB(28, 20, 8)
-	ok.Text = "Got it"
-	ok.LayoutOrder = 3
+	ok.Text = "GOT IT"
 	ok.ZIndex = 54
-	ok.Parent = card
+	ok.Parent = actions
 	local oc = Instance.new("UICorner")
-	oc.CornerRadius = UDim.new(1, 0)
+	oc.CornerRadius = UDim.new(0, 10)
 	oc.Parent = ok
+	local og = Instance.new("UIGradient")
+	og.Rotation = 90
+	og.Color = ColorSequence.new(Color3.fromRGB(246, 226, 172), Color3.fromRGB(206, 166, 92))
+	og.Parent = ok
+	if target:IsA("GuiButton") then
+		local hint = Instance.new("TextLabel")
+		hint.Name = "Or"
+		hint.BackgroundTransparency = 1
+		hint.Position = UDim2.fromOffset(122, 0)
+		hint.Size = UDim2.new(1, -122, 1, 0)
+		hint.FontFace = Brand.Fonts.body
+		hint.TextSize = 12
+		hint.TextColor3 = Color3.fromRGB(170, 160, 146)
+		hint.TextXAlignment = Enum.TextXAlignment.Left
+		hint.TextWrapped = true
+		hint.Text = "or tap the key itself"
+		hint.ZIndex = 54
+		hint.Parent = actions
+	end
+	-- (Build 114) The notch: a small champagne diamond on the card's edge, toward the target.
+	local notch = Instance.new("Frame")
+	notch.Name = "Notch"
+	notch.BackgroundColor3 = Color3.fromRGB(255, 220, 140)
+	notch.BorderSizePixel = 0
+	notch.Size = UDim2.fromOffset(12, 12)
+	notch.Rotation = 45
+	notch.AnchorPoint = Vector2.new(0.5, 0.5)
+	notch.ZIndex = 51
+	notch.Visible = false
+	notch.Parent = layer
 	ok.Activated:Connect(GuideHand.done)
 	if target:IsA("GuiButton") then
 		pressed = (target :: GuiButton).Activated:Connect(GuideHand.done)
+	end
+	-- (Build 114) A key with a neighbour beside it in its row (the dock's two columns): the hand
+	-- would stand on that neighbour, so there's no hand; the card stands past the end of the row
+	-- instead, its notch pointing back along it, and the breathing ring says which key. How far the
+	-- row runs past the target, in the screen's own units (0: nothing beside it).
+	local function rowBeyond(): number
+		-- In a grid (the dock), from the grid itself: the cells left in the target's row.
+		local gridOk, gridBeyond = pcall(function(): number?
+			-- (The target may be the cell itself, or the key inside a cell: the dock's tiles are.)
+			local cell: Instance = target
+			local parent = target.Parent
+			local grid = parent and parent:FindFirstChildOfClass("UIGridLayout")
+			if not grid and parent and parent.Parent then
+				cell = parent
+				parent = parent.Parent
+				grid = parent and parent:FindFirstChildOfClass("UIGridLayout")
+			end
+			if not grid or grid.FillDirection ~= Enum.FillDirection.Horizontal then
+				return nil
+			end
+			local cols = grid.FillDirectionMaxCells
+			local cells: { GuiObject } = {}
+			for _, sib in (parent :: Instance):GetChildren() do
+				if sib:IsA("GuiObject") and sib.Visible then
+					table.insert(cells, sib)
+				end
+			end
+			table.sort(cells, function(x, y)
+				return x.LayoutOrder < y.LayoutOrder
+			end)
+			local index = table.find(cells, cell :: any)
+			if not index then
+				return nil
+			end
+			if cols <= 0 then
+				return nil
+			end
+			local col = (index - 1) % cols
+			local inRow = math.min(cols, #cells - (index - 1 - col))
+			local step = grid.CellSize.X.Offset + grid.CellPadding.X.Offset
+			local cellsBeyond = if mirrored then col else inRow - 1 - col
+			return cellsBeyond * step
+		end)
+		if gridOk and type(gridBeyond) == "number" then
+			return gridBeyond
+		end
+		local ok, beyond = pcall(function()
+			local parent = target.Parent
+			if not parent then
+				return 0
+			end
+			local tp, ts = target.AbsolutePosition, target.AbsoluteSize
+			if ts.X <= 0 or ts.Y <= 0 then
+				return 0
+			end
+			local far = 0
+			for _, sib in parent:GetChildren() do
+				if sib ~= target and sib:IsA("GuiObject") and sib.Visible then
+					local sp, ss = sib.AbsolutePosition, sib.AbsoluteSize
+					local sameRow = sp.Y < tp.Y + ts.Y - 4 and sp.Y + ss.Y > tp.Y + 4
+					if sameRow and ss.X > 0 then
+						if mirrored and sp.X + ss.X <= tp.X + 2 then
+							far = math.max(far, tp.X - sp.X)
+						elseif not mirrored and sp.X >= tp.X + ts.X - 2 then
+							far = math.max(far, sp.X + ss.X - (tp.X + ts.X))
+						end
+					end
+				end
+			end
+			return far / math.max(0.1, Root.scale)
+		end)
+		return if ok and type(beyond) == "number" then beyond else 0
 	end
 	local t0 = os.clock()
 	local function place()
@@ -283,7 +413,23 @@ function GuideHand.point(target: GuiObject, title: string, line: string, onDone:
 		-- (The tap: toward the target and back.)
 		local tap = math.max(0, math.sin(k * 5)) * 7
 		follow()
-		if mirrored then
+		local beyond = rowBeyond()
+		hand.Visible = beyond <= 0
+		notch.Visible = beyond > 0
+		if beyond > 0 then
+			-- Past the end of the row, level with the target, the notch on the card's near edge.
+			-- (Clear of the dock's own small ‹ key too, which stands just past the row's end.)
+			local gap = beyond + 56
+			if mirrored then
+				card.AnchorPoint = Vector2.new(1, 0)
+				card.Position = UDim2.new(0, -gap, 0, -4)
+				notch.Position = UDim2.new(0, -gap, 0.5, 0)
+			else
+				card.AnchorPoint = Vector2.new(0, 0)
+				card.Position = UDim2.new(1, gap, 0, -4)
+				notch.Position = UDim2.new(1, gap, 0.5, 0)
+			end
+		elseif mirrored then
 			hand.Position = UDim2.new(0, -90 + tap, 0.5, -23)
 			card.AnchorPoint = Vector2.new(1, if low then 1 else 0)
 			card.Position = UDim2.new(0, -98, 0.5, if low then 23 else 16)

@@ -377,6 +377,38 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 114 — the small things: no number cut off, a real goodbye, guides that don't cover
+
+Designed first in the Figma file (page "02 · Screens", frame "Small HUD Upgrades · Desktop
+1280×720", with a new "HUD / Gilt Bar" component), using the file's own colour variables, text styles
+and Key component, then built to match.
+
+- **The Gilt bar never cuts a number off** (`client/UI/GiltBar`). The Gilt and the Gems each have a
+  slot as wide as their figure (measured, `GiltBar.slotWidth`), and the gold + key has its own room
+  beside the figure. It used to sit on top of the last digits, as in a 1,537,580 balance. From ten
+  million the figure reads short (12.4M). Where the keys at the top right leave too little room,
+  even without the level, it reads short from a million (1.54M), judged by the room the full figure
+  would need so it can't flip back and forth.
+- **The Fortune plaque's level pill never covers the rank** (`client/UI/FortunePlaque`). It's placed
+  by the plaque's real width when that's wider than the estimate (BILLIONAI|RE on a phone).
+- **Before you go** (`client/UI/AfkMode.menuNote`). When Roblox's menu opens (often on the way out),
+  a large card at the top of the screen replaces the old one-line note. It shows:
+  - what the squad earns while the guest is away, the rate large with the house's coin;
+  - where they stand today: the Grand Tour's stamps, the Hot Spot and their Fortune;
+  - the line "nothing is lost when you leave".
+  Every figure is the server's. It still shows at most every fifteen minutes and asks nothing of
+  anyone, so it isn't a nag. It drops in with a line of light across it (the light is skipped with reduced motion).
+- **Guides that point without covering** (`client/UI/GuideHand`).
+  - When the key being pointed at has a neighbour in its row (the dock's two columns), there's no
+    floating hand standing on the neighbour any more. The key gets its breathing gold ring, and the
+    card stands past the end of the row, clear of the dock's ‹ key, with a notch toward the key.
+  - The row is read from the dock's own grid, or from the screen where there's no grid.
+  - The card itself was redrawn: a ☝ NEW chip, the title in capitals, a champagne GOT IT key and
+    "or tap the key itself".
+- **Tips read to the end** (`client/UI/Hints`). The tip slip at the foot of the screen is measured at
+  the size it's actually drawn (a phone draws it larger) and is as tall as the line wraps. A long tip
+  used to lose its second half ("...get in any car on the street and").
+
 ## Build 113 — the Hot Spot, the Grand Tour, each game's own air, and a fairer payout
 
 The aim: a house that doesn't get samey after the first hour. There's always somewhere worth going

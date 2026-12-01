@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Ease = require(ReplicatedStorage.Shared.Ease)
+local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Icons = require(script.Parent.Icons)
 local Hud = require(script.Parent.Hud)
@@ -41,6 +42,8 @@ GiltBar.openBadges = function() end
 GiltBar.isBusy = function(): boolean
 	return false
 end
+-- (Set in start: draws the figure again, as when it goes short on a crowded screen.)
+GiltBar.redraw = function() end
 
 local bar: Frame? = nil
 local chips: Frame? = nil
@@ -55,6 +58,26 @@ local function format(n: number): string
 end
 GiltBar.format = format
 
+-- (Build 114) The figure the bar shows: in full, with its commas, up to ten million; from there
+-- short (12.4M, 3.2B), so it always fits. (The full figure is in the Fortune panel.)
+local SHORT_FROM = 10000000
+-- (Where even the bar without its level would run into the keys at the top right, from a million.)
+local tight = false
+local function giltText(n: number): string
+	return if n >= (if tight then 1000000 else SHORT_FROM) then Fortune.short(n) else format(n)
+end
+GiltBar.giltText = giltText
+
+-- (Build 114) How wide a figure's slot is: the coin (28), the figure at its full size, and for the
+-- Gilt the + key beside it (4 + 26), never on top of it. The slot grows with the digits.
+local VALUE_SIZE = 20
+local PLUS = 26
+local function slotWidth(text: string, withPlus: boolean): number
+	local w = Theme.measure(text, VALUE_SIZE, HEAVY).X
+	return math.max(if withPlus then 96 else 64, 28 + math.ceil(w) + 4 + (if withPlus then PLUS + 4 else 0))
+end
+GiltBar.slotWidth = slotWidth
+
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
@@ -66,9 +89,14 @@ local function attr(name: string): number
 	return if type(v) == "number" then v else 0
 end
 
--- (Set widths: Gilt to a million and more, Gems, then the level.)
-local FULL_W = 12 + 132 + 14 + 96 + 14 + 160 + 14
-local SHORT_W = FULL_W - 160 - 14
+-- (The widths: the Gilt's slot and the Gems' (each as wide as its figure), then the level.)
+local giltW, gemsW = 132, 96
+local function fullWidth(): number
+	return 12 + giltW + 14 + gemsW + 14 + 160 + 14
+end
+local function shortWidth(): number
+	return fullWidth() - 160 - 14
+end
 
 -- Where the keys at the top right leave too little room (a small phone, the owner's extra key),
 -- the level steps out of the bar so nothing runs under the keys.
@@ -80,11 +108,19 @@ local function fit()
 	local fk = foldKey
 	local fkW = if fk then fk.Size.X.Offset else 30
 	local keys = Hud.width()
-	local need = (12 + FULL_W + 8 + fkW + 10) * Root.scale
+	local need = (12 + fullWidth() + 8 + fkW + 10) * Root.scale
 	-- (Build 92: on a phone, where the screen is scaled down, always: the level pill under the
 	-- Fortune shows the level already, and the same thing twice is clutter on a small screen.)
 	local compact = (keys > 0 and need + keys > Root.viewport().X) or Root.scale < 0.95
-	local w = if compact then SHORT_W else FULL_W
+	local w = if compact then shortWidth() else fullWidth()
+	-- (Build 114) Still too wide without the level: the figure goes short from a million.
+	-- (Judged by the room the full figure would need, so going short can't undo itself.)
+	local fullSlot = slotWidth(format(attr("Gilt")), true)
+	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsW + 14) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
+	if nowTight ~= tight then
+		tight = nowTight
+		pcall(GiltBar.redraw)
+	end
 	local level = b:FindFirstChild("Level")
 	if level and level:IsA("GuiObject") then
 		level.Visible = not compact
@@ -127,7 +163,7 @@ function GiltBar.setSeated(on: boolean)
 end
 
 -- A section of the bar, a set width: an icon, a number, optionally a button.
-local function part(parent: Instance, order: number, icon: string, colour: Color3, name: string, width: number): (TextButton, TextLabel)
+local function part(parent: Instance, order: number, icon: string, colour: Color3, name: string, width: number, room: number?): (TextButton, TextLabel)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.LayoutOrder = order
@@ -198,7 +234,8 @@ local function part(parent: Instance, order: number, icon: string, colour: Color
 	n.BackgroundTransparency = 1
 	n.AnchorPoint = Vector2.new(0, 0.5)
 	n.Position = UDim2.new(0, 28, 0.5, 0)
-	n.Size = UDim2.new(1, -28, 0, 26)
+	-- (`room`: what stands at the slot's right end, the Gilt's + key, kept clear of the figure.)
+	n.Size = UDim2.new(1, -28 - (room or 0), 0, 26)
 	n.FontFace = HEAVY
 	n.TextScaled = true
 	n.TextXAlignment = Enum.TextXAlignment.Left
@@ -207,7 +244,7 @@ local function part(parent: Instance, order: number, icon: string, colour: Color
 	n.Text = "0"
 	n.Parent = b
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 20
+	limit.MaxTextSize = VALUE_SIZE
 	limit.Parent = n
 	return b, n
 end
@@ -253,7 +290,7 @@ function GiltBar.start()
 	sheen.Rotation = 20
 	sheen.Color = Theme.sequence(Theme.moods.house.panel)
 	sheen.Parent = frame
-	frame.Size = UDim2.fromOffset(FULL_W, 44)
+	frame.Size = UDim2.fromOffset(fullWidth(), 44)
 	frame.Parent = Root.hud
 	corner(frame, 22)
 	local edge = Instance.new("UIStroke")
@@ -326,7 +363,7 @@ function GiltBar.start()
 	dot.BorderSizePixel = 0
 	corner(dot, 99)
 	dot.Parent = pill
-	pill.Text = format(attr("Gilt")) .. "  ›"
+	pill.Text = giltText(attr("Gilt")) .. "  ›"
 	pill.Activated:Connect(function()
 		State.set("giltBar", "Shown")
 		GiltBar.refresh()
@@ -336,24 +373,37 @@ function GiltBar.start()
 		GiltBar.refresh()
 	end)
 
-	local giltKey, giltValue = part(frame, 1, "coin", rgb(255, 214, 110), "Gilt", 132)
-	-- A small gold + at the Gilt's end: more Gilt, in the Boutique (the whole figure is a key too).
+	local giltKey, giltValue = part(frame, 1, "coin", rgb(255, 214, 110), "Gilt", 132, PLUS + 4)
+	-- A gold + at the Gilt's end: more Gilt, in the Boutique (the whole figure is a key too). It has
+	-- its own room beside the figure (Build 114: it used to sit over the last digits).
 	local plus = Instance.new("TextLabel")
 	plus.Name = "More"
 	plus.AnchorPoint = Vector2.new(1, 0.5)
 	plus.Position = UDim2.new(1, 0, 0.5, 0)
-	plus.Size = UDim2.fromOffset(18, 18)
+	plus.Size = UDim2.fromOffset(PLUS, PLUS)
 	plus.BackgroundColor3 = rgb(242, 188, 66)
 	plus.TextColor3 = rgb(26, 16, 4)
 	plus.FontFace = HEAVY
-	plus.TextSize = 15
+	plus.TextSize = 17
 	plus.Text = "+"
-	corner(plus, 9)
+	corner(plus, PLUS / 2)
 	plus.Parent = giltKey
 	giltKey.Activated:Connect(function()
 		GiltBar.openGilt()
 	end)
 	local gemsKey, gemsValue = part(frame, 2, "gems", rgb(150, 220, 255), "Gems", 96)
+	-- (Build 114) Each slot as wide as its figure: set whenever a figure's text changes length.
+	local function sizeSlots()
+		local gw = slotWidth(giltValue.Text, true)
+		local mw = slotWidth(gemsValue.Text, false)
+		if gw ~= giltW or mw ~= gemsW then
+			giltW, gemsW = gw, mw
+			giltKey.Size = UDim2.fromOffset(gw, 32)
+			gemsKey.Size = UDim2.fromOffset(mw, 32)
+			fit()
+		end
+	end
+
 	gemsKey.Activated:Connect(function()
 		GiltBar.openGems()
 	end)
@@ -478,12 +528,18 @@ function GiltBar.start()
 	-- The numbers, counting to where the server says.
 	local shownGilt = attr("Gilt")
 	local targetGilt = shownGilt
-	giltValue.Text = format(shownGilt)
+	giltValue.Text = giltText(shownGilt)
+	GiltBar.redraw = function()
+		giltValue.Text = giltText(shownGilt)
+		pill.Text = giltText(shownGilt) .. "  ›"
+		sizeSlots()
+	end
 	-- (Build 110) Gems count to where the server says too, and both numbers swell a touch as they
 	-- rise (none of it with reduced motion: the number simply changes).
 	local shownGems = attr("Gems")
 	local targetGems = shownGems
 	gemsValue.Text = format(shownGems)
+	sizeSlots()
 	local function swell(label: TextLabel)
 		if Ease.motionScale < 0.3 then
 			return
@@ -510,6 +566,7 @@ function GiltBar.start()
 		if Ease.motionScale < 0.3 then
 			shownGems = new
 			gemsValue.Text = format(new)
+			sizeSlots()
 		end
 	end
 	local function drawLevel()
@@ -552,8 +609,9 @@ function GiltBar.start()
 			else
 				shownGilt += step
 			end
-			giltValue.Text = format(shownGilt)
-			pill.Text = format(shownGilt) .. "  ›"
+			giltValue.Text = giltText(shownGilt)
+			pill.Text = giltText(shownGilt) .. "  ›"
+			sizeSlots()
 		end
 		if shownGems ~= targetGems then
 			local step = (targetGems - shownGems) * math.min(1, dt * 8)
@@ -563,6 +621,7 @@ function GiltBar.start()
 				shownGems += step
 			end
 			gemsValue.Text = format(shownGems)
+			sizeSlots()
 		end
 	end)
 	task.spawn(function()

@@ -482,9 +482,20 @@ Voice.Afk = {
 	rested = "Resting for %s",
 	back = "Move, or press any key, to come back.",
 	rejoin = "To keep your place, the house rejoins you to this server every %d minutes.",
-	note = "YOU EARN GILT OFFLINE WITH BRAINROTS",
-	noteLine = "Your squad keeps earning while you're away: %s Gilt an hour, for up to %d hours. Come back tomorrow and collect it.",
-	noteNone = "Put a brainrot in your squad and it keeps earning Gilt while you're away.",
+	-- (Build 114) The card while Roblox's menu is open.
+	noteOver = "Before you go, %s",
+	note = "Your squad keeps earning",
+	noteRate = "+%s Gilt an hour",
+	noteLine = "while you're away, for up to %d hours. Collect it next time you play.",
+	noteNoneTitle = "Your squad could earn while you're away",
+	noteNoneRate = "Brainrots earn offline",
+	noteNone = "Put a brainrot in your squad (Collection, then Brainrots) and it keeps earning Gilt while you're away.",
+	noteTour = "Grand Tour",
+	noteTourValue = "%d of %d stamped",
+	noteHot = "Hot Spot now",
+	noteHotOff = "Resting tonight",
+	noteFortune = "Your Fortune",
+	noteSaved = "Nothing is lost when you leave: your Gilt, brainrots and stamps are saved.",
 	welcome = "%s of it while you were away (AFK mode, %s).",
 }
 
@@ -494,13 +505,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 113,
+	build = 114,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"Big Gilt balances now fit: no more cut-off numbers.",
 		"The Hot Spot: one game pays ×1.5 Gilt, and it moves every 20 minutes.",
 		"The Grand Tour: play different games today and the card pays out.",
-		"The Ballroom and the Grand Prix pay far more now.",
-		"Each game has its own light and air.",
+		"Cleaner guides and tips that always read to the end.",
 	},
 }
 

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 113,
-	label = "Build 113 · 1 Dec · the Hot Spot, the Grand Tour, each game's own air, and a fairer payout across every game",
+	number = 114,
+	label = "Build 114 · 1 Dec · the Gilt bar never cut off, a big Before you go card, guides that never cover a key, tips read to the end",
 }

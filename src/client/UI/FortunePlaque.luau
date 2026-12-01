@@ -274,6 +274,7 @@ function FortunePlaque.start()
 	end)
 	-- (Placed by the width of the plaque's own words, measured: it grows as the figure does.)
 	local function placePill()
+		-- (The words and the gaps between them: 12 in at each end, 8 between.)
 		local w = 24 + 16
 		for _, name in { "Caption", "Figure", "Rank" } do
 			local l = row:FindFirstChild(name)
@@ -281,10 +282,19 @@ function FortunePlaque.start()
 				w += Theme.measure(l.Text, l.TextSize, l.FontFace).X
 			end
 		end
+		-- (Build 114) ...or the plaque's own width as drawn, when that's wider: an estimate that ran
+		-- short left the pill over the end of the rank (BILLIONAI|RE) on a phone.
+		local ok, drawn = pcall(function()
+			return b.AbsoluteSize.X / math.max(0.1, Root.scale)
+		end)
+		if ok and type(drawn) == "number" and drawn > w then
+			w = drawn
+		end
 		lp.Position = UDim2.fromOffset(12 + math.ceil(w) + 8, FortunePlaque.TOP)
 	end
 	FortunePlaque.placePill = placePill
 	placePill()
+	b:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePill)
 	for _, a in { "Level", "LevelXP", "LevelNeed" } do
 		player:GetAttributeChangedSignal(a):Connect(drawLevel)
 	end

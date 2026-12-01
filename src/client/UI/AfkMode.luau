@@ -4,8 +4,9 @@
 --     brainrots' jar filling, Gilt an hour, how long you've rested, and that moving brings you
 --     back. Every eighteen minutes of it the house rejoins you to this server (server/Afk), so
 --     Roblox's idle kick never comes, and the card comes straight back.
---   * Opening Roblox's menu (often on the way out), a note at the top of the screen: you earn Gilt
---     offline with brainrots. At most every fifteen minutes, never more: a reminder, not a nag.
+--   * Opening Roblox's menu (often on the way out), a card at the top of the screen (Build 114: big,
+--     and with where the guest stands today): what the squad earns offline, the Grand Tour's
+--     stamps, the Hot Spot, their Fortune. At most every fifteen minutes: a reminder, not a nag.
 -- Nothing here gives anything: the jar is the server's (server/Brainrots), and what it says is
 -- what the server last said.
 
@@ -20,6 +21,9 @@ local Brainrots = require(ReplicatedStorage.Shared.Brainrots)
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ease = require(ReplicatedStorage.Shared.Ease)
+local Fortune = require(ReplicatedStorage.Shared.Fortune)
+local HotSpot = require(ReplicatedStorage.Shared.HotSpot)
+local TourRules = require(ReplicatedStorage.Shared.GrandTour)
 local Voice = require(ReplicatedStorage.Shared.Voice)
 local CurioState = require(script.Parent.Parent.CurioState)
 local Root = require(script.Parent.Root)
@@ -166,7 +170,36 @@ function AfkMode.tick()
 	end
 end
 
--- The note at the top while Roblox's menu is open: you earn Gilt offline with brainrots.
+-- (Build 114) While Roblox's menu is open (often on the way out): a big card at the top of the
+-- screen, in the house's black and champagne. What the squad earns while the guest is away, and
+-- where they stand today: the Grand Tour's stamps, the Hot Spot, their Fortune. Every figure is
+-- the server's, and nothing here asks anything of them: at most every fifteen minutes, never a
+-- nag, and it says plainly that nothing is lost by leaving.
+local NOTE_W, NOTE_H = 640, 274
+local function noteTile(parent: Instance, x: number, w: number, label: string, value: string, colour: Color3, name: string)
+	local t = Instance.new("Frame")
+	t.Name = name
+	t.Position = UDim2.fromOffset(x, 0)
+	t.Size = UDim2.new(0, w, 1, 0)
+	t.BackgroundColor3 = Color3.fromRGB(26, 22, 18)
+	t.BackgroundTransparency = 0.1
+	t.BorderSizePixel = 0
+	t.ZIndex = 96
+	t.Parent = parent
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 12)
+	c.Parent = t
+	local st = Instance.new("UIStroke")
+	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	st.Color = colour
+	st.Transparency = 0.35
+	st.Parent = t
+	local a = Theme.text(t, label, 11, "caps", { Name = "Label", Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = colour })
+	a.ZIndex = 97
+	local b = Theme.text(t, value, 15, "bodyBold", { Name = "Value", Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(246, 238, 222), TextTruncate = Enum.TextTruncate.AtEnd })
+	b.ZIndex = 97
+end
+
 function AfkMode.menuNote()
 	local gap = (tonumber(cfg().menuNoteMinutes) or 15) * 60
 	if os.clock() - noteAt < gap or Root.toasts:FindFirstChild("AfkNote") then
@@ -174,28 +207,130 @@ function AfkMode.menuNote()
 	end
 	noteAt = os.clock()
 	local _, _, rate = CurioState.jar()
+	local w = math.min(NOTE_W, Root.size().X - 24)
+	-- (Rows stacked by their measured heights: a phone draws the words larger and they wrap.)
+	local subText = if rate > 0 then string.format(V.noteLine, Brainrots.OFFLINE_HOURS) else V.noteNone
+	local subH = math.max(20, Theme.measureAs(subText, 13, "body", w - 48).Y + 4)
+	local footH = math.max(18, Theme.measureAs(V.noteSaved, 12, "body", w - 40).Y + 4)
+	local subY = 120
+	local tilesY = subY + subH + 8
+	local footY = tilesY + 56 + 10
+	local noteH = math.max(NOTE_H, footY + footH + 14)
 	local bar = Instance.new("Frame")
 	bar.Name = "AfkNote"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, -90)
-	bar.Size = UDim2.fromOffset(math.min(620, Root.size().X - 24), 70)
-	bar.BackgroundColor3 = Color3.fromRGB(16, 12, 10)
-	bar.BackgroundTransparency = 0.05
+	bar.Position = UDim2.new(0.5, 0, 0, -noteH - 20)
+	bar.Size = UDim2.fromOffset(w, noteH)
+	bar.BackgroundColor3 = Color3.fromRGB(14, 12, 10)
+	bar.BackgroundTransparency = 0.03
 	bar.BorderSizePixel = 0
 	bar.ZIndex = 95
 	bar.Parent = Root.toasts
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
+	corner.CornerRadius = UDim.new(0, 22)
 	corner.Parent = bar
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 204, 90)
-	stroke.Thickness = 1.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = Color3.fromRGB(255, 214, 120)
+	stroke.Thickness = 2
 	stroke.Parent = bar
-	local title = Theme.text(bar, V.note, 20, "display", { Name = "Title", Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 26), TextColor3 = Color3.fromRGB(255, 214, 110) })
+	-- (A warm glow at the top, deepening to black: the house's glass.)
+	local sheen = Instance.new("UIGradient")
+	sheen.Rotation = 90
+	sheen.Color = ColorSequence.new(Color3.fromRGB(255, 236, 200), Color3.fromRGB(190, 180, 170))
+	sheen.Parent = bar
+	local gold = Color3.fromRGB(255, 214, 110)
+	local over = Theme.text(bar, string.format(V.noteOver, player.DisplayName), 12, "caps", { Name = "Over", Position = UDim2.fromOffset(20, 18), Size = UDim2.new(1, -40, 0, 16), TextColor3 = gold })
+	over.ZIndex = 96
+	local title = Theme.text(bar, if rate > 0 then V.note else V.noteNoneTitle, 26, "display", { Name = "Title", Position = UDim2.fromOffset(20, 38), Size = UDim2.new(1, -40, 0, 34), TextColor3 = Color3.fromRGB(248, 240, 224) })
 	title.ZIndex = 96
-	local sub = Theme.text(bar, if rate > 0 then string.format(V.noteLine, commas(Brainrots.offlineRate(rate)), Brainrots.OFFLINE_HOURS) else V.noteNone, 12, "body", { Name = "Line", Position = UDim2.fromOffset(12, 40), Size = UDim2.new(1, -24, 0, 18), TextColor3 = C.bone, TextWrapped = true })
+	-- The rate itself, large, with the house's coin.
+	local rateRow = Instance.new("Frame")
+	rateRow.Name = "Rate"
+	rateRow.BackgroundTransparency = 1
+	rateRow.Position = UDim2.fromOffset(20, 76)
+	rateRow.Size = UDim2.new(1, -40, 0, 40)
+	rateRow.ZIndex = 96
+	rateRow.Parent = bar
+	local rateText = if rate > 0 then string.format(V.noteRate, commas(Brainrots.offlineRate(rate))) else V.noteNoneRate
+	-- (The coin and the figure side by side, the pair centred.)
+	local rl = Instance.new("UIListLayout")
+	rl.FillDirection = Enum.FillDirection.Horizontal
+	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rl.VerticalAlignment = Enum.VerticalAlignment.Center
+	rl.Padding = UDim.new(0, 12)
+	rl.SortOrder = Enum.SortOrder.LayoutOrder
+	rl.Parent = rateRow
+	local coin = Instance.new("Frame")
+	coin.Name = "Coin"
+	coin.LayoutOrder = 1
+	coin.Size = UDim2.fromOffset(28, 28)
+	coin.BackgroundColor3 = Color3.new(1, 1, 1)
+	coin.ZIndex = 97
+	coin.Parent = rateRow
+	local cc = Instance.new("UICorner")
+	cc.CornerRadius = UDim.new(1, 0)
+	cc.Parent = coin
+	local cg = Instance.new("UIGradient")
+	cg.Rotation = 45
+	cg.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 242, 176)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(242, 188, 66)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 108, 24)),
+	})
+	cg.Parent = coin
+	local rw = math.min(w - 120, Theme.measureAs(rateText, 30, "display").X + 8)
+	local rateLabel = Theme.text(rateRow, rateText, 30, "display", { Name = "Figure", LayoutOrder = 2, Size = UDim2.fromOffset(rw, 40), TextColor3 = Color3.fromRGB(255, 226, 150), TextScaled = true })
+	rateLabel.ZIndex = 97
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 30
+	fit.Parent = rateLabel
+	local sub = Theme.text(bar, subText, 13, "body", { Name = "Line", Position = UDim2.fromOffset(24, subY), Size = UDim2.new(1, -48, 0, subH), TextColor3 = C.bone, TextWrapped = true })
 	sub.ZIndex = 96
-	Ease.play(bar, Ease.info(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 12) })
+	-- Where they stand today: the Tour, the Hot Spot, their Fortune.
+	local tiles = Instance.new("Frame")
+	tiles.Name = "Today"
+	tiles.BackgroundTransparency = 1
+	tiles.Position = UDim2.fromOffset(20, tilesY)
+	tiles.Size = UDim2.new(1, -40, 0, 56)
+	tiles.ZIndex = 96
+	tiles.Parent = bar
+	local stamps = 0
+	local s = player:GetAttribute("TourStamps")
+	if type(s) == "string" and s ~= "" then
+		stamps = #string.split(s, ";")
+	end
+	local tw = math.floor((w - 40 - 2 * 10) / 3)
+	local spot = HotSpot.at()
+	noteTile(tiles, 0, tw, V.noteTour, string.format(V.noteTourValue, stamps, #TourRules.Stops), gold, "Tour")
+	noteTile(tiles, tw + 10, tw, V.noteHot, if HotSpot.enabled() then spot.name else V.noteHotOff, Color3.fromRGB(255, 120, 70), "Hot")
+	local fortune = player:GetAttribute("Fortune")
+	noteTile(tiles, 2 * (tw + 10), tw, V.noteFortune, if type(fortune) == "number" then Fortune.short(fortune) else "—", Color3.fromRGB(120, 220, 150), "Fortune")
+	local foot = Theme.text(bar, V.noteSaved, 12, "body", { Name = "Saved", Position = UDim2.fromOffset(20, footY), Size = UDim2.new(1, -40, 0, footH), TextColor3 = Color3.fromRGB(170, 160, 146), TextWrapped = true })
+	foot.ZIndex = 96
+	-- In: down from the top with a little settle; a line of light across it once.
+	Ease.play(bar, Ease.info(0.5, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 12) })
+	if Ease.motionScale >= 0.3 then
+		local shine = Instance.new("Frame")
+		shine.Name = "Shine"
+		shine.BackgroundColor3 = Color3.new(1, 1, 1)
+		shine.BackgroundTransparency = 0.82
+		shine.BorderSizePixel = 0
+		shine.Size = UDim2.new(0, 60, 1, 0)
+		shine.Position = UDim2.new(0, -80, 0, 0)
+		shine.Rotation = 12
+		shine.ZIndex = 98
+		shine.Parent = bar
+		bar.ClipsDescendants = true
+		task.delay(0.45, function()
+			if shine.Parent then
+				Ease.play(shine, Ease.info(0.9, Enum.EasingStyle.Sine), { Position = UDim2.new(1, 20, 0, 0) })
+				task.delay(1, function()
+					shine:Destroy()
+				end)
+			end
+		end)
+	end
 end
 
 local function noteAway()
@@ -205,7 +340,7 @@ local function noteAway()
 	end
 	task.delay(6, function()
 		if bar.Parent then
-			Ease.play(bar, Ease.info(0.4, Enum.EasingStyle.Quad), { Position = UDim2.new(0.5, 0, 0, -90) })
+			Ease.play(bar, Ease.info(0.4, Enum.EasingStyle.Quad), { Position = UDim2.new(0.5, 0, 0, -bar.Size.Y.Offset - 20) })
 			task.delay(0.45, function()
 				bar:Destroy()
 			end)

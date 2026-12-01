@@ -26,7 +26,7 @@ end
 
 local GAP = 75 -- seconds at least between two tips
 local SHOW = 8 -- seconds a tip stays
-local MAX_W = 620
+local MAX_W = 620 -- (clear of the keys in the corners; a long tip wraps instead)
 
 local C = Brand.Colours
 local started = os.clock()
@@ -135,18 +135,20 @@ local function hide()
 end
 
 -- A tip on screen: a slim slip of dark glass at the foot of the screen, a gold TIP chip at its
--- start and the line beside it (on two lines if it must).
+-- start and the line beside it (on as many lines as it needs: never cut off).
 function Hints.show(line: string)
 	hide()
 	local size = 15
 	local chipW = 42
 	local pad = 14
-	local text = Theme.measure(line, size, Brand.Fonts.bodyMedium)
+	-- (Build 114) Measured at the size it's drawn (a phone sets it larger than `size`), and the
+	-- slip as tall as the line wraps: it used to cut a long tip off after its first line.
+	local text = Theme.measureAs(line, size, "bodyMedium")
 	local room = math.min(MAX_W, Root.size().X - 40)
 	local inner = room - chipW - pad * 3
-	local width = math.min(room, math.ceil(text.X) + chipW + pad * 3)
-	local lines = if text.X > inner then 2 else 1
-	local height = if lines == 2 then 56 else 38
+	local width = math.min(room, math.ceil(text.X * 1.04) + chipW + pad * 3)
+	local wrapped = Theme.measureAs(line, size, "bodyMedium", math.min(inner, math.ceil(text.X * 1.04)))
+	local height = math.max(38, math.ceil(wrapped.Y * 1.1) + 18)
 	local slip = Instance.new("TextButton")
 	slip.Name = "Tip"
 	slip.AutoButtonColor = false
