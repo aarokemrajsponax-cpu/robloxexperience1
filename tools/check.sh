@@ -21,6 +21,8 @@ python3 tests/bundle.py > "$TOOLS/bundle.luau"
 "$TOOLS/lune" run tests/holidays.luau
 "$TOOLS/lune" run tests/integrity.luau
 "$TOOLS/lune" run tests/calendar.luau
+"$TOOLS/lune" run tests/tonight.luau
+"$TOOLS/lune" run tests/playtest20.luau
 "$TOOLS/lune" run tests/client.luau
 "$TOOLS/lune" run tests/client.luau studio
 "$TOOLS/lune" run tests/client.luau live

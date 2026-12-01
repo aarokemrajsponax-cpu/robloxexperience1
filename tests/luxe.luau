@@ -590,7 +590,16 @@ steps(2)
 local banked = last(ava, "banked")
 check("walking up to the car with the bag banks it", banked ~= nil and banked.worth == worth and #Luxe.runs[ava].bag == 0, banked and banked.worth)
 check("its whole worth goes to the Estate", Fortune.page(data(ava)).estate == estateWas + worth, Fortune.page(data(ava)).estate)
-check("and a fifth of it to the purse in Gilt", giltOf(ava) - giltWas == banked.gilt and banked.gilt > 0 and banked.gilt <= math.floor(worth * Config.data.Fortune.cashShare + 0.5) * 2)
+-- (Build 113: each piece pays at least Config.Attractions.luxe.pieceGiltLeast, so the purse may be
+-- a little over a fifth of the worth for a bag of small pieces.)
+local tookCount = 0
+for _, m in ava.inbox do
+	if m.op == "took" then
+		tookCount += 1
+	end
+end
+local least = tonumber(Config.data.Attractions.luxe.pieceGiltLeast) or 0
+check("and a fifth of it to the purse in Gilt (each piece at least its floor)", giltOf(ava) - giltWas == banked.gilt and banked.gilt > 0 and banked.gilt <= (math.floor(worth * Config.data.Fortune.cashShare + 0.5) + tookCount * least) * 2, banked.gilt, tookCount)
 check("Build 102: the Gilt credited is exactly what the pieces showed as they were lifted (the car: no getaway bonus)", shownGilt > 0 and banked.giltPieces == shownGilt and banked.giltBonus == 0 and banked.gilt == shownGilt and giltOf(ava) - giltWas == shownGilt, shownGilt .. " / " .. tostring(banked.gilt))
 check("Build 102: ...and the HUD's bag total said the same before banking", hudGilt == shownGilt, tostring(hudGilt))
 check("the haul is kept: one haul, its worth, the best", page(ava).hauls == 1 and page(ava).banked == worth and page(ava).best == worth)

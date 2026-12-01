@@ -877,6 +877,9 @@ local Config = module("ReplicatedStorage", "Shared", "Config")
 -- (Build 104) The suites check the house's figures at their base: the Gilt scale is 1 here. A
 -- suite that checks the scale itself (tests/economy.luau) sets it back to the game's own.
 Config.data.Gilt.payoutScale = 1
+-- (Build 113) The Hot Spot follows the real clock, so a suite's sums would depend on the time it ran:
+-- it's off here, and on in the suites that check it (tests/tonight.luau, tests/playtest20.luau).
+Config.data.HotSpot.enabled = false
 local Wardrobe = module("ReplicatedStorage", "Shared", "Wardrobe")
 local Boutique = module("ReplicatedStorage", "Shared", "Boutique")
 local Remotes = module("ReplicatedStorage", "Shared", "Remotes")

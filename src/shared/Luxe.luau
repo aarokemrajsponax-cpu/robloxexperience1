@@ -467,4 +467,15 @@ function Luxe.strideLevel(points: number, steps: { number }): (number, number?)
 	return level, steps[level + 1]
 end
 
+-- (Build 113) A piece's Gilt before the house's scale and boosts: its cash share of `worth` (its
+-- worth with the banker's bonus), and never less than Config.Attractions.luxe.pieceGiltLeast, so
+-- the first wing's small pieces still pay a guest well for the lift. (The 20-guest playtest found
+-- a beginner in the first wing earned a fraction of what the same beginner earned in the Basement.)
+function Luxe.pieceGilt(worth: number): number
+	local Fortune = require(script.Parent.Fortune) :: any
+	local Config = require(script.Parent.Config) :: any
+	local least = tonumber(Config.data.Attractions and Config.data.Attractions.luxe and Config.data.Attractions.luxe.pieceGiltLeast) or 0
+	return math.max(Fortune.cash(worth), math.floor(least))
+end
+
 return Luxe

@@ -9015,7 +9015,10 @@ coroutine.wrap(function()
 	signalOf(LocalPlayer, "attr:Attraction"):Fire()
 	serverSays("Attraction", { op = "left", id = "luxe", why = "home" })
 	advance(0.5)
-	check("out of the residence, its screen is gone at once", card() == nil and textOnScreen("STEAL A LUXE") == nil and textOnScreen("Leave") == nil)
+	-- (Build 113: the Hot Spot pill at the top may name Steal a Luxe while it's hot: not its screen.)
+	check("out of the residence, its screen is gone at once", card() == nil and find(playerGui, function(d)
+		return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible ~= false and string.find(string.upper(d.Text), "STEAL A LUXE", 1, true) ~= nil and d:FindFirstAncestor("HotTour") == nil
+	end) == nil and textOnScreen("Leave") == nil)
 	check("Build 95: ...and back in the house, the card of what to do next is back", not nextBefore or nextCard() ~= nil)
 	-- The Lounge: Stride on the treadmills, and the lectern's board.
 	serverSays("Attraction", { op = "stride", level = 2, points = 61, next = 100, from = 40, golden = false })
@@ -11451,6 +11454,74 @@ end)()
 	advance(0.6)
 	check("...and it's gone", textOnScreen("Velvet Throne") == nil)
 	check("no errors from the Acquired moment", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 113) Tonight in the house: the Hot Spot pill at the top and the Grand Tour card behind it.
+;(function()
+	local errorsBefore = #errors
+	local TourCardM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "TourCard")
+	TourCardM.refresh()
+	advance(0.3)
+	local pill = find(playerGui, function(d)
+		return d.Name == "HotTour"
+	end)
+	check("Build 113: a pill at the top names the Hot Spot, and today's Tour count", pill ~= nil and pill.Visible ~= false and textOnScreen("HOT SPOT") ~= nil and textOnScreen("TOUR 0/5") ~= nil)
+	LocalPlayer:SetAttribute("TourStamps", "luxe;ballroom")
+	advance(0.3)
+	check("...the count follows the server's stamps", textOnScreen("TOUR 2/5") ~= nil)
+	if pill then
+		signalOf(pill, "Activated"):Fire()
+	end
+	advance(0.6)
+	check("a tap opens the card: the Hot Spot now and next, the five stops, stamped or with a Go key", textOnScreen("The Grand Tour") ~= nil and textOnScreen("STAMPED") ~= nil and find(playerGui, function(d)
+		return d.Name == "Go_basement"
+	end) ~= nil and find(playerGui, function(d)
+		return d.Name == "Go_luxe"
+	end) == nil and textOnScreen("Go to the Hot Spot") ~= nil)
+	snapshot("grand-tour")
+	press("Close")
+	advance(0.5)
+	serverSays("Empire", { op = "tour", stop = "basement", count = 3, of = 5, gilt = 25000, nextAt = 4, nextGilt = 50000 })
+	advance(0.8)
+	check("a stamp that fills a step: its moment, with the exact Gilt", textOnScreen("+25,000 Gilt") ~= nil and textOnScreen("The Grand Tour") ~= nil)
+	snapshot("grand-tour-paid")
+	press("LOVELY")
+	advance(0.6)
+	LocalPlayer:SetAttribute("TourStamps", nil)
+	-- The house shows the Hot Spot too: a ribbon over that game's doorway tag, and only that one.
+	local HotSpotM = module("ReplicatedStorage", "Shared", "HotSpot")
+	local AmbientM = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "Ambient")
+	AmbientM.hotRibbons()
+	local hotId = HotSpotM.at().id
+	local shown, wrong, tags = 0, 0, 0
+	-- (Door tags hang on the plates in the world, not in PlayerGui.)
+	for _, d in game:GetService("Workspace"):GetDescendants() do
+		if d.Name == "DoorTag" and d:GetAttribute("AttractionId") ~= nil then
+			tags += 1
+			local r = d:FindFirstChild("HotRibbon", true)
+			if r and r.Visible then
+				if d:GetAttribute("AttractionId") == hotId then
+					shown += 1
+				else
+					wrong += 1
+				end
+			end
+		end
+	end
+	check("the Hot Spot's doorway wears a HOT SPOT ribbon in the house, and no other doorway does", tags > 0 and shown >= 1 and wrong == 0, string.format("%d tags, %d shown, %d wrong (hot: %s)", tags, shown, wrong, hotId))
+	-- Each game's own air: the picture eases into the game's grade, and back on leaving.
+	local Lighting = game:GetService("Lighting")
+	LocalPlayer:SetAttribute("Attraction", "basement")
+	advance(2)
+	local mood = Lighting:FindFirstChild("AreaMood")
+	check("in the Basement the picture takes its warm grade (eased in)", mood ~= nil and mood.TintColor.B < 0.9 and mood.Contrast > 0.1, mood and tostring(mood.TintColor))
+	LocalPlayer:SetAttribute("Attraction", "luxe")
+	advance(2)
+	check("...Steal a Luxe its cool one", mood ~= nil and mood.TintColor.B > mood.TintColor.R)
+	LocalPlayer:SetAttribute("Attraction", nil)
+	advance(2)
+	check("...and back in the house, the house's own picture", mood ~= nil and mood.TintColor.R > 0.99 and mood.TintColor.B > 0.99 and math.abs(mood.Contrast) < 0.01)
+	check("no errors from the Hot Spot or the Grand Tour", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 -- (Build 110) What the server says a guest wears is drawn on them: a trail, an outfit, an aurora.

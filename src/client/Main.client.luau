@@ -216,6 +216,8 @@ start("The Black Card", BlackCardPanel.start)
 start("The counter", Counter.start)
 start("Tables", TableClient.start)
 start("The house around you", Ambient.start)
+-- (Build 113) Each game's own colour and air on this screen (World/AreaMood).
+start("Each game's own air", require(script.Parent.World.AreaMood).start)
 start("The Grand Ballroom", BallroomView.start)
 -- Lights Out on the dance floor (Build 81): its own screen, when it's the Ballroom's evening.
 start("Lights Out on the floor", function()
@@ -592,6 +594,18 @@ end
 -- (Build 102) How much this screen draws, scaled to the device (UI/Quality).
 start("Quality", require(script.Parent.UI.Quality).start)
 start("Events", EventBanner.start)
+-- (Build 113) The Hot Spot and the Grand Tour: a pill at the top, and its card.
+start("Tonight", function()
+	local TourCard = require(script.Parent.UI.TourCard)
+	TourCard.go = function(place: string)
+		if place == "grandprix" then
+			Remotes.event("Travel"):FireServer({ op = "go", place = "grandPrix" })
+		else
+			Tour.tryNow(place)
+		end
+	end
+	TourCard.start()
+end)
 -- Purchases: the perks this guest holds, and what the whole house sees (decrees, rains).
 start("Perks", function()
 	Perks.Message:Connect(function(op: string, m: any)
@@ -638,6 +652,9 @@ start("At the table", function()
 	EventBanner.onSeatedLine = SortScreen.setEvent
 	local function seated(on: boolean)
 		pcall(EventBanner.setSeated, on)
+		pcall(function()
+			require(script.Parent.UI.TourCard).hide(on)
+		end)
 		pcall(GiltBar.setSeated, on)
 		pcall(PerkChips.setHidden, on)
 		pcall(FriendBooster.setSeated, on)
@@ -1126,7 +1143,7 @@ Prompts.objectFor = function(prompt: ProximityPrompt): string?
 	end
 	local Rules = require(ReplicatedStorage.Shared.Fortune)
 	local bonus = require(script.Parent.UI.LuxeHud).bankerBonus()
-	local gilt = Rules.quoteFor(player, Rules.cash(math.floor(worth * (1 + bonus) + 0.5)))
+	local gilt = Rules.quoteFor(player, require(ReplicatedStorage.Shared.Luxe).pieceGilt(math.floor(worth * (1 + bonus) + 0.5)))
 	local rarity = m:GetAttribute("Rarity")
 	return string.format("%s  ·  REWARD +%s GILT", if type(rarity) == "string" then rarity else "", Rules.format(gilt))
 end

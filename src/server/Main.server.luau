@@ -171,6 +171,8 @@ local Achievements = require(script.Parent.Achievements)
 local Progress = require(script.Parent.Progress)
 local GemShop = require(script.Parent.GemShop)
 local GiltService = require(script.Parent.Gilt)
+-- (Build 113) The Grand Tour: a stamp a day for each game played (the Hot Spot is in server/Gilt).
+local GrandTour = require(script.Parent.GrandTour)
 local CuriosService = require(script.Parent.Curios)
 local LevelsShared = require(ReplicatedStorage.Shared.Levels)
 local ConfigData = require(ReplicatedStorage.Shared.Config).data
@@ -411,6 +413,7 @@ GrandPrixService.onFinish = function(player, place, field)
 		AdminService.tally(player, "podiums", 1)
 	end
 	Collection.event(player, "race" :: any, nil, nil, 1)
+	pcall(GrandTour.note, player, "race")
 	if place == 1 then
 		Collection.event(player, "raceWin" :: any, nil, nil, 1)
 	end
@@ -991,6 +994,7 @@ HourlyDrop.tally = function(player, stat, n, once)
 	return counted
 end
 boot("The Hourly Drop", HourlyDrop.start)
+boot("The Grand Tour", GrandTour.start)
 -- (Build 93) The house's welcome gift: a new guest's first brainrot, their choice of three, offered
 -- by the Concierge as they first come in (server/WelcomeGift); the first tour waits for it.
 local WelcomeGift = require(script.Parent.WelcomeGift)
@@ -1081,6 +1085,8 @@ boot("The Empire", function()
 	AdminService.invite = Empire.Attractions.invite
 	Empire.Attractions.progress = function(player, kind, n)
 		Collection.event(player, kind :: any, nil, nil, n)
+		-- (Build 113) The Grand Tour's stamps.
+		pcall(GrandTour.note, player, kind)
 	end
 	-- The Maison Basement's Skip a Stage: skips held (by receipt), the purchase window, and using
 	-- one at once for a guest in the Basement when its receipt arrives.

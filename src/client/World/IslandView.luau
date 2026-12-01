@@ -138,7 +138,7 @@ local made: { [string]: Instance } = {}
 local theme: string? = nil
 
 local function ours(i: Instance): boolean
-	return string.sub(i.Name, 1, 6) == "Island" or i.Name == "MaisonPhotoGrade" or i.Name == "MaisonPhotoFocus"
+	return string.sub(i.Name, 1, 6) == "Island" or i.Name == "MaisonPhotoGrade" or i.Name == "MaisonPhotoFocus" or i.Name == "AreaMood"
 end
 
 -- The house's own sky and effects step aside while the island's are up (put back on leaving).

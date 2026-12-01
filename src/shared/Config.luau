@@ -441,8 +441,10 @@ local defaults = {
 		returnAfter = 8, -- a car left empty goes back to its bay after this long
 		resetEvery = 3,
 		results = 8,
-		prizes = { 240, 100, 60 }, -- Gilt for first, second, third
-		finishGilt = 30, -- every other driver who finishes
+		-- (Build 113: about six times what they were: the 20-guest playtest found a race paid a
+		-- sixteenth of the Basement a minute.)
+		prizes = { 1500, 800, 500 }, -- Gilt for first, second, third
+		finishGilt = 250, -- every other driver who finishes
 	},
 
 	-- The Concierge's walking tour (each guest's own guide, drawn on their screen).
@@ -990,6 +992,7 @@ local defaults = {
 			objectives = 3, -- side jobs given at the start of each run
 			goldenGems = 150, -- the golden treadmill (double Stride), for good
 			greatHaul = 8000, -- a haul worth this much is told to the whole house
+			pieceGiltLeast = 120, -- (Build 113) the least Gilt a piece pays (before the x10 scale)
 		},
 		-- The Maison Basement (server/Attractions/Basement): the obby under the house.
 		basement = {
@@ -1145,6 +1148,18 @@ local defaults = {
 		enabled = true,
 	},
 
+	-- (Build 113) The Hot Spot (shared/HotSpot): every `minutes` one game pays `bonus` times the
+	-- Gilt earned there. And the Grand Tour (shared/GrandTour): a stamp a day for each game played,
+	-- the card paying as it fills. Set enabled = false to turn either off.
+	HotSpot = {
+		enabled = true,
+		bonus = 1.5,
+		minutes = 20,
+	},
+	GrandTour = {
+		enabled = true,
+	},
+
 	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's
 	-- text-to-speech, AudioTextToSpeech). `voiceId` is Roblox's voice: "3" is its first United
 	-- States male voice, "1" its British male, "5" its second US male. Set enabled = false for no
@@ -1170,7 +1185,10 @@ local defaults = {
 		payoutScale = 10,
 		runDivisor = 40,
 		runMax = 400,
-		dailySoftCap = 18000, -- (Build 105: from 12,000, so a good evening's play reaches the pricier ladder)
+		-- (Build 105: from 12,000, so a good evening's play reaches the pricier ladder. Build 113: from
+		-- 18,000: with the Basement paying five times as much, the 20-guest playtest saw seven of
+		-- twenty reach the cap inside an hour; now a strong player reaches it in about an hour and a half.)
+		dailySoftCap = 50000,
 		softCapRate = 0.25,
 		goldKeyBonus = 0.2, -- the Gold Key: +20% on all Gilt
 		-- Every Boutique piece on the shelves can also be bought with Gilt: this many Gilt for

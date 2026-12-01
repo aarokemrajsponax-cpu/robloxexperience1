@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 112,
-	label = "Build 112 · 1 Dec · brainrots in 3D, Christmas and Admin Abuse mutations, YOU'RE STEALING, an easier pistol, bigger Basement Gilt",
+	number = 113,
+	label = "Build 113 · 1 Dec · the Hot Spot, the Grand Tour, each game's own air, and a fairer payout across every game",
 }

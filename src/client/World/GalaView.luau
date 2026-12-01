@@ -69,7 +69,7 @@ local saved: Saved? = nil
 local effects: { [string]: Instance } = {}
 
 local function ours(i: Instance): boolean
-	return string.sub(i.Name, 1, 4) == "Gala" or string.sub(i.Name, 1, 6) == "Island" or i.Name == "MaisonPhotoGrade" or i.Name == "MaisonPhotoFocus"
+	return string.sub(i.Name, 1, 4) == "Gala" or string.sub(i.Name, 1, 6) == "Island" or i.Name == "MaisonPhotoGrade" or i.Name == "MaisonPhotoFocus" or i.Name == "AreaMood"
 end
 
 local function effect(class: string, name: string): Instance

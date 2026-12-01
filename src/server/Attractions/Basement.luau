@@ -463,6 +463,8 @@ local function reach(ctx: Types.Ctx, player: Player, run: Run, n: number, skippe
 		purse = zone.purse
 		-- (Its Gilt is already in this checkpoint's pay above: the Estate takes the worth alone.)
 		ctx.estate(player, purse, "The Maison Basement", false)
+		-- (Build 113) A part of the course run to its end: the Grand Tour's Basement stamp.
+		ctx.progress(player, "basementPart", 1)
 	end
 	if not skipped then
 		ctx.tally(player, "basementCheckpoints", 1)

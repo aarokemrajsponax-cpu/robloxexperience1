@@ -287,11 +287,11 @@ function Root.topClear(except: string?): number
 end
 
 -- The same, counting only what reaches across from `left` to `right` (UI units from the left).
-function Root.topClearAt(left: number, right: number): number
+function Root.topClearAt(left: number, right: number, except: string?): number
 	local middle = Root.size().X / 2
 	local low = 0
-	for _, edge in topEdges do
-		if middle - edge.half < right and middle + edge.half > left then
+	for key, edge in topEdges do
+		if key ~= except and middle - edge.half < right and middle + edge.half > left then
 			low = math.max(low, edge.bottom)
 		end
 	end

@@ -377,6 +377,85 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 113 — the Hot Spot, the Grand Tour, each game's own air, and a fairer payout
+
+The aim: a house that doesn't get samey after the first hour. There's always somewhere worth going
+next and a reason to try a different game. Then twenty kinds of guest were played through one
+server to see what happens (`tests/playtest20.luau`, below).
+
+- **The Hot Spot** (`shared/HotSpot`): one game at a time, Steal a Luxe, the Basement or the Grand
+  Ballroom, pays ×1.5 Gilt for twenty minutes, then the next one takes over. The order is shuffled
+  but the same on every server, and never the same game twice in a row. The bonus goes through the
+  house's one Gilt pipeline (`server/Gilt`: `Gilt.hotspot`), so the Gilt shown is the Gilt paid. The
+  Executive Suite isn't in the rotation, because its prizes are fixed sums. `Config.HotSpot`
+  (enabled, bonus, minutes).
+  - It's shown in three places: a pill at the top of the screen (the Hot Spot, its countdown, and
+    YOU'RE IN IT once you're there), a HOT ×1.5 GILT chip on that game's card in the Maison
+    Directory, and a glowing HOT SPOT ribbon over that game's doorway tag in the house itself
+    (`client/World/Ambient.hotRibbons`).
+- **The Grand Tour** (`shared/GrandTour`, `server/GrandTour`): a daily card with five stamps, one
+  for each game played that day.
+  - What earns each stamp: Steal a Luxe, bank a haul. The Basement, clear four stages in a row. The
+    Ballroom, a round of Trivia, the Runway or the Arena. The Grand Prix, finish a race. The
+    Executive Suite, beat him.
+  - The card pays as it fills: 2 stamps 5,000 Gilt, 3 stamps 15,000, 4 stamps 30,000, 5 stamps
+    80,000 (after the ×10 scale). Each step pays once a day, and the card starts fresh the next day.
+  - The stamps and the pay are the server's. A tap on the pill opens the card, with a Go key for
+    each game not yet stamped.
+  - `Config.GrandTour.enabled` turns it off.
+- **Each game has its own air** (`client/World/AreaMood`): on entering a game, the picture eases
+  into that game's colour grade over a second and a half.
+  - Steal a Luxe: cool and crisp, a night-time gallery job.
+  - The Basement: warm amber, deeper shadows.
+  - The Executive Suite: cold steel.
+  - The Ballroom and the Island keep the lighting they already had. A phone gets the grade without
+    the extra haze. It changes only how this screen looks.
+- **The 20-guest playtest, and what it changed.** A simulation of one server for up to an hour,
+  with twenty different kinds of guest. Each guest plays through the house's real Gilt pipeline,
+  rewards and prices (`Gilt.pay/quote/give`, the Basement's stage Gilt, the Ballroom's and Grand
+  Prix's prizes, the Shop's shelf, the Hot Spot and the Tour). Only the time each action takes is
+  estimated. The first run found four problems:
+  - **The Ballroom and the Grand Prix paid about a twentieth of the Basement** (278 and 398 Gilt a
+    minute against 6,752), so the social and racing players fell far behind. Ballroom rewards are
+    now ×5 (`shared/Gala.REWARDS`). Grand Prix prizes are now 1,500 / 800 / 500, and finishing pays
+    250 (`Config.GrandPrix`).
+  - **The daily soft cap caught 7 of 20 guests** inside an hour. It's now 50,000 before the ×10
+    scale (`Config.Gilt.dailySoftCap`, was 18,000). Only the two fastest, most focused guests
+    reach it.
+  - **A full Tour card was too generous** (it was 205,000 Gilt), so it was lowered to the steps
+    above.
+  - **Beginners in Steal a Luxe's first wing earned little.** Each piece now pays at least 120
+    Gilt before the scale (`Config.Attractions.luxe.pieceGiltLeast`, shared by the server's quote
+    and the prompt's, `shared/Luxe.pieceGilt`). The beginner who stayed in Luxe went from 693 to
+    1,440 Gilt a minute.
+
+  The playtest after these changes (`tests/playtest20.out.txt`). It is a simulation with estimated
+  timings, not real players, so it shows the shape of the economy rather than exact numbers:
+
+  | Game | Gilt a minute (all guests) |
+  |---|---|
+  | The Basement | 8,836 |
+  | Steal a Luxe | 8,897 |
+  | The Executive Suite | 4,055 |
+  | The Grand Prix | 2,798 |
+  | The Grand Ballroom | 1,603 |
+
+  - Every guest who played had something new within about five minutes (the longest gap was 5.3
+    minutes). The AFK guest is the exception.
+  - Every guest who played bought something, except the speedrunner and the brainrot collector,
+    who didn't shop.
+  - The Ballroom is still the lowest-paying game. It's the social game, and the Hot Spot and the
+    Tour give its players extra.
+  - `tests/playtest20.luau` runs in `tools/check.sh`.
+  - The seven checks:
+    - every guest's Gilt stays whole and never goes below zero;
+    - everyone who plays earns something in their first five minutes;
+    - nobody playing goes eight minutes with nothing happening;
+    - the guest who follows the Tour fills the card;
+    - everyone who plays gets at least one stamp;
+    - the Hot Spot pays the guest who chases it;
+    - a young new player can afford something in the Boutique.
+
 ## Build 112 — brainrots in 3D, new mutations, the steal called out
 
 - **The brainrot reveal is in 3D** (`client/UI/CurioReveal`): a new brainrot drops onto a turning

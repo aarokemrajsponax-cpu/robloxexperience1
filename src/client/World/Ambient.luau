@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local AttractionList = require(ReplicatedStorage.Shared.Attractions)
 local Brand = require(ReplicatedStorage.Shared.Brand)
+local HotSpot = require(ReplicatedStorage.Shared.HotSpot)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Rooms = require(ReplicatedStorage.Shared.Rooms)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
@@ -97,8 +98,60 @@ local function doorTag(plate: BasePart): BillboardGui?
 	local lfit = Instance.new("UITextSizeConstraint")
 	lfit.MaxTextSize = 15
 	lfit.Parent = line
+	-- (Build 113) The game that's the Hot Spot wears a ribbon over its doorway tag, so the house
+	-- itself shows where the half-again Gilt is tonight (shown by Ambient.hotRibbons).
+	if attraction then
+		g:SetAttribute("AttractionId", attraction.id)
+		local ribbon = Instance.new("Frame")
+		ribbon.Name = "HotRibbon"
+		ribbon.AnchorPoint = Vector2.new(0.5, 1)
+		ribbon.Position = UDim2.new(0.5, 0, 0, -4)
+		ribbon.Size = UDim2.new(0.82, 0, 0, 24)
+		ribbon.BackgroundColor3 = Color3.fromRGB(255, 120, 40)
+		ribbon.Visible = false
+		ribbon.Parent = bg
+		local rc = Instance.new("UICorner")
+		rc.CornerRadius = UDim.new(1, 0)
+		rc.Parent = ribbon
+		local rg = Instance.new("UIGradient")
+		rg.Color = ColorSequence.new(Color3.fromRGB(255, 196, 70), Color3.fromRGB(255, 84, 40))
+		rg.Parent = ribbon
+		local rs = Instance.new("UIStroke")
+		rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		rs.Color = Color3.fromRGB(255, 236, 190)
+		rs.Thickness = 2
+		rs.Parent = ribbon
+		local rt = Instance.new("TextLabel")
+		rt.Name = "Text"
+		rt.BackgroundTransparency = 1
+		rt.Size = UDim2.new(1, -12, 1, -4)
+		rt.Position = UDim2.fromOffset(6, 2)
+		rt.FontFace = Brand.Fonts.heavy
+		rt.TextScaled = true
+		rt.TextColor3 = Color3.fromRGB(40, 14, 4)
+		rt.Text = "HOT SPOT  ·  ×" .. tostring(HotSpot.bonus()) .. " GILT"
+		rt.Parent = ribbon
+		local rf = Instance.new("UITextSizeConstraint")
+		rf.MaxTextSize = 15
+		rf.Parent = rt
+		-- (A slow glow on its edge while it's showing.)
+		TweenService:Create(rs, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.7 }):Play()
+	end
 	g.Parent = plate
 	return g
+end
+
+-- Show the ribbon over the Hot Spot's doorway, and only that one.
+function Ambient.hotRibbons(now: number?)
+	local spot = HotSpot.at(now)
+	local hot = if spot and HotSpot.bonus() > 1 and HotSpot.enabled() then spot.id else nil
+	for _, n in names do
+		local tag = n.tag
+		local ribbon = tag and tag:FindFirstChild("HotRibbon", true)
+		if tag and ribbon and ribbon:IsA("Frame") then
+			ribbon.Visible = hot ~= nil and tag:GetAttribute("AttractionId") == hot
+		end
+	end
 end
 local zoneChanged = Instance.new("BindableEvent")
 Ambient.ZoneChanged = zoneChanged.Event
@@ -501,8 +554,13 @@ function Ambient.start()
 	setupDoors()
 	setupWeather()
 	local t = 0
+	local ribbonAt = 0
 	RunService.Heartbeat:Connect(function(dt)
 		t += dt
+		if t >= ribbonAt then
+			ribbonAt = t + 2
+			pcall(Ambient.hotRibbons)
+		end
 		local camera = Workspace.CurrentCamera
 		if camera then
 			stepWeather(dt, camera.CFrame.Position)

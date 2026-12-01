@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local AttractionList = require(ReplicatedStorage.Shared.Attractions)
 local BasementRules = require(ReplicatedStorage.Shared.Basement)
 local Brand = require(ReplicatedStorage.Shared.Brand)
+local HotSpot = require(ReplicatedStorage.Shared.HotSpot)
 local Caps = require(ReplicatedStorage.Shared.Caps)
 local Directory = require(ReplicatedStorage.Shared.Directory)
 local Ease = require(ReplicatedStorage.Shared.Ease)
@@ -423,6 +424,25 @@ local function card(parent: Instance, e: Directory.Entry, order: number, shape: 
 			art.Size = UDim2.fromScale(1, 1)
 		end
 		stateChip(art, e)
+		-- (Build 113) The Hot Spot now: half again in Gilt there, said on its picture.
+		local spot = HotSpot.at(Workspace:GetServerTimeNow())
+		if HotSpot.enabled() and spot.id == e.id then
+			local hot = Instance.new("TextLabel")
+			hot.Name = "HotSpot"
+			hot.AnchorPoint = Vector2.new(1, 0)
+			hot.Position = UDim2.new(1, -8, 0, 8)
+			hot.Size = UDim2.fromOffset(104, 22)
+			hot.BackgroundColor3 = rgb(255, 120, 60)
+			hot.Text = "HOT  ×" .. tostring(HotSpot.bonus()) .. " GILT"
+			hot.TextColor3 = rgb(24, 12, 6)
+			hot.FontFace = Brand.Fonts.heavy
+			hot.TextSize = 11
+			hot.ZIndex = (art.ZIndex or 1) + 5
+			hot.Parent = art
+			local hc = Instance.new("UICorner")
+			hc.CornerRadius = UDim.new(1, 0)
+			hc.Parent = hot
+		end
 		-- (Every height and width here is the words' own, at the size they're really set: larger on
 		-- a phone, where small words are raised to be read at a glance.)
 		local room = shape.w - wordsLeft - 12

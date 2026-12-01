@@ -709,7 +709,7 @@ function Luxe.take(ctx: Types.Ctx, player: Player, spotId: number): { [string]: 
 	-- (Build 102) Its Gilt, worked out now (the banker's bonus and every boost in it, the same sum
 	-- the screen showed) and kept: banking pays exactly this.
 	local bankerBonus = if data then (c.banker[page(ctx, data).banker] or 0) else 0
-	local gilt = ctx.giltQuote(player, Fortune.cash(math.floor(piece.worth * (1 + bankerBonus) + 0.5)))
+	local gilt = ctx.giltQuote(player, Plan.pieceGilt(math.floor(piece.worth * (1 + bankerBonus) + 0.5)))
 	run.giltOf = run.giltOf or {}
 	table.insert(run.bag, piece)
 	table.insert(run.giltOf :: { number }, gilt)
@@ -1715,7 +1715,7 @@ function Luxe.midway(ctx: Types.Ctx, player: Player, victimId: number): { [strin
 	-- (Its plinth goes with it: if the thief is caught, that plinth fills again.)
 	local spotId = if theirs.from[at] then table.remove(theirs.from, at) else nil
 	local bankerBonus = c.banker[p.banker] or 0
-	local gilt = ctx.giltQuote(player, Fortune.cash(math.floor(best.worth * (1 + bankerBonus) + 0.5)))
+	local gilt = ctx.giltQuote(player, Plan.pieceGilt(math.floor(best.worth * (1 + bankerBonus) + 0.5)))
 	run.giltOf = run.giltOf or {}
 	table.insert(run.bag, best)
 	table.insert(run.giltOf :: { number }, gilt)

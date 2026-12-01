@@ -377,7 +377,7 @@ end)
 check("the Spotlight Chase: both join at the gate and are put in the ring", ra.ok == true and rb.ok == true and started)
 local arenaRes = last(bo, "arena", "results")
 check("keeping in the light scores; outside it, nothing", arenaRes ~= nil and arenaRes.rows[1].name == "Ada" and arenaRes.rows[1].points >= 60 and arenaRes.rows[2].points == 0, arenaRes and arenaRes.rows)
-check("the winner's Gilt (points capped), a little for taking part", gilt(ada) - adaGilt == Plan.REWARDS.arenaTakePart + Plan.REWARDS.arenaPoints + Plan.REWARDS.arenaWin and gilt(bo) - boGilt == Plan.REWARDS.arenaTakePart, gilt(ada) - adaGilt, gilt(bo) - boGilt)
+check("the winner's Gilt (points capped), a little for taking part", gilt(ada) - adaGilt == Plan.REWARDS.arenaTakePart + Plan.REWARDS.arenaPoints * Plan.REWARDS.arenaPoint + Plan.REWARDS.arenaWin and gilt(bo) - boGilt == Plan.REWARDS.arenaTakePart, gilt(ada) - adaGilt, gilt(bo) - boGilt)
 check("the win counts for the Badge Book", tallies["1101:arenaWins"] == 1 and progress["1102:arena"] == 1)
 -- The Gilded Rush: Ada runs through three coins.
 local coinsTaken, gone = 0, 0

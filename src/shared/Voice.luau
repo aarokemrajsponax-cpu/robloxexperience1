@@ -494,13 +494,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 112,
+	build = 113,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"New brainrots now pop up in 3D. Drag them round to see every side.",
-		"Christmas mutations, and wild new ones during Admin Abuse.",
-		"Steal a Luxe calls out every steal. The Basement pays way more.",
-		"The Executive's pistol is easier: aim help, faster shots, hold to fire.",
+		"The Hot Spot: one game pays ×1.5 Gilt, and it moves every 20 minutes.",
+		"The Grand Tour: play different games today and the card pays out.",
+		"The Ballroom and the Grand Prix pay far more now.",
+		"Each game has its own light and air.",
 	},
 }
 
