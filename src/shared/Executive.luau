@@ -26,6 +26,7 @@
 -- Maison Basement cleared, a great haul banked in Steal a Luxe), for Gilt at the Quartermaster's
 -- desk, or from the owner. There is no chance in any of it, and no Robux.
 
+local Fortune = require(script.Parent.Fortune)
 local Executive = {}
 
 local rgb = Color3.fromRGB
@@ -39,6 +40,13 @@ Executive.Gear = {
 	{ id = "scanner", name = "A Scanner", line = "Shows every guard and every code terminal through the walls, all run long.", price = 3000, glyph = "📡" },
 	{ id = "vest", name = "An Armoured Vest", line = "Half as much health again in the Office.", price = 5000, glyph = "🛡️" },
 } :: { Gear }
+-- (Build 110) At the house's Gilt prices (shared/Fortune.price).
+for _, it in Executive.Gear do
+	local f = it :: any
+	if type(f.price) == "number" and f.price > 0 then
+		f.price = Fortune.price(f.price)
+	end
+end
 Executive.byGear = {} :: { [string]: Gear }
 for _, g in Executive.Gear do
 	Executive.byGear[g.id] = g

@@ -172,12 +172,12 @@ end)())
 -- Gear.
 data(ada).gilt = 0
 r = askAs(ada, { op = "act", id = "executive", act = "gear", what = "disguise" })
-check("gear for Gilt, without the Gilt: its price", r.ok == false and r.why == "That's 4,000 Gilt.", r.why)
+check("gear for Gilt, without the Gilt: its price", r.ok == false and r.why == "That's 5,000 Gilt.", r.why)
 data(ada).gilt = 10000
 r = askAs(ada, { op = "act", id = "executive", act = "gear", what = "disguise" })
-check("a disguise, packed for the next run, for exactly its price", r.ok == true and page(ada).kit.disguise == true and data(ada).gilt == 6000)
+check("a disguise, packed for the next run, for exactly its price", r.ok == true and page(ada).kit.disguise == true and data(ada).gilt == 5000)
 r = askAs(ada, { op = "act", id = "executive", act = "gear", what = "disguise" })
-check("...and not sold twice", r.ok == false and data(ada).gilt == 6000)
+check("...and not sold twice", r.ok == false and data(ada).gilt == 5000)
 r = askAs(ada, { op = "act", id = "executive", act = "gear", what = "decoy" })
 check("a decoy too", r.ok == true and page(ada).kit.decoy == true)
 r = askAs(ada, { op = "act", id = "executive", act = "gear", what = "sidearm" })

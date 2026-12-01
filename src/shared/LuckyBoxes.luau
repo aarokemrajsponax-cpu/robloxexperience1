@@ -17,6 +17,7 @@
 local Brainrots = require(script.Parent.Brainrots)
 local Curios = require(script.Parent.Curios)
 
+local Fortune = require(script.Parent.Fortune)
 local LuckyBoxes = {}
 
 export type Box = {
@@ -102,6 +103,13 @@ LuckyBoxes.Boxes = {
 		pity = { at = 4, rarity = "Mythic" },
 	},
 } :: { [string]: Box }
+-- (Build 110) A box's Gilt price at the house's Gilt prices (shared/Fortune.price).
+for _, b in LuckyBoxes.Boxes do
+	local f = b :: any
+	if type(f.gilt) == "number" and f.gilt > 0 then
+		f.gilt = Fortune.price(f.gilt)
+	end
+end
 
 
 -- The brainrots of a rarity that a box can hold: those found free at the tables, by id.

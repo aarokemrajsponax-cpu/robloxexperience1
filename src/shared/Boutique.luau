@@ -106,7 +106,7 @@ Boutique.MarketPrice = { Common = 1500, Uncommon = 3500, Rare = 8000, Epic = 160
 
 -- What one of `rarity` costs at the Market today, in Gilt (at the house's scale).
 function Boutique.marketGilt(rarity: string): number
-	return Fortune.scaled(Boutique.MarketPrice[rarity] or 0)
+	return Fortune.price(Fortune.scaled(Boutique.MarketPrice[rarity] or 0))
 end
 
 export type MarketPick = { id: string, rarity: string, gilt: number }

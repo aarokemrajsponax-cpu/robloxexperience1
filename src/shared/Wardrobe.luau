@@ -11,7 +11,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 
 local Wardrobe = {}
 
-export type Kind = "look" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
+export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
 export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy"
 
 export type Item = {
@@ -25,16 +25,20 @@ export type Item = {
 	standing: string?, -- the House Standing needed to buy it
 	season: string?, -- a season collection piece: sold only in its season
 	always: boolean?, -- always on the Boutique's shelves ("Always in the house"), not in the rotation
+	rarity: string?, -- (Build 110) Common, Uncommon, Rare, Epic, Legendary or Mythic: said on its card
 	style: { [string]: any },
 }
 
-Wardrobe.Kinds = { "table", "lamp", "trail", "chime", "nameplate", "card", "flourish", "gesture", "look", "suite" } :: { Kind }
+-- (Build 110) What the Boutique dresses a guest in: outfits, auras and trails (everyone sees all
+-- three). The older kinds stay listed for whoever owns a piece of them.
+Wardrobe.Kinds = { "look", "aura", "trail", "table", "lamp", "chime", "nameplate", "card", "flourish", "gesture", "suite" } :: { Kind }
 Wardrobe.KindNames = {
-	look = "House looks",
+	look = "Outfits",
+	aura = "Auras",
 	table = "Table styles",
 	lamp = "Lamp styles",
 	chime = "Chimes",
-	trail = "Guide trails",
+	trail = "Trails",
 	gesture = "Emotes",
 	flourish = "Victory flourishes",
 	nameplate = "Nameplate frames",
@@ -48,7 +52,9 @@ Wardrobe.Tiers = { 49, 79, 99, 149, 199, 249, 299, 399, 499, 599 }
 -- (Build 96) The sorting tables' own pieces (felts, lamps, round-card backs and chimes) are no
 -- longer sold anywhere: the house is played in its attractions now. Whoever has one keeps it and
 -- can still wear it; nothing is taken away.
-Wardrobe.Retired = { table = true, lamp = true, card = true, chime = true } :: { [string]: boolean }
+-- (Build 110) The Boutique sells outfits, auras and trails only: nameplate frames, victory
+-- flourishes and emotes join the retired kinds (kept, and wearable, by whoever has one).
+Wardrobe.Retired = { table = true, lamp = true, card = true, chime = true, nameplate = true, flourish = true, gesture = true } :: { [string]: boolean }
 
 -- Whether an item is one of the retired kinds (not sold).
 function Wardrobe.retired(item: Item): boolean
@@ -87,15 +93,15 @@ local items: { Item } = {
 	{ id = "chime_glass", name = "The Glass Harmonica", kind = "chime", source = "boutique", robux = 99, line = "A wet finger on crystal.", style = { sound = "glass" } },
 
 	-- Guide trails: the colour of the thread that shows the way.
-	{ id = "trail_onyx", name = "Onyx Smoke", kind = "trail", source = "boutique", robux = 79, line = "A grey thread, like smoke.", style = { colour = rgb(120, 120, 132) } },
-	{ id = "trail_ruby", name = "Ruby", kind = "trail", source = "boutique", robux = 99, line = "A red thread, bright as a stone.", style = { colour = rgb(224, 64, 84) } },
-	{ id = "trail_aurora", name = "Aurora", kind = "trail", source = "boutique", robux = 149, line = "Green-white, like northern light.", style = { colour = rgb(150, 255, 214) } },
-	{ id = "trail_champagne", name = "Champagne", kind = "trail", source = "boutique", robux = 79, always = true, line = "Pale gold and fizzing.", style = { colour = rgb(246, 226, 170) } },
-	{ id = "trail_sapphire", name = "Sapphire", kind = "trail", source = "boutique", robux = 99, line = "A deep blue thread.", style = { colour = rgb(96, 136, 232) } },
-	{ id = "trail_pearl", name = "Pearl", kind = "trail", source = "boutique", robux = 149, line = "White with a sheen of colour.", style = { colour = rgb(244, 240, 232) } },
-	{ id = "trail_rosegold", name = "Rose Gold", kind = "trail", source = "gilt", gilt = 800, line = "Copper warmed with pink.", style = { colour = rgb(232, 170, 146) } },
-	{ id = "trail_jade", name = "Jade", kind = "trail", source = "gilt", gilt = 800, line = "Green stone, polished.", style = { colour = rgb(126, 196, 160) } },
-	{ id = "trail_ember", name = "Ember", kind = "trail", source = "gilt", gilt = 800, line = "The last of the fire.", style = { colour = rgb(236, 128, 76) } },
+	{ id = "trail_onyx", name = "Onyx Smoke", kind = "trail", source = "boutique", robux = 79, line = "A ribbon of grey smoke behind you as you walk.", rarity = "Common", style = { colour = rgb(120, 120, 132) } },
+	{ id = "trail_ruby", name = "Ruby", kind = "trail", source = "boutique", robux = 99, line = "A ruby-red streak behind every step.", rarity = "Uncommon", style = { colour = rgb(224, 64, 84) } },
+	{ id = "trail_aurora", name = "Aurora", kind = "trail", source = "boutique", robux = 149, line = "Green-white light trailing behind you, like the northern lights.", rarity = "Rare", style = { colour = rgb(150, 255, 214) } },
+	{ id = "trail_champagne", name = "Champagne", kind = "trail", source = "boutique", robux = 79, always = true, line = "Pale gold, fizzing behind you wherever you go.", rarity = "Common", style = { colour = rgb(246, 226, 170) } },
+	{ id = "trail_sapphire", name = "Sapphire", kind = "trail", source = "boutique", robux = 99, line = "A deep blue streak behind every step.", rarity = "Uncommon", style = { colour = rgb(96, 136, 232) } },
+	{ id = "trail_pearl", name = "Pearl", kind = "trail", source = "boutique", robux = 149, line = "White light with a sheen of every colour, behind you.", rarity = "Rare", style = { colour = rgb(244, 240, 232) } },
+	{ id = "trail_rosegold", name = "Rose Gold", kind = "trail", source = "gilt", gilt = 800, line = "Copper warmed with pink, trailing behind you.", rarity = "Uncommon", style = { colour = rgb(232, 170, 146) } },
+	{ id = "trail_jade", name = "Jade", kind = "trail", source = "gilt", gilt = 800, line = "Polished green light, trailing behind you.", rarity = "Uncommon", style = { colour = rgb(126, 196, 160) } },
+	{ id = "trail_ember", name = "Ember", kind = "trail", source = "gilt", gilt = 800, line = "The last of the fire, streaking behind you.", rarity = "Uncommon", style = { colour = rgb(236, 128, 76) } },
 
 	-- Nameplate frames: the plate over your head.
 	{ id = "plate_filigree", name = "Gold Filigree", kind = "nameplate", source = "boutique", robux = 149, line = "Fine gold wire on black.", style = { frame = GOLD, fill = rgb(26, 20, 12), line = rgb(250, 230, 170) } },
@@ -122,9 +128,9 @@ local items: { Item } = {
 
 	-- The Drop (Build 78): the house's street-luxury line. Graphite, chrome and neon, the stud
 	-- texture showing. Style only, as everything here; two of them always on the shelf.
-	{ id = "trail_pinkneon", name = "Pink Neon", kind = "trail", source = "boutique", robux = 99, always = true, line = "A hot-pink neon thread, from the Drop Room.", style = { colour = rgb(255, 60, 170) } },
-	{ id = "trail_iceneon", name = "Ice Neon", kind = "trail", source = "boutique", robux = 99, line = "Cold blue neon, like the Garage's lights.", style = { colour = rgb(70, 220, 255) } },
-	{ id = "trail_chrome", name = "Liquid Chrome", kind = "trail", source = "boutique", robux = 149, line = "A thread of polished chrome.", style = { colour = rgb(214, 218, 226) } },
+	{ id = "trail_pinkneon", name = "Pink Neon", kind = "trail", source = "boutique", robux = 99, always = true, line = "A hot-pink neon streak behind you.", rarity = "Uncommon", style = { colour = rgb(255, 60, 170) } },
+	{ id = "trail_iceneon", name = "Ice Neon", kind = "trail", source = "boutique", robux = 99, line = "Cold blue neon behind every step.", rarity = "Uncommon", style = { colour = rgb(70, 220, 255) } },
+	{ id = "trail_chrome", name = "Liquid Chrome", kind = "trail", source = "boutique", robux = 149, line = "A ribbon of polished chrome behind you.", rarity = "Rare", style = { colour = rgb(214, 218, 226) } },
 	{ id = "plate_blackchrome", name = "Black Chrome", kind = "nameplate", source = "boutique", robux = 149, always = true, line = "Black chrome with a hot-pink hairline.", style = { frame = rgb(30, 30, 34), fill = rgb(8, 8, 10), line = rgb(255, 60, 170) } },
 	{ id = "plate_dropday", name = "Drop Day", kind = "nameplate", source = "boutique", robux = 199, line = "Pink neon round black, a line of ice blue.", style = { frame = rgb(255, 60, 170), fill = rgb(10, 10, 12), line = rgb(70, 220, 255) } },
 	{ id = "table_concrete", name = "Concrete and Chrome", kind = "table", source = "boutique", robux = 299, line = "Poured-concrete grey, chrome rims.", style = { felt = rgb(58, 60, 64), rim = rgb(214, 218, 226) } },
@@ -135,7 +141,7 @@ local items: { Item } = {
 	{ id = "flourish_neonrain", name = "Neon Rain", kind = "flourish", source = "boutique", robux = 249, line = "Pink neon, falling slow.", style = { colour = rgb(255, 90, 190), kind = "leaf" } },
 	{ id = "card_graphite", name = "Graphite Grid", kind = "card", source = "boutique", robux = 99, line = "Graphite, a fine chrome stripe.", style = { back = rgb(30, 30, 34), pattern = "pinstripe" } },
 	-- (And two to earn with Gilt, by playing.)
-	{ id = "trail_streetgold", name = "Street Gold", kind = "trail", source = "gilt", gilt = 2500, line = "Gold on concrete. Earned, not bought.", style = { colour = rgb(255, 196, 60) } },
+	{ id = "trail_streetgold", name = "Street Gold", kind = "trail", source = "gilt", gilt = 2500, line = "Gold on concrete, streaking behind you. Earned, not bought.", rarity = "Rare", style = { colour = rgb(255, 196, 60) } },
 	{ id = "plate_concrete", name = "Poured Concrete", kind = "nameplate", source = "gilt", gilt = 3000, line = "Concrete grey, a lime-green line.", style = { frame = rgb(64, 66, 70), fill = rgb(18, 18, 20), line = rgb(190, 255, 70) } },
 
 	-- Gestures (need an uploaded animation in Config.Assets.Animations).
@@ -187,6 +193,47 @@ local items: { Item } = {
 	-- main fabric or wood, `accent` the trim.
 }
 
+-- (Build 110) The Boutique's wardrobe: outfits, auras and trails, all worn where everyone sees them.
+-- Outfits are drawn by the house on the guest's own avatar (`accessory`: a crown, a chain, shades,
+-- a top hat, a cape, wings, a halo, a stole), so none needs an upload. Auras are lights round the
+-- guest (`aurora`: curtains of light like the northern lights; `particle`: sparkles, smoke or
+-- fire). Trails stream behind the guest as they move. Rarer pieces cost more; every price is shown.
+local CHAMPAGNE = rgb(242, 226, 184)
+for _, it in {
+	-- Outfits
+	{ id = "look_goldaviators", name = "Gold Aviators", rarity = "Uncommon", robux = 99, line = "Gold-rimmed aviators, smoke-tinted.", style = { accessory = "shades", colour = rgb(40, 34, 28), accent = GOLD } },
+	{ id = "look_cubanchain", name = "Cuban Link Chain", rarity = "Rare", robux = 149, always = true, line = "A heavy gold chain at your collar.", style = { accessory = "chain", colour = rgb(236, 190, 80) } },
+	{ id = "look_silktophat", name = "Silk Top Hat", rarity = "Rare", robux = 199, line = "Black silk, a band of gold.", style = { accessory = "tophat", colour = rgb(16, 16, 20), accent = GOLD } },
+	{ id = "look_furstole", name = "Ivory Stole", rarity = "Rare", robux = 199, line = "A soft ivory stole round your shoulders (faux, of course).", style = { accessory = "stole", colour = rgb(240, 232, 218) } },
+	{ id = "look_diamondhalo", name = "Diamond Halo", rarity = "Epic", robux = 249, line = "A ring of diamonds floating over your head.", style = { accessory = "halo", colour = rgb(220, 240, 255), accent = rgb(170, 210, 255) } },
+	{ id = "look_operacape", name = "Velvet Opera Cape", rarity = "Epic", robux = 299, line = "Oxblood velvet to the floor, lined in gold.", style = { accessory = "cape", colour = rgb(92, 20, 30), accent = GOLD } },
+	{ id = "look_tennischain", name = "Diamond Tennis Chain", rarity = "Epic", robux = 299, line = "A line of diamonds that catches every light.", style = { accessory = "chain", colour = rgb(226, 240, 255), accent = rgb(170, 210, 255) } },
+	{ id = "look_giltcrown", name = "The Gilded Crown", rarity = "Legendary", robux = 399, line = "Gold, set with rubies. Heavy is the head.", style = { accessory = "crown", colour = rgb(240, 196, 90), accent = rgb(200, 30, 50) } },
+	{ id = "look_seraphwings", name = "Seraph Wings", rarity = "Mythic", robux = 599, line = "White-gold wings that open behind you.", style = { accessory = "wings", colour = rgb(250, 246, 236), accent = GOLD } },
+	{ id = "look_obsidiancrown", name = "The Obsidian Crown", rarity = "Mythic", robux = 599, line = "Black glass and champagne gold. Only the richest wear it.", style = { accessory = "crown", colour = rgb(22, 20, 26), accent = CHAMPAGNE } },
+	{ id = "look_noirshades", name = "Noir Shades", rarity = "Uncommon", source = "gilt", gilt = 3000, line = "Black lenses, black frames.", style = { accessory = "shades", colour = rgb(12, 12, 14), accent = rgb(60, 60, 66) } },
+	{ id = "look_onyxtophat", name = "Onyx Top Hat", rarity = "Rare", source = "gilt", gilt = 6000, line = "Black on black, a hairline of silver.", style = { accessory = "tophat", colour = rgb(10, 10, 12), accent = SILVER } },
+	{ id = "look_laurel", name = "Golden Laurel", rarity = "Epic", source = "gilt", gilt = 12000, line = "A wreath of gold leaves, for a winner.", style = { accessory = "laurel", colour = rgb(236, 196, 96) } },
+	{ id = "look_erminecape", name = "Ermine Cape", rarity = "Legendary", source = "gilt", gilt = 40000, line = "White and spotted black, for royalty. Earned by playing.", style = { accessory = "cape", colour = rgb(246, 242, 234), accent = rgb(20, 20, 22) } },
+	-- Auras
+	{ id = "aura_champagnefizz", name = "Champagne Fizz", rarity = "Rare", robux = 149, always = true, line = "Bubbles of pale gold rising round you.", style = { particle = "sparkles", colours = { rgb(255, 232, 170), rgb(255, 250, 230) }, rate = 18 } },
+	{ id = "aura_rosegoldglow", name = "Rose Gold Glow", rarity = "Rare", robux = 199, line = "A warm pink-gold light all round you.", style = { particle = "sparkles", colours = { rgb(240, 170, 160), rgb(255, 220, 200) }, rate = 16, mist = rgb(240, 170, 160) } },
+	{ id = "aura_giltflame", name = "Gilded Flame", rarity = "Epic", robux = 249, line = "Gold fire licking round your feet.", style = { particle = "fire", colours = { rgb(255, 200, 80), rgb(255, 120, 40) }, rate = 14 } },
+	{ id = "aura_midnightsilk", name = "Midnight Silk", rarity = "Epic", robux = 299, line = "Curtains of deep blue and violet light round you.", style = { aurora = { rgb(60, 90, 255), rgb(170, 90, 255) }, particle = "sparkles", colours = { rgb(120, 140, 255), rgb(200, 170, 255) }, rate = 10 } },
+	{ id = "aura_diamonddust", name = "Diamond Dust", rarity = "Legendary", robux = 399, line = "Ice-white light and diamond dust, glittering as you move.", style = { aurora = { rgb(200, 240, 255), rgb(140, 200, 255) }, particle = "sparkles", colours = { rgb(255, 255, 255), rgb(170, 220, 255) }, rate = 22 } },
+	{ id = "aura_borealis", name = "Aurora Borealis", rarity = "Mythic", robux = 599, line = "The northern lights, all round you: green into violet, swaying.", style = { aurora = { rgb(70, 255, 170), rgb(170, 80, 255) }, particle = "sparkles", colours = { rgb(120, 255, 200), rgb(200, 150, 255) }, rate = 14 } },
+	{ id = "aura_emberglow", name = "Ember Glow", rarity = "Uncommon", source = "gilt", gilt = 4000, line = "A soft orange glow, like coals.", style = { particle = "sparkles", colours = { rgb(255, 140, 60), rgb(255, 200, 120) }, rate = 12 } },
+	{ id = "aura_moonlight", name = "Moonlight", rarity = "Rare", source = "gilt", gilt = 9000, line = "Cool silver light round you, like the moon on water.", style = { aurora = { rgb(200, 214, 255), rgb(236, 240, 255) }, particle = "sparkles", colours = { rgb(220, 230, 255), rgb(255, 255, 255) }, rate = 10 } },
+	-- Trails
+	{ id = "trail_goldrush", name = "Gold Rush", rarity = "Legendary", robux = 399, line = "A wide streak of molten gold behind you.", style = { colour = rgb(255, 200, 70), colour2 = rgb(255, 248, 220), width = 1.6 } },
+	{ id = "trail_diamond", name = "Diamond Streak", rarity = "Epic", robux = 299, line = "Ice-white and blue, glittering behind you.", style = { colour = rgb(230, 246, 255), colour2 = rgb(140, 200, 255), width = 1.3 } },
+	{ id = "trail_borealis", name = "Borealis Ribbon", rarity = "Mythic", robux = 599, line = "Every colour of the northern lights, streaming behind you.", style = { rainbow = true, width = 1.8 } },
+} :: { any } do
+	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
+	it.source = it.source or "boutique"
+	table.insert(items, it)
+end
+
 -- The Suite's pieces (SuiteCatalog), every one for its own spot.
 for _, item in require(script.Parent.SuiteCatalog) :: { any } do
 	table.insert(items, item)
@@ -199,8 +246,9 @@ for _, season in Seasons.List do
 	table.insert(items, { id = "season_" .. season.id .. "_table", name = season.name .. " Felt", kind = "table", source = "season", season = season.id, line = "Only in " .. season.name .. ".", style = { felt = key:Lerp(rgb(12, 12, 14), 0.55), rim = GOLD } })
 	-- (Build 96) The season's nameplate, in the felt's place (the felt is kept for its owners).
 	table.insert(items, { id = "season_" .. season.id .. "_plate", name = season.name .. " Nameplate", kind = "nameplate", source = "season", season = season.id, line = "Only in " .. season.name .. ".", style = { frame = key, fill = key:Lerp(rgb(8, 8, 10), 0.85), line = key:Lerp(rgb(255, 255, 255), 0.6), sweep = { key, key:Lerp(rgb(255, 255, 255), 0.7), key }, shine = true } })
-	table.insert(items, { id = "season_" .. season.id .. "_trail", name = season.name .. " Thread", kind = "trail", source = "season", season = season.id, line = "Only in " .. season.name .. ".", style = { colour = key } })
-	table.insert(items, { id = "season_" .. season.id .. "_look", name = season.name .. " Look", kind = "look", source = "season", season = season.id, line = "Only in " .. season.name .. ".", style = { outfit = "season_" .. season.id } })
+	table.insert(items, { id = "season_" .. season.id .. "_trail", name = season.name .. " Trail", rarity = "Limited", kind = "trail", source = "season", season = season.id, line = "Only in " .. season.name .. ".", style = { colour = key } })
+	-- (Build 110) The season's outfit: a cape in its colours, drawn by the house (no upload needed).
+	table.insert(items, { id = "season_" .. season.id .. "_look", name = season.name .. " Cape", rarity = "Limited", kind = "look", source = "season", season = season.id, line = "A cape in the colours of " .. season.name .. ". Only in its season.", style = { accessory = "cape", colour = key, accent = rgb(236, 210, 140) } })
 end
 
 Wardrobe.all = items
@@ -254,6 +302,9 @@ end
 function Wardrobe.deliverable(item: Item): boolean
 	local assets = Config.data.Assets :: any
 	if item.kind == "look" then
+		if type(item.style.accessory) == "string" then
+			return true -- (Build 110) drawn by the house: nothing to upload
+		end
 		local look = assets.Looks and assets.Looks[item.style.outfit]
 		return type(look) == "table" and ((look.shirt or 0) ~= 0 or (look.pants or 0) ~= 0 or (look.accessories or "") ~= "")
 	elseif item.kind == "chime" then

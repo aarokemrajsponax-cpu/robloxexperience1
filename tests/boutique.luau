@@ -80,8 +80,8 @@ do
 	for _, item in Wardrobe.alwaysPool() do
 		always[item.id] = item
 	end
-	check("Molten Gold and Money Green are always on the shelves", always.plate_molten ~= nil and always.plate_money ~= nil)
-	check("...and Make It Rain", always.emote_makeitrain ~= nil)
+	check("(Build 110) a drawn outfit and an aura are always on the shelves", always.look_cubanchain ~= nil and always.aura_champagnefizz ~= nil)
+	check("...and the Champagne trail", always.trail_champagne ~= nil)
 	for _, id in { "plate_molten", "plate_money", "plate_diamond", "plate_royal", "plate_inferno", "plate_prism", "emote_makeitrain", "emote_goldflex", "emote_dripcheck", "emote_bigbag", "emote_diamondrain" } do
 		local item = Wardrobe.get(id)
 		check(id .. " is sold at one of the house's Robux tiers (a product that exists)", item ~= nil and table.find(Wardrobe.Tiers, item.robux) ~= nil and item.source == "boutique")

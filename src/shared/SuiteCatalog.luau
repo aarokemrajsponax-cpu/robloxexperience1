@@ -30,6 +30,7 @@ local function add(spot: string, id: string, name: string, line: string, style: 
 end
 -- How a piece is had.
 local function gilt(n: number): { [string]: any }
+	-- (Its Gilt price is raised with every Boutique piece's, where it's sold: server/Shop.)
 	return { source = "gilt", gilt = n }
 end
 local function robux(n: number): { [string]: any }

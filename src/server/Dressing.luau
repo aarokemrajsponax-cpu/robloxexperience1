@@ -456,6 +456,27 @@ function Dressing.look(player: Player)
 	end)
 end
 
+-- (Build 110) What everyone sees a guest wearing from the Boutique's wardrobe: their trail (a
+-- streak of light behind them as they move), their aura and a drawn outfit (a crown, a chain, a
+-- cape...). Each screen draws them from these attributes (client/World/Wearables, Auras).
+function Dressing.wearables(player: Player)
+	local data = Profiles.get(player)
+	if not data then
+		return
+	end
+	local function worn(kind: string): string?
+		local item = equippedItem(data, kind)
+		if item and Dressing.canWear(data, item) then
+			return item.id
+		end
+		return nil
+	end
+	player:SetAttribute("WornTrail", worn("trail"))
+	player:SetAttribute("WornAura", worn("aura"))
+	local look = equippedItem(data, "look")
+	player:SetAttribute("WornOutfit", if look and Dressing.canWear(data, look) and type(look.style.accessory) == "string" then look.id else nil)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Equipping
 ---------------------------------------------------------------------------------------------------
@@ -493,6 +514,9 @@ function Dressing.equip(player: Player, kind: string, id: string): boolean
 		Dressing.nameplate(player)
 	elseif kind == "look" then
 		Dressing.look(player)
+	end
+	if kind == "trail" or kind == "aura" or kind == "look" then
+		Dressing.wearables(player)
 	end
 	-- A seated guest's table changes at once.
 	for model, who in dressed do
@@ -536,6 +560,7 @@ function Dressing.start()
 		if player.Parent == Players then
 			Dressing.nameplate(player)
 			Dressing.look(player)
+			Dressing.wearables(player)
 		end
 	end
 	local function hook(player: Player)

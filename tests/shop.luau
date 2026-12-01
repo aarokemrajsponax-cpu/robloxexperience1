@@ -96,6 +96,22 @@ check("the saved profile holds the purchase", table.find(profiles[ada].LastSaved
 check("the choice is cleared", profiles[ada].Data.pending.item == "")
 local again = receipt(ada, productId, "P-1")
 check("a retried receipt is acknowledged", again == Enum.ProductPurchaseDecision.PurchaseGranted)
+-- (Build 110) The grant tells Ada's screen the piece is hers (the Acquired moment), once.
+do
+local function acquiredCount(): (number, any)
+	local n, last = 0, nil
+	for _, m in ada.inbox do
+		if type(m) == "table" and m.op == "acquired" then
+			n += 1
+			last = m
+		end
+	end
+	return n, last
+end
+local acquiredN, acquiredMsg = acquiredCount()
+check("a granted receipt tells the buyer's screen it's theirs (the piece, its kind and look)", acquiredN == 1 and type(acquiredMsg.item) == "table" and acquiredMsg.item.id == piece.id and acquiredMsg.item.name == item.name and acquiredMsg.item.kind == item.kind, acquiredN)
+check("a retried receipt doesn't show the moment twice", acquiredN == 1)
+end
 local creditCount = 0
 for _, n in profiles[ada].Data.credits do
 	creditCount += n
@@ -187,13 +203,14 @@ check("a gift to a guest who left becomes the buyer's credit", (profiles[ada].Da
 check("not enough Gilt is refused", askAs(ada, { op = "buyGilt", item = "trail_jade" }).ok == false)
 profiles[ada].Data.gilt = 5000
 local jade = askAs(ada, { op = "buyGilt", item = "trail_jade" })
-check("Gilt buys a trail colour", jade.ok and profiles[ada].Data.owned.trail_jade and profiles[ada].Data.gilt == 4200)
+check("Gilt buys a trail colour", jade.ok and profiles[ada].Data.owned.trail_jade and profiles[ada].Data.gilt == 4000)
 check("a Robux piece can't be bought with Gilt", askAs(ada, { op = "buyGilt", item = piece.id }).ok == false)
 Config.set("Assets.Looks.patron.shirt", 42)
 local locked = askAs(ada, { op = "buyGilt", item = "look_patron" })
 check("a Standing look needs the Standing", locked.ok == false and string.find(locked.why, "Patron") ~= nil, locked.why)
 profiles[ada].Data.nights.count = 30
 profiles[ada].Data.stats.rounds = 400
+profiles[ada].Data.gilt = 10000
 local patron = askAs(ada, { op = "buyGilt", item = "look_patron" })
 check("with it, the look is hers", patron.ok and profiles[ada].Data.owned.look_patron)
 
@@ -207,7 +224,8 @@ do
 			break
 		end
 	end
-	local cost = Wardrobe.get(target.id).robux * Config.data.Gilt.perRobux
+	-- (Build 110: at the house's Gilt prices, a little dearer than the base rate.)
+	local cost = module("ReplicatedStorage", "Shared", "Fortune").price(Wardrobe.get(target.id).robux * Config.data.Gilt.perRobux)
 	check("a Boutique piece shows its Gilt price", target.giltAlt == cost, target.giltAlt)
 	profiles[ben].Data.gilt = cost - 1
 	local short = askAs(ben, { op = "buyGilt", item = target.id })
@@ -333,7 +351,7 @@ end)())
 -- 10. The season's collection, and the Introduction
 ---------------------------------------------------------------------------------------------------
 receipt(ben, 2002, "P-6")
-check("a season collection grants its pieces (a nameplate in the felt's place since Build 96)", profiles[ben].Data.owned.season_harvest_plate and profiles[ben].Data.owned.season_harvest_trail and not profiles[ben].Data.owned.season_harvest_table)
+check("a season collection grants its pieces (Build 110: its cape and its trail)", profiles[ben].Data.owned.season_harvest_look and profiles[ben].Data.owned.season_harvest_trail and not profiles[ben].Data.owned.season_harvest_table)
 Config.set("Assets.Looks.velvet.shirt", 77)
 Config.set("Assets.Sounds.chimes.celesta", "rbxassetid://1")
 local newcomer = guest("Evie", 5)
@@ -525,7 +543,7 @@ end
 check("each spot lists the pieces that go there", rugSpot ~= nil and #rugSpot.options >= 2 and type(rugSpot.house) == "table")
 check("each piece says its price and where it's sold", (function()
 	for _, o in rugSpot.options do
-		if o.id == "suite_rug_black" and o.gilt ~= 400 then
+		if o.id == "suite_rug_black" and o.gilt ~= 500 then
 			return false
 		elseif o.id == "suite_rug_moon" and (o.robux ~= 149 or type(o.onSale) ~= "boolean") then
 			return false
@@ -533,7 +551,7 @@ check("each piece says its price and where it's sold", (function()
 	end
 	return view.gilt == 5000 and view.goldKey == false
 end)())
-check("Suite furniture is sold for Gilt", askAs(ivy, { op = "buyGilt", item = "suite_rug_black" }).ok and id.owned.suite_rug_black and id.gilt == 4600)
+check("Suite furniture is sold for Gilt", askAs(ivy, { op = "buyGilt", item = "suite_rug_black" }).ok and id.owned.suite_rug_black and id.gilt == 4500)
 check("a piece bought goes straight into its empty spot", id.suite.rug == "suite_rug_black")
 askAs(ivy, { op = "buyGilt", item = "suite_lamp_brass" })
 askAs(ivy, { op = "buyGilt", item = "suite_lamp_green" })
@@ -739,11 +757,11 @@ SaluteService.note = function(text, everywhere)
 end
 local mo = guest("Mo", 13)
 local sh = askAs(mo, { op = "shelves" })
-check("the Boutique always has its staples (the Suite's pieces are at its bell)", sh.always and #sh.always == 8, sh.always and #sh.always)
-check("...two of them from the Drop, the house's street-luxury line (Build 78)", (function()
+check("the Boutique always has its staples (the Suite's pieces are at its bell)", sh.always and #sh.always == 4, sh.always and #sh.always)
+check("...an outfit, an aura and two trails (Build 110)", (function()
 	local found = 0
 	for _, a in sh.always do
-		if a.id == "trail_pinkneon" or a.id == "plate_blackchrome" then
+		if a.id == "trail_pinkneon" or a.id == "trail_champagne" then
 			found += 1
 		end
 	end

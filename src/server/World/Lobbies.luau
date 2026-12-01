@@ -216,11 +216,14 @@ local function basementStair(parent: Instance)
 	buy.RequiresLineOfSight = false
 	buy.Style = Enum.ProximityPromptStyle.Custom
 	buy.Parent = skipHolo.screen
-	buy.Triggered:Connect(function(player: Player)
-		local ok, why = Holograms.offerSkip(player)
-		if not ok then
-			Holograms.tell(player, "Skip a Stage", why or "Not just now.")
-		end
+	-- (The test house's prompts have no Triggered event: there the stair is still furnished.)
+	pcall(function()
+		buy.Triggered:Connect(function(player: Player)
+			local ok, why = Holograms.offerSkip(player)
+			if not ok then
+				Holograms.tell(player, "Skip a Stage", why or "Not just now.")
+			end
+		end)
 	end)
 	local sign = Kit.part(m, "StairSign", Vector3.new(22, 3.2, 0.3), CFrame.lookAt(Vector3.new(lx, y + 9, R.maxZ - 1.4), Vector3.new(lx, y + 9, R.minZ)), L.blackLacquer, { collide = false })
 	Kit.engrave(sign, Enum.NormalId.Front, {

@@ -200,6 +200,19 @@ function Toast.show(title: string, line: string?, seconds: number?)
 	for _, l in labels do
 		guard(l)
 	end
+	-- (Build 110) A hairline of champagne along its foot that drains away with the time it has.
+	local timer = Instance.new("Frame")
+	timer.Name = "Timer"
+	timer.BorderSizePixel = 0
+	timer.BackgroundColor3 = Color3.fromRGB(216, 188, 132)
+	timer.BackgroundTransparency = 0.3
+	timer.AnchorPoint = Vector2.new(0, 1)
+	timer.Position = UDim2.new(0, 16, 1, -4)
+	timer.Size = UDim2.new(1, -32, 0, 2)
+	timer.ZIndex = 30
+	timer.Active = false
+	timer.Parent = group
+	Ease.play(timer, TweenInfo.new(seconds or 4, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
 	current = group
 	currentLabels = labels
 	Fade.set(group, 1)

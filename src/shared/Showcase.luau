@@ -82,7 +82,7 @@ end
 -- What a theme costs or needs, in a few words.
 -- (Build 105) A theme's Gilt price at the house's Gilt scale (what's taken is what's shown).
 function Showcase.themeGilt(t: Theme): number
-	return if t.gilt then Fortune.scaled(t.gilt) else 0
+	return if t.gilt then Fortune.price(Fortune.scaled(t.gilt)) else 0
 end
 
 function Showcase.themePrice(t: Theme): string

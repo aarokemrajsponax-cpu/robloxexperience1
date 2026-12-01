@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 109,
-	label = "Build 109 · 1 Dec · the Maison design language: obsidian glass, champagne keys, a close key on every panel, holograms",
+	number = 110,
+	label = "Build 110 · 1 Dec · outfits, auras and trails everyone sees; every screen moves; the moment it's yours",
 }

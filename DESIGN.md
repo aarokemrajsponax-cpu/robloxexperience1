@@ -57,6 +57,16 @@ Everything read or pressed: Gotham SSm (Montserrat in Figma). Scale: 13 · 14 ·
 
 Every movement respects the guest's Movement setting (Still turns the decorative ones off).
 
+### Build 110 motion
+
+| Moment | Timing | How |
+|---|---|---|
+| Panel cards cascade | 340 ms each, 35 ms apart (first 24) | `Flourish.cascade`: scale 0.88 → 1, Back out |
+| Card hover lift | 160 ms in, 200 ms out | scale 1.035, edge to champagne-light, one light sweep |
+| Acquired | halo 420 ms, dome 500 ms Back, words 400 ms rising 12 px, 5 s stay | `UI/Acquired`, only after the server confirms |
+| Number gain | count toward the server's figure, swell 1.14 → 1 in 420 ms | `GiltBar` (Gilt and Gems) |
+| Toast timer | linear, the toast's own seconds | champagne hairline along the foot |
+
 ## Components and states
 
 Keys: idle, hover, pressed, selected, loading, success, error, disabled (`Theme.keyState`).

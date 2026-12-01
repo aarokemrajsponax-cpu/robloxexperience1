@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local CurioList = require(ReplicatedStorage.Shared.Curios)
 local GemList = require(ReplicatedStorage.Shared.GemShop)
+local Acquired = require(script.Parent.Acquired)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CurioArt = require(script.Parent.CurioArt)
 local Root = require(script.Parent.Root)
@@ -369,7 +370,13 @@ function GemShopPanel.open(start: string?)
 			task.spawn(function()
 				local r = ask({ op = op, id = id })
 				if type(r) == "table" and r.ok ~= false then
-					Toast.show("The Gem Shop", "It's yours.", 2.5)
+					-- (Build 110) Once the server has said so: the moment it's yours.
+					local item = GemList.byId[id]
+					if item then
+						Acquired.show({ title = item.name, line = string.format("%s  ·  Yours for good", tostring(GemList.KindNames[item.kind] or "The Gem Shop")), glyph = item.glyph, tone = Color3.fromRGB(190, 170, 255) })
+					else
+						Toast.show("The Gem Shop", "It's yours.", 2.5)
+					end
 				end
 				apply(r)
 			end)

@@ -322,6 +322,8 @@ local function show(group: Frame)
 	Flourish.pop(group, 0.86)
 	local fill = group:FindFirstChild("Fill")
 	Flourish.sheen(if fill and fill:IsA("GuiObject") then fill else group, 0.18)
+	-- (Build 110) Its cards cascade in, and each lifts under the pointer (once it's filled in).
+	task.defer(Flourish.cascade, group)
 end
 
 local function hide(group: Frame, destroy: boolean)

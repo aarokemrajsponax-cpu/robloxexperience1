@@ -10436,10 +10436,10 @@ coroutine.wrap(function()
 	check("the history: the latest first, with how each came", textOnScreen("Baguettone Gigante") ~= nil and textOnScreen("A trade") ~= nil)
 	press("Your Suite")
 	advance(0.4)
-	check("the Suite's looks, each with its price or what it comes with", textOnScreen("Ivory Salon") ~= nil and textOnScreen("15,000 Gilt") ~= nil and textOnScreen("With the Island Key") ~= nil and textOnScreen("With Maison Prestige 4") ~= nil)
+	check("the Suite's looks, each with its price or what it comes with", textOnScreen("Ivory Salon") ~= nil and textOnScreen("19,000 Gilt") ~= nil and textOnScreen("With the Island Key") ~= nil and textOnScreen("With Maison Prestige 4") ~= nil)
 	check("...and who may visit", textOnScreen("Who may visit your Suite") ~= nil and textOnScreen("Invited friends") ~= nil)
 	snapshot("showcase-suite")
-	press("15,000 Gilt")
+	press("19,000 Gilt") -- (Build 110: a quarter dearer, to a round figure)
 	advance(0.5)
 	check("buying a look asks the server by its name, never a price", sent[#sent].message[1].op == "buyTheme" and sent[#sent].message[1].what == "ivory" and sent[#sent].message[1].gilt == nil)
 	RootM.close()
@@ -11070,9 +11070,12 @@ end)()
 	local rgb = roblox.Color3.fromRGB
 	local R = utf8.char(0xE002)
 	local molten = { id = "plate_molten", name = "Molten Gold", kind = "nameplate", kindName = "Nameplate frames", line = "A thick frame of molten gold with light running round it.", robux = 199, giltAlt = 7960, owned = false, style = { frame = rgb(255, 196, 60), fill = rgb(28, 18, 4), line = rgb(255, 236, 170), sweep = { rgb(255, 170, 30), rgb(255, 246, 200) }, shine = true } }
+	-- (Build 110) The wardrobe: a drawn outfit and an aura, with their rarities.
+	local crown = { id = "look_giltcrown", name = "The Gilded Crown", kind = "look", kindName = "Outfits", rarity = "Legendary", line = "Gold, set with rubies. Heavy is the head.", robux = 399, owned = false, style = { accessory = "crown", colour = rgb(240, 196, 90), accent = rgb(200, 30, 50) } }
+	local fizz = { id = "aura_champagnefizz", name = "Champagne Fizz", kind = "aura", kindName = "Auras", rarity = "Rare", line = "Bubbles of pale gold rising round you.", robux = 149, owned = false, style = { particle = "sparkles", colours = { rgb(255, 232, 170), rgb(255, 250, 230) }, rate = 18 } }
 	local rain = { id = "emote_makeitrain", name = "Make It Rain", kind = "gesture", kindName = "Emotes", line = "Roblox's cheer, with a storm of cash raining round you that everyone near sees.", robux = 149, giltAlt = 5960, owned = false, style = { base = "cheer", fx = "cash", colour = rgb(110, 220, 120), seconds = 4 } }
 	invokeResults.ShopAsk = {
-		today = { rain }, featured = {}, always = { molten },
+		today = { rain, crown, fizz }, featured = {}, always = { molten },
 		season = { id = "harvest", name = "Harvest Nights", price = 599, pieces = {} },
 		gilt = {}, goldKey = { owned = false, price = 499 }, ledger = { view = { term = "2026-autumn", page = 2, pages = 50, progress = 0.1, leather = false }, price = 399 },
 		guests = {}, standing = "Guest", balance = 50000, credits = {}, offers = {},
@@ -11105,7 +11108,7 @@ end)()
 	advance(1)
 	check("Build 96: the Boutique opens on its Featured page", textOnScreen("Featured") ~= nil and textOnScreen("Gilt Rush") ~= nil)
 	check("...saying when the shelves really turn (midnight UTC, the server's clock)", textOnScreen("the next in 3 h 10 min") ~= nil)
-	check("...boosters, today's brainrots, showpieces and an aura and a title, each with its price", textOnScreen("Le Roi Grenouille") ~= nil and textOnScreen("60,000 Gilt") ~= nil and textOnScreen("Molten Gold") ~= nil and textOnScreen("Make It Rain") ~= nil and textOnScreen("Gold Dust") ~= nil and textOnScreen("120 Gems") ~= nil)
+	check("...the wardrobe first (an outfit and an aura, rarity said), then boosters and today's brainrots, each with its price", textOnScreen("Outfits · worn where everyone sees them") ~= nil and textOnScreen("The Gilded Crown") ~= nil and textOnScreen("Legendary") ~= nil and textOnScreen("Champagne Fizz") ~= nil and textOnScreen("Le Roi Grenouille") ~= nil and textOnScreen("60,000 Gilt") ~= nil)
 	check("...a companion already worn isn't pushed again", textOnScreen("Fox Kit") == nil)
 	local seen = false
 	for i = sentBefore + 1, #sent do
@@ -11131,13 +11134,14 @@ end)()
 	check("...and the purchase sends the booster's id only (no price, no time)", asked ~= nil and asked.id == "rush" and asked.gilt == nil and asked.seconds == nil and asked.mult == nil)
 	advance(0.5)
 	check("the Boosters tab: every booster, one running with its time left, and this visit's Gilt", press("Boosters") and textOnScreen("Squad Overtime") ~= nil and textOnScreen("Running: 30 min left") ~= nil and textOnScreen("This visit you've earned 4,200 Gilt in 25 min.") ~= nil)
-	check("...a money move on the shelf says how it's played", textOnScreen("Wear it, then press G (on a phone, the Emote key).") ~= nil or (press("Featured") and textOnScreen("Wear it, then press G (on a phone, the Emote key).") ~= nil and press("Boosters")))
+	check("...a money move still on the shelf says how it's played", press("Today") and textOnScreen("Wear it, then press G (on a phone, the Emote key).") ~= nil)
 	snapshot("boutique-boosters")
 	check("the Brainrots tab: today's four, the one had today marked, what each earns", press("Brainrots") and textOnScreen("Pizza Volante") ~= nil and textOnScreen("Yours today") ~= nil and textOnScreen("Earns 1,000 Gilt an hour in your squad") ~= nil)
 	check("...never a random pick, said plainly", textOnScreen("never a random pick") ~= nil)
 	snapshot("boutique-market")
 	invokeResults.GemAsk = { ok = true }
-	check("the Auras & Titles tab: what's held in Gems, each kind", press("Auras & Titles") and textOnScreen("You hold 300 Gems.") ~= nil and textOnScreen("Certified Legend") ~= nil and textOnScreen("Wearing") ~= nil)
+	check("Build 110: the Outfits tab: outfits drawn on your avatar, rarest first", press("Outfits") and textOnScreen("Outfits drawn on your own avatar") ~= nil and textOnScreen("The Gilded Crown") ~= nil)
+	check("the Auras tab: the wardrobe's auras, and the Gem Shop's with the Gems held", press("Auras") and textOnScreen("Champagne Fizz") ~= nil and textOnScreen("you hold 300") ~= nil and textOnScreen("Gold Dust") ~= nil)
 	snapshot("boutique-style")
 	local gemAsked = nil
 	press("120 Gems")
@@ -11148,7 +11152,7 @@ end)()
 		end
 	end
 	check("...buying an aura goes to the Gem Shop's own counter, by its id", gemAsked ~= nil and gemAsked.id == "aura_golddust")
-	check("a title you can't afford: its key is there but does nothing", press("400 Gems") and textOnScreen("Confirm your purchase") == nil)
+	check("the Trails tab says what a trail is", press("Trails") and textOnScreen("A streak of light behind you as you move") ~= nil)
 	RootB.close()
 	advance(1)
 	-- The Shop key's New mark.
@@ -11375,6 +11379,60 @@ end)()
 	GuidanceM.targets, GuidanceM.busy = savedTargets, savedBusy
 	key:Destroy()
 	check("no errors from the elevator", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 110) The moment it's yours: shown on the server's word (a granted receipt), closed by a tap.
+;(function()
+	local errorsBefore = #errors
+	serverSays("Shop", { op = "acquired", item = { id = "test-piece", name = "Velvet Throne", kind = "nameplate", kindName = "Nameplates", style = {} } })
+	advance(0.6)
+	check("Build 110: a granted purchase shows its moment: ACQUIRED and the piece's name", textOnScreen("Acquired") ~= nil and textOnScreen("Velvet Throne") ~= nil)
+	snapshot("acquired")
+	check("...with a Lovely key that closes it", press("LOVELY"))
+	advance(0.6)
+	check("...and it's gone", textOnScreen("Velvet Throne") == nil)
+	check("no errors from the Acquired moment", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 110) What the server says a guest wears is drawn on them: a trail, an outfit, an aurora.
+;(function()
+	local errorsBefore = #errors
+	LocalPlayer:SetAttribute("WornTrail", "trail_ruby")
+	LocalPlayer:SetAttribute("WornOutfit", "look_giltcrown")
+	LocalPlayer:SetAttribute("WornAura", "aura_borealis")
+	advance(0.5)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local trail = root and root:FindFirstChild("MaisonTrail")
+	check("Build 110: a worn trail streams behind the guest (a Trail on them, in its colours)", trail ~= nil and trail:IsA("Trail") and trail.Attachment0 ~= nil and trail.Attachment1 ~= nil)
+	local outfit = character:FindFirstChild("MaisonOutfit")
+	local pieces = 0
+	local loose = 0
+	if outfit then
+		for _, d in outfit:GetDescendants() do
+			if d:IsA("BasePart") then
+				pieces += 1
+				if d.CanCollide or not d.Massless or not d:FindFirstChildWhichIsA("Weld") then
+					loose += 1
+				end
+			end
+		end
+	end
+	check("...a worn outfit is drawn on them (the crown), welded, weightless and never in the way", pieces >= 6 and loose == 0, pieces)
+	local aurora = 0
+	if root then
+		for _, d in root:GetDescendants() do
+			if d:IsA("Beam") and d.Name == "Aurora" then
+				aurora += 1
+			end
+		end
+	end
+	check("...and an aurora: curtains of light round them", aurora >= 3, aurora)
+	LocalPlayer:SetAttribute("WornTrail", nil)
+	LocalPlayer:SetAttribute("WornOutfit", nil)
+	LocalPlayer:SetAttribute("WornAura", nil)
+	advance(0.3)
+	check("...and taken off, they're gone", (root == nil or root:FindFirstChild("MaisonTrail") == nil) and character:FindFirstChild("MaisonOutfit") == nil)
+	check("no errors from the wardrobe on screen", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------

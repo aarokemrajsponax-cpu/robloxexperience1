@@ -66,7 +66,7 @@ for _, it in Wardrobe.all or {} do
 	end
 end
 if item and Shop.giltAltFor then
-	check("a Robux-priced piece's Gilt price follows the scale", Shop.giltAltFor(item) == math.floor(item.robux * Config.data.Gilt.perRobux * GAME_SCALE))
+	check("a Robux-priced piece's Gilt price follows the scale", Shop.giltAltFor(item) == Fortune.price(item.robux * Config.data.Gilt.perRobux * GAME_SCALE))
 end
 
 -- Nothing saved changes: a balance stays the balance.

@@ -10,6 +10,7 @@
 --
 -- Also how a treat looks in the hand (BarMenu.build), used by the server to make it.
 
+local Fortune = require(script.Parent.Fortune)
 local BarMenu = {}
 
 local rgb = Color3.fromRGB
@@ -48,6 +49,13 @@ BarMenu.Items = {
 	{ id = "platter", name = "The Grand Platter", kind = "snack", line = "A silver platter of sweets you carry for everyone: each guest near you is handed a macaron, free.", product = "barGrandPlatter", robux = 299, look = "platter", colour = rgb(236, 120, 150), accent = rgb(200, 200, 210), servings = 10, glow = true, share = true },
 } :: { Item }
 
+-- (Build 110) At the house's Gilt prices (shared/Fortune.price).
+for _, it in BarMenu.Items do
+	local f = it :: any
+	if type(f.gilt) == "number" and f.gilt > 0 then
+		f.gilt = Fortune.price(f.gilt)
+	end
+end
 BarMenu.byId = {} :: { [string]: Item }
 BarMenu.byProduct = {} :: { [string]: Item }
 for _, item in BarMenu.Items do

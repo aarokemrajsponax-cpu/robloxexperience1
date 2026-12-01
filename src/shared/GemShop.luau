@@ -22,6 +22,7 @@
 -- Prices sit at 250, 500, 1,000 and 2,500 Gems, so each Gem pack buys something whole: a Pouch
 -- (250) a companion or a trail, a Case (1,100) a thousand-Gem piece, a Trunk (3,000) the finest.
 -- (Build 105: the packs are now 180, 750 and 1,950 Gems, close to one Gem a Robux.)
+-- (Build 110: 160, 680 and 1,800 Gems: a little under, so the house keeps a margin.)
 -- Gems are also earned by playing (levels, badges), more slowly.
 
 local Fortune = require(script.Parent.Fortune)

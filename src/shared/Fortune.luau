@@ -116,6 +116,21 @@ function Fortune.scaled(raw: number): number
 	return math.floor(raw * Fortune.scale() + 0.5)
 end
 
+-- (Build 110) What the house charges in Gilt is a little dearer than its base figure
+-- (Config.Gilt.priceUplift, 1.25): applied where each price is set (the Boutique, the Gem-free
+-- shelves, the Terrace, the Suite's bell, the Quartermaster, the Lucky boxes), so what's shown is
+-- still what's charged. Rounded to a figure that reads well (to 1, 5, 50 or 500).
+function Fortune.uplift(): number
+	local g = (Config.data :: any).Gilt
+	local u = tonumber(g and g.priceUplift) or 1
+	return if u >= 1 then u else 1
+end
+function Fortune.price(base: number): number
+	local v = base * Fortune.uplift()
+	local step = if v >= 10000 then 500 elseif v >= 1000 then 50 elseif v >= 100 then 5 else 1
+	return math.floor(v / step + 0.5) * step
+end
+
 function Fortune.giltPaid(raw: number, boost: number, key: number, softCap: number, today: number, rate: number): number
 	-- (Build 104) At the house's scale, the reward and the day's soft cap alike.
 	local scale = Fortune.scale()

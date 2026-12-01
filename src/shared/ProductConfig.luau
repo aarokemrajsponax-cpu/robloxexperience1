@@ -266,11 +266,13 @@ end
 -- Gems: the house's rare currency, for the Cabinet's curios (each sold at a fixed Gem price, the
 -- exact one you choose). Never random. More Gems per Robux in the bigger packs, said plainly.
 -- (Build 105) Close to one Gem for each Robux (a little under it): 180 for 199, 750 for 799, 1,950
--- for 1,999. The Robux price itself is set on each product in Creator Hub (and shown from Roblox).
+-- for 1,999. (Build 110) The house keeps a margin: 160 for 199 (0.80 a Robux), 680 for 799
+-- (0.85), 1,800 for 1,999 (0.90): still more Gems per Robux in the bigger packs, said plainly.
+-- The Robux price itself is set on each product in Creator Hub (and shown from Roblox).
 for _, pack in {
-	{ key = "gems1", name = "Gem Pouch", gems = 180, price = 199, tier = "Entry" :: Tier },
-	{ key = "gems2", name = "Gem Case", gems = 750, price = 799, tier = "Premium" :: Tier },
-	{ key = "gems3", name = "Gem Trunk", gems = 1950, price = 1999, tier = "Prestige" :: Tier },
+	{ key = "gems1", name = "Gem Pouch", gems = 160, price = 199, tier = "Entry" :: Tier },
+	{ key = "gems2", name = "Gem Case", gems = 680, price = 799, tier = "Premium" :: Tier },
+	{ key = "gems3", name = "Gem Trunk", gems = 1800, price = 1999, tier = "Prestige" :: Tier },
 } do
 	add({
 		Key = pack.key,

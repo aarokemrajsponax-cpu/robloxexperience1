@@ -20,6 +20,7 @@ local Caps = require(ReplicatedStorage.Shared.Caps)
 local Ease = require(ReplicatedStorage.Shared.Ease)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local Root = require(script.Parent.Root)
+local Flourish = require(script.Parent.Flourish)
 local State = require(script.Parent.Parent.State)
 
 local Theme = {}
@@ -1625,6 +1626,16 @@ function Theme.tabs(parent: Instance, specs: { { string } }, current: string, on
 			centre(id)
 			glide(id)
 			onSelect(id)
+			-- (Build 110) The new shelf's cards cascade in too.
+			task.defer(function()
+				local g: Instance? = track
+				while g and g.Parent and g.Parent ~= Root.panels do
+					g = g.Parent
+				end
+				if g and g.Parent == Root.panels then
+					Flourish.cascade(g)
+				end
+			end)
 		end)
 		k.Parent = track
 		keys[id] = k

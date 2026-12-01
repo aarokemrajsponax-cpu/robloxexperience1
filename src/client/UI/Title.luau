@@ -255,6 +255,13 @@ local function lift(b: GuiButton)
 	b.SelectionLost:Connect(function()
 		to(1)
 	end)
+	-- (Build 110) Pressed, it sinks a touch, and springs back.
+	b.MouseButton1Down:Connect(function()
+		tween(scale, 0.11, { Scale = 0.96 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end)
+	b.MouseButton1Up:Connect(function()
+		tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end)
 end
 
 -- PLAY: gold, heavy, a neon edge that breathes and a shine that runs across it now and then.
@@ -276,12 +283,13 @@ local function playKey(parent: Instance, w: number, h: number, small: boolean, o
 	local gold = Instance.new("UIGradient")
 	gold.Rotation = 90
 	gold.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 186)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 196, 96)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(204, 140, 46)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(252, 240, 206)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(228, 198, 140)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(184, 146, 78)),
 	})
 	gold.Parent = b
-	local edge = stroke(b, NEON, 2, 0.05)
+	-- (Build 110) The Maison's champagne: the edge breathes in ivory light, not neon.
+	local edge = stroke(b, Color3.fromRGB(255, 244, 220), 2, 0.05)
 	tween(edge, 1.1, { Thickness = 3.5, Transparency = 0.5 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 	-- (The ▶ beside the word, drawn apart from it: the key's own text stays the one word.)
 	local arrow = Instance.new("TextLabel")

@@ -17,9 +17,10 @@ local Root = require(script.Parent.Root)
 
 local HudCard = {}
 
-HudCard.BACKGROUND = Color3.fromRGB(12, 12, 15)
-HudCard.EDGE = Color3.fromRGB(255, 255, 255)
-HudCard.EDGE_SEEN = 0.86 -- the hairline's transparency
+-- (Build 110) The Maison's obsidian glass with a champagne hairline, like every panel.
+HudCard.BACKGROUND = Color3.fromRGB(12, 13, 16)
+HudCard.EDGE = Color3.fromRGB(216, 188, 132)
+HudCard.EDGE_SEEN = 0.62 -- the hairline's transparency
 HudCard.MARGIN = 16
 
 -- Dresses `f` as a status card in `accent`. Returns its edge (a card may tint it for an alarm).
@@ -35,7 +36,7 @@ function HudCard.style(f: Frame, accent: Color3): UIStroke
 	f.BackgroundTransparency = 0.06
 	f.BorderSizePixel = 0
 	local corner = f:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = f
 	-- A faint light along the top, the glass darkening to the foot.
 	local found = f:FindFirstChild("Depth")

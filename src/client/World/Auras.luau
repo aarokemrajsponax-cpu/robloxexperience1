@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local GemList = require(ReplicatedStorage.Shared.GemShop)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
 local Auras = {}
 
@@ -29,8 +30,34 @@ local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, rgb(190, 100, 255)),
 })
 
-type Worn = { id: string, attachment: Attachment?, halo: Attachment?, orbit: { BasePart }, crown: boolean, root: BasePart }
+type Worn = { id: string, attachment: Attachment?, halo: Attachment?, orbit: { BasePart }, crown: boolean, root: BasePart, extra: { Instance }, beams: { Beam } }
 local worn: { [Player]: Worn } = {}
+-- (Build 110) A guest may wear a Gem Shop aura ("Aura") or a Boutique one ("WornAura"): the one
+-- they put on last is the one everyone sees.
+local AURA_ATTRS = { "WornAura", "Aura" }
+local latest: { [Player]: string } = {}
+local function auraId(p: Player): string?
+	local first = latest[p]
+	if first then
+		local v = p:GetAttribute(first)
+		if type(v) == "string" and v ~= "" then
+			return v
+		end
+	end
+	for _, a in AURA_ATTRS do
+		local v = p:GetAttribute(a)
+		if type(v) == "string" and v ~= "" then
+			return v
+		end
+	end
+	return nil
+end
+local function auraItem(id: string?): any
+	if not id then
+		return nil
+	end
+	return GemList.byId[id] or Wardrobe.get(id)
+end
 
 local function holder(): Instance
 	return Workspace:FindFirstChild("MaisonLocal") or Workspace
@@ -51,19 +78,62 @@ local function clear(p: Player)
 	for _, part in w.orbit do
 		part:Destroy()
 	end
+	for _, x in w.extra do
+		x:Destroy()
+	end
 end
 
 local function build(p: Player)
 	clear(p)
-	local id = p:GetAttribute("Aura")
-	local item = if type(id) == "string" then GemList.byId[id] else nil
+	local item = auraItem(auraId(p))
 	local character = p.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not item or item.kind ~= "aura" or not root or not root:IsA("BasePart") then
 		return
 	end
 	local style = item.style
-	local w: Worn = { id = item.id, attachment = nil, halo = nil, orbit = {}, crown = style.crown == true, root = root }
+	local w: Worn = { id = item.id, attachment = nil, halo = nil, orbit = {}, crown = style.crown == true, root = root, extra = {}, beams = {} }
+	-- (Build 110) An aurora: curtains of light in its two colours, standing round the guest and
+	-- swaying slowly, like the northern lights.
+	if type(style.aurora) == "table" and typeof(style.aurora[1]) == "Color3" then
+		local a1 = style.aurora[1] :: Color3
+		local a2 = if typeof(style.aurora[2]) == "Color3" then style.aurora[2] :: Color3 else a1
+		for k = 0, 4 do
+			local ang = k / 5 * math.pi * 2
+			local r = 2.3
+			local low = Instance.new("Attachment")
+			low.Name = "MaisonAuroraLow"
+			low.Position = Vector3.new(math.cos(ang) * r, -2.7, math.sin(ang) * r)
+			low.Parent = root
+			local high = Instance.new("Attachment")
+			high.Name = "MaisonAuroraHigh"
+			high.Position = Vector3.new(math.cos(ang + 0.5) * r, 2.6, math.sin(ang + 0.5) * r)
+			high.Parent = root
+			local b = Instance.new("Beam")
+			b.Name = "Aurora"
+			b.Attachment0 = low
+			b.Attachment1 = high
+			b.Color = ColorSequence.new(a1, a2)
+			b.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.25, 0.55),
+				NumberSequenceKeypoint.new(0.75, 0.6),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			b.LightEmission = 1
+			b.LightInfluence = 0
+			b.Width0 = 1.4
+			b.Width1 = 2.2
+			b.FaceCamera = true
+			b.Segments = 12
+			b.CurveSize0 = 1.2
+			b.CurveSize1 = -1.2
+			b.Parent = low
+			table.insert(w.extra, low)
+			table.insert(w.extra, high)
+			table.insert(w.beams, b)
+		end
+	end
 	if style.particle then
 		local att = Instance.new("Attachment")
 		att.Name = "MaisonAura"
@@ -166,9 +236,15 @@ local function build(p: Player)
 end
 
 local function watch(p: Player)
-	p:GetAttributeChangedSignal("Aura"):Connect(function()
-		build(p)
-	end)
+	for _, a in AURA_ATTRS do
+		p:GetAttributeChangedSignal(a):Connect(function()
+			local v = p:GetAttribute(a)
+			if type(v) == "string" and v ~= "" then
+				latest[p] = a
+			end
+			build(p)
+		end)
+	end
 	p.CharacterAdded:Connect(function()
 		task.wait(0.5)
 		build(p)
@@ -183,7 +259,10 @@ function Auras.start()
 		watch(p)
 	end
 	Players.PlayerAdded:Connect(watch)
-	Players.PlayerRemoving:Connect(clear)
+	Players.PlayerRemoving:Connect(function(p: Player)
+		clear(p)
+		latest[p] = nil
+	end)
 	-- The circling glyphs go round.
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
@@ -192,6 +271,14 @@ function Auras.start()
 		local eye = if camera then camera.CFrame.Position else nil
 		local parts: { BasePart } = {}
 		local frames: { CFrame } = {}
+		for _, w in worn do
+			-- (The aurora's curtains sway.)
+			for i, b in w.beams do
+				local sway = math.sin(t * 0.9 + i * 1.3)
+				b.CurveSize0 = 1.2 + sway * 0.9
+				b.CurveSize1 = -1.2 + sway * 0.7
+			end
+		end
 		for p, w in worn do
 			if #w.orbit > 0 then
 				if not w.root.Parent then

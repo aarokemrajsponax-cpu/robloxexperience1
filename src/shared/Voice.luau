@@ -494,11 +494,11 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 109,
+	build = 110,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"A new look: obsidian glass, champagne keys, and a close key on every panel.",
-		"Holograms at the Quartermaster's desk and the Basement Stair.",
+		"The Boutique's new wardrobe: crowns, capes, wings, auras and trails everyone sees.",
+		"Buy something and watch it become yours, the moment the house confirms it.",
 		"New Codes key: type RICHMAS for 50,000 Gilt (until Christmas).",
 	},
 }

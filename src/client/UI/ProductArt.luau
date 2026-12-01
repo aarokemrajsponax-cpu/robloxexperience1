@@ -163,7 +163,16 @@ function ProductArt.draw(parent: Instance, kind: string?, style: { [string]: any
 		local bulb = box(tile, "Bulb", rgb(255, 250, 230), 0.5, 0.53, 0.12, 0.08, 1, 6)
 		bulb.BackgroundTransparency = 0
 	elseif kind == "trail" then
-		-- A streak of sparks curving across, brightest at its head.
+		-- (Build 110) A ribbon of light behind a small figure in motion.
+		local tail = if typeof(s.colour2) == "Color3" then s.colour2 else accent:Lerp(Color3.new(1, 1, 1), 0.45)
+		local ribbon = box(tile, "Ribbon", accent, 0.42, 0.62, 0.64, 0.16, 0.5, 2)
+		ribbon.Rotation = -12
+		local rg = Instance.new("UIGradient")
+		rg.Color = if s.rainbow then ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(70, 255, 170)), ColorSequenceKeypoint.new(0.5, rgb(80, 200, 255)), ColorSequenceKeypoint.new(1, rgb(170, 90, 255)) }) else ColorSequence.new(tail, accent)
+		rg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		rg.Parent = ribbon
+		box(tile, "Runner", rgb(30, 30, 38), 0.76, 0.5, 0.16, 0.16, 1, 5)
+		box(tile, "Body", rgb(22, 22, 28), 0.76, 0.66, 0.2, 0.2, 0.4, 4)
 		for i = 1, 7 do
 			local t = i / 7
 			local x = 0.18 + t * 0.62
@@ -240,6 +249,88 @@ function ProductArt.draw(parent: Instance, kind: string?, style: { [string]: any
 		glyph(tile, FLOURISH[tostring(s.kind)] or "✨", 0.5, 0.52, 0.62)
 	elseif kind == "gesture" then
 		glyph(tile, GESTURES[tostring(s.animation)] or "👋", 0.5, 0.52, 0.62)
+	elseif kind == "look" and type(s.accessory) == "string" then
+		-- (Build 110) A drawn outfit: a figure in obsidian, wearing it.
+		local acc = s.accessory :: string
+		local trim = if typeof(s.accent) == "Color3" then s.accent else C.gold
+		if acc == "cape" then
+			local cape = box(tile, "Cape", accent, 0.5, 0.7, 0.62, 0.56, 0.18, 3)
+			shade(cape, accent:Lerp(Color3.new(1, 1, 1), 0.15), accent:Lerp(Color3.new(0, 0, 0), 0.45))
+		elseif acc == "wings" then
+			for i, x in { 0.27, 0.73 } do
+				local wing = box(tile, "Wing" .. i, accent, x, 0.5, 0.34, 0.5, 0.6, 3)
+				wing.Rotation = if i == 1 then -24 else 24
+				shade(wing, Color3.new(1, 1, 1), accent:Lerp(trim, 0.4))
+			end
+		end
+		local shoulders = box(tile, "Shoulders", rgb(28, 28, 34), 0.5, 0.84, 0.56, 0.34, 0.45, 4)
+		shade(shoulders, rgb(44, 44, 52), rgb(16, 16, 20))
+		local head = box(tile, "Head", rgb(36, 36, 44), 0.5, 0.48, 0.3, 0.3, 1, 5)
+		shade(head, rgb(58, 58, 68), rgb(24, 24, 30))
+		if acc == "crown" then
+			local band = box(tile, "Crown", accent, 0.5, 0.3, 0.34, 0.12, 0.15, 6)
+			shade(band, accent:Lerp(Color3.new(1, 1, 1), 0.3), accent)
+			for i, x in { 0.37, 0.5, 0.63 } do
+				local spike = box(tile, "Spike" .. i, accent, x, 0.22, 0.07, 0.1, 0.2, 6)
+				spike.Rotation = 45
+				box(tile, "Jewel" .. i, trim, x, 0.3, 0.05, 0.05, 1, 7)
+			end
+		elseif acc == "halo" then
+			local ring = box(tile, "Halo", accent, 0.5, 0.26, 0.38, 0.1, 1, 6)
+			ring.BackgroundTransparency = 1
+			local edge = Instance.new("UIStroke")
+			edge.Color = accent
+			edge.Thickness = math.max(2, px * 0.03)
+			edge.Parent = ring
+		elseif acc == "tophat" then
+			box(tile, "Brim", accent, 0.5, 0.34, 0.42, 0.05, 0.5, 6)
+			box(tile, "Crown", accent, 0.5, 0.2, 0.26, 0.24, 0.1, 6)
+			box(tile, "Band", trim, 0.5, 0.29, 0.26, 0.04, 0, 7)
+		elseif acc == "shades" then
+			for i, x in { 0.43, 0.57 } do
+				box(tile, "Lens" .. i, accent, x, 0.47, 0.11, 0.07, 0.4, 6)
+			end
+			box(tile, "Bridge", trim, 0.5, 0.455, 0.05, 0.015, 0, 6)
+		elseif acc == "chain" then
+			for i = 0, 8 do
+				local t = i / 8
+				box(tile, "Link" .. i, if i % 2 == 1 then trim else accent, 0.36 + t * 0.28, 0.72 + math.sin(t * math.pi) * 0.1, 0.05, 0.05, 1, 6)
+			end
+		elseif acc == "stole" then
+			local stole = box(tile, "Stole", accent, 0.5, 0.74, 0.62, 0.14, 0.5, 6)
+			shade(stole, Color3.new(1, 1, 1), accent)
+		elseif acc == "laurel" then
+			for i = 0, 6 do
+				local t = i / 6
+				local leaf = box(tile, "Leaf" .. i, accent, 0.36 + t * 0.28, 0.36 - math.sin(t * math.pi) * 0.04, 0.06, 0.035, 1, 6)
+				leaf.Rotation = -30 + t * 60
+			end
+		elseif acc == "cape" then
+			box(tile, "Clasp", trim, 0.5, 0.68, 0.36, 0.04, 0.5, 6)
+		end
+	elseif kind == "aura" then
+		-- (Build 110) A figure in the aura's light: curtains of colour behind, sparks round it.
+		local c1 = if type(s.aurora) == "table" and typeof(s.aurora[1]) == "Color3" then s.aurora[1] elseif type(s.colours) == "table" and typeof(s.colours[1]) == "Color3" then s.colours[1] else C.gold
+		local c2 = if type(s.aurora) == "table" and typeof(s.aurora[2]) == "Color3" then s.aurora[2] elseif type(s.colours) == "table" and typeof(s.colours[2]) == "Color3" then s.colours[2] else c1
+		for i = 1, 4 do
+			local band = box(tile, "Curtain" .. i, c1, 0.2 + i * 0.12, 0.48, 0.1, 0.78, 0.5, 2)
+			band.Rotation = -10 + i * 6
+			band.BackgroundTransparency = 0.35
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Color = ColorSequence.new(c1, c2)
+			g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.2), NumberSequenceKeypoint.new(1, 1) })
+			g.Parent = band
+		end
+		local glow = box(tile, "Glow", c1, 0.5, 0.62, 0.6, 0.6, 1, 3)
+		glow.BackgroundTransparency = 0.7
+		box(tile, "Shoulders", rgb(22, 22, 28), 0.5, 0.86, 0.46, 0.3, 0.45, 4)
+		box(tile, "Head", rgb(30, 30, 38), 0.5, 0.56, 0.24, 0.24, 1, 5)
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			local spark = box(tile, "Spark" .. i, c2:Lerp(Color3.new(1, 1, 1), 0.4), 0.5 + math.cos(a) * 0.32, 0.6 + math.sin(a) * 0.28, 0.04, 0.04, 1, 6)
+			spark.BackgroundTransparency = 0.1
+		end
 	elseif kind == "look" then
 		-- On a hanger.
 		local hook = box(tile, "Hook", C.lightGold, 0.5, 0.14, 0.04, 0.12, 1, 4)

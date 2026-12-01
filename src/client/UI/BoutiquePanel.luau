@@ -16,6 +16,8 @@ local RoundPanel = require(script.Parent.RoundPanel)
 local DecreePanel = require(script.Parent.DecreePanel)
 local Closet = require(script.Parent.Parent.Closet)
 local ProductArt = require(script.Parent.ProductArt)
+local Acquired = require(script.Parent.Acquired)
+local Flourish = require(script.Parent.Flourish)
 local ProductConfig = require(ReplicatedStorage.Shared.ProductConfig)
 
 local BoutiquePanel = {}
@@ -147,9 +149,22 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 			Theme.keyState(k, "loading")
 			task.spawn(function()
 				onBuy()
-				Theme.keyState(k, if lastAnswer.ok then "success" else "error", if lastAnswer.ok then "Yours" else lastAnswer.why)
+				local won = lastAnswer.ok
+				Theme.keyState(k, if won then "success" else "error", if won then "Yours" else lastAnswer.why)
 				task.wait(0.25)
 				Root.close(CARD)
+				-- (Build 110) Once the server has said it's done: the moment it becomes yours.
+				if won then
+					Acquired.show({
+						title = card.name,
+						line = string.upper(tostring(card.kindName or "")) .. "  ·  " .. PERMANENT,
+						art = function(holder: Frame, px: number)
+							local a = ProductArt.draw(holder, card.kind, card.style, px)
+							a.AnchorPoint = Vector2.new(0.5, 0.5)
+							a.Position = UDim2.fromScale(0.5, 0.5)
+						end,
+					})
+				end
 			end)
 		end, 230)
 		local madeBuy = buyKey :: TextButton
@@ -179,9 +194,21 @@ local function grows(r: Frame, least: number)
 	pad.Parent = r
 end
 
+local RARITY = {
+	Common = Color3.fromRGB(200, 200, 205),
+	Uncommon = Color3.fromRGB(110, 220, 120),
+	Rare = Color3.fromRGB(90, 160, 255),
+	Epic = Color3.fromRGB(190, 110, 255),
+	Legendary = Color3.fromRGB(255, 196, 60),
+	Mythic = Color3.fromRGB(255, 90, 120),
+	Limited = Color3.fromRGB(255, 150, 120),
+}
+local RARITY_RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Limited = 7 } :: { [string]: number }
+
 local function row(parent: Instance, card: Card, order: number, mode: "robux" | "gilt" | "show")
 	local r = Instance.new("Frame")
 	r.Name = "Card_" .. card.id
+	Flourish.glint(r)
 	r.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 	r.BackgroundTransparency = 0.35
 	grows(r, 86)
@@ -211,7 +238,14 @@ local function row(parent: Instance, card: Card, order: number, mode: "robux" | 
 	texts.AutomaticSize = Enum.AutomaticSize.Y
 	texts.Parent = r
 	Theme.list(texts, 2).HorizontalAlignment = Enum.HorizontalAlignment.Left
-	Theme.text(texts, card.kindName or "", 10, "caps", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left })
+	-- (Build 110) Its rarity first, coloured as the house colours rarities; a season's piece says so.
+	local rarity = if card.limited then "Limited" else card.rarity
+	local caps = Theme.text(texts, (if rarity then string.upper(rarity) .. "  ·  " else "") .. (card.kindName or ""), 10, "caps", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left })
+	if rarity and RARITY[rarity] then
+		caps.TextColor3 = RARITY[rarity]
+	elseif card.limited then
+		caps.TextColor3 = Color3.fromRGB(255, 150, 120)
+	end
 	Theme.text(texts, card.name, 17, "display", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left })
 	Theme.text(texts, card.line or "", 12, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Brand.Colours.smoke })
 	-- (Build 96) A money move says how it's played.
@@ -366,14 +400,6 @@ end
 ---------------------------------------------------------------------------------------------------
 -- (Build 96) Boosters, the Brainrot Market, auras and titles, and the Featured front page.
 ---------------------------------------------------------------------------------------------------
-local RARITY = {
-	Common = Color3.fromRGB(200, 200, 205),
-	Uncommon = Color3.fromRGB(110, 220, 120),
-	Rare = Color3.fromRGB(90, 160, 255),
-	Epic = Color3.fromRGB(190, 110, 255),
-	Legendary = Color3.fromRGB(255, 196, 60),
-	Mythic = Color3.fromRGB(255, 90, 120),
-}
 
 -- "5 h 12 min" (the real time left, from the server's clock).
 local function hm(seconds: number): string
@@ -405,7 +431,7 @@ local function section(parent: Instance, title: string, order: number, seeAll: s
 end
 
 -- A plain confirmation before a big Gilt spend: what it is, the price, what you hold after.
-local function confirm(title: string, line: string, gilt: number, onYes: () -> ())
+local function confirm(title: string, line: string, gilt: number, onYes: () -> (), glyph: string?)
 	local CARD = "BoutiqueConfirm"
 	if Root.isOpen(CARD) then
 		Root.close(CARD)
@@ -434,9 +460,13 @@ local function confirm(title: string, line: string, gilt: number, onYes: () -> (
 		Theme.keyState(k, "loading")
 		task.spawn(function()
 			onYes()
-			Theme.keyState(k, if lastAnswer.ok then "success" else "error", if lastAnswer.ok then "Yours" else lastAnswer.why)
+			local won = lastAnswer.ok
+			Theme.keyState(k, if won then "success" else "error", if won then "Yours" else lastAnswer.why)
 			task.wait(0.25)
 			Root.close(CARD)
+			if won then
+				Acquired.show({ title = title, line = line, glyph = glyph or "✦" })
+			end
 		end)
 	end, 230)
 	local madeYes = yesKey :: TextButton
@@ -452,6 +482,7 @@ local function glyphRow(parent: Instance, name: string, order: number, glyph: st
 	local r = Instance.new("Frame")
 	r.Name = name
 	r.BackgroundColor3 = colour:Lerp(Color3.fromRGB(10, 10, 14), 0.86)
+	Flourish.glint(r)
 	r.BackgroundTransparency = 0.1
 	grows(r, 86)
 	r.LayoutOrder = order
@@ -539,7 +570,7 @@ local function boosterRow(parent: Instance, b: { [string]: any }, order: number)
 	glyphRow(parent, "Booster_" .. tostring(b.id), order, b.glyph or "✨", colour, string.format("Booster · ×%s · %s", tostring(b.mult), hm(b.seconds)), b.name, b.line or "", "For a time: from the moment you buy it. Gilt only.", RoundPanel.number(b.gilt) .. " Gilt", b.blockedBy == nil and Closet.gilt >= b.gilt, function()
 		confirm(b.name, (b.line or "") .. " It starts as soon as you buy it.", b.gilt, function()
 			after(Closet.ask({ op = "booster", id = b.id }), b.name .. " is running.")
-		end)
+		end, b.glyph or "✨")
 	end, aside, if b.running or b.blockedBy then nil else shortOf(b.gilt, Closet.gilt))
 end
 
@@ -552,7 +583,7 @@ local function marketRow(parent: Instance, m: { [string]: any }, order: number)
 		end
 		confirm(m.name, string.format("The exact one shown, never a random pick: a %s brainrot for your collection and squad.", tostring(m.rarity)), m.gilt, function()
 			after(Closet.ask({ op = "market", id = m.id }))
-		end)
+		end, m.glyph or "🗿")
 	end, nil, if m.bought then nil else shortOf(m.gilt, Closet.gilt))
 end
 
@@ -582,9 +613,40 @@ local function gemRow(parent: Instance, g: { [string]: any }, order: number, gem
 end
 
 -- The front page: what's new today and the strongest things on sale, each with its own key.
+-- (Build 110) Every wardrobe piece of a kind on the shelves (the week's, today's and the staples),
+-- rarest first.
+local function wardrobeOf(s: { [string]: any }, kind: string): { Card }
+	local out: { Card } = {}
+	local seen: { [string]: boolean } = {}
+	for _, list in { s.featured or {}, s.today or {}, s.always or {} } do
+		for _, c in list do
+			if c.kind == kind and not seen[c.id] then
+				seen[c.id] = true
+				table.insert(out, c)
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		return (RARITY_RANK[a.rarity or ""] or 0) > (RARITY_RANK[b.rarity or ""] or 0)
+	end)
+	return out
+end
+
 local function featured(frame: Instance, s: { [string]: any }, add: () -> number)
 	local turns = if type(s.turnsIn) == "number" then hm(s.turnsIn) else nil
 	note(frame, "New pieces and new brainrots every day at midnight (UTC)" .. (if turns then ": the next in " .. turns .. "." else "."), add())
+	-- The wardrobe first: what everyone in the house sees you wearing.
+	for _, pair in { { "look", "outfits", "Outfits · worn where everyone sees them" }, { "aura", "auras", "Auras · light all round you" }, { "trail", "trails", "Trails · a streak behind you as you move" } } do
+		local pieces = wardrobeOf(s, pair[1])
+		if #pieces > 0 then
+			section(frame, pair[3], add(), pair[2], "See all")
+			for i, c in pieces do
+				if i <= 2 then
+					row(frame, c, add(), "robux")
+				end
+			end
+		end
+	end
 	local boosters = s.boosters and s.boosters.list or {}
 	if #boosters > 0 then
 		section(frame, "Boosters · for Gilt", add(), "boosters")
@@ -598,36 +660,6 @@ local function featured(frame: Instance, s: { [string]: any }, add: () -> number
 		section(frame, "Today's brainrots · for Gilt", add(), "market")
 		for _, m in s.market do
 			marketRow(frame, m, add())
-		end
-	end
-	local shown = 0
-	local pieces = {}
-	for _, list in { s.featured or {}, s.today or {}, s.always or {} } do
-		for _, c in list do
-			local st = c.style or {}
-			if (c.kind == "nameplate" and st.shine) or (c.kind == "gesture" and type(st.fx) == "string") then
-				table.insert(pieces, c)
-			end
-		end
-	end
-	if #pieces > 0 then
-		section(frame, "Showpieces · nameplates and money moves", add(), "today", "Today's six")
-		for _, c in pieces do
-			if shown < 4 then
-				row(frame, c, add(), "robux")
-				shown += 1
-			end
-		end
-	end
-	local gp = s.gemPicks
-	if gp and #(gp.items or {}) > 0 then
-		section(frame, "Auras and titles · for Gems", add(), "style")
-		local seen: { [string]: boolean } = {}
-		for _, g in gp.items do
-			if not seen[g.kind] and not g.owned then
-				seen[g.kind] = true
-				gemRow(frame, g, add(), gp.gems or 0)
-			end
 		end
 	end
 end
@@ -671,16 +703,54 @@ local function render()
 		for _, m in s.market or {} do
 			marketRow(frame, m, add())
 		end
-	elseif currentTab == "style" then
-		local gp = s.gemPicks or { gems = 0, items = {} }
-		note(frame, string.format("Auras, titles and companions everyone in the house sees. You hold %s Gems.", RoundPanel.number(gp.gems or 0)), add())
-		for _, kind in { "aura", "title", "companion" } do
-			section(frame, if kind == "aura" then "Auras" elseif kind == "title" then "Titles" else "Companions", add())
+	elseif currentTab == "outfits" or currentTab == "auras" or currentTab == "trails" then
+		local kind = if currentTab == "outfits" then "look" elseif currentTab == "auras" then "aura" else "trail"
+		note(frame, if kind == "look" then "Outfits drawn on your own avatar: crowns, chains, shades, top hats, capes, wings. Everyone in the house sees them." elseif kind == "aura" then "Light all round you, like the northern lights: everyone in the house sees it." else "A streak of light behind you as you move: everyone in the house sees it.", add())
+		note(frame, "Rarer pieces cost more. Every price is shown before you buy, and each is yours for good.", add())
+		local pieces = wardrobeOf(s, kind)
+		if #pieces > 0 then
+			section(frame, "On the shelves · for Robux", add())
+			for _, c in pieces do
+				row(frame, c, add(), "robux")
+			end
+		end
+		local forGilt = {}
+		for _, c in s.gilt or {} do
+			if c.kind == kind then
+				table.insert(forGilt, c)
+			end
+		end
+		if #forGilt > 0 then
+			section(frame, "For Gilt · earned by playing", add())
+			for _, c in forGilt do
+				row(frame, c, add(), "gilt")
+			end
+		end
+		local seasonal = {}
+		if s.season and type(s.season.pieces) == "table" then
+			for _, c in s.season.pieces do
+				if c.kind == kind then
+					table.insert(seasonal, c)
+				end
+			end
+		end
+		if #seasonal > 0 then
+			section(frame, "Limited · only in " .. tostring(s.season.name), add(), "season", "The collection")
+			for _, c in seasonal do
+				row(frame, c, add(), "show")
+			end
+		end
+		local gp = s.gemPicks
+		if kind == "aura" and gp then
+			section(frame, string.format("For Gems · you hold %s", RoundPanel.number(gp.gems or 0)), add())
 			for _, g in gp.items or {} do
-				if g.kind == kind then
+				if g.kind == "aura" then
 					gemRow(frame, g, add(), gp.gems or 0)
 				end
 			end
+		end
+		if #pieces == 0 and #forGilt == 0 and #seasonal == 0 then
+			note(frame, "New pieces arrive at midnight.", add())
 		end
 	elseif currentTab == "offers" then
 		local offers = s.offers or {}
@@ -871,12 +941,12 @@ function BoutiquePanel.open(tab: string?, forGuest: { userId: number, name: stri
 
 	local specs = {
 		{ "featured", "Featured" },
-		{ "boosters", "Boosters" },
+		{ "outfits", "Outfits" },
+		{ "auras", "Auras" },
+		{ "trails", "Trails" },
 		{ "market", "Brainrots" },
-		{ "style", "Auras & Titles" },
+		{ "boosters", "Boosters" },
 		{ "today", "Today" },
-		{ "week", "This week" },
-		{ "always", "Always here" },
 		{ "buyGilt", "Buy Gilt" },
 		{ "offers", "Offers" },
 		{ "season", "In season" },

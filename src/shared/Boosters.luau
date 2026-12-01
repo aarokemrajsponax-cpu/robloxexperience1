@@ -10,6 +10,7 @@
 -- Boosters never touch a score or the Estate; the Gilt they add counts in the Fortune like any
 -- other Gilt (server/Fortune).
 
+local Fortune = require(script.Parent.Fortune)
 local Boosters = {}
 
 export type Kind = "gilt" | "squad" | "xp"
@@ -40,6 +41,13 @@ Boosters.List = {
 	{ id = "scholar", name = "XP Rush", kind = "xp", mult = 2, seconds = 30 * 60, gilt = 3000, glyph = "⭐", colour = rgb(200, 170, 255), line = "Double XP from everything you play, for 30 minutes." },
 } :: { Booster }
 
+-- (Build 110) At the house's Gilt prices (shared/Fortune.price).
+for _, it in Boosters.List do
+	local f = it :: any
+	if type(f.gilt) == "number" and f.gilt > 0 then
+		f.gilt = Fortune.price(f.gilt)
+	end
+end
 Boosters.byId = {} :: { [string]: Booster }
 for _, b in Boosters.List do
 	Boosters.byId[b.id] = b

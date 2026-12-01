@@ -1146,6 +1146,9 @@ local defaults = {
 		-- Every Boutique piece on the shelves can also be bought with Gilt: this many Gilt for
 		-- each Robux of its price (a 249 piece is 9,960 Gilt).
 		perRobux = 40,
+		-- (Build 110) Everything sold for Gilt is this much dearer than its base figure
+		-- (shared/Fortune.price); a Robux piece's Gilt price too.
+		priceUplift = 1.25,
 	},
 
 	-- Friend invitations (server/Referral, Roblox's friend referrals). Both are thanked once, in

@@ -83,4 +83,128 @@ function Flourish.slideIn(f: GuiObject, offset: Vector2)
 	Ease.play(s, Ease.scaled(TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out)), { Scale = 1 })
 end
 
+-- (Build 110) What a panel holds arrives in a quick cascade: each card of its grid springs up from
+-- a little smaller, one after another (35 ms apart, the first two dozen), and every card answers
+-- the pointer: it lifts a touch, its edge brightens to champagne and a band of light crosses it.
+-- Only cards laid out by a grid (a list would reflow as they grew), and never one that already
+-- has a scale of its own (a key's press). Nothing at all with reduced motion.
+local function liftScale(f: GuiObject): UIScale?
+	for _, c in f:GetChildren() do
+		if c:IsA("UIScale") and c.Name ~= "Lift" then
+			return nil
+		end
+	end
+	return scaleOf(f, "Lift")
+end
+
+local function gridOf(root: Instance): GuiObject?
+	local best: GuiObject? = nil
+	local most = 1
+	for _, d in root:GetDescendants() do
+		local box = d.Parent
+		if d:IsA("UIGridLayout") and box and box:IsA("GuiObject") then
+			local n = 0
+			for _, c in box:GetChildren() do
+				if c:IsA("GuiObject") and c.Visible then
+					n += 1
+				end
+			end
+			if n > most then
+				best, most = box, n
+			end
+		end
+	end
+	return best
+end
+
+function Flourish.lift(card: GuiObject)
+	if card:GetAttribute("Lifts") then
+		return
+	end
+	local s = liftScale(card)
+	if not s then
+		return
+	end
+	card:SetAttribute("Lifts", true)
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	local rest = if edge then edge.Transparency else 0
+	local restColour = if edge then edge.Color else Color3.new()
+	card.MouseEnter:Connect(function()
+		if Ease.motionScale < 0.3 then
+			return
+		end
+		Ease.play(s, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1.035 })
+		if edge then
+			Ease.play(edge, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = math.max(0, rest - 0.35), Color = Color3.fromRGB(242, 226, 184) })
+		end
+		if not card:FindFirstChild("Sheen") then
+			Flourish.sheen(card, 0)
+		end
+	end)
+	card.MouseLeave:Connect(function()
+		Ease.play(s, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 })
+		if edge then
+			Ease.play(edge, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = rest, Color = restColour })
+		end
+	end)
+end
+
+function Flourish.cascade(root: Instance)
+	local box = gridOf(root)
+	if not box then
+		return
+	end
+	local cells: { GuiObject } = {}
+	for _, c in box:GetChildren() do
+		if c:IsA("GuiObject") and c.Visible then
+			table.insert(cells, c)
+		end
+	end
+	table.sort(cells, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i, c in cells do
+		Flourish.lift(c)
+		if i <= 24 and Ease.motionScale >= 0.3 then
+			local s = c:FindFirstChild("Lift")
+			if s and s:IsA("UIScale") then
+				s.Scale = 0.88
+				Ease.play(s, Ease.scaled(TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, (i - 1) * 0.035)), { Scale = 1 })
+			end
+		end
+	end
+end
+
+-- (Build 110) A row in a list (where a scale would push the rows below about): under the pointer
+-- its edge brightens to champagne and a band of light crosses it; back when the pointer leaves.
+function Flourish.glint(card: GuiObject)
+	if card:GetAttribute("Glints") then
+		return
+	end
+	card:SetAttribute("Glints", true)
+	card.MouseEnter:Connect(function()
+		if Ease.motionScale < 0.3 then
+			return
+		end
+		local edge = card:FindFirstChildOfClass("UIStroke")
+		if edge then
+			if edge:GetAttribute("RestT") == nil then
+				edge:SetAttribute("RestT", edge.Transparency)
+				edge:SetAttribute("RestC", edge.Color)
+			end
+			local rest = edge:GetAttribute("RestT") :: number
+			Ease.play(edge, TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = math.max(0, rest - 0.35), Color = Color3.fromRGB(242, 226, 184) })
+		end
+		if not card:FindFirstChild("Sheen") then
+			Flourish.sheen(card, 0)
+		end
+	end)
+	card.MouseLeave:Connect(function()
+		local edge = card:FindFirstChildOfClass("UIStroke")
+		if edge and edge:GetAttribute("RestT") ~= nil then
+			Ease.play(edge, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Transparency = edge:GetAttribute("RestT") :: number, Color = edge:GetAttribute("RestC") :: Color3 })
+		end
+	end)
+end
+
 return Flourish

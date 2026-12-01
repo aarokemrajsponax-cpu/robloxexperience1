@@ -599,7 +599,7 @@ do
 	check("boutique: today's pieces never repeat the featured pair", not overlap)
 	check("boutique: featured holds all week", Boutique.featured(t + 86400)[1].id == featured[1].id or os.date("!*t", t + 86400).wday == 2)
 	check("boutique: today's piece is on sale", Boutique.onSale(today[1].id, "harvest", t))
-	check("boutique: a season's piece only in its season", not Boutique.onSale("season_harvest_plate", "frost", t) and Boutique.onSale("season_harvest_plate", "harvest", t))
+	check("boutique: a season's piece only in its season", not Boutique.onSale("season_harvest_trail", "frost", t) and Boutique.onSale("season_harvest_trail", "harvest", t)) -- (Build 110: its trail; nameplates are retired)
 	check("boutique (Build 96): a season's felt isn't sold, even in its season", not Boutique.onSale("season_harvest_table", "harvest", t))
 	check("boutique: a Gilt piece isn't sold for Robux", not Boutique.onSale("table_emerald", "harvest", t))
 	check("ledger: 1,000 points a page", Ledger.page(999) == 0 and Ledger.page(1000) == 1 and Ledger.page(12345) == 12)

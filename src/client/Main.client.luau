@@ -47,6 +47,8 @@ local AdminPanel = require(script.Parent.UI.AdminPanel)
 local WardrobePanel = require(script.Parent.UI.WardrobePanel)
 local LedgerPanel = require(script.Parent.UI.LedgerPanel)
 local GiftPanel = require(script.Parent.UI.GiftPanel)
+local Acquired = require(script.Parent.UI.Acquired)
+local ProductArt = require(script.Parent.UI.ProductArt)
 local RegisterPanel = require(script.Parent.UI.RegisterPanel)
 local VaultView = require(script.Parent.World.VaultView)
 local StaffLife = require(script.Parent.World.StaffLife)
@@ -158,6 +160,17 @@ Closet.Message:Connect(function(op: string, m: any)
 		end
 	elseif op == "gift" and type(m.item) == "table" then
 		task.delay(2.5, GiftPanel.show, tostring(m.from), m.item)
+	elseif op == "acquired" and type(m.item) == "table" then
+		local item = m.item
+		Acquired.show({
+			title = tostring(item.name or "Yours"),
+			line = string.upper(tostring(item.kindName or "")) .. "  ·  Permanent: yours for good",
+			art = function(holder: Frame, px: number)
+				local a = ProductArt.draw(holder, item.kind, item.style, px)
+				a.AnchorPoint = Vector2.new(0.5, 0.5)
+				a.Position = UDim2.fromScale(0.5, 0.5)
+			end,
+		})
 	elseif op == "pages" and type(m.pages) == "table" then
 		local last = m.pages[#m.pages]
 		Toast.show("The Ledger", string.format("Page %d turned.", last or 0), 2.5)
@@ -299,6 +312,8 @@ start("The Boutique's showroom", require(script.Parent.World.MarketShowroom).sta
 start("The way about the house", require(script.Parent.World.Wayfinder).start)
 start("Holidays", require(script.Parent.World.HolidayFX).start)
 start("Auras", require(script.Parent.World.Auras).start)
+-- (Build 110) Trails behind guests as they move, and the outfits the house draws on them.
+start("Wearables", require(script.Parent.World.Wearables).start)
 start("PlateShine", require(script.Parent.World.PlateShine).start)
 start("EmoteFX", require(script.Parent.World.EmoteFX).start)
 start("Companions", require(script.Parent.World.Companions).start)
@@ -373,7 +388,7 @@ start("Curios", function()
 		elseif op == "luckyPull" then
 			require(script.Parent.UI.LuckyBoxPanel).pulled(m)
 		elseif op == "gems" and type(m.amount) == "number" then
-			Toast.show("Gems", string.format("+%d Gems. You hold %d.", m.amount, CurioState.gems), 4)
+			Acquired.show({ kicker = "Gems added", title = string.format("+%d Gems", m.amount), line = string.format("You hold %d. Thank you.", CurioState.gems), glyph = "💎", tone = Color3.fromRGB(150, 200, 255) })
 		-- The brainrot squad: what it earned while you were away, a full jar, a Feast, the Penthouse.
 		elseif op == "away" and type(m.gilt) == "number" then
 			-- (Told on the Welcome back card, with its Collect key; a toast only if no card comes.)

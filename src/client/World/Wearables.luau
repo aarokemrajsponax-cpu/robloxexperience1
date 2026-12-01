@@ -1,0 +1,333 @@
+--!strict
+-- (Build 110) What guests wear from the Boutique, drawn on every screen from what the server says
+-- they wear: their trail (a streak of light behind them as they move: "WornTrail" from the
+-- Boutique or "GemTrail" from the Gem Shop, whichever they put on last) and their outfit
+-- ("WornOutfit": drawn by the house on their own avatar, so nothing needs an upload: a crown, a
+-- chain, shades, a top hat, a cape, wings, a halo, a stole or a laurel). Looks only: no part here
+-- collides, is touched or weighs anything.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GemList = require(ReplicatedStorage.Shared.GemShop)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
+
+local Wearables = {}
+
+local rgb = Color3.fromRGB
+local GOLD = rgb(236, 196, 96)
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, rgb(70, 255, 170)),
+	ColorSequenceKeypoint.new(0.35, rgb(80, 200, 255)),
+	ColorSequenceKeypoint.new(0.7, rgb(170, 90, 255)),
+	ColorSequenceKeypoint.new(1, rgb(255, 120, 200)),
+})
+
+type Worn = { trail: { Instance }, outfit: { Instance } }
+local worn: { [Player]: Worn } = {}
+local TRAIL_ATTRS = { "WornTrail", "GemTrail" }
+local latestTrail: { [Player]: string } = {}
+
+local function wornOf(p: Player): Worn
+	local w = worn[p]
+	if not w then
+		w = { trail = {}, outfit = {} }
+		worn[p] = w
+	end
+	return w :: Worn
+end
+
+local function clearList(list: { Instance })
+	for _, x in list do
+		x:Destroy()
+	end
+	table.clear(list)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Trails
+---------------------------------------------------------------------------------------------------
+local function trailItem(p: Player): any
+	local order = { latestTrail[p] }
+	for _, a in TRAIL_ATTRS do
+		table.insert(order, a)
+	end
+	for _, a in order do
+		if a then
+			local id = p:GetAttribute(a)
+			if type(id) == "string" and id ~= "" then
+				local item = if a == "GemTrail" then GemList.byId[id] else Wardrobe.get(id)
+				if item and item.kind == "trail" then
+					return item
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function buildTrail(p: Player)
+	local w = wornOf(p)
+	clearList(w.trail)
+	local character = p.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local item = trailItem(p)
+	if not item or not root or not root:IsA("BasePart") then
+		return
+	end
+	local style = item.style or {}
+	local width = tonumber(style.width) or 1
+	local top = Instance.new("Attachment")
+	top.Name = "MaisonTrailTop"
+	top.Position = Vector3.new(0, 0.9 * width, 0.4)
+	top.Parent = root
+	local bottom = Instance.new("Attachment")
+	bottom.Name = "MaisonTrailBottom"
+	bottom.Position = Vector3.new(0, -1.7, 0.4)
+	bottom.Parent = root
+	local t = Instance.new("Trail")
+	t.Name = "MaisonTrail"
+	t.Attachment0 = top
+	t.Attachment1 = bottom
+	local c1: Color3 = if typeof(style.colour) == "Color3" then style.colour elseif type(style.colours) == "table" and typeof(style.colours[1]) == "Color3" then style.colours[1] else GOLD
+	local c2: Color3 = if typeof(style.colour2) == "Color3" then style.colour2 else c1:Lerp(Color3.new(1, 1, 1), 0.45)
+	t.Color = if style.rainbow then RAINBOW else ColorSequence.new(c1, c2)
+	t.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.12),
+		NumberSequenceKeypoint.new(0.6, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	t.WidthScale = NumberSequence.new(1, 0.25)
+	t.Lifetime = 0.75
+	t.MinLength = 0.1
+	t.LightEmission = 0.75
+	t.LightInfluence = 0.2
+	t.FaceCamera = false
+	t.Parent = root
+	table.insert(w.trail, top)
+	table.insert(w.trail, bottom)
+	table.insert(w.trail, t)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Outfits: drawn pieces welded to the avatar
+---------------------------------------------------------------------------------------------------
+local function piece(parent: Instance, size: Vector3, colour: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local part = Instance.new("Part")
+	part.Name = "OutfitPiece"
+	part.Size = size
+	part.Color = colour
+	part.Material = material
+	if shape then
+		part.Shape = shape
+	end
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = false
+	part.Anchored = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function weld(to: BasePart, part: BasePart, offset: CFrame)
+	part.CFrame = to.CFrame * offset
+	local wd = Instance.new("Weld")
+	wd.Part0 = to
+	wd.Part1 = part
+	wd.C0 = offset
+	wd.Parent = part
+end
+
+local function metal(colour: Color3): Enum.Material
+	-- (Gold and silver shine as metal; darker pieces as smooth lacquer.)
+	local h, s, v = colour:ToHSV()
+	local _ = h
+	return if v > 0.55 and s < 0.75 then Enum.Material.Metal else Enum.Material.SmoothPlastic
+end
+
+local BUILD: { [string]: (folder: Folder, head: BasePart, torso: BasePart, colour: Color3, accent: Color3) -> () } = {}
+
+BUILD.crown = function(folder, head, _, colour, accent)
+	local top = head.Size.Y / 2
+	local band = piece(folder, Vector3.new(0.32, 1.45, 1.45), colour, metal(colour), Enum.PartType.Cylinder)
+	weld(head, band, CFrame.new(0, top + 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		local spike = piece(folder, Vector3.new(0.16, 0.42, 0.16), colour, metal(colour))
+		weld(head, spike, CFrame.new(math.cos(a) * 0.62, top + 0.44, math.sin(a) * 0.62) * CFrame.Angles(0, -a, 0))
+		local jewel = piece(folder, Vector3.new(0.17, 0.17, 0.17), accent, Enum.Material.Neon, Enum.PartType.Ball)
+		weld(head, jewel, CFrame.new(math.cos(a) * 0.73, top + 0.14, math.sin(a) * 0.73))
+	end
+end
+
+BUILD.halo = function(folder, head, _, colour, accent)
+	local top = head.Size.Y / 2
+	for k = 0, 13 do
+		local a = k / 14 * math.pi * 2
+		local stone = piece(folder, Vector3.new(0.2, 0.2, 0.2), if k % 2 == 0 then colour else accent, Enum.Material.Neon, Enum.PartType.Ball)
+		weld(head, stone, CFrame.new(math.cos(a) * 0.72, top + 0.85, math.sin(a) * 0.72))
+	end
+	local light = Instance.new("PointLight")
+	light.Color = colour
+	light.Range = 6
+	light.Brightness = 1.2
+	light.Parent = folder:FindFirstChildWhichIsA("BasePart")
+end
+
+BUILD.laurel = function(folder, head, _, colour)
+	local top = head.Size.Y / 2
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		if math.abs(math.sin(a / 2)) < 0.2 then
+			continue -- (open at the front, like a wreath)
+		end
+		local leaf = piece(folder, Vector3.new(0.08, 0.16, 0.34), colour, Enum.Material.Metal)
+		weld(head, leaf, CFrame.new(math.cos(a) * 0.66, top - 0.05, math.sin(a) * 0.66) * CFrame.Angles(0, -a, math.rad(35)))
+	end
+end
+
+BUILD.tophat = function(folder, head, _, colour, accent)
+	local top = head.Size.Y / 2
+	local brim = piece(folder, Vector3.new(0.08, 1.75, 1.75), colour, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	weld(head, brim, CFrame.new(0, top + 0.02, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	local crown = piece(folder, Vector3.new(1.0, 1.15, 1.15), colour, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	weld(head, crown, CFrame.new(0, top + 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	local band = piece(folder, Vector3.new(0.16, 1.19, 1.19), accent, metal(accent), Enum.PartType.Cylinder)
+	weld(head, band, CFrame.new(0, top + 0.16, 0) * CFrame.Angles(0, 0, math.rad(90)))
+end
+
+BUILD.shades = function(folder, head, _, colour, accent)
+	local front = -head.Size.Z / 2 - 0.03
+	for _, x in { -0.24, 0.24 } do
+		local lens = piece(folder, Vector3.new(0.36, 0.24, 0.05), colour, Enum.Material.Glass)
+		lens.Transparency = 0.15
+		lens.Reflectance = 0.3
+		weld(head, lens, CFrame.new(x, 0.14, front))
+		local rim = piece(folder, Vector3.new(0.4, 0.04, 0.06), accent, Enum.Material.Metal)
+		weld(head, rim, CFrame.new(x, 0.27, front))
+	end
+	local bridge = piece(folder, Vector3.new(0.14, 0.04, 0.05), accent, Enum.Material.Metal)
+	weld(head, bridge, CFrame.new(0, 0.2, front))
+end
+
+BUILD.chain = function(folder, _, torso, colour, accent)
+	local top = torso.Size.Y / 2
+	local front = -torso.Size.Z / 2 - 0.04
+	local links = 13
+	for k = 0, links - 1 do
+		local f = k / (links - 1) -- 0..1 across the chest
+		local x = (f - 0.5) * 1.1
+		local y = top - 0.12 - math.sin(f * math.pi) * 0.75
+		local link = piece(folder, Vector3.new(0.16, 0.16, 0.16), if accent ~= colour and k % 2 == 1 then accent else colour, if colour.R > 0.85 and colour.B > 0.85 then Enum.Material.Glass else Enum.Material.Metal, Enum.PartType.Ball)
+		link.Reflectance = 0.25
+		weld(torso, link, CFrame.new(x, y, front))
+	end
+	local pendant = piece(folder, Vector3.new(0.26, 0.3, 0.08), accent, Enum.Material.Neon)
+	weld(torso, pendant, CFrame.new(0, top - 1.0, front))
+end
+
+BUILD.stole = function(folder, _, torso, colour)
+	local top = torso.Size.Y / 2
+	local w = torso.Size.X
+	for _, side in { -1, 1 } do
+		local drape = piece(folder, Vector3.new(0.5, 1.4, 0.36), colour, Enum.Material.Fabric)
+		weld(torso, drape, CFrame.new(side * (w / 2 - 0.15), top - 0.6, -torso.Size.Z / 2 - 0.05) * CFrame.Angles(0, 0, math.rad(side * -6)))
+	end
+	local collar = piece(folder, Vector3.new(w + 0.3, 0.4, torso.Size.Z + 0.4), colour, Enum.Material.Fabric)
+	weld(torso, collar, CFrame.new(0, top + 0.05, 0))
+end
+
+BUILD.cape = function(folder, _, torso, colour, accent)
+	local top = torso.Size.Y / 2
+	local back = torso.Size.Z / 2 + 0.08
+	local cape = piece(folder, Vector3.new(torso.Size.X * 1.1, 3.3, 0.08), colour, Enum.Material.Fabric)
+	weld(torso, cape, CFrame.new(0, top - 1.6, back) * CFrame.Angles(math.rad(-6), 0, 0))
+	local lining = piece(folder, Vector3.new(torso.Size.X * 1.02, 3.2, 0.04), accent, Enum.Material.SmoothPlastic)
+	weld(torso, lining, CFrame.new(0, top - 1.58, back - 0.06) * CFrame.Angles(math.rad(-6), 0, 0))
+	local clasp = piece(folder, Vector3.new(torso.Size.X + 0.2, 0.22, torso.Size.Z + 0.24), accent, Enum.Material.Metal)
+	weld(torso, clasp, CFrame.new(0, top - 0.05, 0))
+end
+
+BUILD.wings = function(folder, _, torso, colour, accent)
+	local back = torso.Size.Z / 2 + 0.15
+	for _, side in { -1, 1 } do
+		for k = 0, 3 do
+			local len = 2.6 - k * 0.45
+			local feather = piece(folder, Vector3.new(len, 0.42, 0.08), if k == 0 then accent else colour, if k == 0 then Enum.Material.Metal else Enum.Material.SmoothPlastic)
+			local angle = math.rad(28 - k * 16)
+			weld(torso, feather, CFrame.new(side * 0.3, 0.55 - k * 0.32, back) * CFrame.Angles(0, 0, side * angle) * CFrame.new(side * len / 2, 0, 0))
+		end
+	end
+end
+
+local function buildOutfit(p: Player)
+	local w = wornOf(p)
+	clearList(w.outfit)
+	local id = p:GetAttribute("WornOutfit")
+	local item = if type(id) == "string" then Wardrobe.get(id) else nil
+	local character = p.Character
+	if not item or item.kind ~= "look" or not character then
+		return
+	end
+	local style: { [string]: any } = item.style or {}
+	local make = BUILD[tostring(style.accessory)]
+	local head = character:FindFirstChild("Head")
+	-- (R15 or R6; on any other rig, the root stands in for the torso.)
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
+	if not make or not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "MaisonOutfit"
+	folder.Parent = character
+	table.insert(w.outfit, folder)
+	local colour: Color3 = if typeof(style.colour) == "Color3" then style.colour else GOLD
+	local accent: Color3 = if typeof(style.accent) == "Color3" then style.accent else colour
+	pcall(make, folder, head, torso, colour, accent)
+end
+
+local function watch(p: Player)
+	for _, a in TRAIL_ATTRS do
+		p:GetAttributeChangedSignal(a):Connect(function()
+			local v = p:GetAttribute(a)
+			if type(v) == "string" and v ~= "" then
+				latestTrail[p] = a
+			end
+			buildTrail(p)
+		end)
+	end
+	p:GetAttributeChangedSignal("WornOutfit"):Connect(function()
+		buildOutfit(p)
+	end)
+	p.CharacterAdded:Connect(function()
+		task.wait(0.6)
+		buildTrail(p)
+		buildOutfit(p)
+	end)
+	if p.Character then
+		buildTrail(p)
+		buildOutfit(p)
+	end
+end
+
+function Wearables.start()
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	Players.PlayerAdded:Connect(watch)
+	Players.PlayerRemoving:Connect(function(p: Player)
+		local w = worn[p]
+		if w then
+			clearList(w.trail)
+			clearList(w.outfit)
+		end
+		worn[p] = nil
+		latestTrail[p] = nil
+	end)
+end
+
+return Wearables

@@ -84,7 +84,7 @@ end
 local function giltAlt(item: Wardrobe.Item): number?
 	if item.source == "boutique" and item.robux then
 		-- (Build 104: at the house's Gilt scale, so a piece keeps its worth as Gilt flows faster.)
-		return math.floor(item.robux * Config.data.Gilt.perRobux * GiltScale.scale())
+		return GiltScale.price(item.robux * Config.data.Gilt.perRobux * GiltScale.scale())
 	end
 	return nil
 end
@@ -96,7 +96,7 @@ end
 -- (Build 105) A house piece's own Gilt price (the pieces sold only for Gilt, or for a standing),
 -- at the house's Gilt scale like everything it pays: nil for one with no Gilt price.
 local function giltPrice(item: Wardrobe.Item): number?
-	return if type(item.gilt) == "number" then GiltScale.scaled(item.gilt :: number) else nil
+	return if type(item.gilt) == "number" then GiltScale.price(GiltScale.scaled(item.gilt :: number)) else nil
 end
 Shop.giltPriceOf = giltPrice
 
@@ -172,6 +172,8 @@ local function card(item: Wardrobe.Item, data: Profiles.Data): { [string]: any }
 		name = item.name,
 		kind = item.kind,
 		kindName = Wardrobe.KindNames[item.kind],
+		rarity = item.rarity,
+		limited = item.source == "season",
 		line = item.line,
 		robux = robux,
 		gilt = giltPrice(item),
@@ -519,6 +521,12 @@ local function registerHandlers()
 				credit(data, key)
 			else
 				own(player, data, item)
+				-- (Build 110) Granted inside the receipt: the guest's screen shows the moment it became
+				-- theirs, only once the grant is saved.
+				local shown = card(item, data)
+				ctx:after(function()
+					shopEvent:FireClient(player, { op = "acquired", item = shown })
+				end)
 			end
 		else
 			-- No choice on file (it expired, or the purchase came from elsewhere): credit.

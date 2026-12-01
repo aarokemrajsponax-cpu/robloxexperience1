@@ -119,7 +119,7 @@ local TEMPLATE: Data = {
 	codes = {},
 	purchases = {},
 	owned = {},
-	equipped = { look = "", table = "", lamp = "", chime = "", trail = "", nameplate = "", card = "", flourish = "", gesture = "" },
+	equipped = { look = "", aura = "", table = "", lamp = "", chime = "", trail = "", nameplate = "", card = "", flourish = "", gesture = "" },
 	credits = {},
 	receipts = {},
 	pending = { product = "", item = "", giftTo = 0, at = 0 },

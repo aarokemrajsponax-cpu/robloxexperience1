@@ -377,6 +377,52 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 110 — every screen moves like the Maison
+
+- **The wardrobe is outfits, auras and trails** (`shared/Wardrobe`): the Boutique sells only what
+  everyone sees you wearing. **Outfits** are drawn by the house on the guest's own avatar
+  (`client/World/Wearables`: a crown, a chain, shades, a top hat, a cape, wings, a halo, a stole, a
+  laurel), so none needs an uploaded asset. **Auras** are light all round the guest
+  (`client/World/Auras`: curtains of colour that sway like the northern lights, sparkles, fire), and
+  **trails** stream behind the guest as they move. Each piece has a rarity (Common to Mythic, or
+  Limited for a season's piece) said on its card; rarer pieces cost more, up to the top Robux tier;
+  every price is shown before buying. The server says what each guest wears (`WornOutfit`,
+  `WornAura`, `WornTrail`, set by `Dressing.wearables`) and every screen draws it. Nameplate frames,
+  victory flourishes and emotes join the felts and lamps as retired kinds: whoever owns one keeps it
+  and can still wear it; none is sold. The Boutique has Outfits, Auras and Trails tabs, and its
+  Featured page opens with them.
+- **Gilt prices** are a quarter dearer (`Config.Gilt.priceUplift` 1.25, `Fortune.price`), set where
+  each price is defined so the price shown is the price charged: the Boutique's Gilt pieces and the
+  Gilt price of its Robux pieces, the brainrot market, boosters, the Terrace, Suite furniture and
+  themes, the Quartermaster's gear and the Lucky boxes. (Rewards are unchanged, and so are the
+  attractions' own upgrades, which pace their progression.)
+- **Gem packs** keep a margin for the house: 160 Gems for 199 Robux, 680 for 799, 1,800 for 1,999
+  (0.80, 0.85 and 0.90 Gems a Robux: the bigger packs are still the better rate, said plainly).
+- **The moment it's yours** (`client/UI/Acquired`): once the server has confirmed a purchase (a
+  Boutique piece bought with Gilt, a Boutique piece whose Robux receipt was granted, a Gem pack,
+  a Gem Shop piece), the room dims, a halo blooms, fine rays turn slowly behind a dark glass dome,
+  the piece pops into it, a ring of light pulses out, sparks drift, and ACQUIRED and its name rise
+  into place with a band of light across them. Never on the press of a key: only on the server's
+  word (the Robux receipt sends `op = "acquired"` from inside its grant, after it's saved). It
+  waits for a level-up or haul that's showing; tap anywhere or Lovely to close; gone after 5 s.
+- **Cascades** (`Flourish.cascade`, from `Root.open` and every tab change): a panel's grid of cards
+  springs up one after another, 35 ms apart; **every card lifts** under the pointer (scale 1.035,
+  its edge brightening to champagne, a band of light across it). Grids only (a list would reflow),
+  never a card with a scale of its own.
+- **Numbers**: Gems count up to where the server says, as Gilt already did, with a "+N" that
+  floats off; both swell a touch as they rise.
+- **Toasts** carry a champagne hairline along their foot that drains with the time they have.
+- **The title**: PLAY in champagne leaf with an ivory edge that breathes, a shine across it, and
+  it sinks to 0.96 when pressed; the glass keys under it press the same way.
+- **Status cards** (`HudCard`): obsidian with a champagne hairline, like every panel.
+- **Figma** (Professional): the phone Boutique on a new Product Row component (idle, hover,
+  pressed, owned), the Gem Shop, the purchase confirm's four states, the Acquired moment, toasts
+  and the Gilt bar's count-up, the Maison Directory, the Vault, the title screen, the Steal a Luxe
+  phone HUD, the Furnish Your Suite catalogue, the Grand Ballroom's Flex Wall, and a motion spec
+  page (timings, easing, the state chain).
+- With the Movement setting at Still: no cascades, lifts, rays, sparks or swells; every state
+  still changes, instantly and legibly.
+
 ## Build 109 — the Maison design language
 
 - **Obsidian glass in every room** (`client/UI/Theme`): every panel is the same smoked obsidian

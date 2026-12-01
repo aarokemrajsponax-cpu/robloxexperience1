@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Ease = require(ReplicatedStorage.Shared.Ease)
 local Levels = require(ReplicatedStorage.Shared.Levels)
 local Icons = require(script.Parent.Icons)
 local Hud = require(script.Parent.Hud)
@@ -478,8 +479,38 @@ function GiltBar.start()
 	local shownGilt = attr("Gilt")
 	local targetGilt = shownGilt
 	giltValue.Text = format(shownGilt)
+	-- (Build 110) Gems count to where the server says too, and both numbers swell a touch as they
+	-- rise (none of it with reduced motion: the number simply changes).
+	local shownGems = attr("Gems")
+	local targetGems = shownGems
+	gemsValue.Text = format(shownGems)
+	local function swell(label: TextLabel)
+		if Ease.motionScale < 0.3 then
+			return
+		end
+		local found = label:FindFirstChild("Swell")
+		local sc: UIScale
+		if found and found:IsA("UIScale") then
+			sc = found
+		else
+			sc = Instance.new("UIScale")
+			sc.Name = "Swell"
+			sc.Parent = label
+		end
+		sc.Scale = 1.14
+		TweenService:Create(sc, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
 	local function drawGems()
-		gemsValue.Text = format(attr("Gems"))
+		local new = attr("Gems")
+		if new > targetGems then
+			swell(gemsValue)
+			float(gemsValue, "+" .. format(new - targetGems), rgb(170, 215, 255))
+		end
+		targetGems = new
+		if Ease.motionScale < 0.3 then
+			shownGems = new
+			gemsValue.Text = format(new)
+		end
 	end
 	local function drawLevel()
 		local level = math.clamp(attr("Level"), 1, Levels.MAX)
@@ -503,6 +534,9 @@ function GiltBar.start()
 		if diff ~= 0 then
 			float(giltValue, (if diff > 0 then "+" else "−") .. format(math.abs(diff)), if diff > 0 then rgb(255, 230, 140) else rgb(255, 140, 140))
 		end
+		if diff > 0 then
+			swell(giltValue)
+		end
 	end)
 	player:GetAttributeChangedSignal("Gems"):Connect(drawGems)
 	for _, a in { "Level", "LevelXP", "LevelNeed" } do
@@ -520,6 +554,15 @@ function GiltBar.start()
 			end
 			giltValue.Text = format(shownGilt)
 			pill.Text = format(shownGilt) .. "  ›"
+		end
+		if shownGems ~= targetGems then
+			local step = (targetGems - shownGems) * math.min(1, dt * 8)
+			if math.abs(targetGems - shownGems) < 1 or math.abs(step) < 0.5 then
+				shownGems = targetGems
+			else
+				shownGems += step
+			end
+			gemsValue.Text = format(shownGems)
 		end
 	end)
 	task.spawn(function()
