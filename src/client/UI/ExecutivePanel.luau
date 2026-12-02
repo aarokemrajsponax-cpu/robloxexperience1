@@ -1,16 +1,19 @@
 --!strict
--- The Quartermaster's board (at his desk in the Executive's Anteroom), Build 81: going up, in three
--- numbered steps on the left, each with a plain state (a tick once it's done, never a key that
--- looks like one) and the one thing to do (take your free stun pistol; an invitation, every way to
--- earn one, and one to buy, its price on the key; then Go up now, once ready). On the right, the
--- optional gear for the next trip up, each a card: what it does, and Buy with its price, or a tick
--- once packed. Every figure and price is the server's (AttractionAsk "state"); the server takes
--- the price or says why, and the lift checks everything again.
+-- (Build 115) The Quartermaster's board, at his desk in the Executive's Anteroom and at the Grand
+-- Hall's kiosk (Figma: "Stealth Toolkit" and "Announcement & Entry"). On the left, TONIGHT'S
+-- HEIST: when the next one leaves (by the server's clock), how many are in, and the way in. On the
+-- right, THE STEALTH TOOLKIT: six optional upgrades, each with what it does, its level, what it
+-- does at each level, and its exact next price on its key (or OWNED · MAX). The server takes the
+-- price (its own figure, never the screen's) and says what was bought; the board shows only what
+-- it's told. Nothing here is needed to finish a heist, and nothing here changes what one pays.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
-local Directory = require(ReplicatedStorage.Shared.Directory)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Plan = require(ReplicatedStorage.Shared.Executive)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Root = require(script.Parent.Root)
@@ -21,9 +24,16 @@ local ExecutivePanel = {}
 
 local NAME = "Quartermaster"
 local C = Brand.Colours
-local GOLD = Color3.fromRGB(255, 204, 90)
-local DONE = Color3.fromRGB(110, 230, 160)
-local CARD = Color3.fromRGB(14, 16, 26)
+local GOLD = Color3.fromRGB(232, 196, 120)
+local EMERALD = Color3.fromRGB(70, 200, 140)
+local CARD = Color3.fromRGB(14, 15, 19)
+local TILE = Color3.fromRGB(22, 24, 30)
+
+-- Set by Main: the way to the heist's lift (into it from the Anteroom, or to the Anteroom first).
+ExecutivePanel.join = function() end
+
+local levels: { [string]: number } = {}
+local body: Frame? = nil
 
 local function ask(request: { [string]: any }): { [string]: any }?
 	local ok, r = pcall(function()
@@ -32,242 +42,314 @@ local function ask(request: { [string]: any }): { [string]: any }?
 	return if ok and type(r) == "table" then r else nil
 end
 
-local function clear(frame: Instance)
-	for _, child in frame:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
+local function corner(f: GuiObject, r: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = f
 end
-
-local function frame(parent: Instance, name: string, order: number): Frame
+local function stroke(f: GuiObject, colour: Color3, t: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = colour
+	s.Transparency = t
+	s.Thickness = 1
+	s.Parent = f
+	return s
+end
+local function pad(f: GuiObject, x: number, y: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, x)
+	p.PaddingRight = UDim.new(0, x)
+	p.PaddingTop = UDim.new(0, y)
+	p.PaddingBottom = UDim.new(0, y)
+	p.Parent = f
+end
+local function blank(parent: Instance, name: string, size: UDim2, order: number?): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
 	f.BackgroundTransparency = 1
-	f.AutomaticSize = Enum.AutomaticSize.Y
-	f.Size = UDim2.new(1, 0, 0, 0)
-	f.LayoutOrder = order
+	f.Size = size
+	f.LayoutOrder = order or 0
 	f.Parent = parent
 	return f
 end
 
--- A card: dark glass with a fine edge, its words and keys stacked.
-local function card(parent: Instance, name: string, order: number, edge: Color3): Frame
-	local f = frame(parent, name, order)
+local function now(): number
+	local ok, t = pcall(function()
+		return Workspace:GetServerTimeNow()
+	end)
+	return if ok and type(t) == "number" then t else os.time()
+end
+
+local function gilt(): number
+	return tonumber(Players.LocalPlayer:GetAttribute("Gilt")) or 0
+end
+
+-- What a tool does at each level, said once ("+25% / +50% / +75%").
+local function ladder(t: Plan.Tool): string
+	return table.concat(t.levels, " / ")
+end
+
+local draw: () -> ()
+
+local function buy(t: Plan.Tool)
+	task.spawn(function()
+		local r = ask({ op = "act", id = "executive", act = "buy", what = t.id })
+		if r and r.ok == true then
+			levels[t.id] = tonumber(r.level) or (levels[t.id] or 0) + 1
+			Toast.show(string.format("%s · level %d", t.name, levels[t.id]), string.format("−%s Gilt · confirmed by the house", Rules.format(tonumber(r.price) or 0)), 3)
+			draw()
+		elseif r then
+			Toast.refused(r, "Not just now.")
+		else
+			Toast.show("Not just now", "The house couldn't answer. Try again in a moment.", 3)
+		end
+	end)
+end
+
+-- One tool's card: its glyph, name, what it does (at each level), its level pips, its key.
+local function toolCard(parent: Instance, t: Plan.Tool, order: number, w: number, h: number)
+	local level = levels[t.id] or 0
+	local most = #t.prices
+	local f = blank(parent, "Tool_" .. t.id, UDim2.fromOffset(w, h), order)
+	f.BackgroundTransparency = 0.08
+	f.BackgroundColor3 = TILE
+	corner(f, 12)
+	stroke(f, if level > 0 then EMERALD else GOLD, if level > 0 then 0.45 else 0.6)
+	pad(f, 12, 10)
+	local glyph = blank(f, "Glyph", UDim2.fromOffset(28, 28))
+	glyph.BackgroundTransparency = 0.4
+	glyph.BackgroundColor3 = Color3.fromRGB(40, 36, 30)
+	corner(glyph, 8)
+	stroke(glyph, GOLD, 0.5)
+	Theme.text(glyph, t.glyph, 16, "bodyBold", { Size = UDim2.fromScale(1, 1), AutomaticSize = Enum.AutomaticSize.None, TextColor3 = GOLD })
+	Theme.text(f, t.name, 14, "caps", { Name = "Name", Position = UDim2.fromOffset(38, 5), Size = UDim2.new(1, -38, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
+	Theme.text(f, t.line .. " " .. ladder(t) .. ".", 12, "body", { Name = "Line", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	-- The level: three pips and a word.
+	local pips = blank(f, "Level", UDim2.new(1, 0, 0, 14))
+	pips.AnchorPoint = Vector2.new(0, 1)
+	pips.Position = UDim2.new(0, 0, 1, -42)
+	for i = 1, most do
+		local p = blank(pips, "Pip" .. i, UDim2.fromOffset(16, 4))
+		p.AnchorPoint = Vector2.new(0, 0.5)
+		p.Position = UDim2.new(0, (i - 1) * 20, 0.5, 0)
+		p.BackgroundTransparency = 0
+		p.BackgroundColor3 = if i <= level then GOLD else Color3.fromRGB(60, 62, 70)
+		corner(p, 2)
+	end
+	Theme.text(pips, if level <= 0 then "Not owned" elseif level >= most then string.format("Level %d · max", level) else string.format("Level %d of %d", level, most), 11, "caps", { Name = "Word", Position = UDim2.fromOffset(most * 20 + 6, -1), Size = UDim2.new(1, -(most * 20 + 6), 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	-- The key: Buy (or Upgrade) with its exact price, or OWNED · MAX.
+	local key: TextButton
+	if level >= most then
+		key = Theme.key(f, "Owned · max", false, function() end, w - 24)
+		key.Active = false
+		key.AutoButtonColor = false
+	else
+		local price = t.prices[level + 1]
+		key = Theme.key(f, string.format("%s · %s", if level > 0 then "Upgrade" else "Buy", Rules.format(price)), true, function()
+			buy(t)
+		end, w - 24)
+		key:SetAttribute("Price", price)
+	end
+	key.Name = "Key_" .. t.id
+	key.Size = UDim2.new(1, 0, 0, 36)
+	key.AnchorPoint = Vector2.new(0, 1)
+	key.Position = UDim2.fromScale(0, 1)
+end
+
+-- TONIGHT'S HEIST: the next one's clock and how many are in; the way in.
+local function heistCard(parent: Instance, w: number, h: number, order: number)
+	local f = blank(parent, "Tonight", UDim2.fromOffset(w, h), order)
+	f.BackgroundTransparency = 0.04
 	f.BackgroundColor3 = CARD
-	f.BackgroundTransparency = 0.15
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = f
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = edge
-	stroke.Transparency = 0.45
-	stroke.Thickness = 1.2
-	stroke.Parent = f
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 10)
-	pad.PaddingBottom = UDim.new(0, 10)
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.Parent = f
-	Theme.list(f, 5).HorizontalAlignment = Enum.HorizontalAlignment.Left
-	return f
+	corner(f, 14)
+	stroke(f, GOLD, 0.45)
+	pad(f, 16, 14)
+	local list = Theme.list(f, 6)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	Theme.text(f, "The Executive Suite", 12, "caps", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	Theme.text(f, "Tonight's heist", 24, "display", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left })
+	local cap = tonumber(Workspace:GetAttribute("HeistCapacity")) or Plan.CAPACITY
+	for i, line in {
+		"Leaves at the top of every hour",
+		"Joining opens five minutes before; entry closes when it starts",
+		string.format("Up to %d guests · everyone keeps their own loot", math.min(cap, Plan.CAPACITY)),
+		"No group, no line: join, and wait in the private lift lobby",
+	} do
+		Theme.text(f, "·  " .. line, 12, "body", { LayoutOrder = 2 + i, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
+	end
+	local tiles = blank(f, "Tiles", UDim2.new(1, 0, 0, 52), 10)
+	local half = math.floor((w - 32 - 8) / 2)
+	local function tile(name: string, label: string, x: number): TextLabel
+		local t = blank(tiles, name, UDim2.fromOffset(half, 52))
+		t.Position = UDim2.fromOffset(x, 0)
+		t.BackgroundTransparency = 0.1
+		t.BackgroundColor3 = TILE
+		corner(t, 10)
+		pad(t, 10, 6)
+		Theme.text(t, label, 11, "caps", { Size = UDim2.new(1, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+		return Theme.text(t, "—", 20, "bodyBold", { Name = "Value", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
+	end
+	local nextAt = tile("Next", "Next heist", 0)
+	local inNow = tile("Guests", "Guests in", half + 8)
+	local key = Theme.key(f, "Join the heist", true, function()
+		Root.close(NAME)
+		ExecutivePanel.join()
+	end, w - 32)
+	key.LayoutOrder = 11
+	key.Size = UDim2.new(1, 0, 0, 42)
+	Theme.text(f, "The Stealth Toolkit is optional: every heist can be finished without it.", 11, "body", { LayoutOrder = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	local function refresh()
+		local start = tonumber(Workspace:GetAttribute("HeistStart")) or 0
+		local open = Workspace:GetAttribute("HeistOpen") == true
+		local joined = tonumber(Workspace:GetAttribute("HeistJoined")) or 0
+		local left = start - now()
+		nextAt.Text = if start > 0 then Plan.clock(left) else "—"
+		inNow.Text = string.format("%d / %d", joined, cap)
+		if open and joined < cap then
+			Theme.keyState(key, "idle", "Join the heist")
+		elseif open then
+			Theme.keyState(key, "disabled", "This heist is full")
+		else
+			Theme.keyState(key, "disabled", "Opens " .. (if start > 0 then Plan.clock(left - Plan.WINDOW) else "soon"))
+		end
+	end
+	refresh()
+	task.spawn(function()
+		while f.Parent and body ~= nil do
+			task.wait(1)
+			if f.Parent then
+				refresh()
+			end
+		end
+	end)
 end
 
-local function words(parent: Instance, text: string, size: number, kind: string, order: number, colour: Color3?)
-	Theme.text(parent, text, size, kind :: any, {
-		LayoutOrder = order,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = colour or C.smoke,
-		TextWrapped = true,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.new(1, 0, 0, 0),
-	})
+draw = function()
+	local b = body
+	if not b then
+		return
+	end
+	for _, c in b:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local phone = Root.phone()
+	local W = b.Size.X.Offset
+	local bal = b.Parent and b.Parent:FindFirstChild("Balance")
+	local amount = bal and bal:FindFirstChild("Amount")
+	if amount and amount:IsA("TextLabel") then
+		amount.Text = Rules.format(gilt())
+	end
+	if phone then
+		-- One column: the heist, then the toolkit two across.
+		local list = Theme.list(b, 10)
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		heistCard(b, W - 8, 330, 1)
+		local grid = blank(b, "Grid", UDim2.new(1, 0, 0, 0), 2)
+		grid.AutomaticSize = Enum.AutomaticSize.Y
+		local cw = math.floor((W - 8 - 10) / 2)
+		for i, t in Plan.Toolkit do
+			local holder = blank(grid, "Cell" .. i, UDim2.fromOffset(cw, 196))
+			holder.Position = UDim2.fromOffset(((i - 1) % 2) * (cw + 10), math.floor((i - 1) / 2) * 206)
+			toolCard(holder, t, i, cw, 196)
+		end
+		grid.Size = UDim2.new(1, 0, 0, math.ceil(#Plan.Toolkit / 2) * 206)
+	else
+		local leftW = 270
+		heistCard(b, leftW, 410, 1)
+		local grid = blank(b, "Grid", UDim2.new(1, -(leftW + 16), 1, 0))
+		grid.Position = UDim2.fromOffset(leftW + 16, 0)
+		local gw = W - leftW - 16
+		local cw = math.floor((gw - 2 * 12) / 3)
+		local ch = 199
+		for i, t in Plan.Toolkit do
+			local holder = blank(grid, "Cell" .. i, UDim2.fromOffset(cw, ch))
+			holder.Position = UDim2.fromOffset(((i - 1) % 3) * (cw + 12), math.floor((i - 1) / 3) * (ch + 12))
+			toolCard(holder, t, i, cw, ch)
+		end
+	end
 end
 
--- A done state, said as a tick in green: plainly not a key.
-local function tick(parent: Instance, text: string, order: number)
-	local l = Theme.text(parent, "✓  " .. string.upper(text), 12, "caps", {
-		Name = "Done",
-		LayoutOrder = order,
-		TextColor3 = DONE,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		AutomaticSize = Enum.AutomaticSize.None,
-		Size = UDim2.new(1, 0, 0, 18),
-		TextWrapped = false,
-	})
-	local _ = l
+function ExecutivePanel.isOpen(): boolean
+	return Root.isOpen(NAME)
+end
+
+function ExecutivePanel.levels(): { [string]: number }
+	return levels
 end
 
 function ExecutivePanel.open()
 	if Root.isOpen(NAME) then
 		return
 	end
-	local w = Root.panelWidth(780)
-	local wide = w >= 640
-	local group, content = Theme.glass(Root.panels, NAME, UDim2.fromOffset(w, 640))
-	Theme.fitHeight(group, content)
-	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(content, "The Executive Suite", 11, "caps", { LayoutOrder = 1 })
-	Theme.text(content, "The Quartermaster", 26, "display", { LayoutOrder = 2 })
-	local body = frame(content, "Body", 3)
-	Theme.list(body, 6).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(body, "One moment.", 13, "body", { LayoutOrder = 1, TextColor3 = C.smoke })
-
-	local fill: (s: { [string]: any }) -> ()
-	local busy = false
-	local function act(request: { [string]: any }, after: ((r: { [string]: any }) -> ())?)
-		if busy then
-			return
-		end
-		busy = true
-		task.spawn(function()
-			local r = ask(request)
-			busy = false
-			if not r then
-				Toast.show("Not just now", "The house couldn't be reached. Try again in a moment.", 3)
-			elseif r.ok ~= true then
-				Toast.refused(r)
-			elseif after then
-				after(r)
-			elseif type(r.state) == "table" and group.Parent then
-				Theme.haptic()
-				fill(r.state)
-			end
-		end)
-	end
-	fill = function(s: { [string]: any })
-		clear(body)
-		local invites, most = tonumber(s.invites) or 0, tonumber(s.most) or 5
-		local price = tonumber(s.invitePrice) or 25000
-		local figures = Directory.figures({ executive = { inviteHaul = s.inviteHaul, invitePrice = s.invitePrice, most = s.most } })
-		local armed = s.sidearm == true
-		local ready = armed and invites > 0
-		local gear = if type(s.gear) == "table" then s.gear else {}
-		-- What's still needed, first, in one line.
-		local needs = if ready then "You're ready: go up now, or take the lift at the end of this room."
-			elseif invites > 0 then "One step left: take your free stun pistol (step 1)."
-			elseif armed then "One thing left: an invitation (step 2)."
-			else "Two things to go up: your free stun pistol, and an invitation."
-		words(body, needs, 16, "bodyBold", 1, if ready then DONE else GOLD)
-		-- (Build 106) Up there, the Suite is yours alone: your own copy, at your own pace.
-		local best = tonumber(s.best)
-		local yours = "Your own Executive Suite: everyone who goes up gets a Suite to themselves, with no waiting."
-		if best then
-			yours ..= string.format("  Your best: %d:%02d.", best // 60, best % 60)
-		end
-		words(body, yours, 13, "body", 2, if best then GOLD else C.smoke)
-		-- The two columns (one above the other on a narrow screen).
-		local columns = frame(body, "Columns", 3)
-		local cl = Theme.list(columns, 12, wide)
-		cl.VerticalAlignment = Enum.VerticalAlignment.Top
-		cl.HorizontalAlignment = Enum.HorizontalAlignment.Left
-		local left = frame(columns, "GoingUp", 1)
-		local right = frame(columns, "Gear", 2)
-		if wide then
-			local half = math.floor((w - 48 - 12) / 2)
-			left.Size = UDim2.new(0, half, 0, 0)
-			right.Size = UDim2.new(0, half, 0, 0)
-		end
-		Theme.list(left, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-		Theme.list(right, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-		local colW = if wide then math.floor((w - 48 - 12) / 2) else w - 48
-		local keyW = math.min(300, colW - 24)
-
-		-- Step 1: the stun pistol (free).
-		local one = card(left, "Step1", 1, if armed then DONE else GOLD)
-		words(one, "Step 1  ·  Your stun pistol", 11, "caps", 1, GOLD)
-		for _, g in gear do
-			if g.free then
-				words(one, tostring(g.glyph or "") .. "  " .. tostring(g.name), 14, "bodyBold", 2, C.bone)
-				words(one, tostring(g.line), 12, "body", 3)
-			end
-		end
-		if armed then
-			tick(one, "Taken: in your inventory", 4)
-		else
-			Theme.key(one, "Take it (free)", true, function()
-				act({ op = "act", id = "executive", act = "sidearm" })
-			end, keyW).LayoutOrder = 4
-		end
-
-		-- Step 2: an invitation, every way to get one.
-		local two = card(left, "Step2", 2, if invites > 0 then DONE else GOLD)
-		words(two, string.format("Step 2  ·  An invitation  ·  you hold %d of %d", invites, most), 11, "caps", 1, GOLD)
-		words(two, "Each trip up uses one. Earn one free:", 12, "body", 2)
-		local e = Directory.byId.executive
-		local ways = e.ways or {}
-		for n = 1, math.min(2, #ways) do
-			words(two, string.format("%d.  %s", n, Directory.fill(ways[n], figures)), 12, "body", 2 + n, C.bone)
-		end
-		if invites > 0 then
-			tick(two, string.format("You hold %d", invites), 6)
-		end
-		if invites < most then
-			Theme.key(two, "3.  Buy one here  ·  " .. Rules.format(price) .. " Gilt", invites == 0, function()
-				act({ op = "act", id = "executive", act = "invite" })
-			end, keyW).LayoutOrder = 7
-		else
-			words(two, string.format("You hold the most there is (%d).", most), 12, "body", 7)
-		end
-
-		-- Step 3: up.
-		local three = card(left, "Step3", 3, if ready then DONE else C.smoke)
-		words(three, "Step 3  ·  The lift up", 11, "caps", 1, GOLD)
-		if ready then
-			words(three, "The lift at the end of this room takes you up too.", 12, "body", 2)
-			Theme.key(three, "Go up now", true, function()
-				act({ op = "go", id = "executive" }, function()
-					Root.close(NAME)
-				end)
-			end, keyW).LayoutOrder = 3
-		else
-			words(three, "With your pistol and an invitation, it's one press from here (or the lift at the end of this room).", 12, "body", 2)
-		end
-
-		-- The gear: optional, for the next trip up.
-		words(right, "Gear for your next trip up  ·  optional", 11, "caps", 1, GOLD)
-		words(right, "Each piece is used up on your next trip, and works only in the Suite.", 12, "body", 2)
-		local order = 2
-		for _, g in gear do
-			if not g.free then
-				order += 1
-				local c = card(right, "Gear_" .. tostring(g.id), order, if g.packed then DONE else C.smoke)
-				words(c, tostring(g.glyph or "") .. "  " .. tostring(g.name), 14, "bodyBold", 1, C.bone)
-				words(c, tostring(g.line), 12, "body", 2)
-				if g.packed then
-					tick(c, "Packed for your next trip", 3)
-				else
-					local cost = tonumber(g.price) or 0
-					Theme.key(c, "Buy  ·  " .. Rules.format(cost) .. " Gilt", false, function()
-						act({ op = "act", id = "executive", act = "gear", what = g.id })
-					end, keyW).LayoutOrder = 3
-				end
-			end
-		end
-	end
-	local close = Theme.key(content, "Close", false, function()
+	local phone = Root.phone()
+	local size = Root.size()
+	local W = math.min(if phone then 760 else 940, size.X - 24)
+	local H = math.min(if phone then size.Y - 20 else 540, size.Y - 20)
+	local group = Instance.new("Frame")
+	group.Name = NAME
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(0.5, 0.5)
+	group.Size = UDim2.fromOffset(W, H)
+	group.BackgroundColor3 = CARD
+	group.BackgroundTransparency = 0.02
+	corner(group, 18)
+	stroke(group, GOLD, 0.4)
+	pad(group, 20, 16)
+	Theme.text(group, "The Quartermaster", 12, "caps", { Name = "Kicker", Size = UDim2.new(1, -200, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	Theme.text(group, "The Stealth Toolkit", if phone then 22 else 28, "display", { Name = "Title", Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, -200, 0, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	Theme.text(group, "Optional upgrades for the maze, kept for every heist. Nothing here is needed to finish one, and nothing here changes what a heist pays.", 12, "body", { Name = "Lede", Position = UDim2.fromOffset(0, if phone then 46 else 54), Size = UDim2.new(1, -40, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	-- The guest's own Gilt (to the right of the title), and Close.
+	local balance = blank(group, "Balance", UDim2.fromOffset(150, 30))
+	balance.AnchorPoint = Vector2.new(1, 0)
+	balance.Position = UDim2.new(1, -48, 0, 0)
+	balance.BackgroundTransparency = 0.2
+	balance.BackgroundColor3 = TILE
+	corner(balance, 15)
+	Theme.text(balance, "● " .. Rules.format(gilt()), 14, "bodyBold", { Name = "Amount", Size = UDim2.fromScale(1, 1), AutomaticSize = Enum.AutomaticSize.None, TextColor3 = GOLD })
+	local close = Theme.key(group, "×", false, function()
 		Root.close(NAME)
-	end, 200)
-	close.LayoutOrder = 20
-	Root.open(NAME, group)
+	end, 36)
+	close.Name = "Key_Close"
+	close.Size = UDim2.fromOffset(36, 36)
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, 0, 0, -4)
+	local top = if phone then 86 else 96
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Body"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.Position = UDim2.fromOffset(0, top)
+	scroll.Size = UDim2.new(1, 0, 1, -top)
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = if phone then 4 else 0
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.Parent = group
+	local inner = blank(scroll, "Inner", UDim2.new(0, W - 40, 0, 0))
+	inner.AutomaticSize = Enum.AutomaticSize.Y
+	if not phone then
+		inner.Size = UDim2.new(0, W - 40, 0, H - top - 32)
+	end
+	body = inner
+	group.Parent = Root.panels
+	Root.open(NAME, group, function()
+		body = nil
+	end)
+	draw()
+	-- The server's word on what's owned (then drawn again with it).
 	task.spawn(function()
-		local r = ask({ op = "state", id = "executive" })
-		if not group.Parent then
-			return
-		end
-		if r and r.ok == true then
-			fill(r)
-		else
-			clear(body)
-			Theme.text(body, "The Quartermaster's board couldn't be read just now. Try again in a moment.", 13, "body", { LayoutOrder = 1, TextColor3 = C.smoke })
+		local r = ask({ op = "act", id = "executive", act = "shop" })
+		if r and r.ok == true and type(r.toolkit) == "table" then
+			for _, t in Plan.Toolkit do
+				levels[t.id] = math.floor(tonumber((r.toolkit :: any)[t.id]) or 0)
+			end
+			draw()
 		end
 	end)
-end
-
-function ExecutivePanel.isOpen(): boolean
-	return Root.isOpen(NAME)
+	local _ = Config
 end
 
 return ExecutivePanel

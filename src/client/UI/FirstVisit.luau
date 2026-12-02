@@ -55,7 +55,7 @@ function FirstVisit.show(name: string, glyph: string, accent: Color3, lines: { s
 		w = math.min(500, right - left)
 		cx = left + (right - left) / 2
 	end
-	local top = math.max(66, Root.topClear()) + 8
+	local top = math.max(66, Root.topClear(nil, true)) + 8
 	local group, content = Theme.glass(Root.hud, NAME, UDim2.fromOffset(w, 200), UDim2.fromOffset(cx, top), Vector2.new(0.5, 0))
 	group.ZIndex = 20
 	current = group

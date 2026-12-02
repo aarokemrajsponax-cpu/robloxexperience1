@@ -132,11 +132,12 @@ local function progress(e: Directory.Entry): string?
 		end
 		return string.format("%d stages to the Treasury", stages)
 	elseif e.id == "executive" then
-		local n = tonumber(c.invites) or 0
-		if open then
-			return string.format("%s held", if n == 1 then "1 invitation" else tostring(n) .. " invitations")
+		-- (Build 115) The hourly heist: open to everyone, joining in the five minutes before.
+		local ws = game:GetService("Workspace")
+		if ws:GetAttribute("HeistOpen") == true then
+			return string.format("Joining now  ·  %d / %d in", tonumber(ws:GetAttribute("HeistJoined")) or 0, tonumber(ws:GetAttribute("HeistCapacity")) or 20)
 		end
-		return "Needs an invitation"
+		return "Every hour, on the hour"
 	elseif e.id == "gala" then
 		local cap = tonumber(c.galaGilt) or 0
 		if cap > 0 then
@@ -497,7 +498,7 @@ local function card(parent: Instance, e: Directory.Entry, order: number, shape: 
 		})
 		if locked and not comingSoon then
 			-- (Closed: what opens it, in a few words more, where there's room for them.)
-			local hint = if e.id == "executive" then fill("Finish the Basement, carry {inviteHaul} of loot out of Steal a Luxe in one trip, or buy one for {invitePrice} Gilt.") elseif e.id == "island" then fill("Reach the rank of {keyRank}, then buy the key at the Jet Lounge.") else nil
+			local hint = if e.id == "executive" then fill("Joining opens five minutes before the top of each hour, in the Executive's Anteroom.") elseif e.id == "island" then fill("Reach the rank of {keyRank}, then buy the key at the Jet Lounge.") else nil
 			local hintRoom = lineRoom - oneLine - 2
 			if hint and Theme.measureAs(hint, 12, "body", room).Y <= hintRoom then
 				Theme.text(words, hint, 12, "body", {

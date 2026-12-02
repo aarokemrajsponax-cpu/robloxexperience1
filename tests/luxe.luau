@@ -1291,14 +1291,14 @@ local behind = zl.CFrame * CFrame.new(0, 0, zl.Size.Z / 2 + 3)
 stand(ava, Vector3.new(behind.Position.X, floorY, behind.Position.Z))
 steps(3)
 check("from the other side of the wall: nothing", Attractions.inside(ava) == nil)
--- A way in that turns a guest back (the Executive Suite: an invitation from her haul, but no stun
--- pistol yet), walked into: told why, once per walk-in (not every moment they stand there).
+-- A way in that turns a guest back (the Executive Suite outside its joining window: Build 115's
+-- hourly heist), walked into: told why, once per walk-in (not every moment they stand there).
 local ze = zones.executive
 if ze then
 	local function count()
 		local n = 0
 		for _, m in ava.inbox do
-			if (m.op == "notice" and m.line == "First take your free stun pistol from the Quartermaster, at his desk in this room.") or (m.op == "panel" and m.id == "executive") then
+			if (m.op == "notice" and type(m.line) == "string" and string.find(m.line, "The Executive Suite opens at the top of every hour.", 1, true) == 1) or (m.op == "panel" and m.id == "executive") then
 				n += 1
 			end
 		end

@@ -232,8 +232,9 @@ local function basementStair(parent: Instance)
 	}, { ppu = 50, lit = false, brightness = 1.5, maxDistance = 180 })
 end
 
--- The Executive's Anteroom, in the Midnight Room: the lift up on its south wall, and the
--- Quartermaster at his desk beside it (the sidearm, the gear, invitations).
+-- The Executive's Anteroom, in the Midnight Room: the lift down on its south wall, the heist's
+-- board (when the next one leaves, how many are in, a clock every screen keeps), and the
+-- Quartermaster at his desk beside it with the Stealth Toolkit (Build 115).
 local function anteroom(parent: Instance)
 	local R = Layout.Midnight
 	local y = R.arrival.Y
@@ -241,7 +242,7 @@ local function anteroom(parent: Instance)
 	local midX = (R.minX + R.maxX) / 2
 	local at = Vector3.new(midX, y, R.minZ + 2.2)
 	Lobbies.entrance(m, "executive", CFrame.lookAt(at, at + Vector3.new(0, 0, 1)))
-	-- The Quartermaster's desk: walnut and brass, his gear laid out on it.
+	-- The Quartermaster's desk: walnut and brass, the toolkit's cases laid out on it.
 	local dx = midX + 20
 	local dcf = CFrame.lookAt(Vector3.new(dx, y, R.minZ + 9), Vector3.new(dx, y, R.maxZ))
 	local desk = Kit.model(m, "QuartermasterDesk")
@@ -250,38 +251,45 @@ local function anteroom(parent: Instance)
 	for k, glyphColour in { rgb(40, 40, 46), rgb(90, 70, 50), rgb(60, 90, 70) } do
 		Kit.part(desk, "Case" .. k, Vector3.new(1.6, 0.6, 1.1), dcf * CFrame.new(-3 + (k - 1) * 3, 4.2, 0), { color = glyphColour, material = Enum.Material.Leather }, { collide = false })
 	end
-	prompt(top, "executive", "panel", "Equipment", "The Quartermaster")
+	prompt(top, "executive", "panel", "Stealth Toolkit", "The Quartermaster")
 	Kit.pointLight(top, 1, 14, rgb(255, 220, 170))
 	local sign = Kit.part(m, "AnteroomSign", Vector3.new(24, 3.2, 0.3), CFrame.lookAt(Vector3.new(midX, y + 15, R.minZ + 1.4), Vector3.new(midX, y + 15, R.maxZ)), L.blackLacquer, { collide = false })
 	Kit.engrave(sign, Enum.NormalId.Front, {
 		{ text = "THE EXECUTIVE SUITE", size = 0.55, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
-		{ text = "you need an invitation and your free stun pistol · ask the Quartermaster", size = 0.28, font = Brand.Fonts.body, color = rgb(230, 220, 200) },
+		{ text = "the hourly heist · joining opens five minutes before the top of every hour", size = 0.28, font = Brand.Fonts.body, color = rgb(230, 220, 200) },
 	}, { ppu = 50, lit = false, brightness = 1.5, maxDistance = 180 })
-	-- (Build 109) Either side of the Quartermaster's desk, a hologram (it takes the place of the
-	-- old "Before you go up" board, and says all it did): on his left, every way to an invitation;
-	-- on his right, his gear and its prices. Each opens his panel.
-	local ex = (Config.data :: any).Attractions.executive
+	-- The heist's clock over the lift: every screen writes the time to the next one on it (from
+	-- the server's own clock: World/HeistBoard), so it's the same on all of them.
+	local clock = Kit.part(m, "HeistClock", Vector3.new(14, 2.6, 0.3), CFrame.lookAt(Vector3.new(midX, y + 12, R.minZ + 1.4), Vector3.new(midX, y + 12, R.maxZ)), L.blackLacquer, { collide = false })
+	Kit.engrave(clock, Enum.NormalId.Front, {
+		{ text = "NEXT HEIST", size = 0.4, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
+		{ text = "--:--", size = 0.5, font = Brand.Fonts.display, color = rgb(240, 232, 214) },
+	}, { ppu = 50, lit = false, brightness = 1.6, maxDistance = 160 })
+	CollectionService:AddTag(clock, "HeistClock")
+	-- (Build 115) Either side of the desk, a hologram: on his left, how the heist runs; on his
+	-- right, the Stealth Toolkit and its first prices. Each opens his panel.
 	local gold = rgb(216, 188, 132)
-	local inviteHolo = Holograms.build(m, "InvitationHologram", CFrame.lookAt(Vector3.new(dx - 11, y, R.minZ + 8), Vector3.new(dx - 11, y, R.maxZ)), 8, 10, 8.4, rgb(110, 130, 210), 70)
-	Holograms.heading(inviteHolo.body, "Before you go up", "How to get an invitation", gold)
 	local function figure(n: number): string
 		local s = tostring(math.floor(n))
 		local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 		return if out:sub(1, 1) == "," then out:sub(2) else out
 	end
-	Holograms.row(inviteHolo.body, 10, "Clear the Maison Basement", "Reach the Treasury: one invitation", nil)
-	Holograms.row(inviteHolo.body, 11, "Bank a big haul", string.format("%s Gilt or more at once, in Steal a Luxe", figure(tonumber(ex.inviteHaul) or 8000)), nil)
-	Holograms.row(inviteHolo.body, 12, "Buy one at this desk", "From the Quartermaster", string.format("%s Gilt", figure(tonumber(ex.invitePrice) or 25000)), true)
-	Holograms.row(inviteHolo.body, 13, "Take your stun pistol", "Free here, and needed for the Office", "Free")
-	Holograms.foot(inviteHolo.body, string.format("You hold up to %d. Each one takes you up once.", tonumber(ex.maxInvites) or 5), 30)
-	prompt(inviteHolo.screen, "executive", "panel", "Invitations", "The Quartermaster")
-	local gearHolo = Holograms.build(m, "GearHologram", CFrame.lookAt(Vector3.new(dx + 11, y, R.minZ + 8), Vector3.new(dx + 11, y, R.maxZ)), 8, 10, 8.4, rgb(196, 150, 82), 70)
-	Holograms.heading(gearHolo.body, "The Quartermaster", "The Gear Store", gold)
-	for i, g in Executive.Gear do
-		Holograms.row(gearHolo.body, 10 + i, string.format("%s  %s", g.glyph, g.name), g.line, if g.free or g.price <= 0 then "Free" else string.format("%s Gilt", figure(g.price)), g.free == true)
+	local cfg = (Config.data :: any).Attractions.executive or {}
+	local eventHolo = Holograms.build(m, "HeistHologram", CFrame.lookAt(Vector3.new(dx - 11, y, R.minZ + 8), Vector3.new(dx - 11, y, R.maxZ)), 8, 10, 8.4, rgb(110, 130, 210), 70)
+	Holograms.heading(eventHolo.body, "Every hour, on the hour", "The Hourly Heist", gold)
+	Holograms.row(eventHolo.body, 10, "Join in the five minutes before", string.format("Up to %d guests a heist · open to everyone", tonumber(cfg.capacity) or Executive.CAPACITY), nil)
+	Holograms.row(eventHolo.body, 11, "Seven clues, one ten-digit code", "Share what you find; open his vault together", nil)
+	Holograms.row(eventHolo.body, 12, "His treasury, yours alone", string.format("Up to %s Gilt for each guest", figure(Executive.treasureMost())), nil)
+	Holograms.row(eventHolo.body, 13, "Then he comes back", "Take the Suite, the key, the lift out", nil, true)
+	Holograms.foot(eventHolo.body, "Tagged? Back to a checkpoint: nobody is ever knocked out.", 30)
+	prompt(eventHolo.screen, "executive", "panel", "How it works", "The Hourly Heist")
+	local toolHolo = Holograms.build(m, "ToolkitHologram", CFrame.lookAt(Vector3.new(dx + 11, y, R.minZ + 8), Vector3.new(dx + 11, y, R.maxZ)), 8, 10, 8.4, rgb(196, 150, 82), 70)
+	Holograms.heading(toolHolo.body, "The Quartermaster", "The Stealth Toolkit", gold)
+	for i, t in Executive.Toolkit do
+		Holograms.row(toolHolo.body, 10 + i, string.format("%s  %s", t.glyph, t.name), t.line, string.format("from %s Gilt", figure(t.prices[1])), false)
 	end
-	Holograms.foot(gearHolo.body, "Packed for your next run. Works only in the Suite.", 30)
-	prompt(gearHolo.screen, "executive", "panel", "Gear Store", "The Quartermaster")
+	Holograms.foot(toolHolo.body, "Kept for every heist. Nothing in it is needed to finish one.", 30)
+	prompt(toolHolo.screen, "executive", "panel", "Stealth Toolkit", "The Quartermaster")
 end
 
 -- The auction house round the rostrum: a velvet backdrop under a brass pelmet, two lots on marble

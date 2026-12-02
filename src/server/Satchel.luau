@@ -24,7 +24,7 @@ local RemoteGuard = require(script.Parent.RemoteGuard)
 
 local Satchel = {}
 
-Satchel.FLEX_MOST = 7 -- flexable things in the hotbar (with the two pieces of gear: nine keys)
+Satchel.FLEX_MOST = 7 -- flexable things in the hotbar
 Satchel.COOLDOWN = 3 -- seconds between flexes
 Satchel.REACH = 160 -- studs: who sees a flex
 
@@ -96,12 +96,9 @@ end
 -- (rarest first), never more than FLEX_MOST to flex.
 function Satchel.wanted(data: Profiles.Data, carried: Carried): { Entry }
 	local out: { Entry } = {}
-	if carried.sidearm then
-		table.insert(out, { key = "gear:sidearm", kind = "gear", id = "sidearm", name = "Stun Pistol", tip = "Fires in the Executive Suite's fight only." })
-	end
-	if carried.decoy then
-		table.insert(out, { key = "gear:decoy", kind = "gear", id = "decoy", name = "Decoy", tip = "Throw it in the Executive Suite's hallway: the guards watch it." })
-	end
+	-- (Build 115: the Executive Suite's heist carries nothing into the hand; its Stealth Toolkit
+	-- works by itself. `carried` stays for any game that does.)
+	local _ = carried
 	local flex = 0
 	local seen: { [string]: boolean } = {}
 	local ids, mut = squadIds(data)

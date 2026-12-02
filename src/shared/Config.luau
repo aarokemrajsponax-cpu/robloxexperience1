@@ -1015,66 +1015,17 @@ local defaults = {
 			-- on top. A stage skipped with Gems or Robux still pays only the old small sum.
 			stageGilt = { base = 60, perStage = 25 },
 		},
-		-- The Executive Suite (server/Attractions/Executive): by invitation, the boss at the top.
+		-- (Build 115) The Executive Suite (server/Attractions/Executive): THE HOURLY HEIST. Open to
+		-- everyone: joining opens five minutes before the top of each hour, up to `capacity` guests a
+		-- copy of the Suite (`copies` at most at once), no invitation, no group, no line. Its layout,
+		-- clues, treasury, toolkit and reward figures are in shared/Executive.
 		executive = {
 			origin = { 0, 0, -3400 },
-			maxInvites = 5, -- the most invitations a guest holds
-			invitePrice = 25000, -- an invitation for Gilt, at the Quartermaster's desk
-			inviteHaul = 8000, -- a haul banked in Steal a Luxe worth this much brings an invitation
-			prize = 40000, -- beating the Executive: to the Estate of everyone in the Office (Build 94: was 25,000)
-			prizeGilt = 3000, -- and this much Gilt to each of them (Build 94: was 1,500)
-			-- Build 78: his wind-ups (seconds of warning before each attack: calm, at half his
-			-- composure, and in his finale), when the finale comes, his dash, and the extraction.
-			windup = 1.1,
-			windupEnraged = 0.85,
-			windupFinale = 0.7,
-			finaleAt = 0.3, -- of his composure left
-			dash = 18, -- composure, to whoever is still in his dash's lane
-			extractSeconds = 60, -- after he's beaten: the lift down within this long...
-			extractGilt = 4000, -- ...for a clean getaway's bonus (once a run; Build 94: was 2,500)
-			safe = 10000, -- the safe, once each, after he's beaten (Build 94: was 6,000)
-			-- (Build 94) The rest of the Office's loot, once each a run (shared/Executive.Loot):
-			-- to the Estate, and a little Gilt.
-			loot = {
-				drawers = { estate = 4000, gilt = 400 },
-				bullion = { estate = 9000, gilt = 600 },
-				watches = { estate = 6000, gilt = 500 },
-				briefcase = { estate = 3000, gilt = 800 },
-			},
-			-- (Build 94) Harder: his composure, his bodyguards' and the generators' (scaled by
-			-- how many are in the Office), and the pause between his attacks.
-			bossHp = 560,
-			guardHp = 75,
-			generatorHp = 120,
-			attackGap = 2.1,
-			attackGapEnraged = 1.4,
-			attackGapFinale = 1.0,
-			damage = 10, -- a sidearm's stun
-			-- (Build 112: easier to shoot. Faster between shots (was 0.3 s), a held trigger keeps
-			-- firing, further reach (was 140), and a fairer allowance for a shot that passes close
-			-- to what this phase is about: `assistRadius` studs round a bodyguard or the Executive
-			-- (was 2.5), and `assistSpread` more for each stud away (was 0.02). Each guest's screen
-			-- also turns a shot onto the nearest target within `aimAssist` degrees of the aim. The
-			-- server still checks every shot: in range, nothing solid in the way.)
-			fireGap = 0.18,
-			range = 170,
-			assistRadius = 4,
-			assistSpread = 0.05,
-			aimAssist = 9,
-			noticeSeconds = 2.6, -- in sight this long, the alert is full (Build 81: the maze is bigger)
-			disguise = 0.6, -- a disguise: noticed this much as fast
-			alertFade = 0.14, -- out of sight, the alert falls this much a second
-			cameraRange = 40,
-			cameraAngle = 30,
-			guardRange = 26,
-			guardAngle = 55,
-			guardSpeed = 9,
-			bodyguardSpeed = 14,
-			punch = 12,
-			memoDamage = 8,
-			briefcase = 15,
-			shockwave = 20,
-			decoySeconds = 8,
+			enabled = true,
+			offsetMinutes = 0, -- the heist starts this many minutes past the hour
+			capacity = 20,
+			copies = 3, -- copies of the Suite at once (twenty guests each)
+			skipRideAfter = 1, -- heists finished before the ride can be skipped on a guest's screen
 		},
 		-- Luxury Island (server/Attractions/Island): the private island, by the jet from the Jet
 		-- Lounge on the Terrace. The Island Key: a wealth rank reached, then Gilt or Gems.

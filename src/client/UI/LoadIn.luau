@@ -31,14 +31,14 @@ local NAME = "MaisonLoadIn"
 LoadIn.FORTUNE = {
 	luxe = "Every piece shows its exact Gilt reward. Bank it at the getaway car and exactly that is added to your Gilt.",
 	basement = "Every checkpoint shows its exact Gilt reward before you reach it, and pays exactly that.",
-	executive = "Beat him for the biggest prize in the house, and watch your Fortune leap.",
+	executive = "Up to a million Gilt a heist, and his treasury is yours alone.",
 } :: { [string]: string }
 
 -- A tip for each, before the first step.
 LoadIn.TIPS = {
 	luxe = "Security sleeps until you lift something. Then a guard comes after you: get to a way out.",
 	basement = "Fall, and you're back at your last checkpoint. The run-ups grow longer the deeper you go.",
-	executive = "Read the four terminals for the door's code, and stay out of the red light.",
+	executive = "Seven clues, one ten-digit code: stay out of the red light.",
 } :: { [string]: string }
 
 local shown: { [string]: any }? = nil
@@ -95,7 +95,7 @@ type Theme = { top: Color3, bottom: Color3, accent: Color3, tag: string, motif: 
 LoadIn.THEMES = {
 	luxe = { top = Color3.fromRGB(46, 8, 20), bottom = Color3.fromRGB(8, 3, 6), accent = Color3.fromRGB(255, 92, 124), tag = "THE HEIST", motif = "lasers" },
 	basement = { top = Color3.fromRGB(10, 32, 32), bottom = Color3.fromRGB(3, 9, 10), accent = Color3.fromRGB(226, 152, 92), tag = "THIRTY-TWO STAGES DOWN", motif = "bricks" },
-	executive = { top = Color3.fromRGB(10, 20, 46), bottom = Color3.fromRGB(2, 4, 12), accent = Color3.fromRGB(110, 200, 255), tag = "BY INVITATION ONLY", motif = "grid" },
+	executive = { top = Color3.fromRGB(10, 20, 46), bottom = Color3.fromRGB(2, 4, 12), accent = Color3.fromRGB(110, 200, 255), tag = "THE HOURLY HEIST", motif = "grid" },
 } :: { [string]: Theme }
 local PLAIN: Theme = { top = Color3.fromRGB(28, 22, 14), bottom = Color3.fromRGB(6, 5, 4), accent = GOLD, tag = "", motif = "" }
 

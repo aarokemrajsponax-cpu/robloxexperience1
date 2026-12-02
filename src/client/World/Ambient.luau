@@ -93,7 +93,7 @@ local function doorTag(plate: BasePart): BillboardGui?
 	line.TextScaled = true
 	line.TextColor3 = Brand.Colours.bone
 	local pips = string.rep("●", room.level) .. string.rep("○", 4 - room.level)
-	line.Text = if attraction then string.upper(attraction.name) .. (if attraction.id == "executive" then "  ·  BY INVITATION" else "") else string.upper(room.tag) .. "   " .. pips
+	line.Text = if attraction then string.upper(attraction.name) .. (if attraction.id == "executive" then "  ·  THE HOURLY HEIST" else "") else string.upper(room.tag) .. "   " .. pips
 	line.Parent = bg
 	local lfit = Instance.new("UITextSizeConstraint")
 	lfit.MaxTextSize = 15

@@ -377,6 +377,112 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 115 — the Executive Suite as an hourly heist for twenty, and a tour you do
+
+Every screen was designed first in the Figma file (heist frames: the call, the lift, the maze HUD,
+the keypad, the alerts, the Stealth Toolkit, his treasury, the surprise, the showdown, the results on
+desktop and phone; tour frames: the card, the pill, step six, the sheet), then built to match and
+checked against renders of the real screens on a desktop, a phone and a tablet.
+
+**The heist** (`shared/Executive`, `server/Attractions/Executive`, `server/Attractions/ExecutiveBuild`).
+The old invitation, the stun pistol and the generator boss are gone. In their place:
+- **The schedule**, on the server's clock. Joining opens five minutes before the top of every hour
+  ("The Executive Suite opens in 5 minutes", said once per heist, never repeated) and closes when it
+  starts. Twenty guests a copy at most, with no group or queue: walk into the Anteroom's lift and you're in.
+- **The run**: the luxury lift (skippable from your second heist on) → the Grand Hall → the laser
+  maze. The maze has seven rooms, each with one clue (the Portrait Gallery, the Server Vault, the Sculpture Court, the Wine Cellar,
+  the Observatory, the Trading Floor, the Archive). The seven clues give the ten-digit code, made by
+  the server for that heist, and the digits are shared by everyone, with who found what counted for each guest. Then:
+  - the keypad (the server checks the code);
+  - his treasury (each guest's own, at most 450,000 Gilt);
+  - the Executive's surprise at the lift;
+  - the showdown, which has no combat. Take four control points, dodge his scans behind the
+    furniture, wait out lockdowns, then seize the master key and carry it to the lift. His bodyguards
+    come in four waves of two, 90 s apart (eight at most);
+  - the lift out, with the results on the way up.
+- **Being caught** is never lethal: a guard's tag, the red light of a camera (a meter fills, and a
+  full one raises the alarm, three at most), or a scan sends the guest back to the last checkpoint, clues kept.
+  Difficulty adapts to how the heist is going and never changes what it pays.
+- **What it pays** is worked out on the server and paid as it's earned, once per part (a disconnect
+  can't pay twice). A guest who completes it never gets less than 100,000 Gilt and never more
+  than 1,000,000 in a heist; across the modelled runs the average is about 550,000. The report
+  only shows what the server confirmed, and skipping it changes nothing.
+- **The Stealth Toolkit** (the Quartermaster's desk in the Anteroom) has six tools for Gilt only: the
+  Shadow Veil, the Decoy Chime, Quiet Recovery, the Clue Compass, Early Warning and the Mirror Coat.
+  Each shows its exact price, level, effect at each level and whether you own it. Nothing in it is
+  needed to finish a heist, and nothing changes what one pays. Guests who held the old gear (disguise,
+  decoy, scanner, vest) get the matching tool at its first level, once.
+
+**The screens** (`client/UI/HeistBoard`, `ExecutiveHud`, `ExecutivePanel`, `HeistResults`,
+`client/World/ExecutiveSight`):
+- the call card and a pill with the clock and how many are in;
+- the lift's floor display;
+- the clue tracker (seven pips, ten code slots);
+- the camera meter, with the cameras' red sectors drawn on the floor (clipped by the walls);
+- alarms, tags, the keypad, his treasury bar, the surprise and the showdown's objectives one under another;
+- the report: the total counting up, what each part paid, the run's twelve figures and the rating.
+
+Phones get their own layouts: a larger keypad, banners kept clear of the card, and the six figures
+that matter most.
+
+**The new guest's tour** (`shared/FirstSteps`, `server/FirstSteps`, `client/UI/TourGuide`) has
+eleven steps, each finished by doing it:
+1. Welcome
+2. Bank a haul in Steal a Luxe
+3. Reach a Basement checkpoint
+4. See the Executive's Anteroom
+5. Play a Salon round
+6. Buy a first brainrot at the Market (if a guest is a little short for the cheapest, the house
+   covers the difference, once, and never with Robux)
+7. The Terrace
+8. The Grand Ballroom
+9. Your Suite
+10. Your Vault
+11. The Grand Prix
+
+How it works:
+- **The card.** A compact Concierge card, with a gold marker over where each step happens and the gold trail on a tap.
+- **Small rewards.** A little Gilt for each step the first time, and a bow at the end.
+- **Saved and resumable.** Progress lives in the guest's record, so the tour carries on next visit.
+- **Never shown again by itself** once it's done.
+- **Existing players.** A guest from before the tour is never treated as new.
+- **A failed load** marks nothing.
+- **The House Tour key** replays the tour, and nothing is paid twice.
+
+**Also.**
+- The Grand Tour pill reads properly on a phone.
+- Toasts sit clear of a game's keys.
+- The directory card says when the heist runs.
+- The owner console's invitation tile is gone.
+
+**Steal a Luxe mini playables** (`marketing/playables`). Four one-minute browser versions of
+Steal a Luxe for advertising, each one room of the mansion:
+- the Strongroom, with guards;
+- the Drop Room & the Stash, with blinking lasers;
+- the Garage, with a drone and a guard;
+- the Master Bedroom, with a sleeping master and a noise meter.
+
+They use the game's own treasures, rarities and Gilt figures, and end with banking at the getaway
+car. `python3 build.py` remakes them from one engine.
+
+**How it was tested.**
+- **Code inspection.**
+- **Automated simulation** (Lune, the house's test harness):
+  - the full server suites, including a 20-guest heist with harness guests through every phase;
+  - the reward model and its limits;
+  - idempotent payment;
+  - disconnects;
+  - the tour's persistence;
+  - a 20-persona playtest;
+  - the client suite on desktop, phone and tablet, with rendered snapshots.
+- **Not tested in a live Roblox server with real players.** No real multiplayer test was possible
+  here, so the first live hourly heist should be watched.
+
+In the simulated playtest the heist pays about 25,900 Gilt a minute while it runs, against about
+6,700 for Steal a Luxe and 8,700 for the Basement. That follows from the 100,000 to 1,000,000 range
+it was asked to pay, and it can only be played once an hour. Its two figures in `Executive.Rewards`
+(`least`, `cap`) are where to tune it.
+
 ## Build 114 — the small things: no number cut off, a real goodbye, guides that don't cover
 
 Designed first in the Figma file (page "02 · Screens", frame "Small HUD Upgrades · Desktop

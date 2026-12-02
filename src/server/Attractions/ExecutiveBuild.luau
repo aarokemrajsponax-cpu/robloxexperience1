@@ -1,19 +1,24 @@
 --!strict
--- The Executive Suite, built (shared/Executive says where everything is):
---   The gallery hallway  black marble and an oxblood runner edged in brass, navy silk walls over
---                        walnut panelling, a coffered ceiling with opal pendants, paintings in gilt
---                        frames with picture lights, busts on marble plinths, sconces over the code
---                        terminals, and the cameras sweeping.
---   The vault door       steel banded in brass, a great wheel and its bolts, in a brass frame; the
---                        keypad beside it. (Its dressing goes with the door when the code is in.)
---   The Office           walnut floors and a vast navy rug, panelled walls with marble pilasters,
---                        bookcases and the bodyguards' double doors, a marble fireplace with club
---                        chairs before it, the drinks cabinet, crystal chandeliers, the city at
---                        night through a wall of mullioned glass, the partner's desk with its
---                        banker's lamp, the Executive's monogram over the lift, the safe.
--- Every piece of decoration is invisible to shots and to the guards' eyes (CanQuery off) and,
--- where it stands on the fight's floor, to bodies too: the game plays exactly as it did. The
--- guards, the bodyguards and the Executive himself are made by server/Attractions/Executive.
+-- (Build 115) The Executive Suite, built for THE HOURLY HEIST (shared/Executive says where
+-- everything is; server/Attractions/Executive runs it). From the Anteroom's lift, in order:
+--
+--   The lift lobby    black marble, navy silk, the departure board; where guests wait to go down.
+--   The car           brass and smoked mirror for twenty; its doors at either end.
+--   The Grand Hall    a double-height gallery: crystal chandeliers, oil paintings in gilt frames,
+--                     marble sculptures on plinths, an oxblood runner to the maze's gate.
+--   The maze          a corridor of laser gates with seven rooms off it, each its own world and
+--                     each holding one clue: the Portrait Gallery, the Server Vault, the Sculpture
+--                     Court (a raised plinth up a stair), the Wine Cellar (three valves), the
+--                     Observatory, the Trading Floor (its great ticker), the Archive (six ledgers).
+--                     Seventeen cameras on the walls. The walls built are exactly the walls the
+--                     server judges sight by (Plan.Walls): what hides a guest on screen hides them.
+--   The vault door    a great round steel door with its two keypads.
+--   The Suite         his penthouse: walnut and navy, crystal, a wall of glass over the city at
+--                     night, his treasury (fourteen pieces), four control-point rings, the
+--                     furniture you hide behind (Plan.Cover, built to the stud), his desk.
+--   The lift          brass, at the back: the way out.
+-- Everything here is anchored; the doors are moved by the server (ExecutiveBuild.door), never by a
+-- screen. Decoration is off the query list and, off the floor, walked through.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,30 +32,31 @@ local Portal = require(script.Parent.Parent.Holidays.Portal)
 
 local ExecutiveBuild = {}
 
+type DoorPart = { part: BasePart, shut: CFrame, open: CFrame }
+
 export type Built = {
 	root: Model,
-	terminals: { ProximityPrompt },
-	keypad: ProximityPrompt,
-	door: BasePart,
-	doorDressing: { BasePart }, -- the vault door's wheel, bolts and bands: they go with the door
-	shield: BasePart,
-	generators: { BasePart },
-	safe: ProximityPrompt,
-	-- (Build 94) The Office's other loot (shared/Executive.Loot): each one's prompt, the light that
-	-- marks it once he's gone, and the briefcase he drops (shown only then).
-	loot: { [string]: ProximityPrompt },
-	lootGlow: { PointLight },
-	dropped: Model,
-	liftDown: ProximityPrompt,
+	actors: Folder,
+	doors: { [string]: { DoorPart } },
+	doorShut: { [string]: boolean },
+	cluePrompts: { [number]: { ProximityPrompt } },
+	clueLights: { [number]: { BasePart } },
+	valves: { [number]: BasePart },
+	valvePrompts: { [number]: ProximityPrompt },
+	keypads: { ProximityPrompt },
+	treasurePrompts: { [string]: ProximityPrompt },
+	treasureGlow: { [string]: BasePart },
+	keyPart: BasePart,
+	keyPrompt: ProximityPrompt,
+	rings: { [string]: BasePart },
+	locks: { [string]: BasePart },
+	gates: { [number]: { BasePart } },
 	cameras: { BasePart },
-	actors: Folder, -- where the guards and the Executive stand
-	sight: { Instance }, -- (Build 81) all that blocks sight in the hallway: its walls, the maze, the door
 }
 
 local L = Kit.Looks
 local rgb = Color3.fromRGB
 local V = Vector3.new
-local GOLD = rgb(232, 182, 72)
 
 local function look(colour: Color3, material: Enum.Material, reflectance: number?, transparency: number?): Kit.Look
 	return { color = colour, material = material, reflectance = reflectance, transparency = transparency } :: any
@@ -60,33 +66,43 @@ local BLACK_MARBLE = look(rgb(16, 16, 20), Enum.Material.Marble, 0.12)
 local BONE_MARBLE = look(rgb(228, 220, 204), Enum.Material.Marble, 0.06)
 local WALNUT = look(rgb(66, 40, 24), Enum.Material.Wood)
 local DARK_WALNUT = look(rgb(38, 23, 15), Enum.Material.Wood)
-local PLANKS = look(rgb(58, 36, 22), Enum.Material.WoodPlanks)
+local PARQUET = look(rgb(92, 58, 34), Enum.Material.WoodPlanks)
 local SILK = look(rgb(24, 30, 54), Enum.Material.Fabric)
 local RUNNER = look(rgb(96, 16, 30), Enum.Material.Fabric)
 local RUG = look(rgb(18, 26, 54), Enum.Material.Fabric)
-local RUG_GOLD = look(rgb(176, 132, 62), Enum.Material.Fabric)
-local RUG_RED = look(rgb(110, 20, 34), Enum.Material.Fabric)
 local LEATHER = look(rgb(70, 30, 20), Enum.Material.Leather)
 local GREEN_LEATHER = look(rgb(24, 64, 44), Enum.Material.Leather)
 local BRASS = L.brass
 local STEEL = look(rgb(122, 128, 138), Enum.Material.Metal, 0.2)
-local DARK_STEEL = look(rgb(64, 68, 76), Enum.Material.Metal, 0.15)
+local DARK_STEEL = look(rgb(52, 56, 64), Enum.Material.Metal, 0.15)
+local MIRROR = look(rgb(36, 40, 48), Enum.Material.Glass, 0.35, 0.1)
 local GLASS = look(rgb(150, 190, 235), Enum.Material.Glass, 0.18, 0.72)
 local WARM_GLOW = look(rgb(255, 232, 196), Enum.Material.Neon)
 local OPAL = look(rgb(255, 214, 160), Enum.Material.Neon, nil, 0.3)
 local CRYSTAL = look(rgb(236, 244, 255), Enum.Material.Glass, 0.3, 0.35)
-local FIRE = look(rgb(255, 128, 40), Enum.Material.Neon)
-local EMBER = look(rgb(200, 60, 20), Enum.Material.Neon, nil, 0.1)
-local NIGHT = look(rgb(10, 12, 20), Enum.Material.SmoothPlastic)
+local GOLD_LEAF = look(rgb(232, 182, 72), Enum.Material.Metal, 0.25)
+local BRICK = look(rgb(110, 52, 36), Enum.Material.Brick)
+local OAK = look(rgb(120, 80, 44), Enum.Material.Wood)
+local RED_BEAM = look(rgb(255, 40, 50), Enum.Material.Neon, nil, 0.25)
+local LEDGER_RED = look(rgb(150, 24, 28), Enum.Material.Fabric)
 
--- Decoration: never in a shot's or a guard's way (query off); GHOST: nor a body's.
 local DECO = { query = false }
 local GHOST = { collide = false, query = false }
 local GHOST_DARK = { collide = false, query = false, shadow = false }
 
-local function prompt(parent: BasePart, name: string, action: string, object: string, hold: number?, reach: number?): ProximityPrompt
+local ID = "executive"
+
+---------------------------------------------------------------------------------------------------
+-- Little helpers
+---------------------------------------------------------------------------------------------------
+local function box(parent: Instance, name: string, o: Vector3, lo: Vector3, hi: Vector3, lk: Kit.Look, opts: { [string]: any }?): BasePart
+	return Kit.span(parent, name, o + lo, o + hi, lk, opts)
+end
+
+-- A prompt the server answers (Kind "act": server/Attractions sends it to Executive.ask).
+local function act(parent: BasePart, act_: string, what: any, action: string, object: string, hold: number?, reach: number?): ProximityPrompt
 	local p = Instance.new("ProximityPrompt")
-	p.Name = name
+	p.Name = "AttractionPrompt"
 	p.ActionText = action
 	p.ObjectText = object
 	p.KeyboardKeyCode = Enum.KeyCode.E
@@ -95,45 +111,37 @@ local function prompt(parent: BasePart, name: string, action: string, object: st
 	p.MaxActivationDistance = reach or 10
 	p.RequiresLineOfSight = false
 	p.Style = Enum.ProximityPromptStyle.Custom
+	p:SetAttribute("Attraction", ID)
+	p:SetAttribute("Kind", "act")
+	p:SetAttribute("Act", act_)
+	if what ~= nil then
+		p:SetAttribute("What", what)
+	end
 	p.Parent = parent
+	CollectionService:AddTag(p, "AttractionPrompt")
 	return p
 end
 
-local function box(parent: Instance, name: string, o: Vector3, lo: Vector3, hi: Vector3, lk: Kit.Look, opts: { [string]: any }?): BasePart
-	return Kit.span(parent, name, o + lo, o + hi, lk, opts)
+-- A prompt that opens a panel on the guest's screen (the Stealth Toolkit).
+local function panel(parent: BasePart, which: string, action: string, object: string): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "AttractionPrompt"
+	p.ActionText = action
+	p.ObjectText = object
+	p.KeyboardKeyCode = Enum.KeyCode.E
+	p.GamepadKeyCode = Enum.KeyCode.ButtonX
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 12
+	p.RequiresLineOfSight = false
+	p.Style = Enum.ProximityPromptStyle.Custom
+	p:SetAttribute("Attraction", ID)
+	p:SetAttribute("Kind", "panel")
+	p:SetAttribute("Panel", which)
+	p.Parent = parent
+	CollectionService:AddTag(p, "AttractionPrompt")
+	return p
 end
 
--- A piece of the house's furniture, as decoration: no prompts, no seats, never in the way of a
--- shot (and, unless `solid`, of anyone walking).
-local function piece(parent: Instance, kind: string, cf: CFrame, style: { [string]: any }?, scale: number?, solid: boolean?, unlit: boolean?): Model?
-	local ok, m = pcall(function(): Model?
-		return (Furniture.build(kind, parent, cf, style :: any, not unlit, scale))
-	end)
-	if not ok or not m then
-		return nil
-	end
-	for _, d in (m :: Model):GetDescendants() do
-		if d:IsA("ProximityPrompt") then
-			d:Destroy()
-		elseif d:IsA("BasePart") then
-			d.CanQuery = false
-			d.CanTouch = false
-			if not solid then
-				d.CanCollide = false
-			end
-			if d:IsA("Seat") then
-				(d :: Seat).Disabled = true
-			end
-			if unlit and d.Material == Enum.Material.Neon then
-				d.Material = Enum.Material.Glass
-			end
-		end
-	end
-	return m
-end
-
--- A painting in a gilt frame with its picture light: `at` is the middle of its face, `inward` the
--- way it faces. Two fields of colour, as the house's own modern pieces are.
 local ART = {
 	{ rgb(118, 22, 32), rgb(214, 128, 44), rgb(40, 14, 16) },
 	{ rgb(22, 40, 72), rgb(196, 160, 96), rgb(12, 18, 32) },
@@ -144,33 +152,42 @@ local ART = {
 	{ rgb(16, 70, 90), rgb(240, 214, 160), rgb(10, 24, 34) },
 	{ rgb(90, 18, 40), rgb(26, 26, 30), rgb(232, 196, 120) },
 }
-local function painting(parent: Instance, at: Vector3, inward: Vector3, w: number, h: number, palette: { Color3 })
+
+-- A painting in a gilt frame with its picture light: `at` the middle of its face, `inward` the way
+-- it faces. `portrait`: an ancestor (a head and shoulders on a dark ground) instead of colour fields.
+local function painting(parent: Instance, at: Vector3, inward: Vector3, w: number, h: number, palette: { Color3 }, portrait: boolean?): BasePart
 	local m = Kit.model(parent, "Painting")
 	local face = CFrame.lookAt(at, at + inward)
-	Kit.part(m, "Canvas", V(w, h, 0.2), face, look(palette[3], Enum.Material.Fabric), GHOST_DARK)
-	Kit.part(m, "FieldHigh", V(w * 0.82, h * 0.5, 0.06), face * CFrame.new(0, h * 0.2, -0.12), look(palette[1], Enum.Material.Fabric), GHOST_DARK)
-	Kit.part(m, "FieldLow", V(w * 0.82, h * 0.28, 0.06), face * CFrame.new(0, -h * 0.28, -0.12), look(palette[2], Enum.Material.Fabric), GHOST_DARK)
+	local canvas = Kit.part(m, "Canvas", V(w, h, 0.2), face, look(palette[3], Enum.Material.Fabric), GHOST_DARK)
+	if portrait then
+		Kit.part(m, "Shoulders", V(w * 0.62, h * 0.3, 0.06), face * CFrame.new(0, -h * 0.32, -0.12), look(palette[1], Enum.Material.Fabric), GHOST_DARK)
+		Kit.part(m, "Face", V(w * 0.26, h * 0.3, 0.06), face * CFrame.new(0, h * 0.06, -0.12), look(rgb(214, 176, 140), Enum.Material.Fabric), GHOST_DARK)
+		Kit.part(m, "Hair", V(w * 0.3, h * 0.08, 0.07), face * CFrame.new(0, h * 0.23, -0.13), look(rgb(60, 40, 30), Enum.Material.Fabric), GHOST_DARK)
+		Kit.part(m, "Collar", V(w * 0.2, h * 0.08, 0.07), face * CFrame.new(0, -h * 0.13, -0.13), look(rgb(236, 230, 214), Enum.Material.Fabric), GHOST_DARK)
+	else
+		Kit.part(m, "FieldHigh", V(w * 0.82, h * 0.5, 0.06), face * CFrame.new(0, h * 0.2, -0.12), look(palette[1], Enum.Material.Fabric), GHOST_DARK)
+		Kit.part(m, "FieldLow", V(w * 0.82, h * 0.28, 0.06), face * CFrame.new(0, -h * 0.28, -0.12), look(palette[2], Enum.Material.Fabric), GHOST_DARK)
+	end
 	local t = 0.45
-	Kit.part(m, "FrameTop", V(w + 2 * t, t, 0.4), face * CFrame.new(0, h / 2 + t / 2, -0.05), BRASS, GHOST_DARK)
-	Kit.part(m, "FrameBottom", V(w + 2 * t, t, 0.4), face * CFrame.new(0, -h / 2 - t / 2, -0.05), BRASS, GHOST_DARK)
-	Kit.part(m, "FrameLeft", V(t, h, 0.4), face * CFrame.new(-w / 2 - t / 2, 0, -0.05), BRASS, GHOST_DARK)
-	Kit.part(m, "FrameRight", V(t, h, 0.4), face * CFrame.new(w / 2 + t / 2, 0, -0.05), BRASS, GHOST_DARK)
-	-- The picture light: a brass hood, glowing underneath.
-	Kit.part(m, "PictureLight", V(w * 0.45, 0.2, 0.45), face * CFrame.new(0, h / 2 + 0.9, -0.42), L.darkBrass, GHOST_DARK)
+	Kit.part(m, "FrameTop", V(w + 2 * t, t, 0.4), face * CFrame.new(0, h / 2 + t / 2, -0.05), GOLD_LEAF, GHOST_DARK)
+	Kit.part(m, "FrameBottom", V(w + 2 * t, t, 0.4), face * CFrame.new(0, -h / 2 - t / 2, -0.05), GOLD_LEAF, GHOST_DARK)
+	Kit.part(m, "FrameLeft", V(t, h, 0.4), face * CFrame.new(-w / 2 - t / 2, 0, -0.05), GOLD_LEAF, GHOST_DARK)
+	Kit.part(m, "FrameRight", V(t, h, 0.4), face * CFrame.new(w / 2 + t / 2, 0, -0.05), GOLD_LEAF, GHOST_DARK)
+	local lamp = Kit.part(m, "PictureLight", V(w * 0.45, 0.2, 0.45), face * CFrame.new(0, h / 2 + 0.9, -0.42), L.darkBrass, GHOST_DARK)
+	Kit.spotLight(lamp, Enum.NormalId.Bottom, 2.2, 16, 70, rgb(255, 226, 186))
+	return canvas
 end
 
--- A brass wall sconce with a glowing shade.
-local function sconce(parent: Instance, at: Vector3, inward: Vector3, brightness: number, range: number)
+local function sconce(parent: Instance, at: Vector3, inward: Vector3, brightness: number, range: number, colour: Color3?)
 	local m = Kit.model(parent, "Sconce")
 	local face = CFrame.lookAt(at, at + inward)
 	Kit.part(m, "Plate", V(0.7, 1.5, 0.15), face, BRASS, GHOST_DARK)
 	Kit.part(m, "Arm", V(0.18, 0.18, 0.9), face * CFrame.new(0, -0.2, -0.45), BRASS, GHOST_DARK)
 	local shade = Kit.part(m, "Shade", V(0.8, 0.9, 0.8), face * CFrame.new(0, 0.2, -0.95), OPAL, GHOST_DARK)
 	Kit.part(m, "Cap", V(0.9, 0.12, 0.9), face * CFrame.new(0, 0.7, -0.95), BRASS, GHOST_DARK)
-	Kit.pointLight(shade, brightness, range, rgb(255, 222, 176))
+	Kit.pointLight(shade, brightness, range, colour or rgb(255, 222, 176))
 end
 
--- A crystal chandelier hanging from the ceiling at `top`.
 local function chandelier(parent: Instance, top: Vector3, size: number, brightness: number, range: number)
 	local m = Kit.model(parent, "Chandelier")
 	local k = size
@@ -190,839 +207,896 @@ local function chandelier(parent: Instance, top: Vector3, size: number, brightne
 	Kit.pointLight(body, brightness, range, rgb(255, 230, 196))
 end
 
--- A frame standing at `at`, its front turned to face `dir` (+X, -X, +Z or -Z). (Built from
--- angles, not lookAt: the same in Studio and in every test.)
-local function facingDir(at: Vector3, dir: Vector3): CFrame
-	local yaw = if dir.X > 0.5 then -math.pi / 2 elseif dir.X < -0.5 then math.pi / 2 elseif dir.Z > 0.5 then math.pi else 0
-	return CFrame.new(at) * CFrame.Angles(0, yaw, 0)
+-- A ceiling lamp of a room's own colour.
+local function roomLight(parent: Instance, at: Vector3, colour: Color3, brightness: number, range: number)
+	local m = Kit.model(parent, "RoomLight")
+	local disc = Kit.cylinder(m, "Lamp", 0.3, 3, CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90)), look(colour, Enum.Material.Neon, nil, 0.2), GHOST_DARK)
+	Kit.cylinder(m, "Rim", 0.36, 3.4, CFrame.new(at + V(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90)), L.darkBrass, GHOST_DARK)
+	Kit.pointLight(disc, brightness, range, colour)
 end
 
--- (Build 91) The Reception, behind the lift's lobby (shared/Executive Reception): safe, as the
--- lobby is. Black marble with a brass compass, silk walls in the night's colour, a reception desk
--- under the Executive's name, a lounge, a bar, two chandeliers, and a window wall over the city.
-local function reception(arch: Instance, dress: Instance, o: Vector3)
-	local R = Plan.Reception
-	local H = Plan.HEIGHT
-	local x0, x1, z0, z1 = R.minX, R.maxX, R.minZ, R.maxZ
-	local room = Kit.model(dress, "Reception")
-	-- The floor: black marble, a bone border, a brass compass in the middle.
-	box(arch, "ReceptionFloor", o, V(x0, -1, z0), V(x1, 0, z1 + 1), BLACK_MARBLE)
-	box(room, "ReceptionBorder", o, V(x0 + 2, 0, z0 + 2), V(x1 - 2, 0.03, z0 + 3), BONE_MARBLE, GHOST)
-	box(room, "ReceptionBorder", o, V(x0 + 2, 0, z1 - 3), V(x1 - 2, 0.03, z1 - 2), BONE_MARBLE, GHOST)
-	box(room, "ReceptionBorder", o, V(x0 + 2, 0, z0 + 2), V(x0 + 3, 0.03, z1 - 2), BONE_MARBLE, GHOST)
-	box(room, "ReceptionBorder", o, V(x1 - 3, 0, z0 + 2), V(x1 - 2, 0.03, z1 - 2), BONE_MARBLE, GHOST)
-	local mid = V(-4, 0, (z0 + z1) / 2)
-	local up = CFrame.Angles(0, 0, math.rad(90))
-	Kit.cylinder(room, "CompassRing", 0.05, 11, CFrame.new(o + mid + V(0, 0.03, 0)) * up, BRASS, GHOST_DARK)
-	Kit.cylinder(room, "Compass", 0.06, 10.2, CFrame.new(o + mid + V(0, 0.04, 0)) * up, BONE_MARBLE, GHOST_DARK)
-	Kit.cylinder(room, "CompassHeart", 0.07, 4, CFrame.new(o + mid + V(0, 0.05, 0)) * up, BLACK_MARBLE, GHOST_DARK)
-	for i = 0, 3 do
-		Kit.part(room, "CompassPoint", V(0.5, 0.08, 9.6), CFrame.new(o + mid + V(0, 0.06, 0)) * CFrame.Angles(0, math.rad(i * 45), 0), look(GOLD, Enum.Material.Metal, 0.3), GHOST_DARK)
-	end
-	-- The walls, in the night's silk (named as the hallway's, so each night's look colours them),
-	-- panelled as the hallway is.
-	box(arch, "HallWall", o, V(x0 - 1, 0, z0 - 1), V(x0, H, z1 + 1), SILK)
-	box(arch, "HallWall", o, V(x1, 0, z0 - 1), V(x1 + 1, H, z1 + 1), SILK)
-	for _, side in { -1, 1 } do
-		local inner = if side < 0 then x0 else x1
-		box(room, "Wainscot", o, V(inner, 0, z0), V(inner - side * 0.3, 4.2, z1), WALNUT, DECO)
-		box(room, "Skirting", o, V(inner, 0, z0), V(inner - side * 0.42, 0.55, z1), DARK_WALNUT, DECO)
-		box(room, "ChairRail", o, V(inner, 4.2, z0), V(inner - side * 0.45, 4.48, z1), BRASS, DECO)
-		box(room, "Cornice", o, V(inner, H - 0.9, z0), V(inner - side * 0.55, H, z1), WALNUT, DECO)
-		box(room, "CorniceGilt", o, V(inner, H - 1.08, z0), V(inner - side * 0.6, H - 0.9, z1), BRASS, DECO)
-	end
-	-- The arches from the lobby: brass jambs and a head, on both faces, and the room's name over
-	-- each on the lobby's side (a plain frame faces -Z; these turn to +Z).
-	local AH = Plan.ARCH_HEIGHT
-	for _, a in Plan.Arches do
-		local ax0, ax1 = a[1], a[2]
-		for _, zf in { z1 - 0.05, z1 + 1.05 } do
-			box(room, "ArchJamb", o, V(ax0 - 0.6, 0, zf - 0.3), V(ax0, AH + 0.4, zf + 0.3), BRASS, DECO)
-			box(room, "ArchJamb", o, V(ax1, 0, zf - 0.3), V(ax1 + 0.6, AH + 0.4, zf + 0.3), BRASS, DECO)
-			box(room, "ArchHead", o, V(ax0 - 0.6, AH - 0.2, zf - 0.3), V(ax1 + 0.6, AH + 0.6, zf + 0.3), BRASS, DECO)
-		end
-		local over = Kit.part(room, "ReceptionSign", V(ax1 - ax0 + 1, 1.7, 0.2), CFrame.new(o + V((ax0 + ax1) / 2, AH + 2.1, z1 + 1.12)) * CFrame.Angles(0, math.pi, 0), L.blackLacquer, GHOST_DARK)
-		Kit.engrave(over, Enum.NormalId.Front, {
-			{ text = "THE RECEPTION", size = 0.48, font = Brand.Fonts.display, color = rgb(236, 196, 112) },
-			{ text = "no security this side", size = 0.3, font = Brand.Fonts.body, color = rgb(214, 206, 190) },
-		}, { ppu = 60, lit = false, brightness = 1.4, oneLine = true })
-	end
-	-- The window wall: a marble sill, brass mullions, glass, and the city at night beyond it.
-	box(arch, "WindowSill", o, V(x0 - 1, 0, z0 - 1), V(x1 + 1, 2.2, z0), BONE_MARBLE)
-	box(arch, "WindowHead", o, V(x0 - 1, 13, z0 - 1), V(x1 + 1, H, z0), WALNUT)
-	local bays = 5
-	for i = 0, bays do
-		local x = x0 + (x1 - x0) * i / bays
-		box(room, "Mullion", o, V(x - 0.35, 2.2, z0 - 0.9), V(x + 0.35, 13, z0 - 0.1), BRASS, DECO)
-	end
-	box(arch, "WindowGlass", o, V(x0, 2.2, z0 - 0.6), V(x1, 13, z0 - 0.4), look(rgb(110, 140, 180), Enum.Material.Glass, 0.25, 0.82))
-	box(room, "Transom", o, V(x0, 9.4, z0 - 0.75), V(x1, 9.7, z0 - 0.25), BRASS, DECO)
-	local city = Kit.model(room, "City")
-	local towers = {
-		{ -150, 70, 60 }, { -112, 120, 40 }, { -78, 90, 36 }, { -46, 150, 44 }, { -10, 104, 30 },
-		{ 22, 168, 42 }, { 58, 96, 34 }, { 92, 132, 40 }, { 128, 80, 46 }, { 164, 110, 50 },
-	}
-	for i, t in towers do
-		local x, h, w = t[1], t[2], t[3]
-		local z = z0 - 120 - (i % 3) * 36
-		local base = -140
-		box(city, "Tower", o, V(x - w / 2, base, z - w / 2), V(x + w / 2, base + h, z + w / 2), look(rgb(14, 16, 24), Enum.Material.SmoothPlastic), GHOST_DARK)
-		-- Its lit windows, facing the Suite.
-		for row = 0, math.floor(h / 9) - 1 do
-			for col = 0, math.floor(w / 6) - 1 do
-				if (row * 7 + col * 3 + i) % 4 ~= 0 then
-					local wx = x - w / 2 + 3 + col * 6
-					local wy = base + 6 + row * 9
-					Kit.part(city, "Lit", V(2.6, 3.4, 0.2), CFrame.new(o + V(wx, wy, z + w / 2 + 0.1)), look(rgb(255, 212, 150), Enum.Material.Neon, nil, (row + col) % 3 * 0.2), GHOST_DARK)
-				end
-			end
-		end
-		-- A red light on the tallest.
-		if h >= 150 then
-			Kit.ball(city, "Beacon", 1.4, o + V(x, base + h + 1.2, z), look(rgb(255, 60, 60), Enum.Material.Neon), GHOST_DARK)
-		end
-	end
-	Kit.ball(city, "Moon", 26, o + V(-60, 120, z0 - 420), look(rgb(236, 232, 214), Enum.Material.Neon), GHOST_DARK)
-	-- The ceiling: black lacquer, walnut beams, two crystal chandeliers.
-	box(arch, "ReceptionCeiling", o, V(x0 - 1, H, z0 - 1), V(x1 + 1, H + 1, z1 + 1), L.blackLacquer, { shadow = false })
-	for _, x in { -10, 10 } do
-		box(room, "Beam", o, V(x - 0.5, H - 0.8, z0), V(x + 0.5, H, z1), WALNUT, GHOST_DARK)
-	end
-	for z = z0 + 12, z1 - 4, 12 do
-		box(room, "Beam", o, V(x0, H - 0.8, z - 0.5), V(x1, H, z + 0.5), WALNUT, GHOST_DARK)
-	end
-	chandelier(room, o + V(-10, H, (z0 + z1) / 2), 1.2, 1.5, 44)
-	chandelier(room, o + V(14, H, (z0 + z1) / 2), 1.2, 1.5, 44)
-	-- The reception desk, on the west side, under the Executive's name.
-	local dz0, dz1 = -233, -215
-	box(room, "Desk", o, V(-24, 0, dz0), V(-20.6, 3.3, dz1), WALNUT, DECO)
-	box(room, "DeskTop", o, V(-24.3, 3.3, dz0 - 0.3), V(-20.3, 3.65, dz1 + 0.3), BONE_MARBLE, DECO)
-	box(room, "DeskKick", o, V(-20.75, 0, dz0), V(-20.5, 0.5, dz1), BRASS, DECO)
-	for z = dz0 + 1.5, dz1 - 1.4, 1.5 do
-		box(room, "DeskFlute", o, V(-20.62, 0.7, z - 0.07), V(-20.48, 3.0, z + 0.07), BRASS, GHOST_DARK)
-	end
-	box(room, "DeskBand", o, V(-20.7, 3.0, dz0), V(-20.45, 3.3, dz1), BRASS, DECO)
-	Kit.cylinder(room, "BellBase", 0.12, 0.7, CFrame.new(o + V(-21.4, 3.71, -219)) * up, BRASS, GHOST_DARK)
-	Kit.ball(room, "Bell", 0.6, o + V(-21.4, 3.92, -219), look(GOLD, Enum.Material.Metal, 0.35), GHOST_DARK)
-	box(room, "Ledger", o, V(-23, 3.65, -227.5), V(-21.4, 3.85, -225.3), look(rgb(70, 16, 26), Enum.Material.Leather), GHOST_DARK)
-	piece(room, "lamp", facingDir(o + V(-23.2, 3.65, -230.8), V(1, 0, 0)), { model = "brass" }, 0.8, false)
-	-- The backdrop: a walnut panel on the west wall, the name in gold, and tonight on the board.
-	box(room, "Backdrop", o, V(x0, 0, -236), V(x0 + 0.5, 12.6, -212), WALNUT, DECO)
-	box(room, "BackdropGilt", o, V(x0 + 0.5, 12.2, -236), V(x0 + 0.7, 12.6, -212), BRASS, DECO)
-	local board = Kit.part(room, "ReceptionBoard", V(16, 6.4, 0.2), CFrame.new(o + V(x0 + 0.62, 8.2, -224)) * CFrame.Angles(0, -math.pi / 2, 0), L.blackLacquer, GHOST_DARK)
-	Kit.engrave(board, Enum.NormalId.Front, {
-		{ text = "THE EXECUTIVE", size = 0.2, font = Brand.Fonts.display, color = rgb(236, 196, 112) },
-		{ text = "Reception", size = 0.11, font = Brand.Fonts.displayItalic, color = rgb(222, 214, 198) },
-		{ text = "Tonight: the Suite as he keeps it", size = 0.12, font = Brand.Fonts.bodyBold, color = rgb(236, 230, 214) },
-		{ text = "The challenge is on the screen as you go in", size = 0.09, font = Brand.Fonts.body, color = rgb(214, 186, 120) },
-	}, { ppu = 60, lit = false, brightness = 1.35, oneLine = true, gap = 0.05 })
-	box(room, "BoardFrame", o, V(x0 + 0.5, 4.8, -232.3), V(x0 + 0.72, 11.6, -215.7), BRASS, GHOST_DARK)
-	-- The lounge, on the east side: a rug, two chesterfields face to face, armchairs, a table.
-	local lx, lz = 16, (z0 + z1) / 2
-	box(room, "LobbyRug", o, V(lx - 10, 0, lz - 13), V(lx + 10, 0.05, lz + 13), RUG, GHOST_DARK)
-	box(room, "LobbyRugBorder", o, V(lx - 10, 0, lz - 13), V(lx + 10, 0.07, lz - 12.2), RUG_GOLD, GHOST_DARK)
-	box(room, "LobbyRugBorder", o, V(lx - 10, 0, lz + 12.2), V(lx + 10, 0.07, lz + 13), RUG_GOLD, GHOST_DARK)
-	local leather = { model = "chesterfield", colour = rgb(84, 40, 24), material = "Leather" }
-	piece(room, "sofa", facingDir(o + V(lx, 0, lz - 7), V(0, 0, 1)), leather, 1.1, true)
-	piece(room, "sofa", facingDir(o + V(lx, 0, lz + 7), V(0, 0, -1)), leather, 1.1, true)
-	piece(room, "coffeeTable", facingDir(o + V(lx, 0, lz), V(0, 0, 1)), { model = "marble" }, 1.1, true)
-	piece(room, "chair", facingDir(o + V(lx - 8.5, 0, lz), V(1, 0, 0)), { model = "club", material = "Leather", colour = rgb(84, 40, 24) }, 1.2, true)
-	piece(room, "chair", facingDir(o + V(lx + 8.5, 0, lz), V(-1, 0, 0)), { model = "club", material = "Leather", colour = rgb(84, 40, 24) }, 1.2, true)
-	piece(room, "lamp", facingDir(o + V(lx + 10.5, 0, lz - 9), V(-1, 0, 0)), { model = "arc" }, 1.1, false)
-	-- The bar in the south-east corner, by the window.
-	piece(room, "bar", facingDir(o + V(x1 - 3, 0, z0 + 7), V(-1, 0, 0)), { model = "walnut" }, 1.2, true, true)
-	-- The Executive's orb: a gold sphere in a brass ring on a black marble plinth, lit from above.
-	local orb = V(-4, 0, z0 + 12)
-	box(room, "OrbPlinth", o, orb + V(-1.4, 0, -1.4), orb + V(1.4, 3.4, 1.4), BLACK_MARBLE, DECO)
-	box(room, "OrbPlinthCap", o, orb + V(-1.6, 3.4, -1.6), orb + V(1.6, 3.65, 1.6), BRASS, DECO)
-	Kit.ball(room, "Orb", 2, o + orb + V(0, 4.9, 0), look(GOLD, Enum.Material.Metal, 0.45), GHOST_DARK)
-	Kit.cylinder(room, "OrbRing", 0.18, 3, CFrame.new(o + orb + V(0, 4.9, 0)) * CFrame.Angles(math.rad(70), 0, math.rad(20)), BRASS, GHOST_DARK)
-	local spot = Kit.part(room, "OrbLight", V(0.3, 0.3, 0.3), CFrame.new(o + orb + V(0, H - 1.5, 0)), look(rgb(0, 0, 0), Enum.Material.SmoothPlastic, nil, 1), GHOST_DARK)
-	Kit.spotLight(spot, Enum.NormalId.Bottom, 1.8, 18, 30, rgb(255, 222, 170), false)
-	-- Palms in the corners, paintings on the east wall and by the arch, sconces on both walls.
-	for _, at in { V(x0 + 2.6, 0, z0 + 2.6), V(x0 + 2.6, 0, z1 - 3.4), V(x1 - 2.6, 0, z1 - 3.4) } do
-		piece(room, "plant", CFrame.new(o + at), { model = "palm" }, 1.2, true)
-	end
-	painting(room, o + V(x1 - 0.15, 8.8, lz - 7), V(-1, 0, 0), 7, 4.4, ART[2])
-	painting(room, o + V(x1 - 0.15, 8.8, lz + 7), V(-1, 0, 0), 7, 4.4, ART[5])
-	painting(room, o + V(0, 7.6, z1 - 0.15), V(0, 0, -1), 10, 5.4, ART[3])
-	for _, z in { z0 + 10, z1 - 10 } do
-		sconce(room, o + V(x1 - 0.2, 7.2, z), V(-1, 0, 0), 0.6, 18)
-	end
-	sconce(room, o + V(x0 + 0.7, 7.2, -240), V(1, 0, 0), 0.6, 18)
-	sconce(room, o + V(x0 + 0.7, 7.2, -208), V(1, 0, 0), 0.6, 18)
+-- A marble statue on a plinth: `top` the plinth's top centre.
+local function statue(parent: Instance, base: Vector3, height: number, pose: number)
+	local m = Kit.model(parent, "Statue")
+	Kit.part(m, "Plinth", V(3.2, 3.6, 3.2), CFrame.new(base + V(0, 1.8, 0)), BLACK_MARBLE, DECO)
+	Kit.part(m, "PlinthCap", V(3.6, 0.3, 3.6), CFrame.new(base + V(0, 3.75, 0)), BRASS, GHOST)
+	local foot = base + V(0, 3.9, 0)
+	local k = height / 6
+	Kit.part(m, "Robe", V(1.6 * k, 3.4 * k, 1.2 * k), CFrame.new(foot + V(0, 1.7 * k, 0)) * CFrame.Angles(0, pose, 0), BONE_MARBLE, GHOST)
+	Kit.part(m, "Chest", V(1.9 * k, 1.4 * k, 1.1 * k), CFrame.new(foot + V(0, 3.9 * k, 0)) * CFrame.Angles(0, pose, 0), BONE_MARBLE, GHOST)
+	Kit.ball(m, "Head", 1.1 * k, foot + V(0, 5.1 * k, 0), BONE_MARBLE, GHOST)
+	Kit.part(m, "Arm", V(0.5 * k, 2.6 * k, 0.5 * k), CFrame.new(foot + V(0.9 * k, 3.4 * k, 0)) * CFrame.Angles(0, pose, math.rad(-20)), BONE_MARBLE, GHOST)
 end
 
--- (Build 91) Tonight on the Reception's board: the night's look and its challenge (shared/Executive).
-function ExecutiveBuild.tonight(b: Built, theme: Plan.Look?, challenge: Plan.Challenge?)
-	local board = b.root:FindFirstChild("ReceptionBoard", true)
-	local gui = board and board:FindFirstChildOfClass("SurfaceGui")
-	if not gui then
-		return
+-- A sliding door: its parts move by `slide` when open.
+local function door(b: Built, name: string, parts: { BasePart }, slide: Vector3)
+	local list = {}
+	for _, p in parts do
+		table.insert(list, { part = p, shut = p.CFrame, open = p.CFrame + slide })
 	end
-	local function set(i: number, text: string)
-		local l = gui:FindFirstChild("Line" .. i, true)
-		if l and l:IsA("TextLabel") then
-			l.Text = text
-		end
-	end
-	if theme then
-		set(3, "Tonight: " .. theme.name)
-	end
-	if challenge then
-		local n = tostring(math.floor(challenge.gilt))
-		local commas = n:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-		if commas:sub(1, 1) == "," then
-			commas = commas:sub(2)
-		end
-		set(4, string.format("The challenge: %s, +%s Gilt", challenge.name, commas))
-	end
+	b.doors[name] = list
+	b.doorShut[name] = true
 end
 
--- Shows the vault door (and its dressing), or opens it.
-function ExecutiveBuild.door(b: Built, shut: boolean)
-	b.door.CanCollide = shut
-	b.door.Transparency = if shut then 0 else 1
-	for _, p in b.doorDressing do
-		p.Transparency = if shut then (tonumber(p:GetAttribute("Shown")) or 0) else 1
-	end
+-- A camera on a wall: a body and a lens, turned by each screen (World/ExecutiveSight) along
+-- the sweep the server judges by.
+local function camera(parent: Instance, o: Vector3, c: Plan.Camera): BasePart
+	local m = Kit.model(parent, "Camera")
+	local at = o + c.at
+	local head = Kit.part(m, "Head", V(1.2, 1, 2), CFrame.lookAt(at, at + c.face), DARK_STEEL, GHOST)
+	Kit.part(m, "Lens", V(0.7, 0.7, 0.2), CFrame.lookAt(at, at + c.face) * CFrame.new(0, 0, -1.05), look(rgb(20, 20, 26), Enum.Material.Glass, 0.4), GHOST_DARK)
+	local led = Kit.part(m, "Led", V(0.22, 0.22, 0.1), CFrame.lookAt(at, at + c.face) * CFrame.new(0.4, 0.35, -1.02), look(rgb(255, 40, 40), Enum.Material.Neon), GHOST_DARK)
+	Kit.part(m, "Mount", V(0.3, 1.2, 0.3), CFrame.new(at + V(0, 1, 0)), DARK_STEEL, GHOST_DARK)
+	head:SetAttribute("HeistCamera", c.id)
+	m:SetAttribute("HeistCamera", c.id)
+	CollectionService:AddTag(m, "HeistCamera")
+	local _ = led
+	return head
 end
 
-function ExecutiveBuild.build(parent: Instance, o: Vector3, goHome: (player: Player) -> ()): Built
-	local root = Kit.model(parent, "ExecutiveSuite")
-	root:SetAttribute("Attraction", "executive")
+-- A floor sign: a gold plaque with a room's glyph and name, over its doorway.
+local function plaque(parent: Instance, cf: CFrame, w: number, lines: { string })
+	local board = Kit.part(parent, "Plaque", V(w, 2.2, 0.3), cf, look(rgb(14, 14, 18), Enum.Material.SmoothPlastic), GHOST)
+	local spec = {}
+	for i, text in lines do
+		table.insert(spec, { text = text, size = if i == 1 then 0.55 else 0.3, font = if i == 1 then Brand.Fonts.display else Brand.Fonts.body, color = if i == 1 then Brand.Colours.gold else rgb(230, 222, 204) })
+	end
+	Kit.engrave(board, Enum.NormalId.Front, spec, { oneLine = true, brightness = 1.6 })
+	Kit.part(parent, "PlaqueFrame", V(w + 0.3, 2.5, 0.2), cf * CFrame.new(0, 0, 0.12), BRASS, GHOST_DARK)
+	return board
+end
+
+---------------------------------------------------------------------------------------------------
+-- The build
+---------------------------------------------------------------------------------------------------
+function ExecutiveBuild.build(parent: Instance, o: Vector3, k: number, goHome: ((player: Player) -> ())?): Built
+	local root = Kit.model(parent, "ExecutiveSuite" .. (if k > 0 then tostring(k) else ""))
+	root:SetAttribute("Attraction", ID)
+	root:SetAttribute("Copy", k)
 	local arch = Kit.model(root, "Architecture")
 	local dress = Kit.model(root, "Dressing")
-	local H = Plan.HEIGHT
-	local hall, office = Plan.Hall, Plan.Office
-
-	---------------------------------------------------------------------------------------------
-	-- The gallery hallway (Build 81): the lift's lobby, then a maze of walnut partitions
-	---------------------------------------------------------------------------------------------
-	-- (Everything that blocks a guard's or a camera's sight is in here: the hallway's walls, the
-	-- partitions and the door. Nothing else does, on the server or on any screen.)
-	local sightModel = Kit.model(root, "SightWalls")
-	box(arch, "HallFloor", o, V(hall.minX, -1, hall.minZ), V(hall.maxX, 0, hall.maxZ), BLACK_MARBLE)
-	box(dress, "HallBorder", o, V(hall.minX, 0, hall.minZ), V(hall.minX + 1.4, 0.04, hall.maxZ), BONE_MARBLE, GHOST)
-	box(dress, "HallBorder", o, V(hall.maxX - 1.4, 0, hall.minZ), V(hall.maxX, 0.04, hall.maxZ), BONE_MARBLE, GHOST)
-	for _, side in { -1, 1 } do
-		local inner = if side < 0 then hall.minX else hall.maxX
-		local wx = if side < 0 then hall.minX - 1 else hall.maxX
-		box(sightModel, "HallWall", o, V(wx, 0, hall.minZ), V(wx + 1, H, hall.maxZ), SILK)
-		box(dress, "Wainscot", o, V(inner, 0, hall.minZ), V(inner - side * 0.3, 4.2, hall.maxZ), WALNUT, DECO)
-		box(dress, "Skirting", o, V(inner, 0, hall.minZ), V(inner - side * 0.42, 0.55, hall.maxZ), DARK_WALNUT, DECO)
-		box(dress, "ChairRail", o, V(inner, 4.2, hall.minZ), V(inner - side * 0.45, 4.48, hall.maxZ), BRASS, DECO)
-		box(dress, "Cornice", o, V(inner, H - 0.9, hall.minZ), V(inner - side * 0.55, H, hall.maxZ), WALNUT, DECO)
-		box(dress, "CorniceGilt", o, V(inner, H - 1.08, hall.minZ), V(inner - side * 0.6, H - 0.9, hall.maxZ), BRASS, DECO)
-	end
-	-- (Build 91) The lobby's back wall, with two arches through to the Reception, either side of
-	-- the way home (which stands in the middle, in front of it).
-	do
-		local cursor = hall.minX - 1
-		for _, a in Plan.Arches do
-			box(sightModel, "HallEnd", o, V(cursor, 0, hall.minZ - 1), V(a[1], H, hall.minZ), SILK)
-			box(sightModel, "HallEnd", o, V(a[1], Plan.ARCH_HEIGHT, hall.minZ - 1), V(a[2], H, hall.minZ), SILK)
-			cursor = a[2]
-		end
-		box(sightModel, "HallEnd", o, V(cursor, 0, hall.minZ - 1), V(hall.maxX + 1, H, hall.minZ), SILK)
-	end
-	-- The coffered ceiling: walnut beams over black lacquer.
-	box(arch, "HallCeiling", o, V(hall.minX - 1, H, hall.minZ - 1), V(hall.maxX + 1, H + 1, hall.maxZ), L.blackLacquer, { shadow = false })
-	for _, x in { -12 * Plan.WIDEN, 0, 12 * Plan.WIDEN } do
-		box(dress, "Beam", o, V(x - 0.5, H - 0.8, hall.minZ), V(x + 0.5, H, hall.maxZ), WALNUT, GHOST_DARK)
-	end
-	for z = hall.minZ + 12, hall.maxZ - 2, 12 do
-		box(dress, "Beam", o, V(hall.minX, H - 0.8, z - 0.5), V(hall.maxX, H, z + 0.5), WALNUT, GHOST_DARK)
-	end
-	-- Opal pendants over both sides of the maze, and down the lobby.
-	for z = hall.minZ + 14, hall.maxZ - 10, 30 do
-		for _, x in { -15 * Plan.WIDEN, 15 * Plan.WIDEN } do
-			local m = Kit.model(dress, "Pendant")
-			Kit.part(m, "Stem", V(0.14, 1.8, 0.14), CFrame.new(o + V(x, H - 0.9, z)), BRASS, GHOST_DARK)
-			local globe = Kit.ball(m, "Globe", 1.2, o + V(x, H - 2.4, z), OPAL, GHOST_DARK)
-			Kit.cylinder(m, "Gallery", 0.2, 1.7, CFrame.new(o + V(x, H - 1.7, z)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST_DARK)
-			Kit.pointLight(globe, 0.8, 28, rgb(255, 226, 184))
-		end
-	end
-
-	-- The partitions: walnut panelled, a brass cap, a dark skirting; taller than any eye here.
-	local PH = Plan.PARTITION_HEIGHT
-	local artIndex = 0
-	for i, pb in Plan.Partitions do
-		local x1, z1, x2, z2 = pb[1], pb[2], pb[3], pb[4]
-		local w, d = x2 - x1, z2 - z1
-		local column = w <= 4.5 and d <= 4.5
-		local wall = box(sightModel, if column then "Column" else "Partition", o, V(x1, 0, z1), V(x2, PH, z2), if column then BONE_MARBLE else WALNUT)
-		wall:SetAttribute("Partition", i)
-		box(dress, "PartitionCap", o, V(x1 - 0.15, PH, z1 - 0.15), V(x2 + 0.15, PH + 0.35, z2 + 0.15), BRASS, DECO)
-		box(dress, "PartitionFoot", o, V(x1 - 0.12, 0, z1 - 0.12), V(x2 + 0.12, 0.6, z2 + 0.12), if column then BRASS else DARK_WALNUT, DECO)
-		if column then
-			-- A marble column: a brass collar, and a lit niche of the Executive's collection.
-			box(dress, "ColumnCollar", o, V(x1 - 0.1, 9, z1 - 0.1), V(x2 + 0.1, 9.35, z2 + 0.1), BRASS, DECO)
-			continue
-		end
-		box(dress, "PartitionRail", o, V(x1 - 0.1, 4.2, z1 - 0.1), V(x2 + 0.1, 4.45, z2 + 0.1), BRASS, DECO)
-		-- A painting on each long face, where the face is a wall worth hanging one on.
-		local long = math.max(w, d)
-		if long >= 12 then
-			for _, sgn in { -1, 1 } do
-				local at, inward
-				if w >= d then
-					at = V((x1 + x2) / 2, 8.4, if sgn < 0 then z1 - 0.12 else z2 + 0.12)
-					inward = V(0, 0, sgn)
-				else
-					at = V(if sgn < 0 then x1 - 0.12 else x2 + 0.12, 8.4, (z1 + z2) / 2)
-					inward = V(sgn, 0, 0)
-				end
-				-- (Not where the face runs into a side wall: only faces open to the lanes.)
-				local p = at
-				if p.X > hall.minX + 3 and p.X < hall.maxX - 3 then
-					artIndex += 1
-					painting(dress, o + p, inward, math.min(7, long * 0.4), 4.2, ART[(artIndex - 1) % #ART + 1])
-				end
-			end
-		end
-	end
-	-- The vitrine island (the first gallery's middle): lit niches on its long faces, the
-	-- Executive's collection behind glass (flush with the walnut: nothing to walk into).
-	do
-		local isle = Plan.Partitions[3]
-		for _, sgn in { -1, 1 } do
-			local z = if sgn < 0 then isle[2] - 0.08 else isle[4] + 0.08
-			for k = -1, 1 do
-				local x = (isle[1] + isle[3]) / 2 + k * 5
-				local glow = Kit.part(dress, "NicheGlow", V(3.4, 2.4, 0.06), CFrame.new(o + V(x, 5.6, z)), look(rgb(255, 214, 150), Enum.Material.Neon, nil, 0.35), GHOST_DARK)
-				Kit.part(dress, "NicheGlass", V(3.6, 2.6, 0.08), CFrame.new(o + V(x, 5.6, z + sgn * 0.05)), GLASS, GHOST_DARK)
-				Kit.part(dress, "NicheFrame", V(3.9, 0.2, 0.12), CFrame.new(o + V(x, 7, z)), BRASS, GHOST_DARK)
-				Kit.part(dress, "NicheFrame", V(3.9, 0.2, 0.12), CFrame.new(o + V(x, 4.2, z)), BRASS, GHOST_DARK)
-				-- A watch on a cushion, or a gold chain on a bust's neck: gold, catching the light.
-				if k == 0 then
-					Kit.cylinder(dress, "Watch", 0.18, 1.1, CFrame.new(o + V(x, 5.6, z + sgn * 0.12)) * CFrame.Angles(0, math.rad(90), 0), look(GOLD, Enum.Material.Metal, 0.35), GHOST_DARK)
-				else
-					Kit.part(dress, "Chain", V(1.8, 0.16, 0.1), CFrame.new(o + V(x, 5.4, z + sgn * 0.12)) * CFrame.Angles(0, 0, math.rad(k * 12)), look(GOLD, Enum.Material.Metal, 0.35), GHOST_DARK)
-				end
-				local _ = glow
-			end
-			Kit.pointLight(Kit.part(dress, "NicheLight", V(0.2, 0.2, 0.2), CFrame.new(o + V((isle[1] + isle[3]) / 2, 7.4, z + sgn * 1.2)), WARM_GLOW, GHOST_DARK), 0.6, 12, rgb(255, 214, 160))
-		end
-	end
-
-	-- The lift's lobby: a rug, two benches against the walls, and over the doorway into the maze
-	-- the line where security begins (said plainly; the lobby itself is safe).
-	local rug = 14 * Plan.WIDEN
-	box(dress, "LobbyRug", o, V(-rug, 0, hall.minZ + 4), V(rug, 0.05, Plan.Lobby.maxZ - 3), RUG, GHOST_DARK)
-	box(dress, "LobbyRugBorder", o, V(-rug, 0, hall.minZ + 4), V(rug, 0.07, hall.minZ + 5), RUG_GOLD, GHOST_DARK)
-	box(dress, "LobbyRugBorder", o, V(-rug, 0, Plan.Lobby.maxZ - 4), V(rug, 0.07, Plan.Lobby.maxZ - 3), RUG_GOLD, GHOST_DARK)
-	for _, sx in { -1, 1 } do
-		local x = sx * (hall.maxX - 2.2)
-		piece(dress, "chair", CFrame.lookAt(o + V(x, 0, -187), o + V(0, 0, -187)), { model = "club", material = "Leather", colour = rgb(84, 40, 24) }, 1.2, false)
-		sconce(dress, o + V(sx * (hall.maxX - 0.2), 7.2, -187), V(-sx, 0, 0), 0.7, 18)
-	end
-	local doorwayZ = Plan.Lobby.maxZ
-	local line = Kit.part(dress, "SecurityLine", V(10 * Plan.WIDEN, 0.06, 0.5), CFrame.new(o + V(0, 0.08, doorwayZ - 0.6)), look(rgb(255, 60, 60), Enum.Material.Neon, nil, 0.2), GHOST_DARK)
-	local _ = line
-	local warnSign = Kit.part(dress, "SecuritySign", V(9, 1.3, 0.2), CFrame.lookAt(o + V(0, 13.6, doorwayZ - 0.62), o + V(0, 13.6, doorwayZ - 20)), L.blackLacquer, GHOST_DARK)
-	Kit.engrave(warnSign, Enum.NormalId.Front, {
-		{ text = "SECURITY BEYOND THIS DOOR", size = 0.42, font = Brand.Fonts.bodyBold, color = rgb(255, 120, 110) },
-		{ text = "STAY OUT OF THE RED LIGHT", size = 0.3, font = Brand.Fonts.bodyBold, color = rgb(214, 176, 100) },
-	}, { ppu = 60, lit = false, brightness = 1.4 })
-
-	-- (Build 91) The Reception, through the arch behind the lobby.
-	reception(arch, dress, o)
-
-	-- Sconces over every terminal.
-	for _, t in Plan.Terminals do
-		local sx = if t.X < 0 then -1 else 1
-		sconce(dress, o + V(sx * (hall.maxX - 0.2), 7.2, t.Z), V(-sx, 0, 0), 0.7, 16)
-	end
-	-- The terminals: brass lecterns with a green screen each, against the side walls.
-	local terminals: { ProximityPrompt } = {}
-	for i, at in Plan.Terminals do
-		local m = Kit.model(arch, "Terminal" .. i)
-		local inward = if at.X < 0 then 1 else -1
-		local base = o + at + V(inward * 1.2, 0, 0)
-		Kit.part(m, "Stand", V(1.4, 3.4, 1.4), CFrame.new(base + V(0, 1.7, 0)), L.brass)
-		Kit.part(m, "Foot", V(2, 0.3, 2), CFrame.new(base + V(0, 0.15, 0)), DARK_WALNUT, DECO)
-		Kit.part(m, "Bezel", V(0.3, 1.9, 2.5), CFrame.new(base + V(inward * 0.05, 4.1, 0)), L.blackLacquer, DECO)
-		local screen = Kit.part(m, "Screen", V(0.2, 1.6, 2.2), CFrame.new(base + V(inward * 0.2, 4.1, 0)), look(rgb(60, 255, 170), Enum.Material.Neon, nil, 0.2), { collide = false })
-		screen:SetAttribute("Terminal", i)
-		terminals[i] = prompt(screen, "Terminal", "Read the code", "Terminal " .. i .. " of 4", 0.8, 10)
-		CollectionService:AddTag(screen, "ExecTerminal")
-		-- Its number, big on the wall above it, so it's found from down the lane.
-		local plate = Kit.part(dress, "TerminalNumber", V(0.12, 1.6, 1.6), CFrame.new(o + at + V(-inward * 0.85, 9.6, 0)), L.blackLacquer, GHOST_DARK)
-		Kit.engrave(plate, if inward > 0 then Enum.NormalId.Right else Enum.NormalId.Left, { { text = tostring(i), size = 1.1, font = Brand.Fonts.display, color = rgb(90, 255, 180) } }, { ppu = 50, lit = false, brightness = 1.6 })
-	end
-	-- The cameras: a dark dome on an arm, with a red eye (turned, on every screen, where they look).
-	local cameras: { BasePart } = {}
-	for i, c in Plan.Cameras do
-		local m = Kit.model(arch, "Camera" .. i)
-		Kit.part(m, "Arm", V(1.4, 0.3, 0.3), CFrame.new(o + c.at + V(if c.at.X > 0 then 0.5 else -0.5, 0.6, 0)), STEEL, { collide = false, query = false })
-		local head = Kit.part(m, "Lens", V(1.2, 1, 1.6), CFrame.new(o + c.at), L.blackLacquer, { collide = false, query = false })
-		head:SetAttribute("Camera", i)
-		CollectionService:AddTag(head, "ExecCamera")
-		local eye = Kit.part(m, "Eye", V(0.3, 0.3, 0.3), CFrame.new(o + c.at + V(0, 0, 0.8)), look(rgb(255, 40, 40), Enum.Material.Neon), { collide = false, query = false, shadow = false })
-		eye.Parent = head
-		cameras[i] = head
-	end
-	-- Over the lift you came up in: the Suite's name, in gold.
-	local crest = Kit.part(dress, "Crest", V(10, 2, 0.2), CFrame.lookAt(o + V(0, H - 3, hall.minZ + 0.15), o + V(0, H - 3, hall.minZ + 10)), L.blackLacquer, GHOST_DARK)
-	Kit.engrave(crest, Enum.NormalId.Front, {
-		{ text = "THE EXECUTIVE SUITE", size = 0.55, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
-		{ text = "BY INVITATION ONLY", size = 0.28, font = Brand.Fonts.bodyBold, color = rgb(200, 170, 110) },
-	}, { ppu = 60, lit = false, brightness = 1.3 })
-	for _, x in { -5.3, 5.3 } do
-		Kit.part(dress, "CrestGilt", V(0.3, 2.4, 0.3), CFrame.new(o + V(x, H - 3, hall.minZ + 0.2)), BRASS, GHOST_DARK)
-	end
-	-- The oxblood runner, edged in brass, across the vestibule to the vault door.
-	local runFrom = Plan.Partitions[#Plan.Partitions - 2][4]
-	box(dress, "Runner", o, V(-3, 0, runFrom), V(3, 0.06, Plan.Door.z - 0.6), RUNNER, GHOST)
-	box(dress, "RunnerEdge", o, V(-3.3, 0, runFrom), V(-3, 0.08, Plan.Door.z - 0.6), BRASS, GHOST)
-	box(dress, "RunnerEdge", o, V(3, 0, runFrom), V(3.3, 0.08, Plan.Door.z - 0.6), BRASS, GHOST)
-	-- Palms in the vestibule's corners by the vault door (never in anyone's way).
-	for _, x in { -21, 21 } do
-		piece(dress, "plant", CFrame.new(o + V(x, 0, Plan.Door.z - 3)), { model = "palm" }, 1.2, false)
-	end
-
-	---------------------------------------------------------------------------------------------
-	-- The vault door
-	---------------------------------------------------------------------------------------------
-	local door = box(arch, "CodeDoor", o, V(Plan.Door.minX, 0, Plan.Door.z - 0.5), V(Plan.Door.maxX, 10, Plan.Door.z + 0.5), STEEL)
-	for _, side in { { hall.minX - 1, Plan.Door.minX }, { Plan.Door.maxX, hall.maxX + 1 } } do
-		box(sightModel, "DoorWall", o, V(side[1], 0, Plan.Door.z - 0.5), V(side[2], H, Plan.Door.z + 0.5), SILK)
-	end
-	box(sightModel, "DoorLintel", o, V(Plan.Door.minX, 10, Plan.Door.z - 0.5), V(Plan.Door.maxX, H, Plan.Door.z + 0.5), SILK)
-	-- Its brass frame (it stays), and its dressing (it goes with the door).
-	local fz = Plan.Door.z - 0.75
-	box(dress, "DoorFrame", o, V(Plan.Door.minX - 1, 0, fz - 0.25), V(Plan.Door.minX, 11, fz + 0.25), BRASS, DECO)
-	box(dress, "DoorFrame", o, V(Plan.Door.maxX, 0, fz - 0.25), V(Plan.Door.maxX + 1, 11, fz + 0.25), BRASS, DECO)
-	box(dress, "DoorFrame", o, V(Plan.Door.minX - 1, 10, fz - 0.25), V(Plan.Door.maxX + 1, 11, fz + 0.25), BRASS, DECO)
-	local doorDressing: { BasePart } = {}
-	local function onDoor(p: BasePart)
-		p:SetAttribute("Shown", p.Transparency)
-		table.insert(doorDressing, p)
-	end
-	local face = o + V(0, 5, Plan.Door.z - 0.62)
-	local out = CFrame.lookAt(face, face - V(0, 0, 1))
-	for _, y in { 2.2, 7.8 } do
-		onDoor(Kit.part(dress, "Band", V(7.6, 0.6, 0.16), CFrame.new(o + V(0, y, Plan.Door.z - 0.56)), DARK_STEEL, GHOST))
-	end
-	onDoor(Kit.cylinder(dress, "Wheel", 0.3, 4.4, out * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST))
-	onDoor(Kit.cylinder(dress, "WheelInner", 0.34, 3.4, out * CFrame.new(0, 0, -0.12) * CFrame.Angles(0, math.rad(90), 0), DARK_STEEL, GHOST))
-	onDoor(Kit.cylinder(dress, "Hub", 0.8, 1.2, out * CFrame.new(0, 0, -0.35) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST))
-	for i = 0, 2 do
-		onDoor(Kit.part(dress, "Spoke", V(3.6, 0.28, 0.2), out * CFrame.new(0, 0, -0.42) * CFrame.Angles(0, 0, math.rad(i * 60)), BRASS, GHOST))
-	end
-	for i = 1, 10 do
-		local a = (i / 10) * math.pi * 2
-		onDoor(Kit.cylinder(dress, "Bolt", 0.3, 0.42, out * CFrame.new(math.cos(a) * 3.1, math.sin(a) * 3.1, -0.15) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST))
-	end
-	for _, x in { -6.4, 6.4 } do
-		sconce(dress, o + V(x, 8.2, Plan.Door.z - 0.6), V(0, 0, -1), 0.9, 14)
-	end
-	local pad = Kit.part(arch, "Keypad", V(1.2, 1.6, 0.3), CFrame.new(o + V(Plan.Door.maxX + 1.6, 4.5, Plan.Door.z - 0.8)), look(rgb(30, 30, 34), Enum.Material.Metal), { collide = false })
-	Kit.part(dress, "KeypadGlow", V(0.9, 0.2, 0.05), CFrame.new(o + V(Plan.Door.maxX + 1.6, 5.05, Plan.Door.z - 0.97)), look(rgb(90, 255, 180), Enum.Material.Neon), GHOST_DARK)
-	Kit.part(dress, "KeypadPlate", V(1.6, 2.1, 0.12), CFrame.new(o + V(Plan.Door.maxX + 1.6, 4.5, Plan.Door.z - 0.62)), BRASS, GHOST_DARK)
-	local keypad = prompt(pad, "Keypad", "Enter the code", "The Executive's door", 0, 8)
-	local sign = Kit.part(arch, "DoorSign", V(8, 1.4, 0.2), CFrame.lookAt(o + V(0, 12.5, Plan.Door.z - 0.7), o + V(0, 12.5, Plan.Door.z - 20)), L.blackLacquer, { collide = false })
-	Kit.engrave(sign, Enum.NormalId.Front, { { text = "THE EXECUTIVE", size = 0.7, font = Brand.Fonts.display, color = rgb(255, 214, 120) } }, { ppu = 60, lit = false, brightness = 1.4 })
-	Kit.part(dress, "SignGilt", V(8.5, 1.9, 0.12), CFrame.new(o + V(0, 12.5, Plan.Door.z - 0.62)), BRASS, GHOST_DARK)
-
-	---------------------------------------------------------------------------------------------
-	-- The Office
-	---------------------------------------------------------------------------------------------
-	local OH = H + 4
-	box(arch, "OfficeFloor", o, V(office.minX, -1, office.minZ), V(office.maxX, 0, office.maxZ), PLANKS)
-	-- The rug: navy, a gold border and an oxblood one inside it (flat: nothing trips on it).
-	box(dress, "Rug", o, V(-20, 0, -8), V(20, 0.05, 40), RUG, GHOST_DARK)
-	for _, r in { { 1.6, RUG_GOLD }, { 3.2, RUG_RED } } :: { { any } } do
-		local inset, lk = r[1], r[2]
-		box(dress, "RugBorder", o, V(-20 + inset, 0, -8 + inset), V(20 - inset, 0.07, -7 + inset), lk, GHOST_DARK)
-		box(dress, "RugBorder", o, V(-20 + inset, 0, 39 - inset), V(20 - inset, 0.07, 40 - inset), lk, GHOST_DARK)
-		box(dress, "RugBorder", o, V(-20 + inset, 0, -8 + inset), V(-19 + inset, 0.07, 40 - inset), lk, GHOST_DARK)
-		box(dress, "RugBorder", o, V(19 - inset, 0, -8 + inset), V(20 - inset, 0.07, 40 - inset), lk, GHOST_DARK)
-	end
-	Kit.part(dress, "RugMedallion", V(7, 0.08, 7), CFrame.new(o + V(0, 0.05, 16)) * CFrame.Angles(0, math.rad(45), 0), RUG_GOLD, GHOST_DARK)
-	Kit.part(dress, "RugMedallionInner", V(4.4, 0.1, 4.4), CFrame.new(o + V(0, 0.06, 16)) * CFrame.Angles(0, math.rad(45), 0), RUG_RED, GHOST_DARK)
-	-- The walls: walnut panelling, marble pilasters, a gilt cornice.
-	for _, side in { -1, 1 } do
-		local wx = if side < 0 then office.minX - 1 else office.maxX
-		local inner = if side < 0 then office.minX else office.maxX
-		box(arch, "OfficeWall", o, V(wx, 0, Plan.Door.z), V(wx + 1, OH, office.maxZ), WALNUT)
-		box(dress, "Skirting", o, V(inner, 0, Plan.Door.z + 0.5), V(inner - side * 0.45, 0.7, office.maxZ), DARK_WALNUT, DECO)
-		box(dress, "Cornice", o, V(inner, OH - 1.1, Plan.Door.z + 0.5), V(inner - side * 0.7, OH, office.maxZ), WALNUT, DECO)
-		box(dress, "CorniceGilt", o, V(inner, OH - 1.3, Plan.Door.z + 0.5), V(inner - side * 0.75, OH - 1.1, office.maxZ), BRASS, DECO)
-		box(dress, "PictureRail", o, V(inner, 12.6, Plan.Door.z + 0.5), V(inner - side * 0.3, 12.85, office.maxZ), BRASS, DECO)
-		for _, z in { -12, 12, 27, 50 } do
-			box(dress, "Pilaster", o, V(inner, 0, z - 0.9), V(inner - side * 0.8, OH - 1.3, z + 0.9), BONE_MARBLE, DECO)
-			box(dress, "PilasterCap", o, V(inner, OH - 2.1, z - 1.1), V(inner - side * 1, OH - 1.3, z + 1.1), BRASS, DECO)
-			box(dress, "PilasterBase", o, V(inner, 0, z - 1.1), V(inner - side * 1, 0.9, z + 1.1), BRASS, DECO)
-		end
-		-- The bodyguards' double doors (they come in through them).
-		for _, gz in { 0, 40 } do
-			local m = Kit.model(dress, "GuardDoors")
-			box(m, "Leaf", o, V(inner, 0, gz - 2.6), V(inner - side * 0.35, 9.4, gz - 0.05), DARK_WALNUT, GHOST)
-			box(m, "Leaf", o, V(inner, 0, gz + 0.05), V(inner - side * 0.35, 9.4, gz + 2.6), DARK_WALNUT, GHOST)
-			box(m, "Architrave", o, V(inner, 9.4, gz - 3.3), V(inner - side * 0.5, 10.2, gz + 3.3), BRASS, GHOST)
-			box(m, "Architrave", o, V(inner, 0, gz - 3.3), V(inner - side * 0.5, 9.4, gz - 2.6), BRASS, GHOST)
-			box(m, "Architrave", o, V(inner, 0, gz + 2.6), V(inner - side * 0.5, 9.4, gz + 3.3), BRASS, GHOST)
-			for _, dz in { -0.55, 0.55 } do
-				Kit.part(m, "Handle", V(0.3, 1.4, 0.2), CFrame.new(o + V(inner - side * 0.5, 4.6, gz + dz)), BRASS, GHOST_DARK)
-			end
-		end
-		-- Sconces between the pilasters.
-		for _, z in { 0.5, 19.5, 38.5 } do
-			sconce(dress, o + V(inner - side * 0.2, 10.4, if z == 0.5 then -6 elseif z == 38.5 then 33 else z), V(-side, 0, 0), 0.6, 18)
-		end
-	end
-	-- Bookcases along the walls, between the doors.
-	for _, side in { -1, 1 } do
-		local x = side * (office.maxX - 1.4)
-		local facing = V(-side, 0, 0)
-		for _, z in { 19.5, if side < 0 then 56 else nil } :: { number? } do
-			if z then
-				piece(dress, "shelf", CFrame.lookAt(o + V(x, 0, z), o + V(x, 0, z) + facing), { model = "library" }, 1.5, true)
-			end
-		end
-	end
-	-- The front wall: the fireplace on the left of the door, the drinks cabinet on the right.
-	for _, side in { { office.minX - 1, hall.minX - 1 }, { hall.maxX + 1, office.maxX + 1 } } do
-		box(arch, "OfficeFront", o, V(side[1], 0, Plan.Door.z - 0.5), V(side[2], OH, Plan.Door.z + 0.5), WALNUT)
-	end
-	box(arch, "OfficeLintel", o, V(hall.minX - 1, H, Plan.Door.z - 0.5), V(hall.maxX + 1, OH, Plan.Door.z + 0.5), WALNUT)
-	local fx, fz2 = -22, Plan.Door.z + 0.5
-	local fire = Kit.model(dress, "Fireplace")
-	box(fire, "Surround", o, V(fx - 6.5, 0, fz2), V(fx + 6.5, 9, fz2 + 1.6), BONE_MARBLE, DECO)
-	box(fire, "Firebox", o, V(fx - 4, 0.4, fz2 + 1.1), V(fx + 4, 5.6, fz2 + 1.65), look(rgb(14, 12, 12), Enum.Material.Slate), GHOST_DARK)
-	box(fire, "FireboxGilt", o, V(fx - 4.4, 5.6, fz2 + 1.55), V(fx + 4.4, 6.0, fz2 + 1.75), BRASS, GHOST_DARK)
-	box(fire, "Mantel", o, V(fx - 7.2, 9, fz2), V(fx + 7.2, 9.6, fz2 + 2.2), BRASS, DECO)
-	box(fire, "Hearth", o, V(fx - 7.2, 0, fz2 + 1.6), V(fx + 7.2, 0.25, fz2 + 4), BLACK_MARBLE, GHOST)
-	for i = -3, 3 do
-		Kit.part(fire, "Flame", V(0.85, 1.6 + (3 - math.abs(i)) * 0.55, 0.3), CFrame.new(o + V(fx + i * 1.0, 1.6, fz2 + 1.3)), if i % 2 == 0 then FIRE else EMBER, GHOST_DARK)
-	end
-	local log = Kit.part(fire, "Logs", V(6, 0.7, 0.9), CFrame.new(o + V(fx, 0.8, fz2 + 1.35)), look(rgb(40, 24, 16), Enum.Material.Wood), GHOST_DARK)
-	Kit.pointLight(log, 1.8, 26, rgb(255, 140, 60))
-	for _, x in { -4.6, 4.6 } do
-		Kit.part(fire, "Candlestick", V(0.3, 1.4, 0.3), CFrame.new(o + V(fx + x, 10.3, fz2 + 1.2)), BRASS, GHOST_DARK)
-		Kit.part(fire, "CandleFlame", V(0.2, 0.32, 0.2), CFrame.new(o + V(fx + x, 11.15, fz2 + 1.2)), WARM_GLOW, GHOST_DARK)
-	end
-	painting(fire, o + V(fx, 13.6, fz2 + 0.18), V(0, 0, 1), 8, 5, ART[5])
-	piece(dress, "chair", CFrame.lookAt(o + V(fx - 4.5, 0, -10.5), o + V(fx, 0, fz2)), { model = "club", material = "Leather", colour = rgb(84, 40, 24) }, 1.25, false)
-	piece(dress, "chair", CFrame.lookAt(o + V(fx + 4.5, 0, -10.5), o + V(fx, 0, fz2)), { model = "club", material = "Leather", colour = rgb(84, 40, 24) }, 1.25, false)
-	piece(dress, "bar", CFrame.lookAt(o + V(22, 0, fz2 + 1.6), o + V(22, 0, fz2 + 20)), { model = "walnut" }, 1.4, true, true)
-	painting(dress, o + V(22, 11.4, fz2 + 0.18), V(0, 0, 1), 8, 5, ART[2])
-	piece(dress, "plant", CFrame.new(o + V(29, 0, -17)), { model = "fiddle" }, 1.3, true)
-	piece(dress, "plant", CFrame.new(o + V(-29.5, 0, -17)), { model = "olive" }, 1.3, true)
-	-- The coffered ceiling and the chandeliers.
-	box(arch, "OfficeCeiling", o, V(office.minX - 1, OH, Plan.Door.z - 0.5), V(office.maxX + 1, OH + 1, office.maxZ + 1), L.blackLacquer, { shadow = false })
-	for _, x in { -16, 0, 16 } do
-		box(dress, "Beam", o, V(x - 0.6, OH - 1, Plan.Door.z + 0.5), V(x + 0.6, OH, office.maxZ), WALNUT, GHOST_DARK)
-	end
-	for z = -8, 56, 16 do
-		box(dress, "Beam", o, V(office.minX, OH - 1, z - 0.6), V(office.maxX, OH, z + 0.6), WALNUT, GHOST_DARK)
-	end
-	chandelier(dress, o + V(-16, OH - 1, 8), 1.25, 1.3, 40)
-	chandelier(dress, o + V(16, OH - 1, 8), 1.25, 1.3, 40)
-	chandelier(dress, o + V(0, OH - 1, 28), 1.5, 1.5, 46)
-
-	-- The window wall over the city: mullioned glass, a walnut sill, and the night outside.
-	box(arch, "Window", o, V(office.minX - 1, 0, office.maxZ), V(office.maxX + 1, OH, office.maxZ + 1), GLASS)
-	box(dress, "Sill", o, V(office.minX, 0, office.maxZ - 0.6), V(office.maxX, 1.4, office.maxZ), WALNUT, DECO)
-	box(dress, "SillTop", o, V(office.minX, 1.4, office.maxZ - 0.8), V(office.maxX, 1.6, office.maxZ), BRASS, DECO)
-	for x = office.minX, office.maxX, 8 do
-		box(dress, "Mullion", o, V(x - 0.25, 1.6, office.maxZ - 0.3), V(x + 0.25, OH, office.maxZ + 0.2), DARK_STEEL, GHOST_DARK)
-	end
-	box(dress, "Transom", o, V(office.minX, 14.6, office.maxZ - 0.3), V(office.maxX, 15, office.maxZ + 0.2), DARK_STEEL, GHOST_DARK)
-	local city = Kit.model(dress, "City")
-	-- (The same city every time: a small seeded sequence.)
-	local seed = 1931
-	local rng = {
-		NextNumber = function(_: any, a: number?, b: number?): number
-			seed = (seed * 1103515245 + 12345) % 2147483648
-			local u = seed / 2147483648
-			if a and b then
-				return a + (b - a) * u
-			end
-			return u
-		end,
-	}
-	for i = 1, 30 do
-		local x = rng:NextNumber(-300, 300)
-		local z = office.maxZ + rng:NextNumber(70, 320)
-		local w, d = rng:NextNumber(16, 36), rng:NextNumber(16, 36)
-		local top = rng:NextNumber(-20, 120) - (if math.abs(x) < 40 and z < office.maxZ + 140 then 50 else 0)
-		local tower = box(city, "Tower", o, V(x - w / 2, -260, z - d / 2), V(x + w / 2, top, z + d / 2), NIGHT, GHOST_DARK)
-		tower.CastShadow = false
-		local rows = math.floor((top + 200) / 14)
-		for r = 1, math.min(rows, 9) do
-			if rng:NextNumber() < 0.75 then
-				local y = top - 6 - r * rng:NextNumber(9, 15)
-				local warm = rng:NextNumber() < 0.7
-				local lit = look(if warm then rgb(255, 214, 150) else rgb(170, 210, 255), Enum.Material.Neon, nil, rng:NextNumber(0.2, 0.55))
-				box(city, "Lights", o, V(x - w * 0.42, y, z - d / 2 - 0.3), V(x + w * 0.42, y + 0.9, z - d / 2 - 0.1), lit, GHOST_DARK)
-			end
-		end
-		if top > 70 then
-			Kit.ball(city, "AviationLight", 1.2, o + V(x, top + 1, z), look(rgb(255, 40, 40), Enum.Material.Neon), GHOST_DARK)
-		end
-	end
-	Kit.ball(city, "Moon", 30, o + V(-150, 170, office.maxZ + 620), look(rgb(255, 246, 226), Enum.Material.Neon), GHOST_DARK)
-
-	-- The lift down, in a walnut core, the Executive's monogram above it.
-	local core = Kit.model(dress, "LiftCore")
-	box(core, "Core", o, V(-6.5, 0, Plan.Lift.Z + 2.4), V(6.5, OH, office.maxZ - 0.6), WALNUT, DECO)
-	box(core, "CoreGilt", o, V(-6.8, 0, Plan.Lift.Z + 2.2), V(-6.2, OH - 1.3, Plan.Lift.Z + 2.6), BRASS, DECO)
-	box(core, "CoreGilt", o, V(6.2, 0, Plan.Lift.Z + 2.2), V(6.8, OH - 1.3, Plan.Lift.Z + 2.6), BRASS, DECO)
-	local liftDoor = Kit.part(arch, "LiftDown", V(8, 10, 0.4), CFrame.new(o + Plan.Lift + V(0, 5, 2)), look(GOLD, Enum.Material.Metal, 0.3))
-	Kit.part(core, "LiftSeam", V(0.08, 10, 0.1), CFrame.new(o + Plan.Lift + V(0, 5, 1.78)), DARK_WALNUT, GHOST_DARK)
-	Kit.part(core, "LiftHead", V(9, 1.2, 0.5), CFrame.new(o + Plan.Lift + V(0, 10.6, 1.9)), BRASS, DECO)
-	local dial = Kit.cylinder(core, "Dial", 0.2, 1.8, CFrame.new(o + Plan.Lift + V(0, 12.1, 1.95)) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST_DARK)
-	Kit.part(core, "Needle", V(0.1, 0.8, 0.05), CFrame.new(o + Plan.Lift + V(0, 12.3, 1.82)) * CFrame.Angles(0, 0, math.rad(-35)), L.blackLacquer, GHOST_DARK)
-	local _ = dial
-	local monogram = Kit.part(core, "Monogram", V(7, 5.6, 0.2), CFrame.lookAt(o + V(0, 16.2, Plan.Lift.Z + 2.25), o + V(0, 16.2, Plan.Lift.Z - 10)), L.blackLacquer, GHOST_DARK)
-	Kit.engrave(monogram, Enum.NormalId.Front, {
-		{ text = "E", size = 3.6, font = Brand.Fonts.display, color = rgb(255, 210, 110) },
-		{ text = "THE EXECUTIVE", size = 0.5, font = Brand.Fonts.bodyBold, color = rgb(214, 176, 100) },
-	}, { ppu = 50, lit = false, brightness = 1.5 })
-	for _, r in { { 0, 3.05, 7.6, 0.4 }, { 0, -3.05, 7.6, 0.4 }, { -3.6, 0, 0.4, 6.5 }, { 3.6, 0, 0.4, 6.5 } } do
-		Kit.part(core, "MonogramFrame", V(r[3], r[4], 0.3), CFrame.new(o + V(r[1], 16.2 + r[2], Plan.Lift.Z + 2.2)), BRASS, GHOST_DARK)
-	end
-	local liftDown = prompt(liftDoor, "LiftDown", "Lift down", "Back to the Maison", 0.5, 12)
-	liftDown.Enabled = false
-	HolidayProps.sparkle(liftDoor, GOLD, 6, 0.5)
-
-	-- The partner's desk: walnut and brass, a green leather top, the banker's lamp, a globe, and
-	-- the high-backed chair behind it. (Solid: the Executive's cover.)
-	local desk = Kit.model(arch, "Desk")
-	local D = o + Plan.Desk
-	Kit.part(desk, "Top", V(16, 0.7, 6.5), CFrame.new(D + V(0, 3.35, 0)), DARK_WALNUT)
-	Kit.part(desk, "TopEdge", V(16.2, 0.18, 6.7), CFrame.new(D + V(0, 3.0, 0)), BRASS, DECO)
-	Kit.part(desk, "Leather", V(10, 0.06, 3.6), CFrame.new(D + V(0, 3.72, 0.4)), GREEN_LEATHER, GHOST_DARK)
-	for _, x in { -5.6, 5.6 } do
-		Kit.part(desk, "Pedestal", V(4.6, 3, 6), CFrame.new(D + V(x, 1.5, 0)), WALNUT)
-		for y = 0.6, 2.4, 0.9 do
-			Kit.part(desk, "Drawer", V(3.8, 0.7, 0.08), CFrame.new(D + V(x, y, -3.02)), DARK_WALNUT, GHOST_DARK)
-			Kit.part(desk, "Pull", V(0.9, 0.14, 0.12), CFrame.new(D + V(x, y, -3.1)), BRASS, GHOST_DARK)
-		end
-	end
-	Kit.part(desk, "Front", V(6.6, 2.6, 0.5), CFrame.new(D + V(0, 1.7, -2.6)), WALNUT)
-	Kit.part(desk, "FrontInlay", V(6.2, 0.12, 0.1), CFrame.new(D + V(0, 2.6, -2.88)), BRASS, GHOST_DARK)
-	local lampAt = D + V(-5.4, 3.7, 1.4)
-	Kit.part(desk, "LampFoot", V(1.2, 0.2, 0.8), CFrame.new(lampAt + V(0, 0.1, 0)), BRASS, GHOST_DARK)
-	Kit.part(desk, "LampStem", V(0.14, 1.3, 0.14), CFrame.new(lampAt + V(0, 0.8, 0)), BRASS, GHOST_DARK)
-	local shade = Kit.part(desk, "LampShade", V(1.8, 0.5, 0.9), CFrame.new(lampAt + V(0, 1.5, -0.2)), look(rgb(40, 170, 110), Enum.Material.Neon, nil, 0.15), GHOST_DARK)
-	Kit.pointLight(shade, 0.9, 12, rgb(170, 255, 200))
-	Kit.part(desk, "Inkwell", V(0.5, 0.4, 0.5), CFrame.new(D + V(3.2, 3.9, 1.6)), CRYSTAL, GHOST_DARK)
-	Kit.part(desk, "Ledger", V(1.6, 0.3, 2.2), CFrame.new(D + V(1.2, 3.85, 0.6)) * CFrame.Angles(0, math.rad(12), 0), LEATHER, GHOST_DARK)
-	piece(dress, "globe", CFrame.lookAt(o + V(10.5, 0, Plan.Desk.Z + 3), o + V(0, 0, Plan.Desk.Z)), nil, 1.2, false)
-	local chairAt = o + Plan.Desk + V(0, 0, 4.6)
-	local chair = Kit.model(dress, "ExecutiveChair")
-	Kit.part(chair, "Seat", V(3.6, 0.9, 3.2), CFrame.new(chairAt + V(0, 2.1, 0)), LEATHER, GHOST)
-	Kit.part(chair, "Back", V(3.6, 6, 0.8), CFrame.new(chairAt + V(0, 5.1, 1.4)), LEATHER, GHOST)
-	Kit.part(chair, "BackPiping", V(3.8, 0.25, 0.9), CFrame.new(chairAt + V(0, 8.15, 1.4)), BRASS, GHOST_DARK)
-	for _, x in { -1.9, 1.9 } do
-		Kit.part(chair, "Arm", V(0.6, 1.4, 3), CFrame.new(chairAt + V(x, 3.1, 0.1)), LEATHER, GHOST)
-	end
-	Kit.part(chair, "Column", V(0.5, 1.6, 0.5), CFrame.new(chairAt + V(0, 0.9, 0)), BRASS, GHOST_DARK)
-	Kit.part(chair, "Star", V(2.8, 0.25, 2.8), CFrame.new(chairAt + V(0, 0.15, 0)), BRASS, GHOST_DARK)
-
-	-- The shield: a wall of glass light round the desk while it stands.
-	local shieldWall = Kit.part(arch, "Shield", V(30, 12, 0.5), CFrame.new(o + Plan.Desk + V(0, 6, -8)), look(rgb(120, 200, 255), Enum.Material.ForceField, nil, 0.3), { shadow = false })
-	-- The generators: a steel plinth, a brass cage round a core of blue light.
-	local generators: { BasePart } = {}
-	for i, at in Plan.Generators do
-		local m = Kit.model(arch, "Generator" .. i)
-		local g = o + at
-		Kit.cylinder(m, "Base", 1, 4.2, CFrame.new(g + V(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), DARK_STEEL)
-		Kit.cylinder(m, "Collar", 0.4, 3.4, CFrame.new(g + V(0, 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, DECO)
-		local heart = Kit.part(m, "Core", V(2.2, 4.4, 2.2), CFrame.new(g + V(0, 3.2, 0)), look(rgb(120, 200, 255), Enum.Material.Neon), {})
-		heart:SetAttribute("ExecTarget", "gen" .. i)
-		-- (Build 87: a shot on any part of it counts, its steel base too, not only the core.)
-		m:SetAttribute("ExecTarget", "gen" .. i)
-		for k = 0, 3 do
-			local a = k * math.pi / 2 + math.pi / 4
-			Kit.part(m, "Cage", V(0.2, 5.2, 0.2), CFrame.new(g + V(math.cos(a) * 1.75, 3.6, math.sin(a) * 1.75)), BRASS, GHOST_DARK)
-		end
-		Kit.cylinder(m, "Cap", 0.5, 3.2, CFrame.new(g + V(0, 6.25, 0)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST_DARK)
-		Kit.ball(m, "Finial", 0.7, g + V(0, 6.8, 0), look(rgb(160, 220, 255), Enum.Material.Neon), GHOST_DARK)
-		Kit.pointLight(heart, 1.2, 16, rgb(120, 200, 255))
-		generators[i] = heart
-	end
-	-- The safe: dark steel, a gold dial and handle, brass hinges, on a marble plinth.
-	local safeModel = Kit.model(arch, "Safe")
-	Kit.part(safeModel, "Plinth", V(4.8, 0.6, 4.8), CFrame.new(o + Plan.Safe + V(0, 0.3, 0)), BLACK_MARBLE, DECO)
-	local safeBody = Kit.part(safeModel, "Body", V(4, 5, 4), CFrame.new(o + Plan.Safe + V(0, 3.1, 0)), look(rgb(40, 44, 50), Enum.Material.Metal, 0.2))
-	Kit.cylinder(safeModel, "Dial", 0.3, 1.3, CFrame.new(o + Plan.Safe + V(-2.12, 3.8, 0)), look(GOLD, Enum.Material.Metal, 0.3), GHOST)
-	Kit.part(safeModel, "Handle", V(0.3, 0.3, 1.6), CFrame.new(o + Plan.Safe + V(-2.15, 2.6, 0)), look(GOLD, Enum.Material.Metal, 0.3), GHOST)
-	for _, y in { 1.6, 4.6 } do
-		Kit.part(safeModel, "Hinge", V(0.3, 0.6, 0.3), CFrame.new(o + Plan.Safe + V(-2.1, y, 1.9)), BRASS, GHOST_DARK)
-	end
-	Kit.part(safeModel, "Trim", V(0.08, 4.4, 3.4), CFrame.new(o + Plan.Safe + V(-2.03, 3.1, 0)), BRASS, GHOST_DARK)
-	local safe = prompt(safeBody, "Safe", "Crack it", "The Executive's safe", 3, 9)
-	safe.Enabled = false
-
-	-- (Build 94) The rest of the loot, for once he's run off: the desk's drawers, a trolley of
-	-- bullion, a glass case of watches, and the briefcase he drops on his way out. Each has its
-	-- prompt (off until he's gone) and a warm light that comes on with it.
-	local loot: { [string]: ProximityPrompt } = {}
-	local lootGlow: { PointLight } = {}
-	local function mark(part: BasePart, id: string)
-		local spot = Plan.lootById[id]
-		local glow = Instance.new("PointLight")
-		glow.Name = "LootGlow"
-		glow.Color = GOLD
-		glow.Brightness = 2.2
-		glow.Range = 12
-		glow.Enabled = false
-		glow.Parent = part
-		table.insert(lootGlow, glow)
-		local pr = prompt(part, "Loot_" .. id, spot.action, spot.name, spot.hold, 9)
-		pr:SetAttribute("Loot", id)
-		pr.Enabled = false
-		loot[id] = pr
-	end
-	do
-		-- The drawers: the right pedestal's, on the guests' side.
-		local at = o + Plan.lootById.drawers.at
-		local drawer = Kit.part(arch, "LootDrawer", V(3.8, 2.6, 0.3), CFrame.new(at + V(0, 1.5, 0)), DARK_WALNUT, GHOST_DARK)
-		drawer.Transparency = 1
-		mark(drawer, "drawers")
-	end
-	do
-		-- The bullion trolley: brass rails on castors, three layers of gold bars.
-		local at = o + Plan.lootById.bullion.at
-		local m = Kit.model(arch, "BullionTrolley")
-		local bed = Kit.part(m, "Bed", V(5, 0.3, 3), CFrame.new(at + V(0, 1.4, 0)), DARK_STEEL)
-		for _, x in { -2.3, 2.3 } do
-			for _, z in { -1.3, 1.3 } do
-				Kit.part(m, "Leg", V(0.2, 1.2, 0.2), CFrame.new(at + V(x, 0.7, z)), BRASS, GHOST_DARK)
-				Kit.ball(m, "Castor", 0.4, at + V(x, 0.2, z), DARK_STEEL, GHOST_DARK)
-			end
-		end
-		Kit.part(m, "Handle", V(0.2, 0.2, 3), CFrame.new(at + V(-2.6, 2.6, 0)), BRASS, GHOST_DARK)
-		local BAR = look(rgb(240, 190, 70), Enum.Material.Metal, 0.35)
-		for layer = 0, 2 do
-			local n = 4 - layer
-			for k = 0, n - 1 do
-				local x = (k - (n - 1) / 2) * 1.1
-				for _, z in { -0.6, 0.6 } do
-					Kit.part(m, "Bar", V(0.95, 0.42, 1.0), CFrame.new(at + V(x, 1.76 + layer * 0.42, z)), BAR, GHOST_DARK)
-				end
-			end
-		end
-		mark(bed, "bullion")
-	end
-	do
-		-- The watch case: a walnut plinth, a glass top, gold and steel watches on velvet.
-		local at = o + Plan.lootById.watches.at
-		local m = Kit.model(arch, "WatchCase")
-		local base = Kit.part(m, "Plinth", V(4.4, 3, 2.4), CFrame.new(at + V(0, 1.5, 0)), DARK_WALNUT)
-		Kit.part(m, "Velvet", V(4, 0.1, 2), CFrame.new(at + V(0, 3.05, 0)), RUG_RED, GHOST_DARK)
-		Kit.part(m, "Glass", V(4.2, 1.2, 2.2), CFrame.new(at + V(0, 3.7, 0)), CRYSTAL, GHOST_DARK)
-		Kit.part(m, "Trim", V(4.5, 0.12, 2.5), CFrame.new(at + V(0, 3.04, 0)), BRASS, GHOST_DARK)
-		for k = 0, 4 do
-			local x = (k - 2) * 0.8
-			local watch = Kit.cylinder(m, "Watch", 0.12, 0.55, CFrame.new(at + V(x, 3.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), look(if k % 2 == 0 then GOLD else rgb(200, 205, 214), Enum.Material.Metal, 0.3), GHOST_DARK)
-			watch.Name = "Watch"
-		end
-		mark(base, "watches")
-	end
-	-- The briefcase he drops: kept aside, shown on the floor once he's gone.
-	local dropped = Kit.model(arch, "DroppedBriefcase")
-	do
-		local at = o + Plan.lootById.briefcase.at
-		local case = Kit.part(dropped, "Case", V(2.2, 0.7, 1.6), CFrame.new(at + V(0, 0.36, 0)) * CFrame.Angles(0, math.rad(28), 0), LEATHER, GHOST)
-		Kit.part(dropped, "Clasp", V(0.5, 0.2, 0.1), CFrame.new(at + V(0, 0.55, 0)) * CFrame.Angles(0, math.rad(28), 0) * CFrame.new(0, 0, -0.82), BRASS, GHOST_DARK)
-		for k = 0, 3 do
-			Kit.part(dropped, "Note", V(0.9, 0.04, 0.45), CFrame.new(at + V(1.4 + k * 0.3, 0.05, -0.4 + k * 0.35)) * CFrame.Angles(0, math.rad(k * 37), 0), look(rgb(120, 170, 110), Enum.Material.SmoothPlastic), GHOST_DARK)
-		end
-		mark(case, "briefcase")
-	end
-	dropped.Parent = nil
-
 	local actors = Kit.folder(root, "Actors")
-	-- The arch home, by the lift you came up in.
-	pcall(function()
-		Portal.build(root, CFrame.lookAt(o + Plan.Arrival + V(0, 0, -4), o + Plan.Arrival + V(0, 0, -20)), "The Executive Suite", goHome)
-	end)
-	return {
+	local b: Built = {
 		root = root,
-		terminals = terminals,
-		keypad = keypad,
-		door = door,
-		doorDressing = doorDressing,
-		shield = shieldWall,
-		generators = generators,
-		safe = safe,
-		loot = loot,
-		lootGlow = lootGlow,
-		dropped = dropped,
-		liftDown = liftDown,
-		cameras = cameras,
-		sight = { sightModel, door },
 		actors = actors,
+		doors = {},
+		doorShut = {},
+		cluePrompts = {},
+		clueLights = {},
+		valves = {},
+		valvePrompts = {},
+		keypads = {},
+		treasurePrompts = {},
+		treasureGlow = {},
+		keyPart = nil :: any,
+		keyPrompt = nil :: any,
+		rings = {},
+		locks = {},
+		gates = {},
+		cameras = {},
 	}
+
+	---------------------------------------------------------------------------------------------
+	-- The lift lobby and the car
+	---------------------------------------------------------------------------------------------
+	do
+		local lb = Plan.Lobby
+		local x0, z0, x1, z1 = lb[1], lb[2], lb[3], lb[4]
+		local H = 20
+		box(arch, "LobbyFloor", o, V(x0 - 1, -1, z0 - 1), V(x1 + 1, 0, z1), BLACK_MARBLE)
+		box(arch, "LobbyCeiling", o, V(x0 - 1, H, z0 - 1), V(x1 + 1, H + 1, z1), L.blackLacquer, { shadow = false })
+		box(arch, "LobbyWall", o, V(x0 - 1, 0, z0 - 1), V(x1 + 1, H, z0), SILK)
+		box(arch, "LobbyWall", o, V(x0 - 1, 0, z0), V(x0, H, z1), SILK)
+		box(arch, "LobbyWall", o, V(x1, 0, z0), V(x1 + 1, H, z1), SILK)
+		-- The front wall, the car's doors in it.
+		box(arch, "LobbyFront", o, V(x0 - 1, 0, z1 - 2), V(-16, H, z1), SILK)
+		box(arch, "LobbyFront", o, V(16, 0, z1 - 2), V(x1 + 1, H, z1), SILK)
+		box(arch, "LobbyFront", o, V(-16, 14, z1 - 2), V(16, H, z1), SILK)
+		for _, x in { x0, x1 } do
+			local side = if x < 0 then 1 else -1
+			box(dress, "Wainscot", o, V(x, 0, z0), V(x + side * 0.3, 4.2, z1 - 2), WALNUT, DECO)
+			box(dress, "ChairRail", o, V(x, 4.2, z0), V(x + side * 0.45, 4.48, z1 - 2), BRASS, DECO)
+		end
+		-- A compass in brass on the floor, and a runner to the car.
+		Kit.cylinder(dress, "Compass", 0.06, 14, CFrame.new(o + V(0, 0.03, -426)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(92, 80, 62), Enum.Material.Marble, 0.04), GHOST)
+		Kit.cylinder(dress, "CompassRing", 0.08, 14.8, CFrame.new(o + V(0, 0.02, -426)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST)
+		box(dress, "Runner", o, V(-4, 0, -418), V(4, 0.05, z1 - 2), RUNNER, GHOST)
+		-- The departure board over the car's doors.
+		local board = box(dress, "DepartureBoard", o, V(-12, 15, z1 - 2.4), V(12, 19, z1 - 2), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(board, Enum.NormalId.Back, {
+			{ text = "THE EXECUTIVE SUITE", size = 0.4, font = Brand.Fonts.display, color = Brand.Colours.gold },
+			{ text = "THE HEIST LEAVES AT THE TOP OF EVERY HOUR · UP TO 20 GUESTS", size = 0.22, font = Brand.Fonts.body, color = rgb(230, 222, 204) },
+		}, { oneLine = true, brightness = 1.8 })
+		-- Sconces and chandeliers.
+		for z = z0 + 10, z1 - 10, 16 do
+			sconce(dress, o + V(x0 + 0.2, 9, z), V(1, 0, 0), 0.8, 16)
+			sconce(dress, o + V(x1 - 0.2, 9, z), V(-1, 0, 0), 0.8, 16)
+		end
+		chandelier(dress, o + V(0, H, -426), 1.4, 1.1, 40)
+		-- Benches to wait on (walked through: a crowd of twenty mustn't trip).
+		for _, x in { -22, 22 } do
+			box(dress, "Bench", o, V(x - 2, 0, -440), V(x + 2, 1.6, -420), GREEN_LEATHER, GHOST)
+			box(dress, "BenchFrame", o, V(x - 2.2, 0, -440.2), V(x + 2.2, 0.6, -419.8), BRASS, GHOST)
+		end
+		-- The Quartermaster's kiosk: the Stealth Toolkit.
+		local kiosk = box(dress, "ToolkitKiosk", o, V(-27, 0, -412), V(-23, 4, -406), DARK_WALNUT, DECO)
+		box(dress, "KioskTop", o, V(-27.2, 4, -412.2), V(-22.8, 4.3, -405.8), BRASS, GHOST)
+		local screen = box(dress, "KioskScreen", o, V(-26.6, 4.3, -410), V(-26.4, 7.3, -408), look(rgb(14, 16, 24), Enum.Material.Neon, nil, 0.1), GHOST)
+		Kit.engrave(screen, Enum.NormalId.Right, {
+			{ text = "STEALTH TOOLKIT", size = 0.3, font = Brand.Fonts.display, color = Brand.Colours.gold },
+			{ text = "Upgrades for every heist", size = 0.2, font = Brand.Fonts.body, color = rgb(230, 222, 204) },
+		}, { oneLine = true, brightness = 2 })
+		panel(kiosk, "toolkit", "Browse", "The Stealth Toolkit")
+		-- The way home, behind where guests arrive.
+		if goHome then
+			pcall(function()
+				Portal.build(root, CFrame.lookAt(o + V(0, 0, z0 + 4), o + V(0, 0, z0 - 10)), "The Executive Suite", goHome)
+			end)
+		end
+
+		-- The car: brass and smoked mirror.
+		local car = Plan.Car
+		local cx0, cz0, cx1, cz1 = car[1], car[2], car[3], car[4]
+		local CH = 14
+		box(arch, "CarFloor", o, V(cx0, -1, cz0 - 2), V(cx1, 0, cz1 + 2), look(rgb(40, 30, 22), Enum.Material.WoodPlanks))
+		box(arch, "CarCeiling", o, V(cx0 - 1, CH, cz0 - 2), V(cx1 + 1, CH + 1, cz1 + 2), BRASS)
+		box(arch, "CarWall", o, V(cx0 - 1, 0, cz0 - 2), V(cx0, CH, cz1 + 2), MIRROR)
+		box(arch, "CarWall", o, V(cx1, 0, cz0 - 2), V(cx1 + 1, CH, cz1 + 2), MIRROR)
+		box(dress, "CarRail", o, V(cx0, 3.4, cz0), V(cx0 + 0.4, 3.7, cz1), BRASS, GHOST)
+		box(dress, "CarRail", o, V(cx1 - 0.4, 3.4, cz0), V(cx1, 3.7, cz1), BRASS, GHOST)
+		for x = cx0 + 4, cx1 - 4, 8 do
+			local lamp = box(dress, "CarLamp", o, V(x - 1.5, CH - 0.2, -388), V(x + 1.5, CH, -384), WARM_GLOW, GHOST_DARK)
+			Kit.pointLight(lamp, 0.9, 18, rgb(255, 226, 184))
+		end
+		-- The floor indicator over the hall-side doors.
+		local ind = box(dress, "FloorIndicator", o, V(-4, CH - 3, cz1 + 1.6), V(4, CH - 1, cz1 + 2), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(ind, Enum.NormalId.Front, { { text = "▼ THE GRAND HALL", size = 0.6, font = Brand.Fonts.display, color = Brand.Colours.gold } }, { oneLine = true, brightness = 2 })
+		-- Its doors (lobby side, hall side): two leaves each, sliding apart.
+		for _, name in { "carLobby", "carHall" } do
+			local bx = Plan.Doors[name]
+			local mid = (bx[1] + bx[3]) / 2
+			local left = box(arch, "DoorLeaf", o, V(bx[1], 0, bx[2]), V(mid, CH, bx[4]), BRASS)
+			local right = box(arch, "DoorLeaf", o, V(mid, 0, bx[2]), V(bx[3], CH, bx[4]), BRASS)
+			door(b, name, { left }, V(-(mid - bx[1]) + 0.4, 0, 0))
+			table.insert(b.doors[name], { part = right, shut = right.CFrame, open = right.CFrame + V((bx[3] - mid) - 0.4, 0, 0) })
+		end
+	end
+
+	---------------------------------------------------------------------------------------------
+	-- The Grand Hall
+	---------------------------------------------------------------------------------------------
+	do
+		local h = Plan.Hall
+		local x0, z0, x1, z1 = h[1], h[2], h[3], h[4]
+		local H = 36
+		box(arch, "HallFloor", o, V(x0 - 1, -1, z0), V(x1 + 1, 0, z1), BLACK_MARBLE)
+		box(arch, "HallCeiling", o, V(x0 - 1, H, z0 - 1), V(x1 + 1, H + 1, z1 + 1), L.blackLacquer, { shadow = false })
+		box(arch, "HallWall", o, V(x0 - 1, 0, z0), V(x0, H, z1), SILK)
+		box(arch, "HallWall", o, V(x1, 0, z0), V(x1 + 1, H, z1), SILK)
+		-- The back wall, the car's hall-side doors in it.
+		box(arch, "HallBack", o, V(x0 - 1, 0, z0 - 1), V(-16, H, z0), SILK)
+		box(arch, "HallBack", o, V(16, 0, z0 - 1), V(x1 + 1, H, z0), SILK)
+		box(arch, "HallBack", o, V(-16, 14, z0 - 1), V(16, H, z0), SILK)
+		-- Over the maze's wall (18 high), the hall's front goes on up.
+		box(arch, "HallFront", o, V(x0 - 1, 18, z1 - 2), V(x1 + 1, H, z1), SILK)
+		-- Panelling, pilasters, a gilt cornice.
+		for _, x in { x0, x1 } do
+			local side = if x < 0 then 1 else -1
+			box(dress, "Wainscot", o, V(x, 0, z0), V(x + side * 0.3, 5, z1), WALNUT, DECO)
+			box(dress, "ChairRail", o, V(x, 5, z0), V(x + side * 0.45, 5.3, z1), BRASS, DECO)
+			box(dress, "Cornice", o, V(x, H - 1.2, z0), V(x + side * 0.7, H, z1), GOLD_LEAF, GHOST_DARK)
+			for z = z0 + 6, z1 - 6, 14 do
+				box(dress, "Pilaster", o, V(x, 0, z - 1.2), V(x + side * 1.2, H - 1.2, z + 1.2), BONE_MARBLE, DECO)
+			end
+		end
+		-- The runner from the car to the gate, edged in brass.
+		box(dress, "Runner", o, V(-5, 0, z0), V(5, 0.05, z1 - 2), RUNNER, GHOST)
+		box(dress, "RunnerEdge", o, V(-5.4, 0, z0), V(-5, 0.07, z1 - 2), BRASS, GHOST)
+		box(dress, "RunnerEdge", o, V(5, 0, z0), V(5.4, 0.07, z1 - 2), BRASS, GHOST)
+		-- Paintings down both walls (the house's own modern pieces, and his ancestors).
+		local i = 0
+		for z = z0 + 13, z1 - 10, 14 do
+			for _, side in { -1, 1 } do
+				i += 1
+				local x = if side < 0 then x0 + 0.3 else x1 - 0.3
+				painting(dress, o + V(x, 14, z), V(-side, 0, 0), 9, 11, ART[(i % #ART) + 1], i % 3 == 0)
+			end
+		end
+		-- Sculptures on plinths, down both sides of the runner.
+		local pose = 0
+		for z = z0 + 18, z1 - 14, 18 do
+			for _, x in { -18, 18 } do
+				pose += 1
+				statue(dress, o + V(x, 0, z), 7, pose * 0.7)
+			end
+		end
+		-- Three crystal chandeliers.
+		for z = z0 + 20, z1 - 16, 26 do
+			chandelier(dress, o + V(0, H, z), 2.2, 2, 70)
+		end
+		-- The Grand Hall's own kiosk (the Toolkit, for a last look before the maze).
+		local kiosk = box(dress, "ToolkitKiosk", o, V(36, 0, z0 + 8), V(42, 4, z0 + 12), DARK_WALNUT, DECO)
+		box(dress, "KioskTop", o, V(35.8, 4, z0 + 7.8), V(42.2, 4.3, z0 + 12.2), BRASS, GHOST)
+		panel(kiosk, "toolkit", "Browse", "The Stealth Toolkit")
+		-- Over the gate: the clock and the house's name.
+		local sign = box(dress, "GateSign", o, V(-16, 20, z1 - 2.3), V(16, 26, z1 - 2), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(sign, Enum.NormalId.Front, {
+			{ text = "THE VAULT LIES BEYOND", size = 0.42, font = Brand.Fonts.display, color = Brand.Colours.gold },
+			{ text = "SEVEN ROOMS · SEVEN CLUES · ONE TEN-DIGIT CODE", size = 0.24, font = Brand.Fonts.body, color = rgb(230, 222, 204) },
+		}, { oneLine = true, brightness = 1.8 })
+	end
+
+	---------------------------------------------------------------------------------------------
+	-- The maze: its floor, its walls (exactly Plan.Walls), its rooms
+	---------------------------------------------------------------------------------------------
+	local MH = 18
+	do
+		local m = Plan.Maze
+		-- (Through to the Suite's floor: the vault's doorway stands on it.)
+		box(arch, "MazeFloor", o, V(m[1] - 2, -1, m[2] - 2), V(m[3] + 2, 0, m[4] + 4), BLACK_MARBLE)
+		box(arch, "MazeCeiling", o, V(m[1] - 2, MH, m[2] - 2), V(m[3] + 2, MH + 1, m[4] - 2), L.blackLacquer, { shadow = false })
+		local partitions: { [any]: boolean } = {}
+		for _, p in Plan.Partitions do
+			partitions[p] = true
+		end
+		local walls = Kit.model(root, "MazeWalls")
+		for _, w in Plan.Walls do
+			local low = partitions[w] == true
+			local hgt = if low then 11 else MH
+			local roomId = Plan.where(V((w[1] + w[3]) / 2, 0, (w[2] + w[4]) / 2))
+			local finish = if not low then WALNUT
+				elseif roomId == "sculpture" then BONE_MARBLE
+				elseif roomId == "servers" then DARK_STEEL
+				elseif roomId == "observatory" then look(rgb(40, 34, 70), Enum.Material.SmoothPlastic)
+				else DARK_WALNUT
+			local part = box(walls, if low then "Partition" else "Wall", o, V(w[1], 0, w[2]), V(w[3], hgt, w[4]), finish)
+			if low then
+				box(dress, "PartitionCap", o, V(w[1] - 0.15, hgt, w[2] - 0.15), V(w[3] + 0.15, hgt + 0.3, w[4] + 0.15), BRASS, GHOST)
+			else
+				box(dress, "WallRail", o, V(w[1] - 0.12, 4.2, w[2] - 0.12), V(w[3] + 0.12, 4.45, w[4] + 0.12), BRASS, GHOST_DARK)
+			end
+			local _ = part
+		end
+		-- The corridor: a marble runner, a light every so often, laser gates, cameras.
+		local c = Plan.Corridor
+		box(dress, "CorridorRunner", o, V(-6, 0, c[2]), V(6, 0.05, c[4]), look(rgb(70, 22, 30), Enum.Material.Fabric), GHOST)
+		box(dress, "CorridorInlay", o, V(-1, 0, c[2]), V(1, 0.07, c[4]), BRASS, GHOST)
+		for z = c[2] + 14, c[4] - 6, 28 do
+			roomLight(dress, o + V(0, MH - 0.3, z), rgb(255, 220, 176), 1.1, 26)
+		end
+		for gi, g in Plan.LaserGates do
+			local beams: { BasePart } = {}
+			for _, x in { -12.5, 12.5 } do
+				box(dress, "GatePost", o, V(x - 0.5, 0, g.z - 0.5), V(x + 0.5, 7, g.z + 0.5), DARK_STEEL, GHOST)
+			end
+			for row = 1, 4 do
+				local beam = box(dress, "Laser", o, V(-12, row * 1.4, g.z - 0.08), V(12, row * 1.4 + 0.16, g.z + 0.08), RED_BEAM, GHOST_DARK)
+				beam:SetAttribute("HeistGate", gi)
+				CollectionService:AddTag(beam, "HeistGate")
+				table.insert(beams, beam)
+			end
+			b.gates[gi] = beams
+		end
+		for _, cam in Plan.Cameras do
+			table.insert(b.cameras, camera(dress, o, cam))
+		end
+		-- The gate from the Grand Hall (shut until the maze opens).
+		local gd = Plan.Doors.mazeGate
+		local gate = box(arch, "MazeGate", o, V(gd[1], 0, gd[2]), V(gd[3], MH, gd[4]), look(rgb(26, 28, 32), Enum.Material.Metal, 0.2))
+		local gateParts: { BasePart } = { gate }
+		for x = gd[1] + 2, gd[3] - 2, 4 do
+			table.insert(gateParts, Kit.part(dress, "GateBar", V(0.5, MH - 1, 0.5), CFrame.new(o + V(x, MH / 2, gd[2] - 0.4)), BRASS, GHOST_DARK))
+		end
+		door(b, "mazeGate", gateParts, V(0, MH - 0.5, 0))
+
+		-- Each room: its plaque over the doorway, its floor, its light, its things.
+		for _, r in Plan.Rooms do
+			local rb = r.box
+			local left = rb[1] < 0
+			local wallX = if left then -14 else 14
+			local inward = if left then V(1, 0, 0) else V(-1, 0, 0)
+			plaque(dress, CFrame.lookAt(o + V(wallX + inward.X * 1.2, 11.5, r.door), o + V(wallX + inward.X * 5, 11.5, r.door)), 9, { r.glyph .. "  " .. string.upper(r.name) })
+			local cx, cz = (rb[1] + rb[3]) / 2, (rb[2] + rb[4]) / 2
+			for _, dz in { -0.25, 0.25 } do
+				roomLight(dress, o + V(cx, MH - 0.3, cz + dz * (rb[4] - rb[2])), r.colour, 1.7, 44)
+			end
+			-- Warm sconces on the room's corridor wall, either side of its doorway.
+			for _, dz in { -9, 9 } do
+				sconce(dress, o + V(if left then -15.2 else 15.2, 8, r.door + dz), inward * -1, 0.9, 20)
+			end
+		end
+	end
+
+	-- The rooms' own dressing, and their clues.
+	local function cluePrompt(n: number, part: BasePart, act_: string, what: any, action: string, hold: number?): ProximityPrompt
+		local c = Plan.Clues[n]
+		local p = act(part, act_, what, action, "Clue " .. n .. " of 7 · " .. Plan.roomById[c.room].name, hold, 10)
+		b.cluePrompts[n] = b.cluePrompts[n] or {}
+		table.insert(b.cluePrompts[n], p)
+		p:SetAttribute("HeistClue", n)
+		return p
+	end
+	local function clueGlow(n: number, at: Vector3, size: Vector3): BasePart
+		local g = Kit.part(dress, "ClueGlow", size, CFrame.new(o + at), look(rgb(255, 214, 120), Enum.Material.Neon, nil, 0.35), GHOST_DARK)
+		g:SetAttribute("HeistClue", n)
+		b.clueLights[n] = b.clueLights[n] or {}
+		table.insert(b.clueLights[n], g)
+		return g
+	end
+
+	-- 1. The Portrait Gallery: ancestors in oils; the clue in the great one's signet ring.
+	do
+		local i = 0
+		for z = -274, -228, 12 do
+			i += 1
+			painting(dress, o + V(-87.6, 8, z), V(1, 0, 0), 6, 8, ART[(i % #ART) + 1], true)
+		end
+		for _, z in { -258, -244 } do
+			painting(dress, o + V(-61, 7, z), V(-1, 0, 0), 4.5, 6, ART[3], true)
+			painting(dress, o + V(-55, 7, z), V(1, 0, 0), 4.5, 6, ART[5], true)
+		end
+		box(dress, "GalleryRug", o, V(-80, 0, -270), V(-24, 0.04, -232), look(rgb(90, 20, 30), Enum.Material.Fabric), GHOST)
+		local great = painting(dress, o + V(-87.4, 8.5, -252), V(1, 0, 0), 8, 10, ART[8], true)
+		cluePrompt(1, great, "clue", 1, Plan.Clues[1].action, Plan.Clues[1].hold)
+		clueGlow(1, V(-87, 2.8, -252), V(0.3, 0.6, 6))
+		-- A velvet rope in front of the great portrait.
+		for _, z in { -256, -248 } do
+			Kit.post(dress, "RopePost", 3, 0.4, o + V(-84, 0, z), BRASS, GHOST)
+		end
+		box(dress, "Rope", o, V(-84.15, 2.4, -256), V(-83.85, 2.7, -248), L.rope, GHOST_DARK)
+	end
+
+	-- 2. The Server Vault: racks in cold blue light; the terminal on the far wall.
+	do
+		for _, rk in { Plan.Partitions[3], Plan.Partitions[4], Plan.Partitions[5] } do
+			for z = rk[2] + 1, rk[4] - 1, 2 do
+				for y = 2, 9, 1.5 do
+					Kit.part(dress, "Led", V(0.1, 0.12, 0.6), CFrame.new(o + V(rk[1] - 0.08, y, z)), look(rgb(90, 170, 255), Enum.Material.Neon), GHOST_DARK)
+					Kit.part(dress, "Led", V(0.1, 0.12, 0.6), CFrame.new(o + V(rk[3] + 0.08, y + 0.7, z)), look(rgb(120, 255, 180), Enum.Material.Neon), GHOST_DARK)
+				end
+			end
+		end
+		box(dress, "ServerFloor", o, V(18, 0, -278), V(86, 0.04, -208), look(rgb(30, 36, 46), Enum.Material.DiamondPlate), GHOST)
+		local desk = box(dress, "TerminalDesk", o, V(84, 0, -248), V(88, 3.2, -240), DARK_STEEL, DECO)
+		local screen = box(dress, "Terminal", o, V(86.6, 3.2, -246.5), V(87, 7, -241.5), look(rgb(20, 60, 120), Enum.Material.Neon, nil, 0.1), GHOST)
+		Kit.engrave(screen, Enum.NormalId.Left, { { text = "ACCESS > ********", size = 0.3, font = Brand.Fonts.body, color = rgb(160, 220, 255) } }, { oneLine = true, brightness = 2 })
+		cluePrompt(2, desk, "clue", 2, Plan.Clues[2].action, Plan.Clues[2].hold)
+		clueGlow(2, V(84, 3.3, -244), V(0.3, 0.2, 8))
+	end
+
+	-- 3. The Sculpture Court: figures under a skylight, and the high plinth up its stair.
+	do
+		box(dress, "CourtFloor", o, V(-86, 0, -216), V(-18, 0.04, -162), BONE_MARBLE, GHOST)
+		statue(dress, o + V(-40, 0, -200), 7, 0.4)
+		statue(dress, o + V(-56, 0, -171), 7, 2.2)
+		statue(dress, o + V(-26, 0, -176), 7, 4.1)
+		local sky = box(dress, "Skylight", o, V(-70, MH - 0.2, -206), V(-34, MH, -170), look(rgb(140, 170, 220), Enum.Material.Glass, 0.1, 0.45), GHOST_DARK)
+		Kit.pointLight(sky, 0.8, 40, rgb(190, 210, 255))
+		-- The raised walk: a stair up to a platform eight studs high (Plan.Clues[3]).
+		for i = 1, 8 do
+			box(arch, "Stair", o, V(-82, 0, -208 + (i - 1) * 3), V(-74, i, -184), BONE_MARBLE)
+		end
+		local plat = box(arch, "HighPlinth", o, V(-84, 0, -184), V(-66, 8, -170), BONE_MARBLE)
+		box(dress, "PlinthEdge", o, V(-84.2, 7.8, -184.2), V(-65.8, 8.15, -169.8), BRASS, GHOST)
+		for _, x in { -84, -66 } do
+			box(dress, "Rail", o, V(x - 0.15, 8, -184), V(x + 0.15, 11, -170), BRASS, GHOST)
+		end
+		box(dress, "Rail", o, V(-84, 8, -170.15), V(-66, 11, -169.85), BRASS, GHOST)
+		local mark = Kit.cylinder(dress, "StandMark", 0.1, 7, CFrame.new(o + V(-74, 8.08, -176)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(255, 214, 120), Enum.Material.Neon, nil, 0.4), GHOST_DARK)
+		mark:SetAttribute("HeistClue", 3)
+		b.clueLights[3] = { mark }
+		local _ = plat
+	end
+
+	-- 4. The Wine Cellar: brick, barrels, amber light; three brass valves.
+	do
+		box(dress, "CellarFloor", o, V(18, 0, -200), V(86, 0.04, -130), BRICK, GHOST)
+		for _, st in { Plan.Partitions[8], Plan.Partitions[9], Plan.Partitions[10] } do
+			local long = if (st[3] - st[1]) > (st[4] - st[2]) then "x" else "z"
+			local from = if long == "x" then st[1] else st[2]
+			local to = if long == "x" then st[3] else st[4]
+			for t = from + 2, to - 2, 4 do
+				for y = 1, 2 do
+					local at = if long == "x" then V(t, y * 3.6 - 1.6, (st[2] + st[4]) / 2) else V((st[1] + st[3]) / 2, y * 3.6 - 1.6, t)
+					Kit.cylinder(dress, "Barrel", 4.2, 3.6, CFrame.new(o + at) * (if long == "x" then CFrame.Angles(0, math.rad(90), 0) else CFrame.new()), OAK, GHOST)
+				end
+			end
+		end
+		local c = Plan.Clues[4]
+		for i, at in c.parts :: { Vector3 } do
+			local post = box(dress, "Pipe", o, V(at.X - 0.6, 0, at.Z - 0.6), V(at.X + 0.6, 4.5, at.Z + 0.6), look(rgb(120, 70, 40), Enum.Material.Metal, 0.1), DECO)
+			local wheel = Kit.cylinder(dress, "Valve", 0.4, 3, CFrame.new(o + at + V(0, 4.8, 0)), look(rgb(170, 40, 30), Enum.Material.Metal, 0.15), GHOST)
+			b.valves[i] = wheel
+			b.valvePrompts[i] = act(post, "valve", i, "Turn the valve", "Valve " .. i .. " of 3 · " .. Plan.roomById.cellar.name, 1, 10)
+			b.valvePrompts[i]:SetAttribute("HeistClue", 4)
+			clueGlow(4, at + V(0, 0.1, 0), V(3, 0.1, 3))
+		end
+		local gauge = box(dress, "Gauge", o, V(c.at.X - 2, 3, c.at.Z - 0.3), V(c.at.X + 2, 7, c.at.Z + 0.3), BRASS, GHOST)
+		Kit.engrave(gauge, Enum.NormalId.Front, { { text = "PRESSURE", size = 0.3, font = Brand.Fonts.display, color = rgb(30, 20, 10) } }, { oneLine = true })
+		local lamp = box(dress, "CellarLamp", o, V(50, MH - 1, -166), V(54, MH - 0.5, -162), look(rgb(255, 170, 90), Enum.Material.Neon), GHOST_DARK)
+		Kit.pointLight(lamp, 1.2, 40, rgb(255, 170, 90))
+	end
+
+	-- 5. The Observatory: a ceiling of stars over the brass telescope.
+	do
+		box(dress, "ObsFloor", o, V(-86, 0, -154), V(-18, 0.04, -100), look(rgb(18, 16, 36), Enum.Material.Slate), GHOST)
+		local rng = Random.new(115)
+		for _ = 1, 60 do
+			Kit.part(dress, "Star", V(0.25, 0.05, 0.25), CFrame.new(o + V(rng:NextNumber(-86, -18), MH - 0.05, rng:NextNumber(-154, -100))), look(rgb(240, 236, 255), Enum.Material.Neon), GHOST_DARK)
+		end
+		local c = Plan.Clues[5]
+		local at = o + c.at
+		Kit.post(dress, "TripodLeg", 5, 0.3, at + V(-1, 0, -1), BRASS, GHOST)
+		Kit.post(dress, "TripodLeg", 5, 0.3, at + V(1, 0, -1), BRASS, GHOST)
+		Kit.post(dress, "TripodLeg", 5, 0.3, at + V(0, 0, 1.2), BRASS, GHOST)
+		local tube = Kit.cylinder(dress, "Telescope", 7, 1.4, CFrame.new(at + V(0, 6.2, 0)) * CFrame.Angles(0, math.rad(90), math.rad(35)), BRASS, GHOST)
+		local base = box(dress, "TelescopeBase", o, V(c.at.X - 1.5, 0, c.at.Z - 1.5), V(c.at.X + 1.5, 1, c.at.Z + 1.5), BLACK_MARBLE, DECO)
+		cluePrompt(5, base, "clue", 5, c.action, c.hold)
+		local desk = box(dress, "ChartTable", o, V(c.at.X + 5, 0, c.at.Z - 2), V(c.at.X + 9, 3, c.at.Z + 2), DARK_WALNUT, DECO)
+		box(dress, "StarChart", o, V(c.at.X + 5.2, 3, c.at.Z - 1.8), V(c.at.X + 8.8, 3.05, c.at.Z + 1.8), look(rgb(30, 40, 90), Enum.Material.Fabric), GHOST)
+		local lampShade = Kit.part(dress, "ReadingLamp", V(1, 0.8, 1), CFrame.new(o + c.at + V(8, 4.4, 1.2)), OPAL, GHOST_DARK)
+		Kit.pointLight(lampShade, 1.4, 22, rgb(255, 214, 160))
+		local _ = desk
+		clueGlow(5, c.at + V(0, 0.1, 0), V(5, 0.1, 5))
+		local _ = tube
+	end
+
+	-- 6. The Trading Floor: green tickers, desks, and the great board over the standing mark.
+	do
+		box(dress, "TradingFloor", o, V(18, 0, -122), V(86, 0.04, -38), look(rgb(20, 40, 30), Enum.Material.Carpet), GHOST)
+		for _, d in { Plan.Partitions[13], Plan.Partitions[14], Plan.Partitions[15] } do
+			for x = d[1] + 2, d[3] - 2, 4 do
+				Kit.part(dress, "Screen", V(2.6, 1.6, 0.2), CFrame.new(o + V(x, 11.9, (d[2] + d[4]) / 2)), look(rgb(60, 220, 120), Enum.Material.Neon, nil, 0.15), GHOST_DARK)
+			end
+		end
+		local c = Plan.Clues[6]
+		local board = box(dress, "TickerBoard", o, V(c.at.X - 14, 9, c.at.Z - 9.3), V(c.at.X + 14, 15, c.at.Z - 9), look(rgb(6, 14, 10), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(board, Enum.NormalId.Back, {
+			{ text = "EXEC ▲ 4.2%   GILT ▲ 9.8%   LUXE ▼ 0.6%   SUITE ▲ 2.1%", size = 0.3, font = Brand.Fonts.body, color = rgb(90, 240, 140) },
+			{ text = "STAND AT THE MARK FOR A FULL CYCLE", size = 0.22, font = Brand.Fonts.display, color = Brand.Colours.gold },
+		}, { oneLine = true, brightness = 2.2 })
+		Kit.part(dress, "BoardHanger", V(0.3, 3, 0.3), CFrame.new(o + V(c.at.X - 10, 16.5, c.at.Z - 9.15)), BRASS, GHOST_DARK)
+		Kit.part(dress, "BoardHanger", V(0.3, 3, 0.3), CFrame.new(o + V(c.at.X + 10, 16.5, c.at.Z - 9.15)), BRASS, GHOST_DARK)
+		local mark = Kit.cylinder(dress, "StandMark", 0.1, (c.radius or 7) * 2, CFrame.new(o + c.at + V(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(255, 214, 120), Enum.Material.Neon, nil, 0.55), GHOST_DARK)
+		mark:SetAttribute("HeistClue", 6)
+		b.clueLights[6] = { mark }
+	end
+
+	-- 7. The Archive: red ledgers to the ceiling; six of them can be pulled.
+	do
+		box(dress, "ArchiveFloor", o, V(-86, 0, -92), V(-18, 0.04, -38), PARQUET, GHOST)
+		for _, s in { Plan.Partitions[16], Plan.Partitions[17], Plan.Partitions[18] } do
+			for y = 1.2, 10, 1.8 do
+				box(dress, "Shelf", o, V(s[1] - 0.2, y, s[2]), V(s[3] + 0.2, y + 0.15, s[4]), DARK_WALNUT, GHOST)
+				box(dress, "Ledgers", o, V(s[1] - 0.1, y + 0.15, s[2] + 0.5), V(s[3] + 0.1, y + 1.5, s[4] - 0.5), LEDGER_RED, GHOST_DARK)
+			end
+		end
+		local c = Plan.Clues[7]
+		for i, at in c.parts :: { Vector3 } do
+			local book = box(dress, "Ledger", o, V(at.X + 2.2, 4, at.Z - 0.6), V(at.X + 4.2, 6.5, at.Z + 0.6), look(rgb(180, 30, 34), Enum.Material.Fabric), DECO)
+			box(dress, "LedgerLabel", o, V(at.X + 2.1, 5, at.Z - 0.4), V(at.X + 2.2, 5.6, at.Z + 0.4), GOLD_LEAF, GHOST_DARK)
+			local p = act(book, "ledger", i, c.action, "Ledger " .. i .. " of 6 · " .. Plan.roomById.archive.name, 0.6, 9)
+			p:SetAttribute("HeistClue", 7)
+			b.cluePrompts[7] = b.cluePrompts[7] or {}
+			table.insert(b.cluePrompts[7], p)
+		end
+		clueGlow(7, V(-64, 0.1, -67), V(30, 0.1, 2))
+	end
+
+	---------------------------------------------------------------------------------------------
+	-- The vault door and its keypads
+	---------------------------------------------------------------------------------------------
+	do
+		local vd = Plan.Doors.vault
+		-- (The wall the door stands in, thick enough to read as a vault's.)
+		box(arch, "VaultWall", o, V(-90, 0, -36), V(-8, Plan.HEIGHT, -30), DARK_STEEL)
+		box(arch, "VaultWall", o, V(8, 0, -36), V(90, Plan.HEIGHT, -30), DARK_STEEL)
+		box(arch, "VaultHeader", o, V(-8, 16, -36), V(8, Plan.HEIGHT, -30), DARK_STEEL)
+		local mid = o + V(0, 8, (vd[2] + vd[4]) / 2)
+		local slab = Kit.cylinder(arch, "VaultDoor", 3.6, 15.6, CFrame.new(mid) * CFrame.Angles(0, math.rad(90), 0), STEEL)
+		local ring = Kit.cylinder(dress, "VaultRing", 3.8, 16.4, CFrame.new(mid) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST)
+		local wheel = Kit.cylinder(dress, "VaultWheel", 0.6, 6, CFrame.new(mid + V(0, 0, -2.1)) * CFrame.Angles(0, math.rad(90), 0), BRASS, GHOST)
+		local parts: { BasePart } = { slab, ring, wheel }
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			table.insert(parts, Kit.part(dress, "Spoke", V(0.4, 3.2, 0.4), CFrame.new(mid + V(0, 0, -2.4)) * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.6, 0), BRASS, GHOST))
+		end
+		door(b, "vault", parts, V(17, 0, 0))
+		for i, kp in Plan.Keypads do
+			local stand = box(dress, "KeypadStand", o, V(kp.X - 1.2, 0, kp.Z + 2.6), V(kp.X + 1.2, 4.2, kp.Z + 4.6), DARK_STEEL, DECO)
+			local face = box(dress, "Keypad", o, V(kp.X - 1, 4.2, kp.Z + 2.8), V(kp.X + 1, 6.6, kp.Z + 3), look(rgb(14, 16, 22), Enum.Material.Neon, nil, 0.1), GHOST)
+			Kit.engrave(face, Enum.NormalId.Front, {
+				{ text = "1 2 3", size = 0.22, font = Brand.Fonts.display, color = Brand.Colours.gold },
+				{ text = "4 5 6", size = 0.22, font = Brand.Fonts.display, color = Brand.Colours.gold },
+				{ text = "7 8 9", size = 0.22, font = Brand.Fonts.display, color = Brand.Colours.gold },
+				{ text = "0", size = 0.22, font = Brand.Fonts.display, color = Brand.Colours.gold },
+			}, { brightness = 2 })
+			b.keypads[i] = act(stand, "keypad", i, "Enter the code", "The vault's keypad", 0, 12)
+		end
+		local title = box(dress, "VaultSign", o, V(-12, 16.4, -36.3), V(12, 19.4, -36), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(title, Enum.NormalId.Front, { { text = "THE EXECUTIVE'S VAULT", size = 0.6, font = Brand.Fonts.display, color = Brand.Colours.gold } }, { oneLine = true, brightness = 1.8 })
+	end
+
+	---------------------------------------------------------------------------------------------
+	-- The Suite
+	---------------------------------------------------------------------------------------------
+	do
+		local s = Plan.Suite
+		local x0, z0, x1, z1 = s[1], s[2], s[3], s[4]
+		local H = Plan.HEIGHT
+		box(arch, "SuiteFloor", o, V(x0 - 1, -1, z0), V(x1 + 1, 0, z1 + 1), PARQUET)
+		box(arch, "SuiteCeiling", o, V(x0 - 1, H, z0), V(x1 + 1, H + 1, z1 + 1), L.blackLacquer, { shadow = false })
+		box(dress, "SuiteRug", o, V(-30, 0, 14), V(30, 0.05, 96), RUG, GHOST)
+		box(dress, "RugBorder", o, V(-31, 0, 13), V(31, 0.04, 97), look(rgb(176, 132, 62), Enum.Material.Fabric), GHOST)
+		-- The side walls, the bodyguards' double doors in them, and the exit door.
+		for _, x in { x0, x1 } do
+			local wx0 = if x < 0 then x - 1 else x
+			box(arch, "SuiteWall", o, V(wx0, 0, z0), V(wx0 + 1, H, z1 + 1), SILK)
+			local side = if x < 0 then 1 else -1
+			box(dress, "Wainscot", o, V(x, 0, z0), V(x + side * 0.3, 5, z1), WALNUT, DECO)
+			box(dress, "ChairRail", o, V(x, 5, z0), V(x + side * 0.45, 5.3, z1), BRASS, DECO)
+			box(dress, "Cornice", o, V(x, H - 1.2, z0), V(x + side * 0.7, H, z1), GOLD_LEAF, GHOST_DARK)
+			for _, gz in { 40, 92 } do
+				box(dress, "GuardDoor", o, V(x + side * 0.05 - 0.2, 0, gz - 4), V(x + side * 0.05 + 0.2, 10, gz + 4), DARK_WALNUT, GHOST)
+				box(dress, "GuardDoorFrame", o, V(x + side * 0.1 - 0.25, 10, gz - 4.6), V(x + side * 0.1 + 0.25, 10.6, gz + 4.6), BRASS, GHOST)
+			end
+		end
+		local exit = box(dress, "ExitDoor", o, V(x1 - 0.4, 0, 103), V(x1 - 0.1, 10, 111), DARK_WALNUT, GHOST)
+		local exitSign = box(dress, "ExitSign", o, V(x1 - 0.5, 10.6, 104.5), V(x1 - 0.3, 12, 109.5), look(rgb(30, 120, 60), Enum.Material.Neon, nil, 0.1), GHOST_DARK)
+		Kit.engrave(exitSign, Enum.NormalId.Left, { { text = "PRIVATE EXIT", size = 0.6, font = Brand.Fonts.display, color = rgb(230, 255, 236) } }, { oneLine = true, brightness = 2 })
+		local _ = exit
+		-- The back wall: glass over the city at night, the lift in the middle.
+		box(arch, "BackWall", o, V(x0 - 1, 0, z1), V(-10, 4, z1 + 1), SILK)
+		box(arch, "BackWall", o, V(10, 0, z1), V(x1 + 1, 4, z1 + 1), SILK)
+		box(arch, "BackGlass", o, V(x0 - 1, 4, z1 + 0.4), V(-10, H, z1 + 0.6), GLASS)
+		box(arch, "BackGlass", o, V(10, 4, z1 + 0.4), V(x1 + 1, H, z1 + 0.6), GLASS)
+		for x = x0 + 6, x1 - 6, 12 do
+			if math.abs(x) > 12 then
+				box(dress, "Mullion", o, V(x - 0.3, 4, z1 + 0.2), V(x + 0.3, H, z1 + 0.8), BRASS, GHOST_DARK)
+			end
+		end
+		local rng = Random.new(1150 + k)
+		local city = Kit.model(dress, "City")
+		for i = 1, 22 do
+			local x = x0 - 30 + i * 9.5
+			local h = rng:NextNumber(14, 60)
+			local tower = box(city, "Tower", o, V(x, -30, z1 + 40 + rng:NextNumber(0, 30)), V(x + rng:NextNumber(5, 9), h, z1 + 50 + rng:NextNumber(0, 30)), L.skyline, GHOST_DARK)
+			for _ = 1, 3 do
+				Kit.part(city, "Window", V(1, 1.2, 0.1), tower.CFrame * CFrame.new(rng:NextNumber(-2, 2), rng:NextNumber(-tower.Size.Y / 2 + 32, tower.Size.Y / 2 - 2), -tower.Size.Z / 2 - 0.06), L.cityLight, GHOST_DARK)
+			end
+		end
+		-- Chandeliers.
+		for _, at in { V(-30, H, 20), V(30, H, 20), V(-30, H, 70), V(30, H, 70) } do
+			chandelier(dress, o + at, 1.8, 1.6, 60)
+		end
+		for z = z0 + 10, z1 - 10, 20 do
+			sconce(dress, o + V(x0 + 0.3, 10, z), V(1, 0, 0), 0.7, 16)
+			sconce(dress, o + V(x1 - 0.3, 10, z), V(-1, 0, 0), 0.7, 16)
+		end
+		-- The cover: built to Plan.Cover, the boxes his scans and bodyguards are judged by.
+		local cover = Kit.model(root, "Cover")
+		for i, cb in Plan.Cover do
+			local w, d = cb[3] - cb[1], cb[4] - cb[2]
+			if i <= 6 then
+				-- Marble pillars, floor to ceiling.
+				box(cover, "Pillar", o, V(cb[1], 0, cb[2]), V(cb[3], H, cb[4]), BONE_MARBLE)
+				box(dress, "PillarBase", o, V(cb[1] - 0.4, 0, cb[2] - 0.4), V(cb[3] + 0.4, 1.2, cb[4] + 0.4), BRASS, GHOST)
+				box(dress, "PillarCap", o, V(cb[1] - 0.4, H - 1.6, cb[2] - 0.4), V(cb[3] + 0.4, H, cb[4] + 0.4), GOLD_LEAF, GHOST)
+			elseif i <= 10 then
+				-- Chesterfields: a deep seat and a tall back (tall enough to crouch behind).
+				box(cover, "Sofa", o, V(cb[1], 0, cb[2]), V(cb[3], 2.4, cb[4]), LEATHER)
+				local backZ = if cb[2] > 50 then cb[4] - 1.4 else cb[2]
+				box(cover, "SofaBack", o, V(cb[1], 2.4, backZ), V(cb[3], 6, backZ + 1.4), LEATHER)
+				box(dress, "SofaArm", o, V(cb[1] - 0.2, 2.4, cb[2]), V(cb[1] + 1, 4.2, cb[4]), LEATHER, GHOST)
+				box(dress, "SofaArm", o, V(cb[3] - 1, 2.4, cb[2]), V(cb[3] + 0.2, 4.2, cb[4]), LEATHER, GHOST)
+			elseif i == 11 then
+				box(cover, "Piano", o, V(cb[1], 0, cb[2]), V(cb[3], 6, cb[4]), look(rgb(8, 8, 10), Enum.Material.SmoothPlastic, 0.3))
+				box(dress, "PianoKeys", o, V(cb[1] + 1, 3, cb[2] - 0.8), V(cb[3] - 1, 3.4, cb[2]), BONE_MARBLE, GHOST)
+				box(dress, "PianoLid", o, V(cb[1], 6, cb[2] + 0.5), V(cb[3], 6.3, cb[4]), look(rgb(8, 8, 10), Enum.Material.SmoothPlastic, 0.3), GHOST)
+			elseif i == 12 then
+				box(cover, "Desk", o, V(cb[1], 0, cb[2]), V(cb[3], 4, cb[4]), WALNUT)
+				box(dress, "DeskTop", o, V(cb[1] - 0.3, 4, cb[2] - 0.3), V(cb[3] + 0.3, 4.3, cb[4] + 0.3), GREEN_LEATHER, GHOST)
+				local lamp = Kit.part(dress, "BankersLamp", V(1.6, 0.6, 0.6), CFrame.new(o + V(cb[1] + 1.5, 4.9, cb[2] + 2)), look(rgb(20, 110, 60), Enum.Material.Glass, 0.2), GHOST)
+				Kit.pointLight(lamp, 0.8, 14, rgb(255, 230, 180))
+				box(dress, "DeskChair", o, V(-1.5, 0, cb[4] + 1), V(1.5, 6, cb[4] + 3), LEATHER, GHOST)
+			elseif i == 13 then
+				box(cover, "Bar", o, V(cb[1], 0, cb[2]), V(cb[3], 4.4, cb[4]), DARK_WALNUT)
+				box(dress, "BarTop", o, V(cb[1] - 0.3, 4.4, cb[2] - 0.3), V(cb[3] + 0.3, 4.7, cb[4] + 0.3), BLACK_MARBLE, GHOST)
+				for x = cb[1] + 1, cb[3] - 1, 1.6 do
+					Kit.part(dress, "Bottle", V(0.4, 1.2, 0.4), CFrame.new(o + V(x, 5.3, (cb[2] + cb[4]) / 2)), look(rgb(90, 140, 60), Enum.Material.Glass, 0.2, 0.2), GHOST_DARK)
+				end
+			elseif i == 14 then
+				box(cover, "Bookcase", o, V(cb[1], 0, cb[2]), V(cb[3], 11, cb[4]), DARK_WALNUT)
+				for y = 1.2, 10, 2 do
+					box(dress, "Books", o, V(cb[1] + 0.4, y, cb[2] - 0.1), V(cb[3] - 0.4, y + 1.5, cb[2]), L.books, GHOST_DARK)
+				end
+			else
+				-- Folding screens of lacquer and gold.
+				box(cover, "Screen", o, V(cb[1], 0, cb[2]), V(cb[3], 8, cb[4]), L.blackLacquer)
+				box(dress, "ScreenGilt", o, V(cb[1] - 0.05, 6.6, cb[2]), V(cb[3] + 0.05, 7.6, cb[4]), GOLD_LEAF, GHOST)
+			end
+			local _ = w + d
+		end
+		-- The four control-point rings, and the glass each can be locked under.
+		for _, pt in Plan.Points do
+			local ring = Kit.cylinder(dress, "PointRing", 0.12, pt.radius * 2, CFrame.new(o + pt.at + V(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(120, 180, 255), Enum.Material.Neon, nil, 0.45), GHOST_DARK)
+			ring:SetAttribute("HeistPoint", pt.id)
+			b.rings[pt.id] = ring
+			Kit.cylinder(dress, "PointEdge", 0.1, pt.radius * 2 + 0.8, CFrame.new(o + pt.at + V(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST_DARK)
+			local glass = Kit.cylinder(dress, "Lockdown", 12, pt.radius * 2 + 2, CFrame.new(o + pt.at + V(0, 6, 0)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(255, 50, 60), Enum.Material.ForceField, nil, 1), GHOST_DARK)
+			glass:SetAttribute("HeistLock", Plan.quarterOf(pt.at))
+			b.locks[Plan.quarterOf(pt.at)] = glass
+			local sign = Kit.part(dress, "PointSign", V(6, 1.6, 0.2), CFrame.lookAt(o + pt.at + V(0, 9, 0), o + pt.at + V(0, 9, -1)), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST_DARK)
+			Kit.engrave(sign, Enum.NormalId.Front, { { text = pt.id .. " · " .. string.upper(pt.name), size = 0.6, font = Brand.Fonts.display, color = Brand.Colours.gold } }, { oneLine = true, brightness = 2 })
+			Kit.engrave(sign, Enum.NormalId.Back, { { text = pt.id .. " · " .. string.upper(pt.name), size = 0.6, font = Brand.Fonts.display, color = Brand.Colours.gold } }, { oneLine = true, brightness = 2 })
+		end
+		-- The master key (shown on his desk once all four are taken).
+		local keyPart = Kit.part(dress, "MasterKey", V(0.6, 2.4, 0.3), CFrame.new(o + Plan.KeyAt + V(0, 4.6, 0)), GOLD_LEAF, GHOST)
+		keyPart.Transparency = 1
+		local keyLight = Kit.pointLight(keyPart, 0, 12, rgb(255, 214, 120))
+		local _ = keyLight
+		b.keyPart = keyPart
+		b.keyPrompt = act(keyPart, "key", nil, "Take the master key", "Bring it to the lift", 0.5, 10)
+		b.keyPrompt.Enabled = false
+		-- His treasury: fourteen pieces, each a guest's own to find.
+		for _, t in Plan.Treasures do
+			local at = o + t.at
+			local m = Kit.model(dress, "Treasure")
+			local hit: BasePart
+			if t.id == "bullion" then
+				hit = Kit.part(m, "Trolley", V(5, 2.6, 3), CFrame.new(at + V(0, 1.3, 0)), DARK_STEEL, DECO)
+				for i = 0, 5 do
+					Kit.part(m, "Bar", V(1.4, 0.5, 0.7), CFrame.new(at + V(-1.6 + (i % 3) * 1.6, 2.85 + math.floor(i / 3) * 0.5, -0.4 + math.floor(i / 3) * 0.6)), GOLD_LEAF, GHOST)
+				end
+			elseif t.id == "artsafe" then
+				hit = painting(m, at + V(-1.6, 8, 0), V(1, 0, 0), 8, 6, { rgb(150, 190, 220), rgb(240, 200, 120), rgb(60, 90, 120) })
+			elseif t.id == "jewels" then
+				hit = Kit.part(m, "Vitrine", V(4, 3.4, 3), CFrame.new(at + V(0, 1.7, 0)), DARK_WALNUT, DECO)
+				Kit.part(m, "Glass", V(3.8, 2, 2.8), CFrame.new(at + V(0, 4.4, 0)), GLASS, GHOST)
+				for i = -1, 1 do
+					Kit.ball(m, "Pearl", 0.5, at + V(i * 1.1, 3.7, 0), CRYSTAL, GHOST_DARK)
+				end
+			elseif t.id == "shelfsafe" then
+				hit = Kit.part(m, "Bookcase", V(1.4, 12, 9), CFrame.new(at + V(1.3, 6, 0)), DARK_WALNUT, DECO)
+				for y = 1.4, 11, 2 do
+					Kit.part(m, "Books", V(0.2, 1.5, 8), CFrame.new(at + V(0.55, y, 0)), L.books, GHOST_DARK)
+				end
+			elseif t.id == "watches" then
+				hit = Kit.part(m, "WatchCase", V(3, 3.2, 2), CFrame.new(at + V(0, 1.6, 0)), BLACK_MARBLE, DECO)
+				Kit.part(m, "Glass", V(2.8, 0.8, 1.8), CFrame.new(at + V(0, 3.6, 0)), GLASS, GHOST)
+			elseif t.id == "drawers" then
+				hit = Kit.part(m, "Drawers", V(3, 3.6, 2.4), CFrame.new(at + V(0, 1.8, 0)), WALNUT, DECO)
+			elseif t.id == "briefcase" then
+				hit = Kit.part(m, "Briefcase", V(2.4, 1.8, 0.7), CFrame.new(at + V(0, 3.1, 0)), LEATHER, GHOST)
+				Kit.part(m, "Table", V(3, 2.2, 2), CFrame.new(at + V(0, 1.1, 0)), BLACK_MARBLE, GHOST)
+			elseif t.id == "globe" then
+				hit = Kit.ball(m, "Globe", 3.2, at + V(0, 3.4, 0), look(rgb(60, 90, 140), Enum.Material.SmoothPlastic, 0.1), GHOST)
+				Kit.post(m, "Stand", 1.8, 0.6, at, BRASS, GHOST)
+			elseif t.id == "wine" then
+				hit = Kit.part(m, "WineFridge", V(3, 7, 2.4), CFrame.new(at + V(0, 3.5, 0)), DARK_STEEL, DECO)
+				Kit.part(m, "Glow", V(2.4, 6, 0.1), CFrame.new(at + V(0, 3.6, -1.25)), look(rgb(255, 190, 120), Enum.Material.Neon, nil, 0.5), GHOST_DARK)
+			elseif t.id == "aquarium" then
+				hit = Kit.part(m, "Aquarium", V(8, 6, 3), CFrame.new(at + V(0, 4, 0)), look(rgb(40, 140, 200), Enum.Material.Glass, 0.1, 0.45), DECO)
+				Kit.part(m, "Stand", V(8.4, 1.2, 3.4), CFrame.new(at + V(0, 0.6, 0)), BLACK_MARBLE, GHOST)
+				Kit.part(m, "Chest", V(1.4, 1, 1), CFrame.new(at + V(2, 1.7, 0)), OAK, GHOST_DARK)
+			elseif t.id == "humidor" then
+				hit = Kit.part(m, "Humidor", V(2.2, 1.2, 1.4), CFrame.new(at + V(0, 3.4, 0)), WALNUT, GHOST)
+				Kit.part(m, "Table", V(2.6, 2.8, 2), CFrame.new(at + V(0, 1.4, 0)), BLACK_MARBLE, GHOST)
+			elseif t.id == "sculpture" then
+				Kit.part(m, "Plinth", V(2.6, 3.4, 2.6), CFrame.new(at + V(0, 1.7, 0)), BLACK_MARBLE, GHOST)
+				hit = Kit.ball(m, "GiltFigure", 2.2, at + V(0, 4.6, 0), GOLD_LEAF, GHOST)
+			elseif t.id == "piano" then
+				hit = Kit.part(m, "PianoBench", V(4, 2, 1.6), CFrame.new(at + V(0, 1, 0)), look(rgb(8, 8, 10), Enum.Material.SmoothPlastic, 0.3), GHOST)
+			else
+				-- The crown on its cushion.
+				Kit.part(m, "Pedestal", V(2, 3.6, 2), CFrame.new(at + V(0, 1.8, 0)), BLACK_MARBLE, GHOST)
+				Kit.part(m, "Cushion", V(1.8, 0.5, 1.8), CFrame.new(at + V(0, 3.85, 0)), L.burgundyVelvet, GHOST)
+				hit = Kit.cylinder(m, "Crown", 0.9, 1.4, CFrame.new(at + V(0, 4.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), GOLD_LEAF, GHOST)
+			end
+			local p = act(hit, "treasure", t.id, t.action, t.name, t.hold, 9)
+			p:SetAttribute("HeistTreasure", t.id)
+			p.Enabled = false
+			b.treasurePrompts[t.id] = p
+			if not t.hidden then
+				local glow = Kit.cylinder(dress, "TreasureGlow", 0.08, 3.6, CFrame.new(at + V(0, 0.07, 0)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(255, 214, 120), Enum.Material.Neon, nil, 1), GHOST_DARK)
+				glow:SetAttribute("HeistTreasure", t.id)
+				b.treasureGlow[t.id] = glow
+			end
+		end
+		-- His monogram over the lift.
+		local mono = box(dress, "Monogram", o, V(-8, 15, z1 - 0.5), V(8, 21, z1 - 0.2), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
+		Kit.engrave(mono, Enum.NormalId.Front, { { text = "THE EXECUTIVE", size = 0.5, font = Brand.Fonts.display, color = Brand.Colours.gold } }, { oneLine = true, brightness = 2 })
+	end
+
+	---------------------------------------------------------------------------------------------
+	-- The lift out
+	---------------------------------------------------------------------------------------------
+	do
+		local lf = Plan.Lift
+		local x0, z0, x1, z1 = lf[1], lf[2], lf[3], lf[4]
+		local LH = 14
+		box(arch, "LiftFloor", o, V(x0, -1, z0), V(x1, 0, z1 + 1), look(rgb(40, 30, 22), Enum.Material.WoodPlanks))
+		box(arch, "LiftCeiling", o, V(x0 - 1, LH, z0), V(x1 + 1, LH + 1, z1 + 1), BRASS)
+		box(arch, "LiftWall", o, V(x0 - 1, 0, z0), V(x0, LH, z1 + 1), MIRROR)
+		box(arch, "LiftWall", o, V(x1, 0, z0), V(x1 + 1, LH, z1 + 1), MIRROR)
+		box(arch, "LiftBack", o, V(x0 - 1, 0, z1), V(x1 + 1, LH, z1 + 1), MIRROR)
+		box(arch, "LiftHeader", o, V(x0 - 1, LH, z0 - 1), V(x1 + 1, Plan.HEIGHT, z0 + 0.6), SILK)
+		local lamp = box(dress, "LiftLamp", o, V(-3, LH - 0.2, z0 + 4), V(3, LH, z0 + 10), WARM_GLOW, GHOST_DARK)
+		Kit.pointLight(lamp, 1, 18, rgb(255, 226, 184))
+		local ld = Plan.Doors.lift
+		local mid = (ld[1] + ld[3]) / 2
+		local left = box(arch, "LiftDoor", o, V(ld[1], 0, ld[2]), V(mid, LH, ld[4]), BRASS)
+		local right = box(arch, "LiftDoor", o, V(mid, 0, ld[2]), V(ld[3], LH, ld[4]), BRASS)
+		door(b, "lift", { left }, V(-(mid - ld[1]) + 0.3, 0, 0))
+		table.insert(b.doors.lift, { part = right, shut = right.CFrame, open = right.CFrame + V((ld[3] - mid) - 0.3, 0, 0) })
+		local call = box(dress, "CallPanel", o, V(11, 4, z0 - 1.4), V(13, 7, z0 - 1), BRASS, GHOST)
+		Kit.engrave(call, Enum.NormalId.Front, { { text = "▲", size = 0.7, font = Brand.Fonts.display, color = rgb(30, 20, 10) } }, { oneLine = true })
+	end
+
+	ExecutiveBuild.reset(b, o)
+	return b
 end
 
 ---------------------------------------------------------------------------------------------------
--- (Build 90) Each run's look, and the season
+-- What the server changes
 ---------------------------------------------------------------------------------------------------
--- The lamps a look restyles (never the cameras' eyes, the terminals, the generators or the shield).
-local LAMPS = { Globe = true, Shade = true, Crystal = true, NicheLight = true }
-
--- Dresses the Suite in `theme` (a look) for a run: the hallway's silk, the runner and the rugs, every lamp's
--- colour and how bright, and fresh flowers in the look's colour in the lobby, by the vault door and
--- round the Office (never solid: nothing to walk into). Nothing that blocks sight, or is stood on,
--- moves or changes its shape.
-function ExecutiveBuild.style(b: Built, o: Vector3, theme: Plan.Look)
-	for _, d in b.root:GetDescendants() do
-		if d:IsA("BasePart") then
-			local n = d.Name
-			if n == "HallWall" or n == "HallEnd" then
-				d.Color = theme.silk
-			elseif n == "Runner" then
-				d.Color = theme.runner
-			elseif n == "Rug" or n == "LobbyRug" then
-				d.Color = theme.rug
-			end
-		elseif d:IsA("PointLight") and d.Parent and LAMPS[d.Parent.Name] then
-			local base = d:GetAttribute("BaseBrightness")
-			if type(base) ~= "number" then
-				base = d.Brightness
-				d:SetAttribute("BaseBrightness", base)
-			end
-			d.Brightness = (base :: number) * theme.bright
-			d.Color = theme.light
-		end
+function ExecutiveBuild.door(b: Built, name: string, shut: boolean)
+	local list = b.doors[name]
+	if not list or b.doorShut[name] == shut then
+		return
 	end
-	b.root:SetAttribute("SuiteLook", theme.id)
-	local old = b.root:FindFirstChild("LookDressing")
-	if old then
-		old:Destroy()
-	end
-	local m = Kit.model(b.root, "LookDressing")
-	local hall, office = Plan.Hall, Plan.Office
-	local spots = {
-		V(hall.minX + 3, 0, hall.minZ + 3), V(hall.maxX - 3, 0, hall.minZ + 3),
-		V(-14 * Plan.WIDEN, 0, Plan.Door.z - 2.5), V(14 * Plan.WIDEN, 0, Plan.Door.z - 2.5),
-		V(office.minX + 3, 0, office.minZ + 3), V(office.maxX - 3, 0, office.minZ + 3),
-		V(office.minX + 3, 0, office.maxZ - 3), V(office.maxX - 3, 0, office.maxZ - 3),
-	}
-	for i, at in spots do
-		local base = o + at
-		Kit.post(m, "Vase", 2.6, 1.3, base, BONE_MARBLE, GHOST)
-		Kit.post(m, "VaseRim", 0.2, 1.5, base + V(0, 2.6, 0), BRASS, GHOST_DARK)
-		for k = 0, 6 do
-			local a = k * math.pi * 2 / 7 + i
-			local r = if k == 0 then 0 else 0.55
-			Kit.ball(m, "Bloom", 0.7, base + V(math.cos(a) * r, 3.3 + (if k == 0 then 0.35 else 0), math.sin(a) * r), look(theme.flowers, Enum.Material.SmoothPlastic), GHOST_DARK)
-		end
-		Kit.ball(m, "Leaves", 1.6, base + V(0, 2.9, 0), look(rgb(36, 74, 44), Enum.Material.Grass), GHOST_DARK)
+	b.doorShut[name] = shut
+	for _, d in list do
+		d.part.CFrame = if shut then d.shut else d.open
+		d.part.CanCollide = shut
 	end
 end
 
--- The season's dressing through the whole Suite (shared/Executive seasonOf), or none: along both
--- hallway walls at the chair rail, in the lobby, by the vault door and round the Office. Never
--- solid, never in a guard's or a camera's way (nothing here blocks sight).
+-- Which doors stand open in each phase of the heist.
+local OPEN: { [string]: { [string]: boolean } } = {
+	idle = {},
+	waiting = {},
+	descent = {},
+	hall = { carHall = true },
+	maze = { carHall = true, mazeGate = true },
+	treasure = { carHall = true, mazeGate = true, vault = true },
+	toLift = { carHall = true, mazeGate = true, vault = true },
+	surprise = { vault = true },
+	showdown = { vault = true },
+	won = { vault = true, lift = true },
+	extract = { vault = true, lift = true },
+	ending = { vault = true, lift = true },
+}
+
+function ExecutiveBuild.phase(b: Built, phase: string)
+	local open = OPEN[phase] or {}
+	for name in b.doors do
+		ExecutiveBuild.door(b, name, not open[name])
+	end
+	for _, p in b.keypads do
+		p.Enabled = phase == "maze"
+	end
+	for _, p in b.treasurePrompts do
+		p.Enabled = phase == "treasure"
+	end
+	for id, g in b.treasureGlow do
+		g.Transparency = if phase == "treasure" then 0.5 else 1
+		local _ = id
+	end
+end
+
+function ExecutiveBuild.clueLit(b: Built, n: number)
+	local prompts: { ProximityPrompt } = b.cluePrompts[n] or {}
+	for _, p in prompts do
+		p.Enabled = false
+	end
+	if n == 4 then
+		for _, p in b.valvePrompts do
+			p.Enabled = false
+		end
+	end
+	local lights: { BasePart } = b.clueLights[n] or {}
+	for _, g in lights do
+		g.Color = Color3.fromRGB(90, 230, 140)
+		g.Transparency = 0.3
+	end
+end
+
+function ExecutiveBuild.valve(b: Built, i: number, open: boolean)
+	local v = b.valves[i]
+	if v then
+		v.Color = if open then Color3.fromRGB(90, 200, 120) else Color3.fromRGB(170, 40, 30)
+	end
+	local p = b.valvePrompts[i]
+	if p then
+		p.Enabled = not open
+	end
+end
+
+-- The master key: where it is, and whether it can be picked up (shown) there.
+function ExecutiveBuild.key(b: Built, o: Vector3, at: Vector3, shown: boolean)
+	b.keyPart.CFrame = CFrame.new(o + at + V(0, if at == Plan.KeyAt then 4.6 else 1.4, 0))
+	b.keyPart.Transparency = if shown then 0 else 1
+	b.keyPrompt.Enabled = shown
+	local light = b.keyPart:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Brightness = if shown then 2 else 0
+	end
+end
+
+function ExecutiveBuild.pointTaken(b: Built, id: string)
+	local ring = b.rings[id]
+	if ring then
+		ring.Color = Color3.fromRGB(255, 200, 90)
+		ring.Transparency = 0.2
+	end
+end
+
+function ExecutiveBuild.lockdown(b: Built, quarter: string, on: boolean)
+	local glass = b.locks[quarter]
+	if glass then
+		glass.Transparency = if on then 0.35 else 1
+	end
+end
+
+-- Back as it was before a heist: doors shut, clues dark, valves closed, rings blue, no key.
+function ExecutiveBuild.reset(b: Built, o: Vector3)
+	ExecutiveBuild.phase(b, "waiting")
+	for n, list in b.cluePrompts do
+		for _, p in list do
+			p.Enabled = true
+		end
+		local _ = n
+	end
+	for n, list in b.clueLights do
+		for _, g in list do
+			g.Color = Color3.fromRGB(255, 214, 120)
+			g.Transparency = if n == 6 then 0.55 else 0.35
+		end
+	end
+	for i in b.valves do
+		ExecutiveBuild.valve(b, i, false)
+	end
+	for id, ring in b.rings do
+		ring.Color = Color3.fromRGB(120, 180, 255)
+		ring.Transparency = 0.45
+		local _ = id
+	end
+	for q in b.locks do
+		ExecutiveBuild.lockdown(b, q, false)
+	end
+	ExecutiveBuild.key(b, o, Plan.KeyAt, false)
+	b.actors:ClearAllChildren()
+end
+
+-- (As before Build 115) The season's dressing, never in anyone's way: a garland down the Grand
+-- Hall's walls and the Suite's, baubles in the season's colours, and the season's own pieces in
+-- the lift lobby's corners, the Grand Hall's and the Suite's by the window. Nil: none.
+local function decorPiece(parent: Instance, kind: string, cf: CFrame, style: { [string]: any }?, scale: number?)
+	pcall(function()
+		Furniture.build(kind, parent, cf, style :: any, true, scale)
+	end)
+end
 function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 	if b.root:GetAttribute("SuiteSeason") == season and (season == nil or b.root:FindFirstChild("SeasonDressing")) then
 		return
@@ -1036,8 +1110,6 @@ function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 		return
 	end
 	local m = Kit.model(b.root, "SeasonDressing")
-	local hall, office = Plan.Hall, Plan.Office
-	-- A garland along each hallway wall (and the Office's), its baubles in the season's colours.
 	local GARLAND: { [string]: { Color3 } } = {
 		christmas = { rgb(176, 26, 44), rgb(232, 182, 72), rgb(236, 240, 246) },
 		halloween = { rgb(255, 120, 30), rgb(120, 60, 170), rgb(30, 30, 34) },
@@ -1064,23 +1136,23 @@ function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 			Kit.ball(m, "Bauble", 0.55, o + V(x, y - 0.45, z), look(colours[k % #colours + 1], Enum.Material.SmoothPlastic, 0.2), GHOST_DARK)
 		end
 	end
+	local h, su = Plan.Hall, Plan.Suite
 	for _, side in { -1, 1 } do
-		local x = if side < 0 then hall.minX + 0.7 else hall.maxX - 0.7
-		garland(x, hall.minZ + 1, Plan.Door.z - 1, 9.6)
-		local ox = if side < 0 then office.minX + 0.9 else office.maxX - 0.9
-		garland(ox, office.minZ + 1, office.maxZ - 1, 13.6)
+		garland(if side < 0 then h[1] + 0.7 else h[3] - 0.7, h[2] + 1, h[4] - 3, 12)
+		garland(if side < 0 then su[1] + 0.9 else su[3] - 0.9, su[2] + 1, su[4] - 1, 14)
 	end
-	-- The season's own pieces: in the lobby's corners, either side of the vault door, and in the
-	-- Office's corners by the window.
+	local lb = Plan.Lobby
 	local corners = {
-		V(hall.minX + 4, 0, hall.minZ + 7), V(hall.maxX - 4, 0, hall.minZ + 7),
-		V(-19 * Plan.WIDEN, 0, Plan.Door.z - 6), V(19 * Plan.WIDEN, 0, Plan.Door.z - 6),
-		V(office.minX + 4, 0, office.maxZ - 7), V(office.maxX - 4, 0, office.maxZ - 7),
+		V(lb[1] + 4, 0, lb[2] + 5), V(lb[3] - 4, 0, lb[2] + 5),
+		V(h[1] + 5, 0, h[2] + 5), V(h[3] - 5, 0, h[2] + 5),
+		V(su[1] + 5, 0, su[4] - 7), V(su[3] - 5, 0, su[4] - 7),
 	}
 	local rng = Random.new(#season * 7919)
 	for i, at in corners do
 		local base = o + at
-		local cf = CFrame.lookAt(base, Vector3.new(o.X, base.Y, base.Z))
+		local toward = Vector3.new(o.X, base.Y, base.Z)
+		local cf = CFrame.lookAt(base, toward)
+		local facing = (toward - base).Unit
 		if season == "christmas" then
 			HolidayProps.fir(m, base, 9, false)
 			for g = 1, 3 do
@@ -1088,8 +1160,8 @@ function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 				HolidayProps.gift(m, CFrame.new(base + V(math.cos(g * 2.1) * 2.4, 0.6, math.sin(g * 2.1) * 2.4)), V(1.2, 1.2, 1.2), wrap[1], wrap[2])
 			end
 		elseif season == "halloween" then
-			HolidayProps.pumpkin(m, base, 2.4, (Vector3.new(o.X, base.Y, base.Z) - base).Unit, true, true)
-			HolidayProps.pumpkin(m, base + V(1.8, 0, 1.4), 1.4, (Vector3.new(o.X, base.Y, base.Z) - base).Unit, true, true)
+			HolidayProps.pumpkin(m, base, 2.4, facing, true, true)
+			HolidayProps.pumpkin(m, base + V(1.8, 0, 1.4), 1.4, facing, true, true)
 		elseif season == "thanksgiving" then
 			HolidayProps.hayBale(m, cf * CFrame.new(0, 0.9, 0), V(3, 1.8, 2))
 			HolidayProps.cornShock(m, base + V(0, 0, 2.6), 5)
@@ -1109,20 +1181,20 @@ function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 			end
 		elseif season == "autumn" then
 			HolidayProps.autumnTree(m, base, 9, rng)
-			HolidayProps.pumpkin(m, base + V(2, 0, 1.2), 1.6, (Vector3.new(o.X, base.Y, base.Z) - base).Unit, false, false)
+			HolidayProps.pumpkin(m, base + V(2, 0, 1.2), 1.6, facing, false, false)
 		elseif season == "winter" then
 			HolidayProps.fir(m, base, 9, true)
 			if i % 2 == 0 then
-				HolidayProps.snowman(m, base + V(2.6, 0, 1.6), 4, (Vector3.new(o.X, base.Y, base.Z) - base).Unit)
+				HolidayProps.snowman(m, base + V(2.6, 0, 1.6), 4, facing)
 			end
 		elseif season == "spring" then
-			piece(m, "plant", CFrame.new(base), { model = "olive" }, 1.1, false)
+			decorPiece(m, "plant", CFrame.new(base), { model = "olive" }, 1.1)
 			for f = 1, 5 do
 				local a = f * math.pi * 2 / 5
 				Kit.ball(m, "Blossom", 0.9, base + V(math.cos(a) * 1.8, 0.45, math.sin(a) * 1.8), look(colours[f % #colours + 1], Enum.Material.SmoothPlastic), GHOST_DARK)
 			end
 		elseif season == "summer" then
-			piece(m, "plant", CFrame.new(base), { model = "palm" }, 1.1, false)
+			decorPiece(m, "plant", CFrame.new(base), { model = "palm" }, 1.1)
 			Kit.ball(m, "Lemon", 0.8, base + V(1.6, 0.4, 0), look(rgb(255, 214, 60), Enum.Material.SmoothPlastic), GHOST_DARK)
 		end
 	end
@@ -1132,6 +1204,8 @@ function ExecutiveBuild.season(b: Built, o: Vector3, season: string?)
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
+		elseif d:IsA("ProximityPrompt") then
+			d:Destroy()
 		end
 	end
 end

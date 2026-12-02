@@ -226,8 +226,15 @@ start("Lights Out on the floor", function()
 		require(script.Parent.UI.FloorShow).start()
 	end
 end)
--- The Executive Suite's eyes (Build 81): every guard's and camera's sight, drawn in the hallway.
-start("The Suite's eyes", require(script.Parent.World.ExecutiveSight).start)
+-- (Build 115) The new guest's tour on this screen (UI/TourGuide).
+start("The new guest's tour", require(script.Parent.UI.TourGuide).start)
+-- The Executive Suite's eyes (Build 115): the cameras' light on the maze's floor, the laser gates,
+-- the toolkit's cues and his scan, drawn here for this guest; the heist's screen keeps it told.
+start("The Suite's eyes", function()
+	local ExecutiveSight = require(script.Parent.World.ExecutiveSight)
+	require(script.Parent.UI.ExecutiveHud).sight = ExecutiveSight
+	ExecutiveSight.start()
+end)
 -- The holidays inside the attractions (World/HolidayFX dresses the house itself).
 start("Holidays in the attractions", require(script.Parent.World.AttractionDress).start)
 start("The Vault", function()
@@ -416,9 +423,11 @@ start("Curios", function()
 	AdmireCard.trade = TradePanel.invite
 	-- The quick dock: Collection, Trade, Wardrobe, Gems and Invite, one tap away (C, T, V).
 	local QuickDock = require(script.Parent.UI.QuickDock)
-	-- (Build 102) HOUSE TOUR: the optional walk round the house with the Concierge.
+	-- (Build 102) HOUSE TOUR; (Build 115) it replays the new guest's tour, done rather than
+	-- watched (UI/TourGuide, server/FirstSteps). The Concierge still walks anyone round who asks
+	-- him (his own dialogue).
 	QuickDock.houseTour = function()
-		HowToPlay.tour()
+		require(script.Parent.UI.TourGuide).replay()
 	end
 	-- (Build 102) The quiet guide: one next step at a time, each once ever (UI/Guidance).
 	do
@@ -1319,6 +1328,41 @@ start("Showtime", function()
 		end)
 	end
 	ShowtimeBanner.start()
+	-- (Build 115) The hourly heist: its call at the top of every screen when joining opens, the
+	-- pill with its clock, and the way to its lift (to the Anteroom first, then in).
+	local HeistBoard = require(script.Parent.UI.HeistBoard)
+	local ExecutivePanel = require(script.Parent.UI.ExecutivePanel)
+	local function toHeist()
+		local exec = AttractionList.byId.executive
+		local here = inside()
+		if here == "executive" then
+			return
+		elseif here ~= nil then
+			Toast.show("The Executive Suite", "Finish up here first, then head for the Executive's Anteroom.", 4)
+			return
+		elseif TableClient.isSeated() then
+			Toast.show("The Executive Suite", "Leave your table first, then head for the Executive's Anteroom.", 4)
+			return
+		end
+		if zone() == exec.room then
+			DirectoryPanel.enter("executive")
+			return
+		end
+		HowToPlay.go(exec.room)
+		task.spawn(function()
+			for _ = 1, 40 do
+				task.wait(0.25)
+				if zone() == exec.room then
+					task.wait(0.4)
+					DirectoryPanel.enter("executive")
+					return
+				end
+			end
+		end)
+	end
+	HeistBoard.take = toHeist
+	ExecutivePanel.join = toHeist
+	HeistBoard.start()
 end)
 travelEvent.OnClientEvent:Connect(function(message: any)
 	if type(message) ~= "table" then

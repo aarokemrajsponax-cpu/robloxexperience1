@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 114,
-	label = "Build 114 · 1 Dec · the Gilt bar never cut off, a big Before you go card, guides that never cover a key, tips read to the end",
+	number = 115,
+	label = "Build 115 · 1 Dec · the Executive Suite as an hourly 20-guest heist (lift, laser maze, ten-digit vault, his treasury, the showdown), a tour you do",
 }

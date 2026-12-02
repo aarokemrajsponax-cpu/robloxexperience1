@@ -61,7 +61,8 @@ end
 -- so the show up there is never covered or crowded.
 local function shown(): (UDim2, Vector2)
 	if Root.topClear() > 0 then
-		return UDim2.new(0.5, 0, 1, -110), Vector2.new(0.5, 1)
+		-- (Clear of whatever holds the foot: the satchel, and a game's keys just above it.)
+		return UDim2.new(0.5, 0, 1, -math.max(110, Root.bottomClear() + 64)), Vector2.new(0.5, 1)
 	end
 	if Root.phone() then
 		local a, b = phoneSpan()

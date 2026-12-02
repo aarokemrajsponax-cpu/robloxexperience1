@@ -6,7 +6,7 @@
 --                          you can and bank it at the getaway car before the guards catch you.
 --   The Maison Basement   (through the Obsidian Room): an obstacle course under the house, chamber
 --                          by chamber, with a chest at each way out and the Treasury at the bottom.
---   The Executive Suite   (through the Midnight Room): by invitation only. Security, puzzles, the
+--   The Executive Suite   (through the Midnight Room): the hourly heist, open to everyone. Security, puzzles, the
 --                          Executive himself, and the lift out with what you took.
 --   The Grand Ballroom    (through the great doors at the far end of the Ballroom): dancing,
 --                          Luxury Trivia, the Runway, the Daily Arena, photo sets, the Exchange
@@ -77,8 +77,8 @@ Attractions.List = {
 		name = "The Executive Suite",
 		room = "midnight",
 		roomName = "The Executive's Anteroom",
-		tag = "BY INVITATION ONLY",
-		line = "By invitation only: past the security, through the puzzles, face to face with the Executive, and out by the lift with what you took.",
+		tag = "THE HOURLY HEIST · UP TO 20 GUESTS",
+		line = "Every hour, on the hour: down the private lift, through a laser maze of seven clues, into his treasury, and face to face with the Executive.",
 		glyph = "🕴️",
 		colour = rgb(120, 200, 255),
 	},
@@ -136,7 +136,7 @@ end
 Attractions.BOUNDS = {
 	luxe = { min = Vector3.new(-260, -140, -260), max = Vector3.new(260, 140, 260) },
 	basement = { min = Vector3.new(-90, -300, -60), max = Vector3.new(90, 80, 3950) }, -- (Build 89: thirty-two stages, twice as long again)
-	executive = { min = Vector3.new(-320, -120, -280), max = Vector3.new(320, 120, 160) }, -- (Build 91: the Reception, behind the lobby)
+	executive = { min = Vector3.new(-120, -60, -470), max = Vector3.new(120, 120, 140) }, -- (Build 115: the hourly heist, lobby to lift)
 	island = { min = Vector3.new(-520, -80, -420), max = Vector3.new(420, 260, 440) },
 	gala = { min = Vector3.new(-160, -40, -140), max = Vector3.new(160, 90, 140) },
 } :: { [string]: { min: Vector3, max: Vector3 } }
@@ -145,7 +145,7 @@ Attractions.BOUNDS = {
 -- pace: copy k stands at origin + step × k (copy 0 is the place itself). Copies are only built
 -- while someone is in them.
 Attractions.COPIES = {
-	executive = { step = Vector3.new(0, 0, -1000), most = 16 },
+	executive = { step = Vector3.new(0, 0, -1000), most = 3 }, -- (Build 115: a copy a twenty guests)
 } :: { [string]: { step: Vector3, most: number } }
 
 -- Where copy `k` of an attraction's place stands.

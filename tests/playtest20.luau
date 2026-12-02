@@ -43,6 +43,7 @@ local BasementPlan = module("ReplicatedStorage", "Shared", "Basement")
 local Wardrobe = module("ReplicatedStorage", "Shared", "Wardrobe")
 local BrainrotList = module("ReplicatedStorage", "Shared", "Brainrots")
 local GalaRules = module("ReplicatedStorage", "Shared", "Gala")
+local ExecPlan = module("ReplicatedStorage", "Shared", "Executive")
 local Gilt = module("ServerScriptService", "Server", "Gilt")
 local GrandTour = module("ServerScriptService", "Server", "GrandTour")
 local Basement = module("ServerScriptService", "Server", "Attractions", "Basement")
@@ -82,7 +83,7 @@ local TIMES = {
 	round = 150, -- a Ballroom party game, start to end
 	raceWait = 50, -- the Grand Prix's gathering
 	race = 100, -- the race itself
-	executive = 420, -- a run up the Executive Suite
+	executive = 1260, -- (Build 115) the hourly heist, lift to lift
 	travel = 25, -- getting from one game to the next
 	shop = 40, -- a look round the Boutique
 }
@@ -116,7 +117,7 @@ local PEOPLE: { Persona } = {
 	{ name = "Tia", who = "goal-driven: fills the Grand Tour card", minutes = 60, skill = 0.6, pace = 1, gilt = 20000, plan = "tour", wing = 2, shops = "save", invites = 1 },
 	{ name = "Hal", who = "bonus hunter: always at the Hot Spot", minutes = 60, skill = 0.6, pace = 1, gilt = 20000, plan = "hot", wing = 2, shops = "save" },
 	{ name = "Al", who = "AFK: parks and lets the squad earn", minutes = 60, skill = 0.3, pace = 1, gilt = 3000, plan = "afk", wing = 1, shops = "never", rots = { "croissantino", "fromaggio", "pigeonetto" } },
-	{ name = "Bea", who = "boss hunter: Executive runs, Luxe for invitations", minutes = 60, skill = 0.75, pace = 1, gilt = 50000, plan = "boss", wing = 3, shops = "save", invites = 2 },
+	{ name = "Bea", who = "boss hunter: the hourly heist, Luxe while waiting", minutes = 60, skill = 0.75, pace = 1, gilt = 50000, plan = "boss", wing = 3, shops = "save", invites = 2 },
 	{ name = "Cam", who = "casual: fifteen minutes, whatever's near", minutes = 15, skill = 0.45, pace = 1.1, gilt = 2000, plan = "random", wing = 1, shops = "cheap" },
 	{ name = "Wes", who = "window shopper: plays Luxe, buys when he can", minutes = 45, skill = 0.5, pace = 1, gilt = 9000, plan = "fixed", likes = { "luxe" }, wing = 1, shops = "cheap" },
 	{ name = "Uma", who = "unlucky: falls and gets caught a lot", minutes = 40, skill = 0.1, pace = 1.2, gilt = 1000, plan = "random", wing = 1, shops = "cheap" },
@@ -160,6 +161,7 @@ type Guest = {
 	stage: number,
 	galaRaw: number,
 	invites: number,
+	heistAt: number,
 	bought: { string },
 	firstBuy: number?,
 	hotGilt: number,
@@ -242,10 +244,6 @@ GAMES.luxe = function(s: Guest): number
 	local paid = earn(s, "luxe", "luxe", raw, "Steal a Luxe")
 	moment(s, string.format("banked a %d-piece haul: +%s Gilt", #bag, Fortune.format(paid)))
 	stamp(s, "luxeBank")
-	if worth >= 8000 then
-		s.invites += 1
-		moment(s, "an invitation to the Executive Suite")
-	end
 	return 0
 end
 
@@ -321,28 +319,44 @@ GAMES.race = function(s: Guest): number
 end
 
 GAMES.executive = function(s: Guest): number
+	-- (Build 115) The hourly heist: open to everyone, once an hour (joined in the five minutes
+	-- before the top of it). Until it's on, the guest plays Steal a Luxe.
 	local p = s.p
-	if s.invites <= 0 then
+	if s.t < s.heistAt then
 		return GAMES.luxe(s)
 	end
-	s.invites -= 1
-	local t = (TIMES.executive + 180 * (1 - p.skill)) * p.pace
-	-- (The run's own beats, as the house plays them: the code door, the shield's generators,
-	-- his bodyguards, then him.)
-	for _, beat in { "the code door opens", "the generators are down", "his bodyguards are down" } do
-		s.t += t / 4
+	s.heistAt = s.t + 3600
+	local t = (TIMES.executive + 300 * (1 - p.skill)) * p.pace
+	for _, beat in { "the lift goes down", "the maze's seven clues", "the vault opens", "his treasury" } do
+		s.t += t / 6
 		moment(s, "Executive Suite: " .. beat)
 	end
-	s.t += t / 4
-	if rng:n() < 0.25 + 0.65 * p.skill then
-		local c = Config.data.Attractions.executive
-		local prize = Gilt.give(s.g, s.data, Fortune.scaled(c.prizeGilt), "The Executive Suite: the prize")
-		local away = earn(s, "executive", nil, c.extractGilt, "The Executive Suite: a clean getaway")
-		s.byGame.executive = (s.byGame.executive or 0) + prize
-		moment(s, string.format("beat the Executive: +%s Gilt", Fortune.format(prize + away)))
+	s.t += t / 3
+	-- What a heist pays, as the house pays it (shared/Executive's figures, each once): a share of
+	-- the clues, the vault, his treasury by skill, the showdown, and the way out if they make it.
+	local R = ExecPlan.Rewards
+	local u = p.skill
+	local base = R.vault + R.clue * math.clamp(math.floor(u * 2.2 + rng:n() * 0.8), 0, 3)
+	if rng:n() < 0.4 + 0.5 * u then
+		base += R.quiet
+	end
+	base += math.floor(ExecPlan.TREASURE_BASE * math.clamp(0.25 + 0.65 * u + (rng:n() - 0.5) * 0.2, 0.05, 1))
+	local won = rng:n() < 0.45 + 0.5 * u
+	if won then
+		base += R.point * math.floor(1 + 3 * u) + R.complete + R.extract + ExecPlan.fastBonus(R.showdownFast, 240 + 200 * (1 - u), R.showFastFrom, R.showFastTo)
+		if rng:n() < 0.3 + 0.5 * u then
+			base += R.untagged
+		end
+		base = math.max(base, R.least)
+	end
+	base = math.min(base, R.cap)
+	local paid = Gilt.give(s.g, s.data, Fortune.scaled(base), "The Executive Suite")
+	s.byGame.executive = (s.byGame.executive or 0) + paid
+	if won then
+		moment(s, string.format("the heist done, out by the lift: +%s Gilt", Fortune.format(paid)))
 		stamp(s, "executiveWin")
 	else
-		moment(s, "the Executive won this time")
+		moment(s, string.format("he held the Suite this time; kept what was paid: +%s Gilt", Fortune.format(paid)))
 	end
 	return 0
 end
@@ -361,13 +375,13 @@ local function choose(s: Guest): string
 		local stamps = GrandTour.card(s.data).stamps
 		for _, stop in TourRules.Stops do
 			local game = TOUR_GAME[stop.id]
-			if not stamps[stop.id] and (game ~= "executive" or s.invites > 0) and not (p.plan == "follow" and game == "executive") then
+			if not stamps[stop.id] and (game ~= "executive" or s.t >= s.heistAt) and not (p.plan == "follow" and game == "executive") then
 				return game
 			end
 		end
 		return HotSpot.at(simNow).id
 	elseif p.plan == "boss" then
-		return if s.invites > 0 then "executive" else "luxe"
+		return if s.t >= s.heistAt then "executive" else "luxe"
 	elseif p.plan == "complete" then
 		return if s.stage > 0 or not s.seen.basement then "basement" else LIST[rng:int(1, 4)]
 	elseif p.plan == "switch" then
@@ -431,6 +445,7 @@ for i, p in PEOPLE do
 		stage = 0,
 		galaRaw = 0,
 		invites = p.invites or 0,
+		heistAt = rng:int(0, 1800), -- (Build 115) when the next hourly heist is joinable for them
 		bought = {},
 		hotGilt = 0,
 		tourGilt = 0,

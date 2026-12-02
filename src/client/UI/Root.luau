@@ -276,10 +276,15 @@ end
 
 -- The lowest edge of what stands along the top (0: nothing there).
 -- (`except`: a strip's own key, so what it says of itself never pushes it further down.)
-function Root.topClear(except: string?): number
+-- (Build 115) A follower (the new guest's tour pill) stacks under everything else at the top and
+-- is skipped by those that hold a place there themselves (else each would push the other down
+-- for ever); what doesn't hold a place (a tracker, a banner) asks for it with `withFollowers`.
+Root.followers = { TourPill = true } :: { [string]: boolean }
+
+function Root.topClear(except: string?, withFollowers: boolean?): number
 	local low = 0
 	for key, edge in topEdges do
-		if key ~= except then
+		if key ~= except and (withFollowers or not Root.followers[key]) then
 			low = math.max(low, edge.bottom)
 		end
 	end
@@ -287,11 +292,11 @@ function Root.topClear(except: string?): number
 end
 
 -- The same, counting only what reaches across from `left` to `right` (UI units from the left).
-function Root.topClearAt(left: number, right: number, except: string?): number
+function Root.topClearAt(left: number, right: number, except: string?, withFollowers: boolean?): number
 	local middle = Root.size().X / 2
 	local low = 0
 	for key, edge in topEdges do
-		if key ~= except and middle - edge.half < right and middle + edge.half > left then
+		if key ~= except and (withFollowers or not Root.followers[key]) and middle - edge.half < right and middle + edge.half > left then
 			low = math.max(low, edge.bottom)
 		end
 	end

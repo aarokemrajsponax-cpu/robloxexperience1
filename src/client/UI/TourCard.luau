@@ -37,7 +37,8 @@ local PILL_W, PILL_H = 330, 34
 -- reach into it and push that card down into the corner keys.
 local CARD_COLUMN = 300 + 12 + 10
 local function pillWidth(): number
-	return math.clamp(Root.size().X - 2 * CARD_COLUMN, 240, PILL_W)
+	-- (Build 115: a phone's pill is wider, its words drawn at a size a phone can read.)
+	return math.clamp(Root.size().X - 2 * CARD_COLUMN, 240, if Root.phone() then 540 else PILL_W)
 end
 local GAP = 6
 
@@ -276,10 +277,12 @@ function TourCard.start()
 	edge = st
 	local hot = Theme.text(p, "", 12, "bodyBold", { Name = "Hot", Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -96, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = HOT, TextScaled = true })
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 13
-	limit.MinTextSize = 9
+	limit.MaxTextSize = if Root.phone() then 19 else 13
+	limit.MinTextSize = if Root.phone() then 14 else 9
 	limit.Parent = hot
-	local tour = Theme.text(p, "", 12, "caps", { Name = "Tour", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(76, PILL_H), TextXAlignment = Enum.TextXAlignment.Right })
+	local tourW = math.max(76, math.ceil(Theme.measureAs("Tour 5/5", 12, "caps").X) + 8)
+	hot.Size = UDim2.new(1, -(tourW + 26), 1, 0)
+	local tour = Theme.text(p, "", 12, "caps", { Name = "Tour", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.fromOffset(tourW, PILL_H), TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 	pill, hotLabel, tourLabel = p, hot, tour
 	p.Activated:Connect(TourCard.open)
 	Remotes.event("Empire").OnClientEvent:Connect(function(m: any)

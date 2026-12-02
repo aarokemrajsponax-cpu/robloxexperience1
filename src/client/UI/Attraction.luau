@@ -341,9 +341,6 @@ function Attraction.start()
 			end
 		elseif op == "stride" then
 			strideChip(m)
-		elseif op == "invited" then
-			local held = tonumber(m.invites) or 1
-			Toast.show("An invitation earned", string.format("To the Executive Suite (you hold %d). Its lift is in the Executive's Anteroom, off the Foyer.", held), 5)
 		elseif op == "islandStanding" then
 			-- (Build 90) A new Island Standing rank: what it paid, and what came with it.
 			local gilt = tonumber(m.gilt) or 0

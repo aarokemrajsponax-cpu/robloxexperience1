@@ -995,6 +995,29 @@ HourlyDrop.tally = function(player, stat, n, once)
 end
 boot("The Hourly Drop", HourlyDrop.start)
 boot("The Grand Tour", GrandTour.start)
+-- (Build 115) The new guest's tour, done rather than watched (server/FirstSteps): eleven steps, each
+-- finished by doing it; started by itself only on a guest's very first visit; replayed from the
+-- House Tour key. The house tells it what each guest does.
+do
+	local FirstSteps = require(script.Parent.FirstSteps)
+	local AttractionsM = require(script.Parent.Attractions) :: any
+	FirstSteps.inside = function(player: Player): string?
+		return AttractionsM.inside(player)
+	end
+	FirstSteps.places = Travel.places
+	FirstSteps.showWay = Concierge.showWay
+	Shop.firstBrainrot = FirstSteps.allowance
+	Shop.brainrotBought = function(player: Player, _id: string)
+		FirstSteps.note(player, "brainrot")
+	end
+	AttractionsM.noted = FirstSteps.note
+	local onRound = TableService.onRound
+	TableService.onRound = function(player, roomId, grade, tableId)
+		onRound(player, roomId, grade, tableId)
+		pcall(FirstSteps.note, player, "tableRound")
+	end
+	boot("The new guest's tour", FirstSteps.start)
+end
 -- (Build 93) The house's welcome gift: a new guest's first brainrot, their choice of three, offered
 -- by the Concierge as they first come in (server/WelcomeGift); the first tour waits for it.
 local WelcomeGift = require(script.Parent.WelcomeGift)
@@ -1129,14 +1152,8 @@ boot("The Empire", function()
 	end
 	Executive.carriedChanged = Satchel.refresh
 	Satchel.start()
-	-- Chronos Defiance in the Executive Suite: caught by security, a revive keeps the run going.
-	local Revive = Purchases.Revive
-	Executive.revives.held = Revive.heldAnywhere
-	Executive.revives.onSale = Revive.onSale
-	Executive.revives.price = Revive.price
-	Executive.revives.spend = Revive.spendAnywhere
-	Executive.revives.offer = Revive.offer
-	table.insert(Revive.windows, { open = Executive.reviveOpen, apply = Executive.reviveNow, closed = Executive.reviveClosed })
+	-- (Build 115) The Executive Suite's heist tags nobody out (a tag is a walk back to a
+	-- checkpoint), so there's no revive window there any more.
 	-- (Build 105) Mischief: Midway Steal in Steal a Luxe, Basement Push in the Basement, each a
 	-- prepaid play spent only when it lands (server/Purchases/Mischief).
 	local Mischief = Purchases.Mischief

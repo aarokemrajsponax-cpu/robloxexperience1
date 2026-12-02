@@ -63,17 +63,14 @@ local function used(tool: Tool)
 	local id = tool:GetAttribute("SatchelId")
 	if kind == "gear" and id == "sidearm" then
 		local h = hud()
-		if h and inSuite() and h.fireFromTool() then
+		-- (Build 115: the Executive Suite is a heist now, and nothing in it is fired.)
+		if h and inSuite() and h.fireFromTool and h.fireFromTool() then
 			return
 		end
-		if inSuite() then
-			toast("Hold your fire", "The pistol fires in the Office's fight, once you're through the code door: the generators, his bodyguards, then him.")
-		else
-			toast("The Stun Pistol", "It fires only in the Executive Suite. Take it up there with an invitation.")
-		end
+		toast("The Stun Pistol", "Retired: the Executive Suite's heist is won by stealth, not a pistol.")
 	elseif kind == "gear" and id == "decoy" then
 		local h = hud()
-		if h and inSuite() then
+		if h and inSuite() and h.throwDecoy then
 			h.throwDecoy()
 		else
 			toast("The Decoy", "Throw it in the Executive Suite's hallway, and every guard watches it for a moment.")
@@ -111,7 +108,7 @@ local function wire(tool: Instance)
 				local gap = math.max(0.12, (tonumber(c.fireGap) or 0.18) + 0.02)
 				while held and tool.Parent == Players.LocalPlayer.Character do
 					task.wait(gap)
-					if not held or not h or not h.fireFromTool() then
+					if not held or not h or not h.fireFromTool or not h.fireFromTool() then
 						break
 					end
 				end

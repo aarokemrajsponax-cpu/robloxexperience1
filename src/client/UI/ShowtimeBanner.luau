@@ -64,7 +64,7 @@ function ShowtimeBanner.show(slot: number)
 	local f = Instance.new("Frame")
 	f.Name = NAME
 	f.AnchorPoint = Vector2.new(0.5, 0)
-	f.Position = UDim2.new(0.5, 0, 0, math.max(Root.topClear(), KEYS_BOTTOM) + 12)
+	f.Position = UDim2.new(0.5, 0, 0, math.max(Root.topClear(nil, true), KEYS_BOTTOM) + 12)
 	f.Size = UDim2.fromOffset(math.min(WIDTH, Root.size().X - 24), 0)
 	f.AutomaticSize = Enum.AutomaticSize.Y
 	f.Parent = Root.toasts

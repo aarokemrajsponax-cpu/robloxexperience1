@@ -419,15 +419,16 @@ local ctx: Types.Ctx = {
 }
 Attractions.ctx = ctx
 
--- Invitations to the Executive Suite, earned in the others: the Maison Basement cleared, a great
--- haul banked in Steal a Luxe.
-Basement.cleared = function(player: Player)
-	ExecutiveGame.invite(ctx, player, "basement")
+-- (Build 115) What the house notes for the new guest's tour (server/FirstSteps, set by Main): a
+-- haul banked in Steal a Luxe, a checkpoint in the Basement, an attraction gone into. (Before
+-- Build 115 these brought invitations to the Executive Suite: it's open to everyone now.)
+Attractions.noted = function(_player: Player, _event: string, _arg: string?) end
+Basement.cleared = function(_player: Player) end
+Basement.checkpointed = function(player: Player, _n: number)
+	pcall(Attractions.noted, player, "basementCheckpoint", nil)
 end
-Luxe.banked = function(player: Player, worth: number)
-	if worth >= (tonumber(cfg("executive").inviteHaul) or 8000) then
-		ExecutiveGame.invite(ctx, player, "haul")
-	end
+Luxe.banked = function(player: Player, _worth: number)
+	pcall(Attractions.noted, player, "luxeBank", nil)
 end
 
 -- An invitation from the owner (House controls).
@@ -505,6 +506,7 @@ function Attractions.go(player: Player, id: string): { [string]: any }
 		return { ok = false, why = "Not just now." }
 	end
 	Analytics.custom(player, "Attraction entered", 1, { attraction = id })
+	pcall(Attractions.noted, player, "entered", id)
 	Analytics.step(player, 6)
 	-- (Build 82) The tuned attractions: held still on arrival while the place is made ready (their
 	-- root anchored here, so nobody walks off a floor that isn't there yet on their screen).

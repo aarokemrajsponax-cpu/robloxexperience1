@@ -2395,7 +2395,8 @@ local function handle(player: Player, request: unknown): any
 			return { ok = false, why = "Choose a guest in this house." }
 		end
 		if not AdminService.invite(target) then
-			return { ok = false, why = "They hold the most invitations already." }
+			-- (Build 115: the Executive Suite is an hourly event open to everyone.)
+			return { ok = false, why = "The Executive Suite is open to everyone now: no invitation is needed." }
 		end
 		return state(player)
 	elseif op == "event" and type(r.id) == "string" and HouseEvents.byId[r.id] then

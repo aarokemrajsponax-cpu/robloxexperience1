@@ -68,6 +68,8 @@ end
 
 -- A guest reached the Treasury (set by the attractions: an invitation to the Executive Suite).
 Basement.cleared = function(_player: Player) end
+-- (Build 115) A checkpoint reached (set by the attractions: the new guest's tour).
+Basement.checkpointed = function(_player: Player, _n: number) end
 
 -- The version of the course up at time t (set by tests).
 Basement.variantNow = function(t: number): number
@@ -470,6 +472,7 @@ local function reach(ctx: Types.Ctx, player: Player, run: Run, n: number, skippe
 		ctx.tally(player, "basementCheckpoints", 1)
 	end
 	ctx.send(player, { op = "checkpoint", n = n, gilt = gilt, purse = purse, zone = zone.name, skipped = skipped == true })
+	pcall(Basement.checkpointed, player, n)
 	if n >= Plan.STAGES then
 		finish(ctx, player, run, data, p)
 	else

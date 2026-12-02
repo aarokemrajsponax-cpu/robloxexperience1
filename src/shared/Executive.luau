@@ -1,334 +1,676 @@
 --!strict
--- The Executive Suite: by invitation only (shared by the server, which builds and runs it, and
--- every screen). Positions are from its origin (shared/Attractions.origin("executive")); the way
--- runs along +Z: the lift up, the security hallway, the code door, the Executive's Office.
+-- (Build 115) The Executive Suite: THE HOURLY HEIST. Shared by the server, which runs it, and every
+-- screen. Positions are from the Suite's origin (shared/Attractions.origin("executive")); the way
+-- runs along +Z:
 --
---   The hallway       (Build 81) a gallery maze: the lift's lobby (safe: nobody watches there),
---                     then five galleries one after another, walled with partitions you can
---                     hide behind (a guard or a camera sees nothing through them): the vitrine
---                     island, the split gallery, the serpentine, the colonnade, the vestibule
---                     at the door. Five cameras sweeping, five guards on their rounds, every
---                     one's line of sight drawn on the floor: seen, the alert rises; full,
---                     security shows you out (the invitation spent). Four terminals along the
---                     walls each give you one digit of the door's code (made new each run).
---   The code door     the four digits, in order, at its keypad. Three wrong tries raise the alert.
---   The Office        the Executive, in three phases: behind his shield (shoot out its three
---                     generators), his security detail (four bodyguards), and the man himself
---                     (briefcases thrown, the shockwave of a hostile takeover: jump it, and his
---                     dash). Build 78: every attack of his is wound up first, where everyone can
---                     see it (a ring, a lane, his raised hand), and at the last of his composure
---                     he goes all in (the finale: quicker, two shockwaves at a time). Beat him:
---                     his rewards, the safe, and the extraction: the lift down within a minute,
---                     for a clean getaway's bonus.
+--   the private lift lobby   where the guests who joined wait for the hour (from 5 minutes before)
+--   the lift car             all of them, doors closed, a short cinematic descent
+--   the Grand Hall           an executive residence's entrance: gather, then the maze gate rises
+--   the maze                 a security corridor down the middle, laser gates across it, and seven
+--                            rooms off it, each with its own look, cameras, a guard, and a clue to
+--                            the vault's ten-digit code (each a different kind of task)
+--   the vault door           its two keypads: the code, checked by the server
+--   the Suite                his residence: his treasury (each guest's own), then his surprise,
+--                            the showdown (control points, the master key, his scans, his
+--                            bodyguards), and the lift out, with the results report on the way up
 --
--- The sidearm is free and every guest takes one from the Quartermaster before going up; the rest of
--- the gear is optional, for Gilt, and works only in the Suite. Invitations come by playing (the
--- Maison Basement cleared, a great haul banked in Steal a Luxe), for Gilt at the Quartermaster's
--- desk, or from the owner. There is no chance in any of it, and no Robux.
+-- Everything that decides anything (walls, cover, rooms, zones) is drawn here as boxes on the
+-- floor, so the server judges sight and cover the same way every screen draws them, and tests can
+-- check it without a physics engine. Nothing here pays anything: the server pays, and its ledger is
+-- what every screen shows.
 
 local Fortune = require(script.Parent.Fortune)
 local Executive = {}
 
+---------------------------------------------------------------------------------------------------
+-- The hour
+---------------------------------------------------------------------------------------------------
+Executive.PERIOD = 3600 -- a heist at the top of every hour
+Executive.WINDOW = 300 -- joining opens this long before it
+Executive.CAPACITY = 20 -- guests in one heist (a second copy of the Suite takes the next twenty)
+
+export type Schedule = { start: number, opensAt: number, open: boolean, startsIn: number }
+-- The next heist from `now` (server time, seconds): when it starts, when joining opens, whether
+-- joining is open now. `offset`: seconds past the hour it starts (Config; 0 = on the hour).
+function Executive.schedule(now: number, offset: number?): Schedule
+	local o = offset or 0
+	local start = math.floor((now - o) / Executive.PERIOD) * Executive.PERIOD + o
+	if start <= now then
+		start += Executive.PERIOD
+	end
+	local opensAt = start - Executive.WINDOW
+	return { start = start, opensAt = opensAt, open = now >= opensAt and now < start, startsIn = start - now }
+end
+
+function Executive.clock(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- How long each part lasts (seconds). The maze and the showdown end in failure if not done in time.
+Executive.Timing = {
+	descent = 12,
+	hall = 20,
+	maze = 14 * 60,
+	treasure = 120, -- (two minutes for fourteen pieces: few take them all)
+	toLift = 20,
+	surprise = 8,
+	showdown = 8 * 60,
+	exitRun = 5,
+	extract = 90,
+	results = 14,
+}
+
+---------------------------------------------------------------------------------------------------
+-- The places (boxes on the floor: minX, minZ, maxX, maxZ)
+---------------------------------------------------------------------------------------------------
+export type Box = { number }
+Executive.Lobby = { -30, -452, 30, -400 } :: Box
+Executive.Arrival = Vector3.new(0, 0, -432)
+Executive.Car = { -16, -398, 16, -374 } :: Box
+Executive.Hall = { -48, -372, 48, -284 } :: Box
+Executive.Maze = { -88, -282, 88, -34 } :: Box
+Executive.Corridor = { -12, -282, 12, -34 } :: Box
+Executive.Suite = { -72, -30, 72, 112 } :: Box
+Executive.Lift = { -10, 112, 10, 126 } :: Box
+Executive.HEIGHT = 30 -- the Suite's ceiling (the maze's rooms are 18, the Hall 36)
+
+-- Twenty places in the car (five across, four deep), facing the hall's doors.
+Executive.CarSpots = {} :: { Vector3 }
+for row = 0, 3 do
+	for col = -2, 2 do
+		table.insert(Executive.CarSpots, Vector3.new(col * 6, 0, -394 + row * 5))
+	end
+end
+Executive.HallCheckpoint = Vector3.new(0, 0, -330) -- where a guest tagged in the maze is taken
+Executive.SuiteEntry = Vector3.new(0, 0, -20) -- where a guest tagged in the Suite is taken
+Executive.LiftCall = Vector3.new(0, 0, 108) -- the lift's call panel (the master key is brought here)
+
+-- The doors the server opens: the car's (lobby side and hall side), the maze gate, the vault door,
+-- the lift's.
+Executive.Doors = {
+	carLobby = { -16, -400, 16, -398 },
+	carHall = { -16, -374, 16, -372 },
+	mazeGate = { -12, -284, 12, -282 },
+	vault = { -8, -34, 8, -30 },
+	lift = { -10, 111, 10, 113 },
+} :: { [string]: Box }
+
+function Executive.inBox(p: Vector3, b: Box, margin: number?): boolean
+	local m = margin or 0
+	return p.X >= b[1] - m and p.X <= b[3] + m and p.Z >= b[2] - m and p.Z <= b[4] + m
+end
+
+---------------------------------------------------------------------------------------------------
+-- The maze: the corridor and seven rooms
+---------------------------------------------------------------------------------------------------
+export type Room = {
+	id: string,
+	name: string,
+	theme: string,
+	box: Box,
+	door: number, -- the z (or for side rooms the z) of its doorway onto the corridor
+	glyph: string,
+	colour: Color3,
+}
 local rgb = Color3.fromRGB
-
-export type Gear = { id: string, name: string, line: string, price: number, glyph: string, free: boolean? }
-
-Executive.Gear = {
-	{ id = "sidearm", name = "The Executive Sidearm", line = "A stun pistol: every guest carries one up. Free, and needed for the Office.", price = 0, glyph = "🔫", free = true },
-	{ id = "disguise", name = "A Disguise", line = "Cameras and guards take longer to notice you.", price = 4000, glyph = "🎭" },
-	{ id = "decoy", name = "A Decoy", line = "Once a run: every camera and guard in the hallway watches it for eight seconds.", price = 2500, glyph = "🎈" },
-	{ id = "scanner", name = "A Scanner", line = "Shows every guard and every code terminal through the walls, all run long.", price = 3000, glyph = "📡" },
-	{ id = "vest", name = "An Armoured Vest", line = "Half as much health again in the Office.", price = 5000, glyph = "🛡️" },
-} :: { Gear }
--- (Build 110) At the house's Gilt prices (shared/Fortune.price).
-for _, it in Executive.Gear do
-	local f = it :: any
-	if type(f.price) == "number" and f.price > 0 then
-		f.price = Fortune.price(f.price)
-	end
+Executive.Rooms = {
+	{ id = "gallery", name = "The Portrait Gallery", theme = "Oil portraits of the Executive's ancestors, lit like a museum.", box = { -88, -280, -16, -222 }, door = -251, glyph = "🖼️", colour = rgb(214, 176, 110) },
+	{ id = "servers", name = "The Server Vault", theme = "Humming racks in cold blue light: the house's secrets on file.", box = { 16, -280, 88, -206 }, door = -243, glyph = "🗄️", colour = rgb(110, 170, 255) },
+	{ id = "sculpture", name = "The Sculpture Court", theme = "Marble figures under a skylight, a raised walk round the top.", box = { -88, -218, -16, -160 }, door = -189, glyph = "🗿", colour = rgb(236, 230, 214) },
+	{ id = "cellar", name = "The Wine Cellar", theme = "Barrel-vaulted brick, amber light, three great valves.", box = { 16, -202, 88, -128 }, door = -165, glyph = "🍷", colour = rgb(196, 110, 60) },
+	{ id = "observatory", name = "The Observatory", theme = "A dome of stars over a brass telescope.", box = { -88, -156, -16, -98 }, door = -127, glyph = "🔭", colour = rgb(150, 130, 255) },
+	{ id = "trading", name = "The Trading Floor", theme = "Green tickers scrolling the Executive's fortune, wall to wall.", box = { 16, -124, 88, -36 }, door = -80, glyph = "📈", colour = rgb(90, 230, 140) },
+	{ id = "archive", name = "The Archive", theme = "Shelves of red ledgers to the ceiling: one of them is the one.", box = { -88, -94, -16, -36 }, door = -65, glyph = "📚", colour = rgb(220, 70, 70) },
+} :: { Room }
+Executive.roomById = {} :: { [string]: Room }
+for i, r in Executive.Rooms do
+	Executive.roomById[r.id] = r
 end
-Executive.byGear = {} :: { [string]: Gear }
-for _, g in Executive.Gear do
-	Executive.byGear[g.id] = g
-end
+-- (The doorways between rooms: other ways round. Each is a gap in the wall between two rooms.)
+Executive.InnerDoors = {
+	{ between = { "gallery", "sculpture" }, at = Vector3.new(-60, 0, -220) },
+	{ between = { "observatory", "archive" }, at = Vector3.new(-40, 0, -96) },
+	{ between = { "servers", "cellar" }, at = Vector3.new(62, 0, -204) },
+	{ between = { "cellar", "trading" }, at = Vector3.new(40, 0, -126) },
+} :: { { between: { string }, at: Vector3 } }
 
--- The places (from the origin).
-Executive.Arrival = Vector3.new(0, 0, -190) -- out of the lift, facing +Z
-Executive.Hall = { minX = -24, maxX = 24, minZ = -200, maxZ = -22 }
--- The lift's lobby, before the first partition: nobody watches anyone there.
-Executive.Lobby = { minZ = -200, maxZ = -176.5 }
--- The maze's partitions, as boxes on the floor (from min x, z to max x, z): walnut-panelled walls
--- taller than any eye in the hallway, so behind one a guest is out of sight.
-Executive.PARTITION_HEIGHT = 12.5
-Executive.Partitions = {
-	-- The lobby's wall, its doorway in the middle.
-	{ -24, -176.5, -5, -175.5 },
-	{ 5, -176.5, 24, -175.5 },
-	-- I. The vitrine island: round it either way.
-	{ -9, -167, 9, -155 },
-	-- Its far wall, open at both sides.
-	{ -17, -146.5, 17, -145.5 },
-	-- II. The split gallery: a spine down the middle, either half.
-	{ -0.5, -145.5, 0.5, -130 },
-	{ -24, -116.5, -5, -115.5 },
-	{ 5, -116.5, 24, -115.5 },
-	-- III. The serpentine: right, then left.
-	{ -24, -106.5, 6, -105.5 },
-	{ -6, -96.5, 24, -95.5 },
-	{ -17, -86.5, 17, -85.5 },
-	-- IV. The colonnade: two staggered screens.
-	{ -24, -79, -6, -77 },
-	{ 6, -70, 24, -68 },
-	{ -24, -56.5, -5, -55.5 },
-	{ 5, -56.5, 24, -55.5 },
-	-- V. The vestibule: two vitrines to hide behind.
-	{ -13, -44, -9, -40 },
-	{ 9, -44, 13, -40 },
-} :: { { number } }
-Executive.Door = { z = -22, minX = -4, maxX = 4 } -- the code door across the hall's end
--- (Build 91) The Reception: through the arch in the lobby's back wall, behind the lift's lobby, so
--- as safe as it (nothing watches anyone there, no guard walks there). A reception desk, a lounge,
--- a bar and a window wall over the city at night; tonight's look and challenge on the board.
-Executive.Reception = { minX = -30, maxX = 30, minZ = -248, maxZ = -201 }
--- The two arches in the lobby's back wall (from x, to x), either side of the way home, which
--- stands in the middle in front of it: nobody walks through that on the way to the Reception.
-Executive.Arches = { { -23, -15 }, { 15, 23 } } :: { { number } }
-Executive.ARCH_HEIGHT = 11
-Executive.Office = { minX = -32, maxX = 32, minZ = -20, maxZ = 62 }
-Executive.OfficeEntry = Vector3.new(0, 0, -14) -- just in through the door (where a revive in the Office puts you)
-Executive.Desk = Vector3.new(0, 0, 44)
-Executive.Lift = Vector3.new(0, 0, 58) -- the way down, behind the desk
-Executive.Safe = Vector3.new(26, 0, 50)
--- (Build 94) More to raid once he's run off, each once a guest a run, beside the safe: where each
--- is (in the Office), what its prompt says and how long it's held. What each pays is the house's
--- (Config executive.loot), never the screen's.
-Executive.Loot = {
-	{ id = "drawers", name = "The desk drawers", action = "Rifle through", at = Vector3.new(5.6, 0, 40.6), hold = 1.5 },
-	{ id = "bullion", name = "The bullion trolley", action = "Load up", at = Vector3.new(-22, 0, 48), hold = 2.5 },
-	{ id = "watches", name = "The watch case", action = "Open the case", at = Vector3.new(16, 0, 12), hold = 2 },
-	{ id = "briefcase", name = "His dropped briefcase", action = "Pick it up", at = Vector3.new(-8, 0, 34), hold = 1 },
-} :: { { id: string, name: string, action: string, at: Vector3, hold: number } }
-Executive.lootById = {} :: { [string]: { id: string, name: string, action: string, at: Vector3, hold: number } }
-for _, l in Executive.Loot do
-	Executive.lootById[l.id] = l
-end
-Executive.HEIGHT = 16
-
--- The hallway's terminals (each gives one digit, in order), cameras and guards' rounds.
--- (Each against a side wall, a stride in from it: the lectern stands out from the wall.)
-Executive.Terminals = {
-	Vector3.new(-23, 0, -161),
-	Vector3.new(23, 0, -138),
-	Vector3.new(-23, 0, -73.5),
-	Vector3.new(23, 0, -34),
-} :: { Vector3 }
--- (On the side walls, looking across: each sweeps back and forth.)
-Executive.Cameras = {
-	{ at = Vector3.new(23.5, 11, -161), sweep = 70, period = 6, phase = 0 },
-	{ at = Vector3.new(-23.5, 11, -138), sweep = 60, period = 7, phase = 0.5 },
-	{ at = Vector3.new(-23.5, 11, -111), sweep = 55, period = 6.5, phase = 0.25 },
-	{ at = Vector3.new(23.5, 11, -73.5), sweep = 70, period = 7, phase = 0.75 },
-	{ at = Vector3.new(-23.5, 11, -52), sweep = 50, period = 6, phase = 0.4 },
-} :: { { at: Vector3, sweep: number, period: number, phase: number } }
--- (Walked in order, round and round; a there-and-back round lists its way back.)
-Executive.GuardRounds = {
-	{ Vector3.new(-16, 0, -171), Vector3.new(16, 0, -171), Vector3.new(16, 0, -151), Vector3.new(-16, 0, -151) },
-	{ Vector3.new(-19, 0, -123), Vector3.new(19, 0, -123) },
-	{ Vector3.new(-19, 0, -101), Vector3.new(19, 0, -101) },
-	{ Vector3.new(15, 0, -82.5), Vector3.new(15, 0, -73.5), Vector3.new(-15, 0, -73.5), Vector3.new(-15, 0, -62), Vector3.new(-15, 0, -73.5), Vector3.new(15, 0, -73.5) },
-	{ Vector3.new(-18, 0, -49), Vector3.new(18, 0, -49) },
-} :: { { Vector3 } }
-
--- The hallway made half as wide again (Build 82): the maze was drawn at 48 studs across and felt
--- cramped, too easy to be caught in. Every x across the hall (its walls, the partitions, the
--- terminals, the cameras, the guards' rounds) is scaled by WIDEN, so the maze keeps its shape
--- with wider ways through it. (The Office keeps its own size.)
-Executive.WIDEN = 1.5
-do
-	local w = Executive.WIDEN
-	Executive.Hall.minX *= w
-	Executive.Hall.maxX *= w
-	for _, b in Executive.Partitions do
-		b[1] *= w
-		b[3] *= w
+-- Which part of the place a point is in: "lobby", "car", "hall", a room's id, "corridor",
+-- "suite", "lift", or nil (outside it all).
+function Executive.where(p: Vector3): string?
+	if Executive.inBox(p, Executive.Lift) then
+		return "lift"
+	elseif Executive.inBox(p, Executive.Suite) then
+		return "suite"
+	elseif Executive.inBox(p, Executive.Corridor) then
+		return "corridor"
 	end
-	for i, t in Executive.Terminals do
-		Executive.Terminals[i] = Vector3.new(t.X * w, t.Y, t.Z)
-	end
-	for _, c in Executive.Cameras do
-		c.at = Vector3.new(c.at.X * w, c.at.Y, c.at.Z)
-	end
-	for _, round in Executive.GuardRounds do
-		for i, p in round do
-			round[i] = Vector3.new(p.X * w, p.Y, p.Z)
+	for _, r in Executive.Rooms do
+		if Executive.inBox(p, r.box) then
+			return r.id
 		end
 	end
+	if Executive.inBox(p, Executive.Hall) then
+		return "hall"
+	elseif Executive.inBox(p, Executive.Car) then
+		return "car"
+	elseif Executive.inBox(p, Executive.Lobby) then
+		return "lobby"
+	end
+	return nil
 end
 
--- The Office: the shield's generators, where the bodyguards come in, where he may dash to.
-Executive.Generators = {
-	Vector3.new(-24, 0, 30),
-	Vector3.new(24, 0, 30),
-	Vector3.new(0, 0, 54),
-} :: { Vector3 }
-Executive.GuardDoors = {
-	Vector3.new(-30, 0, 0),
-	Vector3.new(30, 0, 0),
-	Vector3.new(-30, 0, 40),
-	Vector3.new(30, 0, 40),
-} :: { Vector3 }
-Executive.BossSpots = {
-	Vector3.new(0, 0, 40),
-	Vector3.new(-18, 0, 24),
-	Vector3.new(18, 0, 24),
-	Vector3.new(0, 0, 12),
-} :: { Vector3 }
-
-Executive.Phases = {
-	{ id = "shield", name = "The Shield", line = "His shield is powered by the three blue generators around the Office. Shoot all three and it falls: then his bodyguards come.", say = "You've come a long way up. Let's see what you're worth." },
-	{ id = "detail", name = "The Security Detail", line = "His bodyguards. Stun all four.", say = "Gentlemen. Show our guests out." },
-	{ id = "boss", name = "The Executive", line = "Watch for his wind-up: a ring is a shockwave (jump it), a lane is his dash (step aside), a raised hand is briefcases (move). At half his health he spins cases out all round: stand in a gap.", say = "If you want something done properly, you do it yourself." },
-} :: { { id: string, name: string, line: string, say: string } }
-Executive.FINALE_SAY = "A hostile takeover, then."
-Executive.WON_SAY = "Well played. The lift is yours. For now."
--- (Build 94) Beaten, he doesn't stand about: he says this and runs for the nearest bodyguards' door.
-Executive.EXIT_SAY = "Alright, alright, you got me. Until next time..."
-Executive.EXIT_SPEED = 34 -- studs a second: a proper sprint
-Executive.EXIT_SECONDS = 5 -- out of sight by then, wherever he got to
--- What each wind-up means, said on every screen while it lasts.
-Executive.Windups = {
-	volley = "BRIEFCASES  ·  KEEP MOVING",
-	wave = "SHOCKWAVE  ·  JUMP AS THE RING REACHES YOU",
-	dash = "HIS DASH  ·  STEP OUT OF THE LANE",
-	spin = "CASES ALL ROUND  ·  STAND IN A GAP",
-} :: { [string]: string }
-
--- Where a camera looks at time t (its sweep, back and forth): a direction on the level.
-function Executive.cameraLook(c: { at: Vector3, sweep: number, period: number, phase: number }, t: number): Vector3
-	local towardMiddle = if c.at.X > 0 then Vector3.new(-1, 0, 0) else Vector3.new(1, 0, 0)
-	local swing = math.sin(((t / c.period) + c.phase) * 2 * math.pi) * math.rad(c.sweep)
-	local cos, sin = math.cos(swing), math.sin(swing)
-	-- (Turned about the vertical from facing across the hall.)
-	return Vector3.new(towardMiddle.X * cos, 0, towardMiddle.X * sin)
+function Executive.inMaze(p: Vector3): boolean
+	local w = Executive.where(p)
+	return w ~= nil and (w == "corridor" or Executive.roomById[w] ~= nil)
 end
 
--- Whether an eye looking along `look` sees a point, walls aside (the server then checks no wall
--- stands between): within `range` on the level, and within `angle` degrees either side of where
--- it looks. The same rule every screen draws on the floor.
+-- The walls inside the maze that block sight (and the builder raises): each room's walls onto the
+-- corridor and its neighbours, less its doorways, and partitions inside each room. Built once.
+-- Partitions inside the rooms (lower than the walls; cover from the cameras and the guard).
+Executive.Partitions = {
+	{ -60, -262, -56, -238 }, -- gallery: a freestanding picture wall
+	{ -40, -246, -30, -242 },
+	{ 34, -268, 38, -250 }, -- servers: racks
+	{ 50, -238, 54, -218 },
+	{ 66, -268, 70, -250 },
+	{ -50, -196, -30, -192 }, -- sculpture: plinth bases
+	{ -66, -176, -62, -166 },
+	{ 34, -180, 38, -150 }, -- cellar: barrel stacks
+	{ 56, -196, 60, -176 },
+	{ 60, -150, 72, -146 },
+	{ -64, -142, -60, -112 }, -- observatory: the telescope's dais
+	{ -40, -120, -32, -116 },
+	{ 30, -110, 50, -106 }, -- trading: desks
+	{ 30, -96, 50, -92 },
+	{ 60, -64, 80, -60 },
+	{ -76, -84, -72, -50 }, -- archive: shelves
+	{ -60, -84, -56, -50 },
+	{ -44, -84, -40, -50 },
+} :: { Box }
+local WALL = 2
+Executive.Walls = {} :: { Box }
+do
+	local walls = Executive.Walls
+	local function add(b: Box)
+		table.insert(walls, b)
+	end
+	-- A wall along x = `x` from z0 to z1, with gaps (z centres, 8 wide).
+	local function zWall(x: number, z0: number, z1: number, gaps: { number })
+		table.sort(gaps)
+		local from = z0
+		for _, g in gaps do
+			if g - 4 > from then
+				add({ x - WALL / 2, from, x + WALL / 2, g - 4 })
+			end
+			from = g + 4
+		end
+		if from < z1 then
+			add({ x - WALL / 2, from, x + WALL / 2, z1 })
+		end
+	end
+	-- A wall along z = `z` from x0 to x1, with gaps (x centres, 8 wide).
+	local function xWall(z: number, x0: number, x1: number, gaps: { number })
+		table.sort(gaps)
+		local from = x0
+		for _, g in gaps do
+			if g - 4 > from then
+				add({ from, z - WALL / 2, g - 4, z + WALL / 2 })
+			end
+			from = g + 4
+		end
+		if from < x1 then
+			add({ from, z - WALL / 2, x1, z + WALL / 2 })
+		end
+	end
+	-- The corridor's sides, a doorway into each room.
+	local leftGaps, rightGaps = {}, {}
+	for _, r in Executive.Rooms do
+		if r.box[1] < 0 then
+			table.insert(leftGaps, r.door)
+		else
+			table.insert(rightGaps, r.door)
+		end
+	end
+	zWall(-14, -282, -34, leftGaps)
+	zWall(14, -282, -34, rightGaps)
+	-- Between rooms (each side), an inner doorway where there is one.
+	xWall(-220, -88, -16, { -60 })
+	xWall(-158, -88, -16, {})
+	xWall(-96, -88, -16, { -40 })
+	xWall(-204, 16, 88, { 62 })
+	xWall(-126, 16, 88, { 40 })
+	-- Partitions inside the rooms: cover from the cameras and the guard.
+	for _, b in Executive.Partitions do
+		add(b)
+	end
+	-- The maze's outer walls.
+	add({ -90, -284, -12, -282 }) -- (the maze gate between: Doors.mazeGate)
+	add({ 12, -284, 90, -282 })
+	add({ -90, -36, -8, -34 })
+	add({ 8, -36, 90, -34 })
+	add({ -90, -282, -88, -34 })
+	add({ 88, -282, 90, -34 })
+end
+
+-- Whether the segment a→b on the floor passes through a box (sight blocked).
+function Executive.blocks(a: Vector3, b: Vector3, box: Box): boolean
+	local dx, dz = b.X - a.X, b.Z - a.Z
+	local t0, t1 = 0, 1
+	for _, axis in { { dx, a.X, box[1], box[3] }, { dz, a.Z, box[2], box[4] } } do
+		local d, p, lo, hi = axis[1], axis[2], axis[3], axis[4]
+		if math.abs(d) < 1e-9 then
+			if p < lo or p > hi then
+				return false
+			end
+		else
+			local ta, tb = (lo - p) / d, (hi - p) / d
+			if ta > tb then
+				ta, tb = tb, ta
+			end
+			t0 = math.max(t0, ta)
+			t1 = math.min(t1, tb)
+			if t0 > t1 then
+				return false
+			end
+		end
+	end
+	return t1 > 1e-6 and t0 < 1 - 1e-6
+end
+
+function Executive.clear(a: Vector3, b: Vector3, boxes: { Box }): boolean
+	for _, box in boxes do
+		if Executive.blocks(a, b, box) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether an eye looking along `look` sees a point on the floor (walls aside): within `range`,
+-- within `angle` degrees either side of where it looks.
 function Executive.inSight(eye: Vector3, look: Vector3, range: number, angle: number, at: Vector3): boolean
 	local to = Vector3.new(at.X - eye.X, 0, at.Z - eye.Z)
-	if to.Magnitude > range or to.Magnitude < 1e-3 then
-		return to.Magnitude < 1e-3
-	end
-	local flatLook = Vector3.new(look.X, 0, look.Z)
-	if flatLook.Magnitude < 1e-3 then
+	if to.Magnitude > range then
 		return false
 	end
-	return flatLook.Unit:Dot(to.Unit) >= math.cos(math.rad(angle))
+	if to.Magnitude < 1e-3 then
+		return true
+	end
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 1e-3 then
+		return false
+	end
+	return flat.Unit:Dot(to.Unit) >= math.cos(math.rad(angle))
 end
 
--- The edge of what an eye sees on the floor: `rays` points fanned across its angle, each as far
--- as `reach(direction)` allows (the first wall) and never past `range`.
-function Executive.sightFan(look: Vector3, range: number, angle: number, rays: number, reach: (Vector3) -> number): { Vector3 }
-	local flatLook = Vector3.new(look.X, 0, look.Z)
-	local base = if flatLook.Magnitude > 1e-3 then flatLook.Unit else Vector3.new(0, 0, -1)
+-- The cameras: on the maze's walls, each sweeping back and forth across its room (or the corridor).
+export type Camera = { id: string, room: string, at: Vector3, face: Vector3, sweep: number, period: number, phase: number }
+Executive.Cameras = {} :: { Camera }
+do
+	local function cam(room: string, x: number, z: number, fx: number, fz: number, sweep: number, period: number, phase: number)
+		table.insert(Executive.Cameras, { id = room .. #Executive.Cameras, room = room, at = Vector3.new(x, 12, z), face = Vector3.new(fx, 0, fz).Unit, sweep = sweep, period = period, phase = phase })
+	end
+	cam("gallery", -86, -270, 1, 0.6, 40, 7, 0)
+	cam("gallery", -20, -226, -1, -0.8, 35, 6, 0.5)
+	cam("servers", 86, -278, -1, 0.7, 40, 6.5, 0.2)
+	cam("servers", 20, -210, 1, -0.6, 35, 7, 0.7)
+	cam("sculpture", -86, -162, 1, -0.5, 45, 8, 0.3)
+	cam("sculpture", -20, -214, -1, 0.7, 35, 6, 0.8)
+	cam("cellar", 86, -130, -1, -0.8, 40, 7.5, 0.1)
+	cam("cellar", 20, -198, 1, 0.5, 35, 6.5, 0.6)
+	cam("observatory", -86, -100, 1, -0.7, 45, 8, 0.4)
+	cam("observatory", -20, -152, -1, 0.6, 35, 6, 0.9)
+	cam("trading", 86, -40, -1, -0.6, 40, 7, 0.25)
+	cam("trading", 20, -120, 1, 0.8, 40, 7, 0.75)
+	cam("archive", -86, -38, 1, -0.6, 40, 6.5, 0.15)
+	cam("archive", -20, -90, -1, 0.7, 35, 6, 0.65)
+	cam("corridor", 0, -280, 0, 1, 18, 5, 0)
+	cam("corridor", -11, -160, 1, 0.3, 50, 6, 0.5)
+	cam("corridor", 11, -100, -1, 0.3, 50, 6, 0)
+end
+
+-- Where a camera looks at time t (its sweep, back and forth).
+function Executive.cameraLook(c: Camera, t: number): Vector3
+	local swing = math.sin(((t / c.period) + c.phase) * 2 * math.pi) * math.rad(c.sweep)
+	local cos, sin = math.cos(swing), math.sin(swing)
+	return Vector3.new(c.face.X * cos - c.face.Z * sin, 0, c.face.X * sin + c.face.Z * cos)
+end
+
+-- The corridor's laser gates: across it at each z, on for `on` seconds then off for `off`.
+export type Gate = { z: number, on: number, off: number, phase: number }
+Executive.LaserGates = {
+	{ z = -236, on = 2.5, off = 2.2, phase = 0 },
+	{ z = -176, on = 2.5, off = 2.0, phase = 1.1 },
+	{ z = -116, on = 3.0, off = 2.0, phase = 0.4 },
+	{ z = -60, on = 3.0, off = 1.8, phase = 1.6 },
+} :: { Gate }
+function Executive.gateOn(g: Gate, t: number): boolean
+	local cycle = g.on + g.off
+	return ((t + g.phase) % cycle) < g.on
+end
+
+-- The guards' rounds (one in each room to begin with; the alarm brings more down the corridor).
+Executive.GuardRounds = {
+	gallery = { Vector3.new(-80, 0, -272), Vector3.new(-24, 0, -272), Vector3.new(-24, 0, -230), Vector3.new(-80, 0, -230) },
+	servers = { Vector3.new(24, 0, -274), Vector3.new(80, 0, -274), Vector3.new(80, 0, -212), Vector3.new(24, 0, -212) },
+	sculpture = { Vector3.new(-80, 0, -212), Vector3.new(-24, 0, -166), Vector3.new(-80, 0, -166), Vector3.new(-24, 0, -212) },
+	cellar = { Vector3.new(24, 0, -196), Vector3.new(80, 0, -196), Vector3.new(80, 0, -134), Vector3.new(24, 0, -134) },
+	observatory = { Vector3.new(-80, 0, -150), Vector3.new(-24, 0, -150), Vector3.new(-24, 0, -104), Vector3.new(-80, 0, -104) },
+	trading = { Vector3.new(24, 0, -118), Vector3.new(80, 0, -118), Vector3.new(80, 0, -42), Vector3.new(24, 0, -42) },
+	archive = { Vector3.new(-80, 0, -88), Vector3.new(-24, 0, -88), Vector3.new(-24, 0, -42), Vector3.new(-80, 0, -42) },
+	corridor = { Vector3.new(0, 0, -270), Vector3.new(0, 0, -44) },
+} :: { [string]: { Vector3 } }
+Executive.MAX_MAZE_GUARDS = 13 -- seven on their rounds, and two more for each alarm level (three)
+
+---------------------------------------------------------------------------------------------------
+-- The seven clues and the code
+---------------------------------------------------------------------------------------------------
+-- Each clue's task: "hold" a prompt; "hack" a prompt held without being seen; "stand" on a spot
+-- (raised: `minY`) for `seconds`; "parts" (each of `parts` prompts, any order); "pick" the right
+-- one of `parts` prompts (which one is chosen each heist).
+export type Clue = {
+	room: string,
+	n: number,
+	kind: string,
+	action: string,
+	at: Vector3,
+	hold: number?,
+	seconds: number?,
+	radius: number?,
+	minY: number?,
+	parts: { Vector3 }?,
+	digits: number,
+	line: string,
+}
+Executive.Clues = {
+	{ room = "gallery", n = 1, kind = "hold", action = "Inspect the portrait", at = Vector3.new(-82, 0, -252), hold = 2.5, digits = 2, line = "Two digits are painted into the ancestor's signet ring." },
+	{ room = "servers", n = 2, kind = "hack", action = "Crack the terminal", at = Vector3.new(82, 0, -244), hold = 4, digits = 1, line = "Hold still out of sight while it decrypts: a camera on you breaks the connection." },
+	{ room = "sculpture", n = 3, kind = "stand", action = "Stand on the high plinth", at = Vector3.new(-74, 8, -176), seconds = 2.5, radius = 4, minY = 6, digits = 2, line = "Up the ramp to the raised walk: from the plinth, two digits read in the skylight's lead." },
+	{ room = "cellar", n = 4, kind = "parts", action = "Turn the valve", at = Vector3.new(52, 0, -165), parts = { Vector3.new(24, 0, -196), Vector3.new(84, 0, -168), Vector3.new(30, 0, -134) }, digits = 1, line = "Three brass valves, any order: the gauge shows the digit when all three are open." },
+	{ room = "observatory", n = 5, kind = "hold", action = "Align the telescope", at = Vector3.new(-50, 0, -128), hold = 3, digits = 2, line = "Through the eyepiece, two digits drawn in the stars." },
+	{ room = "trading", n = 6, kind = "stand", action = "Read the ticker", at = Vector3.new(54, 0, -78), seconds = 3, radius = 7, digits = 1, line = "Stand at the big board for a full cycle: one figure flashes red." },
+	{ room = "archive", n = 7, kind = "pick", action = "Pull the ledger", at = Vector3.new(-52, 0, -66), parts = { Vector3.new(-80, 0, -78), Vector3.new(-80, 0, -56), Vector3.new(-64, 0, -78), Vector3.new(-64, 0, -56), Vector3.new(-48, 0, -78), Vector3.new(-48, 0, -56) }, digits = 1, line = "Six red ledgers: the right one has the last digit on its spine. A wrong one only costs a second." },
+} :: { Clue }
+Executive.clueByRoom = {} :: { [string]: Clue }
+-- Where each clue's digits sit in the code (first, last): 1-2, 3, 4-5, 6, 7-8, 9, 10.
+Executive.Spans = {} :: { { number } }
+do
+	local at = 1
+	for _, c in Executive.Clues do
+		Executive.clueByRoom[c.room] = c
+		table.insert(Executive.Spans, { at, at + c.digits - 1 })
+		at += c.digits
+	end
+	assert(at - 1 == 10, "the seven clues must hold the code's ten digits")
+end
+Executive.CODE_LENGTH = 10
+
+-- A heist's code: ten digits from the server's own randomness, the same for everyone in that heist.
+function Executive.makeCode(rng: Random): string
+	local out = table.create(10)
+	for i = 1, 10 do
+		out[i] = tostring(rng:NextInteger(0, 9))
+	end
+	return table.concat(out)
+end
+
+-- The digits clue `n` reveals.
+function Executive.digitsOf(code: string, n: number): string
+	local s = Executive.Spans[n]
+	return string.sub(code, s[1], s[2])
+end
+
+-- The code as far as it's known: found clues' digits, "_" for the rest.
+function Executive.partial(code: string, found: { [number]: boolean }): string
 	local out = {}
-	for i = 0, rays - 1 do
-		local a = math.rad(-angle + 2 * angle * i / math.max(1, rays - 1))
-		local cos, sin = math.cos(a), math.sin(a)
-		local dir = Vector3.new(base.X * cos - base.Z * sin, 0, base.X * sin + base.Z * cos)
-		table.insert(out, dir * math.clamp(reach(dir), 0, range))
-	end
-	return out
-end
-
--- A flat triangle drawn as two wedges: each wedge's CFrame and Size (a wedge's thickness along
--- its X). Degenerate triangles give nil.
-function Executive.wedges(a: Vector3, b: Vector3, c: Vector3, thick: number): (CFrame?, Vector3?, CFrame?, Vector3?)
-	local ab, ac, bc = b - a, c - a, c - b
-	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
-	if abd > acd and abd > bcd then
-		c, a = a, c
-	elseif acd > bcd and acd > abd then
-		a, b = b, a
-	end
-	ab, ac, bc = b - a, c - a, c - b
-	local cross = ac:Cross(ab)
-	if cross.Magnitude < 1e-6 or bc.Magnitude < 1e-6 then
-		return nil, nil, nil, nil
-	end
-	local right = cross.Unit
-	local up = bc:Cross(right).Unit
-	local back = bc.Unit
-	local height = math.abs(ab:Dot(up))
-	return CFrame.fromMatrix((a + b) / 2, right, up, back),
-		Vector3.new(thick, height, math.abs(ab:Dot(back))),
-		CFrame.fromMatrix((a + c) / 2, -right, up, -back),
-		Vector3.new(thick, height, math.abs(ac:Dot(back)))
-end
-
-function Executive.inHall(p: Vector3): boolean
-	local h = Executive.Hall
-	return p.X >= h.minX and p.X <= h.maxX and p.Z >= h.minZ and p.Z <= h.maxZ
-end
-
--- In the lift's lobby (safe: the alert never rises there).
-function Executive.inLobby(p: Vector3): boolean
-	local h, l = Executive.Hall, Executive.Lobby
-	return p.X >= h.minX and p.X <= h.maxX and p.Z >= l.minZ and p.Z <= l.maxZ
-end
-
--- Whether a point on the floor is inside a partition (a guest can't stand there).
-function Executive.inPartition(p: Vector3, margin: number?): boolean
-	local m = margin or 0
-	for _, b in Executive.Partitions do
-		if p.X >= b[1] - m and p.X <= b[3] + m and p.Z >= b[2] - m and p.Z <= b[4] + m then
-			return true
+	for n, s in Executive.Spans do
+		for i = s[1], s[2] do
+			table.insert(out, if found[n] then string.sub(code, i, i) else "_")
 		end
 	end
-	return false
+	return table.concat(out)
+end
+
+Executive.Keypads = { Vector3.new(-14, 0, -40), Vector3.new(14, 0, -40) } :: { Vector3 }
+Executive.KEYPAD_COOLDOWN = 2 -- after a wrong code, that guest waits this long
+
+---------------------------------------------------------------------------------------------------
+-- The Suite: his treasury, the cover, the showdown
+---------------------------------------------------------------------------------------------------
+-- (Each guest finds every piece for themselves: what one takes, nobody else loses.) `value` is the
+-- base figure; what's paid is Fortune.scaled(value) (the house's payout scale): 45,000 here, so
+-- 450,000 Gilt at the live scale.
+export type Treasure = { id: string, name: string, action: string, at: Vector3, hold: number, value: number, hidden: boolean? }
+Executive.Treasures = {
+	{ id = "bullion", name = "The bullion trolley", action = "Load up", at = Vector3.new(-62, 0, 52), hold = 2.5, value = 6000 },
+	{ id = "artsafe", name = "The safe behind the Monet", action = "Crack the safe", at = Vector3.new(-70, 0, 20), hold = 3, value = 7500, hidden = true },
+	{ id = "jewels", name = "The jewellery vitrine", action = "Lift the necklaces", at = Vector3.new(62, 0, 52), hold = 2, value = 5000 },
+	{ id = "shelfsafe", name = "The safe in the bookcase", action = "Pull the false spine", at = Vector3.new(70, 0, 96), hold = 2.5, value = 5500, hidden = true },
+	{ id = "watches", name = "The watch case", action = "Open the case", at = Vector3.new(30, 0, 6), hold = 2, value = 4000 },
+	{ id = "drawers", name = "His desk drawers", action = "Rifle through", at = Vector3.new(8, 0, 64), hold = 1.5, value = 3000 },
+	{ id = "briefcase", name = "A briefcase of bearer bonds", action = "Take the briefcase", at = Vector3.new(-30, 0, 6), hold = 1.5, value = 2500 },
+	{ id = "globe", name = "The globe bar", action = "Open the globe", at = Vector3.new(-30, 0, 96), hold = 1.5, value = 2000 },
+	{ id = "wine", name = "The wine fridge", action = "Take the vintages", at = Vector3.new(-62, 0, 88), hold = 1.5, value = 2000 },
+	{ id = "aquarium", name = "The chest in the aquarium", action = "Fish it out", at = Vector3.new(30, 0, 96), hold = 2, value = 2000, hidden = true },
+	{ id = "humidor", name = "The humidor", action = "Empty the humidor", at = Vector3.new(62, 0, 20), hold = 1, value = 1500 },
+	{ id = "sculpture", name = "The gilt sculpture", action = "Lift the sculpture", at = Vector3.new(0, 0, 24), hold = 2, value = 1500 },
+	{ id = "piano", name = "The piano bench", action = "Lift the seat", at = Vector3.new(-13, 0, 46), hold = 1, value = 1000, hidden = true },
+	{ id = "crown", name = "His crown, on its cushion", action = "Take the crown", at = Vector3.new(12, 0, 40), hold = 1.5, value = 1500 },
+} :: { Treasure }
+Executive.treasureById = {} :: { [string]: Treasure }
+Executive.TREASURE_BASE = 0
+for _, t in Executive.Treasures do
+	Executive.treasureById[t.id] = t
+	Executive.TREASURE_BASE += t.value
+end
+assert(Executive.TREASURE_BASE == 45000, "his treasury holds 45,000 (450,000 Gilt at the live scale)")
+
+-- The furniture you can hide behind in the Suite (from his scans and his bodyguards), drawn and
+-- judged as boxes: sofas, pillars, bookcases, the piano, the bar, the desk.
+Executive.Cover = {
+	{ -40, -10, -34, 8 }, -- pillars down the hall's length
+	{ 34, -10, 40, 8 },
+	{ -40, 30, -34, 48 },
+	{ 34, 30, 40, 48 },
+	{ -40, 70, -34, 88 },
+	{ 34, 70, 40, 88 },
+	{ -58, 30, -46, 36 }, -- sofas
+	{ 46, 30, 58, 36 },
+	{ -58, 64, -46, 70 },
+	{ 46, 64, 58, 70 },
+	{ -20, 50, -6, 56 }, -- the piano
+	{ -6, 72, 6, 78 }, -- the desk
+	{ -24, 100, -14, 106 }, -- the bar
+	{ 14, 100, 24, 106 }, -- a bookcase
+	{ -66, -6, -60, 8 }, -- the study's screens
+	{ 60, -6, 66, 8 },
+} :: { Box }
+
+-- The four control points (one in each quarter of the Suite): stand in its ring to take it.
+export type Point = { id: string, name: string, at: Vector3, radius: number }
+Executive.Points = {
+	{ id = "A", name = "the Study", at = Vector3.new(-50, 0, 0), radius = 7 },
+	{ id = "B", name = "the Gallery", at = Vector3.new(50, 0, 0), radius = 7 },
+	{ id = "C", name = "the Bar", at = Vector3.new(-50, 0, 80), radius = 7 },
+	{ id = "D", name = "the Library", at = Vector3.new(50, 0, 80), radius = 7 },
+} :: { Point }
+Executive.CAPTURE_SECONDS = 8 -- one guest in the ring; more take it faster (up to 2.5 times)
+Executive.KeyAt = Vector3.new(0, 0, 68) -- the master key, on his desk, once all four are taken
+Executive.BossSpots = { Vector3.new(0, 0, 40), Vector3.new(-25, 0, 25), Vector3.new(25, 0, 25), Vector3.new(-25, 0, 62), Vector3.new(25, 0, 62), Vector3.new(0, 0, 90), Vector3.new(0, 0, 10) } :: { Vector3 }
+Executive.GuardDoors = { Vector3.new(-70, 0, 40), Vector3.new(70, 0, 40), Vector3.new(-70, 0, 92), Vector3.new(70, 0, 92) } :: { Vector3 }
+Executive.ExitDoor = Vector3.new(70, 0, 110) -- where he runs, beaten
+Executive.WAVES = 4 -- bodyguard waves, two each, 90 seconds apart: eight at most
+Executive.WAVE_SIZE = 2
+Executive.WAVE_GAP = 90
+
+-- Which quarter of the Suite a point is in ("A".."D"): the rooms the lockdowns close.
+function Executive.quarterOf(p: Vector3): string
+	if p.Z < 40 then
+		return if p.X < 0 then "A" else "B"
+	end
+	return if p.X < 0 then "C" else "D"
+end
+
+Executive.Lines = {
+	surprise = "Leaving so soon? You haven't met the host.",
+	showdown = "My house. My rules. Let's see you take it back.",
+	scan = "I see you.",
+	wave = "Gentlemen. Show our guests out.",
+	beaten = "Well played. The lift is yours. For now.",
+	exit = "Alright, alright, you got me. Until next hour...",
+	escaped = "Too slow. Do come again.",
+}
+
+---------------------------------------------------------------------------------------------------
+-- The Stealth Toolkit: optional, kept for every heist, nothing needed to finish one
+---------------------------------------------------------------------------------------------------
+export type Tool = { id: string, name: string, glyph: string, line: string, levels: { string }, prices: { number }, effect: { number } }
+Executive.Toolkit = {
+	{ id = "veil", name = "Shadow Veil", glyph = "◐", line = "Cameras take longer to notice you.", levels = { "+25% before an alarm", "+50% before an alarm", "+75% before an alarm" }, prices = { 45000, 120000, 300000 }, effect = { 1.25, 1.5, 1.75 } },
+	{ id = "decoy", name = "Decoy Chime", glyph = "✦", line = "Toss a chime: guards nearby turn to it. Once a minute.", levels = { "6 seconds", "9 seconds", "12 seconds" }, prices = { 60000, 150000, 360000 }, effect = { 6, 9, 12 } },
+	{ id = "recovery", name = "Quiet Recovery", glyph = "◌", line = "Out of the light, your detection drains faster.", levels = { "1.5× as fast", "2× as fast", "3× as fast" }, prices = { 35000, 90000, 220000 }, effect = { 1.5, 2, 3 } },
+	{ id = "compass", name = "Clue Compass", glyph = "➶", line = "Points to the nearest clue you haven't found.", levels = { "8 seconds a room", "14 seconds a room", "20 seconds a room" }, prices = { 45000, 110000, 260000 }, effect = { 8, 14, 20 } },
+	{ id = "warning", name = "Early Warning", glyph = "◎", line = "A ring at your feet glows as a camera's gaze nears.", levels = { "3 studs ahead", "5 studs ahead", "8 studs ahead" }, prices = { 35000, 80000, 200000 }, effect = { 3, 5, 8 } },
+	{ id = "mirror", name = "Mirror Coat", glyph = "◇", line = "A guard's tag shrugged off, a few times a heist.", levels = { "Once a heist", "Twice a heist", "Three times a heist" }, prices = { 150000, 400000, 900000 }, effect = { 1, 2, 3 } },
+} :: { Tool }
+Executive.toolById = {} :: { [string]: Tool }
+for _, t in Executive.Toolkit do
+	Executive.toolById[t.id] = t
+end
+-- What a tool does at a level (0: nothing; the neutral figure).
+function Executive.toolEffect(id: string, level: number): number
+	local t = Executive.toolById[id]
+	if not t or level <= 0 then
+		return if id == "veil" or id == "recovery" then 1 else 0
+	end
+	return t.effect[math.clamp(level, 1, #t.effect)]
+end
+-- (The gear bought before Build 115 counts toward the toolkit: each a first level.)
+Executive.OldGear = { disguise = "veil", decoy = "decoy", scanner = "compass", vest = "mirror" } :: { [string]: string }
+
+---------------------------------------------------------------------------------------------------
+-- Detection and security
+---------------------------------------------------------------------------------------------------
+Executive.Security = {
+	cameraRange = 34,
+	cameraAngle = 28,
+	noticeSeconds = 2.4, -- in a camera's light this long fills the meter (more with the Veil)
+	drain = 0.22, -- out of the light, the meter drains this much a second (more with Recovery)
+	gateHit = 0.5, -- crossing a laser gate while it's on
+	alarmDecay = 75, -- an alarm level calms after this long without another
+	afterAlarm = 0.35, -- the meter of whoever set it off drops to this
+	guardRange = 30,
+	guardAngle = 55,
+	guardSpeed = 10,
+	chaseSpeed = 17, -- a guest walks faster than this: a chase can be got away from
+	chaseFor = 6, -- seconds a guard keeps after someone it lost sight of
+	tagRange = 3.5,
+	tagHold = 2, -- held still this long after a tag, then free at the checkpoint
+}
+
+---------------------------------------------------------------------------------------------------
+-- Rewards (base figures; each paid at Fortune.scaled, the house's payout scale: ×10 live)
+---------------------------------------------------------------------------------------------------
+-- A. The maze and security: each clue you found yourself; being there, playing, when the vault
+--    opened; a quiet run (no alarm of yours, with a clue found); the maze done quickly.
+-- B. His treasury: what you found (45,000 at most).
+-- C. The showdown and extraction: your part in each control point taken; bringing the master key
+--    to the lift; not tagged in the showdown; the showdown done quickly; the heist completed
+--    (you took part, and you extracted); the extraction itself.
+-- Every figure is paid as it's earned (each once, by its own key), so leaving early keeps what was
+-- earned and nothing is ever paid twice. A completed run by a guest who took part pays between
+-- 100,000 and 1,000,000 Gilt at the live scale (`least` tops it up at the lift); one who did nothing
+-- at all gets a quarter of the completion bonus and the extraction. (Every figure here added up is
+-- 96,500 at most, under the cap.)
+Executive.Rewards = {
+	clue = 1500,
+	vault = 3000,
+	quiet = 2000,
+	mazeFast = 2500, -- in full within `mazeFastFrom`, nothing at `mazeFastTo`
+	mazeFastFrom = 4 * 60,
+	mazeFastTo = 14 * 60,
+	point = 1500,
+	key = 2000,
+	untagged = 3000,
+	showdownFast = 4000, -- in full within `showFastFrom`, nothing at `showFastTo`
+	showFastFrom = 4 * 60,
+	showFastTo = 8 * 60,
+	complete = 12000,
+	idleComplete = 0.25, -- of `complete`, for a guest who did nothing at all
+	extract = 3000,
+	least = 10000, -- a guest who took part and got out never leaves with less (100,000 live)
+	cap = 100000, -- never more than this in one heist (1,000,000 Gilt at the live scale)
+}
+
+-- A bonus for speed: in full up to `from` seconds, falling to nothing at `to`.
+function Executive.fastBonus(full: number, seconds: number, from: number, to: number): number
+	if seconds <= from then
+		return full
+	elseif seconds >= to then
+		return 0
+	end
+	return math.floor(full * (to - seconds) / (to - from) + 0.5)
+end
+
+-- The ledger's categories, in the order the results report shows them.
+Executive.Categories = {
+	{ id = "maze", name = "The maze & security" },
+	{ id = "treasure", name = "His treasury" },
+	{ id = "showdown", name = "The showdown" },
+	{ id = "extract", name = "Extraction" },
+} :: { { id: string, name: string } }
+
+-- A rating from the run's Gilt (as a share of the most a heist can pay).
+function Executive.rating(total: number, scale: number): (string, string)
+	local most = Executive.Rewards.cap * math.max(1e-6, scale)
+	local f = total / most
+	if f >= 0.75 then
+		return "S", "Mastermind"
+	elseif f >= 0.55 then
+		return "A", "Professional"
+	elseif f >= 0.35 then
+		return "B", "Accomplice"
+	end
+	return "C", "Apprentice"
+end
+
+-- The most Gilt a heist's treasury pays a guest at the house's scale now.
+function Executive.treasureMost(): number
+	local sum = 0
+	for _, t in Executive.Treasures do
+		sum += Fortune.scaled(t.value)
+	end
+	return sum
 end
 
 ---------------------------------------------------------------------------------------------------
--- (Build 90) Each run its own: the Suite's look, its guards' rounds, and a challenge
+-- The showdown's difficulty: shared by everyone in it, read from how the group is doing
 ---------------------------------------------------------------------------------------------------
--- The look the Executive keeps the Suite in for a run (chosen as each run is made ready): its silk,
--- its runner and rugs, its light, the flowers about the place, and which way his guards walk their
--- rounds. Every look keeps the same walls, partitions, cameras, terminals and door: what decides
--- the run never moves.
-export type Look = { id: string, name: string, line: string, silk: Color3, runner: Color3, rug: Color3, light: Color3, bright: number, flowers: Color3, reverse: boolean }
-Executive.Looks = {
-	{ id = "midnight", name = "Midnight Navy", line = "Navy silk and opal light: the Suite as he keeps it.", silk = rgb(24, 30, 54), runner = rgb(96, 16, 30), rug = rgb(18, 26, 54), light = rgb(255, 226, 184), bright = 1, flowers = rgb(246, 242, 232), reverse = false },
-	{ id = "emerald", name = "The Emerald Study", line = "Green silk, brass lamps turned warm; his guards walk the other way round.", silk = rgb(18, 52, 38), runner = rgb(120, 84, 30), rug = rgb(16, 48, 34), light = rgb(255, 206, 140), bright = 0.9, flowers = rgb(250, 214, 120), reverse = true },
-	{ id = "crimson", name = "Crimson Gala", line = "Oxblood silk and candlelight: he's entertaining tonight.", silk = rgb(70, 14, 24), runner = rgb(28, 22, 18), rug = rgb(60, 12, 22), light = rgb(255, 170, 120), bright = 0.82, flowers = rgb(200, 24, 48), reverse = false },
-	{ id = "ice", name = "The Ice Penthouse", line = "Pale silk and cold white light; his guards walk the other way round.", silk = rgb(150, 160, 176), runner = rgb(40, 60, 90), rug = rgb(120, 134, 156), light = rgb(220, 236, 255), bright = 1.2, flowers = rgb(210, 230, 255), reverse = true },
-} :: { Look }
-Executive.lookById = {} :: { [string]: Look }
-for _, l in Executive.Looks do
-	Executive.lookById[l.id] = l
+-- `p` (0..1): how well the group is doing (taking points quickly, rarely tagged, dodging scans).
+-- Doing well makes him sharper (shorter gaps between scans and lockdowns, quicker bodyguards);
+-- struggling eases him off. Never changes a reward.
+function Executive.difficulty(p: number): number
+	return 0.8 + 0.4 * math.clamp(p, 0, 1)
+end
+Executive.SCAN_GAP = 13 -- seconds between scans at difficulty 1 (÷ difficulty)
+Executive.SCAN_WINDUP = 2
+Executive.SCAN_RANGE = 52
+Executive.SCAN_ANGLE = 32
+Executive.LOCKDOWN_GAP = 45
+Executive.LOCKDOWN_WARN = 3
+Executive.LOCKDOWN_SECONDS = 10
+Executive.BODYGUARD_SPEED = 15 -- × difficulty, never above the chase speed's 18
+
+-- Whether a point is out of his sight behind the Suite's furniture.
+function Executive.covered(eye: Vector3, p: Vector3): boolean
+	return not Executive.clear(eye, p, Executive.Cover)
 end
 
--- A run's challenge (one each run, chosen with its look, the same for everyone in it): done when
--- the Executive is beaten, it pays its Gilt to each guest who met it, once. Nothing bought counts
--- toward one: a guest revived by Chronos Defiance can't be Untouchable.
-export type Challenge = { id: string, name: string, line: string, gilt: number }
-Executive.Challenges = {
-	{ id = "ghost", name = "Ghost", line = "Beat him without once being seen in the hallway.", gilt = 1500 },
-	{ id = "steady", name = "Steady Hand", line = "Beat him without a wrong try of yours at the vault door.", gilt = 1000 },
-	{ id = "untouchable", name = "Untouchable", line = "Beat him without losing any of your health (no revive).", gilt = 2500 },
-	{ id = "swift", name = "Swift Takeover", line = "Beat him within three minutes of the vault door opening.", gilt = 1500 },
-} :: { Challenge }
-Executive.challengeById = {} :: { [string]: Challenge }
-for _, c in Executive.Challenges do
-	Executive.challengeById[c.id] = c
-end
-Executive.SWIFT_SECONDS = 180
-
--- The season the Suite is dressed for: a holiday that's open (shared/HolidayGames), or high summer
--- (June to August) when none is. Nil otherwise.
--- (Build 94) With the house's own season (shared/Seasons, as server/Season publishes it, the owner
--- panel's choice included), the Suite is dressed all year round: a holiday that's open first, then
--- the house's season. Without it, as before.
+---------------------------------------------------------------------------------------------------
+-- The season's dressing (as before Build 115): the holiday's own, else the house's season, else
+-- summer in the summer months; nil out of season.
+---------------------------------------------------------------------------------------------------
 Executive.HouseSeasons = {
 	hallows = "halloween",
 	harvest = "autumn",
@@ -352,16 +694,6 @@ function Executive.seasonOf(holiday: string?, month: number, house: string?): st
 		return "summer"
 	end
 	return nil
-end
-
-function Executive.inReception(p: Vector3): boolean
-	local r = Executive.Reception
-	return p.X >= r.minX and p.X <= r.maxX and p.Z >= r.minZ and p.Z <= r.maxZ
-end
-
-function Executive.inOffice(p: Vector3): boolean
-	local o = Executive.Office
-	return p.X >= o.minX and p.X <= o.maxX and p.Z >= o.minZ and p.Z <= o.maxZ
 end
 
 return Executive

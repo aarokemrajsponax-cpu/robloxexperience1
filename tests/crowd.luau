@@ -129,14 +129,21 @@ for i = 1, 24 do
 end
 run(Herald.start)
 run(Attractions.start)
--- Half the guests have earned an invitation up to the Executive Suite and taken the free sidearm
--- (as if from earlier evenings), so the Suite is busy too.
+-- (Build 115) The Executive Suite is the hourly heist: the house's clock is set inside its
+-- five-minute joining window, so the crowd can join it and it goes on into the maze while they
+-- play. Half the guests have a toolkit level from earlier evenings.
 local Executive = module("ServerScriptService", "Server", "Attractions", "Executive")
+do
+	local realNow = Executive.now
+	local shift = (Executive.schedule().start - 200) - realNow()
+	Executive.now = function()
+		return realNow() + shift
+	end
+end
 for i, g in guests do
 	if i % 2 == 0 then
-		local pg = Executive.page(Attractions.ctx, profiles[g].Data)
-		pg.invites = 3
-		pg.sidearm = true
+		local pg = Executive.page(profiles[g].Data)
+		pg.toolkit.veil = 1
 	end
 end
 run(Seating.start)
@@ -202,15 +209,19 @@ local ACTS = {
 	end,
 	executive = function()
 		return pick({
-			{ act = "invite" },
-			{ act = "gear", what = pick({ "disguise", "sidearm", "decoy", "nonsense" }) },
-			{ act = "code", code = tostring(rng:NextInteger(0, 9999)) },
-			{ act = "terminal", n = rng:NextInteger(1, 6) },
-			{ act = "sidearm" },
+			{ act = "shop" },
+			{ act = "buy", what = pick({ "veil", "decoy", "recovery", "compass", "nonsense" }) },
+			{ act = "clue", n = rng:NextInteger(0, 8) },
+			{ act = "valve", n = rng:NextInteger(1, 3) },
+			{ act = "ledger" },
+			{ act = "keypad" },
+			{ act = "code", what = tostring(rng:NextInteger(0, 9999999999)) },
+			{ act = "treasure", what = pick({ "bullion", "piano", "nonsense" }) },
+			{ act = "key" },
 			{ act = "decoy" },
-			{ act = "safe" },
-			{ act = "loot", what = pick({ "bullion", "watches", "briefcase", "drawers" }) },
-			{ act = "revive" },
+			{ act = "skip" },
+			{ act = "invite" },
+			{ act = "sidearm" },
 		})
 	end,
 	gala = function()

@@ -973,7 +973,7 @@ function OwnerConsole.open(startPage: string?)
 			end
 			-- The owner's own: the staff and what's been done.
 			if type(v.staff) == "table" then
-				local s3 = section("STAFF", "Admins run the house's fun (events, Admin Abuse, effects, headlines, the season) and can stop it all. Only you give Gilt, Gems, invitations and giveaways, remove a guest, or appoint and dismiss admins.")
+				local s3 = section("STAFF", "Admins run the house's fun (events, Admin Abuse, effects, headlines, the season) and can stop it all. Only you give Gilt, Gems and giveaways, remove a guest, or appoint and dismiss admins.")
 				local g3 = grid(s3)
 				local n = 0
 				for _, a in v.staff :: { any } do
@@ -994,10 +994,6 @@ function OwnerConsole.open(startPage: string?)
 						n += 1
 						tile(g3, n, rgb(120, 200, 140), { id = "appoint" .. tostring(g.userId), glyph = "🛡️", name = "Appoint " .. tostring(g.name), line = "An admin of the house." }, function()
 							send({ op = "appoint", userId = g.userId }, tostring(g.name) .. " is an admin now.")
-						end)
-						n += 1
-						tile(g3, n, rgb(150, 210, 255), { id = "invite" .. tostring(g.userId), glyph = "🕴️", name = "Invite " .. tostring(g.name), line = "An invitation to the Executive Suite." }, function()
-							send({ op = "invite", userId = g.userId }, tostring(g.name) .. " has an invitation to the Executive Suite.")
 						end)
 					end
 				end

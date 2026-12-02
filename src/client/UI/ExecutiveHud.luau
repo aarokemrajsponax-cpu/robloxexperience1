@@ -1,98 +1,125 @@
 --!strict
--- The Executive Suite's own screen, shown only while a guest is up there: in the hallway, the alert
--- (how near security is to showing you out) and the door's code as you've found it; in the Office,
--- the phase, what's left of it (the generators, the bodyguards, the Executive's own bar) and your
--- composure. Keys: Leave and the Decoy (once, if packed); in the Office a click or a tap fires (Build 94: no Fire key). The keypad
--- at the door. What's thrown, the shockwave and the shots are drawn here, where the server says.
--- Everything shown is what the server last said; the server decides every hit.
--- Build 78: the Executive's wind-ups drawn where everyone can see them (a ring for a shockwave, a
--- lane for his dash, a ring under him for briefcases) and said plainly while they last; his lines
--- as captions; the way into the Office a moment's look at him (letterboxed); his finale in a red
--- grade; and after he's beaten, the extraction's minute counting down to the lift.
+-- (Build 115) The hourly heist's own screen, shown only while a guest is in it (Figma page "04 ·
+-- The Executive Heist": Maze HUD, Ten-digit Keypad, Treasure & Surprise, Final Showdown HUD):
+--
+--   the card (bottom left)   where the heist is and the one thing to do now; in the showdown, the
+--                            objectives one under another (each control point with its progress,
+--                            the master key, the lift)
+--   the tracker (top)        seven clue pips (found: its digits and the room) and the code's ten
+--                            slots, filled as anyone finds a clue (the code is everyone's)
+--   the meter (right)        a camera's light on you, filling toward an alarm; out of it, draining
+--   the banners              an alarm (its level, when it calms), a guard's tag, a wave of his
+--                            bodyguards, a lockdown, his scan (get behind furniture)
+--   the lift (top)           the descent: the floors ticking down to the vault level, and Skip
+--                            once a guest has been down before
+--   his treasury (top)       what you've taken of it, and the time left
+--   the surprise             the Executive's name card and his line, letterboxed in ruby
+--   the keypad               ten slots, the digits recovered so far a tap away, checked by the
+--                            server (a wrong code waits two seconds)
+-- The report at the end is UI/HeistResults (it outlives this screen). Everything shown is what the
+-- server last said: nothing here decides a thing.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local AttractionList = require(ReplicatedStorage.Shared.Attractions)
 local Brand = require(ReplicatedStorage.Shared.Brand)
-local Config = require(ReplicatedStorage.Shared.Config)
-local Ease = require(ReplicatedStorage.Shared.Ease)
 local Plan = require(ReplicatedStorage.Shared.Executive)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
+local HeistResults = require(script.Parent.HeistResults)
 local HudCard = require(script.Parent.HudCard)
 local Root = require(script.Parent.Root)
 local Sound = require(script.Parent.Parent.Sound)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
-local Moment = require(script.Parent.Moment)
 
 local ExecutiveHud = {}
 
--- (Build 106) Each guest has their own copy of the Suite: the one this guest stands in.
-local function myCopy(): number?
-	local character = Players.LocalPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then AttractionList.copyAt("executive", root.CFrame.Position) else nil
-end
-local function myOrigin(): Vector3
-	local k = myCopy()
-	return if k then AttractionList.copyOrigin("executive", k) else AttractionList.origin("executive")
-end
--- What's tagged in this guest's own copy (the bars, the targets): never another guest's Executive.
-local function myTagged(tag: string): { Instance }
-	local k = myCopy()
-	local out = {}
-	for _, inst in CollectionService:GetTagged(tag) do
-		local at: Vector3? = nil
-		local okAt, where = pcall(function(): Vector3?
-			if inst:IsA("BasePart") then
-				return inst.CFrame.Position
-			elseif inst:IsA("Model") then
-				return inst:GetPivot().Position
-			end
-			return nil
-		end)
-		at = if okAt then where else nil
-		if k == nil or at == nil or AttractionList.copyAt("executive", at) == k then
-			table.insert(out, inst)
-		end
-	end
-	return out
-end
-
 local C = Brand.Colours
-local GOLD = Color3.fromRGB(255, 204, 90)
-local RED = Color3.fromRGB(235, 70, 80)
-local BLUE = Color3.fromRGB(120, 200, 255)
-local CARD_W = 340
-local CARD_H = 96
-local KEYPAD = "ExecutiveKeypad"
+local GOLD = Color3.fromRGB(232, 196, 120)
+local RUBY = Color3.fromRGB(220, 64, 86)
+local EMERALD = Color3.fromRGB(70, 200, 140)
+local GLASS = Color3.fromRGB(12, 13, 16)
+local TILE = Color3.fromRGB(22, 24, 30)
+local CARD_W = 300
 
-local card: Frame? = nil
-local keys: Frame? = nil
+-- Set by Main: ExecutiveSight (drawn in the world), so the screen and the floor agree.
+ExecutiveHud.sight = nil :: any
+
+type View = {
+	phase: string,
+	ends: number,
+	count: number,
+	capacity: number,
+	start: number,
+	clues: { [number]: { found: boolean, digits: string?, by: string?, mine: boolean? } },
+	partial: string,
+	ready: boolean,
+	alarm: number,
+	calmsAt: number?,
+	meter: number,
+	seen: boolean,
+	total: number,
+	treasure: number,
+	treasureMost: number,
+	taken: { [string]: boolean },
+	points: { [string]: { progress: number, taken: boolean } },
+	key: { state: string?, carrier: string?, mine: boolean? },
+	wave: number,
+	waves: number,
+	lock: { quarter: string, state: string }?,
+	toolkit: { [string]: number },
+	decoyAt: number,
+	skippable: boolean,
+}
+
+local view: View
+local function fresh(): View
+	return {
+		phase = "none",
+		ends = 0,
+		count = 0,
+		capacity = Plan.CAPACITY,
+		start = 0,
+		clues = {},
+		partial = string.rep("_", Plan.CODE_LENGTH),
+		ready = false,
+		alarm = 0,
+		calmsAt = nil,
+		meter = 0,
+		seen = false,
+		total = 0,
+		treasure = 0,
+		treasureMost = Plan.treasureMost(),
+		taken = {},
+		points = {},
+		key = {},
+		wave = 0,
+		waves = Plan.WAVES,
+		lock = nil,
+		toolkit = {},
+		decoyAt = -math.huge,
+		skippable = false,
+	}
+end
+view = fresh()
+
 local parts: { [string]: any } = {}
-local view: { [string]: any } = {}
 local conns: { RBXScriptConnection } = {}
-local effects: { Instance } = {}
--- (Build 78) the wind-up on show and when it ends; the intro's camera; the finale's grade.
-local windup: { line: string, untilAt: number }? = nil
-local introBusy = false
-local cinematic: { [string]: any } = {}
+local mounted = false
+local bannerUntil = 0
+local noticeUntil = 0
 
--- The Suite's eyes on this screen (World/ExecutiveSight): told what the server says.
-local function sight(fn: string, ...: any)
-	local args = table.pack(...)
-	pcall(function()
-		local S = require(script.Parent.Parent.World.ExecutiveSight) :: any
-		S[fn](table.unpack(args, 1, args.n))
+local function now(): number
+	local ok, t = pcall(function()
+		return Workspace:GetServerTimeNow()
 	end)
+	return if ok and type(t) == "number" then t else os.time()
 end
 
 local function ask(request: { [string]: any }): { [string]: any }?
@@ -101,1125 +128,785 @@ local function ask(request: { [string]: any }): { [string]: any }?
 	end)
 	return if ok and type(r) == "table" then r else nil
 end
-
-local function now(): number
-	local ok, t = pcall(function()
-		return Workspace:GetServerTimeNow()
-	end)
-	return if ok and type(t) == "number" then t else os.clock()
+local function act(a: string, what: any?): { [string]: any }?
+	return ask({ op = "act", id = "executive", act = a, what = what })
 end
 
-local function fighting(): boolean
+local function sight(fn: string, ...: any)
+	local s = ExecutiveHud.sight
+	if s and type(s[fn]) == "function" then
+		pcall(s[fn], ...)
+	end
+end
+
+local function corner(f: GuiObject, r: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = f
+end
+local function stroke(f: GuiObject, colour: Color3, t: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = colour
+	s.Transparency = t
+	s.Thickness = 1
+	s.Parent = f
+	return s
+end
+local function blank(parent: Instance, name: string, size: UDim2): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = 1
+	f.Size = size
+	f.Parent = parent
+	return f
+end
+local function glass(parent: Instance, name: string, size: UDim2, edge: Color3): Frame
+	local f = blank(parent, name, size)
+	f.BackgroundTransparency = 0.06
+	f.BackgroundColor3 = GLASS
+	corner(f, 12)
+	stroke(f, edge, 0.45)
+	return f
+end
+
+local function roomName(id: string): string
+	local r = Plan.roomById[id]
+	return if r then r.name else id
+end
+
+---------------------------------------------------------------------------------------------------
+-- What the card says, by the phase
+---------------------------------------------------------------------------------------------------
+local function left(): number
+	return math.max(0, view.ends - now())
+end
+
+local function cardWords(): (string, string, string)
 	local p = view.phase
-	return p == "shield" or p == "detail" or p == "boss"
-end
-ExecutiveHud.fighting = fighting
-
--- The stun pistol from the guest's inventory (the Satchel), if it's in their hand.
-local function pistolInHand(): Tool?
-	local character = Players.LocalPlayer.Character
-	if not character then
-		return nil
-	end
-	for _, t in character:GetChildren() do
-		if t:IsA("Tool") and t:GetAttribute("SatchelId") == "sidearm" then
-			return t
+	if p == "waiting" then
+		return string.format("You're in · %d / %d aboard", view.count, view.capacity), "Waiting in the lift lobby", "The lift goes down at the top of the hour: " .. Plan.clock(view.start - now()) .. ". Leaving the lobby gives your place up."
+	elseif p == "descent" then
+		return "The private lift · descending", "Down to the vault level", "The doors open on the Grand Hall."
+	elseif p == "hall" then
+		return "The Grand Hall · " .. Plan.clock(left()), "The maze opens in a moment", "Seven rooms beyond the gate, a clue in each. Stay out of the red light."
+	elseif p == "maze" then
+		local found = 0
+		for _, c in view.clues do
+			if c.found then
+				found += 1
+			end
 		end
+		if view.ready then
+			return "The maze · " .. Plan.clock(left()) .. " left", "The code is complete", "To the vault door at the end of the corridor: type it at a keypad."
+		end
+		return "The maze · " .. Plan.clock(left()) .. " left", string.format("Find the seven clues (%d / 7)", found), "Each room holds part of the vault's ten-digit code. Stay out of the red light."
+	elseif p == "treasure" then
+		return "His treasury · " .. Plan.clock(left()) .. " left", "Take what you can", "Every piece is yours alone: nobody can take what you find. Some are hidden."
+	elseif p == "toLift" then
+		return "Make for the lift · " .. Plan.clock(left()), "To the lift at the back of the Suite", "Your treasure is already paid."
+	elseif p == "surprise" then
+		return "The lift", "He's here", ""
+	elseif p == "showdown" then
+		return "The showdown · " .. Plan.clock(left()), "Take back the house", ""
+	elseif p == "won" then
+		return "He's beaten", "Well played", "The lift is yours."
+	elseif p == "extract" then
+		return "Extraction · " .. Plan.clock(left()), "Into the lift", "Walk into the lift to finish the heist and be paid for it."
+	elseif p == "ending" then
+		return "The heist is over", "Your report", ""
 	end
-	return nil
+	return "The Executive Suite", "The hourly heist", ""
 end
 
-local function label(parent: Instance, name: string, text: string, size: number, font: Font, colour: Color3, y: number, align: Enum.TextXAlignment?): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.Size = UDim2.new(1, 0, 0, size + 6)
-	l.Position = UDim2.fromOffset(0, y)
-	l.FontFace = font
-	l.TextSize = size
-	l.TextColor3 = colour
-	l.Text = text
-	l.TextXAlignment = align or Enum.TextXAlignment.Left
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Parent = parent
-	return l
+-- The showdown's objectives, one under another.
+local function objectives(): { { string } }
+	local out = {}
+	for _, pt in Plan.Points do
+		local st = view.points[pt.id] or { progress = 0, taken = false }
+		local locked = view.lock ~= nil and view.lock.state == "locked" and view.lock.quarter == Plan.quarterOf(pt.at)
+		table.insert(out, {
+			"Secure control point " .. pt.id .. " — " .. pt.name,
+			if st.taken then "done" elseif locked then "locked" elseif st.progress > 0 then "active" else "open",
+			if st.taken then "" elseif locked then "LOCKED" elseif st.progress > 0 then string.format("%d%%", math.floor(st.progress * 100)) else "",
+		})
+	end
+	local k = view.key.state or "locked"
+	table.insert(out, { "Seize the master key from his desk", if k == "carried" or k == "delivered" then "done" elseif k == "desk" or k == "dropped" then "active" else "locked", if k == "dropped" then "DROPPED" else "" })
+	table.insert(out, { "Carry it to the lift", if k == "delivered" then "done" elseif k == "carried" then "active" else "locked", if k == "carried" and view.key.carrier then string.upper(tostring(view.key.carrier)) else "" })
+	return out
 end
 
-local function bar(parent: Instance, name: string, y: number, colour: Color3): Frame
-	local track = Instance.new("Frame")
-	track.Name = name
-	track.Position = UDim2.fromOffset(0, y)
-	track.Size = UDim2.new(1, 0, 0, 6)
-	track.BackgroundColor3 = Color3.fromRGB(48, 42, 36)
-	track.BorderSizePixel = 0
-	track.Parent = parent
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.new(0, 0, 1, 0)
-	fill.BackgroundColor3 = colour
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	return fill
-end
-
-local STRIP_H = 70
-
-local function place()
-	local c = card
+local function drawCard()
+	local c = parts.card :: Frame?
 	if not c then
 		return
 	end
-	-- (The bottom-left corner, like every attraction's card: UI/HudCard. The code's slots sit just
-	-- above it while the door is shut.)
-	local strip = parts.strip :: Frame?
-	HudCard.place(c, 210, if strip and strip.Visible then STRIP_H + 8 else 0)
-	if strip then
-		strip.AnchorPoint = Vector2.new(0, 1)
-		strip.Position = UDim2.new(0, c.Position.X.Offset, 1, c.Position.Y.Offset - CARD_H - 8)
+	local a, b, line = cardWords()
+	parts.title.Text = string.upper(a)
+	parts.head.Text = b
+	parts.line.Text = line
+	parts.line.Visible = line ~= ""
+	local rows = parts.rows :: Frame
+	for _, r in rows:GetChildren() do
+		if r:IsA("Frame") then
+			r:Destroy()
+		end
 	end
-	local k = keys
-	if k then
-		k.Position = UDim2.new(0.5, 0, 1, -(14 + Root.bottomClear()))
+	local h = 0
+	if view.phase == "showdown" then
+		-- (A phone shows what's still to do, so the card stays clear of the banners above it.)
+		local list = objectives()
+		if Root.phone() then
+			local open = {}
+			for _, o in list do
+				if o[2] ~= "done" then
+					table.insert(open, o)
+				end
+			end
+			list = open
+		end
+		for i, o in list do
+			local row = blank(rows, "Objective" .. i, UDim2.new(1, 0, 0, 24))
+			row.LayoutOrder = i
+			local state = o[2]
+			if state == "active" then
+				row.BackgroundTransparency = 0.5
+				row.BackgroundColor3 = TILE
+				corner(row, 6)
+				stroke(row, GOLD, 0.5)
+			end
+			local dot = blank(row, "Dot", UDim2.fromOffset(10, 10))
+			dot.AnchorPoint = Vector2.new(0, 0.5)
+			dot.Position = UDim2.new(0, 6, 0.5, 0)
+			dot.BackgroundTransparency = if state == "done" then 0 else 1
+			dot.BackgroundColor3 = EMERALD
+			corner(dot, 5)
+			stroke(dot, if state == "locked" then Color3.fromRGB(90, 90, 96) elseif state == "done" then EMERALD else GOLD, 0.2)
+			Theme.text(row, o[1], 12, "bodyMedium", { Name = "Words", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 22, 0.5, 0), Size = UDim2.new(1, -78, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if state == "locked" then Color3.fromRGB(110, 110, 118) else C.bone, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false })
+			Theme.text(row, o[3], 11, "caps", { Name = "State", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0, 56, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = if state == "locked" then RUBY else GOLD })
+			h += 26
+		end
 	end
+	rows.Size = UDim2.new(1, 0, 0, h)
+	rows.Visible = h > 0
+	local base = 26 + 22 + (if line ~= "" then 34 else 0)
+	-- (The showdown's objectives get the Figma's wider card: each read in full.)
+	local wide = view.phase == "showdown"
+	c.Size = UDim2.fromOffset(if Root.phone() then (if wide then 460 else 260) else (if wide then 400 else CARD_W), base + h + 14)
+	HudCard.place(c, 160)
 end
 
-local PHASE_NAMES: { [string]: string } = { hall = "The hallway", won = "The Executive, beaten" }
-for _, p in Plan.Phases do
-	PHASE_NAMES[p.id] = p.name
-end
-
-local function draw()
-	if not card then
+---------------------------------------------------------------------------------------------------
+-- The tracker: seven pips, ten slots
+---------------------------------------------------------------------------------------------------
+local function drawTracker()
+	local t = parts.tracker :: Frame?
+	if not t then
 		return
 	end
-	local phase = tostring(view.phase or "hall")
-	parts.phase.Text = string.upper(PHASE_NAMES[phase] or phase)
-	-- (The fight's own score from the moment the Office's fight begins, through all three of its
-	-- phases; the Suite's again after.)
-	Sound.setMood(if fighting() then "boss" else nil)
-	-- The code, big, in its four slots until the door opens.
-	local strip = parts.strip :: Frame?
-	if strip then
-		local want = phase == "hall" and not view.open
-		local known = string.split(tostring(view.digits or "_ _ _ _"), " ")
-		for k, slot in parts.slots :: { TextLabel } do
-			local d = known[k]
-			local has = type(d) == "string" and d ~= "_" and d ~= ""
-			slot.Text = if has then d else "?"
-			slot.TextColor3 = if has then GOLD else C.smoke
+	local show = view.phase == "maze" or view.phase == "hall"
+	t.Visible = show
+	if not show then
+		return
+	end
+	local found, digits = 0, 0
+	for n = 1, #Plan.Clues do
+		local c = view.clues[n]
+		local pip = parts.pips[n] :: Frame
+		local isFound = c ~= nil and c.found
+		if isFound then
+			found += 1
+			digits += Plan.Clues[n].digits
 		end
-		if strip.Visible ~= want then
-			strip.Visible = want
-			place()
+		pip.BackgroundColor3 = if isFound then Color3.fromRGB(40, 34, 22) else TILE
+		pip.BackgroundTransparency = if isFound then 0.05 else 0.3
+		local edge = pip:FindFirstChildOfClass("UIStroke")
+		if edge then
+			edge.Color = if isFound then GOLD else Color3.fromRGB(70, 70, 78)
+			edge.Transparency = if isFound then 0.15 else 0.5
+		end
+		local d = pip:FindFirstChild("Digits") :: TextLabel
+		d.Text = if isFound and c.digits then (c.digits :: string) else string.rep("_", Plan.Clues[n].digits)
+		d.TextColor3 = if isFound then C.bone else Color3.fromRGB(110, 110, 118)
+	end
+	parts.trackerTitle.Text = string.format("CLUES %d / 7  ·  DIGITS %d / 10", found, digits)
+	for i = 1, Plan.CODE_LENGTH do
+		local ch = string.sub(view.partial, i, i)
+		local slot = parts.slots[i] :: TextLabel
+		slot.Text = if ch == "_" then "·" else ch
+		slot.TextColor3 = if ch == "_" then Color3.fromRGB(90, 90, 98) else C.bone
+		local e = slot:FindFirstChildOfClass("UIStroke")
+		if e then
+			e.Transparency = if ch == "_" then 0.8 else 0.3
 		end
 	end
-	if phase == "won" and tonumber(view.extractUntil) then
-		-- The extraction's minute, counting down to the lift.
-		local left = math.max(0, math.ceil((tonumber(view.extractUntil) :: number) - now()))
-		parts.top.Text = if left > 0 then string.format("EXTRACTION  ·  THE LIFT DOWN  %d:%02d", left // 60, left % 60) else "THE LIFT DOWN IS OPEN"
-		parts.under.Text = if left > 0 then "A CLEAN GETAWAY PAYS A BONUS  ·  THE SAFE IS OPEN" else ""
-		parts.under.TextColor3 = if left > 0 then GOLD else C.smoke
-		parts.fill.Size = UDim2.new(0, 0, 1, 0)
-		parts.second.Size = UDim2.new(0, 0, 1, 0)
-		parts.label2.Text = ""
-	elseif phase == "hall" then
-		parts.top.Text = "CODE  " .. tostring(view.digits or "_ _ _ _")
-		local found = not string.find(tostring(view.digits or "_"), "_", 1, true)
-		parts.under.Text = if view.open then "THE DOOR IS OPEN"
-			elseif found then "ALL FOUR DIGITS · THE KEYPAD IS BY THE VAULT DOOR"
-			else "STAY OUT OF THE RED LIGHT · READ THE FOUR TERMINALS"
-		parts.under.TextColor3 = C.smoke
-		local alert = math.clamp(tonumber(view.alert) or 0, 0, 1)
-		parts.fill.Size = UDim2.new(alert, 0, 1, 0)
-		parts.fill.BackgroundColor3 = Color3.fromRGB(255, 196, 80):Lerp(RED, alert)
-		parts.second.Size = UDim2.new(0, 0, 1, 0)
-		-- (Who has eyes on them right now, as the server says; then the alert, falling.)
-		local seen = view.seen
-		parts.label2.Text = if seen == "guard" then "A GUARD SEES YOU"
-			elseif seen == "camera" then "A CAMERA SEES YOU"
-			elseif alert > 0.05 then string.format("ALERT %d%%", math.floor(alert * 100 + 0.5))
-			else "UNSEEN"
-		parts.label2.TextColor3 = if seen then RED else C.smoke
-	else
-		local left = ""
-		if phase == "shield" then
-			left = string.format("GENERATORS LEFT  %d", tonumber(view.generators) or 0)
-		elseif phase == "detail" then
-			left = string.format("BODYGUARDS LEFT  %d", tonumber(view.guards) or 0)
-		elseif phase == "boss" then
-			left = "THE EXECUTIVE"
-		else
-			left = "THE SAFE AND THE LIFT DOWN ARE OPEN"
-		end
-		parts.top.Text = left
-		-- (What he's winding up, said plainly while it lasts.)
-		local w = windup
-		if w and now() < w.untilAt then
-			parts.under.Text = w.line
-			parts.under.TextColor3 = RED
-		else
-			-- (Build 87: what to do now, plainly, whenever he isn't winding up.)
-			parts.under.Text = if view.finale then "HIS FINALE  ·  HE'S QUICKER NOW"
-				elseif phase == "shield" then "SHOOT THE BLUE GENERATORS  ·  THEY POWER HIS SHIELD"
-				elseif phase == "detail" then "THE SHIELD IS DOWN  ·  STUN HIS BODYGUARDS"
-				elseif phase == "boss" then "STUN THE EXECUTIVE  ·  WATCH FOR HIS WIND-UPS"
-				else ""
-			parts.under.TextColor3 = if view.finale then RED else GOLD
-		end
-		local boss = if phase == "boss" then math.clamp((tonumber(view.boss) or 0) / math.max(1, tonumber(view.bossMax) or 1), 0, 1) else 0
-		parts.fill.Size = UDim2.new(boss, 0, 1, 0)
-		parts.fill.BackgroundColor3 = RED
-		local comp = math.clamp((tonumber(view.composure) or 0) / math.max(1, tonumber(view.max) or 100), 0, 1)
-		parts.second.Size = UDim2.new(comp, 0, 1, 0)
-		parts.label2.Text = string.format("YOUR HEALTH %d", tonumber(view.composure) or 0)
-		parts.label2.TextColor3 = C.smoke
+end
+
+local function drawTreasure()
+	local t = parts.treasure :: Frame?
+	if not t then
+		return
+	end
+	local show = view.phase == "treasure" or view.phase == "toLift"
+	t.Visible = show
+	if not show then
+		return
+	end
+	parts.treasureTitle.Text = if view.phase == "treasure" then "HIS TREASURY  ·  " .. Plan.clock(left()) .. " LEFT" else "HIS TREASURY  ·  MAKE FOR THE LIFT"
+	parts.treasureAmount.Text = string.format("%s / %s", Rules.format(view.treasure), Rules.format(view.treasureMost))
+	parts.treasureFill.Size = UDim2.new(math.clamp(view.treasure / math.max(1, view.treasureMost), 0, 1), 0, 1, 0)
+end
+
+local function drawMeter()
+	local m = parts.meter :: Frame?
+	if not m then
+		return
+	end
+	local show = view.phase == "maze" and (view.meter > 0.01 or view.seen)
+	m.Visible = show
+	if not show then
+		return
+	end
+	parts.meterFill.Size = UDim2.new(math.clamp(view.meter, 0, 1), 0, 1, 0)
+	parts.meterTitle.Text = if view.seen then "● CAMERA · SEEN" else "○ CAMERA · CLEAR"
+	parts.meterTitle.TextColor3 = if view.seen then RUBY else C.smoke
+	parts.meterLine.Text = if view.seen then "Get out of the red light" else "Draining while you're out of sight"
+end
+
+local function drawChip()
+	local k = parts.chip :: Frame?
+	if not k then
+		return
+	end
+	local st = view.key.state
+	local show = view.phase == "showdown" and (st == "desk" or st == "carried" or st == "dropped")
+	k.Visible = show
+	if not show then
+		return
+	end
+	parts.chipWords.Text = if st == "carried" then (if view.key.mine then "You carry it: to the lift!" else "Carried by " .. tostring(view.key.carrier or "a guest")) elseif st == "dropped" then "Dropped: pick it up" else "On his desk: take it"
+end
+
+local function drawKeys()
+	local skip = parts.skipKey :: TextButton?
+	if skip then
+		skip.Visible = view.phase == "descent" and view.skippable
 	end
 	local decoy = parts.decoyKey :: TextButton?
 	if decoy then
-		decoy.Visible = view.decoy == true and phase == "hall"
-	end
-	local cross = parts.cross :: Frame?
-	if cross then
-		cross.Visible = fighting()
+		local owned = (view.toolkit.decoy or 0) > 0
+		decoy.Visible = owned and (view.phase == "maze" or view.phase == "showdown")
+		local wait = 60 - (now() - view.decoyAt)
+		decoy.Text = if wait > 0 then "DECOY · " .. Plan.clock(wait) else "DECOY"
 	end
 end
 
--- (Build 87) A health bar over each thing this phase is about (the generators, the bodyguards, the
--- Executive), filled to what the server says is left of it (its "Hp" and "HpMax"), with its name and
--- a small gold marker over it that bobs: what to shoot, at a glance. Only in the fight, only over
--- what this phase is about; gone with it.
-local bars: { [Instance]: BillboardGui } = {}
-local function barColour(id: string): Color3
-	if string.sub(id, 1, 3) == "gen" then
-		return BLUE
-	elseif id == "boss" then
-		return RED
-	end
-	return Color3.fromRGB(255, 150, 70)
-end
-local function barName(id: string): string
-	if string.sub(id, 1, 3) == "gen" then
-		return "GENERATOR " .. string.sub(id, 4)
-	elseif id == "boss" then
-		return "THE EXECUTIVE"
-	end
-	return "BODYGUARD"
-end
-function ExecutiveHud.clearBars()
-	for _, b in bars do
-		b:Destroy()
-	end
-	bars = {}
-end
-function ExecutiveHud.bars()
-	local phase = tostring(view.phase or "hall")
-	local want = if phase == "shield" then "gen" elseif phase == "detail" then "guard" elseif phase == "boss" then "boss" else nil
-	local seen: { [Instance]: boolean } = {}
-	if want then
-		for _, inst in myTagged("ExecHp") do
-			local id = inst:GetAttribute("ExecTarget")
-			local hp = tonumber(inst:GetAttribute("Hp")) or 0
-			local most = math.max(1, tonumber(inst:GetAttribute("HpMax")) or 1)
-			if type(id) == "string" and string.sub(id, 1, #want) == want and hp > 0 and inst.Parent then
-				seen[inst] = true
-				local b = bars[inst]
-				if not b then
-					local big = id == "boss"
-					local g = Instance.new("BillboardGui")
-					g.Name = "MaisonHpBar"
-					g.Size = UDim2.fromOffset(if big then 200 else 130, 44)
-					g.StudsOffset = Vector3.new(0, if string.sub(id, 1, 3) == "gen" then 5 else 4, 0)
-					g.AlwaysOnTop = true
-					g.MaxDistance = 200
-					g.LightInfluence = 0
-					local adornee: Instance? = inst
-					if inst:IsA("Model") then
-						adornee = inst:FindFirstChild("Head") or inst:FindFirstChild("HumanoidRootPart") or inst.PrimaryPart
-					end
-					g.Adornee = adornee :: any
-					local marker = Instance.new("TextLabel")
-					marker.Name = "Marker"
-					marker.BackgroundTransparency = 1
-					marker.AnchorPoint = Vector2.new(0.5, 0)
-					marker.Position = UDim2.fromScale(0.5, 0)
-					marker.Size = UDim2.fromOffset(20, 14)
-					marker.FontFace = Brand.Fonts.heavy
-					marker.TextSize = 14
-					marker.TextColor3 = GOLD
-					marker.Text = "▼"
-					marker.Parent = g
-					local name = Instance.new("TextLabel")
-					name.Name = "Name"
-					name.BackgroundTransparency = 1
-					name.Position = UDim2.fromOffset(0, 13)
-					name.Size = UDim2.new(1, 0, 0, 13)
-					name.FontFace = Brand.Fonts.heavy
-					name.TextSize = 11
-					name.TextColor3 = Color3.fromRGB(240, 232, 218)
-					name.TextStrokeTransparency = 0.4
-					name.Text = barName(id)
-					name.Parent = g
-					local track = Instance.new("Frame")
-					track.Name = "Track"
-					track.Position = UDim2.fromOffset(0, 29)
-					track.Size = UDim2.new(1, 0, 0, if big then 12 else 9)
-					track.BackgroundColor3 = Color3.fromRGB(16, 14, 18)
-					track.BackgroundTransparency = 0.15
-					track.Parent = g
-					local tc = Instance.new("UICorner")
-					tc.CornerRadius = UDim.new(1, 0)
-					tc.Parent = track
-					local ts = Instance.new("UIStroke")
-					ts.Color = Color3.fromRGB(0, 0, 0)
-					ts.Transparency = 0.3
-					ts.Parent = track
-					local fill = Instance.new("Frame")
-					fill.Name = "Fill"
-					fill.BackgroundColor3 = barColour(id)
-					fill.Size = UDim2.fromScale(1, 1)
-					fill.Parent = track
-					local fc = Instance.new("UICorner")
-					fc.CornerRadius = UDim.new(1, 0)
-					fc.Parent = fill
-					g.Parent = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui") or Root.hud
-					bars[inst] = g
-					b = g
-				end
-				local bar = b :: BillboardGui
-				local fill = bar:FindFirstChild("Track") and (bar :: any).Track:FindFirstChild("Fill")
-				if fill then
-					fill.Size = UDim2.fromScale(math.clamp(hp / most, 0, 1), 1)
-				end
-				local marker = bar:FindFirstChild("Marker")
-				if marker and marker:IsA("TextLabel") then
-					marker.Position = UDim2.new(0.5, 0, 0, math.floor(math.abs(math.sin(os.clock() * 4)) * 3))
-				end
-			end
-		end
-	end
-	for inst, b in bars do
-		if not seen[inst] then
-			b:Destroy()
-			bars[inst] = nil
-		end
-	end
-end
-ExecutiveHud.barsFor = function(): { [Instance]: BillboardGui }
-	return bars
-end
-
--- A shot from this guest's sidearm, toward where they aim (the server decides what it hits).
--- (Build 87) The shot on the guest's own body: the arm kicks up and back, a flash at the muzzle.
-local function recoil()
-	pcall(function()
-		local character = Players.LocalPlayer.Character
-		if not character then
-			return
-		end
-		local shoulder = character:FindFirstChild("RightShoulder", true) or character:FindFirstChild("Right Shoulder", true)
-		if shoulder and shoulder:IsA("Motor6D") then
-			local base = shoulder:GetAttribute("BaseC0") or shoulder.C0
-			shoulder:SetAttribute("BaseC0", base)
-			shoulder.C0 = (base :: CFrame) * CFrame.Angles(math.rad(14), 0, 0)
-			TweenService:Create(shoulder, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { C0 = base }):Play()
-		end
-		local tool = character:FindFirstChildOfClass("Tool")
-		local muzzle = tool and tool:FindFirstChild("Muzzle", true)
-		if muzzle and muzzle:IsA("BasePart") then
-			local flash = Instance.new("PointLight")
-			flash.Color = BLUE
-			flash.Brightness = 6
-			flash.Range = 8
-			flash.Parent = muzzle
-			local was = muzzle.Transparency
-			muzzle.Transparency = 0
-			task.delay(0.07, function()
-				flash:Destroy()
-				muzzle.Transparency = was
-			end)
-		end
-	end)
-end
-
-local function shoot(direction: Vector3)
-	if not fighting() then
+local function drawLift()
+	local l = parts.lift :: Frame?
+	if not l then
 		return
 	end
-	recoil()
-	pcall(function()
-		Remotes.event("AttractionFire"):FireServer(direction.Unit)
-	end)
-end
-ExecutiveHud.shoot = shoot
-
-local aimFromScreen: (position: Vector2?) -> Vector3
-
--- (Build 112) Where a finger is on the screen now (the touch the pistol is fired with), so a tap
--- fires where it lands: before, a tap with the pistol in hand fired at the middle of the screen.
-local touchAt: Vector2? = nil
-local touchSince = 0
-function ExecutiveHud.touching(at: Vector2?)
-	touchAt = at
-	touchSince = os.clock()
-end
-
--- The pistol used from the hotbar: aimed at the mouse, or where the finger is (the middle of the
--- screen when neither is known). False when there's no fight to fire in.
-function ExecutiveHud.fireFromTool(): boolean
-	if not fighting() then
-		return false
-	end
-	local at: Vector2? = nil
-	if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
-		local ok, m = pcall(function()
-			return UserInputService:GetMouseLocation()
-		end)
-		at = if ok and typeof(m) == "Vector2" then m else nil
-	elseif touchAt and os.clock() - touchSince < 5 then
-		at = touchAt
-	end
-	shoot(ExecutiveHud.snap(aimFromScreen(at)))
-	return true
-end
-
--- The decoy, thrown (the HUD's key and the hotbar's Decoy both come here).
-local function throwDecoy()
-	task.spawn(function()
-		local r = ask({ op = "act", id = "executive", act = "decoy" })
-		if r and r.ok ~= true and type(r.why) == "string" then
-			Toast.show("The decoy", r.why, 3)
-		end
-	end)
-end
-ExecutiveHud.throwDecoy = throwDecoy
-
-function aimFromScreen(position: Vector2?): Vector3
-	-- (Build 87: the shot leaves from the guest's head, as the server fires it, toward the point
-	-- under the aim: the camera's own ray started behind the guest, so a shot along it from the
-	-- head passed beside what was aimed at, wider the nearer it was.)
-	local ok, direction = pcall(function()
-		local camera = Workspace.CurrentCamera :: Camera
-		local at = position or (camera.ViewportSize / 2)
-		local ray = camera:ViewportPointToRay(at.X, at.Y)
-		local character = Players.LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not root or not root:IsA("BasePart") then
-			return ray.Direction
-		end
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		local skip: { Instance } = {}
-		for _, p in Players:GetPlayers() do
-			if p.Character then
-				table.insert(skip, p.Character)
-			end
-		end
-		params.FilterDescendantsInstances = skip
-		local hit = Workspace:Raycast(ray.Origin, ray.Direction * 400, params)
-		local point = if hit then hit.Position else ray.Origin + ray.Direction * 400
-		local head = root.Position + Vector3.new(0, 1.5, 0)
-		local d = point - head
-		return if d.Magnitude > 1 then d.Unit else ray.Direction
-	end)
-	if ok and typeof(direction) == "Vector3" and direction.Magnitude > 0.5 then
-		return direction
-	end
-	-- (No camera to aim with: straight ahead of the guest.)
-	local character = Players.LocalPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		return root.CFrame.LookVector
-	end
-	return Vector3.new(0, 0, 1)
-end
-
--- (Build 98) What a shot fired now would stun, boxed in the world before the click: the same line
--- the shot takes (from the head toward the point under the aim, past every guest, as far as the
--- pistol reaches), then the same near-miss allowance the server gives. Gold around a target this
--- phase is about; red around anything else in the way (a wall, his shield, a briefcase), so a shot
--- that would land on the wrong thing is seen as wrong before it's fired. The server still decides.
-local aimBox: SelectionBox? = nil
--- (Build 112) The pistol's allowances, as the server gives them (Config.Attractions.executive).
-local function assistOf(): (number, number, number, number)
-	local c = (((Config.data :: any).Attractions or {}).executive or {}) :: any
-	return tonumber(c.range) or 170, tonumber(c.assistRadius) or 4, tonumber(c.assistSpread) or 0.05, tonumber(c.aimAssist) or 9
-end
-local function want(): string?
-	local phase = tostring(view.phase or "")
-	return if phase == "shield" then "gen" elseif phase == "detail" then "guard" elseif phase == "boss" then "boss" else nil
-end
-local function taggedOf(inst: Instance?): (Instance?, string?)
-	local at = inst
-	while at and at ~= Workspace do
-		local tag = at:GetAttribute("ExecTarget")
-		if type(tag) == "string" then
-			-- (The whole figure, not the one limb: its model when it has one.)
-			local model = at:FindFirstAncestorWhichIsA("Model")
-			if model and model:GetAttribute("ExecTarget") == tag then
-				return model, tag
-			end
-			return at, tag
-		end
-		at = at.Parent
-	end
-	return nil, nil
-end
-function ExecutiveHud.aimAt(position: Vector2?): (Instance?, boolean)
-	local wanted = want()
-	if not wanted then
-		return nil, false
-	end
-	local character = Players.LocalPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		return nil, false
-	end
-	local head = root.Position + Vector3.new(0, 1.5, 0)
-	local dir = ExecutiveHud.snap(aimFromScreen(position))
-	local range, near, spread = assistOf()
-	local skip: { Instance } = {}
-	for _, p in Players:GetPlayers() do
-		if p.Character then
-			table.insert(skip, p.Character)
-		end
-	end
-	if aimBox then
-		table.insert(skip, aimBox)
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = skip
-	local hit = Workspace:Raycast(head, dir * range, params)
-	if hit then
-		local thing, tag = taggedOf(hit.Instance)
-		if thing and tag and string.sub(tag, 1, #wanted) == wanted then
-			return thing, true
-		end
-	end
-	-- (Nothing tagged on the line: the near miss the server allows, on what this phase is about.)
-	local best, bestAlong = nil, math.huge
-	for _, inst in myTagged("ExecHp") do
-		local id = inst:GetAttribute("ExecTarget")
-		local hp = tonumber(inst:GetAttribute("Hp")) or 0
-		if type(id) == "string" and string.sub(id, 1, #wanted) == wanted and hp > 0 and inst.Parent then
-			local at: Vector3? = nil
-			local radius = near
-			if inst:IsA("BasePart") then
-				at = inst.Position
-				if wanted == "gen" then
-					radius = math.max(inst.Size.X, inst.Size.Z) / 2 + near * 0.6
-				end
-			elseif inst:IsA("Model") then
-				at = inst:GetPivot().Position
-			end
-			if at then
-				local rel = at - head
-				local along = rel:Dot(dir)
-				local blocked = hit ~= nil and (hit.Position - head).Magnitude < along - radius
-				if along > 0 and along <= range and not blocked and (rel - dir * along).Magnitude <= radius + along * spread and along < bestAlong then
-					best, bestAlong = inst, along
-				end
-			end
-		end
-	end
-	if best then
-		local thing = taggedOf(best)
-		return thing or best, true
-	end
-	if hit and hit.Instance and (hit.Position - head).Magnitude < range then
-		return hit.Instance, false
-	end
-	return nil, false
-end
--- (Build 112) Aim help: a shot aimed within a few degrees of something this phase is about (a
--- generator, a bodyguard, the Executive), with nothing solid between, goes straight at its middle.
--- The nearest by angle wins. The server still decides what a shot hits.
-function ExecutiveHud.snap(dir: Vector3): Vector3
-	local wanted = want()
-	local character = Players.LocalPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not wanted or not root or not root:IsA("BasePart") or dir.Magnitude < 0.5 then
-		return dir
-	end
-	local range, _, _, degrees = assistOf()
-	local head = root.Position + Vector3.new(0, 1.5, 0)
-	local unit = dir.Unit
-	local limit = math.cos(math.rad(degrees))
-	local skip: { Instance } = {}
-	for _, p in Players:GetPlayers() do
-		if p.Character then
-			table.insert(skip, p.Character)
-		end
-	end
-	if aimBox then
-		table.insert(skip, aimBox)
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = skip
-	local best: Vector3? = nil
-	local bestDot = limit
-	for _, inst in myTagged("ExecHp") do
-		local id = inst:GetAttribute("ExecTarget")
-		local hp = tonumber(inst:GetAttribute("Hp")) or 0
-		if type(id) == "string" and string.sub(id, 1, #wanted) == wanted and hp > 0 and inst.Parent then
-			local at: Vector3? = if inst:IsA("BasePart") then inst.Position elseif inst:IsA("Model") then inst:GetPivot().Position else nil
-			if at then
-				local rel = at - head
-				local dist = rel.Magnitude
-				local dot = if dist > 0.5 then rel.Unit:Dot(unit) else -1
-				if dist <= range and dot > bestDot then
-					-- (Only if the straight line to it reaches it.)
-					local hit = Workspace:Raycast(head, rel * 1.02, params)
-					local reaches = hit == nil or (function()
-						local _, tag = taggedOf(hit.Instance)
-						return tag == id
-					end)()
-					if reaches then
-						best, bestDot = rel.Unit, dot
-					end
-				end
-			end
-		end
-	end
-	return best or dir
-end
-local function aimPoint(): Vector2?
-	if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
-		local ok, m = pcall(function()
-			return UserInputService:GetMouseLocation()
-		end)
-		return if ok and typeof(m) == "Vector2" then m else nil
-	end
-	return nil
-end
-function ExecutiveHud.updateAim()
-	local ok, thing, good = pcall(ExecutiveHud.aimAt, aimPoint())
-	if not ok or not thing or not fighting() then
-		local was = aimBox
-		if was then
-			was.Visible = false
-			pcall(function()
-				was.Adornee = nil
-			end)
-		end
-		local cross = parts.cross :: Frame?
-		if cross then
-			for _, line in cross:GetChildren() do
-				if line:IsA("Frame") then
-					line.BackgroundColor3 = Color3.new(1, 1, 1)
-				end
-			end
-		end
+	local show = view.phase == "descent"
+	l.Visible = show
+	if not show then
 		return
 	end
-	local box: SelectionBox = aimBox or (function()
-		local b = Instance.new("SelectionBox")
-		b.Name = "MaisonAimBox"
-		b.LineThickness = 0.09
-		b.SurfaceTransparency = 0.86
-		b.Parent = Root.hud
-		return b
-	end)()
-	aimBox = box
-	local colour = if good then GOLD else RED
-	box.Adornee = thing :: any
-	box.Color3 = colour
-	box.SurfaceColor3 = colour
-	box.Visible = true
-	local cross = parts.cross :: Frame?
-	if cross then
-		for _, line in cross:GetChildren() do
-			if line:IsA("Frame") then
-				line.BackgroundColor3 = if good then GOLD else Color3.new(1, 1, 1)
-			end
-		end
-	end
-end
-function ExecutiveHud.aimBox(): SelectionBox?
-	return aimBox
+	local total = Plan.Timing.descent
+	local f = math.clamp(1 - left() / total, 0, 1)
+	local floor = math.clamp(1 + math.floor(f * 4), 1, 4)
+	parts.liftFloor.Text = "▾ B" .. floor
+	parts.liftFill.Size = UDim2.new(f, 0, 1, 0)
+	parts.liftLine.Text = string.format("%d guests aboard · arriving in %s", view.count, Plan.clock(left()))
 end
 
-function ExecutiveHud.openKeypad()
-	if Root.isOpen(KEYPAD) then
+local function draw()
+	if not mounted then
 		return
 	end
-	local w = Root.panelWidth(300)
-	local group, content = Theme.glass(Root.panels, KEYPAD, UDim2.fromOffset(w, 420))
-	Theme.fitHeight(group, content)
-	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(content, "The Executive's door", 11, "caps", { LayoutOrder = 1 })
-	local entered = ""
-	local shown = Theme.text(content, "_ _ _ _", 30, "display", { LayoutOrder = 2 })
-	-- What the terminals told this guest, big enough to read at a glance; with all four read,
-	-- the code is filled in and Enter is all it takes.
-	local known = tostring(view.digits or "_ _ _ _")
-	Theme.text(content, "From the terminals:  " .. known, 18, "display", { LayoutOrder = 3, TextColor3 = GOLD })
-	if not string.find(known, "_", 1, true) then
-		entered = string.gsub(known, " ", "")
-	end
-	local function show()
-		local out = {}
-		for k = 1, 4 do
-			out[k] = if k <= #entered then string.sub(entered, k, k) else "_"
-		end
-		shown.Text = table.concat(out, " ")
-	end
-	show()
-	local grid = Instance.new("Frame")
-	grid.Name = "Keys"
-	grid.BackgroundTransparency = 1
-	grid.Size = UDim2.new(1, 0, 0, 200)
-	grid.LayoutOrder = 4
-	grid.Parent = content
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(64, 44)
-	layout.CellPadding = UDim2.fromOffset(8, 8)
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = grid
-	for i, k in { "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Enter" } do
-		local key = Theme.key(grid, k, k == "Enter", function()
-			if k == "Clear" then
-				entered = ""
-			elseif k == "Enter" then
-				local code = entered
-				task.spawn(function()
-					local r = ask({ op = "act", id = "executive", act = "code", code = code })
-					if r and r.ok == true then
-						Root.close(KEYPAD)
-					else
-						Toast.show("The door", if r and type(r.why) == "string" then r.why else "Not just now.", 3)
-						entered = ""
-						show()
-					end
-				end)
-			elseif #entered < 4 then
-				entered ..= k
-			end
-			show()
-		end, 64)
-		key.LayoutOrder = i
-	end
-	local close = Theme.key(content, "Close", false, function()
-		Root.close(KEYPAD)
-	end, 160)
-	close.LayoutOrder = 10
-	Root.open(KEYPAD, group)
+	drawCard()
+	drawTracker()
+	drawTreasure()
+	drawMeter()
+	drawChip()
+	drawKeys()
+	drawLift()
 end
+ExecutiveHud.draw = draw
 
--- A line of the Executive's, as a caption at the foot of the screen (over the keys).
-function ExecutiveHud.caption(say: string?)
-	if type(say) ~= "string" or say == "" then
+---------------------------------------------------------------------------------------------------
+-- Banners and notices
+---------------------------------------------------------------------------------------------------
+local placeTop: () -> () -- (set below: where the top pieces sit)
+local function banner(text: string, line: string?, colour: Color3?, seconds: number?)
+	local b = parts.banner :: Frame?
+	if not b then
 		return
 	end
-	local old = cinematic.caption :: Instance?
-	if old then
-		old:Destroy()
+	b.Visible = true
+	local edge = b:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Color = colour or RUBY
 	end
-	local l = Instance.new("TextLabel")
-	l.Name = "ExecutiveCaption"
-	l.AnchorPoint = Vector2.new(0.5, 1)
-	l.Position = UDim2.new(0.5, 0, 1, -(78 + Root.bottomClear()))
-	l.Size = UDim2.fromOffset(math.min(620, Root.size().X - 40), 30)
-	l.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
-	l.BackgroundTransparency = 0.25
-	l.FontFace = Brand.Fonts.body
-	l.TextSize = 17
-	l.TextColor3 = Color3.fromRGB(240, 232, 214)
-	l.Text = "“" .. say .. "”  — The Executive"
-	l.TextWrapped = true
-	l.Parent = Root.hud
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = l
-	cinematic.caption = l
-	task.delay(4, function()
-		if cinematic.caption == l then
-			cinematic.caption = nil
-			l:Destroy()
-		end
-	end)
+	b.BackgroundColor3 = (colour or RUBY):Lerp(Color3.new(0, 0, 0), 0.35)
+	parts.bannerWords.Text = string.upper(text) .. (if line and line ~= "" then "   " .. line else "")
+	bannerUntil = os.clock() + (seconds or 4)
+	placeTop()
 end
+ExecutiveHud.banner = banner
 
-local function letterbox(on: boolean)
-	for _, key in { "barTop", "barFoot" } do
-		local f = cinematic[key] :: Instance?
-		if f then
-			f:Destroy()
-			cinematic[key] = nil
-		end
-	end
-	if not on then
+local function notice(title: string, line: string, colour: Color3?, seconds: number?)
+	local n = parts.notice :: Frame?
+	if not n then
 		return
 	end
-	for i, key in { "barTop", "barFoot" } do
-		local f = Instance.new("Frame")
-		f.Name = "Letterbox"
-		f.BorderSizePixel = 0
-		f.BackgroundColor3 = Color3.new(0, 0, 0)
-		f.Size = UDim2.new(1, 0, 0.09, 0)
-		f.AnchorPoint = Vector2.new(0, if i == 1 then 0 else 1)
-		f.Position = UDim2.fromScale(0, if i == 1 then 0 else 1)
-		f.ZIndex = 50
-		f.Parent = Root.hud
-		cinematic[key] = f
+	n.Visible = true
+	local edge = n:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Color = colour or RUBY
 	end
+	parts.noticeTitle.Text = string.upper(title)
+	parts.noticeLine.Text = line
+	noticeUntil = os.clock() + (seconds or 2.5)
 end
 
--- The way into the Office: a moment's look at the man behind the desk, then back to the guest.
-function ExecutiveHud.intro(m: { [string]: any })
-	ExecutiveHud.caption(m.say)
-	local cam = Workspace.CurrentCamera
-	if introBusy or not cam or typeof(m.at) ~= "Vector3" then
+-- The Executive steps out of the lift: his name card and his line, letterboxed in ruby.
+local function surprise(line: string, seconds: number)
+	local s = parts.surprise :: Frame?
+	if not s then
 		return
 	end
-	introBusy = true
-	letterbox(true)
-	local from = cam.CFrame
-	local ok = pcall(function()
-		cam.CameraType = Enum.CameraType.Scriptable
-		local look = CFrame.lookAt(m.at + Vector3.new(0, 1.2, -13), m.at)
-		TweenService:Create(cam, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = look }):Play()
-	end)
-	task.delay(if ok then 2.6 else 0, function()
-		pcall(function()
-			TweenService:Create(cam, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = from }):Play()
-		end)
-		task.delay(0.65, function()
-			pcall(function()
-				cam.CameraType = Enum.CameraType.Custom
-			end)
-			letterbox(false)
-			introBusy = false
-		end)
-	end)
-end
-
--- His finale's red grade over everything (and gone again once it's over).
-local function grade(on: boolean)
-	local g = cinematic.grade :: Instance?
-	if on and not g then
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "ExecutiveFinale"
-		cc.TintColor = Color3.fromRGB(255, 205, 205)
-		cc.Contrast = 0.08
-		cc.Saturation = 0.12
-		cc.Parent = Lighting
-		cinematic.grade = cc
-	elseif not on and g then
-		g:Destroy()
-		cinematic.grade = nil
-	end
-end
-ExecutiveHud.grade = grade
-
--- A wind-up, drawn where the server says, for as long as it lasts: a ring where a shockwave will
--- start, a lane where he'll dash, a ring under him for his briefcases.
-local function warn(m: { [string]: any })
-	local seconds = math.max(0.2, tonumber(m.seconds) or 1)
-	windup = { line = tostring(m.line or ""), untilAt = now() + seconds }
-	local floorY = AttractionList.origin("executive").Y + 0.12
-	local made: { BasePart } = {}
-	local function piece(name: string, size: Vector3, cf: CFrame, shape: Enum.PartType?): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = RED
-		p.Transparency = 0.3
-		if shape then
-			p.Shape = shape
-		end
-		p.Size = size
-		p.CFrame = cf
-		p.Parent = Workspace
-		table.insert(made, p)
-		table.insert(effects, p)
-		return p
-	end
-	local kind = tostring(m.kind)
-	if kind == "wave" and typeof(m.at) == "Vector3" then
-		piece("WaveWarning", Vector3.new(0.12, 9, 9), CFrame.new(Vector3.new(m.at.X, floorY, m.at.Z)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-	elseif kind == "dash" and typeof(m.from) == "Vector3" and typeof(m.to) == "Vector3" then
-		local a = Vector3.new(m.from.X, floorY, m.from.Z)
-		local b = Vector3.new(m.to.X, floorY, m.to.Z)
-		local length = math.max(1, (b - a).Magnitude)
-		piece("DashLane", Vector3.new(6.4, 0.1, length), CFrame.lookAt((a + b) / 2, b))
-	elseif typeof(m.from) == "Vector3" then
-		piece("VolleyWarning", Vector3.new(0.12, 6, 6), CFrame.new(Vector3.new(m.from.X, floorY, m.from.Z)) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
-	end
-	for _, p in made do
-		pcall(function()
-			TweenService:Create(p, TweenInfo.new(seconds / 3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.75 }):Play()
-		end)
-	end
-	Sound.play("low", 0.45)
+	s.Visible = true
+	parts.surpriseLine.Text = "“" .. line .. "”"
+	Sound.play("showDrop", 0.7)
 	task.delay(seconds, function()
-		for _, p in made do
-			p:Destroy()
+		if parts.surprise == s then
+			s.Visible = false
 		end
 	end)
-	draw()
 end
+ExecutiveHud.surprise = surprise
 
--- Caught (Build 82): the moment for Chronos Defiance, over the middle of the screen. What happened
--- and where a revive puts you back, the moment's countdown (paused while Roblox's purchase window
--- is open), and the keys: a revive held, or one bought (its Robux price on the key), or Leave.
--- Everything on it is what the server said; the server alone decides whether you're back in.
-local ROBUX = utf8.char(0xE002)
-local CAUGHT = "ExecutiveCaught"
-local caughtCard: Frame? = nil
-local caughtView: { [string]: any } = {}
+---------------------------------------------------------------------------------------------------
+-- The keypad
+---------------------------------------------------------------------------------------------------
+local KEYPAD = "HeistKeypad"
+local typed = ""
+local keypadParts: { [string]: any } = {}
 
-local function hideCaught()
-	local c = caughtCard
-	if c then
-		local shade = c.Parent
-		c:Destroy()
-		if shade and shade:IsA("Frame") and shade.Name == CAUGHT then
-			shade:Destroy()
-		end
-	end
-	caughtCard = nil
-	caughtView = {}
-end
-
-local function caughtKeys()
-	local c = caughtCard
-	local m = caughtView
-	if not c then
+local function drawKeypad()
+	local slots = keypadParts.slots :: { TextLabel }?
+	if not slots then
 		return
 	end
-	local row = c:FindFirstChild("Keys") :: Frame?
-	if not row then
+	for i = 1, Plan.CODE_LENGTH do
+		local ch = string.sub(typed, i, i)
+		slots[i].Text = ch
+		local e = slots[i]:FindFirstChildOfClass("UIStroke")
+		if e then
+			e.Color = if i == #typed + 1 then GOLD else Color3.fromRGB(80, 80, 88)
+			e.Transparency = if i == #typed + 1 then 0.1 else 0.5
+		end
+	end
+	local known = {}
+	for i = 1, Plan.CODE_LENGTH do
+		local ch = string.sub(view.partial, i, i)
+		table.insert(known, if ch == "_" then "_" else ch)
+	end
+	keypadParts.known.Text = "Recovered: " .. table.concat(known, " ")
+end
+
+local function press(ch: string)
+	if #typed < Plan.CODE_LENGTH then
+		typed ..= ch
+		drawKeypad()
+	end
+end
+
+local function submit()
+	if #typed ~= Plan.CODE_LENGTH then
+		keypadParts.status.Text = "Ten digits."
 		return
 	end
-	for _, k in row:GetChildren() do
-		if k:IsA("GuiButton") or k:IsA("TextLabel") then
-			k:Destroy()
-		end
-	end
-	local held = tonumber(m.held) or 0
-	local busy = false
-	local function askRevive()
-		if busy then
-			return
-		end
-		busy = true
-		task.spawn(function()
-			local r = ask({ op = "act", id = "executive", act = "revive" })
-			busy = false
-			if not r or r.ok ~= true then
-				Toast.show("Chronos Defiance", if r and type(r.why) == "string" then r.why else "Not just now.", 3)
+	local code = typed
+	keypadParts.status.Text = "Checking… the house confirms; nothing opens on the screen's word."
+	keypadParts.status.TextColor3 = C.smoke
+	task.spawn(function()
+		local r = act("code", code)
+		if r and r.ok == true then
+			keypadParts.status.Text = "Access granted"
+			keypadParts.status.TextColor3 = EMERALD
+			Sound.play("complete", 0.7)
+			task.delay(0.6, function()
+				Root.close(KEYPAD)
+			end)
+		else
+			local why = if r and type(r.why) == "string" then r.why else "Not just now."
+			keypadParts.status.Text = if why == "Incorrect" then string.format("Incorrect · try again in %d s", Plan.KEYPAD_COOLDOWN) else why
+			keypadParts.status.TextColor3 = RUBY
+			Sound.wrong()
+			typed = ""
+			drawKeypad()
+			local g = keypadParts.group :: Frame?
+			if g and why == "Incorrect" then
+				local at = g.Position
+				for k = 1, 6 do
+					g.Position = at + UDim2.fromOffset(if k % 2 == 0 then -8 else 8, 0)
+					task.wait(0.05)
+				end
+				g.Position = at
 			end
-		end)
-	end
-	local w = math.floor((c.Size.X.Offset - 36 - 10) / 2)
-	if m.prompting then
-		Theme.text(row, "The purchase window is open", 13, "body", { LayoutOrder = 1, Size = UDim2.fromOffset(w, 44), TextColor3 = C.smoke })
-	elseif held > 0 then
-		local k = Theme.key(row, string.format("Use a revive (%d)", held), true, askRevive, w)
-		k.LayoutOrder = 1
-	elseif m.onSale and tonumber(m.price) then
-		local k = Theme.key(row, string.format("Revive  %s %d", ROBUX, tonumber(m.price) :: number), true, askRevive, w)
-		k.LayoutOrder = 1
-	end
-	local leave = Theme.key(row, "Leave", false, function()
-		task.spawn(function()
-			ask({ op = "act", id = "executive", act = "leaveCaught" })
-		end)
-	end, w)
-	leave.LayoutOrder = 2
-end
-
-local function showCaught(m: { [string]: any })
-	caughtView = m
-	caughtView.endsAt = os.clock() + (tonumber(m.left) or 0)
-	if caughtCard then
-		caughtKeys()
-		return
-	end
-	local size = Root.size()
-	local shade = Instance.new("Frame")
-	shade.Name = CAUGHT
-	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
-	shade.BackgroundTransparency = 0.5
-	shade.BorderSizePixel = 0
-	shade.ZIndex = 20
-	shade.Active = true
-	shade.Parent = Root.hud
-	local w = math.min(380, math.max(280, size.X - 32))
-	local c = Instance.new("Frame")
-	c.Name = "Card"
-	c.AnchorPoint = Vector2.new(0.5, 0.5)
-	c.Position = UDim2.fromScale(0.5, 0.5)
-	c.Size = UDim2.fromOffset(w, 236)
-	c.ZIndex = 21
-	c.Parent = shade
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 18)
-	pad.PaddingRight = UDim.new(0, 18)
-	pad.PaddingTop = UDim.new(0, 16)
-	pad.Parent = c
-	HudCard.style(c, RED)
-	local office = m.where == "office"
-	label(c, "Kicker", "SECURITY", 11, Brand.Fonts.heavy, RED, 0).ZIndex = 22
-	label(c, "Title", if office then "Out of health" else "You've been seen", 24, Brand.Fonts.display, C.bone, 18).ZIndex = 22
-	local line = label(c, "Line", if office then "A revive puts you back just inside the Office, health full." else "A revive puts you back at the lift, with every digit you've read.", 13, Brand.Fonts.body, C.smoke, 54)
-	line.TextWrapped = true
-	line.TextTruncate = Enum.TextTruncate.None
-	line.Size = UDim2.new(1, 0, 0, 36)
-	line.TextYAlignment = Enum.TextYAlignment.Top
-	line.ZIndex = 22
-	-- The moment's countdown: a bar running down and the seconds left.
-	local fill = bar(c, "Moment", 104, RED)
-	fill.Size = UDim2.fromScale(1, 1)
-	local track = fill.Parent :: Frame
-	track.ZIndex = 22
-	fill.ZIndex = 23
-	label(c, "Left", "", 12, Brand.Fonts.figures, C.bone, 114, Enum.TextXAlignment.Right).ZIndex = 22
-	label(c, "Uses", "", 12, Brand.Fonts.bodyBold, C.smoke, 114).ZIndex = 22
-	local row = Instance.new("Frame")
-	row.Name = "Keys"
-	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromOffset(0, 142)
-	row.Size = UDim2.new(1, 0, 0, 44)
-	row.ZIndex = 22
-	row.Parent = c
-	Theme.list(row, 10, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
-	local note = label(c, "Note", "Leave, or let the moment pass, and security shows you out.", 11, Brand.Fonts.body, C.dim, 196)
-	note.TextWrapped = true
-	note.TextTruncate = Enum.TextTruncate.None
-	note.ZIndex = 22
-	caughtCard = c
-	caughtKeys()
-	pcall(function()
-		Sound.play("lowHit", 0.6)
+		end
 	end)
 end
+ExecutiveHud.submitCode = function(code: string)
+	typed = string.sub(string.gsub(code, "%D", ""), 1, Plan.CODE_LENGTH)
+	submit()
+end
 
--- Kept up to the moment (from the card's heartbeat).
-local function tickCaught()
-	local c = caughtCard
-	if not c then
+function ExecutiveHud.openKeypad(partial: string?)
+	if type(partial) == "string" and #partial == Plan.CODE_LENGTH then
+		view.partial = partial
+	end
+	if Root.isOpen(KEYPAD) then
+		drawKeypad()
 		return
 	end
-	local m = caughtView
-	local total = math.max(1, tonumber(m.left) or 1)
-	local remaining = if m.prompting then total else math.max(0, (m.endsAt or 0) - os.clock())
-	local track = c:FindFirstChild("Moment") :: Frame?
-	local fill = track and track:FindFirstChild("Fill") :: Frame?
-	if fill then
-		fill.Size = UDim2.fromScale(math.clamp(remaining / total, 0, 1), 1)
-	end
-	local left = c:FindFirstChild("Left") :: TextLabel?
-	if left then
-		left.Text = if m.prompting then "Paused" else string.format("%ds", math.ceil(remaining))
-	end
-	local uses = c:FindFirstChild("Uses") :: TextLabel?
-	if uses then
-		local n = tonumber(m.usesLeft) or 0
-		uses.Text = string.format("%d revive%s left this run", n, if n == 1 then "" else "s")
-	end
-end
-ExecutiveHud.tickCaught = tickCaught
-ExecutiveHud.caughtCard = function(): Frame?
-	return caughtCard
-end
-
-function ExecutiveHud.mounted(): boolean
-	return card ~= nil
-end
-
-function ExecutiveHud.mount()
-	if card then
-		return
-	end
-	local c = Instance.new("Frame")
-	c.Name = "ExecutiveCard"
-	c.Size = UDim2.fromOffset(CARD_W, CARD_H)
-	c.Parent = Root.hud
+	typed = ""
+	local phone = Root.phone()
+	local W = if phone then 460 else 340
+	local group = Instance.new("Frame")
+	group.Name = KEYPAD
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(0.5, 0.5)
+	group.Size = UDim2.fromOffset(W, if phone then math.min(540, Root.size().Y - 16) else 430)
+	group.BackgroundColor3 = GLASS
+	group.BackgroundTransparency = 0.02
+	corner(group, 16)
+	stroke(group, GOLD, 0.3)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 16)
-	pad.PaddingRight = UDim.new(0, 14)
-	pad.PaddingTop = UDim.new(0, 9)
-	pad.Parent = c
-	HudCard.style(c, BLUE)
-	label(c, "Title", "THE EXECUTIVE SUITE", 11, Brand.Fonts.heavy, GOLD, 0)
-	parts.phase = label(c, "Phase", "", 11, Brand.Fonts.bodyBold, C.bone, 0, Enum.TextXAlignment.Right)
-	parts.top = label(c, "Top", "", 15, Brand.Fonts.bodyBold, C.bone, 20)
-	parts.under = label(c, "Under", "", 10, Brand.Fonts.bodyBold, C.smoke, 40)
-	parts.fill = bar(c, "MainBar", 58, Color3.fromRGB(255, 196, 80))
-	parts.second = bar(c, "SecondBar", 70, BLUE)
-	parts.label2 = label(c, "Second", "", 10, Brand.Fonts.bodyBold, C.smoke, 76, Enum.TextXAlignment.Right)
-	-- A crosshair in the middle while there's something to stun.
-	local cross = Instance.new("Frame")
-	cross.Name = "Crosshair"
-	cross.AnchorPoint = Vector2.new(0.5, 0.5)
-	cross.Position = UDim2.fromScale(0.5, 0.5)
-	cross.Size = UDim2.fromOffset(18, 18)
-	cross.BackgroundTransparency = 1
-	cross.Visible = false
-	cross.Parent = Root.hud
-	for _, s in { UDim2.fromOffset(18, 2), UDim2.fromOffset(2, 18) } do
-		local line = Instance.new("Frame")
-		line.AnchorPoint = Vector2.new(0.5, 0.5)
-		line.Position = UDim2.fromScale(0.5, 0.5)
-		line.Size = s
-		line.BackgroundColor3 = Color3.new(1, 1, 1)
-		line.BorderSizePixel = 0
-		line.Parent = cross
-	end
-	parts.cross = cross
-	card = c
-
-	-- The code's four slots, under the card while the door is shut.
-	local strip = Instance.new("Frame")
-	strip.Name = "CodeStrip"
-	strip.AnchorPoint = Vector2.new(0, 1)
-	strip.BackgroundTransparency = 1
-	strip.Size = UDim2.fromOffset(4 * 52 + 3 * 8, STRIP_H)
-	strip.Visible = false
-	strip.Parent = Root.hud
+	pad.PaddingRight = UDim.new(0, 16)
+	pad.PaddingTop = UDim.new(0, 12)
+	pad.PaddingBottom = UDim.new(0, 12)
+	pad.Parent = group
+	local list = Theme.list(group, if phone then 6 else 8)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	Theme.text(group, "The vault door · high security", 12, "caps", { LayoutOrder = 1, TextColor3 = GOLD })
+	local slotRow = blank(group, "Slots", UDim2.new(1, 0, 0, 34))
+	slotRow.LayoutOrder = 2
+	local sw = math.floor((W - 32 - 9 * 4) / 10)
 	local slots: { TextLabel } = {}
-	for k = 1, 4 do
+	for i = 1, Plan.CODE_LENGTH do
 		local s = Instance.new("TextLabel")
-		s.Name = "Slot" .. k
-		s.Size = UDim2.fromOffset(52, STRIP_H)
-		s.Position = UDim2.fromOffset((k - 1) * 60, 0)
-		s.BackgroundColor3 = HudCard.BACKGROUND
-		s.BackgroundTransparency = 0.06
-		s.FontFace = Brand.Fonts.display
-		s.TextSize = 36
-		s.TextColor3 = C.smoke
-		s.Text = "?"
-		local sc = Instance.new("UICorner")
-		sc.CornerRadius = UDim.new(0, 10)
-		sc.Parent = s
-		local ss = Instance.new("UIStroke")
-		ss.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		ss.Color = BLUE
-		ss.Thickness = 1
-		ss.Transparency = 0.5
-		ss.Parent = s
-		s.Parent = strip
-		slots[k] = s
+		s.Name = "Slot" .. i
+		s.Size = UDim2.fromOffset(sw, 34)
+		s.Position = UDim2.fromOffset((i - 1) * (sw + 4), 0)
+		s.BackgroundColor3 = TILE
+		s.BackgroundTransparency = 0.1
+		s.FontFace = Brand.Fonts.bodyBold
+		s.TextSize = 18
+		s.TextColor3 = C.bone
+		s.Text = ""
+		corner(s, 6)
+		stroke(s, Color3.fromRGB(80, 80, 88), 0.5)
+		s.Parent = slotRow
+		slots[i] = s
 	end
-	parts.strip = strip
-	parts.slots = slots
+	local known = Theme.text(group, "", 12, "body", { Name = "Known", LayoutOrder = 3, TextColor3 = C.smoke })
+	local pad2 = blank(group, "Pad", UDim2.new(1, 0, 0, if phone then 4 * 54 + 3 * 6 else 4 * 46 + 3 * 8))
+	pad2.LayoutOrder = 4
+	local kw = math.floor((W - 32 - 2 * 10) / 3)
+	local kh = if phone then 54 else 46
+	local labels = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Del" }
+	for i, label in labels do
+		local col = (i - 1) % 3
+		local row = math.floor((i - 1) / 3)
+		local key = Theme.key(pad2, label, false, function()
+			if label == "Clear" then
+				typed = ""
+				drawKeypad()
+			elseif label == "Del" then
+				typed = string.sub(typed, 1, math.max(0, #typed - 1))
+				drawKeypad()
+			else
+				press(label)
+			end
+		end, kw)
+		key.Name = "Digit_" .. (if label == "Del" then "Back" else label)
+		key.Size = UDim2.fromOffset(kw, kh)
+		key.Position = UDim2.fromOffset(col * (kw + 10), row * (kh + (if phone then 6 else 8)))
+	end
+	local row = blank(group, "Row", UDim2.new(1, 0, 0, 44))
+	row.LayoutOrder = 5
+	Theme.list(row, 8, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
+	Theme.key(row, "Fill recovered", false, function()
+		local out = {}
+		for i = 1, Plan.CODE_LENGTH do
+			local ch = string.sub(view.partial, i, i)
+			if ch == "_" then
+				break
+			end
+			table.insert(out, ch)
+		end
+		typed = table.concat(out)
+		drawKeypad()
+	end, math.floor((W - 40) * 0.45)).LayoutOrder = 1
+	Theme.key(row, "Enter code", true, submit, math.floor((W - 40) * 0.55)).LayoutOrder = 2
+	local status = Theme.text(group, "Type or tap: the digits you've recovered fill in with one tap.", 11, "body", { Name = "Status", LayoutOrder = 6, TextColor3 = C.smoke })
+	keypadParts = { slots = slots, known = known, status = status, group = group }
+	drawKeypad()
+	group.Parent = Root.panels
+	Root.open(KEYPAD, group, function()
+		keypadParts = {}
+	end)
+end
 
-	local k = Instance.new("Frame")
-	k.Name = "ExecutiveKeys"
+function ExecutiveHud.keypadOpen(): boolean
+	return Root.isOpen(KEYPAD)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Building the screen
+---------------------------------------------------------------------------------------------------
+placeTop = function()
+	local top = math.max(Root.topClear("HeistPill", true), 54) + 8
+	for _, name in { "tracker", "treasure", "lift" } do
+		local f = parts[name] :: Frame?
+		if f then
+			f.Position = UDim2.new(0.5, 0, 0, top)
+		end
+	end
+	local b = parts.banner :: Frame?
+	if b then
+		local under = 0
+		for _, name in { "tracker", "treasure", "lift" } do
+			local f = parts[name] :: Frame?
+			if f and f.Visible then
+				under = math.max(under, f.Size.Y.Offset)
+			end
+		end
+		-- (On a phone the card down the left reaches up this far: the banner moves clear of it.)
+		local shift = 0
+		local card = parts.card :: Frame?
+		if Root.phone() and card and card.Visible then
+			local size = Root.size()
+			local half = b.Size.X.Offset / 2
+			local reach = card.Position.X.Offset + card.Size.X.Offset + 10
+			shift = math.clamp(reach + half - size.X / 2, 0, math.max(0, size.X / 2 - half - 10))
+		end
+		b.Position = UDim2.new(0.5, shift, 0, top + under + 10)
+	end
+	local chip = parts.chip :: Frame?
+	if chip then
+		chip.Position = UDim2.new(1, -16, 0, math.max(Root.rightTop, 58) + 8)
+	end
+	local keys = parts.keys :: Frame?
+	if keys then
+		keys.Position = UDim2.new(0.5, 0, 1, -(14 + Root.bottomClear()))
+	end
+end
+
+local function build()
+	local hud = Root.hud
+	local phone = Root.phone()
+	-- The card.
+	local c = Instance.new("Frame")
+	c.Name = "HeistCard"
+	c.Size = UDim2.fromOffset(CARD_W, 110)
+	c.Parent = hud
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingTop = UDim.new(0, 9)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = c
+	HudCard.style(c, RUBY)
+	local list = Theme.list(c, 3)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	parts.title = Theme.text(c, "", 11, "caps", { Name = "Title", LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	parts.head = Theme.text(c, "", 15, "bodyBold", { Name = "Head", LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
+	parts.line = Theme.text(c, "", 12, "body", { Name = "Line", LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	local rows = blank(c, "Objectives", UDim2.new(1, 0, 0, 0))
+	rows.LayoutOrder = 4
+	Theme.list(rows, 2)
+	parts.rows = rows
+	parts.card = c
+
+	-- The tracker.
+	-- (Figma "Maze HUD": seven pips, each its diamond, its digits and its room on three lines.)
+	local pw = if phone then 46 else 84
+	local ph = if phone then 44 else 68
+	local tw = 7 * pw + 6 * 6 + 20
+	local tracker = glass(hud, "HeistTracker", UDim2.fromOffset(tw, ph + 66), GOLD)
+	tracker.AnchorPoint = Vector2.new(0.5, 0)
+	tracker.Visible = false
+	parts.trackerTitle = Theme.text(tracker, "", 11, "caps", { Name = "Title", Position = UDim2.fromOffset(0, 6), TextColor3 = GOLD })
+	parts.pips = {}
+	for n, clue in Plan.Clues do
+		local pip = blank(tracker, "Pip" .. n, UDim2.fromOffset(pw, ph))
+		pip.Position = UDim2.fromOffset(10 + (n - 1) * (pw + 6), 26)
+		pip.BackgroundTransparency = 0.3
+		pip.BackgroundColor3 = TILE
+		corner(pip, 8)
+		stroke(pip, Color3.fromRGB(70, 70, 78), 0.5)
+		if not phone then
+			Theme.text(pip, Plan.roomById[clue.room].glyph, 12, "body", { Name = "Glyph", Position = UDim2.fromOffset(0, 3) })
+		end
+		Theme.text(pip, "", if phone then 14 else 17, "bodyBold", { Name = "Digits", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, if phone then 0.5 else 0.47) })
+		if not phone then
+			-- (Its room's name, shrunk to fit the pip rather than cut short.)
+			local room = Instance.new("TextLabel")
+			room.Name = "Room"
+			room.BackgroundTransparency = 1
+			room.AnchorPoint = Vector2.new(0.5, 1)
+			room.Position = UDim2.new(0.5, 0, 1, -5)
+			room.Size = UDim2.new(1, -8, 0, 12)
+			room.FontFace = Brand.Fonts.bodyBold
+			room.Text = string.upper(clue.room)
+			room.TextColor3 = C.smoke
+			room.TextScaled = true
+			local most = Instance.new("UITextSizeConstraint")
+			most.MaxTextSize = 11
+			most.MinTextSize = 7
+			most.Parent = room
+			room.Parent = pip
+		end
+		parts.pips[n] = pip
+	end
+	parts.slots = {}
+	local sw = if phone then 16 else 20
+	local codeW = Plan.CODE_LENGTH * sw + (Plan.CODE_LENGTH - 1) * 4
+	for i = 1, Plan.CODE_LENGTH do
+		local s = Instance.new("TextLabel")
+		s.Name = "Code" .. i
+		s.Size = UDim2.fromOffset(sw, 24)
+		s.Position = UDim2.fromOffset(math.floor((tw - codeW) / 2) + (i - 1) * (sw + 4), ph + 34)
+		s.BackgroundColor3 = TILE
+		s.BackgroundTransparency = 0.2
+		s.FontFace = Brand.Fonts.bodyBold
+		s.TextSize = if phone then 13 else 15
+		s.TextColor3 = C.bone
+		s.Text = "·"
+		corner(s, 5)
+		stroke(s, GOLD, 0.8)
+		s.Parent = tracker
+		parts.slots[i] = s
+	end
+	parts.tracker = tracker
+
+	-- His treasury.
+	local tr = glass(hud, "HeistTreasury", UDim2.fromOffset(if phone then 280 else 320, 76), GOLD)
+	tr.AnchorPoint = Vector2.new(0.5, 0)
+	tr.Visible = false
+	parts.treasureTitle = Theme.text(tr, "", 11, "caps", { Name = "Title", Position = UDim2.fromOffset(0, 8), TextColor3 = GOLD })
+	parts.treasureAmount = Theme.text(tr, "", 20, "bodyBold", { Name = "Amount", Position = UDim2.fromOffset(0, 24), TextColor3 = C.bone })
+	local bar = blank(tr, "Bar", UDim2.new(1, -32, 0, 5))
+	bar.Position = UDim2.new(0, 16, 1, -14)
+	bar.BackgroundTransparency = 0.2
+	bar.BackgroundColor3 = Color3.fromRGB(50, 50, 56)
+	corner(bar, 3)
+	local fill = blank(bar, "Fill", UDim2.new(0, 0, 1, 0))
+	fill.BackgroundTransparency = 0
+	fill.BackgroundColor3 = GOLD
+	corner(fill, 3)
+	parts.treasureFill = fill
+	parts.treasure = tr
+
+	-- The lift's display.
+	local lift = glass(hud, "HeistLift", UDim2.fromOffset(if phone then 260 else 300, 118), GOLD)
+	lift.AnchorPoint = Vector2.new(0.5, 0)
+	lift.Visible = false
+	Theme.text(lift, "Private lift · descending", 11, "caps", { Position = UDim2.fromOffset(0, 10), TextColor3 = GOLD })
+	parts.liftFloor = Theme.text(lift, "▾ B1", 34, "display", { Name = "Floor", Position = UDim2.fromOffset(0, 26) })
+	Theme.text(lift, "The vault level", 12, "caps", { Position = UDim2.fromOffset(0, 66), TextColor3 = C.bone })
+	local lb = blank(lift, "Bar", UDim2.new(1, -40, 0, 4))
+	lb.Position = UDim2.new(0, 20, 0, 86)
+	lb.BackgroundTransparency = 0.2
+	lb.BackgroundColor3 = Color3.fromRGB(50, 50, 56)
+	corner(lb, 2)
+	local lf = blank(lb, "Fill", UDim2.new(0, 0, 1, 0))
+	lf.BackgroundTransparency = 0
+	lf.BackgroundColor3 = GOLD
+	corner(lf, 2)
+	parts.liftFill = lf
+	parts.liftLine = Theme.text(lift, "", 11, "body", { Name = "Line", Position = UDim2.fromOffset(0, 96), TextColor3 = C.smoke })
+	parts.lift = lift
+
+	-- The meter.
+	local meter = glass(hud, "HeistMeter", UDim2.fromOffset(if phone then 250 else 200, if phone then 86 else 62), RUBY)
+	meter.AnchorPoint = Vector2.new(1, 0.5)
+	meter.Position = UDim2.new(1, -16, 0.42, 0)
+	meter.Visible = false
+	parts.meterTitle = Theme.text(meter, "", 11, "caps", { Name = "Title", Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	local mb = blank(meter, "Bar", UDim2.new(1, -24, 0, 6))
+	mb.Position = UDim2.fromOffset(12, if phone then 36 else 28)
+	mb.BackgroundTransparency = 0.2
+	mb.BackgroundColor3 = Color3.fromRGB(50, 40, 44)
+	corner(mb, 3)
+	local mf = blank(mb, "Fill", UDim2.new(0, 0, 1, 0))
+	mf.BackgroundTransparency = 0
+	mf.BackgroundColor3 = RUBY
+	corner(mf, 3)
+	parts.meterFill = mf
+	parts.meterLine = Theme.text(meter, "", 11, "body", { Name = "Line", Position = UDim2.fromOffset(12, if phone then 50 else 40), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	parts.meter = meter
+
+	-- The banner (alarm, wave, lockdown, scan).
+	local ban = blank(hud, "HeistBanner", UDim2.fromOffset(if phone then 520 else 460, if phone then 64 else 34))
+	ban.AnchorPoint = Vector2.new(0.5, 0)
+	ban.BackgroundTransparency = 0.05
+	ban.BackgroundColor3 = RUBY
+	ban.Visible = false
+	corner(ban, 10)
+	stroke(ban, RUBY, 0.1)
+	parts.bannerWords = Theme.text(ban, "", 12, "bodyBold", { Name = "Words", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), TextColor3 = C.bone })
+	parts.banner = ban
+
+	-- A notice in the middle (tagged).
+	local nt = glass(hud, "HeistNotice", UDim2.fromOffset(if phone then 300 else 340, 66), RUBY)
+	nt.AnchorPoint = Vector2.new(0.5, 0.5)
+	nt.Position = UDim2.fromScale(0.5, 0.62)
+	nt.Visible = false
+	parts.noticeTitle = Theme.text(nt, "", 15, "bodyBold", { Name = "Title", Position = UDim2.fromOffset(0, 10) })
+	parts.noticeLine = Theme.text(nt, "", 12, "body", { Name = "Line", Position = UDim2.fromOffset(0, 36), TextColor3 = C.smoke })
+	parts.notice = nt
+
+	-- The master key's chip (top right).
+	local chip = glass(hud, "HeistKeyChip", UDim2.fromOffset(200, 46), GOLD)
+	chip.AnchorPoint = Vector2.new(1, 0)
+	chip.Visible = false
+	Theme.text(chip, "🗝 Master key", 11, "caps", { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	parts.chipWords = Theme.text(chip, "", 12, "bodyMedium", { Name = "Words", Position = UDim2.fromOffset(12, 23), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	parts.chip = chip
+
+	-- The surprise: ruby bands and his name card.
+	local sp = blank(hud, "HeistSurprise", UDim2.fromScale(1, 1))
+	sp.Visible = false
+	sp.ZIndex = 20
+	for _, top in { true, false } do
+		local band = blank(sp, if top then "BandTop" else "BandFoot", UDim2.new(1, 0, 0.13, 0))
+		band.AnchorPoint = Vector2.new(0, if top then 0 else 1)
+		band.Position = UDim2.fromScale(0, if top then 0 else 1)
+		band.BackgroundTransparency = 0
+		band.BackgroundColor3 = Color3.new(0, 0, 0)
+		band.ZIndex = 20
+	end
+	local name = blank(sp, "NameCard", UDim2.fromOffset(if phone then 300 else 380, 84))
+	name.AnchorPoint = Vector2.new(0, 0.5)
+	name.Position = UDim2.new(0, if phone then 24 else 60, 0.5, -30)
+	name.BackgroundTransparency = 0.08
+	name.BackgroundColor3 = Color3.fromRGB(60, 14, 24)
+	name.ZIndex = 21
+	corner(name, 6)
+	Theme.text(name, "The house's owner · chairman of everything", 11, "caps", { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, ZIndex = 22 })
+	Theme.text(name, "The Executive", 30, "display", { Position = UDim2.fromOffset(16, 32), Size = UDim2.new(1, -24, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
+	parts.surpriseLine = Theme.text(sp, "", 18, "italic", { Name = "Line", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 46), Size = UDim2.new(0.8, 0, 0, 0), TextColor3 = C.bone, ZIndex = 22 })
+	parts.surprise = sp
+
+	-- The keys along the foot: Leave, Skip ride, Decoy.
+	local k = blank(hud, "HeistKeys", UDim2.fromOffset(440, 44))
 	k.AnchorPoint = Vector2.new(0.5, 1)
-	k.BackgroundTransparency = 1
-	k.Size = UDim2.fromOffset(420, 44)
-	k.Parent = Root.hud
 	Theme.list(k, 10, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
 	Theme.key(k, "Leave", false, function()
 		task.spawn(function()
@@ -1228,625 +915,353 @@ function ExecutiveHud.mount()
 				Toast.show("Not just now", r.why, 3)
 			end
 		end)
-	end, 120)
-	parts.decoyKey = Theme.key(k, "Decoy", false, throwDecoy, 120)
-	keys = k
-	place()
+	end, 120).LayoutOrder = 1
+	local skip = Theme.key(k, "Skip ride", false, function()
+		task.spawn(function()
+			local r = act("skip")
+			if r and r.ok ~= true and type(r.why) == "string" then
+				Toast.show("Not just now", r.why, 3)
+			end
+		end)
+	end, 140)
+	skip.LayoutOrder = 2
+	skip.Visible = false
+	parts.skipKey = skip
+	local decoy = Theme.key(k, "Decoy", false, function()
+		task.spawn(function()
+			local r = act("decoy")
+			if r and r.ok == true then
+				view.decoyAt = now()
+			elseif r and type(r.why) == "string" then
+				Toast.show("Not just now", r.why, 3)
+			end
+		end)
+	end, 140)
+	decoy.LayoutOrder = 3
+	decoy.Visible = false
+	parts.decoyKey = decoy
+	parts.keys = k
+	placeTop()
+end
+
+function ExecutiveHud.mounted(): boolean
+	return mounted
+end
+
+function ExecutiveHud.view(): View
+	return view
+end
+
+function ExecutiveHud.mount()
+	if mounted then
+		return
+	end
+	mounted = true
+	view = fresh()
+	build()
 	draw()
-	table.insert(conns, Root.TopChanged:Connect(place))
-	-- (The wind-up's line and the extraction's minute kept up to the moment.)
+	table.insert(conns, Root.TopChanged:Connect(placeTop))
 	local tick = 0
 	table.insert(conns, RunService.Heartbeat:Connect(function(dt: number)
 		tick += dt
-		if fighting() or aimBox then
-			ExecutiveHud.updateAim()
-		end
-		if tick >= 0.2 then
-			tick = 0
-			pcall(ExecutiveHud.bars)
-			tickCaught()
-			if windup or view.phase == "won" then
-				draw()
-				local w = windup
-				if w and now() >= w.untilAt then
-					windup = nil
-				end
-			end
-		end
-	end))
-	-- A click aims where it lands; so does a tap on a touch screen (a tap, not a drag of the
-	-- camera or the thumbstick: Roblox says which).
-	table.insert(conns, UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		-- (Build 112) A finger on the world: where the pistol in hand fires (and keeps firing).
-		if input.UserInputType == Enum.UserInputType.Touch and not gameProcessed then
-			ExecutiveHud.touching(Vector2.new(input.Position.X, input.Position.Y))
-		end
-		if gameProcessed or not fighting() then
+		if tick < 0.25 then
 			return
 		end
-		-- (With the pistol in hand, the click is the pistol's own: it fires once, from there.)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 and not pistolInHand() then
-			shoot(ExecutiveHud.snap(aimFromScreen(Vector2.new(input.Position.X, input.Position.Y))))
+		tick = 0
+		local b = parts.banner :: Frame?
+		if b and b.Visible and os.clock() > bannerUntil then
+			b.Visible = false
 		end
-	end))
-	table.insert(conns, UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
-		if input.UserInputType == Enum.UserInputType.Touch and not gameProcessed and touchAt then
-			ExecutiveHud.touching(Vector2.new(input.Position.X, input.Position.Y))
+		local n = parts.notice :: Frame?
+		if n and n.Visible and os.clock() > noticeUntil then
+			n.Visible = false
 		end
+		draw()
+		placeTop()
 	end))
-	table.insert(conns, UserInputService.TouchTapInWorld:Connect(function(position: Vector2, processedByUI: boolean)
-		if processedByUI or not fighting() then
+	-- (Typing the code: digits, Backspace and Enter while the keypad is up.)
+	table.insert(conns, UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed or not Root.isOpen(KEYPAD) or input.UserInputType ~= Enum.UserInputType.Keyboard then
 			return
 		end
-		-- (Build 112: with the pistol in hand, the tap is the pistol's own, as a click is: one
-		-- tap, one shot. Before, a tap fired twice: here and from the pistol.)
-		if pistolInHand() then
-			ExecutiveHud.touching(position)
-			return
+		local name = input.KeyCode.Name
+		local digits = { Zero = "0", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9", KeypadZero = "0", KeypadOne = "1", KeypadTwo = "2", KeypadThree = "3", KeypadFour = "4", KeypadFive = "5", KeypadSix = "6", KeypadSeven = "7", KeypadEight = "8", KeypadNine = "9" }
+		if digits[name] then
+			press(digits[name])
+		elseif name == "Backspace" then
+			typed = string.sub(typed, 1, math.max(0, #typed - 1))
+			drawKeypad()
+		elseif name == "Return" or name == "KeypadEnter" then
+			submit()
 		end
-		shoot(ExecutiveHud.snap(aimFromScreen(position)))
 	end))
+	-- The server's word on where the heist is (then kept up by what it sends).
+	task.spawn(function()
+		local r = ask({ op = "state", id = "executive" })
+		if r and r.op == "heist" and mounted then
+			ExecutiveHud.on(r)
+		end
+	end)
 end
 
 function ExecutiveHud.unmount()
-	ExecutiveHud.clearBars()
-	if aimBox then
-		aimBox:Destroy()
-		aimBox = nil
+	if not mounted then
+		return
 	end
-	hideCaught()
-	Sound.setMood(nil)
-	grade(false)
-	letterbox(false)
-	local cap = cinematic.caption :: Instance?
-	if cap then
-		cap:Destroy()
-	end
-	cinematic = {}
-	windup = nil
-	if introBusy then
-		pcall(function()
-			(Workspace.CurrentCamera :: Camera).CameraType = Enum.CameraType.Custom
-		end)
-		introBusy = false
-	end
+	mounted = false
 	for _, c in conns do
 		c:Disconnect()
 	end
 	conns = {}
-	for _, e in effects do
-		e:Destroy()
+	for key, p in parts do
+		if typeof(p) == "Instance" and (p :: Instance):IsA("GuiObject") and (p :: Instance).Parent == Root.hud then
+			(p :: Instance):Destroy()
+		end
+		local _ = key
 	end
-	effects = {}
-	if card then
-		card:Destroy()
-		card = nil
-	end
-	if keys then
-		keys:Destroy()
-		keys = nil
-	end
-	local cross = parts.cross :: Frame?
-	if cross then
-		cross:Destroy()
-	end
-	local strip = parts.strip :: Frame?
-	if strip then
-		strip:Destroy()
-		parts.strip = nil
-		parts.slots = nil
-	end
+	parts = {}
 	if Root.isOpen(KEYPAD) then
 		Root.close(KEYPAD)
 	end
-	parts = {}
-	view = {}
-	Root.setTop("Executive", nil)
+	Sound.setMood(nil)
 	sight("reset")
+	view = fresh()
 end
 
--- Something thrown or sent out, drawn where the server says, for as long as it flies.
-local function fly(m: { [string]: any }, kind: string)
-	local part = Instance.new("Part")
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CastShadow = false
-	if kind == "throw" then
-		part.Name = "Briefcase"
-		part.Size = Vector3.new(2, 1.4, 0.6)
-		part.Color = Color3.fromRGB(90, 56, 30)
-		part.Material = Enum.Material.Leather
-		-- (Build 94) A gold streak behind each one, so it reads from across the room.
-		pcall(function()
-			local a0 = Instance.new("Attachment")
-			a0.Position = Vector3.new(-0.9, 0, 0)
-			a0.Parent = part
-			local a1 = Instance.new("Attachment")
-			a1.Position = Vector3.new(0.9, 0, 0)
-			a1.Parent = part
-			local trail = Instance.new("Trail")
-			trail.Attachment0 = a0
-			trail.Attachment1 = a1
-			trail.Lifetime = 0.25
-			trail.LightEmission = 0.8
-			trail.Color = ColorSequence.new(GOLD, RED)
-			trail.Transparency = NumberSequence.new(0.2, 1)
-			trail.Parent = part
-			local glow = Instance.new("PointLight")
-			glow.Color = GOLD
-			glow.Brightness = 1.5
-			glow.Range = 6
-			glow.Parent = part
-		end)
-	else
-		part.Name = "Shockwave"
-		part.Shape = Enum.PartType.Cylinder
-		part.Color = Color3.fromRGB(255, 200, 80)
-		part.Material = Enum.Material.Neon
-		part.Transparency = 0.45
-	end
-	part.Parent = Workspace
-	table.insert(effects, part)
-	local born, life = tonumber(m.born) or now(), tonumber(m.life) or 2
-	local conn: RBXScriptConnection? = nil
-	conn = RunService.Heartbeat:Connect(function()
-		local age = now() - born
-		if age > life or not part.Parent then
-			if conn then
-				conn:Disconnect()
-			end
-			part:Destroy()
-			return
-		end
-		if kind == "throw" and typeof(m.from) == "Vector3" and typeof(m.dir) == "Vector3" then
-			part.CFrame = CFrame.new(m.from + m.dir * (tonumber(m.speed) or 40) * age) * CFrame.Angles(age * 9, age * 5, 0)
-		elseif typeof(m.at) == "Vector3" then
-			local r = math.max(0.5, (tonumber(m.speed) or 26) * age)
-			part.Size = Vector3.new(0.3, r * 2, r * 2)
-			part.CFrame = CFrame.new(m.at + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
-			-- (Build 94) It thins as it goes, and the room shakes as it passes.
-			part.Transparency = 0.35 + 0.55 * math.clamp(age / life, 0, 1)
-		end
-	end)
-end
-
--- (Build 87) A hit: a small gold X on the crosshair for a moment (the shooter's own only).
-local function hitMark(target: string)
-	local layer = Root.hud
-	local mark = Instance.new("TextLabel")
-	mark.Name = "HitMark"
-	mark.AnchorPoint = Vector2.new(0.5, 0.5)
-	mark.Position = UDim2.fromScale(0.5, 0.5)
-	mark.Size = UDim2.fromOffset(44, 44)
-	mark.BackgroundTransparency = 1
-	mark.FontFace = Brand.Fonts.heavy
-	mark.TextSize = 30
-	mark.TextColor3 = if string.sub(target, 1, 4) == "boss" then RED else GOLD
-	mark.Text = "✕"
-	mark.ZIndex = 40
-	mark.Parent = layer
-	TweenService:Create(mark, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { TextTransparency = 1, Size = UDim2.fromOffset(60, 60) }):Play()
-	task.delay(0.4, function()
-		mark:Destroy()
-	end)
-	pcall(Sound.play, "chime", 0.25)
-end
-
--- (Build 94) The fight's effects, all on this screen only and all where the server said: sparks,
--- a puff of smoke, a number off what was hit, the room shaking, a red edge when you're hurt.
-local function spark(at: Vector3, colour: Color3, count: number, speed: number?, size: number?)
-	local go = speed or 22
-	for _ = 1, count do
-		local p = Instance.new("Part")
-		p.Name = "Spark"
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = colour
-		local z = (size or 0.35) * (0.6 + math.random() * 0.8)
-		p.Size = Vector3.new(z, z, z * 2.2)
-		local dir = Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5)
-		dir = if dir.Magnitude > 1e-3 then dir.Unit else Vector3.yAxis
-		p.CFrame = CFrame.lookAt(at, at + dir)
-		p.Parent = Workspace
-		table.insert(effects, p)
-		local life = 0.25 + math.random() * 0.3
-		TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			CFrame = CFrame.lookAt(at + dir * go * life, at + dir * (go * life + 1)),
-			Size = Vector3.new(0.05, 0.05, 0.05),
-			Transparency = 1,
-		}):Play()
-		task.delay(life + 0.05, function()
-			p:Destroy()
-		end)
-	end
-end
-ExecutiveHud.spark = spark
-
-local function puff(at: Vector3, colour: Color3, radius: number, life: number?)
-	local p = Instance.new("Part")
-	p.Name = "Puff"
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Shape = Enum.PartType.Ball
-	p.Material = Enum.Material.SmoothPlastic
-	p.Color = colour
-	p.Transparency = 0.25
-	p.Size = Vector3.new(1, 1, 1)
-	p.CFrame = CFrame.new(at)
-	p.Parent = Workspace
-	table.insert(effects, p)
-	local t = life or 0.6
-	TweenService:Create(p, TweenInfo.new(t, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = Vector3.new(radius * 2, radius * 2, radius * 2), Transparency = 1 }):Play()
-	task.delay(t + 0.05, function()
-		p:Destroy()
-	end)
-end
-
--- The camera shaken for a moment (by the guest's own camera offset, so it's never left moved).
-local shakeUntil = 0
-local shakeHard = 0
-local function shake(strength: number, seconds: number)
-	shakeHard = math.max(if os.clock() < shakeUntil then shakeHard else 0, strength)
-	local was = shakeUntil
-	shakeUntil = math.max(shakeUntil, os.clock() + seconds)
-	if was > os.clock() then
-		return
-	end
-	local conn: RBXScriptConnection? = nil
-	conn = RunService.RenderStepped:Connect(function()
-		local character = Players.LocalPlayer.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local left = shakeUntil - os.clock()
-		if left <= 0 or not humanoid then
-			if humanoid then
-				humanoid.CameraOffset = Vector3.zero
-			end
-			if conn then
-				conn:Disconnect()
-			end
-			return
-		end
-		local k = shakeHard * math.clamp(left / 0.25, 0, 1)
-		humanoid.CameraOffset = Vector3.new((math.random() - 0.5) * k, (math.random() - 0.5) * k, 0)
-	end)
-	table.insert(conns, conn :: RBXScriptConnection)
-end
-ExecutiveHud.shake = shake
-
--- A red edge round the screen, gone in a moment: you've been hit.
-local function flash(colour: Color3, strength: number)
-	local f = Instance.new("Frame")
-	f.Name = "HurtFlash"
-	f.BackgroundTransparency = 1
-	f.Size = UDim2.fromScale(1, 1)
-	f.ZIndex = 30
-	f.Parent = Root.hud
-	local edge = Instance.new("UIStroke")
-	edge.Color = colour
-	edge.Thickness = 28
-	edge.Transparency = 1 - strength
-	edge.Parent = f
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = colour
-	fill.BackgroundTransparency = 1 - strength * 0.3
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = f
-	TweenService:Create(edge, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { Transparency = 1 }):Play()
-	TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
-	task.delay(0.55, function()
-		f:Destroy()
-	end)
-end
-
--- Where a target stands now, from what the server tagged (its "ExecTarget").
-local function targetAt(target: string): Vector3?
-	for _, inst in myTagged("ExecHp") do
-		if inst:GetAttribute("ExecTarget") == target or (inst:IsA("Model") and target == "boss" and inst.Name == "TheExecutive") then
-			if inst:IsA("BasePart") then
-				return inst.Position
-			elseif inst:IsA("Model") then
-				local ok, cf = pcall(function()
-					return inst:GetPivot()
-				end)
-				if ok then
-					return cf.Position
-				end
-			end
+-- The treasure this guest has taken: its prompt put away on this screen.
+local function hideTaken(id: string)
+	for _, p in CollectionService:GetTagged("AttractionPrompt") do
+		if p:IsA("ProximityPrompt") and p:GetAttribute("HeistTreasure") == id then
+			p.Enabled = false
 		end
 	end
-	return nil
 end
 
--- A number off what was hit, rising and fading where it was hit.
-local function popNumber(at: Vector3, text: string, colour: Color3)
-	local anchor = Instance.new("Part")
-	anchor.Name = "HitNumber"
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.CanTouch = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-	anchor.CFrame = CFrame.new(at + Vector3.new((math.random() - 0.5) * 2, 3, 0))
-	anchor.Parent = Workspace
-	table.insert(effects, anchor)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(120, 44)
-	gui.AlwaysOnTop = true
-	gui.LightInfluence = 0
-	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.FontFace = Brand.Fonts.heavy
-	label.TextSize = 30
-	label.TextColor3 = colour
-	label.TextStrokeTransparency = 0.2
-	label.Text = text
-	label.Parent = gui
-	TweenService:Create(anchor, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = anchor.CFrame + Vector3.new(0, 4, 0) }):Play()
-	TweenService:Create(label, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	task.delay(0.85, function()
-		anchor:Destroy()
-	end)
-end
-
-local function damage(): number
-	local c = (((Config.data :: any).Attractions or {}).executive or {}) :: { [string]: any }
-	return math.floor(tonumber(c.damage) or 10)
-end
-
-local function tracer(m: { [string]: any })
-	if typeof(m.from) ~= "Vector3" or typeof(m.dir) ~= "Vector3" then
-		return
-	end
-	local mine = m.by == Players.LocalPlayer.UserId
-	if mine and type(m.hit) == "string" then
-		hitMark(m.hit)
-	end
-	-- (Build 94) How far it went: to what it hit, or its full range.
-	local length = 80
-	local hitAt = if type(m.hit) == "string" then targetAt(m.hit) else nil
-	if hitAt then
-		length = math.clamp((hitAt - m.from):Dot(m.dir), 4, 160)
-	end
-	local tip = m.from + m.dir * length
-	local function bolt(width: number, colour: Color3, transparency: number, life: number)
-		local beam = Instance.new("Part")
-		beam.Name = "Tracer"
-		beam.Anchored = true
-		beam.CanCollide = false
-		beam.CanQuery = false
-		beam.CanTouch = false
-		beam.CastShadow = false
-		beam.Material = Enum.Material.Neon
-		beam.Color = colour
-		beam.Transparency = transparency
-		beam.Size = Vector3.new(width, width, length)
-		beam.CFrame = CFrame.lookAt(m.from + m.dir * length / 2, tip)
-		beam.Parent = Workspace
-		table.insert(effects, beam)
-		TweenService:Create(beam, TweenInfo.new(life, Enum.EasingStyle.Quad), { Transparency = 1, Size = Vector3.new(width * 0.2, width * 0.2, length) }):Play()
-		task.delay(life + 0.02, function()
-			beam:Destroy()
-		end)
-	end
-	-- A white-hot core inside a blue glow, and a flash where it left the muzzle.
-	bolt(0.14, Color3.fromRGB(235, 248, 255), 0, 0.09)
-	bolt(0.5, BLUE, 0.55, 0.16)
-	puff(m.from + m.dir * 2, BLUE, 1.2, 0.12)
-	if hitAt then
-		-- On target: a burst of sparks, a ring of light, the stun's number off it.
-		local colour = if string.sub(m.hit, 1, 4) == "boss" then RED elseif string.sub(m.hit, 1, 3) == "gen" then BLUE else GOLD
-		spark(tip, colour, if mine then 10 else 5, 24, 0.35)
-		spark(tip, Color3.fromRGB(255, 255, 255), 3, 14, 0.25)
-		puff(tip, colour, 2.2, 0.25)
-		if mine then
-			popNumber(tip, "-" .. damage(), colour)
-			shake(0.12, 0.08)
-		end
-	else
-		spark(tip, BLUE, 3, 10, 0.2)
-	end
-end
-
--- (Build 90) Tonight's look and challenge, said once a run; a challenge missed, said once.
-local toldRun: string? = nil
-local toldMissed = false
-
+---------------------------------------------------------------------------------------------------
+-- What the server says
+---------------------------------------------------------------------------------------------------
 function ExecutiveHud.on(m: { [string]: any })
+	if not mounted then
+		if m.op == "results" then
+			HeistResults.show(m)
+		end
+		return
+	end
 	local op = m.op
-	if op == "executive" then
-		local before = fighting()
-		local key = tostring(m.look) .. ":" .. tostring(m.challenge)
-		if type(m.challengeName) == "string" and m.phase == "hall" and toldRun ~= key then
-			toldRun = key
-			toldMissed = false
-			Toast.show("Tonight: " .. tostring(m.lookName or "the Suite"), string.format("Challenge: %s. %s +%s Gilt.", m.challengeName, tostring(m.challengeLine or ""), Rules.format(tonumber(m.challengeGilt) or 0)), 6)
-		elseif type(m.challengeName) == "string" and m.onCourse == false and not toldMissed and m.phase ~= "won" then
-			toldMissed = true
-			Toast.show("Challenge missed", string.format("%s is out of reach this run. Beat him all the same.", m.challengeName), 3.5)
+	if op == "heist" then
+		if type(m.phase) == "string" and m.phase ~= "none" then
+			view.phase = m.phase
 		end
-		view = m
-		sight("status", m)
-		draw()
-		-- The fight starts: the stun pistol comes out of the inventory, into the guest's hand.
-		if fighting() and not before and not pistolInHand() then
-			pcall(function()
-				local player = Players.LocalPlayer
-				local backpack = player:FindFirstChildOfClass("Backpack")
-				local character = player.Character
-				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-				if backpack and humanoid then
-					for _, t in backpack:GetChildren() do
-						if t:IsA("Tool") and t:GetAttribute("SatchelId") == "sidearm" then
-							humanoid:EquipTool(t)
-							break
-						end
-					end
+		view.ends = tonumber(m.ends) or view.ends
+		view.count = tonumber(m.count) or view.count
+		view.capacity = tonumber(m.capacity) or view.capacity
+		view.start = tonumber(m.event) or view.start
+		if type(m.clues) == "table" then
+			for n = 1, #Plan.Clues do
+				local c = (m.clues :: any)[n]
+				if type(c) == "table" then
+					view.clues[n] = { found = c.found == true, digits = c.digits, by = c.by, mine = c.mine }
 				end
-			end)
-		end
-	elseif op == "digit" then
-		local n = tonumber(m.n) or 0
-		sight("digit", n)
-		local slot = (parts.slots or {})[n] :: TextLabel?
-		if slot then
-			-- (The slot lights up with its digit, then settles: there until the door opens. No
-			-- notice over the hallway as well: nothing pops up in the way while the guards walk.)
-			slot.Text = tostring(m.digit)
-			slot.TextColor3 = GOLD
-			slot.BackgroundColor3 = Color3.fromRGB(70, 56, 20)
-			Ease.play(slot, Ease.info(0.9, Enum.EasingStyle.Quad), { BackgroundColor3 = Color3.fromRGB(10, 12, 16) })
-		end
-		pcall(function()
-			Sound.play("chime", 0.7)
-		end)
-	elseif op == "keypad" then
-		ExecutiveHud.openKeypad()
-	elseif op == "doorOpen" then
-		Toast.show("The door is open", "The Executive's Office, straight ahead.", 3)
-	elseif op == "phase" then
-		if type(m.name) == "string" then
-			Moment.show({ kicker = "The Executive Suite", title = m.name, line = tostring(m.line or ""), tone = Color3.fromRGB(236, 104, 92), seconds = 4 })
-		end
-		if m.phase ~= "shield" then
-			ExecutiveHud.caption(m.say)
-		end
-		if m.phase == "won" or m.phase == "hall" then
-			grade(false)
-			windup = nil
-		end
-	elseif op == "intro" then
-		ExecutiveHud.intro(m)
-	elseif op == "windup" then
-		warn(m)
-	elseif op == "finale" then
-		view.finale = true
-		grade(true)
-		ExecutiveHud.caption(m.say)
-		Sound.play("lowHit", 0.7)
-		draw()
-	elseif op == "extract" then
-		view.extractUntil = tonumber(m.untilAt)
-		Toast.show("Security is on its way", string.format("The lift down within %d seconds is a clean getaway: +%s Gilt. The safe is open too.", tonumber(m.seconds) or 60, Rules.format(tonumber(m.gilt) or 0)), 5)
-		draw()
-	elseif op == "extracted" then
-		Moment.show({ kicker = "The Executive Suite", title = "A clean getaway", line = "+" .. Rules.format(tonumber(m.gilt) or 0) .. " Gilt", tone = GOLD, seconds = 4, sound = "chime", volume = 0.6 })
-	elseif op == "alarm" then
-		if not m.revive then
-			Toast.show("Security", "You were seen too long: you've been shown out. The invitation is spent.", 5)
-		end
-	elseif op == "escorted" then
-		if not m.revive then
-			Toast.show("Escorted out", "No health left. Try again with another invitation.", 5)
-		end
-	elseif op == "caught" or op == "caughtUpdate" then
-		showCaught(m)
-		tickCaught()
-	elseif op == "revived" then
-		hideCaught()
-		Toast.show("Back in", if m.where == "office" then "Health full. He's still waiting." else "The alert is down, and your digits are kept.", 3)
-		pcall(function()
-			Sound.play("chime", 0.8)
-		end)
-	elseif op == "caughtEnd" then
-		hideCaught()
-		Toast.show("Security", "The moment passed: you've been shown out.", 4)
-	elseif op == "won" then
-		-- (Build 102) The Gilt to your balance first, then how much richer it makes you: no Estate.
-		local line = string.format("+%s Gilt  ·  your Fortune +%s", Rules.format(tonumber(m.gilt) or 0), Rules.format(tonumber(m.worth) or 0))
-		if m.brainrot then
-			line ..= "  ·  Il Dirigente Supremo for your collection"
-		end
-		-- (Build 103) The boss beaten: the house's biggest moment in the Suite, standing a while.
-		Moment.burst(GOLD, true)
-		Moment.show({ kicker = "The Executive Suite", title = "The Executive, beaten", line = line .. ". The safe is open, and the lift down.", tone = GOLD, seconds = 6, big = true, value = tonumber(m.gilt), sound = "shimmerFall", volume = 0.7 })
-		-- (Build 106) The run's time, and a new personal best said as one.
-		local took = tonumber(m.took)
-		if took then
-			task.delay(6.5, function()
-				local clock = string.format("%d:%02d", took // 60, took % 60)
-				if m.record then
-					Sound.play("crystal", 0.8)
-					Toast.show("A new personal best", "You beat the Executive in " .. clock .. ".", 5)
-				else
-					local best = tonumber(m.best)
-					Toast.show("Your time: " .. clock, if best then string.format("Your best is %d:%02d.", best // 60, best % 60) else "Beat it next time.", 4)
-				end
-			end)
-		end
-		if type(m.challenge) == "string" and m.challengeMet then
-			task.delay(2, function()
-				Sound.play("crystal", 0.7)
-				Toast.show("Challenge met: " .. m.challenge, "+" .. Rules.format(tonumber(m.challengeGilt) or 0) .. " Gilt", 4)
-			end)
-		end
-	elseif op == "safe" then
-		Toast.show("The safe", "Your Fortune +" .. Rules.format(tonumber(m.worth) or 0) .. ".", 3)
-		pcall(Sound.play, "crystal", 0.7)
-	elseif op == "loot" then
-		local line = "Your Fortune +" .. Rules.format(tonumber(m.worth) or 0)
-		if (tonumber(m.gilt) or 0) > 0 then
-			line = "+" .. Rules.format(tonumber(m.gilt) or 0) .. " Gilt  ·  your Fortune +" .. Rules.format(tonumber(m.worth) or 0)
-		end
-		Toast.show(tostring(m.name or "Loot"), line .. ".", 3)
-		pcall(Sound.play, "crystal", 0.6)
-		local spot = Plan.lootById[tostring(m.loot)]
-		if spot then
-			local at = myOrigin() + spot.at + Vector3.new(0, 3, 0)
-			spark(at, GOLD, 16, 16, 0.4)
-			puff(at, GOLD, 3, 0.4)
-		end
-	elseif op == "hurt" then
-		-- (Build 94) Hit: the screen's edge flashes red and the room jolts, harder for a bigger hit.
-		local amount = tonumber(m.amount) or 10
-		flash(RED, math.clamp(0.35 + amount / 50, 0.35, 0.8))
-		shake(math.clamp(amount / 12, 0.6, 2.2), 0.3)
-		pcall(Sound.play, "lowHit", 0.5)
-	elseif op == "attack" then
-		-- (Build 94) His attacks land with weight: the room shakes, the dash leaves a streak.
-		local kind = tostring(m.kind)
-		shake(if kind == "dash" then 1.2 elseif kind == "spin" then 0.9 else 0.5, 0.35)
-		local at = targetAt("boss")
-		if at then
-			spark(at, if kind == "dash" then RED else GOLD, if kind == "spin" then 18 else 10, 26, 0.4)
-			if kind == "dash" or kind == "spin" then
-				puff(at, RED, 4, 0.35)
 			end
 		end
-		pcall(Sound.play, "lowHit", 0.45)
-	elseif op == "bossGone" then
-		-- (Build 94) Through the door and gone: a puff of smoke where he went, a door slammed.
-		local at = if typeof(m.door) == "Vector3" then m.door elseif typeof(m.at) == "Vector3" then m.at else nil
-		if at then
-			puff(at + Vector3.new(0, 3, 0), Color3.fromRGB(70, 70, 76), 5, 0.9)
-			spark(at + Vector3.new(0, 3, 0), GOLD, 12, 14, 0.3)
+		if type(m.partial) == "string" then
+			view.partial = m.partial
 		end
-		shake(0.6, 0.25)
-		pcall(Sound.play, "lowHit", 0.6)
-		Toast.show("He's gone", "Out through his bodyguards' door. The Office is yours to raid: the safe, the drawers, the bullion, the watches, his briefcase.", 5)
-	elseif op == "throw" then
-		fly(m, "throw")
-	elseif op == "wave" then
-		fly(m, "wave")
-	elseif op == "shot" then
-		tracer(m)
+		view.ready = m.ready == true
+		view.alarm = tonumber(m.alarm) or view.alarm
+		view.total = tonumber(m.total) or view.total
+		if type(m.ledger) == "table" then
+			view.treasure = tonumber((m.ledger :: any).treasure) or view.treasure
+		end
+		view.treasureMost = tonumber(m.treasureMost) or view.treasureMost
+		if type(m.taken) == "table" then
+			for _, id in m.taken :: { any } do
+				if type(id) == "string" and not view.taken[id] then
+					view.taken[id] = true
+					hideTaken(id)
+				end
+			end
+		end
+		if type(m.points) == "table" then
+			view.points = m.points :: any
+		end
+		if type(m.key) == "table" then
+			view.key = m.key :: any
+		end
+		view.wave = tonumber(m.wave) or view.wave
+		view.lock = if type(m.lock) == "table" then m.lock :: any else nil
+		if type(m.toolkit) == "table" then
+			view.toolkit = m.toolkit :: any
+		end
+		sight("status", view)
+	elseif op == "joined" then
+		view.phase = "waiting"
+		view.start = tonumber(m.start) or view.start
+		view.count = tonumber(m.count) or view.count
+		view.capacity = tonumber(m.capacity) or view.capacity
+	elseif op == "phase" then
+		view.phase = tostring(m.phase or view.phase)
+		view.ends = tonumber(m.ends) or view.ends
+		if view.phase ~= "showdown" and view.phase ~= "surprise" and view.alarm <= 0 then
+			Sound.setMood(nil)
+		end
+	elseif op == "descent" then
+		view.phase = "descent"
+		view.skippable = m.skippable == true
+		view.count = tonumber(m.guests) or view.count
+		Sound.play("enter", 0.6)
+	elseif op == "skipped" then
+		view.skippable = false
+		view.phase = "hall"
+	elseif op == "maze" then
+		banner("The maze is open", "Seven rooms, seven clues. Stay out of the red light.", GOLD, 5)
+	elseif op == "meter" then
+		view.meter = tonumber(m.value) or 0
+		view.seen = m.seen == true
+	elseif op == "clue" then
+		local n = tonumber(m.n)
+		if n then
+			view.clues[n] = { found = true, digits = m.digits, by = m.by }
+		end
+		if type(m.partial) == "string" then
+			view.partial = m.partial
+		end
+		view.ready = m.ready == true
+		local c = if n then Plan.Clues[n] else nil
+		if c and n then
+			Toast.show(string.format("Clue %d of 7 · %s", n, roomName(c.room)), string.format("%s · found by %s", tostring(m.digits or ""), tostring(m.by or "a guest")), 3)
+		end
+		Sound.play("found", 0.6)
+		if view.ready then
+			banner("The code is complete", "To the vault door: type it at a keypad.", GOLD, 6)
+		end
+		if Root.isOpen(KEYPAD) then
+			drawKeypad()
+		end
+	elseif op == "valve" then
+		Toast.show(string.format("Valve %d of %d", tonumber(m.open) or 0, tonumber(m.of) or 3), "Turned by " .. tostring(m.by or "a guest") .. ".", 2)
+	elseif op == "alarm" then
+		view.alarm = tonumber(m.level) or 0
+		view.calmsAt = tonumber(m.calmsAt)
+		if view.alarm > 0 then
+			local calms = view.calmsAt
+			banner(string.format("⚠ Alarm · level %d", view.alarm), "Two more patrols are in the maze." .. (if calms then " It calms in " .. Plan.clock(calms - now()) .. "." else ""), RUBY, 6)
+			Sound.setMood("alarm")
+			Sound.play("low", 0.7)
+		else
+			banner("The alarm has calmed", "", GOLD, 3)
+			Sound.setMood(nil)
+		end
+	elseif op == "spotted" then
+		banner("A guard has seen you", "Break his line of sight: you're quicker than he is.", RUBY, 3)
+	elseif op == "evaded" then
+		Toast.show("Lost him", "The guard's gone back to his round.", 2)
+	elseif op == "tagged" then
+		local inSuite = m.where == "suite"
+		notice("Escorted out of the room", if inSuite then "Back at the Suite's entrance. Everything you've earned is kept." else "Back at the Grand Hall checkpoint. Your clues are kept.", RUBY, 2.8)
+		Sound.play("drop", 0.6)
+		view.meter = 0
+	elseif op == "shrugged" then
+		Toast.show("The Mirror Coat", string.format("A guard's tag, shrugged off (%d left this heist).", tonumber(m.left) or 0), 3)
+	elseif op == "laser" then
+		banner("Laser tripped", "The gate's on: wait for it to go dark.", RUBY, 2)
+	elseif op == "compass" then
+		sight("compass", m.room, tonumber(m.seconds) or 8)
 	elseif op == "decoy" then
-		if typeof(m.at) == "Vector3" then
-			sight("decoy", m.at, tonumber(m.seconds) or 8)
+		sight("decoy", m.at, tonumber(m.seconds) or 6)
+	elseif op == "keypad" then
+		ExecutiveHud.openKeypad(m.partial)
+	elseif op == "vault" then
+		view.phase = "treasure"
+		view.ends = tonumber(m.treasureEnds) or view.ends
+		view.treasureMost = tonumber(m.most) or view.treasureMost
+		banner("Access granted", "The vault is open: his treasury, each guest's own.", EMERALD, 5)
+		Sound.play("complete", 0.8)
+		Sound.setMood(nil)
+		if Root.isOpen(KEYPAD) then
+			Root.close(KEYPAD)
 		end
-		Toast.show("A decoy", string.format("Every eye in the hallway is on it for %d seconds.", tonumber(m.seconds) or 8), 2.5)
+	elseif op == "paid" then
+		view.total = tonumber(m.total) or view.total
+		if m.category == "treasure" then
+			-- (Counted from the server's own figure for the piece: see "treasure".)
+		end
+	elseif op == "treasure" then
+		local id = tostring(m.id or "")
+		view.taken[id] = true
+		view.treasure = tonumber(m.total) or view.treasure
+		view.treasureMost = tonumber(m.most) or view.treasureMost
+		hideTaken(id)
+		Toast.show(tostring(m.name or "His treasure"), string.format("+%s Gilt", Rules.format(tonumber(m.gilt) or 0)), 2.5)
+		Sound.play("pickup", 0.7)
+	elseif op == "toLift" then
+		view.phase = "toLift"
+		view.ends = tonumber(m.ends) or view.ends
+		banner("Make for the lift", "At the back of the Suite. Your treasure is already paid.", GOLD, 5)
+	elseif op == "surprise" then
+		view.phase = "surprise"
+		surprise(tostring(m.line or Plan.Lines.surprise), tonumber(m.seconds) or Plan.Timing.surprise)
+	elseif op == "showdown" then
+		view.phase = "showdown"
+		view.ends = tonumber(m.ends) or view.ends
+		Sound.setMood("boss")
+		banner("The showdown", tostring(m.line or Plan.Lines.showdown), RUBY, 5)
+	elseif op == "scan" then
+		if m.state == "windup" then
+			banner("Scan sweep", "Get behind furniture before the red beam passes.", RUBY, Plan.SCAN_WINDUP + 0.5)
+			sight("scan", m)
+		else
+			sight("scan", nil)
+		end
+	elseif op == "lockdown" then
+		local pt: Plan.Point? = nil
+		for _, p in Plan.Points do
+			if Plan.quarterOf(p.at) == m.quarter then
+				pt = p
+			end
+		end
+		local where = if pt then pt.name else "a quarter"
+		if m.state == "warn" then
+			banner("Lockdown coming", "Out of " .. where .. " in 3 seconds.", RUBY, 3)
+		elseif m.state == "locked" then
+			banner("Lockdown · " .. where, "Its point can't be taken for a few seconds.", RUBY, 4)
+			view.lock = { quarter = tostring(m.quarter), state = "locked" }
+		else
+			view.lock = nil
+		end
+	elseif op == "wave" then
+		view.wave = tonumber(m.n) or view.wave
+		banner(string.format("Bodyguards · wave %d of %d", view.wave, tonumber(m.of) or Plan.WAVES), "Two more are coming through his doors.", RUBY, 5)
+	elseif op == "point" then
+		local id = tostring(m.id or "")
+		view.points[id] = { progress = 1, taken = true }
+		Toast.show("Control point " .. id .. " taken", string.format("%s · %d of 4", tostring(m.name or ""), tonumber(m.taken) or 0), 2.5)
+		Sound.play("chime", 0.6)
+	elseif op == "key" then
+		view.key = { state = tostring(m.state or ""), carrier = m.by, mine = m.by == Players.LocalPlayer.DisplayName and m.state == "carried" }
+		if m.state == "desk" then
+			banner("The master key", "On his desk: take it to the lift.", GOLD, 5)
+		elseif m.state == "dropped" then
+			banner("The key is down", "Pick it up and run.", RUBY, 4)
+		end
+	elseif op == "won" then
+		view.phase = "won"
+		Sound.setMood(nil)
+		banner("He's beaten", "“" .. tostring(m.exit or Plan.Lines.exit) .. "”", EMERALD, 6)
+	elseif op == "extract" then
+		view.phase = "extract"
+		view.ends = tonumber(m.ends) or view.ends
+		banner("Into the lift", "Walk in to finish the heist and be paid for it.", EMERALD, 6)
+	elseif op == "escaped" then
+		Sound.setMood(nil)
+		banner("Too slow", "“" .. tostring(m.line or Plan.Lines.escaped) .. "”", RUBY, 6)
+	elseif op == "results" then
+		view.phase = "ending"
+		Sound.setMood(nil)
+		HeistResults.show(m)
 	end
+	draw()
+	local _ = TweenService
 end
 
 return ExecutiveHud

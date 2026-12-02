@@ -1772,17 +1772,19 @@ do
 		check("...still pointing just before 14 seconds", HandM.active() and HandM.target() == tourKey)
 		advance(1)
 		check("...and gone by itself at 14 seconds", not HandM.active())
-		local HowM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HowToPlay")
-		local realTour, toured = HowM.tour, 0
-		HowM.tour = function()
-			toured += 1
-		end
+		-- (Build 115) It replays the new guest's tour (UI/TourGuide asks the server for it).
+		local sentBefore = #sent
 		if tourKey then
 			signalOf(tourKey, "Activated"):Fire()
 		end
 		advance(0.3)
-		HowM.tour = realTour
-		check("Build 102: pressing HOUSE TOUR starts the optional tour", toured == 1)
+		local replayAsked = false
+		for i = sentBefore + 1, #sent do
+			if sent[i].remote == "FirstSteps" and type(sent[i].message) == "table" and sent[i].message.op == "replay" then
+				replayAsked = true
+			end
+		end
+		check("Build 102/115: pressing HOUSE TOUR replays the tour (asked of the server)", replayAsked)
 	end
 	-- The gold arrow to the Concierge still works when something asks for it (it never starts by
 	-- itself any more).
@@ -1918,7 +1920,7 @@ do
 	advance(0.3)
 	signalOf(pistol, "Activated"):Fire()
 	advance(0.3)
-	check("the Stun Pistol, used in the house: it says it fires only in the Executive Suite", textOnScreen("It fires only in the Executive Suite") ~= nil)
+	check("the old Stun Pistol, used (Build 115): it says it is retired, the heist is won by stealth", textOnScreen("won by stealth, not a pistol") ~= nil)
 	check("...and no shot is sent", (function()
 		for _, s in sent do
 			if s.remote == "AttractionFire" then
@@ -3754,7 +3756,7 @@ do
 	end
 	check("The rooms: every place in a line", #missing == 0, table.concat(missing, ", "))
 	check("...the Suite, the Vault and the rest explained: what each is and how it works", textOnScreen("Ring the bell inside to furnish them") ~= nil and textOnScreen("The Archivist at the desk") ~= nil)
-	check("...and how to get into the Executive Suite, every way numbered, in plain words", textOnScreen("You need an invitation to go up. Each of these gets you one:") ~= nil and textOnScreen("1. Finish the Maison Basement") ~= nil and textOnScreen("2. In Steal a Luxe, carry loot worth 8,000 or more") ~= nil and textOnScreen("3. Or buy one from the Quartermaster") ~= nil and textOnScreen("free stun pistol") ~= nil)
+	check("...and the Executive Suite as it is now: the hourly heist, joined in the five minutes before, no invitation", textOnScreen("Join in the Executive's Anteroom in the five minutes before the hour") ~= nil and textOnScreen("ten-digit code") ~= nil and textOnScreen("You need an invitation") == nil and textOnScreen("stun pistol") == nil)
 	check("...and no room that isn't there any more (the old timed rooms, round IV)", textOnScreen("The Velvet Room") == nil and textOnScreen("round IV") == nil)
 	local goKeys = 0
 	for _, d in playerGui:GetDescendants() do
@@ -9561,388 +9563,226 @@ coroutine.wrap(function()
 end)()
 
 ---------------------------------------------------------------------------------------------------
--- 7e. The Executive Suite: the Quartermaster's board, its screen only up there, the hallway's alert
--- and code, the keypad, the Office's phases, firing (aimed here, judged by the server)
+-- 7e. (Build 115) The Executive Suite's hourly heist on this screen: the call when joining opens
+-- (once, never repeated, the pill with its clock), the Quartermaster's board (tonight's heist and
+-- the Stealth Toolkit, the server's prices and levels), and inside: the lift, the clue tracker and
+-- the code's slots, the camera meter, an alarm, a tag, the keypad (checked by the server), his
+-- treasury, the surprise, the showdown's objectives, and the report (which outlives the screen).
 ---------------------------------------------------------------------------------------------------
 coroutine.wrap(function()
 	local ExecutiveHud = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "ExecutiveHud")
 	local ExecutivePanel = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "ExecutivePanel")
+	local HeistBoard = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HeistBoard")
+	local HeistResults = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HeistResults")
+	local RootM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local Plan = module("ReplicatedStorage", "Shared", "Executive")
+	local errorsBefore = #errors
+	RootM.close()
+	advance(0.5)
+	local T0 = workspace:GetServerTimeNow()
+	-- The call: once, when joining opens.
+	workspace:SetAttribute("HeistStart", T0 + 300)
+	workspace:SetAttribute("HeistJoined", 7)
+	workspace:SetAttribute("HeistCapacity", 20)
+	workspace:SetAttribute("HeistOpen", true)
+	signalOf(workspace, "attr:HeistOpen"):Fire()
+	advance(1.2)
+	check("joining opens: the call at the top of the screen", HeistBoard.card() ~= nil and textOnScreen("The Executive Suite opens in 5 minutes") ~= nil and textOnScreen("Take me there") ~= nil and textOnScreen("Later") ~= nil)
+	check("...and the pill with its clock and how many are in", HeistBoard.pill() ~= nil and textOnScreen("7 / 20 IN") ~= nil)
+	snapshot("heist-call")
+	local taken = false
+	local takeWas = HeistBoard.take
+	HeistBoard.take = function()
+		taken = true
+	end
+	local bannerKey = HeistBoard.card() and find(HeistBoard.card(), function(d)
+		return d:IsA("TextButton") and d.Name == "Key_Take me there"
+	end)
+	if bannerKey then
+		signalOf(bannerKey, "Activated"):Fire()
+	end
+	advance(0.3)
+	check("Take me there: on the way, the card put away", taken and HeistBoard.card() == nil)
+	HeistBoard.take = takeWas
+	signalOf(workspace, "attr:HeistOpen"):Fire()
+	advance(0.5)
+	check("...and never called twice for the same heist", HeistBoard.card() == nil)
+	-- The Quartermaster's board.
+	LocalPlayer:SetAttribute("Gilt", 1537580)
+	invokeResults.AttractionAsk = { ok = true, toolkit = { veil = 1, decoy = 0, recovery = 3, compass = 0, warning = 0, mirror = 0 } }
+	serverSays("Attraction", { op = "panel", id = "executive" })
+	advance(0.8)
+	check("the Quartermaster's board: tonight's heist and the Stealth Toolkit", ExecutivePanel.isOpen() and textOnScreen("Tonight's heist") ~= nil and textOnScreen("The Stealth Toolkit") ~= nil and textOnScreen("Join the heist") ~= nil)
+	check("...each tool: what it does at each level, its level, its exact next price (or owned · max)", textOnScreen("Upgrade · 120,000") ~= nil and textOnScreen("Buy · 60,000") ~= nil and textOnScreen("Owned · max") ~= nil and textOnScreen("Level 1 of 3") ~= nil and textOnScreen("+25% before an alarm / +50% before an alarm / +75% before an alarm") ~= nil)
+	check("...and plainly optional", textOnScreen("Nothing here is needed to finish one") ~= nil)
+	snapshot("executive-toolkit")
+	invokeResults.AttractionAsk = { ok = true, tool = "veil", level = 2, price = 120000 }
+	press("Upgrade · 120,000")
+	advance(0.5)
+	local asked = sent[#sent] and sent[#sent].message[1]
+	check("buying asks the server (which tool, never a price)", asked ~= nil and asked.act == "buy" and asked.what == "veil" and asked.n == nil and asked.price == nil)
+	check("...and shows what it confirmed", textOnScreen("Shadow Veil · level 2") ~= nil and ExecutivePanel.levels().veil == 2)
+	RootM.close()
+	advance(0.5)
+	workspace:SetAttribute("HeistOpen", false)
+	signalOf(workspace, "attr:HeistOpen"):Fire()
+	-- Inside: the lift.
+	check("no heist screen in the house", not ExecutiveHud.mounted())
+	invokeResults.AttractionAsk = { op = "heist", phase = "waiting", event = T0 + 60, count = 14, capacity = 20, ends = T0 + 60 }
+	LocalPlayer:SetAttribute("Attraction", "executive")
+	signalOf(LocalPlayer, "attr:Attraction"):Fire()
+	advance(0.6)
+	check("joined: the heist's screen, waiting in the lift lobby", ExecutiveHud.mounted() and textOnScreen("Waiting in the lift lobby") ~= nil and textOnScreen("14 / 20 aboard") ~= nil)
+	check("...no pill for a guest already in it", HeistBoard.pill() == nil)
+	serverSays("Attraction", { op = "phase", phase = "descent", ends = T0 + 12 })
+	serverSays("Attraction", { op = "descent", seconds = 12, guests = 14, skippable = true })
+	advance(0.6)
+	check("the descent: the floors ticking down to the vault level, and Skip for one who's been down", textOnScreen("Private lift · descending") ~= nil and textOnScreen("The vault level") ~= nil and textOnScreen("14 guests aboard") ~= nil and textOnScreen("Skip ride") ~= nil)
+	snapshot("heist-lift")
+	-- The maze.
+	serverSays("Attraction", { op = "phase", phase = "maze", ends = T0 + 14 * 60 })
+	serverSays("Attraction", { op = "heist", phase = "maze", ends = T0 + 14 * 60, count = 14, capacity = 20, clues = { { found = true, digits = "47" }, { found = true, digits = "2" }, { found = false }, { found = false }, { found = true, digits = "91" }, { found = false }, { found = false } }, partial = "472__91___", ready = false, alarm = 0, total = 0, ledger = { treasure = 0 }, treasureMost = Plan.treasureMost(), toolkit = { decoy = 1 } })
+	serverSays("Attraction", { op = "meter", value = 0.7, seen = true })
+	advance(0.6)
+	check("the maze: the seven clues, the code's ten slots as far as anyone's found them", textOnScreen("CLUES 3 / 7  ·  DIGITS 5 / 10") ~= nil and textOnScreen("Find the seven clues (3 / 7)") ~= nil)
+	check("...the camera meter while its light is on you", textOnScreen("CAMERA · SEEN") ~= nil and textOnScreen("Get out of the red light") ~= nil)
+	check("...and the Decoy key, the toolkit's", textOnScreen("Decoy") ~= nil)
+	snapshot("heist-maze")
+	serverSays("Attraction", { op = "alarm", level = 2, by = "Ada", calmsAt = T0 + 48 })
+	advance(0.4)
+	check("an alarm: its level and when it calms", textOnScreen("Alarm · level 2") ~= nil and textOnScreen("Two more patrols are in the maze.") ~= nil)
+	snapshot("heist-alarm")
+	advance(6.5)
+	serverSays("Attraction", { op = "tagged", why = "guard", where = "hall", tags = 1 })
+	advance(0.4)
+	check("a tag: escorted out of the room, nothing worse", textOnScreen("Escorted out of the room") ~= nil and textOnScreen("Back at the Grand Hall checkpoint. Your clues are kept.") ~= nil)
+	advance(3)
+	serverSays("Attraction", { op = "clue", n = 3, digits = "88", by = "Bo", ready = false, partial = "47288 91___" })
+	advance(0.4)
+	check("a clue found by anyone: its digits on every tracker, who found it", textOnScreen("Clue 3 of 7 · The Sculpture Court") ~= nil and textOnScreen("88 · found by Bo") ~= nil)
+	-- The keypad.
+	serverSays("Attraction", { op = "keypad", partial = "4728891___" })
+	advance(0.5)
+	check("the keypad: ten slots and the digits recovered", ExecutiveHud.keypadOpen() and textOnScreen("The vault door · high security") ~= nil and textOnScreen("Recovered: 4 7 2 8 8 9 1 _ _ _") ~= nil)
+	press("Fill recovered")
+	press("3")
+	press("0")
+	press("5")
+	advance(0.2)
+	snapshot("heist-keypad")
+	invokeResults.AttractionAsk = { ok = false, why = "Incorrect", wrong = true }
+	press("Enter code")
+	advance(0.8)
+	local codeAsk = sent[#sent] and sent[#sent].message[1]
+	check("Enter code sends the ten digits to the server, which decides", codeAsk ~= nil and codeAsk.act == "code" and codeAsk.what == "4728891305")
+	check("...wrong: Incorrect, and a moment's wait", textOnScreen("Incorrect · try again in 2 s") ~= nil)
+	invokeResults.AttractionAsk = { ok = true, opened = true }
+	ExecutiveHud.submitCode("4728891306")
+	advance(1)
+	check("...right: access granted, and the keypad goes", textOnScreen("Access granted") ~= nil or not ExecutiveHud.keypadOpen())
+	-- His treasury.
+	serverSays("Attraction", { op = "vault", by = "Ada", treasureEnds = T0 + 120, most = Plan.treasureMost() })
+	serverSays("Attraction", { op = "treasure", id = "bullion", name = "The bullion trolley", gilt = 6000, total = 21500, most = Plan.treasureMost() })
+	advance(0.5)
+	check("his treasury: what you've taken of it, the time left", textOnScreen("HIS TREASURY") ~= nil and textOnScreen("21,500 / 45,000") ~= nil)
+	check("...each piece as it's paid", textOnScreen("The bullion trolley") ~= nil and textOnScreen("+6,000 Gilt") ~= nil)
+	snapshot("heist-treasury")
+	-- The surprise and the showdown.
+	serverSays("Attraction", { op = "surprise", line = Plan.Lines.surprise, seconds = 8 })
+	advance(0.5)
+	check("the surprise: his name card and his line", textOnScreen("The Executive") ~= nil and textOnScreen(Plan.Lines.surprise) ~= nil)
+	snapshot("heist-surprise")
+	advance(8.5)
+	serverSays("Attraction", { op = "showdown", ends = T0 + 480, line = Plan.Lines.showdown })
+	serverSays("Attraction", { op = "heist", phase = "showdown", ends = T0 + 480, points = { A = { progress = 1, taken = true }, B = { progress = 1, taken = true }, C = { progress = 0.62, taken = false }, D = { progress = 0, taken = false } }, key = { state = "locked" }, wave = 2, waves = 4 })
+	serverSays("Attraction", { op = "wave", n = 2, of = 4 })
+	advance(0.5)
+	check("the showdown: every objective, one under another, the point being taken with its progress", textOnScreen("Secure control point C — the Bar") ~= nil and textOnScreen("62%") ~= nil and textOnScreen("Seize the master key from his desk") ~= nil and textOnScreen("Carry it to the lift") ~= nil)
+	check("...a wave of his bodyguards said", textOnScreen("Bodyguards · wave 2 of 4") ~= nil)
+	snapshot("heist-showdown")
+	serverSays("Attraction", { op = "scan", state = "windup", from = Vector3.new(0, 0, 40), dir = Vector3.new(0, 0, 1), fireAt = workspace:GetServerTimeNow() + 2, range = 52, angle = 32 })
+	advance(0.3)
+	check("his scan, warned before it fires: get behind furniture", textOnScreen("Scan sweep") ~= nil and textOnScreen("Get behind furniture before the red beam passes.") ~= nil)
+	-- The report: it outlives the heist's screen.
+	serverSays("Attraction", { op = "results", outcome = "complete", total = 61240, ledger = { maze = 11800, treasure = 31250, showdown = 14190, extract = 4000 }, rating = "S", ratingName = "Mastermind", stats = { eventTime = 1122, mazeTime = 545, clues = 4, digits = 7, treasures = 9, treasuresOf = 14, alarms = 1, tagged = 2, evaded = 11, objectives = 3, objectivesOf = 6, scans = 9, dodged = 8, challenges = 2 } })
+	advance(2.6)
+	-- (A phone held sideways shows the Figma's shorter report: its six figures, shorter names.)
+	local shortScreen = DEVICE.size.Y < 500
+	check("the report: operation complete, the total counted up to the server's figure", HeistResults.isOpen() and textOnScreen(if shortScreen then "Operation complete · S · Mastermind" else "Executive Suite — operation complete") ~= nil and textOnScreen("61,240") ~= nil)
+	check("...what each part paid, and the run's figures (no kills)", textOnScreen(if shortScreen then "Treasury" else "His treasury") ~= nil and textOnScreen("31,250") ~= nil and textOnScreen(if shortScreen then "Tagged" else "Guards evaded") ~= nil and textOnScreen("Kills") == nil and textOnScreen("Mastermind") ~= nil)
+	snapshot("heist-results")
+	LocalPlayer:SetAttribute("Attraction", nil)
+	signalOf(LocalPlayer, "attr:Attraction"):Fire()
+	advance(0.5)
+	check("sent home: the heist's screen goes, the report stays until Continue", not ExecutiveHud.mounted() and HeistResults.isOpen())
+	press("Continue")
+	advance(0.5)
+	check("...Continue puts it away", not HeistResults.isOpen())
+	check("no errors with the Executive Suite", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+---------------------------------------------------------------------------------------------------
+-- 7e2. (Build 115) The new guest's tour on this screen: a compact card from the Concierge (never
+-- more than a strip), how far the step is, a gold marker over where it happens, the gold trail on a
+-- tap, folding into a pill (by itself inside a game), each step done said, and the House Tour key
+-- replaying it.
+---------------------------------------------------------------------------------------------------
+coroutine.wrap(function()
+	local TourGuide = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "TourGuide")
 	local RootM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
 	local errorsBefore = #errors
 	RootM.close()
 	advance(0.5)
-	invokeResults.AttractionAsk = {
-		ok = true,
-		invites = 1,
-		most = 5,
-		invitePrice = 25000,
-		inviteHaul = 8000,
-		sidearm = false,
-		wins = 0,
-		gear = {
-			{ id = "sidearm", name = "The Executive Sidearm", line = "A stun pistol: every guest carries one up. Free, and needed for the Office.", price = 0, glyph = "🔫", free = true, packed = false },
-			{ id = "disguise", name = "A Disguise", line = "Cameras and guards take longer to notice you.", price = 4000, glyph = "🎭", packed = true },
-			{ id = "decoy", name = "A Decoy", line = "Once a run.", price = 2500, glyph = "🎈", packed = false },
-		},
-	}
-	serverSays("Attraction", { op = "panel", id = "executive" })
-	advance(0.6)
-	check("the Quartermaster's board: going up in three plain steps", ExecutivePanel.isOpen() and textOnScreen("Step 1") ~= nil and textOnScreen("Step 2") ~= nil and textOnScreen("you hold 1 of 5") ~= nil and textOnScreen("Step 3") ~= nil)
-	check("...every way to an invitation, numbered, with the real figures", textOnScreen("1.  Finish the Maison Basement") ~= nil and textOnScreen("2.  In Steal a Luxe, carry loot worth 8,000 or more") ~= nil and textOnScreen("3.  Buy one here") ~= nil and textOnScreen("25,000 Gilt") ~= nil)
-	check("...the sidearm, free", textOnScreen("Take it (free)") ~= nil)
-	check("...the gear: what each does, Buy with its price on the key, or a tick once packed", textOnScreen("Buy · 2,500 Gilt") ~= nil and textOnScreen("Packed for your next trip") ~= nil and find(playerGui, function(d)
-		return d:IsA("TextButton") and string.find(string.lower(d.Text), "packed", 1, true) ~= nil
-	end) == nil)
-	check("...and no Go up now before the pistol is taken", textOnScreen("Go up now") == nil)
-	snapshot("executive-quartermaster")
-	press("Take it (free)")
-	advance(0.5)
-	check("taking the sidearm asks the server (nothing paid)", sent[#sent].message[1].act == "sidearm")
-	RootM.close()
-	advance(0.5)
-	-- Ready (the pistol taken, an invitation held): Go up now, straight from the desk.
-	invokeResults.AttractionAsk.sidearm = true
-	invokeResults.AttractionAsk.gear[1].packed = true
-	serverSays("Attraction", { op = "panel", id = "executive" })
-	advance(0.6)
-	check("ready: said plainly, the steps ticked, and Go up now", textOnScreen("You're ready") ~= nil and textOnScreen("Taken: in your inventory") ~= nil and textOnScreen("You hold 1") ~= nil and textOnScreen("Go up now") ~= nil)
-	snapshot("executive-quartermaster-ready")
-	press("Go up now")
-	advance(0.5)
-	check("...which asks the server to take them up (the lift's own checks)", sent[#sent].message[1].op == "go" and sent[#sent].message[1].id == "executive")
-	RootM.close()
-	advance(0.5)
-	LocalPlayer:SetAttribute("Attraction", "executive")
+	local keepAt = root.CFrame
+	root.CFrame = CFrame.new(Vector3.new(0, 4, 0))
+	root.Position = Vector3.new(0, 4, 0)
+	serverSays("FirstSteps", { op = "state", active = true, step = 2, of = 11, id = "luxe", title = "Steal a Luxe", line = "Steal a Luxe: lift a treasure, then bank it at the getaway car.", action = "Bank a haul at the getaway car", glyph = "💎", place = "velvet", placeName = "The Luxe Lounge", target = Vector3.new(-20, 4, 30) })
+	advance(0.8)
+	local card = TourGuide.card()
+	check("the tour: a compact card from the Concierge, what to do now, the step of eleven", card ~= nil and textOnScreen("The Concierge") ~= nil and textOnScreen("Bank a haul at the getaway car") ~= nil and textOnScreen("Step 2 of 11") ~= nil)
+	check("...never more than a strip (440 wide at most, under 130 tall)", card ~= nil and card.Size.X.Offset <= 440 and card.Size.Y.Offset <= 130)
+	check("...how far it is", textOnScreen("36 STUDS") ~= nil)
+	local marker = workspace:FindFirstChild("TourMarker")
+	check("...and a gold marker over where it happens, with its name", marker ~= nil and find(marker, function(d)
+		return d:IsA("TextLabel") and string.find(d.Text, "THE LUXE LOUNGE", 1, true) ~= nil
+	end) ~= nil)
+	snapshot("tour-card")
+	local objective = card and card:FindFirstChild("Objective")
+	if objective then
+		signalOf(objective, "Activated"):Fire()
+	end
+	advance(0.3)
+	local asked = sent[#sent]
+	check("its line is the key for the Concierge's gold trail there", asked ~= nil and asked.remote == "FirstSteps" and asked.message.op == "way")
+	local fold = card and card:FindFirstChild("Fold")
+	if fold then
+		signalOf(fold, "Activated"):Fire()
+	end
+	advance(0.3)
+	check("folded: a pill where the card was, with the step and what to do", TourGuide.card() == nil and TourGuide.pill() ~= nil and textOnScreen("Step 2 / 11") ~= nil)
+	snapshot("tour-pill")
+	signalOf(TourGuide.pill(), "Activated"):Fire()
+	advance(0.3)
+	check("...a tap opens it again", TourGuide.card() ~= nil)
+	LocalPlayer:SetAttribute("Attraction", "luxe")
 	signalOf(LocalPlayer, "attr:Attraction"):Fire()
-	serverSays("Attraction", { op = "executive", phase = "hall", open = false, alert = 0.42, composure = 100, max = 100, gear = { sidearm = true, decoy = true }, decoy = true, digits = "4 _ 7 _", generators = 3, guards = 0, boss = 1, bossMax = 1, look = "emerald", lookName = "The Emerald Study", challenge = "ghost", challengeName = "Ghost", challengeLine = "Beat him without once being seen in the hallway.", challengeGilt = 1500, onCourse = true })
 	advance(0.4)
-	check("up there, its screen: the hallway, the alert and the code as found", textOnScreen("THE EXECUTIVE SUITE") ~= nil and textOnScreen("CODE  4 _ 7 _") ~= nil and textOnScreen("ALERT 42%") ~= nil)
-	check("Build 90: tonight's look and challenge, said once as the run begins", textOnScreen("Tonight: The Emerald Study") ~= nil and textOnScreen("Challenge: Ghost. Beat him without once being seen in the hallway. +1,500 Gilt.") ~= nil)
-	serverSays("Attraction", { op = "executive", phase = "hall", open = false, alert = 0.42, composure = 100, max = 100, gear = { sidearm = true, decoy = true }, decoy = true, digits = "4 _ 7 _", generators = 3, guards = 0, boss = 1, bossMax = 1, look = "emerald", lookName = "The Emerald Study", challenge = "ghost", challengeName = "Ghost", challengeLine = "Beat him without once being seen in the hallway.", challengeGilt = 1500, onCourse = false, seen = "camera" })
-	advance(0.4)
-	check("...and when it's out of reach, said once", textOnScreen("Ghost is out of reach this run. Beat him all the same.") ~= nil)
-	check("...the decoy key, and no Fire key in the hallway", textOnScreen("Decoy") ~= nil and textOnScreen("Fire") == nil)
-	local strip = find(playerGui, function(d)
-		return d.Name == "CodeStrip"
-	end)
-	local function slotText(k)
-		local slot = strip and strip:FindFirstChild("Slot" .. k)
-		return slot and slot.Text
-	end
-	check("the code, big, in four slots just above the card (what's read, and ? for the rest)", strip ~= nil and strip.Visible and slotText(1) == "4" and slotText(2) == "?" and slotText(3) == "7" and slotText(4) == "?")
-	local stripSlot = strip and strip:FindFirstChild("Slot1")
-	check("...large enough to read at a glance", stripSlot ~= nil and stripSlot.TextSize >= 34)
-	serverSays("Attraction", { op = "digit", n = 2, digit = "1" })
-	advance(0.3)
-	check("a terminal read: its digit lands in its slot at once (no notice popping up over the hallway)", slotText(2) == "1" and textOnScreen("Terminal 2 of 4") == nil)
-	check("...the card says what to do: stay out of the red light, read the four terminals", textOnScreen("STAY OUT OF THE RED LIGHT") ~= nil)
-	serverSays("Attraction", { op = "executive", phase = "hall", open = false, alert = 0.42, composure = 100, max = 100, gear = { sidearm = true, decoy = true }, decoy = true, digits = "4 1 7 _", generators = 3, guards = 0, boss = 1, bossMax = 1, seen = "guard" })
-	advance(0.3)
-	check("seen: the card says who has them (a guard), as the server says", textOnScreen("A GUARD SEES YOU") ~= nil)
-	snapshot("executive-hall")
-	-- Caught (Build 82): the moment for Chronos Defiance, its Robux price on the key, and Leave.
-	do
-		local R = utf8.char(0xE002)
-		serverSays("Attraction", { op = "alarm", revive = true })
-		serverSays("Attraction", { op = "caught", where = "hall", left = 15, prompting = false, held = 0, onSale = true, price = 89, used = 0, usesLeft = 3 })
-		advance(0.5)
-		check("caught: the moment for a revive, over the middle of the screen, saying where it puts you back", textOnScreen("You've been seen") ~= nil and textOnScreen("A revive puts you back at the lift, with every digit you've read.") ~= nil and textOnScreen("3 revives left this run") ~= nil)
-		check("...no shown-out notice while the moment stands", textOnScreen("The invitation is spent") == nil)
-		check("...the Robux price on the revive key (never hidden), and Leave", textOnScreen("Revive  " .. R .. " 89") ~= nil and find(playerGui, function(d)
-			return d:IsA("TextButton") and d.Name == "Key_Leave" and d:FindFirstAncestor("ExecutiveCaught") ~= nil
-		end) ~= nil)
-		local secs = find(playerGui, function(d)
-			return d.Name == "Left" and d:IsA("TextLabel") and d:FindFirstAncestor("ExecutiveCaught") ~= nil
-		end)
-		check("...and the moment's seconds, counting down", secs ~= nil and (secs.Text == "15s" or secs.Text == "14s"), secs and secs.Text)
-		local caughtCard = ExecutiveHud.caughtCard()
-		local vp = workspace.CurrentCamera.ViewportSize
-		local cw = caughtCard and caughtCard.Size.X.Offset or 0
-		check("...a card that fits the screen", caughtCard ~= nil and cw <= vp.X - 24, cw, vp.X)
-		snapshot("executive-caught")
-		press("Revive  " .. R .. " 89")
-		advance(0.4)
-		check("the revive key asks the server (which opens Roblox's purchase window)", sent[#sent].message[1].act == "revive" and sent[#sent].message[1].id == "executive")
-		serverSays("Attraction", { op = "caughtUpdate", where = "hall", left = 60, prompting = true, held = 0, onSale = true, price = 89, used = 0, usesLeft = 3 })
-		advance(0.4)
-		check("while Roblox's window is open: said, and the countdown paused", textOnScreen("The purchase window is open") ~= nil and textOnScreen("Paused") ~= nil)
-		serverSays("Attraction", { op = "revived", where = "hall", composure = 100, held = 0, used = 1, usesLeft = 2 })
-		advance(0.4)
-		check("revived: the card goes, and the screen says you're back in", ExecutiveHud.caughtCard() == nil and textOnScreen("The alert is down, and your digits are kept.") ~= nil)
-		serverSays("Attraction", { op = "caught", where = "office", left = 15, prompting = false, held = 2, onSale = true, price = 89, used = 1, usesLeft = 2 })
-		advance(0.4)
-		check("caught with revives held: Use a revive, no purchase", textOnScreen("Use a revive (2)") ~= nil and textOnScreen("Out of health") ~= nil and textOnScreen(R .. " 89") == nil)
-		local leaveKey = find(playerGui, function(d)
-			return d:IsA("TextButton") and d.Name == "Key_Leave" and d:FindFirstAncestor("ExecutiveCaught") ~= nil
-		end)
-		if leaveKey then
-			signalOf(leaveKey, "Activated"):Fire()
-		end
-		advance(0.4)
-		check("Leave in the moment asks the server to see you out", sent[#sent].message[1].act == "leaveCaught")
-		serverSays("Attraction", { op = "caughtEnd" })
-		advance(0.4)
-		check("the moment over: the card goes", ExecutiveHud.caughtCard() == nil and find(playerGui, function(d)
-			return d.Name == "ExecutiveCaught"
-		end) == nil)
-	end
-	serverSays("Attraction", { op = "keypad" })
-	advance(0.5)
-	invokeResults.AttractionAsk = { ok = false, why = "That's not the code." }
-	for _, k in { "4", "1", "7", "2" } do
-		press(k)
-	end
-	press("Enter")
-	advance(0.5)
-	check("the keypad sends the four digits typed", sent[#sent].message[1].act == "code" and sent[#sent].message[1].code == "4172")
-	check("...and says so when it's wrong", textOnScreen("That's not the code.") ~= nil)
-	RootM.close()
-	advance(0.5)
-	serverSays("Attraction", { op = "executive", phase = "hall", open = false, alert = 0.42, composure = 100, max = 100, gear = { sidearm = true, decoy = true }, decoy = true, digits = "4 1 7 2", generators = 3, guards = 0, boss = 1, bossMax = 1 })
-	advance(0.3)
-	serverSays("Attraction", { op = "keypad" })
-	advance(0.5)
-	invokeResults.AttractionAsk = { ok = true }
-	check("all four read: the keypad shows them big and has the code filled in", textOnScreen("From the terminals:  4 1 7 2") ~= nil and textOnScreen("4 1 7 2") ~= nil)
-	press("Enter")
-	advance(0.5)
-	check("...so Enter is all it takes", sent[#sent].message[1].act == "code" and sent[#sent].message[1].code == "4172")
-	serverSays("Attraction", { op = "executive", phase = "hall", open = true, alert = 0.42, composure = 100, max = 100, gear = { sidearm = true, decoy = true }, decoy = true, digits = "4 1 7 2", generators = 3, guards = 0, boss = 1, bossMax = 1 })
-	advance(0.3)
-	check("the door open: the code's slots step aside", strip ~= nil and strip.Visible == false)
-	RootM.close()
-	advance(3)
-	serverSays("Attraction", { op = "phase", phase = "boss", name = "The Executive", line = "Dodge the briefcases, jump the shockwave, and stun him." })
-	serverSays("Attraction", { op = "executive", phase = "boss", open = true, alert = 0, composure = 72, max = 100, gear = { sidearm = true }, decoy = false, digits = "4 1 7 2", generators = 0, guards = 0, boss = 300, bossMax = 600 })
-	advance(0.4)
-	check("in the Office: the phase, his bar and Your Health (Build 98: was composure)", textOnScreen("THE EXECUTIVE") ~= nil and textOnScreen("YOUR HEALTH 72") ~= nil and textOnScreen("COMPOSURE 72") == nil)
-	local SoundM = module("StarterPlayer", "StarterPlayerScripts", "Client", "Sound")
-	check("the Executive steps out: his own score takes over", SoundM.mood() == "boss")
-	check("each attraction has its own music (never the table's jazz trio): a heist, a course, the Suite, the boss", SoundM.trackFor("attraction_luxe") == "luxe" and SoundM.trackFor("attraction_basement") == "basement" and SoundM.trackFor("attraction_executive") == "executive" and SoundM.trackFor("attraction_executive_boss") == "executiveBoss" and SoundM.trackFor("attraction_luxe_alarm") == "luxeAlarm")
-	check("Build 94: no Fire key (a click or a tap fires)", textOnScreen("Fire") == nil)
-	snapshot("executive-boss")
-	local firedBefore = #sent
-	if DEVICE.touch then
-		UserInputService.TouchTapInWorld:Fire(Vector2.new(640, 360), false)
-	else
-		UserInputService.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.MouseButton1, Position = Vector3.new(640, 360, 0) }, false)
-	end
-	advance(0.2)
-	local fired = sent[#sent]
-	check("a click (or a tap) sends only where it was aimed (the server decides what it hits)", #sent > firedBefore and fired.remote == "AttractionFire" and typeof(fired.message) == "Vector3" and math.abs(fired.message.Magnitude - 1) < 1e-3)
-	do
-		-- (Build 98) What a shot fired now would stun, boxed before the click: gold on him; gone
-		-- when the aim is off him.
-		local ExecM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "ExecutiveHud")
-		local stand = Instance.new("Part")
-		stand.Name = "TheExecutiveStandIn"
-		stand.Size = Vector3.new(2, 5, 2)
-		local at = root.Position + Vector3.new(0, 1.5, 0) + root.CFrame.LookVector * 30
-		stand.CFrame = CFrame.new(at)
-		stand.Position = at
-		stand:SetAttribute("ExecTarget", "boss")
-		stand:SetAttribute("Hp", 300)
-		stand:SetAttribute("HpMax", 600)
-		stand.Parent = workspace
-		CollectionService:AddTag(stand, "ExecHp")
-		ExecM.updateAim()
-		local box = ExecM.aimBox()
-		check("Build 98: the stun pistol's aim box: gold round the Executive when the shot would stun him", box ~= nil and box.Visible == true and box.Adornee == stand and box.Color3.R > 0.9 and box.Color3.G > 0.7 and box.Color3.B < 0.5)
-		local off = at + root.CFrame.RightVector * 40
-		stand.CFrame = CFrame.new(off)
-		stand.Position = off
-		ExecM.updateAim()
-		check("...off him, no box (never a box round what the shot won't stun)", box ~= nil and (box.Visible == false or box.Adornee ~= stand))
-		-- (Build 112) Aim help: a shot a few degrees off him goes straight at him; well off, it doesn't.
-		local head = root.Position + Vector3.new(0, 1.5, 0)
-		local close = head + root.CFrame.LookVector * 30 + root.CFrame.RightVector * 3
-		stand.CFrame = CFrame.new(close)
-		stand.Position = close
-		local snapped = ExecM.snap(root.CFrame.LookVector)
-		check("Build 112: aim help: a shot a few degrees off the Executive goes straight at him", (snapped - (close - head).Unit).Magnitude < 1e-3)
-		local wide = head + root.CFrame.LookVector * 30 + root.CFrame.RightVector * 16
-		stand.CFrame = CFrame.new(wide)
-		stand.Position = wide
-		check("...well off him, the shot goes where it was aimed", (ExecM.snap(root.CFrame.LookVector) - root.CFrame.LookVector).Magnitude < 1e-3)
-		stand:Destroy()
-	end
-	if DEVICE.touch then
-		local before = #sent
-		UserInputService.TouchTapInWorld:Fire(Vector2.new(640, 360), true)
-		advance(0.2)
-		check("...a tap on a key never fires", #sent == before)
-	end
-	-- Build 94: the fight's effects.
-	serverSays("Attraction", { op = "shot", from = Vector3.new(0, 5, 0), dir = Vector3.new(0, 0, 1), by = 1, hit = nil })
-	advance(0.03)
-	check("a shot: its tracer drawn", workspace:FindFirstChild("Tracer") ~= nil)
-	serverSays("Attraction", { op = "hurt", amount = 18, why = "dash", composure = 54 })
-	advance(0.05)
-	check("hurt: the screen's edge flashes red", find(playerGui, function(d)
-		return d.Name == "HurtFlash"
-	end) ~= nil)
-	advance(1)
-	-- Build 78: his wind-ups drawn where they'll come and said plainly; his lines; his finale.
-	local base = module("ReplicatedStorage", "Shared", "Attractions").origin("executive")
-	serverSays("Attraction", { op = "windup", kind = "dash", seconds = 1.1, from = base + Vector3.new(0, 3, 40), to = base + Vector3.new(-18, 3, 24), line = "HIS DASH  ·  STEP OUT OF THE LANE", finale = false })
-	advance(0.3)
-	check("his wind-up said plainly while it lasts", textOnScreen("HIS DASH  ·  STEP OUT OF THE LANE") ~= nil)
-	check("...and drawn where it will come: his lane on the floor", workspace:FindFirstChild("DashLane") ~= nil)
-	snapshot("executive-windup")
-	advance(1.4)
-	check("...both gone once it's come", textOnScreen("HIS DASH") == nil and workspace:FindFirstChild("DashLane") == nil)
-	serverSays("Attraction", { op = "windup", kind = "wave", seconds = 0.7, at = base + Vector3.new(0, 0, 40), from = base + Vector3.new(0, 3, 40), line = "SHOCKWAVE  ·  JUMP AS THE RING REACHES YOU", finale = true })
-	advance(0.2)
-	check("a shockwave's ring where it will start", workspace:FindFirstChild("WaveWarning") ~= nil and textOnScreen("SHOCKWAVE  ·  JUMP AS THE RING REACHES YOU") ~= nil)
-	advance(1)
-	serverSays("Attraction", { op = "finale", say = "A hostile takeover, then." })
-	advance(0.3)
-	check("his finale: his line as a caption, the room in a red grade", textOnScreen("A hostile takeover, then.") ~= nil and game:GetService("Lighting"):FindFirstChild("ExecutiveFinale") ~= nil)
-	serverSays("Attraction", { op = "won", worth = 25000, gilt = 600, brainrot = "dirigenteSupremo", first = true, challenge = "Swift Takeover", challengeMet = true, challengeGilt = 1500 })
-	serverSays("Attraction", { op = "phase", phase = "won", say = "Well played. The lift is yours. For now." })
-	advance(0.3)
-	check("beaten: what's paid, plainly", textOnScreen("+600 Gilt  ·  your Fortune +25,000  ·  Il Dirigente Supremo for your collection. The safe is open, and the lift down.") ~= nil)
-	check("Build 103: ...a big moment, its Gilt counting up", textOnScreen("The Executive, beaten") ~= nil and find(playerGui, function(d)
-		return d.Name == "Figure" and d:IsA("TextLabel")
-	end) ~= nil)
-	advance(2.2)
-	check("Build 90: the run's challenge met, and what it paid", textOnScreen("Challenge met: Swift Takeover") ~= nil and textOnScreen("+1,500 Gilt") ~= nil)
-	check("...the red grade lifts, and he has the last word", game:GetService("Lighting"):FindFirstChild("ExecutiveFinale") == nil and textOnScreen("Well played. The lift is yours. For now.") ~= nil)
-	local untilAt = workspace:GetServerTimeNow() + 45.5
-	serverSays("Attraction", { op = "executive", phase = "won", open = true, alert = 0, composure = 60, max = 100, gear = { sidearm = true }, decoy = false, digits = "4 1 7 2", generators = 0, guards = 0, boss = 0, bossMax = 600, extractUntil = untilAt })
-	serverSays("Attraction", { op = "extract", seconds = 60, untilAt = untilAt, gilt = 2500 })
-	advance(0.3)
-	check("the extraction's minute, counting down to the lift, and its bonus said", textOnScreen("EXTRACTION  ·  THE LIFT DOWN  0:4") ~= nil and textOnScreen("The lift down within 60 seconds is a clean getaway: +2,500 Gilt.") ~= nil)
-	snapshot("executive-extract")
-	serverSays("Attraction", { op = "extracted", gilt = 2500 })
-	advance(0.3)
-	check("a clean getaway, told", textOnScreen("A clean getaway") ~= nil and textOnScreen("+2,500 Gilt") ~= nil)
-	check("Build 103: ...once the win had stood its good look, it made way for the getaway (one moment at a time)", (function()
-		local n = 0
-		for _, d in playerGui:GetDescendants() do
-			if d.Name == "Moment" and d:IsA("Frame") then
-				n += 1
-			end
-		end
-		advance(0.5)
-		local after, title = 0, nil
-		for _, d in playerGui:GetDescendants() do
-			if d.Name == "Moment" and d:IsA("Frame") then
-				after += 1
-				local t = d:FindFirstChild("Title", true)
-				title = t and t.Text
-			end
-		end
-		return n <= 2 and after == 1 and title == "A clean getaway"
-	end)())
-	advance(6)
+	check("inside a game it folds by itself (the game's screen comes first), no marker", TourGuide.card() == nil and TourGuide.pill() ~= nil and workspace:FindFirstChild("TourMarker") == nil)
 	LocalPlayer:SetAttribute("Attraction", nil)
 	signalOf(LocalPlayer, "attr:Attraction"):Fire()
-	advance(0.5)
-	-- (The rotating tip at the foot of the screen can name the Executive Suite at any moment: it
-	-- isn't the Suite's own screen, so it's left out.)
-	local function suiteScreenShows(text)
-		local wanted = norm(text)
-		return find(playerGui, function(d)
-			if not (d:IsA("TextLabel") or d:IsA("TextButton")) or d.Visible == false then
-				return false
-			end
-			local p = d.Parent
-			while p do
-				if p.Name == "Tip" then
-					return false
-				end
-				p = p.Parent
-			end
-			return string.find(norm(d.Text), wanted, 1, true) ~= nil
-		end) ~= nil
-	end
-	check("down from the Suite, its screen is gone at once", not suiteScreenShows("THE EXECUTIVE SUITE") and not suiteScreenShows("Fire"))
-	-- (Build 81) The Suite's eyes: in the hallway, every camera's and guard's sight on the floor
-	-- and a laser from its eye; with a decoy out, every eye on the decoy; the Scanner marks guards
-	-- and terminals through the walls; and nothing drawn once down from the Suite.
-	do
-		local Sight = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "ExecutiveSight")
-		local Plan = module("ReplicatedStorage", "Shared", "Executive")
-		local base = module("ReplicatedStorage", "Shared", "Attractions").origin("executive")
-		local CS = CollectionService
-		local suite = roblox.Instance.new("Model")
-		suite.Name = "ExecutiveSuite"
-		suite.Parent = workspace
-		local arch = roblox.Instance.new("Model")
-		arch.Name = "Architecture"
-		arch.Parent = suite
-		local walls = roblox.Instance.new("Model")
-		walls.Name = "SightWalls"
-		walls.Parent = suite
-		local lens = roblox.Instance.new("Part")
-		lens.Name = "Lens"
-		lens.CFrame = CFrame.new(base + Plan.Cameras[1].at)
-		lens:SetAttribute("Camera", 1)
-		lens.Parent = arch
-		CS:AddTag(lens, "ExecCamera")
-		local screen = roblox.Instance.new("Part")
-		screen.Name = "Screen"
-		screen.CFrame = CFrame.new(base + Plan.Terminals[1] + Vector3.new(1.4, 4.1, 0))
-		screen:SetAttribute("Terminal", 1)
-		screen.Parent = arch
-		CS:AddTag(screen, "ExecTerminal")
-		local actors = roblox.Instance.new("Folder")
-		actors.Name = "Actors"
-		actors.Parent = suite
-		local guard = roblox.Instance.new("Model")
-		guard.Name = "HallGuard1"
-		guard.Parent = actors
-		local groot = roblox.Instance.new("Part")
-		groot.Name = "HumanoidRootPart"
-		groot.CFrame = CFrame.new(base + Vector3.new(-16, 3, -171)) -- (facing -Z)
-		groot.Parent = guard
-		local keepAt = root.CFrame
-		root.CFrame = CFrame.new(base + Vector3.new(14, 3, -161))
-		root.Position = base + Vector3.new(14, 3, -161)
-		Sight.step()
-		local drawn = workspace:FindFirstChild("ExecutiveSight")
-		local function parts(prefix)
-			local list = {}
-			for _, d in (drawn and drawn:GetChildren() or {}) do
-				if string.sub(d.Name, 1, #prefix) == prefix and d.Transparency < 1 then
-					table.insert(list, d)
-				end
-			end
-			return list
-		end
-		check("in the hallway: a camera's sight on the floor, and its laser", #parts("camera1Sight") == 12 and #parts("camera1Laser") == 1)
-		check("...and a guard's, from its eyes", #parts("HallGuard1Sight") == 12 and #parts("HallGuard1Laser") == 1)
-		local function middle(list)
-			local sum = Vector3.zero
-			for _, d in list do
-				sum += d.CFrame.Position
-			end
-			return sum / math.max(1, #list)
-		end
-		local before = middle(parts("HallGuard1Sight")) - base
-		check("...drawn where it looks (this guard looks down the hall, away from the door)", before.Z < -171 and math.abs(before.Y - 0.14) < 0.5, before)
-		Sight.decoy(base + Vector3.new(0, 0, -150), 8)
-		Sight.step()
-		local after = middle(parts("HallGuard1Sight")) - base
-		check("a decoy out: every eye on the decoy", after.Z > -171, after)
-		Sight.status({ op = "executive", phase = "hall", gear = { sidearm = true, scanner = true } })
-		Sight.digit(1)
-		Sight.step()
-		local mark = guard:FindFirstChild("ScannerMark")
-		local tag = find(playerGui, function(d)
-			return d.Name == "ScannerMark" and d:GetAttribute("Terminal") == 1
-		end)
-		local number = tag and tag:FindFirstChild("Number")
-		check("the Scanner: every guard and every terminal marked through the walls (a read one ticked)", mark ~= nil and mark.DepthMode == roblox.Enum.HighlightDepthMode.AlwaysOnTop and number ~= nil and number.Text == "✓")
-		root.CFrame = keepAt
-		root.Position = keepAt.Position
-		Sight.reset()
-		Sight.step()
-		check("down from the Suite: nothing drawn, nothing marked", #parts("camera1") == 0 and #parts("HallGuard1") == 0 and guard:FindFirstChild("ScannerMark") == nil)
-		suite:Destroy()
-	end
-	check("no errors with the Executive Suite", #errors == errorsBefore, errors[errorsBefore + 1])
+	advance(0.4)
+	serverSays("FirstSteps", { op = "stepDone", n = 2, of = 11, id = "luxe", title = "Steal a Luxe", gilt = 2500 })
+	advance(0.4)
+	check("a step done: said, with what the house paid", textOnScreen("Step 2 complete · Steal a Luxe") ~= nil and textOnScreen("+2,500 Gilt") ~= nil)
+	serverSays("FirstSteps", { op = "state", active = false })
+	advance(0.4)
+	check("done (or ended): nothing of it left on the screen", TourGuide.card() == nil and TourGuide.pill() == nil and workspace:FindFirstChild("TourMarker") == nil)
+	TourGuide.replay()
+	advance(0.3)
+	check("the House Tour key asks for the tour again from the start", sent[#sent] ~= nil and sent[#sent].remote == "FirstSteps" and sent[#sent].message.op == "replay")
+	root.CFrame = keepAt
+	root.Position = keepAt.Position
+	check("no errors with the new guest's tour", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------
@@ -10782,7 +10622,7 @@ coroutine.wrap(function()
 		return if c then norm(c.Text) else ""
 	end
 	check("closed to you: under a lock, saying so", has(ex, "Lock") and has(isl, "Lock") and not has(lux, "Lock") and chipText(ex) == norm("LOCKED") and chipText(isl) == norm("LOCKED") and chipText(lux) == norm("OPEN"), chipText(ex) .. " / " .. chipText(isl))
-	check("...with what opens it in place of its line", textOnScreen("Needs an invitation") ~= nil and textOnScreen("Needs the Island Key") ~= nil)
+	check("...with what opens it in place of its line (Build 115: the heist, every hour)", textOnScreen("Every hour, on the hour") ~= nil and textOnScreen("Needs the Island Key") ~= nil)
 	check("every card says it opens a closer look", (function()
 		for _, b in cards do
 			if not find(b, function(d)
@@ -10809,10 +10649,9 @@ coroutine.wrap(function()
 	signalOf(ex, "Activated"):Fire()
 	advance(0.8)
 	check("a tap: its closer look, over the cards", RootM.isOpen("DirectoryCard") and textOnScreen("How it plays") ~= nil and textOnScreen("What it pays") ~= nil)
-	check("...how to get in: every way numbered, with the house's own figures", textOnScreen("How to get in") ~= nil and textOnScreen("Finish the Maison Basement: reach the Treasury") ~= nil and textOnScreen("carry loot worth 8,000 or more to the getaway car in a single trip") ~= nil and textOnScreen("for 25,000 Gilt") ~= nil)
-	check("...with how far this guest has come towards each (the deepest stage, the best trip, Gilt in hand)", textOnScreen("Your deepest so far: stage 9 of 32.") ~= nil and textOnScreen("Your best trip: 9,400. Every trip like it earns another.") ~= nil and (textOnScreen("more to go") ~= nil or textOnScreen("enough for one") ~= nil))
-	check("...and what comes after: the free stun pistol, the lift", textOnScreen("Then take your free stun pistol from the Quartermaster") ~= nil)
-	check("...the three steps of how it plays", textOnScreen("four terminals in the hallway each show one digit of the door's code") ~= nil)
+	check("...how to get in: when it opens, in plain words (open to everyone, every hour)", textOnScreen("How to get in") ~= nil and textOnScreen("The Suite opens to everyone at the top of every hour.") ~= nil)
+	check("...no invitation, no stun pistol any more", textOnScreen("invitation") == nil and textOnScreen("stun pistol") == nil)
+	check("...the three steps of how it plays (the maze's seven clues, the vault's code)", textOnScreen("find the seven clues") ~= nil and textOnScreen("Type the code at the vault door") ~= nil)
 	check("...and the ways there: Take me there, Walk me there, Back", textOnScreen("Take me there") ~= nil and textOnScreen("Walk me there") ~= nil and textOnScreen("Back") ~= nil)
 	snapshot("directory-locked")
 	local walks = sentOps("Travel", "way")

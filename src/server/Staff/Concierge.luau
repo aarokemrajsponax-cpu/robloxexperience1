@@ -250,9 +250,11 @@ function Concierge.recommend(player: Player): (string, string?)
 	local executive = if type(pages.executive) == "table" then pages.executive else {}
 	local settings = Concierge.settings()
 	local luxeCfg = (settings.Attractions or {}).luxe or {}
-	if (tonumber(executive.invites) or 0) > 0 then
+	-- (Build 115) The heist is joining now: the best thing in the house this minute.
+	if game:GetService("Workspace"):GetAttribute("HeistOpen") == true then
 		return R.executive, "midnight"
 	end
+	local _ = executive
 	if (tonumber(luxe.hauls) or 0) == 0 then
 		return R.luxe, "velvet"
 	end
@@ -276,16 +278,11 @@ function Concierge.recommend(player: Player): (string, string?)
 	if islandCfg.comingSoon ~= true and island.key ~= true and reached >= (tonumber(((settings.Attractions or {}).island or {}).keyRank) or 6) then
 		return R.island, "terrace"
 	end
-	local ex = (settings.Attractions or {}).executive or {}
-	local function commas(n: number): string
-		local text = tostring(math.floor(n))
-		local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-		return if out:sub(1, 1) == "," then out:sub(2) else out
+	-- (Everything else done: the hourly heist, and the Quartermaster's toolkit for it.)
+	if (tonumber(executive.heists) or 0) == 0 then
+		return R.executive, "midnight"
 	end
-	local line = R.quartermaster
-		:gsub("{inviteHaul}", commas(tonumber(ex.inviteHaul) or 8000))
-		:gsub("{invitePrice}", commas(tonumber(ex.invitePrice) or 25000))
-	return line, "midnight"
+	return R.quartermaster, "midnight"
 end
 
 -- An answer, with the house's own numbers in it.

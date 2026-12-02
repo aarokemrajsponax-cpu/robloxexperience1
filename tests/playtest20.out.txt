@@ -1,37 +1,36 @@
-PLAYTEST: 20 guests, one server, up to an hour each (Build 113)
+PLAYTEST: 20 guests, one server, up to an hour each (Build 115)
 who   kind of player                                  minutes    earned per min  games  tour   longest bought
-Nia   9, first visit, curious                              25    82,000   3,280      4   4/5     5.3 m  4 (first at 8 m)
-Gus   the grinder: the Basement, again and again           60   479,800   7,996      1   1/5     2.8 m  7 (first at 10 m)
-Cleo  collector: deep Luxe hauls, shops a lot              50   589,600  11,792      1   1/5     1.6 m  16 (first at 1 m)
-Sam   speedrunner: Basement, fast                          45   550,396  12,231      1   1/5     1.2 m  -
-Sofi  social: the Ballroom's party games                   40    42,900   1,072      1   1/5     3.6 m  6 (first at 3 m)
-Rex   racer: the Grand Prix only                           35    92,000   2,628      1   1/5     3.7 m  10 (first at 3 m)
-Tia   goal-driven: fills the Grand Tour card               60   411,050   6,850      5   5/5     3.8 m  5 (first at 9 m)
-Hal   bonus hunter: always at the Hot Spot                 60   299,150   4,985      3   3/5     2.9 m  5 (first at 18 m)
+Nia   9, first visit, curious                              25    86,600   3,464      4   4/5     5.3 m  4 (first at 9 m)
+Gus   the grinder: the Basement, again and again           60   479,800   7,996      1   1/5     2.5 m  7 (first at 11 m)
+Cleo  collector: deep Luxe hauls, shops a lot              50   447,400   8,948      1   1/5     1.6 m  13 (first at 2 m)
+Sam   speedrunner: Basement, fast                          45   539,535  11,989      1   1/5     1.5 m  -
+Sofi  social: the Ballroom's party games                   40    56,700   1,417      1   1/5     3.6 m  7 (first at 3 m)
+Rex   racer: the Grand Prix only                           35   122,000   3,485      1   1/5     3.7 m  10 (first at 3 m)
+Tia   goal-driven: fills the Grand Tour card               60   799,280  13,321      5   5/5     7.7 m  4 (first at 9 m)
+Hal   bonus hunter: always at the Hot Spot                 60   271,700   4,528      3   3/5     2.9 m  4 (first at 18 m)
 Al    AFK: parks and lets the squad earn                   60     1,200      20      0   0/5    10.0 m  -
-Bea   boss hunter: Executive runs, Luxe for invitati       60   423,500   7,058      2   2/5     3.0 m  6 (first at 8 m)
-Cam   casual: fifteen minutes, whatever's near             15    37,350   2,490      3   3/5     3.9 m  4 (first at 3 m)
-Wes   window shopper: plays Luxe, buys when he can         45    64,800   1,440      1   1/5     1.6 m  10 (first at 2 m)
-Uma   unlucky: falls and gets caught a lot                 40   124,600   3,115      4   4/5     4.7 m  6 (first at 6 m)
-Vic   veteran: everything, already rich                    60   644,950  10,749      5   5/5     3.3 m  15 (first at 2 m)
-Yuki  7, switches every few minutes                        30    49,250   1,641      3   3/5     5.0 m  5 (first at 4 m)
-Theo  brainrot collector: Luxe and the squad               50   112,433   2,248      2   2/5     2.9 m  -
-Coco  completionist: the whole Basement, then the re       60   522,400   8,706      4   4/5     3.7 m  7 (first at 10 m)
-Pia   party: the Ballroom, then races                      45    79,750   1,772      2   2/5     3.8 m  9 (first at 3 m)
-Mo    on a phone: Luxe and the Ballroom, slower            40    47,600   1,190      2   2/5     4.6 m  7 (first at 3 m)
-Rae   returning: Basement and the Executive                50   221,450   4,429      2   2/5     3.1 m  4 (first at 13 m)
+Bea   boss hunter: the hourly heist, Luxe while wait       60 1,024,600  17,076      2   2/5     7.4 m  8 (first at 2 m)
+Cam   casual: fifteen minutes, whatever's near             15    35,900   2,393      2   2/5     4.2 m  3 (first at 3 m)
+Wes   window shopper: plays Luxe, buys when he can         45    57,000   1,266      1   1/5     1.6 m  9 (first at 2 m)
+Uma   unlucky: falls and gets caught a lot                 40   107,350   2,683      4   4/5     4.7 m  6 (first at 10 m)
+Vic   veteran: everything, already rich                    60   739,570  12,326      5   4/5     6.5 m  15 (first at 2 m)
+Yuki  7, switches every few minutes                        30    85,450   2,848      4   4/5     5.0 m  6 (first at 4 m)
+Theo  brainrot collector: Luxe and the squad               50    97,783   1,955      2   2/5     2.9 m  -
+Coco  completionist: the whole Basement, then the re       60   495,300   8,255      3   3/5     3.0 m  7 (first at 9 m)
+Pia   party: the Ballroom, then races                      45    98,950   2,198      2   2/5     3.8 m  10 (first at 3 m)
+Mo    on a phone: Luxe and the Ballroom, slower            40    57,350   1,433      2   2/5     4.6 m  9 (first at 3 m)
+Rae   returning: Basement and the Executive                50   732,270  14,645      2   2/5     7.6 m  4 (first at 13 m)
 
 Gilt from each game, all guests together:
-  basement      2,092,696 Gilt over    237 minutes  (8,836 a minute)
-  luxe          1,491,250 Gilt over    168 minutes  (8,897 a minute)
-  executive       280,000 Gilt over     69 minutes  (4,055 a minute)
-  gala            242,550 Gilt over    151 minutes  (1,603 a minute)
-  race            227,500 Gilt over     81 minutes  (2,798 a minute)
+  basement      1,924,035 Gilt over    221 minutes  (8,708 a minute)
+  luxe          1,138,750 Gilt over    170 minutes  (6,699 a minute)
+  executive     2,259,170 Gilt over     87 minutes  (25,863 a minute)
+  gala            279,600 Gilt over    155 minutes  (1,805 a minute)
+  race            287,000 Gilt over     84 minutes  (3,408 a minute)
   squad            47,183 Gilt over      0 minutes  (- a minute)
-  Hot Spot bonus Gilt: 884,475; Grand Tour pay: 495,000; caught in Luxe 36 times; Basement falls 81
+  Hot Spot bonus Gilt: 559,900; Grand Tour pay: 400,000; caught in Luxe 42 times; Basement falls 70
 
 Findings:
-  - Cleo reached the day's soft cap (earned Gilt past it pays a quarter)
   - Sam reached the day's soft cap (earned Gilt past it pays a quarter)
 
 Each guest's evening (minute, what happened):
@@ -40,129 +39,129 @@ Each guest's evening (minute, what happened):
      1.6  lifted A Stack of Gilt Notes (YOU'RE STEALING)
      2.4  banked a 2-piece haul: +2,400 Gilt
      2.4  Grand Tour stamp: luxe
-     4.3  Basement checkpoint 1: +850 Gilt
-     5.7  Basement checkpoint 2: +1,100 Gilt
-     7.1  Basement checkpoint 3: +1,350 Gilt
-     8.5  Basement checkpoint 4: +2,800 Gilt
-     8.5  Grand Tour stamp: basement (+5,000 Gilt)
-     8.5  bought A Wall of Books for 12,500 Gilt
-    13.2  Luxury Trivia, 7 right: +3,150 Gilt
-    13.2  Grand Tour stamp: ballroom (+15,000 Gilt)
-    13.2  bought Treadmill for 19,000 Gilt
-    18.5  Grand Prix, place 4: +2,500 Gilt
+     4.6  Basement checkpoint 1: +850 Gilt (1 falls)
+     6.2  Basement checkpoint 2: +1,100 Gilt (1 falls)
+     7.8  Basement checkpoint 3: +1,350 Gilt (1 falls)
+     9.2  Basement checkpoint 4: +2,800 Gilt
+     9.2  Grand Tour stamp: basement (+5,000 Gilt)
+     9.2  bought A Wall of Books for 12,500 Gilt
+    14.0  Luxury Trivia, 5 right: +2,250 Gilt
+    14.0  Grand Tour stamp: ballroom (+15,000 Gilt)
+    14.0  bought Round Silk Rug for 17,500 Gilt
+    19.3  Grand Prix, place 2: +8,000 Gilt
    ... 7 more
 [Gus] the grinder: the Basement, again and again
-     1.3  Basement checkpoint 1: +850 Gilt (1 falls)
-     2.0  Basement checkpoint 2: +1,100 Gilt
-     2.6  Basement checkpoint 3: +1,350 Gilt
-     3.3  Basement checkpoint 4: +2,800 Gilt
-     3.3  Grand Tour stamp: basement
-     4.4  Basement checkpoint 5: +1,850 Gilt
-     5.2  Basement checkpoint 6: +2,100 Gilt
-     5.9  Basement checkpoint 7: +2,350 Gilt
-     6.9  Basement checkpoint 8: +5,600 Gilt (1 falls)
-     8.0  Basement checkpoint 9: +2,850 Gilt
-     8.8  Basement checkpoint 10: +3,100 Gilt
-     9.6  Basement checkpoint 11: +3,350 Gilt
-    10.4  Basement checkpoint 12: +9,600 Gilt
-    10.4  bought Ember Glow for 50,000 Gilt
+     1.1  Basement checkpoint 1: +850 Gilt
+     1.7  Basement checkpoint 2: +1,100 Gilt
+     2.4  Basement checkpoint 3: +1,350 Gilt
+     3.6  Basement checkpoint 4: +2,800 Gilt (2 falls)
+     3.6  Grand Tour stamp: basement
+     4.9  Basement checkpoint 5: +1,850 Gilt (1 falls)
+     5.7  Basement checkpoint 6: +2,100 Gilt
+     6.4  Basement checkpoint 7: +2,350 Gilt
+     7.4  Basement checkpoint 8: +5,600 Gilt (1 falls)
+     8.5  Basement checkpoint 9: +2,850 Gilt
+     9.6  Basement checkpoint 10: +3,100 Gilt (1 falls)
+    10.3  Basement checkpoint 11: +3,350 Gilt
+    11.1  Basement checkpoint 12: +9,600 Gilt
+    11.1  bought Ember Glow for 50,000 Gilt
    ... 51 more
 [Cleo] collector: deep Luxe hauls, shops a lot
-     0.9  lifted The Crown Jewel (YOU'RE STEALING)
-     1.2  lifted The Duchess's Tiara (YOU'RE STEALING)
-     1.4  caught in Steal a Luxe with 2 pieces
-     1.4  bought Media Wall for 40,000 Gilt
-     3.0  lifted The Crown Jewel (YOU'RE STEALING)
-     3.3  lifted Old Master Painting (YOU'RE STEALING)
-     3.6  lifted Pearl Necklace (YOU'RE STEALING)
-     3.9  lifted The Crown Jewel (YOU'RE STEALING)
-     4.5  banked a 4-piece haul: +87,600 Gilt
-     4.5  Grand Tour stamp: luxe
-     4.5  an invitation to the Executive Suite
-     4.5  bought Onyx Top Hat for 75,000 Gilt
-     6.0  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     6.3  lifted Ladro Lussuoso (YOU'RE STEALING)
-   ... 99 more
+     0.9  lifted Old Master Painting (YOU'RE STEALING)
+     1.2  lifted Gatto Gioielliere (YOU'RE STEALING)
+     1.5  lifted The Duchess's Tiara (YOU'RE STEALING)
+     1.8  lifted Silver Candelabra (YOU'RE STEALING)
+     2.4  banked a 4-piece haul: +38,600 Gilt
+     2.4  Grand Tour stamp: luxe
+     2.4  bought Onyx Top Hat for 75,000 Gilt
+     3.9  lifted Pearl Necklace (YOU'RE STEALING)
+     4.2  lifted Designer Handbag (YOU'RE STEALING)
+     4.5  caught in Steal a Luxe with 2 pieces
+     5.3  lifted The Duchess's Tiara (YOU'RE STEALING)
+     5.7  lifted Pearl Necklace (YOU'RE STEALING)
+     6.0  lifted Ladro Lussuoso (YOU'RE STEALING)
+     6.5  banked a 3-piece haul: +23,200 Gilt
+   ... 90 more
 [Sam] speedrunner: Basement, fast
      0.8  Basement checkpoint 1: +850 Gilt
      1.2  Basement checkpoint 2: +1,100 Gilt
      1.6  Basement checkpoint 3: +1,350 Gilt
      2.0  Basement checkpoint 4: +2,800 Gilt
      2.0  Grand Tour stamp: basement
-     2.8  Basement checkpoint 5: +1,850 Gilt
-     3.5  Basement checkpoint 6: +2,100 Gilt (1 falls)
+     3.1  Basement checkpoint 5: +1,850 Gilt (1 falls)
+     3.5  Basement checkpoint 6: +2,100 Gilt
      4.0  Basement checkpoint 7: +2,350 Gilt
      4.4  Basement checkpoint 8: +5,600 Gilt
      5.3  Basement checkpoint 9: +2,850 Gilt
      5.7  Basement checkpoint 10: +3,100 Gilt
      6.2  Basement checkpoint 11: +3,350 Gilt
      6.7  Basement checkpoint 12: +9,600 Gilt
-     7.6  Basement checkpoint 13: +3,850 Gilt
-   ... 61 more
+     7.8  Basement checkpoint 13: +3,850 Gilt (1 falls)
+   ... 57 more
 [Sofi] social: the Ballroom's party games
-     2.9  Luxury Trivia, 6 right: +9,450 Gilt
+     2.9  Luxury Trivia, 6 right: +2,700 Gilt
      2.9  Grand Tour stamp: ballroom
-     2.9  bought Double Vanity for 14,000 Gilt
-     6.5  Luxury Trivia, 8 right: +3,600 Gilt
-     6.5  bought Brass Floor Lamp for 3,750 Gilt
-    10.1  Luxury Trivia, 7 right: +3,150 Gilt
-    13.0  Luxury Trivia, 4 right: +1,800 Gilt
-    13.0  bought Black Deco Rug for 5,000 Gilt
-    16.6  Luxury Trivia, 6 right: +1,800 Gilt
-    19.5  Luxury Trivia, 7 right: +2,100 Gilt
-    22.4  Luxury Trivia, 6 right: +6,300 Gilt
-    22.4  bought Ember for 10,000 Gilt
-    26.0  Luxury Trivia, 7 right: +2,100 Gilt
-    28.9  Luxury Trivia, 6 right: +1,800 Gilt
-   ... 6 more
+     2.9  bought Fiddle-Leaf Fig for 7,500 Gilt
+     6.5  Luxury Trivia, 5 right: +2,250 Gilt
+     9.4  Luxury Trivia, 8 right: +10,350 Gilt
+     9.4  bought A Wall of Books for 12,500 Gilt
+    13.0  Luxury Trivia, 5 right: +9,000 Gilt
+    13.0  bought Walnut Nightstands for 8,750 Gilt
+    16.6  Luxury Trivia, 5 right: +1,500 Gilt
+    19.5  Luxury Trivia, 8 right: +2,400 Gilt
+    19.5  bought Brass Floor Lamp for 3,750 Gilt
+    23.1  Luxury Trivia, 8 right: +2,400 Gilt
+    26.0  Luxury Trivia, 6 right: +1,800 Gilt
+    28.9  Luxury Trivia, 6 right: +6,300 Gilt
+   ... 7 more
 [Rex] racer: the Grand Prix only
-     3.0  Grand Prix, place 3: +5,000 Gilt
+     3.0  Grand Prix, place 1: +15,000 Gilt
      3.0  Grand Tour stamp: grandprix
-     3.0  bought A Wall of Books for 12,500 Gilt
-     6.8  Grand Prix, place 3: +5,000 Gilt
-     6.8  bought Black Deco Rug for 5,000 Gilt
-    10.5  Grand Prix, place 1: +15,000 Gilt
-    10.5  bought A Portrait of a Stranger for 15,000 Gilt
+     3.0  bought The Valley at Evening for 22,500 Gilt
+     6.8  Grand Prix, place 1: +15,000 Gilt
+     6.8  bought A Portrait of a Stranger for 15,000 Gilt
+    10.5  Grand Prix, place 2: +8,000 Gilt
+    10.5  bought Fiddle-Leaf Fig for 7,500 Gilt
     14.2  Grand Prix, place 1: +15,000 Gilt
     14.2  bought Spin Bike for 15,000 Gilt
-    17.9  Grand Prix, place 1: +15,000 Gilt
-    17.9  bought Ivory Border Rug for 15,000 Gilt
-    21.6  Grand Prix, place 2: +8,000 Gilt
-    21.6  bought Fiddle-Leaf Fig for 7,500 Gilt
+    17.9  Grand Prix, place 2: +8,000 Gilt
+    17.9  bought Walnut Nightstands for 8,750 Gilt
+    21.6  Grand Prix, place 1: +15,000 Gilt
+    21.6  bought Ivory Border Rug for 15,000 Gilt
     25.3  Grand Prix, place 2: +8,000 Gilt
    ... 7 more
 [Tia] goal-driven: fills the Grand Tour card
-     0.9  lifted Pearl Necklace (YOU'RE STEALING)
-     1.2  lifted Ladro Lussuoso (YOU'RE STEALING)
-     1.5  lifted Pearl Necklace (YOU'RE STEALING)
-     1.8  lifted Designer Handbag (YOU'RE STEALING)
-     2.4  banked a 4-piece haul: +10,200 Gilt
-     2.4  Grand Tour stamp: luxe
-     3.5  Basement checkpoint 1: +850 Gilt
-     4.2  Basement checkpoint 2: +1,100 Gilt
-     5.0  Basement checkpoint 3: +1,350 Gilt
+     0.9  lifted Gold Bar (YOU'RE STEALING)
+     1.2  lifted Pearl Necklace (YOU'RE STEALING)
+     1.5  lifted Gold Bar (YOU'RE STEALING)
+     2.1  banked a 3-piece haul: +4,800 Gilt
+     2.1  Grand Tour stamp: luxe
+     3.2  Basement checkpoint 1: +850 Gilt
+     4.2  Basement checkpoint 2: +1,100 Gilt (1 falls)
+     4.9  Basement checkpoint 3: +1,350 Gilt
      5.7  Basement checkpoint 4: +2,800 Gilt
      5.7  Grand Tour stamp: basement (+5,000 Gilt)
-     8.6  Luxury Trivia, 7 right: +3,150 Gilt
+     8.6  Luxury Trivia, 8 right: +3,600 Gilt
      8.6  Grand Tour stamp: ballroom (+15,000 Gilt)
-     8.6  bought Midnight Velvet Bed for 56,500 Gilt
-   ... 64 more
+     8.6  bought Emerald Crescent for 52,500 Gilt
+    12.4  Grand Prix, place 2: +8,000 Gilt
+   ... 47 more
 [Hal] bonus hunter: always at the Hot Spot
-     2.9  Luxury Trivia, 7 right: +3,150 Gilt
+     2.9  Luxury Trivia, 9 right: +10,800 Gilt
      2.9  Grand Tour stamp: ballroom
-     5.8  Luxury Trivia, 5 right: +2,250 Gilt
-     8.8  Luxury Trivia, 6 right: +9,450 Gilt
-    11.7  Luxury Trivia, 5 right: +2,250 Gilt
-    14.6  Luxury Trivia, 6 right: +9,450 Gilt
+     5.8  Luxury Trivia, 8 right: +3,600 Gilt
+     8.8  Luxury Trivia, 4 right: +1,800 Gilt
+    11.7  Luxury Trivia, 6 right: +2,700 Gilt
+    14.6  Luxury Trivia, 10 right: +4,500 Gilt
     15.7  Basement checkpoint 1: +1,275 Gilt
     16.4  Basement checkpoint 2: +1,650 Gilt
     17.2  Basement checkpoint 3: +2,025 Gilt
     17.9  Basement checkpoint 4: +4,200 Gilt
     17.9  Grand Tour stamp: basement (+5,000 Gilt)
     17.9  bought Midnight Velvet Bed for 56,500 Gilt
-    19.8  Basement checkpoint 5: +2,775 Gilt
-    20.6  Basement checkpoint 6: +3,150 Gilt
-   ... 57 more
+    20.1  Basement checkpoint 5: +2,775 Gilt (1 falls)
+    20.8  Basement checkpoint 6: +3,150 Gilt
+   ... 54 more
 [Al] AFK: parks and lets the squad earn
     10.0  still away from the keyboard
     20.0  still away from the keyboard
@@ -171,179 +170,174 @@ Each guest's evening (minute, what happened):
     50.0  still away from the keyboard
     60.0  still away from the keyboard
     60.0  collected the squad's jar: +1,200 Gilt
-[Bea] boss hunter: Executive runs, Luxe for invitations
-     2.4  Executive Suite: the code door opens
-     4.3  Executive Suite: the generators are down
-     6.2  Executive Suite: his bodyguards are down
-     8.2  the Executive won this time
-     8.2  bought Ember Glow for 50,000 Gilt
-    11.2  Executive Suite: the code door opens
-    13.1  Executive Suite: the generators are down
-    15.1  Executive Suite: his bodyguards are down
-    17.0  the Executive won this time
-    17.9  lifted Ladro Lussuoso (YOU'RE STEALING)
-    18.2  lifted Silver Candelabra (YOU'RE STEALING)
-    18.5  lifted Old Master Painting (YOU'RE STEALING)
-    18.8  lifted The Crown Jewel (YOU'RE STEALING)
-    19.4  banked a 4-piece haul: +52,600 Gilt
-   ... 58 more
-[Cam] casual: fifteen minutes, whatever's near
-     3.2  Luxury Trivia, 9 right: +4,050 Gilt
-     3.2  Grand Tour stamp: ballroom
-     3.2  bought Library Lamp for 5,650 Gilt
-     4.8  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     5.2  lifted Pearl Necklace (YOU'RE STEALING)
-     5.5  lifted Pearl Necklace (YOU'RE STEALING)
-     6.1  banked a 3-piece haul: +3,600 Gilt
-     6.1  Grand Tour stamp: luxe (+5,000 Gilt)
-     6.1  bought Walnut Nightstands for 8,750 Gilt
-     8.4  Basement checkpoint 1: +850 Gilt (1 falls)
-     9.3  Basement checkpoint 2: +1,100 Gilt
-    11.0  Basement checkpoint 3: +1,350 Gilt (3 falls)
-    12.0  Basement checkpoint 4: +2,800 Gilt
-    12.0  Grand Tour stamp: basement (+15,000 Gilt)
-   ... 3 more
-[Wes] window shopper: plays Luxe, buys when he can
-     0.9  lifted Pearl Necklace (YOU'RE STEALING)
-     1.2  lifted Pearl Necklace (YOU'RE STEALING)
-     1.5  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     2.1  banked a 3-piece haul: +3,600 Gilt
-     2.1  Grand Tour stamp: luxe
-     2.1  bought A Wall of Books for 12,500 Gilt
-     3.6  lifted Gold Pocket Watch (YOU'RE STEALING)
-     3.9  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     4.2  lifted Pearl Necklace (YOU'RE STEALING)
-     4.8  banked a 3-piece haul: +3,600 Gilt
-     5.7  lifted Gold Pocket Watch (YOU'RE STEALING)
-     6.0  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     6.3  lifted Gold Pocket Watch (YOU'RE STEALING)
-     6.6  lifted Silver Candelabra (YOU'RE STEALING)
-   ... 78 more
-[Uma] unlucky: falls and gets caught a lot
-     1.0  lifted Silver Candelabra (YOU'RE STEALING)
-     1.4  lifted Pearl Necklace (YOU'RE STEALING)
-     2.1  banked a 2-piece haul: +2,400 Gilt
-     2.1  Grand Tour stamp: luxe
-     5.6  Luxury Trivia, 5 right: +2,250 Gilt
-     5.6  Grand Tour stamp: ballroom (+5,000 Gilt)
-     5.6  bought Ember for 10,000 Gilt
-     9.8  Luxury Trivia, 5 right: +2,250 Gilt
-    11.5  Basement checkpoint 1: +850 Gilt
-    12.8  Basement checkpoint 2: +1,100 Gilt
-    14.1  Basement checkpoint 3: +1,350 Gilt
-    15.7  Basement checkpoint 4: +2,800 Gilt (1 falls)
-    15.7  Grand Tour stamp: basement (+15,000 Gilt)
-    15.7  bought The Valley at Evening for 22,500 Gilt
-   ... 18 more
-[Vic] veteran: everything, already rich
-     0.8  lifted Designer Puffer (YOU'RE STEALING)
-     1.1  lifted Designer Puffer (YOU'RE STEALING)
-     1.4  lifted Platinum Record (YOU'RE STEALING)
-     1.6  lifted Studio Headphones (YOU'RE STEALING)
-     2.1  banked a 4-piece haul: +21,500 Gilt
-     2.1  Grand Tour stamp: luxe
-     2.1  an invitation to the Executive Suite
-     2.1  bought Ermine Cape for 500,000 Gilt
-     3.6  Basement checkpoint 1: +850 Gilt
-     4.1  Basement checkpoint 2: +1,100 Gilt
-     4.8  Basement checkpoint 3: +1,350 Gilt (1 falls)
-     5.3  Basement checkpoint 4: +2,800 Gilt
-     5.3  Grand Tour stamp: basement (+5,000 Gilt)
-     5.3  bought Golden Laurel for 150,000 Gilt
-   ... 85 more
-[Yuki] 7, switches every few minutes
-     4.3  Grand Prix, place 2: +8,000 Gilt
-     4.3  Grand Tour stamp: grandprix
-     4.3  bought Fiddle-Leaf Fig for 7,500 Gilt
-     9.4  Grand Prix, place 4: +2,500 Gilt
-    13.1  Luxury Trivia, 5 right: +2,250 Gilt
-    13.1  Grand Tour stamp: ballroom (+5,000 Gilt)
-    13.1  bought Ember for 10,000 Gilt
-    18.1  Grand Prix, place 4: +2,500 Gilt
-    18.8  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-    19.0  caught in Steal a Luxe with 1 pieces
-    19.6  lifted Pearl Necklace (YOU'RE STEALING)
-    20.1  lifted Gold Pocket Watch (YOU'RE STEALING)
-    20.5  lifted Gold Pocket Watch (YOU'RE STEALING)
-    21.4  banked a 3-piece haul: +3,600 Gilt
-   ... 11 more
-[Theo] brainrot collector: Luxe and the squad
-     0.9  lifted Designer Handbag (YOU'RE STEALING)
+[Bea] boss hunter: the hourly heist, Luxe while waiting
+     0.9  lifted The Crown Jewel (YOU'RE STEALING)
      1.2  lifted Old Master Painting (YOU'RE STEALING)
-     1.5  lifted Diamond Ring (YOU'RE STEALING)
-     1.8  lifted Designer Handbag (YOU'RE STEALING)
-     2.4  banked a 4-piece haul: +15,400 Gilt
-     2.4  Grand Tour stamp: luxe
-     5.3  Luxury Trivia, 10 right: +4,500 Gilt
-     5.3  Grand Tour stamp: ballroom (+5,000 Gilt)
-     8.2  Luxury Trivia, 4 right: +8,550 Gilt
-     9.1  lifted Ladro Lussuoso (YOU'RE STEALING)
-     9.4  lifted Gold Pocket Watch (YOU'RE STEALING)
-     9.7  lifted Designer Handbag (YOU'RE STEALING)
-    10.0  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-    10.6  banked a 4-piece haul: +10,200 Gilt
-   ... 34 more
+     1.5  lifted Gold Bar (YOU'RE STEALING)
+     1.8  lifted Gold Bar (YOU'RE STEALING)
+     2.0  caught in Steal a Luxe with 4 pieces
+     2.0  bought Ember Glow for 50,000 Gilt
+     3.6  lifted Pearl Necklace (YOU'RE STEALING)
+     3.9  lifted Pearl Necklace (YOU'RE STEALING)
+     4.2  lifted Pearl Necklace (YOU'RE STEALING)
+     4.4  caught in Steal a Luxe with 3 pieces
+     5.3  lifted Gatto Gioielliere (YOU'RE STEALING)
+     5.6  lifted Silver Candelabra (YOU'RE STEALING)
+     5.9  lifted Silver Candelabra (YOU'RE STEALING)
+     6.2  lifted Designer Handbag (YOU'RE STEALING)
+   ... 72 more
+[Cam] casual: fifteen minutes, whatever's near
+     3.2  Luxury Trivia, 5 right: +2,250 Gilt
+     3.2  Grand Tour stamp: ballroom
+     3.2  bought Brass Floor Lamp for 3,750 Gilt
+     7.1  Luxury Trivia, 7 right: +3,150 Gilt
+    10.6  Grand Prix, place 2: +8,000 Gilt
+    10.6  Grand Tour stamp: grandprix (+5,000 Gilt)
+    10.6  bought Summer Hills for 16,500 Gilt
+    14.8  Grand Prix, place 4: +2,500 Gilt
+    18.3  Grand Prix, place 1: +15,000 Gilt
+    18.3  bought Round Silk Rug for 17,500 Gilt
+[Wes] window shopper: plays Luxe, buys when he can
+     0.9  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+     1.2  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+     1.5  lifted Silver Candelabra (YOU'RE STEALING)
+     1.7  caught in Steal a Luxe with 3 pieces
+     1.7  bought Walnut Nightstands for 8,750 Gilt
+     3.3  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+     3.6  lifted Pearl Necklace (YOU'RE STEALING)
+     3.9  lifted Silver Candelabra (YOU'RE STEALING)
+     4.2  lifted Gold Pocket Watch (YOU'RE STEALING)
+     4.8  banked a 4-piece haul: +4,800 Gilt
+     4.8  Grand Tour stamp: luxe
+     4.8  bought Black Deco Rug for 5,000 Gilt
+     6.3  lifted Pearl Necklace (YOU'RE STEALING)
+     6.6  lifted Silver Candelabra (YOU'RE STEALING)
+   ... 86 more
+[Uma] unlucky: falls and gets caught a lot
+     3.5  Luxury Trivia, 2 right: +900 Gilt
+     3.5  Grand Tour stamp: ballroom
+     5.3  Basement checkpoint 1: +850 Gilt
+     7.1  Basement checkpoint 2: +1,100 Gilt (2 falls)
+     8.4  Basement checkpoint 3: +1,350 Gilt
+     9.7  Basement checkpoint 4: +2,800 Gilt
+     9.7  Grand Tour stamp: basement (+5,000 Gilt)
+     9.7  bought A Wall of Books for 12,500 Gilt
+    11.4  lifted Silver Candelabra (YOU'RE STEALING)
+    11.8  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+    12.1  lifted Silver Candelabra (YOU'RE STEALING)
+    12.8  banked a 3-piece haul: +3,600 Gilt
+    12.8  Grand Tour stamp: luxe (+15,000 Gilt)
+    12.8  bought Treadmill for 19,000 Gilt
+   ... 20 more
+[Vic] veteran: everything, already rich
+     0.8  lifted Studio Headphones (YOU'RE STEALING)
+     1.1  lifted Signed Skate Deck (YOU'RE STEALING)
+     1.4  lifted Designer Puffer (YOU'RE STEALING)
+     1.6  caught in Steal a Luxe with 3 pieces
+     1.6  bought Ermine Cape for 500,000 Gilt
+     3.1  lifted Harvest Gold Chain (YOU'RE STEALING)
+     3.4  lifted Retro High-Tops (YOU'RE STEALING)
+     3.6  lifted Four-Leaf Kicks (YOU'RE STEALING)
+     3.9  lifted Designer Puffer (YOU'RE STEALING)
+     4.1  caught in Steal a Luxe with 4 pieces
+     4.1  bought Golden Laurel for 150,000 Gilt
+     5.6  lifted Designer Puffer (YOU'RE STEALING)
+     5.9  lifted Platinum Record (YOU'RE STEALING)
+     6.2  lifted Signed Skate Deck (YOU'RE STEALING)
+   ... 56 more
+[Yuki] 7, switches every few minutes
+     4.3  Grand Prix, place 3: +5,000 Gilt
+     4.3  Grand Tour stamp: grandprix
+     4.3  bought Black Deco Rug for 5,000 Gilt
+     8.8  Luxury Trivia, 8 right: +3,600 Gilt
+     8.8  Grand Tour stamp: ballroom (+5,000 Gilt)
+     8.8  bought Fiddle-Leaf Fig for 7,500 Gilt
+    13.8  Grand Prix, place 2: +8,000 Gilt
+    13.8  bought Walnut Nightstands for 8,750 Gilt
+    15.1  lifted Silver Candelabra (YOU'RE STEALING)
+    15.5  lifted Gold Pocket Watch (YOU'RE STEALING)
+    16.0  lifted Pearl Necklace (YOU'RE STEALING)
+    16.8  banked a 3-piece haul: +3,600 Gilt
+    16.8  Grand Tour stamp: luxe (+15,000 Gilt)
+    16.8  bought Round Silk Rug for 17,500 Gilt
+   ... 12 more
+[Theo] brainrot collector: Luxe and the squad
+     0.9  lifted Gold Pocket Watch (YOU'RE STEALING)
+     1.2  lifted Pearl Necklace (YOU'RE STEALING)
+     1.5  lifted Gold Bar (YOU'RE STEALING)
+     2.1  banked a 3-piece haul: +4,200 Gilt
+     2.1  Grand Tour stamp: luxe
+     5.0  Luxury Trivia, 6 right: +2,700 Gilt
+     5.0  Grand Tour stamp: ballroom (+5,000 Gilt)
+     7.9  Luxury Trivia, 8 right: +10,350 Gilt
+    10.8  Luxury Trivia, 6 right: +9,450 Gilt
+    11.7  lifted Diamond Ring (YOU'RE STEALING)
+    11.9  caught in Steal a Luxe with 1 pieces
+    12.8  lifted Old Master Painting (YOU'RE STEALING)
+    13.1  lifted Designer Handbag (YOU'RE STEALING)
+    13.4  lifted Gold Pocket Watch (YOU'RE STEALING)
+   ... 26 more
 [Coco] completionist: the whole Basement, then the rest
-     1.2  Basement checkpoint 1: +850 Gilt (1 falls)
-     1.8  Basement checkpoint 2: +1,100 Gilt
-     2.4  Basement checkpoint 3: +1,350 Gilt
-     3.1  Basement checkpoint 4: +2,800 Gilt
-     3.1  Grand Tour stamp: basement
-     4.1  Basement checkpoint 5: +1,850 Gilt
-     4.7  Basement checkpoint 6: +2,100 Gilt
-     5.6  Basement checkpoint 7: +2,350 Gilt (1 falls)
-     6.5  Basement checkpoint 8: +5,600 Gilt (1 falls)
-     7.9  Basement checkpoint 9: +2,850 Gilt (1 falls)
-     8.6  Basement checkpoint 10: +3,100 Gilt
-     9.8  Basement checkpoint 11: +3,350 Gilt (2 falls)
-    10.5  Basement checkpoint 12: +9,600 Gilt
-    10.5  bought Midnight Velvet Bed for 56,500 Gilt
-   ... 60 more
+     1.0  Basement checkpoint 1: +850 Gilt
+     1.6  Basement checkpoint 2: +1,100 Gilt
+     2.2  Basement checkpoint 3: +1,350 Gilt
+     2.8  Basement checkpoint 4: +2,800 Gilt
+     2.8  Grand Tour stamp: basement
+     3.8  Basement checkpoint 5: +1,850 Gilt
+     4.5  Basement checkpoint 6: +2,100 Gilt
+     5.1  Basement checkpoint 7: +2,350 Gilt
+     5.8  Basement checkpoint 8: +5,600 Gilt
+     6.9  Basement checkpoint 9: +2,850 Gilt
+     7.6  Basement checkpoint 10: +3,100 Gilt
+     8.3  Basement checkpoint 11: +3,350 Gilt
+     9.0  Basement checkpoint 12: +9,600 Gilt
+     9.0  bought Midnight Velvet Bed for 56,500 Gilt
+   ... 66 more
 [Pia] party: the Ballroom, then races
-     2.9  Luxury Trivia, 4 right: +1,800 Gilt
+     2.9  Luxury Trivia, 7 right: +3,150 Gilt
      2.9  Grand Tour stamp: ballroom
-     2.9  bought Fiddle-Leaf Fig for 7,500 Gilt
-     6.7  Grand Prix, place 2: +8,000 Gilt
-     6.7  Grand Tour stamp: grandprix (+5,000 Gilt)
-     6.7  bought A Wall of Books for 12,500 Gilt
-    10.5  Grand Prix, place 1: +15,000 Gilt
-    10.5  bought A Portrait of a Stranger for 15,000 Gilt
-    14.1  Luxury Trivia, 7 right: +3,150 Gilt
-    14.1  bought Brass Floor Lamp for 3,750 Gilt
-    17.9  Grand Prix, place 3: +5,000 Gilt
-    17.9  bought Black Deco Rug for 5,000 Gilt
-    21.5  Luxury Trivia, 6 right: +1,800 Gilt
-    24.4  Luxury Trivia, 7 right: +2,100 Gilt
-   ... 10 more
+     2.9  bought Walnut Nightstands for 8,750 Gilt
+     6.5  Luxury Trivia, 8 right: +10,350 Gilt
+     6.5  bought Ember for 10,000 Gilt
+    10.1  Luxury Trivia, 5 right: +2,250 Gilt
+    13.2  Grand Prix, place 1: +15,000 Gilt
+    13.2  Grand Tour stamp: grandprix (+5,000 Gilt)
+    13.2  bought The Valley at Evening for 22,500 Gilt
+    17.0  Grand Prix, place 2: +8,000 Gilt
+    17.0  bought Fiddle-Leaf Fig for 7,500 Gilt
+    20.6  Luxury Trivia, 6 right: +6,300 Gilt
+    20.6  bought Kentia Palm for 6,250 Gilt
+    24.4  Grand Prix, place 1: +15,000 Gilt
+   ... 11 more
 [Mo] on a phone: Luxe and the Ballroom, slower
-     1.1  lifted Gold Pocket Watch (YOU'RE STEALING)
-     1.5  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-     1.9  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+     1.1  lifted Silver Candelabra (YOU'RE STEALING)
+     1.5  lifted Silver Candelabra (YOU'RE STEALING)
+     1.9  lifted Silver Candelabra (YOU'RE STEALING)
      2.7  banked a 3-piece haul: +3,600 Gilt
      2.7  Grand Tour stamp: luxe
      2.7  bought A Portrait of a Stranger for 15,000 Gilt
      4.5  lifted Gold Pocket Watch (YOU'RE STEALING)
-     4.9  lifted A Stack of Gilt Notes (YOU'RE STEALING)
+     4.9  lifted Gold Pocket Watch (YOU'RE STEALING)
      5.3  lifted Silver Candelabra (YOU'RE STEALING)
-     5.7  lifted Pearl Necklace (YOU'RE STEALING)
+     5.7  lifted Gold Pocket Watch (YOU'RE STEALING)
      6.5  banked a 4-piece haul: +4,800 Gilt
      6.5  bought Black Deco Rug for 5,000 Gilt
-    11.1  Luxury Trivia, 3 right: +8,100 Gilt
+    11.1  Luxury Trivia, 9 right: +4,050 Gilt
     11.1  Grand Tour stamp: ballroom (+5,000 Gilt)
-   ... 33 more
+   ... 35 more
 [Rae] returning: Basement and the Executive
-    11.3  Basement checkpoint 1: +850 Gilt (1 falls)
-    12.0  Basement checkpoint 2: +1,100 Gilt
-    12.8  Basement checkpoint 3: +1,350 Gilt
-    13.5  Basement checkpoint 4: +2,800 Gilt
-    13.5  Grand Tour stamp: basement
-    13.5  bought Onyx Top Hat for 75,000 Gilt
-    16.6  Executive Suite: the code door opens
-    18.6  Executive Suite: the generators are down
-    20.6  Executive Suite: his bodyguards are down
-    22.6  the Executive won this time
-    23.5  lifted Gold Pocket Watch (YOU'RE STEALING)
-    23.8  lifted Pearl Necklace (YOU'RE STEALING)
-    24.1  lifted A Stack of Gilt Notes (YOU'RE STEALING)
-    24.4  lifted Pearl Necklace (YOU'RE STEALING)
-   ... 44 more
+    11.1  Basement checkpoint 1: +850 Gilt
+    11.8  Basement checkpoint 2: +1,100 Gilt
+    12.5  Basement checkpoint 3: +1,350 Gilt
+    13.2  Basement checkpoint 4: +2,800 Gilt
+    13.2  Grand Tour stamp: basement
+    13.2  bought Onyx Top Hat for 75,000 Gilt
+    15.0  Basement checkpoint 5: +2,775 Gilt
+    15.8  Basement checkpoint 6: +3,150 Gilt
+    16.8  Basement checkpoint 7: +3,525 Gilt (1 falls)
+    18.1  Basement checkpoint 8: +8,400 Gilt (2 falls)
+    22.3  Executive Suite: the lift goes down
+    26.1  Executive Suite: the maze's seven clues
+    29.9  Executive Suite: the vault opens
+    33.7  Executive Suite: his treasury
+   ... 21 more

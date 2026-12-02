@@ -176,7 +176,7 @@ check("6. taken there at once only when they ask", #taken == 1 and taken[1].id =
 ---------------------------------------------------------------------------------------------------
 do
 	local invite = Concierge.answer("invite")
-	check("7. how to get an invitation: the real haul and price", invite ~= nil and string.find(invite, string.format("%d,%03d", C.executive.inviteHaul // 1000, C.executive.inviteHaul % 1000), 1, true) ~= nil and string.find(invite, "25,000", 1, true) ~= nil)
+	check("7. (Build 115) how to get into the Executive Suite: an hourly event open to everyone, joined in the five minutes before, no invitation", invite ~= nil and string.find(invite, "top of every hour", 1, true) ~= nil and string.find(invite, "five minutes before", 1, true) ~= nil and string.find(invite, "twenty", 1, true) ~= nil and string.find(invite, "You need an invitation", 1, true) == nil)
 	check("...Stride: the real share a level", string.find(Concierge.answer("stride"), tostring(math.floor(C.luxe.stridePerLevel * 1000 + 0.5) / 10) .. "%", 1, true) ~= nil, Concierge.answer("stride"))
 	check("...a skip: the real Gems, and that it's never timed", string.find(Concierge.answer("skip"), tostring(C.basement.skipGems) .. " Gems", 1, true) ~= nil and string.find(Concierge.answer("skip"), "isn't timed", 1, true) ~= nil)
 	local blank = true
@@ -271,15 +271,17 @@ do
 	d.gilt = 0
 	line, place = Concierge.recommend(ada)
 	check("...hauls banked, no Basement yet: the Basement", line == Voice.Concierge.recommend.basement and place == "obsidian")
-	d.attractions.executive = { invites = 1 }
+	-- (Build 115) The heist joining now: the Executive Suite, first.
+	H.game:GetService("Workspace"):SetAttribute("HeistOpen", true)
 	line, place = Concierge.recommend(ada)
-	check("...an invitation held: the Executive Suite", line == Voice.Concierge.recommend.executive and place == "midnight")
+	check("...the hourly heist joining now: the Executive Suite", line == Voice.Concierge.recommend.executive and place == "midnight")
 	run(function()
 		Concierge.menu(ada)
 	end)
 	choose(ada, "next")
 	said = lastLine(ada)
 	check("asked what next, he says it and offers the way", said.line == Voice.Concierge.recommend.executive and choiceIds(said).go ~= nil)
+	H.game:GetService("Workspace"):SetAttribute("HeistOpen", nil)
 	-- Every game in the house: the Maison Directory, on the guest's own screen.
 	local opened = {}
 	Concierge.openDirectory = function(p)
@@ -350,7 +352,7 @@ do
 		end
 	end
 	check("...in the house's voice (no exclamation marks)", voice)
-	check("every room is open to him (the invitation is at the Suite's lift)", AttractionList.byRoom.midnight ~= nil)
+	check("every room is open to him (the Suite's heist is joined at its lift, by anyone)", AttractionList.byRoom.midnight ~= nil)
 end
 
 ---------------------------------------------------------------------------------------------------
