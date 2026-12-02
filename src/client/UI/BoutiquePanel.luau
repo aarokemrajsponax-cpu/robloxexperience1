@@ -682,12 +682,57 @@ local function featured(frame: Instance, s: { [string]: any }, add: () -> number
 	end
 end
 
+-- (Build 117) What a shelf shows, as one line of words: the same words, the same shelf. The
+-- Boutique is drawn again only when they change, so a key never moves under a guest's pointer
+-- because their Gilt ticked up (every change of Gilt sends the purse again). What it says about
+-- this visit's pace and the clock to midnight are left out: they change all the time.
+local SKIP = { session = true, turnsIn = true, estimate = true }
+local function words(v: any, out: { string }, depth: number)
+	if depth > 8 then
+		return
+	end
+	if type(v) == "table" then
+		local keys = {}
+		for k in v do
+			table.insert(keys, tostring(k))
+		end
+		table.sort(keys)
+		for _, k in keys do
+			if not SKIP[k] then
+				local x = v[k]
+				if x == nil then
+					x = v[tonumber(k) :: any]
+				end
+				table.insert(out, k .. "=")
+				words(x, out, depth + 1)
+				-- (A price the purse can or can't meet changes the key: that's part of the shelf.)
+				if (k == "gilt" or k == "price") and type(x) == "number" then
+					table.insert(out, if Closet.gilt >= x then "+" else "-")
+				end
+			end
+		end
+	else
+		table.insert(out, tostring(v))
+	end
+	table.insert(out, ";")
+end
+local function signature(s: { [string]: any }): string
+	local out = { currentTab, tostring(giftFor and giftFor.userId), tostring(Closet.goldKey) }
+	words(s, out, 0)
+	return table.concat(out, "")
+end
+local drawn: string? = nil
+
 local function render()
 	local frame = list
 	local s = shelves
 	if not frame or not s then
 		return
 	end
+	-- (Build 117) Redrawn in place: the shelf stays where the guest had scrolled it.
+	local keep = if frame:GetAttribute("Tab") == currentTab then frame.CanvasPosition else nil
+	frame:SetAttribute("Tab", currentTab)
+	drawn = signature(s)
 	clear(frame)
 	if tabBar then
 		tabBar.select(currentTab)
@@ -923,16 +968,51 @@ local function render()
 	if credits > 0 then
 		note(frame, string.format("You have %d Boutique credit%s: choosing a piece at its price or below uses one.", credits, if credits == 1 then "" else "s"), add())
 	end
+	if keep then
+		frame.CanvasPosition = keep
+		-- (Again once the new rows have their heights: the canvas grows to hold them.)
+		task.defer(function()
+			if frame.Parent and frame:GetAttribute("Tab") == currentTab then
+				frame.CanvasPosition = keep
+			end
+		end)
+	end
 end
 
 BoutiquePanel.render = render
 
+-- (Build 117) The purse changed (or anything else the server keeps): the balance follows at once,
+-- but the shelves are asked again only once things settle (a second's quiet), never while a
+-- confirmation or a closer look is open over them, and drawn again only if what they show changed.
+local asking = false
+local again = false
 local function refresh()
+	local b = balance
+	if b then
+		b.Text = string.format("%s Gilt", RoundPanel.number(Closet.gilt))
+	end
+	if asking then
+		again = true
+		return
+	end
+	asking = true
 	task.spawn(function()
+		task.wait(1)
+		while Root.isOpen("BoutiqueConfirm") or Root.isOpen("BoutiqueCloser") or Root.isOpen("GiftPicker") do
+			task.wait(0.5)
+		end
+		again = false
 		local s = Closet.ask({ op = "shelves" })
-		if type(s) == "table" and s.today then
+		asking = false
+		if type(s) == "table" and s.today and list then
 			shelves = s
-			render()
+			if signature(s) ~= drawn then
+				render()
+			end
+		end
+		if again then
+			again = false
+			BoutiquePanel.refresh()
 		end
 	end)
 end
@@ -1019,6 +1099,7 @@ function BoutiquePanel.open(tab: string?, forGuest: { userId: number, name: stri
 	Root.open(NAME, group, function()
 		conn:Disconnect()
 		list = nil
+		drawn = nil
 		balance = nil
 		giftFor = nil
 		tabBar = nil

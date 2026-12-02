@@ -125,10 +125,36 @@ function Fortune.uplift(): number
 	local u = tonumber(g and g.priceUplift) or 1
 	return if u >= 1 then u else 1
 end
-function Fortune.price(base: number): number
-	local v = base * Fortune.uplift()
+-- (Build 117) And everything the house sells for Gilt is this many times dearer again
+-- (Config.Gilt.priceRaise, 7.5, the owner's call: guests make millions now). Applied at the same
+-- places as the uplift, and by Fortune.raise to the prices set outside it (the Stealth Toolkit,
+-- Steal a Luxe's upgrades, the Island Key and its liveries and lights, the island's craft, the
+-- Infinity Pool, a Circle's founding), so what's shown is still what's charged.
+function Fortune.raised(): number
+	local g = (Config.data :: any).Gilt
+	local r = tonumber(g and g.priceRaise) or 1
+	return if r >= 1 then r else 1
+end
+local function nice(v: number): number
 	local step = if v >= 10000 then 500 elseif v >= 1000 then 50 elseif v >= 100 then 5 else 1
 	return math.floor(v / step + 0.5) * step
+end
+function Fortune.price(base: number): number
+	return nice(base * Fortune.uplift() * Fortune.raised())
+end
+function Fortune.raise(base: number): number
+	if base <= 0 then
+		return base
+	end
+	return nice(base * Fortune.raised())
+end
+-- A list of prices (a level's each), raised.
+function Fortune.raiseAll(list: { number }): { number }
+	local out = {}
+	for i, v in list do
+		out[i] = Fortune.raise(v)
+	end
+	return out
 end
 
 function Fortune.giltPaid(raw: number, boost: number, key: number, softCap: number, today: number, rate: number): number

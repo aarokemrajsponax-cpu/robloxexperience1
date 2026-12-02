@@ -246,17 +246,17 @@ check("the Jet Ski Hire, the jet ski not theirs: refused", press("ride:jetski", 
 check("...the island's card opened at its Rides page, and the price said", last(ada, "panel") ~= nil and last(ada, "panel").which == "rides" and (function()
 	for i = before + 1, #ada.inbox do
 		local m = ada.inbox[i]
-		if m.op == "notice" and string.find(m.line, "60,000 Gilt", 1, true) then
+		if m.op == "notice" and string.find(m.line, "450,000 Gilt", 1, true) then
 			return true
 		end
 	end
 	return false
 end)())
 local st = askAs(ada, { op = "state", id = "island" })
-check("the card's rides: each one's Gilt price and whether it's theirs", st.ok == true and type(st.rides) == "table" and st.rides.jetski.gilt == 60000 and st.rides.jetski.owned == false and st.rides.yacht.free == true and st.rides.heli.gilt == 750000 and st.rides.heli.owned == false)
+check("the card's rides: each one's Gilt price and whether it's theirs", st.ok == true and type(st.rides) == "table" and st.rides.jetski.gilt == 450000 and st.rides.jetski.owned == false and st.rides.yacht.free == true and st.rides.heli.gilt == 5625000 and st.rides.heli.owned == false)
 r = askAs(ada, { op = "act", id = "island", act = "buyRide", what = "jetski", how = "gilt" })
-check("without the Gilt: refused, with the price, and nothing taken", r.ok == false and string.find(r.why, "60,000", 1, true) ~= nil and data(ada).gilt == 1000 and page(ada).rides.jetski ~= true)
-data(ada).gilt = 100000
+check("without the Gilt: refused, with the price, and nothing taken", r.ok == false and string.find(r.why, "450,000", 1, true) ~= nil and data(ada).gilt == 1000 and page(ada).rides.jetski ~= true)
+data(ada).gilt = 490000 -- (Build 117: the jet ski is 450,000, 7.5 times the earlier 60,000)
 r = askAs(ada, { op = "act", id = "island", act = "buyRide", what = "jetski", how = "gilt" })
 check("bought with Gilt: exactly the price shown taken, and the jet ski theirs for good", r.ok == true and data(ada).gilt == 40000 and page(ada).rides.jetski == true)
 r = askAs(ada, { op = "act", id = "island", act = "buyRide", what = "jetski", how = "gilt" })
@@ -322,7 +322,7 @@ end)())
 standOn(bo, Craft.Places.heli.ask)
 page(bo).key = true
 r = askAs(bo, { op = "act", id = "island", act = "ride", what = "heli" })
-check("someone else at the pad without the helicopter: refused, its price said", r.ok == false and string.find(r.why, "750,000", 1, true) ~= nil and rides["heli:1902"] == nil)
+check("someone else at the pad without the helicopter: refused, its price said", r.ok == false and string.find(r.why, "5,625,000", 1, true) ~= nil and rides["heli:1902"] == nil)
 ada.humanoid.SeatPart = nil
 r = askAs(ada, { op = "home" })
 advance(2)

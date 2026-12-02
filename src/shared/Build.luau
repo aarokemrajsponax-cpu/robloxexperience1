@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 116,
-	label = "Build 116 · 2 Dec · the season's own currency (Candy Canes, Heart Arrows...) and its stall, the owner's festive calendar, the social games x16, a tour that can't be skipped",
+	number = 117,
+	label = "Build 117 · 2 Dec · the Boutique holds still, a walked tour for new guests (play Steal a Luxe and the Basement on the way), everything 7.5x dearer in Gilt",
 }

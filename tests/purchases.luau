@@ -1384,17 +1384,18 @@ do
 
 	ivyData.gilt = 10
 	r = bar(ivy, { op = "order", id = "lemonade" })
-	check("not enough Gilt: refused, and says how much more", r.ok == false and string.find(r.why or "", "21 more", 1, true) ~= nil and treatOf(ivy) == nil, r.why)
-	ivyData.gilt = 100
+	check("not enough Gilt: refused, and says how much more", r.ok == false and string.find(r.why or "", "225 more", 1, true) ~= nil and treatOf(ivy) == nil, r.why)
+	-- (Build 117: 235 Gilt, 7.5 times the earlier 31.)
+	ivyData.gilt = 300
 	r = bar(ivy, { op = "order", id = "lemonade" })
-	check("an order for Gilt is served", r.ok == true and ivyData.gilt == 69 and treatOf(ivy) ~= nil)
+	check("an order for Gilt is served", r.ok == true and ivyData.gilt == 65 and treatOf(ivy) ~= nil)
 	check("into their right hand, welded", treatOf(ivy) ~= nil and treatOf(ivy):GetAttribute("TreatId") == "lemonade" and treatOf(ivy).PrimaryPart:FindFirstChild("TreatGrip") ~= nil)
 	r = bar(ivy, { op = "order", id = "goldSpritz" })
-	check("a special can't be had for Gilt", r.ok == false and ivyData.gilt == 69)
+	check("a special can't be had for Gilt", r.ok == false and ivyData.gilt == 65)
 	r = bar(ivy, { op = "order", id = "champagne" })
-	check("something not on the menu is refused", r.ok == false and ivyData.gilt == 69)
+	check("something not on the menu is refused", r.ok == false and ivyData.gilt == 65)
 	r = bar(ivy, { op = "order", id = "lemonade", price = 1 })
-	check("a price sent by the screen is refused outright", r.ok == false and ivyData.gilt == 69)
+	check("a price sent by the screen is refused outright", r.ok == false and ivyData.gilt == 65)
 	local far = patron("Far", 9401, 40)
 	profiles[far].Data.gilt = 100
 	r = bar(far, { op = "order", id = "lemonade" })
@@ -2176,7 +2177,7 @@ do
 	aData.gems = 0
 	aData.gilt = 0
 	st = curio(ann, { op = "luckyState" })
-	check("the showroom shows each box's Gems and Gilt, its odds, its guarantee and the purse", st.allowed == true and #st.boxes == 3 and st.boxes[1].gems == 100 and st.boxes[3].gems == 565 and st.boxes[1].gilt == 31500 and #st.boxes[1].odds == #LB.odds("gilded") and st.boxes[1].pity.at == 20 and st.boxes[1].pity.left == 20 and st.gems == 0)
+	check("the showroom shows each box's Gems and Gilt, its odds, its guarantee and the purse", st.allowed == true and #st.boxes == 3 and st.boxes[1].gems == 100 and st.boxes[3].gems == 565 and st.boxes[1].gilt == 234500 and #st.boxes[1].odds == #LB.odds("gilded") and st.boxes[1].pity.at == 20 and st.boxes[1].pity.left == 20 and st.gems == 0)
 	r = curio(ann, { op = "luckyOpen", id = "gilded", key = "gems" })
 	check("too few Gems: Insufficient Gems, nothing opened", r.ok == false and r.why == "Insufficient Gems" and r.short == 100 and (aData.luckyBoxes == nil or (aData.luckyBoxes.opened.gilded or 0) == 0))
 	r = curio(ann, { op = "luckyOpen", id = "diamonds", key = "gems" })
@@ -2216,7 +2217,7 @@ do
 	advance(1.2)
 	r = curio(ann, { op = "luckyOpen", id = "gilded", key = "gilt" })
 	check("too little Gilt: Insufficient Gilt", r.ok == false and r.why == "Insufficient Gilt" and aData.gilt == 24999)
-	aData.gilt = 36500 -- (Build 110: the box is 31,500 Gilt)
+	aData.gilt = 239500 -- (Build 117: the box is 234,500 Gilt, 7.5 times the 31,500 of Build 110)
 	advance(1.2)
 	r = curio(ann, { op = "luckyOpen", id = "gilded", key = "gilt" })
 	local got = r

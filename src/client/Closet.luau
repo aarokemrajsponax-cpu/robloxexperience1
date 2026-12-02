@@ -22,6 +22,47 @@ Closet.ledger = { page = 0, pages = 50, progress = 0, leather = false, term = ""
 
 local changed = Instance.new("BindableEvent")
 Closet.Changed = changed.Event
+-- (Build 117) Fired only when what the guest owns, wears or has in hand changes: never for the
+-- purse alone (every change of Gilt sends the whole state again). Panels that list things redraw
+-- on this, so nothing moves under the pointer because Gilt ticked up.
+local things = Instance.new("BindableEvent")
+Closet.ThingsChanged = things.Event
+local lastThings = ""
+local function thingsWords(m: { [string]: any }): string
+	local out = {}
+	local function put(v: any, depth: number)
+		if depth > 6 then
+			return
+		end
+		if type(v) == "table" then
+			local keys = {}
+			for k in v do
+				table.insert(keys, tostring(k))
+			end
+			table.sort(keys)
+			for _, k in keys do
+				local x = v[k]
+				if x == nil then
+					x = v[tonumber(k) :: any]
+				end
+				table.insert(out, k .. "=")
+				put(x, depth + 1)
+			end
+			table.insert(out, ";")
+		else
+			table.insert(out, tostring(v) .. ";")
+		end
+	end
+	local owned = {}
+	if type(m.owned) == "table" then
+		for _, id in m.owned do
+			table.insert(owned, tostring(id))
+		end
+	end
+	table.sort(owned)
+	put({ owned = owned, equipped = m.equipped, suite = m.suite, credits = m.credits, blackCard = m.blackCard, goldKey = m.goldKey, ledger = m.ledger }, 0)
+	return table.concat(out, "")
+end
 local message = Instance.new("BindableEvent")
 Closet.Message = message.Event -- (op, message): "open", "gift", "pages", "notice"
 
@@ -75,6 +116,11 @@ function Closet.start()
 				Closet.ledger = m.ledger
 			end
 			changed:Fire()
+			local w = thingsWords(m)
+			if w ~= lastThings then
+				lastThings = w
+				things:Fire()
+			end
 		else
 			message:Fire(m.op, m)
 		end

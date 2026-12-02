@@ -377,6 +377,64 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 117 — the Boutique holds still, a walked tour for new guests, everything dearer in Gilt
+
+**The Boutique moved under the pointer** (`client/UI/BoutiquePanel`, `client/Closet`).
+- **Cause:** every change of a guest's Gilt makes the server send the whole purse and wardrobe again
+  (`Gilt.changed` → `Shop.push`). Each time, the open Boutique asked for its shelves and rebuilt every
+  row from nothing, which put the list back at the top. A key moved away while the pointer was on its
+  way to it, and a click that landed mid-rebuild hit nothing. Build 116's higher pay made Gilt change
+  far more often.
+- **Fix:** the balance follows at once, but the shelves are asked for again only after a second's
+  quiet, and never while a confirmation or closer look is open. They're redrawn only if what they
+  show has changed (a piece bought, a price the purse can now meet), and in place: the list stays where
+  the guest scrolled it.
+- **Other panels:** the Wardrobe, the Ledger and the Suite's furnishing now redraw only when the
+  things a guest owns or wears change (`Closet.ThingsChanged`), never for the purse alone.
+
+**The new guest's tour** (`shared/FirstSteps`, `server/FirstSteps`, `client/World/Tour`,
+`client/UI/TourGuide`).
+- **The walk:** the Concierge walks a new guest round the house, the same walk as Show me the
+  house, talking at every stop about how that part is played (`Voice.NewTour`) and between stops
+  (`Voice.NewTourWalk`).
+- **Eleven stops:** the welcome (Gilt and your Fortune), the Salon, Steal a Luxe, the Vault, the
+  Boutique, the Maison Basement, the Executive's Anteroom (the hourly heist, and the Grand Prix out
+  front), the Library (the Grand Auction), the Grand Ballroom, the Terrace and the guest's Suite.
+- **Play on the way:** at Steal a Luxe and the Basement he stops and says "Play it now". The guest
+  plays while he waits at the door, and once they come back out the walk goes on. Banking a haul or
+  reaching a checkpoint finishes that stop at once, with a "well done".
+- **Talked about, not played:** the Executive Suite, the Grand Prix and the Grand Ballroom.
+- **Only for new guests:**
+  - it begins by itself on a guest's very first visit and never for anyone else;
+  - there's no End key and no replay;
+  - if they leave before the end, it carries on at the same stop next visit, with the Concierge
+    waiting at its door;
+  - the HOUSE TOUR key, the Concierge's "Carry on the tour" and How to play's tour key show only
+    while it's unfinished.
+  - A guest who wanders off isn't dropped: he waits, with a "Take me there" key.
+  - While he walks them round, the what-to-do-next card steps aside (it would point somewhere
+    else); it's back once the walk ends.
+- **On the server:** it keeps the stop in the guest's own record, checks each stop finished is the
+  one they're on, and pays a little Gilt per stop the first time, with a bow at the end. A tour begun
+  under the Build 115 plan starts again from the first stop of this one.
+
+**Everything 7.5 times dearer in Gilt** (`Config.Gilt.priceRaise`, `shared/Fortune.raise`, the
+owner's call):
+- through `Fortune.price` (with the house's 1.25 uplift): the Boutique, the Market's brainrots,
+  boosters, the Lucky Boxes, the Suite's pieces and the bar;
+- raised where they're set: the Stealth Toolkit, Steal a Luxe's upgrades, the Island Key, the island's
+  liveries, lights and craft, the Infinity Pool, and founding a Circle.
+
+Shown is charged everywhere, and the Concierge's quoted prices were updated. Gems, Robux and the
+season's currency are unchanged. So is the Gilt the house pays out (rewards, AFK, brainrot jars) and
+the Gilt in the Robux Gilt packs, so each pack now buys less than before.
+
+**Tests**:
+- `tests/firststeps.luau` rewritten for the walk;
+- new `tests/prices.luau`;
+- a client section for the walk: the play pause, keeping in step with the server, no End key, and
+  the HOUSE TOUR key only while it's unfinished.
+
 ## Build 116 — the season's own currency, the owner's festive calendar, and the pay raised
 
 **One festive calendar** (`shared/Fests`). The house used to keep three calendars that disagreed:

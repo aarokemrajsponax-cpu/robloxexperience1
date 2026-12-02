@@ -64,6 +64,7 @@ Voice.Concierge = {
 		bye = "Good night",
 		setEvening = "Set the evening",
 		tour = "Show me the house",
+		tourCarryOn = "Carry on the tour",
 		next = "What should I do next?",
 		games = "Show me every game",
 		find = "Find a place",
@@ -105,7 +106,7 @@ Voice.Concierge = {
 		{ id = "auction", cat = "house", place = "library", q = "What is the Grand Auction?", a = "In the Library: the week's rare lots, bid for in Gilt or Gems by guests in every server at once. A bid is held from your purse while it stands; outbid, it comes straight back. The highest bid when the week closes wins, and the piece is delivered to you wherever you are." },
 		{ id = "brainrots", cat = "collection", q = "What are brainrots?", a = "The meme set of curios, each a character of its own. Put up to three in your squad (three more with the Penthouse): they fill a tip jar with Gilt every hour, and the one you choose walks beside you. Out of the game they keep earning (AFK mode): a fifth as fast, for up to 12 hours, so there's Gilt waiting when you come back. More of the same one gives it stars." },
 		{ id = "afk", cat = "collection", q = "Do I earn while I'm away?", a = "Yes, with brainrots. Put them in your squad: in the house they fill their tip jar every hour, resting or not. Out of the game they keep earning a fifth as fast, for up to 12 hours. Come back and collect it from Welcome back." },
-		{ id = "luckyBoxes", cat = "collection", place = "ballroom", q = "What are Luxe Lucky Boxes?", a = "Three gift boxes on a gold-lit dais in the Grand Ballroom's Entrance Hall, just inside its doors. Each opens to one brainrot: Rare or better, Epic or better, or Legendary or better. Open one for Gems (100, 250 or 565), or save up Gilt for one (25,000, 62,500 or 140,000). The odds of every brainrot are shown before you open it and add up to 100%, and a counter shows how many opens until a rarer one is certain. Everything in them is also found free at the tables. (Only where Roblox allows paid random items.)" },
+		{ id = "luckyBoxes", cat = "collection", place = "ballroom", q = "What are Luxe Lucky Boxes?", a = "Three gift boxes on a gold-lit dais in the Grand Ballroom's Entrance Hall, just inside its doors. Each opens to one brainrot: Rare or better, Epic or better, or Legendary or better. Open one for Gems (100, 250 or 565), or save up Gilt for one (234,500, 586,000 or 1,312,500). The odds of every brainrot are shown before you open it and add up to 100%, and a counter shows how many opens until a rarer one is certain. Everything in them is also found free at the tables. (Only where Roblox allows paid random items.)" },
 		{ id = "hotbar", cat = "collection", q = "What's in my hotbar?", a = "What you carry: the brainrots in your squad and the curios you've starred. Hold a brainrot or a curio and click to flex it for everyone near you." },
 		{ id = "suite", cat = "house", place = "suite", q = "How do I make my Suite mine?", a = "Ring the bell inside your Suite to furnish it, piece by piece, where you like. Its cases show off your finest curios, and friends can visit from the Suites list." },
 		{ id = "trophies", cat = "house", place = "suite", q = "What are House Trophies?", a = "Six pieces for your Suite that aren't sold for Gilt, Gems or Robux: each is earned by playing one of the house's games. A crown jewel carried out of Steal a Luxe, the Treasury reached in the Basement, the Executive beaten, a Grand Prix won, the Daily Arena won, a lot won at the Grand Auction. Once earned it's yours for good: ring the bell in your Suite to place it." },
@@ -114,7 +115,7 @@ Voice.Concierge = {
 		-- Guide me there walks the guest.)
 		{ id = "first", cat = "start", q = "What should I do first?", a = "Steal a Luxe, through the Luxe Lounge, is a good first: it grows your Fortune quickest. Or ask me what to do next, and I'll look at what you've done so far." , place = "velvet" },
 		{ id = "everyGame", cat = "start", q = "How do I see every game?", a = "Press Play at the top of your screen: the Maison Directory shows every attraction, what it pays and how to get in." },
-		{ id = "tourAgain", cat = "start", q = "Can I see the tour again?", a = "Any time: speak to me and choose Show me the house. I'll walk you round again, and you can end it whenever you like." },
+		{ id = "tourAgain", cat = "start", q = "Can I see the tour again?", a = "The tour is for guests on their first evening: I walk you round the house and you play Steal a Luxe and the Basement on the way. If you left before the end, the HOUSE TOUR key (or speaking to me) carries on where you left it. After that, ask me anything here: I can find any room or game for you." },
 		{ id = "collectionKey", cat = "start", q = "Where is my Collection?", a = "The gold Collection key on the left of your screen (C on a keyboard): your brainrots, every curio you own, your Gems and your trades. Fold the other keys away and the Collection keeps a key of its own." },
 		{ id = "salon", cat = "house", place = "salon", q = "What happens in the Salon?", a = "Sort fine things into their cases for Gilt, at your own pace: sit at a table and press E. Right ones in a row raise your combo; bank the run for Gilt. Tonight's table is there too: one try a day, the same pieces for every guest." },
 		{ id = "luxeHow", cat = "attractions", place = "velvet", q = "How do I play Steal a Luxe?", a = "Through the Luxe Lounge. Inside, hold E on a treasure to lift it: the fuller your bag, the slower you walk. Security sleeps until you lift something; then a guard comes after you. Carry it out to the getaway car to bank it for good." },
@@ -325,6 +326,59 @@ Voice.Tour = {
 	},
 }
 
+-- (Build 117) The new guest's tour (shared/FirstSteps, client World/Tour): the Concierge walks
+-- them round, talking the whole way about how each part is played. `step` is the stop it belongs
+-- to (a stop's last card finishes it); `play` lets the guest play that attraction for a little
+-- while, then walk on. The Executive Suite, the Grand Prix and the Grand Ballroom are only talked
+-- about.
+Voice.NewTour = {
+	{ step = "welcome", stop = "lectern", title = "Welcome to the Maison", line = "Good evening, and welcome. I'm the Concierge. The whole game is one idea: become the richest guest in the house. Come with me and I'll show you how." },
+	{ step = "welcome", stop = "lectern", title = "Gilt and your Fortune", line = "Gilt is the house's money: every game pays it, and you'll see it at the top of your screen. Your Fortune is your Gilt and everything you own together. The richest guests go up on the boards in the Foyer." },
+	{ step = "salon", stop = "salon", place = "salonDoor", title = "The Salon", line = "First, the Salon: the house's own game. Sit at a table and press E, then sort each fine thing into its case, watches with watches, rings with jewellery. Right ones in a row raise your combo; bank the run for Gilt." },
+	{ step = "luxe", stop = "luxe", place = "velvetDoor", title = "Steal a Luxe", line = "Now the fun part. Through the Luxe Lounge: slip into a great residence and steal what you can carry. Hold E on a treasure to lift it; the fuller your bag, the slower you walk." },
+	{ step = "luxe", stop = "luxe", place = "velvetDoor", title = "Steal a Luxe: getting away", line = "The guards sleep until you lift something, then they come for you. Run it out to the getaway car to bank it for good. Caught, and the bag is lost. Go on: try it now. I'll wait right here.", play = "luxe" },
+	{ step = "vault", stop = "vault", place = "vault", title = "Your Vault", line = "That's the Vault's door. Behind it, your own Vault: everything you collect is shown there, and all of it counts toward your Fortune. Press E at the elevator any time." },
+	{ step = "vault", stop = "vault", place = "vault", title = "Your Collection", line = "And the gold Collection key on the left of your screen: your brainrots, your curios and your trades, one tap away.", hand = "collection" },
+	{ step = "boutique", stop = "boutique", place = "counter", title = "The Boutique", line = "The Boutique: outfits, auras, trails and boosters, and four new brainrots every day. Brainrots walk with you and fill a tip jar with Gilt every hour, even while you're away. The gold Shop key opens it from anywhere." },
+	{ step = "basement", stop = "basement", place = "obsidianDoor", title = "The Maison Basement", line = "Down this stair, the Maison Basement: thirty-two stages of jumps, steam and lasers. Step on every checkpoint pad: fall, and you're back at the last one. Every chamber pays as you leave it." },
+	{ step = "basement", stop = "basement", place = "obsidianDoor", title = "Your turn", line = "Have a go: reach the first checkpoint, or just get a feel for it. Come back up when you're ready and we'll carry on.", play = "basement" },
+	{ step = "executive", stop = "executive", place = "midnightDoor", title = "The Executive Suite", line = "This is the Executive's Anteroom. At the top of every hour a heist goes down in that lift, up to twenty guests at once: a laser maze, seven clues to his vault's code, his treasury, and then him. It pays more than anything in the house: up to a million Gilt." },
+	{ step = "executive", stop = "executive", place = "midnightDoor", title = "When to come", line = "Joining opens five minutes before the hour: you'll see the call on your screen. The Quartermaster beside the lift sells the Stealth Toolkit. We won't go down tonight; it's worth waiting for." },
+	{ step = "executive", stop = "executive", title = "The Grand Prix", line = "And out of the front doors, on the street: the Grand Prix. Get into any of the house's cars and race round the block. The best times go on the boards, and the podium pays well." },
+	{ step = "library", stop = "library", place = "libraryDoor", title = "The Grand Auction", line = "Up the Grand Stair, the Library: the Grand Auction. The week's rarest lots, bid for by guests in every server at once. Outbid, and your Gilt comes straight back." },
+	{ step = "ballroom", stop = "ballroom", place = "ballroomDoor", title = "The Grand Ballroom", line = "Through these doors, the Grand Ballroom: trivia, the Runway, the dance floor, the Daily Arena and Lights Out, best with friends. Each festive season, its games pay the season's own currency too, for the season's own pieces.", live = "ballroom" },
+	{ step = "terrace", stop = "terrace", place = "terraceDoor", title = "The Terrace", line = "The Terrace: the city at night, the bar and the fire pit. The private jet to Luxury Island boards at the Jet Lounge out here, once your Fortune is big enough." },
+	{ step = "suite", stop = "suite", place = "suiteDoor", title = "Your Suite", line = "And last, your own Suite, high above the house. Nobody else comes in unless you allow it. Ring the bell inside to furnish it with what you buy." },
+	{ step = "suite", stop = "suite", title = "Off you go", line = "That's the house. Steal, climb, race and bid your way to the top of the boards. If you ever need me, I'm at my lectern in the Foyer. Good luck, and enjoy your evening." },
+}
+
+-- (Build 117) The new guest's tour: what the Concierge says on the way between stops (tips as he
+-- walks), and while the guest plays.
+Voice.NewTourWalk = {
+	start = "Come with me. I'll show you round, and you'll play as we go.",
+	salon = "This way. Tip: every reward in the house shows its exact Gilt before you earn it.",
+	luxe = "Over to the Luxe Lounge. This is where most guests make their first fortune.",
+	vault = "Now the back of the hall. Everything you steal and collect is kept for good.",
+	boutique = "Round to the Boutique. Spend a little, keep a little: your Fortune counts both.",
+	basement = "Across to the Basement Stair. Mind your footing down there.",
+	executive = "Up to the front, by the doors.",
+	library = "Up the Grand Stair with me.",
+	ballroom = "Along the gallery.",
+	terrace = "Out this way, for the air.",
+	suite = "One more door: yours.",
+	waiting = "I'll wait for you here. Take me there if you've lost me.",
+	resume = "There you are. Let's carry on where we left off.",
+}
+Voice.NewTourPlay = {
+	luxe = "Hold E on a treasure, then run it out to the getaway car. I'm waiting outside: come back out when you're ready.",
+	basement = "Jump from pad to pad and step on the checkpoint. Come back up the stair when you're ready.",
+	praise = "Beautifully done. Stay as long as you like; come back out and we'll carry on.",
+	nudge = "Whenever you're ready, come back out: there's more of the house to see.",
+	back = "Welcome back. On we go.",
+	finish = "That's the whole house. Off you go: the top of the boards is waiting.",
+}
+Voice.NewTourKeys = { next = "Next", play = "Play it now", skip = "Skip ahead", there = "Take me there" }
+
 -- While the Concierge walks to the next stop.
 Voice.TourWalk = {
 	start = "Come with me. I'll show you round.",
@@ -507,13 +561,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 116,
+	build = 117,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Each festive season has its own currency now: Candy Canes at Christmas, Heart Arrows at Valentine's, and more.",
-		"Earn it in the Grand Ballroom's games and the Grand Prix. Tap it beside your Gems to spend it at the season's stall.",
-		"The Ballroom's games pay 16 times more Gilt, the Grand Prix 4 times, Steal a Luxe and the Basement 3 times.",
-		"Your brainrots earn twice as much, in the house and while you're away.",
+		"The Boutique holds still now: nothing moves away from you while you shop.",
+		"Everything sold for Gilt is 7.5 times dearer: brainrots, outfits, boosters, Suite pieces and more.",
+		"New guests are walked round the house by the Concierge, and play Steal a Luxe and the Basement on the way.",
+		"Each festive season still has its own currency: Candy Canes this Christmas.",
 	},
 }
 

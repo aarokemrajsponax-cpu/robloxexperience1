@@ -39,6 +39,11 @@ QuickDock.openCodes = function() end
 QuickDock.openCalendar = function() end
 -- (Build 102) The HOUSE TOUR key's press: the optional tour (set by Main).
 QuickDock.houseTour = function() end
+-- (Build 117) Whether the HOUSE TOUR key shows: only while a new guest's own tour is unfinished
+-- (set by Main, from UI/TourGuide). The tour is only for new guests.
+QuickDock.tourOpen = function(): boolean
+	return false
+end
 QuickDock.invite = function(_userId: number, _name: string) end
 QuickDock.isSeated = function(): boolean
 	return false
@@ -798,13 +803,18 @@ refreshVisible = function()
 	local tk = tourKey
 	if tk then
 		local inAttraction = type(Players.LocalPlayer:GetAttribute("Attraction")) == "string"
-		tk.Visible = not away and not inAttraction
+		tk.Visible = not away and not inAttraction and QuickDock.tourOpen()
 		placeTour()
 	end
 	Root.leftBottom = reach
 	-- (Build 102) ...and where it starts: under the Gilt and the Fortune along the top left, which
 	-- nothing laid beside the dock may cover.
 	Root.leftTop = if fold and t then t.Position.Y.Offset else f.Position.Y.Offset
+end
+
+-- (Build 117) The tour's begun or ended: the HOUSE TOUR key shows, or goes.
+function QuickDock.refreshTour()
+	refreshVisible()
 end
 
 function QuickDock.setSeated(seated: boolean)

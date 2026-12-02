@@ -557,7 +557,7 @@ function SuitePanel.open(start: string?)
 	end)
 	-- A piece bought for Robux arrives a moment later: show it when it does.
 	local changed: RBXScriptConnection? = nil
-	changed = Closet.Changed:Connect(function()
+	changed = Closet.ThingsChanged:Connect(function() -- (Build 117: not for the purse alone)
 		if not content.Parent then
 			if changed then
 				changed:Disconnect()

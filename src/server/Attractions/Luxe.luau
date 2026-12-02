@@ -1567,8 +1567,10 @@ end
 
 local function upgrades(ctx: Types.Ctx, p: { [string]: any }): { [string]: any }
 	local c = cfg(ctx)
-	local function row(kind: string, levels: { number }, prices: { number }, describe: (number) -> string)
+	local function row(kind: string, levels: { number }, raw: { number }, describe: (number) -> string)
 		local at = p[kind]
+		-- (Build 117) At the house's Gilt prices (shared/Fortune.raise), as charged below.
+		local prices = Fortune.raiseAll(raw)
 		return {
 			level = at,
 			top = #levels,
@@ -1756,7 +1758,9 @@ function Luxe.ask(ctx: Types.Ctx, player: Player, r: { [string]: unknown }): any
 		return Luxe.midway(ctx, player, id)
 	elseif r.act == "upgrade" then
 		local kind = r.what
-		local prices = if kind == "bag" then c.bagPrice elseif kind == "quiet" then c.quietPrice elseif kind == "banker" then c.bankerPrice elseif kind == "hands" then c.handsPrice else nil
+		local raw = if kind == "bag" then c.bagPrice elseif kind == "quiet" then c.quietPrice elseif kind == "banker" then c.bankerPrice elseif kind == "hands" then c.handsPrice else nil
+		-- (Build 117) At the house's Gilt prices (shared/Fortune.raise), as the screen shows them.
+		local prices = if raw then Fortune.raiseAll(raw) else nil
 		if type(kind) ~= "string" or not prices then
 			return { ok = false, why = "There's no such upgrade." }
 		end

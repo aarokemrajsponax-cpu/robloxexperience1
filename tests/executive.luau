@@ -155,11 +155,11 @@ do
 	local g = guests[1]
 	local r = act(g, "buy", "veil")
 	check("no Gilt: Insufficient Gilt, nothing given", r.ok == false and r.why == "Insufficient Gilt" and page(g).toolkit.veil == 0, r.why)
-	data(g).gilt = 1000000
+	data(g).gilt = 100000000
 	r = act(g, "buy", "veil")
-	check("the Shadow Veil, level 1, for exactly its price", r.ok == true and r.level == 1 and page(g).toolkit.veil == 1 and data(g).gilt == 1000000 - Plan.toolById.veil.prices[1])
+	check("the Shadow Veil, level 1, for exactly its price", r.ok == true and r.level == 1 and page(g).toolkit.veil == 1 and data(g).gilt == 100000000 - Plan.toolById.veil.prices[1])
 	r = act(g, "buy", "veil")
-	check("...level 2, for exactly its price", r.ok == true and r.level == 2 and data(g).gilt == 1000000 - Plan.toolById.veil.prices[1] - Plan.toolById.veil.prices[2])
+	check("...level 2, for exactly its price", r.ok == true and r.level == 2 and data(g).gilt == 100000000 - Plan.toolById.veil.prices[1] - Plan.toolById.veil.prices[2])
 	r = act(g, "buy", "veil")
 	check("...level 3", r.ok == true and r.level == 3)
 	local before = data(g).gilt

@@ -1,6 +1,6 @@
 --!strict
 -- Circles (§9.7, Appendix H7): clubs of two to twenty. Named from word lists and marked with a
--- crest (each crest held by one Circle), founded for 2,000 Gilt at the Livre d'Or. A guest joins
+-- crest (each crest held by one Circle), founded for 15,000 Gilt (Build 117: 7.5 times the earlier 2,000) at the Livre d'Or. A guest joins
 -- when a member invites them, or asks and the host (the founder) says yes; both happen between
 -- guests in the same house. A Circle's week is its five best members' points (the Nightly,
 -- ranked Library wins, counted Ballroom evenings), and the top Circles hang on the Tonight board.
@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Names = require(ReplicatedStorage.Shared.Names)
 local Circle = require(ReplicatedStorage.Shared.Circle)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rival = require(ReplicatedStorage.Shared.Rival)
 local Analytics = require(script.Parent.Analytics)
@@ -38,6 +39,11 @@ export type Record = {
 -- Tells the house (set by Main): the board's Circles, and a guest's nameplate.
 CircleService.board = function(_entries: { { name: string, score: number, crest: string } }) end
 CircleService.changed = function(_player: Player) end
+
+-- (Build 117) Founding a Circle, at the house's Gilt prices (shared/Fortune.raise: 7.5 times).
+local function foundGilt(): number
+	return Fortune.raise(tonumber((Config.data :: any).Circles and (Config.data :: any).Circles.foundGilt) or 2000)
+end
 
 local function cfg()
 	return Config.data.Circles
@@ -171,7 +177,7 @@ local function publishWeek(r: Record)
 	end
 end
 
--- Founds a Circle: a name from the lists, a crest nobody holds, 2,000 Gilt.
+-- Founds a Circle: a name from the lists, a crest nobody holds, 15,000 Gilt (foundGilt, raised).
 function CircleService.found(player: Player, data: Profiles.Data, choice: any): { [string]: any }
 	if not cfg().enabled then
 		return { ok = false, why = "Circles aren't open yet." }
@@ -179,8 +185,8 @@ function CircleService.found(player: Player, data: Profiles.Data, choice: any): 
 		return { ok = false, why = "You're already in a Circle." }
 	elseif not Circle.valid(choice) then
 		return { ok = false, why = "Choose a name and a crest." }
-	elseif data.gilt < cfg().foundGilt then
-		return { ok = false, short = "Gilt", why = string.format("Insufficient Gilt: founding a Circle takes %d Gilt.", cfg().foundGilt) }
+	elseif data.gilt < foundGilt() then
+		return { ok = false, short = "Gilt", why = string.format("Insufficient Gilt: founding a Circle takes %d Gilt.", foundGilt()) }
 	end
 	local c = choice :: Circle.Choice
 	local id = string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 12)
@@ -227,8 +233,8 @@ function CircleService.found(player: Player, data: Profiles.Data, choice: any): 
 		end
 	end
 	records[id] = r
-	data.gilt -= cfg().foundGilt
-	Analytics.sink(player, "Gilt", cfg().foundGilt, data.gilt, "Circle")
+	data.gilt -= foundGilt()
+	Analytics.sink(player, "Gilt", foundGilt(), data.gilt, "Circle")
 	data.circle.id = id
 	CircleService.changed(player)
 	return { ok = true, name = Circle.name(c) }
@@ -440,7 +446,7 @@ function CircleService.view(player: Player, data: Profiles.Data): { [string]: an
 		emblems = Circle.Emblems,
 		emblemNames = Circle.EmblemNames,
 		colourNames = Circle.ColourNames,
-		foundGilt = cfg().foundGilt,
+		foundGilt = foundGilt(),
 		gilt = data.gilt,
 		max = cfg().maxMembers,
 	}

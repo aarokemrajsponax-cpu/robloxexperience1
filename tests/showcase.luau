@@ -150,14 +150,16 @@ check("a look round: their four domes and their collection", card.ok == true and
 ---------------------------------------------------------------------------------------------------
 -- 5. The Suite's themes
 ---------------------------------------------------------------------------------------------------
+-- (Build 117: the house's Gilt prices, 7.5 times what they were.)
+local ivory = Rules.themeGilt(Rules.Themes[2])
 d.gilt = 10000
 r = askAs(ada, { op = "theme", what = "ivory" })
 check("a theme with a price is bought first", r.ok == false)
 r = askAs(ada, { op = "buyTheme", what = "ivory" })
 check("not enough Gilt: nothing taken", r.ok == false and d.gilt == 10000)
-d.gilt = 20000
+d.gilt = ivory + 1000
 r = askAs(ada, { op = "buyTheme", what = "ivory" })
-check("bought for exactly its price, and chosen", r.ok == true and d.gilt == 1000 and r.theme == "ivory" and ada:GetAttribute("SuiteTheme") == "ivory", d.gilt)
+check("bought for exactly its price, and chosen", r.ok == true and d.gilt == 1000 and ivory > 100000 and r.theme == "ivory" and ada:GetAttribute("SuiteTheme") == "ivory", d.gilt)
 askAs(ada, { op = "theme", what = "noir" })
 r = askAs(ada, { op = "buyTheme", what = "ivory" })
 check("owned: chosen again for nothing", r.ok == true and d.gilt == 1000 and r.theme == "ivory")
@@ -171,7 +173,7 @@ d.prestige = { level = 4 }
 check("...and with the laurel, they're chosen", askAs(ada, { op = "theme", what = "laurel" }).theme == "laurel")
 check("a theme the house doesn't have is refused", askAs(ada, { op = "theme", what = "neon" }).ok == false)
 local themes = askAs(ada, { op = "state" }).themes
-check("every theme is told with its price or what it comes with", #themes == #Rules.Themes and themes[2].price == "19,000 Gilt" and themes[6].price == "With the Island Key")
+check("every theme is told with its price or what it comes with", #themes == #Rules.Themes and themes[2].price == Rules.commas(ivory) .. " Gilt" and Rules.Themes[2].id == "ivory" and themes[6].price == "With the Island Key")
 
 ---------------------------------------------------------------------------------------------------
 -- 6. Who may visit a Suite

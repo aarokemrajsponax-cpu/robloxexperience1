@@ -256,7 +256,12 @@ local function garden(parent: Instance)
 	local pp = Instance.new("ProximityPrompt")
 	pp.Name = "PoolPrompt"
 	pp.ActionText = "The Infinity Pool"
-	pp.ObjectText = "57,000 Gilt or 150 Gems"
+	do
+		-- (Build 117) The price the counter charges (shared/Suite.Pool, at the house's Gilt prices).
+		local RS = game:GetService("ReplicatedStorage")
+		local P = require(RS.Shared.Suite).Pool
+		pp.ObjectText = string.format("%s Gilt or %d Gems", require(RS.Shared.Fortune).format(P.gilt), P.gems)
+	end
 	pp.KeyboardKeyCode = Enum.KeyCode.E
 	pp.GamepadKeyCode = Enum.KeyCode.ButtonX
 	pp.HoldDuration = 0

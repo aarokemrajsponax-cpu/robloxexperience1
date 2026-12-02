@@ -373,7 +373,7 @@ local r = askAs(ada, { op = "go", id = "island" })
 check("without the Island Key: no flight, and what opens it", r.ok == false and string.find(r.why, "Island Key", 1, true) ~= nil, r.why)
 check("...the island is locked for them (its arch shows the Jet Lounge's card instead)", Game.locked(Attractions.ctx, ada) == true)
 local state = askAs(ada, { op = "state", id = "island" })
-check("the card: the rank and both prices, before anyone pays", state.ok == true and state.key == false and state.keyRank == 6 and state.keyRankName == "Tycoon" and state.keyGilt == 25000 and state.keyGems == 250)
+check("the card: the rank and both prices, before anyone pays", state.ok == true and state.key == false and state.keyRank == 6 and state.keyRankName == "Tycoon" and state.keyGilt == 187500 and state.keyGems == 250)
 check("Build 103: ...how far their Fortune has come toward the rank", state.keyRankAt == 100000 and type(state.fortune) == "number")
 check("Build 103: ...and every reward the island pays, as the very sums paid", state.rewards ~= nil and state.rewards.pearl == 250 and state.rewards.pearlSet == 100 and state.rewards.toast == 300 and state.rewards.toastFriend == 50 and state.rewards.toastFriendsMost == 4 and state.rewards.toastMinutes == 3 and state.rewards.postcards == 1000)
 check("Build 103: ...and that they stand in the Jet Lounge, not on the island", state.lounge == true and state.here == false)
@@ -381,10 +381,10 @@ r = act(ada, { act = "key" })
 check("below a Tycoon: no key, and how far to go", r.ok == false and string.find(r.why, "Tycoon", 1, true) ~= nil and string.find(r.why, "100,000", 1, true) ~= nil, r.why)
 Fortune.page(data(ada)).rank = 6
 r = act(ada, { act = "key" })
-check("a Tycoon without the Gilt: its price", r.ok == false and r.why == "The Island Key is 25,000 Gilt.", r.why)
-data(ada).gilt = 30000
+check("a Tycoon without the Gilt: its price", r.ok == false and r.why == "The Island Key is 187,500 Gilt.", r.why)
+data(ada).gilt = 192500
 r = act(ada, { act = "key" })
-check("a Tycoon with the Gilt: the key, for good", r.ok == true and page(ada).key == true and data(ada).gilt == 5000)
+check("a Tycoon with the Gilt: the key, for good (Build 117: 187,500, 7.5 times the earlier price)", r.ok == true and page(ada).key == true and data(ada).gilt == 5000)
 check("...and the card says so at once (the island is theirs, the jet ready here)", r.state ~= nil and r.state.key == true and r.state.lounge == true)
 local badge = false
 for _, a in awards do
@@ -536,12 +536,12 @@ check("...and never paid twice", r.ok == true and last(ada, "postcard").paid == 
 ---------------------------------------------------------------------------------------------------
 data(ada).gilt = 1000
 r = act(ada, { act = "livery", what = "riviera" })
-check("a livery without the Gilt: its price", r.ok == false and r.why == "Riviera is 12,000 Gilt.", r.why)
-data(ada).gilt = 20000
+check("a livery without the Gilt: its price", r.ok == false and r.why == "Riviera is 90,000 Gilt.", r.why)
+data(ada).gilt = 150000
 r = act(ada, { act = "livery", what = "riviera" })
-check("bought: owned for good, and worn at once", r.ok == true and page(ada).liveries.riviera == true and ada:GetAttribute("JetLivery") == "riviera" and data(ada).gilt == 8000)
+check("bought: owned for good, and worn at once", r.ok == true and page(ada).liveries.riviera == true and ada:GetAttribute("JetLivery") == "riviera" and data(ada).gilt == 60000)
 r = act(ada, { act = "livery", what = "noir" })
-check("back to the house's own (always yours): free", r.ok == true and ada:GetAttribute("JetLivery") == "noir" and data(ada).gilt == 8000)
+check("back to the house's own (always yours): free", r.ok == true and ada:GetAttribute("JetLivery") == "noir" and data(ada).gilt == 60000)
 r = act(ada, { act = "livery", what = "aurora" })
 check("a Robux livery: only the purchase window is opened (never given)", r.ok == false and r.prompted == true and offered[#offered].product == "jetAurora" and page(ada).liveries.aurora == nil)
 r = act(ada, { act = "theme", what = "azure" })
@@ -791,7 +791,7 @@ do
 	local d = askAs(cy, { op = "directory" })
 	local cards = d and d.cards or {}
 	check("the Directory: a card from the server for every attraction", d.ok == true and cards.luxe ~= nil and cards.basement ~= nil and cards.executive ~= nil and cards.gala ~= nil and cards.island ~= nil)
-	check("...the island closed without the Island Key, with what opens it (the rank, both prices)", cards.island.open == false and cards.island.keyRank == "Tycoon" and cards.island.keyRankAt == 100000 and cards.island.keyGilt == 25000 and cards.island.keyGems == 250 and cards.island.rankReady == false and cards.island.comingSoon == false, string.format("%s %s %s %s %s %s", tostring(cards.island.open), tostring(cards.island.keyRank), tostring(cards.island.keyRankAt), tostring(cards.island.keyGilt), tostring(cards.island.keyGems), tostring(cards.island.rankReady)))
+	check("...the island closed without the Island Key, with what opens it (the rank, both prices)", cards.island.open == false and cards.island.keyRank == "Tycoon" and cards.island.keyRankAt == 100000 and cards.island.keyGilt == 187500 and cards.island.keyGems == 250 and cards.island.rankReady == false and cards.island.comingSoon == false, string.format("%s %s %s %s %s %s", tostring(cards.island.open), tostring(cards.island.keyRank), tostring(cards.island.keyRankAt), tostring(cards.island.keyGilt), tostring(cards.island.keyGems), tostring(cards.island.rankReady)))
 	-- (Build 115) The Executive Suite is the hourly heist: closed outside its joining window, with when it starts.
 	local exSch = module("ServerScriptService", "Server", "Attractions", "Executive").schedule()
 	check("...the Executive Suite closed outside its joining window, with when the next heist starts (no invitation)", cards.executive.open == exSch.open and cards.executive.start == exSch.start and cards.executive.capacity == 20 and cards.executive.invites == nil)

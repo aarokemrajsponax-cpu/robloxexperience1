@@ -240,6 +240,17 @@ Island.themeById = {} :: { [string]: Theme }
 for _, t in Island.Themes do
 	Island.themeById[t.id] = t
 end
+-- (Build 117) Liveries and lights at the house's Gilt prices (shared/Fortune.raise: 7.5 times).
+do
+	local Fortune = require(script.Parent.Fortune)
+	for _, list in { Island.Liveries :: { any }, Island.Themes :: { any } } do
+		for _, x in list do
+			if type(x.gilt) == "number" then
+				x.gilt = Fortune.raise(x.gilt)
+			end
+		end
+	end
+end
 
 ---------------------------------------------------------------------------------------------------
 -- The Pearl Exchange: the island's own pieces for your Suite, for pearls brought up from the

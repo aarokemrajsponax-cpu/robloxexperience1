@@ -1160,6 +1160,9 @@ local defaults = {
 		-- (Build 110) Everything sold for Gilt is this much dearer than its base figure
 		-- (shared/Fortune.price); a Robux piece's Gilt price too.
 		priceUplift = 1.25,
+		-- (Build 117) ...and everything sold for Gilt 7.5 times dearer again (shared/Fortune.raise):
+		-- the owner's call, now that guests make millions.
+		priceRaise = 7.5,
 	},
 
 	-- Friend invitations (server/Referral, Roblox's friend referrals). Both are thanked once, in

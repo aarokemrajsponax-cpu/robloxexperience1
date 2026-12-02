@@ -201,16 +201,20 @@ check("a gift to a guest who left becomes the buyer's credit", (profiles[ada].Da
 -- 6. Gilt: the house's own pieces, and the Standing ones
 ---------------------------------------------------------------------------------------------------
 check("not enough Gilt is refused", askAs(ada, { op = "buyGilt", item = "trail_jade" }).ok == false)
-profiles[ada].Data.gilt = 5000
-local jade = askAs(ada, { op = "buyGilt", item = "trail_jade" })
-check("Gilt buys a trail colour", jade.ok and profiles[ada].Data.owned.trail_jade and profiles[ada].Data.gilt == 4000)
+-- (Build 117: the house's Gilt prices, 7.5 times what they were: the Jade trail is 7,500.)
+do
+	local jadeGilt = module("ServerScriptService", "Server", "Shop").giltPriceOf(Wardrobe.get("trail_jade"))
+	profiles[ada].Data.gilt = jadeGilt + 1000
+	local jade = askAs(ada, { op = "buyGilt", item = "trail_jade" })
+	check("Gilt buys a trail colour", jadeGilt == 7500 and jade.ok and profiles[ada].Data.owned.trail_jade and profiles[ada].Data.gilt == 1000, jadeGilt)
+end
 check("a Robux piece can't be bought with Gilt", askAs(ada, { op = "buyGilt", item = piece.id }).ok == false)
 Config.set("Assets.Looks.patron.shirt", 42)
 local locked = askAs(ada, { op = "buyGilt", item = "look_patron" })
 check("a Standing look needs the Standing", locked.ok == false and string.find(locked.why, "Patron") ~= nil, locked.why)
 profiles[ada].Data.nights.count = 30
 profiles[ada].Data.stats.rounds = 400
-profiles[ada].Data.gilt = 10000
+profiles[ada].Data.gilt = module("ServerScriptService", "Server", "Shop").giltPriceOf(Wardrobe.get("look_patron"))
 local patron = askAs(ada, { op = "buyGilt", item = "look_patron" })
 check("with it, the look is hers", patron.ok and profiles[ada].Data.owned.look_patron)
 
@@ -531,7 +535,7 @@ Config.data.Products.blackCard = ""
 ---------------------------------------------------------------------------------------------------
 local ivy = guest("Ivy", 9)
 local id = profiles[ivy].Data
-id.gilt = 5000
+id.gilt = 50000
 local view = askAs(ivy, { op = "suite" })
 check("the Suite lists its spots", view and #view.spots == #module("ReplicatedStorage", "Shared", "Suite").Spots, view and #view.spots)
 local rugSpot
@@ -543,15 +547,15 @@ end
 check("each spot lists the pieces that go there", rugSpot ~= nil and #rugSpot.options >= 2 and type(rugSpot.house) == "table")
 check("each piece says its price and where it's sold", (function()
 	for _, o in rugSpot.options do
-		if o.id == "suite_rug_black" and o.gilt ~= 500 then
+		if o.id == "suite_rug_black" and o.gilt ~= 3750 then
 			return false
 		elseif o.id == "suite_rug_moon" and (o.robux ~= 149 or type(o.onSale) ~= "boolean") then
 			return false
 		end
 	end
-	return view.gilt == 5000 and view.goldKey == false
+	return view.gilt == 50000 and view.goldKey == false
 end)())
-check("Suite furniture is sold for Gilt", askAs(ivy, { op = "buyGilt", item = "suite_rug_black" }).ok and id.owned.suite_rug_black and id.gilt == 4500)
+check("Suite furniture is sold for Gilt", askAs(ivy, { op = "buyGilt", item = "suite_rug_black" }).ok and id.owned.suite_rug_black and id.gilt == 46250)
 check("a piece bought goes straight into its empty spot", id.suite.rug == "suite_rug_black")
 askAs(ivy, { op = "buyGilt", item = "suite_lamp_brass" })
 askAs(ivy, { op = "buyGilt", item = "suite_lamp_green" })
@@ -671,12 +675,12 @@ end
 local cv = askAs(jo, { op = "circle" })
 check("the Livre d'Or offers the words and crests", cv.enabled and #cv.adjectives == 20 and #cv.nouns == 20 and #cv.emblems == 12 and #cv.colourNames == 8)
 local choice = { adjective = 1, noun = 1, emblem = 3, colour = 2 }
-check("founding costs 2,000 Gilt", not askAs(jo, { op = "circleFound", choice = choice }).ok)
-jd.gilt = 2500
+check("founding costs 15,000 Gilt (Build 117: 7.5 times the earlier 2,000)", not askAs(jo, { op = "circleFound", choice = choice }).ok)
+jd.gilt = 15500
 check("typed names are refused (only choices)", not askAs(jo, { op = "circleFound", choice = { adjective = "Velvet" } }).ok)
 local founded = askAs(jo, { op = "circleFound", choice = choice })
 check("a Circle is founded", founded.ok and founded.name == "The Velvet Ravens" and jd.circle.id ~= "" and jd.gilt == 500, founded.why)
-profiles[kit].Data.gilt = 3000
+profiles[kit].Data.gilt = 20000
 check("a crest belongs to one Circle", not askAs(kit, { op = "circleFound", choice = { adjective = 2, noun = 2, emblem = 3, colour = 2 } }).ok)
 check("invite a guest in the house", askAs(jo, { op = "circleInvite", userId = kit.UserId }).ok and lastOp(kit, "circleOffer") ~= nil)
 local offerMsg = lastOp(kit, "circleOffer")
@@ -3231,6 +3235,7 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- (Build 105) The Infinity Pool, for a guest's own Suite: 57,000 Gilt or 150 Gems, once.
+-- (Build 117: 427,500 Gilt, 7.5 times the earlier price; Gems unchanged.)
 ---------------------------------------------------------------------------------------------------
 do
 	local swimmer = guest("Swim", 4402)
@@ -3241,17 +3246,17 @@ do
 		table.insert(built, p)
 	end
 	local view = askAs(swimmer, { op = "suite" })
-	check("the Suite's page offers the Infinity Pool, its prices plain: 57,000 Gilt or 150 Gems", type(view.pool) == "table" and view.pool.owned == false and view.pool.gilt == 57000 and view.pool.gems == 150)
-	d.gilt, d.gems = 56999, 149
+	check("the Suite's page offers the Infinity Pool, its prices plain: 427,500 Gilt or 150 Gems", type(view.pool) == "table" and view.pool.owned == false and view.pool.gilt == 427500 and view.pool.gems == 150)
+	d.gilt, d.gems = 427499, 149
 	local r = askAs(swimmer, { op = "buyPool", how = "gilt" })
-	check("a Gilt short of it: refused, nothing taken", r.ok == false and r.short == "Gilt" and d.gilt == 56999 and d.flags.infinityPool ~= true)
+	check("a Gilt short of it: refused, nothing taken", r.ok == false and r.short == "Gilt" and d.gilt == 427499 and d.flags.infinityPool ~= true)
 	r = askAs(swimmer, { op = "buyPool", how = "gems" })
 	check("a Gem short of it: refused, nothing taken", r.ok == false and r.short == "Gems" and d.gems == 149 and d.flags.infinityPool ~= true)
 	r = askAs(swimmer, { op = "buyPool", how = "robux" })
-	check("only Gilt or Gems", r.ok == false and d.gilt == 56999)
-	d.gilt = 60000
+	check("only Gilt or Gems", r.ok == false and d.gilt == 427499)
+	d.gilt = 430500
 	r = askAs(swimmer, { op = "buyPool", how = "gilt" })
-	check("bought for Gilt: exactly 57,000 taken, the pool theirs for good (saved)", r.ok == true and d.gilt == 3000 and d.gems == 149 and d.flags.infinityPool == true and swimmer:GetAttribute("SuitePool") == true)
+	check("bought for Gilt: exactly 427,500 taken, the pool theirs for good (saved)", r.ok == true and d.gilt == 3000 and d.gems == 149 and d.flags.infinityPool == true and swimmer:GetAttribute("SuitePool") == true)
 	check("...and their wing is told to build it", #built == 1 and built[1] == swimmer)
 	r = askAs(swimmer, { op = "buyPool", how = "gilt" })
 	check("never sold twice: a second try takes nothing", r.ok == false and d.gilt == 3000 and #built == 1)

@@ -71,7 +71,8 @@ local function keyRank(ctx: Types.Ctx): number
 	return num(cfg(ctx).keyRank, Plan.KEY_RANK)
 end
 local function keyGilt(ctx: Types.Ctx): number
-	return num(cfg(ctx).keyGilt, Plan.KEY_GILT)
+	-- (Build 117) At the house's Gilt prices (shared/Fortune.raise: 7.5 times).
+	return FortuneRules.raise(num(cfg(ctx).keyGilt, Plan.KEY_GILT))
 end
 local function keyGems(ctx: Types.Ctx): number
 	return num(cfg(ctx).keyGems, Plan.KEY_GEMS)

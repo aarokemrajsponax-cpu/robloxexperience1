@@ -125,6 +125,7 @@ do
 		askAs(bo, { op = "booster", id = "rush" })
 	end
 	check("...never more than two hours ahead", bo:GetAttribute("BoosterGiltUntil") - os.time() <= BoosterList.CAP + 1)
+	d.gilt = 100000000 -- (Build 117: everything 7.5 times dearer; a purse for the rest of the shelf)
 	local xp = askAs(bo, { op = "booster", id = "scholar" })
 	check("an XP Rush runs alongside (another kind)", xp.ok and Boosters.xpMult(bo) == 2)
 	-- Run out.

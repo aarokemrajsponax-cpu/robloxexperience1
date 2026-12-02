@@ -47,6 +47,11 @@ HowToPlay.onFinish = function() end
 -- Set by Main: going straight to a place (the server moves the guest), and the Concierge's tour.
 HowToPlay.go = function(_place: string) end
 HowToPlay.tour = function() end
+-- (Build 117) Whether the tour key shows: only while a new guest's own tour is unfinished (set by
+-- Main). The tour is only for new guests.
+HowToPlay.tourOpen = function(): boolean
+	return false
+end
 -- Set by Main: tonight's table (one try a day), straight to a free table for it; the Shop.
 HowToPlay.tonight = function() end
 HowToPlay.shop = function() end
@@ -556,10 +561,12 @@ function HowToPlay.guide(page: string?)
 	keys.Parent = content
 	local keyList = Theme.list(keys, 10, true)
 	keyList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	Theme.key(keys, G.tour, false, function()
-		Root.close(GUIDE)
-		HowToPlay.tour()
-	end, 262).LayoutOrder = 1
+	if HowToPlay.tourOpen() then
+		Theme.key(keys, "Carry on the tour", false, function()
+			Root.close(GUIDE)
+			HowToPlay.tour()
+		end, 262).LayoutOrder = 1
+	end
 	Theme.key(keys, "Close", false, function()
 		Root.close(GUIDE)
 	end, 130).LayoutOrder = 2

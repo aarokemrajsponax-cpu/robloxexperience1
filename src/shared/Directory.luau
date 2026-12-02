@@ -255,7 +255,7 @@ function Directory.figures(cards: { [string]: any }?): { [string]: string }
 		galaGilt = Fortune.format(Fortune.scaled(tonumber((a.gala or {}).dailyGilt) or tonumber((GalaRules.REWARDS :: any).dailyGilt) or 2500)),
 		keyRank = rank.name,
 		keyRankAt = Fortune.format(rank.at),
-		keyGilt = Fortune.format(tonumber(isl.keyGilt) or 25000),
+		keyGilt = Fortune.format(Fortune.raise(tonumber(isl.keyGilt) or 25000)),
 		keyGems = tostring(math.floor(tonumber(isl.keyGems) or 250)),
 		most = tostring(math.floor(tonumber(ex.maxInvites) or 5)),
 	}

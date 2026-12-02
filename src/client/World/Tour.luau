@@ -28,6 +28,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Voice = require(ReplicatedStorage.Shared.Voice)
+local AttractionList = require(ReplicatedStorage.Shared.Attractions)
+local Plan = require(ReplicatedStorage.Shared.FirstSteps)
 local Dialogue = require(script.Parent.Parent.UI.Dialogue)
 local Toast = require(script.Parent.Parent.UI.Toast)
 local GoldTrail = require(script.Parent.GoldTrail)
@@ -51,7 +53,7 @@ Tour.isClear = function(): boolean
 	return true
 end
 
-type Card = { stop: string, title: string, line: string, place: string?, hand: string?, attraction: string?, live: string?, quick: boolean? }
+type Card = { stop: string, title: string, line: string, place: string?, hand: string?, attraction: string?, live: string?, quick: boolean?, step: string?, play: string? }
 
 -- (Build 94) Set by Main: a card's "Try it now" (into that attraction), and what's true right now
 -- for a card (its `live` key), said after its line.
@@ -67,7 +69,7 @@ Tour.pointAt = function(_what: string?) end
 local player = Players.LocalPlayer
 local V = Voice.Concierge
 local stops = Layout.Tour.stops
-local fullDeck = Voice.Tour :: { Card }
+local fullDeck = (Voice.Tour :: any) :: { Card }
 -- (Build 94) The cards this tour shows: all of them, or (chosen at the first card) just the
 -- attractions and the way round to them.
 local cards = fullDeck
@@ -110,6 +112,17 @@ local trailRefresh = 0
 local holdFor = 0 -- after fetching a guest: a moment beside them before walking on
 local holdFrom = Vector3.zero
 local returning: RBXScriptConnection? = nil
+-- (Build 117) The new guest's tour (shared/FirstSteps): the walk, kept in step with the server. A
+-- "play" card lets the guest play that attraction ("away": he waits at its door), then on again.
+local guided = false
+local awayStep: string? = nil
+local awayAttraction: string? = nil
+local awayEntered = false
+local awayFor = 0
+local awayNudged = false
+local waitingShown = false
+-- Set by Main: Travel to a place (the way line's "Take me there").
+Tour.travel = function(_place: string) end
 
 local function guestRoot(): BasePart?
 	local character = player.Character
@@ -132,6 +145,48 @@ end
 
 function Tour.active(): boolean
 	return active
+end
+-- (Build 117) Whether the walk is the new guest's own tour, and whether they're off playing.
+function Tour.guided(): boolean
+	return active and guided
+end
+function Tour.away(): boolean
+	return active and guided and state == "away"
+end
+-- The stop the walk is at (its step id), or nil.
+function Tour.stepNow(): string?
+	if not (active and guided) then
+		return nil
+	end
+	local c = cards[cardIndex]
+	return if c then c.step else nil
+end
+local function tellTour(message: { [string]: any })
+	pcall(function()
+		Remotes.event("FirstSteps"):FireServer(message)
+	end)
+end
+local function stepIndexOf(id: string?): number
+	return if id then (Plan.byId[id] or 0) else 0
+end
+local function placeOfStop(stopId: string): string?
+	for _, st in Plan.Steps do
+		if st.stop == stopId then
+			return st.place
+		end
+	end
+	return nil
+end
+-- The new guest's deck: every card from a stop on.
+local function deckFrom(stepId: string): { Card }
+	local from = stepIndexOf(stepId)
+	local out: { Card } = {}
+	for _, c in (Voice.NewTour :: any) :: { Card } do
+		if stepIndexOf(c.step) >= from then
+			table.insert(out, c)
+		end
+	end
+	return out
 end
 
 -- Where the tour is (for tests): the stop, the card, and what the guide is doing.
@@ -420,6 +475,22 @@ local showCard: (i: number) -> ()
 local skipAhead: () -> ()
 
 local function wayLine(line: string, stop: Layout.TourStop)
+	if guided then
+		-- (The new guest's own tour: no End key. Skip ahead to the stop, or be taken there.)
+		local K = Voice.NewTourKeys
+		Dialogue.show(V.speaker, line, { { id = "skip", text = K.skip }, { id = "there", text = K.there } }, function(id: string)
+			if id == "skip" then
+				skipAhead()
+			else
+				local place = placeOfStop(stop.id)
+				if place then
+					pcall(Tour.travel, place)
+				end
+				skipAhead()
+			end
+		end, nil, { point = stop.stand, pointName = stop.name, sticky = true })
+		return
+	end
 	Dialogue.show(V.speaker, line, { { id = "skip", text = Voice.TourKeys.skip }, { id = "done", text = Voice.TourKeys.done } }, function(id: string)
 		if id == "skip" then
 			skipAhead()
@@ -440,11 +511,50 @@ local function walkTo(index: number)
 	waitedFor, arrivedFor, holdFor = 0, 0, 0
 	state = "walking"
 	pcall(Tour.pointAt, nil)
-	wayLine((Voice.TourWalk :: any)[stop.id] or "This way.", stop)
+	local walkLines: any = if guided then Voice.NewTourWalk else Voice.TourWalk
+	wayLine(walkLines[stop.id] or "This way.", stop)
 end
 
 local function choose(i: number, id: string)
 	if not active then
+		return
+	end
+	if guided then
+		local card = cards[i]
+		local nextCard = cards[i + 1]
+		if id == "play" and card.play then
+			-- Off to play it: he waits at its door; on again once they come back out.
+			state = "away"
+			awayStep, awayAttraction = card.step, card.play
+			awayEntered, awayFor, awayNudged = false, 0, false
+			GoldTrail.clear()
+			Waypoint.clear()
+			pcall(Tour.pointAt, nil)
+			Dialogue.close()
+			Tour.tryNow(card.play)
+			task.delay(0.6, function()
+				local tip = (Voice.NewTourPlay :: any)[card.play]
+				if active and guided and state == "away" and tip then
+					Toast.show("The Concierge", tip, 7)
+				end
+			end)
+			return
+		end
+		-- (A stop's last card: heard. The server pays it and moves the tour on.)
+		if card.step and (not nextCard or nextCard.step ~= card.step) then
+			local st = Plan.Steps[stepIndexOf(card.step)]
+			if st and st.kind == "talk" then
+				tellTour({ op = "read", id = card.step })
+			end
+		end
+		if not nextCard then
+			Tour.stop("finished")
+		elseif nextCard.stop == card.stop then
+			showCard(i + 1)
+		else
+			cardIndex = i + 1
+			walkTo(stopIndexOf(nextCard.stop))
+		end
 		return
 	end
 	if id == "next" then
@@ -495,7 +605,10 @@ showCard = function(i: number)
 	local card = cards[i]
 	local K = Voice.TourKeys
 	local choices: { Dialogue.Choice }
-	if i == #cards then
+	if guided then
+		local NK = Voice.NewTourKeys
+		choices = if card.play then { { id = "play", text = NK.play } } else { { id = "next", text = NK.next } }
+	elseif i == #cards then
 		choices = { { id = "attractions", text = K.attractions }, { id = "explore", text = K.explore } }
 	elseif i == 1 and cards == fullDeck then
 		-- (Build 98) The whole house first, the gold key: a guest sees every part of the game
@@ -522,8 +635,9 @@ showCard = function(i: number)
 		choose(i, id)
 	end, nil, {
 		title = card.title,
-		-- (Build 97: no count on the first card: "1 of 20" reads as a long lesson.)
-		step = if i == 1 and cards == fullDeck then nil else string.format("%d of %d", i, #cards),
+		-- (Build 97: no count on the first card: "1 of 20" reads as a long lesson. Build 117: the new
+		-- guest's tour counts its stops, never its cards.)
+		step = if guided then string.format("Stop %d of %d", stepIndexOf(card.step), #Plan.Steps) elseif i == 1 and cards == fullDeck then nil else string.format("%d of %d", i, #cards),
 		point = point,
 		pointName = if point and card.place then (Voice.TourPlaces :: any)[card.place] else nil,
 		sticky = true,
@@ -575,7 +689,54 @@ local function step(dt: number)
 	end
 	local T = Config.data.Tour
 	local root = guestRoot()
+	-- (Build 117) The new guest's tour off playing: he waits at the door, facing in; when they've
+	-- been in and come back out, the server is told and the walk goes on.
+	if guided and state == "away" then
+		local here = player:GetAttribute(AttractionList.ATTRIBUTE)
+		awayFor += dt
+		if here == awayAttraction then
+			awayEntered = true
+			if awayFor > 150 and not awayNudged then
+				awayNudged = true
+				Toast.show("The Concierge", Voice.NewTourPlay.nudge, 6)
+			end
+		elseif awayEntered or awayFor > 45 then
+			-- (Back out: or never went in at all, whatever stopped them: on with the walk.)
+			local stepId = awayStep
+			if awayEntered and stepId then
+				tellTour({ op = "played", id = stepId })
+			end
+			awayStep, awayAttraction = nil, nil
+			local nextAt: number? = nil
+			for k = cardIndex + 1, #cards do
+				if cards[k].step ~= stepId then
+					nextAt = k
+					break
+				end
+			end
+			if not nextAt then
+				Tour.stop("finished")
+				return
+			end
+			cardIndex = nextAt
+			walkTo(stopIndexOf(cards[nextAt].stop))
+			if awayEntered then
+				Toast.show("The Concierge", Voice.NewTourPlay.back, 4)
+			end
+		end
+		gait(dt, false)
+		local stopNow = stops[stopIndex]
+		turnTo(flat(stopNow.face - pos), dt)
+		place(dt)
+		return
+	end
 	if Tour.isSeated() then
+		if guided then
+			-- (Sat down somewhere: the new guest's tour waits for them, never ends.)
+			gait(dt, false)
+			place(dt)
+			return
+		end
 		Tour.stop("seated")
 		return
 	end
@@ -591,11 +752,28 @@ local function step(dt: number)
 	if apart > T.lostBeyond then
 		lostFor += dt
 		if lostFor > (if guest then T.lostAfter else 3) then
+			if guided then
+				-- (The new guest's tour never ends for that: he waits where he is, with a key to be
+				-- taken to him.)
+				if not waitingShown then
+					waitingShown = true
+					wayLine(Voice.NewTourWalk.waiting, stops[stopIndex])
+				end
+				gait(dt, false)
+				place(dt)
+				return
+			end
 			Tour.stop("lost")
 			return
 		end
 	else
 		lostFor = 0
+		if waitingShown then
+			waitingShown = false
+			if state == "card" then
+				showCard(cardIndex)
+			end
+		end
 	end
 	local stop = stops[stopIndex]
 	trailRefresh -= dt
@@ -754,6 +932,7 @@ function Tour.start()
 		return
 	end
 	active = true
+	guided = false
 	cards = fullDeck
 	stopIndex, cardIndex, lostFor, paused = 1, 1, 0, false
 	fetching, waitedFor, arrivedFor, trailRefresh, holdFor = false, 0, 0, 0, 0
@@ -797,6 +976,108 @@ function Tour.start()
 	wayLine(Voice.TourWalk.start, first)
 end
 
+-- (Build 117) The new guest's tour, from the server's word (UI/TourGuide): begun where it is (the
+-- first stop from the lectern; a later one, he's waiting at its door), and kept in step: a stop
+-- the server has moved past (a haul banked while he waited) is moved past here too.
+function Tour.guide(s: { [string]: any })
+	local id = if type(s.id) == "string" then s.id else nil
+	if not id or not Plan.byId[id] then
+		return
+	end
+	if active and not guided then
+		Tour.stop(nil)
+	end
+	if active and guided then
+		local here = if cards[cardIndex] then stepIndexOf(cards[cardIndex].step) else 0
+		local there = stepIndexOf(id)
+		if state == "away" then
+			if awayStep and there > stepIndexOf(awayStep) and not awayNudged then
+				-- (Its deed done while they're still in it: well done, and on whenever they like.)
+				awayNudged = true
+				-- (After the notice of what it paid has had its moment.)
+				task.delay(3.2, function()
+					if active and guided and state == "away" then
+						Toast.show("The Concierge", Voice.NewTourPlay.praise, 5)
+					end
+				end)
+			end
+			return
+		end
+		if there > here then
+			cards = deckFrom(id)
+			cardIndex = 1
+			walkTo(stopIndexOf(cards[1].stop))
+		elseif state == "card" then
+			showCard(cardIndex)
+		end
+		return
+	end
+	homeNow()
+	local root = guestRoot()
+	if not root then
+		return
+	end
+	active = true
+	guided = true
+	cards = deckFrom(id)
+	stopIndex, cardIndex, lostFor, paused = stopIndexOf(cards[1].stop), 1, 0, false
+	fetching, waitedFor, arrivedFor, trailRefresh, holdFor = false, 0, 0, 0, 0
+	awayStep, awayAttraction, waitingShown = nil, nil, false
+	local params = RaycastParams.new()
+	pcall(function()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+	end)
+	rayParams = params
+	local first = stops[stopIndex]
+	local startAt = first.stand
+	local real = findConcierge()
+	if real then
+		guide = buildGuide(real)
+		local ok, pivot = pcall(function()
+			return real:GetPivot()
+		end)
+		-- (From the lectern on the first stop; already at the door of a later one.)
+		if ok and guide and first.id == "lectern" then
+			startAt = Vector3.new(pivot.Position.X, pivot.Position.Y - hipHeight, pivot.Position.Z)
+		end
+		if guide then
+			hide(real)
+		end
+	end
+	pos = startAt
+	feetY = startAt.Y
+	home = if real then (function()
+		local ok, pivot = pcall(function()
+			return real:GetPivot()
+		end)
+		return if ok then Vector3.new(pivot.Position.X, pivot.Position.Y - hipHeight, pivot.Position.Z) else startAt
+	end)() else startAt
+	crumbs = { startAt }
+	facing = if flat(root.Position - startAt).Magnitude > 0.1 then flat(root.Position - startAt).Unit else Vector3.new(0, 0, 1)
+	refreshRays()
+	rayRefresh = 1
+	path = { first.stand }
+	pathIndex = 1
+	state = "walking"
+	place(0)
+	connection = RunService.RenderStepped:Connect(step)
+	-- A play stop they're already in (a visit that began inside it): he waits at its door.
+	local here = player:GetAttribute(AttractionList.ATTRIBUTE)
+	local stepDef = Plan.Steps[stepIndexOf(id)]
+	if stepDef.kind == "play" and stepDef.attraction and here == stepDef.attraction then
+		for k, c in cards do
+			if c.play then
+				cardIndex = k
+				break
+			end
+		end
+		state = "away"
+		awayStep, awayAttraction, awayEntered, awayFor, awayNudged = id, stepDef.attraction, true, 0, false
+		return
+	end
+	wayLine(if first.id == "lectern" then Voice.NewTourWalk.start else Voice.NewTourWalk.resume, first)
+end
+
 -- Ends the tour: "done" (the guest ended it), "table" (take me to a table), "lost" (wandered
 -- off), "seated" (sat down somewhere), or nil (quietly).
 function Tour.stop(reason: string?)
@@ -804,6 +1085,8 @@ function Tour.stop(reason: string?)
 		return
 	end
 	active = false
+	guided = false
+	awayStep, awayAttraction, waitingShown = nil, nil, false
 	if connection then
 		connection:Disconnect()
 		connection = nil
@@ -821,6 +1104,8 @@ function Tour.stop(reason: string?)
 		Tour.toTable()
 	elseif reason == "attractions" then
 		Tour.toDirectory()
+	elseif reason == "finished" then
+		Dialogue.show(V.speaker, Voice.NewTourPlay.finish, nil, nil, 5)
 	elseif reason == "done" then
 		Dialogue.show(V.speaker, V.tourEnd, nil, nil, 3)
 	elseif reason == "lost" then

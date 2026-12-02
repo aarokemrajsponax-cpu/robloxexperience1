@@ -429,6 +429,20 @@ start("Curios", function()
 	QuickDock.houseTour = function()
 		require(script.Parent.UI.TourGuide).replay()
 	end
+	-- (Build 117) HOUSE TOUR only while a new guest's own tour is unfinished.
+	do
+		local TourGuideM = require(script.Parent.UI.TourGuide)
+		QuickDock.tourOpen = TourGuideM.open
+		TourGuideM.changed = function()
+			pcall(QuickDock.refreshTour)
+		end
+		TourGuideM.isClear = function(): boolean
+			return Tour.isClear() and not TableClient.isSeated()
+		end
+		Tour.travel = function(place: string)
+			Remotes.event("Travel"):FireServer({ op = "go", place = place })
+		end
+	end
 	-- (Build 102) The quiet guide: one next step at a time, each once ever (UI/Guidance).
 	do
 		local Guidance = require(script.Parent.UI.Guidance)
@@ -850,7 +864,8 @@ local function startHud()
 		local Stagecraft = require(script.Parent.World.Stagecraft)
 		local SleighRide = require(script.Parent.World.SleighRide)
 		Objective.isBusy = function(): boolean
-			return MemeTakeover.isRunning() or Midas.isRunning() or Stagecraft.titleUp() or AbuseFX.bannerUp() or AbuseShow.cardUp() or AbuseShow.openingUp() or Headline.showing() or Celebrate.badgeUp() or SleighRide.riding()
+			-- (Build 117: nor while the Concierge walks a new guest round; he says where to go.)
+			return MemeTakeover.isRunning() or Midas.isRunning() or Stagecraft.titleUp() or AbuseFX.bannerUp() or AbuseShow.cardUp() or AbuseShow.openingUp() or Headline.showing() or Celebrate.badgeUp() or SleighRide.riding() or Tour.active()
 		end
 		Objective.start(function(mode: string)
 			if string.sub(mode, 1, 4) == "try:" then
@@ -1235,14 +1250,12 @@ HowToPlay.go = function(place: string)
 end
 -- (Build 98) Show me the house, from How to play or Start here: to the Concierge, and the tour
 -- starts by itself (no need to find him and ask again).
+-- (Build 117) Only a new guest's own tour, where they left it: never a walk for anyone else.
+HowToPlay.tourOpen = function(): boolean
+	return require(script.Parent.UI.TourGuide).open()
+end
 HowToPlay.tour = function()
-	HowToPlay.go("concierge")
-	task.delay(1.2, function()
-		pcall(function()
-			require(script.Parent.World.ConciergeGuide).stop("tour")
-		end)
-		Tour.start()
-	end)
+	require(script.Parent.UI.TourGuide).replay()
 end
 HowToPlay.tonight = function()
 	quickSit("nightly")

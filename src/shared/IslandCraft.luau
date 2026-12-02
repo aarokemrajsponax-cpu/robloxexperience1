@@ -96,6 +96,15 @@ Craft.KINDS = {
 	},
 } :: { [string]: Kind }
 Craft.ORDER = { "jetski", "yacht", "heli" }
+-- (Build 117) At the house's Gilt prices (shared/Fortune.raise: 7.5 times what they were).
+do
+	local Fortune = require(ReplicatedStorage.Shared.Fortune)
+	for _, k in Craft.KINDS :: { [string]: any } do
+		if type(k.gilt) == "number" then
+			k.gilt = Fortune.raise(k.gilt)
+		end
+	end
+end
 
 -- Where each ride is had: the prompt's place (`ask`), how near to it a guest must stand (the
 -- server's own check, a little more than the prompt reaches), and where a ride comes out

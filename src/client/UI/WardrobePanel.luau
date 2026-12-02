@@ -134,7 +134,7 @@ function WardrobePanel.open()
 			end
 		end)
 	end
-	local conn = Closet.Changed:Connect(reload)
+	local conn = Closet.ThingsChanged:Connect(reload) -- (Build 117: not for the purse alone)
 	Theme.key(content, "Close", true, function()
 		Root.close(NAME)
 	end, 200).LayoutOrder = 4

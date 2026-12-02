@@ -1006,6 +1006,13 @@ do
 	end
 	FirstSteps.places = Travel.places
 	FirstSteps.showWay = Concierge.showWay
+	-- (Build 117) The tour is a new guest's own: the Concierge offers it only to them, where they
+	-- left it.
+	Concierge.onNewTour = FirstSteps.touring
+	Concierge.resumeTour = function(player: Player)
+		Remotes.event("FirstSteps"):FireClient(player, { op = "resume" })
+		FirstSteps.push(player)
+	end
 	Shop.firstBrainrot = FirstSteps.allowance
 	Shop.brainrotBought = function(player: Player, _id: string)
 		FirstSteps.note(player, "brainrot")

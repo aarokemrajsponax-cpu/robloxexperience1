@@ -6,6 +6,7 @@
 -- screen draws only their own Suite (SuiteView), with the Furniture library.
 
 local Wardrobe = require(script.Parent.Wardrobe)
+local Fortune = require(script.Parent.Fortune)
 
 local Suite = {}
 
@@ -189,7 +190,7 @@ end
 -- rounded: 150 Gems would change for 60,000 Gilt there). Nothing in it touches a score.
 Suite.Pool = {
 	name = "The Infinity Pool",
-	gilt = 57000,
+	gilt = Fortune.raise(57000), -- (Build 117: at the house's Gilt prices, 7.5 times dearer)
 	gems = 150,
 	line = "A pool along your garden's glass wall, its far edge level with the water so it seems to run into the city at night. Loungers on its deck, lights under the water. Yours for good, and every visitor sees it.",
 }

@@ -83,7 +83,7 @@ function LedgerPanel.open()
 			end
 		end)
 	end
-	local conn = Closet.Changed:Connect(reload)
+	local conn = Closet.ThingsChanged:Connect(reload) -- (Build 117: not for the purse alone)
 	Root.open(NAME, group, function()
 		conn:Disconnect()
 	end)

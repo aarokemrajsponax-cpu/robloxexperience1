@@ -536,6 +536,8 @@ Executive.Toolkit = {
 } :: { Tool }
 Executive.toolById = {} :: { [string]: Tool }
 for _, t in Executive.Toolkit do
+	-- (Build 117) At the house's Gilt prices (shared/Fortune.raise: 7.5 times what they were).
+	t.prices = Fortune.raiseAll(t.prices)
 	Executive.toolById[t.id] = t
 end
 -- What a tool does at a level (0: nothing; the neutral figure).

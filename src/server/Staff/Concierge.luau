@@ -197,10 +197,21 @@ Concierge.giftSettled = function(_player: Player): boolean
 end
 Concierge.GIFT_WAIT = 30 -- seconds the first tour waits for the gift to be chosen, at most
 
+-- (Build 117) Set by Main: whether a guest is on the new guest's tour (server/FirstSteps), and to
+-- show them where it is again. The tour is a new guest's own: nobody else is walked round.
+Concierge.onNewTour = function(_player: Player): boolean
+	return false
+end
+Concierge.resumeTour = function(_player: Player) end
+
 function Concierge.tour(player: Player)
+	-- (Build 117) Only a new guest's own tour, where they left it; never a walk for anyone else.
+	if not Concierge.onNewTour(player) then
+		return
+	end
 	Concierge.markNews(player)
 	touring[player] = os.clock()
-	tourEvent:FireClient(player, { op = "start" })
+	Concierge.resumeTour(player)
 end
 
 function Concierge.isTouring(player: Player): boolean
@@ -260,6 +271,7 @@ function Concierge.recommend(player: Player): (string, string?)
 	end
 	local bagLevel = tonumber(luxe.bag) or 1
 	local nextBag = luxeCfg.bagPrice and luxeCfg.bagPrice[bagLevel + 1]
+	nextBag = if type(nextBag) == "number" then GiltScale.raise(nextBag) else nil
 	if nextBag and (tonumber(data.gilt) or 0) >= nextBag then
 		return R.upgrade, "velvet"
 	end
@@ -304,7 +316,7 @@ function Concierge.answer(id: string): string?
 					:gsub("{stride}", tostring(math.floor((tonumber(luxe.stridePerLevel) or 0.035) * 1000 + 0.5) / 10))
 					:gsub("{skipGems}", tostring(tonumber(basement.skipGems) or 25))
 					:gsub("{skipStep}", tostring(tonumber(basement.skipGemsStep) or 15))
-					:gsub("{islandGilt}", commas(tonumber(island.keyGilt) or 25000))
+					:gsub("{islandGilt}", commas(GiltScale.raise(tonumber(island.keyGilt) or 25000)))
 					:gsub("{islandGems}", tostring(tonumber(island.keyGems) or 250))
 					:gsub("{galaGilt}", commas(GiltScale.scaled(tonumber((a.gala or {}).dailyGilt) or 2500)))
 					:gsub("{dropGilt}", commas(GiltScale.scaled(tonumber(((settings :: any).HourlyDrop or {}).gilt) or 250)))
@@ -362,10 +374,13 @@ local function menu(player: Player)
 		{ id = "games", text = V.choices.games },
 		{ id = "find", text = V.choices.find },
 		{ id = "ask", text = V.choices.ask },
-		{ id = "tour", text = V.choices.tour },
 		{ id = "how", text = V.choices.how },
 		{ id = "bye", text = V.choices.bye },
 	}
+	-- (Build 117) The tour, only for a new guest still on it: carry on where they left it.
+	if Concierge.onNewTour(player) then
+		table.insert(choices, 1, { id = "tour", text = V.choices.tourCarryOn or V.choices.tour })
+	end
 	if Private.isHost(player) then
 		table.insert(choices, 4, { id = "evening", text = V.choices.setEvening })
 	end

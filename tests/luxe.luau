@@ -839,11 +839,14 @@ end)())
 ---------------------------------------------------------------------------------------------------
 -- 8. Upgrades: the house's prices
 ---------------------------------------------------------------------------------------------------
+-- (Build 117: the house's Gilt prices, 7.5 times what they were.)
+local Prices = module("ReplicatedStorage", "Shared", "Fortune")
+local bag2 = Prices.raise(C.bagPrice[2])
 data(ava).gilt = 1000
 r = askAs(ava, { op = "act", id = "luxe", act = "upgrade", what = "bag" })
-check("a bigger bag without the Gilt is refused, with its real price", r.ok == false and r.why == "That's 1,500 Gilt.", r.why)
+check("a bigger bag without the Gilt is refused, with its real price", r.ok == false and r.why == "That's " .. Prices.format(bag2) .. " Gilt." and bag2 == 11500, r.why)
 check("and nothing is taken", data(ava).gilt == 1000 and page(ava).bag == 1)
-data(ava).gilt = 2000
+data(ava).gilt = bag2 + 500
 r = askAs(ava, { op = "act", id = "luxe", act = "upgrade", what = "bag" })
 check("with it, the bag is bigger and its price paid exactly", r.ok == true and page(ava).bag == 2 and data(ava).gilt == 500 and r.upgrades.bag.now == "carries " .. C.bag[2] .. " pieces")
 r = askAs(ava, { op = "act", id = "luxe", act = "upgrade", what = "bag", price = 0 })
@@ -883,7 +886,7 @@ check("with them, it's theirs, for exactly its price", r.ok == true and page(ava
 r = askAs(ava, { op = "act", id = "luxe", act = "golden" })
 check("and it isn't sold twice", r.ok == false and data(ava).gems == 5)
 local st = askAs(ava, { op = "state", id = "luxe" })
-check("the board is told every upgrade, its level and its next price", st.ok == true and st.upgrades.bag.level == 2 and st.upgrades.bag.price == C.bagPrice[3] and st.upgrades.quiet.price == C.quietPrice[2] and st.upgrades.golden == true and st.run ~= nil)
+check("the board is told every upgrade, its level and its next price", st.ok == true and st.upgrades.bag.level == 2 and st.upgrades.bag.price == Prices.raise(C.bagPrice[3]) and st.upgrades.quiet.price == Prices.raise(C.quietPrice[2]) and st.upgrades.golden == true and st.run ~= nil)
 
 ---------------------------------------------------------------------------------------------------
 -- 8b. Build 78: lifts that take their hold, the side jobs, the van and the helicopter, the cameras,

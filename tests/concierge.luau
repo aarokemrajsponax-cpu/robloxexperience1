@@ -27,6 +27,7 @@ H.stubs["ServerScriptService.Server.Staff.Rig"] = function()
 end
 
 local Voice = module("ReplicatedStorage", "Shared", "Voice")
+local Fortune = module("ReplicatedStorage", "Shared", "Fortune")
 local Layout = module("ReplicatedStorage", "Shared", "Layout")
 local AttractionList = module("ReplicatedStorage", "Shared", "Attractions")
 local Dialogue = module("ServerScriptService", "Server", "Dialogue")
@@ -36,6 +37,19 @@ local C = Config.data.Attractions
 
 run(Dialogue.start)
 -- (The hooks Main sets.)
+-- (Build 117) The tour is a new guest's own (server/FirstSteps): who's on it, and each time the
+-- Concierge carries it on.
+local onTour = {}
+local resumed = {}
+Concierge.onNewTour = function(p)
+	return onTour[p] == true
+end
+Concierge.resumeTour = function(p)
+	resumed[p] = (resumed[p] or 0) + 1
+end
+local function resumes(p)
+	return resumed[p] or 0
+end
 local taken = {}
 Concierge.dataOf = function(p)
 	return profiles[p] and profiles[p].Data
@@ -154,7 +168,15 @@ run(function()
 end)
 said = lastLine(ada)
 local ids = choiceIds(said)
-check("the menu: what next, find a place, a question, the tour, how to play", ids.next ~= nil and ids.find ~= nil and ids.ask ~= nil and ids.tour ~= nil and ids.how ~= nil)
+check("the menu: what next, find a place, a question, how to play", ids.next ~= nil and ids.find ~= nil and ids.ask ~= nil and ids.how ~= nil)
+check("...and no tour for a guest who isn't on the new guest's tour (Build 117)", ids.tour == nil)
+onTour[ada] = true
+run(function()
+	Concierge.menu(ada)
+end)
+said = lastLine(ada)
+ids = choiceIds(said)
+check("...a new guest still on it: Carry on the tour, at the top", ids.tour ~= nil and said.choices[1].id == "tour" and said.choices[1].text == Voice.Concierge.choices.tourCarryOn)
 choose(ada, "find")
 said = lastLine(ada)
 check("Find a place lists them all", #(said.choices or {}) == #Concierge.PLACES)
@@ -265,7 +287,7 @@ do
 	local line, place = Concierge.recommend(ada)
 	check("8. a new guest: Steal a Luxe", line == Voice.Concierge.recommend.luxe and place == "velvet")
 	d.attractions.luxe = { hauls = 2, bag = 1 }
-	d.gilt = C.luxe.bagPrice[2]
+	d.gilt = Fortune.raise(C.luxe.bagPrice[2]) * 2
 	line, place = Concierge.recommend(ada)
 	check("...a purse that can buy a bigger bag: the upgrade", line == Voice.Concierge.recommend.upgrade and place == "velvet")
 	d.gilt = 0
@@ -299,23 +321,17 @@ end
 ---------------------------------------------------------------------------------------------------
 -- 9-11. The tour replayable; the news shown once to guests from before, and remembered
 ---------------------------------------------------------------------------------------------------
-local tours = 0
-for _, m in ada.inbox do
-	if m.op == "start" then
-		tours += 1
-	end
-end
+local tours = resumes(ada)
 run(function()
 	Concierge.menu(ada)
 end)
 choose(ada, "tour")
-local after = 0
-for _, m in ada.inbox do
-	if m.op == "start" then
-		after += 1
-	end
-end
-check("9. the tour can be taken again, any time, from the menu", after == tours + 1)
+check("9. a new guest on the tour carries it on from the menu, where they left it", resumes(ada) == tours + 1)
+onTour[ada] = nil
+run(function()
+	Concierge.tour(ada)
+end)
+check("...nobody else is walked round (no replay once it's done)", resumes(ada) == tours + 1)
 local old = H.guest("Olga", 802)
 profiles[old].Data.flags = profiles[old].Data.flags or {}
 profiles[old].Data.flags.toured = true
@@ -405,14 +421,9 @@ do
 		due = false
 		return d
 	end
+	onTour[nia] = true
 	local function starts()
-		local n = 0
-		for _, m in nia.inbox do
-			if m.op == "start" then
-				n += 1
-			end
-		end
-		return n
+		return resumes(nia)
 	end
 	run(function()
 		Concierge.greet(nia, true)
@@ -477,6 +488,7 @@ do
 	end
 	local ola = H.guest("Ola", 811)
 	dueFor[ola] = true
+	onTour[ola] = true
 	run(function()
 		Concierge.greet(ola, true)
 	end)
@@ -492,7 +504,7 @@ do
 	local said = lastLine(ola)
 	check("...the Concierge says what it is, by name, plainly", said ~= nil and string.find(said.line, "Ola", 1, true) ~= nil and string.find(said.line, "gift", 1, true) ~= nil and string.find(said.line, "!", 1, true) == nil, said and said.line)
 	advance(8)
-	check("...the tour waits while they choose", count(ola, "start") == 0)
+	check("...the tour waits while they choose", resumes(ola) == 0)
 	local od = profiles[ola].Data
 	check("a brainrot that isn't one of the three is refused", ask(ola, { op = "claim", id = "moonCheese" }).ok == false and (CuriosS.bag(od).items.moonCheese or 0) == 0)
 	local got = ask(ola, { op = "claim", id = "pigeonetto" })
@@ -501,7 +513,7 @@ do
 	check("...and its reveal plays on their screen", last(ola, "found") ~= nil and last(ola, "found").id == "pigeonetto")
 	check("a second gift is never given", ask(ola, { op = "claim", id = "croissantino" }).ok == false and (CuriosS.bag(od).items.croissantino or 0) == 0 and CuriosS.bag(od).items.pigeonetto == 1)
 	advance(7)
-	check("...then the tour begins", count(ola, "start") == 1)
+	check("...then the tour begins", resumes(ola) == 1)
 	run(function()
 		Concierge.greet(ola, false)
 	end)
@@ -509,13 +521,14 @@ do
 
 	local pax = H.guest("Pax", 812)
 	dueFor[pax] = true
+	onTour[pax] = true
 	run(function()
 		Concierge.greet(pax, true)
 	end)
 	advance(20)
-	check("a guest who doesn't choose: the tour still waits a little", count(pax, "start") == 0)
+	check("a guest who doesn't choose: the tour still waits a little", resumes(pax) == 0)
 	advance(20)
-	check("...but never for ever: it begins all the same", count(pax, "start") == 1)
+	check("...but never for ever: it begins all the same", resumes(pax) == 1)
 	check("...and the gift stays theirs to choose later", WelcomeGift.eligible(profiles[pax].Data))
 
 	local quin = H.guest("Quin", 813)
