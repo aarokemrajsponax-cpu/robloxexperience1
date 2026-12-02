@@ -9,7 +9,8 @@
 --   * a step is finished by doing it (the house notes the deed: FirstSteps.note), and pays a little
 --     Gilt the first time only; the last pays a bow. Done, it never comes back by itself;
 --   * the House Tour key replays it from the start (UI/TourGuide asks "replay"): nothing is paid
---     twice;
+--     twice. (Build 116) A new guest's own tour can't be skipped (only folded to its pill); only a
+--     replay can be ended early;
 --   * the Boutique step: a guest a little short for the Market's cheapest brainrot gets the
 --     difference, once ever (FirstSteps.allowance, asked by the Shop at the purchase itself);
 --   * nothing happens for a guest whose record didn't load (Profiles.get is nil): no tour, nothing
@@ -181,14 +182,18 @@ function FirstSteps.replay(player: Player): boolean
 	return true
 end
 
-function FirstSteps.finish(player: Player)
+-- (Build 116) Ending it early is only for a replay (the House Tour key): a new guest's own tour
+-- can't be skipped, only folded to its pill, and it carries on where they left it next visit.
+function FirstSteps.finish(player: Player): boolean
 	local data = Profiles.get(player)
 	local p = if data then FirstSteps.page(data) else nil
-	if p then
+	if p and p.replay == true then
 		p.done = true
 		p.replay = nil
 		FirstSteps.push(player)
+		return true
 	end
+	return false
 end
 
 -- Once a second: where each guest on the tour stands (and which attraction they're in).

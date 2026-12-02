@@ -39,7 +39,7 @@ function Soiree.at(time: number?): Weekend
 	local week = math.floor((saturday + 3) / 7)
 	local format: "ballroom" | "library" = if week % 2 == 0 then "ballroom" else "library"
 	local d = os.date("!*t", startsAt)
-	local season = Seasons.forDate(d.month, d.day)
+	local season = Seasons.forDate(d.month, d.day, d.year)
 	local name = if HOLIDAYS[season.id] then "The " .. season.name .. " Soirée" else "The Soirée"
 	return {
 		key = string.format("%04d-%02d-%02d", d.year, d.month, d.day),

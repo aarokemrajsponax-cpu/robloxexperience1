@@ -37,6 +37,7 @@ local Voice = require(ReplicatedStorage.Shared.Voice)
 
 local Analytics = require(script.Parent.Analytics)
 local Private = require(script.Parent.Private)
+local FestService = require(script.Parent.FestService)
 local Gilt = require(script.Parent.Gilt)
 local Profiles = require(script.Parent.Profiles)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -710,6 +711,8 @@ finish = function(e: Evening)
 			if data and place == 1 then
 				gilt = Gilt.pay(player, data, e.pot, "Lights Out")
 			end
+			-- (Build 116) The season's currency: for playing, and more for the last lamp.
+			pcall(FestService.earn, player, if place == 1 then "lightsOutWin" else "lightsOutPlay")
 			send(player, {
 				op = "eveningResult",
 				place = place,

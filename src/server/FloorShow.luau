@@ -31,6 +31,7 @@ local Names = require(ReplicatedStorage.Shared.Names)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local Analytics = require(script.Parent.Analytics)
+local FestService = require(script.Parent.FestService)
 local Gilt = require(script.Parent.Gilt)
 local Integrity = require(script.Parent.Integrity)
 local Profiles = require(script.Parent.Profiles)
@@ -432,6 +433,8 @@ local function finish(s: Show)
 		local p = g.player
 		if p then
 			local place = g.place or s.of
+			-- (Build 116) The season's currency: for playing, and more for the last lamp.
+			pcall(FestService.earn, p, if w and g == w then "lightsOutWin" else "lightsOutPlay")
 			send(p, {
 				op = "showResult",
 				place = place,

@@ -159,7 +159,8 @@ local defaults = {
 			shovePower = 72,
 			result = 2.5, -- seconds after each round before the next
 			-- The pot (low on the Gilt ladder: a party game): base, more for each real guest, most.
-			pot = { base = 150, perGuest = 60, most = 1500 },
+			-- (Build 116: sixteen times what it was, with the Grand Ballroom's other games.)
+			pot = { base = 2400, perGuest = 960, most = 24000 },
 		},
 		-- The Ballroom keeps hours: it opens for `openSeconds`, and an evening starts `countdown`
 		-- seconds after the first guest sits (others may join until then, never after). If nobody
@@ -171,8 +172,9 @@ local defaults = {
 		gatherSeconds = 100, -- (the countdown's old name, still read by older tools)
 		-- One winner, the last lamp lit, takes the pot: `potBase` and `potPerGuest` for every real
 		-- guest who sat down (Stand-ins add nothing). Nobody else is paid Gilt.
-		potBase = 300,
-		potPerGuest = 250,
+		-- (Build 116: sixteen times what it was, with the Grand Ballroom's other games.)
+		potBase = 4800,
+		potPerGuest = 4000,
 		-- Sabotage, bought with Robux during an evening by guests watching (never by anyone
 		-- playing that evening), aimed at a table: a Parcel Bomb (`bombPieces` lookalikes after `bombFuse` s), a Blackout (`blackout`
 		-- s of a dark felt), Butterfingers (no filing for `freeze` s); a Shield stops the next one
@@ -204,8 +206,9 @@ local defaults = {
 		keyBonus = { { 2, 0.25 }, { 4, 0.50 }, { 8, 0.75 }, { 16, 1.00 } }, -- { keys, extra parcels }
 		points = { 100, 70, 55, 45, 40, 25, 25, 25, 25, 25, 10, 10, 10, 10, 10, 0, 0, 0, 0, 0 }, -- by place
 		pointsPerKey = 8,
-		giltBase = 20, -- Gilt for an evening: 20 + 4 × (21 − your place), 100 for the last lamp
-		giltPerPlace = 4,
+		-- (Build 116: sixteen times what it was, with the Grand Ballroom's other games.)
+		giltBase = 320, -- Gilt for an evening: 320 + 64 × (21 − your place), 1,600 for the last lamp
+		giltPerPlace = 64,
 		afterEvening = 20, -- the winner's moment (and everyone's result) before the Ballroom closes
 		standInSlow = 1.35, -- a Stand-in's seconds per filing, slowest and fastest
 		standInFast = 0.62,
@@ -443,8 +446,10 @@ local defaults = {
 		results = 8,
 		-- (Build 113: about six times what they were: the 20-guest playtest found a race paid a
 		-- sixteenth of the Basement a minute.)
-		prizes = { 1500, 800, 500 }, -- Gilt for first, second, third
-		finishGilt = 250, -- every other driver who finishes
+		-- (Build 116: four times that, the owner's call: a race pays well, under the attractions; the
+		-- Grand Prix also pays a few of the season's Fests: shared/Fests.)
+		prizes = { 6000, 3200, 2000 }, -- Gilt for first, second, third
+		finishGilt = 1000, -- every other driver who finishes
 	},
 
 	-- The Concierge's walking tour (each guest's own guide, drawn on their screen).
@@ -628,7 +633,8 @@ local defaults = {
 	-- is on. The server decides and pays every reward, all of it in Gilt (and the holidays'
 	-- curios): never Gems.
 	HolidayGames = {
-		-- How many days before and after its day each is open (UTC).
+		-- (Build 116: no longer read. Each game is open for its festive season's days on the house's
+		-- one festive calendar, shared/Fests. Kept for the record.)
 		windows = {
 			halloween = { lead = 7, linger = 1 }, -- 24 October to 1 November
 			thanksgiving = { lead = 3, linger = 0 }, -- the Monday of Thanksgiving week to Thanksgiving itself
@@ -1134,12 +1140,18 @@ local defaults = {
 		-- way (shared/Fortune.scaled), so the Gilt shown is still the Gilt paid. Robux-priced
 		-- pieces bought with Gilt are scaled too (perRobux), so they keep their worth.
 		payoutScale = 10,
+		-- (Build 116) Steal a Luxe's and the Basement's Gilt, three times what it was (the owner's
+		-- call): the Executive Suite pays the most, these two next, the social games after them.
+		-- Applied to their Gilt only (Luxe.pieceGilt, Basement.stageRaw and its chest and
+		-- secrets), never to the worth a haul adds to the Estate.
+		gameScale = { luxe = 3, basement = 3 },
 		runDivisor = 40,
 		runMax = 400,
 		-- (Build 105: from 12,000, so a good evening's play reaches the pricier ladder. Build 113: from
 		-- 18,000: with the Basement paying five times as much, the 20-guest playtest saw seven of
 		-- twenty reach the cap inside an hour; now a strong player reaches it in about an hour and a half.)
-		dailySoftCap = 50000,
+		-- (Build 116: tripled with Steal a Luxe and the Basement, so the raise isn't swallowed.)
+		dailySoftCap = 150000,
 		softCapRate = 0.25,
 		goldKeyBonus = 0.2, -- the Gold Key: +20% on all Gilt
 		-- Every Boutique piece on the shelves can also be bought with Gilt: this many Gilt for

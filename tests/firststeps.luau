@@ -123,6 +123,12 @@ run(function()
 	FirstSteps.arrive(new, d)
 end)
 check("next visit, it carries on where it was left (never reset)", FirstSteps.page(d).step == 6 and last(new, "state").id == "boutique")
+-- (Build 116) A new guest's own tour can't be skipped: an "end" from their screen changes nothing.
+run(function()
+	ev.OnServerEvent:Fire(new, { op = "end" })
+end)
+advance(0.2)
+check("a new guest can't skip their own tour (an end is ignored)", FirstSteps.page(d).step == 6 and FirstSteps.page(d).done == false and last(new, "state").active == true)
 
 ---------------------------------------------------------------------------------------------------
 -- The Boutique step: a first brainrot, the allowance once

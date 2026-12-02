@@ -156,6 +156,14 @@ function Fortune.quoteFor(player: Instance, raw: number): number
 	return Fortune.giltPaid(raw, num("GiltBoost", 1), num("GiltKey", 1), num("GiltCap", math.huge), num("GiltToday", 0), num("GiltRate", 1))
 end
 
+-- (Build 116) A game's own multiple on its Gilt (Config.Gilt.gameScale): 1 for any not listed.
+function Fortune.gameScale(id: string): number
+	local g = (Config.data :: any).Gilt
+	local t = g and g.gameScale
+	local m = if type(t) == "table" then tonumber(t[id]) else nil
+	return if m and m > 0 then m else 1
+end
+
 function Fortune.cash(worth: number): number
 	local share = tonumber((Config.data :: any).Fortune and (Config.data :: any).Fortune.cashShare) or 0.2
 	return math.floor(math.max(0, worth) * share + 0.5)

@@ -330,20 +330,22 @@ Gala.TRACK_SECONDS = 150 -- each record plays this long, then the most-voted goe
 Gala.REWARDS = {
 	-- (Low on the Gilt ladder: the Grand Ballroom is for fun. Build 113: five times what it was,
 	-- after the 20-guest playtest found it paid a twentieth of the Basement a minute, so a guest
-	-- who loves the party games was left far behind. Still below the attractions.)
-	dailyGilt = 6000, -- all the Grand Ballroom's Gilt a guest can earn in a day
-	danceMinute = 20, -- a minute on the dance floor
+	-- who loves the party games was left far behind. Build 116: sixteen times that, the owner's
+	-- call, so the social games pay properly; still below Steal a Luxe, the Basement and the
+	-- Executive Suite. The Ballroom also pays the season's Fests: shared/Fests.)
+	dailyGilt = 96000, -- all the Grand Ballroom's Gilt a guest can earn in a day
+	danceMinute = 320, -- a minute on the dance floor
 	danceMinutes = 10, -- minutes a day that pay
-	triviaCorrect = 30, -- each right answer
-	triviaWin = 450,
-	runwayWalk = 60,
-	runwayWin = 500,
-	runwayVote = 20,
-	arenaTakePart = 60,
-	arenaPoint = 5,
+	triviaCorrect = 480, -- each right answer
+	triviaWin = 7200,
+	runwayWalk = 960,
+	runwayWin = 8000,
+	runwayVote = 320,
+	arenaTakePart = 960,
+	arenaPoint = 80,
 	arenaPoints = 40, -- most points that pay in one round
-	arenaWin = 450,
-	photoSet = 50, -- the first pose at each set, every day
+	arenaWin = 7200,
+	photoSet = 800, -- the first pose at each set, every day
 }
 
 -- A trivia answer's score: right answers only, more for the quicker.

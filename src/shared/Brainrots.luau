@@ -34,14 +34,16 @@ Brainrots.OFFLINE_HOURS = 12
 -- Gilt an hour for one at ★1, by rarity (base figures: Brainrots.rate pays them at the house's
 -- Gilt scale, shared/Fortune, like every other reward: x10 as it ships, so a Legendary earns
 -- 10,000 Gilt an hour at ★1).
+-- (Build 116: twice what it was, the owner's call: a squad, and AFK time with it, pays double.)
 Brainrots.Rate = {
-	Common = 40,
-	Uncommon = 90,
-	Rare = 200,
-	Epic = 450,
-	Legendary = 1000,
-	Mythic = 2200,
-	Secret = 4000,
+	Common = 80,
+	Uncommon = 180,
+	Rare = 400,
+	Epic = 900,
+	Legendary = 2000,
+	Mythic = 4400,
+	Secret = 8000,
+	Limited = 1800, -- (Build 116) the festive seasons' brainrots (shared/Fests): between Epic and Legendary
 } :: { [string]: number }
 
 -- The walking one's bonus on every banked run's Gilt, by rarity (and +2% a star above the first).
@@ -53,6 +55,7 @@ Brainrots.RunBonus = {
 	Legendary = 0.25,
 	Mythic = 0.4,
 	Secret = 0.6,
+	Limited = 0.2, -- (Build 116) the festive seasons' own
 } :: { [string]: number }
 
 -- How tall it stands when it walks beside you (studs), by rarity.
@@ -64,6 +67,7 @@ Brainrots.Height = {
 	Legendary = 7,
 	Mythic = 8.4,
 	Secret = 9.5,
+	Limited = 6.4, -- (Build 116) the festive seasons' own
 } :: { [string]: number }
 
 -- Copies held for each star: one for ★1, three for ★2, and so on.

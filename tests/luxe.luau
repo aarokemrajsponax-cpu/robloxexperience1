@@ -599,7 +599,7 @@ for _, m in ava.inbox do
 	end
 end
 local least = tonumber(Config.data.Attractions.luxe.pieceGiltLeast) or 0
-check("and a fifth of it to the purse in Gilt (each piece at least its floor)", giltOf(ava) - giltWas == banked.gilt and banked.gilt > 0 and banked.gilt <= (math.floor(worth * Config.data.Fortune.cashShare + 0.5) + tookCount * least) * 2, banked.gilt, tookCount)
+check("and a fifth of it to the purse in Gilt (each piece at least its floor)", giltOf(ava) - giltWas == banked.gilt and banked.gilt > 0 and banked.gilt <= (math.floor(worth * Config.data.Fortune.cashShare + 0.5) + tookCount * least) * 2 * module("ReplicatedStorage", "Shared", "Fortune").gameScale("luxe"), banked.gilt, tookCount)
 check("Build 102: the Gilt credited is exactly what the pieces showed as they were lifted (the car: no getaway bonus)", shownGilt > 0 and banked.giltPieces == shownGilt and banked.giltBonus == 0 and banked.gilt == shownGilt and giltOf(ava) - giltWas == shownGilt, shownGilt .. " / " .. tostring(banked.gilt))
 check("Build 102: ...and the HUD's bag total said the same before banking", hudGilt == shownGilt, tostring(hudGilt))
 check("the haul is kept: one haul, its worth, the best", page(ava).hauls == 1 and page(ava).banked == worth and page(ava).best == worth)

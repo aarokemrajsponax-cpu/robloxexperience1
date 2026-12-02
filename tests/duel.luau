@@ -460,6 +460,9 @@ end
 -- Lune reads files asynchronously, which would pause a coroutine mid-hand; load every module
 -- the service touches up front.
 module("ReplicatedStorage", "Shared", "Seasons")
+-- (Build 116: the festive calendar reads the house's time zone from the Live Operations calendar.)
+module("ReplicatedStorage", "Shared", "Fests")
+module("ReplicatedStorage", "Shared", "LiveCalendar")
 local Config = module("ReplicatedStorage", "Shared", "Config")
 local L = Config.data.Library
 local DuelService = module("ServerScriptService", "Server", "DuelService")

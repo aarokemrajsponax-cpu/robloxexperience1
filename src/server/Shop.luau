@@ -33,6 +33,7 @@ local CircleService = require(script.Parent.CircleService)
 local SaluteService = require(script.Parent.SaluteService)
 local Social = require(script.Parent.Social)
 local Dressing = require(script.Parent.Dressing)
+local FestService = require(script.Parent.FestService)
 local Gilt = require(script.Parent.Gilt)
 local LedgerService = require(script.Parent.LedgerService)
 local Profiles = require(script.Parent.Profiles)
@@ -445,6 +446,11 @@ local function own(player: Player, data: Profiles.Data, item: Wardrobe.Item)
 		(data.suite :: { [string]: string? })[spotId] = item.id
 	end
 	Analytics.custom(player, "Boutique item granted", nil, { item.id, item.kind, item.source })
+end
+-- (Build 116: the Fest Stall gives its pieces the same way.)
+Shop.own = function(player: Player, data: any, item: Wardrobe.Item)
+	own(player, data, item)
+	Shop.push(player)
 end
 
 -- A credit good for any piece at its tier or below.
@@ -1019,6 +1025,11 @@ onAsk = function(player: Player, request: unknown): any
 			return { ok = false, why = "The Black Card isn't offered yet." }
 		end
 		return { ok = BlackCard.offer(player), prompted = true }
+	elseif op == "fests" then
+		-- (Build 116) The Fest Stall: what the season's currency buys, and the guest's balance.
+		return FestService.stall(data)
+	elseif op == "buyFests" and type(r.id) == "string" and #(r.id :: string) <= 48 then
+		return FestService.buy(player, data, r.id :: string)
 	elseif op == "wardrobe" then
 		local out = {}
 		for _, kind in Wardrobe.Kinds do

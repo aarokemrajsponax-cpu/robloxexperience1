@@ -32,6 +32,16 @@ export type Spec = {
 
 -- Each brainrot: what it's built as, its mood, and what it wears.
 BrainrotFigure.Specs = {
+	-- (Build 116) The festive seasons' brainrots (shared/Fests).
+	festBollicino = { body = "cup", colour = rgb(246, 214, 120), second = rgb(255, 248, 220), mood = "happy", wear = { "tophat", "sparkles" } },
+	festCupidello = { body = "critter", colour = rgb(255, 140, 176), second = rgb(255, 220, 230), mood = "smug", wear = { "bowtie" }, feature = { wings = true } },
+	festFiocco = { body = "scoops", colour = rgb(200, 230, 255), second = rgb(140, 190, 240), mood = "sleepy", wear = { "scarf", "snow" } },
+	festTrifoglio = { body = "critter", colour = rgb(90, 200, 110), second = rgb(40, 120, 60), mood = "proud", wear = { "tophat", "coins" } },
+	festConiglietto = { body = "egg", colour = rgb(250, 210, 232), second = rgb(200, 230, 190), mood = "happy", wear = { "flower" } },
+	festConchiglio = { body = "macaron", colour = rgb(255, 206, 160), second = rgb(255, 240, 210), mood = "smug", wear = { "visor" } },
+	festZuccone = { body = "pumpkin", colour = rgb(255, 150, 50), second = rgb(60, 120, 40), mood = "smug", wear = { "ghost", "candle" } },
+	festTacchino = { body = "critter", colour = rgb(170, 110, 60), second = rgb(220, 70, 50), mood = "proud", wear = { "waistcoat" }, feature = { beak = true } },
+	festBastoncino = { body = "loaf", colour = rgb(240, 80, 90), second = rgb(255, 255, 255), mood = "happy", wear = { "scarf", "snow" } },
 	croissantino = { body = "crescent", mood = "angry", wear = {} },
 	baguettone = { body = "loaf", mood = "proud", wear = { "flex" } },
 	pigeonetto = { body = "critter", colour = rgb(140, 150, 170), second = rgb(110, 170, 150), mood = "smug", wear = { "tophat" }, feature = { beak = true, wings = true } },

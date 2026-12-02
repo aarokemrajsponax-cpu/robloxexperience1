@@ -789,6 +789,10 @@ local function startHud()
 			BoutiquePanel.open("buyGilt")
 		end
 		GiltBar.openBadges = BadgeBookPanel.open
+		-- (Build 116) The season's currency in the bar opens its stall.
+		local FestStall = require(script.Parent.UI.FestStall)
+		GiltBar.openFests = FestStall.open
+		FestStall.start()
 		-- (Build 88: the level beside the Fortune opens the same Badge Book.)
 		require(script.Parent.UI.FortunePlaque).openLevel = BadgeBookPanel.open
 		GiltBar.isBusy = function(): boolean

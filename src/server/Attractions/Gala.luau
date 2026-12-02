@@ -24,6 +24,7 @@ local GiltScale = require(ReplicatedStorage.Shared.Fortune)
 local Names = require(ReplicatedStorage.Shared.Names)
 local Plan = require(ReplicatedStorage.Shared.Gala)
 local Types = require(script.Parent.Types)
+local FestService = require(script.Parent.Parent.FestService)
 local GalaBuild = require(script.Parent.GalaBuild)
 local Flex = require(script.Parent.Flex)
 
@@ -84,12 +85,17 @@ local function page(ctx: Types.Ctx, data: any): { [string]: any }
 end
 Gala.page = page
 
--- Pays Gilt within the day's cap for the hall. Returns what was paid.
-local function pay(ctx: Types.Ctx, player: Player, amount: number, source: string): number
+-- Pays Gilt within the day's cap for the hall. Returns what was paid. (Build 116) `fest`: the deed's
+-- key in shared/Fests.Earn, so the season's currency is paid for it too (its own day's most, apart
+-- from the hall's Gilt cap).
+local function pay(ctx: Types.Ctx, player: Player, amount: number, source: string, fest: string?): number
 	local data = ctx.data(player)
 	amount = math.floor(amount)
 	if not data or amount <= 0 then
 		return 0
+	end
+	if fest then
+		pcall(FestService.earn, player, fest)
 	end
 	local p = page(ctx, data)
 	-- (Build 104) The day's cap is at the house's Gilt scale, as what's paid is.
@@ -439,7 +445,7 @@ local function reveal(ctx: Types.Ctx)
 		if right then
 			s.right += 1
 			s.score += Plan.triviaScore(true, trivia.askedAt + Plan.TRIVIA_ANSWER - (s.answeredAt or trivia.askedAt + Plan.TRIVIA_ANSWER))
-			paid = pay(ctx, player, R(ctx, "triviaCorrect"), "Luxury Trivia")
+			paid = pay(ctx, player, R(ctx, "triviaCorrect"), "Luxury Trivia", "triviaCorrect")
 		end
 		glow(s.podium, if right then GOOD else BAD, 0.2)
 		results[player] = { mine = s.answer, correct = right, score = s.score, paid = paid }
@@ -483,7 +489,7 @@ local function triviaResults(ctx: Types.Ctx)
 		pcall(Gala.played, s.player, "trivia")
 		if won then
 			table.insert(winners, Names.of(s.player))
-			pay(ctx, s.player, R(ctx, "triviaWin"), "Luxury Trivia win")
+			pay(ctx, s.player, R(ctx, "triviaWin"), "Luxury Trivia win", "triviaWin")
 			ctx.tally(s.player, "triviaWins", 1)
 			if s.right == Plan.TRIVIA_QUESTIONS then
 				ctx.herald(s.player, { kind = "gala", title = "LUXURY TRIVIA", line = "answered all seven, and won Luxury Trivia", glyph = "🎓" })
@@ -721,7 +727,7 @@ local function runwayResults(ctx: Types.Ctx)
 	local rows = {}
 	for _, m in list do
 		table.insert(rows, { name = Names.of(m.player), userId = m.player.UserId, votes = tally[m.player.UserId] or 0, won = m == winner })
-		pay(ctx, m.player, R(ctx, "runwayWalk"), "The Runway")
+		pay(ctx, m.player, R(ctx, "runwayWalk"), "The Runway", "runwayWalk")
 		ctx.progress(m.player, "runway", 1)
 		pcall(Gala.played, m.player, "runway")
 	end
@@ -730,12 +736,12 @@ local function runwayResults(ctx: Types.Ctx)
 	end)
 	for voter in runway.votes do
 		if voter.Parent then
-			pay(ctx, voter, R(ctx, "runwayVote"), "The Runway vote")
+			pay(ctx, voter, R(ctx, "runwayVote"), "The Runway vote", "runwayVote")
 		end
 	end
 	if winner then
 		local w = winner :: Model
-		pay(ctx, w.player, R(ctx, "runwayWin"), "The Runway win")
+		pay(ctx, w.player, R(ctx, "runwayWin"), "The Runway win", "runwayWin")
 		ctx.tally(w.player, "runwayWins", 1)
 		ctx.herald(w.player, { kind = "gala", title = "THE RUNWAY", line = "won the Runway: " .. th.name, glyph = "👗", colour = th.colour })
 		runwayBoard(string.format("%s takes the show  ·  %d vote%s", Names.of(w.player), best, if best == 1 then "" else "s"))
@@ -1000,13 +1006,13 @@ local function arenaResults(ctx: Types.Ctx)
 		if c then
 			local player = c.player
 			local points = math.min(row.points, R(ctx, "arenaPoints"))
-			row.paid = pay(ctx, player, R(ctx, "arenaTakePart") + points * R(ctx, "arenaPoint"), "The Daily Arena")
+			row.paid = pay(ctx, player, R(ctx, "arenaTakePart") + points * R(ctx, "arenaPoint"), "The Daily Arena", "arenaTakePart")
 			ctx.progress(player, "arena", 1)
 			pcall(Gala.played, player, "arena")
 			if contest and row.points == top then
 				row.won = true
 				table.insert(winners, row.name)
-				row.paid += pay(ctx, player, R(ctx, "arenaWin"), "The Daily Arena win")
+				row.paid += pay(ctx, player, R(ctx, "arenaWin"), "The Daily Arena win", "arenaWin")
 				ctx.tally(player, "arenaWins", 1)
 			end
 		end
@@ -1153,7 +1159,7 @@ local function pose(ctx: Types.Ctx, player: Player, id: unknown): { [string]: an
 	local paid = 0
 	if not p.photos[set.id] then
 		p.photos[set.id] = true
-		paid = pay(ctx, player, R(ctx, "photoSet"), "A photo set")
+		paid = pay(ctx, player, R(ctx, "photoSet"), "A photo set", "photoSet")
 	end
 	if not p.sets[set.id] then
 		p.sets[set.id] = true
@@ -1200,7 +1206,7 @@ local function danceStep(ctx: Types.Ctx, dt: number)
 					floorTime[player] = after - 60
 					p.minutes += 1
 					if p.minutes <= R(ctx, "danceMinutes") then
-						local paid = pay(ctx, player, R(ctx, "danceMinute"), "The Dance Floor")
+						local paid = pay(ctx, player, R(ctx, "danceMinute"), "The Dance Floor", "danceMinute")
 						ctx.send(player, { op = "gala", kind = "danced", minutes = p.minutes, of = R(ctx, "danceMinutes"), paid = paid })
 					end
 				end

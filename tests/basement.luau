@@ -678,10 +678,11 @@ onCheckpoint(ada, Plan.STAGES)
 local tr = last(ada, "treasury")
 check("the Treasury: the run's time, from leaving the start", tr ~= nil and math.abs(tr.seconds - 205.5) < 1e-6 and tr.timed == true, tr and tr.seconds)
 check("...the last purse", Fortune.page(data(ada)).estate == estateWas + purses(8))
-check("...the chest's Gilt, the first clear of the day", tr.chest == C.chestGilt and data(ada).gilt >= giltWas + C.chestGilt, tr.chest)
+local BS = module("ReplicatedStorage", "Shared", "Fortune").gameScale("basement") -- (Build 116: x3)
+check("...the chest's Gilt, the first clear of the day (Build 116: x3)", tr.chest == C.chestGilt * BS and data(ada).gilt >= giltWas + C.chestGilt * BS, tr.chest)
 check("...and the chests after it are Gilt as everywhere in the house: under the day's soft cap", (function()
 	local was = data(ada).gilt
-	data(ada).giltDay.earned = 100000
+	data(ada).giltDay.earned = 100000000
 	local paid = Attractions.ctx.gilt(ada, C.chestGilt, "test")
 	data(ada).gilt = was
 	return paid > 0 and paid < C.chestGilt
@@ -734,7 +735,7 @@ data(ada).giltDay.earned = 0
 onCheckpoint(ada, Plan.STAGES)
 tr = last(ada, "treasury")
 check("a slower run isn't a record, and the best stands", tr.record == false and Game.page(Attractions.ctx, data(ada)).best == 205.5)
-check("the day's second chest pays its smaller Gilt (no Gems)", tr.chest == C.chestGiltAgain and data(ada).gems == gemsWas, tr.chest)
+check("the day's second chest pays its smaller Gilt (no Gems)", tr.chest == C.chestGiltAgain * BS and data(ada).gems == gemsWas, tr.chest)
 check("no second Topo Tesoriere", tr.brainrot == nil and (data(ada).curios.items.topoTesoriere or 0) == 1)
 
 ---------------------------------------------------------------------------------------------------

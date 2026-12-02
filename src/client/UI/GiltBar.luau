@@ -36,6 +36,8 @@ local GOLD = rgb(255, 204, 90)
 GiltBar.openGems = function() end
 -- Set by Main: the Boutique, on its Buy Gilt page.
 GiltBar.openGilt = function() end
+-- (Build 116) Set by Main: the Fest Stall (the season's currency's shop).
+GiltBar.openFests = function() end
 -- (Set by the Fortune plaque under it: told whenever the bar shows or hides.)
 GiltBar.shown = function() end
 GiltBar.openBadges = function() end
@@ -91,8 +93,13 @@ end
 
 -- (The widths: the Gilt's slot and the Gems' (each as wide as its figure), then the level.)
 local giltW, gemsW = 132, 96
+-- (Build 116) The season's currency's slot, after the Gems: 0 wide (not there) out of season.
+local festW = 0
+local function festRoom(): number
+	return if festW > 0 then festW + 14 else 0
+end
 local function fullWidth(): number
-	return 12 + giltW + 14 + gemsW + 14 + 160 + 14
+	return 12 + giltW + 14 + gemsW + 14 + festRoom() + 160 + 14
 end
 local function shortWidth(): number
 	return fullWidth() - 160 - 14
@@ -116,7 +123,7 @@ local function fit()
 	-- (Build 114) Still too wide without the level: the figure goes short from a million.
 	-- (Judged by the room the full figure would need, so going short can't undo itself.)
 	local fullSlot = slotWidth(format(attr("Gilt")), true)
-	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsW + 14) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
+	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsW + 14 + festRoom()) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
 	if nowTight ~= tight then
 		tight = nowTight
 		pcall(GiltBar.redraw)
@@ -407,10 +414,49 @@ function GiltBar.start()
 	gemsKey.Activated:Connect(function()
 		GiltBar.openGems()
 	end)
+	-- (Build 116) The season's currency (shared/Fests): its glyph and the guest's balance, only while
+	-- its season is on (a new season starts everyone at nothing); a tap opens the Fest Stall.
+	local Fests = require(game:GetService("ReplicatedStorage").Shared.Fests)
+	local festKey, festValue = part(frame, 3, "❄️", rgb(255, 255, 255), "Fests", 64)
+	festKey.Visible = false
+	festKey.Activated:Connect(function()
+		GiltBar.openFests()
+	end)
+	local festShown = attr("Fests")
+	local function drawFests()
+		local id = Workspace:GetAttribute("FestSeason")
+		local s = if type(id) == "string" then Fests.byId[id] else nil
+		local new = attr("Fests")
+		if s then
+			local icon = festKey:FindFirstChild("Icon")
+			if icon and icon:IsA("TextLabel") then
+				icon.Text = s.glyph
+			end
+			festValue.TextColor3 = s.colour:Lerp(Color3.new(1, 1, 1), 0.35)
+			if festKey.Visible and new > festShown then
+				float(festValue, "+" .. format(new - festShown), s.colour:Lerp(Color3.new(1, 1, 1), 0.4))
+			end
+			festValue.Text = format(new)
+			festKey.Visible = true
+			festKey:SetAttribute("Season", s.id)
+			festKey:SetAttribute("Currency", s.currency)
+			local w = slotWidth(festValue.Text, false)
+			festKey.Size = UDim2.fromOffset(w, 32)
+			festW = w
+		else
+			festKey.Visible = false
+			festW = 0
+		end
+		festShown = new
+		fit()
+	end
+	player:GetAttributeChangedSignal("Fests"):Connect(drawFests)
+	Workspace:GetAttributeChangedSignal("FestSeason"):Connect(drawFests)
+	drawFests()
 	-- The level: a disc in its tier's colour, and the bar of XP to the next.
 	local levelKey = Instance.new("TextButton")
 	levelKey.Name = "Level"
-	levelKey.LayoutOrder = 3
+	levelKey.LayoutOrder = 4
 	levelKey.AutoButtonColor = false
 	levelKey.BackgroundTransparency = 1
 	levelKey.Text = ""

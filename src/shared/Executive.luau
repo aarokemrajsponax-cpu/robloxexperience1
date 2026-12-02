@@ -682,6 +682,10 @@ Executive.HouseSeasons = {
 	emerald = "stPatrick",
 	bloom = "spring",
 	summer = "summer",
+	-- (Build 116) The new moods: Easter's own, the long June evenings, the quiet winter weeks.
+	easter = "easter",
+	sunlit = "summer",
+	winter = "winter",
 } :: { [string]: string }
 function Executive.seasonOf(holiday: string?, month: number, house: string?): string?
 	if holiday then

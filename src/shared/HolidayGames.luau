@@ -20,6 +20,7 @@
 -- own event is on (the owner's, or the house's on the day).
 
 local Config = require(script.Parent.Config)
+local Fests = require(script.Parent.Fests)
 local HouseEvents = require(script.Parent.HouseEvents)
 local Layout = require(script.Parent.Layout)
 
@@ -92,29 +93,25 @@ function HolidayGames.dayOf(id: string, year: number): (number, number)
 	return 1, 1
 end
 
--- The game whose days a date falls in (UTC), or nil.
+-- The game whose days a date falls in, or nil. (Build 116) Each holiday game is open for its
+-- festive season's days on the house's one festive calendar (shared/Fests, the owner's dates):
+-- Halloween 8 to 31 October, Thanksgiving 1 to 27 November, Christmas 29 November to 28 December,
+-- Easter from ten days before Easter Sunday to three after, St Patrick's 10 to 18 March.
 function HolidayGames.openOn(year: number, month: number, day: number): string?
-	local today = HolidayGames.dayNumber(year, month, day)
-	local windows = Config.data.HolidayGames.windows :: { [string]: { lead: number, linger: number } }
-	for _, g in HolidayGames.List do
-		local w = windows[g.id]
-		if w then
-			-- (This year's, and the next year's for a window reaching back into December.)
-			for _, y in { year, year + 1, year - 1 } do
-				local m, d = HolidayGames.dayOf(g.id, y)
-				local on = HolidayGames.dayNumber(y, m, d)
-				if today >= on - w.lead and today <= on + w.linger then
-					return g.id
-				end
+	local s = Fests.seasonOn(year, month, day)
+	if s then
+		for _, g in HolidayGames.List do
+			if g.id == s.id then
+				return g.id
 			end
 		end
 	end
 	return nil
 end
 
--- The game open now by the calendar (UTC), or nil.
+-- The game open now by the calendar (the house's reference time zone, like every season), or nil.
 function HolidayGames.byCalendar(): string?
-	local t = os.date("!*t") :: any
+	local t = Fests.localDate(os.time())
 	return HolidayGames.openOn(t.year, t.month, t.day)
 end
 

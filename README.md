@@ -377,6 +377,81 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 116 — the season's own currency, the owner's festive calendar, and the pay raised
+
+**One festive calendar** (`shared/Fests`). The house used to keep three calendars that disagreed:
+the house's mood (`shared/Seasons`), the holiday games (`shared/HolidayGames`) and the Live
+Operations calendar (`shared/LiveCalendar`). All three now follow one, on the owner's dates, turning at
+midnight in the house's reference time zone (`Config.LiveOps.timezone`, New York):
+
+| Season | Days | Its currency |
+|---|---|---|
+| New Year's | 30 December – 3 January | 🥂 Champagne Glasses |
+| Valentine's | 7 – 16 February | 💘 Heart Arrows |
+| Deep Winter | 18 – 24 February | ❄️ Snowflakes |
+| St Patrick's | 10 – 18 March | ☘️ Shamrocks |
+| Easter | 10 days before Easter Sunday to 3 days after (computed each year; St Patrick's keeps its own days where they meet) | 🥚 Eggs |
+| High Summer | 31 July – 10 August | 🐚 Seashells |
+| Halloween | 8 – 31 October | 🍬 Candy Corn |
+| Thanksgiving | 1 – 27 November | 🍗 Turkey Legs |
+| Christmas | 29 November – 28 December | 🍭 Candy Canes |
+
+On the days between, the house wears a quiet mood: Winter Evenings, First Bloom, Long Evenings
+(June and July), Harvest Nights.
+
+**The season's currency** (`shared/Fests`, `server/FestService`, `client/UI/FestStall`). The code
+calls it "Fests"; no guest ever sees that word. A guest sees the season's own name.
+- **Earned** in the Grand Ballroom's games (trivia, the Runway, the Daily Arena, the dance floor, the
+  photo sets, Lights Out) and a little in the Grand Prix. At most 300 a day. Never earned in Steal a Luxe,
+  the Basement or the Executive Suite. Nothing is paid out of season.
+- **Shown** beside the Gems in the Gilt bar, with the season's glyph, only while its season is on.
+  A "+25" floats up when some is earned, the first earning of a visit says what it's for, and a banner
+  marks a season starting.
+- **Spent** at the season's stall (tap the balance): "The Candy Cane Stall" at Christmas. It sells most
+  outfits and player tags, auras and trails up to Rare, the season's own limited pieces, and its
+  limited brainrot (nine new ones, one a season, untradeable). Prices are the house's, on the server.
+  Nothing is sold twice, and nothing Mythic, Black Card, Gold Key, Advent or prestige.
+- **Resets** when its season ends: the next season starts everyone at nothing. Everything bought with
+  it is kept for good.
+
+**The pay** (the owner's call):
+- the Grand Ballroom's games: 16 times what they paid (the day's most there is now 960,000 Gilt);
+- the Grand Prix: 4 times;
+- Steal a Luxe and the Basement: 3 times their Gilt (`Config.Gilt.gameScale`; the worth a haul adds
+  to the Fortune is unchanged), with the day's soft cap tripled to match;
+- brainrots: twice, in the house and in AFK mode.
+
+The Executive Suite is unchanged: 100,000 – 1,000,000 Gilt a heist, every hour. In the 20-guest
+simulation, Gilt per minute of play came out:
+
+| Game | Per minute |
+|---|---|
+| Grand Ballroom | 27,209 |
+| Basement | 26,787 |
+| Executive Suite | 26,375 |
+| Steal a Luxe | 21,447 |
+| Grand Prix | 15,197 |
+
+The Executive pays the most per game and per day, since the Ballroom stops at 960,000 a day.
+Per minute of play, though, the top three are level. Making the Executive clearly first per minute
+means raising it or trimming the others; that is left as a choice for the owner.
+
+**The tour** (`server/FirstSteps`, `client/UI/TourGuide`):
+- A new guest's own tour can't be skipped. It folds to its pill and carries on where it was left next
+  visit. The server ignores an "end" from a new guest.
+- Only a replay (the House Tour key) has an End key.
+- It starts by itself only on a guest's very first visit, and never again once done.
+
+**Tests**: `tests/fests.luau` (new, 270+ checks) covers:
+- every season's first and last day and the days either side;
+- Easter against known dates, and the overlap with St Patrick's;
+- New Year's across the year's end;
+- the three calendars agreeing;
+- earning, the day's most, the reset, the stall, buying, refusals, and no "Fests" on screen.
+
+Also new: a client check of the bar's slot and the stall, and the tour's no-skip check. Calendar,
+holiday and purchase tests were updated to the new dates and rates.
+
 ## Build 115 — the Executive Suite as an hourly heist for twenty, and a tour you do
 
 Every screen was designed first in the Figma file (heist frames: the call, the lift, the maze HUD,

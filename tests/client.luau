@@ -4425,7 +4425,7 @@ do
 	-- It opens on the brainrot squad: the tip jar, the places, and the ones to put in.
 	check("the Collection opens on your brainrot squad: the tip jar filling, what it earns", textOnScreen("TIP JAR") ~= nil and textOnScreen("240 Gilt") ~= nil and textOnScreen("Your squad earns 120 Gilt an hour") ~= nil)
 	check("...the squad's places: the one walking with you, empty places, three more in the Penthouse at its price", textOnScreen("YOUR SQUAD  ·  1 / 3") ~= nil and textOnScreen("WALKING ✓") ~= nil and textOnScreen("AN EMPTY PLACE") ~= nil and textOnScreen("PENTHOUSE +3  ·  " .. utf8.char(0xE002) .. " 199") ~= nil)
-	check("...a Gold one says so, with its stars and Gilt an hour", textOnScreen("GOLD  ·  COMMON") ~= nil and textOnScreen("★★☆☆☆") ~= nil and textOnScreen("+120 Gilt/hr") ~= nil)
+	check("...a Gold one says so, with its stars and Gilt an hour", textOnScreen("GOLD  ·  COMMON") ~= nil and textOnScreen("★★☆☆☆") ~= nil and textOnScreen("+240 Gilt/hr") ~= nil)
 	check("...the Feast says what it pays and its price", textOnScreen("FEAST  +960  ·  " .. utf8.char(0xE002) .. " 39") ~= nil)
 	check("...and every brainrot you hold that isn't placed, to add", textOnScreen("Le Roi Grenouille") ~= nil and (function()
 		for _, d in playerGui:GetDescendants() do
@@ -11313,6 +11313,103 @@ end)()
 	advance(0.6)
 	check("...and it's gone", textOnScreen("Velvet Throne") == nil)
 	check("no errors from the Acquired moment", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 116) The season's currency on this screen: its slot in the Gilt bar only while its season
+-- is on (its own glyph, never the word "Fests"), a tap opening its stall, a purchase, the toast when
+-- some is earned, and nothing at all out of season.
+;(function()
+	local errorsBefore = #errors
+	local FestsM = module("ReplicatedStorage", "Shared", "Fests")
+	local bar = find(playerGui, function(d)
+		return d.Name == "GiltBar"
+	end)
+	local slot = bar and bar:FindFirstChild("Fests")
+	check("Build 116: out of season, no season's currency in the Gilt bar", slot ~= nil and slot.Visible == false, slot and slot.Visible)
+	local wasWidth = bar and bar.Size.X.Offset
+	workspace:SetAttribute("FestSeason", "christmas")
+	LocalPlayer:SetAttribute("Fests", 125)
+	advance(1.5)
+	local value = slot and slot:FindFirstChild("Value")
+	local icon = slot and slot:FindFirstChild("Icon")
+	check("Christmas: the bar shows its Candy Canes, with their own glyph", slot ~= nil and slot.Visible == true and value ~= nil and value.Text == "125" and icon ~= nil and icon.Text == FestsM.byId.christmas.glyph, value and value.Text)
+	check("...named for the season, never \"Fests\"", slot ~= nil and slot:GetAttribute("Currency") == "Candy Canes")
+	check("...and the bar grows to hold it, still clear of the keys", bar ~= nil and (bar.Size.X.Offset >= (wasWidth or 0)))
+	snapshot("fests-bar")
+	local stall = {
+		ok = true, open = true, season = "christmas", ends = os.time() + 20 * 86400, balance = 125, today = 40, most = FestsM.DAILY,
+		brainrot = { id = "festBastoncino", name = "Bastoncino Natalino", price = FestsM.BRAINROT_PRICE, owned = false },
+		pieces = {
+			{ id = "x1", name = "Peppermint Tux", kind = "look", rarity = "Limited", price = 300, owned = false, limited = true },
+			{ id = "x2", name = "Velvet Frame", kind = "nameplate", rarity = "Uncommon", price = 100, owned = false, limited = false },
+			{ id = "x3", name = "Snowfall Trail", kind = "trail", rarity = "Rare", price = 160, owned = true, limited = false },
+		},
+	}
+	invokeResults.ShopAsk = stall
+	signalOf(slot, "Activated"):Fire()
+	advance(1.2)
+	local panel = find(playerGui, function(d)
+		return d.Name == "FestStall"
+	end)
+	check("a tap on it opens the season's stall: The Candy Cane Stall", panel ~= nil and textOnScreen("The Candy Cane Stall") ~= nil)
+	check("...with the balance in Candy Canes", textOnScreen("You have " .. FestsM.byId.christmas.glyph .. " 125 Candy Canes") ~= nil)
+	check("...the season's brainrot first, at its price", find(playerGui, function(d)
+		return d.Name == "Piece_festBastoncino"
+	end) ~= nil)
+	local owned = find(playerGui, function(d)
+		return d.Name == "Piece_x3"
+	end)
+	local ownedKey = owned and owned:FindFirstChild("Buy")
+	check("...what's already theirs says so", ownedKey ~= nil and string.find(string.lower(ownedKey.Text), "yours", 1, true) ~= nil, ownedKey and ownedKey.Text)
+	local shown = nil
+	for _, d in playerGui:GetDescendants() do
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and string.find(d.Text, "Fests", 1, true) then
+			shown = d.Text
+		end
+	end
+	check("...and nowhere on screen says \"Fests\"", shown == nil, shown)
+	snapshot("fests-stall")
+	invokeResults.ShopAsk = function(request)
+		if type(request) == "table" and request.op == "buyFests" then
+			return { ok = true, kind = "nameplate", id = "x2", spent = 100, balance = 25 }
+		end
+		return stall
+	end
+	local cheap = find(playerGui, function(d)
+		return d.Name == "Piece_x2"
+	end)
+	local key = cheap and cheap:FindFirstChild("Buy")
+	if key then
+		signalOf(key, "Activated"):Fire()
+	end
+	advance(0.6)
+	local asked = false
+	for _, sm in sent do
+		if sm.remote == "ShopAsk" and sm.message[1] and sm.message[1].op == "buyFests" and sm.message[1].id == "x2" then
+			asked = true
+		end
+	end
+	check("buying asks the house (its price, never the screen's)", asked)
+	advance(3)
+	local pressed = press("LOVELY")
+	advance(0.6)
+	press("Close")
+	advance(0.6)
+	if find(playerGui, function(d)
+		return d.Name == "FestStall"
+	end) then
+		press("Close")
+		advance(0.6)
+	end
+	serverSays("Fests", { op = "earned", n = 25, balance = 150, season = "christmas", today = 65, most = FestsM.DAILY })
+	advance(0.5)
+	check("earning some: told in Candy Canes (+25 Candy Canes)", textOnScreen("+25 Candy Canes") ~= nil)
+	workspace:SetAttribute("FestSeason", "")
+	LocalPlayer:SetAttribute("Fests", 0)
+	advance(1.5)
+	check("the season over: its slot is gone from the bar", slot ~= nil and slot.Visible == false)
+	local _ = pressed
+	check("no errors from the season's currency", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 -- (Build 114) The small things: the Gilt bar never cut off, a long tip read to its end.

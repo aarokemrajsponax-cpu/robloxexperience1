@@ -1017,6 +1017,18 @@ do
 		pcall(FirstSteps.note, player, "tableRound")
 	end
 	boot("The new guest's tour", FirstSteps.start)
+	-- (Build 116) The season's currency (server/FestService): the Fest Stall gives its pieces as the
+	-- Shop does, and its brainrot as every curio is given.
+	local FestService = require(script.Parent.FestService)
+	FestService.ownPiece = Shop.own
+	FestService.giveCurio = function(player: Player, data: any, id: string): boolean
+		local ok = CuriosService.give(player, data, id, 1, "fests")
+		if ok then
+			pcall(CuriosService.push, player)
+		end
+		return ok
+	end
+	boot("The season's currency", FestService.start)
 end
 -- (Build 93) The house's welcome gift: a new guest's first brainrot, their choice of three, offered
 -- by the Concierge as they first come in (server/WelcomeGift); the first tour waits for it.

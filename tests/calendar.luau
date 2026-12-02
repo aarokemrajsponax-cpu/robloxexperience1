@@ -272,29 +272,36 @@ do
 	local function utc(y, m, d)
 		return os.time({ year = y, month = m, day = d, hour = 18 }) -- (evening, UTC: inside every zone's day)
 	end
+	-- (Build 116) The owner's own dates (shared/Fests), for every part of the house at once.
 	local cases = {
 		{ 2026, 10, 30, game = "halloween", season = "hallows", suite = "halloween" },
-		{ 2026, 11, 17, game = nil, season = "longtable", suite = "thanksgiving" },
-		{ 2026, 11, 25, game = "thanksgiving", season = "longtable", suite = "thanksgiving" },
-		{ 2026, 12, 24, game = "christmas", season = "yule", suite = "christmas" },
-		-- (Build 107) Christmas from the day after Thanksgiving to 28 December.
-		{ 2026, 11, 27, game = "christmas", season = "yule", suite = "christmas" },
+		{ 2026, 10, 8, game = "halloween", season = "hallows", suite = "halloween", live = "halloween" },
+		{ 2026, 10, 7, game = nil, season = "harvest", suite = "autumn" },
+		{ 2026, 11, 1, game = "thanksgiving", season = "longtable", suite = "thanksgiving" },
+		{ 2026, 11, 17, game = "thanksgiving", season = "longtable", suite = "thanksgiving" },
+		{ 2026, 11, 27, game = "thanksgiving", season = "longtable", suite = "thanksgiving" },
+		{ 2026, 11, 28, game = nil, season = "winter", suite = "winter" },
+		{ 2026, 11, 29, game = "christmas", season = "yule", suite = "christmas" },
 		{ 2026, 12, 1, game = "christmas", season = "yule", suite = "christmas" },
+		{ 2026, 12, 24, game = "christmas", season = "yule", suite = "christmas" },
 		{ 2026, 12, 28, game = "christmas", season = "yule", suite = "christmas" },
-		{ 2026, 12, 29, game = nil, season = "toast", suite = "newYear" },
-		{ 2026, 11, 26, game = "thanksgiving", season = "longtable", suite = "thanksgiving" },
-		{ 2027, 1, 20, game = nil, season = "frost", suite = "winter" },
-		{ 2027, 2, 14, game = nil, season = "rose", suite = "valentine", live = "valentines" },
-		{ 2027, 3, 17, game = "stPatrick", season = "emerald", suite = "stPatrick" },
-		{ 2027, 3, 28, game = "easter", season = "bloom", suite = "easter" },
-		{ 2027, 7, 4, game = nil, season = "summer", suite = "summer" },
+		{ 2026, 12, 29, game = nil, season = "winter", suite = "winter" },
 		{ 2026, 12, 31, game = nil, season = "toast", suite = "newYear", live = "newYear" },
+		{ 2027, 1, 3, game = nil, season = "toast", suite = "newYear" },
+		{ 2027, 1, 20, game = nil, season = "winter", suite = "winter" },
+		{ 2027, 2, 14, game = nil, season = "rose", suite = "valentine", live = "valentines" },
+		{ 2027, 2, 20, game = nil, season = "frost", suite = "winter", live = "deepWinter" },
+		{ 2027, 3, 17, game = "stPatrick", season = "emerald", suite = "stPatrick" },
+		{ 2027, 3, 28, game = "easter", season = "easter", suite = "easter" },
+		{ 2027, 4, 20, game = nil, season = "bloom", suite = "spring" },
+		{ 2027, 7, 4, game = nil, season = "sunlit", suite = "summer" },
+		{ 2027, 8, 5, game = nil, season = "summer", suite = "summer", live = "highSummer" },
 	}
 	local wrong = {}
 	for _, c in cases do
 		local y, m, d = c[1], c[2], c[3]
 		local g = HolidayGames.openOn(y, m, d)
-		local s = Seasons.forDate(m, d).id
+		local s = Seasons.forDate(m, d, y).id
 		local suite = Plan.seasonOf(g, m, s)
 		local live = LiveCalendar.active(utc(y, m, d), "UTC")
 		local label = string.format("%d-%02d-%02d", y, m, d)

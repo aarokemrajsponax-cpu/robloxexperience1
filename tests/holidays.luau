@@ -176,12 +176,13 @@ local C = Config.data.HolidayGames
 -- 1. When each is open
 ---------------------------------------------------------------------------------------------------
 check("days are counted from 1970", HolidayGames.dayNumber(1970, 1, 1) == 0 and HolidayGames.dayNumber(2000, 3, 1) - HolidayGames.dayNumber(2000, 2, 28) == 2)
-check("All Hallows' week: trick or treat from the 24th of October to the 1st of November", HolidayGames.openOn(2026, 10, 24) == "halloween" and HolidayGames.openOn(2026, 11, 1) == "halloween" and HolidayGames.openOn(2026, 10, 23) == nil and HolidayGames.openOn(2026, 11, 2) == nil)
-check("Thanksgiving week, Monday to Thanksgiving (Thursday the 26th in 2026)", HolidayGames.openOn(2026, 11, 23) == "thanksgiving" and HolidayGames.openOn(2026, 11, 26) == "thanksgiving" and HolidayGames.openOn(2026, 11, 22) == nil)
-check("Build 107: Christmas from the day after Thanksgiving (the 27th of November) to the 28th of December", HolidayGames.openOn(2026, 11, 27) == "christmas" and HolidayGames.openOn(2026, 12, 1) == "christmas" and HolidayGames.openOn(2026, 12, 28) == "christmas" and HolidayGames.openOn(2026, 12, 29) == nil)
-check("Easter from Good Friday to Easter Monday (the 28th of March in 2027)", HolidayGames.openOn(2027, 3, 26) == "easter" and HolidayGames.openOn(2027, 3, 29) == "easter" and HolidayGames.openOn(2027, 3, 25) == nil)
-check("St Patrick's from the 14th to the 18th of March", HolidayGames.openOn(2027, 3, 14) == "stPatrick" and HolidayGames.openOn(2027, 3, 18) == "stPatrick" and HolidayGames.openOn(2027, 3, 19) == nil)
-check("nothing on an ordinary day", HolidayGames.openOn(2026, 10, 11) == nil and HolidayGames.openOn(2027, 7, 4) == nil)
+-- (Build 116: the owner's own dates, kept by shared/Fests for the whole house.)
+check("Halloween: trick or treat from the 8th to the 31st of October", HolidayGames.openOn(2026, 10, 8) == "halloween" and HolidayGames.openOn(2026, 10, 31) == "halloween" and HolidayGames.openOn(2026, 10, 7) == nil and HolidayGames.openOn(2026, 11, 1) ~= "halloween")
+check("Thanksgiving from the 1st to the 27th of November", HolidayGames.openOn(2026, 11, 1) == "thanksgiving" and HolidayGames.openOn(2026, 11, 27) == "thanksgiving" and HolidayGames.openOn(2026, 11, 28) == nil)
+check("Christmas from the 29th of November to the 28th of December", HolidayGames.openOn(2026, 11, 29) == "christmas" and HolidayGames.openOn(2026, 12, 1) == "christmas" and HolidayGames.openOn(2026, 12, 28) == "christmas" and HolidayGames.openOn(2026, 12, 29) == nil)
+check("Easter from 10 days before Easter Sunday to 3 after (the 28th of March in 2027: St Patrick's keeps the 18th)", HolidayGames.openOn(2027, 3, 19) == "easter" and HolidayGames.openOn(2027, 3, 31) == "easter" and HolidayGames.openOn(2027, 4, 1) == nil and HolidayGames.openOn(2027, 3, 18) == "stPatrick")
+check("St Patrick's from the 10th to the 18th of March", HolidayGames.openOn(2027, 3, 10) == "stPatrick" and HolidayGames.openOn(2027, 3, 18) == "stPatrick" and HolidayGames.openOn(2027, 3, 9) == nil)
+check("nothing on an ordinary day", HolidayGames.openOn(2026, 10, 7) == nil and HolidayGames.openOn(2027, 7, 4) == nil)
 
 local wren = H.guest("Wren", 401)
 body(wren, Layout.Foyer.spawn.Position)

@@ -32,6 +32,7 @@ local GrandPrix = require(ReplicatedStorage.Shared.GrandPrix)
 local Tracks = require(ReplicatedStorage.Shared.Tracks)
 local Names = require(ReplicatedStorage.Shared.Names)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local FestService = require(script.Parent.FestService)
 local Gilt = require(script.Parent.Gilt)
 local Profiles = require(script.Parent.Profiles)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -379,6 +380,8 @@ local function payDriver(player: Player, place_: number, time: number, field: nu
 	end
 	local purse = c.prizes[place_] or c.finishGilt
 	local gilt = Gilt.pay(player, data, purse, "Grand Prix")
+	-- (Build 116) A little of the season's currency: by place, and for finishing.
+	pcall(FestService.earn, player, if place_ <= 3 then "race" .. tostring(place_) else "raceFinish")
 	if place_ == 1 then
 		d.racing.wins += 1
 	end

@@ -97,14 +97,14 @@ do
 	end
 	check("leap year: 366 days", total == 366, total)
 	check("leap year: every day has at least one season window", bad == 0, bad)
-	check("Feb 29 is Deep Winter", Seasons.forDate(2, 29).id == "frost")
+	check("Feb 29 is Winter Evenings (Build 116: Deep Winter is 18 to 24 February)", Seasons.forDate(2, 29).id == "winter" and Seasons.forDate(2, 20).id == "frost")
 	check("Oct 20 is All Hallows (holiday beats Harvest)", Seasons.forDate(10, 20).id == "hallows")
-	check("Nov 1 is All Hallows (holiday beats Long Table)", Seasons.forDate(11, 1).id == "hallows")
+	check("Nov 1 is The Long Table (Build 116: Halloween ends on the 31st, Thanksgiving begins)", Seasons.forDate(11, 1).id == "longtable" and Seasons.forDate(10, 31).id == "hallows")
 	check("Dec 30 is Midnight Toast", Seasons.forDate(12, 30).id == "toast")
 	check("Jan 3 is Midnight Toast (wraps)", Seasons.forDate(1, 3).id == "toast")
-	check("Jan 7 is Deep Winter", Seasons.forDate(1, 7).id == "frost")
+	check("Jan 7 is Winter Evenings", Seasons.forDate(1, 7).id == "winter")
 	check("Mar 15 is Emerald Hour", Seasons.forDate(3, 15).id == "emerald")
-	check("Mar 20 is First Bloom", Seasons.forDate(3, 20).id == "bloom")
+	check("Mar 20 is First Bloom (in 2026, before Easter's days)", Seasons.forDate(3, 20, 2026).id == "bloom")
 	check("Sep 27 is Harvest Nights", Seasons.forDate(9, 27).id == "harvest")
 	check("every season gets at least one day", (function()
 		for _, s in Seasons.List do if not counts[s.id] then return false end end
@@ -525,7 +525,7 @@ do
 	end
 	check("lights out: Random never picks you or a lamp that's out", randomOk)
 	check("lights out: nobody left, no target", LightsOut.target("random", seats[1], { seats[1], seats[3] }, rng) == nil)
-	check("lights out: Gilt is 100 for the last lamp, 24 for 20th", LightsOut.gilt(1) == 100 and LightsOut.gilt(20) == 24 and LightsOut.gilt(11) == 60)
+	check("lights out: Gilt is 1,600 for the last lamp, 384 for 20th (Build 116: sixteen times)", LightsOut.gilt(1) == 1600 and LightsOut.gilt(20) == 384 and LightsOut.gilt(11) == 960)
 	check("lights out: points by place plus 8 per Key", LightsOut.points(1, 3) == 124 and LightsOut.points(7, 0) == 25 and LightsOut.points(20, 1) == 8)
 	local roomT = LightsOut.room(70)
 	check("lights out: the dumbwaiter's rules follow the clock", roomT.tuning.casesRound1 == 6 and math.abs(roomT.tuning.lookalike - 0.45) < 1e-9)

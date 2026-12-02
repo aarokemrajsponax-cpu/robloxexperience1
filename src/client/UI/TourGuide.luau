@@ -30,7 +30,7 @@ local GOLD = Color3.fromRGB(232, 196, 120)
 local GLASS = Color3.fromRGB(12, 13, 16)
 local TILE = Color3.fromRGB(22, 24, 30)
 
-type State = { active: boolean, step: number, of: number, id: string?, title: string?, line: string?, action: string?, glyph: string?, place: string?, placeName: string?, target: Vector3? }
+type State = { active: boolean, step: number, of: number, id: string?, title: string?, line: string?, action: string?, glyph: string?, place: string?, placeName: string?, target: Vector3?, replay: boolean? }
 
 local state: State = { active = false, step = 0, of = #Plan.Steps }
 local folded = false
@@ -251,8 +251,10 @@ local function drawCard()
 	face.FontFace = Brand.Fonts.body
 	corner(face, 15)
 	face.Parent = f
-	Theme.text(f, "The Concierge", 11, "caps", { Name = "Who", Position = UDim2.fromOffset(38, -1), Size = UDim2.new(1, -74, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
-	Theme.text(f, "“" .. tostring(state.line or "") .. "”", 12, "body", { Name = "Line", Position = UDim2.fromOffset(38, 14), Size = UDim2.new(1, -74, 0, 30), AutomaticSize = Enum.AutomaticSize.None, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.bone, TextTruncate = Enum.TextTruncate.AtEnd })
+	-- (Room at the right for the fold key, and a replay's End key.)
+	local right = if state.replay == true then 114 else 74
+	Theme.text(f, "The Concierge", 11, "caps", { Name = "Who", Position = UDim2.fromOffset(38, -1), Size = UDim2.new(1, -right, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	Theme.text(f, "“" .. tostring(state.line or "") .. "”", 12, "body", { Name = "Line", Position = UDim2.fromOffset(38, 14), Size = UDim2.new(1, -right, 0, 30), AutomaticSize = Enum.AutomaticSize.None, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.bone, TextTruncate = Enum.TextTruncate.AtEnd })
 	local fold = Instance.new("TextButton")
 	fold.Name = "Fold"
 	fold.Size = UDim2.fromOffset(28, 24)
@@ -268,6 +270,24 @@ local function drawCard()
 		drawCard()
 	end)
 	fold.Parent = f
+	-- (Build 116) Only a replay (the House Tour key) can be ended early: a new guest's own tour has
+	-- no end key (it folds to its pill, and carries on next visit where it was left).
+	if state.replay == true then
+		local stop = Instance.new("TextButton")
+		stop.Name = "EndReplay"
+		stop.Size = UDim2.fromOffset(40, 24)
+		stop.AnchorPoint = Vector2.new(1, 0)
+		stop.Position = UDim2.new(1, -30, 0, 0)
+		stop.BackgroundTransparency = 1
+		stop.Text = "End"
+		stop.TextColor3 = C.smoke
+		stop.TextSize = 12
+		stop.FontFace = Brand.Fonts.bodyBold
+		stop.Activated:Connect(function()
+			TourGuide.finish()
+		end)
+		stop.Parent = f
+	end
 	-- The objective: a key (the Concierge's gold trail there), with how far it is.
 	local row = Instance.new("TextButton")
 	row.Name = "Objective"
@@ -339,6 +359,7 @@ function TourGuide.on(m: { [string]: any })
 				place = m.place,
 				placeName = m.placeName,
 				target = if typeof(m.target) == "Vector3" then m.target else nil,
+				replay = m.replay == true,
 			}
 		else
 			state = { active = false, step = 0, of = #Plan.Steps }

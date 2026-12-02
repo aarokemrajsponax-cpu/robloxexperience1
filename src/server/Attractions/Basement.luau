@@ -350,8 +350,8 @@ local function finish(ctx: Types.Ctx, player: Player, run: Run, data: any, p: { 
 	p.clears += 1
 	-- (The day's first chest in full; the rest, which can be run again and again, as all Gilt is.)
 	local chest = if firstToday
-		then ctx.prize(player, FortuneRules.scaled(tonumber(c.chestGilt) or 400), "The Maison Basement: the Treasury's chest")
-		else ctx.gilt(player, tonumber(c.chestGiltAgain) or 120, "The Maison Basement: the Treasury's chest")
+		then ctx.prize(player, FortuneRules.scaled((tonumber(c.chestGilt) or 400) * FortuneRules.gameScale("basement")), "The Maison Basement: the Treasury's chest")
+		else ctx.gilt(player, (tonumber(c.chestGiltAgain) or 120) * FortuneRules.gameScale("basement"), "The Maison Basement: the Treasury's chest")
 	local first = not p.firstClear
 	local brainrot = nil
 	if first then
@@ -427,7 +427,8 @@ function Basement.stageRaw(n: number): number
 	if zone and zone.to == n then
 		raw += FortuneRules.cash(zone.purse)
 	end
-	return raw
+	-- (Build 116: times the game's own multiple, Config.Gilt.gameScale.basement.)
+	return math.floor(raw * FortuneRules.gameScale("basement") + 0.5)
 end
 
 -- A guest stands on checkpoint `n` (the next in order).
@@ -502,7 +503,7 @@ local function findSecret(ctx: Types.Ctx, player: Player, run: Run, e: Plan.El)
 	end
 	p.secrets[e.id] = true
 	local found = secretsFound(p)
-	local gilt = ctx.gilt(player, tonumber(cfg(ctx).secretGilt) or 300, "The Maison Basement: a secret")
+	local gilt = ctx.gilt(player, (tonumber(cfg(ctx).secretGilt) or 300) * FortuneRules.gameScale("basement"), "The Maison Basement: a secret")
 	ctx.send(player, { op = "secret", id = e.id, name = e.name, gilt = gilt, found = found, of = #Plan.Secrets })
 	ctx.tally(player, "basementSecrets", 1)
 	note(player, "Basement secret", { secret = e.id, course = (Plan.Variants[run.variant] or Plan.Variants[1]).id })

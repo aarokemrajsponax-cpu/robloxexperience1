@@ -475,7 +475,8 @@ function Luxe.pieceGilt(worth: number): number
 	local Fortune = require(script.Parent.Fortune) :: any
 	local Config = require(script.Parent.Config) :: any
 	local least = tonumber(Config.data.Attractions and Config.data.Attractions.luxe and Config.data.Attractions.luxe.pieceGiltLeast) or 0
-	return math.max(Fortune.cash(worth), math.floor(least))
+	-- (Build 116: times the game's own multiple, Config.Gilt.gameScale.luxe.)
+	return math.floor(math.max(Fortune.cash(worth), math.floor(least)) * Fortune.gameScale("luxe") + 0.5)
 end
 
 return Luxe

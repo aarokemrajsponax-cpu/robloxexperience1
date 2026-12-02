@@ -127,6 +127,8 @@ Voice.Concierge = {
 		{ id = "executiveHow", cat = "attractions", place = "midnight", q = "How does the Executive Suite's heist work?", a = "Down the lift to the Grand Hall, then into the maze: seven rooms, each with a clue to part of the vault's ten-digit code. Keep out of the cameras' red light (your meter fills; full is an alarm) and the guards' sight (a tag sends you back to the Grand Hall, nothing worse). Every clue anyone finds shows on everyone's tracker. Type the code at the vault's keypad, then take what you can from his treasury before he comes back. Then the showdown: take his four control points, carry his master key to the lift, and hide behind his furniture when he scans." },
 		{ id = "pistol", cat = "attractions", place = "midnight", q = "What is the Stealth Toolkit?", a = "Six upgrades from the Quartermaster in the Executive's Anteroom, for Gilt: the Shadow Veil, the Decoy Chime, Quiet Recovery, the Clue Compass, Early Warning and the Mirror Coat, each with three levels. They're kept for every heist and make it a little easier; none of them is needed to finish one, and none changes what a heist pays." },
 		{ id = "gilt", cat = "money", q = "What is Gilt for?", a = "Gilt is the house's money, and every game pays it: the Boutique's boosters, brainrots and nameplates, bigger bags in the Luxe Lounge, the Stealth Toolkit from the Quartermaster, the Island Key and more." },
+		-- (Build 116) The season's currency: never called "Fests" on a guest's screen.
+		{ id = "seasonCurrency", cat = "money", place = "ballroom", q = "What are Candy Canes (and Heart Arrows, Shamrocks...)?", a = "Each festive season has a currency of its own: Champagne Glasses at New Year's, Heart Arrows at Valentine's, Snowflakes in Deep Winter, Shamrocks at St Patrick's, Eggs at Easter, Seashells in High Summer, Candy Corn at Halloween, Turkey Legs at Thanksgiving and Candy Canes at Christmas. The Grand Ballroom's games pay it, and the Grand Prix a little, up to 300 a day. Tap it beside your Gems to open the season's stall: outfits, player tags, some auras and trails, and the season's own limited pieces and brainrot. It's the season's own: when the season ends it goes, but everything you bought with it is yours for good." },
 		{ id = "gems", cat = "money", q = "What are Gems for?", a = "The Gem Shop, the golden treadmill, a Basement skip and the Cabinet's curios. Gems come only from a Gem pack in the shop (Robux) or a trade with another guest: nothing in the house pays them out, so every game pays Gilt." },
 	},
 	whichQuestion = "Ask me anything. What's it about?",
@@ -505,13 +507,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 115,
+	build = 116,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The Executive Suite is now an hourly heist for up to 20 guests: join 5 minutes before the hour.",
-		"A laser maze, seven clues, one ten-digit vault code, and his treasury: yours alone.",
-		"Then he comes back: take his Suite, his key, and the lift out. Up to 1,000,000 Gilt.",
-		"New here? The Concierge's tour is something you do, step by step.",
+		"Each festive season has its own currency now: Candy Canes at Christmas, Heart Arrows at Valentine's, and more.",
+		"Earn it in the Grand Ballroom's games and the Grand Prix. Tap it beside your Gems to spend it at the season's stall.",
+		"The Ballroom's games pay 16 times more Gilt, the Grand Prix 4 times, Steal a Luxe and the Basement 3 times.",
+		"Your brainrots earn twice as much, in the house and while you're away.",
 	},
 }
 

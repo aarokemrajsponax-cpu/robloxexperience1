@@ -1037,7 +1037,7 @@ do
 	end
 end
 local st = adminAs(owner, { op = "state" })
-check("the panel lists the events, the seasons, the salutes and the guests", #st.events == 21 and #st.seasons == 10 and #st.salutes == 7 and #st.guests >= 2)
+check("the panel lists the events, the seasons, the salutes and the guests", #st.events == 21 and #st.seasons == 13 and #st.salutes == 7 and #st.guests >= 2)
 do
 	-- The Suite shows: the owner tries one on their own screen, free. Nobody else sees it, and
 	-- nobody else may ask for one.

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 115,
-	label = "Build 115 · 1 Dec · the Executive Suite as an hourly 20-guest heist (lift, laser maze, ten-digit vault, his treasury, the showdown), a tour you do",
+	number = 116,
+	label = "Build 116 · 2 Dec · the season's own currency (Candy Canes, Heart Arrows...) and its stall, the owner's festive calendar, the social games x16, a tour that can't be skipped",
 }

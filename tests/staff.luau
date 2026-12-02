@@ -52,8 +52,8 @@ check("the date there: still the 25th at 3:30 UTC on the 26th", here.day == 25 a
 -- 3. Windows, what's on, regions
 ---------------------------------------------------------------------------------------------------
 local w = Cal.window("thanksgiving", 2026, "America/New_York")
-check("a holiday begins at midnight in the reference zone (Thanksgiving week: Monday 23 November, 05:00 UTC)", w.starts == utc(2026, 11, 23, 5))
-check("...and ends at midnight after its last day (Build 107: Thanksgiving Day itself, Thursday 26 November)", w.ends == utc(2026, 11, 27, 5))
+check("a holiday begins at midnight in the reference zone (Build 116, Thanksgiving: 1 November, 04:00 UTC, still summer time)", w.starts == utc(2026, 11, 1, 4), w.starts)
+check("...and ends at midnight after its last day (the 27th of November)", w.ends == utc(2026, 11, 28, 5), w.ends)
 local on = Cal.active(utc(2026, 11, 26, 15), "America/New_York")
 check("on Thanksgiving Day: Thanksgiving is on", on ~= nil and on.id == "thanksgiving")
 local same = true
@@ -64,9 +64,9 @@ for h = 0, 4 * 24 - 6, 6 do
 	end
 end
 check("one holiday the whole window long (begun once, never twice)", same)
-check("Build 107: and Christmas from the next midnight, 27 November, to 28 December", (function()
+check("Build 116: Christmas from 29 November to 28 December (the 28th of November between, quiet)", (function()
 	local x = Cal.window("christmas", 2026, "America/New_York")
-	return x ~= nil and x.starts == utc(2026, 11, 27, 5) and x.ends == utc(2026, 12, 29, 5) and Cal.active(utc(2026, 11, 28, 15), "America/New_York").id == "christmas"
+	return x ~= nil and x.starts == utc(2026, 11, 29, 5) and x.ends == utc(2026, 12, 29, 5) and Cal.active(utc(2026, 11, 30, 15), "America/New_York").id == "christmas"
 end)())
 check("nothing on in mid-June", Cal.active(utc(2026, 6, 15, 12), "America/New_York") == nil)
 local overlap = Cal.active(utc(2026, 12, 24, 12), "America/New_York")
@@ -83,7 +83,14 @@ local globalOnly = {}
 for _, x in Cal.upcoming(utc(2026, 11, 1, 12), 31, "America/New_York") do
 	globalOnly[x.id] = true
 end
-check("a house that keeps only everyone's holidays leaves out Thanksgiving", globalOnly.thanksgiving == nil and globalOnly.diwali == true)
+check("Build 116: Thanksgiving is one of the house's own festive seasons (its currency is for everyone), so even a house that keeps only everyone's holidays keeps it", globalOnly.diwali == true and (function()
+	for _, h in Cal.Holidays do
+		if h.id == "thanksgiving" then
+			return h.region == "global"
+		end
+	end
+	return false
+end)())
 Config.data.LiveOps.regions = regions
 local glyphsOk = true
 for _, h in Cal.Holidays do

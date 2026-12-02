@@ -15,6 +15,7 @@
 
 local Config = require(script.Parent.Config)
 local HolidayGames = require(script.Parent.HolidayGames)
+local Fests = require(script.Parent.Fests)
 local HouseEvents = require(script.Parent.HouseEvents)
 
 local LiveCalendar = {}
@@ -39,9 +40,12 @@ LiveCalendar.Holidays = {
 	{ id = "easter", name = "Easter", glyph = "🥚", region = "global", lead = 2, linger = 1, game = "easter", line = "The Great Egg Hunt, all through the house." },
 	{ id = "halloween", name = "All Hallows'", glyph = "🎃", region = "global", lead = 7, linger = 1, game = "halloween", line = "Trick or treat on Hallows Lane." },
 	{ id = "diwali", name = "Diwali", glyph = "🕯️", region = "global", lead = 1, linger = 1, line = "The house lit with a thousand lamps for Diwali." },
-	{ id = "thanksgiving", name = "Thanksgiving", glyph = "🦃", region = "US", lead = 3, linger = 0, game = "thanksgiving", line = "The Turkey Round-Up in the Harvest Field." },
+	{ id = "thanksgiving", name = "Thanksgiving", glyph = "🦃", region = "global", lead = 3, linger = 0, game = "thanksgiving", line = "The Turkey Round-Up in the Harvest Field." },
 	{ id = "hanukkah", name = "Hanukkah", glyph = "🕎", region = "global", lead = 0, linger = 7, line = "Candles in the windows, eight nights of light." },
 	{ id = "christmas", name = "Christmas", glyph = "🎄", region = "global", lead = 28, linger = 3, game = "christmas", line = "Santa's sleigh waits at the kerb." },
+	-- (Build 116) The two festive seasons with no holiday day of their own (shared/Fests).
+	{ id = "deepWinter", name = "Deep Winter", glyph = "❄️", region = "global", lead = 0, linger = 0, line = "The deepest week of winter: Snowflakes for every party game." },
+	{ id = "highSummer", name = "High Summer", glyph = "🐚", region = "global", lead = 0, linger = 0, line = "Warm nights on the Terrace: Seashells for every party game." },
 } :: { Holiday }
 
 LiveCalendar.byId = {} :: { [string]: Holiday }
@@ -171,13 +175,23 @@ export type Window = { id: string, name: string, glyph: string, line: string, ga
 -- day to midnight after its last), or nil.
 function LiveCalendar.window(id: string, year: number, zoneName: string?): Window?
 	local h = LiveCalendar.byId[id]
-	local m, d = LiveCalendar.dayOf(id, year)
-	if not h or not m or not d then
+	if not h then
 		return nil
 	end
-	local dayNum = HolidayGames.dayNumber(year, m, d)
-	local startLocal = (dayNum - h.lead) * DAY
-	local endLocal = (dayNum + h.linger + 1) * DAY
+	local dayNum: number, startLocal: number, endLocal: number
+	if Fests.byId[id] then
+		-- (Build 116) A festive season's days are the house's one festive calendar's (shared/Fests).
+		local first, last = Fests.span(id, year)
+		dayNum, startLocal, endLocal = first, first * DAY, (last + 1) * DAY
+	else
+		local m, d = LiveCalendar.dayOf(id, year)
+		if not m or not d then
+			return nil
+		end
+		dayNum = HolidayGames.dayNumber(year, m, d)
+		startLocal = (dayNum - h.lead) * DAY
+		endLocal = (dayNum + h.linger + 1) * DAY
+	end
 	-- (Local midnight to UTC: the offset at about that time.)
 	local starts = startLocal - LiveCalendar.offset(startLocal, zoneName)
 	local ends = endLocal - LiveCalendar.offset(endLocal, zoneName)

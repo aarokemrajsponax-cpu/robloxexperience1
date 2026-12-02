@@ -825,7 +825,7 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 	for i in run.bag do
 		lockedGilt += (run.giltOf or {})[i] or 0
 	end
-	local routeGilt = if (route.bonus or 0) > 0 then ctx.giltQuote(player, Fortune.cash(math.floor(base * (route.bonus or 0) + 0.5))) else 0
+	local routeGilt = if (route.bonus or 0) > 0 then ctx.giltQuote(player, math.floor(Fortune.cash(math.floor(base * (route.bonus or 0) + 0.5)) * Fortune.gameScale("luxe") + 0.5)) else 0
 	local pieces = {}
 	local crown = false
 	local brainrots = {}

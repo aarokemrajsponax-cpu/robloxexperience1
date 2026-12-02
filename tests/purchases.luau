@@ -1743,8 +1743,8 @@ do
 		return n >= 28
 	end)())
 	check("stars by copies held: 1, 3, 6, 12, 25", BrainrotList.stars(1) == 1 and BrainrotList.stars(2) == 1 and BrainrotList.stars(3) == 2 and BrainrotList.stars(12) == 4 and BrainrotList.stars(25) == 5 and BrainrotList.nextStar(4) == 6 and BrainrotList.nextStar(30) == nil)
-	check("each star half again as much", BrainrotList.rate("croissantino", 1) == 40 and BrainrotList.rate("croissantino", 3) == 60 and BrainrotList.rate("croissantino", 6) == 90)
-	check("Gold twice, Diamond three times, Rainbow five times", BrainrotList.rate("croissantino", 1, "gold") == 80 and BrainrotList.rate("croissantino", 1, "diamond") == 120 and BrainrotList.rate("croissantino", 1, "rainbow") == 200)
+	check("each star half again as much", BrainrotList.rate("croissantino", 1) == 80 and BrainrotList.rate("croissantino", 3) == 120 and BrainrotList.rate("croissantino", 6) == 180)
+	check("Gold twice, Diamond three times, Rainbow five times", BrainrotList.rate("croissantino", 1, "gold") == 160 and BrainrotList.rate("croissantino", 1, "diamond") == 240 and BrainrotList.rate("croissantino", 1, "rainbow") == 400)
 	check("mutations are rare, the rarest rarest", BrainrotList.roll(0.001, clock) == "rainbow" and BrainrotList.roll(0.01, clock) == "diamond" and BrainrotList.roll(0.05, clock) == "gold" and BrainrotList.roll(0.5, clock) == nil)
 	check("a relic or a delicacy is no brainrot", BrainrotList.is("truffle") == false and BrainrotList.rate("truffle", 5) == 0 and BrainrotList.is("dragoDorato") == true)
 	check("nothing random is sold: the squad's two products are a fixed number of places and a fixed number of hours", ProductConfig.byKey.brainrotPenthouse.Reward.Type == "BrainrotSlots" and ProductConfig.byKey.brainrotFeast.Reward.Type == "BrainrotFeast")
@@ -1755,26 +1755,26 @@ do
 	CuriosS.give(zed, zData, "croissantino", 1, "tables")
 	local st = squad(zed)
 	check("a first brainrot goes straight into the squad and walks beside you", st.ids[1] == "croissantino" and st.walk == "croissantino" and zed:GetAttribute("Brainrot") == "croissantino")
-	check("three places, and it earns by the hour", st.slots == 3 and st.rate == 40 and st.held == 0)
+	check("three places, and it earns by the hour", st.slots == 3 and st.rate == 80 and st.held == 0)
 	clock += 3600
-	check("an hour later, an hour's Gilt in the jar", squad(zed).held == 40)
+	check("an hour later, an hour's Gilt in the jar", squad(zed).held == 80)
 	clock += 3600 * 20
 	st = squad(zed)
-	check("the jar holds eight hours, no more (even while away)", st.held == 320 and st.cap == 320)
+	check("the jar holds eight hours, no more (even while away)", st.held == 640 and st.cap == 640)
 	local g0 = zData.gilt
 	local r = curio(zed, { op = "collect" })
-	check("collecting pays the whole jar, as it is", r.ok == true and r.gilt == 320 and zData.gilt == g0 + 320)
+	check("collecting pays the whole jar, as it is", r.ok == true and r.gilt == 640 and zData.gilt == g0 + 640)
 	r = curio(zed, { op = "collect" })
-	check("an empty jar pays nothing and says why", r.ok == false and r.why ~= nil and zData.gilt == g0 + 320)
+	check("an empty jar pays nothing and says why", r.ok == false and r.why ~= nil and zData.gilt == g0 + 640)
 	r = curio(zed, { op = "collect", gilt = 99999 })
-	check("an amount from the screen is refused outright", r.ok == false and zData.gilt == g0 + 320)
+	check("an amount from the screen is refused outright", r.ok == false and zData.gilt == g0 + 640)
 
 	-- Stars: the jar is settled at the old rate first.
 	clock += 3600
 	CuriosS.give(zed, zData, "croissantino", 2, "tables")
 	clock += 3600
 	st = squad(zed)
-	check("a third copy: two stars, and the hour before it earned at the old rate", st.rate == 60 and st.held == 100)
+	check("a third copy: two stars, and the hour before it earned at the old rate", st.rate == 120 and st.held == 200)
 
 	-- Places in the squad.
 	for _, id in { "baguettone", "pigeonetto", "fromaggio" } do
@@ -1803,7 +1803,7 @@ do
 	check("in the Grand Ballroom it never steps aside", curio(zed, { op = "summon", on = true }).ok == false)
 	zed:SetAttribute("Attraction", nil)
 	r = curio(zed, { op = "walk", id = "fromaggio" })
-	check("choose who walks with you (every screen draws it)", r.ok == true and zed:GetAttribute("Brainrot") == "fromaggio" and zed:GetAttribute("BrainrotStars") == 1 and zed:GetAttribute("BrainrotRate") == 40)
+	check("choose who walks with you (every screen draws it)", r.ok == true and zed:GetAttribute("Brainrot") == "fromaggio" and zed:GetAttribute("BrainrotStars") == 1 and zed:GetAttribute("BrainrotRate") == 80)
 	r = curio(zed, { op = "walk", id = "pigeonetto" })
 	check("only one from your squad", r.ok == false and zed:GetAttribute("Brainrot") == "fromaggio")
 
@@ -1938,7 +1938,7 @@ do
 		local summer, december = 1751328000, 1796860800
 		check("Build 112: out of season a find comes Gold, Diamond or Rainbow, as ever", BrainrotList.roll(0.001, summer) == "rainbow" and BrainrotList.roll(0.01, summer) == "diamond" and BrainrotList.roll(0.05, summer) == "gold" and BrainrotList.roll(0.5, summer) == nil)
 		check("...at Christmas it can come Christmas Star, Candy Cane or Frosted too, the rarest rarest", BrainrotList.roll(0.001, december) == "christmasstar" and BrainrotList.roll(0.006, december) == "rainbow" and BrainrotList.roll(0.012, december) == "candycane" and BrainrotList.roll(0.03, december) == "diamond" and BrainrotList.roll(0.05, december) == "frost" and BrainrotList.roll(0.1, december) == "gold" and BrainrotList.roll(0.5, december) == nil)
-		check("...a Christmas Star earns seven times as much, a Candy Cane four, Frosted two and a half", BrainrotList.rate("croissantino", 1, "christmasstar") == 280 and BrainrotList.rate("croissantino", 1, "candycane") == 160 and BrainrotList.rate("croissantino", 1, "frost") == 100)
+		check("...a Christmas Star earns seven times as much, a Candy Cane four, Frosted two and a half", BrainrotList.rate("croissantino", 1, "christmasstar") == 560 and BrainrotList.rate("croissantino", 1, "candycane") == 320 and BrainrotList.rate("croissantino", 1, "frost") == 200)
 		check("...and a Christmas Star beats even Rainbow", BrainrotList.better("christmasstar", "rainbow") and not BrainrotList.better("frost", "diamond"))
 		Config.set("Advent.enabled", false)
 		check("...with the Christmas Calendar off, no Christmas mutations", BrainrotList.roll(0.001, december) == "rainbow")
@@ -2259,32 +2259,32 @@ do
 	BrainrotsS.settle(dData)
 	local rate = BrainrotsS.rate(dData)
 	local s = BrainrotsS.squadOf(dData)
-	check("a brainrot in the squad earns", rate == 40 and #s.ids == 1)
+	check("a brainrot in the squad earns", rate == 80 and #s.ids == 1)
 	clock += 3600
 	BrainrotsS.settle(dData)
-	check("in the game, idle or not: the full rate", math.abs(s.held - 40) < 1e-6, s.held)
+	check("in the game, idle or not: the full rate", math.abs(s.held - 80) < 1e-6, s.held)
 	-- They leave (last seen now) and come back ten hours later.
 	BrainrotsS.forget(dData)
 	clock += 10 * 3600
 	BrainrotsS.settle(dData)
 	local away = BrainrotsS.away(dData)
-	check("away ten hours: a fifth of the rate (80 Gilt), told as AFK mode's", math.abs(s.held - (40 + 80)) < 1e-6 and away ~= nil and math.abs(away.gilt - 80) < 1e-6 and away.seconds == 36000, s.held)
+	check("away ten hours: a fifth of the rate (160 Gilt), told as AFK mode's", math.abs(s.held - (80 + 160)) < 1e-6 and away ~= nil and math.abs(away.gilt - 160) < 1e-6 and away.seconds == 36000, s.held)
 	-- Away two days: twelve hours' worth at most.
 	BrainrotsS.forget(dData)
 	clock += 48 * 3600
 	BrainrotsS.settle(dData)
-	check("away two days: twelve hours' worth at most (96 Gilt)", math.abs(s.held - (120 + 96)) < 1e-6, s.held)
+	check("away two days: twelve hours' worth at most (192 Gilt)", math.abs(s.held - (240 + 192)) < 1e-6, s.held)
 	-- The minute it was last seen is what counts: in the game until then, away since.
 	clock += 1800
 	s.seen = clock -- (the once-a-minute mark while they're here)
 	clock += 1800
 	BrainrotsS.settle(dData) -- (still here: all in the game)
 	local held1 = s.held
-	check("still in the game: the full rate", math.abs(held1 - (216 + 40)) < 1e-6, held1)
+	check("still in the game: the full rate", math.abs(held1 - (432 + 80)) < 1e-6, held1)
 	BrainrotsS.forget(dData)
 	clock += 3600
 	BrainrotsS.settle(dData)
-	check("an hour away: a fifth of an hour's rate", math.abs(s.held - (held1 + 8)) < 1e-6, s.held)
+	check("an hour away: a fifth of an hour's rate", math.abs(s.held - (held1 + 16)) < 1e-6, s.held)
 	check("what AFK mode earns is small next to playing", BrainrotList.offlineRate(1000) == 200 and BrainrotList.OFFLINE_SHARE <= 0.25)
 	BrainrotsS.now = function()
 		return os.time()
