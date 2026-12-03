@@ -49,8 +49,8 @@ check("a new guest: nothing opened yet, tonight's present waiting", s.ok == true
 check("...and the calendar says when the next day's comes (midnight, UTC)", type(s.nextIn) == "number" and s.nextIn > 0 and s.nextIn <= 86400)
 local gilt0 = data.gilt
 local r = askAs(ivy, { op = "open" })
-check("opening it: the first evening's present, exactly as shown", r.ok == true and r.opened == 1 and r.gilt == Evenings.Week[1].gilt and data.gilt == gilt0 + Evenings.Week[1].gilt, data.gilt - gilt0)
-check("...once a day", askAs(ivy, { op = "open" }).ok == false and data.gilt == gilt0 + Evenings.Week[1].gilt)
+check("opening it: the first evening's present, exactly as shown", r.ok == true and r.opened == 1 and r.gilt == Evenings.present(1, 0).gilt and data.gilt == gilt0 + Evenings.present(1, 0).gilt, data.gilt - gilt0)
+check("...once a day", askAs(ivy, { op = "open" }).ok == false and data.gilt == gilt0 + Evenings.present(1, 0).gilt)
 check("...and the calendar says it's open, and when the next is", askAs(ivy, { op = "state" }).ready == false)
 
 ---------------------------------------------------------------------------------------------------
@@ -62,12 +62,12 @@ local function laterDay(days)
 end
 laterDay(1)
 r = askAs(ivy, { op = "open" })
-check("the next day: the second evening's present", r.ok == true and r.opened == 2 and r.gilt == Evenings.Week[2].gilt)
+check("the next day: the second evening's present", r.ok == true and r.opened == 2 and r.gilt == Evenings.present(2, 0).gilt)
 -- Three days away: nothing lost, the week waits.
 laterDay(3)
 local gems0, gilt3 = data.gems, data.gilt
 r = askAs(ivy, { op = "open" })
-check("three days away and back: the third evening's, nothing lost", r.ok == true and r.opened == 3 and r.gilt == Evenings.Week[3].gilt and data.gilt == gilt3 + Evenings.Week[3].gilt)
+check("three days away and back: the third evening's, nothing lost", r.ok == true and r.opened == 3 and r.gilt == Evenings.present(3, 0).gilt and data.gilt == gilt3 + Evenings.present(3, 0).gilt)
 check("...and never a Gem: those come only from Robux", r.gems == nil and data.gems == gems0)
 laterDay(1)
 xpGiven = 0
@@ -81,7 +81,7 @@ check("six opened", data.calendar.step == 6 and data.calendar.total == 6)
 laterDay(1)
 gilt0, gems0 = data.gilt, data.gems
 r = askAs(ivy, { op = "open" })
-local seventh = Evenings.Week[7]
+local seventh = Evenings.present(7, 0)
 check("the seventh: the best of them, with its curio", r.ok == true and r.opened == 7 and r.curio == Evenings.CURIO and CuriosS.count(data, Evenings.CURIO) == 1 and data.gilt == gilt0 + seventh.gilt and data.gems == gems0)
 check("...and a new week begins", data.calendar.step == 0 and data.calendar.weeks == 1 and askAs(ivy, { op = "state" }).weeks == 1)
 check("every present counted for the Badge Book", opened == 7 and Achievements.stats(data).evenings == 7)
@@ -93,7 +93,8 @@ end
 laterDay(1)
 gilt0, gems0 = data.gilt, data.gems
 r = askAs(ivy, { op = "open" })
-check("the second week's seventh: more Gilt, not a second curio", r.ok == true and r.opened == 7 and r.curio == nil and r.gilt == Evenings.SeventhAgain.gilt and data.gilt == gilt0 + Evenings.SeventhAgain.gilt and data.gems == gems0 and CuriosS.count(data, Evenings.CURIO) == 1)
+check("the second week's seventh: more Gilt, not a second curio", r.ok == true and r.opened == 7 and r.curio == nil and r.gilt == Evenings.present(7, 1).gilt and data.gilt == gilt0 + Evenings.present(7, 1).gilt and data.gems == gems0 and CuriosS.count(data, Evenings.CURIO) == 1)
+check("(Build 120) every evening's Gilt is a hundred times its figure (the owner's call)", Evenings.present(1, 0).gilt == Evenings.Week[1].gilt * 100 and Evenings.present(7, 1).gilt == Evenings.SeventhAgain.gilt * 100, Evenings.present(1, 0).gilt)
 check("no present in the calendar holds a Gem", (function()
 	for _, p in Evenings.Week do
 		if (p :: any).gems ~= nil then
@@ -201,7 +202,7 @@ do
 	spots[june] = Drop.caseAt() + Vector3.new(4, -3, 2)
 	r = Drop.open(june)
 	local piece = Plan.pieceOf(hour)
-	check("by the case: it opens, Gilt (as the Config says) and the hour's piece", r.ok == true and r.paid == Config.data.HourlyDrop.gilt and jd.gilt == g0 + r.paid and r.piece == piece and r.new == true and (jd.curios.items[piece] or 0) == 1, r.paid)
+	check("by the case: it opens, Gilt (as the Config says, a hundred times over since Build 120) and the hour's piece", r.ok == true and r.paid == Config.data.HourlyDrop.gilt * 100 and jd.gilt == g0 + r.paid and r.piece == piece and r.new == true and (jd.curios.items[piece] or 0) == 1, r.paid)
 	check("...counted once in the guest's own record, with its XP's count", counted.hourlyDrops == 1 and jd.tally.hourlyDrops == 1 and jd.tallyOnce.hourlyDrops == tostring(hour))
 	g0 = jd.gilt
 	r = Drop.open(june)
@@ -249,7 +250,7 @@ do
 		return out
 	end
 	local st = dropAs(june, { op = "state", gilt = 1e9, opened = false })
-	check("a screen asks how it stands: the hours, opened or not, the pieces held", st.ok == true and st.open == false and st.nextAt == base + 7 * 3600 and st.count == 3 and st.have[piece] == true and st.have[piece2] == true and st.gilt == Config.data.HourlyDrop.gilt)
+	check("a screen asks how it stands: the hours, opened or not, the pieces held", st.ok == true and st.open == false and st.nextAt == base + 7 * 3600 and st.count == 3 and st.have[piece] == true and st.have[piece2] == true and st.gilt == Config.data.HourlyDrop.gilt * 100)
 	check("...nothing it sends changes anything, and nothing else is answered", dropAs(june, { op = "open" }).ok == false and dropAs(june, "state").ok == false and jd.tally.hourlyDrops == 3)
 
 	-- Switched off.
@@ -330,6 +331,7 @@ do
 	local jan7 = os.time({ year = 2027, month = 1, day = 7, hour = 18 })
 	local nov30 = os.time({ year = 2026, month = 11, day = 30, hour = 18 })
 	check("Build 111: the Christmas Calendar is up in December and to Twelfth Night, and not before or after", Advent.active(dec10) and Advent.active(jan5) and not Advent.active(jan7) and not Advent.active(nov30))
+	check("(Build 120) every Christmas gift's Gilt is a hundred times what it was", Advent.giltOf(Advent.Gifts[1]) == module("ReplicatedStorage", "Shared", "Fortune").scaled(Advent.Gifts[1].gilt) * 100, Advent.giltOf(Advent.Gifts[1]))
 	check("...each Christmas its own (the January days belong to the December before)", Advent.season(dec10) == 2026 and Advent.season(jan5) == 2026)
 	check("...twenty-five gifts, growing, with six Christmas pieces that exist in the wardrobe and are never sold", (function()
 		local pieces = 0

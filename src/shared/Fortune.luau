@@ -211,6 +211,14 @@ function Fortune.gameScale(id: string): number
 	return if m and m > 0 then m else 1
 end
 
+-- (Build 120) How many times over the calendar's, the Hourly Drop's or Admin/Mega Abuse's Gilt is.
+function Fortune.eventBoost(kind: string): number
+	local g = (Config.data :: any).Gilt
+	local b = g and g.eventBoost
+	local v = if type(b) == "table" then tonumber(b[kind]) else nil
+	return if v and v >= 1 then v else 1
+end
+
 function Fortune.cash(worth: number): number
 	local share = tonumber((Config.data :: any).Fortune and (Config.data :: any).Fortune.cashShare) or 0.2
 	return math.floor(math.max(0, worth) * share + 0.5)

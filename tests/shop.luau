@@ -1108,7 +1108,7 @@ check("the Treasure Hunt hides five golden keys", #keyParts == 5, #keyParts)
 local giltBeforeKey = nd.gilt
 nedRoot.Position = keyParts[1].CFrame.Position
 run(AdminService.collect)
-check("the finder of a key wins Gilt", nd.gilt == giltBeforeKey + Config.data.Admin.keyGilt, nd.gilt - giltBeforeKey)
+check("the finder of a key wins Gilt (a hundred times over since Build 120)", nd.gilt == giltBeforeKey + Config.data.Admin.keyGilt * 100, nd.gilt - giltBeforeKey)
 check("and the house hears who found it", string.find(lastBroadcast("salute").line or "", "Ned found a golden key", 1, true) ~= nil)
 for i = 2, 5 do
 	nedRoot.Position = keyParts[i].CFrame.Position
@@ -2648,7 +2648,7 @@ do
 	check("the fireworks and the house's salute wait for the drop", salute ~= nil)
 	advance(show.giftEvery.abuse * 0.4 + 2)
 	local gift = lastOp(ned, "abuseGift")
-	check("a gift from the owner on every guest's screen, saying what's in it", gift ~= nil and gift.gilt == show.giftGilt and type(gift.id) == "number" and lastOp(owner, "abuseGift") ~= nil)
+	check("a gift from the owner on every guest's screen, saying what's in it", gift ~= nil and gift.gilt == show.giftGilt * 100 and type(gift.id) == "number" and lastOp(owner, "abuseGift") ~= nil)
 	local nedData = profiles[ned].Data
 	local before = nedData.gilt
 	local r = openAs(ned, { op = "open", id = gift.id })
@@ -2705,7 +2705,7 @@ do
 		end)
 		gift = lastOp(ned, "abuseGift")
 		if i == 3 then
-			check("a guest with the crown is told their third gift brings a Gilt bonus", gift.crown == false and gift.bonus == show.crownBonus)
+			check("a guest with the crown is told their third gift brings a Gilt bonus", gift.crown == false and gift.bonus == show.crownBonus * 100)
 		end
 		r = openAs(ned, { op = "open", id = gift.id })
 	end

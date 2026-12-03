@@ -6,6 +6,8 @@
 --
 -- The day turns at midnight UTC, the same moment for everyone, and the calendar says when.
 
+local Fortune = require(script.Parent.Fortune)
+
 local Evenings = {}
 
 export type Present = { gilt: number, xp: number, curio: string? }
@@ -31,18 +33,18 @@ function Evenings.today(now: number?): number
 end
 
 -- The present for evening `step` (1 to 7) of week `weeks` (0: the first week).
+-- (Build 120) Its Gilt is the figure above times the calendar's boost (Config Gilt.eventBoost):
+-- what the calendar shows and what the server pays.
 function Evenings.present(step: number, weeks: number): Present
-	if step >= 7 and weeks > 0 then
-		return Evenings.SeventhAgain
-	end
-	return Evenings.Week[math.clamp(step, 1, 7)]
+	local p = if step >= 7 and weeks > 0 then Evenings.SeventhAgain else Evenings.Week[math.clamp(step, 1, 7)]
+	return { gilt = math.floor(p.gilt * Fortune.eventBoost("calendar")), xp = p.xp, curio = p.curio }
 end
 
 -- A present in words: "300 Gilt + 60 XP", "1500 Gilt + 100 XP + a curio".
 function Evenings.words(p: Present): string
 	local parts = {}
 	if p.gilt > 0 then
-		table.insert(parts, tostring(p.gilt) .. " Gilt")
+		table.insert(parts, Fortune.format(p.gilt) .. " Gilt")
 	end
 	if p.xp > 0 then
 		table.insert(parts, tostring(p.xp) .. " XP")

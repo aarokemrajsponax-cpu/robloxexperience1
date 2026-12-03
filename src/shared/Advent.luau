@@ -67,7 +67,7 @@ end
 
 -- A gift's Gilt at the house's scale: what a screen shows, and what the server pays.
 function Advent.giltOf(g: Gift): number
-	return Fortune.scaled(g.gilt)
+	return Fortune.scaled(g.gilt) * Fortune.eventBoost("calendar")
 end
 
 -- A gift in words: "3,000 Gilt + 60 XP", "+ the Candy Cane Trail".

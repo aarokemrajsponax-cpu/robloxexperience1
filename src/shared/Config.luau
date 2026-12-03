@@ -1143,6 +1143,12 @@ local defaults = {
 		-- secrets), never to the worth a haul adds to the Estate.
 		-- (Build 118: the Executive Suite doubled, so it pays clearly the most per minute again.)
 		gameScale = { luxe = 3, basement = 3, executive = 2 },
+		-- (Build 120) The owner's call: the daily calendar's gifts, the Hourly Drop and everything
+		-- Admin Abuse and Mega Abuse pay out (coins, keys, the Parade, the Gold Tile, the Piñata,
+		-- the owner's gifts and the Crown's bonus, Mega Abuse's giveaways, golden pieces) are this
+		-- many times what they were. Only the multiplied part is paid outside the day's soft cap,
+		-- so one big gift never cuts the rest of a guest's day.
+		eventBoost = { calendar = 100, hourlyDrop = 100, abuse = 100 },
 		runDivisor = 40,
 		runMax = 400,
 		-- (Build 105: from 12,000, so a good evening's play reaches the pricier ladder. Build 113: from

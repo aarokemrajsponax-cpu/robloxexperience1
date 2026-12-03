@@ -197,6 +197,15 @@ Secret find, a holiday's golden prize). Quests pay by how hard they are. The day
   and every thirty days after.
 - The streak joins the other boosts, and all of them together stay under the house's one cap.
 
+## 14b. Free Gilt from the house (Build 120)
+
+The daily calendar (Evening and Christmas), the Hourly Drop, and everything Admin Abuse and Mega
+Abuse pay out are **×100** (`Gilt.eventBoost`). At the house's scale: an evening present runs
+12,000 to 190,000 Gilt, the Hourly Drop 250,000 (once an hour, in person), a Gold Rain coin
+10,000, an owner's gift 20,000 and a Mega Abuse giveaway 50,000. Only the first share of each counts
+toward the day's soft cap. These are now the largest free sources in the house: watch spending and
+Boutique prices against them in live data.
+
 ## 15. Trading money
 
 - Gilt and Gems can be part of a trade: **100,000 Gilt** and **100 Gems** at most on one side, and

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 119,
-	label = "Build 119 · 3 Dec · a playtester's letter: wealth ranks on every nameplate, a piece for every rank, the Richest Guest here wears the crown, and Steal a Luxe's Featured Piece worth double",
+	number = 120,
+	label = "Build 120 · 3 Dec · the calendar, the Hourly Drop and Admin/Mega Abuse pay a hundred times what they did",
 }

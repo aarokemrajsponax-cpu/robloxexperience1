@@ -48,6 +48,7 @@ local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Analytics = require(script.Parent.Analytics)
 local Curios = require(script.Parent.Curios)
 local CurioList = require(ReplicatedStorage.Shared.Curios)
+local GiltScale = require(ReplicatedStorage.Shared.Fortune)
 local Gilt = require(script.Parent.Gilt)
 local Profiles = require(script.Parent.Profiles)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -634,7 +635,7 @@ local function collect()
 						AdminService.award(player, "paradeCatch")
 					end
 					local source = if kind == "key" then "Treasure Hunt" elseif kind == "meme" then "The Brainrot Parade" else "Gold Rain"
-					local paid = if data then Gilt.pay(player, data, gilt, source) else 0
+					local paid = if data then Gilt.payBoosted(player, data, gilt, source, "abuse") else 0
 					local caught = if kind == "meme" then CurioList.byId[tostring(curioId)] else nil
 					local title = if kind == "key" then "A golden key" elseif caught then "You caught " .. caught.name else "Gold"
 					Remotes.event("Shop"):FireClient(player, { op = "notice", title = title, line = string.format("+%d Gilt", paid) })
@@ -1117,7 +1118,7 @@ function AdminService.abuse(seconds: number, byName: string, mega: boolean?, opt
 			end
 			if mega and os.time() >= nextGiveaway then
 				nextGiveaway += cfg().megaGiveawaySeconds
-				AdminService.giveaway(cfg().megaGiveawayGilt, byName)
+				AdminService.giveaway(math.floor(cfg().megaGiveawayGilt * GiltScale.eventBoost("abuse")), byName)
 			end
 		end
 		if surpriseToken == token and Workspace:GetAttribute("AbuseUntil") == ends then

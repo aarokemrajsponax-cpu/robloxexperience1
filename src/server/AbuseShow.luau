@@ -182,9 +182,9 @@ function AbuseShow.offer(player: Player): Gift?
 	Remotes.event("Salute"):FireClient(player, {
 		op = "abuseGift",
 		id = gift.id,
-		gilt = GiltScale.scaled(gift.gilt),
+		gilt = GiltScale.scaled(gift.gilt) * GiltScale.eventBoost("abuse"),
 		crown = crown and not hasCrown(player),
-		bonus = if crown and hasCrown(player) then cfg().crownBonus else nil,
+		bonus = if crown and hasCrown(player) then GiltScale.scaled(cfg().crownBonus) * GiltScale.eventBoost("abuse") else nil,
 		number = count + 1,
 		seconds = cfg().giftWindow,
 	})
@@ -212,14 +212,14 @@ function AbuseShow.open(player: Player, request: unknown): { [string]: any }
 	if not data then
 		return { ok = false, why = "One moment." }
 	end
-	local paid = Gilt.pay(player, data, gift.gilt, "Admin Abuse gift")
+	local paid = Gilt.payBoosted(player, data, gift.gilt, "Admin Abuse gift", "abuse")
 	local count = countFor(player, gift.night) + 1
 	opened[player] = { night = gift.night, count = count }
 	local crown = false
 	local bonus = 0
 	if count == cfg().crownAfter then
 		if hasCrown(player) then
-			bonus = Gilt.pay(player, data, cfg().crownBonus, "Admin Abuse gift")
+			bonus = Gilt.payBoosted(player, data, cfg().crownBonus, "Admin Abuse gift", "abuse")
 		else
 			crown = Curios.forEvent(player, AbuseShow.CROWN, AbuseShow.CROWN)
 		end

@@ -125,7 +125,7 @@ local function pay(player: Player, amount: number, why: string): number
 	if not data or amount <= 0 then
 		return 0
 	end
-	return Gilt.pay(player, data, amount, why)
+	return Gilt.payBoosted(player, data, amount, why, "abuse")
 end
 
 ---------------------------------------------------------------------------------------------------

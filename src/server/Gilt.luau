@@ -138,6 +138,17 @@ task.spawn(function()
 	end
 end)
 
+-- (Build 120) Pays `earned` like Gilt.pay, then that many times over (Config Gilt.eventBoost):
+-- the part beyond the first is paid outside the day's soft cap. Returns the whole paid.
+function Gilt.payBoosted(player: Player, data: Profiles.Data, earned: number, source: string, kind: string): number
+	local paid = Gilt.pay(player, data, earned, source)
+	local times = Rules.eventBoost(kind)
+	if paid <= 0 or times <= 1 then
+		return paid
+	end
+	return paid + Gilt.give(player, data, math.floor(paid * (times - 1)), source)
+end
+
 -- Pays `amount` exactly, with no boost and outside the daily soft cap: what the brainrot squad
 -- earned on its own (server/Brainrots). Returns what was paid.
 function Gilt.give(player: Player, data: Profiles.Data, amount: number, source: string): number

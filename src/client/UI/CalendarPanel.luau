@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Evenings = require(ReplicatedStorage.Shared.Evenings)
+local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Icons = require(script.Parent.Icons)
 local Root = require(script.Parent.Root)
@@ -58,9 +59,9 @@ end
 local function face(p: Evenings.Present, seventh: boolean): (string, string, string?)
 	if seventh then
 		-- (The best of them: its whole present is said in full under the row.)
-		return "crown", "BEST", if p.curio then "+ CURIO" else "+ " .. tostring(p.gilt) .. " GILT" -- (Build 97: short enough for a phone's tile)
+		return "crown", "BEST", if p.curio then "+ CURIO" else "+ " .. Rules.short(p.gilt) .. " GILT" -- (Build 97: short enough for a phone's tile)
 	elseif p.gilt > 0 then
-		return "gilt", tostring(p.gilt), if p.xp > 0 then "+" .. tostring(p.xp) .. " XP" else "GILT"
+		return "gilt", Rules.short(p.gilt), if p.xp > 0 then "+" .. tostring(p.xp) .. " XP" else "GILT"
 	end
 	return "spark", tostring(p.xp) .. " XP", nil
 end
@@ -178,7 +179,7 @@ local function draw(s: State)
 	local headline = if s.ready then (if s.step == 6 then "The seventh evening: the best of them" else "Tonight's present is waiting") else "Tonight's present is open"
 	Theme.text(content, headline, 24, "display", { LayoutOrder = 2 })
 	local total = Evenings.weekTotal(s.weeks)
-	Theme.text(content, string.format("A present every day you come: open the next one, any day. Miss a day and nothing is lost. This week: %s Gilt and %d XP in all.", tostring(total.gilt), total.xp), 14, "body", {
+	Theme.text(content, string.format("A present every day you come: open the next one, any day. Miss a day and nothing is lost. This week: %s Gilt and %d XP in all.", Rules.format(total.gilt), total.xp), 14, "body", {
 		LayoutOrder = 3,
 		TextColor3 = rgb(206, 200, 190),
 	})

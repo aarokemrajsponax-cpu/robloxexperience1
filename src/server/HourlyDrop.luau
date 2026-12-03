@@ -278,7 +278,7 @@ function HourlyDrop.state(player: Player): { [string]: any }
 		opened = if data then opened(data, hour) else false,
 		count = if data then count(data) else 0,
 		have = if data then held(data) else {},
-		gilt = GiltScale.scaled(tonumber(cfg().gilt) or 250),
+		gilt = GiltScale.scaled(tonumber(cfg().gilt) or 250) * GiltScale.eventBoost("hourlyDrop"),
 	}
 end
 
@@ -311,7 +311,7 @@ function HourlyDrop.open(player: Player): { [string]: any }
 	if not HourlyDrop.tally(player, HourlyDrop.STAT, 1, tostring(hour)) then
 		return { ok = false, why = "You've opened this hour's case. The next comes down at the top of the hour.", nextAt = Plan.nextAt(now) }
 	end
-	local paid = Gilt.pay(player, data, math.max(0, math.floor(tonumber(cfg().gilt) or 250)), "The Hourly Drop")
+	local paid = Gilt.payBoosted(player, data, math.max(0, math.floor(tonumber(cfg().gilt) or 250)), "The Hourly Drop", "hourlyDrop")
 	local piece = Plan.pieceOf(hour)
 	local isNew = false
 	local had = held(data)

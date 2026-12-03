@@ -505,13 +505,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 119,
+	build = 120,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Your wealth rank shows under your name now, in its own colour, for everyone to see.",
-		"Every wealth rank unlocks a piece for good: trails, auras, a chain, wings, a crown.",
-		"The richest guest in the server wears the crown. Overtake them to take it.",
-		"Steal a Luxe: every half hour one piece is Featured and worth double. Grab it.",
+		"The daily calendar's gifts are worth a hundred times more Gilt.",
+		"The Hourly Drop pays a hundred times more Gilt. Be in the Foyer on the hour.",
+		"Admin Abuse and Mega Abuse pay a hundred times more: coins, gifts, the Piñata, giveaways.",
+		"Your wealth rank shows under your name, and the richest guest here wears the crown.",
 	},
 }
 

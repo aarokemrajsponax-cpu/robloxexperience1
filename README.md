@@ -377,6 +377,25 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 120 — the calendar, the Hourly Drop and Admin/Mega Abuse pay a hundred times more
+
+The owner's call, to balance the currency: three sources of free Gilt are now 100 times what they
+were, set in one place (`Config.Gilt.eventBoost = { calendar = 100, hourlyDrop = 100, abuse = 100 }`):
+
+- **The daily calendar**: every Evening Calendar present and every Christmas Calendar gift (shown on
+  the calendar and paid the same).
+- **The Hourly Drop**: the case's Gilt (shown and paid the same).
+- **Admin Abuse and Mega Abuse**: Gold Rain coins, Treasure Hunt keys, the Brainrot Parade, the Gold
+  Tile, the Piñata, the owner's gifts and the Crown's bonus, Mega Abuse's automatic giveaways and the
+  golden pieces at the sorting tables.
+
+Left as they were: the owner's own hand-picked gifts and giveaways from the Owner Console (the amount
+the owner picks is what's given), the holiday hunts, the New Year gift, and the Golden Hour / Mega
+Abuse multipliers on all Gilt.
+
+Where a source paid through the day's soft cap, only its first share still counts toward it; the
+other 99 shares are paid outside it, so one big gift never cuts the rest of a guest's day.
+
 ## Build 119 — a playtester's letter: the journey, the crown, the Featured Piece
 
 A playtester (Jeff) wrote the owner a letter after playing. Each of his points, and what this build

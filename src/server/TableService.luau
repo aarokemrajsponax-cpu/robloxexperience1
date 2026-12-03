@@ -753,7 +753,7 @@ local function file(s: Session, uid: number, caseId: string, queued: boolean?)
 		register(s.player, piece, s.room.id)
 		-- A golden piece in its right case: its Gilt, now (multiplied like all Gilt).
 		if piece.golden and data then
-			goldenPaid = Gilt.pay(s.player, data, Config.data.Admin.table.goldenGilt, "Golden piece")
+			goldenPaid = Gilt.payBoosted(s.player, data, Config.data.Admin.table.goldenGilt, "Golden piece", "abuse")
 		end
 		if s.runCorrect == 1 then
 			local pressed = Analytics.stamp(s.player, "Play pressed")
