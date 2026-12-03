@@ -5,8 +5,8 @@
 --     back. Every eighteen minutes of it the house rejoins you to this server (server/Afk), so
 --     Roblox's idle kick never comes, and the card comes straight back.
 --   * Opening Roblox's menu (often on the way out), a card at the top of the screen (Build 114: big,
---     and with where the guest stands today): what the squad earns offline, the Grand Tour's
---     stamps, the Hot Spot, their Fortune. At most every fifteen minutes: a reminder, not a nag.
+--     and with where the guest stands today): what the squad earns offline, the Hot Spot, their
+--     Fortune. At most every fifteen minutes: a reminder, not a nag.
 -- Nothing here gives anything: the jar is the server's (server/Brainrots), and what it says is
 -- what the server last said.
 
@@ -23,7 +23,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ease = require(ReplicatedStorage.Shared.Ease)
 local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local HotSpot = require(ReplicatedStorage.Shared.HotSpot)
-local TourRules = require(ReplicatedStorage.Shared.GrandTour)
 local Voice = require(ReplicatedStorage.Shared.Voice)
 local CurioState = require(script.Parent.Parent.CurioState)
 local Root = require(script.Parent.Root)
@@ -172,7 +171,7 @@ end
 
 -- (Build 114) While Roblox's menu is open (often on the way out): a big card at the top of the
 -- screen, in the house's black and champagne. What the squad earns while the guest is away, and
--- where they stand today: the Grand Tour's stamps, the Hot Spot, their Fortune. Every figure is
+-- where they stand today: the Hot Spot, their Fortune. Every figure is
 -- the server's, and nothing here asks anything of them: at most every fifteen minutes, never a
 -- nag, and it says plainly that nothing is lost by leaving.
 local NOTE_W, NOTE_H = 640, 274
@@ -287,7 +286,7 @@ function AfkMode.menuNote()
 	fit.Parent = rateLabel
 	local sub = Theme.text(bar, subText, 13, "body", { Name = "Line", Position = UDim2.fromOffset(24, subY), Size = UDim2.new(1, -48, 0, subH), TextColor3 = C.bone, TextWrapped = true })
 	sub.ZIndex = 96
-	-- Where they stand today: the Tour, the Hot Spot, their Fortune.
+	-- Where they stand today: the Hot Spot, their Fortune.
 	local tiles = Instance.new("Frame")
 	tiles.Name = "Today"
 	tiles.BackgroundTransparency = 1
@@ -295,17 +294,11 @@ function AfkMode.menuNote()
 	tiles.Size = UDim2.new(1, -40, 0, 56)
 	tiles.ZIndex = 96
 	tiles.Parent = bar
-	local stamps = 0
-	local s = player:GetAttribute("TourStamps")
-	if type(s) == "string" and s ~= "" then
-		stamps = #string.split(s, ";")
-	end
-	local tw = math.floor((w - 40 - 2 * 10) / 3)
+	local tw = math.floor((w - 40 - 10) / 2)
 	local spot = HotSpot.at()
-	noteTile(tiles, 0, tw, V.noteTour, string.format(V.noteTourValue, stamps, #TourRules.Stops), gold, "Tour")
-	noteTile(tiles, tw + 10, tw, V.noteHot, if HotSpot.enabled() then spot.name else V.noteHotOff, Color3.fromRGB(255, 120, 70), "Hot")
+	noteTile(tiles, 0, tw, V.noteHot, if HotSpot.enabled() then spot.name else V.noteHotOff, Color3.fromRGB(255, 120, 70), "Hot")
 	local fortune = player:GetAttribute("Fortune")
-	noteTile(tiles, 2 * (tw + 10), tw, V.noteFortune, if type(fortune) == "number" then Fortune.short(fortune) else "—", Color3.fromRGB(120, 220, 150), "Fortune")
+	noteTile(tiles, tw + 10, tw, V.noteFortune, if type(fortune) == "number" then Fortune.short(fortune) else "—", Color3.fromRGB(120, 220, 150), "Fortune")
 	local foot = Theme.text(bar, V.noteSaved, 12, "body", { Name = "Saved", Position = UDim2.fromOffset(20, footY), Size = UDim2.new(1, -40, 0, footH), TextColor3 = Color3.fromRGB(170, 160, 146), TextWrapped = true })
 	foot.ZIndex = 96
 	-- In: down from the top with a little settle; a line of light across it once.

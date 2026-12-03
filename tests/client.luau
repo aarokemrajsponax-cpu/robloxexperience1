@@ -1760,10 +1760,29 @@ do
 		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
 		local DockM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "QuickDock")
 		local tourKey = DockM.tourTarget()
-		-- (Build 117) The tour is only for new guests: the HOUSE TOUR key only while theirs is on.
-		advance(0.5)
-		check("Build 117: a guest not on the new guest's tour: no HOUSE TOUR key", tourKey ~= nil and tourKey.Visible == false and not HandM.active())
-		local _ = HandM
+		check("Build 102: the HOUSE TOUR key is there for everyone", tourKey ~= nil and tourKey.Name == "HouseTourKey" and textOnScreen("HOUSE TOUR") ~= nil)
+		local waited = 0
+		while not HandM.active() and waited < 40 do
+			advance(0.5)
+			waited += 0.5
+		end
+		check("Build 102: ...a new guest's gold hand points at it", HandM.active() and HandM.target() == tourKey, waited)
+		snapshot("house-tour-hand")
+		advance(13.4)
+		check("...still pointing just before 14 seconds", HandM.active() and HandM.target() == tourKey)
+		advance(1)
+		check("...and gone by itself at 14 seconds", not HandM.active())
+		local HowM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HowToPlay")
+		local realTour, toured = HowM.tour, 0
+		HowM.tour = function()
+			toured += 1
+		end
+		if tourKey then
+			signalOf(tourKey, "Activated"):Fire()
+		end
+		advance(0.3)
+		HowM.tour = realTour
+		check("Build 102: pressing HOUSE TOUR starts the optional tour", toured == 1)
 	end
 	-- The gold arrow to the Concierge still works when something asks for it (it never starts by
 	-- itself any more).
@@ -2192,6 +2211,26 @@ do
 	check("a guest who wanders off has left the tour", Tour.active() == false)
 	advance(Config.data.Tour.homeWithin + 1)
 	check("...and he's walked back to the lectern", workspace:FindFirstChild("MaisonTourGuide") == nil and chead.LocalTransparencyModifier == 0)
+	-- (Build 118) The HOUSE TOUR key itself, not a stand-in: pressing it takes the guest to the
+	-- Concierge, and the tour begins with his first words. (The owner found the key not working
+	-- after the new guest's tour had replaced what it did.)
+	do
+		moveGuest(Vector3.new(9, 5, 12) * GRAND())
+		advance(1)
+		local DockE = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "QuickDock")
+		local keyE = DockE.tourTarget()
+		check("Build 118: the HOUSE TOUR key is up for a guest in the house", keyE ~= nil and keyE.Visible == true and textOnScreen("HOUSE TOUR") ~= nil)
+		local startsWas, endsWas = sentOps("Tour", "start"), sentOps("Tour", "end")
+		if keyE then
+			signalOf(keyE, "Activated"):Fire()
+		end
+		advance(3)
+		check("Build 118: pressing it for real: the tour begins, with the Concierge's first words", Tour.active() and textOnScreen(Voice.Tour[1].title) ~= nil)
+		check("...the Concierge sets off with them, and the server knows it began", workspace:FindFirstChild("MaisonTourGuide") ~= nil and sentOps("Tour", "start") == startsWas + 1)
+		press(Voice.TourKeys.done)
+		advance(Config.data.Tour.homeWithin + 1)
+		check("...and it can be ended at once: back to the lectern, and the server told", not Tour.active() and chead.LocalTransparencyModifier == 0 and sentOps("Tour", "end") == endsWas + 1)
+	end
 	-- (A tour asked for while he's still walking home: he's simply there to start again.)
 	moveGuest(Vector3.new(9, 5, 12) * GRAND())
 	serverSays("Tour", { op = "start" })
@@ -9011,7 +9050,7 @@ coroutine.wrap(function()
 	advance(0.5)
 	-- (Build 113: the Hot Spot pill at the top may name Steal a Luxe while it's hot: not its screen.)
 	check("out of the residence, its screen is gone at once", card() == nil and find(playerGui, function(d)
-		return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible ~= false and string.find(string.upper(d.Text), "STEAL A LUXE", 1, true) ~= nil and d:FindFirstAncestor("HotTour") == nil
+		return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible ~= false and string.find(string.upper(d.Text), "STEAL A LUXE", 1, true) ~= nil and d:FindFirstAncestor("HotSpotPill") == nil
 	end) == nil and textOnScreen("Leave") == nil)
 	check("Build 95: ...and back in the house, the card of what to do next is back", not nextBefore or nextCard() ~= nil)
 	-- The Lounge: Stride on the treadmills, and the lectern's board.
@@ -9566,7 +9605,10 @@ coroutine.wrap(function()
 	workspace:SetAttribute("HeistOpen", true)
 	signalOf(workspace, "attr:HeistOpen"):Fire()
 	advance(1.2)
-	check("joining opens: the call at the top of the screen", HeistBoard.card() ~= nil and textOnScreen("The Executive Suite opens in 5 minutes") ~= nil and textOnScreen("Take me there") ~= nil and textOnScreen("Later") ~= nil)
+	-- (Its title counts down from the heist's real start: "opens in N minutes", N by the clock.)
+	check("joining opens: the call at the top of the screen", HeistBoard.card() ~= nil and find(HeistBoard.card(), function(d)
+		return d:IsA("TextLabel") and d.Name == "Title" and string.match(d.Text, "^The Executive Suite opens in [4-6] minutes$") ~= nil
+	end) ~= nil and textOnScreen("Take me there") ~= nil and textOnScreen("Later") ~= nil)
 	check("...and the pill with its clock and how many are in", HeistBoard.pill() ~= nil and textOnScreen("7 / 20 IN") ~= nil)
 	snapshot("heist-call")
 	local taken = false
@@ -9663,7 +9705,7 @@ coroutine.wrap(function()
 	serverSays("Attraction", { op = "vault", by = "Ada", treasureEnds = T0 + 120, most = Plan.treasureMost() })
 	serverSays("Attraction", { op = "treasure", id = "bullion", name = "The bullion trolley", gilt = 6000, total = 21500, most = Plan.treasureMost() })
 	advance(0.5)
-	check("his treasury: what you've taken of it, the time left", textOnScreen("HIS TREASURY") ~= nil and textOnScreen("21,500 / 45,000") ~= nil)
+	check("his treasury: what you've taken of it, the time left", textOnScreen("HIS TREASURY") ~= nil and textOnScreen("21,500 / " .. module("ReplicatedStorage", "Shared", "Fortune").format(Plan.treasureMost())) ~= nil)
 	check("...each piece as it's paid", textOnScreen("The bullion trolley") ~= nil and textOnScreen("+6,000 Gilt") ~= nil)
 	snapshot("heist-treasury")
 	-- The surprise and the showdown.
@@ -9698,121 +9740,6 @@ coroutine.wrap(function()
 	advance(0.5)
 	check("...Continue puts it away", not HeistResults.isOpen())
 	check("no errors with the Executive Suite", #errors == errorsBefore, errors[errorsBefore + 1])
-end)()
-
----------------------------------------------------------------------------------------------------
--- 7e2. (Build 117) The new guest's tour on this screen: the Concierge walks them round (the walk of
--- Show me the house), talking at every stop, with no End key; at Steal a Luxe he lets them play it
--- and waits at its door, then walks on once they come back out; the server's word keeps the walk in
--- step; the HOUSE TOUR key only while it's unfinished, and never a replay.
----------------------------------------------------------------------------------------------------
-coroutine.wrap(function()
-	local Voice = module("ReplicatedStorage", "Shared", "Voice")
-	local TourGuide = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "TourGuide")
-	local TourM = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "Tour")
-	local DockM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "QuickDock")
-	local RootM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
-	local errorsBefore = #errors
-	RootM.close()
-	advance(0.5)
-	if TourM.active() then
-		TourM.stop(nil)
-		advance(2)
-	end
-	local keepAt = root.CFrame
-	root.CFrame = CFrame.new(Vector3.new(9, 4, 12))
-	root.Position = Vector3.new(9, 4, 12)
-	local function sentOp(op)
-		for i = #sent, 1, -1 do
-			local m = sent[i]
-			if m.remote == "FirstSteps" and type(m.message) == "table" and m.message[1] == nil and m.message.op == op then
-				return m.message
-			end
-			if m.remote == "FirstSteps" and type(m.message) == "table" and type(m.message[1]) == "table" and m.message[1].op == op then
-				return m.message[1]
-			end
-		end
-		return nil
-	end
-	serverSays("FirstSteps", { op = "state", active = true, step = 1, of = 11, id = "welcome", title = "Welcome", stop = "lectern", kind = "talk", place = "foyer" })
-	advance(0.1)
-	check("Build 117: a new guest: the Concierge walks them round by himself (their own guide)", TourM.guided() and TourGuide.open())
-	check("...he says what's happening as he sets off", textOnScreen(Voice.NewTourWalk.start) ~= nil)
-	advance(1.4)
-	check("...no End key anywhere on the new guest's tour", textOnScreen(Voice.TourKeys.done) == nil)
-	DockM.refreshTour()
-	advance(0.3)
-	check("...and the HOUSE TOUR key is up while it's unfinished", DockM.tourTarget() ~= nil and DockM.tourTarget().Visible == true)
-	press(Voice.NewTourKeys.skip)
-	advance(0.6)
-	check("at the first stop: the Concierge talks, the stop's title and Stop 1 of 11", textOnScreen(Voice.NewTour[1].title) ~= nil and textOnScreen("Stop 1 of 11") ~= nil)
-	check("...and the what-to-do-next card steps aside while he walks them round (it would point elsewhere)", find(playerGui, function(d)
-		return d.Name == "Objective" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud"
-	end) == nil)
-	snapshot("newtour-welcome")
-	press(Voice.NewTourKeys.next)
-	advance(0.4)
-	check("...more than one thing to say at a stop: the next card at the same stop", textOnScreen(Voice.NewTour[2].title) ~= nil)
-	press(Voice.NewTourKeys.next)
-	advance(0.4)
-	local read = sentOp("read")
-	check("the stop heard: the server is told (it pays and moves the tour on)", read ~= nil and read.id == "welcome")
-	check("...and he walks on to the next stop, talking as he goes", select(3, TourM.where()) == "walking" and textOnScreen(Voice.NewTourWalk.salon) ~= nil)
-	-- The server ahead of the walk (a haul banked earlier, say): the walk catches up.
-	serverSays("FirstSteps", { op = "state", active = true, step = 3, of = 11, id = "luxe", title = "Steal a Luxe", stop = "luxe", kind = "play", attraction = "luxe", place = "velvet" })
-	advance(0.5)
-	check("the server's word keeps the walk in step (on to Steal a Luxe)", TourM.stepNow() == "luxe")
-	press(Voice.NewTourKeys.skip)
-	advance(0.5)
-	press(Voice.NewTourKeys.next)
-	advance(0.5)
-	local function dialogueKey(text)
-		return find(playerGui, function(d)
-			return d:IsA("TextButton") and norm(d.Text) == norm(text) and d:FindFirstAncestor("Dialogue") ~= nil
-		end)
-	end
-	check("at Steal a Luxe: Play it now, and nothing to skip it with", dialogueKey(Voice.NewTourKeys.play) ~= nil and dialogueKey(Voice.NewTourKeys.next) == nil and dialogueKey(Voice.TourKeys.done) == nil)
-	snapshot("newtour-play")
-	press(Voice.NewTourKeys.play)
-	advance(1)
-	check("playing: he waits at its door, and tells them what to do", TourM.away() and textOnScreen(Voice.NewTourPlay.luxe) ~= nil)
-	LocalPlayer:SetAttribute("Attraction", "luxe")
-	advance(1)
-	check("...still waiting while they're in it", TourM.away())
-	serverSays("FirstSteps", { op = "stepDone", n = 3, of = 11, id = "luxe", title = "Steal a Luxe", kind = "play", gilt = 2500 })
-	serverSays("FirstSteps", { op = "state", active = true, step = 4, of = 11, id = "vault", title = "Your Vault", stop = "vault", kind = "talk", place = "vault" })
-	-- (Notices take their turn: the play tip, then each of these, a few seconds apart.)
-	local sawPaid, sawPraise = false, false
-	for _ = 1, 40 do
-		advance(0.5)
-		sawPaid = sawPaid or textOnScreen("+2,500 Gilt") ~= nil
-		sawPraise = sawPraise or textOnScreen(Voice.NewTourPlay.praise) ~= nil
-		if sawPaid and sawPraise then
-			break
-		end
-	end
-	check("a haul banked: said, with what the house paid", sawPaid)
-	check("...well done, and stay as long as you like (he still waits)", sawPraise and TourM.away())
-	LocalPlayer:SetAttribute("Attraction", nil)
-	advance(1)
-	check("back out: on with the walk, to the Vault", not TourM.away() and TourM.stepNow() == "vault" and select(3, TourM.where()) == "walking")
-	TourGuide.replay()
-	advance(0.3)
-	check("the HOUSE TOUR key: where the tour is, again (never from the start)", sentOp("resume") ~= nil and sentOp("replay") == nil)
-	serverSays("FirstSteps", { op = "finished", gilt = 20000 })
-	serverSays("FirstSteps", { op = "state", active = false, done = true })
-	advance(2.5)
-	DockM.refreshTour()
-	advance(0.3)
-	check("done: the walk over, and the HOUSE TOUR key gone", not TourM.guided() and not TourGuide.open() and DockM.tourTarget() ~= nil and DockM.tourTarget().Visible == false)
-	check("...the bow said", textOnScreen("You know the Maison") ~= nil)
-	TourGuide.replay()
-	advance(0.3)
-	check("...and asked for again: never a replay", textOnScreen("You've seen the whole house") ~= nil)
-	advance(6)
-	root.CFrame = keepAt
-	root.Position = keepAt.Position
-	check("no errors with the new guest's tour", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------
@@ -10987,7 +10914,7 @@ end)()
 		local note = find(playerGui, function(d)
 			return d.Name == "AfkNote"
 		end)
-		check("...big: most of the width, the rate large, and where you stand today (Tour, Hot Spot, Fortune)", note ~= nil and note.Size.X.Offset >= 400 and note.Size.Y.Offset >= 240 and textOnScreen("GRAND TOUR") ~= nil and textOnScreen("HOT SPOT NOW") ~= nil and textOnScreen("YOUR FORTUNE") ~= nil, note and tostring(note.Size))
+		check("...big: most of the width, the rate large, and where you stand today (Hot Spot, Fortune; Build 118: no Grand Tour)", note ~= nil and note.Size.X.Offset >= 400 and note.Size.Y.Offset >= 240 and textOnScreen("GRAND TOUR") == nil and textOnScreen("HOT SPOT NOW") ~= nil and textOnScreen("YOUR FORTUNE") ~= nil, note and tostring(note.Size))
 		check("...and says plainly that nothing is lost by leaving", textOnScreen("Nothing is lost when you leave") ~= nil)
 	end
 	snapshot("afk-note")
@@ -11063,6 +10990,57 @@ end)()
 		end
 	end
 	check("...and opening it tells the server today's shelves are seen", seen)
+	-- (Build 118) The bug the owner kept hitting: "it moves away and I can't buy it". Every Gilt
+	-- change sends the purse again, the open Boutique asks for its shelves again, and the reply
+	-- carries the balance and a booster's time left: those tick. Drawn again for them, every key was
+	-- a new one and a click that began on the old one ended on nothing. Now the very same keys stay.
+	do
+		local function shelfCard(name: string)
+			return find(playerGui, function(d)
+				return d.Name == name and d:IsA("Frame")
+			end)
+		end
+		local function shelvesAsked(): number
+			local n = 0
+			for i = 1, #sent do
+				if sent[i].remote == "ShopAsk" and sent[i].message[1] and sent[i].message[1].op == "shelves" then
+					n += 1
+				end
+			end
+			return n
+		end
+		local reply = invokeResults.ShopAsk
+		local card = shelfCard("Card_look_giltcrown")
+		local askedWas = shelvesAsked()
+		reply.balance = 51234
+		reply.boosters.list[1].running = 770
+		reply.turnsIn = 3 * 3600 + 540
+		serverSays("Shop", { op = "state", owned = {}, equipped = {}, gilt = 51234, goldKey = false, credits = {}, ledger = { page = 2, pages = 50, progress = 0.1, leather = false, term = "2026-autumn" } })
+		advance(3)
+		check("Build 118: a tick of Gilt asks for the shelves again (to keep them right)...", shelvesAsked() > askedWas)
+		check("...and nothing is drawn again for it: the very same keys, where the guest left them", card ~= nil and card.Parent ~= nil and shelfCard("Card_look_giltcrown") == card)
+		check("...the balance at the foot follows at once", textOnScreen("51,234 Gilt") ~= nil)
+		-- A real change (a piece bought elsewhere) while a button is held waits for the release.
+		local held = true
+		UserInputService.IsMouseButtonPressed = function()
+			return held
+		end
+		local todayWas = reply.today
+		reply.today = { rain, fizz }
+		serverSays("Shop", { op = "state", owned = { look_giltcrown = true }, equipped = {}, gilt = 51234, goldKey = false, credits = {}, ledger = { page = 2, pages = 50, progress = 0.1, leather = false, term = "2026-autumn" } })
+		advance(3)
+		check("a change to the shelves while a button is held down: not drawn until it's let go", card.Parent ~= nil)
+		held = false
+		advance(1)
+		check("...then drawn, and the piece that went from the shelf is gone", card.Parent == nil and shelfCard("Card_look_giltcrown") == nil)
+		UserInputService.IsMouseButtonPressed = nil
+		reply.today = todayWas
+		reply.balance = 50000
+		reply.boosters.list[1].running = nil
+		reply.turnsIn = 3 * 3600 + 600
+		serverSays("Shop", { op = "state", owned = {}, equipped = {}, gilt = 50000, goldKey = false, credits = {}, ledger = { page = 2, pages = 50, progress = 0.1, leather = false, term = "2026-autumn" } })
+		advance(3)
+	end
 	snapshot("boutique-featured")
 	-- A booster: confirmed first (price, what you hold, what's left), then only its id is sent.
 	check("a booster says what it would add at the guest's own pace (the server's sum, as 'about')", textOnScreen("At your pace this visit: about +4,200 Gilt.") ~= nil)
@@ -11489,38 +11467,30 @@ end)()
 	check("no errors from the Gilt bar or the tip", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
--- (Build 113) Tonight in the house: the Hot Spot pill at the top and the Grand Tour card behind it.
+-- (Build 113, the Hot Spot's alone in Build 118) Tonight in the house: the Hot Spot pill at the top and its card.
 ;(function()
 	local errorsBefore = #errors
-	local TourCardM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "TourCard")
-	TourCardM.refresh()
+	local CardM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HotSpotCard")
+	CardM.refresh()
 	advance(0.3)
 	local pill = find(playerGui, function(d)
-		return d.Name == "HotTour"
+		return d.Name == "HotSpotPill"
 	end)
-	check("Build 113: a pill at the top names the Hot Spot, and today's Tour count", pill ~= nil and pill.Visible ~= false and textOnScreen("HOT SPOT") ~= nil and textOnScreen("TOUR 0/5") ~= nil)
-	LocalPlayer:SetAttribute("TourStamps", "luxe;ballroom")
-	advance(0.3)
-	check("...the count follows the server's stamps", textOnScreen("TOUR 2/5") ~= nil)
+	check("Build 113: a pill at the top names the Hot Spot, with its bonus and the time left", pill ~= nil and pill.Visible ~= false and textOnScreen("HOT SPOT") ~= nil)
+	check("Build 118: ...and no Grand Tour stamps on it, anywhere", textOnScreen("TOUR 0/5") == nil and textOnScreen("STAMPED") == nil and textOnScreen("The Grand Tour") == nil)
 	if pill then
 		signalOf(pill, "Activated"):Fire()
 	end
 	advance(0.6)
-	check("a tap opens the card: the Hot Spot now and next, the five stops, stamped or with a Go key", textOnScreen("The Grand Tour") ~= nil and textOnScreen("STAMPED") ~= nil and find(playerGui, function(d)
-		return d.Name == "Go_basement"
-	end) ~= nil and find(playerGui, function(d)
-		return d.Name == "Go_luxe"
-	end) == nil and textOnScreen("Go to the Hot Spot") ~= nil)
-	snapshot("grand-tour")
-	press("Close")
-	advance(0.5)
-	serverSays("Empire", { op = "tour", stop = "basement", count = 3, of = 5, gilt = 25000, nextAt = 4, nextGilt = 50000 })
-	advance(0.8)
-	check("a stamp that fills a step: its moment, with the exact Gilt", textOnScreen("+25,000 Gilt") ~= nil and textOnScreen("The Grand Tour") ~= nil)
-	snapshot("grand-tour-paid")
-	press("LOVELY")
-	advance(0.6)
-	LocalPlayer:SetAttribute("TourStamps", nil)
+	check("a tap opens the card: the Hot Spot now and next, and a key straight there", textOnScreen("Tonight in the house") ~= nil and textOnScreen("Next:") ~= nil and textOnScreen("Go to the Hot Spot") ~= nil and textOnScreen("The Grand Tour") == nil)
+	snapshot("hot-spot")
+	local went = nil
+	CardM.go = function(place: string)
+		went = place
+	end
+	press("Go to the Hot Spot")
+	advance(0.4)
+	check("its key goes to the Hot Spot's game, and the card is put away", went == module("ReplicatedStorage", "Shared", "HotSpot").at().id and not module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root").isOpen("HotSpot"))
 	-- The house shows the Hot Spot too: a ribbon over that game's doorway tag, and only that one.
 	local HotSpotM = module("ReplicatedStorage", "Shared", "HotSpot")
 	local AmbientM = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "Ambient")

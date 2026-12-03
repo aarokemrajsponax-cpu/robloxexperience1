@@ -171,8 +171,6 @@ local Achievements = require(script.Parent.Achievements)
 local Progress = require(script.Parent.Progress)
 local GemShop = require(script.Parent.GemShop)
 local GiltService = require(script.Parent.Gilt)
--- (Build 113) The Grand Tour: a stamp a day for each game played (the Hot Spot is in server/Gilt).
-local GrandTour = require(script.Parent.GrandTour)
 local CuriosService = require(script.Parent.Curios)
 local LevelsShared = require(ReplicatedStorage.Shared.Levels)
 local ConfigData = require(ReplicatedStorage.Shared.Config).data
@@ -413,7 +411,6 @@ GrandPrixService.onFinish = function(player, place, field)
 		AdminService.tally(player, "podiums", 1)
 	end
 	Collection.event(player, "race" :: any, nil, nil, 1)
-	pcall(GrandTour.note, player, "race")
 	if place == 1 then
 		Collection.event(player, "raceWin" :: any, nil, nil, 1)
 	end
@@ -994,36 +991,7 @@ HourlyDrop.tally = function(player, stat, n, once)
 	return counted
 end
 boot("The Hourly Drop", HourlyDrop.start)
-boot("The Grand Tour", GrandTour.start)
--- (Build 115) The new guest's tour, done rather than watched (server/FirstSteps): eleven steps, each
--- finished by doing it; started by itself only on a guest's very first visit; replayed from the
--- House Tour key. The house tells it what each guest does.
 do
-	local FirstSteps = require(script.Parent.FirstSteps)
-	local AttractionsM = require(script.Parent.Attractions) :: any
-	FirstSteps.inside = function(player: Player): string?
-		return AttractionsM.inside(player)
-	end
-	FirstSteps.places = Travel.places
-	FirstSteps.showWay = Concierge.showWay
-	-- (Build 117) The tour is a new guest's own: the Concierge offers it only to them, where they
-	-- left it.
-	Concierge.onNewTour = FirstSteps.touring
-	Concierge.resumeTour = function(player: Player)
-		Remotes.event("FirstSteps"):FireClient(player, { op = "resume" })
-		FirstSteps.push(player)
-	end
-	Shop.firstBrainrot = FirstSteps.allowance
-	Shop.brainrotBought = function(player: Player, _id: string)
-		FirstSteps.note(player, "brainrot")
-	end
-	AttractionsM.noted = FirstSteps.note
-	local onRound = TableService.onRound
-	TableService.onRound = function(player, roomId, grade, tableId)
-		onRound(player, roomId, grade, tableId)
-		pcall(FirstSteps.note, player, "tableRound")
-	end
-	boot("The new guest's tour", FirstSteps.start)
 	-- (Build 116) The season's currency (server/FestService): the Fest Stall gives its pieces as the
 	-- Shop does, and its brainrot as every curio is given.
 	local FestService = require(script.Parent.FestService)
@@ -1127,8 +1095,6 @@ boot("The Empire", function()
 	AdminService.invite = Empire.Attractions.invite
 	Empire.Attractions.progress = function(player, kind, n)
 		Collection.event(player, kind :: any, nil, nil, n)
-		-- (Build 113) The Grand Tour's stamps.
-		pcall(GrandTour.note, player, kind)
 	end
 	-- The Maison Basement's Skip a Stage: skips held (by receipt), the purchase window, and using
 	-- one at once for a guest in the Basement when its receipt arrives.

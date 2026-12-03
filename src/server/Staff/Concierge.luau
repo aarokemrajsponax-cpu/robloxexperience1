@@ -197,21 +197,10 @@ Concierge.giftSettled = function(_player: Player): boolean
 end
 Concierge.GIFT_WAIT = 30 -- seconds the first tour waits for the gift to be chosen, at most
 
--- (Build 117) Set by Main: whether a guest is on the new guest's tour (server/FirstSteps), and to
--- show them where it is again. The tour is a new guest's own: nobody else is walked round.
-Concierge.onNewTour = function(_player: Player): boolean
-	return false
-end
-Concierge.resumeTour = function(_player: Player) end
-
 function Concierge.tour(player: Player)
-	-- (Build 117) Only a new guest's own tour, where they left it; never a walk for anyone else.
-	if not Concierge.onNewTour(player) then
-		return
-	end
 	Concierge.markNews(player)
 	touring[player] = os.clock()
-	Concierge.resumeTour(player)
+	tourEvent:FireClient(player, { op = "start" })
 end
 
 function Concierge.isTouring(player: Player): boolean
@@ -374,13 +363,10 @@ local function menu(player: Player)
 		{ id = "games", text = V.choices.games },
 		{ id = "find", text = V.choices.find },
 		{ id = "ask", text = V.choices.ask },
+		{ id = "tour", text = V.choices.tour },
 		{ id = "how", text = V.choices.how },
 		{ id = "bye", text = V.choices.bye },
 	}
-	-- (Build 117) The tour, only for a new guest still on it: carry on where they left it.
-	if Concierge.onNewTour(player) then
-		table.insert(choices, 1, { id = "tour", text = V.choices.tourCarryOn or V.choices.tour })
-	end
 	if Private.isHost(player) then
 		table.insert(choices, 4, { id = "evening", text = V.choices.setEvening })
 	end

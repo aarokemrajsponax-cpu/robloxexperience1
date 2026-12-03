@@ -33,7 +33,6 @@ Remotes.Events = {
 	"LightsOut", -- Lights Out on the dance floor: client -> server (join, leave, shove, open now); server -> client (the show)
 	"Emote", -- client -> server: play the money move you wear; server -> clients near: draw its effect
 	"Fests", -- (Build 116) the season's currency: server -> client ({ op = "earned" })
-	"FirstSteps", -- (Build 115) the new guest's tour: server -> client (the step, done); client -> server (ready, replay, way, end)
 }
 
 Remotes.Functions = {

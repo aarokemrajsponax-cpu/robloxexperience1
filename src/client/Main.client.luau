@@ -226,8 +226,6 @@ start("Lights Out on the floor", function()
 		require(script.Parent.UI.FloorShow).start()
 	end
 end)
--- (Build 115) The new guest's tour on this screen (UI/TourGuide).
-start("The new guest's tour", require(script.Parent.UI.TourGuide).start)
 -- The Executive Suite's eyes (Build 115): the cameras' light on the maze's floor, the laser gates,
 -- the toolkit's cues and his scan, drawn here for this guest; the heist's screen keeps it told.
 start("The Suite's eyes", function()
@@ -423,25 +421,9 @@ start("Curios", function()
 	AdmireCard.trade = TradePanel.invite
 	-- The quick dock: Collection, Trade, Wardrobe, Gems and Invite, one tap away (C, T, V).
 	local QuickDock = require(script.Parent.UI.QuickDock)
-	-- (Build 102) HOUSE TOUR; (Build 115) it replays the new guest's tour, done rather than
-	-- watched (UI/TourGuide, server/FirstSteps). The Concierge still walks anyone round who asks
-	-- him (his own dialogue).
+	-- (Build 102) HOUSE TOUR: the optional walk round the house with the Concierge.
 	QuickDock.houseTour = function()
-		require(script.Parent.UI.TourGuide).replay()
-	end
-	-- (Build 117) HOUSE TOUR only while a new guest's own tour is unfinished.
-	do
-		local TourGuideM = require(script.Parent.UI.TourGuide)
-		QuickDock.tourOpen = TourGuideM.open
-		TourGuideM.changed = function()
-			pcall(QuickDock.refreshTour)
-		end
-		TourGuideM.isClear = function(): boolean
-			return Tour.isClear() and not TableClient.isSeated()
-		end
-		Tour.travel = function(place: string)
-			Remotes.event("Travel"):FireServer({ op = "go", place = place })
-		end
+		HowToPlay.tour()
 	end
 	-- (Build 102) The quiet guide: one next step at a time, each once ever (UI/Guidance).
 	do
@@ -617,17 +599,17 @@ end
 -- (Build 102) How much this screen draws, scaled to the device (UI/Quality).
 start("Quality", require(script.Parent.UI.Quality).start)
 start("Events", EventBanner.start)
--- (Build 113) The Hot Spot and the Grand Tour: a pill at the top, and its card.
+-- (Build 113) The Hot Spot: a pill at the top, and its card.
 start("Tonight", function()
-	local TourCard = require(script.Parent.UI.TourCard)
-	TourCard.go = function(place: string)
+	local HotSpotCard = require(script.Parent.UI.HotSpotCard)
+	HotSpotCard.go = function(place: string)
 		if place == "grandprix" then
 			Remotes.event("Travel"):FireServer({ op = "go", place = "grandPrix" })
 		else
 			Tour.tryNow(place)
 		end
 	end
-	TourCard.start()
+	HotSpotCard.start()
 end)
 -- Purchases: the perks this guest holds, and what the whole house sees (decrees, rains).
 start("Perks", function()
@@ -676,7 +658,7 @@ start("At the table", function()
 	local function seated(on: boolean)
 		pcall(EventBanner.setSeated, on)
 		pcall(function()
-			require(script.Parent.UI.TourCard).hide(on)
+			require(script.Parent.UI.HotSpotCard).hide(on)
 		end)
 		pcall(GiltBar.setSeated, on)
 		pcall(PerkChips.setHidden, on)
@@ -1250,12 +1232,14 @@ HowToPlay.go = function(place: string)
 end
 -- (Build 98) Show me the house, from How to play or Start here: to the Concierge, and the tour
 -- starts by itself (no need to find him and ask again).
--- (Build 117) Only a new guest's own tour, where they left it: never a walk for anyone else.
-HowToPlay.tourOpen = function(): boolean
-	return require(script.Parent.UI.TourGuide).open()
-end
 HowToPlay.tour = function()
-	require(script.Parent.UI.TourGuide).replay()
+	HowToPlay.go("concierge")
+	task.delay(1.2, function()
+		pcall(function()
+			require(script.Parent.World.ConciergeGuide).stop("tour")
+		end)
+		Tour.start()
+	end)
 end
 HowToPlay.tonight = function()
 	quickSit("nightly")

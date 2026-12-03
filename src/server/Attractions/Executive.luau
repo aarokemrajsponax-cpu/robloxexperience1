@@ -340,7 +340,8 @@ local function cfg(): { [string]: any }
 end
 
 local function scaled(base: number): number
-	return Fortune.scaled(base)
+	-- (Build 118: the payout scale times the Executive's own multiple, Config.Gilt.gameScale.)
+	return Plan.scaled(base)
 end
 
 local function newInst(k: number): Inst
@@ -863,7 +864,7 @@ local function finish(inst: Inst, m: Member, outcome: string)
 		digits += Plan.Clues[n].digits
 	end
 	local objectives = m.points + (if m.paid.key then 1 else 0) + (if m.extracted then 1 else 0)
-	local grade, gradeName = Plan.rating(m.total, Fortune.scale())
+	local grade, gradeName = Plan.rating(m.total, Plan.scale())
 	m.results = {
 		op = "results",
 		outcome = outcome,
@@ -1031,7 +1032,7 @@ local function extract(inst: Inst, m: Member)
 			c.tally(p, "executiveWins", 1)
 			c.tally(p, "executiveExtractions", 1)
 			c.progress(p, "executiveWin", 1)
-			local grade = Plan.rating(m.total, Fortune.scale())
+			local grade = Plan.rating(m.total, Plan.scale())
 			if grade == "S" then
 				c.herald(p, { kind = "executive", title = "The Executive Suite, robbed", line = "took " .. Fortune.format(m.total) .. " Gilt out of the Executive Suite", glyph = "🕴️", worth = m.total })
 			end

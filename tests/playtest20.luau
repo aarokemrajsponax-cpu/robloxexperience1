@@ -2,7 +2,7 @@
 -- (Build 113) A playtest of twenty kinds of guest in one server for an hour: who they are, what they
 -- choose to play, how good they are at it, how long they stay. It runs the house's real server
 -- economy for every reward they earn: Gilt and its boosts (the Hot Spot, the day's soft cap),
--- the Grand Tour's stamps and pay, the Basement's checkpoint Gilt, Steal a Luxe's haul Gilt, the
+-- the Basement's checkpoint Gilt, Steal a Luxe's haul Gilt, the
 -- Ballroom's daily cap, the Grand Prix's purses, the Executive's prize, the brainrot squad's jar,
 -- and the Boutique's real prices.
 --
@@ -37,7 +37,6 @@ Config.data.Gilt.payoutScale = 10
 Config.data.HotSpot.enabled = true -- (the harness turns it off for the other suites)
 local Fortune = module("ReplicatedStorage", "Shared", "Fortune")
 local HotSpot = module("ReplicatedStorage", "Shared", "HotSpot")
-local TourRules = module("ReplicatedStorage", "Shared", "GrandTour")
 local LuxePlan = module("ReplicatedStorage", "Shared", "Luxe")
 local BasementPlan = module("ReplicatedStorage", "Shared", "Basement")
 local Wardrobe = module("ReplicatedStorage", "Shared", "Wardrobe")
@@ -45,7 +44,6 @@ local BrainrotList = module("ReplicatedStorage", "Shared", "Brainrots")
 local GalaRules = module("ReplicatedStorage", "Shared", "Gala")
 local ExecPlan = module("ReplicatedStorage", "Shared", "Executive")
 local Gilt = module("ServerScriptService", "Server", "Gilt")
-local GrandTour = module("ServerScriptService", "Server", "GrandTour")
 local Basement = module("ServerScriptService", "Server", "Attractions", "Basement")
 local Shop = module("ServerScriptService", "Server", "Shop")
 
@@ -54,9 +52,6 @@ local START = 1800000000 + 7 * 60
 local simNow = START
 Gilt.hotspot = function(player)
 	return HotSpot.bonusIn(player:GetAttribute("Attraction"), simNow)
-end
-GrandTour.today = function()
-	return 20833
 end
 
 -- A seeded generator: the same evening every run.
@@ -114,7 +109,7 @@ local PEOPLE: { Persona } = {
 	{ name = "Sam", who = "speedrunner: Basement, fast", minutes = 45, skill = 0.95, pace = 0.85, gilt = 60000, plan = "fixed", likes = { "basement" }, wing = 2, shops = "never" },
 	{ name = "Sofi", who = "social: the Ballroom's party games", minutes = 40, skill = 0.5, pace = 1, gilt = 5000, plan = "fixed", likes = { "gala" }, wing = 1, shops = "cheap" },
 	{ name = "Rex", who = "racer: the Grand Prix only", minutes = 35, skill = 0.75, pace = 1, gilt = 8000, plan = "fixed", likes = { "race" }, wing = 1, shops = "cheap" },
-	{ name = "Tia", who = "goal-driven: fills the Grand Tour card", minutes = 60, skill = 0.6, pace = 1, gilt = 20000, plan = "tour", wing = 2, shops = "save", invites = 1 },
+	{ name = "Tia", who = "goal-driven: tries every game once", minutes = 60, skill = 0.6, pace = 1, gilt = 20000, plan = "tour", wing = 2, shops = "save", invites = 1 },
 	{ name = "Hal", who = "bonus hunter: always at the Hot Spot", minutes = 60, skill = 0.6, pace = 1, gilt = 20000, plan = "hot", wing = 2, shops = "save" },
 	{ name = "Al", who = "AFK: parks and lets the squad earn", minutes = 60, skill = 0.3, pace = 1, gilt = 3000, plan = "afk", wing = 1, shops = "never", rots = { "croissantino", "fromaggio", "pigeonetto" } },
 	{ name = "Bea", who = "boss hunter: the hourly heist, Luxe while waiting", minutes = 60, skill = 0.75, pace = 1, gilt = 50000, plan = "boss", wing = 3, shops = "save", invites = 2 },
@@ -165,7 +160,6 @@ type Guest = {
 	bought: { string },
 	firstBuy: number?,
 	hotGilt: number,
-	tourGilt: number,
 	caught: number,
 	falls: number,
 	switchAt: number,
@@ -198,16 +192,6 @@ local function earn(s: Guest, game: string, area: string?, raw: number, how: str
 	s.g:SetAttribute("Attraction", nil)
 	s.byGame[game] = (s.byGame[game] or 0) + paid
 	return paid
-end
-
-local function stamp(s: Guest, kind: string)
-	local before = s.data.gilt
-	local stop = GrandTour.note(s.g, kind)
-	if stop then
-		local paid = s.data.gilt - before
-		s.tourGilt += paid
-		moment(s, string.format("Grand Tour stamp: %s%s", stop, if paid > 0 then string.format(" (+%s Gilt)", Fortune.format(paid)) else ""))
-	end
 end
 
 local GAMES = {}
@@ -243,7 +227,6 @@ GAMES.luxe = function(s: Guest): number
 	end
 	local paid = earn(s, "luxe", "luxe", raw, "Steal a Luxe")
 	moment(s, string.format("banked a %d-piece haul: +%s Gilt", #bag, Fortune.format(paid)))
-	stamp(s, "luxeBank")
 	return 0
 end
 
@@ -264,7 +247,6 @@ GAMES.basement = function(s: Guest): number
 		moment(s, string.format("Basement checkpoint %d: +%s Gilt%s", n, Fortune.format(paid), if falls > 0 then string.format(" (%d falls)", falls) else ""))
 		local zone = BasementPlan.Zones[BasementPlan.zoneOf(n)]
 		if zone.to == n then
-			stamp(s, "basementPart")
 		end
 		if n >= BasementPlan.STAGES then
 			local chest = Gilt.give(s.g, s.data, Fortune.scaled(800), "The Treasury")
@@ -296,7 +278,6 @@ GAMES.gala = function(s: Guest): number
 	s.t += TIMES.round * p.pace
 	local paid = if raw > 0 then earn(s, "gala", "gala", raw, "Luxury Trivia") else 0
 	moment(s, string.format("Luxury Trivia, %d right: +%s Gilt", correct, Fortune.format(paid)))
-	stamp(s, "trivia")
 	return 0
 end
 
@@ -314,7 +295,6 @@ GAMES.race = function(s: Guest): number
 	local raw = c.prizes[place] or c.finishGilt
 	local paid = earn(s, "race", nil, raw, "Grand Prix")
 	moment(s, string.format("Grand Prix, place %d: +%s Gilt", place, Fortune.format(paid)))
-	stamp(s, "race")
 	return 0
 end
 
@@ -350,11 +330,10 @@ GAMES.executive = function(s: Guest): number
 		base = math.max(base, R.least)
 	end
 	base = math.min(base, R.cap)
-	local paid = Gilt.give(s.g, s.data, Fortune.scaled(base), "The Executive Suite")
+	local paid = Gilt.give(s.g, s.data, ExecPlan.scaled(base), "The Executive Suite") -- (Build 118: with the Executive's own multiple)
 	s.byGame.executive = (s.byGame.executive or 0) + paid
 	if won then
 		moment(s, string.format("the heist done, out by the lift: +%s Gilt", Fortune.format(paid)))
-		stamp(s, "executiveWin")
 	else
 		moment(s, string.format("he held the Suite this time; kept what was paid: +%s Gilt", Fortune.format(paid)))
 	end
@@ -362,8 +341,6 @@ GAMES.executive = function(s: Guest): number
 end
 
 local LIST = { "luxe", "basement", "gala", "race", "executive" }
-local TOUR_GAME = { luxe = "luxe", basement = "basement", ballroom = "gala", grandprix = "race", executive = "executive" }
-
 local function choose(s: Guest): string
 	local p = s.p
 	if p.plan == "fixed" then
@@ -371,11 +348,9 @@ local function choose(s: Guest): string
 	elseif p.plan == "hot" then
 		return HotSpot.at(simNow).id
 	elseif p.plan == "tour" or p.plan == "follow" then
-		-- (Follows the Grand Tour card: the next unstamped stop, the Hot Spot once it's full.)
-		local stamps = GrandTour.card(s.data).stamps
-		for _, stop in TourRules.Stops do
-			local game = TOUR_GAME[stop.id]
-			if not stamps[stop.id] and (game ~= "executive" or s.t >= s.heistAt) and not (p.plan == "follow" and game == "executive") then
+		-- (Tries each of the five games once, the heist when it's time: then the Hot Spot.)
+		for _, game in { "luxe", "basement", "gala", "race", "executive" } do
+			if not s.seen[game] and (game ~= "executive" or s.t >= s.heistAt) and not (p.plan == "follow" and game == "executive") then
 				return game
 			end
 		end
@@ -448,13 +423,11 @@ for i, p in PEOPLE do
 		heistAt = rng:int(0, 1800), -- (Build 115) when the next hourly heist is joinable for them
 		bought = {},
 		hotGilt = 0,
-		tourGilt = 0,
 		caught = 0,
 		falls = 0,
 		switchAt = 0,
 		capped = false,
 	}
-	GrandTour.publish(g, data)
 	table.insert(guests, s)
 end
 
@@ -519,8 +492,8 @@ local function out(fmt, ...)
 	print(line)
 end
 out("PLAYTEST: 20 guests, one server, up to an hour each (Build %d)", module("ReplicatedStorage", "Shared", "Build").number)
-out("%-5s %-46s %8s %9s %7s %6s %5s %9s %s", "who", "kind of player", "minutes", "earned", "per min", "games", "tour", "longest", "bought")
-local totals = { earned = 0, gaps = {}, stamps = 0 }
+out("%-5s %-46s %8s %9s %7s %6s %9s %s", "who", "kind of player", "minutes", "earned", "per min", "games", "longest", "bought")
+local totals = { earned = 0, gaps = {} }
 -- (Past the day's soft cap, earned Gilt pays a quarter: who got there.)
 local capAt = Config.data.Gilt.dailySoftCap * Config.data.Gilt.payoutScale
 for _, s in guests do
@@ -532,22 +505,16 @@ for _, s in guests do
 	for _, v in s.byGame do
 		earned += v
 	end
-	earned += s.tourGilt
 	local mins = (s.ends - (s.p.joinAt or 0)) / 60
 	local games = 0
 	for _ in s.seen do
 		games += 1
 	end
-	local n = 0
-	for _ in GrandTour.card(s.data).stamps do
-		n += 1
-	end
 	local gap = longestGap(s) / 60
-	out("%-5s %-46s %8d %9s %7s %6d %3d/5 %7.1f m  %s", s.p.name, string.sub(s.p.who, 1, 46), mins, Fortune.format(earned), Fortune.format(math.floor(earned / mins)), games, n, gap, if #s.bought > 0 then string.format("%d (first at %.0f m)", #s.bought, (s.firstBuy or 0) / 60) else "-")
+	out("%-5s %-46s %8d %9s %7s %6d %7.1f m  %s", s.p.name, string.sub(s.p.who, 1, 46), mins, Fortune.format(earned), Fortune.format(math.floor(earned / mins)), games, gap, if #s.bought > 0 then string.format("%d (first at %.0f m)", #s.bought, (s.firstBuy or 0) / 60) else "-")
 	totals.earned += earned
-	totals.stamps += n
 	table.insert(totals.gaps, gap)
-	s.summary = { earned = earned, perMin = earned / mins, gap = gap, games = games, stamps = n }
+	s.summary = { earned = earned, perMin = earned / mins, gap = gap, games = games }
 	if s.capped then
 		table.insert(findings, string.format("%s reached the day's soft cap (earned Gilt past it pays a quarter)", s.p.name))
 	end
@@ -572,14 +539,13 @@ end
 for _, k in { "basement", "luxe", "executive", "gala", "race", "squad" } do
 	out("  %-10s %12s Gilt over %6.0f minutes  (%s a minute)", k, Fortune.format(byGame[k] or 0), mins[k] or 0, if (mins[k] or 0) > 0 then Fortune.format(math.floor((byGame[k] or 0) / mins[k])) else "-")
 end
-local hot, tour, caught, falls = 0, 0, 0, 0
+local hot, caught, falls = 0, 0, 0
 for _, s in guests do
 	hot += s.hotGilt
-	tour += s.tourGilt
 	caught += s.caught
 	falls += s.falls
 end
-out("  Hot Spot bonus Gilt: %s; Grand Tour pay: %s; caught in Luxe %d times; Basement falls %d", Fortune.format(hot), Fortune.format(tour), caught, falls)
+out("  Hot Spot bonus Gilt: %s; caught in Luxe %d times; Basement falls %d", Fortune.format(hot), caught, falls)
 out("")
 out("Findings:")
 for _, f in findings do
@@ -634,12 +600,12 @@ check("no guest who's playing goes more than eight minutes with nothing happenin
 	end
 	return true
 end)())
--- (Build 116: a heist the Executive holds earns no stamp, by design; the guest who follows the card
--- still reaches all five games in the hour, and a lost heist is the only stamp that can be missing.)
-check("the Grand Tour card takes the guest who follows it to all five games in an hour", (function()
+-- (A heist the Executive holds can be lost: the guest who tries every game still reaches all five in
+-- the hour, or all but a heist that was lost.)
+check("the guest who tries every game reaches all five in an hour", (function()
 	for _, s in guests do
 		if s.p.name == "Tia" then
-			if s.summary.stamps == 5 then
+			if s.summary.games >= 5 then
 				return true
 			end
 			local tried = false
@@ -648,18 +614,10 @@ check("the Grand Tour card takes the guest who follows it to all five games in a
 					tried = true
 				end
 			end
-			return s.summary.stamps == 4 and tried
+			return s.summary.games >= 4 and tried
 		end
 	end
 	return false
-end)())
-check("everyone who plays a game today gets at least one Tour stamp", (function()
-	for _, s in guests do
-		if s.p.plan ~= "afk" and s.summary.stamps < 1 then
-			return false
-		end
-	end
-	return true
 end)())
 check("the Hot Spot paid a bonus to the guest who chases it", (function()
 	for _, s in guests do

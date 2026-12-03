@@ -439,8 +439,9 @@ Executive.KEYPAD_COOLDOWN = 2 -- after a wrong code, that guest waits this long
 -- The Suite: his treasury, the cover, the showdown
 ---------------------------------------------------------------------------------------------------
 -- (Each guest finds every piece for themselves: what one takes, nobody else loses.) `value` is the
--- base figure; what's paid is Fortune.scaled(value) (the house's payout scale): 45,000 here, so
--- 450,000 Gilt at the live scale.
+-- base figure; what's paid is Executive.scaled(value) (the house's payout scale, and the
+-- Executive's own multiple, Config.Gilt.gameScale.executive): 45,000 here, so 900,000 Gilt at the
+-- live scale (Build 118: doubled).
 export type Treasure = { id: string, name: string, action: string, at: Vector3, hold: number, value: number, hidden: boolean? }
 Executive.Treasures = {
 	{ id = "bullion", name = "The bullion trolley", action = "Load up", at = Vector3.new(-62, 0, 52), hold = 2.5, value = 6000 },
@@ -464,7 +465,7 @@ for _, t in Executive.Treasures do
 	Executive.treasureById[t.id] = t
 	Executive.TREASURE_BASE += t.value
 end
-assert(Executive.TREASURE_BASE == 45000, "his treasury holds 45,000 (450,000 Gilt at the live scale)")
+assert(Executive.TREASURE_BASE == 45000, "his treasury holds 45,000 (900,000 Gilt at the live scale)")
 
 -- The furniture you can hide behind in the Suite (from his scans and his bodyguards), drawn and
 -- judged as boxes: sofas, pillars, bookcases, the piano, the bar, the desk.
@@ -582,7 +583,7 @@ Executive.Security = {
 --    (you took part, and you extracted); the extraction itself.
 -- Every figure is paid as it's earned (each once, by its own key), so leaving early keeps what was
 -- earned and nothing is ever paid twice. A completed run by a guest who took part pays between
--- 100,000 and 1,000,000 Gilt at the live scale (`least` tops it up at the lift); one who did nothing
+-- 200,000 and 2,000,000 Gilt at the live scale (`least` tops it up at the lift); one who did nothing
 -- at all gets a quarter of the completion bonus and the extraction. (Every figure here added up is
 -- 96,500 at most, under the cap.)
 Executive.Rewards = {
@@ -601,8 +602,8 @@ Executive.Rewards = {
 	complete = 12000,
 	idleComplete = 0.25, -- of `complete`, for a guest who did nothing at all
 	extract = 3000,
-	least = 10000, -- a guest who took part and got out never leaves with less (100,000 live)
-	cap = 100000, -- never more than this in one heist (1,000,000 Gilt at the live scale)
+	least = 10000, -- a guest who took part and got out never leaves with less (200,000 live)
+	cap = 100000, -- never more than this in one heist (2,000,000 Gilt at the live scale)
 }
 
 -- A bonus for speed: in full up to `from` seconds, falling to nothing at `to`.
@@ -623,6 +624,16 @@ Executive.Categories = {
 	{ id = "extract", name = "Extraction" },
 } :: { { id: string, name: string } }
 
+-- (Build 118) What a base figure pays at the house's scale now: the payout scale and the
+-- Executive's own multiple (Config.Gilt.gameScale.executive), the same sum on the server and on a
+-- screen that quotes it.
+function Executive.scale(): number
+	return Fortune.scale() * Fortune.gameScale("executive")
+end
+function Executive.scaled(base: number): number
+	return math.floor(base * Executive.scale() + 0.5)
+end
+
 -- A rating from the run's Gilt (as a share of the most a heist can pay).
 function Executive.rating(total: number, scale: number): (string, string)
 	local most = Executive.Rewards.cap * math.max(1e-6, scale)
@@ -641,7 +652,7 @@ end
 function Executive.treasureMost(): number
 	local sum = 0
 	for _, t in Executive.Treasures do
-		sum += Fortune.scaled(t.value)
+		sum += Executive.scaled(t.value)
 	end
 	return sum
 end

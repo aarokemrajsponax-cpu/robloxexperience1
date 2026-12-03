@@ -298,7 +298,7 @@ do
 	check("held long enough: clue 1 found", r.ok == true and inst.clues[1] ~= nil)
 	local msg = last(g5, "clue")
 	check("...its digits on everyone's screen (shared), with who found it", msg ~= nil and msg.n == 1 and msg.digits == string.sub(inst.code, 1, 2) and msg.by == "Guest1")
-	check("...paid to its finder alone", cluePaid(g1, 1) and not cluePaid(g5, 1) and data(g1).gilt - giltBefore == FortuneShared.scaled(R.clue))
+	check("...paid to its finder alone", cluePaid(g1, 1) and not cluePaid(g5, 1) and data(g1).gilt - giltBefore == Plan.scaled(R.clue))
 	r = act(g2, "clue", 1)
 	check("...and not found twice", r.ok == false and string.find(r.why, "Already found", 1, true) ~= nil)
 	-- 2. The terminal: held out of sight.
@@ -460,7 +460,7 @@ do
 	check("...everyone who played the maze is paid for the vault", member(guests[1]).paid.vault == true and member(guests[11]).paid.vault == true)
 	check("...a quiet run paid (no alarm of theirs), not to the one who set four off", member(guests[1]).paid.quiet == true and member(guests[8]).paid.quiet ~= true)
 	check("...a guest who never left the car isn't paid for a maze they didn't play", member(guests[16]).paid.vault ~= true)
-	check("...and the maze's quickness bonus, in full this quickly", member(guests[1]).ledger.maze >= FortuneShared.scaled(R.clue + R.vault + R.quiet + R.mazeFast))
+	check("...and the maze's quickness bonus, in full this quickly", member(guests[1]).ledger.maze >= Plan.scaled(R.clue + R.vault + R.quiet + R.mazeFast))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -488,7 +488,7 @@ do
 	standIn(guests[2], t1.at)
 	advance(t1.hold)
 	r = act(guests[2], "treasure", t1.id)
-	check("another guest takes the same piece for themselves (nobody loses what another takes)", r.ok == true and r.send.gilt == FortuneShared.scaled(t1.value))
+	check("another guest takes the same piece for themselves (nobody loses what another takes)", r.ok == true and r.send.gilt == Plan.scaled(t1.value))
 	standIn(guests[12], Plan.treasureById.piano.at)
 	advance(1.2)
 	r = act(guests[12], "treasure", "piano")
@@ -496,7 +496,8 @@ do
 	-- The cap at the live scale.
 	local scale = Config.data.Gilt.payoutScale
 	Config.data.Gilt.payoutScale = 10
-	check("his treasury pays a guest 450,000 Gilt at most at the live scale", Plan.treasureMost() == 450000)
+	check("his treasury pays a guest 900,000 Gilt at most at the live scale (Build 118: doubled)", Plan.treasureMost() == 900000)
+	check("...the Executive pays twice the base payout scale, and clearly the most (Config.Gilt.gameScale.executive)", Plan.scale() == FortuneShared.scale() * 2 and Plan.scaled(R.cap) == 2000000)
 	Config.data.Gilt.payoutScale = scale
 	check("...and the guest's own screen is told only what was paid", last(g, "paid") ~= nil and last(g, "paid").total == member(g).total)
 	local waited = 0
@@ -649,24 +650,24 @@ do
 	local res = last(g, "results")
 	check("into the lift: completion and extraction paid, and the report", member(g).paid.complete and member(g).paid.extract and res ~= nil and res.outcome == "complete")
 	check("...its total is exactly what they were paid, category by category", res.total == member(g).total and res.ledger.maze + res.ledger.treasure + res.ledger.showdown + res.ledger.extract == res.total)
-	check("...the last of it reached their Gilt", data(g).gilt - before == FortuneShared.scaled(R.complete + R.extract))
+	check("...the last of it reached their Gilt", data(g).gilt - before == Plan.scaled(R.complete + R.extract))
 	check("...with the run's figures and no kills (nobody is hurt in this heist)", res.stats.clues == 1 and res.stats.treasures == 14 and res.stats.kills == nil and res.stats.tagged ~= nil)
 	check("...a rating", res.rating ~= nil and res.ratingName ~= nil)
-	check("...within the most a heist pays", res.total <= FortuneShared.scaled(R.cap))
+	check("...within the most a heist pays", res.total <= Plan.scaled(R.cap))
 	check("their record: a heist, a win, their best", page(g).heists == 1 and page(g).wins == 1 and page(g).bestHeist == res.total)
 	-- A guest who did nothing at all.
 	local idle = guests[16]
 	standIn(idle, Vector3.new(2, 0, 118))
 	advance(0.3)
-	check("a guest who did nothing: a quarter of the completion, the extraction, nothing more", member(idle).total == FortuneShared.scaled(math.floor(R.complete * R.idleComplete) + R.extract))
+	check("a guest who did nothing: a quarter of the completion, the extraction, nothing more", member(idle).total == Plan.scaled(math.floor(R.complete * R.idleComplete) + R.extract))
 	-- A guest who took part but little: never less than the least.
 	local little = guests[12]
 	standIn(little, Vector3.new(-2, 0, 118))
 	advance(0.3)
-	check("a guest who took part, even a little: never less than the least a heist pays", member(little).total >= FortuneShared.scaled(R.least), member(little).total)
+	check("a guest who took part, even a little: never less than the least a heist pays", member(little).total >= Plan.scaled(R.least), member(little).total)
 	local scale = Config.data.Gilt.payoutScale
 	Config.data.Gilt.payoutScale = 10
-	check("...which is 100,000 Gilt at the live scale", FortuneShared.scaled(R.least) == 100000)
+	check("...which is 200,000 Gilt at the live scale (Build 118: the Executive pays twice the base)", Plan.scaled(R.least) == 200000)
 	Config.data.Gilt.payoutScale = scale
 	-- Skipping the report changes nothing.
 	local held = data(g).gilt
@@ -698,7 +699,7 @@ do
 		if m.results and m.results.total ~= m.total then
 			exact = false
 		end
-		if m.total > FortuneShared.scaled(R.cap) then
+		if m.total > Plan.scaled(R.cap) then
 			over = true
 		end
 	end

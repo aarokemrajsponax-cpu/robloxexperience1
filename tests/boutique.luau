@@ -170,6 +170,50 @@ do
 	check("Gilt handed over as it stands (the squad's jar) isn't counted as play's pace", askAs(fi, { op = "shelves" }).boosters.session.gilt == 900)
 end
 
+-- (Build 118) The shelves reply moves with the clock and the purse only in the fields the screen
+-- knows to leave out when it asks "have the shelves changed?" (shared/Boutique.VOLATILE). The
+-- Boutique redrew itself after every Gilt tick because the balance, which every tick changes, was
+-- counted: a key moved from under a click. A new field that ticks would do it again: this stops it.
+do
+	local vee = guest("Vee", 91)
+	local vd = profiles[vee].Data
+	vd.gilt = 100000000
+	askAs(vee, { op = "booster", id = "rush" })
+	local before = askAs(vee, { op = "shelves" })
+	advance(97)
+	run(function()
+		Gilt.pay(vee, vd, 777, "test")
+	end)
+	vd.gilt += 12345
+	local after = askAs(vee, { op = "shelves" })
+	local changed: { [string]: boolean } = {}
+	local function diff(x: any, y: any, key: string)
+		if type(x) == "table" and type(y) == "table" then
+			local seen = {}
+			for k, v in x do
+				seen[k] = true
+				diff(v, y[k], if type(k) == "string" then k else key)
+			end
+			for k, v in y do
+				if not seen[k] then
+					diff(nil, v, if type(k) == "string" then k else key)
+				end
+			end
+		elseif x ~= y then
+			changed[key] = true
+		end
+	end
+	diff(before, after, "?")
+	local stray = {}
+	for k in changed do
+		if not Boutique.VOLATILE[k] then
+			table.insert(stray, k)
+		end
+	end
+	check("the shelves reply changes with the clock and the purse only in fields the screen ignores", #stray == 0, table.concat(stray, ","))
+	check("...and does change in them: the balance, a running booster's time left", changed.balance == true and changed.running == true)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- 4. The Brainrot Market
 ---------------------------------------------------------------------------------------------------

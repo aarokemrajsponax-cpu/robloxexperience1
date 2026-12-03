@@ -1106,15 +1106,12 @@ local defaults = {
 	},
 
 	-- (Build 113) The Hot Spot (shared/HotSpot): every `minutes` one game pays `bonus` times the
-	-- Gilt earned there. And the Grand Tour (shared/GrandTour): a stamp a day for each game played,
-	-- the card paying as it fills. Set enabled = false to turn either off.
+	-- Gilt earned there. Set enabled = false to turn it off. (The Grand Tour's stamps, which came
+	-- with it, are gone: Build 118.)
 	HotSpot = {
 		enabled = true,
 		bonus = 1.5,
 		minutes = 20,
-	},
-	GrandTour = {
-		enabled = true,
 	},
 
 	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's
@@ -1144,7 +1141,8 @@ local defaults = {
 		-- call): the Executive Suite pays the most, these two next, the social games after them.
 		-- Applied to their Gilt only (Luxe.pieceGilt, Basement.stageRaw and its chest and
 		-- secrets), never to the worth a haul adds to the Estate.
-		gameScale = { luxe = 3, basement = 3 },
+		-- (Build 118: the Executive Suite doubled, so it pays clearly the most per minute again.)
+		gameScale = { luxe = 3, basement = 3, executive = 2 },
 		runDivisor = 40,
 		runMax = 400,
 		-- (Build 105: from 12,000, so a good evening's play reaches the pricier ladder. Build 113: from

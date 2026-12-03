@@ -57,13 +57,20 @@ inside the residence only; never above 62.
   this stage's price before anything is spent. A skipped stage pays nothing and a skipped run is
   never timed for the boards. The Treasury can't be skipped to.
 
-## 4. The Executive Suite (the Midnight Room)
+## 4. The Executive Suite (the hourly heist)
 
-- An invitation: earned (a Basement clear, a haul of 8,000+), **25,000 Gilt**, or from the owner;
-  5 held at most. No chance, no Robux.
-- Gear (Gilt, one run): disguise 4,000, decoy 2,500, scanner 3,000, vest 5,000. The sidearm is free.
-- Beating the Executive: **25,000** to the Estate and **15 Gems** (20 a day at most) for everyone in
-  the Office; Il Dirigente Supremo the first time; the safe, once each: **6,000** to the Estate.
+- Open to everyone, no invitation: joining opens five minutes before the top of every hour, up to
+  twenty guests a heist (Build 115).
+- Every reward is paid as it's earned, each once (`shared/Executive.Rewards`), at the house's payout
+  scale times the Executive's own multiple (`Config.Gilt.gameScale.executive`, **2** since Build
+  118, through `Executive.scaled`):
+  - a completed heist pays **200,000 to 2,000,000 Gilt** (a guest who took part and got out never
+    leaves with less than 200,000);
+  - his treasury alone pays up to **900,000**, to each guest for what they find themselves.
+- The Stealth Toolkit (the Quartermaster) is optional upgrades for Gilt, at the house's prices.
+- In the 20-guest simulation (`tests/playtest20.luau`, Build 118) the Executive paid **47,693 Gilt
+  a minute**, the Basement 25,855, Steal a Luxe 22,478, the Grand Ballroom 20,781 and the Grand
+  Prix 11,748: clearly the best per minute, as it is meant to be.
 
 ## 5. The Grand Auction (the Library)
 
@@ -85,7 +92,7 @@ inside the residence only; never above 62.
 **Faucets.** A good Long Gallery haul (four pieces, ~1,600 each) is ~6,400 to the Estate and
 ~1,280 Gilt; at about three minutes a haul that is ~128,000 Estate and ~25,000 Gilt an hour
 before the soft cap. A Basement clear is 10,100 Estate and ~2,900 Gilt for five to eight minutes.
-The Executive is 31,000 Estate for a party's twenty to thirty minutes.
+The Executive's hourly heist pays 200,000 to 2,000,000 Gilt for twenty-odd minutes (Build 118).
 
 **Sinks.** Luxe upgrades total 190,500 Gilt (and 150 Gems for the golden treadmill); an invitation is 25,000; gear 2,500 to 5,000 a
 run; auction lots are open-ended (each week's three lots should absorb the richest players' Gilt);

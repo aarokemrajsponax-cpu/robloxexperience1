@@ -154,12 +154,6 @@ end
 Shop.pushed = function(_player: Player) end
 -- (Build 105) A guest's Infinity Pool was just bought (set by Main: server/Wings builds it).
 Shop.poolChanged = function(_player: Player) end
--- (Build 115) The new guest's tour (set by Main: server/FirstSteps): the first brainrot's
--- allowance (Gilt given, if any) and a brainrot bought at the Market.
-Shop.firstBrainrot = function(_player: Player, _data: Profiles.Data, _cost: number, _cheapest: number): number
-	return 0
-end
-Shop.brainrotBought = function(_player: Player, _id: string) end
 
 function Shop.push(player: Player)
 	local data = Profiles.get(player)
@@ -317,15 +311,6 @@ local function buyMarket(player: Player, data: Profiles.Data, id: string): { [st
 		return { ok = false, why = "You've had this one from today's Market. New brainrots come at midnight (UTC)." }
 	end
 	if data.gilt < cost then
-		-- (Build 115) The new guest's tour: a first brainrot a little out of reach is covered, once
-		-- ever, for the Market's cheapest (server/FirstSteps decides).
-		local cheapest = math.huge
-		for _, m in Boutique.market() do
-			cheapest = math.min(cheapest, tonumber(m.gilt) or math.huge)
-		end
-		pcall(Shop.firstBrainrot, player, data, cost, cheapest)
-	end
-	if data.gilt < cost then
 		return { ok = false, short = "Gilt", why = string.format("Insufficient Gilt: %s more.", Gilt.format(cost - data.gilt)) }
 	end
 	data.gilt -= cost
@@ -336,7 +321,6 @@ local function buyMarket(player: Player, data: Profiles.Data, id: string): { [st
 	Curios.push(player)
 	Gilt.changed(player)
 	Shop.push(player)
-	pcall(Shop.brainrotBought, player, id)
 	return { ok = true, notice = { title = c.name, line = "It's yours: in your collection, and in your squad if there's a place for it." } }
 end
 

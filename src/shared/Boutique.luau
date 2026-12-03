@@ -13,6 +13,20 @@ local Boutique = {}
 Boutique.dailyCount = 6
 Boutique.featuredCount = 2
 
+-- (Build 118) The fields of the shelves reply that change with the clock or the purse, not with
+-- what's on sale: the guest's balance, a running booster's seconds left, the clock to midnight,
+-- this visit's pace and what a booster would add, and the squad's rate. The Boutique's screen
+-- leaves them out when it asks "have the shelves changed?" (it must not rebuild its rows, and
+-- move them from under a click, because they ticked); a test holds the server to this list.
+Boutique.VOLATILE = {
+	balance = true,
+	running = true,
+	turnsIn = true,
+	session = true,
+	estimate = true,
+	squadRate = true,
+} :: { [string]: boolean }
+
 local function day(time: number?): number
 	return math.floor((time or os.time()) / 86400)
 end

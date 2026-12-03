@@ -276,10 +276,11 @@ end
 
 -- The lowest edge of what stands along the top (0: nothing there).
 -- (`except`: a strip's own key, so what it says of itself never pushes it further down.)
--- (Build 115) A follower (the new guest's tour pill) stacks under everything else at the top and
--- is skipped by those that hold a place there themselves (else each would push the other down
--- for ever); what doesn't hold a place (a tracker, a banner) asks for it with `withFollowers`.
-Root.followers = { TourPill = true } :: { [string]: boolean }
+-- (Build 115) A follower stacks under everything else at the top and is skipped by those that hold
+-- a place there themselves (else each would push the other down for ever); what doesn't hold a
+-- place (a tracker, a banner) asks for it with `withFollowers`. (The new guest's tour pill that
+-- was one is gone, Build 118: nothing follows now, and the option is harmless.)
+Root.followers = {} :: { [string]: boolean }
 
 function Root.topClear(except: string?, withFollowers: boolean?): number
 	local low = 0

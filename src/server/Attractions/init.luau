@@ -419,17 +419,8 @@ local ctx: Types.Ctx = {
 }
 Attractions.ctx = ctx
 
--- (Build 115) What the house notes for the new guest's tour (server/FirstSteps, set by Main): a
--- haul banked in Steal a Luxe, a checkpoint in the Basement, an attraction gone into. (Before
--- Build 115 these brought invitations to the Executive Suite: it's open to everyone now.)
-Attractions.noted = function(_player: Player, _event: string, _arg: string?) end
-Basement.cleared = function(_player: Player) end
-Basement.checkpointed = function(player: Player, _n: number)
-	pcall(Attractions.noted, player, "basementCheckpoint", nil)
-end
-Luxe.banked = function(player: Player, _worth: number)
-	pcall(Attractions.noted, player, "luxeBank", nil)
-end
+-- (Before Build 115 a Basement clear and a great haul brought invitations to the Executive Suite:
+-- it's open to everyone now, and nothing hangs on them here.)
 
 -- An invitation from the owner (House controls).
 function Attractions.invite(player: Player): boolean
@@ -506,7 +497,6 @@ function Attractions.go(player: Player, id: string): { [string]: any }
 		return { ok = false, why = "Not just now." }
 	end
 	Analytics.custom(player, "Attraction entered", 1, { attraction = id })
-	pcall(Attractions.noted, player, "entered", id)
 	Analytics.step(player, 6)
 	-- (Build 82) The tuned attractions: held still on arrival while the place is made ready (their
 	-- root anchored here, so nobody walks off a floor that isn't there yet on their screen).

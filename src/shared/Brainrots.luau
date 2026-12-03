@@ -43,7 +43,7 @@ Brainrots.Rate = {
 	Legendary = 2000,
 	Mythic = 4400,
 	Secret = 8000,
-	Limited = 1800, -- (Build 116) the festive seasons' brainrots (shared/Fests): between Epic and Legendary
+	Limited = 2500, -- (Build 116) the festive seasons' brainrots (shared/Fests); (Build 118: 2,500 an hour, the owner's call) above Legendary, below Mythic
 } :: { [string]: number }
 
 -- The walking one's bonus on every banked run's Gilt, by rarity (and +2% a star above the first).

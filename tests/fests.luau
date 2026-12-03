@@ -326,5 +326,12 @@ for _, q in Voice.Concierge.questions do
 end
 check("the Concierge explains it, with the day's real most", answer and string.find(answer, tostring(Fests.DAILY) .. " a day", 1, true) ~= nil and not string.find(answer, "Fests", 1, true))
 
+-- (Build 118) The season's limited brainrots earn 2,500 Gilt an hour (the owner's call): more than a
+-- Legendary, less than a Mythic.
+do
+	local BrainrotRules = module("ReplicatedStorage", "Shared", "Brainrots")
+	check("a limited brainrot earns 2,500 Gilt an hour: above a Legendary, below a Mythic", BrainrotRules.Rate.Limited == 2500 and BrainrotRules.Rate.Limited > BrainrotRules.Rate.Legendary and BrainrotRules.Rate.Limited < BrainrotRules.Rate.Mythic)
+end
+
 advance(1)
 H.finish()

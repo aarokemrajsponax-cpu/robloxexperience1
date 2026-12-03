@@ -104,7 +104,7 @@ Directory.List = {
 			"In the laser maze, find the seven clues (each room's is different) for the vault's ten-digit code. Stay out of the cameras' red light and away from the guards.",
 			"Type the code at the vault door, then take what you can from his treasury before he arrives. Beat him at his own game, and the lift takes you home.",
 		},
-		rewards = "Up to 1,000,000 Gilt a heist: clues and the maze, up to 450,000 from his treasury (yours alone), the showdown, and the way out. Paid as you earn it.",
+		rewards = "Up to 2,000,000 Gilt a heist: clues and the maze, up to 900,000 from his treasury (yours alone), the showdown, and the way out. Paid as you earn it.",
 		unlock = "The Suite opens to everyone at the top of every hour. Joining opens five minutes before, in the Executive's Anteroom, for up to twenty guests.",
 		intro = {
 			"Every hour, on the hour: join in the five minutes before.",

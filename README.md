@@ -377,6 +377,49 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 118 — the Boutique really holds still, the Executive pays double, the guided tour and the stamps are gone
+
+**The Boutique, mended properly** (`client/UI/BoutiquePanel`, `shared/Boutique`).
+- **What Build 117 got wrong:** it redrew the shelves only "if they had changed", but the reply it
+  compared carried the guest's balance (`balance`) and a running booster's seconds left (`running`).
+  Every Gilt tick changed them, so the shelves always looked changed and every row was rebuilt a
+  second after each tick, as before. A click that began on a row then ended on nothing.
+- **Now:** the fields that move with the clock or the purse are named once, in
+  `Boutique.VOLATILE` (balance, running, turnsIn, session, estimate, squadRate), and the screen's
+  "have the shelves changed?" leaves them out. It also never redraws while a mouse button or a finger
+  is down, and waits for the release.
+- **Held in place by tests:** a server test asks for the shelves, lets the clock run and the Gilt move,
+  and fails if any field outside `Boutique.VOLATILE` changed. A client test ticks the Gilt and checks
+  the very same rows are still there. With Build 117's behaviour put back, that test fails.
+
+**The Executive Suite pays double** (`Config.Gilt.gameScale.executive = 2`, `Executive.scaled`).
+A heist now pays 200,000 – 2,000,000 Gilt and his treasury up to 900,000. Every payout, the
+rating and every figure quoted to a guest go through the one helper, so shown is paid. In the
+20-guest simulation the Executive came to 47,693 Gilt a minute, the Basement 25,855, the Ballroom
+20,781, Steal a Luxe 22,478 and the Grand Prix 11,748: clearly first per minute, as it should be.
+
+**Limited brainrots earn 2,500 Gilt an hour** (`Brainrots.Rate.Limited`; above a Legendary, below a
+Mythic). The Candy Cane name is left as it is.
+
+**Gone: the new guest's guided tour and the Grand Tour's stamps.**
+- Removed: `shared/FirstSteps`, `server/FirstSteps`, `client/UI/TourGuide`, the Build 117 guided mode
+  in `client/World/Tour`, `shared/GrandTour`, `server/GrandTour`, the Tour half of the pill at the
+  top, the Tour tile on the AFK card, their Voice text, remote, config and tests. A guest's saved
+  record is left as it is: the old fields are simply never read.
+- Back to the usual: `client/World/Tour`, the HOUSE TOUR key and the How to play tour key are as
+  they were in Build 114. The key is there for everyone. A new guest's first visit shows the gold
+  guide finger pointing at it for 14 seconds, once. Pressing it takes the guest to the Concierge and
+  the tour begins (Show me the house: he walks them round and they can end it any time). The
+  Concierge's menu and Q&A offer it again. Nothing starts it by itself.
+- The Hot Spot stays: its pill and card are now `client/UI/HotSpotCard`, with the stamps gone.
+- Held in place by a client test that presses the real HOUSE TOUR key (not a stand-in) and checks
+  the tour begins, the Concierge sets off, the server is told, and it can be ended; with the key's
+  action removed that test fails.
+
+**Tests**: `tests/firststeps.luau` deleted; `tests/boutique.luau`, `tests/client.luau`,
+`tests/executive.luau`, `tests/fests.luau`, `tests/concierge.luau`, `tests/tonight.luau`,
+`tests/playtest20.luau` and `tests/rides.luau` changed for the above.
+
 ## Build 117 — the Boutique holds still, a walked tour for new guests, everything dearer in Gilt
 
 **The Boutique moved under the pointer** (`client/UI/BoutiquePanel`, `client/Closet`).
@@ -393,7 +436,7 @@ a Nightly attempt or a Mythic's odds.
   things a guest owns or wears change (`Closet.ThingsChanged`), never for the purse alone.
 
 **The new guest's tour** (`shared/FirstSteps`, `server/FirstSteps`, `client/World/Tour`,
-`client/UI/TourGuide`).
+`client/UI/TourGuide`). *(Removed in Build 118, see above.)*
 - **The walk:** the Concierge walks a new guest round the house, the same walk as Show me the
   house, talking at every stop about how that part is played (`Voice.NewTour`) and between stops
   (`Voice.NewTourWalk`).
@@ -494,7 +537,7 @@ The Executive pays the most per game and per day, since the Ballroom stops at 96
 Per minute of play, though, the top three are level. Making the Executive clearly first per minute
 means raising it or trimming the others; that is left as a choice for the owner.
 
-**The tour** (`server/FirstSteps`, `client/UI/TourGuide`):
+**The tour** (`server/FirstSteps`, `client/UI/TourGuide`) *(removed in Build 118)*:
 - A new guest's own tour can't be skipped. It folds to its pill and carries on where it was left next
   visit. The server ignores an "end" from a new guest.
 - Only a replay (the House Tour key) has an End key.
@@ -664,7 +707,7 @@ server to see what happens (`tests/playtest20.luau`, below).
     YOU'RE IN IT once you're there), a HOT ×1.5 GILT chip on that game's card in the Maison
     Directory, and a glowing HOT SPOT ribbon over that game's doorway tag in the house itself
     (`client/World/Ambient.hotRibbons`).
-- **The Grand Tour** (`shared/GrandTour`, `server/GrandTour`): a daily card with five stamps, one
+- **The Grand Tour** (`shared/GrandTour`, `server/GrandTour`; *removed in Build 118*): a daily card with five stamps, one
   for each game played that day.
   - What earns each stamp: Steal a Luxe, bank a haul. The Basement, clear four stages in a row. The
     Ballroom, a round of Trivia, the Runway or the Arena. The Grand Prix, finish a race. The

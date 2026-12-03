@@ -19,6 +19,8 @@ local ProductArt = require(script.Parent.ProductArt)
 local Acquired = require(script.Parent.Acquired)
 local Flourish = require(script.Parent.Flourish)
 local ProductConfig = require(ReplicatedStorage.Shared.ProductConfig)
+local BoutiqueRules = require(ReplicatedStorage.Shared.Boutique)
+local UserInputService = game:GetService("UserInputService")
 
 local BoutiquePanel = {}
 
@@ -682,11 +684,13 @@ local function featured(frame: Instance, s: { [string]: any }, add: () -> number
 	end
 end
 
--- (Build 117) What a shelf shows, as one line of words: the same words, the same shelf. The
--- Boutique is drawn again only when they change, so a key never moves under a guest's pointer
--- because their Gilt ticked up (every change of Gilt sends the purse again). What it says about
--- this visit's pace and the clock to midnight are left out: they change all the time.
-local SKIP = { session = true, turnsIn = true, estimate = true }
+-- (Build 117, mended in 118) What a shelf shows, as one line of words: the same words, the same
+-- shelf. The Boutique is drawn again only when they change, so a key never moves under a guest's
+-- pointer because their Gilt ticked up (every change of Gilt sends the purse again). The fields
+-- that change with the clock or the purse (shared/Boutique.VOLATILE: the balance, a booster's
+-- time left, the clock to midnight, this visit's pace) are left out: Build 117 left the balance
+-- in, so the shelf looked changed after every tick and was rebuilt all the same.
+local SKIP = BoutiqueRules.VOLATILE
 local function words(v: any, out: { string }, depth: number)
 	if depth > 8 then
 		return
@@ -986,6 +990,12 @@ BoutiquePanel.render = render
 -- confirmation or a closer look is open over them, and drawn again only if what they show changed.
 local asking = false
 local again = false
+local function pointerDown(): boolean
+	local ok, down = pcall(function()
+		return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or #UserInputService:GetMouseButtonsPressed() > 0
+	end)
+	return ok and down == true
+end
 local function refresh()
 	local b = balance
 	if b then
@@ -1007,7 +1017,16 @@ local function refresh()
 		if type(s) == "table" and s.today and list then
 			shelves = s
 			if signature(s) ~= drawn then
-				render()
+				-- (Never while a button or a finger is down: a click that began on a key must
+				-- end on the same key, not on one drawn since.)
+				local waited = 0
+				while pointerDown() and waited < 6 and list do
+					task.wait(0.15)
+					waited += 0.15
+				end
+				if list then
+					render()
+				end
 			end
 		end
 		if again then

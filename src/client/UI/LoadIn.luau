@@ -31,7 +31,7 @@ local NAME = "MaisonLoadIn"
 LoadIn.FORTUNE = {
 	luxe = "Every piece shows its exact Gilt reward. Bank it at the getaway car and exactly that is added to your Gilt.",
 	basement = "Every checkpoint shows its exact Gilt reward before you reach it, and pays exactly that.",
-	executive = "Up to a million Gilt a heist, and his treasury is yours alone.",
+	executive = "Up to two million Gilt a heist, and his treasury is yours alone.",
 } :: { [string]: string }
 
 -- A tip for each, before the first step.
