@@ -45,6 +45,7 @@ export type Piece = {
 	mass: number?, -- kilograms: what it adds to the bag's weight
 	limited: string?, -- set out only while this holiday is open (shared/HolidayGames): Limited
 	tint: Color3?, -- its colourway (sneakers, chains)
+	featured: boolean?, -- (Build 119) lifted while it was the Featured Piece: worth double
 }
 export type Spot = { id: number, wing: number, at: Vector3, fixed: string? }
 
@@ -454,6 +455,47 @@ function Luxe.pick(wing: number, x: number): Piece
 		end
 	end
 	return last :: Piece
+end
+
+-- (Build 119) The Featured Piece: every half hour one Epic or Legendary piece of the residence is
+-- the one to steal, worth double while it's featured. The same for every server and every screen
+-- (worked out from the clock), never the same piece twice in a row, and every piece that can be
+-- featured comes round in turn.
+Luxe.FEATURED_SECONDS = 1800
+Luxe.FEATURED_MULT = 2
+
+function Luxe.featuredPool(): { Piece }
+	local out = {}
+	for _, p in Luxe.Pieces do
+		if p.weight > 0 and (p.rarity == "Epic" or p.rarity == "Legendary") then
+			table.insert(out, p)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.id < b.id
+	end)
+	return out
+end
+
+-- The piece featured at time `t` (os.time), and the seconds until the next one.
+function Luxe.featuredAt(t: number): (Piece, number)
+	local pool = Luxe.featuredPool()
+	local n = #pool
+	local slot = math.floor(t / Luxe.FEATURED_SECONDS)
+	-- (A stride that shares no factor with the pool's size: every piece in turn, none twice running.)
+	local stride = 7
+	local function gcd(a: number, b: number): number
+		while b ~= 0 do
+			a, b = b, a % b
+		end
+		return a
+	end
+	while n > 1 and (gcd(stride, n) ~= 1 or stride % n == 0) do
+		stride += 1
+	end
+	local piece = pool[(slot * stride) % n + 1]
+	local left = (slot + 1) * Luxe.FEATURED_SECONDS - t
+	return piece, math.max(0, math.floor(left))
 end
 
 -- Stride: the level reached with `points` (1 to the top), and the points to the next (nil at the top).

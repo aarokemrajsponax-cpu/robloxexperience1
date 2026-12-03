@@ -281,6 +281,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The pieces on their plinths
 ---------------------------------------------------------------------------------------------------
+local featuredSign: (s: Spot, on: boolean) -> ()
 local function place(ctx: Types.Ctx, s: Spot)
 	local b = built
 	if not b then
@@ -311,6 +312,9 @@ local function place(ctx: Types.Ctx, s: Spot)
 	s.top:SetAttribute("BackAt", nil)
 	local model = LuxeBuild.piece(b.pieces, s.top, piece, s.spot.id)
 	s.model = model
+	if piece.id == Plan.featuredAt(os.time()).id then
+		featuredSign(s, true)
+	end
 	local prompt = model:FindFirstChild("Take", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
 		-- (Its hold right up close, unhurried: each screen lengthens it with the reach, and
@@ -339,6 +343,113 @@ local function clearSpot(s: Spot, backIn: number)
 		return Workspace:GetServerTimeNow()
 	end)
 	s.top:SetAttribute("BackAt", (if okTime then serverNow else os.time()) + backIn)
+end
+
+---------------------------------------------------------------------------------------------------
+-- (Build 119) The Featured Piece: one plinth in its wing always holds it, with a sign over it.
+---------------------------------------------------------------------------------------------------
+local featuredId = ""
+local featuredTick = math.huge
+
+featuredSign = function(s: Spot, on: boolean)
+	local model = s.model
+	if not model then
+		return
+	end
+	local old = model:FindFirstChild("FeaturedSign")
+	if old then
+		old:Destroy()
+	end
+	model:SetAttribute("Featured", if on then true else nil)
+	if not on or not model.PrimaryPart then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "FeaturedSign"
+	gui.Size = UDim2.fromOffset(170, 44)
+	gui.StudsOffset = Vector3.new(0, 4.2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 90
+	gui.LightInfluence = 0
+	gui.Adornee = model.PrimaryPart
+	local plate = Instance.new("TextLabel")
+	plate.Name = "Label"
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.BackgroundColor3 = Color3.fromRGB(24, 16, 4)
+	plate.BackgroundTransparency = 0.15
+	plate.TextScaled = true
+	plate.Font = Enum.Font.GothamBlack
+	plate.TextColor3 = Color3.fromRGB(255, 214, 90)
+	plate.Text = string.format("⭐ FEATURED  ×%d", Plan.FEATURED_MULT)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = plate
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(255, 214, 90)
+	stroke.Parent = plate
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = plate
+	plate.Parent = gui
+	gui.Parent = model
+end
+
+-- The piece featured now (by the clock), and the seconds it has left.
+function Luxe.featured(): (Plan.Piece, number)
+	return Plan.featuredAt(os.time())
+end
+
+-- Keeps the Featured Piece out: if no plinth holds it, one plinth in its wing (set, not being
+-- reached for) takes it in place of what it had; every plinth's sign is put right.
+local function keepFeatured(ctx: Types.Ctx, placeFn: (Types.Ctx, Spot) -> ())
+	local f, left = Luxe.featured()
+	local b = built
+	if b then
+		b.root:SetAttribute("FeaturedPiece", f.id)
+		b.root:SetAttribute("FeaturedLeft", left)
+	end
+	local holds = false
+	for _, s in spots do
+		if (s.piece and s.piece.id == f.id) or (not s.piece and s.last and s.last.id == f.id) then
+			holds = true
+		end
+	end
+	if not holds then
+		local pick: Spot? = nil
+		for id, s in spots do
+			if s.spot.wing == f.wing and not s.spot.fixed and s.piece and s.model then
+				local reached = false
+				for _, run in runs do
+					if run.near[id] then
+						reached = true
+					end
+				end
+				if not reached and (pick == nil or s.piece.worth < (pick.piece :: Plan.Piece).worth) then
+					pick = s
+				end
+			end
+		end
+		if pick then
+			if pick.model then
+				pick.model:Destroy()
+			end
+			pick.model = nil
+			pick.piece = nil
+			pick.last = f
+			placeFn(ctx, pick)
+		end
+	end
+	if featuredId ~= f.id then
+		featuredId = f.id
+		for _, s in spots do
+			featuredSign(s, s.piece ~= nil and s.piece.id == f.id)
+		end
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -706,6 +817,13 @@ function Luxe.take(ctx: Types.Ctx, player: Player, spotId: number): { [string]: 
 			return { ok = false, why = "Hold it a moment longer." }
 		end
 	end
+	-- (Build 119) The Featured Piece, lifted while it's featured: worth double, kept with it.
+	if piece.id == Luxe.featured().id then
+		local f = table.clone(piece)
+		f.worth = piece.worth * Plan.FEATURED_MULT
+		f.featured = true
+		piece = f
+	end
 	-- (Build 102) Its Gilt, worked out now (the banker's bonus and every boost in it, the same sum
 	-- the screen showed) and kept: banking pays exactly this.
 	local bankerBonus = if data then (c.banker[page(ctx, data).banker] or 0) else 0
@@ -716,7 +834,7 @@ function Luxe.take(ctx: Types.Ctx, player: Player, spotId: number): { [string]: 
 	table.insert(run.from, spotId)
 	clearSpot(s, c.respawn)
 	resetSpeed(ctx, player, run)
-	ctx.send(player, { op = "took", piece = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = gilt, at = top, mass = piece.mass or 0 })
+	ctx.send(player, { op = "took", piece = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = gilt, at = top, mass = piece.mass or 0, featured = piece.featured })
 	ctx.tally(player, "luxeTaken", 1)
 	note(player, "Luxe taken", { piece = piece.id, rarity = piece.rarity, wing = s.spot.wing })
 	local wing = s.spot.wing
@@ -828,13 +946,17 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 	local routeGilt = if (route.bonus or 0) > 0 then ctx.giltQuote(player, math.floor(Fortune.cash(math.floor(base * (route.bonus or 0) + 0.5)) * Fortune.gameScale("luxe") + 0.5)) else 0
 	local pieces = {}
 	local crown = false
+	local featuredName: string? = nil
 	local brainrots = {}
 	local finds = {}
 	local bestOrder = 0
 	for _, piece in run.bag do
-		table.insert(pieces, { id = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = (run.giltOf or {})[#pieces + 1] or 0 })
+		table.insert(pieces, { id = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = (run.giltOf or {})[#pieces + 1] or 0, featured = piece.featured })
 		if piece.id == "crownJewel" then
 			crown = true
+		end
+		if piece.featured then
+			featuredName = piece.name
 		end
 		local order = if Plan.rarityOf[piece.rarity] then Plan.rarityOf[piece.rarity].order else 0
 		bestOrder = math.max(bestOrder, order)
@@ -953,6 +1075,10 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 	end
 	ctx.progress(player, "luxeBank", 1)
 	ctx.progress(player, "luxeWorth", worth)
+	-- (Build 119) The Featured Piece got away with: told to the house.
+	if featuredName and not crown then
+		ctx.herald(player, { kind = "featured", title = "THE FEATURED PIECE", line = "got away with " .. featuredName .. ", worth double tonight, in Steal a Luxe", glyph = "⭐", worth = worth })
+	end
 	if crown then
 		ctx.herald(player, { kind = "haul", title = "The Crown Jewel", line = "carried the Crown Jewel out of Steal a Luxe", glyph = "💎", worth = worth, everywhere = true })
 	elseif worth >= (tonumber(c.greatHaul) or math.huge) then
@@ -1501,6 +1627,11 @@ function Luxe.step(ctx: Types.Ctx, dt: number)
 			place(ctx, s)
 		end
 	end
+	featuredTick += dt
+	if featuredTick >= 2 then
+		featuredTick = 0
+		keepFeatured(ctx, place)
+	end
 	local reach = cfg(ctx).reach
 	for player, run in runs do
 		run.watched = 0
@@ -1609,7 +1740,8 @@ function Luxe.state(ctx: Types.Ctx, player: Player): { [string]: any }
 		return {}
 	end
 	local p = page(ctx, data)
-	local out: { [string]: any } = { upgrades = upgrades(ctx, p) }
+	local f, left = Luxe.featured()
+	local out: { [string]: any } = { upgrades = upgrades(ctx, p), featured = { id = f.id, name = f.name, glyph = f.glyph, rarity = f.rarity, worth = f.worth * Plan.FEATURED_MULT, wing = Plan.Wings[f.wing].name, left = left } }
 	local run = runs[player]
 	if run then
 		out.run = summary(ctx, player, run)

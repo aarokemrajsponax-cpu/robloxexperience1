@@ -505,13 +505,13 @@ Voice.Afk = {
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
 Voice.WhatsNew = {
-	build = 118,
+	build = 119,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The Boutique holds still now: nothing moves away from you while you shop.",
-		"The Executive Suite's heist pays double: the best Gilt in the house.",
-		"The HOUSE TOUR key is back: a gold finger points new guests to it.",
-		"Everything sold for Gilt is 7.5 times dearer: brainrots, outfits, boosters, Suite pieces and more.",
+		"Your wealth rank shows under your name now, in its own colour, for everyone to see.",
+		"Every wealth rank unlocks a piece for good: trails, auras, a chain, wings, a crown.",
+		"The richest guest in the server wears the crown. Overtake them to take it.",
+		"Steal a Luxe: every half hour one piece is Featured and worth double. Grab it.",
 	},
 }
 

@@ -1025,7 +1025,7 @@ onAsk = function(player: Player, request: unknown): any
 				end
 			end
 			for _, item in Wardrobe.all do
-				if item.kind == kind and not data.owned[item.id] and ((item.source == "goldKey" and data.goldKey) or (item.source == "blackCard" and Dressing.canWear(data, item))) then
+				if item.kind == kind and not data.owned[item.id] and ((item.source == "goldKey" and data.goldKey) or ((item.source == "blackCard" or item.source == "rank") and Dressing.canWear(data, item))) then
 					table.insert(pieces, card(item, data))
 				end
 			end
@@ -1034,7 +1034,13 @@ onAsk = function(player: Player, request: unknown): any
 			end)
 			out[kind] = pieces
 		end
-		return { kinds = out, equipped = data.equipped, names = Wardrobe.KindNames }
+		-- (Build 119) Every wealth rank's piece, had or still to reach.
+		local ranks = {}
+		for _, item in Wardrobe.rankPieces() do
+			local rk = GiltScale.Ranks[item.rank or 1]
+			table.insert(ranks, { id = item.id, name = item.name, kind = item.kind, rank = item.rank, rankName = rk and rk.name or "", owned = Dressing.canWear(data, item), style = item.style })
+		end
+		return { kinds = out, equipped = data.equipped, names = Wardrobe.KindNames, ranks = ranks }
 	end
 	return nil
 end

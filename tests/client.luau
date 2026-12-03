@@ -3908,6 +3908,33 @@ do
 		end
 	end
 	check("...each colour dot in its own space, the name beside it (never over it)", overlapping == 0, overlapping)
+	Root2.close()
+	advance(1)
+	-- (Build 119) The wealth ranks' pieces: had ones to wear, the rest locked with the rank to reach.
+	invokeResults.ShopAsk = {
+		kinds = { trail = { { id = "trail_rank_climber", name = "Bronze Ribbon", kind = "trail", style = { colour = roblox.Color3.fromRGB(205, 140, 90) } } } },
+		equipped = { trail = "" },
+		names = {},
+		ranks = {
+			{ id = "trail_rank_climber", name = "Bronze Ribbon", kind = "trail", rank = 2, rankName = "Climber", owned = true, style = { colour = roblox.Color3.fromRGB(205, 140, 90) } },
+			{ id = "look_rank_sovereign", name = "The Sovereign's Crown", kind = "look", rank = 10, rankName = "Sovereign of the Maison", owned = false, style = { accessory = "crown" } },
+		},
+	}
+	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	advance(1)
+	check("(Build 119) the Wardrobe shows every wealth rank's piece, and how many are had", textOnScreen("WEALTH RANK PIECES  ·  1 OF 2") ~= nil or textOnScreen("Wealth rank pieces  ·  1 of 2") ~= nil)
+	check("...a piece still to reach says the rank it takes", textOnScreen("🔒 Sovereign of the Maison") ~= nil)
+	snapshot("wardrobe-ranks")
+	local sentBefore = #sent
+	press("🔒 Sovereign of the Maison")
+	advance(0.5)
+	local equipAsked = false
+	for i = sentBefore + 1, #sent do
+		if sent[i].remote == "ShopAsk" and sent[i].message[1] and sent[i].message[1].op == "equip" then
+			equipAsked = true
+		end
+	end
+	check("...pressing a locked one says how to get it, and asks the server for nothing", not equipAsked and textOnScreen("Reach Sovereign of the Maison to unlock it: grow your Fortune.") ~= nil)
 	snapshot("wardrobe-full")
 	Root2.close()
 	advance(1)
@@ -8815,10 +8842,17 @@ coroutine.wrap(function()
 	advance(1)
 	check("your own feat says You", textOnScreen("You reached the Treasury at the foot of the Maison Basement") ~= nil)
 	advance(6)
-	serverSays("Empire", { op = "rank", rank = 7, name = "Baron", line = "The house asks your opinion now." })
-	advance(0.6)
-	check("a new wealth rank is told to you", textOnScreen("You are now: Baron") ~= nil and textOnScreen("The house asks your opinion now.") ~= nil)
+	serverSays("Empire", { op = "rank", rank = 7, name = "Baron", line = "The house asks your opinion now.", gift = "Baron's Velvet Stole" })
+	advance(0.8)
+	-- (Build 119) A new wealth rank is a moment: its medallion, its name in its colour, its piece.
+	check("a new wealth rank is told to you, as a moment of its own", textOnScreen("A NEW WEALTH RANK") ~= nil and textOnScreen("BARON") ~= nil)
+	check("...with the piece it unlocks for good", textOnScreen("Unlocked for good:  Baron's Velvet Stole") ~= nil)
 	snapshot("fortune-rank")
+	advance(6)
+	check("...and it goes after a few seconds", textOnScreen("A NEW WEALTH RANK") == nil)
+	serverSays("Empire", { op = "dethroned", name = "Wren" })
+	advance(0.6)
+	check("(Build 119) told when the crown of the richest guest here moves to someone else", textOnScreen("👑 The crown has moved") ~= nil and textOnScreen("Wren is the richest guest here now. Grow your Fortune to take it back.") ~= nil)
 	advance(8)
 	check("no errors with the Fortune", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
@@ -8868,6 +8902,14 @@ coroutine.wrap(function()
 		return d.Name == "MaisonLoadIn"
 	end) == nil)
 	check("inside, its screen is up", card() ~= nil and textOnScreen("STEAL A LUXE") ~= nil)
+	do
+		-- (Build 119) The Featured Piece on the card: worth double, where, and for how long.
+		local PlanL = module("ReplicatedStorage", "Shared", "Luxe")
+		local line = card() and card():FindFirstChild("FeaturedText", true)
+		local fp = PlanL.featuredAt(os.time())
+		check("(Build 119) the card says which piece is featured, worth double, and for how long", line ~= nil and string.find(line.Text, "FEATURED ×2", 1, true) ~= nil and string.find(line.Text, "%d+:%d%d$") ~= nil, line and line.Text)
+		local _ = fp
+	end
 	check("...with how it's played, said once on the way in", textOnScreen("Steal a Luxe") ~= nil)
 	check("Build 95: inside, the card of what to do next steps aside (it sat over the game's own screen on a phone)", nextBefore and nextCard() == nil, nextBefore)
 	serverSays("Attraction", { op = "luxe", bag = { { id = "ring", name = "Diamond Ring", glyph = "💍", rarity = "Rare", worth = 1700, gilt = 374 }, { id = "pearls", name = "Pearl Necklace", glyph = "📿", rarity = "Common", worth = 260, gilt = 57 } }, capacity = 4, worth = 1960, gilt = 431, bonus = 0.1, wing = "The Long Gallery", watched = 0.4, chased = false, speed = 0.93, grace = false })
@@ -8975,6 +9017,12 @@ coroutine.wrap(function()
 		check("...and then goes", liftCard().Visible == false)
 		piece:Destroy()
 	end
+	-- (Build 119) The Featured Piece lifted: the moment says it's the featured one, worth double.
+	advance(1.5)
+	serverSays("Attraction", { op = "took", piece = "painting", name = "Old Master Painting", glyph = "🖼️", rarity = "Epic", worth = 6400, gilt = 1920, at = Vector3.new(0, 0, 0), mass = 9, featured = true })
+	advance(0.4)
+	check("(Build 119) the Featured Piece lifted is said to be the featured one", textOnScreen("⭐ FEATURED ×2: Old Master Painting") ~= nil)
+	advance(3.5)
 	-- (Build 89) One of the night staff wakes: said plainly, what they do.
 	serverSays("Attraction", { op = "sleeper", id = 4, name = "the chauffeur", call = "guard", sent = true, wing = 5 })
 	advance(0.3)

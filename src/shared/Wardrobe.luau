@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank"
 
 export type Item = {
 	id: string,
@@ -26,6 +26,7 @@ export type Item = {
 	season: string?, -- a season collection piece: sold only in its season
 	always: boolean?, -- always on the Boutique's shelves ("Always in the house"), not in the rotation
 	rarity: string?, -- (Build 110) Common, Uncommon, Rare, Epic, Legendary or Mythic: said on its card
+	rank: number?, -- (Build 119) the wealth rank that unlocks it (source "rank")
 	style: { [string]: any },
 }
 
@@ -235,6 +236,18 @@ for _, it in {
 	{ id = "look_santacape", name = "Velvet Santa Cape", rarity = "Limited", source = "advent", line = "Red velvet trimmed in white. A Christmas Calendar gift.", style = { accessory = "cape", colour = rgb(190, 20, 30), accent = rgb(250, 250, 250) } },
 	{ id = "aura_northernxmas", name = "Northern Christmas", rarity = "Limited", source = "advent", line = "Curtains of Christmas green and red round you. A Christmas Eve gift.", style = { aurora = { rgb(60, 220, 110), rgb(230, 40, 60) }, particle = "sparkles", colours = { rgb(140, 255, 170), rgb(255, 150, 150) }, rate = 14 } },
 	{ id = "look_christmasstar", name = "The Christmas Star", rarity = "Limited", source = "advent", line = "A ring of golden stars over your head. The Christmas Day gift.", style = { accessory = "halo", colour = rgb(255, 220, 120), accent = rgb(255, 255, 255) } },
+	-- (Build 119) The wealth ranks' own pieces: never sold, never given away. Each is had for good
+	-- the moment a guest's Fortune first reaches its rank (Dressing.canWear reads the highest rank
+	-- reached, so a Fortune that dips keeps them).
+	{ id = "trail_rank_climber", name = "Bronze Ribbon", rarity = "Uncommon", source = "rank", rank = 2, line = "A ribbon of warm bronze behind you. For reaching Climber.", style = { colour = rgb(205, 140, 90), colour2 = rgb(255, 210, 170), width = 1.1 } },
+	{ id = "aura_rank_affluent", name = "Silver Haze", rarity = "Rare", source = "rank", rank = 3, line = "A cool silver shimmer round you. For reaching Affluent.", style = { particle = "sparkles", colours = { rgb(214, 222, 232), rgb(255, 255, 255) }, rate = 10 } },
+	{ id = "look_rank_wealthy", name = "Gold Rope Chain", rarity = "Rare", source = "rank", rank = 4, line = "A heavy gold rope at your collar. For reaching Wealthy.", style = { accessory = "chain", colour = rgb(240, 200, 90), accent = rgb(255, 240, 190) } },
+	{ id = "trail_rank_magnate", name = "Emerald Wake", rarity = "Epic", source = "rank", rank = 5, line = "Deep emerald light streaming behind you. For reaching Magnate.", style = { colour = rgb(80, 220, 150), colour2 = rgb(200, 255, 225), width = 1.4 } },
+	{ id = "aura_rank_tycoon", name = "Sapphire Curtain", rarity = "Epic", source = "rank", rank = 6, line = "Curtains of sapphire light round you. For reaching Tycoon.", style = { aurora = { rgb(60, 120, 255), rgb(140, 200, 255) }, particle = "sparkles", colours = { rgb(150, 200, 255), rgb(255, 255, 255) }, rate = 12 } },
+	{ id = "look_rank_baron", name = "Baron's Velvet Stole", rarity = "Legendary", source = "rank", rank = 7, line = "Amethyst velvet across your shoulders. For reaching Baron.", style = { accessory = "stole", colour = rgb(120, 60, 190), accent = rgb(240, 200, 110) } },
+	{ id = "trail_rank_mogul", name = "Ruby Comet", rarity = "Legendary", source = "rank", rank = 8, line = "A blazing ruby tail behind you. For reaching Mogul.", style = { colour = rgb(255, 60, 100), colour2 = rgb(255, 210, 120), width = 1.7 } },
+	{ id = "look_rank_billionaire", name = "Platinum Wings", rarity = "Mythic", source = "rank", rank = 9, line = "Wings of platinum and ice-white light. For reaching Billionaire.", style = { accessory = "wings", colour = rgb(220, 236, 250), accent = rgb(255, 255, 255) } },
+	{ id = "look_rank_sovereign", name = "The Sovereign's Crown", rarity = "Mythic", source = "rank", rank = 10, line = "The crown of the wealthiest there is. For reaching Sovereign of the Maison.", style = { accessory = "crown", colour = rgb(255, 214, 90), accent = rgb(255, 60, 90) } },
 } :: { any } do
 	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
 	it.source = it.source or "boutique"
@@ -361,6 +374,30 @@ function Wardrobe.boutiquePool(): { Item }
 		return a.id < b.id
 	end)
 	return out
+end
+
+-- (Build 119) The wealth ranks' pieces, lowest rank first.
+function Wardrobe.rankPieces(): { Item }
+	local out = {}
+	for _, item in items do
+		if item.source == "rank" then
+			table.insert(out, item)
+		end
+	end
+	table.sort(out, function(a, b)
+		return (a.rank or 0) < (b.rank or 0)
+	end)
+	return out
+end
+
+-- The piece wealth rank `n` unlocks, if any.
+function Wardrobe.forRank(n: number): Item?
+	for _, item in items do
+		if item.source == "rank" and item.rank == n then
+			return item
+		end
+	end
+	return nil
 end
 
 function Wardrobe.giltPool(): { Item }

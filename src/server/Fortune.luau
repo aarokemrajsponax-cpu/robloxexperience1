@@ -34,6 +34,8 @@ local Fortune = {}
 Fortune.ranked = function(_player: Player, _rank: Rules.Rank, _number: number, _public: boolean) end
 -- Something was added to a guest's Estate (for the objectives and the Badge Book).
 Fortune.added = function(_player: Player, _worth: number, _source: string) end
+-- (Build 119) Told when the server's richest guest changes: the new holder, the one before (or nil).
+Fortune.crowned = function(_player: Player, _before: Player?) end
 
 export type Page = {
 	estate: number, -- everything banked from the attractions; never falls
@@ -358,6 +360,49 @@ function Fortune.view(player: Player): { [string]: any }
 	}
 end
 
+---------------------------------------------------------------------------------------------------
+-- (Build 119) The Richest Guest here: a crown over the server's wealthiest guest who shows their
+-- Fortune, once two or more do. The holder keeps it until someone is strictly richer.
+---------------------------------------------------------------------------------------------------
+local holder: Player? = nil
+
+function Fortune.richest(): Player?
+	return holder
+end
+
+function Fortune.crown()
+	local here = Fortune.here()
+	local top: Player? = nil
+	if #here >= 2 then
+		local best = Players:GetPlayerByUserId(here[1].userId)
+		local current = if holder and holder.Parent == Players then holder else nil
+		top = best
+		if current and best ~= current then
+			-- (A tie keeps the crown where it is.)
+			local mine = 0
+			for _, e in here do
+				if e.userId == current.UserId then
+					mine = e.score
+				end
+			end
+			if mine >= here[1].score then
+				top = current
+			end
+		end
+	end
+	if top ~= holder then
+		local before = holder
+		if before and before.Parent == Players then
+			before:SetAttribute("RichestHere", nil)
+		end
+		holder = top
+		if top then
+			top:SetAttribute("RichestHere", true)
+			Fortune.crowned(top, if before and before.Parent == Players then before else nil)
+		end
+	end
+end
+
 function Fortune.start()
 	Profiles.Loaded:Connect(function(player: Player)
 		Fortune.sync(player)
@@ -365,6 +410,9 @@ function Fortune.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		pcall(Fortune.submit, player)
 		sent[player] = nil
+		if holder == player then
+			holder = nil
+		end
 	end)
 	task.spawn(function()
 		local sinceBoard = math.huge
@@ -375,6 +423,10 @@ function Fortune.start()
 				if not ok then
 					warn("[Maison] A Fortune couldn't be worked out: " .. tostring(err))
 				end
+			end
+			local crownedOk, crownErr = pcall(Fortune.crown :: any)
+			if not crownedOk then
+				warn("[Maison] The richest guest couldn't be worked out: " .. tostring(crownErr))
 			end
 			sinceBoard += dt
 			if sinceBoard >= (tonumber(cfg().boardSeconds) or 90) then

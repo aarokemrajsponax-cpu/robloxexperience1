@@ -122,6 +122,44 @@ function WardrobePanel.open()
 				end
 			end
 		end
+		-- (Build 119) The wealth ranks' pieces: each one had for good on reaching its rank.
+		if type(data.ranks) == "table" and #data.ranks > 0 then
+			local had = 0
+			for _, p in data.ranks do
+				if p.owned then
+					had += 1
+				end
+			end
+			Theme.text(scroll, string.format("Wealth rank pieces  ·  %d of %d", had, #data.ranks), 12, "caps", { LayoutOrder = add(), TextXAlignment = Enum.TextXAlignment.Left })
+			Theme.text(scroll, "Grow your Fortune: every wealth rank unlocks a piece, yours for good.", 13, "body", { LayoutOrder = add(), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Brand.Colours.smoke })
+			local rowFrame = Instance.new("Frame")
+			rowFrame.Name = "Row_ranks"
+			rowFrame.BackgroundTransparency = 1
+			rowFrame.AutomaticSize = Enum.AutomaticSize.Y
+			rowFrame.Size = UDim2.new(1, 0, 0, 0)
+			rowFrame.LayoutOrder = add()
+			rowFrame.Parent = scroll
+			local grid = Instance.new("UIGridLayout")
+			grid.CellSize = UDim2.new(1 / cols, -math.ceil(8 * (cols - 1) / cols), 0, 44)
+			grid.CellPadding = UDim2.fromOffset(8, 8)
+			grid.SortOrder = Enum.SortOrder.LayoutOrder
+			grid.Parent = rowFrame
+			for i, p in data.ranks do
+				local label = if p.owned then p.name else "🔒 " .. tostring(p.rankName)
+				local k = piece(rowFrame, label, p.owned and data.equipped[p.kind] == p.id, BoutiquePanel.swatch(p.style), i, function()
+					if not p.owned then
+						Toast.show(p.name, "Reach " .. tostring(p.rankName) .. " to unlock it: grow your Fortune.", 3)
+						return
+					end
+					local r = Closet.ask({ op = "equip", kind = p.kind, id = p.id })
+					Toast.show("The Wardrobe", if type(r) == "table" and r.ok then p.name .. ", worn." else "That can't be worn just now.", 2)
+				end)
+				k.Name = "Rank_" .. tostring(p.id)
+				if not p.owned then
+					k.TextTransparency = 0.35
+				end
+			end
+		end
 		if not any then
 			Theme.text(scroll, "Nothing yet. The Boutique, the Ledger and your evenings in the house all bring pieces here.", 14, "body", { LayoutOrder = add(), TextColor3 = Brand.Colours.smoke })
 		end

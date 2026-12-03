@@ -815,7 +815,7 @@ Guests.nightCounted = function(player)
 	Achievements.check(player, true)
 end
 Guests.onSettingChanged = function(player, key)
-	if key == "showMark" or key == "showCrest" then
+	if key == "showMark" or key == "showCrest" or key == "showFortune" then
 		Dressing.nameplate(player)
 	elseif key == "velocitySpeed" or key == "velocityAura" then
 		Purchases.Velocity.apply(player)

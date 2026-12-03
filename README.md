@@ -377,6 +377,55 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 119 — a playtester's letter: the journey, the crown, the Featured Piece
+
+A playtester (Jeff) wrote the owner a letter after playing. Each of his points, and what this build
+does about it. Where the house already had it, it's left alone and said so.
+
+**Added in this build**
+
+- **Wealth rank on every nameplate** (his #1, #4, #7). Under every guest's name, their wealth rank in
+  its own colour, bronze through the gems to the Sovereign's gold (`Fortune.RankLook`). A guest who
+  keeps their Fortune private (Settings) shows no rank. Server-drawn (`Dressing.nameplate`), so
+  everyone sees the same thing.
+- **A piece for every rank** (his #1). Nine wearable pieces, one for each rank above Newcomer:
+  Bronze Ribbon (trail), Silver Haze (aura), Gold Rope Chain, Emerald Wake (trail), Sapphire Curtain
+  (aura), Baron's Velvet Stole, Ruby Comet (trail), Platinum Wings, The Sovereign's Crown. Never
+  sold for Robux or Gilt: had for good the moment a Fortune first reaches the rank (the highest rank
+  reached counts, so a Fortune that dips keeps them). The Wardrobe lists all nine, locked ones with
+  the rank they take. A new rank is now a moment (its medallion, its colour, the piece it unlocks)
+  instead of a small toast.
+- **The Richest Guest here** (his #7). Once two or more guests show their Fortune, the server's
+  richest wears a crown on their nameplate ("👑 RICHEST HERE"). It moves only when someone is strictly
+  richer; the house is told who has it now (not more than once a minute and a half), and the guest it
+  passed from is told who took it. Private Fortunes never wear it.
+- **Steal a Luxe's Featured Piece** (his #2). Every half hour one Epic or Legendary piece is Featured
+  and worth double (its Gilt and its worth to the Estate). The same piece in every server, worked out
+  from the clock; never the same twice running, every one in turn. The residence always keeps it out
+  on a plinth in its wing with a "⭐ FEATURED ×2" sign; the Steal a Luxe card says which piece, where,
+  and how long is left; lifting it says so; banking it is told to the house.
+
+**Already in the house (left as it was)**
+
+- Wealth ranks, net worth from many parts (Gilt, Gems, collection, Suite, Estate), the Wealthiest
+  boards all time, this week and in this server, and the Foyer boards (his #4).
+- Daily, weekly and seasonal Commissions; Showtime, the Fests, holidays, the Hourly Drop (his #5).
+  No new commission kind was added: it would have reshuffled everyone's current goals mid-week.
+- Steal a Luxe's rarities, wing sets with Gilt rewards, collection count, personal best, rare finds
+  told to the house, the Crown Jewel told in every server (his #2).
+- Each mode's purpose and its own rewards (his #3); the Basement and race records, the Hall of Fame,
+  Suite visits and milestone feats told to the house (his #7).
+- The first five minutes: the welcome gift (choose a brainrot), the HOUSE TOUR key with its gold
+  finger (his #6).
+- Not pay-to-win (his #8): Gems only from Robux; no rank, crown or Featured Piece can be bought.
+
+**Tests**: `tests/empire.luau` (rank looks, rank pieces never sold and had for good, the rank-up
+carries its piece, nameplate rank and privacy, the crown moving, told, private guests never crowned),
+`tests/luxe.luau` (the rotation, the plinth kept, double worth lifted and banked, told to the house,
+the state), and the client suite (the rank moment, the crown toast, the Wardrobe's rank pieces, the
+Featured line and lift moment) on desktop, phone and tablet. Automated tests only: not yet played
+live with several people in one server.
+
 ## Build 118 — the Boutique really holds still, the Executive pays double, the guided tour and the stamps are gone
 
 **The Boutique, mended properly** (`client/UI/BoutiquePanel`, `shared/Boutique`).

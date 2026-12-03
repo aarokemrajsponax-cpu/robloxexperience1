@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GemList = require(ReplicatedStorage.Shared.GemShop)
 local Ledger = require(ReplicatedStorage.Shared.Ledger)
 local Levels = require(ReplicatedStorage.Shared.Levels)
+local FortuneRules = require(ReplicatedStorage.Shared.Fortune)
 local PrestigeRules = require(ReplicatedStorage.Shared.Prestige)
 local Rating = require(ReplicatedStorage.Shared.Rating)
 local Trophies = require(ReplicatedStorage.Shared.Trophies)
@@ -301,6 +302,7 @@ function Dressing.nameplate(player: Player)
 			end
 		end
 		-- The Mark, as a small stamped word beside the name (after the placement evenings).
+		local below = 0
 		if data.duel.matches >= Config.data.Library.placementMatches and data.settings.showMark ~= "Off" then
 			local mark = Instance.new("TextLabel")
 			mark.BackgroundTransparency = 1
@@ -312,6 +314,35 @@ function Dressing.nameplate(player: Player)
 			mark.TextColor3 = Brand.Colours.gold
 			mark.Text = Caps(Rating.mark(data.duel.r).label)
 			mark.Parent = plate
+			below += 1
+		end
+		-- (Build 119) The guest's wealth rank under the plate, in its colour, for everyone to see
+		-- (unless they keep their Fortune private). The richest guest in the server wears the crown.
+		local rankNo = player:GetAttribute("FortuneRank")
+		local richest = player:GetAttribute("RichestHere") == true
+		if data.settings.showFortune ~= "Off" and ((type(rankNo) == "number" and rankNo >= 2) or richest) then
+			local n = if type(rankNo) == "number" then rankNo else 1
+			local r = FortuneRules.Ranks[math.clamp(n, 1, #FortuneRules.Ranks)]
+			local look = FortuneRules.look(n)
+			local line = Instance.new("TextLabel")
+			line.Name = "Rank"
+			line.BackgroundTransparency = 1
+			line.AnchorPoint = Vector2.new(0.5, 0)
+			line.Position = UDim2.new(0.5, 0, 1 + 0.5 * below, 1 + 2 * below)
+			line.Size = UDim2.new(1, 20, 0.5, 0)
+			line.FontFace = Brand.Fonts.bodyBold
+			line.TextScaled = true
+			line.TextStrokeTransparency = 0.3
+			line.TextStrokeColor3 = Color3.fromRGB(10, 8, 6)
+			line.TextColor3 = if richest then Color3.fromRGB(255, 214, 90) else look.colour
+			local rankText = if n >= 2 then look.glyph .. " " .. Caps(r.name) else ""
+			line.Text = if richest then ("👑 RICHEST HERE" .. (if rankText ~= "" then "  ·  " .. rankText else "")) else rankText
+			line.Parent = plate
+			gui:SetAttribute("Rank", r.id)
+		end
+		if richest then
+			name.Text = "👑 " .. name.Text
+			gui:SetAttribute("Richest", true)
 		end
 		-- A gold star while the guest is the evening's benefactor (they gave the house a Salute).
 		local until_ = player:GetAttribute("BenefactorUntil")
@@ -489,6 +520,10 @@ function Dressing.canWear(data: Profiles.Data, item: Wardrobe.Item): boolean
 	elseif item.source == "trophy" then
 		-- (Build 92: a House Trophy is had the moment the guest's own count of its feat reaches it.)
 		return Trophies.earned(data, item.id)
+	elseif item.source == "rank" then
+		-- (Build 119) A wealth rank's piece: had once the guest's Fortune has reached its rank.
+		local e = (data :: any).empire
+		return type(e) == "table" and (tonumber(e.rank) or 1) >= (tonumber((item :: any).rank) or math.huge)
 	elseif item.source == "prestige" then
 		-- (Maison Prestige's pieces come with their laurel, and stay with it.)
 		local p = (data :: any).prestige
@@ -581,7 +616,7 @@ function Dressing.start()
 				end
 			end)
 		end
-		for _, attr in { "Level", "Title", "MaisonAdmin" } do
+		for _, attr in { "Level", "Title", "MaisonAdmin", "FortuneRank", "RichestHere" } do
 			player:GetAttributeChangedSignal(attr):Connect(redraw)
 		end
 		if player.Character then

@@ -687,14 +687,16 @@ end
 -- A new laurel of Maison Prestige: MAISON PRESTIGE over a medallion with its numeral in the
 -- laurel's colour (a ring of light turning round it), the laurel's name in metal, what it brings
 -- first, and gold leaves falling round the guest.
-function Celebrate.prestige(level: number, name: string, numeral: string, colour: Color3, gift: string?)
+-- A medallion moment: a heading, a disc with its numeral or glyph, a name in metal, a gift line.
+-- (Maison Prestige's laurels, and from Build 119 the wealth ranks.)
+local function medallion(boxName: string, heading: string, numeral: string, name: string, colour: Color3, giftLine: string)
 	local gui = screen()
-	local old = gui:FindFirstChild("Prestige")
+	local old = gui:FindFirstChild(boxName)
 	if old then
 		old:Destroy()
 	end
 	local box = Instance.new("Frame")
-	box.Name = "Prestige"
+	box.Name = boxName
 	box.BackgroundTransparency = 1
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.38)
@@ -712,7 +714,7 @@ function Celebrate.prestige(level: number, name: string, numeral: string, colour
 	head.TextColor3 = rgb(255, 236, 190)
 	head.TextStrokeTransparency = 0.35
 	head.TextStrokeColor3 = rgb(36, 22, 4)
-	head.Text = "MAISON PRESTIGE"
+	head.Text = heading
 	head.Parent = box
 	local disc = Instance.new("TextLabel")
 	disc.Name = "Medallion"
@@ -777,9 +779,8 @@ function Celebrate.prestige(level: number, name: string, numeral: string, colour
 	line.TextScaled = true
 	line.TextColor3 = rgb(255, 230, 170)
 	line.TextStrokeTransparency = 0.45
-	line.Text = string.format("Laurel %s  ·  %s", numeral, gift or "Yours for good")
+	line.Text = giftLine
 	line.Parent = box
-	local _ = level
 	TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	sound("regalFanfare", 0.9)
 	task.delay(0.2, sound, "shimmerFall", 0.85)
@@ -808,6 +809,16 @@ function Celebrate.prestige(level: number, name: string, numeral: string, colour
 			end)
 		end
 	end)
+end
+
+function Celebrate.prestige(level: number, name: string, numeral: string, colour: Color3, gift: string?)
+	local _ = level
+	medallion("Prestige", "MAISON PRESTIGE", numeral, name, colour, string.format("Laurel %s  ·  %s", numeral, gift or "Yours for good"))
+end
+
+-- (Build 119) A new wealth rank: its glyph on the disc, its name in its colour, what it unlocks.
+function Celebrate.wealthRank(name: string, glyph: string, colour: Color3, gift: string?)
+	medallion("WealthRank", "A NEW WEALTH RANK", glyph, name, colour, if gift and gift ~= "" then "Unlocked for good:  " .. gift else "Your name carries it now, for all to see")
 end
 
 return Celebrate

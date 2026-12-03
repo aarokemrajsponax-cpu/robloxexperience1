@@ -139,8 +139,15 @@ function Herald.start()
 			end
 			drain()
 		elseif m.op == "rank" and type(m.name) == "string" then
-			Toast.show("You are now: " .. m.name, tostring(m.line or ""), 6)
+			-- (Build 119) A new wealth rank is a moment: its medallion, its colour, what it unlocks.
+			local look = Rules.look(tonumber(m.rank) or 1)
+			local ok = pcall(require(script.Parent.Celebrate).wealthRank, m.name, look.glyph, look.colour, if type(m.gift) == "string" then m.gift else nil)
+			if not ok then
+				Toast.show("You are now: " .. m.name, tostring(m.line or ""), 6)
+			end
 			pcall(Herald.sound, true)
+		elseif m.op == "dethroned" and type(m.name) == "string" then
+			Toast.show("👑 The crown has moved", m.name .. " is the richest guest here now. Grow your Fortune to take it back.", 6)
 		elseif m.op == "prestige" and type(m.level) == "number" then
 			local l = Prestige.get(m.level)
 			if l then

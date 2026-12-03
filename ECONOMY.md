@@ -31,6 +31,10 @@ The **Wealthiest boards** rank the *earned* Fortune: Gilt and Gems bought with R
   (subject to the daily Gilt soft cap).
 - Gems: 2 for the tiara, the egg or Gatto, 5 for the Crown Jewel; **15 a day** at most.
 - Caught: everything in the bag is lost (nothing banked is ever lost).
+- (Build 119) **The Featured Piece**: every half hour one Epic or Legendary piece (set out by
+  weight) is worth **double** while it's featured: its Gilt and its worth to the Estate. One piece
+  of the 17 that can be featured at a time, so it lifts a lucky run's pay without moving the
+  ladder between the games.
 - A haul worth **8,000** or more brings an invitation to the Executive Suite.
 
 | Upgrade (Gilt) | Levels and prices |
@@ -107,6 +111,10 @@ invitation price or the 8,000 haul mark. All of these are Config values.
 
 Newcomer 0 · Climber 1,000 · Affluent 5,000 · Wealthy 15,000 · Magnate 40,000 · Tycoon 100,000 ·
 Baron 250,000 · Mogul 600,000 · Billionaire 1,500,000 · Sovereign of the Maison 5,000,000.
+
+(Build 119) Each rank above Newcomer unlocks a wearable piece for good (never sold, worth nothing
+to a Fortune: style only), and the rank shows on the guest's nameplate. The server's richest guest
+who shows their Fortune wears a crown. None of it pays Gilt.
 
 ## 9. Luxury Island
 

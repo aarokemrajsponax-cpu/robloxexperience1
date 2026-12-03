@@ -45,6 +45,27 @@ Fortune.Ranks = {
 	{ id = "sovereign", name = "Sovereign of the Maison", at = 5000000, line = "The wealthiest there is." },
 } :: { Rank }
 
+-- (Build 119) How each rank looks wherever it's shown (the nameplate line, the rank-up moment,
+-- the Fortune screen): its colour and its glyph. Bronze up through the gems to the Sovereign's gold.
+Fortune.RankLook = {
+	newcomer = { colour = Color3.fromRGB(176, 170, 160), glyph = "◆" },
+	climber = { colour = Color3.fromRGB(205, 140, 90), glyph = "◆" },
+	affluent = { colour = Color3.fromRGB(214, 222, 232), glyph = "◆" },
+	wealthy = { colour = Color3.fromRGB(240, 200, 90), glyph = "◆" },
+	magnate = { colour = Color3.fromRGB(80, 220, 150), glyph = "◆" },
+	tycoon = { colour = Color3.fromRGB(90, 160, 255), glyph = "◆" },
+	baron = { colour = Color3.fromRGB(180, 120, 255), glyph = "◆" },
+	mogul = { colour = Color3.fromRGB(255, 80, 110), glyph = "◆" },
+	billionaire = { colour = Color3.fromRGB(200, 245, 255), glyph = "✦" },
+	sovereign = { colour = Color3.fromRGB(255, 214, 90), glyph = "👑" },
+} :: { [string]: { colour: Color3, glyph: string } }
+
+-- The look of rank number `n` (1 = Newcomer).
+function Fortune.look(n: number): { colour: Color3, glyph: string }
+	local r = Fortune.Ranks[math.clamp(math.floor(tonumber(n) or 1), 1, #Fortune.Ranks)]
+	return Fortune.RankLook[r.id]
+end
+
 -- The rank a Fortune stands at, its number (1 = Newcomer), and the next one (nil at the top).
 function Fortune.rank(total: number): (Rank, number, Rank?)
 	local at = 1

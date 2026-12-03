@@ -877,6 +877,84 @@ do
 	local _, usual = bankOne(ava, Luxe.spots[1], Plan.byId.notes)
 	check("a usual haul is no moment at all (just the toast)", usual and usual.size == nil and usual.first == false and usual.record == false, usual and usual.size)
 end
+-- (Build 119) The Featured Piece: one Epic or Legendary piece, every half hour, worth double.
+do
+	local pool = Plan.featuredPool()
+	local okPool = #pool >= 6
+	for _, pc in pool do
+		okPool = okPool and pc.weight > 0 and (pc.rarity == "Epic" or pc.rarity == "Legendary")
+	end
+	check("(Build 119) the Featured Piece comes from the Epic and Legendary pieces set out by weight", okPool, #pool)
+	local seen, repeats, t0 = {}, 0, 1700000000
+	local prev = nil
+	for i = 0, #pool * 3 - 1 do
+		local pc, left = Plan.featuredAt(t0 + i * Plan.FEATURED_SECONDS)
+		seen[pc.id] = true
+		if prev == pc.id then
+			repeats += 1
+		end
+		prev = pc.id
+		if left <= 0 or left > Plan.FEATURED_SECONDS then
+			repeats += 100
+		end
+	end
+	local all = true
+	for _, pc in pool do
+		all = all and seen[pc.id] == true
+	end
+	check("...never the same piece twice running, every one in turn, a half hour each", repeats == 0 and all, repeats)
+	local a = Plan.featuredAt(t0 + 10)
+	local b = Plan.featuredAt(t0 + 1700)
+	check("...the same piece for every server through its half hour", a.id == Plan.featuredAt(t0).id and (math.floor((t0 + 1700) / 1800) ~= math.floor(t0 / 1800) or a.id == b.id))
+	local f = Luxe.featured()
+	-- (Off every plinth first: the residence must put it back out itself.)
+	for _, sp in Luxe.spots do
+		if ((sp.piece and sp.piece.id == f.id) or (not sp.piece and sp.last and sp.last.id == f.id)) and not sp.spot.fixed then
+			sp.piece = Plan.byId.notes
+			sp.last = Plan.byId.notes
+		end
+	end
+	steps(25)
+	local holds = false
+	for _, sp in Luxe.spots do
+		if sp.piece and sp.piece.id == f.id then
+			holds = sp.model and sp.model:FindFirstChild("FeaturedSign") ~= nil and sp.model:GetAttribute("Featured") == true
+		end
+	end
+	check("the residence keeps the Featured Piece out on a plinth, with its sign over it", holds, f.id)
+	local pg = page(ava)
+	pg.banker = 1
+	pg.lifted = {}
+	local before = #ava.inbox
+	local rf, bf = bankOne(ava, Luxe.spots[1], f)
+	local took = nil
+	for i = before + 1, #ava.inbox do
+		if ava.inbox[i].op == "took" then
+			took = ava.inbox[i]
+		end
+	end
+	check("the Featured Piece lifted is worth double, and says so", rf.ok == true and took ~= nil and took.featured == true and took.worth == f.worth * Plan.FEATURED_MULT, (rf and rf.why) or (took and took.worth))
+	check("...and banks at double", bf ~= nil and bf.pieces[1].featured == true and bf.base == f.worth * Plan.FEATURED_MULT, bf and bf.base)
+	steps(120)
+	local told = false
+	for _, bc in broadcasts do
+		if bc.remote == "Empire" and bc.message.op == "feat" and bc.message.kind == "featured" then
+			told = true
+		end
+	end
+	check("...and the house is told who got away with it", told)
+	pg.lifted = {}
+	local other = nil
+	for _, pc in Plan.Pieces do
+		if pc.id ~= f.id and pc.weight > 0 and pc.rarity == "Rare" then
+			other = pc
+		end
+	end
+	local ro, bo = bankOne(ava, Luxe.spots[1], other)
+	check("a piece that isn't featured is worth what it always was", ro.ok == true and bo ~= nil and bo.base == other.worth and bo.pieces[1].featured == nil, bo and bo.base)
+	local st = askAs(ava, { op = "state", id = "luxe" })
+	check("the residence's state says what's featured, where, and for how long", type(st) == "table" and type(st.featured) == "table" and st.featured.id == f.id and st.featured.worth == f.worth * Plan.FEATURED_MULT and st.featured.left > 0 and st.featured.left <= Plan.FEATURED_SECONDS, st and st.featured and st.featured.id)
+end
 data(ava).gems = 10
 r = askAs(ava, { op = "act", id = "luxe", act = "golden" })
 check("the golden treadmill without the Gems is refused, with its price", r.ok == false and r.why == "That's " .. C.goldenGems .. " Gems.", r.why)

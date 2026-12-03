@@ -210,6 +210,21 @@ local function drawJobs(y: number): (number, number)
 	return y + full, y + full
 end
 
+-- (Build 119) The Featured Piece's line, from the clock every screen shares.
+function LuxeHud.featuredLine(): string
+	local okTime, t = pcall(function()
+		return workspace:GetServerTimeNow()
+	end)
+	local piece, left = Plan.featuredAt(if okTime and type(t) == "number" then t else os.time())
+	local wing = Plan.Wings[piece.wing]
+	local text = string.format("⭐ FEATURED ×%d: %s  ·  %s  ·  %d:%02d", Plan.FEATURED_MULT, piece.name, if wing then wing.name else "", left // 60, left % 60)
+	local l = parts.featured
+	if l then
+		l.Text = text
+	end
+	return text
+end
+
 function LuxeHud.draw()
 	local c = card
 	if not c then
@@ -336,6 +351,11 @@ function LuxeHud.draw()
 	if alarm > 0 then
 		banner.Position = UDim2.fromOffset(0, y)
 		y += 30
+	end
+	if parts.featuredRow then
+		LuxeHud.featuredLine()
+		parts.featuredRow.Position = UDim2.fromOffset(0, y)
+		y += 22
 	end
 	slots.Position = UDim2.fromOffset(0, y)
 	parts.count.Position = UDim2.new(1, 0, 0, y)
@@ -572,6 +592,12 @@ function LuxeHud.mount()
 	parts.alarmText.Size = UDim2.fromScale(1, 1)
 	parts.alarmText.TextXAlignment = Enum.TextXAlignment.Center
 	parts.alarm = banner
+	-- (Build 119) The Featured Piece: what's worth double right now, where, and for how long.
+	local featuredRow = row(c, "Featured", 18, 7)
+	parts.featured = label(featuredRow, "FeaturedText", "", 12, Brand.Fonts.bodyBold, Color3.fromRGB(255, 214, 90))
+	parts.featured.Size = UDim2.fromScale(1, 1)
+	parts.featured.TextTruncate = Enum.TextTruncate.AtEnd
+	parts.featuredRow = featuredRow
 	-- The bag (a slot for each piece it holds), and how full it is at the right.
 	local slots = row(c, "Bag", SLOT, 3)
 	slots.Size = UDim2.new(1, -56, 0, SLOT)
@@ -731,6 +757,7 @@ function LuxeHud.mount()
 			tick = 0
 			pcall(holds)
 			pcall(countdowns)
+			pcall(LuxeHud.featuredLine)
 			place()
 		end
 	end)
@@ -801,11 +828,11 @@ function LuxeHud.on(m: { [string]: any })
 		-- (Build 103) A moment in the middle of the screen, in the piece's own rarity colour.
 		Moment.show({
 			kicker = "Steal a Luxe  ·  lifted",
-			title = "Lifted: " .. tostring(m.name),
+			title = (if m.featured then "⭐ FEATURED ×2: " else "Lifted: ") .. tostring(m.name),
 			line = string.format("%s  ·  %s  ·  REWARD +%s GILT when banked", tostring(m.glyph or ""), tostring(m.rarity or ""), Rules.format(tonumber(m.gilt) or 0)),
 			tone = colour,
 			seconds = 2.8,
-			big = grade ~= nil and grade.order >= 5,
+			big = m.featured == true or (grade ~= nil and grade.order >= 5),
 		})
 	elseif op == "banked" then
 		Sound.play("kaching", 0.8)

@@ -377,4 +377,118 @@ do
 	check("a guest who keeps their feats to themselves is never told to other servers", #sentFar == 1)
 end
 
+---------------------------------------------------------------------------------------------------
+-- (Build 119) The journey: a look for every rank, a piece for every rank, the Richest Guest here
+---------------------------------------------------------------------------------------------------
+do
+	local Dressing = module("ServerScriptService", "Server", "Dressing")
+	local looks = true
+	for i, r in Rules.Ranks do
+		local l = Rules.look(i)
+		looks = looks and Rules.RankLook[r.id] ~= nil and typeof(l.colour) == "Color3" and type(l.glyph) == "string" and l.glyph ~= ""
+	end
+	check("(Build 119) every wealth rank has its own colour and glyph", looks)
+	local pieces = Wardrobe.rankPieces()
+	local oneEach = #pieces == #Rules.Ranks - 1
+	for n = 2, #Rules.Ranks do
+		oneEach = oneEach and Wardrobe.forRank(n) ~= nil and Wardrobe.forRank(n).rank == n
+	end
+	check("every rank above Newcomer unlocks a piece of its own", oneEach, #pieces)
+	local forSale = false
+	local pools = {}
+	for _, list in { Wardrobe.boutiquePool(), Wardrobe.giltPool(), Wardrobe.alwaysPool() } do
+		for _, it in list do
+			pools[it.id] = true
+		end
+	end
+	for _, it in pieces do
+		forSale = forSale or it.robux ~= nil or it.gilt ~= nil or pools[it.id] == true or not Wardrobe.deliverable(it)
+	end
+	check("...never sold for Robux or Gilt (earned only by building a Fortune), and every one can be worn", not forSale)
+	-- Ada has climbed: the rank message carried its piece, and every piece up to her rank is hers.
+	local told = last(ada, "rank")
+	local adaNow = data(ada).empire.rank
+	check("the rank-up is told with the piece it unlocks", told ~= nil and told.gift == Wardrobe.forRank(told.rank).name, told and told.gift)
+	local mine, beyond = true, false
+	for _, it in pieces do
+		if it.rank <= adaNow then
+			mine = mine and Dressing.canWear(data(ada), it)
+		else
+			beyond = beyond or Dressing.canWear(data(ada), it)
+		end
+	end
+	check("every piece up to the highest rank reached is had for good, none beyond it", mine and not beyond and adaNow >= 2, adaNow)
+	local fresh = H.guest("Fresh", 9610)
+	advance(2.5)
+	check("a newcomer can't wear any of them", not Dressing.canWear(data(fresh), pieces[1]))
+	-- The nameplate: the rank under the name, in its colour.
+	local function body(name)
+		local m = H.roblox.Instance.new("Model")
+		m.Name = name
+		local head = H.roblox.Instance.new("Part")
+		head.Name = "Head"
+		head.Parent = m
+		local hum = H.roblox.Instance.new("Humanoid")
+		hum.Parent = m
+		return m, head
+	end
+	local model, head = body("Ada")
+	local was = ada.Character
+	ada.Character = model
+	local function rankText()
+		local plate = head:FindFirstChild("Nameplate")
+		local line = plate and plate:FindFirstChild("Rank", true)
+		return if line then line.Text else nil
+	end
+	run(function()
+		Dressing.nameplate(ada)
+	end)
+	local r = Rules.Ranks[ada:GetAttribute("FortuneRank")]
+	check("every guest's nameplate wears their wealth rank", rankText() ~= nil and string.find(rankText(), string.upper(r.name), 1, true) ~= nil, rankText())
+	data(ada).settings.showFortune = "Off"
+	run(function()
+		Dressing.nameplate(ada)
+	end)
+	check("...unless they keep their Fortune private", rankText() == nil)
+	data(ada).settings.showFortune = "On"
+	-- The Richest Guest here: one crown, on the wealthiest guest who shows their Fortune.
+	advance(3)
+	local function crowned()
+		local out = {}
+		for _, g in H.guests do
+			if g.Parent ~= nil and g:GetAttribute("RichestHere") == true then
+				table.insert(out, g)
+			end
+		end
+		return out
+	end
+	local here = Fortune.here()
+	local c = crowned()
+	check("the server's richest guest wears the crown, and only one guest does", #c == 1 and c[1].UserId == here[1].userId and Fortune.richest() == c[1], #c)
+	local before = c[1]
+	local mogul = H.guest("Mogul", 9611)
+	advance(2.5)
+	data(mogul).gilt = here[1].score * 3 + 1000000
+	local featsBefore = #feats("richest")
+	advance(70)
+	advance(30)
+	c = crowned()
+	check("a guest who overtakes them takes the crown", #c == 1 and c[1] == mogul and before:GetAttribute("RichestHere") == nil, c[1] and c[1].Name)
+	check("...the one it passed from is told who took it", last(before, "dethroned") ~= nil and last(before, "dethroned").name == Names.of(mogul))
+	check("...and the house is told who's the richest guest here now", #feats("richest") == featsBefore + 1 and feats("richest")[#feats("richest")].name == Names.of(mogul), #feats("richest") - featsBefore)
+	local mm, mh = body("Mogul")
+	mogul.Character = mm
+	run(function()
+		Dressing.nameplate(mogul)
+	end)
+	local plate = mh:FindFirstChild("Nameplate")
+	local line = plate and plate:FindFirstChild("Rank", true)
+	check("the crown is on their nameplate for everyone to see", line ~= nil and string.find(line.Text, "RICHEST HERE", 1, true) ~= nil and plate:GetAttribute("Richest") == true, line and line.Text)
+	data(mogul).settings.showFortune = "Off"
+	advance(3)
+	c = crowned()
+	check("a guest who keeps their Fortune private never wears it", #c == 1 and c[1] ~= mogul and mogul:GetAttribute("RichestHere") == nil)
+	ada.Character = was
+end
+
 H.finish()

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 118,
-	label = "Build 118 · 2 Dec · the Boutique really holds still, the Executive pays double, the guided tour and the stamps are gone: back to the HOUSE TOUR key with the gold finger",
+	number = 119,
+	label = "Build 119 · 3 Dec · a playtester's letter: wealth ranks on every nameplate, a piece for every rank, the Richest Guest here wears the crown, and Steal a Luxe's Featured Piece worth double",
 }

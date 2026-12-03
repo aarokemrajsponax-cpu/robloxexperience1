@@ -10,7 +10,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Names = require(ReplicatedStorage.Shared.Names)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 local Attractions = require(script.Parent.Attractions)
 local Fortune = require(script.Parent.Fortune)
 local Herald = require(script.Parent.Herald)
@@ -79,12 +81,28 @@ function Empire.start()
 	part("Fortunes", function()
 		-- A new wealth rank: the guest is told, and from a certain rank the whole house.
 		Fortune.ranked = function(player: Player, rank: Rules.Rank, number: number, public: boolean)
-			Remotes.event("Empire"):FireClient(player, { op = "rank", rank = number, name = rank.name, line = rank.line })
+			-- (Build 119) With the piece the rank unlocks, for good.
+			local gift = Wardrobe.forRank(number)
+			Remotes.event("Empire"):FireClient(player, { op = "rank", rank = number, name = rank.name, line = rank.line, gift = gift and gift.name or nil })
 			Empire.tally(player, "wealthRanks", 1, "rank" .. number)
 			Prestige.sync(player)
 			if public then
 				Herald.feat(player, { kind = "rank", title = "A NEW " .. string.upper(rank.name), line = "has built a fortune worthy of the name " .. rank.name, glyph = "👑", worth = rank.at })
 			end
+		end
+		-- (Build 119) The Richest Guest here: the house is told who wears the crown now (not more
+		-- than once a minute and a half), and the guest it passed from hears who took it.
+		local lastCrowned = -math.huge
+		Fortune.crowned = function(player: Player, before: Player?)
+			if before then
+				Remotes.event("Empire"):FireClient(before, { op = "dethroned", name = Names.of(player) })
+			end
+			if os.clock() - lastCrowned < 90 then
+				return
+			end
+			lastCrowned = os.clock()
+			local worth = player:GetAttribute("FortuneEarned")
+			Herald.feat(player, { kind = "richest", title = "THE RICHEST GUEST HERE", line = "is now the richest guest in this server", glyph = "👑", worth = if type(worth) == "number" then worth else nil })
 		end
 		Fortune.start()
 	end)
