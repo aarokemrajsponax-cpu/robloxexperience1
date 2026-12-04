@@ -160,6 +160,54 @@ function QuickDock.openSuites()
 	end)
 end
 
+-- (Build 121) More: the keys that left the dock, in a small panel of their own.
+local MORE = "DockMore"
+function QuickDock.openMore()
+	if Root.isOpen(MORE) then
+		Root.close(MORE)
+		return
+	end
+	local w = Root.panelWidth(380)
+	local group, content = Theme.glass(Root.panels, MORE, UDim2.fromOffset(w, 268))
+	Theme.list(content, 10).VerticalAlignment = Enum.VerticalAlignment.Top
+	Theme.text(content, "More", 22, "display", { LayoutOrder = 1 })
+	local grid = Instance.new("Frame")
+	grid.Name = "Keys"
+	grid.BackgroundTransparency = 1
+	grid.LayoutOrder = 2
+	grid.Size = UDim2.new(1, 0, 0, 112)
+	grid.Parent = content
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -6, 0, 50)
+	layout.CellPadding = UDim2.fromOffset(12, 12)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	local function key(order: number, label: string, press: () -> ())
+		local k = Theme.key(grid, label, false, function()
+			Root.close(MORE)
+			press()
+		end, 150)
+		k.Name = label
+		k.LayoutOrder = order
+	end
+	key(1, "Gems", function()
+		QuickDock.openGems()
+	end)
+	key(2, "Suites", function()
+		QuickDock.openSuites()
+	end)
+	key(3, "Invite", function()
+		QuickDock.inviteFriend()
+	end)
+	key(4, "Codes", function()
+		QuickDock.openCodes()
+	end)
+	Theme.key(content, "Close", false, function()
+		Root.close(MORE)
+	end, 120).LayoutOrder = 3
+	Root.open(MORE, group)
+end
+
 -- A short word on screen (set by Main: a toast).
 QuickDock.say = function(_title: string, _line: string) end
 
@@ -173,7 +221,9 @@ local WIDE_TOUCH = 1.6
 local function keyWidth(): number
 	return math.floor(SIZE * (if UserInputService.TouchEnabled then WIDE_TOUCH else WIDE) + 0.5)
 end
-local KEYS = 8 -- (Build 107: six, and Codes; Build 111: and Gifts)
+-- (Build 121) The calm dock: Collection, Trade, Wardrobe, Daily and More (Gems, Suites, Invite
+-- and Codes are in More's little panel: fewer keys on the screen, nothing lost).
+local KEYS = 5
 local GAP = 10
 
 local TweenService = game:GetService("TweenService")
@@ -196,6 +246,7 @@ local ACCENTS: { [string]: { Color3 } } = {
 	Eggs = { Color3.fromRGB(255, 180, 220), Color3.fromRGB(110, 150, 230) },
 	Home = { Color3.fromRGB(255, 222, 150), Color3.fromRGB(150, 110, 40) },
 	Codes = { Color3.fromRGB(255, 120, 110), Color3.fromRGB(180, 30, 40) },
+	More = { Color3.fromRGB(232, 214, 176), Color3.fromRGB(120, 100, 70) },
 	Daily = { Color3.fromRGB(120, 230, 140), Color3.fromRGB(180, 30, 40) },
 }
 
@@ -418,7 +469,8 @@ local watchTile: Frame? = nil
 local watchKey: TextButton? = nil
 local holidayTile: Frame? = nil
 local holidaySpec: string? = nil
-local COLUMNS = 2
+-- (Build 121: one slim column on a computer; two on a touch screen, where height is short.)
+local COLUMNS = if UserInputService.TouchEnabled then 2 else 1
 -- (Defined below, with the dock's folding away: called whenever a key comes or goes.)
 local refreshVisible: () -> ()
 local placeTour: () -> ()
@@ -969,7 +1021,7 @@ function QuickDock.suitesTarget(): GuiObject?
 	if not f or not f.Visible or folded() then
 		return nil
 	end
-	local holder = f:FindFirstChild("Suites", true)
+	local holder = f:FindFirstChild("More", true) -- (Build 121: Suites is in More)
 	if holder then
 		local button = holder:FindFirstChildWhichIsA("TextButton", true)
 		if button then
@@ -1001,7 +1053,7 @@ function QuickDock.start()
 	local h = Root.size().Y
 	local top = TOP
 	local room = h - top - 24
-	local most = if touch then 64 else 88
+	local most = if touch then 64 else 62
 	GAP = if touch then 8 else 10
 	SIZE = math.clamp(math.floor((room - 3 * GAP) / 4), if touch then 48 else 56, most)
 	-- (How far right the dock reaches, once its keys have their size: centred panels and the
@@ -1069,20 +1121,13 @@ function QuickDock.start()
 	tile(f, 3, "👔", "Wardrobe", "V", function()
 		QuickDock.openWardrobe()
 	end)
-	tile(f, 4, "💎", "Gems", nil, function()
-		QuickDock.openGems()
-	end)
-	tile(f, 5, "🛋️", "Suites", nil, QuickDock.openSuites)
-	tile(f, 6, "✉️", "Invite", nil, function()
-		QuickDock.inviteFriend()
-	end)
 	-- (Build 111) Daily: the day's calendar gift, with a pip and a glow while one is waiting.
-	tile(f, 8, "🎄", "Daily", nil, function()
+	tile(f, 4, "🎄", "Daily", nil, function()
 		QuickDock.openCalendar()
 	end)
-	-- (Build 107) Codes: the last key, under the others (always last, after Watch and a holiday key).
-	tile(f, 9, "🎁", "Codes", nil, function()
-		QuickDock.openCodes()
+	-- (Build 121) More: Gems, Suites, Invite and Codes, in a small panel (always the last key).
+	tile(f, 9, "•••", "More", nil, function()
+		QuickDock.openMore()
 	end)
 	dock = f
 	tourKey = buildTourKey(COLUMNS * keyWidth() + (COLUMNS - 1) * GAP, if touch then 50 else 52)

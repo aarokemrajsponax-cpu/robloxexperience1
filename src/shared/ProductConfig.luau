@@ -102,7 +102,7 @@ add({
 	Pricing = { ReferencePrice = 299, Tier = "Medium", Rationale = "A permanent convenience (speed round the house, never in the competitive rooms) and a trail: priced as a one-time treat, well under the Gold Key." },
 	Reward = { Type = "Velocity", SpeedMultiplier = 1.5 },
 	Rules = { OneTime = true, Stackable = false, CooldownSeconds = 0 },
-	UX = { DisplayName = "VIP Velocity Elite", Category = "Status", Line = "Walk and run 1.5× faster round the house, for good, with a gold trail at your heels. In Steal a Luxe, the Basement and the Executive Suite everyone moves at one pace. Both can be switched off in Settings.", Offer = true, Order = 30, Action = "prompt" },
+	UX = { DisplayName = "VIP Velocity Elite", Category = "Status", Line = "Move 1.5× faster round the house, for good, with a gold trail. Games keep one pace.", Offer = true, Order = 30, Action = "prompt" },
 })
 add({
 	Key = "velocityEliteProduct",
@@ -189,7 +189,7 @@ add({
 		Stackable = true,
 		CooldownSeconds = 0,
 	},
-	UX = { DisplayName = "Emperor's Decree", Category = "Social", Line = "Your words, in gold, across every screen in the house for eight seconds.", Offer = true, Order = 40, Action = "compose" },
+	UX = { DisplayName = "Emperor's Decree", Category = "Social", Line = "Your words in gold on every screen for 8 seconds.", Offer = true, Order = 40, Action = "compose" },
 })
 add({
 	Key = "godModeLuck",
@@ -200,7 +200,7 @@ add({
 	Pricing = { ReferencePrice = 399, Tier = "Premium", Rationale = "Personal and stronger than a Golden Hour (250, 2× for everyone): 2.5× for you, twice as long." },
 	Reward = { Type = "Luck", Multiplier = 2.5, DurationSeconds = 1800, Systems = { "gilt", "ledger" } },
 	Rules = { Stack = "extend", MaxSeconds = 6 * 3600, Stackable = true, CooldownSeconds = 0 },
-	UX = { DisplayName = "Luck Booster", Category = "Boost", Line = "2.5× Gilt and 2.5× Ledger pages for 30 minutes of play. Time only runs while you're in the house. Scores are never boosted.", Offer = true, Order = 20, Action = "prompt" },
+	UX = { DisplayName = "Luck Booster", Category = "Boost", Line = "2.5× Gilt and Ledger pages for 30 minutes of play.", Offer = true, Order = 20, Action = "prompt" },
 })
 add({
 	Key = "megalodonRainmaker",
@@ -211,7 +211,7 @@ add({
 	Pricing = { ReferencePrice = 699, Tier = "Prestige", Rationale = "The top of the ladder: a spectacle for the whole house that pays every guest, bought for status." },
 	Reward = { Type = "Rain", ShareGilt = 150, PurchaserBonusGilt = 500, DurationSeconds = 20, MaxRecipients = 60 },
 	Rules = { CooldownSeconds = 0, ServerGapSeconds = 120, QueueMax = 2, MaxHeld = 3, Stackable = true },
-	UX = { DisplayName = "Megalodon Rainmaker", Category = "Spectacle", Line = "Gold rains on the whole house: every guest gets 150 Gilt, you get 500 more, and everyone sees who made it rain.", Offer = true, Order = 50, Action = "prompt" },
+	UX = { DisplayName = "Megalodon Rainmaker", Category = "Spectacle", Line = "Make it rain: 150 Gilt for everyone, 500 more for you.", Offer = true, Order = 50, Action = "prompt" },
 })
 
 -- Time at the Foyer's grand piano: everyone in the Foyer hears you, and the house's music rests
@@ -317,7 +317,7 @@ add({
 	Pricing = { ReferencePrice = 998, Tier = "Prestige", Rationale = "The best-value permanent boost; anchors the ladder." },
 	Reward = { Type = "DoubleGilt", Multiplier = 2 },
 	Rules = { OneTime = true, Stackable = false, CooldownSeconds = 0, DuplicateCredit = "tier599" },
-	UX = { DisplayName = "Double Gilt", Category = "Boost", Line = "Every Gilt you earn, doubled, for good. Your purse fills twice as fast.", Offer = true, Order = 10, Action = "prompt" },
+	UX = { DisplayName = "Double Gilt", Category = "Boost", Line = "Every Gilt you earn, doubled. For good.", Offer = true, Order = 10, Action = "prompt" },
 })
 add({
 	Key = "goldenHour",
@@ -328,7 +328,7 @@ add({
 	Pricing = { ReferencePrice = 250, Tier = "Medium", Rationale = "A generous gesture at an entry price; the buyer is announced." },
 	Reward = { Type = "GoldenHour", Minutes = 15 },
 	Rules = { Stackable = true, CooldownSeconds = 0, MaxHeld = 5 },
-	UX = { DisplayName = "Golden Hour for Everyone", Category = "Social", Line = "Double Gilt for every guest in the house for 15 minutes, with your name announced.", Offer = true, Order = 15, Action = "prompt" },
+	UX = { DisplayName = "Golden Hour for Everyone", Category = "Social", Line = "Double Gilt for the whole server, 15 minutes, your name on it.", Offer = true, Order = 15, Action = "prompt" },
 })
 -- (Build 105) At the house's Gilt scale: about 400 Gilt a Robux, more in the bigger ones (the same
 -- worth as a Boutique piece bought with Gilt, Config.Gilt.perRobux at the scale).
@@ -359,7 +359,7 @@ add({
 	Pricing = { ReferencePrice = 1999, Tier = "Prestige", Rationale = "The house's membership: rooms, looks and +20% Gilt." },
 	Reward = { Type = "GoldKey" },
 	Rules = { OneTime = true, Stackable = false, CooldownSeconds = 0 },
-	UX = { DisplayName = "The Gold Key", Category = "Status", Line = "+20% Gilt for good, the Study in your Suite, a gold nameplate, and Gold Key looks.", Offer = true, Order = 25, Action = "prompt" },
+	UX = { DisplayName = "The Gold Key", Category = "Status", Line = "+20% Gilt for good, plus the Study, a gold nameplate and Gold Key looks.", Offer = true, Order = 25, Action = "prompt" },
 })
 add({
 	Key = "goldKeyProduct",
@@ -461,7 +461,7 @@ add({
 	Pricing = { ReferencePrice = 199, Tier = "Medium", Rationale = "Two cars that are only yours to drive, for good. A look, never an edge: they drive like every other car." },
 	Reward = { Type = "PrivateGarage" },
 	Rules = { OneTime = true, Stackable = false, CooldownSeconds = 0, DuplicateCredit = "tier199" },
-	UX = { DisplayName = "The Private Garage", Category = "Grand Prix", Line = "Two cars only you may drive, for good: the Gilded Phantom and the Imperial Violet. They drive like every other car.", Offer = true, Order = 55, Action = "prompt" },
+	UX = { DisplayName = "The Private Garage", Category = "Grand Prix", Line = "Two cars only you can drive, for good. Same speed as the rest.", Offer = true, Order = 55, Action = "prompt" },
 })
 
 -- The Maison Basement (server/Attractions/Basement, Purchases/BasementSkip): one stage on, for a

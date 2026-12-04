@@ -28,6 +28,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Voice = require(ReplicatedStorage.Shared.Voice)
+local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Dialogue = require(script.Parent.Parent.UI.Dialogue)
 local Toast = require(script.Parent.Parent.UI.Toast)
 local GoldTrail = require(script.Parent.GoldTrail)
@@ -76,6 +77,8 @@ local active = false
 local state = "walking" -- "walking" | "arriving" | "card"
 local stopIndex = 1
 local cardIndex = 1
+-- (Build 121) Whether this tour reached its last card: told to the server as it ends (its gift).
+local reachedEnd = false
 local path: { Vector3 } = {}
 local pathIndex = 1
 local pos = Vector3.zero -- where the guide's feet are
@@ -490,6 +493,9 @@ end
 
 showCard = function(i: number)
 	cardIndex = i
+	if i == #cards and #cards > 1 then
+		reachedEnd = true
+	end
 	state = "card"
 	GoldTrail.clear()
 	local card = cards[i]
@@ -814,7 +820,7 @@ function Tour.stop(reason: string?)
 	pcall(Tour.pointAt, nil)
 	Tour.walkHome()
 	pcall(function()
-		Remotes.event("Tour"):FireServer({ op = "end" })
+		Remotes.event("Tour"):FireServer({ op = "end", complete = reachedEnd })
 	end)
 	pcall(Tour.ended)
 	if reason == "table" then
@@ -880,7 +886,22 @@ end
 -- first evening). It begins once the screen is clear: no title, intro or welcome on it.
 function Tour.listen()
 	Remotes.event("Tour").OnClientEvent:Connect(function(message: any)
-		if type(message) == "table" and message.op == "start" then
+		if type(message) == "table" and message.op == "gift" then
+			-- (Build 121) The tour's gift: shown as a moment, the aura already on.
+			local gilt = tonumber(message.gilt) or 0
+			local item = if type(message.item) == "string" then message.item else "the Gilded Tour aura"
+			pcall(function()
+				require(script.Parent.Parent.UI.Acquired).show({
+					kicker = Voice.TourGift.kicker,
+					title = Voice.TourGift.title,
+					line = string.format(Voice.TourGift.line, Rules.format(gilt), item),
+					glyph = "✦",
+					tone = Color3.fromRGB(242, 206, 120),
+					seconds = 6,
+				})
+			end)
+		elseif type(message) == "table" and message.op == "start" then
+			reachedEnd = false
 			task.spawn(function()
 				for _ = 1, 60 do
 					if Tour.isClear() then

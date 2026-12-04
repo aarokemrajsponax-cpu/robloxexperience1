@@ -417,7 +417,7 @@ Voice.Table = {
 -- (Build 102) The HOUSE TOUR key's gold hand, on a brand-new guest's first visit only.
 Voice.HouseTour = {
 	handTitle = "House Tour",
-	handLine = "Your guide to the whole house, whenever you like.",
+	handLine = "Finish the tour for a free gift: Gilt and a gold aura.",
 	handSeconds = 14,
 }
 
@@ -504,14 +504,22 @@ Voice.Afk = {
 -- (Build 97) When the purse is short: what's short on top, and a nudge under it.
 Voice.Short = { gilt = "Insufficient Gilt", gems = "Insufficient Gems", line = "Gotta get more lol" }
 
+-- (Build 121) The house tour's gift, once, for finishing it.
+Voice.TourGift = {
+	kicker = "Tour complete",
+	title = "A gift for finishing",
+	line = "+%s Gilt and %s, on you now.",
+	key = "+ a gift", -- under HOUSE TOUR while the gift is still to be had
+}
+
 Voice.WhatsNew = {
-	build = 120,
+	build = 121,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The daily calendar's gifts are worth a hundred times more Gilt.",
-		"The Hourly Drop pays a hundred times more Gilt. Be in the Foyer on the hour.",
-		"Admin Abuse and Mega Abuse pay a hundred times more: coins, gifts, the Piñata, giveaways.",
-		"Your wealth rank shows under your name, and the richest guest here wears the crown.",
+		"Finish the house tour for a free gift: Gilt and the Gilded Tour aura.",
+		"The Street Drop: glitter sweatsuits, fat Cuban links, grillz, caps and money auras.",
+		"A calmer screen: fewer keys, everything else one tap away in More and Menu.",
+		"Your earnings and today's gift now show the moment you press Play.",
 	},
 }
 

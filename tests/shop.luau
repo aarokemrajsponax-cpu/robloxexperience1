@@ -761,7 +761,7 @@ SaluteService.note = function(text, everywhere)
 end
 local mo = guest("Mo", 13)
 local sh = askAs(mo, { op = "shelves" })
-check("the Boutique always has its staples (the Suite's pieces are at its bell)", sh.always and #sh.always == 4, sh.always and #sh.always)
+check("the Boutique always has its staples (the Suite's pieces are at its bell; Build 121 adds five street-luxury pieces)", sh.always and #sh.always == 9, sh.always and #sh.always)
 check("...an outfit, an aura and two trails (Build 110)", (function()
 	local found = 0
 	for _, a in sh.always do

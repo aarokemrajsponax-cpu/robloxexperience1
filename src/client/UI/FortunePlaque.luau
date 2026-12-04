@@ -24,7 +24,8 @@ FortunePlaque.openLevel = function() end
 
 local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 204, 90)
-local HEIGHT = 32 -- (Build 88: a little bigger: the Fortune is what the house is about)
+-- (Build 121: slimmer, two short chips, nothing wordy: it was crowding the top of the screen)
+local HEIGHT = 26
 FortunePlaque.TOP = 58 -- under the Gilt bar (10 + 44 + 4)
 FortunePlaque.BOTTOM = FortunePlaque.TOP + HEIGHT
 
@@ -102,7 +103,7 @@ local function drawLevel()
 		end
 	end
 	if t then
-		t.Text = "LEVEL " .. level .. "  ·  " .. string.upper(Levels.title(level))
+		t.Text = "LV " .. level
 	end
 	if f then
 		f.BackgroundColor3 = colour
@@ -163,8 +164,9 @@ function FortunePlaque.start()
 		return l
 	end
 	-- (Build 92: the small words set larger on a phone, where the whole screen is scaled down.)
-	word("Caption", "FORTUNE", Theme.phonePx(12), Brand.Fonts.heavy, GOLD, 1)
-	figure = word("Figure", "0", 18, Brand.Fonts.figures, Color3.new(1, 1, 1), 2)
+	-- (Build 121: no FORTUNE caption: the figure and its rank say it.)
+	word("Caption", "", Theme.phonePx(12), Brand.Fonts.heavy, GOLD, 1).Visible = false
+	figure = word("Figure", "0", 15, Brand.Fonts.figures, Color3.new(1, 1, 1), 2)
 	rankLabel = word("Rank", "NEWCOMER", Theme.phonePx(11), Brand.Fonts.bodyBold, GOLD, 3)
 	-- How far through the rank, as a hair of gold along the foot of the plaque.
 	local track = Instance.new("Frame")
@@ -278,7 +280,7 @@ function FortunePlaque.start()
 		local w = 24 + 16
 		for _, name in { "Caption", "Figure", "Rank" } do
 			local l = row:FindFirstChild(name)
-			if l and l:IsA("TextLabel") then
+			if l and l:IsA("TextLabel") and l.Visible then
 				w += Theme.measure(l.Text, l.TextSize, l.FontFace).X
 			end
 		end

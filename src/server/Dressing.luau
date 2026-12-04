@@ -520,6 +520,10 @@ function Dressing.canWear(data: Profiles.Data, item: Wardrobe.Item): boolean
 	elseif item.source == "trophy" then
 		-- (Build 92: a House Trophy is had the moment the guest's own count of its feat reaches it.)
 		return Trophies.earned(data, item.id)
+	elseif item.source == "tour" then
+		-- (Build 121) The house tour's gift.
+		local f = (data :: any).flags
+		return type(f) == "table" and f.tourGift ~= nil
 	elseif item.source == "rank" then
 		-- (Build 119) A wealth rank's piece: had once the guest's Fortune has reached its rank.
 		local e = (data :: any).empire

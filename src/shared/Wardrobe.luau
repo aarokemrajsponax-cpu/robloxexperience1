@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour"
 
 export type Item = {
 	id: string,
@@ -216,6 +216,20 @@ for _, it in {
 	{ id = "look_onyxtophat", name = "Onyx Top Hat", rarity = "Rare", source = "gilt", gilt = 6000, line = "Black on black, a hairline of silver.", style = { accessory = "tophat", colour = rgb(10, 10, 12), accent = SILVER } },
 	{ id = "look_laurel", name = "Golden Laurel", rarity = "Epic", source = "gilt", gilt = 12000, line = "A wreath of gold leaves, for a winner.", style = { accessory = "laurel", colour = rgb(236, 196, 96) } },
 	{ id = "look_erminecape", name = "Ermine Cape", rarity = "Legendary", source = "gilt", gilt = 40000, line = "White and spotted black, for royalty. Earned by playing.", style = { accessory = "cape", colour = rgb(246, 242, 234), accent = rgb(20, 20, 22) } },
+	-- (Build 121) The Street Drop: what's trending, in the house's own cut. Glitter sweatsuits,
+	-- fitted caps, fat Cuban links, earrings, grillz, headphones worn round the neck, and money.
+	{ id = "look_glittersweats", name = "Glitter Sweatsuit", rarity = "Epic", robux = 249, always = true, line = "Head-to-toe glitter. Comfortable and loud.", style = { accessory = "sweatsuit", colour = rgb(236, 120, 190), accent = rgb(255, 230, 245) } },
+	{ id = "look_goldsweats", name = "Gold Glitter Tracksuit", rarity = "Legendary", robux = 399, line = "Gold glitter, white stripes. Main character.", style = { accessory = "sweatsuit", colour = rgb(226, 182, 80), accent = rgb(255, 255, 255) } },
+	{ id = "look_blacksweats", name = "Onyx Glitter Sweats", rarity = "Rare", source = "gilt", gilt = 9000, line = "Black glitter with silver stripes.", style = { accessory = "sweatsuit", colour = rgb(26, 26, 30), accent = SILVER } },
+	{ id = "look_fittedcap", name = "Fitted Cap", rarity = "Rare", robux = 149, always = true, line = "Black fitted, gold logo, flat brim.", style = { accessory = "cap", colour = rgb(16, 16, 20), accent = GOLD } },
+	{ id = "look_icedcap", name = "Iced-Out Snapback", rarity = "Epic", source = "gilt", gilt = 24000, line = "White snapback, a diamond logo that catches every light.", style = { accessory = "cap", colour = rgb(244, 244, 248), accent = rgb(170, 220, 255) } },
+	{ id = "look_fatcuban", name = "Fat Cuban Link", rarity = "Legendary", robux = 399, always = true, line = "A heavy gold Cuban link with a medallion. You'll hear it.", style = { accessory = "fatchain", colour = rgb(240, 196, 80), accent = rgb(255, 236, 170) } },
+	{ id = "look_icedcuban", name = "Iced Cuban Link", rarity = "Mythic", robux = 599, line = "Every link set with diamonds.", style = { accessory = "fatchain", colour = rgb(226, 240, 255), accent = rgb(140, 200, 255) } },
+	{ id = "look_diamondstuds", name = "Diamond Studs", rarity = "Rare", source = "gilt", gilt = 8000, line = "A diamond in each ear.", style = { accessory = "earrings", colour = rgb(226, 242, 255), accent = rgb(226, 242, 255) } },
+	{ id = "look_goldhoops", name = "Gold Hoops", rarity = "Uncommon", source = "gilt", gilt = 4000, line = "Studs with gold hoops below.", style = { accessory = "earrings", colour = GOLD, accent = rgb(240, 200, 90) } },
+	{ id = "look_goldgrillz", name = "Gold Grillz", rarity = "Epic", robux = 199, line = "Solid gold, a row of tiny gems.", style = { accessory = "grillz", colour = rgb(240, 196, 80), accent = rgb(255, 70, 90) } },
+	{ id = "look_icedgrillz", name = "Iced Window Grillz", rarity = "Legendary", source = "gilt", gilt = 42000, line = "White gold, diamond-dusted. Smile.", style = { accessory = "grillz", colour = rgb(226, 236, 248), accent = rgb(170, 220, 255) } },
+	{ id = "look_neckphones", name = "Chrome Neck Headphones", rarity = "Rare", source = "gilt", gilt = 7000, line = "Worn round the neck, never on the ears.", style = { accessory = "headphones", colour = rgb(200, 206, 216), accent = rgb(110, 220, 255) } },
 	-- Auras
 	{ id = "aura_champagnefizz", name = "Champagne Fizz", rarity = "Rare", robux = 149, always = true, line = "Bubbles of pale gold rising round you.", style = { particle = "sparkles", colours = { rgb(255, 232, 170), rgb(255, 250, 230) }, rate = 18 } },
 	{ id = "aura_rosegoldglow", name = "Rose Gold Glow", rarity = "Rare", robux = 199, line = "A warm pink-gold light all round you.", style = { particle = "sparkles", colours = { rgb(240, 170, 160), rgb(255, 220, 200) }, rate = 16, mist = rgb(240, 170, 160) } },
@@ -225,10 +239,16 @@ for _, it in {
 	{ id = "aura_borealis", name = "Aurora Borealis", rarity = "Mythic", robux = 599, line = "The northern lights, all round you: green into violet, swaying.", style = { aurora = { rgb(70, 255, 170), rgb(170, 80, 255) }, particle = "sparkles", colours = { rgb(120, 255, 200), rgb(200, 150, 255) }, rate = 14 } },
 	{ id = "aura_emberglow", name = "Ember Glow", rarity = "Uncommon", source = "gilt", gilt = 4000, line = "A soft orange glow, like coals.", style = { particle = "sparkles", colours = { rgb(255, 140, 60), rgb(255, 200, 120) }, rate = 12 } },
 	{ id = "aura_moonlight", name = "Moonlight", rarity = "Rare", source = "gilt", gilt = 9000, line = "Cool silver light round you, like the moon on water.", style = { aurora = { rgb(200, 214, 255), rgb(236, 240, 255) }, particle = "sparkles", colours = { rgb(220, 230, 255), rgb(255, 255, 255) }, rate = 10 } },
+	-- (Build 121) Money, as an aura: notes circling you in green and gold.
+	{ id = "aura_cashrain", name = "Cash Rain", rarity = "Legendary", robux = 399, always = true, line = "Hundred-dollar notes circling you in green and gold light.", style = { glyph = "💵", orbit = 6, aurora = { rgb(60, 200, 110), rgb(240, 200, 90) }, particle = "sparkles", colours = { rgb(110, 230, 140), rgb(255, 220, 120) }, rate = 12 } },
+	{ id = "aura_goldbars", name = "Gold Bar Orbit", rarity = "Epic", source = "gilt", gilt = 30000, line = "Gold bars and money bags in orbit.", style = { glyph = "💰", orbit = 4, particle = "sparkles", colours = { rgb(255, 214, 90), rgb(255, 255, 220) }, rate = 10 } },
 	-- Trails
 	{ id = "trail_goldrush", name = "Gold Rush", rarity = "Legendary", robux = 399, line = "A wide streak of molten gold behind you.", style = { colour = rgb(255, 200, 70), colour2 = rgb(255, 248, 220), width = 1.6 } },
 	{ id = "trail_diamond", name = "Diamond Streak", rarity = "Epic", robux = 299, line = "Ice-white and blue, glittering behind you.", style = { colour = rgb(230, 246, 255), colour2 = rgb(140, 200, 255), width = 1.3 } },
 	{ id = "trail_borealis", name = "Borealis Ribbon", rarity = "Mythic", robux = 599, line = "Every colour of the northern lights, streaming behind you.", style = { rainbow = true, width = 1.8 } },
+	-- (Build 121) Money trails.
+	{ id = "trail_moneytrail", name = "Money Trail", rarity = "Epic", robux = 299, always = true, line = "Green and gold behind you, like a stack falling.", style = { colour = rgb(70, 200, 110), colour2 = rgb(255, 214, 90), width = 1.5 } },
+	{ id = "trail_bands", name = "Hundred Bands", rarity = "Legendary", source = "gilt", gilt = 48000, line = "Deep green and crisp white: the colour of a fresh band.", style = { colour = rgb(30, 120, 70), colour2 = rgb(240, 250, 240), width = 1.7 } },
 	-- (Build 111) The Christmas Calendar's own pieces (shared/Advent): never sold, only unwrapped.
 	{ id = "trail_candycane", name = "Candy Cane Trail", rarity = "Limited", source = "advent", line = "Red and white, twisting behind you. A Christmas Calendar gift.", style = { colour = rgb(230, 40, 50), colour2 = rgb(255, 255, 255), width = 1.3 } },
 	{ id = "aura_snowfall", name = "Snowfall", rarity = "Limited", source = "advent", line = "Soft snow falling all round you. A Christmas Calendar gift.", style = { particle = "sparkles", colours = { rgb(255, 255, 255), rgb(200, 230, 255) }, rate = 22, aurora = { rgb(220, 240, 255), rgb(180, 220, 255) } } },
@@ -236,6 +256,8 @@ for _, it in {
 	{ id = "look_santacape", name = "Velvet Santa Cape", rarity = "Limited", source = "advent", line = "Red velvet trimmed in white. A Christmas Calendar gift.", style = { accessory = "cape", colour = rgb(190, 20, 30), accent = rgb(250, 250, 250) } },
 	{ id = "aura_northernxmas", name = "Northern Christmas", rarity = "Limited", source = "advent", line = "Curtains of Christmas green and red round you. A Christmas Eve gift.", style = { aurora = { rgb(60, 220, 110), rgb(230, 40, 60) }, particle = "sparkles", colours = { rgb(140, 255, 170), rgb(255, 150, 150) }, rate = 14 } },
 	{ id = "look_christmasstar", name = "The Christmas Star", rarity = "Limited", source = "advent", line = "A ring of golden stars over your head. The Christmas Day gift.", style = { accessory = "halo", colour = rgb(255, 220, 120), accent = rgb(255, 255, 255) } },
+	-- (Build 121) The house tour's gift: had for finishing the tour, once (server/TourGift).
+	{ id = "aura_tour_gilded", name = "Gilded Tour", rarity = "Epic", source = "tour", line = "A ring of gold light and drifting gilt. For finishing the house tour.", style = { aurora = { rgb(255, 210, 110), rgb(255, 244, 210) }, particle = "sparkles", colours = { rgb(255, 220, 130), rgb(255, 255, 255) }, rate = 14 } },
 	-- (Build 119) The wealth ranks' own pieces: never sold, never given away. Each is had for good
 	-- the moment a guest's Fortune first reaches its rank (Dressing.canWear reads the highest rank
 	-- reached, so a Fortune that dips keeps them).

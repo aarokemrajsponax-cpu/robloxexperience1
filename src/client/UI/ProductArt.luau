@@ -307,6 +307,50 @@ function ProductArt.draw(parent: Instance, kind: string?, style: { [string]: any
 			end
 		elseif acc == "cape" then
 			box(tile, "Clasp", trim, 0.5, 0.68, 0.36, 0.04, 0.5, 6)
+		-- (Build 121) Street luxury.
+		elseif acc == "cap" then
+			local dome = box(tile, "Cap", accent, 0.5, 0.37, 0.34, 0.12, 0.5, 6)
+			shade(dome, accent:Lerp(Color3.new(1, 1, 1), 0.2), accent)
+			box(tile, "Brim", accent, 0.43, 0.43, 0.24, 0.04, 0.5, 6)
+			box(tile, "Logo", trim, 0.5, 0.37, 0.07, 0.05, 0.3, 7)
+		elseif acc == "earrings" then
+			for i, x in { 0.34, 0.66 } do
+				box(tile, "Stud" .. i, accent, x, 0.52, 0.045, 0.045, 1, 7)
+				if trim ~= accent then
+					local hoop = box(tile, "Hoop" .. i, trim, x, 0.58, 0.07, 0.07, 1, 7)
+					hoop.BackgroundTransparency = 1
+					local e = Instance.new("UIStroke")
+					e.Color = trim
+					e.Thickness = math.max(1.5, px * 0.015)
+					e.Parent = hoop
+				end
+			end
+		elseif acc == "grillz" then
+			box(tile, "Grillz", accent, 0.5, 0.56, 0.16, 0.04, 0.3, 7)
+			for i = 0, 3 do
+				box(tile, "Gem" .. i, trim, 0.455 + i * 0.03, 0.56, 0.02, 0.02, 1, 8)
+			end
+		elseif acc == "fatchain" then
+			for i = 0, 6 do
+				local t = i / 6
+				box(tile, "Link" .. i, accent, 0.34 + t * 0.32, 0.72 + math.sin(t * math.pi) * 0.12, 0.08, 0.06, 0.4, 6)
+			end
+			box(tile, "Medallion", trim, 0.5, 0.86, 0.09, 0.09, 1, 7)
+		elseif acc == "headphones" then
+			box(tile, "Band", accent, 0.5, 0.68, 0.44, 0.04, 0.5, 6)
+			for i, x in { 0.3, 0.7 } do
+				box(tile, "Cup" .. i, accent, x, 0.72, 0.1, 0.12, 0.5, 7)
+				box(tile, "Ring" .. i, trim, x, 0.72, 0.05, 0.07, 0.5, 8)
+			end
+		elseif acc == "sweatsuit" then
+			local suit = box(tile, "Suit", accent, 0.5, 0.84, 0.56, 0.34, 0.45, 5)
+			shade(suit, accent:Lerp(Color3.new(1, 1, 1), 0.35), accent:Lerp(Color3.new(0, 0, 0), 0.25))
+			for i, x in { 0.25, 0.75 } do
+				box(tile, "Stripe" .. i, trim, x, 0.84, 0.02, 0.3, 0, 6)
+			end
+			for i = 1, 5 do
+				box(tile, "Glint" .. i, Color3.new(1, 1, 1), 0.3 + i * 0.08, 0.76 + (i % 2) * 0.1, 0.02, 0.02, 1, 7)
+			end
 		end
 	elseif kind == "aura" then
 		-- (Build 110) A figure in the aura's light: curtains of colour behind, sparks round it.

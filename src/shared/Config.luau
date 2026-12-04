@@ -457,6 +457,10 @@ local defaults = {
 		-- (Build 81: the house grew and guests walk at 30, so the Concierge walks at 27 and keeps up
 		-- with the guest's own pace, quicker when they're ahead: UI/World/Tour.)
 		speed = 27, -- studs a second the Concierge walks at the least
+		-- (Build 121) Finishing the tour (its last card) pays this once (at the house's Gilt scale)
+		-- with the Gilded Tour aura; a tour shorter than giftMinSeconds isn't a finished one.
+		giftGilt = 2500,
+		giftMinSeconds = 40,
 		waitBeyond = 26, -- a guest further behind than this: the Concierge stops and waits
 		resumeWithin = 18, -- and walks on once they're this close
 		arriveWithin = 24, -- at a stop, the card shows once the guest is this close
@@ -1407,6 +1411,7 @@ local defaults = {
 	-- from the first second, and the intro plays over the live house (any key skips it).
 	Title = {
 		show = true, -- the Home Screen on joining (UI/Title): Play, the Shop, How to play, Gilt and Gems
+		cutscene = true, -- (Build 121) five seconds of TYLER'S VAULT PRESENTS / BECOME THE RICHEST GUEST first
 	},
 
 	Movement = {

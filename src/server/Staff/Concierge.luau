@@ -175,6 +175,8 @@ end
 -- who's on it (nobody on the tour is offered the walk to the Salon).
 local tourEvent = Remotes.event("Tour")
 local touring: { [Player]: number } = {}
+-- (Build 121) When each guest's tour began, on the wall clock (its gift checks how long it ran).
+local tourBegan: { [Player]: number } = {}
 
 -- Set by Main: whether a guest is still new to the house (no tour yet, fewer than two rounds),
 -- and to note that they've had the tour.
@@ -182,6 +184,8 @@ Concierge.needsTour = function(_player: Player): boolean
 	return false
 end
 Concierge.toured = function(_player: Player) end
+-- (Build 121) A tour ended: whether its last card was reached, and how long it ran (TourGift).
+Concierge.tourFinished = function(_player: Player, _complete: boolean, _seconds: number) end
 -- Set by Main (Build 87): whether to start the tour by himself for this guest (a brand-new guest
 -- who hasn't had it), and if so noted at once so it never starts by itself again.
 Concierge.autoTour = function(_player: Player): boolean
@@ -200,7 +204,30 @@ Concierge.GIFT_WAIT = 30 -- seconds the first tour waits for the gift to be chos
 function Concierge.tour(player: Player)
 	Concierge.markNews(player)
 	touring[player] = os.clock()
+	tourBegan[player] = os.time()
 	tourEvent:FireClient(player, { op = "start" })
+end
+
+-- A guest's tour has ended (their screen says so, and whether it reached its last card).
+function Concierge.tourEnded(player: Player, complete: boolean)
+	-- (A tour that ran its course, or most of it: they've been shown the house.)
+	local since = touring[player]
+	touring[player] = nil
+	if since and os.clock() - since > 10 then
+		pcall(Concierge.toured, player)
+	end
+	-- (Build 121) Its gift, if it reached the end and ran long enough (server/TourGift).
+	local began = tourBegan[player]
+	tourBegan[player] = nil
+	if began then
+		pcall(Concierge.tourFinished, player, complete, os.time() - began)
+	end
+end
+
+-- (Build 121) A tour the guest started from their screen (the HOUSE TOUR key).
+function Concierge.tourBegun(player: Player)
+	touring[player] = os.clock()
+	tourBegan[player] = os.time()
 end
 
 function Concierge.isTouring(player: Player): boolean
@@ -703,18 +730,14 @@ function Concierge.spawn(parent: Instance)
 		end
 		local op = (message :: any).op
 		if op == "start" then
-			touring[player] = os.clock()
+			Concierge.tourBegun(player)
 		elseif op == "end" then
-			-- (A tour that ran its course, or most of it: they've been shown the house.)
-			local since = touring[player]
-			touring[player] = nil
-			if since and os.clock() - since > 10 then
-				pcall(Concierge.toured, player)
-			end
+			Concierge.tourEnded(player, (message :: any).complete == true)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		touring[player] = nil
+		tourBegan[player] = nil
 	end)
 	local s = Rig.build("Concierge", Rig.look("Concierge"), Layout.Foyer.conciergeHome, parent)
 	staff = s

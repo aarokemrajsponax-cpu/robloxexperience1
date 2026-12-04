@@ -1009,6 +1009,8 @@ end
 -- by the Concierge as they first come in (server/WelcomeGift); the first tour waits for it.
 local WelcomeGift = require(script.Parent.WelcomeGift)
 Concierge.offerGift = WelcomeGift.offer
+-- (Build 121) The house tour's gift, once, for finishing it.
+Concierge.tourFinished = require(script.Parent.TourGift).finished
 Concierge.giftSettled = WelcomeGift.settled
 boot("The welcome gift", WelcomeGift.start)
 -- (Build 107) The house's codes (Config.Codes), typed in at the Codes key under the dock.

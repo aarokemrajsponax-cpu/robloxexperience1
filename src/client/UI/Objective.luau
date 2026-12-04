@@ -253,7 +253,9 @@ local function show(goal: Goal)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	Theme.text(content, goal.title, 11, "caps", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left })
 	Theme.text(content, goal.line, 16, "display", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left })
-	if goal.how then
+	-- (Build 121) Calm: where the card has its own key, the key says what to do and there's no
+	-- third line; inside a game (no key) the how-to line stays, it's how to play.
+	if goal.how and not goal.go then
 		Theme.text(content, goal.how, 13, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Brand.Colours.smoke })
 	end
 	local go = goal.go

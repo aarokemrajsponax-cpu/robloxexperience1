@@ -909,7 +909,9 @@ local function welcome()
 	end
 	-- (Build 94) The owner has their own welcome, so no WELCOME card; but tonight's present and what
 	-- their brainrots earned while they were away are theirs like anyone's.
-	if not Names.isOwner(player) then
+	-- (Build 121) A returning guest's welcome is the Welcome back card itself (what they earned
+	-- away, today's gift): no WELCOME banner in front of it, so it comes up at once.
+	if not Names.isOwner(player) and new then
 		start("The welcome", function()
 			Welcome.show(Names.of(player), first)
 		end)
@@ -921,7 +923,9 @@ local function welcome()
 	end
 	-- (A returning guest: one Welcome back card instead, with tonight's present on it, what
 	-- their brainrots earned while they were away, and what's new in the house.)
-	task.delay(if new then 150 else 5, function()
+	-- (Build 121) Straight after Play: a returning guest's earnings and today's gift in the first
+	-- seconds; a new guest's calendar just after the welcome (and their brainrot pick, if open).
+	task.delay(if new then 6 else 1, function()
 		if new then
 			start("The Evening Calendar", CalendarPanel.offer)
 			if awayGilt > 0 then
@@ -943,6 +947,17 @@ local function welcome()
 				end
 			end)
 		end)
+	end)
+	-- (Build 121) Don't miss: the Grand Auction's star lot and the season's limited brainrot, once
+	-- a visit, after the welcome cards (it waits for a clear screen).
+	start("Don't miss", function()
+		local DropsCard = require(script.Parent.UI.DropsCard)
+		DropsCard.openAuction = require(script.Parent.UI.AuctionPanel).open
+		DropsCard.openFests = require(script.Parent.UI.FestStall).open
+		DropsCard.isBusy = function(): boolean
+			return TableClient.isSeated() or Tour.active() or Welcome.showing() or Title.isShowing() or require(script.Parent.UI.LoadIn).active()
+		end
+		DropsCard.offer(if new then 45 else 20)
 	end)
 	-- (Build 87: when the Concierge is about to start the tour himself, a brand-new guest's first
 	-- evening, neither the arrow to him nor Start here; they're for a guest still new otherwise.)
@@ -1648,8 +1663,18 @@ else
 	-- How to play and the Leaderboard. It comes up at once (the guest's figures fill in as they
 	-- arrive), and while it's up the Foyer is sent ahead, lamps and all.
 	setControls(false)
-	-- (The intro's cover comes down: the Home Screen is the first thing seen.)
-	pcall(Intro.clear)
+	-- (Build 121) The five-second Tyler's Vault cutscene first, over the Home Screen as it comes up
+	-- beneath it (Config.Title.cutscene); without it, the intro's cover simply comes down.
+	if Config.data.Title.cutscene ~= false then
+		task.spawn(function()
+			local ok = pcall(Intro.cutscene)
+			if not ok then
+				pcall(Intro.clear)
+			end
+		end)
+	else
+		pcall(Intro.clear)
+	end
 	pcall(State.funnel, 1)
 	guardTitleCamera()
 	if not playing then

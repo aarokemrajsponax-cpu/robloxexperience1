@@ -20,6 +20,14 @@ local function compact(): boolean
 	return Root.phone() or Root.size().X < 1000
 end
 Hud.compact = compact
+-- (Build 121) The calm HUD: on every screen the top row is Play, Shop and Menu alone; How to play
+-- and Settings are tiles in the Menu (as on a phone since Build 96).
+Hud.CALM = true
+local function folded(): boolean
+	return Hud.CALM or compact()
+end
+-- (Build 121) Whether How to play and Settings live in the Menu rather than on the top row.
+Hud.folded = folded
 
 local bar = Instance.new("Frame")
 bar.Name = "TopRight"
@@ -72,9 +80,9 @@ function Hud.start(openSettings: () -> (), leave: () -> ())
 	settingsButton.LayoutOrder = 2
 	-- (Build 96) On a phone: Settings lives in the Menu (its own tile there), so the top row is
 	-- Play, Shop and Menu, and the screen stays clear.
-	settingsButton.Visible = not compact()
+	settingsButton.Visible = not folded()
 	table.insert(Root.rescaled, function()
-		settingsButton.Visible = not compact()
+		settingsButton.Visible = not folded()
 	end)
 end
 
@@ -154,9 +162,9 @@ function Hud.setHelpKey(onPress: () -> ())
 	key.LayoutOrder = -15
 	helpKey = key
 	-- (Build 96) On a phone How to play lives in the Menu (its own tile there).
-	key.Visible = not compact()
+	key.Visible = not folded()
 	table.insert(Root.rescaled, function()
-		key.Visible = not compact()
+		key.Visible = not folded()
 	end)
 end
 
@@ -335,7 +343,7 @@ function Hud.setSeated(seated: boolean)
 	end
 	if helpKey then
 		-- (Build 96: never on a phone, where How to play is a tile in the Menu.)
-		helpKey.Visible = not seated and not compact()
+		helpKey.Visible = not seated and not folded()
 	end
 	-- (The Directory's ways there wait until the guest stands up: its key steps aside too.)
 	if playKey then

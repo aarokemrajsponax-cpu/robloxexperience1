@@ -377,6 +377,57 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 121 — the first fifteen seconds, a reason to come back, a calm screen, the Street Drop
+
+Designed first in Figma (the file's page "06 · Build 121 · Calm HUD & First 15 Seconds": the calm
+HUD for desktop and phone, the two beats of the opening cutscene, the tour-gift card and the
+welcome-back card), then built.
+
+**The first fifteen seconds**
+- **Tyler's Vault opening** (`UI/Intro.cutscene`, `Config.Title.cutscene`): five seconds before
+  the Home Screen. TYLER'S VAULT PRESENTS over a warm gold glow and rising gold dust, then BECOME
+  THE RICHEST GUEST in gold with a sweep of light and the line "Steal it. Stack it. Flex it.". The
+  Home Screen loads underneath, so nothing waits after it. A tap skips it after 1.5 seconds.
+- **A gift for finishing the house tour** (`server/TourGift`): reaching the tour's last card pays
+  25,000 Gilt (2,500 at the house's ×10 scale) and the Gilded Tour aura, put on at once. Once per
+  guest, ever (`flags.tourGift`). The server checks that the tour started there and ran at least
+  40 seconds (`Config.Tour.giftMinSeconds`), so a screen can't claim it early. The HOUSE TOUR
+  finger now says "Finish the tour for a free gift".
+- New guests still choose their first brainrot from three (the welcome gift, unchanged).
+
+**A reason to come back**
+- A returning guest's welcome-back flow starts **one second after Play** (it waited five, behind
+  a WELCOME banner): what their brainrots earned while they were away, then today's calendar gift,
+  then the card. The separate WELCOME banner is now for first visits only. A new guest's calendar
+  comes six seconds in (it waited two and a half minutes).
+- **Don't miss** (`UI/DropsCard`): once a visit, after the welcome cards, one calm card with this
+  week's Grand Auction star lot ("one of one", its opening bid, the time left to bid) and the
+  season's limited brainrot ("Christmas only", the time left), each with one key. Worked out from
+  the clock, the same on every screen.
+
+**Simpler screen**
+- Top right: **Play, Shop, Menu** only, on every screen (How to play and Settings are Menu tiles).
+- The dock: **Collection, Trade, Wardrobe, Daily, More** (Gems, Suites, Invite and Codes are in
+  More's small panel). One slim column on a computer, smaller keys.
+- The Fortune and level chips are slimmer: the figure and its rank, and "LV 24" in its disc (no
+  FORTUNE caption, no level title).
+- The NEXT card is two lines and its key (no how-to line under it).
+- The Shop's offers are the same nine strong ones (nothing weak was on sale there), with each
+  description cut to one short line.
+
+**Trends: the Street Drop**
+- Outfits drawn by the house (no uploads needed): Glitter Sweatsuit, Gold Glitter Tracksuit, Onyx
+  Glitter Sweats, Fitted Cap, Iced-Out Snapback, Fat Cuban Link, Iced Cuban Link, Diamond Studs,
+  Gold Hoops, Gold Grillz, Iced Window Grillz, Chrome Neck Headphones.
+- Money: the Cash Rain aura (notes circling you), Gold Bar Orbit, the Money Trail and Hundred Bands.
+- Several are on the always-on shelf; the rest rotate or sell for Gilt.
+- **Needs the owner**: breakdance emotes for the Ballroom need uploaded animations, and luxury rap
+  music needs audio the game may use. Neither can be made up in code. Once uploaded, their ids go
+  in `Config.Assets.Animations` and `Config.Assets.Music` (the Ballroom's slot is `ballroom`).
+
+**Tests**: automated only (not played live): server suites and the client suite on desktop,
+phone and tablet.
+
 ## Build 120 — the calendar, the Hourly Drop and Admin/Mega Abuse pay a hundred times more
 
 The owner's call, to balance the currency: three sources of free Gilt are now 100 times what they

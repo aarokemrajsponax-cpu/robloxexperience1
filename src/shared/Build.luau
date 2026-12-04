@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 120,
-	label = "Build 120 · 3 Dec · the calendar, the Hourly Drop and Admin/Mega Abuse pay a hundred times what they did",
+	number = 121,
+	label = "Build 121 · 4 Dec · a Tyler's Vault opening, a gift for the house tour, earnings and the calendar at once, a calm HUD, and the Street Drop",
 }

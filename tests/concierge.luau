@@ -534,4 +534,54 @@ do
 	Concierge.autoTour = auto
 end
 
+---------------------------------------------------------------------------------------------------
+-- (Build 121) The house tour's gift: once, for a tour that reached its end
+---------------------------------------------------------------------------------------------------
+do
+	local TourGift = module("ServerScriptService", "Server", "TourGift")
+	local Wardrobe = module("ReplicatedStorage", "Shared", "Wardrobe")
+	local Dressing = module("ServerScriptService", "Server", "Dressing")
+	Concierge.tourFinished = TourGift.finished
+	local tia = H.guest("Tia", 8121)
+	advance(2)
+	local d = profiles[tia].Data
+	local function tour(seconds, complete)
+		run(function()
+			Concierge.tourBegun(tia)
+		end)
+		advance(seconds)
+		run(function()
+			Concierge.tourEnded(tia, complete)
+		end)
+		advance(1)
+	end
+	local function gifts()
+		local n = 0
+		for _, m in tia.inbox do
+			if m.op == "gift" and m.gilt then
+				n += 1
+			end
+		end
+		return n
+	end
+	local g0 = d.gilt
+	run(function()
+		Concierge.tourEnded(tia, true)
+	end)
+	check("(Build 121) a tour the server never saw start earns nothing", gifts() == 0 and d.gilt == g0)
+	tour(5, true)
+	check("(Build 121) a tour that says it finished in a few seconds earns nothing", gifts() == 0 and d.gilt == g0 and not TourGift.had(d))
+	tour(TourGift.minSeconds() + 5, false)
+	check("...nor one that didn't reach its last card", gifts() == 0 and d.gilt == g0)
+	tour(TourGift.minSeconds() + 5, true)
+	local item = Wardrobe.get(TourGift.ITEM)
+	check("a finished tour pays its gift: the Gilt, and the Gilded Tour aura worn at once", gifts() == 1 and d.gilt == g0 + TourGift.gilt() and TourGift.had(d) and item ~= nil and Dressing.canWear(d, item) and d.equipped.aura == TourGift.ITEM, d.gilt - g0)
+	local g1 = d.gilt
+	tour(TourGift.minSeconds() + 5, true)
+	check("...and only ever once", gifts() == 1 and d.gilt == g1)
+	local other = H.guest("Ola", 8122)
+	advance(2)
+	check("the aura is nobody else's (not sold, not had without the tour)", item ~= nil and not Dressing.canWear(profiles[other].Data, item) and item.robux == nil and item.gilt == nil)
+end
+
 H.finish()

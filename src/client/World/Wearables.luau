@@ -264,6 +264,111 @@ BUILD.wings = function(folder, _, torso, colour, accent)
 	end
 end
 
+-- (Build 121) Street luxury: a fitted cap, earrings, grillz, a fat Cuban link, a glitter
+-- sweatsuit, and headphones worn round the neck. Drawn from parts like the rest (no uploads).
+BUILD.cap = function(folder, head, _, colour, accent)
+	local top = head.Size.Y / 2
+	local dome = piece(folder, Vector3.new(head.Size.X + 0.12, 0.5, head.Size.Z + 0.12), colour, Enum.Material.Fabric)
+	weld(head, dome, CFrame.new(0, top + 0.05, 0))
+	local crown = piece(folder, Vector3.new(head.Size.X - 0.1, 0.22, head.Size.Z - 0.1), colour, Enum.Material.Fabric)
+	weld(head, crown, CFrame.new(0, top + 0.36, 0))
+	local brim = piece(folder, Vector3.new(head.Size.X + 0.1, 0.07, 0.62), colour, Enum.Material.Fabric)
+	weld(head, brim, CFrame.new(0, top - 0.12, -head.Size.Z / 2 - 0.28) * CFrame.Angles(math.rad(-8), 0, 0))
+	local logo = piece(folder, Vector3.new(0.34, 0.2, 0.04), accent, Enum.Material.Neon)
+	weld(head, logo, CFrame.new(0, top + 0.12, -head.Size.Z / 2 - 0.07))
+	local button = piece(folder, Vector3.new(0.14, 0.14, 0.14), accent, metal(accent), Enum.PartType.Ball)
+	weld(head, button, CFrame.new(0, top + 0.5, 0))
+end
+
+BUILD.earrings = function(folder, head, _, colour, accent)
+	for _, side in { -1, 1 } do
+		local stud = piece(folder, Vector3.new(0.16, 0.16, 0.16), colour, if colour.B > 0.85 then Enum.Material.Glass else Enum.Material.Metal, Enum.PartType.Ball)
+		stud.Reflectance = 0.35
+		weld(head, stud, CFrame.new(side * (head.Size.X / 2 + 0.05), -0.12, 0))
+		if accent ~= colour then
+			local hoop = piece(folder, Vector3.new(0.05, 0.34, 0.34), accent, Enum.Material.Metal, Enum.PartType.Cylinder)
+			weld(head, hoop, CFrame.new(side * (head.Size.X / 2 + 0.06), -0.36, 0))
+		end
+	end
+end
+
+BUILD.grillz = function(folder, head, _, colour, accent)
+	local front = -head.Size.Z / 2 - 0.02
+	local plate = piece(folder, Vector3.new(0.62, 0.13, 0.05), colour, Enum.Material.Metal)
+	plate.Reflectance = 0.3
+	weld(head, plate, CFrame.new(0, -0.32, front))
+	for k = -2, 2 do
+		local gem = piece(folder, Vector3.new(0.07, 0.07, 0.06), accent, Enum.Material.Neon, Enum.PartType.Ball)
+		weld(head, gem, CFrame.new(k * 0.12, -0.32, front - 0.02))
+	end
+end
+
+BUILD.fatchain = function(folder, _, torso, colour, accent)
+	local top = torso.Size.Y / 2
+	local front = -torso.Size.Z / 2 - 0.06
+	local links = 11
+	for k = 0, links - 1 do
+		local f = k / (links - 1)
+		local x = (f - 0.5) * 1.25
+		local y = top - 0.1 - math.sin(f * math.pi) * 0.85
+		local link = piece(folder, Vector3.new(0.26, 0.2, 0.12), colour, Enum.Material.Metal)
+		link.Reflectance = 0.3
+		weld(torso, link, CFrame.new(x, y, front) * CFrame.Angles(0, 0, (f - 0.5) * 1.6))
+	end
+	local medallion = piece(folder, Vector3.new(0.08, 0.52, 0.52), accent, Enum.Material.Neon, Enum.PartType.Cylinder)
+	weld(torso, medallion, CFrame.new(0, top - 1.2, front - 0.02) * CFrame.Angles(0, math.rad(90), 0))
+end
+
+BUILD.headphones = function(folder, _, torso, colour, accent)
+	local top = torso.Size.Y / 2
+	local band = piece(folder, Vector3.new(0.16, 1.5, 1.2), colour, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	weld(torso, band, CFrame.new(0, top + 0.08, 0) * CFrame.Angles(0, 0, math.rad(90)))
+	for _, side in { -1, 1 } do
+		local cup = piece(folder, Vector3.new(0.22, 0.5, 0.5), colour, metal(colour), Enum.PartType.Cylinder)
+		weld(torso, cup, CFrame.new(side * 0.46, top - 0.12, -torso.Size.Z / 2 - 0.12) * CFrame.Angles(0, math.rad(90), 0))
+		local ring = piece(folder, Vector3.new(0.06, 0.52, 0.52), accent, Enum.Material.Neon, Enum.PartType.Cylinder)
+		weld(torso, ring, CFrame.new(side * 0.46, top - 0.12, -torso.Size.Z / 2 - 0.25) * CFrame.Angles(0, math.rad(90), 0))
+	end
+end
+
+-- The glitter sweatsuit: a sheath over the torso, arms and legs in its colour, a glint of
+-- sparkle on it, and a stripe down each side in its accent.
+local LIMBS = { "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm", "LeftUpperLeg", "LeftLowerLeg", "RightUpperLeg", "RightLowerLeg", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+BUILD.sweatsuit = function(folder, _, torso, colour, accent)
+	local character = torso.Parent
+	if not character then
+		return
+	end
+	local glints = 0
+	for _, name in LIMBS do
+		local limb = character:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then
+			local sheath = piece(folder, limb.Size + Vector3.new(0.08, 0.04, 0.08), colour, Enum.Material.Fabric)
+			sheath.Reflectance = 0.12
+			weld(limb, sheath, CFrame.new())
+			if string.find(name, "Arm") or string.find(name, "Leg") then
+				local stripe = piece(folder, Vector3.new(0.04, limb.Size.Y + 0.02, 0.16), accent, Enum.Material.Neon)
+				local side = if string.find(name, "Left") then -1 else 1
+				weld(limb, stripe, CFrame.new(side * (limb.Size.X / 2 + 0.05), 0, 0))
+			end
+			if glints < 3 and (name == "UpperTorso" or name == "Torso" or string.find(name, "UpperLeg")) then
+				glints += 1
+				local e = Instance.new("ParticleEmitter")
+				e.Name = "Glitter"
+				e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+				e.Rate = 6
+				e.Lifetime = NumberRange.new(0.4, 0.8)
+				e.Speed = NumberRange.new(0)
+				e.Size = NumberSequence.new(0.22, 0)
+				e.LightEmission = 1
+				e.Color = ColorSequence.new(colour:Lerp(Color3.new(1, 1, 1), 0.6))
+				e.Shape = Enum.ParticleEmitterShape.Box
+				e.Parent = sheath
+			end
+		end
+	end
+end
+
 local function buildOutfit(p: Player)
 	local w = wornOf(p)
 	clearList(w.outfit)

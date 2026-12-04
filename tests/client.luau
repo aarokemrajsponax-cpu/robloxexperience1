@@ -1664,7 +1664,7 @@ check("Shift runs", (function()
 end)())
 check("a first visit: no floating key over the screen (Play, top right, opens the attractions)", textOnScreen("Show me the attractions") == nil and textOnScreen("Straight to the table") == nil)
 check("what's next, while walking: an attraction to try, Steal a Luxe first", textOnScreen("Play Steal a Luxe") ~= nil and textOnScreen("Take a seat at any table in the Salon") == nil)
-check("and the way there (Build 97: one short line)", textOnScreen("Tap Take me there: it walks you in.") ~= nil)
+check("Build 121: the card stays calm, two lines (no how-to line under it)", textOnScreen("Tap Take me there: it walks you in.") == nil)
 check("no errors after Play", #errors == 0, errors[1])
 
 -- The welcome: WELCOME and the guest's name on their own screen (a first evening: a line about the
@@ -1891,6 +1891,26 @@ do
 	signalOf(camera, "prop:ViewportSize"):Fire()
 	advance(0.5)
 	check("no errors in the welcome", #errors == 0, errors[1])
+end
+
+-- (Build 121) Don't miss: once a visit, when the screen is clear after the welcome, one calm card
+-- with the Grand Auction's star lot and the season's limited brainrot, each a key straight there.
+do
+	local RootD = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	for _ = 1, 120 do
+		if RootD.isOpen("Drops") then
+			break
+		end
+		advance(0.5)
+	end
+	check("Build 121: the Don't miss card comes up by itself once the screen is clear", RootD.isOpen("Drops") and textOnScreen("Don't miss") ~= nil)
+	check("...the auction's one-of-one lot, with a Bid key straight there", textOnScreen("GRAND AUCTION  ·  ONE OF ONE") ~= nil and textOnScreen("Bid") ~= nil)
+	snapshot("drops-card")
+	press("Close")
+	advance(1)
+	check("...Close puts it away", RootD.isOpen("Drops") == false)
+	advance(120)
+	check("...and it doesn't come back this visit", RootD.isOpen("Drops") == false)
 end
 
 -- The Satchel (Build 80): the hotbar out in play; the Suite's pistol, used anywhere else, says
@@ -2142,7 +2162,14 @@ do
 				local hand = layer and layer:FindFirstChild("Hand")
 				local notch = layer and layer:FindFirstChild("Notch")
 				local card = layer and layer:FindFirstChild("Card")
-				check("Build 114: a key with a neighbour in its row: no hand over the neighbour, the card past the row, its notch toward the key", hand ~= nil and hand.Visible == false and notch ~= nil and notch.Visible == true and card ~= nil and card.Position.X.Offset >= 60, card and tostring(card.Position))
+				-- (Build 121) A computer's calm dock is one column: there the Collection key has no
+				-- neighbour, and the hand points at it as at any other key.
+				local sharesRow = DEVICE.touch == true -- (two columns on a touch screen, one on a computer)
+				if sharesRow then
+					check("Build 114: a key with a neighbour in its row: no hand over the neighbour, the card past the row, its notch toward the key", hand ~= nil and hand.Visible == false and notch ~= nil and notch.Visible == true and card ~= nil and card.Position.X.Offset >= 60, card and tostring(card.Position))
+				else
+					check("Build 121: a key alone in its row (a computer's one-column dock): the hand points at it, the card beside it", hand ~= nil and hand.Visible == true and card ~= nil and card.Visible ~= false)
+				end
 				check("...the card in the house's look: a NEW chip, the title, a GOT IT key", card ~= nil and card:FindFirstChild("Chip", true) ~= nil and card:FindFirstChild("GotIt", true) ~= nil and textOnScreen("GOT IT") ~= nil)
 			end
 			snapshot("guide-hand")
@@ -3729,11 +3756,11 @@ do
 	local helpKey = find(playerGui, function(d)
 		return d.Name == "HowToPlayKey"
 	end)
-	if module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hud").compact() then
-		-- (Build 96) On a phone (Build 104: or a narrow tablet) the top row is Play, Shop and Menu: How to play is a Menu tile.
+	if module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hud").folded() then
+		-- (Build 121: on every screen now, the calm top row) (Build 96) On a phone (Build 104: or a narrow tablet) the top row is Play, Shop and Menu: How to play is a Menu tile.
 		module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "MenuPanel").open()
 		advance(0.8)
-		check("How to play on a phone: not on the top row, a tile in the Menu (with Settings)", helpKey ~= nil and helpKey.Visible == false and textOnScreen("How to play") ~= nil and textOnScreen("Settings") ~= nil)
+		check("How to play: not on the top row, a tile in the Menu (with Settings)", helpKey ~= nil and helpKey.Visible == false and textOnScreen("How to play") ~= nil and textOnScreen("Settings") ~= nil)
 		module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root").close()
 		advance(0.5)
 	else
@@ -4280,15 +4307,28 @@ serverSays("Shop", { op = "suiteHost" })
 advance(1.5)
 visited = workspace.MaisonLocal:FindFirstChild("Suite")
 check("home again: your own Suite and your Gold Key rooms", alcove.CanCollide == false and visited ~= nil and visited:FindFirstChild("mirror") ~= nil)
--- The Suites key in the dock: your Suite, or a friend's.
-invokeResults.SuiteAsk = { ok = true, friends = { { userId = 77, name = "Quin" } } }
-local suitesKey = find(playerGui, function(d)
-	return d:IsA("TextButton") and d.Name == "Key" and d.Parent ~= nil and d.Parent.Name == "Suites"
-end)
-check("the Suites key sits in the dock on the left", suitesKey ~= nil)
-if suitesKey then
-	signalOf(suitesKey, "Activated"):Fire()
+-- (Build 121) The dock's More key, and a key on the More card it opens (Gems, Suites, Invite, Codes).
+local function viaMore(label: string): boolean
+	local moreKey = find(playerGui, function(d)
+		return d:IsA("TextButton") and d.Name == "Key" and d.Parent ~= nil and d.Parent.Name == "More" and d.Parent.Parent ~= nil and d.Parent.Parent.Name == "QuickDock"
+	end)
+	if not moreKey then
+		return false
+	end
+	signalOf(moreKey, "Activated"):Fire()
+	advance(0.6)
+	local k = find(playerGui, function(d)
+		return d:IsA("TextButton") and d.Name == label and d.Parent ~= nil and d.Parent.Name == "Keys"
+	end)
+	if not k then
+		return false
+	end
+	signalOf(k, "Activated"):Fire()
+	return true
 end
+-- The Suites key (Build 121: on the More card): your Suite, or a friend's.
+invokeResults.SuiteAsk = { ok = true, friends = { { userId = 77, name = "Quin" } } }
+check("Build 121: the Suites key sits on the More card, a tap from the dock", viaMore("Suites"))
 advance(0.5)
 check("it offers your own Suite and each friend's", textOnScreen("My Suite") ~= nil and textOnScreen("Quin's Suite") ~= nil)
 local quinKey = find(playerGui, function(d)
@@ -4924,8 +4964,8 @@ do
 		return l and l.Text
 	end
 	local tileNow = watchTile()
-	local invite = tileNow and tileNow.Parent:FindFirstChild("Invite")
-	check("fireworks: a key to watch them from outside, at the foot of the dock under Invite", tileNow ~= nil and invite ~= nil and tileNow.LayoutOrder > invite.LayoutOrder)
+	local daily = tileNow and tileNow.Parent:FindFirstChild("Daily")
+	check("fireworks: a key to watch them from outside, in the dock under the everyday keys", tileNow ~= nil and daily ~= nil and tileNow.LayoutOrder > daily.LayoutOrder)
 	check("...never a key in the middle of the screen", find(playerGui, function(d)
 		return d.Name == "FireworksWatch"
 	end) == nil)
@@ -5581,27 +5621,35 @@ do
 	check("no errors eating", #errors == 0, errors[1])
 end
 
--- The quick dock: Collection, Trade, Wardrobe, Gems and Invite, one tap away.
+-- The quick dock (Build 121: five keys, calm): Collection, Trade, Wardrobe, Daily and More.
 do
 	local dockKeys = {}
-	for _, name in { "Collection", "Trade", "Wardrobe", "Gems", "Invite" } do
+	for _, name in { "Collection", "Trade", "Wardrobe", "Daily", "More" } do
 		dockKeys[name] = find(playerGui, function(d)
 			return d:IsA("TextButton") and d.Name == "Key" and d.Parent ~= nil and d.Parent.Name == name and d.Parent.Parent ~= nil and d.Parent.Parent.Name == "QuickDock"
 		end)
 	end
-	check("the dock: Collection, Trade, Wardrobe, Gems and Invite on screen", dockKeys.Collection ~= nil and dockKeys.Trade ~= nil and dockKeys.Wardrobe ~= nil and dockKeys.Gems ~= nil and dockKeys.Invite ~= nil)
+	check("Build 121: the dock is five keys: Collection, Trade, Wardrobe, Daily and More", dockKeys.Collection ~= nil and dockKeys.Trade ~= nil and dockKeys.Wardrobe ~= nil and dockKeys.Daily ~= nil and dockKeys.More ~= nil)
+	check("...and no more than five", (function()
+		local d = dockKeys.Collection and dockKeys.Collection.Parent.Parent
+		local n = 0
+		for _, k in (if d then d:GetChildren() else {}) do
+			if k:IsA("Frame") and k:FindFirstChild("Key") and k.Name ~= "Watch" then
+				n += 1
+			end
+		end
+		return n == 5
+	end)())
 	-- (Each key in its own colour, softened, its name under its icon, on a tile with a soft shadow:
 	-- natural, nothing glowing.)
-	local lit = dockKeys.Gems and dockKeys.Gems.Parent:FindFirstChild("Shadow")
-	local named = dockKeys.Gems and dockKeys.Gems:FindFirstChild("Label")
-	check("...each key in its own colour on a tile with a soft shadow, its name under its icon, and nothing glowing", lit ~= nil and dockKeys.Gems.Parent:FindFirstChild("Glow") == nil and dockKeys.Gems:FindFirstChild("Sweep") == nil and named ~= nil and named.Text == "Gems")
+	local lit = dockKeys.Trade and dockKeys.Trade.Parent:FindFirstChild("Shadow")
+	local named = dockKeys.Trade and dockKeys.Trade:FindFirstChild("Label", true)
+	check("...each key in its own colour on a tile with a soft shadow, its name under its icon, and nothing glowing", lit ~= nil and dockKeys.Trade.Parent:FindFirstChild("Glow") == nil and dockKeys.Trade:FindFirstChild("Sweep") == nil and named ~= nil and named.Text == "Trade")
 	snapshot("dock")
 	local invitesBefore = shared.invites
-	if dockKeys.Invite then
-		signalOf(dockKeys.Invite, "Activated"):Fire()
-	end
+	viaMore("Invite")
 	advance(0.5)
-	check("Invite opens Roblox's own invite prompt", shared.invites == invitesBefore + 1)
+	check("Invite (on the More card) opens Roblox's own invite prompt", shared.invites == invitesBefore + 1)
 	if dockKeys.Trade then
 		signalOf(dockKeys.Trade, "Activated"):Fire()
 	end
@@ -5613,7 +5661,7 @@ do
 	local QuickDockM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "QuickDock")
 	local StateM = module("StarterPlayer", "StarterPlayerScripts", "Client", "State")
 	local SortScreenM = module("StarterPlayer", "StarterPlayerScripts", "Client", "Table", "SortScreen")
-	local dockFrame = dockKeys.Gems and dockKeys.Gems.Parent.Parent
+	local dockFrame = dockKeys.Collection and dockKeys.Collection.Parent.Parent
 	local booster = find(playerGui, function(d)
 		return d.Name == "FriendBooster" and d:IsA("Frame") and d.Parent and d.Parent.Name == "MaisonHud"
 	end)
@@ -5688,22 +5736,7 @@ do
 	-- (Build 107) The Codes key: the last key, opening the Codes card. What a code pays is the
 	-- server's answer, never the screen's.
 	do
-		local codesKey = dockFrame and dockFrame:FindFirstChild("Codes")
-		local last = true
-		if codesKey and dockFrame then
-			for _, k in dockFrame:GetChildren() do
-				if k:IsA("Frame") and k ~= codesKey and (k :: Frame).LayoutOrder > (codesKey :: Frame).LayoutOrder then
-					last = false
-				end
-			end
-		end
-		check("the Codes key is in the dock, the last key", codesKey ~= nil and last)
-		local codesButton = codesKey and find(codesKey, function(d)
-			return d:IsA("TextButton")
-		end)
-		if codesButton then
-			signalOf(codesButton, "Activated"):Fire()
-		end
+		check("Build 121: the Codes key is on the More card", viaMore("Codes"))
 		advance(0.6)
 		check("...and opens the Codes card", textOnScreen("Redeem a code") ~= nil and textOnScreen("Each one works once") ~= nil)
 		snapshot("codes")
@@ -11222,8 +11255,8 @@ end)()
 		return d.Name == "SettingsKey"
 	end)
 	local HudC = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hud")
-	if HudC.compact() then
-		check("on a phone (or a narrow tablet) the top row is Play, Shop and Menu: How to play and Settings are in the Menu", how ~= nil and not how.Visible and settingsKey ~= nil and not settingsKey.Visible)
+	if HudC.folded() then
+		check("Build 121: the top row is Play, Shop and Menu on every screen: How to play and Settings are in the Menu", how ~= nil and not how.Visible and settingsKey ~= nil and not settingsKey.Visible)
 	else
 		check("on a computer How to play and Settings stay on the top row", how ~= nil and how.Visible and settingsKey ~= nil and settingsKey.Visible)
 	end
@@ -11234,8 +11267,8 @@ end)()
 	advance(0.5)
 	HudB.coachHelp(VoiceB.Guide.coach, 3)
 	advance(0.5)
-	if HudC.compact() then
-		check("on a phone the New here? note points at the Menu and says so", textOnScreen(VoiceB.Guide.coachPhone) ~= nil)
+	if HudC.folded() then
+		check("the New here? note points at the Menu and says so", textOnScreen(VoiceB.Guide.coachPhone) ~= nil)
 	else
 		check("on a computer the New here? note points at How to play", textOnScreen(VoiceB.Guide.coach) ~= nil)
 	end
