@@ -377,6 +377,53 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 122 — treadmills that run for you, a deep pool, level rewards ×100, two new moments
+
+**Training**
+- **Treadmills run for you.** Press E at a treadmill (the Luxe Lounge or your Suite's gym) and
+  your guest steps on and runs in place: no belt pulling you back. A **Get off** key at the foot of
+  the screen steps you off. The spin bike in the Suite says "Ride the bike". Both count toward
+  Steal a Luxe speed (`server/Seating.run`, `client/World/Exercise`); the golden treadmill still
+  needs the Velvet pass.
+
+**Your Suite**
+- The **rain shower** works: water falls straight down from the head, with steam, and E turns it
+  on and off.
+- The **infinity pool** is ten times deeper (10.5 studs) with mosaic walls, gold bands, ten marble
+  steps, lights in the floor, fire bowls, and a glass fence with a little gold gate from the
+  terrace.
+- Sealed: the gaps at the Suite door and the kitchen corner. Removed: the wall behind the Suite
+  doors and the black skyline board by the garden bench.
+
+**Rewards**
+- Levelling up pays **100× the Gilt** (level 2: 8,000), and twelve levels give a piece for good:
+  trails at 5, 20, 50 and 100, auras at 10, 30 and 75, earrings 15, cap 25, fat chain 40,
+  sweatsuit 60, grillz 90 (`Wardrobe.forLevel`).
+- The Steal a Luxe steal voice is much louder (gain 16, through faders, `Config.StealVoice`).
+
+**Two new Robux moments** (server-checked, kept for you if they can't happen yet)
+- **Freeze the Guards** (129 R$): every Steal a Luxe guard stands still for two minutes, for
+  everyone in the Luxe; a ❄ key and a countdown in the Luxe HUD.
+- **Open the Executive Suite** (299 R$): starts the next heist in two minutes for the whole
+  server, announced to all; the key is on the Executive card when the Suite is shut.
+- **The owner must create both in Creator Hub by these exact names: "Freeze the Guards" and
+  "Open the Executive Suite"** (`ProductConfig.Moments`, Id 0 until then; the store finds them by
+  name).
+
+**Fixes**
+- The Fortune bar is much shorter (short figures, first word of the rank).
+- Lights Out: the card no longer covers Leave / Dances & Music / Reset camera; "lamps lit" now
+  reads "players in".
+- The tour's card moves to the right when the guide hand points, and the library leg no longer
+  loops back before the Grand Stair.
+- Executive Suite: the lobby line and cards stay inside their boxes, quick pop-ups wrap instead
+  of being cut, and guests show out of 20.
+- Gem shop: bigger panel and bigger words, nothing clipped.
+- **Colour flicker** (two surfaces at exactly the same height) fixed on the Executive lobby's
+  compass carpet and its lift floor, the island's jet plinths, kiosk and aquarium light, the
+  Ballroom terrace frame feet and the garden wall trims. A scan of the house, the attractions and
+  the private wing found no others where a guest can see them.
+
 ## Build 121 — the first fifteen seconds, a reason to come back, a calm screen, the Street Drop
 
 Designed first in Figma (the file's page "06 · Build 121 · Calm HUD & First 15 Seconds": the calm

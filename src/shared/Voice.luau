@@ -513,13 +513,13 @@ Voice.TourGift = {
 }
 
 Voice.WhatsNew = {
-	build = 121,
+	build = 122,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Finish the house tour for a free gift: Gilt and the Gilded Tour aura.",
-		"The Street Drop: glitter sweatsuits, fat Cuban links, grillz, caps and money auras.",
-		"A calmer screen: fewer keys, everything else one tap away in More and Menu.",
-		"Your earnings and today's gift now show the moment you press Play.",
+		"Treadmills run for you: press E, train your Steal a Luxe speed, Get off when done.",
+		"Your Suite's gym counts too, the rain shower works, and the infinity pool is deep.",
+		"Level up for 100× the Gilt, plus a trail, aura or piece every few levels.",
+		"New: Freeze the Guards in Steal a Luxe, and Open the Executive Suite now.",
 	},
 }
 
@@ -789,7 +789,7 @@ Voice.Ballroom = {
 	closingLine = "The pace tightens until someone breaks.",
 	sixthCase = "The sixth case opens.",
 	queued = "You'll be told the moment the Grand Ballroom opens again.",
-	outTitle = "Your lamp is out",
+	outTitle = "You're out", -- (Build 122: plain and friendly)
 	outBy = "{place} of {of} · a parcel from {name}",
 	outByName = "A parcel from {name} put it out.",
 	outOver = "Your felt went over sixteen.",
@@ -813,7 +813,7 @@ Voice.Ballroom = {
 	duelYou = "Shove {rival} out of the ring: click or tap",
 	duelWatch = "{a} against {b}: one stays in the ring",
 	spinnerPicks = "The spinner picks two",
-	lampsLit = "{n} of {of} lamps lit",
+	lampsLit = "{n} of {of} players in", -- (Build 122: players, not lamps)
 	youreIn = "You're in",
 	startsIn = "Lights Out starts in {time}",
 	safe = "Safe",

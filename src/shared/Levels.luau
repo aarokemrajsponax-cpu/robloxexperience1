@@ -4,6 +4,8 @@
 -- Library, the Ballroom and the house's events; a better player levels faster. Level 1 to 100,
 -- the early ones quick, the last ones a long road. The numbers live in Config.Levels.
 
+local Config = require(script.Parent.Config)
+
 local Levels = {}
 
 Levels.MAX = 100
@@ -81,12 +83,16 @@ end
 
 -- Gilt for reaching a level, and a good deal more on every tenth. (Never Gems: those come only
 -- from Robux, the owner's gift or a trade.)
+-- (Build 122) A hundred times what it was (Config.Levels.rewardScale), the owner's call: a level
+-- should feel like a fortune.
 function Levels.reward(level: number): number
 	local gilt = 50 + level * 15
 	if level % 10 == 0 then
 		gilt += (10 + level // 2) * 40
 	end
-	return gilt
+	local L = (Config.data :: any).Levels
+	local scale = tonumber(L and L.rewardScale) or 1
+	return math.floor(gilt * math.max(1, scale) + 0.5)
 end
 
 return Levels

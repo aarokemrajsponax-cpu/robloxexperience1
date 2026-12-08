@@ -2050,6 +2050,25 @@ do
 		Progress.add(lv, 500000, "test")
 	end)
 	check("every level on the way is rewarded once (every tenth with far more Gilt, never Gems), and the top is level 100", lv:GetAttribute("Level") == 100 and #ups == 99 and ups[#ups].level == 100 and ups[9].gilt > Levels.reward(9) and ups[9].gems == nil)
+	-- (Build 122) A hundred times the Gilt, and a piece every few levels, had for good.
+	do
+	check("Build 122: a level pays a hundred times the Gilt it did (level 2: 8,000)", Levels.reward(2) == 8000 and Levels.reward(10) == (50 + 150 + 15 * 40) * 100, Levels.reward(2))
+	local WardrobeL = module("ReplicatedStorage", "Shared", "Wardrobe")
+	local DressingL = module("ServerScriptService", "Server", "Dressing")
+	local lvData = profiles[lv].Data
+	local pieces, wearable, noPrice = 0, true, true
+	for n = 1, 100 do
+		local item = WardrobeL.forLevel(n)
+		if item then
+			pieces += 1
+			wearable = wearable and DressingL.canWear(lvData, item)
+			noPrice = noPrice and item.robux == nil and item.gilt == nil
+		end
+	end
+	check("...a look, an aura or a trail at a dozen levels on the way, worn by whoever reached them, never sold", pieces >= 10 and wearable and noPrice, pieces)
+	local fresh = guest("Newt", 303)
+	check("...and not by anyone who hasn't", DressingL.canWear(profiles[fresh].Data, WardrobeL.forLevel(5)) == false)
+	end
 
 	-- The Badge Book.
 	check("ten times the badges there were (151)", BadgeBook.count >= 130)

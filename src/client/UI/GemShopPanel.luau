@@ -80,8 +80,10 @@ function GemShopPanel.open(start: string?)
 		return
 	end
 	local size = Root.size()
-	local w = Root.panelWidth(800)
-	local h = math.min(640, size.Y - 40)
+	-- (Build 122) Bigger: a wider, taller panel and larger cards, every word set larger (the small
+	-- print was hard to read), each still fitted to its card so nothing is cut off.
+	local w = Root.panelWidth(980)
+	local h = math.min(740, size.Y - 32)
 	local panel, content = Theme.glass(Root.panels, NAME, UDim2.fromOffset(w, h))
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "The Gem Shop", 26, "display", { LayoutOrder = 1 })
@@ -121,10 +123,10 @@ function GemShopPanel.open(start: string?)
 	-- (Build 91: taller, so a line that says when it's on sale reads at its own size, never squeezed.)
 	-- (Build 109) The cards share the row's whole width evenly (as many across as fit at their
 	-- least), and a shelf with fewer sits centred: never a gap where a fourth card would be.
-	local least = if w < 520 then 150 else 176
+	local least = if w < 520 then 170 else 214
 	local inner = w - 48 - 8
 	local across = math.max(1, math.floor((inner + 10) / (least + 10)))
-	grid.CellSize = UDim2.fromOffset(math.floor((inner - 10 * (across - 1)) / across), 214)
+	grid.CellSize = UDim2.fromOffset(math.floor((inner - 10 * (across - 1)) / across), 276)
 	grid.CellPadding = UDim2.fromOffset(10, 10)
 	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -300,36 +302,36 @@ function GemShopPanel.open(start: string?)
 		end
 		local n = Instance.new("TextLabel")
 		n.BackgroundTransparency = 1
-		n.Position = UDim2.fromOffset(8, 68)
-		n.Size = UDim2.new(1, -16, 0, 34)
+		n.Position = UDim2.fromOffset(10, 70)
+		n.Size = UDim2.new(1, -20, 0, 42)
 		n.FontFace = HEAVY
-		n.TextSize = 14
+		n.TextSize = 18
 		n.TextWrapped = true
 		n.TextColor3 = rgb(250, 240, 220)
 		n.Text = name
 		n.Parent = c
-		Theme.fit(n, 14, 10)
+		Theme.fit(n, 18, 12)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
-		l.Position = UDim2.fromOffset(8, 102)
-		l.Size = UDim2.new(1, -16, 0, 60)
+		l.Position = UDim2.fromOffset(10, 114)
+		l.Size = UDim2.new(1, -20, 0, 104)
 		l.FontFace = BODY
-		l.TextSize = 11
+		l.TextSize = 15
 		l.TextWrapped = true
 		l.TextYAlignment = Enum.TextYAlignment.Top
-		l.TextColor3 = rgb(180, 176, 168)
+		l.TextColor3 = rgb(200, 196, 188)
 		l.Text = line
 		l.Parent = c
-		Theme.fit(l, 11, 8)
+		Theme.fit(l, 15, 11)
 		local key = Instance.new("TextButton")
 		key.Name = "Key"
 		key.AnchorPoint = Vector2.new(0.5, 1)
-		key.Position = UDim2.new(0.5, 0, 1, -8)
-		key.Size = UDim2.new(1, -16, 0, 34)
+		key.Position = UDim2.new(0.5, 0, 1, -10)
+		key.Size = UDim2.new(1, -20, 0, 42)
 		key.AutoButtonColor = false
 		key.BackgroundColor3 = if keyLit then GEM else rgb(40, 44, 54)
 		key.FontFace = HEAVY
-		key.TextSize = 13
+		key.TextSize = 16
 		key.TextColor3 = if keyLit then rgb(10, 20, 30) else rgb(236, 230, 214)
 		key.Text = keyText
 		key.Parent = c

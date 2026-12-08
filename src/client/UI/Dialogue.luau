@@ -38,7 +38,7 @@ export type Choice = { id: string, text: string }
 -- (Build 95) How wide the last titled card's line of keys may be (what they're fitted to).
 Dialogue.keysWidth = 540
 
-export type Extra = { title: string?, step: string?, point: Vector3?, pointName: string?, sticky: boolean? }
+export type Extra = { title: string?, step: string?, point: Vector3?, pointName: string?, sticky: boolean?, side: string? }
 
 function Dialogue.show(speaker: string, line: string, choices: { Choice }?, onChoice: ((id: string) -> ())?, hold: number?, extra: Extra?)
 	serial += 1
@@ -55,7 +55,7 @@ function Dialogue.show(speaker: string, line: string, choices: { Choice }?, onCh
 	end
 	local hasChoices = choices ~= nil and #choices > 0
 	local wide = x.title ~= nil
-	local panelWidth = if wide then 540 else 460
+	local panelWidth = if wide then (if x.side == "right" then 420 else 540) else 460
 	local group, content = Theme.glass(Root.dialogue, "Dialogue", UDim2.fromOffset(panelWidth, 0), UDim2.new(0.5, 0, 1, -34), Vector2.new(0.5, 1))
 	Theme.fitHeight(group, content)
 	local fill = group:FindFirstChild("Fill") :: Frame
@@ -166,8 +166,16 @@ function Dialogue.show(speaker: string, line: string, choices: { Choice }?, onCh
 	-- (Build 87: over the hotbar and anything else along the foot, so its keys are never under
 	-- the guest's items: "End the tour" sat behind the hotbar on a phone.)
 	local lift = Root.bottomClear()
-	group.Position = UDim2.new(0.5, 0, 1, -26 - lift)
-	Fade.to(group, Ease.scaled(Ease.panel), 0, { Position = UDim2.new(0.5, 0, 1, -34 - lift) })
+	-- (Build 122) Beside what the guiding hand points at, not over it: `side = "right"` stands
+	-- the card at the bottom right (the hand and its note are on the left, at the dock).
+	if x.side == "right" then
+		group.AnchorPoint = Vector2.new(1, 1)
+		group.Position = UDim2.new(1, -16, 1, -26 - lift)
+		Fade.to(group, Ease.scaled(Ease.panel), 0, { Position = UDim2.new(1, -16, 1, -34 - lift) })
+	else
+		group.Position = UDim2.new(0.5, 0, 1, -26 - lift)
+		Fade.to(group, Ease.scaled(Ease.panel), 0, { Position = UDim2.new(0.5, 0, 1, -34 - lift) })
+	end
 	if not hasChoices then
 		task.delay(hold or 3.2, function()
 			if serial == mine and current == group then

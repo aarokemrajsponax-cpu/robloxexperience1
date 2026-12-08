@@ -280,6 +280,9 @@ local function middleRow(m: Model)
 	wallAlongZ(m, "WallSpa", spa.maxX, bed.minX, z0, z1, PANEL, { { spa.door.Z - 2, spa.door.Z + 2, S.innerDoorHeight } })
 	Kit.span(m, "WallKitchen", Vector3.new(bed.maxX, Y, z0), Vector3.new(kit.minX, TOP, z1), PANEL)
 	Kit.span(m, "WallE", Vector3.new(kit.maxX, Y, z0 - 1), Vector3.new(kit.maxX + 1, TOP, z1 + 1), PANEL)
+	-- (Build 122) The kitchen's north-east corner: the drawing room's south wall stops at the
+	-- drawing room, short of the kitchen's east wall, which left a gap to the outside there.
+	Kit.span(m, "WallKitchenN", Vector3.new(S.main.maxX, Y, z1), Vector3.new(kit.maxX + 1, TOP + 1, z1 + 1), PANEL)
 	local btd, ktd = bed.terraceDoor, kit.terraceDoor
 	wallAlongX(m, "WallS", z0 - 1, z0, spa.minX - 1, kit.maxX + 1, PANEL, {
 		{ btd.X - 2, btd.X + 2, S.innerDoorHeight },

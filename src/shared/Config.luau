@@ -391,6 +391,7 @@ local defaults = {
 		pickup = 5, -- a coin, key, meme or holiday find at an event
 		daily = 50, -- the first visit of the day
 		surge = 2, -- an XP Surge (the Gem Shop) multiplies XP this much
+		rewardScale = 100, -- (Build 122) the Gilt for reaching a level, this many times its base
 		announceEvery = 10, -- every guest in the house hears when someone reaches a level this round
 		-- (Build 88) XP for what's done all over the house, for each one counted (server/Progress:
 		-- the counts the badges keep, each seen by the server). Never anything bought.
@@ -1125,7 +1126,7 @@ local defaults = {
 	StealVoice = {
 		enabled = true,
 		voiceId = "3",
-		volume = 1.6,
+		volume = 16, -- (Build 122: ten times louder than it was, 1.6)
 	},
 
 	Gilt = {

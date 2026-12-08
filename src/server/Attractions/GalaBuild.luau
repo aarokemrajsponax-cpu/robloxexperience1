@@ -200,7 +200,8 @@ end
 -- A gilded frame round a rectangle on a wall (`cf`: the rectangle's middle, facing out).
 local function frame(m: Instance, cf: CFrame, w: number, h: number, bar: number, lk: Kit.Look)
 	Kit.part(m, "FrameTop", v3(w + bar * 2, bar, 0.5), cf * CFrame.new(0, h / 2 + bar / 2, 0), lk, TRIM)
-	Kit.part(m, "FrameFoot", v3(w + bar * 2, bar, 0.5), cf * CFrame.new(0, -h / 2 - bar / 2, 0), lk, TRIM)
+	-- (The foot a hair short at its top: a frame standing on a floor never shares the floor's face.)
+	Kit.part(m, "FrameFoot", v3(w + bar * 2, bar - 0.03, 0.5), cf * CFrame.new(0, -h / 2 - bar / 2 - 0.015, 0), lk, TRIM)
 	Kit.part(m, "FrameSide", v3(bar, h, 0.5), cf * CFrame.new(-w / 2 - bar / 2, 0, 0), lk, TRIM)
 	Kit.part(m, "FrameSide", v3(bar, h, 0.5), cf * CFrame.new(w / 2 + bar / 2, 0, 0), lk, TRIM)
 end

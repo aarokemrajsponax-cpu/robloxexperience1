@@ -183,7 +183,7 @@ local function garden(parent: Instance)
 			local bays = math.max(3, math.floor(math.max(size.X, size.Z) / (9 * k)))
 			for i = 0, bays do
 				local t = -math.max(size.X, size.Z) / 2 + math.max(size.X, size.Z) * i / bays
-				gardenPart(f, "Mullion", if alongX then Vector3.new(0.5 * k, H, 0.9) else Vector3.new(0.9, H, 0.5 * k), CFrame.new(at + along(t)), GOLD, Enum.Material.Metal, false)
+				gardenPart(f, "Mullion", if alongX then Vector3.new(0.5 * k, H - 0.04, 0.9) else Vector3.new(0.9, H - 0.04, 0.5 * k), CFrame.new(at + along(t) - Vector3.new(0, 0.02, 0)), GOLD, Enum.Material.Metal, false)
 			end
 			for _, yy in { -H / 2 + 0.3, H / 2 - 0.3, -H / 2 + H * 0.62 } do
 				gardenPart(f, "Rail", if alongX then Vector3.new(size.X, 0.5, 1.1) else Vector3.new(1.1, 0.5, size.Z), CFrame.new(at + Vector3.new(0, yy, 0)), GOLD, Enum.Material.Metal, false)
@@ -193,14 +193,14 @@ local function garden(parent: Instance)
 			gardenPart(f, wl.name .. "Planter", planter, CFrame.new(at + inward * 2 * k + Vector3.new(0, -H / 2 + 0.45 * k, 0)), Color3.fromRGB(58, 96, 52), Enum.Material.Grass)
 		else
 			gardenPart(f, wl.name, size, CFrame.new(at), STONE, Enum.Material.Sandstone)
-			gardenPart(f, wl.name .. "Cornice", Vector3.new(size.X + 0.8, 0.8, size.Z + 0.8), CFrame.new(at + Vector3.new(0, H / 2 - 0.4, 0) + inward * 0.4), COPING, Enum.Material.Marble, false)
+			gardenPart(f, wl.name .. "Cornice", Vector3.new(size.X + 0.8, 0.8, size.Z + 0.8), CFrame.new(at + Vector3.new(0, H / 2 - 0.38, 0) + inward * 0.4), COPING, Enum.Material.Marble, false)
 			local hedge = Vector3.new(if alongX then size.X - 8 * k else 2 * k, 2.6 * k, if alongX then 2 * k else size.Z - 8 * k)
 			gardenPart(f, wl.name .. "Hedge", hedge, CFrame.new(at + inward * 2.2 * k + Vector3.new(0, -H / 2 + 1.3 * k, 0)), HEDGE, Enum.Material.Grass)
 			-- Pilasters in pale marble along its face, so it reads as the residence's wall.
 			local piers = math.max(2, math.floor(long / (16 * k)))
 			for i = 0, piers do
 				local t = -long / 2 + long * i / piers
-				gardenPart(f, "Pilaster", if alongX then Vector3.new(1.8 * k, H, 0.8 * k) else Vector3.new(0.8 * k, H, 1.8 * k), CFrame.new(at + inward * 1.2 + along(t)), COPING, Enum.Material.Marble, false)
+				gardenPart(f, "Pilaster", if alongX then Vector3.new(1.8 * k, H - 0.04, 0.8 * k) else Vector3.new(0.8 * k, H - 0.04, 1.8 * k), CFrame.new(at + inward * 1.2 + along(t) - Vector3.new(0, 0.02, 0)), COPING, Enum.Material.Marble, false)
 			end
 			-- Cypresses along it, a lantern by every third.
 			local count = math.max(2, math.floor(long / (12 * k)))
@@ -321,50 +321,131 @@ local function buildPool(model: Instance, up: Vector3)
 	local depth = z1 - z0
 	local cz = (z0 + z1) / 2
 	local WATER = Color3.fromRGB(64, 186, 226)
-	local TILE = Color3.fromRGB(40, 132, 176)
 	local COPING = Color3.fromRGB(240, 234, 222)
 	local DECK = Color3.fromRGB(196, 170, 132)
 	local GOLD = Color3.fromRGB(206, 168, 92)
 	local function at(x: number, yy: number, z: number): CFrame
 		return CFrame.new(Vector3.new(x, yy, z) + up)
 	end
-	-- The basin's floor and walls (its floor at the lawn, its walls a step high round three sides).
-	gardenPart(f, "PoolFloor", Vector3.new(length, 0.3, depth), at(cx, y + 0.1, cz), TILE, Enum.Material.CeramicTiles)
-	gardenPart(f, "CopingN", Vector3.new(length + 2.4, 1.5, 1.2), at(cx, y + 0.75, z1 + 0.6), COPING, Enum.Material.Marble)
-	gardenPart(f, "CopingW", Vector3.new(1.2, 1.5, depth), at(cx - length / 2 - 0.6, y + 0.75, cz), COPING, Enum.Material.Marble)
-	gardenPart(f, "CopingE", Vector3.new(1.2, 1.5, depth), at(cx + length / 2 + 0.6, y + 0.75, cz), COPING, Enum.Material.Marble)
+	-- (Build 122) A real pool, sunk ten studs into the garden (it was a hand's depth on the lawn):
+	-- the lawn opens round it; mosaic walls in deep ocean blue with a gold band at the waterline
+	-- and a soft glow under it; wide marble steps down from the west end; lights in the floor; the
+	-- infinity edge at the glass spilling light; fire bowls on its north corners; and the deck shut
+	-- off from the terrace by a low glass fence with a gold gate in its middle.
+	local DEPTH = 10.5
+	local bottom = y - DEPTH
+	local x0, x1 = cx - length / 2, cx + length / 2
+	local DEEP = Color3.fromRGB(16, 82, 132)
+	local MOSAIC = Color3.fromRGB(28, 118, 168)
+	if garden then
+		local lawn = garden:FindFirstChild("Lawn")
+		if lawn and lawn:IsA("BasePart") then
+			-- The lawn round the pit: the north of it, and either side of the pool's length.
+			local ly = lawn.CFrame.Position.Y
+			local south = G.minZ + up.Z
+			local north = G.maxZ + up.Z
+			local west, east = G.minX + up.X, G.maxX + up.X
+			local pz1 = z1 + up.Z
+			gardenPart(garden, "LawnN", Vector3.new(east - west, 1, north - pz1), CFrame.new((west + east) / 2, ly, (pz1 + north) / 2), lawn.Color, lawn.Material)
+			gardenPart(garden, "LawnW", Vector3.new(x0 + up.X - west, 1, pz1 - south), CFrame.new((west + x0 + up.X) / 2, ly, (south + pz1) / 2), lawn.Color, lawn.Material)
+			gardenPart(garden, "LawnE", Vector3.new(east - (x1 + up.X), 1, pz1 - south), CFrame.new((x1 + up.X + east) / 2, ly, (south + pz1) / 2), lawn.Color, lawn.Material)
+			lawn:Destroy()
+		end
+		-- (The paths down the west and east sides stop short of the pool's coping.)
+		for _, name in { "PathW", "PathE" } do
+			local path = garden:FindFirstChild(name)
+			if path and path:IsA("BasePart") then
+				local pc = path.CFrame.Position
+				local top = pc.Z + path.Size.Z / 2
+				local from = z1 + 1.4 + up.Z
+				if top > from then
+					path.Size = Vector3.new(path.Size.X, path.Size.Y, top - from)
+					path.CFrame = CFrame.new(pc.X, pc.Y, (top + from) / 2)
+				end
+			end
+		end
+	end
+	-- The pit: floor and four walls in mosaic.
+	gardenPart(f, "PoolFloor", Vector3.new(length + 1.2, 0.4, depth + 0.6), at(cx, bottom - 0.2, cz), DEEP, Enum.Material.CeramicTiles)
+	gardenPart(f, "PitN", Vector3.new(length + 1.2, DEPTH, 0.6), at(cx, bottom + DEPTH / 2, z1 + 0.3), MOSAIC, Enum.Material.CeramicTiles)
+	gardenPart(f, "PitS", Vector3.new(length + 1.2, DEPTH, 0.3), at(cx, bottom + DEPTH / 2, z0 - 0.15), MOSAIC, Enum.Material.CeramicTiles)
+	gardenPart(f, "PitW", Vector3.new(0.6, DEPTH, depth + 0.6), at(x0 - 0.3, bottom + DEPTH / 2, cz), MOSAIC, Enum.Material.CeramicTiles)
+	gardenPart(f, "PitE", Vector3.new(0.6, DEPTH, depth + 0.6), at(x1 + 0.3, bottom + DEPTH / 2, cz), MOSAIC, Enum.Material.CeramicTiles)
+	-- A gold band at the waterline, and a soft aqua glow a little under it, round three sides.
+	type Band = { name: string, size: Vector3, at: Vector3 }
+	local bands: { Band } = {
+		{ name = "BandN", size = Vector3.new(length, 0.35, 0.08), at = Vector3.new(cx, y - 0.55, z1 - 0.04) },
+		{ name = "BandW", size = Vector3.new(0.08, 0.35, depth), at = Vector3.new(x0 + 0.04, y - 0.55, cz) },
+		{ name = "BandE", size = Vector3.new(0.08, 0.35, depth), at = Vector3.new(x1 - 0.04, y - 0.55, cz) },
+	}
+	for _, side in bands do
+		local band = gardenPart(f, side.name, side.size, at(side.at.X, side.at.Y, side.at.Z), GOLD, Enum.Material.Metal, false)
+		band.CastShadow = false
+		local glow = gardenPart(f, "Glow" .. side.name, side.size, at(side.at.X, side.at.Y - 1.6, side.at.Z), Color3.fromRGB(120, 230, 255), Enum.Material.Neon, false)
+		glow.Transparency = 0.25
+		glow.CastShadow = false
+	end
+	-- The coping: white marble flush with the lawn round the house sides, a gold inlay at its edge.
+	gardenPart(f, "CopingN", Vector3.new(length + 2.4, 0.4, 1.2), at(cx, y + 0.1, z1 + 0.6), COPING, Enum.Material.Marble)
+	gardenPart(f, "CopingW", Vector3.new(1.2, 0.4, depth), at(x0 - 0.6, y + 0.1, cz), COPING, Enum.Material.Marble)
+	gardenPart(f, "CopingE", Vector3.new(1.2, 0.4, depth), at(x1 + 0.6, y + 0.1, cz), COPING, Enum.Material.Marble)
+	gardenPart(f, "InlayN", Vector3.new(length, 0.06, 0.18), at(cx, y + 0.31, z1 + 0.12), GOLD, Enum.Material.Metal, false)
 	-- The infinity edge: a lip just under the water at the glass, the water spilling over it in light.
-	gardenPart(f, "Lip", Vector3.new(length, 1.2, 0.4), at(cx, y + 0.6, z0 + 0.2), TILE, Enum.Material.CeramicTiles)
-	local spill = gardenPart(f, "Spill", Vector3.new(length, 0.08, 0.5), at(cx, y + 1.26, z0 + 0.15), Color3.fromRGB(170, 236, 255), Enum.Material.Neon, false)
+	gardenPart(f, "Lip", Vector3.new(length, 0.5, 0.4), at(cx, y - 0.45, z0 + 0.2), MOSAIC, Enum.Material.CeramicTiles)
+	local spill = gardenPart(f, "Spill", Vector3.new(length, 0.08, 0.5), at(cx, y - 0.16, z0 + 0.15), Color3.fromRGB(170, 236, 255), Enum.Material.Neon, false)
 	spill.Transparency = 0.35
 	spill.CastShadow = false
-	-- The water: walked into, never stood on.
-	local water = gardenPart(f, "Water", Vector3.new(length, 1.05, depth - 0.4), at(cx, y + 0.78, cz + 0.2), WATER, Enum.Material.Glass, false)
-	water.Transparency = 0.42
-	water.Reflectance = 0.18
+	-- The water, ten studs of it: walked into (and down the steps), never stood on.
+	local water = gardenPart(f, "Water", Vector3.new(length, DEPTH - 0.2, depth - 0.1), at(cx, bottom + (DEPTH - 0.2) / 2, cz + 0.05), WATER, Enum.Material.Glass, false)
+	water.Transparency = 0.38
+	water.Reflectance = 0.2
 	water.CastShadow = false
 	water.CanQuery = false
 	water.CanTouch = false
 	water:SetAttribute("PoolWater", true)
-	-- Steps in from the deck (out of the water and back over the coping without a jump).
-	for i, sx in { -length / 4, length / 4 } do
-		gardenPart(f, "StepOut" .. i, Vector3.new(4 * k, 0.75, 1.4), at(cx + sx, y + 0.375, z1 + 1.9), COPING, Enum.Material.Marble)
-		gardenPart(f, "StepIn" .. i, Vector3.new(4 * k, 0.75, 1.4), at(cx + sx, y + 0.625, z1 - 0.7), COPING, Enum.Material.Marble)
+	water:SetAttribute("Depth", DEPTH)
+	-- Wide marble steps down from the west end, the whole width of the pool: in without a jump,
+	-- and out the same way.
+	local STEPS = 10
+	local tread = 1.6
+	for i = 1, STEPS do
+		local top = y - DEPTH * i / (STEPS + 1)
+		local h = top - bottom
+		gardenPart(f, "Step" .. i, Vector3.new(tread, h, depth), at(x0 + tread * (i - 0.5), bottom + h / 2, cz), COPING, Enum.Material.Marble)
 	end
-	-- Lights under the water.
-	local lights = math.max(3, math.floor(length / (14 * k)))
+	-- Lights in the floor, bright enough to light ten studs of water.
+	local lights = math.max(3, math.floor(length / (10 * k)))
 	for i = 1, lights do
-		local x = cx - length / 2 + length * (i - 0.5) / lights
-		local lamp = gardenPart(f, "PoolLight", Vector3.new(1.2, 0.12, 1.2), at(x, y + 0.31, cz), Color3.fromRGB(170, 230, 255), Enum.Material.Neon, false)
+		local x = x0 + tread * STEPS + (length - tread * STEPS) * (i - 0.5) / lights
+		local lamp = gardenPart(f, "PoolLight", Vector3.new(1.4, 0.12, 1.4), at(x, bottom + 0.06, cz), Color3.fromRGB(170, 230, 255), Enum.Material.Neon, false)
 		lamp.CastShadow = false
 		local light = Instance.new("SurfaceLight")
 		light.Face = Enum.NormalId.Top
 		light.Color = Color3.fromRGB(120, 210, 255)
-		light.Brightness = 2.2
-		light.Range = 12 * k
+		light.Brightness = 3
+		light.Range = DEPTH + 6
 		light.Angle = 120
 		light.Shadows = false
 		light.Parent = lamp
+	end
+	-- Fire bowls on its north corners.
+	for _, x in { x0 - 1.4, x1 + 1.4 } do
+		local zc = z1 + 1.6
+		gardenPart(f, "BowlStand", Vector3.new(1.6, 2.6, 1.6), at(x, y + 1.3, zc), COPING, Enum.Material.Marble)
+		local bowl = gardenPart(f, "FireBowl", Vector3.new(0.9, 2.4, 2.4), at(x, y + 2.95, zc) * CFrame.Angles(0, 0, math.rad(90)), GOLD, Enum.Material.Metal, false)
+		bowl.Shape = Enum.PartType.Cylinder
+		local fire = Instance.new("Fire")
+		fire.Heat = 6
+		fire.Size = 4
+		fire.Color = Color3.fromRGB(255, 160, 60)
+		fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
+		fire.Parent = bowl
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 176, 96)
+		glow.Brightness = 1.4
+		glow.Range = 16
+		glow.Shadows = false
+		glow.Parent = bowl
 	end
 	-- The deck: teak boards from the coping to the Suite, loungers and parasols along it.
 	local deckD = (G.minZ + 12 * k) - (z1 + 1.2)
@@ -390,6 +471,37 @@ local function buildPool(model: Instance, up: Vector3)
 			canopy.Shape = Enum.PartType.Cylinder
 		end
 	end
+	-- (Build 122) The pool's own fence on the terrace side: low glass on gold posts, and a little
+	-- gold gate in the middle between two marble pillars, its leaves swung open.
+	local fz = G.minZ + 12 * k - 0.3
+	local gap = 5
+	local fy = y + 1.6
+	for _, span in { { x0 - 1.2, cx - gap / 2 }, { cx + gap / 2, x1 + 1.2 } } do
+		local a, b = span[1], span[2]
+		local pane = gardenPart(f, "FenceGlass", Vector3.new(b - a, 2.8, 0.15), at((a + b) / 2, fy, fz), Color3.fromRGB(200, 226, 240), Enum.Material.Glass)
+		pane.Transparency = 0.6
+		pane.CastShadow = false
+		gardenPart(f, "FenceRail", Vector3.new(b - a, 0.25, 0.3), at((a + b) / 2, y + 3.1, fz), GOLD, Enum.Material.Metal, false)
+		local posts = math.max(1, math.floor((b - a) / 6))
+		for i = 0, posts do
+			gardenPart(f, "FencePost", Vector3.new(0.3, 3.2, 0.3), at(a + (b - a) * i / posts, y + 1.6, fz), GOLD, Enum.Material.Metal, false)
+		end
+	end
+	for _, side in { -1, 1 } do
+		local px = cx + side * (gap / 2 + 0.6)
+		gardenPart(f, "GatePillar", Vector3.new(1.2, 5, 1.2), at(px, y + 2.5, fz), COPING, Enum.Material.Marble)
+		local lamp = gardenPart(f, "GateLamp", Vector3.new(0.8, 1, 0.8), at(px, y + 5.5, fz), Color3.fromRGB(255, 214, 150), Enum.Material.Neon, false)
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 200, 140)
+		l.Brightness = 0.9
+		l.Range = 12
+		l.Shadows = false
+		l.Parent = lamp
+		-- A leaf of the gate, swung open toward the pool.
+		local hinge = Vector3.new(cx + side * gap / 2, y + 1.5, fz)
+		gardenPart(f, "GateLeaf", Vector3.new(gap / 2 - 0.2, 2.6, 0.12), at(hinge.X, hinge.Y, hinge.Z) * CFrame.Angles(0, side * math.rad(70), 0) * CFrame.new(-side * (gap / 4 - 0.1), 0, 0), GOLD, Enum.Material.Metal, false)
+	end
+	gardenPart(f, "GateArch", Vector3.new(gap + 2.4, 0.5, 0.6), at(cx, y + 5.2, fz), GOLD, Enum.Material.Metal, false)
 	f.Parent = model
 end
 Wings.buildPool = buildPool
@@ -429,6 +541,17 @@ function Wings.prepare(): boolean
 	if door then
 		door:Destroy()
 	end
+	-- (Build 122) The painted night city that stands outside the drawing room's window in the
+	-- house: in a wing it stood out on the lawn as a tall black board in front of a garden bench.
+	-- The window looks out on the wing's own garden instead.
+	local suite = t:FindFirstChild("Suite")
+	if suite then
+		for _, d in suite:GetDescendants() do
+			if d.Name == "CityBeyond" and d:IsA("BasePart") then
+				d:Destroy()
+			end
+		end
+	end
 	for _, d in t:GetDescendants() do
 		for _, tag in OFF_TAGS do
 			if CollectionService:HasTag(d, tag) then
@@ -436,15 +559,15 @@ function Wings.prepare(): boolean
 			end
 		end
 	end
-	-- The Vault's south side is the Foyer's back wall in the house: a wall of its own here. And
-	-- the gallery's far end, which opens onto the Club hall in the house.
+	-- The Vault's south side is the Foyer's back wall in the house: a wall of its own here.
+	-- (Build 122) The gallery's far end is left open: the Suite's front doors (they open as a
+	-- guest comes to them) give onto the wing's own garden, walled in all round. It was sealed
+	-- with a wooden board that stood behind the doors and left a gap either side of it.
 	local V = Layout.Vault
 	local seals = Instance.new("Folder")
 	seals.Name = "Seals"
 	seals.Parent = t
 	wall(seals, "VaultSouth", Vector3.new(V.minX - 2, Layout.FLOOR - 1, 41.2), Vector3.new(V.maxX + 2, Layout.FLOOR + V.height + 1, 43.2), true)
-	local d = Layout.Suite.door
-	wall(seals, "GalleryEnd", Vector3.new(d.X - 0.4, d.Y - 1, d.Z - 5), Vector3.new(d.X + 0.6, Layout.Suite.floorY + Layout.Suite.height + 2, d.Z + 5), true)
 	garden(t)
 	-- (Kept out of the world: only copies of it stand anywhere.)
 	template = t

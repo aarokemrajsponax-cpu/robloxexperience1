@@ -792,6 +792,26 @@ do
 	check("every reward added up, all seven clues and all four points to one guest, stays under the cap", everything <= R.cap, everything)
 end
 
+-- (Build 122) Open the Executive Suite (Robux): a heist now, between the hours, its lift two
+-- minutes away; and the room's count is out of one heist's twenty.
+do
+	local was = Game.now
+	local mid = HOUR + 3600 * 10 + 1800
+	Game.now = function()
+		return mid
+	end
+	local can = Game.canOpenNow()
+	check("Build 122: between heists, one can be opened now", can == true)
+	check("...opened, joining is open at once and the lift goes down in two minutes", Game.openNow("Ada") == true and Game.schedule().open == true and math.abs(Game.schedule().startsIn - 120) < 1)
+	local again, why = Game.canOpenNow()
+	check("...and not a second time while it's opening", again == false and type(why) == "string")
+	run(function()
+		Game.step(Attractions.ctx, 0.1)
+	end)
+	check("...the room counts out of one heist's twenty (it said sixty)", workspace:GetAttribute("HeistCapacity") == 20, workspace:GetAttribute("HeistCapacity"))
+	Game.now = was
+end
+
 SEC.cameraRange = saved.cameraRange
 SEC.guardRange = saved.guardRange
 H.finish()

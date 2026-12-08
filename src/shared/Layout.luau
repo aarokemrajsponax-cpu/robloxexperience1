@@ -457,9 +457,9 @@ Layout.Tour = {
 			name = "The Library",
 			stand = Vector3.new(-14, 20, 61),
 			face = Vector3.new(-14, 20, 66),
+			-- (Build 122) Straight from the Executive's Anteroom to the foot of the stair: it went
+			-- back up to the Boutique first and round again, a loop that lost new guests.
 			via = {
-				Vector3.new(19, 3, 40.5),
-				Vector3.new(25, 3, 38),
 				Vector3.new(25, 3, 13),
 				Vector3.new(8, 3, 13),
 				Vector3.new(8, 3, 23.2), -- the foot of the Grand Stair
@@ -518,12 +518,24 @@ function Layout.suiteGrounds(): Box
 	}
 end
 
+-- (Build 122) A wing's Infinity Pool is sunk ten studs into its garden: the pit, below the
+-- grounds' floor along the south glass, is the Suite too (a swim never leaves it).
+function Layout.poolPit(): Box
+	local g = Layout.suiteGrounds()
+	local z = Layout.Suite.zone
+	local s = math.max(1, (z.max.X - z.min.X) / 47)
+	return {
+		min = Vector3.new(g.min.X, Layout.Suite.floorY - 12, g.min.Z),
+		max = Vector3.new(g.max.X, g.min.Y + 0.01, g.min.Z + 8 * s + 1),
+	}
+end
+
 function Layout.zoneAt(p: Vector3): ZoneName
 	-- (Build 102) A guest's private wing, high above the house: its Suite and its Vault are the
 	-- Suite and the Vault (and nothing else is up there).
 	local house, wing = Wing.toHouse(p)
 	if wing then
-		if Layout.inBox(Layout.Suite.zone, house) or Layout.inBox(Layout.Suite.galleryZone, house) or Layout.inBox(Layout.suiteGrounds(), house) then
+		if Layout.inBox(Layout.Suite.zone, house) or Layout.inBox(Layout.Suite.galleryZone, house) or Layout.inBox(Layout.suiteGrounds(), house) or Layout.inBox(Layout.poolPit(), house) then
 			return "suite"
 		elseif Layout.inBox(Layout.Vault.zone, house) then
 			return "vault"

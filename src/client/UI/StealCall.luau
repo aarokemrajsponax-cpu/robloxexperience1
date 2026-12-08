@@ -305,15 +305,37 @@ function StealCall.say(text: string): boolean
 		tts.Name = "StealVoice"
 		tts.Text = text
 		tts.VoiceId = tostring(cfg.voiceId or "3")
+		-- (Build 122) Ten times louder (Config.StealVoice.volume, 16): Roblox's audio objects go
+		-- up to 3 each, so the rest is made up by faders in a row between the voice and the
+		-- speakers, each multiplying it.
+		local gain = math.max(0, tonumber(cfg.volume) or 16)
 		pcall(function()
-			tts.Volume = tonumber(cfg.volume) or 1.6
+			tts.Volume = math.min(3, gain)
 		end)
+		local rest = gain / 3
+		local source: any = tts
+		local function wireTo(target: any)
+			local wire = Instance.new("Wire" :: any) :: any
+			wire.SourceInstance = source
+			wire.TargetInstance = target
+			wire.Parent = tts
+			source = target
+		end
+		local n = 0
+		while rest > 1.001 and n < 4 do
+			n += 1
+			local fader = Instance.new("AudioFader" :: any) :: any
+			fader.Name = "Louder" .. n
+			pcall(function()
+				fader.Volume = math.min(3, rest)
+			end)
+			fader.Parent = tts
+			wireTo(fader)
+			rest /= 3
+		end
 		local out = Instance.new("AudioDeviceOutput" :: any)
 		out.Parent = tts
-		local wire = Instance.new("Wire" :: any) :: any
-		wire.SourceInstance = tts
-		wire.TargetInstance = out
-		wire.Parent = tts
+		wireTo(out)
 		tts.Parent = SoundService
 		task.spawn(function()
 			pcall(function()

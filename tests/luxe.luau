@@ -377,13 +377,22 @@ do
 	end
 	check("one golden treadmill", golden == 1, golden)
 	check("every treadmill stands wholly inside the Velvet Room", inRoom)
-	local moving = true
+	local still, prompted = true, 0
 	for _, b in belts do
-		if b.AssemblyLinearVelocity.Magnitude < 10 then
-			moving = false
+		-- (Never set now: Roblox's default is still.)
+		local ok, v = pcall(function()
+			return b.AssemblyLinearVelocity
+		end)
+		if ok and v.Magnitude > 0.01 then
+			still = false
+		end
+		local p = b.Parent and b.Parent:FindFirstChild("TreadmillPrompt", true)
+		if p and p.ActionText == "Use treadmill" and p:GetAttribute("Use") == "treadmill" then
+			prompted += 1
 		end
 	end
-	check("every treadmill's belt really runs (it carries you off unless you walk)", moving)
+	check("Build 122: no belt pulls anyone off its end any more", still)
+	check("...each treadmill has its own E prompt: Use treadmill", prompted == #belts, prompted)
 	local kinds = {}
 	for _, p in H.tagged.AttractionPrompt or {} do
 		kinds[p:GetAttribute("Kind") .. ":" .. p:GetAttribute("Attraction")] = p
@@ -1403,6 +1412,28 @@ steps(2)
 check("quitting lets go of them", Attractions.inside(ava) == nil and Luxe.runs[ava] == nil)
 ava.Parent = H.PlayersService
 
+-- (Build 122) Freeze the Guards (Robux): every guard still for two minutes, for everyone inside.
+do
+	local Moments = module("ServerScriptService", "Server", "Purchases", "Moments")
+	local okOut, whyOut = Moments.can.freeze(ava)
+	check("Build 122: Freeze the Guards is only for inside Steal a Luxe", okOut == false and string.find(whyOut or "", "inside", 1, true) ~= nil, whyOut)
+	Luxe.freeze(Attractions.ctx, "Ava")
+	steps(2)
+	local allStill = #Luxe.guards > 0
+	for _, g in Luxe.guards do
+		allStill = allStill and g.state == "frozen" and g.target == nil
+	end
+	check("...every guard stands frozen, chasing nobody", Luxe.frozen() and allStill)
+	check("...and every screen can count it down", (workspace:GetAttribute("LuxeFrozenUntil") or 0) > 0 and workspace:GetAttribute("LuxeFrozenBy") == "Ava")
+	advance(121)
+	steps(2)
+	local back = true
+	for _, g in Luxe.guards do
+		back = back and g.state ~= "frozen"
+	end
+	check("...and after two minutes they're back on their rounds", not Luxe.frozen() and back)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- 10. Stride: the treadmills in the Lounge
 ---------------------------------------------------------------------------------------------------
@@ -1414,23 +1445,35 @@ for _, b in belts do
 		plain = plain or b
 	end
 end
+local Seating = module("ServerScriptService", "Server", "Seating")
 stand(ben, (plain.CFrame * CFrame.new(0, 0.1, 0)).Position)
 steps(10)
+check("Build 122: just standing on a belt trains nothing (the E prompt does)", (page(ben).stride or 0) == 0, page(ben).stride)
+stand(ben, (plain.CFrame * CFrame.new(3, 0, 0)).Position)
+local onIt = Seating.run(ben, false)
+check("E on a treadmill: the guest is put on its belt and runs by themselves", onIt.ok == true and ben:GetAttribute("Exercise") == "treadmill" and (ben.root.CFrame.Position - plain.CFrame.Position).Magnitude < 6, onIt.why)
+steps(10)
 local pts = page(ben).stride
-check("walking a treadmill builds Stride, about a point a second", pts > 0.8 and pts < 1.3, pts)
+check("running a treadmill builds Stride, about a point a second", pts > 0.8 and pts < 1.3, pts)
 check("the guest's screen counts it", last(ben, "stride") ~= nil)
 steps(C.stride[2] * 10)
 check("enough Stride: the next level, and they're told", page(ben).stride >= C.stride[2] and last(ben, "strideUp") ~= nil and last(ben, "strideUp").level == 2)
+Seating.stopRunning(ben)
+check("Get off: down off the end, and the training stops", ben:GetAttribute("Exercise") == nil)
 stand(ben, lobby)
 local was = page(ben).stride
 steps(20)
 check("off the treadmill, nothing", page(ben).stride == was)
-stand(ben, (golden.CFrame * CFrame.new(0, 0.1, 0)).Position)
+stand(ben, (golden.CFrame * CFrame.new(3, 0, 0)).Position)
+local refused = Seating.run(ben, false)
+check("the golden treadmill is refused to a guest without it, saying how to get it", refused.ok == false and string.find(refused.why or "", "Gems", 1, true) ~= nil and ben:GetAttribute("Exercise") == nil, refused.why)
 steps(20)
-check("the golden treadmill does nothing for a guest without it", page(ben).stride == was)
+check("...and it trains nothing", page(ben).stride == was)
 page(ben).golden = true
+check("with it, E puts them on it", Seating.run(ben, false).ok == true and ben:GetAttribute("ExerciseGolden") == true)
 steps(10)
 check("with it, Stride comes twice as fast", math.abs(page(ben).stride - was - 2) < 0.4, page(ben).stride - was)
+Seating.stopRunning(ben)
 -- Stride in the residence (and only there).
 check("Stride is no faster in the house itself", ben:GetAttribute("SpeedTrained") == nil)
 inLounge(ben)

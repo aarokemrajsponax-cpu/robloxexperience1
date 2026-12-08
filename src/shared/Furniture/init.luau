@@ -358,7 +358,8 @@ function Furniture.build(kind: string, parent: Instance?, cf: CFrame, st: Style?
 			centre += s.Position
 		end
 		centre /= #b.seats
-		Furniture.prompt(b, "SeatPrompt", centre / b.k + Vector3.new(0, 1.2, 0), "Sit", k.sit or k.name)
+		-- (Build 122) The spin bike is ridden, not sat on: its seat trains Speed for Steal a Luxe.
+		Furniture.prompt(b, "SeatPrompt", centre / b.k + Vector3.new(0, 1.2, 0), if kind == "bike" then "Ride the bike" else "Sit", k.sit or k.name)
 	end
 	model:SetAttribute("Kind", kind)
 	model.Parent = parent

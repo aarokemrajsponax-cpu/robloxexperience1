@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour" | "level"
 
 export type Item = {
 	id: string,
@@ -27,6 +27,7 @@ export type Item = {
 	always: boolean?, -- always on the Boutique's shelves ("Always in the house"), not in the rotation
 	rarity: string?, -- (Build 110) Common, Uncommon, Rare, Epic, Legendary or Mythic: said on its card
 	rank: number?, -- (Build 119) the wealth rank that unlocks it (source "rank")
+	level: number?, -- (Build 122) the level that unlocks it (source "level")
 	style: { [string]: any },
 }
 
@@ -269,6 +270,20 @@ for _, it in {
 	{ id = "look_rank_baron", name = "Baron's Velvet Stole", rarity = "Legendary", source = "rank", rank = 7, line = "Amethyst velvet across your shoulders. For reaching Baron.", style = { accessory = "stole", colour = rgb(120, 60, 190), accent = rgb(240, 200, 110) } },
 	{ id = "trail_rank_mogul", name = "Ruby Comet", rarity = "Legendary", source = "rank", rank = 8, line = "A blazing ruby tail behind you. For reaching Mogul.", style = { colour = rgb(255, 60, 100), colour2 = rgb(255, 210, 120), width = 1.7 } },
 	{ id = "look_rank_billionaire", name = "Platinum Wings", rarity = "Mythic", source = "rank", rank = 9, line = "Wings of platinum and ice-white light. For reaching Billionaire.", style = { accessory = "wings", colour = rgb(220, 236, 250), accent = rgb(255, 255, 255) } },
+	-- (Build 122) The levels' pieces: every few levels a look, an aura or a trail, had for good the
+	-- moment the level is reached (with that level's Gilt).
+	{ id = "trail_level_5", name = "First Steps in Gold", rarity = "Uncommon", source = "level", level = 5, line = "A thin gold thread behind you. For reaching level 5.", style = { colour = rgb(240, 200, 90), colour2 = rgb(255, 240, 200), width = 0.9 } },
+	{ id = "aura_level_10", name = "Champagne Fizz", rarity = "Rare", source = "level", level = 10, line = "Tiny bubbles of light rising round you. For reaching level 10.", style = { particle = "sparkles", colours = { rgb(255, 236, 190), rgb(255, 255, 255) }, rate = 9 } },
+	{ id = "look_level_15", name = "Gold Studs", rarity = "Rare", source = "level", level = 15, line = "A pair of gold studs. For reaching level 15.", style = { accessory = "earrings", colour = rgb(240, 200, 90), accent = rgb(255, 240, 200) } },
+	{ id = "trail_level_20", name = "Rose Gold Ribbon", rarity = "Epic", source = "level", level = 20, line = "Rose gold streaming behind you. For reaching level 20.", style = { colour = rgb(236, 160, 150), colour2 = rgb(255, 222, 210), width = 1.2 } },
+	{ id = "look_level_25", name = "Gold Fitted Cap", rarity = "Epic", source = "level", level = 25, line = "A black cap with a gold crest. For reaching level 25.", style = { accessory = "cap", colour = rgb(24, 22, 26), accent = rgb(240, 200, 90) } },
+	{ id = "aura_level_30", name = "Gilded Orbit", rarity = "Epic", source = "level", level = 30, line = "Money bags circling you. For reaching level 30.", style = { glyph = "💰", orbit = 5, particle = "sparkles", colours = { rgb(255, 214, 90), rgb(255, 245, 200) }, rate = 10 } },
+	{ id = "look_level_40", name = "Gold Cuban Link", rarity = "Legendary", source = "level", level = 40, line = "A heavy gold Cuban chain. For reaching level 40.", style = { accessory = "fatchain", colour = rgb(240, 196, 80), accent = rgb(255, 236, 170) } },
+	{ id = "trail_level_50", name = "Diamond Wake", rarity = "Legendary", source = "level", level = 50, line = "Ice-white light and diamond glints behind you. For reaching level 50.", style = { colour = rgb(210, 236, 255), colour2 = rgb(255, 255, 255), width = 1.6 } },
+	{ id = "look_level_60", name = "Gold Glitter Sweatsuit", rarity = "Legendary", source = "level", level = 60, line = "Head-to-toe gold glitter. For reaching level 60.", style = { accessory = "sweatsuit", colour = rgb(226, 182, 70), accent = rgb(255, 240, 190) } },
+	{ id = "aura_level_75", name = "Money Storm", rarity = "Mythic", source = "level", level = 75, line = "Notes and gold light whirling round you. For reaching level 75.", style = { glyph = "💸", orbit = 7, aurora = { rgb(60, 200, 110), rgb(255, 214, 90) }, particle = "sparkles", colours = { rgb(120, 240, 150), rgb(255, 230, 140) }, rate = 14 } },
+	{ id = "look_level_90", name = "Iced Grillz", rarity = "Mythic", source = "level", level = 90, line = "A full set of diamonds. For reaching level 90.", style = { accessory = "grillz", colour = rgb(226, 240, 255), accent = rgb(140, 200, 255) } },
+	{ id = "trail_level_100", name = "The Hundredth Comet", rarity = "Mythic", source = "level", level = 100, line = "A blazing gold comet behind you. For reaching level 100, the top.", style = { colour = rgb(255, 200, 60), colour2 = rgb(255, 120, 200), width = 2 } },
 	{ id = "look_rank_sovereign", name = "The Sovereign's Crown", rarity = "Mythic", source = "rank", rank = 10, line = "The crown of the wealthiest there is. For reaching Sovereign of the Maison.", style = { accessory = "crown", colour = rgb(255, 214, 90), accent = rgb(255, 60, 90) } },
 } :: { any } do
 	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
@@ -410,6 +425,16 @@ function Wardrobe.rankPieces(): { Item }
 		return (a.rank or 0) < (b.rank or 0)
 	end)
 	return out
+end
+
+-- (Build 122) The piece level `n` unlocks, if any.
+function Wardrobe.forLevel(n: number): Item?
+	for _, item in items do
+		if item.source == "level" and item.level == n then
+			return item
+		end
+	end
+	return nil
 end
 
 -- The piece wealth rank `n` unlocks, if any.

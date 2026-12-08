@@ -524,6 +524,10 @@ function Dressing.canWear(data: Profiles.Data, item: Wardrobe.Item): boolean
 		-- (Build 121) The house tour's gift.
 		local f = (data :: any).flags
 		return type(f) == "table" and f.tourGift ~= nil
+	elseif item.source == "level" then
+		-- (Build 122) A level's piece: had once the guest has reached that level.
+		local L = (data :: any).level
+		return type(L) == "table" and (tonumber(L.best) or 1) >= (tonumber((item :: any).level) or math.huge)
 	elseif item.source == "rank" then
 		-- (Build 119) A wealth rank's piece: had once the guest's Fortune has reached its rank.
 		local e = (data :: any).empire

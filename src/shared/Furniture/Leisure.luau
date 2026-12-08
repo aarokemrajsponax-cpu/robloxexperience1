@@ -163,6 +163,9 @@ return function(F: any)
 		box(b, "Console", Vector3.new(2.8, 1.2, 0.4), CFrame.new(0, 4.6, -3.0) * CFrame.Angles(rad(-25), 0, 0), L.blackLacquer)
 		local screen = box(b, "Screen", Vector3.new(1.8, 0.8, 0.05), CFrame.new(0, 4.62, -2.82) * CFrame.Angles(rad(-25), 0, 0), look(rgb(80, 200, 255), Enum.Material.Neon, nil, 0.3), trim)
 		screen:SetAttribute("Screen", true)
+		-- (Build 122) E to run: the guest is put on the belt and runs by themselves (Speed for
+		-- Steal a Luxe), and a Get off key brings them down.
+		F.prompt(b, "UsePrompt", Vector3.new(0, 3.2, 1.6), "Use treadmill", "Speed training", "treadmill")
 	end)
 
 	F.define("weights", "The weights rack", function(b: any, st: any)

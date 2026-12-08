@@ -580,6 +580,31 @@ add({
 	Rules = { Stackable = true, CooldownSeconds = 0, MaxHeld = 10 },
 	UX = { DisplayName = "Basement Push", Category = "Fun", Line = "In the Maison Basement: a shove that sends a nearby guest stumbling. One press, kept until you use it; nothing is taken if nobody's in reach.", Offer = false, Order = 97, Action = "prompt" },
 })
+-- (Build 122) Moments for a whole room (server/Purchases/Moments): spent at once when they can
+-- happen, kept when they can't. Neither changes what anything pays.
+ProductConfig.Moments = { "luxeFreezeGuards", "executiveOpenNow" } :: { string }
+add({
+	Key = "luxeFreezeGuards",
+	Name = "Freeze the Guards",
+	ProductType = "DeveloperProduct",
+	Id = 0,
+	Handler = "moment",
+	Pricing = { ReferencePrice = 129, Tier = "Medium", Rationale = "Two minutes with every guard in Steal a Luxe frozen, for everyone in it. Cameras and lasers still watch; nothing pays more." },
+	Reward = { Type = "Moment", Kind = "freeze" },
+	Rules = { Stackable = true, CooldownSeconds = 0, MaxHeld = 5 },
+	UX = { DisplayName = "Freeze the Guards", Category = "Fun", Line = "Every guard in Steal a Luxe frozen for two minutes, for everyone inside.", Offer = false, Order = 98, Action = "prompt" },
+})
+add({
+	Key = "executiveOpenNow",
+	Name = "Open the Executive Suite",
+	ProductType = "DeveloperProduct",
+	Id = 0,
+	Handler = "moment",
+	Pricing = { ReferencePrice = 299, Tier = "Premium", Rationale = "A heist now instead of at the top of the hour, for everyone who joins in the next two minutes. The heist pays as any other." },
+	Reward = { Type = "Moment", Kind = "heist" },
+	Rules = { Stackable = true, CooldownSeconds = 0, MaxHeld = 3 },
+	UX = { DisplayName = "Open the Executive Suite", Category = "Fun", Line = "A heist now: joining opens at once and the lift goes down in two minutes.", Offer = false, Order = 99, Action = "prompt" },
+})
 ProductConfig.IslandRides = { "islandJetSki", "islandHelicopter" } :: { string }
 add({
 	Key = "islandJetSki",

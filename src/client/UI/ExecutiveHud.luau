@@ -185,7 +185,7 @@ end
 local function cardWords(): (string, string, string)
 	local p = view.phase
 	if p == "waiting" then
-		return string.format("You're in · %d / %d aboard", view.count, view.capacity), "Waiting in the lift lobby", "The lift goes down at the top of the hour: " .. Plan.clock(view.start - now()) .. ". Leaving the lobby gives your place up."
+		return string.format("You're in · %d / %d aboard", view.count, view.capacity), "Waiting in the lift lobby", "The lift goes down in " .. Plan.clock(view.start - now()) .. ". Leaving gives up your place."
 	elseif p == "descent" then
 		return "The private lift · descending", "Down to the vault level", "The doors open on the Grand Hall."
 	elseif p == "hall" then
@@ -290,10 +290,30 @@ local function drawCard()
 	end
 	rows.Size = UDim2.new(1, 0, 0, h)
 	rows.Visible = h > 0
-	local base = 26 + 22 + (if line ~= "" then 34 else 0)
 	-- (The showdown's objectives get the Figma's wider card: each read in full.)
 	local wide = view.phase == "showdown"
-	c.Size = UDim2.fromOffset(if Root.phone() then (if wide then 460 else 260) else (if wide then 400 else CARD_W), base + h + 14)
+	local w = if Root.phone() then (if wide then 460 else 300) else (if wide then 400 else CARD_W)
+	-- (Build 122) As tall as its words: the line under the heading wraps to as many rows as it
+	-- needs (it ran out of the card's foot when it was longer than two), and so does the heading.
+	local function linesOf(text: string, px: number, perChar: number): number
+		if text == "" then
+			return 0
+		end
+		local inner = w - 28
+		local lines = 0
+		for _, para in string.split(text, "\n") do
+			lines += math.max(1, math.ceil(#para * px * perChar / inner))
+		end
+		return lines
+	end
+	local headH = math.max(1, linesOf(b, 15, 0.56)) * 19
+	local lineH = linesOf(line, 12, 0.54) * 16
+	parts.head.Size = UDim2.new(1, 0, 0, headH)
+	parts.head.TextWrapped = true
+	parts.line.Size = UDim2.new(1, 0, 0, lineH)
+	parts.line.TextWrapped = true
+	local base = 17 + 3 + headH + (if line ~= "" then 3 + lineH else 0)
+	c.Size = UDim2.fromOffset(w, base + (if h > 0 then h + 3 else 0) + 17)
 	HudCard.place(c, 160)
 end
 
@@ -853,14 +873,20 @@ local function build()
 	parts.meter = meter
 
 	-- The banner (alarm, wave, lockdown, scan).
-	local ban = blank(hud, "HeistBanner", UDim2.fromOffset(if phone then 520 else 460, if phone then 64 else 34))
+	local ban = blank(hud, "HeistBanner", UDim2.fromOffset(if phone then 520 else 520, if phone then 64 else 44))
 	ban.AnchorPoint = Vector2.new(0.5, 0)
 	ban.BackgroundTransparency = 0.05
 	ban.BackgroundColor3 = RUBY
 	ban.Visible = false
 	corner(ban, 10)
 	stroke(ban, RUBY, 0.1)
-	parts.bannerWords = Theme.text(ban, "", 12, "bodyBold", { Name = "Words", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), TextColor3 = C.bone })
+	-- (Build 122) Its words wrap and shrink to fit the banner: they ran off its end.
+	local bw = Theme.text(ban, "", 12, "bodyBold", { Name = "Words", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -24, 1, -6), TextColor3 = C.bone, TextWrapped = true, TextScaled = true })
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = if phone then 16 else 13
+	fit.MinTextSize = 8
+	fit.Parent = bw
+	parts.bannerWords = bw
 	parts.banner = ban
 
 	-- A notice in the middle (tagged).

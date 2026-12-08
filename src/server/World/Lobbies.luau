@@ -2,8 +2,8 @@
 -- The attractions' rooms off the Foyer, furnished at their grown size (built after the Grand Scale,
 -- like the Suite's fireplace): each with a grand entrance to its attraction on its far wall (walk
 -- up and press: in), and what else it needs.
---   The Luxe Lounge (the Velvet Room): four treadmills to train your Stride on (their belts really
---   run: keep walking or be carried off the end), the golden treadmill (double Stride, for Gems),
+--   The Luxe Lounge (the Velvet Room): four treadmills to train your Stride on (Build 122: E to
+--   run on one, by yourself; Get off to step down), the golden treadmill (double Stride, for Gems),
 --   and the lectern with the upgrades board.
 --   The Basement Stair (the Obsidian Room): the way down into the Maison Basement, and its boards.
 --   The Jet Lounge (on the Terrace): the private jet's boarding arch, to Luxury Island.
@@ -112,8 +112,8 @@ function Lobbies.entrance(parent: Instance, id: string, cf: CFrame, noPlaque: bo
 	return veil
 end
 
--- A treadmill: a lacquered deck with a running belt (a conveyor: it carries you off the end unless
--- you keep walking), brass handrails and a console. `cf`: the deck's middle on the floor, its belt
+-- A treadmill: a lacquered deck with a belt (Build 122: E to run on it, by yourself), brass
+-- handrails and a console. `cf`: the deck's middle on the floor, its belt
 -- running back toward -Z (you walk toward +Z, facing the console).
 local function treadmill(parent: Instance, cf: CFrame, golden: boolean): BasePart
 	local m = Kit.model(parent, if golden then "GoldenTreadmill" else "Treadmill")
@@ -123,9 +123,22 @@ local function treadmill(parent: Instance, cf: CFrame, golden: boolean): BasePar
 	belt.CanTouch = true
 	belt:SetAttribute("Golden", golden)
 	belt:SetAttribute("Speed", if golden then 16 else 12)
-	-- (Moving with it: an anchored part's velocity carries whoever stands on it.)
-	belt.AssemblyLinearVelocity = -cf.LookVector * (if golden then 16 else 12)
+	-- (Build 122) The belt no longer carries anyone off its end: E on it (its prompt) and the
+	-- guest is put on it and runs by themselves (server/Seating), a Get off key to step down.
 	CollectionService:AddTag(belt, "LuxeTreadmill")
+	local anchor = Kit.part(m, "UseAnchor", Vector3.new(0.4, 0.4, 0.4), cf * CFrame.new(0, 3.4, -3.6), { color = rgb(0, 0, 0), material = Enum.Material.SmoothPlastic }, { collide = false, query = false, shadow = false })
+	anchor.Transparency = 1
+	local use = Instance.new("ProximityPrompt")
+	use.Name = "TreadmillPrompt"
+	use.ActionText = "Use treadmill"
+	use.ObjectText = if golden then "The golden treadmill · Speed ×2" else "Speed training"
+	use.KeyboardKeyCode = Enum.KeyCode.E
+	use.GamepadKeyCode = Enum.KeyCode.ButtonX
+	use.HoldDuration = 0
+	use.MaxActivationDistance = 10
+	use.RequiresLineOfSight = false
+	use:SetAttribute("Use", "treadmill")
+	use.Parent = anchor
 	for _, side in { -1, 1 } do
 		Kit.post(m, "RailPost", 3.6, 0.3, (cf * CFrame.new(side * 2.5, 1, 3.8)).Position, L.brass, { collide = false })
 		Kit.part(m, "Rail", Vector3.new(0.3, 0.3, 4.6), cf * CFrame.new(side * 2.5, 4.6, 2.2), L.brass, { collide = false })
@@ -133,7 +146,7 @@ local function treadmill(parent: Instance, cf: CFrame, golden: boolean): BasePar
 	local console = Kit.part(m, "Console", Vector3.new(5, 2.6, 0.8), cf * CFrame.new(0, 4.6, 5.2) * CFrame.Angles(math.rad(-20), 0, 0), L.blackLacquer, { collide = false })
 	Kit.engrave(console, Enum.NormalId.Back, {
 		{ text = if golden then "GOLDEN · SPEED ×2" else "SPEED TRAINING", size = 0.45, font = Brand.Fonts.display, color = rgb(255, 214, 120) },
-		{ text = "keep walking", size = 0.3, font = Brand.Fonts.body, color = rgb(230, 220, 200) },
+		{ text = "press E to run", size = 0.3, font = Brand.Fonts.body, color = rgb(230, 220, 200) },
 	}, { ppu = 80, lit = false, brightness = 1.5 })
 	Kit.part(m, "Glow", Vector3.new(4.4, 0.12, 0.3), cf * CFrame.new(0, 1.25, -4.9), { color = if golden then GOLD else rgb(214, 62, 92), material = Enum.Material.Neon }, { collide = false, query = false, shadow = false })
 	return belt

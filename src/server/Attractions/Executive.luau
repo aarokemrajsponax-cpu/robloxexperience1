@@ -45,6 +45,8 @@ local HolidayGames = require(ReplicatedStorage.Shared.HolidayGames)
 local Plan = require(ReplicatedStorage.Shared.Executive)
 local ExecutiveBuild = require(script.Parent.ExecutiveBuild)
 local Types = require(script.Parent.Types)
+local Moments = require(script.Parent.Parent.Purchases.Moments)
+local Perks = require(script.Parent.Parent.Purchases.Perks)
 
 local okAnalytics, Analytics = pcall(function()
 	return require(script.Parent.Parent.Analytics) :: any
@@ -1649,10 +1651,45 @@ local function copies(): number
 	return math.clamp(math.floor(tonumber(cfg().copies) or 1), 1, if c then c.most else 1)
 end
 
+-- (Build 122) Open the Executive Suite (Robux): a heist now, not at the top of the hour. Joining
+-- opens at once; the lift goes down BONUS_LEAD seconds after it was bought.
+local bonusStart: number? = nil
+local BONUS_LEAD = 120
 local function schedule(): Plan.Schedule
-	return Plan.schedule(Executive.now(), (tonumber(cfg().offsetMinutes) or 0) * 60)
+	local t = Executive.now()
+	local sch = Plan.schedule(t, (tonumber(cfg().offsetMinutes) or 0) * 60)
+	local b = bonusStart
+	if b and t < b and b < sch.start then
+		return { start = b, opensAt = b - BONUS_LEAD, open = true, startsIn = b - t }
+	end
+	return sch
 end
 Executive.schedule = schedule
+-- Whether a heist can be opened now (and if not, why), and opening it.
+function Executive.canOpenNow(): (boolean, string?)
+	if cfg().enabled == false then
+		return false, "The Executive Suite is closed tonight."
+	end
+	local sch = schedule()
+	if sch.open then
+		return false, "A heist is already open: step into the lift lobby to join it."
+	end
+	local b = bonusStart
+	if b and Executive.now() < b then
+		return false, "A heist is already opening."
+	end
+	return true, nil
+end
+function Executive.openNow(by: string): boolean
+	if not (Executive.canOpenNow()) then
+		return false
+	end
+	bonusStart = Executive.now() + BONUS_LEAD
+	pcall(function()
+		Perks.tellAll({ op = "notice", title = "The Executive Suite is open", line = by .. " opened a heist: join in the lift lobby. The lift goes down in two minutes." })
+	end)
+	return true
+end
 
 local function ensureBuilt(inst: Inst)
 	if inst.built or not holder then
@@ -1712,8 +1749,11 @@ local function publishSchedule()
 	end
 	Workspace:SetAttribute("HeistStart", sch.start)
 	Workspace:SetAttribute("HeistOpen", sch.open and cfg().enabled ~= false)
-	Workspace:SetAttribute("HeistJoined", joined)
-	Workspace:SetAttribute("HeistCapacity", cap * copies())
+	-- (Build 122) Out of one heist's twenty (it said sixty, every copy's places at once): the
+	-- copy filling now, and how many are in it.
+	local shown = if joined > 0 then ((joined - 1) % cap) + 1 else 0
+	Workspace:SetAttribute("HeistJoined", shown)
+	Workspace:SetAttribute("HeistCapacity", cap)
 	Workspace:SetAttribute("HeistLive", live)
 end
 
@@ -1723,6 +1763,13 @@ end
 function Executive.build(ctx: Types.Ctx, parent: Instance)
 	ctxRef = ctx
 	holder = parent
+	-- (Build 122) Open the Executive Suite (Robux), from anywhere in the house.
+	Moments.can.heist = function(_player: Player): (boolean, string?)
+		return Executive.canOpenNow()
+	end
+	Moments.apply.heist = function(_player: Player, by: string): boolean
+		return Executive.openNow(by)
+	end
 	local inst = instFor(0)
 	ensureBuilt(inst)
 end
@@ -1825,6 +1872,10 @@ function Executive.ask(ctx: Types.Ctx, player: Player, r: { [string]: unknown })
 	local act = r.act
 	local what = r.what
 	local now = Executive.now()
+	-- (Build 122) Open the Executive Suite now: a credit held, or Roblox's window.
+	if act == "openNow" then
+		return Moments.ask(player, "heist")
+	end
 	-- The Stealth Toolkit (at the Quartermaster, or the Grand Hall's kiosk): anywhere.
 	if act == "buy" then
 		local tool = if type(what) == "string" then Plan.toolById[what :: string] else nil

@@ -878,7 +878,9 @@ Progress.levelUp = function(player, level, gilt)
 	data.gilt += gilt
 	Analytics.source(player, "Gilt", gilt, data.gilt, "Level " .. tostring(level))
 	GiltService.changed(player)
-	Remotes.event("Shop"):FireClient(player, { op = "levelUp", level = level, title = LevelsShared.title(level), gilt = gilt })
+	-- (Build 122) With the piece the level unlocks (for good), if it has one.
+	local piece = require(ReplicatedStorage.Shared.Wardrobe).forLevel(level)
+	Remotes.event("Shop"):FireClient(player, { op = "levelUp", level = level, title = LevelsShared.title(level), gilt = gilt, piece = piece and piece.name or nil })
 	Achievements.check(player)
 	if level % ConfigData.Levels.announceEvery == 0 then
 		Remotes.event("Salute"):FireAllClients({ op = "levelPublic", name = Names.of(player), userId = player.UserId, level = level, title = LevelsShared.title(level) })

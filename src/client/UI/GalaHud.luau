@@ -137,11 +137,14 @@ local function place()
 	c.Visible = live == nil
 	local k = keys
 	if k then
-		k.Position = UDim2.new(0.5, 0, 1, -(14 + Root.bottomClear()))
+		k.Position = UDim2.new(0.5, 0, 1, -(14 + Root.bottomClear("GalaKeys")))
+		-- (Build 122) The keys hold their strip along the foot: Lights Out's card and anything
+		-- else placed there stands above them (it covered Leave, Dance & music and Reset camera).
+		Root.setBottom("GalaKeys", if k.Visible then 14 + Root.bottomClear("GalaKeys") + k.Size.Y.Offset + 6 else nil)
 	end
 	local l = live
 	if l then
-		l.Position = UDim2.new(0.5, 0, 1, -(70 + Root.bottomClear()))
+		l.Position = UDim2.new(0.5, 0, 1, -(70 + Root.bottomClear("GalaKeys")))
 	end
 end
 
@@ -873,6 +876,7 @@ function GalaHud.unmount()
 		keys:Destroy()
 		keys = nil
 	end
+	Root.setBottom("GalaKeys", nil)
 	parts = {}
 	trivia, arena = {}, {}
 end

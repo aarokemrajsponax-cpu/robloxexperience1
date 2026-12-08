@@ -62,7 +62,7 @@ local function format(n: number): string
 	return if out:sub(1, 1) == "," then out:sub(2) else out
 end
 
-function Celebrate.levelUp(level: number, title: string, gilt: number)
+function Celebrate.levelUp(level: number, title: string, gilt: number, piece: string?)
 	local gui = screen()
 	local old = gui:FindFirstChild("LevelUp")
 	if old then
@@ -222,7 +222,8 @@ function Celebrate.levelUp(level: number, title: string, gilt: number)
 	reward.TextColor3 = rgb(255, 230, 150)
 	reward.TextStrokeTransparency = 1
 	reward.TextTransparency = 1
-	reward.Text = "+" .. format(gilt) .. " Gilt"
+	-- (Build 122) And the piece the level unlocks, when it has one.
+	reward.Text = "+" .. format(gilt) .. " Gilt" .. (if piece then "  ·  " .. piece else "")
 	reward.Parent = box
 
 	-- In: the halo blooms first, then everything rises into place, one after another.

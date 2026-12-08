@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Plan = require(ReplicatedStorage.Shared.Executive)
+local ProductConfig = require(ReplicatedStorage.Shared.ProductConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Root = require(script.Parent.Root)
@@ -192,7 +193,19 @@ local function heistCard(parent: Instance, w: number, h: number, order: number)
 	end
 	local nextAt = tile("Next", "Next heist", 0)
 	local inNow = tile("Guests", "Guests in", half + 8)
-	local key = Theme.key(f, "Join the heist", true, function()
+	-- (Build 122) Between heists the key opens one now, for Robux (Open the Executive Suite).
+	local openNowPrice = (ProductConfig.byKey.executiveOpenNow and ProductConfig.byKey.executiveOpenNow.Pricing.ReferencePrice) or 299
+	local key: TextButton
+	key = Theme.key(f, "Join the heist", true, function()
+		if key:GetAttribute("OpenNow") == true then
+			task.spawn(function()
+				local r = ask({ op = "act", id = "executive", act = "openNow" })
+				if r and r.ok ~= true and type(r.why) == "string" then
+					Toast.show("The Executive Suite", r.why, 3)
+				end
+			end)
+			return
+		end
 		Root.close(NAME)
 		ExecutivePanel.join()
 	end, w - 32)
@@ -206,12 +219,13 @@ local function heistCard(parent: Instance, w: number, h: number, order: number)
 		local left = start - now()
 		nextAt.Text = if start > 0 then Plan.clock(left) else "—"
 		inNow.Text = string.format("%d / %d", joined, cap)
+		key:SetAttribute("OpenNow", not open)
 		if open and joined < cap then
 			Theme.keyState(key, "idle", "Join the heist")
 		elseif open then
 			Theme.keyState(key, "disabled", "This heist is full")
 		else
-			Theme.keyState(key, "disabled", "Opens " .. (if start > 0 then Plan.clock(left - Plan.WINDOW) else "soon"))
+			Theme.keyState(key, "idle", string.format("Open a heist now  ·  %d Robux", openNowPrice))
 		end
 	end
 	refresh()

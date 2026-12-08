@@ -319,7 +319,9 @@ function ExecutiveBuild.build(parent: Instance, o: Vector3, k: number, goHome: (
 		end
 		-- A compass in brass on the floor, and a runner to the car.
 		Kit.cylinder(dress, "Compass", 0.06, 14, CFrame.new(o + V(0, 0.03, -426)) * CFrame.Angles(0, 0, math.rad(90)), look(rgb(92, 80, 62), Enum.Material.Marble, 0.04), GHOST)
-		Kit.cylinder(dress, "CompassRing", 0.08, 14.8, CFrame.new(o + V(0, 0.02, -426)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST)
+		-- (Build 122) The ring's top a hair under the compass's (they were level: the two flickered
+		-- black and gold against each other as the camera turned).
+		Kit.cylinder(dress, "CompassRing", 0.05, 14.8, CFrame.new(o + V(0, 0.025, -426)) * CFrame.Angles(0, 0, math.rad(90)), BRASS, GHOST)
 		box(dress, "Runner", o, V(-4, 0, -418), V(4, 0.05, z1 - 2), RUNNER, GHOST)
 		-- The departure board over the car's doors.
 		local board = box(dress, "DepartureBoard", o, V(-12, 15, z1 - 2.4), V(12, 19, z1 - 2), look(rgb(10, 10, 14), Enum.Material.SmoothPlastic), GHOST)
@@ -935,7 +937,8 @@ function ExecutiveBuild.build(parent: Instance, o: Vector3, k: number, goHome: (
 		local lf = Plan.Lift
 		local x0, z0, x1, z1 = lf[1], lf[2], lf[3], lf[4]
 		local LH = 14
-		box(arch, "LiftFloor", o, V(x0, -1, z0), V(x1, 0, z1 + 1), look(rgb(40, 30, 22), Enum.Material.WoodPlanks))
+		-- (From the threshold in: the Suite's parquet runs to z0 + 1, and two floors at one height flicker.)
+		box(arch, "LiftFloor", o, V(x0, -1, z0 + 1), V(x1, 0, z1 + 1), look(rgb(40, 30, 22), Enum.Material.WoodPlanks))
 		box(arch, "LiftCeiling", o, V(x0 - 1, LH, z0), V(x1 + 1, LH + 1, z1 + 1), BRASS)
 		box(arch, "LiftWall", o, V(x0 - 1, 0, z0), V(x0, LH, z1 + 1), MIRROR)
 		box(arch, "LiftWall", o, V(x1, 0, z0), V(x1 + 1, LH, z1 + 1), MIRROR)

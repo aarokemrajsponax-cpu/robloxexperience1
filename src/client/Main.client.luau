@@ -180,7 +180,7 @@ Closet.Message:Connect(function(op: string, m: any)
 	elseif op == "notice" then
 		Toast.show(tostring(m.title), tostring(m.line), 4)
 	elseif op == "levelUp" and type(m.level) == "number" then
-		Celebrate.levelUp(m.level, tostring(m.title or ""), if type(m.gilt) == "number" then m.gilt else 0)
+		Celebrate.levelUp(m.level, tostring(m.title or ""), if type(m.gilt) == "number" then m.gilt else 0, if type(m.piece) == "string" then m.piece else nil)
 	elseif op == "badge" and type(m.name) == "string" then
 		Celebrate.badge(m)
 	end
@@ -260,6 +260,8 @@ start("The Suite", function()
 	SuiteView.start()
 end)
 start("Seats", require(script.Parent.World.Seating).start)
+-- (Build 122) The treadmills: E to run, Get off to step down (Speed for Steal a Luxe).
+start("Treadmills", require(script.Parent.World.Exercise).start)
 start("AFK mode", require(script.Parent.UI.AfkMode).start)
 start("Luxe Lucky Boxes", function()
 	require(script.Parent.UI.LuckyBoxPanel).start()

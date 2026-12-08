@@ -533,6 +533,8 @@ showCard = function(i: number)
 		point = point,
 		pointName = if point and card.place then (Voice.TourPlaces :: any)[card.place] else nil,
 		sticky = true,
+		-- (Build 122) A card that shows a key on the screen stands aside from the hand on it.
+		side = if card.hand then "right" else nil,
 	})
 end
 

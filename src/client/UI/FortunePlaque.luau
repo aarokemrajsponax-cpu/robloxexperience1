@@ -56,12 +56,14 @@ local function draw()
 	pcall(function()
 		(FortunePlaque :: any).placePill()
 	end)
+	-- (Build 122) Short and compact however large the Fortune grows: 6.53M, and the rank's first
+	-- word (SOVEREIGN, not SOVEREIGN OF THE MAISON).
 	if f then
-		f.Text = Rules.format(shownValue)
+		f.Text = Rules.short(shownValue)
 	end
 	local rank = Rules.rank(target)
 	if r then
-		r.Text = string.upper(rank.name)
+		r.Text = string.upper(string.match(rank.name, "^(%S+)") or rank.name)
 	end
 	if bar then
 		bar.Size = UDim2.new(Rules.progress(target), 0, 1, 0)
@@ -277,26 +279,22 @@ function FortunePlaque.start()
 	-- (Placed by the width of the plaque's own words, measured: it grows as the figure does.)
 	local function placePill()
 		-- (The words and the gaps between them: 12 in at each end, 8 between.)
-		local w = 24 + 16
+		local w = 24 + 8
 		for _, name in { "Caption", "Figure", "Rank" } do
 			local l = row:FindFirstChild(name)
 			if l and l:IsA("TextLabel") and l.Visible then
 				w += Theme.measure(l.Text, l.TextSize, l.FontFace).X
 			end
 		end
-		-- (Build 114) ...or the plaque's own width as drawn, when that's wider: an estimate that ran
-		-- short left the pill over the end of the rank (BILLIONAI|RE) on a phone.
-		local ok, drawn = pcall(function()
-			return b.AbsoluteSize.X / math.max(0.1, Root.scale)
-		end)
-		if ok and type(drawn) == "number" and drawn > w then
-			w = drawn
-		end
-		lp.Position = UDim2.fromOffset(12 + math.ceil(w) + 8, FortunePlaque.TOP)
+		-- (Build 122) The plaque is exactly as wide as its words, set here: it was left to size
+		-- itself, and on a device it stretched the width of the screen over the Hot Spot pill.
+		w = math.ceil(w) + 6
+		b.AutomaticSize = Enum.AutomaticSize.None
+		b.Size = UDim2.fromOffset(w, HEIGHT)
+		lp.Position = UDim2.fromOffset(12 + w + 8, FortunePlaque.TOP)
 	end
 	FortunePlaque.placePill = placePill
 	placePill()
-	b:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePill)
 	for _, a in { "Level", "LevelXP", "LevelNeed" } do
 		player:GetAttributeChangedSignal(a):Connect(drawLevel)
 	end

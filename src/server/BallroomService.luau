@@ -836,7 +836,7 @@ local function eveningStart(e: Evening, now: number)
 	end
 	broadcast({ op = "eveningBegins", alive = e.alive, real = real, counted = e.counts, pot = GiltScale.scaled(e.pot) })
 	publish()
-	writeBoard({ track("LIGHTS OUT"), string.format("%d lamps lit · %d guests", e.alive, real), LAST_LAMP })
+	writeBoard({ track("LIGHTS OUT"), string.format("%d players in · %d guests", e.alive, real), LAST_LAMP })
 end
 
 gather = function(now: number)
@@ -1446,7 +1446,7 @@ function BallroomService.start(isSeatedElsewhere: (Player) -> boolean)
 			if e and e.state == "gathering" then
 				writeBoard({ track("LIGHTS OUT"), string.format("Begins in %s · last call", clockText(e.gatherEndsAt - now)), string.format("The last lamp wins %d Gilt", potFor(realSeated())) })
 			elseif e and e.state == "playing" then
-				writeBoard({ track(if e.closing then "CLOSING TIME" else "LIGHTS OUT"), string.format("%d of %d lamps lit · no late joins", e.alive, e.of), string.format("The last lamp wins %d Gilt", e.pot) })
+				writeBoard({ track(if e.closing then "CLOSING TIME" else "LIGHTS OUT"), string.format("%d of %d players in · no late joins", e.alive, e.of), string.format("The last lamp wins %d Gilt", e.pot) })
 			elseif not e and doorState == "open" then
 				writeBoard({ track("LIGHTS OUT"), string.format("Open · closes in %s", clockText(doorUntil - now)), string.format("Sit to begin · the last lamp wins %d+ Gilt", potFor(1)) })
 			elseif not e then

@@ -128,7 +128,7 @@ local function status()
 	end
 	local parts = {}
 	if lit > 0 then
-		table.insert(parts, if lit == 1 then "1 lamp lit" else string.format("%d lamps lit", lit))
+		table.insert(parts, if lit == 1 then "1 player in" else string.format("%d players in", lit))
 	end
 	if mySeat and playing then
 		table.insert(parts, string.format("felt %d of %d", felt, capacity()))

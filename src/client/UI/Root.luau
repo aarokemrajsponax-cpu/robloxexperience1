@@ -266,10 +266,13 @@ function Root.setBottom(key: string, height: number?)
 	topChanged:Fire()
 end
 
-function Root.bottomClear(): number
+-- (`except`: a strip's own key, so what it says of itself never pushes it up.)
+function Root.bottomClear(except: string?): number
 	local high = 0
-	for _, h in bottomEdges do
-		high = math.max(high, h :: number)
+	for key, h in bottomEdges do
+		if key ~= except then
+			high = math.max(high, h :: number)
+		end
 	end
 	return high
 end

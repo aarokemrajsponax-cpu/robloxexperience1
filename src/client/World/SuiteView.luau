@@ -301,20 +301,48 @@ local USES: { [string]: (model: Model, prompt: ProximityPrompt) -> () } = {
 		if not head then
 			return
 		end
-		local e = emitter(head, "Rain", {
-			Texture = "rbxasset://textures/particles/sparkles_main.dds",
-			Color = ColorSequence.new(Color3.fromRGB(210, 230, 255)),
-			LightEmission = 0.3,
-			Size = NumberSequence.new(0.08),
-			Transparency = NumberSequence.new(0.35),
-			Lifetime = NumberRange.new(0.9, 1.1),
-			Speed = NumberRange.new(9, 11),
-			SpreadAngle = Vector2.new(12, 12),
-			EmissionDirection = Enum.NormalId.Bottom,
-			Acceleration = Vector3.new(0, -20, 0),
+		-- (Build 122) The rain falls straight down from under the head, whatever way the disc is
+		-- turned (it used to spray sideways into the tiles, too fine to see): from an attachment
+		-- pointed at the floor, in long bright streaks, with the sound of it and a little steam.
+		local hp = (head :: BasePart).Position
+		local spout = head:FindFirstChild("RainSpout") :: Attachment?
+		if not spout then
+			local a = Instance.new("Attachment")
+			a.Name = "RainSpout"
+			a.Parent = head
+			a.WorldCFrame = CFrame.new(hp - Vector3.new(0, 0.15, 0)) * CFrame.Angles(math.pi, 0, 0)
+			spout = a
+		end
+		local e = emitter(spout :: any, "Rain", {})
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(205, 228, 255))
+		e.LightEmission = 0.45
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.Size = NumberSequence.new(0.22)
+		e.Squash = NumberSequence.new(-2.2)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.55) })
+		e.Lifetime = NumberRange.new(0.55, 0.7)
+		e.Speed = NumberRange.new(13, 15)
+		e.SpreadAngle = Vector2.new(9, 9)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Acceleration = Vector3.new(0, -12, 0)
+		local on = e.Rate == 0
+		e.Rate = if on then 420 else 0
+		local steam = emitter(head, "ShowerSteam", {
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(245, 245, 250)),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(1, 1) }),
+			Lifetime = NumberRange.new(2.5, 4),
+			Speed = NumberRange.new(0.5, 1.2),
+			SpreadAngle = Vector2.new(60, 60),
+			EmissionDirection = Enum.NormalId.Top,
 		})
-		e.Rate = if e.Rate > 0 then 0 else 160
-		Sound.play("drop", 0.3, 0.7)
+		steam.Rate = if on then 6 else 0
+		pcall(function()
+			Sound.play("drop", 0.45, 0.7)
+		end)
+		Toast.show("The rain shower", if on then "On. Step under it." else "Off.", 2)
 	end,
 	sauna = function(model)
 		local stones: BasePart? = nil

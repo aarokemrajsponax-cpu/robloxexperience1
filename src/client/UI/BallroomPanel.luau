@@ -469,7 +469,7 @@ function BallroomPanel.out(message: { [string]: any }, actions: Actions)
 		table.insert(list, chip("Keys you held", tostring(message.keys), Brand.Colours.lightGold))
 	end
 	if place > 1 then
-		table.insert(list, chip("Still lit", tostring(place - 1), ICE))
+		table.insert(list, chip("Still in", tostring(place - 1), ICE))
 	end
 	card({
 		kind = "out",

@@ -730,6 +730,37 @@ function LuxeHud.mount()
 	end, 130)
 	-- (Build 105) Midway Steal: only while a guest carrying pieces is in reach.
 	stopMischief = MischiefKey.mount(k, "midway")
+	-- (Build 122) Freeze the Guards (Robux): every guard still for two minutes; while they are,
+	-- the key counts it down.
+	local freeze: TextButton
+	freeze = Theme.key(k, "❄ Freeze guards", false, function()
+		if freeze:GetAttribute("Frozen") == true then
+			return
+		end
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return Remotes.func("AttractionAsk"):InvokeServer({ op = "act", id = "luxe", act = "freeze" })
+			end)
+			if ok and type(r) == "table" and r.ok ~= true and type(r.why) == "string" then
+				Toast.show("Freeze the Guards", r.why, 3)
+			end
+		end)
+	end, 170)
+	freeze.Name = "FreezeGuards"
+	freeze.LayoutOrder = 50
+	task.spawn(function()
+		while freeze.Parent do
+			local ends = tonumber(Workspace:GetAttribute("LuxeFrozenUntil")) or 0
+			local nowT = os.time()
+			pcall(function()
+				nowT = Workspace:GetServerTimeNow()
+			end)
+			local left = ends - nowT
+			freeze:SetAttribute("Frozen", left > 0)
+			freeze.Text = if left > 0 then string.format("❄ Frozen %d:%02d", math.floor(left / 60), math.floor(left % 60)) else "❄ Freeze guards"
+			task.wait(0.5)
+		end
+	end)
 	keys = k
 
 	LuxeHud.draw()

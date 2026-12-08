@@ -81,6 +81,47 @@ local function characterOf(player: Player): (Humanoid?, BasePart?)
 	return nil, nil
 end
 
+-- (Build 122) Running on a treadmill (the Luxe Lounge's, or the one in a guest's Suite gym): the
+-- guest is set on the belt, facing its console, held there by a weld to an anchor of their own
+-- (the belts no longer pull anyone off the end), and runs by themselves until they get off. The
+-- spin bike is a seat. Either one trains Speed for Steal a Luxe (server/Attractions/Luxe), read
+-- from the "Exercise" attribute the server sets here ("treadmill" or "bike").
+type Running = { anchor: BasePart, home: CFrame, off: number }
+local running: { [Player]: Running } = {}
+
+-- Whether `player` may run on `belt` (set by Main: the golden treadmill is its owner's).
+Seating.canRun = function(_player: Player, _belt: BasePart?): (boolean, string?)
+	return true, nil
+end
+
+local function clearExercise(player: Player)
+	player:SetAttribute("Exercise", nil)
+	player:SetAttribute("ExerciseGolden", nil)
+end
+
+-- Gets a guest off their treadmill (if they're on one), a step back off the end.
+function Seating.stopRunning(player: Player)
+	local r = running[player]
+	if not r then
+		return
+	end
+	running[player] = nil
+	clearExercise(player)
+	local moved = (r.anchor.CFrame.Position - r.home.Position).Magnitude > 1
+	r.anchor:Destroy()
+	local _, root = characterOf(player)
+	if root and not moved then
+		root.CFrame = r.home * CFrame.new(0, 0, r.off)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+-- What a guest is training on now ("treadmill", "bike"), or nil.
+function Seating.exercising(player: Player): string?
+	local v = player:GetAttribute("Exercise")
+	return if type(v) == "string" then v else nil
+end
+
 -- Gets a guest up from their seat (if they're in one of ours), freeing it.
 function Seating.release(player: Player)
 	local s = sitting[player]
@@ -88,6 +129,9 @@ function Seating.release(player: Player)
 		return
 	end
 	sitting[player] = nil
+	if player:GetAttribute("Exercise") == "bike" then
+		clearExercise(player)
+	end
 	if s.spot and taken[s.spot] == player then
 		taken[s.spot] = nil
 		s.spot:SetAttribute("Taken", nil)
@@ -149,11 +193,14 @@ local function onAsk(player: Player, request: unknown): any
 	if r.op == "stand" then
 		local s = sitting[player]
 		local humanoid = characterOf(player)
+		Seating.stopRunning(player)
 		Seating.release(player)
 		if s and humanoid then
 			humanoid.Sit = false
 		end
 		return { ok = true }
+	elseif r.op == "run" then
+		return Seating.run(player, r.suite == true)
 	elseif r.op ~= "sit" then
 		return { ok = false }
 	end
@@ -215,8 +262,112 @@ local function onAsk(player: Player, request: unknown): any
 	if (target.Position - root.Position).Magnitude > REACH then
 		return { ok = false, far = true, why = "Come a little closer." }
 	end
-	return { ok = sitAt(player, humanoid, target, spot) }
+	local ok = sitAt(player, humanoid, target, spot)
+	-- (Build 122) On the Suite's spin bike: riding it trains Speed.
+	if ok and not spot and type(r.suite) == "string" then
+		local data = Seating.suiteData(player)
+		local style = data and Suite.pieces(data.suite, data.goldKey)[r.suite]
+		if style and Suite.kindOf(r.suite, style) == "bike" then
+			player:SetAttribute("Exercise", "bike")
+		end
+	end
+	return { ok = ok }
 end
+
+-- Where a runner's feet go on a treadmill: the top of its belt, facing its console.
+local SUITE_BELT = Vector3.new(0, 0.755, 0.1) -- (the Suite treadmill's belt, in its own frame)
+local function standOn(top: CFrame, humanoid: Humanoid, root: BasePart): CFrame
+	local half = if root.Size then root.Size.Y / 2 else 1
+	local lift = if humanoid.RigType == Enum.HumanoidRigType.R6 then half + 2 else (tonumber(humanoid.HipHeight) or 2) + half
+	return top * CFrame.new(0, lift, 0)
+end
+
+-- Puts a guest on the treadmill nearest them: the Luxe Lounge's (`suite` false) or their Suite
+-- gym's. Checked here: a real treadmill, near, and (the golden one) theirs.
+function Seating.run(player: Player, suite: boolean): { [string]: any }
+	local humanoid, root = characterOf(player)
+	if not humanoid or not root then
+		return { ok = false, why = "Not just now." }
+	end
+	local top: CFrame? = nil
+	local off = 6.5
+	local golden = false
+	if suite then
+		local data = Seating.suiteData(player)
+		local style = data and Suite.pieces(data.suite, data.goldKey)["treadmill"]
+		local frame = Layout.Suite.spots.treadmill
+		if not style or not frame or Layout.zoneAt(root.CFrame.Position) ~= "suite" then
+			return { ok = false, why = "That's the treadmill in your Suite's gym." }
+		end
+		local _, wing = Wing.toHouse(root.CFrame.Position)
+		local k = Layout.SUITE_FURNITURE
+		top = (if wing then frame + Wing.offset(wing) else frame) * CFrame.new(SUITE_BELT * k)
+		off = 4.6 * k
+	else
+		local best: BasePart? = nil
+		for _, belt in CollectionService:GetTagged("LuxeTreadmill") do
+			if belt:IsA("BasePart") and belt:IsDescendantOf(Workspace) then
+				local d = (belt.CFrame.Position - root.CFrame.Position).Magnitude
+				if d <= REACH and (not best or d < (best.CFrame.Position - root.CFrame.Position).Magnitude) then
+					best = belt
+				end
+			end
+		end
+		if not best then
+			return { ok = false, far = true, why = "Come a little closer." }
+		end
+		local allowed, why = Seating.canRun(player, best)
+		if not allowed then
+			return { ok = false, why = why or "Not that one." }
+		end
+		golden = best:GetAttribute("Golden") == true
+		-- (The Lounge's consoles stand at the belt's back end, local +Z: the runner faces them.)
+		top = best.CFrame * CFrame.new(0, best.Size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0)
+	end
+	local at = top :: CFrame
+	if (at.Position - root.CFrame.Position).Magnitude > REACH then
+		return { ok = false, far = true, why = "Come a little closer." }
+	end
+	Seating.stopRunning(player)
+	Seating.release(player)
+	humanoid.Sit = false
+	local home = standOn(at, humanoid, root)
+	local anchor = Instance.new("Part")
+	anchor.Name = "GuestTread"
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.CFrame = home
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanTouch = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor:SetAttribute("UserId", player.UserId)
+	anchor.Parent = seatsFolder()
+	root.CFrame = home
+	root.AssemblyLinearVelocity = Vector3.zero
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = anchor
+	pcall(function()
+		weld.Part1 = root
+	end)
+	weld.Parent = anchor
+	running[player] = { anchor = anchor, home = home, off = off }
+	player:SetAttribute("Exercise", "treadmill")
+	player:SetAttribute("ExerciseGolden", if golden then true else nil)
+	return { ok = true, golden = golden }
+end
+
+-- (A runner carried off by anything else, a ride or a trip to an attraction: off the belt.)
+local function watchRunners()
+	for player, r in running do
+		local humanoid = characterOf(player)
+		local away = type(player:GetAttribute("Attraction")) == "string"
+		if not humanoid or not r.anchor.Parent or away or (r.anchor.CFrame.Position - r.home.Position).Magnitude > 1 then
+			Seating.stopRunning(player)
+		end
+	end
+end
+Seating.watchRunners = watchRunners
 
 function Seating.start()
 	for _, d in Workspace:GetDescendants() do
@@ -229,15 +380,24 @@ function Seating.start()
 	end)
 	RemoteGuard.invoke(Remotes.func("SitAsk"), "sitAsk", onAsk)
 	Players.PlayerRemoving:Connect(Seating.release)
+	Players.PlayerRemoving:Connect(Seating.stopRunning)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			pcall(watchRunners)
+		end
+	end)
 	-- A guest who dies or changes character in a seat leaves it.
 	Players.PlayerAdded:Connect(function(player: Player)
 		player.CharacterRemoving:Connect(function()
 			Seating.release(player)
+			Seating.stopRunning(player)
 		end)
 	end)
 	for _, player in Players:GetPlayers() do
 		player.CharacterRemoving:Connect(function()
 			Seating.release(player)
+			Seating.stopRunning(player)
 		end)
 	end
 end

@@ -128,7 +128,15 @@ check("every guest is given a wing of their own as they arrive, never shared", W
 check("...and their screen is told which (so it keeps it drawn)", ada:GetAttribute("Wing") == Wings.slotOf(ada))
 local wa = Wings.ensure(Wings.slotOf(ada))
 check("a wing is a real copy of the Suite, the Vault and the lift's landings, up where it stands", wa ~= nil and wa:FindFirstChild("Suite") ~= nil and wa:FindFirstChild("Vault") ~= nil and wa:FindFirstChild("Passages") ~= nil and math.abs(wa.Suite.Floor.CFrame.Position.Y - (21.9 + Wing.offset(Wings.slotOf(ada)).Y)) < 1e-3)
-check("...without the house's Vault door to the Foyer, and with its open sides walled", wa.Passages:FindFirstChild("VaultDoor") == nil and wa:FindFirstChild("Seals") ~= nil and wa.Seals:FindFirstChild("VaultSouth") ~= nil and wa.Seals:FindFirstChild("GalleryEnd") ~= nil)
+check("Build 122: no black city board out on the wing's lawn (it hid a garden bench)", (function()
+	for _, d in wa:GetDescendants() do
+		if d.Name == "CityBeyond" then
+			return false
+		end
+	end
+	return true
+end)())
+check("...without the house's Vault door to the Foyer, the Vault's open side walled (Build 122: the Suite's front doors open onto the garden, no board behind them)", wa.Passages:FindFirstChild("VaultDoor") == nil and wa:FindFirstChild("Seals") ~= nil and wa.Seals:FindFirstChild("VaultSouth") ~= nil and wa.Seals:FindFirstChild("GalleryEnd") == nil)
 -- (Build 104) A wing's own grounds: nothing to fall from, nothing below to see.
 do
 	local g = wa:FindFirstChild("Garden")
@@ -248,6 +256,20 @@ do
 		end
 	end
 	check("...loungers along its deck, each a real seat", loungers >= 2, loungers)
+	-- (Build 122) Ten studs deep, sunk into the garden, with steps down and a gate from the terrace.
+	check("Build 122: the pool is ten studs deep (it was a hand's depth)", water ~= nil and water.Size.Y >= 10 and (water:GetAttribute("Depth") or 0) >= 10, water and water.Size.Y)
+	local lawnGone = wingA.Garden:FindFirstChild("Lawn") == nil and wingA.Garden:FindFirstChild("LawnN") ~= nil and wingA.Garden:FindFirstChild("LawnW") ~= nil and wingA.Garden:FindFirstChild("LawnE") ~= nil
+	check("...the lawn opens round it (nothing laid over the water)", lawnGone)
+	local steps = 0
+	for i = 1, 10 do
+		if pool:FindFirstChild("Step" .. i) then
+			steps += 1
+		end
+	end
+	check("...ten marble steps down into it, and out again", steps == 10, steps)
+	local floor = pool:FindFirstChild("PoolFloor")
+	check("...and at the bottom a swimmer is still in the Suite", floor ~= nil and Layout.zoneAt(floor.CFrame.Position + Vector3.new(0, 3, 0)) == "suite")
+	check("...a little gold gate in a glass fence on the terrace side, fire bowls at its corners", pool:FindFirstChild("GateArch") ~= nil and pool:FindFirstChild("GateLeaf") ~= nil and pool:FindFirstChild("FenceGlass") ~= nil and pool:FindFirstChild("FireBowl") ~= nil)
 	Wings.setPool(ada)
 	local count = 0
 	for _, c in wingA:GetChildren() do
@@ -296,11 +318,18 @@ do
 	Wings.watch()
 	check("...falling through the Vault's floor: back in the Vault (the floor they were on)", Layout.zoneAt(rootOf(cy).Position) == "vault")
 	local up = Wing.offset(Wings.slotOf(ada)).Y
-	local lawn = wa:FindFirstChild("Garden") and wa.Garden:FindFirstChild("Lawn")
-	local inside = lawn ~= nil
-	if lawn then
+	-- (The lawn, or with a pool the lawn round its pit.)
+	local lawns = {}
+	for _, name in { "Lawn", "LawnN", "LawnW", "LawnE" } do
+		local l = wa:FindFirstChild("Garden") and wa.Garden:FindFirstChild(name)
+		if l then
+			table.insert(lawns, l)
+		end
+	end
+	local inside = #lawns > 0
+	for _, lawn in lawns do
 		local c = lawn.CFrame.Position
-		local hx, hz = lawn.Size.X / 2 - 2, lawn.Size.Z / 2 - 2
+		local hx, hz = math.max(0, lawn.Size.X / 2 - 2), math.max(0, lawn.Size.Z / 2 - 2)
 		for _, d in { Vector3.new(0, 0, 0), Vector3.new(hx, 0, hz), Vector3.new(-hx, 0, hz), Vector3.new(hx, 0, -hz), Vector3.new(-hx, 0, -hz) } do
 			local at = c + d + Vector3.new(0, lawn.Size.Y / 2 + 3, 0)
 			inside = inside and Layout.zoneAt(at) == "suite"

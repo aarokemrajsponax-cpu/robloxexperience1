@@ -1025,7 +1025,7 @@ onAsk = function(player: Player, request: unknown): any
 				end
 			end
 			for _, item in Wardrobe.all do
-				if item.kind == kind and not data.owned[item.id] and ((item.source == "goldKey" and data.goldKey) or ((item.source == "blackCard" or item.source == "rank" or item.source == "tour") and Dressing.canWear(data, item))) then
+				if item.kind == kind and not data.owned[item.id] and ((item.source == "goldKey" and data.goldKey) or ((item.source == "blackCard" or item.source == "rank" or item.source == "tour" or item.source == "level") and Dressing.canWear(data, item))) then
 					table.insert(pieces, card(item, data))
 				end
 			end

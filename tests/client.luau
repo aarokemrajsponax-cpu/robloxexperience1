@@ -3525,7 +3525,7 @@ check("Ballroom: Closing Time is announced", textOnScreen("Closing Time") ~= nil
 -- Our lamp goes out.
 serverSays("Table", { op = "out", place = 4, keys = 1, by = "Ben", reason = "over", of = 20 })
 advance(1.5)
-check("Ballroom: the out card lands", textOnScreen("Your lamp is out") ~= nil and textOnScreen("4th of 20") ~= nil)
+check("Ballroom: the out card lands", textOnScreen("You're out") ~= nil and textOnScreen("4th of 20") ~= nil)
 snapshot("ballroom-out")
 check("Ballroom: the felt clears", #piecesFolder:GetChildren() == 0)
 press("Stay for the next evening")
@@ -3684,7 +3684,7 @@ do
 	check("a shove landing moves this guest", root.AssemblyLinearVelocity.X > 30)
 	Floor.handle({ op = "out", place = 2, of = 6, reason = "ring", by = "Bo", keys = 0 })
 	advance(2)
-	check("out: OUT, then the card, saying who pushed them out, with Keep watching", textOnScreen("Your lamp is out") ~= nil and textOnScreen("Pushed out of the ring by Bo") ~= nil and textOnScreen("Keep watching") ~= nil)
+	check("out: OUT, then the card, saying who pushed them out, with Keep watching", textOnScreen("You're out") ~= nil and textOnScreen("Pushed out of the ring by Bo") ~= nil and textOnScreen("Keep watching") ~= nil)
 	snapshot("lightsout-out")
 	check("...and no Leave key on it (out of the show, a guest just walks on), nor the round's banner behind it", find(playerGui, function(d)
 		return d.Name == "Key_Leave" and d.Parent ~= nil and d.Parent.Name == "More"
@@ -6035,9 +6035,23 @@ end)())
 check("no errors in House controls", #errors == 0, errors[1])
 
 -- Guests noticing each other.
-serverSays("Shop", { op = "admired", from = "Ben" })
-advance(0.5)
-check("being admired is noticed", textOnScreen("Ben admires you") ~= nil)
+-- (Heard by the notice itself: a house-wide notice, such as the Hot Spot turning over on the real
+-- clock, may take the slot a moment later, as it would on a screen.)
+do
+	local admiredSaid = nil
+	local ToastM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Toast")
+	local show = ToastM.show
+	ToastM.show = function(title, line, seconds)
+		if type(line) == "string" and string.find(line, "admires you", 1, true) then
+			admiredSaid = line
+		end
+		return show(title, line, seconds)
+	end
+	serverSays("Shop", { op = "admired", from = "Ben" })
+	advance(0.5)
+	ToastM.show = show
+	check("being admired is noticed", admiredSaid == "Ben admires you." or textOnScreen("Ben admires you") ~= nil)
+end
 local AdmireCard = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "AdmireCard")
 AdmireCard.show({ ok = true, name = "Ben", userId = 2, counted = true, pieces = { { kind = "table", kindName = "Table styles", id = "table_oxblood", name = "Oxblood Felt", where = "always" } } })
 advance(0.5)
@@ -8826,11 +8840,25 @@ coroutine.wrap(function()
 	signalOf(LocalPlayer, "attr:Fortune"):Fire()
 	signalOf(LocalPlayer, "attr:FortuneRank"):Fire()
 	advance(3)
-	check("it shows the server's figure, counted up to exactly", plaque ~= nil and plaque.Row.Figure.Text == "128,400", plaque and plaque.Row.Figure.Text)
+	check("it shows the server's figure, counted up to exactly (Build 122: in short, 128K)", plaque ~= nil and plaque.Row.Figure.Text == "128K", plaque and plaque.Row.Figure.Text)
 	check("...and the wealth rank it stands at", plaque ~= nil and plaque.Row.Rank.Text == "TYCOON", plaque and plaque.Row.Rank.Text)
 	check("...with how far through the rank along its foot", plaque ~= nil and math.abs(plaque.Track.Fill.Size.X.Scale - FortuneRules.progress(128400)) < 1e-6)
 	check("it shows and hides with the Gilt bar", plaque ~= nil and giltBar ~= nil and plaque.Visible == giltBar.Visible)
 	snapshot("fortune-plaque")
+	-- (Build 122) A great Fortune: still short and compact (6.53M SOVEREIGN), never the width of the screen.
+	LocalPlayer:SetAttribute("Fortune", 6527014)
+	LocalPlayer:SetAttribute("FortuneRank", 10)
+	signalOf(LocalPlayer, "attr:Fortune"):Fire()
+	signalOf(LocalPlayer, "attr:FortuneRank"):Fire()
+	advance(3)
+	check("Build 122: a great Fortune stays short: 6.53M and SOVEREIGN", plaque ~= nil and plaque.Row.Figure.Text == "6.53M" and plaque.Row.Rank.Text == "SOVEREIGN", plaque and (plaque.Row.Figure.Text .. " " .. plaque.Row.Rank.Text))
+	check("...the plaque as wide as its words and no wider", plaque ~= nil and plaque.Size.X.Offset > 60 and plaque.Size.X.Offset <= 240, plaque and plaque.Size.X.Offset)
+	snapshot("fortune-plaque-great")
+	LocalPlayer:SetAttribute("Fortune", 128400)
+	LocalPlayer:SetAttribute("FortuneRank", 6)
+	signalOf(LocalPlayer, "attr:Fortune"):Fire()
+	signalOf(LocalPlayer, "attr:FortuneRank"):Fire()
+	advance(3)
 	-- The Fortune screen.
 	invokeResults.EmpireAsk = {
 		ok = true,

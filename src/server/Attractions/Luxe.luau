@@ -35,6 +35,8 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 local Plan = require(ReplicatedStorage.Shared.Luxe)
 local LuxeBuild = require(script.Parent.LuxeBuild)
 local Types = require(script.Parent.Types)
+local Seating = require(script.Parent.Parent.Seating)
+local Moments = require(script.Parent.Parent.Purchases.Moments)
 
 local Luxe = {}
 
@@ -186,6 +188,9 @@ local guards: { Guard } = {}
 local runs: { [Player]: Run } = {}
 local built: LuxeBuild.Built? = nil
 local now = 0 -- the residence's clock (seconds, from its steps)
+-- (Build 122) Freeze the Guards (Robux): every guard stands still until then (the clock above).
+local frozenUntil = -math.huge
+local FREEZE_SECONDS = 120
 local rng = Random.new()
 local alarms: { [number]: Alarm } = {}
 local cams: { Cam } = {}
@@ -1139,6 +1144,18 @@ local function sees(ctx: Types.Ctx, g: Guard, player: Player, run: Run): (boolea
 end
 
 local function guardStep(ctx: Types.Ctx, g: Guard, dt: number)
+	-- (Build 122) Frozen (Freeze the Guards): he stands where he is, sees nobody, catches nobody.
+	if now < frozenUntil then
+		if g.state ~= "frozen" then
+			g.state = "frozen"
+			g.target = nil
+			g.suspicion = {}
+			Luxe.walk(g, g.root.CFrame.Position, 0)
+		end
+		return
+	elseif g.state == "frozen" then
+		g.state = "patrol"
+	end
 	local c = cfg(ctx)
 	local alarm = alarms[g.wing]
 	local hurry = if alarm and alarm.level >= 1 then (tonumber(c.alertSpeed) or 1) else 1
@@ -1436,33 +1453,27 @@ end
 ---------------------------------------------------------------------------------------------------
 local stridePushed: { [Player]: number } = {}
 
-local function onTreadmill(root: BasePart): BasePart?
-	for _, belt in CollectionService:GetTagged("LuxeTreadmill") do
-		if belt:IsA("BasePart") then
-			local rel = belt.CFrame:PointToObjectSpace(root.CFrame.Position)
-			local half = belt.Size / 2
-			if math.abs(rel.X) <= half.X + 0.5 and math.abs(rel.Z) <= half.Z + 0.5 and rel.Y >= 0 and rel.Y <= 7 then
-				return belt
-			end
-		end
-	end
-	return nil
-end
-
+-- (Build 122) Training is using a machine: a treadmill (the Lounge's or the Suite gym's, pressed
+-- E on: the server puts the guest on it, server/Seating) or the Suite's spin bike, ridden. What
+-- the server set says so ("Exercise"); a belt no longer carries anyone off its end.
 local function trainStep(ctx: Types.Ctx, dt: number)
 	local c = cfg(ctx)
 	for _, player in Players:GetPlayers() do
 		local root = ctx.rootOf(player)
-		if not root or ctx.inside(player) ~= nil or Layout.zoneAt(root.CFrame.Position) ~= "velvet" then
+		local using = Seating.exercising(player)
+		if not root or not using or ctx.inside(player) ~= nil then
 			continue
 		end
-		local belt = onTreadmill(root)
-		local data = belt and ctx.data(player)
-		if not belt or not data or not ctx.trusted(player) then
+		local zone = Layout.zoneAt(root.CFrame.Position)
+		if zone ~= "velvet" and zone ~= "suite" then
+			continue
+		end
+		local data = ctx.data(player)
+		if not data or not ctx.trusted(player) then
 			continue
 		end
 		local p = page(ctx, data)
-		local golden = belt:GetAttribute("Golden") == true
+		local golden = player:GetAttribute("ExerciseGolden") == true and zone == "velvet"
 		if golden and not p.golden then
 			continue
 		end
@@ -1487,6 +1498,33 @@ end
 ---------------------------------------------------------------------------------------------------
 function Luxe.build(ctx: Types.Ctx, parent: Instance)
 	origin = AttractionList.origin(ID)
+	-- (Build 122) Freeze the Guards: bought inside the residence, for everyone in it.
+	Moments.can.freeze = function(player: Player): (boolean, string?)
+		if ctx.inside(player) ~= ID then
+			return false, "That's for inside Steal a Luxe."
+		end
+		if now < frozenUntil then
+			return false, "The guards are frozen already."
+		end
+		return true, nil
+	end
+	Moments.apply.freeze = function(player: Player, by: string): boolean
+		if ctx.inside(player) ~= ID or now < frozenUntil then
+			return false
+		end
+		Luxe.freeze(ctx, by)
+		return true
+	end
+	-- (Build 122) The golden treadmill is its owner's to run on.
+	Seating.canRun = function(player: Player, belt: BasePart?): (boolean, string?)
+		if belt and belt:GetAttribute("Golden") == true then
+			local data = ctx.data(player)
+			if not data or not page(ctx, data).golden then
+				return false, "The golden treadmill is yours for Gems, at the board."
+			end
+		end
+		return true, nil
+	end
 	built = LuxeBuild.build(parent, origin, function(player: Player)
 		if ctx.inside(player) == ID then
 			ctx.sendHome(player, ID)
@@ -1912,6 +1950,9 @@ function Luxe.ask(ctx: Types.Ctx, player: Player, r: { [string]: unknown }): any
 			push(ctx, player, run, true)
 		end
 		return { ok = true, upgrades = upgrades(ctx, p) }
+	elseif r.act == "freeze" then
+		-- (Build 122) Freeze the Guards: a credit held, or Roblox's window.
+		return Moments.ask(player, "freeze")
 	elseif r.act == "golden" then
 		if p.golden then
 			return { ok = false, why = "The golden treadmill is already yours." }
@@ -1924,6 +1965,23 @@ function Luxe.ask(ctx: Types.Ctx, player: Player, r: { [string]: unknown }): any
 		return { ok = true, upgrades = upgrades(ctx, p) }
 	end
 	return { ok = false, why = "That isn't something the house does." }
+end
+
+-- (Build 122) Every guard frozen for two minutes (Freeze the Guards), and everyone inside told.
+function Luxe.freeze(ctx: Types.Ctx, by: string)
+	frozenUntil = now + FREEZE_SECONDS
+	local ends = os.time() + FREEZE_SECONDS
+	pcall(function()
+		ends = Workspace:GetServerTimeNow() + FREEZE_SECONDS
+	end)
+	Workspace:SetAttribute("LuxeFrozenUntil", ends)
+	Workspace:SetAttribute("LuxeFrozenBy", by)
+	for player in runs do
+		ctx.send(player, { op = "frozen", by = by, seconds = FREEZE_SECONDS })
+	end
+end
+function Luxe.frozen(): boolean
+	return now < frozenUntil
 end
 
 -- For tests.

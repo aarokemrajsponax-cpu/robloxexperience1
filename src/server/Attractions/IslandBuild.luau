@@ -670,7 +670,7 @@ local function gallery(parent: Instance, o: Vector3): BasePart
 	for i, livery in Plan.Liveries do
 		local x = -w / 2 + 6 + (i - 1) * ((w - 12) / math.max(1, #Plan.Liveries - 1))
 		local plinth = Kit.part(m, "Plinth", Vector3.new(6, 3, 5), CFrame.new(c + Vector3.new(x, 2.3, d / 2 - 5)), L.blackLacquer)
-		Kit.part(m, "PlinthBand", Vector3.new(6.1, 0.2, 5.1), CFrame.new(c + Vector3.new(x, 3.7, d / 2 - 5)), L.brass, TRIM)
+		Kit.part(m, "PlinthBand", Vector3.new(6.1, 0.2, 5.1), CFrame.new(c + Vector3.new(x, 3.66, d / 2 - 5)), L.brass, TRIM) -- (just under the plinth's top: no flicker)
 		local model = IslandBuild.jet(m, CFrame.lookAt(c + Vector3.new(x, 3.85, d / 2 - 5), c + Vector3.new(x - 1, 3.85, d / 2 - 6)), 0.09, true)
 		model:SetAttribute("Livery", livery.id)
 		Kit.engrave(plinth, Enum.NormalId.Front, {
@@ -910,7 +910,7 @@ local function beach(parent: Instance, o: Vector3): BasePart
 	local k = o + Vector3.new(-46, sandAt(104), 104)
 	Kit.part(m, "KioskBase", Vector3.new(8, 3.4, 5), CFrame.new(k + Vector3.new(0, 1.7, 0)), WHITE)
 	Kit.part(m, "KioskTop", Vector3.new(8.6, 0.3, 5.6), CFrame.new(k + Vector3.new(0, 3.55, 0)), look(rgb(232, 228, 220), Enum.Material.Marble, 0.1))
-	Kit.part(m, "KioskBand", Vector3.new(8.1, 0.2, 5.1), CFrame.new(k + Vector3.new(0, 3.3, 0)), GILT, TRIM)
+	Kit.part(m, "KioskBand", Vector3.new(8.1, 0.2, 5.1), CFrame.new(k + Vector3.new(0, 3.25, 0)), GILT, TRIM)
 	for _, dx in { -3.8, 3.8 } do
 		Kit.post(m, "KioskPost", 5, 0.3, k + Vector3.new(dx, 3.7, -2.4), L.brass, TRIM)
 	end
@@ -1288,7 +1288,7 @@ local function aquarium(parent: Instance, o: Vector3, x0: number, x1: number, z0
 		tag(tail, "IslandFish")
 	end
 	for _, x in { x0 + (x1 - x0) * 0.25, x0 + (x1 - x0) * 0.75 } do
-		tag(slab(m, "TankLight", o, x - 5, x + 5, y1 - 0.6, y1 - 0.4, z0 + 1, z1 - 1, POOL_LIGHT, TRIM), "IslandPool")
+		tag(slab(m, "TankLight", o, x - 5, x + 5, y1 - 0.64, y1 - 0.44, z0 + 1, z1 - 1, POOL_LIGHT, TRIM), "IslandPool")
 	end
 end
 
