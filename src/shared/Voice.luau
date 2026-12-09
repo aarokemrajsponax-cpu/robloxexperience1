@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 126,
+	build = 127,
 	lines = {
-		-- (One short line each: read at a glance. Builds 123 to 126 reach the house together.)
-		"New to the house? The gift comes first, then one goal at a time.",
-		"Step into a room and its name rises in gold, with what's there.",
-		"The Wardrobe and the Badge Book show what's left, and how to get it.",
-		"Back after a while? A meter shows how much of the 12-hour away window counted.",
+		-- (One short line each: read at a glance.)
+		"Outfits fixed: wear a hat, a chain, a coat and a cape, all at once.",
+		"The Dressing Room: your outfits, titles, auras and trails, tried on you in 3D.",
+		"Rare auras blaze now: flames, swirling light, and a magic circle for the rarest.",
+		"Trails stream longer and brighter. Then buy your first upgrade in Steal a Luxe.",
 	},
 }
 
@@ -769,6 +769,10 @@ Voice.Objective = {
 	moreHow = "Tap Take me there: straight into Steal a Luxe.",
 	moreNext = "Level %d brings %s.",
 	takeMe = "Take me there",
+	-- (Build 127) After a first haul in Steal a Luxe, before anything else: the first upgrade.
+	upgrade = "Buy your first upgrade: a bigger bag",
+	upgradeHow = "More pieces in every haul, for good. It's in Steal a Luxe's Upgrades: a haul or two of Gilt.",
+	upgradeKey = "Upgrades",
 }
 
 -- What a filing says back: plain enough that nobody wonders whether it went in.

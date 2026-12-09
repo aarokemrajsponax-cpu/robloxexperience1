@@ -170,25 +170,26 @@ local items: { Item } = {
 	{ id = "plate_inferno", name = "Inferno", kind = "nameplate", source = "boutique", robux = 249, line = "Red into orange into gold, like a frame on fire.", style = { frame = rgb(255, 110, 40), fill = rgb(30, 6, 4), line = rgb(255, 210, 150), sweep = { rgb(230, 40, 30), rgb(255, 170, 40), rgb(255, 240, 160) }, shine = true } },
 	{ id = "plate_prism", name = "Prism", kind = "nameplate", source = "boutique", robux = 299, line = "Every colour at once, turning round your name. The loudest plate in the house.", style = { frame = rgb(255, 120, 200), fill = rgb(12, 10, 18), line = rgb(255, 255, 255), sweep = { rgb(255, 70, 120), rgb(255, 210, 60), rgb(90, 240, 140), rgb(80, 170, 255), rgb(190, 100, 255) }, shine = true } },
 
-	-- House looks (need clothing in Config.Assets.Looks).
-	{ id = "look_velvet", name = "Velvet Evening Jacket", kind = "look", source = "introduction", robux = 199, line = "Black velvet, satin lapels.", style = { outfit = "velvet" } },
-	{ id = "look_gown", name = "Silk Evening Gown", kind = "look", source = "boutique", robux = 299, line = "Midnight silk to the floor.", style = { outfit = "gown" } },
-	{ id = "look_tux", name = "Midnight Tuxedo", kind = "look", source = "boutique", robux = 399, line = "Ink blue, cut close.", style = { outfit = "tux" } },
-	{ id = "look_cape", name = "Opera Cape", kind = "look", source = "boutique", robux = 499, line = "For leaving the house at 3 am.", style = { outfit = "cape" } },
-	{ id = "look_gk1", name = "Gold Key Smoking Jacket", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey1" } },
-	{ id = "look_gk2", name = "Gold Key Gown", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey2" } },
-	{ id = "look_gk3", name = "Gold Key Tails", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey3" } },
+	-- House looks: clothing from Config.Assets.Looks when the owner uploads it; until then (Build 127)
+	-- the house draws them (`drawn`), so every one bought can be worn.
+	{ id = "look_velvet", name = "Velvet Evening Jacket", kind = "look", source = "introduction", robux = 199, line = "Black velvet, satin lapels.", style = { outfit = "velvet", drawn = "jacket", colour = rgb(18, 16, 20), accent = rgb(60, 56, 66) } },
+	{ id = "look_gown", name = "Silk Evening Gown", kind = "look", source = "boutique", robux = 299, line = "Midnight silk to the floor.", style = { outfit = "gown", drawn = "gown", colour = rgb(20, 22, 52), accent = rgb(120, 130, 220) } },
+	{ id = "look_tux", name = "Midnight Tuxedo", kind = "look", source = "boutique", robux = 399, line = "Ink blue, cut close.", style = { outfit = "tux", drawn = "jacket", colour = rgb(22, 30, 64), accent = rgb(14, 14, 18) } },
+	{ id = "look_cape", name = "Opera Cape", kind = "look", source = "boutique", robux = 499, line = "For leaving the house at 3 am.", style = { outfit = "cape", drawn = "cape", colour = rgb(14, 14, 18), accent = rgb(150, 20, 34) } },
+	{ id = "look_gk1", name = "Gold Key Smoking Jacket", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey1", drawn = "jacket", colour = rgb(120, 22, 34), accent = GOLD } },
+	{ id = "look_gk2", name = "Gold Key Gown", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey2", drawn = "gown", colour = rgb(214, 172, 80), accent = rgb(255, 240, 200) } },
+	{ id = "look_gk3", name = "Gold Key Tails", kind = "look", source = "goldKey", line = "Gold Key holders only.", style = { outfit = "goldKey3", drawn = "tails", colour = rgb(16, 16, 20), accent = GOLD } },
 	-- The Black Card's cardholder looks: one each month, kept for good.
-	{ id = "look_card1", name = "The Cardholder's Dinner Jacket", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card1" } },
-	{ id = "look_card2", name = "The Cardholder's Column Gown", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card2" } },
-	{ id = "look_card3", name = "The Cardholder's Velvet Tails", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card3" } },
-	{ id = "look_card4", name = "The Cardholder's Satin Wrap", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card4" } },
-	{ id = "look_card5", name = "The Cardholder's Midnight Suit", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card5" } },
-	{ id = "look_card6", name = "The Cardholder's Opera Coat", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card6" } },
-	{ id = "look_patron", name = "The Patron's Waistcoat", kind = "look", source = "standing", gilt = 4000, standing = "Patron", line = "For Patrons of the house.", style = { outfit = "patron" } },
-	{ id = "look_connoisseur", name = "The Connoisseur's Coat", kind = "look", source = "standing", gilt = 4000, standing = "Connoisseur", line = "For Connoisseurs.", style = { outfit = "connoisseur" } },
-	{ id = "look_custodian", name = "The Custodian's Dress Coat", kind = "look", source = "standing", gilt = 4000, standing = "Custodian", line = "For Custodians.", style = { outfit = "custodian" } },
-	{ id = "look_keeper", name = "The Keeper's Robe", kind = "look", source = "standing", gilt = 4000, standing = "Keeper of the House", line = "For the Keepers of the House.", style = { outfit = "keeper" } },
+	{ id = "look_card1", name = "The Cardholder's Dinner Jacket", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card1", drawn = "jacket", colour = rgb(236, 230, 216), accent = rgb(16, 16, 20) } },
+	{ id = "look_card2", name = "The Cardholder's Column Gown", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card2", drawn = "gown", colour = rgb(14, 14, 18), accent = rgb(200, 200, 210) } },
+	{ id = "look_card3", name = "The Cardholder's Velvet Tails", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card3", drawn = "tails", colour = rgb(70, 16, 36), accent = rgb(16, 16, 20) } },
+	{ id = "look_card4", name = "The Cardholder's Satin Wrap", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card4", drawn = "gown", colour = rgb(150, 30, 60), accent = rgb(255, 200, 210) } },
+	{ id = "look_card5", name = "The Cardholder's Midnight Suit", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card5", drawn = "jacket", colour = rgb(16, 22, 44), accent = SILVER } },
+	{ id = "look_card6", name = "The Cardholder's Opera Coat", kind = "look", source = "blackCard", line = "A Black Card month's look.", style = { outfit = "card6", drawn = "tails", colour = rgb(26, 26, 30), accent = rgb(160, 20, 40) } },
+	{ id = "look_patron", name = "The Patron's Waistcoat", kind = "look", source = "standing", gilt = 4000, standing = "Patron", line = "For Patrons of the house.", style = { outfit = "patron", drawn = "jacket", colour = rgb(60, 40, 90), accent = GOLD } },
+	{ id = "look_connoisseur", name = "The Connoisseur's Coat", kind = "look", source = "standing", gilt = 4000, standing = "Connoisseur", line = "For Connoisseurs.", style = { outfit = "connoisseur", drawn = "tails", colour = rgb(40, 60, 46), accent = GOLD } },
+	{ id = "look_custodian", name = "The Custodian's Dress Coat", kind = "look", source = "standing", gilt = 4000, standing = "Custodian", line = "For Custodians.", style = { outfit = "custodian", drawn = "tails", colour = rgb(30, 36, 70), accent = SILVER } },
+	{ id = "look_keeper", name = "The Keeper's Robe", kind = "look", source = "standing", gilt = 4000, standing = "Keeper of the House", line = "For the Keepers of the House.", style = { outfit = "keeper", drawn = "gown", colour = rgb(70, 14, 24), accent = GOLD } },
 
 	-- Suite pieces (Suite.luau says where each goes).
 	-- The Suite's furniture (Appendix I: Gilt 300–3,000; the Boutique 49–299). `colour` is the
@@ -356,10 +357,50 @@ function Wardrobe.cardMonth(time: number?): string
 	return os.date("!%Y-%m", time or os.time()) :: string
 end
 
+-- (Build 127) Outfits are worn in layers, one piece per part of the body: a cap and a chain and
+-- a cape at once. Which part a piece is worn on, from how the house draws it.
+Wardrobe.Slots = { "head", "face", "ears", "neck", "body", "back" } :: { string }
+Wardrobe.SlotNames = { head = "Head", face = "Face", ears = "Ears", neck = "Neck", body = "Body", back = "Back" } :: { [string]: string }
+local SLOT_OF: { [string]: string } = {
+	crown = "head", halo = "head", laurel = "head", tophat = "head", cap = "head",
+	shades = "face", grillz = "face",
+	earrings = "ears",
+	chain = "neck", fatchain = "neck", headphones = "neck",
+	sweatsuit = "body", jacket = "body", gown = "body", tails = "body",
+	cape = "back", wings = "back", stole = "back",
+}
+
+-- How the house draws an outfit piece: its own accessory, or (an uploaded look with nothing
+-- uploaded yet) its drawn stand-in. Nil: nothing to draw.
+function Wardrobe.drawnOf(item: Item): string?
+	if item.kind ~= "look" then
+		return nil
+	end
+	local style = item.style :: any
+	if type(style.accessory) == "string" then
+		return style.accessory
+	end
+	if type(style.drawn) == "string" then
+		local looks = (Config.data.Assets :: any).Looks
+		local look = looks and looks[style.outfit]
+		local uploaded = type(look) == "table" and ((look.shirt or 0) ~= 0 or (look.pants or 0) ~= 0 or (look.accessories or "") ~= "")
+		if not uploaded then
+			return style.drawn
+		end
+	end
+	return nil
+end
+
+-- The part of the body an outfit piece is worn on ("body" for a whole look).
+function Wardrobe.slotOf(item: Item): string
+	local drawn = Wardrobe.drawnOf(item)
+	return (drawn and SLOT_OF[drawn]) or "body"
+end
+
 function Wardrobe.deliverable(item: Item): boolean
 	local assets = Config.data.Assets :: any
 	if item.kind == "look" then
-		if type(item.style.accessory) == "string" then
+		if Wardrobe.drawnOf(item) ~= nil then
 			return true -- (Build 110) drawn by the house: nothing to upload
 		end
 		local look = assets.Looks and assets.Looks[item.style.outfit]

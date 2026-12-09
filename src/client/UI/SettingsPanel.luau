@@ -162,9 +162,9 @@ function SettingsPanel.open()
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	grid.Parent = keys
-	Theme.key(keys, "The Wardrobe", false, function()
+	Theme.key(keys, "Dressing Room", false, function()
 		Root.close(NAME)
-		require(script.Parent.WardrobePanel).open()
+		require(script.Parent.DressingRoom).open()
 	end, 150).LayoutOrder = 1
 	Theme.key(keys, "The Ledger", false, function()
 		Root.close(NAME)

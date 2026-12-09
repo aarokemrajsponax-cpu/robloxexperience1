@@ -62,6 +62,21 @@ end
 
 -- (Build 123) Set by Main: a brand-new guest's first steps (UI/FirstSteps): their welcome gift,
 -- then their first Gilt, each with its own key, before anything else is suggested.
+-- (Build 127) Set by Main: Steal a Luxe's Upgrades (UI/LuxePanel).
+Objective.openUpgrades = function() end
+
+-- (Build 127) An upgrade bought in Steal a Luxe: the first-upgrade goal is done.
+function Objective.upgraded()
+	local guest = State.guest
+	if guest then
+		if type(guest.luxe) ~= "table" then
+			guest.luxe = { hauls = 0, upgraded = true }
+		end
+		guest.luxe.upgraded = true
+	end
+	task.defer(Objective.refresh)
+end
+
 Objective.first = function(): Goal?
 	return nil
 end
@@ -121,8 +136,16 @@ function Objective.current(): Goal?
 		local S = Voice.StartHere
 		return { key = "concierge", title = S.title, line = S.goal, how = S.goalHow }
 	end
-	-- (A first evening: the house's attractions first, one at a time, before any table.)
 	local tried = if type(guest.tried) == "table" then guest.tried else nil
+	-- (Build 127) A first haul banked in Steal a Luxe and no upgrade yet: the first upgrade next,
+	-- its key straight to the Upgrades.
+	local luxe = guest.luxe
+	if type(luxe) == "table" and (tonumber(luxe.hauls) or 0) >= 1 and luxe.upgraded ~= true then
+		return { key = "upgrade:luxe", title = V.next, line = V.upgrade, how = V.upgradeHow, keyText = V.upgradeKey, act = function()
+			Objective.openUpgrades()
+		end }
+	end
+	-- (A first evening: the house's attractions first, one at a time, before any table.)
 	if guest.firstVisit == true and not seatedOnce and tried then
 		for _, t in V.try do
 			if tried[t.id] ~= true then
@@ -436,6 +459,13 @@ function Objective.start(go: (mode: string) -> ())
 				guest.tried = {}
 			end
 			guest.tried[message.id] = true
+			task.defer(Objective.refresh)
+		elseif type(message) == "table" and message.op == "banked" and message.routeName ~= nil and guest then
+			-- (Build 127) A haul banked in Steal a Luxe.
+			if type(guest.luxe) ~= "table" then
+				guest.luxe = { hauls = 0, upgraded = false }
+			end
+			guest.luxe.hauls = (tonumber(guest.luxe.hauls) or 0) + 1
 			task.defer(Objective.refresh)
 		end
 	end)

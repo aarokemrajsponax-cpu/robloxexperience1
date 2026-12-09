@@ -135,7 +135,8 @@ Closet.Message:Connect(function(op: string, m: any)
 		if m.panel == "boutique" then
 			BoutiquePanel.open()
 		elseif m.panel == "wardrobe" then
-			WardrobePanel.open()
+			-- (Build 127) The mirror opens the Dressing Room: what you own, on you in 3D.
+			require(script.Parent.UI.DressingRoom).open()
 		elseif m.panel == "ledger" then
 			LedgerPanel.open()
 		elseif m.panel == "register" then
@@ -478,7 +479,11 @@ start("Curios", function()
 	QuickDock.openTrades = function()
 		CuriosPanel.open("trades")
 	end
-	QuickDock.openWardrobe = WardrobePanel.open
+	QuickDock.openWardrobe = function()
+		require(script.Parent.UI.DressingRoom).open()
+	end
+	-- (Build 127) The rest of the wardrobe (tables, lamps... and what's still to find).
+	require(script.Parent.UI.DressingRoom).openFull = WardrobePanel.open
 	QuickDock.openCodes = function()
 		require(script.Parent.UI.CodesPanel).open()
 	end
@@ -570,7 +575,9 @@ start("Curios", function()
 		{ id = "boutique", title = "The Boutique", line = "Outfits, auras and trails everyone sees you wear; brainrots and boosters.", glyph = "🛍️", open = function()
 			BoutiquePanel.open()
 		end },
-		{ id = "wardrobe", title = "Your Wardrobe", line = "Wear what you own, and see how to get the rest.", glyph = "👔", open = WardrobePanel.open },
+		{ id = "wardrobe", title = "The Dressing Room", line = "Your outfits, titles, auras and trails: try them on in 3D and wear them.", glyph = "👔", open = function()
+			require(script.Parent.UI.DressingRoom).open()
+		end },
 		{ id = "ledger", title = "The Ledger", line = "This term's rewards, page by page.", glyph = "📖", open = LedgerPanel.open },
 		{ id = "register", title = "The Register", line = "The house's badges and your records.", glyph = "🏅", open = RegisterPanel.open },
 		{ id = "guestbook", title = "The Livre d'Or", line = "Sign the guest book, and read who came.", glyph = "✒️", open = GuestBookPanel.open },
@@ -910,6 +917,12 @@ local function startHud()
 				end
 			end)
 		end
+		-- (Build 127) The first-upgrade goal: its key opens Steal a Luxe's Upgrades; a purchase there
+		-- crosses it off.
+		Objective.openUpgrades = function()
+			require(script.Parent.UI.LuxePanel).open()
+		end
+		require(script.Parent.UI.LuxePanel).bought = Objective.upgraded
 		Objective.start(function(mode: string)
 			if string.sub(mode, 1, 4) == "try:" then
 				-- (Build 95: a game still to try: to its room and straight in, as the tour's Try it

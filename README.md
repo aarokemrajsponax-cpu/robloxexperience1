@@ -377,6 +377,50 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 127 — outfits that layer, the Dressing Room, and auras as grand as they are rare
+
+**Outfits fixed** (`server/Dressing`, `shared/Wardrobe`, `client/World/Wearables`)
+- Two causes, both fixed. The 17 older looks (Velvet Smoking Jacket, Silk Evening Gown, the Gold
+  Key and Black Card pieces...) had no uploaded clothing, so wearing one changed nothing: each now
+  has a drawn stand-in (a coat, a tailcoat with tails, a gown, a cape), welded and weightless like
+  the accessories. And only one look could be worn at a time: outfits now have six parts of the body
+  (head, face, ears, neck, body, back), one piece each, all worn together. A second chain swaps the
+  first; taking one off takes off that part only.
+- Saved data: the worn pieces live in the existing `equipped` map under `look:<part>` keys; an old
+  save's single `look` moves into its part once (`look:migrated`). Nothing else changes.
+
+**The Dressing Room** (`UI/DressingRoom`, designed first in Figma)
+- Four tabs: Outfits, Titles, Auras, Trails. Only what the guest owns or has unlocked, each in a
+  frame of its rarity's colour, WEARING on what's on. Chips filter outfits by part.
+- Beside them, the guest in 3D (a still copy of their own character, or a mannequin), on a lit gold
+  pedestal, turning slowly; drag to turn. Tapping a piece tries it on before wearing it. A viewport
+  draws no particles, so auras are previewed as rings and motes of light (a magic circle for the
+  rarest), trails as a long ribbon, titles over the head.
+- The Boutique's pieces and the Gem Shop's together: wearing an aura or a trail from one takes off
+  the other's. The Gem Shop's rarity comes from its price (`GemShop.rarityOf`).
+- Opened by the Wardrobe mirror, the dock's Wardrobe key, the Menu and Settings. The old panel is
+  still there as "Full wardrobe" (tables, lamps, chimes... and what's still to find).
+- Its camera turns on one `RenderStepped` connection, let go on close (tested).
+
+**Auras and trails by rarity** (`World/Auras`, `World/Wearables`)
+- Every aura now comes off the whole body (a body-sized box welded to the guest), more of it the
+  rarer it is. Rare and up: flames licking up off you. Epic and up: ribbons of light spiralling
+  round you. Legendary and up: a magic circle on the floor (two rings and a star, turning) with
+  sparks rising out of it. Mythic: a wider circle, runes turning the other way, six ribbons and a
+  pillar of light. The circle turns by one weld per guest, only near the camera; particle counts
+  follow `client/Quality`.
+- Trails stream from the back and last longer the rarer they are (1.6 s to 3 s), with sparkles
+  (Uncommon and up), a white-hot core (Rare and up) and a ribbon from each shoulder (Legendary and
+  up).
+
+**The first-upgrade goal**: after a first haul in Steal a Luxe, the goal card says "Buy your first
+upgrade: a bigger bag", its key opening the Upgrades. It goes once any upgrade is bought. (The
+welcome payload now carries `luxe = { hauls, upgraded }`, read from the existing Luxe page.)
+
+**Testing**: automated only (the server suites, and the client suite on desktop, phone and tablet).
+Not yet tried in a live Studio playtest: how the auras and trails look and perform with many guests,
+and the Dressing Room's 3D copy of an avatar with layered clothing.
+
 ## Build 126 — steady over a long session; room titles stay out of photos
 
 **Technical polish**

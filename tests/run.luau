@@ -561,9 +561,11 @@ do
 		end
 		return true
 	end)())
-	check("wardrobe: a look without clothing isn't sold", not Wardrobe.deliverable(Wardrobe.get("look_gown")))
+	-- (Build 127) A look with no clothing uploaded is drawn on the guest instead (a gown, a coat...),
+	-- so it can be sold and worn; once its clothing is set, the clothing is worn and nothing drawn.
+	check("wardrobe: a look without clothing is drawn instead, so it's sold", Wardrobe.deliverable(Wardrobe.get("look_gown")) and Wardrobe.drawnOf(Wardrobe.get("look_gown")) == "gown")
 	Config.set("Assets.Looks.gown.shirt", 123)
-	check("wardrobe: with clothing set it is", Wardrobe.deliverable(Wardrobe.get("look_gown")))
+	check("wardrobe: with clothing set it's worn as clothing, nothing drawn", Wardrobe.deliverable(Wardrobe.get("look_gown")) and Wardrobe.drawnOf(Wardrobe.get("look_gown")) == nil)
 	Config.set("Assets.Looks.gown.shirt", 0)
 	check("wardrobe: a chime needs its sound", not Wardrobe.deliverable(Wardrobe.get("chime_harp")))
 	check("wardrobe: table styles need nothing uploaded", Wardrobe.deliverable(Wardrobe.get("table_oxblood")))

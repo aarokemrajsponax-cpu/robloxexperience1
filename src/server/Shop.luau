@@ -184,6 +184,9 @@ local function card(item: Wardrobe.Item, data: Profiles.Data): { [string]: any }
 		locked = locked,
 		owned = Dressing.canWear(data, item),
 		style = item.style,
+		-- (Build 127) An outfit piece's part of the body, and whether it's on now.
+		slot = if item.kind == "look" then Wardrobe.slotOf(item) else nil,
+		worn = Dressing.wearing(data, item),
 	}
 end
 
@@ -893,9 +896,11 @@ onAsk = function(player: Player, request: unknown): any
 	elseif op == "equip" and r.kind == "suite" then
 		return { ok = false, why = "Suite pieces are placed from the bell in your Suite." }
 	elseif op == "equip" and type(r.kind) == "string" and type(r.id) == "string" then
-		local ok = Dressing.equip(player, r.kind :: string, r.id :: string)
+		-- (Build 127) `slot`: take off just that piece of an outfit ("look" with an empty id).
+		local slot = if type(r.slot) == "string" and Wardrobe.SlotNames[r.slot :: string] then r.slot :: string else nil
+		local ok = Dressing.equip(player, r.kind :: string, r.id :: string, slot)
 		Shop.push(player)
-		return { ok = ok }
+		return { ok = ok, outfit = Dressing.outfit(data), equipped = data.equipped }
 	elseif op == "goldKey" then
 		if data.goldKey then
 			return { ok = false, why = "The Gold Key is yours." }
@@ -1060,7 +1065,7 @@ onAsk = function(player: Player, request: unknown): any
 			end
 			find[kind] = shown
 		end
-		return { kinds = out, equipped = data.equipped, names = Wardrobe.KindNames, ranks = ranks, find = find }
+		return { kinds = out, equipped = data.equipped, outfit = Dressing.outfit(data), names = Wardrobe.KindNames, ranks = ranks, find = find }
 	end
 	return nil
 end

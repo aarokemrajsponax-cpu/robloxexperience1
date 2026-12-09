@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 126,
-	label = "Build 126 · 9 Dec · nothing left running per frame over a long session, room titles out of photos, and the Hot Spot pill waits for the welcome",
+	number = 127,
+	label = "Build 127 · 9 Dec · outfits layer properly, the Dressing Room in 3D, auras and trails grand by rarity, and the first-upgrade goal",
 }

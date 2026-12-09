@@ -3980,7 +3980,7 @@ local Root2 = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "R
 Root2.close()
 advance(1)
 invokeResults.ShopAsk = { kinds = { table = { oxblood } }, equipped = { table = "" }, names = {} }
-serverSays("Shop", { op = "open", panel = "wardrobe" })
+module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "WardrobePanel").open() -- (Build 127: the mirror opens the Dressing Room; the full wardrobe is a key away)
 advance(1)
 check("the Wardrobe lists what you own", textOnScreen("The Wardrobe") ~= nil and textOnScreen("Oxblood Felt") ~= nil)
 snapshot("wardrobe")
@@ -3993,7 +3993,7 @@ do
 		table.insert(many, { id = "table_" .. i, name = "Oxblood Felt " .. i, kind = "table", style = oxblood.style })
 	end
 	invokeResults.ShopAsk = { kinds = { table = many, lamp = many, trail = many, nameplate = many }, equipped = { table = "" }, names = {} }
-	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "WardrobePanel").open() -- (Build 127: the mirror opens the Dressing Room; the full wardrobe is a key away)
 	advance(1)
 	local panel = find(playerGui, function(d)
 		return d.Name == "Wardrobe" and d:IsA("Frame")
@@ -4023,7 +4023,7 @@ do
 			{ id = "look_rank_sovereign", name = "The Sovereign's Crown", kind = "look", rank = 10, rankName = "Sovereign of the Maison", owned = false, style = { accessory = "crown" } },
 		},
 	}
-	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "WardrobePanel").open() -- (Build 127: the mirror opens the Dressing Room; the full wardrobe is a key away)
 	advance(1)
 	check("(Build 119) the Wardrobe shows every wealth rank's piece, and how many are had", textOnScreen("WEALTH RANK PIECES  ·  1 OF 2") ~= nil or textOnScreen("Wealth rank pieces  ·  1 of 2") ~= nil)
 	check("...a piece still to reach says the rank it takes", textOnScreen("🔒 Sovereign of the Maison") ~= nil)
@@ -4054,7 +4054,7 @@ do
 			},
 		},
 	}
-	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "WardrobePanel").open() -- (Build 127: the mirror opens the Dressing Room; the full wardrobe is a key away)
 	advance(1)
 	check("Build 124: the Wardrobe shows what's still to find, kind by kind", textOnScreen("Still to find  ·  1") ~= nil and textOnScreen("Still to find  ·  2") ~= nil)
 	check("...each piece with how it's had", textOnScreen("Gold Studs") ~= nil and textOnScreen("Reach level 15") ~= nil and textOnScreen("In the Boutique for 2,000 Gilt") ~= nil)
@@ -4085,6 +4085,199 @@ do
 	Root2.close()
 	advance(1)
 end
+-- (Build 127) The Dressing Room: only what's yours, in four tabs, and you in 3D beside it.
+;(function()
+	local DR = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "DressingRoom")
+	local rgbT = roblox.Color3.fromRGB
+	local closet = {
+		kinds = {
+			look = {
+				{ id = "look_fittedcap", name = "Fitted Cap", kind = "look", rarity = "Rare", slot = "head", worn = true, owned = true, line = "Black fitted, gold logo.", style = { accessory = "cap", colour = rgbT(16, 16, 20) } },
+				{ id = "look_cubanchain", name = "Cuban Link Chain", kind = "look", rarity = "Rare", slot = "neck", worn = true, owned = true, line = "A heavy gold chain.", style = { accessory = "chain", colour = rgbT(236, 190, 80) } },
+				{ id = "look_velvet", name = "Velvet Smoking Jacket", kind = "look", rarity = "Epic", slot = "body", worn = false, owned = true, line = "Black velvet.", style = { outfit = "velvet", drawn = "jacket", colour = rgbT(18, 16, 20) } },
+				{ id = "look_tennischain", name = "Diamond Tennis Chain", kind = "look", rarity = "Epic", slot = "neck", worn = false, owned = true, line = "A line of diamonds.", style = { accessory = "chain", colour = rgbT(226, 240, 255) } },
+			},
+			trail = { { id = "trail_ruby", name = "Ruby", kind = "trail", rarity = "Uncommon", owned = true, line = "A ruby-red streak.", style = { colour = rgbT(224, 64, 84) } } },
+			nameplate = { { id = "plate_filigree", name = "Gold Filigree", kind = "nameplate", rarity = "Rare", owned = true, line = "Fine gold wire.", style = { frame = rgbT(198, 160, 82) } } },
+			table = { { id = "table_oxblood", name = "Oxblood Felt", kind = "table", owned = true, style = {} } },
+		},
+		equipped = { look = "look_cubanchain", trail = "trail_ruby", nameplate = "" },
+		outfit = { head = "look_fittedcap", neck = "look_cubanchain" },
+		find = { look = { { id = "look_giltcrown", name = "The Gilded Crown", kind = "look", how = "In the Boutique" } } },
+		ok = true,
+	}
+	local gems = { ok = true, gems = 50, owned = { aura_galaxy = true, title_legend = true, gtrail_prism = true, comp_owl = true }, aura = "aura_galaxy", title = "", trail = "", companion = "" }
+	local e = DR.entries(closet, gems)
+	check("Build 127: the Dressing Room lists only what's yours, by tab", #e.look == 4 and #e.aura == 1 and #e.title == 2 and #e.trail == 2, #e.look, #e.aura, #e.title, #e.trail)
+	check("...what's on you first (both pieces of the outfit), then the rarest", e.look[1].worn and e.look[2].worn and not e.look[3].worn and e.look[3].rarity == "Epic")
+	check("...the Gem Shop's pieces with a rarity from their price (Galaxy, 400 Gems: Legendary), worn as the server says", e.aura[1].source == "gem" and e.aura[1].rarity == "Legendary" and e.aura[1].worn)
+	check("...titles and nameplates together on the Titles tab", e.title[1].slot ~= nil and e.title[2].slot ~= nil and e.title[1].slot ~= e.title[2].slot)
+	local tennis
+	for _, x in e.look do
+		if x.id == "look_tennischain" then
+			tennis = x
+		end
+	end
+	local tried = DR.tryOn(e.look, tennis)
+	check("...trying a chain on swaps it for the chain you wear, the cap stays", #tried == 2 and tried[1] == "look_fittedcap" and tried[2] == "look_tennischain", table.concat(tried, ","))
+	local function live()
+		local n = 0
+		for _, h in renderStepped.handlers do
+			if h.live then
+				n += 1
+			end
+		end
+		return n
+	end
+	local before = live()
+	invokeResults.ShopAsk = closet
+	invokeResults.GemAsk = gems
+	-- (The magic circle of an aura worn in the house isn't copied onto the stand-in.)
+	local hubPart = roblox.Instance.new("Part")
+	hubPart.Name = "MaisonCircleHub"
+	hubPart.Parent = character
+	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	advance(1)
+	hubPart:Destroy()
+	check("Build 127: the mirror opens the Dressing Room", textOnScreen("The Dressing Room") ~= nil and textOnScreen("Fitted Cap") ~= nil)
+	check("...with the four tabs", textOnScreen("Outfits") ~= nil and textOnScreen("Titles") ~= nil and textOnScreen("Auras") ~= nil and textOnScreen("Trails") ~= nil)
+	check("...only what you own (nothing still to find, no table felts)", textOnScreen("The Gilded Crown") == nil and textOnScreen("Oxblood Felt") == nil)
+	local vp = find(playerGui, function(d)
+		return d:IsA("ViewportFrame") and d.Name == "Avatar"
+	end)
+	local world = vp and vp:FindFirstChildOfClass("WorldModel")
+	local model = world and world:FindFirstChild("Likeness")
+	check("...you, in 3D, on a lit pedestal", model ~= nil and world:FindFirstChild("Pedestal") ~= nil and world:FindFirstChild("Ring") ~= nil and vp:FindFirstChildOfClass("Camera") ~= nil)
+	check("...a copy of you without the aura you wear in the house (the preview draws its own)", model ~= nil and model:FindFirstChild("MaisonCircleHub") == nil and model:FindFirstChild("Head") ~= nil)
+	local function pieces()
+		local out = {}
+		for _, c in (model and model:GetChildren() or {}) do
+			if c.Name == "MaisonOutfit" then
+				table.insert(out, c:GetAttribute("Piece"))
+			end
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	check("...dressed in what you wear: the cap and the chain at once", pieces() == "look_cubanchain,look_fittedcap", pieces())
+	local tags = 0
+	for _, d in playerGui:GetDescendants() do
+		if d.Name == "Wearing" and d:IsA("TextLabel") then
+			tags += 1
+		end
+	end
+	check("...each piece on you marked WEARING", tags == 2, tags)
+	check("...turning while it's open (one RenderStepped)", live() == before + 1, before, live())
+	local function cardOf(id)
+		return find(playerGui, function(d)
+			return d.Name == "Card_" .. id and d:IsA("TextButton")
+		end)
+	end
+	signalOf(cardOf("look_tennischain"), "Activated"):Fire()
+	advance(0.3)
+	check("Build 127: tapping a piece tries it on you before you wear it", pieces() == "look_fittedcap,look_tennischain" and textOnScreen("Diamond Tennis Chain") ~= nil, pieces())
+	check("...its rarity said", textOnScreen("EPIC") ~= nil)
+	snapshot("dressing-room")
+	local mark = #sent
+	check("...Wear puts it on", press("Wear"))
+	advance(0.5)
+	local asked
+	for i = mark + 1, #sent do
+		local m = sent[i].message[1]
+		if sent[i].remote == "ShopAsk" and m and m.op == "equip" then
+			asked = m
+		end
+	end
+	check("...asking the Boutique's counter for that piece", asked ~= nil and asked.kind == "look" and asked.id == "look_tennischain")
+	signalOf(cardOf("look_fittedcap"), "Activated"):Fire()
+	advance(0.3)
+	mark = #sent
+	check("...a piece you wear can be taken off (that part only)", press("Take off"))
+	advance(0.5)
+	asked = nil
+	for i = mark + 1, #sent do
+		local m = sent[i].message[1]
+		if sent[i].remote == "ShopAsk" and m and m.op == "equip" then
+			asked = m
+		end
+	end
+	check("...by its part of the body", asked ~= nil and asked.id == "" and asked.slot == "head", asked and asked.slot)
+	press("Auras")
+	advance(0.5)
+	local circle = world and world:FindFirstChild("Preview") and world.Preview:FindFirstChild("Circle")
+	check("Build 127: a Legendary aura shows a great circle of light under you", circle ~= nil and textOnScreen("Galaxy") ~= nil)
+	snapshot("dressing-room-aura")
+	press("Trails")
+	advance(0.5)
+	local ribbons = 0
+	for _, d in (world and world.Preview:GetChildren() or {}) do
+		if d.Name == "Ribbon" then
+			ribbons += 1
+		end
+	end
+	check("...a trail shows as a long ribbon of light from your back", ribbons >= 10, ribbons)
+	-- Wearing the Gem Shop's trail takes off the Boutique's.
+	signalOf(cardOf("gtrail_prism"), "Activated"):Fire()
+	advance(0.3)
+	mark = #sent
+	press("Wear")
+	advance(0.5)
+	local gemAsked, shopOff
+	for i = mark + 1, #sent do
+		local m = sent[i].message[1]
+		if sent[i].remote == "GemAsk" and m and m.op == "equip" then
+			gemAsked = m
+		elseif sent[i].remote == "ShopAsk" and m and m.op == "equip" then
+			shopOff = m
+		end
+	end
+	check("...a Gem Shop trail is worn at its own counter, and the Boutique's comes off", gemAsked ~= nil and gemAsked.id == "gtrail_prism" and shopOff ~= nil and shopOff.kind == "trail" and shopOff.id == "")
+	press("Titles")
+	advance(0.5)
+	snapshot("dressing-room-titles")
+	check("...the Titles tab shows a title over you", find(playerGui, function(d)
+		return d.Name == "TitlePreview" and d.Visible and d.Text ~= ""
+	end) ~= nil)
+	press("Close")
+	advance(1)
+	check("Build 127: closed, nothing is left turning", live() == before and not Root2.isOpen("DressingRoom"), before, live())
+	invokeResults.GemAsk = nil
+end)()
+-- (Build 127) After a first haul in Steal a Luxe: "Buy your first upgrade", its key to the Upgrades.
+;(function()
+	local ObjectiveM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Objective")
+	local StateM = module("StarterPlayer", "StarterPlayerScripts", "Client", "State")
+	local saved = { StateM.guest, ObjectiveM.holiday, ObjectiveM.first, ObjectiveM.holding, ObjectiveM.guiding }
+	local none = function()
+		return nil
+	end
+	ObjectiveM.holiday, ObjectiveM.first, ObjectiveM.holding, ObjectiveM.guiding = none, none, none, none
+	StateM.guest = { nightly = { played = true }, firstVisit = true, tried = { luxe = true, basement = false, gala = false }, luxe = { hauls = 0, upgraded = false } }
+	local errorsBefore = #errors
+	local before = ObjectiveM.current()
+	RemotesStub.event("Attraction").OnClientEvent:Fire({ op = "banked", worth = 7000, gilt = 7000, routeName = "The car", route = "car", pieces = {}, finds = {}, fresh = {}, sets = {}, collected = 1, total = 40 })
+	advance(6)
+	local after = ObjectiveM.current()
+	check("Build 127: a first haul banked, the next goal is the first upgrade (a bigger bag)", (before == nil or before.key ~= "upgrade:luxe") and after ~= nil and after.key == "upgrade:luxe" and after.keyText == "Upgrades" and string.find(after.line, "first upgrade", 1, true) ~= nil, before and before.key, after and after.key)
+	local opened = false
+	local was = ObjectiveM.openUpgrades
+	ObjectiveM.openUpgrades = function()
+		opened = true
+	end
+	if after and after.act then
+		after.act()
+	end
+	ObjectiveM.openUpgrades = was
+	check("...its key opens the Upgrades", opened)
+	ObjectiveM.upgraded()
+	advance(0.2)
+	local done = ObjectiveM.current()
+	check("...and once one's bought, it's done for good (on to the next game to try)", done ~= nil and done.key ~= "upgrade:luxe" and StateM.guest.luxe.upgraded == true, done and done.key)
+	StateM.guest, ObjectiveM.holiday, ObjectiveM.first, ObjectiveM.holding, ObjectiveM.guiding = saved[1], saved[2], saved[3], saved[4], saved[5]
+	ObjectiveM.refresh()
+	advance(0.2)
+	check("...no errors from the first-upgrade goal", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
 invokeResults.ShopAsk = ledgerView
 serverSays("Shop", { op = "open", panel = "ledger" })
 advance(1)
@@ -12060,11 +12253,50 @@ end)()
 		end
 	end
 	check("...and an aurora: curtains of light round them", aurora >= 3, aurora)
+	-- (Build 127) As grand as it is rare: Aurora Borealis is Mythic.
+	local hubs, swirls, pillar, flames, glyphs, loose2 = 0, 0, 0, 0, 0, 0
+	for _, d in character:GetDescendants() do
+		if d.Name == "MaisonCircleHub" then
+			hubs += 1
+		elseif d:IsA("Beam") and d.Name == "Swirl" then
+			swirls += 1
+		elseif d:IsA("Beam") and d.Name == "Pillar" then
+			pillar += 1
+		elseif d:IsA("ParticleEmitter") and d.Name == "Flames" then
+			flames += 1
+		elseif d.Name == "Glyph" and d:IsA("BasePart") then
+			glyphs += 1
+			if d.CanCollide or d.CanQuery or not d.Massless or not d:FindFirstChildWhichIsA("Weld") then
+				loose2 += 1
+			end
+		end
+	end
+	check("Build 127: a Mythic aura draws a magic circle under them (two turning, with runes), a pillar of light, six ribbons and flames", hubs == 2 and pillar == 1 and swirls == 6 and flames == 1 and glyphs >= 40, hubs, pillar, swirls, flames, glyphs)
+	check("...its pieces welded, weightless, never in the way", loose2 == 0, loose2)
+	local body = character:FindFirstChild("MaisonAuraBody")
+	check("...and it comes off the whole body (a box the size of them)", body ~= nil and body:FindFirstChildWhichIsA("ParticleEmitter") ~= nil and body.Transparency == 1 and not body.CanCollide)
+	local rubyLife = trail and trail.Lifetime or 0
+	check("...an Uncommon trail sheds sparkles, but has no core", root:FindFirstChild("TrailSparks", true) ~= nil and root:FindFirstChild("MaisonTrailCore") == nil and rubyLife > 1.5, rubyLife)
+	LocalPlayer:SetAttribute("GemTrail", "gtrail_prism")
+	LocalPlayer:SetAttribute("WornAura", nil)
+	LocalPlayer:SetAttribute("Aura", "aura_golddust")
+	advance(0.5)
+	local wings = 0
+	for _, d in root:GetChildren() do
+		if d:IsA("Trail") and d.Name == "MaisonTrailWing" then
+			wings += 1
+		end
+	end
+	local prism = root:FindFirstChild("MaisonTrail")
+	check("...a Mythic trail (Prism) is longer, with a white core and a ribbon from each shoulder", prism ~= nil and prism.Lifetime > rubyLife and root:FindFirstChild("MaisonTrailCore") ~= nil and wings == 2, wings)
+	check("...and a common-or-garden aura (Gold Dust) has no circle and no flames", character:FindFirstChild("MaisonCircleHub") == nil and character:FindFirstChild("Flames", true) == nil and character:FindFirstChild("MaisonAuraBody") ~= nil)
+	LocalPlayer:SetAttribute("GemTrail", nil)
+	LocalPlayer:SetAttribute("Aura", nil)
 	LocalPlayer:SetAttribute("WornTrail", nil)
 	LocalPlayer:SetAttribute("WornOutfit", nil)
 	LocalPlayer:SetAttribute("WornAura", nil)
 	advance(0.3)
-	check("...and taken off, they're gone", (root == nil or root:FindFirstChild("MaisonTrail") == nil) and character:FindFirstChild("MaisonOutfit") == nil)
+	check("...and taken off, they're gone", (root == nil or root:FindFirstChild("MaisonTrail") == nil) and character:FindFirstChild("MaisonOutfit") == nil and character:FindFirstChild("MaisonAuraBody") == nil and character:FindFirstChild("MaisonCircleHub") == nil)
 	check("no errors from the wardrobe on screen", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 

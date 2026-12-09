@@ -466,9 +466,11 @@ function Dressing.look(player: Player)
 		base = desc
 		descriptions[player] = desc
 	end
-	local item = equippedItem(data, "look")
+	-- (Build 127) The uploaded clothing of the look worn on the body, if any.
+	local bodyId = Dressing.outfit(data).body
+	local item = if bodyId then Dressing.item(bodyId) else nil
 	local desc = base:Clone()
-	if item and Wardrobe.deliverable(item) then
+	if item and Wardrobe.deliverable(item) and Wardrobe.drawnOf(item) == nil then
 		local look = (Config.data.Assets :: any).Looks[item.style.outfit]
 		if look then
 			if (look.shirt or 0) ~= 0 then
@@ -504,8 +506,51 @@ function Dressing.wearables(player: Player)
 	end
 	player:SetAttribute("WornTrail", worn("trail"))
 	player:SetAttribute("WornAura", worn("aura"))
+	-- (Build 127) Every piece of the outfit the house draws, head to back ("WornOutfits", by id,
+	-- comma between); "WornOutfit" keeps the one put on last.
+	local drawn = {}
+	local outfit = Dressing.outfit(data)
+	for _, slot in Wardrobe.Slots do
+		local id = outfit[slot]
+		local item = id and Dressing.item(id)
+		if item and Dressing.canWear(data, item) and Wardrobe.drawnOf(item) ~= nil then
+			table.insert(drawn, item.id)
+		end
+	end
+	player:SetAttribute("WornOutfits", if #drawn > 0 then table.concat(drawn, ",") else nil)
 	local look = equippedItem(data, "look")
-	player:SetAttribute("WornOutfit", if look and Dressing.canWear(data, look) and type(look.style.accessory) == "string" then look.id else nil)
+	local lastOn = look ~= nil and table.find(drawn, look.id) ~= nil
+	player:SetAttribute("WornOutfit", if look and lastOn then look.id elseif #drawn > 0 then drawn[#drawn] else nil)
+end
+
+-- (Build 127) The outfit worn, piece by piece: { [slot] = id }. Kept in `equipped` as
+-- "look:<slot>" (an older save's single look moves into its slot the first time it's read).
+function Dressing.outfit(data: Profiles.Data): { [string]: string }
+	local e = data.equipped
+	if e["look:migrated"] == nil then
+		e["look:migrated"] = "1"
+		local old = e.look
+		local item = if type(old) == "string" and old ~= "" then Dressing.item(old) else nil
+		if item and item.kind == "look" then
+			e["look:" .. Wardrobe.slotOf(item)] = item.id
+		end
+	end
+	local out = {}
+	for _, slot in Wardrobe.Slots do
+		local id = e["look:" .. slot]
+		if type(id) == "string" and id ~= "" then
+			out[slot] = id
+		end
+	end
+	return out
+end
+
+-- (Build 127) Whether a piece is on now (an outfit piece in its slot, anything else as worn).
+function Dressing.wearing(data: Profiles.Data, item: Wardrobe.Item): boolean
+	if item.kind == "look" then
+		return Dressing.outfit(data)[Wardrobe.slotOf(item)] == item.id
+	end
+	return data.equipped[item.kind] == item.id
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -540,17 +585,39 @@ function Dressing.canWear(data: Profiles.Data, item: Wardrobe.Item): boolean
 	return data.owned[item.id] == true
 end
 
--- Wears an item (or, with an empty id, the house default for that kind).
-function Dressing.equip(player: Player, kind: string, id: string): boolean
+-- Wears an item (or, with an empty id, the house default for that kind). An outfit piece goes on
+-- its own part of the body and keeps the rest of the outfit on (Build 127); an empty id with a
+-- `slot` takes off that piece alone, and with none the whole outfit.
+function Dressing.equip(player: Player, kind: string, id: string, slot: string?): boolean
 	local data = Profiles.get(player)
 	if not data or not Wardrobe.KindNames[kind] then
 		return false
 	end
+	local item: Wardrobe.Item? = nil
 	if id ~= "" then
-		local item = Dressing.item(id)
+		item = Dressing.item(id)
 		if not item or item.kind ~= kind or not Dressing.canWear(data, item) or not Wardrobe.deliverable(item) then
 			return false
 		end
+	end
+	if kind == "look" then
+		Dressing.outfit(data) -- (an older save's look into its slot first)
+		if item then
+			data.equipped["look:" .. Wardrobe.slotOf(item)] = item.id
+		elseif slot then
+			data.equipped["look:" .. slot] = nil
+		else
+			for _, s in Wardrobe.Slots do
+				data.equipped["look:" .. s] = nil
+			end
+		end
+		-- (What "look" holds: the piece put on last, or what's still on.)
+		local rest = Dressing.outfit(data)
+		local still = ""
+		for _, s in Wardrobe.Slots do
+			still = rest[s] or still
+		end
+		id = if item then item.id else still
 	end
 	data.equipped[kind] = id
 	if kind == "nameplate" then

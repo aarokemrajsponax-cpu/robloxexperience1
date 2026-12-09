@@ -280,6 +280,40 @@ do
 	check("...a piece sold in the Boutique says so", ember ~= nil and string.find(ember.how, "Boutique", 1, true) ~= nil, ember and ember.how)
 end
 check("the screen is told what she owns and wears", lastOp(ada, "state") ~= nil and lastOp(ada, "state").gilt == profiles[ada].Data.gilt)
+do
+	-- (Build 127) Outfits in layers: a cap, a chain and a jacket at once; one piece off alone; the
+	-- uploaded-clothing looks drawn by the house until their clothing is uploaded.
+	local d = profiles[ada].Data
+	d.owned.look_fittedcap = true
+	d.owned.look_cubanchain = true
+	d.owned.look_velvet = true
+	d.owned.look_tennischain = true
+	check("Build 127: a cap goes on", askAs(ada, { op = "equip", kind = "look", id = "look_fittedcap" }).ok)
+	local r = askAs(ada, { op = "equip", kind = "look", id = "look_cubanchain" })
+	check("...and a chain with it, the cap still on", r.ok and r.outfit.head == "look_fittedcap" and r.outfit.neck == "look_cubanchain")
+	check("...the Velvet Evening Jacket (no clothing uploaded) is drawn by the house and goes on too", askAs(ada, { op = "equip", kind = "look", id = "look_velvet" }).ok and askAs(ada, { op = "wardrobe" }).outfit.body == "look_velvet")
+	local worn = ada:GetAttribute("WornOutfits")
+	check("...everyone sees all three", type(worn) == "string" and string.find(worn, "look_fittedcap", 1, true) ~= nil and string.find(worn, "look_cubanchain", 1, true) ~= nil and string.find(worn, "look_velvet", 1, true) ~= nil, worn)
+	local r2 = askAs(ada, { op = "equip", kind = "look", id = "look_tennischain" })
+	check("...a second chain takes the first one's place (one piece per part of the body)", r2.ok and r2.outfit.neck == "look_tennischain" and r2.outfit.head == "look_fittedcap")
+	local r3 = askAs(ada, { op = "equip", kind = "look", id = "", slot = "neck" })
+	check("...Take off on the chain takes off the chain alone", r3.ok and r3.outfit.neck == nil and r3.outfit.head == "look_fittedcap" and r3.outfit.body == "look_velvet")
+	check("...a piece she doesn't own still can't go on", askAs(ada, { op = "equip", kind = "look", id = "look_giltcrown" }).ok == false)
+	local cards = askAs(ada, { op = "wardrobe" }).kinds.look
+	local capCard
+	for _, c in cards do
+		if c.id == "look_fittedcap" then
+			capCard = c
+		end
+	end
+	check("...the wardrobe says each piece's part of the body and whether it's on", capCard ~= nil and capCard.slot == "head" and capCard.worn == true)
+	check("...an empty id with no part named takes the whole outfit off", askAs(ada, { op = "equip", kind = "look", id = "" }).ok and next(askAs(ada, { op = "wardrobe" }).outfit) == nil and ada:GetAttribute("WornOutfits") == nil)
+	-- An older save: one look in "look", no parts yet.
+	d.equipped["look:migrated"] = nil
+	d.equipped.look = "look_cubanchain"
+	check("...an older save's look moves into its part of the body", askAs(ada, { op = "wardrobe" }).outfit.neck == "look_cubanchain")
+	askAs(ada, { op = "equip", kind = "look", id = "" })
+end
 
 ---------------------------------------------------------------------------------------------------
 -- 8. The Gold Key: +20% Gilt, the gold-edged pieces

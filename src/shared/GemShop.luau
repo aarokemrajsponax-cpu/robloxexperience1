@@ -158,6 +158,23 @@ function GemShop.exchangeGilt(item: Item): number
 	return Fortune.scaled(tonumber(item.style.gilt) or 0)
 end
 
+-- (Build 127) How rare a wearable reads, from its one fixed price (the Gem Shop has no other
+-- rarity): the same names and colours as the Boutique's, so the Dressing Room's frames and the
+-- auras' and trails' size say the same thing for both.
+function GemShop.rarityOf(item: Item): string
+	local g = item.gems
+	if g >= 1000 then
+		return "Mythic"
+	elseif g >= 400 then
+		return "Legendary"
+	elseif g >= 200 then
+		return "Epic"
+	elseif g >= 150 then
+		return "Rare"
+	end
+	return "Uncommon"
+end
+
 -- What an item's card says: an exchange's line with its real Gilt in it.
 function GemShop.lineOf(item: Item): string
 	if item.kind == "exchange" then

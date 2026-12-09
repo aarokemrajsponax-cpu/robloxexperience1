@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GemList = require(ReplicatedStorage.Shared.GemShop)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
+local Quality = require(script.Parent.Parent.Quality)
 
 local Wearables = {}
 
@@ -66,6 +67,18 @@ local function trailItem(p: Player): any
 	return nil
 end
 
+-- (Build 127) A trail is as long and as bright as it is rare: a ribbon from your back that
+-- lasts longer the rarer it is, sparkles shed behind you (Uncommon and up), a white-hot core down
+-- its middle (Rare and up), and two more ribbons streaming from your shoulders (Legendary and up).
+local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Limited = 5 }
+local function rankOf(item: any): number
+	if GemList.byId[item.id] == item then
+		return RANK[GemList.rarityOf(item)] or 2
+	end
+	return RANK[item.rarity or ""] or 2
+end
+Wearables.trailRank = rankOf
+
 local function buildTrail(p: Player)
 	local w = wornOf(p)
 	clearList(w.trail)
@@ -77,36 +90,76 @@ local function buildTrail(p: Player)
 	end
 	local style = item.style or {}
 	local width = tonumber(style.width) or 1
-	local top = Instance.new("Attachment")
-	top.Name = "MaisonTrailTop"
-	top.Position = Vector3.new(0, 0.9 * width, 0.4)
-	top.Parent = root
-	local bottom = Instance.new("Attachment")
-	bottom.Name = "MaisonTrailBottom"
-	bottom.Position = Vector3.new(0, -1.7, 0.4)
-	bottom.Parent = root
-	local t = Instance.new("Trail")
-	t.Name = "MaisonTrail"
-	t.Attachment0 = top
-	t.Attachment1 = bottom
+	local rank = rankOf(item)
+	local q = Quality.level()
 	local c1: Color3 = if typeof(style.colour) == "Color3" then style.colour elseif type(style.colours) == "table" and typeof(style.colours[1]) == "Color3" then style.colours[1] else GOLD
 	local c2: Color3 = if typeof(style.colour2) == "Color3" then style.colour2 else c1:Lerp(Color3.new(1, 1, 1), 0.45)
-	t.Color = if style.rainbow then RAINBOW else ColorSequence.new(c1, c2)
-	t.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.12),
-		NumberSequenceKeypoint.new(0.6, 0.55),
+	local seq = if style.rainbow then RAINBOW else ColorSequence.new(c1, c2)
+	local life = 1.3 + rank * 0.28
+	local function attach(name: string, at: Vector3): Attachment
+		local a = Instance.new("Attachment")
+		a.Name = name
+		a.Position = at
+		a.Parent = root
+		table.insert(w.trail, a)
+		return a
+	end
+	local function ribbon(name: string, top: Attachment, bottom: Attachment, colour: ColorSequence, lifetime: number, fade: NumberSequence)
+		local t = Instance.new("Trail")
+		t.Name = name
+		t.Attachment0 = top
+		t.Attachment1 = bottom
+		t.Color = colour
+		t.Transparency = fade
+		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.55), NumberSequenceKeypoint.new(1, 0.08) })
+		t.Lifetime = lifetime
+		t.MinLength = 0.05
+		t.LightEmission = if rank >= 3 then 1 else 0.75
+		t.LightInfluence = 0.1
+		t.FaceCamera = false
+		t.Parent = root
+		table.insert(w.trail, t)
+		return t
+	end
+	-- From your back (+Z is behind you), shoulder-high to the knee.
+	local top = attach("MaisonTrailTop", Vector3.new(0, (0.9 + rank * 0.08) * width, 0.55))
+	local bottom = attach("MaisonTrailBottom", Vector3.new(0, -1.7, 0.55))
+	ribbon("MaisonTrail", top, bottom, seq, life, NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0.55, 0.45),
 		NumberSequenceKeypoint.new(1, 1),
-	})
-	t.WidthScale = NumberSequence.new(1, 0.25)
-	t.Lifetime = 0.75
-	t.MinLength = 0.1
-	t.LightEmission = 0.75
-	t.LightInfluence = 0.2
-	t.FaceCamera = false
-	t.Parent = root
-	table.insert(w.trail, top)
-	table.insert(w.trail, bottom)
-	table.insert(w.trail, t)
+	}))
+	if rank >= 3 then
+		local coreTop = attach("MaisonTrailCoreTop", Vector3.new(0, 0.35 * width, 0.6))
+		local coreBottom = attach("MaisonTrailCoreBottom", Vector3.new(0, -0.75, 0.6))
+		ribbon("MaisonTrailCore", coreTop, coreBottom, ColorSequence.new(Color3.new(1, 1, 1), c2), life * 0.55, NumberSequence.new(0, 1))
+	end
+	if rank >= 5 then
+		for _, side in { -1, 1 } do
+			local a = attach("MaisonTrailWingTop", Vector3.new(side * 1.05, 1.25, 0.45))
+			local b = attach("MaisonTrailWingBottom", Vector3.new(side * 1.05, 0.35, 0.45))
+			ribbon("MaisonTrailWing", a, b, ColorSequence.new(c2, c1), life * 0.8, NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			}))
+		end
+	end
+	if rank >= 2 then
+		local spark = Instance.new("ParticleEmitter")
+		spark.Name = "TrailSparks"
+		spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		spark.Color = seq
+		spark.LightEmission = 1
+		spark.LightInfluence = 0
+		spark.EmissionDirection = Enum.NormalId.Back
+		spark.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2 + rank * 0.06), NumberSequenceKeypoint.new(1, 0) })
+		spark.Transparency = NumberSequence.new(0, 1)
+		spark.Speed = NumberRange.new(0.3, 1.2)
+		spark.SpreadAngle = Vector2.new(35, 35)
+		spark.Lifetime = NumberRange.new(0.8, 1.4 + rank * 0.15)
+		spark.Rate = (6 + rank * 6) * q
+		spark.Parent = bottom
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -369,30 +422,154 @@ BUILD.sweatsuit = function(folder, _, torso, colour, accent)
 	end
 end
 
+-- (Build 127) The house looks that wait on uploaded clothing, drawn in the meantime: a dinner
+-- jacket (cloth over the torso and arms, satin lapels, buttons), tails (the same, with two long
+-- tails behind) and a gown (a bodice and a skirt to the floor).
+local UPPER = { "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm", "Torso", "Left Arm", "Right Arm" }
+local function coat(folder: Folder, torso: BasePart, colour: Color3, accent: Color3)
+	local character = torso.Parent
+	if not character then
+		return
+	end
+	for _, name in UPPER do
+		local limb = character:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then
+			local sheath = piece(folder, limb.Size + Vector3.new(0.1, 0.04, 0.1), colour, Enum.Material.Fabric)
+			weld(limb, sheath, CFrame.new())
+		end
+	end
+	local front = -(torso.Size.Z / 2 + 0.07)
+	-- A shirt front, the lapels either side of it in satin, and a row of buttons.
+	local shirt = piece(folder, Vector3.new(0.42, torso.Size.Y * 0.8, 0.04), Color3.fromRGB(240, 236, 228), Enum.Material.SmoothPlastic)
+	weld(torso, shirt, CFrame.new(0, torso.Size.Y * 0.08, front))
+	for _, side in { -1, 1 } do
+		local lapel = piece(folder, Vector3.new(0.22, torso.Size.Y * 0.75, 0.05), accent, Enum.Material.SmoothPlastic)
+		lapel.Reflectance = 0.2
+		weld(torso, lapel, CFrame.new(side * 0.3, torso.Size.Y * 0.1, front - 0.01) * CFrame.Angles(0, 0, side * math.rad(-14)))
+	end
+	local tie = piece(folder, Vector3.new(0.34, 0.12, 0.06), Color3.fromRGB(12, 12, 14), Enum.Material.SmoothPlastic)
+	weld(torso, tie, CFrame.new(0, torso.Size.Y * 0.42, front - 0.03))
+	for k = 0, 1 do
+		local button = piece(folder, Vector3.new(0.1, 0.1, 0.1), accent, Enum.Material.Metal, Enum.PartType.Ball)
+		weld(torso, button, CFrame.new(0, -torso.Size.Y * (0.12 + k * 0.2), front - 0.04))
+	end
+end
+
+BUILD.jacket = function(folder, _, torso, colour, accent)
+	coat(folder, torso, colour, accent)
+end
+
+BUILD.tails = function(folder, _, torso, colour, accent)
+	coat(folder, torso, colour, accent)
+	local back = torso.Size.Z / 2 + 0.07
+	for _, side in { -1, 1 } do
+		local tail = piece(folder, Vector3.new(0.5, 2.3, 0.06), colour, Enum.Material.Fabric)
+		weld(torso, tail, CFrame.new(side * 0.28, -torso.Size.Y / 2 - 0.9, back) * CFrame.Angles(math.rad(-5), 0, side * math.rad(4)))
+		local edge = piece(folder, Vector3.new(0.06, 2.3, 0.07), accent, Enum.Material.SmoothPlastic)
+		weld(torso, edge, CFrame.new(side * 0.52, -torso.Size.Y / 2 - 0.9, back) * CFrame.Angles(math.rad(-5), 0, side * math.rad(4)))
+	end
+end
+
+BUILD.gown = function(folder, _, torso, colour, accent)
+	local character = torso.Parent
+	if not character then
+		return
+	end
+	local body = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if body and body:IsA("BasePart") then
+		local bodice = piece(folder, body.Size + Vector3.new(0.08, 0.02, 0.08), colour, Enum.Material.Fabric)
+		bodice.Reflectance = 0.15
+		weld(body, bodice, CFrame.new())
+		local sash = piece(folder, Vector3.new(body.Size.X + 0.14, 0.16, body.Size.Z + 0.14), accent, Enum.Material.Metal)
+		weld(body, sash, CFrame.new(0, -body.Size.Y / 2 + 0.08, 0))
+	end
+	local waist = character:FindFirstChild("LowerTorso") or torso
+	if not waist:IsA("BasePart") then
+		return
+	end
+	-- The skirt: panels round the waist, flaring out to the floor.
+	local panels = 12
+	local length = 2.9
+	for k = 0, panels - 1 do
+		local a = k / panels * math.pi * 2
+		local panel = piece(folder, Vector3.new(0.62, length, 0.06), colour, Enum.Material.Fabric)
+		panel.Reflectance = 0.12
+		weld(waist, panel, CFrame.Angles(0, a, 0) * CFrame.new(0, -length / 2 + 0.15, -0.62) * CFrame.Angles(math.rad(-13), 0, 0))
+	end
+	local hem = piece(folder, Vector3.new(0.08, 2.55, 2.55), accent, Enum.Material.Metal, Enum.PartType.Cylinder)
+	hem.Transparency = 0.35
+	weld(waist, hem, CFrame.new(0, -length + 0.25, 0) * CFrame.Angles(0, 0, math.rad(90)))
+end
+
 local function buildOutfit(p: Player)
 	local w = wornOf(p)
 	clearList(w.outfit)
-	local id = p:GetAttribute("WornOutfit")
-	local item = if type(id) == "string" then Wardrobe.get(id) else nil
 	local character = p.Character
-	if not item or item.kind ~= "look" or not character then
+	if not character then
 		return
 	end
-	local style: { [string]: any } = item.style or {}
-	local make = BUILD[tostring(style.accessory)]
+	-- (Build 127) Every piece worn, head to back ("WornOutfits"); an older server's one ("WornOutfit").
+	local ids: { string } = {}
+	local list = p:GetAttribute("WornOutfits")
+	if type(list) == "string" and list ~= "" then
+		ids = string.split(list, ",")
+	else
+		local one = p:GetAttribute("WornOutfit")
+		if type(one) == "string" and one ~= "" then
+			ids = { one }
+		end
+	end
 	local head = character:FindFirstChild("Head")
 	-- (R15 or R6; on any other rig, the root stands in for the torso.)
 	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
-	if not make or not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart") then
+	if not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart") then
 		return
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "MaisonOutfit"
-	folder.Parent = character
-	table.insert(w.outfit, folder)
-	local colour: Color3 = if typeof(style.colour) == "Color3" then style.colour else GOLD
-	local accent: Color3 = if typeof(style.accent) == "Color3" then style.accent else colour
-	pcall(make, folder, head, torso, colour, accent)
+	for _, id in ids do
+		local item = Wardrobe.get(id)
+		local drawn = item and Wardrobe.drawnOf(item)
+		local make = drawn and BUILD[drawn]
+		if item and make then
+			local style: { [string]: any } = item.style or {}
+			local folder = Instance.new("Folder")
+			folder.Name = "MaisonOutfit"
+			folder:SetAttribute("Piece", item.id)
+			folder.Parent = character
+			table.insert(w.outfit, folder)
+			local colour: Color3 = if typeof(style.colour) == "Color3" then style.colour else GOLD
+			local accent: Color3 = if typeof(style.accent) == "Color3" then style.accent else colour
+			pcall(make, folder, head, torso, colour, accent)
+		end
+	end
+end
+
+-- (Build 127) Draws a set of outfit pieces on any rig (the Dressing Room's stand-in of you).
+function Wearables.dress(character: Model, ids: { string })
+	local head = character:FindFirstChild("Head")
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
+	for _, f in character:GetChildren() do
+		if f.Name == "MaisonOutfit" then
+			f:Destroy()
+		end
+	end
+	if not head or not head:IsA("BasePart") or not torso or not torso:IsA("BasePart") then
+		return
+	end
+	for _, id in ids do
+		local item = Wardrobe.get(id)
+		local drawn = item and Wardrobe.drawnOf(item)
+		local make = drawn and BUILD[drawn]
+		if item and make then
+			local style: { [string]: any } = item.style or {}
+			local folder = Instance.new("Folder")
+			folder.Name = "MaisonOutfit"
+			folder:SetAttribute("Piece", item.id)
+			folder.Parent = character
+			local colour: Color3 = if typeof(style.colour) == "Color3" then style.colour else GOLD
+			local accent: Color3 = if typeof(style.accent) == "Color3" then style.accent else colour
+			pcall(make, folder, head, torso, colour, accent)
+		end
+	end
 end
 
 local function watch(p: Player)
@@ -406,6 +583,9 @@ local function watch(p: Player)
 		end)
 	end
 	p:GetAttributeChangedSignal("WornOutfit"):Connect(function()
+		buildOutfit(p)
+	end)
+	p:GetAttributeChangedSignal("WornOutfits"):Connect(function()
 		buildOutfit(p)
 	end)
 	p.CharacterAdded:Connect(function()

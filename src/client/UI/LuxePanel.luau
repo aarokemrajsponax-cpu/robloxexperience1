@@ -90,6 +90,9 @@ local function upgradeRow(parent: Instance, order: number, name: string, u: { [s
 	return f
 end
 
+-- (Build 127) Set by Main: an upgrade bought (the goal card's first upgrade is done).
+LuxePanel.bought = function() end
+
 function LuxePanel.open()
 	if Root.isOpen(NAME) then
 		return
@@ -128,6 +131,7 @@ function LuxePanel.open()
 			elseif type(r.upgrades) == "table" and group.Parent then
 				Theme.haptic()
 				Toast.show("Yours", "The upgrade is yours, for good.", 2.5)
+				LuxePanel.bought()
 				fill(r.upgrades)
 			end
 		end)

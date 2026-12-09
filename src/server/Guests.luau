@@ -89,6 +89,19 @@ function Guests.tried(data: any): { [string]: boolean }
 	return out
 end
 
+-- (Build 127) How far a guest is into Steal a Luxe: hauls banked, and whether they've bought any
+-- upgrade yet (the goal card's "Buy your first upgrade" waits on a first haul, and goes for good once
+-- one's bought).
+function Guests.luxeOf(data: any): { hauls: number, upgraded: boolean }
+	local pages = if type(data.attractions) == "table" then data.attractions else {}
+	local p = if type(pages.luxe) == "table" then pages.luxe else {}
+	local function num(v: any): number
+		return if type(v) == "number" then v else 0
+	end
+	local upgraded = num(p.bag) > 1 or num(p.quiet) > 1 or num(p.banker) > 1 or num(p.hands) > 1
+	return { hauls = num(p.hauls), upgraded = upgraded }
+end
+
 -- Whether a guest is still new to the house: no tour from the Concierge yet, fewer than two rounds
 -- at the tables and no attraction played. Until then the gold arrow leads them to the Concierge,
 -- and the Concierge offers the tour before anything else.
@@ -157,6 +170,7 @@ local function payload(player: Player, data: Profiles.Data, visit: Visit): { [st
 		saved = not Profiles.isMock(),
 		unlocked = { midnight = data.flags.midnight == true },
 		tried = Guests.tried(data),
+		luxe = Guests.luxeOf(data),
 		nightly = { played = data.nightly.day == Nightly.at().day, score = data.nightly.score, grade = data.nightly.grade },
 		launch = visit.launch,
 		-- (A returning guest who hasn't seen this build's news yet: Welcome back shows it, once.)
