@@ -352,6 +352,22 @@ function Brainrots.arrived(player: Player?, data: Profiles.Data, id: string)
 	end
 end
 
+-- (Build 123) A guest's very first Gilt, right away: the welcome gift's tip jar starts with
+-- `hours` of what the squad earns (WelcomeGift, once a guest, ever). Never past the jar's size.
+-- Returns the Gilt put in.
+function Brainrots.starter(data: Profiles.Data, hours: number): number
+	Brainrots.settle(data)
+	local s = squadOf(data)
+	local rate = Brainrots.rate(data)
+	if rate <= 0 or hours <= 0 then
+		return 0
+	end
+	local cap = math.max(s.held, rate * BrainrotList.JAR_HOURS)
+	local before = s.held
+	s.held = math.min(cap, s.held + rate * math.min(hours, BrainrotList.JAR_HOURS))
+	return math.floor(s.held - before)
+end
+
 -- After a find at the tables: maybe a mutation (kept if it's better than the one held).
 function Brainrots.mutate(data: Profiles.Data, id: string, x: number): string?
 	if not BrainrotList.is(id) then

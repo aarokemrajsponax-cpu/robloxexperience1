@@ -500,6 +500,15 @@ do
 	check("choosing one: it's theirs", got.ok == true and CuriosS.bag(od).items.pigeonetto == 1)
 	check("...straight into their squad, so its jar starts filling", table.find(Brainrots.squadOf(od).ids, "pigeonetto") ~= nil and Brainrots.rate(od) > 0)
 	check("...and its reveal plays on their screen", last(ola, "found") ~= nil and last(ola, "found").id == "pigeonetto")
+	do
+		-- (Build 123) The first Gilt at once: the gift's jar starts with an hour of what it earns.
+		local jar = Brainrots.squadOf(od).held
+		check("Build 123: the gift's tip jar starts with an hour of what it earns (the first Gilt, right away)", got.starter ~= nil and got.starter > 0 and math.abs(got.starter - Brainrots.rate(od) * WelcomeGift.STARTER_HOURS) <= 1 and jar >= got.starter, got.starter, jar)
+		check("...and its reveal says it earns while they're away, up to 12 hours", last(ola, "found") ~= nil and string.find(tostring(last(ola, "found").line), "12 hours", 1, true) ~= nil, last(ola, "found") and last(ola, "found").line)
+		local giltBefore = od.gilt
+		local again = ask(ola, { op = "claim", id = "pigeonetto" })
+		check("...once only: asking again adds nothing to the jar or the purse", again.ok == false and again.starter == nil and math.abs(Brainrots.squadOf(od).held - jar) < 1 and od.gilt == giltBefore)
+	end
 	check("a second gift is never given", ask(ola, { op = "claim", id = "croissantino" }).ok == false and (CuriosS.bag(od).items.croissantino or 0) == 0 and CuriosS.bag(od).items.pigeonetto == 1)
 	advance(7)
 	check("...then the tour begins", count(ola, "start") == 1)
@@ -531,6 +540,15 @@ do
 	end)
 	check("a returning guest with no brainrot yet is offered it as they come in", count(rae, "welcomeGift") == 1)
 	check("nonsense from a screen is refused", ask(rae, { op = "grant", id = "pigeonetto", n = 99 }).ok == false and WelcomeGift.eligible(profiles[rae].Data))
+	do
+		-- (Build 123) A first visit with the gift on the screen: he speaks of the gift alone.
+		local sol = H.guest("Sol", 815)
+		run(function()
+			Concierge.greet(sol, true)
+		end)
+		local line = lastLine(sol)
+		check("Build 123: a first visit with the gift offered: the Concierge speaks of the gift alone (no House Tour over the picker)", count(sol, "welcomeGift") == 1 and line ~= nil and string.find(line.line, "gift", 1, true) ~= nil and string.find(line.line, "Sol", 1, true) ~= nil and string.find(line.line, "House Tour", 1, true) == nil, line and line.line)
+	end
 	Concierge.autoTour = auto
 end
 

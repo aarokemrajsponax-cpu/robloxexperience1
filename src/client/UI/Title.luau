@@ -22,6 +22,8 @@ local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Voice = require(ReplicatedStorage.Shared.Voice)
 local CameraRig = require(script.Parent.Parent.Camera)
+local Fade = require(script.Parent.Fade)
+local Flourish = require(script.Parent.Flourish)
 local Icons = require(script.Parent.Icons)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
@@ -36,6 +38,13 @@ local GRAPHITE = Color3.fromRGB(16, 17, 21)
 local current: Frame? = nil
 local tourId = 0
 local connections: { RBXScriptConnection } = {}
+
+-- (Build 123) Set by Main: whether the opening cutscene is still over the screen. While it is, the
+-- Home Screen's words wait (its camera walk runs beneath the cutscene, so the house is already
+-- moving behind the title), and come up the moment it ends: over the same shot, no cut to black.
+Title.holdWhile = function(): boolean
+	return false
+end
 
 export type Choices = { play: () -> (), how: () -> (), board: () -> (), shop: (() -> ())? }
 export type Shot = { name: string, line: string, from: CFrame, to: CFrame, seconds: number, at: Vector3 }
@@ -906,8 +915,32 @@ function Title.show(choices: Choices)
 
 		ticker(layout, small, tickerH, isCurrent).ZIndex = 2
 
-		-- In: the column fades up; PLAY lands last with a little bounce (only the first time).
-		if fadeIn then
+		-- (Build 123) Held under the opening cutscene: everything waits, invisible, and comes up as
+		-- it ends: the column slides in from the left as it fades up, PLAY lands with a bounce.
+		-- (Hidden outright while it waits: PLAY's breathing edge runs a tween of its own, which a
+		-- fade alone wouldn't hold back.)
+		if Title.holdWhile() then
+			layout.Visible = false
+			task.spawn(function()
+				local since = os.clock()
+				while isCurrent() and Title.holdWhile() and os.clock() - since < 10 do
+					task.wait()
+				end
+				if not isCurrent() or layout.Parent ~= frame then
+					return
+				end
+				Fade.set(layout, 1)
+				layout.Visible = true
+				Fade.to(layout, Ease.info(0.7, Enum.EasingStyle.Sine), 0)
+				Flourish.slideIn(column, Vector2.new(-36, 0))
+				local pop = play and play:FindFirstChildOfClass("UIScale")
+				if pop then
+					pop.Scale = 0.86
+					tween(pop, 0.55, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.3)
+				end
+			end)
+		elseif fadeIn then
+			-- In: the column fades up; PLAY lands last with a little bounce (only the first time).
 			for _, d in column:GetDescendants() do
 				if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Name ~= "NameGlint" then
 					local text = d :: any

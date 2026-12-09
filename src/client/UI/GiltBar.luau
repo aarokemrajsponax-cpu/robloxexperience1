@@ -1,12 +1,12 @@
 --!strict
--- The Gilt bar: a guest's Gilt, Gems and level, live, in the top-left corner while they walk the
--- house. Gilt counts up (or down) as it changes, with the difference floating off it; the level
--- has its bar of XP to the next one. Tap the Gems for the Gem Shop, the level for the Badge Book.
+-- The Gilt bar: a guest's Gilt and Gems, live, in the top-left corner while they walk the
+-- house. Gilt counts up (or down) as it changes, with the difference floating off it. Tap the Gems
+-- for the Gem Shop. (The level is its own short chip under the bar: UI/FortunePlaque.)
 -- A Gilt Surge or an XP Surge shows as a chip underneath with its time left.
 -- It steps aside while the guest sorts at a table or has a panel (or a selection screen) open.
 -- The ‹ key beside it (or Settings → Gilt and Gems bar) shrinks it to a small pill of your Gilt
 -- alone, out of the way on a small screen; tapping the pill brings the bar back.
--- The numbers are the server's ("Gilt", "Gems", "Level", "LevelXP", "LevelNeed" on the player).
+-- The numbers are the server's ("Gilt" and "Gems" on the player).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +17,6 @@ local Workspace = game:GetService("Workspace")
 
 local Ease = require(ReplicatedStorage.Shared.Ease)
 local Fortune = require(ReplicatedStorage.Shared.Fortune)
-local Levels = require(ReplicatedStorage.Shared.Levels)
 local Icons = require(script.Parent.Icons)
 local Hud = require(script.Parent.Hud)
 local Root = require(script.Parent.Root)
@@ -29,7 +28,6 @@ local GiltBar = {}
 local player = Players.LocalPlayer
 local rgb = Color3.fromRGB
 local HEAVY = Font.fromEnum(Enum.Font.GothamBlack)
-local BOLD = Font.fromEnum(Enum.Font.GothamBold)
 local GOLD = rgb(255, 204, 90)
 
 -- Set by Main.
@@ -63,7 +61,7 @@ GiltBar.format = format
 -- (Build 114) The figure the bar shows: in full, with its commas, up to ten million; from there
 -- short (12.4M, 3.2B), so it always fits. (The full figure is in the Fortune panel.)
 local SHORT_FROM = 10000000
--- (Where even the bar without its level would run into the keys at the top right, from a million.)
+-- (Where even the bar would run into the keys at the top right, from a million.)
 local tight = false
 local function giltText(n: number): string
 	return if n >= (if tight then 1000000 else SHORT_FROM) then Fortune.short(n) else format(n)
@@ -91,22 +89,20 @@ local function attr(name: string): number
 	return if type(v) == "number" then v else 0
 end
 
--- (The widths: the Gilt's slot and the Gems' (each as wide as its figure), then the level.)
+-- (The widths: the Gilt's slot and the Gems' (each as wide as its figure).)
 local giltW, gemsW = 132, 96
 -- (Build 116) The season's currency's slot, after the Gems: 0 wide (not there) out of season.
 local festW = 0
 local function festRoom(): number
 	return if festW > 0 then festW + 14 else 0
 end
+-- (Build 123) Gilt | Gems | the season's currency, and nothing else: the level is its own chip.
 local function fullWidth(): number
-	return 12 + giltW + 14 + gemsW + 14 + festRoom() + 160 + 14
-end
-local function shortWidth(): number
-	return fullWidth() - 160 - 14
+	return 12 + giltW + 14 + gemsW + 14 + festRoom()
 end
 
 -- Where the keys at the top right leave too little room (a small phone, the owner's extra key),
--- the level steps out of the bar so nothing runs under the keys.
+-- the Gilt figure goes short so nothing runs under the keys.
 local function fit()
 	local b = bar
 	if not b then
@@ -115,22 +111,14 @@ local function fit()
 	local fk = foldKey
 	local fkW = if fk then fk.Size.X.Offset else 30
 	local keys = Hud.width()
-	local need = (12 + fullWidth() + 8 + fkW + 10) * Root.scale
-	-- (Build 92: on a phone, where the screen is scaled down, always: the level pill under the
-	-- Fortune shows the level already, and the same thing twice is clutter on a small screen.)
-	local compact = (keys > 0 and need + keys > Root.viewport().X) or Root.scale < 0.95
-	local w = if compact then shortWidth() else fullWidth()
-	-- (Build 114) Still too wide without the level: the figure goes short from a million.
+	local w = fullWidth()
+	-- (Build 114) Too wide for the keys: the figure goes short from a million.
 	-- (Judged by the room the full figure would need, so going short can't undo itself.)
 	local fullSlot = slotWidth(format(attr("Gilt")), true)
 	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsW + 14 + festRoom()) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
 	if nowTight ~= tight then
 		tight = nowTight
 		pcall(GiltBar.redraw)
-	end
-	local level = b:FindFirstChild("Level")
-	if level and level:IsA("GuiObject") then
-		level.Visible = not compact
 	end
 	if b.Size.X.Offset ~= w then
 		b.Size = UDim2.fromOffset(w, 44)
@@ -453,83 +441,9 @@ function GiltBar.start()
 	player:GetAttributeChangedSignal("Fests"):Connect(drawFests)
 	Workspace:GetAttributeChangedSignal("FestSeason"):Connect(drawFests)
 	drawFests()
-	-- The level: a disc in its tier's colour, and the bar of XP to the next.
-	local levelKey = Instance.new("TextButton")
-	levelKey.Name = "Level"
-	levelKey.LayoutOrder = 4
-	levelKey.AutoButtonColor = false
-	levelKey.BackgroundTransparency = 1
-	levelKey.Text = ""
-	levelKey.Size = UDim2.fromOffset(160, 32)
-	levelKey.Parent = frame
-	levelKey.Activated:Connect(function()
-		GiltBar.openBadges()
-	end)
-	local disc = Instance.new("TextLabel")
-	disc.Name = "Disc"
-	disc.Size = UDim2.fromOffset(32, 32)
-	disc.BackgroundColor3 = rgb(24, 20, 16)
-	disc.FontFace = HEAVY
-	disc.TextScaled = true
-	disc.Text = "1"
-	disc.Parent = levelKey
-	corner(disc, 16)
-	local discEdge = Instance.new("UIStroke")
-	discEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	discEdge.Thickness = 2
-	discEdge.Parent = disc
-	local dp = Instance.new("UIPadding")
-	dp.PaddingLeft = UDim.new(0, 5)
-	dp.PaddingRight = UDim.new(0, 5)
-	dp.PaddingTop = UDim.new(0, 6)
-	dp.PaddingBottom = UDim.new(0, 6)
-	dp.Parent = disc
-	-- Its name on top; the bar under it, with the XP written on the bar.
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromOffset(40, 0)
-	title.Size = UDim2.new(1, -40, 0, 14)
-	title.FontFace = BOLD
-	title.TextSize = 12
-	title.TextColor3 = rgb(236, 226, 206)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.Text = "NEWCOMER"
-	title.Parent = levelKey
-	local track = Instance.new("Frame")
-	track.Name = "Track"
-	track.Position = UDim2.fromOffset(40, 17)
-	track.Size = UDim2.new(1, -40, 0, 15)
-	track.BackgroundColor3 = rgb(40, 36, 32)
-	track.Parent = levelKey
-	corner(track, 7)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = GOLD
-	fill.Parent = track
-	corner(fill, 7)
-	local amount = Instance.new("TextLabel")
-	amount.Name = "Amount"
-	amount.BackgroundTransparency = 1
-	amount.Size = UDim2.fromScale(1, 1)
-	amount.ZIndex = 2
-	amount.FontFace = HEAVY
-	amount.TextScaled = true
-	amount.TextColor3 = Color3.new(1, 1, 1)
-	amount.TextStrokeTransparency = 0.3
-	amount.Text = ""
-	amount.Parent = track
-	local ap = Instance.new("UIPadding")
-	ap.PaddingTop = UDim.new(0, 2)
-	ap.PaddingBottom = UDim.new(0, 2)
-	ap.PaddingLeft = UDim.new(0, 6)
-	ap.PaddingRight = UDim.new(0, 6)
-	ap.Parent = amount
-	local al = Instance.new("UITextSizeConstraint")
-	al.MaxTextSize = 11
-	al.Parent = amount
+	-- (Build 123) No level here any more: it was a long block (disc, title, "12,345 / 50,000 XP")
+	-- that made the bar run across the screen. The level is one short chip under the bar now
+	-- (FortunePlaque's "LV 12"), with its XP in the Badge Book a tap away.
 
 	-- Surges: a chip under the bar each, with its time left (beside the bar, not in its row).
 	local surges = Instance.new("Frame")
@@ -615,21 +529,6 @@ function GiltBar.start()
 			sizeSlots()
 		end
 	end
-	local function drawLevel()
-		local level = math.clamp(attr("Level"), 1, Levels.MAX)
-		local into = attr("LevelXP")
-		-- (Until the server has said, the size of the next level comes from the curve.)
-		local said = player:GetAttribute("LevelNeed")
-		local need = if type(said) == "number" then said elseif level < Levels.MAX then Levels.total(level + 1) - Levels.total(level) else 0
-		disc.Text = tostring(level)
-		disc.TextColor3 = Levels.colour(level)
-		discEdge.Color = Levels.colour(level)
-		title.Text = string.upper(Levels.title(level))
-		amount.Text = if need > 0 then string.format("%s / %s XP", format(into), format(need)) else "MAX LEVEL"
-		fill.BackgroundColor3 = Levels.colour(level)
-		local f = if need > 0 then math.clamp(into / need, 0, 1) else 1
-		TweenService:Create(fill, TweenInfo.new(0.4, Enum.EasingStyle.Quad), { Size = UDim2.fromScale(f, 1) }):Play()
-	end
 	player:GetAttributeChangedSignal("Gilt"):Connect(function()
 		local new = attr("Gilt")
 		local diff = new - targetGilt
@@ -642,11 +541,7 @@ function GiltBar.start()
 		end
 	end)
 	player:GetAttributeChangedSignal("Gems"):Connect(drawGems)
-	for _, a in { "Level", "LevelXP", "LevelNeed" } do
-		player:GetAttributeChangedSignal(a):Connect(drawLevel)
-	end
 	drawGems()
-	drawLevel()
 	RunService.RenderStepped:Connect(function(dt: number)
 		if shownGilt ~= targetGilt then
 			local step = (targetGilt - shownGilt) * math.min(1, dt * 8)

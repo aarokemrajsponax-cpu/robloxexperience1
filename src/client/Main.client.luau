@@ -398,6 +398,8 @@ start("Curios", function()
 			end
 		elseif op == "welcomeGift" then
 			-- (Build 93) The house's welcome gift: choose your first brainrot.
+			-- (Build 123: the first of a new guest's first steps, UI/FirstSteps.)
+			require(script.Parent.UI.FirstSteps).offered()
 			require(script.Parent.UI.WelcomeGiftPanel).offer(m)
 		elseif op == "luckyBox" and type(m.result) == "table" then
 			require(script.Parent.UI.LuckyBoxPanel).reveal(m.result)
@@ -849,7 +851,33 @@ local function startHud()
 		local SleighRide = require(script.Parent.World.SleighRide)
 		Objective.isBusy = function(): boolean
 			-- (Build 117: nor while the Concierge walks a new guest round; he says where to go.)
-			return MemeTakeover.isRunning() or Midas.isRunning() or Stagecraft.titleUp() or AbuseFX.bannerUp() or AbuseShow.cardUp() or AbuseShow.openingUp() or Headline.showing() or Celebrate.badgeUp() or SleighRide.riding() or Tour.active()
+			-- (Build 123: nor over a curio's reveal: the first Gilt's card comes after the gift's.)
+			return MemeTakeover.isRunning() or Midas.isRunning() or Stagecraft.titleUp() or AbuseFX.bannerUp() or AbuseShow.cardUp() or AbuseShow.openingUp() or Headline.showing() or Celebrate.badgeUp() or SleighRide.riding() or Tour.active() or CurioReveal.showing()
+		end
+		-- (Build 123) A brand-new guest's first steps: the gift, the first Gilt, the first game.
+		local FirstSteps = require(script.Parent.UI.FirstSteps)
+		Objective.first = FirstSteps.goal
+		FirstSteps.refresh = function()
+			task.defer(Objective.refresh)
+		end
+		FirstSteps.keyTarget = Objective.keyTarget
+		FirstSteps.isBusy = function(): boolean
+			return CurioReveal.showing() or Welcome.showing() or Root.isOpen("WelcomeGift")
+		end
+		FirstSteps.toast = function(title: string, line: string, seconds: number)
+			Toast.show(title, line, seconds)
+		end
+		FirstSteps.point = function(target: GuiObject, title: string, line: string)
+			local GuideHand = require(script.Parent.UI.GuideHand)
+			if GuideHand.active() then
+				return
+			end
+			GuideHand.point(target, title, line)
+			task.delay(12, function()
+				if GuideHand.target() == target then
+					GuideHand.clear()
+				end
+			end)
 		end
 		Objective.start(function(mode: string)
 			if string.sub(mode, 1, 4) == "try:" then
@@ -927,8 +955,19 @@ local function welcome()
 	-- their brainrots earned while they were away, and what's new in the house.)
 	-- (Build 121) Straight after Play: a returning guest's earnings and today's gift in the first
 	-- seconds; a new guest's calendar just after the welcome (and their brainrot pick, if open).
-	task.delay(if new then 6 else 1, function()
+	-- (Build 123) A new guest's first steps come first (the gift, the first Gilt, the first goal:
+	-- UI/FirstSteps); the calendar waits for them, a minute and a quarter at most.
+	local FirstSteps = require(script.Parent.UI.FirstSteps)
+	local function afterFirstSteps(extra: number)
+		local since = os.clock()
+		while not FirstSteps.settled() and os.clock() - since < FirstSteps.HOLD_SECONDS + 5 do
+			task.wait(0.5)
+		end
+		task.wait(extra)
+	end
+	task.delay(if new then 0 else 1, function()
 		if new then
+			afterFirstSteps(4)
 			start("The Evening Calendar", CalendarPanel.offer)
 			if awayGilt > 0 then
 				Toast.show("Your brainrots", string.format("Earned %s Gilt while you were away. Collection → Brainrots to collect it.", BrainrotSquad.commas(awayGilt)), 6)
@@ -957,7 +996,7 @@ local function welcome()
 		DropsCard.openAuction = require(script.Parent.UI.AuctionPanel).open
 		DropsCard.openFests = require(script.Parent.UI.FestStall).open
 		DropsCard.isBusy = function(): boolean
-			return TableClient.isSeated() or Tour.active() or Welcome.showing() or Title.isShowing() or require(script.Parent.UI.LoadIn).active()
+			return TableClient.isSeated() or Tour.active() or Welcome.showing() or Title.isShowing() or require(script.Parent.UI.LoadIn).active() or not FirstSteps.settled()
 		end
 		DropsCard.offer(if new then 45 else 20)
 	end)
@@ -979,7 +1018,17 @@ local function welcome()
 	-- brand-new guest's first visit gets the gold hand pointing at it for exactly 14 seconds,
 	-- once, when the screen is clear. (A first visit is the server's saved count: never again.)
 	if new then
-		task.delay(3, function()
+		task.spawn(function()
+			-- (Build 123) After the first steps, and after the gold hand on the first goal is done.
+			afterFirstSteps(3)
+			local GuideHandNow = require(script.Parent.UI.GuideHand)
+			for _ = 1, 30 do
+				if not GuideHandNow.active() then
+					break
+				end
+				task.wait(0.5)
+			end
+			task.wait(1)
 			for _ = 1, 40 do
 				if not TableClient.isSeated() and not Tour.active() and not Root.isOpen() and not Welcome.showing() and not Title.isShowing() then
 					local target = require(script.Parent.UI.QuickDock).tourTarget()
@@ -1006,6 +1055,9 @@ local function onPlay(fromTitle: boolean?)
 		return
 	end
 	playing = true
+	pcall(function()
+		require(script.Parent.UI.FirstSteps).begin()
+	end)
 	-- (Each step on its own: one that fails is named in the Output and the rest still happen, so
 	-- a guest is never left without their keys, their Gilt or their camera.)
 	start("Hiding the title", Title.hide)
@@ -1668,6 +1720,8 @@ else
 	-- (Build 121) The five-second Tyler's Vault cutscene first, over the Home Screen as it comes up
 	-- beneath it (Config.Title.cutscene); without it, the intro's cover simply comes down.
 	if Config.data.Title.cutscene ~= false then
+		-- (Build 123) The Home Screen's words wait for it, then come up over the same moving shot.
+		Title.holdWhile = Intro.playing
 		task.spawn(function()
 			local ok = pcall(Intro.cutscene)
 			if not ok then

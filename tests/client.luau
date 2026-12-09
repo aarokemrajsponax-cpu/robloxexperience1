@@ -1554,6 +1554,38 @@ end
 check("the screen layers exist", playerGui:FindFirstChild("MaisonPanels") ~= nil and playerGui:FindFirstChild("MaisonHud") ~= nil)
 check("controls are off before Play", controls.enabled == false)
 check("the camera drifts under the title", camera.CameraType == roblox.Enum.CameraType.Scriptable)
+do
+	-- (Build 123) The opening cutscene: Skip in plain sight from the first moment; the Home
+	-- Screen's words wait under it; the black thins to the house moving behind the title, between
+	-- two black bars; Skip goes straight to the Home Screen, with no black in between.
+	local IntroM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Intro")
+	local cut = playerGui.MaisonIntro:FindFirstChild("Cutscene")
+	local skip = cut and cut:FindFirstChild("Skip")
+	check("Build 123: the opening cutscene shows a Skip key from the first moment (0.3 s)", IntroM.playing() and skip ~= nil and skip:IsA("TextButton") and skip.TextTransparency < 0.1 and IntroM.SKIP_FROM <= 0.3, skip and skip.TextTransparency)
+	local layout = find(playerGui, function(d)
+		return d.Name == "Layout" and d.Parent ~= nil and d.Parent.Name == "Title"
+	end)
+	check("...the Home Screen's words wait under it (nothing over the film)", layout ~= nil and layout.Visible == false)
+	local cover = playerGui.MaisonIntro:FindFirstChild("Cover")
+	for _ = 1, 50 do
+		if cover and math.abs(cover.BackgroundTransparency - IntroM.THIN_COVER) < 0.03 then
+			break
+		end
+		advance(0.1)
+	end
+	check("...then the black thins to show the house behind the title (its camera already moving)", cover ~= nil and math.abs(cover.BackgroundTransparency - IntroM.THIN_COVER) < 0.03 and camera.CameraType == roblox.Enum.CameraType.Scriptable, cover and cover.BackgroundTransparency)
+	advance(0.6)
+	check("...between two black bars, BECOME THE RICHEST GUEST over it", cut ~= nil and cut:FindFirstChild("BarTop") ~= nil and cut.BarTop.Position.Y.Offset > 0 and cut.BarFoot.Position.Y.Offset < 0 and textOnScreen("RICHEST GUEST") ~= nil)
+	snapshot("cutscene")
+	if skip then
+		signalOf(skip, "Activated"):Fire()
+	end
+	advance(0.8)
+	check("...Skip ends it at once, straight into the Home Screen with no black between", not IntroM.playing() and IntroM.skipped == true and (cut == nil or cut.Parent == nil) and cover ~= nil and cover.Visible == false and layout ~= nil and layout.Visible == true)
+	advance(1)
+	check("...whose words come up over the same moving shot", textOnScreen("Welcome to") ~= nil and textOnScreen("BECOME THE") ~= nil and camera.CameraType == roblox.Enum.CameraType.Scriptable)
+	snapshot("home-after-cutscene")
+end
 
 serverSays("Guest", {
 	op = "welcome",
@@ -1718,7 +1750,7 @@ do
 		end
 		return true
 	end)())
-	check("...and on a first evening, the line about House Tour (Build 102: no forced tour)", textOnScreen("Press House Tour for a walk round the house") ~= nil)
+	check("...and on a first evening, one thing to do first: the gift (Build 123: House Tour comes later, by the gold hand)", textOnScreen("A gift from the house is waiting") ~= nil and textOnScreen("Press House Tour for a walk round the house") == nil)
 	check("Build 102: its kicker is the game's name, never Maison Noir", textOnScreen("BECOME THE RICHEST GUEST") ~= nil and textOnScreen("MAISON  NOIR") == nil)
 	check("...drawn on this guest's screen only (their own PlayerGui; the ring of light in their own camera)", welcomeGui and welcomeGui.Parent == playerGui)
 	advance(1)
@@ -4603,6 +4635,44 @@ do
 	advance(0.6)
 	check("the welcome gift: three to choose from, each with what it earns an hour", textOnScreen("A welcome gift from the house") ~= nil and textOnScreen("Pigeonetto Parisiano") ~= nil and textOnScreen("Bananino Ballerino") ~= nil and textOnScreen("+60 Gilt an hour") ~= nil)
 	check("...free, and said so plainly", textOnScreen("Free, and yours to keep") ~= nil)
+	do
+		-- (Build 123) Each in 3D on its own pedestal, its rarity named; under the pointer it springs up.
+		local figures, rarities = 0, 0
+		for _, id in { "croissantino", "pigeonetto", "bananino" } do
+			local cardG = find(playerGui, function(d)
+				return d.Name == "Gift_" .. id
+			end)
+			local vp = cardG and cardG:FindFirstChild("Figure")
+			local world = vp and vp:FindFirstChildOfClass("WorldModel")
+			if vp and vp:IsA("ViewportFrame") and world and world:FindFirstChildOfClass("Model") and world:FindFirstChild("Ring") and vp:FindFirstChildOfClass("Camera") ~= nil then
+				figures += 1
+			end
+			local r = cardG and cardG:FindFirstChild("Rarity")
+			if r and r.Text == "COMMON" then
+				rarities += 1
+			end
+		end
+		check("Build 123: the welcome gift's three stand in 3D, each on a pedestal ringed in its rarity's light", figures == 3, figures)
+		check("...each with its rarity named", rarities == 3, rarities)
+		local cardP = find(playerGui, function(d)
+			return d.Name == "Gift_pigeonetto"
+		end)
+		local vpP = cardP and cardP:FindFirstChild("Figure")
+		local camP = vpP and vpP:FindFirstChildOfClass("Camera")
+		local camWas = camP and camP.CFrame
+		advance(0.5)
+		check("...turning slowly while the card is up", camP ~= nil and camWas ~= nil and (camP.CFrame.Position - camWas.Position).Magnitude > 0.1)
+		if cardP then
+			signalOf(cardP, "MouseEnter"):Fire()
+		end
+		advance(0.4)
+		local sc = vpP and vpP:FindFirstChildOfClass("UIScale")
+		check("...and under the pointer it springs up", sc ~= nil and sc.Scale > 1.05, sc and sc.Scale)
+		if cardP then
+			signalOf(cardP, "MouseLeave"):Fire()
+		end
+		advance(0.4)
+	end
 	snapshot("welcome-gift")
 	local giftAsks = {}
 	invokeResults.WelcomeGiftAsk = function(request)
@@ -4626,6 +4696,64 @@ do
 	check("...which names only the chosen one to the server", #giftAsks == 1 and giftAsks[1].op == "claim" and giftAsks[1].id == "pigeonetto" and giftAsks[1].n == nil)
 	check("...and the card goes", textOnScreen("A welcome gift from the house") == nil)
 	invokeResults.WelcomeGiftAsk = nil
+	do
+		-- (Build 123) A new guest's first Gilt, at once: the goal card says Collect (and what Gilt
+		-- is); Collect asks the server, coins fly into the Gilt bar, and the gold hand moves on to
+		-- the first game.
+		local FirstStepsM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FirstSteps")
+		local ObjectiveM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Objective")
+		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
+		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+		RootF.close()
+		if HandM.active() then
+			HandM.clear()
+		end
+		check("Build 123: choosing the gift is the first of the first steps", FirstStepsM.state().claimed == true and FirstStepsM.state().collected == false)
+		advance(1.2)
+		check("...next, the goal card: your first Gilt, with what Gilt is", textOnScreen("Your first Gilt") ~= nil and textOnScreen("Your brainrot has filled its tip jar") ~= nil and textOnScreen("Gilt is the house's money: more brainrots, upgrades and outfits.") ~= nil)
+		local key, goalKey = ObjectiveM.keyTarget()
+		check("...and one gold key on it: Collect", key ~= nil and goalKey == "first:collect" and norm(key.Text) == norm("Collect"), key and key.Text, goalKey)
+		snapshot("first-gilt-card")
+		local curioWas = invokeResults.CurioAsk
+		local asked = {}
+		invokeResults.CurioAsk = function(request)
+			table.insert(asked, request)
+			if request.op == "collect" then
+				return { ok = true, gilt = 800 }
+			end
+			return { ok = false }
+		end
+		if key then
+			signalOf(key, "Activated"):Fire()
+		end
+		advance(0.25)
+		local coins = 0
+		for _, d in playerGui.MaisonToasts:GetDescendants() do
+			if d.Name == "Coin" and d:IsA("Frame") then
+				coins += 1
+			end
+		end
+		check("...Collect asks the server for the jar (naming no amount)", #asked == 1 and asked[1].op == "collect" and asked[1].gilt == nil)
+		check("...and gold coins burst out and fly to the Gilt bar, +800 Gilt rising", coins >= 5 and coins <= 12 and textOnScreen("+800 Gilt") ~= nil, coins)
+		snapshot("first-gilt-coins")
+		advance(2)
+		local left = 0
+		for _, d in playerGui.MaisonToasts:GetDescendants() do
+			if d.Name == "Coin" and d:IsA("Frame") then
+				left += 1
+			end
+		end
+		check("...landing, every one (nothing left on the screen)", left == 0, left)
+		check("...then: it keeps earning while you're away, up to 12 hours, and what's next", FirstStepsM.state().collected == true and textOnScreen("First Gilt collected") ~= nil and textOnScreen("Your brainrot keeps earning, even while you're away (up to 12 hours)") ~= nil)
+		advance(4)
+		local nextKey, nextGoal = ObjectiveM.keyTarget()
+		check("...the goal card moves on to the first game", textOnScreen("Your first Gilt") == nil and nextGoal ~= nil and string.sub(nextGoal, 1, 6) ~= "first:", nextGoal)
+		check("...with the gold hand on its key, once", FirstStepsM.state().pointed == true and HandM.active() and nextKey ~= nil and HandM.target() == nextKey)
+		snapshot("first-goal-hand")
+		HandM.clear()
+		invokeResults.CurioAsk = curioWas
+		advance(0.5)
+	end
 	-- A find: the reveal.
 	serverSays("Curio", { op = "found", id = "goldenGoose", line = "Among the pieces, a curio.", gilt = 400 })
 	advance(0.8)
@@ -6177,7 +6305,30 @@ LocalPlayer:SetAttribute("Level", 12)
 LocalPlayer:SetAttribute("LevelXP", 300)
 LocalPlayer:SetAttribute("LevelNeed", 940)
 advance(2)
-check("the Gilt bar shows Gilt, Gems and the level, live", textOnScreen("12,500") ~= nil and textOnScreen("340") ~= nil and textOnScreen("SOCIALITE") ~= nil)
+check("the Gilt bar shows Gilt and Gems, live", textOnScreen("12,500") ~= nil and textOnScreen("340") ~= nil)
+do
+	-- (Build 123) The level: one short chip under the bar ("LV 12"), never the long block in the bar.
+	local chip = find(playerGui, function(d)
+		return d.Name == "LevelPill" and d:IsA("TextButton")
+	end)
+	local barNow = find(playerGui, function(d)
+		return d.Name == "GiltBar" and d:IsA("Frame")
+	end)
+	local number = chip and chip:FindFirstChild("Row") and chip.Row:FindFirstChild("Number")
+	local caption = chip and chip:FindFirstChild("Row") and chip.Row:FindFirstChild("Caption")
+	check("Build 123: the level is one short chip, LV 12, in its tier's colour", chip ~= nil and number ~= nil and caption ~= nil and number.Text == "12" and caption.Text == "LV" and chip:GetAttribute("Title") == "Socialite", number and number.Text, chip and chip:GetAttribute("Title"))
+	check("...about 70 wide, 80 at most on a phone (it was a 160-wide block in the bar, and a disc and a title besides)", chip ~= nil and chip.Size.X.Offset <= 80 and chip.AutomaticSize == roblox.Enum.AutomaticSize.None, chip and tostring(chip.Size))
+	check("...and the Gilt bar carries no level of its own any more", barNow ~= nil and barNow:FindFirstChild("Level") == nil and textOnScreen("300 / 940 XP") == nil)
+	check("...with how far to the next level as a hair along its foot", chip ~= nil and chip:FindFirstChild("Track") ~= nil and math.abs(chip.Track.Fill.Size.X.Scale - 300 / 940) < 1e-6)
+	local widthAt12 = chip and chip.Size.X.Offset
+	LocalPlayer:SetAttribute("Level", 100)
+	advance(0.5)
+	local ThemeL = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Theme")
+	local inside = number and caption and ThemeL.measure(number.Text, number.TextSize, number.FontFace).X + 4 + ThemeL.measure(caption.Text, caption.TextSize, caption.FontFace).X
+	check("...and still the same width at level 100, the words inside it", chip ~= nil and number ~= nil and number.Text == "100" and chip.Size.X.Offset == widthAt12 and inside ~= nil and inside + 12 <= chip.Size.X.Offset, inside, chip and chip.Size.X.Offset)
+	LocalPlayer:SetAttribute("Level", 12)
+	advance(0.5)
+end
 snapshot("gilt-bar")
 do
 	-- Folding it away: the ‹ beside it shrinks it to a pill of Gilt alone, and the pill brings it back.

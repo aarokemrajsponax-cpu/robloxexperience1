@@ -23,6 +23,9 @@ local WelcomeGift = {}
 
 -- The three to choose from: Commons, so the gift never outshines what's found by playing.
 WelcomeGift.CHOICES = { "croissantino", "pigeonetto", "bananino" } :: { string }
+-- (Build 123) The gift's tip jar starts with this many hours of what it earns, so a new guest's
+-- first Gilt is there to collect at once (instead of an hour into their first visit).
+WelcomeGift.STARTER_HOURS = 1
 
 -- Hooks (set by Main): the first-session funnel's step for the gift.
 WelcomeGift.claimed = function(_player: Player, _id: string) end
@@ -102,12 +105,13 @@ function WelcomeGift.claim(player: Player, id: unknown): { [string]: any }
 	flags(data).welcomeGift = true
 	Brainrots.settle(data)
 	Curios.give(player, data, id, 1, "welcome")
+	local okS, starter = pcall(Brainrots.starter, data, WelcomeGift.STARTER_HOURS)
 	Curios.push(player)
-	Curios.announce(player, id, "A welcome gift from the house. It's in your squad, earning Gilt for you every hour.")
+	Curios.announce(player, id, "A welcome gift from the house. It earns Gilt every hour, even while you're away (up to 12 hours).")
 	Analytics.custom(player, "Welcome gift", 1, { curio = id })
 	Analytics.step(player, 5)
 	pcall(WelcomeGift.claimed, player, id)
-	return { ok = true, id = id, rate = Brainrots.rate(data) }
+	return { ok = true, id = id, rate = Brainrots.rate(data), starter = if okS and type(starter) == "number" then starter else 0 }
 end
 
 local function onAsk(player: Player, request: any): { [string]: any }

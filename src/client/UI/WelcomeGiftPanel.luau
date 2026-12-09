@@ -1,15 +1,22 @@
 --!strict
 -- (Build 93) The house's welcome gift (server/WelcomeGift): in a new guest's first minute, three
--- brainrots side by side, each with its medallion, its line and the Gilt it earns an hour. Choose
+-- brainrots side by side, each with its line and the Gilt it earns an hour. (Build 123) Each one
+-- stands in 3D on its own little pedestal, turning slowly; under the pointer it springs up and
+-- spins round to face you. (The flat medallion only where a figure can't be drawn.) Choose
 -- one: it joins your squad at once and its tip jar starts filling. The server decides what can be
 -- had; this card only names the one chosen. "Not now" keeps it: the Concierge offers it again
 -- next time you come in.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
+local BrainrotFigure = require(ReplicatedStorage.Shared.BrainrotFigure)
+local Curios = require(ReplicatedStorage.Shared.Curios)
+local Ease = require(ReplicatedStorage.Shared.Ease)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CurioArt = require(script.Parent.CurioArt)
+local FirstSteps = require(script.Parent.FirstSteps)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
@@ -27,6 +34,63 @@ end
 
 local busy = false
 
+-- (Build 123) A brainrot in 3D on its pedestal, in a little window of light: a camera circles it.
+type Stand = { frame: ViewportFrame, camera: Camera, angle: number, hover: boolean, scale: UIScale }
+
+-- Each frame: the camera a little further round (quicker under the pointer, to face you).
+local function turn(st: Stand, dt: number)
+	if Ease.motionScale < 0.3 then
+		dt = 0
+	end
+	st.angle = (st.angle + dt * (if st.hover then 2.4 else 0.55)) % (math.pi * 2)
+	local r = 11.5
+	st.camera.CFrame = CFrame.lookAt(Vector3.new(math.sin(st.angle) * r, 3, math.cos(st.angle) * r), Vector3.new(0, 1.9, 0))
+end
+
+local function figure(card: Instance, id: string, size: number): Stand?
+	local c = Curios.byId[id]
+	local ok, model = pcall(BrainrotFigure.build, id, 4, if c then c.colour else nil, nil)
+	if not ok or not model then
+		return nil
+	end
+	local vp = Instance.new("ViewportFrame")
+	vp.Name = "Figure"
+	vp.LayoutOrder = 1
+	vp.Size = UDim2.fromOffset(size, size)
+	vp.BackgroundTransparency = 1
+	vp.Ambient = Color3.fromRGB(150, 140, 135)
+	vp.LightColor = Color3.fromRGB(255, 244, 226)
+	vp.LightDirection = Vector3.new(-0.6, -1, -0.8)
+	vp.Parent = card
+	local scale = Instance.new("UIScale")
+	scale.Parent = vp
+	local world = Instance.new("WorldModel")
+	world.Parent = vp
+	model.Parent = world
+	local ring = Curios.RarityColour[if c then c.rarity else "Common"] or C.gold
+	local function disc(name: string, d: number, h: number, y: number, colour: Color3, neon: boolean)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = Enum.PartType.Cylinder
+		p.Anchored = true
+		p.Size = Vector3.new(h, d, d)
+		p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90))
+		p.Color = colour
+		p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		p.Parent = world
+	end
+	disc("Pedestal", 4.4, 0.5, -0.25, Color3.fromRGB(22, 20, 24), false)
+	disc("Ring", 4.65, 0.16, -0.3, ring, true)
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 34
+	camera.Parent = vp
+	vp.CurrentCamera = camera
+	local st = { frame = vp, camera = camera, angle = math.random() * 0.6 - 0.3, hover = false, scale = scale }
+	turn(st, 0)
+	return st
+end
+
+
 local function choose(id: string)
 	if busy then
 		return
@@ -39,6 +103,7 @@ local function choose(id: string)
 		busy = false
 		if ok and type(r) == "table" and r.ok then
 			-- (The reveal comes from the server, as for any curio that comes to you.)
+			FirstSteps.claimed()
 			Root.close(NAME)
 		elseif ok and type(r) == "table" and type(r.why) == "string" then
 			Toast.show("A welcome gift", r.why, 3)
@@ -79,6 +144,7 @@ function WelcomeGiftPanel.offer(m: any)
 	rl.VerticalAlignment = Enum.VerticalAlignment.Top
 	local n = math.min(3, #m.choices)
 	local cardW = math.floor((w - 48 - 10 * (n - 1)) / n)
+	local stands: { Stand } = {}
 	for i, o in m.choices do
 		if i > 3 or type(o) ~= "table" or type(o.id) ~= "string" then
 			continue
@@ -109,17 +175,35 @@ function WelcomeGiftPanel.offer(m: any)
 		local cl = Theme.list(card, 6)
 		cl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		cl.VerticalAlignment = Enum.VerticalAlignment.Top
-		local holder = Instance.new("Frame")
-		holder.Name = "Medal"
-		holder.BackgroundTransparency = 1
-		holder.LayoutOrder = 1
-		-- (On a phone, where the words are set larger: a smaller medallion and no one-liner, so the
+		-- (On a phone, where the words are set larger: a smaller figure and no one-liner, so the
 		-- whole card fits on the screen with its keys.)
-		local medal = if compact then 56 else 76
-		holder.Size = UDim2.fromOffset(medal, medal)
-		holder.Parent = card
-		pcall(CurioArt.medallion, holder, id, medal)
+		local medal = if compact then 72 else 112
+		local stage = figure(card, id, medal)
+		if stage then
+			table.insert(stands, stage)
+			card.MouseEnter:Connect(function()
+				stage.hover = true
+				Ease.play(stage.scale, Ease.scaled(TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)), { Scale = 1.1 })
+				edge.Transparency = 0.1
+			end)
+			card.MouseLeave:Connect(function()
+				stage.hover = false
+				Ease.play(stage.scale, Ease.scaled(TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)), { Scale = 1 })
+				edge.Transparency = 0.45
+			end)
+		else
+			local holder = Instance.new("Frame")
+			holder.Name = "Medal"
+			holder.BackgroundTransparency = 1
+			holder.LayoutOrder = 1
+			holder.Size = UDim2.fromOffset(medal, medal)
+			holder.Parent = card
+			pcall(CurioArt.medallion, holder, id, medal)
+		end
 		Theme.text(card, tostring(o.name or id), 15, "bodyMedium", { LayoutOrder = 2, TextColor3 = C.bone, TextWrapped = true })
+		-- Its rarity, in its own colour.
+		local rarity = tostring(o.rarity or "Common")
+		Theme.text(card, string.upper(rarity), 11, "caps", { LayoutOrder = 2, TextColor3 = Curios.RarityColour[rarity] or C.smoke }).Name = "Rarity"
 		if not compact then
 			Theme.text(card, tostring(o.line or ""), 12, "body", { LayoutOrder = 3, TextColor3 = C.smoke, TextWrapped = true })
 		end
@@ -139,10 +223,26 @@ function WelcomeGiftPanel.offer(m: any)
 	foot.Parent = content
 	Theme.list(foot, 8, true).HorizontalAlignment = Enum.HorizontalAlignment.Center
 	Theme.key(foot, "Not now", false, function()
-		Toast.show("A welcome gift", "The Concierge keeps it for you: it's offered again next time you come in.", 4)
+		Toast.show("A welcome gift", if FirstSteps.isNew() then "It's kept for you: the what-to-do-next card has it, whenever you're ready." else "The Concierge keeps it for you: it's offered again next time you come in.", 4)
+		FirstSteps.declined()
 		Root.close(NAME)
 	end, 160)
 	Root.open(NAME, group)
+	-- The figures turn while the card is up (a camera circling each; nothing moves in the house).
+	if #stands > 0 then
+		local conn: RBXScriptConnection? = nil
+		conn = RunService.RenderStepped:Connect(function(dt: number)
+			if not group.Parent then
+				if conn then
+					conn:Disconnect()
+				end
+				return
+			end
+			for _, st in stands do
+				turn(st, dt)
+			end
+		end)
+	end
 end
 
 return WelcomeGiftPanel

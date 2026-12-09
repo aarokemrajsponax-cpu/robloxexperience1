@@ -193,18 +193,29 @@ function Intro.play(onShown: (() -> ())?)
 	playing = false
 end
 
--- (Build 121) The opening cutscene, five seconds, before the Home Screen: TYLER'S VAULT PRESENTS
--- over a warm gold glow and drifting gold dust, then BECOME THE RICHEST GUEST rising in gold with a
--- sweep of light across it. It plays over whatever is beneath (the Home Screen comes up under it),
--- a tap skips it after the first second and a half, and it never lasts more than seven seconds.
+-- (Build 121) The opening cutscene, five seconds, before the Home Screen. (Build 123) Now a
+-- film's opening rather than a card: TYLER'S VAULT PRESENTS on black with drifting gold dust; then
+-- the black thins and black bars close in top and bottom, so the house itself (the Home Screen's
+-- first slow camera shot, already moving beneath) shows behind BECOME THE RICHEST GUEST as it rises
+-- in gold with a sweep of light. At the end the title lifts away, the bars open and the house is
+-- simply there: the Home Screen's words come up over the same shot, with no cut to black between.
+-- A "Skip" key sits in the corner from the first moment (0.3 s), and any tap, click or key skips
+-- it from then too. It never lasts more than seven seconds.
 Intro.CUTSCENE_SECONDS = 5
+Intro.SKIP_FROM = 0.3
 Intro.GROUP = "TYLER'S VAULT"
 Intro.TITLE_TOP = "BECOME THE"
 Intro.TITLE = "RICHEST GUEST"
 Intro.TAGLINE = "Steal it.  Stack it.  Flex it."
+-- (How dark the black stays over the house behind the title: dark enough for the gold to read.)
+Intro.THIN_COVER = 0.42
+
+-- (Build 123) Set by the cutscene: whether it was skipped (for the Home Screen's quicker entrance).
+Intro.skipped = false
 
 function Intro.cutscene(onDone: (() -> ())?)
 	playing = true
+	Intro.skipped = false
 	cover.Visible = true
 	cover.BackgroundTransparency = 0
 	local size = Root.size()
@@ -228,6 +239,33 @@ function Intro.cutscene(onDone: (() -> ())?)
 	local gg = Instance.new("UIGradient")
 	gg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0.75), NumberSequenceKeypoint.new(1, 1) })
 	gg.Parent = glow
+	-- (Build 123) The film's black bars, top and bottom: off screen until the house shows through.
+	local barH = math.floor(math.clamp(size.Y * 0.11, 36, 120))
+	local function letterbox(name: string, top: boolean): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = Color3.new(0, 0, 0)
+		f.AnchorPoint = Vector2.new(0, if top then 1 else 0)
+		f.Position = if top then UDim2.new(0, 0, 0, 0) else UDim2.new(0, 0, 1, 0)
+		f.Size = UDim2.new(1, 0, 0, barH)
+		f.ZIndex = 5
+		f.Parent = group
+		-- A hair of gold along its inner edge.
+		local hair = Instance.new("Frame")
+		hair.Name = "Hair"
+		hair.BorderSizePixel = 0
+		hair.BackgroundColor3 = Brand.Colours.gold
+		hair.BackgroundTransparency = 0.55
+		hair.AnchorPoint = Vector2.new(0, if top then 1 else 0)
+		hair.Position = if top then UDim2.fromScale(0, 1) else UDim2.fromScale(0, 0)
+		hair.Size = UDim2.new(1, 0, 0, 1)
+		hair.ZIndex = 5
+		hair.Parent = f
+		return f
+	end
+	local barTop = letterbox("BarTop", true)
+	local barFoot = letterbox("BarFoot", false)
 	-- Gold dust drifting up.
 	local dust = {}
 	for i = 1, 26 do
@@ -259,6 +297,7 @@ function Intro.cutscene(onDone: (() -> ())?)
 		l.TextColor3 = colour
 		l.TextTransparency = 1
 		l.TextStrokeTransparency = 1
+		l.TextStrokeColor3 = Color3.new(0, 0, 0)
 		l.Text = text
 		l.ZIndex = 3
 		l.Parent = group
@@ -315,10 +354,53 @@ function Intro.cutscene(onDone: (() -> ())?)
 
 	local started = os.clock()
 	local skipped = false
+	-- (Build 123) Skip, in plain sight from the first moment: bottom right, above the bar.
+	local skipKey = Instance.new("TextButton")
+	skipKey.Name = "Skip"
+	skipKey.AutoButtonColor = false
+	skipKey.AnchorPoint = Vector2.new(1, 1)
+	skipKey.Position = UDim2.new(1, -18, 1, -14)
+	skipKey.Size = UDim2.fromOffset(100, 38)
+	skipKey.BackgroundColor3 = Color3.fromRGB(14, 12, 9)
+	skipKey.BackgroundTransparency = 1
+	skipKey.FontFace = Brand.Fonts.bodyBold
+	skipKey.TextSize = 14
+	skipKey.TextColor3 = Brand.Colours.bone
+	skipKey.TextTransparency = 1
+	skipKey.Text = "Skip  ›"
+	skipKey.ZIndex = 8
+	skipKey.Parent = group
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(1, 0)
+	sc.Parent = skipKey
+	local ss = Instance.new("UIStroke")
+	ss.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ss.Color = Brand.Colours.gold
+	ss.Thickness = 1
+	ss.Transparency = 1
+	ss.Parent = skipKey
+	tween(skipKey, 0.4, { TextTransparency = 0, BackgroundTransparency = 0.25 }, Enum.EasingStyle.Sine, Intro.SKIP_FROM)
+	tween(ss, 0.4, { Transparency = 0.45 }, Enum.EasingStyle.Sine, Intro.SKIP_FROM)
+	skipKey.MouseEnter:Connect(function()
+		tween(ss, 0.15, { Transparency = 0 }, Enum.EasingStyle.Quad)
+	end)
+	skipKey.MouseLeave:Connect(function()
+		tween(ss, 0.15, { Transparency = 0.45 }, Enum.EasingStyle.Quad)
+	end)
+	local function skip()
+		if not skipped and os.clock() - started >= Intro.SKIP_FROM then
+			skipped = true
+			Intro.skipped = true
+			pcall(function()
+				require(script.Parent.Parent.Sound).play("click", 0.5)
+			end)
+		end
+	end
+	skipKey.Activated:Connect(skip)
 	local skipConn = UserInputService.InputBegan:Connect(function(input)
 		local t = input.UserInputType
-		if os.clock() - started > 1.5 and (t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.Gamepad1) then
-			skipped = true
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.Gamepad1 then
+			skip()
 		end
 	end)
 	local function wait(seconds: number): boolean
@@ -342,29 +424,33 @@ function Intro.cutscene(onDone: (() -> ())?)
 		tween(brand, 0.9, { TextTransparency = 0 }, Enum.EasingStyle.Sine, 0.15)
 		tween(rule, 1.0, { Size = UDim2.fromOffset(math.floor(math.min(size.X * 0.28, 300)), 1) }, Enum.EasingStyle.Quint, 0.3)
 		tween(presents, 0.8, { TextTransparency = 0 }, Enum.EasingStyle.Sine, 0.6)
-		if not wait(2.1) then
+		if not wait(1.9) then
 			return
 		end
-		-- The group lifts away; the title rises in.
+		-- The group lifts away; the black thins to show the house, the bars close in, the title rises.
 		tween(brand, 0.45, { TextTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, -big * 0.6) }, Enum.EasingStyle.Quad)
 		tween(rule, 0.45, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 		tween(presents, 0.45, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		tween(cover, 1.4, { BackgroundTransparency = Intro.THIN_COVER }, Enum.EasingStyle.Sine)
+		tween(glow, 1.4, { BackgroundTransparency = 0.45 }, Enum.EasingStyle.Sine)
+		tween(barTop, 0.9, { Position = UDim2.new(0, 0, 0, barH) }, Enum.EasingStyle.Quint)
+		tween(barFoot, 0.9, { Position = UDim2.new(0, 0, 1, -barH) }, Enum.EasingStyle.Quint)
 		if not wait(0.35) then
 			return
 		end
 		pcall(function()
 			require(script.Parent.Parent.Sound).play("regalFanfare", 0.8)
 		end)
-		tween(top, 0.6, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
-		tween(title, 0.7, { TextTransparency = 0 }, Enum.EasingStyle.Sine, 0.1)
+		tween(top, 0.6, { TextTransparency = 0, TextStrokeTransparency = 0.75 }, Enum.EasingStyle.Sine)
+		tween(title, 0.7, { TextTransparency = 0, TextStrokeTransparency = 0.6 }, Enum.EasingStyle.Sine, 0.1)
 		tween(titleScale, 2.2, { Scale = 1 }, Enum.EasingStyle.Quint, 0.1)
-		tween(tag, 0.8, { TextTransparency = 0 }, Enum.EasingStyle.Sine, 0.7)
+		tween(tag, 0.8, { TextTransparency = 0, TextStrokeTransparency = 0.75 }, Enum.EasingStyle.Sine, 0.7)
 		if not wait(0.8) then
 			return
 		end
 		sheen.BackgroundTransparency = 0
 		tween(sheen, 0.9, { Position = UDim2.new(1.2, 0, 0.5, 0) }, Enum.EasingStyle.Quad)
-		wait(Intro.CUTSCENE_SECONDS - 2.1 - 0.35 - 0.8)
+		wait(Intro.CUTSCENE_SECONDS - 1.9 - 0.35 - 0.8 - 0.6)
 	end
 	local finished = false
 	task.spawn(function()
@@ -376,8 +462,15 @@ function Intro.cutscene(onDone: (() -> ())?)
 		task.wait()
 	end
 	skipConn:Disconnect()
-	local fade = Fade.to(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), 1)
-	tween(cover, 0.7, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+	-- Out: the title lifts and fades, the bars open, the black goes; the house is already there.
+	local out = if skipped then 0.35 else 0.75
+	for _, l in { top, title, tag } do
+		tween(l, out, { TextTransparency = 1, TextStrokeTransparency = 1, Position = l.Position - UDim2.fromOffset(0, math.floor(big * 0.35)) }, Enum.EasingStyle.Quad)
+	end
+	tween(barTop, out, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quad)
+	tween(barFoot, out, { Position = UDim2.new(0, 0, 1, 0) }, Enum.EasingStyle.Quad)
+	tween(cover, out, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+	local fade = Fade.to(group, TweenInfo.new(out, Enum.EasingStyle.Sine), 1)
 	fade.Completed:Wait()
 	group:Destroy()
 	cover.Visible = false

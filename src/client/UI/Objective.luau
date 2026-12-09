@@ -26,7 +26,9 @@ local State = require(script.Parent.Parent.State)
 
 local Objective = {}
 
-export type Goal = { key: string, title: string, line: string, how: string?, go: string? }
+-- (Build 123) `act` and `keyText`: a goal done right here, with its own key ("Collect"), rather
+-- than a place to go ("Take me there").
+export type Goal = { key: string, title: string, line: string, how: string?, go: string?, act: (() -> ())?, keyText: string? }
 
 local V = Voice.Objective
 local seatedOnce = false
@@ -36,6 +38,7 @@ local card: Frame? = nil
 local shownKey: string? = nil
 local takeMe: ((mode: string) -> ())? = nil
 local started = false
+local keyNow: TextButton? = nil -- (Build 123) the card's key, for the gold hand to point at
 -- (The card that stepped aside for a moment: the same card comes back quietly, as it was.)
 local quietKey: string? = nil
 
@@ -53,6 +56,12 @@ end
 -- game's own place) before everything, "gifts" (gifts waiting) after a first visit's seat, "open"
 -- (a game open) after tonight's table.
 Objective.holiday = function(): { key: string, title: string, line: string, how: string?, rank: string }?
+	return nil
+end
+
+-- (Build 123) Set by Main: a brand-new guest's first steps (UI/FirstSteps): their welcome gift,
+-- then their first Gilt, each with its own key, before anything else is suggested.
+Objective.first = function(): Goal?
 	return nil
 end
 
@@ -77,6 +86,10 @@ function Objective.current(): Goal?
 	local rank = if ok and h then h.rank else nil
 	if holiday and rank == "here" then
 		return holiday
+	end
+	local okFirst, first = pcall(Objective.first)
+	if okFirst and first then
+		return first
 	end
 	-- (A guest still new to the house, while the arrow leads them: to the Concierge first.)
 	local ok2, guiding = pcall(Objective.guiding)
@@ -172,6 +185,7 @@ local function hide()
 		return
 	end
 	card = nil
+	keyNow = nil
 	publishFoot()
 	shownKey = nil
 	local t = Fade.to(group, Ease.info(0.35, Enum.EasingStyle.Sine), 1)
@@ -255,17 +269,28 @@ local function show(goal: Goal)
 	Theme.text(content, goal.line, 16, "display", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left })
 	-- (Build 121) Calm: where the card has its own key, the key says what to do and there's no
 	-- third line; inside a game (no key) the how-to line stays, it's how to play.
-	if goal.how and not goal.go then
+	-- (Build 123: a goal done here, with its own key, keeps its line: it explains what the key does.)
+	if goal.how and (not goal.go or goal.act) then
 		Theme.text(content, goal.how, 13, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Brand.Colours.smoke })
 	end
 	local go = goal.go
 	local jump = takeMe
-	if go and jump then
+	local act = goal.act
+	keyNow = nil
+	if act then
+		-- (The key that does it, in gold: the one thing to press.)
+		local key = Theme.key(content, goal.keyText or V.takeMe, true, act, 160)
+		key.Name = "Do"
+		key.LayoutOrder = 4
+		key.Size = UDim2.fromOffset(160, 34)
+		keyNow = key
+	elseif go and jump then
 		local key = Theme.key(content, V.takeMe, false, function()
 			jump(go)
 		end, 160)
 		key.LayoutOrder = 4
 		key.Size = UDim2.fromOffset(160, 34)
+		keyNow = key
 	end
 	-- (A holiday's goal in the holiday's own colours.)
 	if string.sub(goal.key, 1, 8) == "holiday:" then
@@ -342,6 +367,15 @@ function Objective.refresh()
 		quietKey = nil
 		hide()
 	end
+end
+
+-- (Build 123) The card's key now (Take me there, or a goal's own), and which goal it's for.
+function Objective.keyTarget(): (TextButton?, string?)
+	local k = keyNow
+	if k and k.Parent and card then
+		return k, shownKey
+	end
+	return nil, nil
 end
 
 -- `go` takes the guest to a table of the kind named ("nightly", "room").

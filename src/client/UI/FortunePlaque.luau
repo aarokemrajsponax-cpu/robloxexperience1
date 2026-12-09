@@ -26,6 +26,9 @@ local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 204, 90)
 -- (Build 121: slimmer, two short chips, nothing wordy: it was crowding the top of the screen)
 local HEIGHT = 26
+-- (Build 123) The level chip's width: room for "LV 100" (measured as it's set on this screen)
+-- and its padding, and no more; fixed, so it never jumps as the guest levels up.
+local LEVEL_CHIP_W = 64
 FortunePlaque.TOP = 58 -- under the Gilt bar (10 + 44 + 4)
 FortunePlaque.BOTTOM = FortunePlaque.TOP + HEIGHT
 
@@ -83,11 +86,10 @@ local function follow()
 	end
 end
 
--- (Build 88) The level, always in sight beside the Fortune (the Gilt bar's own level key steps
--- aside on most screens): a disc in the level's tier colour, its title, and a hair of XP to the
--- next along its foot. Tap it for the Badge Book.
-local levelDisc: TextLabel? = nil
-local levelTitle: TextLabel? = nil
+-- (Build 88) The level, always in sight beside the Fortune: (Build 123) one short chip, "LV 12",
+-- the number in the level's tier colour, its edge too, and a hair of XP to the next along its foot.
+-- Tap it for the Badge Book.
+local levelNumber: TextLabel? = nil
 local levelFill: Frame? = nil
 local function drawLevel()
 	local level = math.clamp(math.floor(attr("Level")), 1, Levels.MAX)
@@ -95,17 +97,20 @@ local function drawLevel()
 	local said = player:GetAttribute("LevelNeed")
 	local need = if type(said) == "number" then said elseif level < Levels.MAX then Levels.total(level + 1) - Levels.total(level) else 0
 	local colour = Levels.colour(level)
-	local d, t, f = levelDisc, levelTitle, levelFill
-	if d then
-		d.Text = tostring(level)
-		d.TextColor3 = colour
-		local stroke = d:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = colour
-		end
+	local n, f = levelNumber, levelFill
+	if n then
+		n.Text = tostring(level)
+		n.TextColor3 = colour
 	end
-	if t then
-		t.Text = "LV " .. level
+	local lp = levelPill
+	if lp then
+		local edge = lp:FindFirstChild("Edge")
+		if edge and edge:IsA("UIStroke") then
+			edge.Color = colour
+		end
+		-- (What it stands for, read by the hints and the tests: "LV 12 · SOCIALITE".)
+		lp:SetAttribute("Level", level)
+		lp:SetAttribute("Title", Levels.title(level))
 	end
 	if f then
 		f.BackgroundColor3 = colour
@@ -192,76 +197,71 @@ function FortunePlaque.start()
 		FortunePlaque.open()
 	end)
 	-- The level pill, just right of the plaque (placed each time the plaque's width changes).
+	-- (Build 123) One short chip: a small "LV" and the number in its tier's colour, with a hair of
+	-- XP along its foot. No disc repeating the number, no title, no XP figures: it was the level
+	-- display that kept growing across the screen. Its width is fixed by the widest level, so it
+	-- never jumps as the guest levels up. Tap it for the Badge Book (the XP to the next level).
 	local lp = Instance.new("TextButton")
 	lp.Name = "LevelPill"
 	lp.AutoButtonColor = false
 	lp.Text = ""
 	lp.BackgroundColor3 = Color3.fromRGB(16, 13, 9)
 	lp.BackgroundTransparency = 0.08
-	lp.Size = UDim2.fromOffset(0, HEIGHT)
-	lp.AutomaticSize = Enum.AutomaticSize.X
+	lp.Size = UDim2.fromOffset(LEVEL_CHIP_W, HEIGHT)
 	lp.Parent = Root.hud
 	local lc = Instance.new("UICorner")
 	lc.CornerRadius = UDim.new(0, HEIGHT / 2)
 	lc.Parent = lp
 	local ls = Instance.new("UIStroke")
+	ls.Name = "Edge"
 	ls.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ls.Color = Color3.fromRGB(150, 140, 124)
-	ls.Transparency = 0.4
+	ls.Thickness = 1.25
+	ls.Transparency = 0.25
 	ls.Parent = lp
 	local lrow = Instance.new("Frame")
+	lrow.Name = "Row"
 	lrow.BackgroundTransparency = 1
-	lrow.AutomaticSize = Enum.AutomaticSize.X
-	lrow.Size = UDim2.fromOffset(0, HEIGHT)
+	lrow.Size = UDim2.fromScale(1, 1)
 	lrow.Parent = lp
-	local lpad = Instance.new("UIPadding")
-	lpad.PaddingLeft = UDim.new(0, 4)
-	lpad.PaddingRight = UDim.new(0, 12)
-	lpad.Parent = lrow
 	local llist = Instance.new("UIListLayout")
 	llist.FillDirection = Enum.FillDirection.Horizontal
+	llist.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	llist.VerticalAlignment = Enum.VerticalAlignment.Center
-	llist.Padding = UDim.new(0, 7)
+	llist.Padding = UDim.new(0, 4)
 	llist.SortOrder = Enum.SortOrder.LayoutOrder
 	llist.Parent = lrow
-	local disc = Instance.new("TextLabel")
-	disc.Name = "Disc"
-	disc.Size = UDim2.fromOffset(HEIGHT - 8, HEIGHT - 8)
-	disc.BackgroundColor3 = Color3.fromRGB(26, 22, 18)
-	disc.FontFace = Brand.Fonts.heavy
-	disc.TextSize = Theme.phonePx(12)
-	disc.TextScaled = true -- (a level of three figures still inside its disc)
-	local discFit = Instance.new("UITextSizeConstraint")
-	discFit.MaxTextSize = Theme.phonePx(12)
-	discFit.Parent = disc
-	disc.Text = "1"
-	disc.LayoutOrder = 1
-	disc.Parent = lrow
-	local dc = Instance.new("UICorner")
-	dc.CornerRadius = UDim.new(1, 0)
-	dc.Parent = disc
-	local ds = Instance.new("UIStroke")
-	ds.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	ds.Thickness = 2
-	ds.Parent = disc
-	levelDisc = disc
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.AutomaticSize = Enum.AutomaticSize.X
-	title.Size = UDim2.fromOffset(0, HEIGHT)
-	title.FontFace = Brand.Fonts.bodyBold
-	title.TextSize = Theme.phonePx(11)
-	title.TextColor3 = Color3.fromRGB(236, 228, 214)
-	title.Text = "LEVEL 1"
-	title.LayoutOrder = 2
-	title.Parent = lrow
-	levelTitle = title
+	local caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.BackgroundTransparency = 1
+	caption.AutomaticSize = Enum.AutomaticSize.X
+	caption.Size = UDim2.fromOffset(0, HEIGHT)
+	caption.FontFace = Brand.Fonts.bodyBold
+	caption.TextSize = Theme.phonePx(11)
+	caption.TextColor3 = Color3.fromRGB(214, 202, 182)
+	caption.Text = "LV"
+	caption.LayoutOrder = 1
+	caption.Parent = lrow
+	local number = Instance.new("TextLabel")
+	number.Name = "Number"
+	number.BackgroundTransparency = 1
+	number.AutomaticSize = Enum.AutomaticSize.X
+	number.Size = UDim2.fromOffset(0, HEIGHT)
+	number.FontFace = Brand.Fonts.figures
+	number.TextSize = 15
+	number.TextColor3 = Color3.new(1, 1, 1)
+	number.Text = "1"
+	number.LayoutOrder = 2
+	number.Parent = lrow
+	levelNumber = number
+	-- (The widest it can be, "LV 100", measured once in these fonts at these sizes.)
+	local widest = Theme.measure(tostring(Levels.MAX), number.TextSize, number.FontFace).X + 4 + Theme.measure("LV", caption.TextSize, caption.FontFace).X
+	lp.Size = UDim2.fromOffset(math.max(LEVEL_CHIP_W, math.ceil(widest) + 16), HEIGHT)
 	local ltrack = Instance.new("Frame")
 	ltrack.Name = "Track"
-	ltrack.AnchorPoint = Vector2.new(0, 1)
-	ltrack.Position = UDim2.new(0, HEIGHT, 1, -3)
-	ltrack.Size = UDim2.new(1, -HEIGHT - 12, 0, 2)
+	ltrack.AnchorPoint = Vector2.new(0.5, 1)
+	ltrack.Position = UDim2.new(0.5, 0, 1, -3)
+	ltrack.Size = UDim2.new(1, -20, 0, 2)
 	ltrack.BackgroundColor3 = Color3.fromRGB(56, 50, 42)
 	ltrack.BorderSizePixel = 0
 	ltrack.Parent = lp

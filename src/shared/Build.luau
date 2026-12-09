@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 122,
-	label = "Build 122 · 8 Dec · treadmills that run for you, a deep infinity pool, level rewards ×100, Freeze the Guards and Open the Executive Suite, and a fixes pass",
+	number = 123,
+	label = "Build 123 · 9 Dec · a cinematic opening with Skip, a short level chip, a 3D welcome gift, your first Gilt at once, and one thing at a time for new guests",
 }

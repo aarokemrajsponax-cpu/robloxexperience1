@@ -152,6 +152,8 @@ Voice.Concierge = {
 	giftFirst = "Good evening, {name}, and welcome to the Maison. Before anything else, a gift from the house: choose your first brainrot. It earns you Gilt every hour from tonight on.",
 	-- (Build 102) A first visit: welcomed, never pushed into a tour.
 	firstWelcome = "Good evening, {name}, and welcome. I'm the Concierge: ask me anything, any time. For a walk round the house, press House Tour.",
+	-- (Build 123) A first visit with the welcome gift on the screen: the gift, and nothing else.
+	giftWelcome = "Good evening, {name}, and welcome to the Maison. First, a gift from the house: choose your first brainrot.",
 	firstTour = "Good evening, {name}, and welcome to the Maison. I'm the Concierge. Everyone here is out to become the richest guest; let me show you round first. Follow me and the gold trail. You can end the tour whenever you like.",
 	tourOffer = "Welcome to the Maison, where everyone is here to become the richest guest. Shall I show you round? It's quick.",
 	tourYes = "Show me the house",
@@ -513,13 +515,13 @@ Voice.TourGift = {
 }
 
 Voice.WhatsNew = {
-	build = 122,
+	build = 123,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Treadmills run for you: press E, train your Steal a Luxe speed, Get off when done.",
-		"Your Suite's gym counts too, the rain shower works, and the infinity pool is deep.",
-		"Level up for 100× the Gilt, plus a trail, aura or piece every few levels.",
-		"New: Freeze the Guards in Steal a Luxe, and Open the Executive Suite now.",
+		"A new opening: the house itself behind the title, and Skip whenever you like.",
+		"Your level is one short chip now (LV 12): tap it for your XP and rewards.",
+		"Collected Gilt flies into your purse, coin by coin.",
+		"New guests: a 3D welcome gift, their first Gilt at once, then one clear next step.",
 	},
 }
 
@@ -681,6 +683,26 @@ Voice.Guide = {
 }
 
 -- The one line under the keys while you walk: what to do next.
+-- (Build 123) A brand-new guest's first steps (client UI/FirstSteps), one at a time, on the
+-- what-to-do-next card: their welcome gift, then their first Gilt, then the first game.
+Voice.FirstSteps = {
+	giftTitle = "A gift from the house",
+	gift = "Choose your first brainrot",
+	giftHow = "Free, and yours to keep: it earns Gilt for you every hour.",
+	giftKey = "Choose",
+	collectTitle = "Your first Gilt",
+	collect = "Your brainrot has filled its tip jar",
+	-- (What Gilt is, in one line, the first time it's earned.)
+	collectHow = "Gilt is the house's money: more brainrots, upgrades and outfits.",
+	collectKey = "Collect",
+	-- (The toast after: what happens next, and AFK mode in a sentence.)
+	collectedTitle = "First Gilt collected",
+	collected = "Your brainrot keeps earning, even while you're away (up to 12 hours). Next: Steal a Luxe for much more.",
+	-- (The gold hand on the next goal's key.)
+	nextTitle = "Your next move",
+	nextLine = "Steal a Luxe: grab treasure and bank it at the car for a big haul of Gilt.",
+}
+
 Voice.Objective = {
 	next = "Next",
 	tonight = "Tonight",

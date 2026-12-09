@@ -377,6 +377,45 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 123 — a cinematic opening, a short level chip, and a new guest's first minute
+
+**The level display** (it kept getting long)
+- The Gilt bar no longer carries a level at all: it was a 160-wide block (disc, title and
+  "12,345 / 50,000 XP") that made the bar run across the top of the screen. The bar is Gilt,
+  Gems and the season's currency only (`UI/GiltBar`).
+- The level is **one short chip** beside the Fortune: "LV 12", the number in its tier's colour,
+  with a hair of XP along its foot. It keeps one width at every level up to 100: about 70 wide
+  (under 80 on a phone, whose words are larger). Tap it for the Badge Book (XP to the next level, the rewards) (`UI/FortunePlaque`).
+
+**The opening** (`UI/Intro.cutscene`, `UI/Title`)
+- TYLER'S VAULT PRESENTS on black, then the black thins and two black bars close in: the house
+  itself (the Home Screen's first slow camera shot, already moving) shows behind BECOME THE
+  RICHEST GUEST as it rises in gold. At the end the title lifts away, the bars open and the Home
+  Screen's words come up over the same shot. No cut to black between them.
+- **Skip** is in the corner from the first moment (0.3 s), and any tap, click or key skips too
+  (it was 1.5 s, with no key to see).
+
+**A new guest's first minute** (`UI/FirstSteps`), one thing at a time
+- WELCOME (its line now says a gift is waiting), then the **welcome gift**: the three brainrots
+  stand **in 3D** on little pedestals ringed in their rarity's colour, turning slowly. Under the
+  pointer one springs up and spins round to face you. Each card names its rarity.
+- The Concierge speaks of the gift alone while it's on the screen (`Voice.Concierge.giftWelcome`).
+- **The first Gilt, at once:** the gift's tip jar starts with an hour of what it earns
+  (`WelcomeGift.STARTER_HOURS`, server-side, once a guest, ever). The what-to-do-next card says
+  **Collect**, with one line on what Gilt is for. Collecting sends **gold coins flying into the
+  Gilt bar** (`UI/GiltBurst`), then a note that the brainrot keeps earning while you're away
+  (up to 12 hours).
+- Then the first game, Steal a Luxe, with the gold hand on its Take me there key.
+- Only after that do the Evening Calendar, the Don't-miss card and the hand on HOUSE TOUR come up
+  (or after 75 seconds, whatever happens). A returning guest's first moments are unchanged.
+- "Not now" on the gift keeps it on the what-to-do-next card (Choose) for a first visit.
+
+**Checked:** the type check; every server suite (with new checks: the starter jar paid once, never
+twice, and the Concierge's line); the client suite on desktop, phone and tablet (new checks for the
+cutscene and Skip, the level chip's width at levels 12 and 100, the 3D gift figures and their hover,
+Collect, the coins and the hand on the next goal). This is automated testing only: camera feel,
+sound levels and the coins' look on a real device need a playtest in Studio.
+
 ## Build 122 — treadmills that run for you, a deep pool, level rewards ×100, two new moments
 
 **Training**

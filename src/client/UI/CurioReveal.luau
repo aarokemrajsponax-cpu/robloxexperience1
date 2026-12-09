@@ -747,6 +747,11 @@ local function showNext()
 	task.delay(if heat >= 5 then 6.5 elseif heat >= 4 then 5.4 elseif heat >= 3 then 4.4 elseif heat >= 2 then 3.6 else 3, close)
 end
 
+-- (Build 123) Whether a reveal is on the screen (or waiting its turn): the first steps wait for it.
+function CurioReveal.showing(): boolean
+	return showing
+end
+
 -- Shows (or queues) a curio coming to this guest. `mutated`: it's one they had, that's just caught
 -- a mutation (Admin Abuse).
 function CurioReveal.show(id: string, line: string?, gilt: number?, mut: string?, mutated: boolean?)

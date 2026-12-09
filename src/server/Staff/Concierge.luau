@@ -521,12 +521,15 @@ function Concierge.greet(player: Player, firstVisit: boolean, nightlyPending: bo
 		return
 	end
 	-- (Build 93) Anyone else who may still have the welcome gift is offered it as they come in.
-	pcall(Concierge.offerGift, player)
+	local okOffer, offered = pcall(Concierge.offerGift, player)
 	-- (Build 102: nobody is offered a tour on arrival; the HOUSE TOUR key is there for anyone who
 	-- wants one. A first visit gets a short welcome that says so.)
 	if firstVisit then
 		Concierge.markNews(player)
-		Dialogue.say(player, V.speaker, (V.firstWelcome:gsub("{name}", Names.of(player))), nil, nil, 5)
+		-- (Build 123) One thing at a time: with the gift on the screen, he speaks of the gift alone
+		-- (House Tour is pointed out once the first Gilt is in).
+		local line = if okOffer and offered == true then V.giftWelcome else V.firstWelcome
+		Dialogue.say(player, V.speaker, (line:gsub("{name}", Names.of(player))), nil, nil, 5)
 	elseif not Concierge.newsSeen(player) then
 		-- (Build 101: a returning guest is never offered a tour, not even of what's new. What's new
 		-- is on the Welcome back card; he just says hello.)
