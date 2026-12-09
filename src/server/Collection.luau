@@ -18,6 +18,7 @@ local Standing = require(ReplicatedStorage.Shared.Standing)
 local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local Gilt = require(script.Parent.Gilt)
+local Income = require(script.Parent.Income)
 local Profiles = require(script.Parent.Profiles)
 
 local Collection = {}
@@ -34,6 +35,10 @@ local function record(data: Profiles.Data): any
 	d.mythics = d.mythics or {}
 	d.commissions = d.commissions or { evening = { key = "", progress = 0, done = false }, week = { key = "", progress = 0, done = false } }
 	d.commissions.season = d.commissions.season or { key = "", progress = 0, done = false }
+	-- (Build 129) The second and third Evening Commissions, and the day their bonus was paid.
+	d.commissions.evening2 = d.commissions.evening2 or { key = "", progress = 0, done = false }
+	d.commissions.evening3 = d.commissions.evening3 or { key = "", progress = 0, done = false }
+	d.commissions.trioDay = tonumber(d.commissions.trioDay) or -1
 	d.standing = d.standing or "Guest"
 	return d
 end
@@ -90,13 +95,37 @@ local function tick(player: Player, slot: string, g: Commissions.Goal, kind: Com
 	state.progress = math.min(g.target, state.progress + step)
 	if state.progress >= g.target then
 		state.done = true
-		local big = slot ~= "evening"
+		local big = slot == "week" or slot == "season"
 		local season = slot == "season"
 		local title = if season then "The Season's Commission" elseif big then "The Week's Commission" else "The Evening Commission"
 		local paid = Gilt.pay(player, data, Commissions.reward(big, season), title)
+		-- (Build 128) Topped up to so many hours of the guest's own earning, outside the day's cap.
+		local owed = Income.hours(data, Commissions.hours(big, season), 0)
+		if owed > paid then
+			paid += Gilt.give(player, data, owed - paid, title)
+		end
 		Collection.ledger(player, if big then "week" else "evening")
-		Collection.notice(player, title, string.format("%s. +%d Gilt.", g.text, paid))
+		Collection.notice(player, title, string.format("%s. +%s Gilt.", g.text, Gilt.format(paid)))
 		Analytics.custom(player, "Commission done", nil, { slot = slot, goal = g.id })
+		-- (Build 129) All three of the evening's done: the bonus, once a day.
+		if not big then
+			local today = Commissions.day()
+			local all = true
+			for i, s in Commissions.EVENING_SLOTS do
+				local st = d.commissions[s]
+				if not (st and st.done and st.key == Commissions.evenings()[i].id) then
+					all = false
+				end
+			end
+			if all and d.commissions.trioDay ~= today then
+				d.commissions.trioDay = today
+				local c = Config.data.Commissions :: any
+				local bonus = Income.hours(data, Commissions.trioHours(), GiltScale.scaled(tonumber(c.trioGilt) or 1000))
+				local got = Gilt.give(player, data, bonus, "All three Evening Commissions")
+				Collection.notice(player, "All three, tonight", string.format("Every Evening Commission done: +%s Gilt more. Three new ones tomorrow.", Gilt.format(got)))
+				Analytics.custom(player, "Commission trio", nil, {})
+			end
+		end
 	end
 end
 
@@ -106,7 +135,9 @@ Collection.observed = function(_kind: string, _amount: number?) end
 -- Something happened that a Commission might count.
 function Collection.event(player: Player, kind: Commissions.Kind, room: string?, case: string?, amount: number?)
 	pcall(Collection.observed, kind, amount)
-	tick(player, "evening", Commissions.evening(), kind, room, case, amount)
+	for i, g in Commissions.evenings() do
+		tick(player, Commissions.EVENING_SLOTS[i], g, kind, room, case, amount)
+	end
 	tick(player, "week", Commissions.weekly(), kind, room, case, amount)
 	tick(player, "season", Commissions.seasonal(), kind, room, case, amount)
 end
@@ -115,7 +146,9 @@ function Collection.commissions(data: Profiles.Data): { { [string]: any } }
 	local d = record(data)
 	local out = {}
 	local specs: { { slot: string, goal: Commissions.Goal, label: string } } = {
-		{ slot = "evening", goal = Commissions.evening(), label = "This evening" },
+		{ slot = "evening", goal = Commissions.evenings()[1], label = "This evening · 1 of 3" },
+		{ slot = "evening2", goal = Commissions.evenings()[2], label = "This evening · 2 of 3" },
+		{ slot = "evening3", goal = Commissions.evenings()[3], label = "This evening · 3 of 3" },
 		{ slot = "week", goal = Commissions.weekly(), label = "This week" },
 		{ slot = "season", goal = Commissions.seasonal(), label = "This season" },
 	}
@@ -124,7 +157,9 @@ function Collection.commissions(data: Profiles.Data): { { [string]: any } }
 		local state = d.commissions[slot]
 		local progress = if state.key == g.id then state.progress else 0
 		local done = state.key == g.id and state.done
-		table.insert(out, { label = label, text = g.text, progress = progress, target = g.target, done = done, gilt = GiltScale.scaled(Commissions.reward(slot ~= "evening", slot == "season")) })
+		local big, season = slot == "week" or slot == "season", slot == "season"
+		local gilt = math.max(GiltScale.scaled(Commissions.reward(big, season)), Income.hours(data, Commissions.hours(big, season), 0))
+		table.insert(out, { label = label, text = g.text, progress = progress, target = g.target, done = done, gilt = gilt })
 	end
 	return out
 end

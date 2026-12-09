@@ -517,6 +517,9 @@ start("Curios", function()
 	QuickDock.openGems = function()
 		GemShopPanel.open()
 	end
+	require(script.Parent.UI.StreakKeep).openGems = function()
+		GemShopPanel.open()
+	end
 	QuickDock.invite = TradePanel.invite
 	QuickDock.inviteFriend = require(script.Parent.UI.Invite).house
 	QuickDock.say = function(title: string, line: string)
@@ -648,6 +651,20 @@ start("Tonight", function()
 		end
 	end
 	HotSpotCard.start()
+end)
+-- (Build 129) The house's gifts for time played: the chip bottom left, the ladder behind it.
+start("Play gifts", function()
+	local PlayGiftsPanel = require(script.Parent.UI.PlayGiftsPanel)
+	local FirstStepsPG = require(script.Parent.UI.FirstSteps)
+	PlayGiftsPanel.hidden = function(): boolean
+		return require(script.Parent.UI.QuickDock).isSorting() or Welcome.showing() or not FirstStepsPG.settled()
+	end
+	PlayGiftsPanel.reveal = function(r: { [string]: any })
+		if type(r.id) == "string" then
+			CurioReveal.show(r.id, "A gift from the house, for your time here", nil, if type(r.mut) == "string" then r.mut else nil)
+		end
+	end
+	PlayGiftsPanel.start()
 end)
 -- Purchases: the perks this guest holds, and what the whole house sees (decrees, rains).
 start("Perks", function()

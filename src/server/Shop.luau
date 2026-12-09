@@ -36,6 +36,8 @@ local Social = require(script.Parent.Social)
 local Dressing = require(script.Parent.Dressing)
 local FestService = require(script.Parent.FestService)
 local Gilt = require(script.Parent.Gilt)
+local Income = require(script.Parent.Income)
+local IncomeRules = require(ReplicatedStorage.Shared.Income)
 local LedgerService = require(script.Parent.LedgerService)
 local Profiles = require(script.Parent.Profiles)
 local RemoteGuard = require(script.Parent.RemoteGuard)
@@ -219,6 +221,27 @@ end
 -- The offers, as the Boutique's first page and the Shop key show them: the catalog's offers
 -- (ProductConfig UX.Offer) in its order, only what's on sale, never what's already held. A
 -- product that can't be bought just now says why instead of hiding.
+-- (Build 128) A Robux Gilt purse's Gilt for this guest now: so many hours of their own earning, or
+-- the purse's own figure if that's more. The most shown to them in the last half hour is kept, so
+-- a purse never pays less than the guest saw before they bought it.
+local quoted: { [Player]: { [string]: { amount: number, at: number } } } = setmetatable({}, { __mode = "k" }) :: any
+function Shop.purseAmount(player: Player, data: Profiles.Data, key: string): number
+	local e = ProductConfig.byKey[key]
+	local floor = if e and type(e.Reward.Amount) == "number" then e.Reward.Amount :: number else 0
+	local amount = Income.hours(data, IncomeRules.purseHours(key), floor)
+	local mine = quoted[player]
+	if not mine then
+		mine = {}
+		quoted[player] = mine
+	end
+	local q = mine[key]
+	if q and os.time() - q.at <= 1800 and q.amount > amount then
+		return q.amount
+	end
+	mine[key] = { amount = amount, at = os.time() }
+	return amount
+end
+
 function Shop.offers(player: Player, data: Profiles.Data): { { [string]: any } }
 	local out = {}
 	local entries = {}
@@ -245,6 +268,12 @@ function Shop.offers(player: Player, data: Profiles.Data): { { [string]: any } }
 			action = e.UX.Action,
 			status = status(state, e),
 		}
+		local hours = IncomeRules.purseHours(e.Key)
+		if hours > 0 then
+			local amount = Shop.purseAmount(player, data, e.Key)
+			o.gilt = amount
+			o.line = string.format("%s Gilt, at once: %s of your own earning, or the purse's own %s if that's more.", Gilt.format(amount), if hours == 1 then "an hour" else string.format("%d hours", hours), Gilt.format(e.Reward.Amount))
+		end
 		if e.Key == "doubleGilt" then
 			o.best = true
 		elseif e.Key == "giltPurse2" then
@@ -587,8 +616,9 @@ local function registerHandlers()
 
 	-- A Gilt purse: its Gilt, at once.
 	Grants.register("gilt", function(ctx: Grants.Context)
-		local amount = ctx.product.Reward.Amount :: number
 		local player, data = ctx.player, ctx.data
+		-- (Build 128) Hours of the guest's own earning, if more (never less than shown to them).
+		local amount = Shop.purseAmount(player, data, ctx.product.Key)
 		data.gilt += amount
 		-- (Bought Gilt is tallied on the guest's Fortune page, a record only: it counts on the
 		-- Wealthiest boards like all Gilt. server/Fortune.)

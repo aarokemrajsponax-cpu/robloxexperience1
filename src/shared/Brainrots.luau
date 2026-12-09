@@ -15,6 +15,7 @@
 local Curios = require(script.Parent.Curios)
 local Advent = require(script.Parent.Advent)
 local Fortune = require(script.Parent.Fortune)
+local Config = require(script.Parent.Config)
 
 local Brainrots = {}
 
@@ -176,8 +177,34 @@ function Brainrots.rate(id: string, count: number, mut: string?): number
 	end
 	local base = Brainrots.Rate[c.rarity] or 0
 	local stars = math.max(1, Brainrots.stars(count))
-	-- (Build 105) At the house's Gilt scale.
-	return Fortune.scaled(math.floor(base * Brainrots.STAR_FACTOR ^ (stars - 1) * mutMult(mut) + 0.5))
+	-- (Build 105) At the house's Gilt scale. (Build 128) And the squad's own scale.
+	return Fortune.scaled(math.floor(base * Brainrots.STAR_FACTOR ^ (stars - 1) * mutMult(mut) + 0.5)) * Brainrots.rateScale()
+end
+
+-- (Build 128) How many times its base figure every brainrot earns (Config Brainrots.rateScale).
+function Brainrots.rateScale(): number
+	local b = (Config.data :: any).Brainrots
+	local v = if type(b) == "table" then tonumber(b.rateScale) else nil
+	return if v and v >= 1 then math.floor(v) else 1
+end
+
+-- (Build 128) Places bought with Gilt (Config Brainrots.placePrices): the price of the next one
+-- after `bought`, or nil when all are bought.
+function Brainrots.placePrices(): { number }
+	local b = (Config.data :: any).Brainrots
+	local list = if type(b) == "table" and type(b.placePrices) == "table" then b.placePrices else {}
+	local out = {}
+	for _, v in list do
+		local n = tonumber(v)
+		if n and n > 0 then
+			table.insert(out, math.floor(n))
+		end
+	end
+	return out
+end
+
+function Brainrots.nextPlacePrice(bought: number): number?
+	return Brainrots.placePrices()[bought + 1]
 end
 
 -- (Build 88) Boosters: every brainrot has one ability, and once a day each one in your squad can

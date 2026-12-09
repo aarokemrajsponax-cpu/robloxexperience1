@@ -55,6 +55,9 @@ end
 
 local ASK_KEYS = { op = true, id = true, n = true, on = true }
 
+-- (Build 129) More of the house's answers on this remote, set at boot (the streak's keeping...).
+Empire.ops = {} :: { [string]: (Player, { [string]: any }) -> any }
+
 local function onAsk(player: Player, request: unknown): any
 	local r = RemoteGuard.message(request, 4, 0)
 	if not r then
@@ -66,6 +69,10 @@ local function onAsk(player: Player, request: unknown): any
 			RemoteGuard.reject(player, "empireAsk", "malformed")
 			return { ok = false, why = "That isn't something the house does." }
 		end
+	end
+	local hook = if type(r.op) == "string" then Empire.ops[r.op :: string] else nil
+	if hook then
+		return hook(player, r)
 	end
 	if r.op == "fortune" then
 		return Fortune.view(player)

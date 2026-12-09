@@ -163,7 +163,8 @@ Lowest to highest: quick pickups (Admin Abuse's coins, tiles and gifts, the holi
 Grand Ballroom's games and Lights Out; sorting and the Grand Prix; Steal a Luxe and the Maison
 Basement; the Executive Suite; and, above them all, luck and great feats (a Legendary, Mythic or
 Secret find, a holiday's golden prize). Quests pay by how hard they are. The day's soft cap is
-12,000 Gilt, past which Gilt pays at 25% (`Config.Gilt`).
+400,000 Gilt (scaled), past which Gilt pays at 50% (`Config.Gilt`; raised in Build 128 from 150,000
+at 25%, which taxed exactly the long sessions the house wants).
 
 ## 11. Racing
 
@@ -221,3 +222,31 @@ bundle's contents listed. A Gilt purchase asks once more, with the price, before
 There are no countdowns on offers and no "was" prices. The one random thing bought with Robux (through Gems
 or Gilt, since Build 85) is the Luxe Lucky Boxes: every odd shown before buying, a brainrot in every box, a
 visible guarantee counter, and never sold where Roblox's policy restricts paid random items.
+
+## Build 128–129: earning that keeps up with the guest
+
+Measured first (playtest20): active play earns about 1.2–2.9M Gilt an hour, but a squad earned
+0.3% of that (a Legendary made ~20k an hour against a Market price of ~3.28M: 160 hours to pay
+back), Gilt purses were 380k for 799 Robux, and every fixed reward (Commissions 150–5,000, streak
+gifts 200–2,400) was worth nothing to anyone past their first hour.
+
+- **Squad income ×20** (`Config.Brainrots.rateScale`): every brainrot's rate, shown and paid.
+- **Squad places for Gilt** (`Config.Brainrots.placePrices`): 400k, 1.2M, 3.5M, 9M, 22M, 55M; six
+  more places on top of the three (and the Penthouse's three). A Gilt sink with a reason to come
+  back. The server sets the price; a screen's figure is ignored.
+- **Income-relative rewards** (`server/Income`, `shared/Income`): each guest's hourly earning is
+  measured in five-minute spells (a quarter-weight blend, idle spells don't count) plus their
+  squad. Rewards are "N hours of your own earning" with a fixed floor, so they stay worth having:
+  - Gilt purses: 1, 4 and 12 hours (`Config.Income.purseHours`) or their own Amount if more. The
+    figure is shown before buying and the grant never pays less than the last figure shown in 30
+    minutes.
+  - Commissions: 0.5 h each evening, 3 h a week, 10 h a season; all three evening ones in a day:
+    1 h more (floor 1,000 scaled).
+  - Streak gifts: 1, 3, 6 and 12 hours at 3, 7, 14 and 30 days (or the old figure if more).
+- **Gifts for time played** (`shared/PlayGifts`): eleven a day (UTC), counted by the server in
+  5-second ticks (a stall counts as one tick): Gilt at 1, 6, 15, 30 and 90 minutes (10, 20, 30,
+  60, 120 minutes of earning; floors 20k–500k), 150 XP, two Squad Overtimes, three free Lucky Box
+  opens (their odds shown as always). One shortcut sold only while gifts are left: "Open Every Gift
+  Now" (99 Robux), which counts the day as played; each gift is still opened by hand.
+- **A broken streak kept** (`Streak.restore`): a streak of two days or more that broke can be kept
+  on the day it broke, for 10 + 2 × days Gems (at most 99). Gems only, today only, said plainly.

@@ -3117,6 +3117,32 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Builds 128–129 — earning that keeps up, and reasons to stay and return
+
+Why: the squad earned 0.3% of what active play did, purses and rewards were fixed figures worth
+nothing after the first hour, the day's soft cap taxed long sessions, and nothing rewarded time
+played. The numbers and their reasons are in [`ECONOMY.md`](ECONOMY.md).
+
+**Economy** (`server/Income`, `shared/Income`, `server/Brainrots`, `server/Shop`, `server/Collection`)
+- Squads earn ×20. Up to six more squad places for Gilt (400k to 55M), bought from the squad's
+  "+1 PLACE" key.
+- Purses, Commissions and streak gifts pay hours of the guest's own earning (never less than their
+  old figure). The soft cap is 400,000 at 50%.
+
+**Gifts for time played** (`server/PlayGifts`, `UI/PlayGiftsPanel`)
+- A chip bottom left counts to the next gift and turns gold when one is open; the panel shows all
+  eleven with each guest's own figure. On a phone they're one row that scrolls sideways.
+- Product: **Open Every Gift Now** (99 Robux, `playGiftsAll`), offered only while gifts are left today.
+- At the first gift from ten minutes in, once ever, a card asks to favourite the house (Roblox's
+  own window; nothing given or taken either way).
+
+**Three Evening Commissions a day**, each a different kind of goal, and a bonus for all three.
+
+**Keep a broken streak** (`UI/StreakKeep`): on the day it broke, for Gems (10 + 2 per day, ≤ 99).
+
+Saved data: new fields only (`squad.places`, `income`, `playGifts`, `commissions.evening2/3`,
+`commissions.trioDay`, `streak.lost`, `flags.favouriteAsked`), each defaulted when missing.
+
 ## Changing a number without touching code
 
 Every number is in `src/shared/Config.luau`. To change one live, without republishing, add it

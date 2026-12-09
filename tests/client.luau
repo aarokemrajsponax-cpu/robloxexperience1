@@ -4802,7 +4802,7 @@ do
 		recent = { "truffle", "croissantino" },
 		gems = 90,
 		found = 4,
-		squad = { ids = { "croissantino" }, walk = "croissantino", mut = { croissantino = "gold" }, held = 240, rate = 120, cap = 960, slots = 3, wing = false, feast = 960, prices = { brainrotFeast = 39, brainrotPenthouse = 199 } },
+		squad = { ids = { "croissantino" }, walk = "croissantino", mut = { croissantino = "gold" }, held = 240, rate = 120, cap = 960, slots = 3, wing = false, feast = 960, places = 0, placeNext = 400000, placeMax = 6, prices = { brainrotFeast = 39, brainrotPenthouse = 199 } },
 		cabinet = {
 			items = { { id = "truffle", gems = 60 }, { id = "caviarTin", gems = 150 } },
 			packs = { { key = "gems1", name = "Gem Pouch", gems = 120, robux = 99, ready = true }, { key = "gems2", name = "Gem Case", gems = 650, robux = 449, ready = false } },
@@ -4822,7 +4822,13 @@ do
 	-- It opens on the brainrot squad: the tip jar, the places, and the ones to put in.
 	check("the Collection opens on your brainrot squad: the tip jar filling, what it earns", textOnScreen("TIP JAR") ~= nil and textOnScreen("240 Gilt") ~= nil and textOnScreen("Your squad earns 120 Gilt an hour") ~= nil)
 	check("...the squad's places: the one walking with you, empty places, three more in the Penthouse at its price", textOnScreen("YOUR SQUAD  ·  1 / 3") ~= nil and textOnScreen("WALKING ✓") ~= nil and textOnScreen("AN EMPTY PLACE") ~= nil and textOnScreen("PENTHOUSE +3  ·  " .. utf8.char(0xE002) .. " 199") ~= nil)
-	check("...a Gold one says so, with its stars and Gilt an hour", textOnScreen("GOLD  ·  COMMON") ~= nil and textOnScreen("★★☆☆☆") ~= nil and textOnScreen("+240 Gilt/hr") ~= nil)
+	check("Build 128: ...and a place more for Gilt, at the server's price", textOnScreen("+1 PLACE  ·  400K GILT") ~= nil)
+	check("...a Gold one says so, with its stars and Gilt an hour", textOnScreen("GOLD  ·  COMMON") ~= nil and textOnScreen("★★☆☆☆") ~= nil and textOnScreen((function()
+		-- (Build 128) Squads earn at the house's scale now: the card shows the real figure.
+		local n = 240 * module("ReplicatedStorage", "Shared", "Brainrots").rateScale()
+		local t = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+		return "+" .. t .. " Gilt/hr"
+	end)()) ~= nil)
 	check("...the Feast says what it pays and its price", textOnScreen("FEAST  +960  ·  " .. utf8.char(0xE002) .. " 39") ~= nil)
 	check("...and every brainrot you hold that isn't placed, to add", textOnScreen("Le Roi Grenouille") ~= nil and (function()
 		for _, d in playerGui:GetDescendants() do
@@ -12328,6 +12334,109 @@ end)()
 	RootA.close()
 	advance(1)
 	check("no errors from the Christmas Calendar", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 129) The house's gifts for time played: the chip bottom left, the panel of eleven, an
+-- open one claimed, the favourite card (once, on the server's word) and keeping a broken streak.
+;(function()
+	local errorsBefore = #errors
+	local RootG = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local PG = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "PlayGiftsPanel")
+	RootG.close()
+	advance(1)
+	local function asked(remote, op)
+		local n = 0
+		for _, m in sent do
+			if m.remote == remote and type(m.message) == "table" and type(m.message[1]) == "table" and m.message[1].op == op then
+				n += 1
+			end
+		end
+		return n
+	end
+	local savedHidden = PG.hidden
+	PG.hidden = function()
+		return false
+	end
+	PG.start()
+	LocalPlayer:SetAttribute("PlayGiftSeconds", 30)
+	LocalPlayer:SetAttribute("PlayGiftTaken", "")
+	advance(1.2)
+	local chip = PG.chip()
+	check("Build 129: a gift chip bottom left counts down to the first gift", chip ~= nil and chip.Visible == true and textOnScreen("GIFT IN 0:") ~= nil and chip.AnchorPoint.Y == 1 and chip.Position.X.Offset == 12, chip and chip.Visible)
+	LocalPlayer:SetAttribute("PlayGiftSeconds", 75)
+	advance(1.2)
+	check("...a gift open: it turns gold and says so", (textOnScreen("OPEN YOUR GIFT") or textOnScreen("OPEN GIFT")) ~= nil)
+	snapshot("gift-chip")
+	local gifts = {}
+	local Ladder = module("ReplicatedStorage", "Shared", "PlayGifts")
+	for i, g in Ladder.Ladder do
+		gifts[i] = { at = g.at, kind = g.kind, name = g.name, glyph = g.glyph, gilt = if g.kind == "gilt" then (g.floor or 0) * 3 else nil, taken = false }
+	end
+	invokeResults.PlayGiftAsk = { ok = true, seconds = 75, gifts = gifts, allPrice = 99 }
+	signalOf(chip, "Activated"):Fire()
+	advance(0.8)
+	local first = find(playerGui, function(d)
+		return d.Name == "Gift1"
+	end)
+	local last = find(playerGui, function(d)
+		return d.Name == "Gift11"
+	end)
+	check("a press opens the eleven gifts: the first open, the rest later, each with what it gives", RootG.isOpen("PlayGifts") and first ~= nil and first:GetAttribute("State") == "ready" and last ~= nil and last:GetAttribute("State") == "later" and textOnScreen("A gift is waiting") ~= nil and textOnScreen("60K GILT") ~= nil and textOnScreen("2 HR") ~= nil)
+	check("...and the shortcut, its price from Roblox, said plainly", textOnScreen("Open every gift now") ~= nil and textOnScreen("lost by playing") ~= nil and textOnScreen("OVERTIME ×2") ~= nil)
+	snapshot("play-gifts")
+	gifts[1].taken = true
+	local answers = {
+		claim = { ok = true, kind = "gilt", gilt = 60000, favourite = true },
+		state = { ok = true, seconds = 75, gifts = gifts, allPrice = 99 },
+	}
+	invokeResults.PlayGiftAsk = function(req)
+		return answers[req.op]
+	end
+	local open = first and first:FindFirstChild("Open")
+	if open then
+		signalOf(open, "Activated"):Fire()
+	end
+	advance(0.8)
+	local again = find(playerGui, function(d)
+		return d.Name == "Gift1"
+	end)
+	check("opened: the claim is the server's, and the tile shows it opened", asked("PlayGiftAsk", "claim") >= 1 and again ~= nil and again:GetAttribute("State") == "taken" and textOnScreen("+60,000 Gilt") ~= nil)
+	advance(2)
+	check("...then, once, a card asks to favourite the house", RootG.isOpen("Favourite") and textOnScreen("Enjoying the Maison?") ~= nil and textOnScreen("Favourite") ~= nil)
+	snapshot("favourite")
+	press("Not now")
+	advance(0.6)
+	check("...and goes when asked", not RootG.isOpen("Favourite"))
+	RootG.close()
+	advance(0.6)
+	-- Every gift opened: the chip steps aside till midnight.
+	LocalPlayer:SetAttribute("PlayGiftSeconds", 7300)
+	LocalPlayer:SetAttribute("PlayGiftTaken", "1,2,3,4,5,6,7,8,9,10,11")
+	advance(1.2)
+	check("every gift opened: the chip steps aside", chip ~= nil and chip.Visible == false)
+	PG.hidden = savedHidden
+	LocalPlayer:SetAttribute("PlayGiftSeconds", nil)
+	LocalPlayer:SetAttribute("PlayGiftTaken", nil)
+
+	-- A broken streak: the card to keep it, for Gems.
+	local Keep = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "StreakKeep")
+	Keep.show(12, 34)
+	advance(0.8)
+	check("a broken streak: a card offers to keep it today, its price in Gems", RootG.isOpen("StreakKeep") and textOnScreen("Keep your 12 days in a row?") ~= nil and textOnScreen("34") ~= nil and textOnScreen("Let it go") ~= nil)
+	snapshot("streak-keep")
+	invokeResults.EmpireAsk = { ok = true, count = 13, price = 34, boost = 12 }
+	local keep = find(playerGui, function(d)
+		return d.Name == "Keep" and d:IsA("TextButton")
+	end)
+	if keep then
+		signalOf(keep, "Activated"):Fire()
+	end
+	advance(1)
+	check("...kept on the server's word", asked("EmpireAsk", "streakRestore") >= 1 and not RootG.isOpen("StreakKeep"))
+	invokeResults.EmpireAsk = nil
+	RootG.close()
+	advance(1)
+	check("no errors from the play gifts or the streak card", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------

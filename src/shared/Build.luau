@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 127,
-	label = "Build 127 · 9 Dec · outfits layer properly, the Dressing Room in 3D, auras and trails grand by rarity, and the first-upgrade goal",
+	number = 129,
+	label = "Build 129 · 9 Dec · brainrots earn at the house's scale, squad places for Gilt, gifts for time played, three Evening Commissions, keep a broken streak",
 }

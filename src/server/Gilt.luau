@@ -63,6 +63,9 @@ end
 -- the house's boosts multiply), not handed over as it stands (the squad's jar).
 Gilt.earned = function(_player: Player, _paid: number, _fromPlay: boolean?) end
 
+-- (Build 128) Told of every payment of earned Gilt (server/Income measures a guest's play).
+Gilt.played = {} :: { (Player, number) -> () }
+
 -- 12500 -> "12,500".
 function Gilt.format(n: number): string
 	local text = tostring(math.floor(n))
@@ -122,6 +125,9 @@ function Gilt.payExact(player: Player, data: Profiles.Data, amount: number, sour
 	Analytics.source(player, "Gilt", paid, data.gilt, source)
 	Gilt.changed(player)
 	Gilt.earned(player, paid, true)
+	for _, f in Gilt.played do
+		pcall(f, player, paid)
+	end
 	pcall(Gilt.publish, player, data)
 	return paid
 end

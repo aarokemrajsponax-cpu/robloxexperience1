@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 127,
+	build = 129,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Outfits fixed: wear a hat, a chain, a coat and a cape, all at once.",
-		"The Dressing Room: your outfits, titles, auras and trails, tried on you in 3D.",
-		"Rare auras blaze now: flames, swirling light, and a magic circle for the rarest.",
-		"Trails stream longer and brighter. Then buy your first upgrade in Steal a Luxe.",
+		"Your brainrots earn twenty times as much, and more squad places sell for Gilt.",
+		"Gifts for time played: eleven a day, from a minute to two hours. Watch the chip.",
+		"Three Evening Commissions a day, and a bonus for doing all three.",
+		"Missed a day? Keep your streak, today only. Purses and rewards grow with you.",
 	},
 }
 

@@ -179,6 +179,13 @@ function Herald.start()
 				line ..= string.format("  %d more day%s for %s Gilt.", days, if days == 1 then "" else "s", Rules.format(math.floor(giftGilt)))
 			end
 			Toast.show(if count <= 1 then "Welcome back" else string.format("🔥 %d days in a row", count), line, 6)
+			-- (Build 129) A streak that broke yesterday can be kept today, for Gems.
+			local lost, price = tonumber(m.lost), tonumber(m.restore)
+			if lost and price and lost >= 2 then
+				task.delay(2, function()
+					pcall(require(script.Parent.StreakKeep).show, lost, price)
+				end)
+			end
 			if gift > 0 then
 				pcall(Herald.sound, true)
 			end

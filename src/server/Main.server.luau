@@ -1038,6 +1038,27 @@ boot("The newcomer's welcome", Newcomer.start)
 local Streak = require(script.Parent.Streak)
 GiltService.streak = Streak.mult
 boot("The daily streak", Streak.start)
+-- (Build 128) Each guest's own earning an hour (squad and play): Gilt purses, commissions and play
+-- gifts pay hours of it.
+local Income = require(script.Parent.Income)
+Income.squad = function(data)
+	return require(script.Parent.Brainrots).rate(data)
+end
+boot("Income", Income.start)
+-- (Build 129) The house's gifts for time played: Gilt, XP, Squad Overtime and free Lucky Boxes.
+local PlayGifts = require(script.Parent.PlayGifts)
+PlayGifts.addXp = function(player, xp)
+	return require(script.Parent.Progress).add(player, xp, "Play gift")
+end
+PlayGifts.overtime = function(player, data, mult, seconds)
+	return require(script.Parent.Brainrots).overtime(player, data, mult, seconds, seconds * 4) ~= nil
+end
+PlayGifts.openBox = function(player, data, box)
+	local got = require(script.Parent.LuckyBoxes).open(player, data, box)
+	require(script.Parent.Curios).push(player)
+	return got
+end
+boot("Play gifts", PlayGifts.start)
 -- Moments the Badge Book counts.
 require(script.Parent.TradeService).traded = function(player)
 	AdminService.tally(player, "trades", 1)
@@ -1093,6 +1114,10 @@ boot("The Empire", function()
 		AdminService.tally(player, stat, n, once)
 	end
 	Empire.isOwner = AdminService.isAdmin
+	-- (Build 129) Keeping a streak that broke, for Gems.
+	Empire.ops.streakRestore = function(player)
+		return Streak.restore(player)
+	end
 	Empire.start()
 	-- The attractions count toward the objectives (the Evening, Week's and Season's Commissions).
 	-- The owner's grant: an invitation to the Executive Suite.

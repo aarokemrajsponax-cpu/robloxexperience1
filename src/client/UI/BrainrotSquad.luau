@@ -5,6 +5,7 @@
 -- and what it would earn. Every number comes from the server (CurioState.squad); the jar ticks up
 -- on screen between its messages, at the rate it said.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Brainrots = require(ReplicatedStorage.Shared.Brainrots)
@@ -387,22 +388,47 @@ function BrainrotSquad.draw(shelf: Instance, width: number)
 	-- The squad's places.
 	local ids: { string } = if type(s.ids) == "table" then s.ids else {}
 	local slots = if type(s.slots) == "number" then s.slots else Brainrots.SLOTS
-	local head = box(shelf, "SquadHead", 2, UDim2.fromOffset(width, 30))
-	label(head, "Title", string.format("YOUR SQUAD  ·  %d / %d", #ids, slots), 16, Brand.Fonts.heavy, C.bone, { Size = UDim2.new(1, -230, 1, 0) })
 	local penthouse = s.prices and s.prices.brainrotPenthouse
-	if not s.wing then
-		local k = Theme.key(head, if penthouse then string.format("PENTHOUSE +3  ·  %s %d", ROBUX, penthouse) else "PENTHOUSE · NOT ON SALE YET", true, function()
-			if not penthouse then
-				return
-			end
-			task.spawn(function()
-				ask({ op = "brainrotBuy", key = "brainrotPenthouse" }, "Brainrot Penthouse")
-			end)
-		end, 224)
-		k.Name = "Penthouse"
-		k.AnchorPoint = Vector2.new(1, 0.5)
-		k.Position = UDim2.new(1, 0, 0.5, 0)
-		k.Size = UDim2.fromOffset(224, 30)
+	local placeNext = if type(s.placeNext) == "number" then s.placeNext else nil
+	-- (Build 128) The keys that grow the squad: the Penthouse (Robux, three places) and the next
+	-- place bought with Gilt (each dearer than the last), on their own line under the title.
+	local keyed = not s.wing or placeNext ~= nil
+	local head = box(shelf, "SquadHead", 2, UDim2.fromOffset(width, if keyed then 66 else 30))
+	label(head, "Title", string.format("YOUR SQUAD  ·  %d / %d", #ids, slots), 16, Brand.Fonts.heavy, C.bone, { Size = UDim2.new(1, 0, 0, 30) })
+	if keyed then
+		local keys = box(head, "Keys", 0, UDim2.new(1, 0, 0, 30))
+		keys.Position = UDim2.fromOffset(0, 36)
+		local kl = Theme.list(keys, 8)
+		kl.FillDirection = Enum.FillDirection.Horizontal
+		kl.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		local kw = math.min(224, math.floor((width - 8) / 2))
+		if placeNext then
+			local short = math.max(0, placeNext - (tonumber(Players.LocalPlayer:GetAttribute("Gilt")) or math.huge))
+			local k = Theme.key(keys, string.format("+1 PLACE  ·  %s GILT", Brainrots.short(placeNext)), short <= 0, function()
+				task.spawn(function()
+					local r = ask({ op = "placeBuy" }, "A new place")
+					if r and r.ok then
+						Toast.show("Your squad", string.format("A new place: %d in your squad now. Put a brainrot in it and it earns every hour.", tonumber(r.slots) or slots + 1), 4)
+					end
+				end)
+			end, kw)
+			k.Name = "Place"
+			k.LayoutOrder = 1
+			k.Size = UDim2.fromOffset(kw, 30)
+		end
+		if not s.wing then
+			local k = Theme.key(keys, if penthouse then string.format("PENTHOUSE +3  ·  %s %d", ROBUX, penthouse) else "PENTHOUSE · NOT ON SALE YET", true, function()
+				if not penthouse then
+					return
+				end
+				task.spawn(function()
+					ask({ op = "brainrotBuy", key = "brainrotPenthouse" }, "Brainrot Penthouse")
+				end)
+			end, kw)
+			k.Name = "Penthouse"
+			k.LayoutOrder = 2
+			k.Size = UDim2.fromOffset(kw, 30)
+		end
 	end
 	local row = box(shelf, "Squad", 3, UDim2.fromOffset(width, 0))
 	row.AutomaticSize = Enum.AutomaticSize.Y
@@ -412,7 +438,7 @@ function BrainrotSquad.draw(shelf: Instance, width: number)
 	grid.CellPadding = UDim2.fromOffset(10, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = row
-	local shown = if s.wing then slots else Brainrots.SLOTS + Brainrots.WING_SLOTS
+	local shown = if s.wing then slots else math.max(slots, Brainrots.SLOTS + Brainrots.WING_SLOTS)
 	for i = 1, shown do
 		slotCard(row, ids[i], i, i > slots)
 	end

@@ -115,6 +115,35 @@ function Commissions.evening(time: number?): Goal
 	return goal("evening-" .. Commissions.day(time), "evening")
 end
 
+-- (Build 129) Three Evening Commissions a day, each a different kind of goal (the first is the one
+-- there always was), and a bonus for all three (Config Commissions.trioHours of the guest's own
+-- earning). The slots they're kept under in a guest's record.
+Commissions.EVENING_SLOTS = { "evening", "evening2", "evening3" }
+
+function Commissions.evenings(time: number?): { Goal }
+	local day = Commissions.day(time)
+	local out = { goal("evening-" .. day, "evening") }
+	local kinds = { [out[1].kind] = true }
+	for n = 2, 3 do
+		local pick: Goal? = nil
+		for attempt = 1, 24 do
+			local g = goal(string.format("evening-%d-%d-%d", day, n, attempt), "evening")
+			if not kinds[g.kind] then
+				pick = g
+				break
+			end
+		end
+		local g = pick or goal(string.format("evening-%d-%d", day, n), "evening")
+		kinds[g.kind] = true
+		table.insert(out, g)
+	end
+	return out
+end
+
+function Commissions.trioHours(): number
+	return tonumber((Config.data.Commissions :: any).trioHours) or 0
+end
+
 function Commissions.weekly(time: number?): Goal
 	return goal("week-" .. Commissions.week(time), "week")
 end
@@ -142,6 +171,15 @@ function Commissions.progress(g: Goal, kind: Kind, room: string?, case: string?,
 		return 0
 	end
 	return math.max(1, math.floor(amount or 1))
+end
+
+-- (Build 128) Hours of a guest's own earning a commission pays, if that's more than its Gilt.
+function Commissions.hours(big: boolean, season: boolean?): number
+	local c = Config.data.Commissions :: any
+	if season then
+		return tonumber(c.seasonHours) or 0
+	end
+	return tonumber(if big then c.weekHours else c.eveningHours) or 0
 end
 
 function Commissions.reward(big: boolean, season: boolean?): number

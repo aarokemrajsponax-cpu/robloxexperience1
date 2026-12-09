@@ -43,6 +43,7 @@ export type Squad = {
 	held: number, -- Gilt in the jar when it was last settled
 	at: number, -- when that was
 	wing: boolean, -- the Brainrot Penthouse
+	places: number?, -- (Build 128) places bought with Gilt
 	full: boolean?, -- told the jar is full (so it's said once)
 	boostUntil: number?, -- a Meme Frenzy (or a Full Jar booster), until then
 	boostMult: number?,
@@ -75,6 +76,7 @@ local function squadOf(data: Profiles.Data): Squad
 	s.held = if type(s.held) == "number" and s.held == s.held then math.max(0, s.held) else 0
 	s.at = if type(s.at) == "number" then s.at else Brainrots.now()
 	s.wing = s.wing == true
+	s.places = math.clamp(math.floor(tonumber(s.places) or 0), 0, #BrainrotList.placePrices())
 	local seen: { [string]: boolean } = {}
 	for i = #s.ids, 1, -1 do
 		local id = s.ids[i]
@@ -96,9 +98,31 @@ local function squadOf(data: Profiles.Data): Squad
 end
 Brainrots.squadOf = squadOf
 
--- Places in the squad: three, six with the Penthouse.
+-- Places in the squad: three, six with the Penthouse, and (Build 128) those bought with Gilt.
 function Brainrots.slots(data: Profiles.Data): number
-	return BrainrotList.SLOTS + (if squadOf(data).wing then BrainrotList.WING_SLOTS else 0)
+	local s = squadOf(data)
+	return BrainrotList.SLOTS + (if s.wing then BrainrotList.WING_SLOTS else 0) + (s.places or 0)
+end
+
+-- (Build 128) Buys the next place with Gilt, at exactly its price (shared Brainrots.placePrices).
+function Brainrots.buyPlace(player: Player, data: Profiles.Data): { [string]: any }
+	local s = squadOf(data)
+	local bought = s.places or 0
+	local price = BrainrotList.nextPlacePrice(bought)
+	if not price then
+		return { ok = false, why = "Every place there is to buy is yours." }
+	end
+	if data.gilt < price then
+		return { ok = false, why = string.format("A new place is %s Gilt: %s more to go.", Gilt.format(price), Gilt.format(price - data.gilt)), short = price - data.gilt }
+	end
+	Brainrots.settle(data)
+	data.gilt -= price
+	s.places = bought + 1
+	Analytics.sink(player, "Gilt", price, data.gilt, "Squad place " .. tostring(bought + 1))
+	Gilt.changed(player)
+	Brainrots.dress(player, data)
+	Curios.push(player)
+	return { ok = true, slots = Brainrots.slots(data), price = price }
 end
 
 -- Gilt an hour from the whole squad.
@@ -281,6 +305,9 @@ function Brainrots.state(data: Profiles.Data): { [string]: any }
 		cap = math.max(math.floor(s.held), rate * BrainrotList.JAR_HOURS),
 		slots = Brainrots.slots(data),
 		wing = s.wing,
+		places = s.places or 0,
+		placeNext = BrainrotList.nextPlacePrice(s.places or 0),
+		placeMax = #BrainrotList.placePrices(),
 		feast = rate * BrainrotList.JAR_HOURS,
 		prices = prices,
 		frenzy = if s.boostUntil then math.max(0, s.boostUntil - Brainrots.now()) else nil,
@@ -580,6 +607,8 @@ local function onOp(player: Player, data: Profiles.Data, r: { [string]: any }): 
 		return { ok = true }
 	elseif op == "collect" then
 		return Brainrots.collect(player, data)
+	elseif op == "placeBuy" then
+		return Brainrots.buyPlace(player, data)
 	elseif op == "boost" then
 		local r2 = Brainrots.boost(player, data, id)
 		if r2.ok then
@@ -611,7 +640,7 @@ function Brainrots.start()
 		end
 		return true, nil
 	end
-	for _, op in { "squadAdd", "squadRemove", "walk", "collect", "brainrotBuy", "boost", "summon" } do
+	for _, op in { "squadAdd", "squadRemove", "walk", "collect", "brainrotBuy", "boost", "summon", "placeBuy" } do
 		Curios.ops[op] = onOp
 	end
 	Curios.squadState = Brainrots.state

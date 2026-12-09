@@ -653,6 +653,19 @@ add({
 	Rules = { Stackable = true, CooldownSeconds = 0, MaxHeld = 20 },
 	UX = { DisplayName = "Brainrot Feast", Category = "Brainrots", Line = "Eight hours of everything your squad earns, paid at once.", Offer = false, Order = 93, Action = "prompt" },
 })
+-- (Build 129) The house's gifts for time played (shared/PlayGifts): every gift left today opened
+-- at once. Each is still opened by hand, and nothing is lost by playing for them instead.
+add({
+	Key = "playGiftsAll",
+	Name = "Open Every Gift Now",
+	ProductType = "DeveloperProduct",
+	Id = 0,
+	Handler = "playGifts",
+	Pricing = { ReferencePrice = 99, Tier = "Entry", Rationale = "Today's play gifts at once: priced as a small treat, worth far more on a day with two hours of gifts left." },
+	Reward = { Type = "PlayGifts" },
+	Rules = { Stackable = false, CooldownSeconds = 0 },
+	UX = { DisplayName = "Open Every Gift Now", Category = "Play gifts", Line = "Every play gift left today opens now, the Velvet Box at two hours included. Tomorrow they start again.", Offer = false, Order = 94, Action = "prompt" },
+})
 for _, s in Salutes.List do
 	add({
 		Key = "salute_" .. s.id,
@@ -881,6 +894,8 @@ function ProductConfig.term(key: string): (string, boolean)
 		return "One use: a treat from the Terrace bar", false
 	elseif t == "Spectacle" then
 		return "One use: a spectacle for your Suite, played when you choose", false
+	elseif t == "PlayGifts" then
+		return "At once: every play gift left today opens (only today's)", false
 	end
 	return "", false
 end

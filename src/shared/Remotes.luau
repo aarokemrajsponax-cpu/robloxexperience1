@@ -62,6 +62,7 @@ Remotes.Functions = {
 	"ShowcaseAsk", -- client -> server: the Vault's and the Suite's displays (featured, arrangement, privacy, themes, invitations)
 	"CodeAsk", -- client -> server: redeem a code (Build 107: the house's codes, Config.Codes)
 	"WelcomeGiftAsk", -- client -> server: the house's welcome gift (choose your first brainrot)
+	"PlayGiftAsk", -- (Build 129) client -> server: the house's gifts for time played (the ladder, open one)
 }
 
 local folder: Folder? = nil

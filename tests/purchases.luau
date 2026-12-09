@@ -1705,6 +1705,11 @@ do
 	end)())
 end
 
+-- (Build 128) Every brainrot earns Config Brainrots.rateScale times its base figure; the squad's
+-- older checks below read the base figures, so they run at a scale of 1 (Build 128's own block,
+-- after them, checks the scale).
+local SQUAD_SCALE = Config.data.Brainrots.rateScale
+Config.data.Brainrots.rateScale = 1
 ---------------------------------------------------------------------------------------------------
 -- M2. The brainrot squad: it earns by the hour, levels up with copies, walks beside you
 ---------------------------------------------------------------------------------------------------
@@ -2315,6 +2320,275 @@ do
 	r = curio(ann, { op = "afkRejoin" })
 	check("...nor in Studio", r.ok == false and #teleported == 1)
 	Afk.canTeleport, Afk.teleport = canTeleport, teleport
+end
+
+---------------------------------------------------------------------------------------------------
+-- M4. (Build 128) The squad as a real income: its scale, places bought with Gilt, and the rewards
+-- that pay hours of a guest's own earning (Robux Gilt purses, commissions)
+---------------------------------------------------------------------------------------------------
+Config.data.Brainrots.rateScale = SQUAD_SCALE
+do
+	local CuriosS = module("ServerScriptService", "Server", "Curios")
+	local BrainrotsS = module("ServerScriptService", "Server", "Brainrots")
+	local BrainrotList = module("ReplicatedStorage", "Shared", "Brainrots")
+	local IncomeS = module("ServerScriptService", "Server", "Income")
+	local IncomeRules = module("ReplicatedStorage", "Shared", "Income")
+	local CollectionS = module("ServerScriptService", "Server", "Collection")
+	local ShopS = module("ServerScriptService", "Server", "Shop")
+	local curioAsk = Remotes.funcs.CurioAsk.OnServerInvoke
+	local function curio(player, request)
+		advance(0.5)
+		local r
+		run(function()
+			r = curioAsk(player, request)
+		end)
+		return r
+	end
+	IncomeS.squad = function(d)
+		return BrainrotsS.rate(d)
+	end
+
+	check("Build 128: every brainrot earns twenty times its base figure (Config Brainrots.rateScale)", SQUAD_SCALE == 20 and BrainrotList.rateScale() == 20 and BrainrotList.rate("croissantino", 1) == 80 * 20 and BrainrotList.rate("croissantino", 3, "gold") == 80 * 1.5 * 2 * 20)
+	local prices = BrainrotList.placePrices()
+	check("six places to buy with Gilt, each dearer than the last", #prices == 6 and prices[1] == 400000 and (function()
+		for i = 2, #prices do
+			if prices[i] <= prices[i - 1] then
+				return false
+			end
+		end
+		return true
+	end)())
+
+	local pia = guest("Pia", 9820)
+	local pd = profiles[pia].Data
+	CuriosS.give(pia, pd, "croissantino", 1, "tables")
+	local st = curio(pia, { op = "state" }).squad
+	check("the squad's state says the next place's price", st.slots == 3 and st.places == 0 and st.placeNext == prices[1] and st.placeMax == 6 and st.rate == 80 * 20)
+	pd.gilt = prices[1] - 1
+	local r = curio(pia, { op = "placeBuy" })
+	check("a place costs exactly its price: one Gilt short and it says how much more", r.ok == false and r.short == 1 and pd.gilt == prices[1] - 1 and BrainrotsS.slots(pd) == 3)
+	pd.gilt = prices[1] + prices[2] + 5
+	r = curio(pia, { op = "placeBuy" })
+	check("bought: a fourth place, the price taken and nothing more", r.ok == true and r.slots == 4 and pd.gilt == prices[2] + 5 and BrainrotsS.slots(pd) == 4)
+	r = curio(pia, { op = "placeBuy" })
+	st = curio(pia, { op = "state" }).squad
+	check("...and the next, dearer: five places, and the third price next", r.ok == true and pd.gilt == 5 and st.slots == 5 and st.placeNext == prices[3])
+	pd.gilt = 0
+	r = curio(pia, { op = "placeBuy", price = 1, places = 6 })
+	check("a screen can't name its own price or count", r.ok == false and BrainrotsS.slots(pd) == 5)
+	BrainrotsS.squadOf(pd).wing = true
+	check("the Penthouse's three on top of the places bought: eight", BrainrotsS.slots(pd) == 8)
+	BrainrotsS.squadOf(pd).places = 99
+	check("a record holding too many is kept to the six there are", BrainrotsS.slots(pd) == 12 and BrainrotsS.squadOf(pd).places == 6)
+	pd.gilt = 10 ^ 12
+	r = curio(pia, { op = "placeBuy" })
+	check("every place bought: no more to buy, nothing taken", r.ok == false and pd.gilt == 10 ^ 12 and curio(pia, { op = "state" }).squad.placeNext == nil)
+
+	-- A guest's own earning: their squad, and their play, measured in spells.
+	check("a spell that earned nothing leaves the measure as it was", IncomeRules.blend(1000, 0, 300) == 1000)
+	check("the first spell that earned sets it: 10,000 in five minutes is 120,000 an hour", IncomeRules.blend(0, 10000, 300) == 120000)
+	check("later spells move it a quarter of the way", IncomeRules.blend(120000, 0 + 5000, 300) == 120000 + (60000 - 120000) * 0.25)
+	check("tidy figures: to the hundred, and to the thousand from 100,000", IncomeRules.tidy(12345) == 12300 and IncomeRules.tidy(1234567) == 1235000)
+	local quinn = guest("Quinn", 9821)
+	local qd = profiles[quinn].Data
+	check("a new guest earns nothing an hour yet", IncomeS.hourly(qd) == 0)
+	CuriosS.give(quinn, qd, "croissantino", 1, "tables")
+	;(qd :: any).income = { play = 300000 }
+	check("their earning: the squad's rate and their play's", IncomeS.hourly(qd) == 80 * 20 + 300000)
+
+	-- Robux Gilt purses: hours of your own earning, if more; shown exactly, never less when paid.
+	local floor1 = ProductConfig.byKey.giltPurse1.Reward.Amount
+	local fresh = guest("Rue", 9822)
+	check("a new guest's purse is its own figure", ShopS.purseAmount(fresh, profiles[fresh].Data, "giltPurse1") == floor1)
+	local owed = IncomeRules.tidy((80 * 20 + 300000) * 4)
+	check("a richer guest's Chest is four hours of their earning", ShopS.purseAmount(quinn, qd, "giltPurse2") == owed)
+	local savedProducts = MarketplaceService.devProducts
+	MarketplaceService.devProducts = { { Name = "Gilt Purse", ProductId = 5006, PriceInRobux = 49 } }
+	run(module("ServerScriptService", "Server", "Purchases", "Catalog").discover)
+	local offers = ShopS.offers(quinn, qd)
+	MarketplaceService.devProducts = savedProducts
+	run(module("ServerScriptService", "Server", "Purchases", "Catalog").discover)
+	local shown
+	for _, o in offers do
+		if o.key == "giltPurse1" then
+			shown = o
+		end
+	end
+	local owed1 = IncomeRules.tidy(80 * 20 + 300000)
+	check("...and the Boutique says a purse's figure before buying", shown ~= nil and shown.gilt == owed1 and string.find(shown.line, "an hour of your own earning", 1, true) ~= nil, shown and shown.line)
+	;(qd :: any).income = { play = 0 }
+	check("their earning fell since: the purse still pays what they were shown", ShopS.purseAmount(quinn, qd, "giltPurse2") == owed)
+
+	-- Commissions pay hours of your own earning, if that's more than their Gilt.
+	;(qd :: any).income = { play = 1000000 }
+	local list = CollectionS.commissions(qd)
+	check("the Evening Commission shows half an hour of a rich guest's earning", list[1].gilt == IncomeRules.tidy((1000000 + 80 * 20) * 0.5) and list[4].gilt == IncomeRules.tidy((1000000 + 80 * 20) * 3))
+	local rueList = CollectionS.commissions(profiles[fresh].Data)
+	check("...and a new guest's its own Gilt", rueList[1].gilt >= 150 and rueList[1].gilt < 100000)
+end
+
+---------------------------------------------------------------------------------------------------
+-- M5. (Build 129) Gifts for time played, three Evening Commissions and their bonus, the streak's
+-- gifts at the house's scale and a broken streak kept for Gems
+---------------------------------------------------------------------------------------------------
+do
+	local PlayGiftsS = module("ServerScriptService", "Server", "PlayGifts")
+	local Ladder = module("ReplicatedStorage", "Shared", "PlayGifts")
+	local IncomeS = module("ServerScriptService", "Server", "Income")
+	local CuriosS = module("ServerScriptService", "Server", "Curios")
+	local BrainrotsS = module("ServerScriptService", "Server", "Brainrots")
+	local LuckyS = module("ServerScriptService", "Server", "LuckyBoxes")
+	local CollectionS = module("ServerScriptService", "Server", "Collection")
+	local CommissionList = module("ReplicatedStorage", "Shared", "Commissions")
+	local StreakS = module("ServerScriptService", "Server", "Streak")
+	local clock = 1800000000 + 3600
+	PlayGiftsS.now = function()
+		return clock
+	end
+	local xpGiven = 0
+	PlayGiftsS.addXp = function(_p, xp)
+		xpGiven += xp
+		return xp
+	end
+	PlayGiftsS.overtime = function(player, data, mult, seconds)
+		return BrainrotsS.overtime(player, data, mult, seconds, seconds * 4) ~= nil
+	end
+	PlayGiftsS.openBox = function(player, data, box)
+		return LuckyS.open(player, data, box)
+	end
+	IncomeS.squad = function(d)
+		return BrainrotsS.rate(d)
+	end
+
+	check("Build 129: eleven gifts, a minute to two hours, each later than the last", Ladder.COUNT == 11 and Ladder.Ladder[1].at == 1 and Ladder.LAST == 120 and (function()
+		for i = 2, Ladder.COUNT do
+			if Ladder.Ladder[i].at <= Ladder.Ladder[i - 1].at then
+				return false
+			end
+		end
+		return true
+	end)())
+	local tess = guest("Tess", 9830)
+	local td = profiles[tess].Data
+	CuriosS.give(tess, td, "croissantino", 1, "tables")
+	local r = PlayGiftsS.claim(tess, td, 1)
+	check("nothing opens before its minute, and it says how long", r.ok == false and r.wait == 60)
+	-- The server counts the time itself, a tick at a time.
+	PlayGiftsS.count(tess)
+	for _ = 1, 12 do
+		clock += 5
+		PlayGiftsS.count(tess)
+	end
+	check("a minute counted, from the server's own clock", PlayGiftsS.pageOf(td).seconds == 60 and tess:GetAttribute("PlayGiftSeconds") == 60)
+	clock += 3600
+	PlayGiftsS.count(tess)
+	check("a long stall counts as a tick or so, never an hour", PlayGiftsS.pageOf(td).seconds == 75)
+	local before = td.gilt
+	r = PlayGiftsS.claim(tess, td, 1)
+	check("the first gift: its Gilt (a new guest's floor)", r.ok == true and r.gilt == 20000 and td.gilt == before + 20000 and tess:GetAttribute("PlayGiftTaken") == "1")
+	r = PlayGiftsS.claim(tess, td, 1)
+	check("...once a day", r.ok == false and td.gilt == before + 20000)
+	r = PlayGiftsS.claim(tess, td, 3)
+	check("a later one stays shut till its minute", r.ok == false)
+	PlayGiftsS.pageOf(td).seconds = 3 * 60
+	r = PlayGiftsS.claim(tess, td, 2)
+	check("three minutes: the XP", r.ok == true and r.xp == 150 and xpGiven == 150)
+	;(td :: any).income = { play = 600000 }
+	PlayGiftsS.pageOf(td).seconds = 6 * 60
+	local st = PlayGiftsS.state(tess, td)
+	local owed = math.max(50000, module("ReplicatedStorage", "Shared", "Income").tidy((600000 + BrainrotsS.rate(td)) * 20 / 60))
+	check("a richer guest's purse is twenty minutes of their own earning, shown before it's opened", st.gifts[3].gilt == owed and st.gifts[1].taken == true and st.seconds == 360)
+	before = td.gilt
+	r = PlayGiftsS.claim(tess, td, 3)
+	check("...and paid exactly that", r.ok == true and r.gilt == owed and td.gilt == before + owed)
+	PlayGiftsS.pageOf(td).seconds = 10 * 60
+	r = PlayGiftsS.claim(tess, td, 4)
+	check("ten minutes: Squad Overtime, twice as much for ten minutes", r.ok == true and r.kind == "overtime" and r.mult == 2 and BrainrotsS.squadOf(td).boostMult == 2)
+	check("...and, once ever, the house asks to be favourited", r.favourite == true and td.flags.favouriteAsked == true)
+	PlayGiftsS.pageOf(td).seconds = 20 * 60
+	PlayGiftsS.claim(tess, td, 5)
+	local held = 0
+	for _, n in td.curios.items do
+		held += n
+	end
+	r = PlayGiftsS.claim(tess, td, 6)
+	local after = 0
+	for _, n in td.curios.items do
+		after += n
+	end
+	check("twenty minutes: a Gilded Box opened free, a brainrot Rare or better", r.ok == true and r.result ~= nil and after == held + 1 and table.find({ "Rare", "Epic", "Legendary", "Mythic" }, r.result.rarity) ~= nil)
+	check("the favourite is never asked again", r.favourite == nil)
+
+	-- A new day starts the ladder again.
+	clock += 86400
+	PlayGiftsS.count(tess)
+	check("midnight: a new day, nothing taken, the minutes from nought", PlayGiftsS.pageOf(td).seconds < 30 and next(PlayGiftsS.pageOf(td).taken) == nil)
+
+	-- The shortcut: every gift left today opens now (each still opened by hand).
+	local savedProducts = MarketplaceService.devProducts
+	MarketplaceService.devProducts = { { Name = "Open Every Gift Now", ProductId = 5129, PriceInRobux = 99 } }
+	run(Catalog.discover)
+	st = PlayGiftsS.state(tess, td)
+	check("the shortcut is offered while gifts are left, at Roblox's price", st.allPrice == 99)
+	r = receipt(tess, 5129, "PG-1", 99)
+	check("bought: every minute of today's ladder counted", r == GRANTED and PlayGiftsS.pageOf(td).seconds >= 120 * 60 and Ladder.waiting(PlayGiftsS.takenOf(PlayGiftsS.pageOf(td)), PlayGiftsS.pageOf(td).seconds) == 11)
+	st = PlayGiftsS.state(tess, td)
+	check("...so it isn't offered again today", st.allPrice == nil)
+	MarketplaceService.devProducts = savedProducts
+	run(Catalog.discover)
+
+	-- Three Evening Commissions a day, each a different kind, and a bonus for all three.
+	local evenings = CommissionList.evenings()
+	check("three Evening Commissions, each a different kind of goal, the first the one there always was", #evenings == 3 and evenings[1].id == CommissionList.evening().id and evenings[1].kind ~= evenings[2].kind and evenings[2].kind ~= evenings[3].kind and evenings[1].kind ~= evenings[3].kind)
+	local uma = guest("Uma", 9831)
+	local ud = profiles[uma].Data
+	;(ud :: any).income = { play = 2000000 }
+	local list = CollectionS.commissions(ud)
+	check("all three listed, then the week's and the season's", #list == 5 and list[1].label == "This evening · 1 of 3" and list[3].label == "This evening · 3 of 3" and list[4].label == "This week")
+	before = ud.gilt
+	for i = 1, 2 do
+		local g = evenings[i]
+		CollectionS.event(uma, g.kind, g.room, g.case, g.target)
+	end
+	local twoPaid = ud.gilt - before
+	check("two done: each paid half an hour of her earning (at least)", twoPaid >= 2 * 1000000 and ud.commissions.trioDay == -1)
+	CollectionS.event(uma, evenings[3].kind, evenings[3].room, evenings[3].case, evenings[3].target)
+	local trio = ud.gilt - before - twoPaid
+	check("the third: its own Gilt and the bonus, an hour of her earning more", trio >= 1000000 + 2000000 and ud.commissions.trioDay == CommissionList.day())
+
+	-- The streak: gifts at the house's scale, and a broken one kept for Gems.
+	local sclock = 1800000000
+	StreakS.now = function()
+		return sclock
+	end
+	local vic = guest("Vic", 9832)
+	local vd = profiles[vic].Data
+	;(vd :: any).income = { play = 1000000 }
+	;(vd :: any).streak = { day = sclock // 86400 - 1, count = 2, best = 2 }
+	before = vd.gilt
+	StreakS.arrive(vic, vd)
+	check("three days in a row: the gift is an hour of his earning now, not 200 Gilt", vd.streak.count == 3 and vd.gilt - before == 1000000)
+	sclock += 3 * 86400
+	StreakS.arrive(vic, vd)
+	check("a day missed: it starts again at one, and the three days can be kept today", vd.streak.count == 1 and vd.streak.lost ~= nil and vd.streak.lost.count == 3)
+	local m = lastOp(vic, "streak")
+	check("...his screen is told what keeping it costs", m ~= nil and m.lost == 3 and m.restore == StreakS.restorePrice(3) and m.restore == 16)
+	vd.gems = 15
+	r = StreakS.restore(vic)
+	check("a Gem short: kept as it is, and it says so", r.ok == false and r.short == 1 and vd.gems == 15 and vd.streak.count == 1)
+	vd.gems = 20
+	r = StreakS.restore(vic)
+	check("kept: four days in a row, the Gems taken", r.ok == true and vd.streak.count == 4 and vd.gems == 4 and vd.streak.lost == nil and vic:GetAttribute("Streak") == 4)
+	r = StreakS.restore(vic)
+	check("...once", r.ok == false and vd.gems == 4)
+	sclock += 3 * 86400
+	StreakS.arrive(vic, vd)
+	sclock += 86400
+	StreakS.arrive(vic, vd)
+	vd.gems = 100
+	r = StreakS.restore(vic)
+	check("only on the day it broke: the next day it's gone", r.ok == false and vd.gems == 100)
+	check("the price grows with the streak, between 10 and 99 Gems", StreakS.restorePrice(2) == 14 and StreakS.restorePrice(200) == 99)
 end
 
 ---------------------------------------------------------------------------------------------------

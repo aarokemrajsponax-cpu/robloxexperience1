@@ -775,6 +775,36 @@ local defaults = {
 		eveningGilt = 150,
 		weekGilt = 600,
 		seasonGilt = 5000, -- the Season's Commission (a quarter of the year)
+		-- (Build 128) ...or, if more, this many hours of the guest's own earning (shared/Income):
+		-- a commission keeps its worth as a guest grows richer.
+		eveningHours = 0.5,
+		weekHours = 3,
+		seasonHours = 10,
+		-- (Build 129) Three Evening Commissions a day; all three done pays this many hours more.
+		trioHours = 1,
+		trioGilt = 1000, -- ...or this, at the house's scale, if more
+	},
+
+	-- (Build 128) The brainrot squad's economy (shared/Brainrots, server/Brainrots).
+	Brainrots = {
+		-- Every brainrot earns this many times its base figure an hour (at the house's Gilt scale
+		-- too): a squad is a real income, the heart of the climb, not a few coins beside a haul.
+		-- (Before Build 128 a Legendary earned 20,000 an hour while a good hour's play made
+		-- 1.5 million: the squad was 0.3% of a guest's Gilt in the 20-guest playtest.)
+		rateScale = 20,
+		-- Places bought with Gilt, after the three everyone has (and the Penthouse's three): each
+		-- dearer than the last, for good. Exactly these Gilt prices.
+		placePrices = { 400000, 1200000, 3500000, 9000000, 22000000, 55000000 },
+	},
+
+	-- (Build 128) A guest's own earning (shared/Income, server/Income): what their squad earns an
+	-- hour, plus what their play has earned an hour lately (over five-minute spells that earned).
+	Income = {
+		-- Robux Gilt purses pay this many hours of the guest's own earning, if that's more than the
+		-- purse's own figure: shown, exactly, before buying.
+		purseHours = { giltPurse1 = 1, giltPurse2 = 4, giltPurse3 = 12 },
+		spellSeconds = 300, -- play is measured in spells this long
+		weight = 0.25, -- how much each spell that earned moves the measure (the rest is the past)
 	},
 
 	-- Badges on guests' Roblox profiles: each key is a Badge Book badge (shared/BadgeBook). Make
@@ -1160,8 +1190,10 @@ local defaults = {
 		-- 18,000: with the Basement paying five times as much, the 20-guest playtest saw seven of
 		-- twenty reach the cap inside an hour; now a strong player reaches it in about an hour and a half.)
 		-- (Build 116: tripled with Steal a Luxe and the Basement, so the raise isn't swallowed.)
-		dailySoftCap = 150000,
-		softCapRate = 0.25,
+		-- (Build 128) From 150,000 at a quarter: a long evening's play should keep paying. The
+		-- endless sinks (Ascension, squad places) take the Gilt back out.
+		dailySoftCap = 400000,
+		softCapRate = 0.5,
 		goldKeyBonus = 0.2, -- the Gold Key: +20% on all Gilt
 		-- Every Boutique piece on the shelves can also be bought with Gilt: this many Gilt for
 		-- each Robux of its price (a 249 piece is 9,960 Gilt).
