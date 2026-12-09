@@ -1695,9 +1695,22 @@ check("Shift runs", (function()
 	return running and humanoid.WalkSpeed == Config.data.Movement.walkSpeed
 end)())
 check("a first visit: no floating key over the screen (Play, top right, opens the attractions)", textOnScreen("Show me the attractions") == nil and textOnScreen("Straight to the table") == nil)
-check("what's next, while walking: an attraction to try, Steal a Luxe first", textOnScreen("Play Steal a Luxe") ~= nil and textOnScreen("Take a seat at any table in the Salon") == nil)
+-- (Build 125) A brand-new guest's first seconds hold the goal card: the gift comes first.
+check("Build 125: just after Play, a new guest's goal card waits (the gift is first)", textOnScreen("Play Steal a Luxe") == nil and textOnScreen("Take a seat at any table in the Salon") == nil)
 check("Build 121: the card stays calm, two lines (no how-to line under it)", textOnScreen("Tap Take me there: it walks you in.") == nil)
 check("no errors after Play", #errors == 0, errors[1])
+
+;(function()
+	-- (Build 125) How much listens every frame (printed, not checked: a number to watch between builds).
+	local hb, rs = 0, 0
+	for _, h in heartbeat.handlers do
+		hb += if h.live then 1 else 0
+	end
+	for _, h in renderStepped.handlers do
+		rs += if h.live then 1 else 0
+	end
+	print(string.format("per-frame listeners just after Play: %d on Heartbeat, %d on RenderStepped", hb, rs))
+end)()
 
 -- The welcome: WELCOME and the guest's name on their own screen (a first evening: a line about the
 -- Concierge), then a gold arrow to the Concierge, who shows new guests round.
@@ -1753,6 +1766,17 @@ do
 	check("...and on a first evening, one thing to do first: the gift (Build 123: House Tour comes later, by the gold hand)", textOnScreen("A gift from the house is waiting") ~= nil and textOnScreen("Press House Tour for a walk round the house") == nil)
 	check("Build 102: its kicker is the game's name, never Maison Noir", textOnScreen("BECOME THE RICHEST GUEST") ~= nil and textOnScreen("MAISON  NOIR") == nil)
 	check("...drawn on this guest's screen only (their own PlayerGui; the ring of light in their own camera)", welcomeGui and welcomeGui.Parent == playerGui)
+	;(function()
+		-- (Build 125) One thing at a time: while the gift waits, no "next" goal card beside it and
+		-- no Friend Boost card either.
+		local goalCard = find(playerGui, function(d)
+			return d.Name == "Objective" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud" and d.Visible
+		end)
+		local boost = find(playerGui, function(d)
+			return d.Name == "FriendBooster" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud" and d.Visible
+		end)
+		check("Build 125: while the gift waits, no goal card and no Friend Boost card beside it", goalCard == nil and boost == nil, goalCard and goalCard:GetFullName(), boost and boost:GetFullName())
+	end)()
 	advance(1)
 	snapshot("welcome")
 
@@ -1804,6 +1828,8 @@ do
 		check("...still pointing just before 14 seconds", HandM.active() and HandM.target() == tourKey)
 		advance(1)
 		check("...and gone by itself at 14 seconds", not HandM.active())
+		-- (No gift offered here: the first steps let go by the clock, and the card comes.)
+		check("what's next, while walking: an attraction to try, Steal a Luxe first", textOnScreen("Play Steal a Luxe") ~= nil and textOnScreen("Take a seat at any table in the Salon") == nil)
 		local HowM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HowToPlay")
 		local realTour, toured = HowM.tour, 0
 		HowM.tour = function()
@@ -6763,6 +6789,7 @@ snapshot("badge-book")
 	check("...and the house's own tabs, each group named once (the Ballroom's party games their own)", panelB ~= nil and panelB:FindFirstChild("Groups", true) ~= nil and textOnScreen("Ballroom party games") ~= nil)
 	local summaryB = panelB and panelB:FindFirstChild("Summary", true)
 	check("...the summary counts the ones almost there", summaryB ~= nil and string.find(summaryB.Text, "3 almost there", 1, true) ~= nil, summaryB and summaryB.Text)
+	check("Build 125: ...its list fills the panel down to Close (never a short list over empty glass)", shelfB ~= nil and (shelfB.Size.Y.Scale == 1 or shelfB.Size.Y.Offset >= 240), shelfB and tostring(shelfB.Size))
 end)()
 check("its groups", press("HOLIDAYS") and (function()
 	advance(0.3)
@@ -6770,6 +6797,39 @@ check("its groups", press("HOLIDAYS") and (function()
 end)())
 Root2.close()
 advance(0.5)
+;(function()
+	-- (Build 125) Stepping into a room: its name and what's there, once a visit, never when busy.
+	local RoomTitle = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "RoomTitle")
+	local busyWas = RoomTitle.isBusy
+	RoomTitle.reset()
+	RoomTitle.isBusy = function()
+		return false
+	end
+	Root2.close()
+	advance(0.5)
+	check("Build 125: stepping into the Grand Ballroom, its title and what's there", RoomTitle.show("ballroom") == true and textOnScreen("THE GRAND BALLROOM") ~= nil and textOnScreen("Trivia, the Runway, the Daily Arena and the dance floor.") ~= nil)
+	advance(0.8)
+	snapshot("room-title")
+	check("...once a visit: walking back in shows nothing", RoomTitle.show("ballroom") == false)
+	advance(5)
+	check("...and it fades away by itself", not RoomTitle.showing() and textOnScreen("THE GRAND BALLROOM") == nil)
+	check("...nothing for the street, or a place with no name", RoomTitle.show("street") == false and RoomTitle.show("none") == false)
+	RoomTitle.isBusy = function()
+		return true
+	end
+	check("...nor while something else has the guest's attention (a game, a table, the tour)", RoomTitle.show("library") == false and textOnScreen("THE LIBRARY") == nil)
+	RoomTitle.isBusy = function()
+		return false
+	end
+	local busyPanel = Instance.new("Frame")
+	Root2.open("TestBusy", busyPanel)
+	check("...nor over an open panel", RoomTitle.show("terrace") == false)
+	Root2.close("TestBusy")
+	advance(0.5)
+	check("...and a room not shown while busy still gets its title next time", RoomTitle.show("library") == true)
+	advance(5)
+	RoomTitle.isBusy = busyWas
+end)()
 -- Build 70: Welcome back. A returning guest's one card: tonight's present (Open), what their
 -- brainrots earned while they were away (Collect, there and then), and what's new in the house.
 ;(function()
@@ -12023,6 +12083,17 @@ check("and the controls", controls.enabled == true)
 
 advance(10)
 check("no errors at all", #errors == 0, #errors)
+;(function()
+	-- (Build 125) How much listens every frame (printed, not checked: a number to watch between builds).
+	local hb, rs = 0, 0
+	for _, h in heartbeat.handlers do
+		hb += if h.live then 1 else 0
+	end
+	for _, h in renderStepped.handlers do
+		rs += if h.live then 1 else 0
+	end
+	print(string.format("per-frame listeners at the end: %d on Heartbeat, %d on RenderStepped", hb, rs))
+end)()
 SNAPSHOT.write()
 print(string.format("%d passed, %d failed (%d tweens played, %d reads of destroyed instances)", passed, failed, tweens, destroyedReads))
 if failed > 0 then

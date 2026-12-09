@@ -517,14 +517,29 @@ Voice.TourGift = {
 	key = "+ a gift", -- under HOUSE TOUR while the gift is still to be had
 }
 
+-- (Build 125) A room's title as a guest steps into it (UI/RoomTitle): its name, and what's there.
+Voice.RoomTitles = {
+	foyer = { name = "The Foyer", line = "Every game in the house is a door from here." },
+	salon = { name = "The Salon", line = "The sorting tables: any table you like." },
+	velvet = { name = "The Luxe Lounge", line = "Train your Speed, then through the arch to Steal a Luxe." },
+	obsidian = { name = "The Basement Stair", line = "Thirty-two stages under the house, down to the Treasury." },
+	midnight = { name = "The Executive's Anteroom", line = "The hourly heist leaves from its lift." },
+	club = { name = "The Club Floor", line = "The gallery hall: the Library and the Grand Ballroom off it." },
+	library = { name = "The Library", line = "Same pieces, both of you: first to three hands." },
+	ballroom = { name = "The Grand Ballroom", line = "Trivia, the Runway, the Daily Arena and the dance floor." },
+	boutique = { name = "The Boutique", line = "Outfits, auras and trails: every price shown before you buy." },
+	vault = { name = "The Vault", line = "Every curio you own, under the eight domes." },
+	terrace = { name = "The Terrace", line = "Open every evening, with its bar." },
+	suite = { name = "Your Suite", line = "Your own wing of the house." },
+} :: { [string]: { name: string, line: string } }
+
 Voice.WhatsNew = {
-	build = 124,
+	build = 125,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The Wardrobe shows every outfit, aura and trail, and how to get the ones you haven't.",
-		"The Badge Book marks the badges you're almost there on, and how to earn every one.",
-		"Every curio: how many of each rarity you've found. Tap one to see it alone.",
-		"Back after a while? A meter shows how much of the 12-hour away window counted.",
+		"Step into a room and its name rises in gold, with what's there.",
+		"New to the house? The gift comes first, then one goal at a time.",
+		"The Badge Book's list now fills the page; the Collection's Secret chip reads clearly.",
 	},
 }
 

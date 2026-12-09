@@ -377,6 +377,25 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 125 — a title card for every room; one thing at a time for a new guest
+
+**Room titles** (`UI/RoomTitle`, `Voice.RoomTitles`)
+- Step into a room and its name rises in gold, set between two gold rules, with one line on
+  what's there ("The Grand Ballroom · Trivia, the Runway, the Daily Arena and the dance
+  floor."). It holds about three seconds, then fades.
+- Once per room per visit, and never over anything else: not in one of the house's games, at a
+  table, on the Home Screen, during the House Tour, over an open panel, or before a new guest's
+  first steps are done.
+
+**One thing at a time** (`UI/Objective`, `UI/FirstSteps`, `Main`)
+- While a brand-new guest's welcome gift waits to be answered, there's no "next" goal card and
+  no Friend Boost card beside it. Choosing (or putting it off) brings the goal card back, and the
+  Friend Boost card follows. Nothing waits longer than 75 seconds.
+
+**Polish**
+- The Badge Book's list fills the page on every screen (it stopped short on a desktop).
+- The Collection's darkest rarity chip (Secret) is lightened so its words read.
+
 ## Build 124 — every menu shows what's left and how to get it; the away window as a meter
 
 **The Badge Book** (`UI/BadgeBookPanel`)

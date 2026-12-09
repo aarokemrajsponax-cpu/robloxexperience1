@@ -61,6 +61,13 @@ end
 function FirstSteps.begin()
 	if began == nil then
 		began = os.clock()
+		-- (Build 125) What waits on the first steps hears when the wait runs out by the clock.
+		task.delay(8.2, function()
+			FirstSteps.refresh()
+		end)
+		task.delay(FirstSteps.HOLD_SECONDS + 0.2, function()
+			FirstSteps.refresh()
+		end)
 	end
 end
 

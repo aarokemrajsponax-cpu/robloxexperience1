@@ -455,6 +455,11 @@ function CuriosPanel.open(start: string?)
 			fg.Parent = found
 			for i, r in CuriosPanel.rarityCounts() do
 				local colour = Curios.RarityColour[r.rarity] or C.gold
+				-- (Build 125) A dark rarity colour (Secret's) is lifted so its name reads on the glass.
+				local lum = 0.2126 * colour.R + 0.7152 * colour.G + 0.0722 * colour.B
+				if lum < 0.35 then
+					colour = colour:Lerp(Color3.new(1, 1, 1), 0.45)
+				end
 				local on = rarityFilter == r.rarity
 				local chip = Instance.new("TextButton")
 				chip.Name = "Found_" .. r.rarity

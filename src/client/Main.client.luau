@@ -216,6 +216,19 @@ start("The Black Card", BlackCardPanel.start)
 start("The counter", Counter.start)
 start("Tables", TableClient.start)
 start("The house around you", Ambient.start)
+-- (Build 125) A room's title as you step into it, once a visit (UI/RoomTitle).
+start("Room titles", function()
+	local RoomTitle = require(script.Parent.UI.RoomTitle)
+	local FirstStepsR = require(script.Parent.UI.FirstSteps)
+	local TitleR = require(script.Parent.UI.Title)
+	RoomTitle.isBusy = function(): boolean
+		local inside = Players.LocalPlayer:GetAttribute("Attraction")
+		return (type(inside) == "string" and inside ~= "") or TableClient.isSeated() or TitleR.isShowing() or Tour.active() or not FirstStepsR.settled()
+	end
+	Ambient.ZoneChanged:Connect(function(zone: string)
+		RoomTitle.show(zone)
+	end)
+end)
 -- (Build 113) Each game's own colour and air on this screen (World/AreaMood).
 start("Each game's own air", require(script.Parent.World.AreaMood).start)
 start("The Grand Ballroom", BallroomView.start)
@@ -859,6 +872,10 @@ local function startHud()
 		-- (Build 123) A brand-new guest's first steps: the gift, the first Gilt, the first game.
 		local FirstSteps = require(script.Parent.UI.FirstSteps)
 		Objective.first = FirstSteps.goal
+		-- (Build 125) While the gift waits to be answered, no "next" card beside it.
+		Objective.holding = function(): boolean
+			return not FirstSteps.settled() and FirstSteps.goal() == nil
+		end
 		FirstSteps.refresh = function()
 			task.defer(Objective.refresh)
 		end
@@ -1591,7 +1608,12 @@ PhotoMode.canEnter = function()
 end
 -- (The Friend Booster steps aside for the title and for photo mode too.)
 FriendBooster.isBusy = function(): boolean
-	return State.phase ~= "play" or PhotoMode.isActive() or TableClient.isSeated() or SortScreen.isOpen()
+	-- (Build 125) Not over a brand-new guest's gift either: it comes once that's answered.
+	return State.phase ~= "play"
+		or PhotoMode.isActive()
+		or TableClient.isSeated()
+		or SortScreen.isOpen()
+		or not require(script.Parent.UI.FirstSteps).settled()
 end
 PhotoMode.onEnter = function()
 	setControls(false)

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 124,
-	label = "Build 124 · 9 Dec · the Badge Book, the Wardrobe and the Collection show what's left and how to get it, the away window as a meter, and coins on every collect",
+	number = 125,
+	label = "Build 125 · 9 Dec · a title card as you step into each room, and one thing at a time for a new guest's first minute",
 }

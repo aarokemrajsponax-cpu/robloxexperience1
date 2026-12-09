@@ -157,7 +157,9 @@ function BadgeBookPanel.open()
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.LayoutOrder = 5
-	scroll.Size = UDim2.new(1, 0, 0, 200)
+	-- (Build 125) Sized to the room the other rows leave from the first frame (Theme.fillRest
+	-- then keeps it exact as the rows are really laid out), never a short list over empty glass.
+	scroll.Size = UDim2.new(1, 0, 1, -(34 + 22 + 16 + 46 + 44 + 5 * 8 + 8))
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 3

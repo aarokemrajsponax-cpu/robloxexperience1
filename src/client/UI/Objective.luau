@@ -66,6 +66,12 @@ Objective.first = function(): Goal?
 	return nil
 end
 
+-- (Build 125) Main: true while a brand-new guest's welcome gift is still to answer. Then no goal
+-- card at all: one thing at a time, and the gift is that thing.
+Objective.holding = function(): boolean
+	return false
+end
+
 local function byInput(t: { [string]: string }): string
 	return t[State.inputKind()] or t.mouse
 end
@@ -104,6 +110,10 @@ function Objective.current(): Goal?
 	local okFirst, first = pcall(Objective.first)
 	if okFirst and first then
 		return first
+	end
+	local okHold, holding = pcall(Objective.holding)
+	if okHold and holding == true then
+		return nil
 	end
 	-- (A guest still new to the house, while the arrow leads them: to the Concierge first.)
 	local ok2, guiding = pcall(Objective.guiding)
