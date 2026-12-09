@@ -36,7 +36,9 @@ function Ledger.points(source: string, detail: number?): number
 	elseif source == "nightly" then
 		return c.nightly
 	elseif source == "evening" then
-		return c.evening
+		-- (Build 132) The evening is split across its commissions (detail = how many), so three
+		-- a day pay what one did and the Term keeps its pace.
+		return math.floor(c.evening / math.max(1, detail or 1) + 0.5)
 	elseif source == "week" then
 		return c.week
 	elseif source == "library" then

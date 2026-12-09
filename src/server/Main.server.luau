@@ -693,8 +693,8 @@ end
 Collection.announce = function(text)
 	Boards.announce(text)
 end
-Collection.ledger = function(player, source)
-	LedgerService.add(player, source)
+Collection.ledger = function(player, source, detail)
+	LedgerService.add(player, source, detail)
 end
 Shop.register = Collection.view
 TableService.onRegister = Collection.filed

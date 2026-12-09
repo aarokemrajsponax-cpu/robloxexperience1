@@ -27,7 +27,7 @@ local Collection = {}
 Collection.say = function(_player: Player, _line: string) end
 Collection.notice = function(_player: Player, _title: string, _line: string) end
 Collection.announce = function(_text: string) end
-Collection.ledger = function(_player: Player, _source: string) end
+Collection.ledger = function(_player: Player, _source: string, _detail: number?) end
 
 local function record(data: Profiles.Data): any
 	local d = data :: any
@@ -104,7 +104,11 @@ local function tick(player: Player, slot: string, g: Commissions.Goal, kind: Com
 		if owed > paid then
 			paid += Gilt.give(player, data, owed - paid, title)
 		end
-		Collection.ledger(player, if big then "week" else "evening")
+		if big then
+			Collection.ledger(player, "week")
+		else
+			Collection.ledger(player, "evening", #Commissions.evenings())
+		end
 		Collection.notice(player, title, string.format("%s. +%s Gilt.", g.text, Gilt.format(paid)))
 		Analytics.custom(player, "Commission done", nil, { slot = slot, goal = g.id })
 		-- (Build 129) All three of the evening's done: the bonus, once a day.

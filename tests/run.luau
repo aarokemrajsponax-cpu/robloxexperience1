@@ -631,6 +631,9 @@ do
 	end
 	print(string.format("  (the Ledger at the brief's point values: finished in week %d)", week))
 	check("ledger: a steady guest finishes within the Term", week >= 5 and week <= 13, week)
+	-- (Build 132) Three evening commissions a day share one evening's points.
+	local third = Ledger.points("evening", 3)
+	check("ledger: three evenings pay what one evening did", math.abs(third * 3 - Ledger.points("evening")) <= 2, third)
 end
 
 -- 13. Commissions.

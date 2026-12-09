@@ -3117,6 +3117,16 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 132 — review pass
+
+- **The Ledger keeps its pace.** Build 129 made three Evening Commissions a day, and each paid a
+  whole evening's Ledger points, so the Term would have finished about twice as fast as Appendix
+  I2 asks. They now share one evening's points (`Ledger.points("evening", 3)`: 133 each).
+- `MONETIZATION.md`: Open Every Gift Now, Five Wheel Spins and the Butler, with what isn't sold on
+  purpose (Ascension, squad places and the Index are Gilt only).
+- Reviewed for exploits: the Wheel (server rolls, two seconds between spins, packs only where
+  paid random items are allowed), Ascension (server price, no double spend) and the play gifts.
+
 ## Build 131 — the Gilded Wheel, the Butler, and the full jar's card
 
 - **The Gilded Wheel** (`server/Wheel`, `UI/WheelPanel`, Menu → The Gilded Wheel): eight prizes in

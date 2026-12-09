@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 131,
-	label = "Build 131 · 9 Dec · the Gilded Wheel (a free spin a day, odds on it), the Butler, and a card when the tip jar fills",
+	number = 132,
+	label = "Build 132 · 9 Dec · review pass: the three evening commissions share one evening's Ledger points, and the monetisation notes",
 }

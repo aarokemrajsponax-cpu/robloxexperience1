@@ -261,6 +261,30 @@ straight after it (shows never overlap, so none is lost). One not played before 
 saved, for the Suite's bell → Spectacles. Cosmetic only. Handler `spectacle`
 (`Purchases/Spectacles.luau`).
 
+**Open Every Gift Now** (99, Build 129, `playGiftsAll`). *Segment:* guests who can't stay two
+hours. *Value:* today's play gifts left, at once (the day's minutes counted as played; each gift
+still opened by hand, so each still lands as its own moment). *Context:* the play-gifts panel only,
+and only while gifts are left today (`Store.eligibility`). *Honesty:* "Nothing is lost by playing
+for them instead" is on the panel. *Metrics:* panel opens → prompt → bought; gifts claimed per day
+by buyers vs players.
+
+**Five Wheel Spins** (99, Build 131, `wheelSpins5`). A paid random reward, so treated as one (§0.15):
+each prize's chance is on the wheel and they add to 100; the roll is the server's; sold only where
+`ArePaidRandomItemsRestricted` is false (the screen doesn't offer it, `Store.eligibility` refuses
+it). Every guest has a free spin a day and one more for all three Evening Commissions; spins held
+cap at 99. Prizes are Gilt (minutes of the guest's own earning), XP, Squad Overtime or a free
+Gilded Box: never Gems or anything sold for Robux. *Metrics:* free spins used per DAU, pack
+conversion among allowed guests, D1 return of guests with a spin waiting.
+
+**The Butler** (199, Build 131, `butler`, once). A convenience: the squad's tip jar empties into
+Gilt every minute while the guest plays. It earns nothing the jar wouldn't; it only never stops
+at full. *Context:* the jar-full card (once a session, with Collect beside it, free) and the
+Boutique. A second purchase becomes credit (`tier199`).
+
+**Not sold, by design (Builds 128–131).** Ascension levels, squad places past the Penthouse, and the
+Brainrot Index are Gilt-only: the long climb can't be bought, only played (Gilt purses and boosts
+speed it, as they speed everything).
+
 **Honesty rules (all products).** Every price on screen is Roblox's, read by the server; Roblox's
 own confirmation window always follows. No invented scarcity, countdowns or social proof: the
 only countdowns are real server windows (the revive, Luck's time, events), the only "waiting"

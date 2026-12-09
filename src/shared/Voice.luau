@@ -534,7 +534,7 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 131,
+	build = 132,
 	lines = {
 		-- (One short line each: read at a glance.)
 		"The Gilded Wheel: a free spin every day, and one more for all three Commissions.",
