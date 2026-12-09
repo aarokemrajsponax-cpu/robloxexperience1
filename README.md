@@ -377,6 +377,25 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 126 — steady over a long session; room titles stay out of photos
+
+**Technical polish**
+- Audited every per-frame hook on the client (125 `RenderStepped`/`Heartbeat` connections in the
+  code). The one-off effects disconnect themselves when they end; the camera shakes of Admin
+  Abuse and the sleigh ride unbind their render steps; the rest are one always-on listener per
+  system. The client suite now counts the listeners just after Play and at the end of the whole
+  session, and fails if more than 10 were left behind (39 just after Play, 42 at the end). Its stand-in for
+  `UnbindFromRenderStep` now really unbinds.
+- Room titles wait while photo mode is on (its shot keeps the toast layer).
+- The Hot Spot pill at the top waits while the WELCOME banner is up and during a new guest's first
+  steps: it showed behind the banner's lettering (`UI/HotSpotCard.isBusy`).
+- Checked every snapshot on a phone for text under 11 px: only engravings inside item art (6 px,
+  decorative) and 10 px small capitals, the house's kicker style. Nothing to change.
+- Saved data: no new fields and no schema change in Builds 123 to 126. The starter tip jar uses the
+  squad's existing `held` value, capped at the jar's size, once ever (`flags.welcomeGift`).
+
+**What's new** (the card) now sums up Builds 123 to 126, which reach the house together.
+
 ## Build 125 — a title card for every room; one thing at a time for a new guest
 
 **Room titles** (`UI/RoomTitle`, `Voice.RoomTitles`)

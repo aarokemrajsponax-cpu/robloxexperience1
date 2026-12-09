@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 125,
-	label = "Build 125 · 9 Dec · a title card as you step into each room, and one thing at a time for a new guest's first minute",
+	number = 126,
+	label = "Build 126 · 9 Dec · nothing left running per frame over a long session, room titles out of photos, and the Hot Spot pill waits for the welcome",
 }

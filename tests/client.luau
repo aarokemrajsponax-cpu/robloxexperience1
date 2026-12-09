@@ -803,10 +803,23 @@ local services = {
 		IsRunning = function()
 			return false -- draw in one go here
 		end,
-		BindToRenderStep = function(_, _name, _priority, fn)
-			renderStepped:Connect(fn)
+		-- (Build 126) Bound by name, as Roblox does, and unbound by it (it used to stay bound,
+		-- which made every finished camera shake look like a listener left behind).
+		BindToRenderStep = function(_, name, _priority, fn)
+			local bound = renderStepped.bound or {}
+			renderStepped.bound = bound
+			bound[name] = bound[name] or {}
+			table.insert(bound[name], renderStepped:Connect(fn))
 		end,
-		UnbindFromRenderStep = function() end,
+		UnbindFromRenderStep = function(_, name)
+			local bound = renderStepped.bound
+			for _, c in (bound and bound[name] or {}) do
+				c.Disconnect()
+			end
+			if bound then
+				bound[name] = nil
+			end
+		end,
 	},
 }
 
@@ -1710,6 +1723,7 @@ check("no errors after Play", #errors == 0, errors[1])
 		rs += if h.live then 1 else 0
 	end
 	print(string.format("per-frame listeners just after Play: %d on Heartbeat, %d on RenderStepped", hb, rs))
+	renderStepped.atPlay = rs + hb
 end)()
 
 -- The welcome: WELCOME and the guest's name on their own screen (a first evening: a line about the
@@ -1776,6 +1790,10 @@ do
 			return d.Name == "FriendBooster" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud" and d.Visible
 		end)
 		check("Build 125: while the gift waits, no goal card and no Friend Boost card beside it", goalCard == nil and boost == nil, goalCard and goalCard:GetFullName(), boost and boost:GetFullName())
+		local pill = find(playerGui, function(d)
+			return d.Name == "HotSpotPill" and d:IsA("GuiObject") and d.Visible
+		end)
+		check("Build 126: ...and the Hot Spot pill waits too (it showed behind WELCOME)", pill == nil)
 	end)()
 	advance(1)
 	snapshot("welcome")
@@ -6357,6 +6375,13 @@ advance(0.5)
 check("photo mode: a free camera", camera.CameraType == roblox.Enum.CameraType.Scriptable and controls.enabled == false)
 check("photo mode: depth of field", game:GetService("Lighting"):FindFirstChild("MaisonPhotoFocus") ~= nil)
 check("photo mode: its bar, and no interface", textOnScreen("Capture") ~= nil and playerGui:FindFirstChild("MaisonHud").Enabled == false)
+;(function()
+	-- (Build 126) A room's title never fades in over a photo (the shot keeps the toasts' layer).
+	local RoomTitleP = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "RoomTitle")
+	RoomTitleP.reset()
+	check("Build 126: in photo mode, no room title comes up", RoomTitleP.isBusy() == true and RoomTitleP.show("library") == false and not RoomTitleP.showing())
+	RoomTitleP.reset()
+end)()
 local photoStart = camera.CFrame.Position
 keysDown.W = true
 advance(0.6)
@@ -6375,6 +6400,7 @@ check("photo mode: Done hands the camera back", press("Done") and (function()
 	return camera.CameraType == roblox.Enum.CameraType.Custom and controls.enabled == true and game:GetService("Lighting"):FindFirstChild("MaisonPhotoFocus") == nil
 end)())
 check("and the interface", playerGui:FindFirstChild("MaisonHud").Enabled == true)
+check("Build 126: ...and out of photo mode, room titles may come again", module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "RoomTitle").isBusy() == false)
 check("no errors in photo mode", #errors == 0, errors[1])
 
 -- Build 51: the owner's headlines, countdowns and giveaways on every screen; the Gilt bar; levels;
@@ -12093,6 +12119,9 @@ check("no errors at all", #errors == 0, #errors)
 		rs += if h.live then 1 else 0
 	end
 	print(string.format("per-frame listeners at the end: %d on Heartbeat, %d on RenderStepped", hb, rs))
+	-- (Build 126) Every game, panel and show this suite opened has let go of its per-frame work:
+	-- only the house's own always-on few remain (a long session doesn't get heavier as it goes).
+	check("Build 126: at the end of the whole session, no per-frame work left behind", rs + hb <= (renderStepped.atPlay or 0) + 10, renderStepped.atPlay, rs + hb)
 end)()
 SNAPSHOT.write()
 print(string.format("%d passed, %d failed (%d tweens played, %d reads of destroyed instances)", passed, failed, tweens, destroyedReads))

@@ -74,6 +74,12 @@ local function place()
 	Root.setTop(PILL, if p.Visible then y + PILL_H else nil, w / 2)
 end
 
+-- (Build 126) Set by Main: something has the top of the screen to itself (the WELCOME banner, a
+-- new guest's first steps). The pill waits; it's looked at again every second.
+HotSpotCard.isBusy = function(): boolean
+	return false
+end
+
 -- The words on the pill, now.
 function HotSpotCard.refresh()
 	local p, hot = pill, hotLabel
@@ -81,7 +87,8 @@ function HotSpotCard.refresh()
 		return
 	end
 	-- (Not over the Home Screen, and not at a table: as the house's event strip.)
-	local visible = HotSpot.enabled() and not hidden and State.seated ~= true and Announce.ready()
+	local okBusy, busy = pcall(HotSpotCard.isBusy)
+	local visible = HotSpot.enabled() and not hidden and State.seated ~= true and Announce.ready() and not (okBusy and busy == true)
 	p.Visible = visible
 	if not visible then
 		Root.setTop(PILL, nil)

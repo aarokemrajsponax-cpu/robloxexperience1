@@ -534,12 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 125,
+	build = 126,
 	lines = {
-		-- (One short line each: read at a glance.)
-		"Step into a room and its name rises in gold, with what's there.",
+		-- (One short line each: read at a glance. Builds 123 to 126 reach the house together.)
 		"New to the house? The gift comes first, then one goal at a time.",
-		"The Badge Book's list now fills the page; the Collection's Secret chip reads clearly.",
+		"Step into a room and its name rises in gold, with what's there.",
+		"The Wardrobe and the Badge Book show what's left, and how to get it.",
+		"Back after a while? A meter shows how much of the 12-hour away window counted.",
 	},
 }
 

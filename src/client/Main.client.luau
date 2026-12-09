@@ -221,9 +221,16 @@ start("Room titles", function()
 	local RoomTitle = require(script.Parent.UI.RoomTitle)
 	local FirstStepsR = require(script.Parent.UI.FirstSteps)
 	local TitleR = require(script.Parent.UI.Title)
+	local PhotoModeR = require(script.Parent.UI.PhotoMode)
 	RoomTitle.isBusy = function(): boolean
 		local inside = Players.LocalPlayer:GetAttribute("Attraction")
-		return (type(inside) == "string" and inside ~= "") or TableClient.isSeated() or TitleR.isShowing() or Tour.active() or not FirstStepsR.settled()
+		-- (Build 126: nor in photo mode, whose shot keeps the toasts' layer.)
+		return (type(inside) == "string" and inside ~= "")
+			or TableClient.isSeated()
+			or TitleR.isShowing()
+			or Tour.active()
+			or PhotoModeR.isActive()
+			or not FirstStepsR.settled()
 	end
 	Ambient.ZoneChanged:Connect(function(zone: string)
 		RoomTitle.show(zone)
@@ -621,6 +628,11 @@ start("Events", EventBanner.start)
 -- (Build 113) The Hot Spot: a pill at the top, and its card.
 start("Tonight", function()
 	local HotSpotCard = require(script.Parent.UI.HotSpotCard)
+	local FirstStepsHS = require(script.Parent.UI.FirstSteps)
+	-- (Build 126) Not behind the WELCOME banner, and not during a new guest's first steps.
+	HotSpotCard.isBusy = function(): boolean
+		return Welcome.showing() or not FirstStepsHS.settled()
+	end
 	HotSpotCard.go = function(place: string)
 		if place == "grandprix" then
 			Remotes.event("Travel"):FireServer({ op = "go", place = "grandPrix" })
