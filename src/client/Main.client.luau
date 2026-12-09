@@ -572,6 +572,9 @@ start("Curios", function()
 		{ id = "gemShop", title = "The Gem Shop", line = "Auras, titles and Surges, for Gems.", glyph = "✨", open = function()
 			GemShopPanel.open()
 		end },
+		{ id = "ascension", title = "Ascension", line = "Spend Gilt to earn more, for good: twenty levels, and the Brainrot Index.", glyph = "✦", open = function()
+			require(script.Parent.UI.AscensionPanel).open()
+		end },
 		{ id = "badges", title = "The Badge Book", line = "Every badge, and how far along you are.", glyph = "🏅", open = function()
 			BadgeBookPanel.open()
 		end },
@@ -653,11 +656,37 @@ start("Tonight", function()
 	HotSpotCard.start()
 end)
 -- (Build 129) The house's gifts for time played: the chip bottom left, the ladder behind it.
+-- (Build 130) Ascension: its moment when a guest rises, and a word (once a level) when they
+-- first have the Gilt to.
+start("Ascension", function()
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local AscensionPanel = require(script.Parent.UI.AscensionPanel)
+	local AscRules = require(ReplicatedStorage.Shared.Ascension)
+	AscensionPanel.celebrate = function(level: number)
+		require(script.Parent.UI.Celebrate).ascension(AscRules.numeral(level), AscRules.colour(level), AscRules.multText(AscRules.mult(level)))
+	end
+	local told = -1
+	local function check()
+		local level = tonumber(LocalPlayer:GetAttribute("Ascension")) or 0
+		local price = tonumber(LocalPlayer:GetAttribute("AscendNext"))
+		local gilt = tonumber(LocalPlayer:GetAttribute("Gilt")) or 0
+		if price and gilt >= price and told ~= level then
+			told = level
+			Toast.show("You can Ascend", string.format("Ascension %s: everything you earn %s, for good. Menu → Ascension.", AscRules.numeral(level + 1), AscRules.multText(AscRules.mult(level + 1))), 6)
+		end
+	end
+	LocalPlayer:GetAttributeChangedSignal("Gilt"):Connect(check)
+	LocalPlayer:GetAttributeChangedSignal("AscendNext"):Connect(check)
+end)
 start("Play gifts", function()
 	local PlayGiftsPanel = require(script.Parent.UI.PlayGiftsPanel)
 	local FirstStepsPG = require(script.Parent.UI.FirstSteps)
 	PlayGiftsPanel.hidden = function(): boolean
 		return require(script.Parent.UI.QuickDock).isSorting() or Welcome.showing() or not FirstStepsPG.settled()
+	end
+	PlayGiftsPanel.dock = function()
+		local QD = require(script.Parent.UI.QuickDock)
+		return QD.bottom(), QD.right()
 	end
 	PlayGiftsPanel.reveal = function(r: { [string]: any })
 		if type(r.id) == "string" then

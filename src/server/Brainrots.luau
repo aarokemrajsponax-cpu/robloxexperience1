@@ -126,6 +126,12 @@ function Brainrots.buyPlace(player: Player, data: Profiles.Data): { [string]: an
 end
 
 -- Gilt an hour from the whole squad.
+-- (Build 130) What the squad's rate is multiplied by: the guest's Ascension and Brainrot Index
+-- (set by Main).
+Brainrots.multiplier = function(_data: Profiles.Data): number
+	return 1
+end
+
 function Brainrots.rate(data: Profiles.Data): number
 	local s = squadOf(data)
 	local total = 0
@@ -134,6 +140,12 @@ function Brainrots.rate(data: Profiles.Data): number
 			break
 		end
 		total += BrainrotList.rate(id, held(data, id), s.mut[id])
+	end
+	if total > 0 then
+		local ok, m = pcall(Brainrots.multiplier, data)
+		if ok and type(m) == "number" and m > 1 then
+			total = math.floor(total * m + 0.5)
+		end
 	end
 	return total
 end

@@ -817,6 +817,11 @@ function Celebrate.prestige(level: number, name: string, numeral: string, colour
 	medallion("Prestige", "MAISON PRESTIGE", numeral, name, colour, string.format("Laurel %s  ·  %s", numeral, gift or "Yours for good"))
 end
 
+-- (Build 130) A guest rose a level of Ascension: its numeral on the disc, in its colour.
+function Celebrate.ascension(numeral: string, colour: Color3, multText: string)
+	medallion("Ascension", "ASCENSION", numeral, "Ascension " .. numeral, colour, "Everything you earn  " .. multText .. ",  for good")
+end
+
 -- (Build 119) A new wealth rank: its glyph on the disc, its name in its colour, what it unlocks.
 function Celebrate.wealthRank(name: string, glyph: string, colour: Color3, gift: string?)
 	medallion("WealthRank", "A NEW WEALTH RANK", glyph, name, colour, if gift and gift ~= "" then "Unlocked for good:  " .. gift else "Your name carries it now, for all to see")

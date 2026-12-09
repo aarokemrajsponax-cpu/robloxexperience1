@@ -2592,6 +2592,78 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- M6. (Build 130) Ascension: Gilt spent for a lasting multiplier (play Gilt outside the boost cap,
+-- and the squad), and the Brainrot Index's share on the squad
+---------------------------------------------------------------------------------------------------
+do
+	local Asc = module("ReplicatedStorage", "Shared", "Ascension")
+	local AscS = module("ServerScriptService", "Server", "Ascension")
+	local GiltS = module("ServerScriptService", "Server", "Gilt")
+	local BrainrotsS = module("ServerScriptService", "Server", "Brainrots")
+	local BrainrotList = module("ReplicatedStorage", "Shared", "Brainrots")
+	local CuriosS = module("ServerScriptService", "Server", "Curios")
+	local FortuneRules = module("ReplicatedStorage", "Shared", "Fortune")
+	GiltS.ascension = function(p)
+		local d = profiles[p] and profiles[p].Data
+		return if d then AscS.mult(d) else 1
+	end
+	BrainrotsS.multiplier = AscS.squadMult
+
+	check("Build 130: twenty levels, each 2.5 times the last, from 5M", Asc.price(1) == 5000000 and Asc.price(2) == 12500000 and Asc.price(3) == 31300000 and Asc.price(20) ~= nil and Asc.price(21) == nil and Asc.price(0) == nil)
+	check("...each adds a quarter to everything earned", Asc.mult(0) == 1 and Asc.mult(4) == 2 and Asc.mult(20) == 6 and Asc.mult(99) == 6 and Asc.multText(1.25) == "×1.25" and Asc.multText(2) == "×2")
+	local all = #BrainrotList.all()
+	local steps = Asc.index()
+	check("the Index: steps up to double for the whole set", steps[#steps].at == all and steps[#steps].bonus == 1 and Asc.indexBonus(2) == 0 and Asc.indexBonus(3) == 0.05 and Asc.indexBonus(all) == 1 and Asc.nextIndex(all) == nil and Asc.nextIndex(4).at == 6)
+
+	local wyn = guest("Wyn", 9840)
+	local wd = profiles[wyn].Data
+	CuriosS.give(wyn, wd, "croissantino", 1, "tables")
+	local baseRate = BrainrotsS.rate(wd)
+	local q0 = GiltS.quote(wyn, wd, 1000)
+	wd.gilt = 4999999
+	local r = AscS.ascend(wyn, wd)
+	check("a Gilt short: nothing taken, and it says how much more", r.ok == false and r.short == 1 and wd.gilt == 4999999 and AscS.level(wd) == 0)
+	wd.gilt = 5000000
+	r = AscS.ask(wyn, { op = "ascend", price = 1 })
+	check("ascended: the server's price taken (a screen's figure ignored), a level up", r.ok == true and r.level == 1 and r.price == 5000000 and wd.gilt == 0 and AscS.level(wd) == 1)
+	check("...on the guest for their screen and nameplate: the level and the next price", wyn:GetAttribute("Ascension") == 1 and wyn:GetAttribute("AscendNext") == 12500000)
+	local q1 = GiltS.quote(wyn, wd, 1000)
+	check("Gilt from play is a quarter more", q1 == math.floor(q0 * 1.25 + 0.5), q0, q1)
+	GiltS.publish(wyn, wd)
+	check("...and a screen's quote agrees with the server's", FortuneRules.quoteFor(wyn, 1000) == q1 and wyn:GetAttribute("GiltAscend") == 1.25)
+	check("the squad earns a quarter more too", BrainrotsS.rate(wd) == math.floor(baseRate * 1.25 + 0.5), baseRate, BrainrotsS.rate(wd))
+	-- The soft cap rises with it: a guest past the day's cap still earns their multiple.
+	wd.giltDay = { day = math.floor(os.time() / 86400), earned = 10 ^ 12 }
+	local wyx = guest("Wyx", 9841)
+	local xd = profiles[wyx].Data
+	xd.giltDay = { day = math.floor(os.time() / 86400), earned = 10 ^ 12 }
+	check("past the soft cap, still a quarter more than a guest who hasn't ascended", GiltS.quote(wyn, wd, 1000) >= math.floor(GiltS.quote(wyx, xd, 1000) * 1.25) - 1)
+	-- The Index: three different brainrots, a twentieth more for the squad.
+	local ids = BrainrotList.all()
+	CuriosS.give(wyn, wd, ids[#ids], 1, "tables")
+	CuriosS.give(wyn, wd, ids[#ids - 1], 1, "tables")
+	if AscS.found(wd) < 3 then
+		CuriosS.give(wyn, wd, ids[#ids - 2], 1, "tables")
+	end
+	check("three different brainrots: the Index adds a twentieth to the squad, on top", AscS.found(wd) >= 3 and math.abs(AscS.squadMult(wd) - 1.25 * 1.05) < 1e-9)
+	local st = AscS.state(wyn, wd)
+	check("its card: where they stand, the next level and the Index", st.level == 1 and st.mult == 1.25 and st.nextMult == 1.5 and st.price == 12500000 and st.found == AscS.found(wd) and st.all == all and st.indexBonus == 0.05 and st.nextIndex.at == 6)
+	-- Saved data put right; the top.
+	;(wd :: any).ascension = { level = "lots" }
+	check("a bad saved level reads as none", AscS.level(wd) == 0)
+	;(wd :: any).ascension = { level = 99 }
+	wd.gilt = 10 ^ 15
+	r = AscS.ascend(wyn, wd)
+	check("at the top: nothing higher, nothing taken", AscS.level(wd) == 20 and r.ok == false and wd.gilt == 10 ^ 15 and AscS.state(wyn, wd).price == nil)
+	GiltS.ascension = function()
+		return 1
+	end
+	BrainrotsS.multiplier = function()
+		return 1
+	end
+end
+
+---------------------------------------------------------------------------------------------------
 -- N. Suite spectacles: kept safe as a show first, then played at once in your own Suite
 ---------------------------------------------------------------------------------------------------
 do

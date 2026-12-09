@@ -492,6 +492,16 @@ function QuickDock.right(): number
 	return 16 + COLUMNS * keyWidth() + (COLUMNS - 1) * GAP
 end
 
+-- (Build 130) How far down the dock reaches, in the HUD's units (0 if it isn't there or is folded
+-- away): what stands under it starts after this.
+function QuickDock.bottom(): number
+	local f = Root.hud and Root.hud:FindFirstChild("QuickDock")
+	if not f or not f:IsA("GuiObject") or not f.Visible then
+		return 0
+	end
+	return f.Position.Y.Offset + f.Size.Y.Offset
+end
+
 -- A small signal on an event key (Watch the fireworks, the holiday's game): a LIVE tag on its top
 -- corner, breathing, so the eye finds it; and the first time each comes on, a short word beside it
 -- saying what it does, pointing at it. (Never over the cloth: the dock steps aside at a table.)

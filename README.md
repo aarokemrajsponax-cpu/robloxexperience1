@@ -3117,6 +3117,18 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 130 — Ascension and the Brainrot Index
+
+- **Ascension** (`server/Ascension`, `UI/AscensionPanel`, Menu → Ascension): spend Gilt to rise a
+  level (twenty, 5M then 2.5× each); each adds ×0.25 to all Gilt from play and the squad, for good.
+  Nothing is reset. The card shows the level, the next price with a bar, and the key; rising plays
+  a medallion, tells the house (every server from level 10), and marks the nameplate (its edge in
+  the level's colour, "✦IV" by the name). A toast says once a level when the guest can afford it.
+- **The Brainrot Index**: different brainrots found raise the squad's rate, up to double for the
+  set. Shown on the same card.
+- Saved data: `ascension.level` (new, defaulted to 0). Gilt only: no product.
+- The play-gift chip now stands under the dock, never over it.
+
 ## Builds 128–129 — earning that keeps up, and reasons to stay and return
 
 Why: the squad earned 0.3% of what active play did, purses and rewards were fixed figures worth

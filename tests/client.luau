@@ -12439,6 +12439,67 @@ end)()
 	check("no errors from the play gifts or the streak card", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
+-- (Build 130) Ascension: its card (where you stand, the next level and its price, the Index), the
+-- key to rise on the server's word, and its moment.
+;(function()
+	local errorsBefore = #errors
+	local RootA = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local Panel = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "AscensionPanel")
+	RootA.close()
+	advance(1)
+	local before = { ok = true, level = 3, max = 20, mult = 1.75, nextMult = 2, price = 78100000, gilt = 90000000, found = 12, all = 54, indexBonus = 0.15, nextIndex = { at = 15, bonus = 0.25 } }
+	local after = table.clone(before)
+	after.level, after.mult, after.nextMult, after.price = 4, 2, 2.25, 195000000
+	local answers = { ascension = before, ascend = { ok = true, level = 4, mult = 2, price = 78100000, nextPrice = 195000000 } }
+	invokeResults.EmpireAsk = function(req)
+		return answers[req.op]
+	end
+	local savedGilt = LocalPlayer:GetAttribute("Gilt")
+	LocalPlayer:SetAttribute("Gilt", 90000000)
+	Panel.open()
+	advance(0.8)
+	check("Build 130: the Ascension card: your level, what you earn, the next level and its price", RootA.isOpen("Ascension") and textOnScreen("Ascension III") ~= nil and textOnScreen("×1.75, for good") ~= nil and textOnScreen("Next: Ascension IV") ~= nil and textOnScreen("ASCEND  ·  78.1M GILT") ~= nil)
+	check("...said plainly: nothing is reset, only Gilt buys it", textOnScreen("Nothing is reset") ~= nil and textOnScreen("Only Gilt buys it") ~= nil)
+	local reached = 0
+	for i = 1, 8 do
+		local chip = find(playerGui, function(d)
+			return d.Name == "Step" .. i
+		end)
+		if chip and chip:GetAttribute("Reached") == true then
+			reached += 1
+		end
+	end
+	check("...and the Brainrot Index: 12 of 54 found, three steps reached, the next named", textOnScreen("12 of 54 different brainrots found") ~= nil and reached == 3 and textOnScreen("Find 15 for +25%.") ~= nil, reached)
+	snapshot("ascension")
+	local rose = nil
+	local savedCelebrate = Panel.celebrate
+	Panel.celebrate = function(level)
+		rose = level
+	end
+	answers.ascension = after
+	local key = find(playerGui, function(d)
+		return d.Name == "Ascend" and d:IsA("TextButton")
+	end)
+	if key then
+		signalOf(key, "Activated"):Fire()
+	end
+	advance(1)
+	check("the key: the server raises you, the moment plays, the card shows the next", rose == 4 and textOnScreen("Ascension IV") ~= nil and textOnScreen("Next: Ascension V") ~= nil)
+	check("...short of the next: the key says how much more", textOnScreen("GILT MORE TO ASCEND") ~= nil)
+	Panel.celebrate = savedCelebrate
+	RootA.close()
+	advance(0.6)
+	-- Its moment, drawn.
+	Panel.celebrate(4)
+	advance(0.8)
+	check("its moment: the medallion in the level's colour", textOnScreen("Everything you earn") ~= nil)
+	snapshot("ascension-moment")
+	advance(6)
+	invokeResults.EmpireAsk = nil
+	LocalPlayer:SetAttribute("Gilt", savedGilt)
+	check("no errors from Ascension", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
 ---------------------------------------------------------------------------------------------------
 -- 8. A respawn hands straight back to the follow camera
 ---------------------------------------------------------------------------------------------------

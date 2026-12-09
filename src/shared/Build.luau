@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 129,
-	label = "Build 129 · 9 Dec · brainrots earn at the house's scale, squad places for Gilt, gifts for time played, three Evening Commissions, keep a broken streak",
+	number = 130,
+	label = "Build 130 · 9 Dec · Ascension: twenty levels of Gilt spent for a lasting multiplier, and the Brainrot Index",
 }

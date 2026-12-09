@@ -178,9 +178,10 @@ function Fortune.raiseAll(list: { number }): { number }
 	return out
 end
 
-function Fortune.giltPaid(raw: number, boost: number, key: number, softCap: number, today: number, rate: number): number
+function Fortune.giltPaid(raw: number, boost: number, key: number, softCap: number, today: number, rate: number, ascend: number?): number
 	-- (Build 104) At the house's scale, the reward and the day's soft cap alike.
-	local scale = Fortune.scale()
+	-- (Build 130) And at the guest's Ascension, outside the boost cap (the soft cap rises with it).
+	local scale = Fortune.scale() * math.max(1, ascend or 1)
 	raw *= scale
 	softCap *= scale
 	local earned = math.floor(raw * boost + 0.5)
@@ -200,7 +201,7 @@ function Fortune.quoteFor(player: Instance, raw: number): number
 		local v = player:GetAttribute(name)
 		return if type(v) == "number" then v else default
 	end
-	return Fortune.giltPaid(raw, num("GiltBoost", 1), num("GiltKey", 1), num("GiltCap", math.huge), num("GiltToday", 0), num("GiltRate", 1))
+	return Fortune.giltPaid(raw, num("GiltBoost", 1), num("GiltKey", 1), num("GiltCap", math.huge), num("GiltToday", 0), num("GiltRate", 1), num("GiltAscend", 1))
 end
 
 -- (Build 116) A game's own multiple on its Gilt (Config.Gilt.gameScale): 1 for any not listed.

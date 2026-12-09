@@ -1045,6 +1045,30 @@ Income.squad = function(data)
 	return require(script.Parent.Brainrots).rate(data)
 end
 boot("Income", Income.start)
+-- (Build 130) Ascension: Gilt spent for a lasting multiplier on everything earned from play and on
+-- the squad, with the Brainrot Index's share on the squad too.
+local Ascension = require(script.Parent.Ascension)
+GiltService.ascension = function(player)
+	local d = require(script.Parent.Profiles).get(player)
+	return if d then Ascension.mult(d) else 1
+end
+require(script.Parent.Brainrots).multiplier = Ascension.squadMult
+Ascension.settle = function(data)
+	require(script.Parent.Brainrots).settle(data)
+end
+Ascension.ascended = function(player, level)
+	Dressing.nameplate(player)
+	local Rules = require(game:GetService("ReplicatedStorage").Shared.Ascension)
+	require(script.Parent.Herald).feat(player, {
+		kind = "ascend",
+		title = "ASCENSION " .. Rules.numeral(level),
+		line = string.format("ascended: everything they earn is %s now", Rules.multText(Rules.mult(level))),
+		glyph = "✦",
+		colour = Rules.colour(level),
+		everywhere = level >= 10,
+	})
+end
+boot("Ascension", Ascension.start)
 -- (Build 129) The house's gifts for time played: Gilt, XP, Squad Overtime and free Lucky Boxes.
 local PlayGifts = require(script.Parent.PlayGifts)
 PlayGifts.addXp = function(player, xp)
@@ -1118,6 +1142,11 @@ boot("The Empire", function()
 	Empire.ops.streakRestore = function(player)
 		return Streak.restore(player)
 	end
+	-- (Build 130) Ascension: its card, and rising a level.
+	Empire.ops.ascension = function(player, r)
+		return require(script.Parent.Ascension).ask(player, r)
+	end
+	Empire.ops.ascend = Empire.ops.ascension
 	Empire.start()
 	-- The attractions count toward the objectives (the Evening, Week's and Season's Commissions).
 	-- The owner's grant: an invitation to the Executive Suite.

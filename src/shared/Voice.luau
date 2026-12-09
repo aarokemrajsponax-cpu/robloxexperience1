@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 129,
+	build = 130,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Your brainrots earn twenty times as much, and more squad places sell for Gilt.",
-		"Gifts for time played: eleven a day, from a minute to two hours. Watch the chip.",
-		"Three Evening Commissions a day, and a bonus for doing all three.",
-		"Missed a day? Keep your streak, today only. Purses and rewards grow with you.",
+		"Ascension: spend Gilt to earn more, for good. Twenty levels. Menu → Ascension.",
+		"The Brainrot Index: find different brainrots, your squad earns up to double.",
+		"Your brainrots earn twenty times as much; gifts for time played, eleven a day.",
+		"Three Evening Commissions a day, and keep a broken streak, today only.",
 	},
 }
 

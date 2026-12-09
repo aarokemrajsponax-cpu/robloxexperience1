@@ -250,3 +250,17 @@ gifts 200–2,400) was worth nothing to anyone past their first hour.
   Now" (99 Robux), which counts the day as played; each gift is still opened by hand.
 - **A broken streak kept** (`Streak.restore`): a streak of two days or more that broke can be kept
   on the day it broke, for 10 + 2 × days Gems (at most 99). Gems only, today only, said plainly.
+
+## Build 130: Ascension and the Brainrot Index (the long climb)
+
+- **Ascension** (`shared/Ascension`, `server/Ascension`): twenty levels bought with Gilt only. Level
+  n costs 5M × 2.5^(n−1) (5M, 12.5M, 31.3M, 78.1M, 195M ... about 1.8e14 for the twentieth) and
+  multiplies by 1 + 0.25n: all Gilt from play (outside the ×10 boost cap; the day's soft cap rises
+  by the same multiple) and the squad's rate. Nothing is reset. At 1.2–2.9M an hour, the first
+  level is two to four hours of play; each level after takes about twice as long as the one before
+  (the price grows 2.5×, earning only +25%), so there is always a next goal.
+- **The Brainrot Index**: different brainrots held raise the squad's rate: 3 → +5%, 6 → +10%,
+  10 → +15%, 15 → +25%, 22 → +35%, 30 → +50%, 40 → +70%, the whole set (54) → +100%. It
+  multiplies with Ascension.
+- Neither is sold for Robux. Income-relative rewards (purses, gifts, commissions) grow with both,
+  because they're measured from what the guest actually earns.

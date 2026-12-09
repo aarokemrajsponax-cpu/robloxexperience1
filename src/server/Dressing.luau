@@ -101,6 +101,18 @@ function Dressing.nameplate(player: Player)
 	name.TextColor3 = Brand.Colours.bone
 	name.Text = Names.of(player)
 	name.Parent = plate
+	-- (Build 130) An Ascended guest: the plate's edge in their level's colour, its numeral by the name.
+	local ascended = player:GetAttribute("Ascension")
+	if type(ascended) == "number" and ascended >= 1 then
+		local Asc = require(ReplicatedStorage.Shared.Ascension)
+		stroke.Color = Asc.colour(ascended)
+		stroke.Thickness = 2
+		stroke.Transparency = 0
+		name.RichText = true
+		local c = Asc.colour(ascended)
+		name.Text = string.format('<font color="#%02X%02X%02X">✦%s</font> %s', math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255), Asc.numeral(ascended), (string.gsub(string.gsub(string.gsub(Names.of(player), "&", "&amp;"), "<", "&lt;"), ">", "&gt;")))
+		name:SetAttribute("Ascension", ascended)
+	end
 	local sizeLimit = Instance.new("UITextSizeConstraint")
 	sizeLimit.MaxTextSize = 18
 	sizeLimit.Parent = name

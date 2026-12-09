@@ -41,6 +41,11 @@ local ICON = { gilt = "gilt", xp = "spark", overtime = "bolt", box = "gift" } ::
 PlayGiftsPanel.hidden = function(): boolean
 	return false
 end
+-- Set by Main: where the dock ends (bottom, and its right edge), in the HUD's units: the chip
+-- stands under it, never over it.
+PlayGiftsPanel.dock = function(): (number, number)
+	return 0, 0
+end
 -- Set by Main: a Lucky Box opened as a gift, shown with the box's own reveal.
 PlayGiftsPanel.reveal = function(_result: { [string]: any }) end
 
@@ -445,11 +450,30 @@ function PlayGiftsPanel.start()
 	local pulse: Tween? = nil
 	local wasReady = false
 	local function place()
-		b.Position = UDim2.new(0, 12, 1, -(34 + Root.bottomClear()))
+		-- Bottom left, above whatever stands along the bottom; but never over the dock: under it
+		-- when there's room, else beside its foot.
+		local h = b.Size.Y.Offset
+		local floor = Root.size().Y - (34 + Root.bottomClear())
+		local ok, dockBottom, dockRight = pcall(PlayGiftsPanel.dock)
+		dockBottom = if ok and type(dockBottom) == "number" then dockBottom else 0
+		dockRight = if ok and type(dockRight) == "number" then dockRight else 0
+		local x, y = 12, floor
+		if dockBottom > 0 and floor - h < dockBottom + 10 then
+			if dockBottom + 10 + h <= Root.size().Y - 8 then
+				y = dockBottom + 10 + h
+			else
+				x, y = dockRight + 12, math.min(floor, dockBottom)
+			end
+		end
+		local want = UDim2.new(0, x, 0, y)
+		if b.Position ~= want then
+			b.Position = want
+		end
 	end
 	place()
 	Root.TopChanged:Connect(place)
 	local function refresh()
+		place()
 		local text, ready, done = PlayGiftsPanel.chipText()
 		words.Text = text
 		b.Visible = not done and not PlayGiftsPanel.hidden()

@@ -55,6 +55,12 @@ end
 
 -- (Build 113) The Hot Spot (shared/HotSpot): half again in the game that's hot now, where the
 -- house has placed the guest (their "Attraction").
+-- (Build 130) A guest's Ascension multiplier (set by Main): outside the boost cap, and the day's
+-- soft cap rises with it (what the guest spent Gilt on is never taxed away).
+Gilt.ascension = function(_player: Player): number
+	return 1
+end
+
 Gilt.hotspot = function(player: Player): number
 	return HotSpot.bonusIn(player:GetAttribute("Attraction"))
 end
@@ -75,7 +81,7 @@ end
 
 -- (Build 102) Everything that decides what earned Gilt pays a guest now: their boosts together,
 -- the Gold Key's share, the day's soft cap, what they've earned today and the rate past the cap.
-local function factors(player: Player, data: Profiles.Data): (number, number, number, number, number)
+local function factors(player: Player, data: Profiles.Data): (number, number, number, number, number, number)
 	local g = Config.data.Gilt
 	local double = if data.doubleGilt then ProductConfig.byKey.doubleGilt.Reward.Multiplier else 1
 	local key = if data.goldKey then 1 + g.goldKeyBonus else 1
@@ -85,7 +91,8 @@ local function factors(player: Player, data: Profiles.Data): (number, number, nu
 	if data.giltDay.day ~= today then
 		data.giltDay = { day = today, earned = 0 }
 	end
-	return boost, key, g.dailySoftCap, data.giltDay.earned, g.softCapRate
+	local asc = math.max(1, tonumber(Gilt.ascension(player)) or 1)
+	return boost, key, g.dailySoftCap, data.giltDay.earned, g.softCapRate, asc
 end
 
 -- (Build 102) Puts those on the guest ("GiltBoost" and the rest), so their screen can show a
@@ -95,7 +102,8 @@ function Gilt.publish(player: Player, data: Profiles.Data?)
 	if not d then
 		return
 	end
-	local boost, key, softCap, today, rate = factors(player, d)
+	local boost, key, softCap, today, rate, asc = factors(player, d)
+	player:SetAttribute("GiltAscend", asc)
 	player:SetAttribute("GiltBoost", boost)
 	player:SetAttribute("GiltKey", key)
 	player:SetAttribute("GiltCap", softCap)
@@ -105,8 +113,8 @@ end
 
 -- (Build 102) What `earned` Gilt would pay this guest now, exactly as Gilt.pay would: nothing paid.
 function Gilt.quote(player: Player, data: Profiles.Data, earned: number): number
-	local boost, key, softCap, today, rate = factors(player, data)
-	return Rules.giltPaid(earned, boost, key, softCap, today, rate)
+	local boost, key, softCap, today, rate, asc = factors(player, data)
+	return Rules.giltPaid(earned, boost, key, softCap, today, rate, asc)
 end
 
 -- Pays `earned` Gilt to a profile and returns what was actually paid (after the soft cap).
