@@ -59,6 +59,15 @@ upload the file. A pass and the product that stands in for it share one picture.
 | `jetSovereign` | Jet Livery: Sovereign Gold | product | `jetSovereign.png` |
 | `brainrotPenthouse` | Brainrot Penthouse | product | `brainrotPenthouse.png` |
 | `brainrotFeast` | Brainrot Feast | product | `brainrotFeast.png` |
+| `luxeMidwaySteal` | Midway Steal | product | `luxeMidwaySteal.png` |
+| `basementPush` | Basement Push | product | `basementPush.png` |
+| `luxeFreezeGuards` | Freeze the Guards | product | `luxeFreezeGuards.png` |
+| `executiveOpenNow` | Open the Executive Suite | product | `executiveOpenNow.png` |
+| `islandJetSki` | Island Jet Ski | product | `islandJetSki.png` |
+| `islandHelicopter` | Island Helicopter | product | `islandHelicopter.png` |
+| `playGiftsAll` | Open Every Gift Now | product | `playGiftsAll.png` |
+| `wheelSpins5` | Five Wheel Spins | product | `wheelSpins5.png` |
+| `butler` | The Butler | product | `butler.png` |
 | `salute_goldLeaf` | Salute: Gold Confetti | product | `salute_goldLeaf.png` |
 | `salute_encore` | Salute: Encore | product | `salute_encore.png` |
 | `salute_chandelier` | Salute: Chandelier | product | `salute_chandelier.png` |

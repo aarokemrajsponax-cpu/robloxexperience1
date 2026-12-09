@@ -77,6 +77,17 @@ PRODUCTS = [
     ("jetSovereign", "Jet Livery: Sovereign Gold", "product", "🛩️", "SOVEREIGN GOLD", (255, 200, 80)),
     ("brainrotPenthouse", "Brainrot Penthouse", "product", "🏙️", "PENTHOUSE", (255, 140, 200)),
     ("brainrotFeast", "Brainrot Feast", "product", "🍝", "FEAST", (255, 170, 90)),
+    # (Build 132) The products added since: the Steal a Luxe and Basement mischief, the Executive
+    # Suite, the island's rides, and Builds 129-131's gifts, wheel and Butler.
+    ("luxeMidwaySteal", "Midway Steal", "product", "🥷", "MIDWAY STEAL", (255, 92, 124)),
+    ("basementPush", "Basement Push", "product", "💨", "BASEMENT PUSH", (226, 152, 92)),
+    ("luxeFreezeGuards", "Freeze the Guards", "product", "🥶", "FREEZE GUARDS", (120, 220, 255)),
+    ("executiveOpenNow", "Open the Executive Suite", "product", "🛗", "EXECUTIVE NOW", (190, 160, 255)),
+    ("islandJetSki", "Island Jet Ski", "product", "🚤", "JET SKI", (60, 200, 220)),
+    ("islandHelicopter", "Island Helicopter", "product", "🚁", "HELICOPTER", (120, 210, 150)),
+    ("playGiftsAll", "Open Every Gift Now", "product", "🎁", "EVERY GIFT", (232, 186, 82)),
+    ("wheelSpins5", "Five Wheel Spins", "product", "draw:wheel", "5 WHEEL SPINS", (255, 205, 90)),
+    ("butler", "The Butler", "product", "🤵", "THE BUTLER", (120, 200, 130)),
     ("salute_goldLeaf", "Salute: Gold Confetti", "product", "🎊", "GOLD CONFETTI", (255, 210, 100)),
     ("salute_encore", "Salute: Encore", "product", "👏", "ENCORE", (255, 190, 140)),
     ("salute_chandelier", "Salute: Chandelier", "product", "🕯️", "CHANDELIER", (255, 230, 170)),
@@ -104,6 +115,34 @@ def emoji_image(ch: str, size: int) -> Image.Image:
     w, h = tmp.size
     k = size / max(w, h)
     return tmp.resize((max(1, int(w * k)), max(1, int(h * k))), Image.LANCZOS)
+
+
+def prize_wheel(size: int) -> Image.Image:
+    """The Gilded Wheel (shared/Wheel): eight segments, gold rim and studs, a hub, a pointer on top."""
+    k = 4  # drawn large, then scaled down for smooth edges
+    n = size * k
+    img = Image.new("RGBA", (n, n + 30 * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c, top = n / 2, 30 * k
+    cy = top + n / 2 - 8 * k
+    r = n / 2 - 10 * k
+    fills = [(150, 28, 52), (26, 22, 30), (196, 140, 40), (26, 22, 30)]
+    for i in range(8):
+        a0 = -90 + 22.5 + i * 45 - 22.5
+        d.pieslice((c - r, cy - r, c + r, cy + r), a0, a0 + 45, fill=fills[i % 4], outline=(255, 226, 150), width=3 * k)
+    d.ellipse((c - r, cy - r, c + r, cy + r), outline=GOLD, width=12 * k)
+    for i in range(16):
+        a = math.radians(i * 22.5)
+        x, y = c + math.cos(a) * (r - 6 * k), cy + math.sin(a) * (r - 6 * k)
+        d.ellipse((x - 4 * k, y - 4 * k, x + 4 * k, y + 4 * k), fill=GOLD_LIGHT)
+    hr = r * 0.22
+    d.ellipse((c - hr, cy - hr, c + hr, cy + hr), fill=GOLD, outline=(120, 92, 36), width=3 * k)
+    d.ellipse((c - hr * 0.45, cy - hr * 0.45, c + hr * 0.45, cy + hr * 0.45), fill=GOLD_LIGHT)
+    # The pointer, over the rim at the top.
+    pw = 22 * k
+    d.polygon([(c - pw, top - 18 * k), (c + pw, top - 18 * k), (c, top + 30 * k)], fill=GOLD_LIGHT, outline=(120, 92, 36))
+    img = img.resize((size, int(size * (n + 30 * k) / n)), Image.LANCZOS)
+    return img
 
 
 def sparkle(d: ImageDraw.ImageDraw, x: float, y: float, r: float, colour):
@@ -139,7 +178,7 @@ def icon(key: str, motif: str, label: str, colour) -> Image.Image:
     img = Image.alpha_composite(img, inner.filter(ImageFilter.GaussianBlur(3)))
     img = Image.alpha_composite(img, inner)
     # The motif, with a glow behind it.
-    m = emoji_image(motif, 230)
+    m = prize_wheel(220) if motif == "draw:wheel" else emoji_image(motif, 230)
     halo = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     hd = ImageDraw.Draw(halo)
     hd.ellipse((c - 120, c - 150, c + 120, c + 90), fill=colour + (90,))
