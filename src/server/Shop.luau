@@ -198,6 +198,8 @@ local function holds(data: Profiles.Data, entry: ProductConfig.Entry): boolean
 		return data.doubleGilt
 	elseif entry.Handler == "goldKey" then
 		return data.goldKey
+	elseif entry.Handler == "butler" then
+		return (data :: any).butler == true
 	elseif entry.Handler == "velocity" then
 		return data.perks.velocity
 	elseif entry.Key == "grandPrixGarage" then
@@ -675,6 +677,22 @@ local function registerHandlers()
 		ctx:after(function()
 			notice(player, "The Gold Key", "The Gold Key is yours.")
 			Dressing.nameplate(player)
+			Shop.push(player)
+		end)
+	end)
+
+	-- (Build 131) The Butler: the tip jar emptied into the guest's Gilt as it fills (server/Brainrots).
+	Grants.register("butler", function(ctx: Grants.Context)
+		local d = ctx.data :: any
+		if d.butler == true then
+			duplicate(ctx, "The Butler", "The Butler was already yours, so this one is kept as Boutique credit.")
+			return
+		end
+		d.butler = true
+		local player = ctx.player
+		ctx:after(function()
+			notice(player, "The Butler", "Your tip jar empties into your Gilt every minute while you play.")
+			player:SetAttribute("Butler", true)
 			Shop.push(player)
 		end)
 	end)

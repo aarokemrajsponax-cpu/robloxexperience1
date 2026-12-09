@@ -666,6 +666,32 @@ add({
 	Rules = { Stackable = false, CooldownSeconds = 0 },
 	UX = { DisplayName = "Open Every Gift Now", Category = "Play gifts", Line = "Every play gift left today opens now, the Velvet Box at two hours included. Tomorrow they start again.", Offer = false, Order = 94, Action = "prompt" },
 })
+-- (Build 131) The Gilded Wheel (shared/Wheel): five spins, kept until spun. A paid random reward,
+-- so sold only where Roblox allows paid random items (server/Wheel); the odds are on the wheel.
+add({
+	Key = "wheelSpins5",
+	Name = "Five Wheel Spins",
+	ProductType = "DeveloperProduct",
+	Id = 0,
+	Handler = "wheelSpins",
+	Pricing = { ReferencePrice = 99, Tier = "Entry", Rationale = "Five spins of the Gilded Wheel, its odds shown on it; every guest also has a free spin a day." },
+	Reward = { Type = "WheelSpins", Spins = 5 },
+	Rules = { Stackable = true, CooldownSeconds = 0 },
+	UX = { DisplayName = "Five Wheel Spins", Category = "Wheel", Line = "Five spins of the Gilded Wheel, kept until you spin them. Each prize's chance is on the wheel.", Offer = false, Order = 95, Action = "prompt" },
+})
+-- (Build 131) The Butler: the squad's tip jar emptied into the guest's Gilt as it fills, while they
+-- play. A convenience: it earns nothing the jar wouldn't, it only never stops at full.
+add({
+	Key = "butler",
+	Name = "The Butler",
+	ProductType = "DeveloperProduct",
+	Id = 0,
+	Handler = "butler",
+	Pricing = { ReferencePrice = 199, Tier = "Medium", Rationale = "A convenience for good: the tip jar never fills up and stops while you play." },
+	Reward = { Type = "Butler" },
+	Rules = { OneTime = true, Stackable = false, CooldownSeconds = 0, DuplicateCredit = "tier199" },
+	UX = { DisplayName = "The Butler", Category = "Brainrots", Line = "Your squad's tip jar empties into your Gilt every minute while you play, so it never sits full.", Offer = true, Order = 60, Action = "prompt" },
+})
 for _, s in Salutes.List do
 	add({
 		Key = "salute_" .. s.id,
@@ -896,6 +922,8 @@ function ProductConfig.term(key: string): (string, boolean)
 		return "One use: a spectacle for your Suite, played when you choose", false
 	elseif t == "PlayGifts" then
 		return "At once: every play gift left today opens (only today's)", false
+	elseif t == "WheelSpins" then
+		return string.format("Kept until spun: %d spins of the Gilded Wheel", tonumber(reward.Spins) or 5), false
 	end
 	return "", false
 end

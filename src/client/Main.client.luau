@@ -436,7 +436,12 @@ start("Curios", function()
 			awayGilt = math.max(awayGilt, math.floor(m.gilt))
 			WelcomeBack.noteAway(m.gilt, tonumber(m.offline), tonumber(m.seconds), tonumber(m.offlineRate))
 		elseif op == "jarFull" and type(m.gilt) == "number" then
-			Toast.show("Tip jar full", string.format("%s Gilt waiting. Collect it so your squad keeps earning.", BrainrotSquad.commas(m.gilt)), 6)
+			-- (Build 131) A card with Collect (and, once a session, the Butler), unless at a table.
+			if require(script.Parent.UI.QuickDock).isSorting() then
+				Toast.show("Tip jar full", string.format("%s Gilt waiting. Collect it so your squad keeps earning.", BrainrotSquad.commas(m.gilt)), 6)
+			else
+				require(script.Parent.UI.JarFullCard).show(m.gilt, if type(m.butler) == "number" then m.butler else nil)
+			end
 		elseif op == "feast" and type(m.gilt) == "number" then
 			Toast.show("Brainrot Feast", string.format("+%s Gilt, eight hours of your squad at once.", BrainrotSquad.commas(m.gilt)), 5)
 		elseif op == "penthouse" then
@@ -572,6 +577,9 @@ start("Curios", function()
 		{ id = "gemShop", title = "The Gem Shop", line = "Auras, titles and Surges, for Gems.", glyph = "✨", open = function()
 			GemShopPanel.open()
 		end },
+		{ id = "wheel", title = "The Gilded Wheel", line = "A free spin every day: Gilt, XP, Squad Overtime, Lucky Boxes. Odds on the wheel.", glyph = "🎡", open = function()
+			require(script.Parent.UI.WheelPanel).open()
+		end },
 		{ id = "ascension", title = "Ascension", line = "Spend Gilt to earn more, for good: twenty levels, and the Brainrot Index.", glyph = "✦", open = function()
 			require(script.Parent.UI.AscensionPanel).open()
 		end },
@@ -694,6 +702,24 @@ start("Play gifts", function()
 		end
 	end
 	PlayGiftsPanel.start()
+end)
+-- (Build 131) The Gilded Wheel: its chip beside the play gifts' while a spin waits, its card.
+start("The Gilded Wheel", function()
+	local WheelPanel = require(script.Parent.UI.WheelPanel)
+	local PlayGiftsPanel = require(script.Parent.UI.PlayGiftsPanel)
+	local FirstStepsW = require(script.Parent.UI.FirstSteps)
+	WheelPanel.hidden = function(): boolean
+		return require(script.Parent.UI.QuickDock).isSorting() or Welcome.showing() or not FirstStepsW.settled()
+	end
+	WheelPanel.beside = function()
+		return PlayGiftsPanel.chip()
+	end
+	WheelPanel.reveal = function(r: { [string]: any })
+		if type(r.id) == "string" then
+			CurioReveal.show(r.id, "Won on the Gilded Wheel", nil, if type(r.mut) == "string" then r.mut else nil)
+		end
+	end
+	WheelPanel.start()
 end)
 -- Purchases: the perks this guest holds, and what the whole house sees (decrees, rains).
 start("Perks", function()

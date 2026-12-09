@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 130,
+	build = 131,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"The Gilded Wheel: a free spin every day, and one more for all three Commissions.",
 		"Ascension: spend Gilt to earn more, for good. Twenty levels. Menu → Ascension.",
 		"The Brainrot Index: find different brainrots, your squad earns up to double.",
-		"Your brainrots earn twenty times as much; gifts for time played, eleven a day.",
-		"Three Evening Commissions a day, and keep a broken streak, today only.",
+		"Gifts for time played, eleven a day. Watch the chip at the bottom left.",
 	},
 }
 

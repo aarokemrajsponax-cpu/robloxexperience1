@@ -537,6 +537,21 @@ function Brainrots.collect(player: Player, data: Profiles.Data): { [string]: any
 	return { ok = true, gilt = n }
 end
 
+-- (Build 131) The Butler's minute: what's in the jar (whole Gilt) paid in, quietly. Returns it.
+function Brainrots.butler(player: Player, data: Profiles.Data): number
+	Brainrots.settle(data)
+	local s = squadOf(data)
+	local n = math.floor(s.held)
+	if n <= 0 then
+		return 0
+	end
+	s.held -= n
+	s.full = nil
+	Gilt.give(player, data, n, "Brainrots (the Butler)")
+	push(player, data)
+	return n
+end
+
 local function grant(ctx: Grants.Context)
 	local data = ctx.data
 	local reward = ctx.product.Reward
@@ -628,7 +643,7 @@ local function onOp(player: Player, data: Profiles.Data, r: { [string]: any }): 
 		end
 		return r2
 	elseif op == "brainrotBuy" then
-		local key = if r.key == "brainrotFeast" or r.key == "brainrotPenthouse" then r.key else nil
+		local key = if r.key == "brainrotFeast" or r.key == "brainrotPenthouse" or r.key == "butler" then r.key else nil
 		if not key then
 			return { ok = false, why = "That isn't something the squad sells." }
 		end
@@ -640,6 +655,13 @@ end
 
 function Brainrots.start()
 	Grants.register("brainrot", grant)
+	-- (Build 131) The Butler: once (a second becomes credit, but it isn't offered again).
+	Store.eligibility.butler = function(_player: Player, data: Profiles.Data): (boolean, string?)
+		if (data :: any).butler == true then
+			return false, "The Butler is yours already: your jar empties itself while you play."
+		end
+		return true, nil
+	end
 	Store.eligibility.brainrotPenthouse = function(_player: Player, data: Profiles.Data): (boolean, string?)
 		if squadOf(data).wing then
 			return false, "You already have the Brainrot Penthouse."
@@ -725,9 +747,18 @@ function Brainrots.start()
 					if live[data] then
 						s.seen = Brainrots.now()
 					end
-					if rate > 0 and not s.full and BrainrotList.jar(s.held, rate, s.at, Brainrots.now(), s.boostUntil, s.boostMult) >= rate * BrainrotList.JAR_HOURS then
+					-- (Build 131) The Butler: the jar emptied into the guest's Gilt while they play.
+					if (data :: any).butler == true then
+						player:SetAttribute("Butler", true)
+						if live[data] and rate > 0 then
+							pcall(Brainrots.butler, player, data)
+						end
+					elseif rate > 0 and not s.full and BrainrotList.jar(s.held, rate, s.at, Brainrots.now(), s.boostUntil, s.boostMult) >= rate * BrainrotList.JAR_HOURS then
 						s.full = true
-						curioEvent:FireClient(player, { op = "jarFull", gilt = math.floor(rate * BrainrotList.JAR_HOURS) })
+						-- (Build 131) With the Butler's price, if it's on sale: the card offers it (honestly:
+						-- a convenience, the jar earns nothing more).
+						local butler = if Catalog.enabled("butler") then Catalog.price("butler") or ProductConfig.byKey.butler.Pricing.ReferencePrice else nil
+						curioEvent:FireClient(player, { op = "jarFull", gilt = math.floor(rate * BrainrotList.JAR_HOURS), butler = butler })
 					end
 				end
 			end

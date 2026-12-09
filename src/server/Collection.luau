@@ -124,10 +124,14 @@ local function tick(player: Player, slot: string, g: Commissions.Goal, kind: Com
 				local got = Gilt.give(player, data, bonus, "All three Evening Commissions")
 				Collection.notice(player, "All three, tonight", string.format("Every Evening Commission done: +%s Gilt more. Three new ones tomorrow.", Gilt.format(got)))
 				Analytics.custom(player, "Commission trio", nil, {})
+				pcall(Collection.trioDone, player, data)
 			end
 		end
 	end
 end
+
+-- (Build 131) All three Evening Commissions done today (set by Main: a spin of the Gilded Wheel).
+Collection.trioDone = function(_player: Player, _data: Profiles.Data) end
 
 -- Something a Commission might count happened (set by Main: Trend Watch counts it).
 Collection.observed = function(_kind: string, _amount: number?) end

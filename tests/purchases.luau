@@ -2664,6 +2664,78 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- M7. (Build 131) The Gilded Wheel (odds on it, a free spin a day, one for the Commissions, a pack
+-- only where paid random items are allowed) and the Butler (the jar emptied while you play)
+---------------------------------------------------------------------------------------------------
+do
+	local Rules = module("ReplicatedStorage", "Shared", "Wheel")
+	local WheelS = module("ServerScriptService", "Server", "Wheel")
+	local BrainrotsS = module("ServerScriptService", "Server", "Brainrots")
+	local CuriosS = module("ServerScriptService", "Server", "Curios")
+	local StoreW = purchases("Store")
+	check("Build 131: the wheel's chances add up to a hundred, the jackpot two in a hundred", Rules.total() == 100 and Rules.chance(8) == 2 and Rules.Prizes[8].jackpot == true)
+	check("...and land where they say", Rules.pick(0) == 1 and Rules.pick(0.2599) == 1 and Rules.pick(0.26) == 2 and Rules.pick(0.85) == 6 and Rules.pick(0.9999) == 8)
+	local clock = 1800000000 + 7200
+	WheelS.now = function()
+		return clock
+	end
+	WheelS.GAP = 0
+	WheelS.allowed = function()
+		return false
+	end
+	local roll = 0
+	WheelS.random = { NextNumber = function()
+		return roll
+	end }
+	local xan = guest("Xan", 9850)
+	local xd = profiles[xan].Data
+	local st = WheelS.state(xan, xd)
+	check("a new day: one free spin, every prize with its chance and this guest's own Gilt figure", st.spins == 1 and st.free == true and #st.prizes == 8 and st.prizes[1].chance == 26 and st.prizes[1].gilt == 20000 and st.prizes[8].gilt == 1000000)
+	check("...no pack offered where paid random items aren't allowed", st.packPrice == nil)
+	local before = xd.gilt
+	local r = WheelS.spin(xan, xd)
+	check("spun: the server's roll, paid before the screen turns", r.ok == true and r.i == 1 and r.gilt == 20000 and xd.gilt == before + 20000 and r.free == true and r.spins == 0 and xan:GetAttribute("WheelSpins") == 0)
+	r = WheelS.spin(xan, xd)
+	check("...once a day, and it says when more come", r.ok == false and r.none == true and xd.gilt == before + 20000)
+	check("all three Evening Commissions: a spin, once a day", WheelS.earn(xan, xd, "commissions") == true and WheelS.earn(xan, xd, "commissions") == false and WheelS.available(xd) == 1)
+	roll = 0.85
+	r = WheelS.spin(xan, xd)
+	check("a Gilded Box won: opened free, a brainrot", r.ok == true and r.kind == "box" and r.result ~= nil and r.free == false and WheelS.available(xd) == 0)
+	clock += 86400
+	check("the next day: a free spin again", WheelS.available(xd) == 1 and select(2, WheelS.available(xd)) == true)
+	-- The pack.
+	r = WheelS.ask(xan, { op = "wheelBuy" })
+	check("the pack refused where paid random items aren't allowed", r.ok == false)
+	local ok = StoreW.eligibility.wheelSpins5(xan, xd)
+	check("...refused by the store too", ok == false)
+	WheelS.allowed = function()
+		return true
+	end
+	local savedProducts = MarketplaceService.devProducts
+	MarketplaceService.devProducts = { { Name = "Five Wheel Spins", ProductId = 5131, PriceInRobux = 99 }, { Name = "The Butler", ProductId = 5132, PriceInRobux = 199 } }
+	run(Catalog.discover)
+	st = WheelS.state(xan, xd)
+	check("allowed: the pack at Roblox's price", st.packPrice == 99 and st.pack == 5)
+	r = receipt(xan, 5131, "WH-1", 99)
+	check("bought: five spins kept until spun, with today's free one", r == GRANTED and WheelS.available(xd) == 6)
+	-- The Butler.
+	CuriosS.give(xan, xd, "croissantino", 1, "tables")
+	r = receipt(xan, 5132, "BU-1", 199)
+	check("the Butler: yours for good", r == GRANTED and xd.butler == true and StoreW.eligibility.butler(xan, xd) == false)
+	local squad = CuriosS.bag(xd).squad
+	squad.held = 5000.5
+	before = xd.gilt
+	local paid = BrainrotsS.butler(xan, xd)
+	check("its minute: the jar's whole Gilt paid in, the fraction kept", paid >= 5000 and xd.gilt == before + paid and squad.held < 1)
+	check("...an empty jar pays nothing", BrainrotsS.butler(xan, xd) == 0)
+	local credits = (xd.credits and xd.credits.tier199) or 0
+	r = receipt(xan, 5132, "BU-2", 199)
+	check("bought twice: the second becomes Boutique credit", r == GRANTED and ((xd.credits and xd.credits.tier199) or 0) == credits + 1)
+	MarketplaceService.devProducts = savedProducts
+	run(Catalog.discover)
+end
+
+---------------------------------------------------------------------------------------------------
 -- N. Suite spectacles: kept safe as a show first, then played at once in your own Suite
 ---------------------------------------------------------------------------------------------------
 do

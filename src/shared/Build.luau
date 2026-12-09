@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 130,
-	label = "Build 130 · 9 Dec · Ascension: twenty levels of Gilt spent for a lasting multiplier, and the Brainrot Index",
+	number = 131,
+	label = "Build 131 · 9 Dec · the Gilded Wheel (a free spin a day, odds on it), the Butler, and a card when the tip jar fills",
 }

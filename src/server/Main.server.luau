@@ -1069,6 +1069,14 @@ Ascension.ascended = function(player, level)
 	})
 end
 boot("Ascension", Ascension.start)
+-- (Build 131) The Gilded Wheel: a free spin a day, one more for all three Evening Commissions.
+local Wheel = require(script.Parent.Wheel)
+require(script.Parent.Collection).trioDone = function(player, data)
+	if Wheel.earn(player, data, "commissions") then
+		require(script.Parent.Collection).notice(player, "The Gilded Wheel", "A spin of the wheel for all three Evening Commissions: it's waiting for you.")
+	end
+end
+boot("The Gilded Wheel", Wheel.start)
 -- (Build 129) The house's gifts for time played: Gilt, XP, Squad Overtime and free Lucky Boxes.
 local PlayGifts = require(script.Parent.PlayGifts)
 PlayGifts.addXp = function(player, xp)
@@ -1147,6 +1155,13 @@ boot("The Empire", function()
 		return require(script.Parent.Ascension).ask(player, r)
 	end
 	Empire.ops.ascend = Empire.ops.ascension
+	-- (Build 131) The Gilded Wheel: its card, a spin, and the pack's prompt.
+	local function wheelAsk(player, r)
+		return require(script.Parent.Wheel).ask(player, r)
+	end
+	Empire.ops.wheel = wheelAsk
+	Empire.ops.wheelSpin = wheelAsk
+	Empire.ops.wheelBuy = wheelAsk
 	Empire.start()
 	-- The attractions count toward the objectives (the Evening, Week's and Season's Commissions).
 	-- The owner's grant: an invitation to the Executive Suite.

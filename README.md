@@ -3117,6 +3117,19 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 131 — the Gilded Wheel, the Butler, and the full jar's card
+
+- **The Gilded Wheel** (`server/Wheel`, `UI/WheelPanel`, Menu → The Gilded Wheel): eight prizes in
+  a ring, each with its chance; the server spins and pays, then a light runs round and stops on it.
+  A free spin a day and one more for all three Evening Commissions; a "FREE SPIN" chip beside the
+  gift chip while one waits. Product: **Five Wheel Spins** (`wheelSpins5`, 99 Robux), only where
+  paid random items are allowed.
+- **The Butler** (`butler`, 199 Robux, once): the tip jar empties into Gilt every minute while
+  playing. Product name in Creator Hub: "The Butler".
+- **A full tip jar** now shows a card with Collect (and, once a session, the Butler at its price)
+  instead of a toast; at a table it's still a toast.
+- Saved data: `wheel` and `butler` (new, defaulted).
+
 ## Build 130 — Ascension and the Brainrot Index
 
 - **Ascension** (`server/Ascension`, `UI/AscensionPanel`, Menu → Ascension): spend Gilt to rise a

@@ -12500,6 +12500,86 @@ end)()
 	check("no errors from Ascension", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
+-- (Build 131) The Gilded Wheel (its prizes in a ring with their chances, the spin the server's, the
+-- light stopping where it stopped), its chip, and the full tip jar's card (Collect, and the Butler once).
+;(function()
+	local errorsBefore = #errors
+	local RootW = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local Wheel = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "WheelPanel")
+	local Rules = module("ReplicatedStorage", "Shared", "Wheel")
+	RootW.close()
+	advance(1)
+	local prizes = {}
+	for i, p in Rules.Prizes do
+		prizes[i] = { id = p.id, kind = p.kind, name = p.name, chance = Rules.chance(i), gilt = if p.kind == "gilt" then (p.floor or 0) * 2 else nil, jackpot = p.jackpot }
+	end
+	local answers = {
+		wheel = { ok = true, spins = 1, free = true, prizes = prizes, pack = 5, packPrice = 99 },
+		wheelSpin = { ok = true, i = 5, id = "hour", kind = "gilt", gilt = 200000, free = true, spins = 0 },
+	}
+	invokeResults.EmpireAsk = function(req)
+		return answers[req.op]
+	end
+	-- The chip: beside the gifts', while a spin waits.
+	local savedHidden = Wheel.hidden
+	Wheel.hidden = function()
+		return false
+	end
+	Wheel.start()
+	LocalPlayer:SetAttribute("WheelSpins", 1)
+	advance(1.2)
+	local chip = Wheel.chip()
+	check("Build 131: a FREE SPIN chip while a spin waits", chip ~= nil and chip.Visible == true and textOnScreen("FREE SPIN") ~= nil)
+	signalOf(chip, "Activated"):Fire()
+	advance(0.8)
+	local tiles = 0
+	for i = 1, 8 do
+		if find(playerGui, function(d)
+			return d.Name == "Prize" .. i
+		end) then
+			tiles += 1
+		end
+	end
+	check("...a press opens the wheel: eight prizes, each with its chance, Gilt as their own figure", RootW.isOpen("Wheel") and tiles == 8 and textOnScreen("26%") ~= nil and textOnScreen("2%") ~= nil and textOnScreen("JACKPOT") ~= nil and textOnScreen("2M GILT") ~= nil and textOnScreen("A spin is waiting") ~= nil)
+	check("...the rules in a line, and the pack at Roblox's price", textOnScreen("Each prize's chance is on it") ~= nil and textOnScreen("5 spins") ~= nil)
+	snapshot("wheel")
+	local hops = 0
+	local savedHop = Wheel.hop
+	Wheel.hop = function()
+		hops += 1
+	end
+	answers.wheel = { ok = true, spins = 0, free = false, prizes = prizes, pack = 5, packPrice = 99 }
+	check("SPIN", press("SPIN"))
+	advance(1.5)
+	check("the light runs two turns and stops on the server's prize, paid", hops == 2 * 8 + 5 and textOnScreen("+200,000 Gilt") ~= nil and Wheel.spinning() == false, hops)
+	check("...and the card now says none are left", textOnScreen("No spins left today") ~= nil and textOnScreen("TOMORROW") ~= nil)
+	Wheel.hop = savedHop
+	LocalPlayer:SetAttribute("WheelSpins", 0)
+	advance(1.2)
+	check("no spins: the chip steps aside", chip.Visible == false)
+	RootW.close()
+	advance(0.6)
+	Wheel.hidden = savedHidden
+	invokeResults.EmpireAsk = nil
+
+	-- The full jar: Collect, and the Butler once a session.
+	local Jar = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "JarFullCard")
+	Jar.show(960000, 199)
+	advance(0.8)
+	check("a full jar: what's waiting, that the squad has stopped, Collect and the Butler (said plainly)", RootW.isOpen("JarFull") and textOnScreen("960K Gilt waiting") ~= nil and textOnScreen("Collect") ~= nil and textOnScreen("The Butler") ~= nil and textOnScreen("it earns nothing more") ~= nil)
+	snapshot("jar-full")
+	press("Not now")
+	advance(0.6)
+	Jar.show(960000, 199)
+	advance(0.8)
+	check("...the Butler offered once a session only", RootW.isOpen("JarFull") and find(playerGui, function(d)
+		return d.Name == "Butler" and d:IsA("TextButton")
+	end) == nil)
+	RootW.close()
+	advance(0.6)
+	check("no errors from the wheel or the jar's card", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
 ---------------------------------------------------------------------------------------------------
 -- 8. A respawn hands straight back to the follow camera
 ---------------------------------------------------------------------------------------------------
