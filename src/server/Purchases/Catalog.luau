@@ -142,12 +142,16 @@ function Catalog.discover()
 		return
 	end
 	local found: { [string]: number } = {}
+	local hidden: { number } = {}
 	for _ = 1, 20 do
 		local page = (pages :: any):GetCurrentPage()
 		for _, product in page do
 			local name = product.Name or product.name
 			local id = product.ProductId or product.productId or product.DeveloperProductId
-			if type(name) == "string" and type(id) == "number" then
+			if type(name) == "string" and type(id) == "number" and string.match(name, "^[#%s]*#[#%s]*$") then
+				-- (Build 132) Roblox's filter hid this product's name: it can't be found by name.
+				hidden[#hidden + 1] = id
+			elseif type(name) == "string" and type(id) == "number" then
 				local key = byName[ProductConfig.normalName(name)]
 				if key then
 					found[key] = id
@@ -170,7 +174,28 @@ function Catalog.discover()
 	end
 	discovered = found
 	rebuild()
+	Catalog.reportHidden(hidden)
 	Catalog.reportMissing()
+end
+
+-- (Build 132) Products whose names Roblox's text filter hid (shown as #s): they can't be found by
+-- name, so the owner is told their ids, once a server, to rename them or paste each id into
+-- Config.Products.
+local lastHidden = ""
+function Catalog.reportHidden(ids: { number })
+	local out = {}
+	for _, id in ids do
+		-- (One whose id is pasted in Config.Products is known already: nothing to say.)
+		if reverse[id] == nil then
+			out[#out + 1] = tostring(id)
+		end
+	end
+	local text = table.concat(out, ", ")
+	if text == lastHidden or #out == 0 then
+		return
+	end
+	lastHidden = text
+	Catalog.report(string.format("Roblox's filter hid the name of %d developer product%s (shown as #s), so the game can't find %s by name: %s. Rename %s in Creator Hub (Five Wheel Spins is now \"Gilded Wheel Pack\"), or paste each id into Config.Products.", #out, if #out == 1 then "" else "s", if #out == 1 then "it" else "them", text, if #out == 1 then "it" else "them"))
 end
 
 -- The owner is told, once a server (and again only when the list changes), which developer

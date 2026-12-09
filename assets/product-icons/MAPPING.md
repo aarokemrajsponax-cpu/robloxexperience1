@@ -66,7 +66,7 @@ upload the file. A pass and the product that stands in for it share one picture.
 | `islandJetSki` | Island Jet Ski | product | `islandJetSki.png` |
 | `islandHelicopter` | Island Helicopter | product | `islandHelicopter.png` |
 | `playGiftsAll` | Open Every Gift Now | product | `playGiftsAll.png` |
-| `wheelSpins5` | Five Wheel Spins | product | `wheelSpins5.png` |
+| `wheelSpins5` | Gilded Wheel Pack | product | `wheelSpins5.png` |
 | `butler` | The Butler | product | `butler.png` |
 | `salute_goldLeaf` | Salute: Gold Confetti | product | `salute_goldLeaf.png` |
 | `salute_encore` | Salute: Encore | product | `salute_encore.png` |

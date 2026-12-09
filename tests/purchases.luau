@@ -2731,6 +2731,43 @@ do
 	local credits = (xd.credits and xd.credits.tier199) or 0
 	r = receipt(xan, 5132, "BU-2", 199)
 	check("bought twice: the second becomes Boutique credit", r == GRANTED and ((xd.credits and xd.credits.tier199) or 0) == credits + 1)
+	-- (Build 132) Roblox's filter hid "Five Wheel Spins" in Creator Hub: the pack is made as
+	-- "Gilded Wheel Pack", the old name still matches, and a hidden name (#s) is reported with its id.
+	;(function()
+		MarketplaceService.devProducts = { { Name = "Gilded Wheel Pack", ProductId = 5133, PriceInRobux = 99 } }
+		run(Catalog.discover)
+		check("the pack found under its new name", Catalog.idOf("wheelSpins5") == 5133)
+		MarketplaceService.devProducts = { { Name = "five wheel spins", ProductId = 5134, PriceInRobux = 99 } }
+		run(Catalog.discover)
+		check("...and still under the name it was made with", Catalog.idOf("wheelSpins5") == 5134)
+		local said = {}
+		local savedReport = Catalog.report
+		Catalog.report = function(text: string)
+			table.insert(said, text)
+		end
+		MarketplaceService.devProducts = { { Name = "################", ProductId = 5135, PriceInRobux = 99 } }
+		run(Catalog.discover)
+		local told = false
+		for _, t in said do
+			if string.find(t, "5135", 1, true) and string.find(t, "Gilded Wheel Pack", 1, true) then
+				told = true
+			end
+		end
+		check("a name hidden by Roblox's filter: the owner is told its id", told and Catalog.idOf("wheelSpins5") == 0)
+		local cfgProducts = (module("ReplicatedStorage", "Shared", "Config").data.Products :: any)
+		cfgProducts.wheelSpins5 = 5135
+		said = {}
+		run(Catalog.discover)
+		local again = false
+		for _, t in said do
+			if string.find(t, "5135", 1, true) then
+				again = true
+			end
+		end
+		check("...and once its id is pasted in Config.Products: found, and nothing more said", Catalog.idOf("wheelSpins5") == 5135 and not again)
+		cfgProducts.wheelSpins5 = 0
+		Catalog.report = savedReport
+	end)()
 	MarketplaceService.devProducts = savedProducts
 	run(Catalog.discover)
 end

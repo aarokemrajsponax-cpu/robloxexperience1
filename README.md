@@ -3124,6 +3124,12 @@ The plan for growing the game, put into the game:
   I2 asks. They now share one evening's points (`Ledger.points("evening", 3)`: 133 each).
 - `MONETIZATION.md`: Open Every Gift Now, Five Wheel Spins and the Butler, with what isn't sold on
   purpose (Ascension, squad places and the Index are Gilt only).
+- **Five Wheel Spins is made as "Gilded Wheel Pack"** in Creator Hub: Roblox's text filter hid
+  the first name (it showed as #s), and the game finds products by name. The old name still
+  matches; Config.Products now has slots for `playGiftsAll`, `wheelSpins5` and `butler` (paste an id
+  there and the name stops mattering); and a product whose name the filter hid is reported in
+  Output with its id.
+- Icons for the nine products that had none (`assets/product-icons`, see its `MAPPING.md`).
 - Reviewed for exploits: the Wheel (server rolls, two seconds between spins, packs only where
   paid random items are allowed), Ascension (server price, no double spend) and the play gifts.
 

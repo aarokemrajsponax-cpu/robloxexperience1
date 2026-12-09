@@ -670,7 +670,11 @@ add({
 -- so sold only where Roblox allows paid random items (server/Wheel); the odds are on the wheel.
 add({
 	Key = "wheelSpins5",
-	Name = "Five Wheel Spins",
+	-- (Build 132) Roblox's text filter hid "Five Wheel Spins" in Creator Hub (it showed as #s), so
+	-- the product is made as "Gilded Wheel Pack"; the first name and two plain ones still match.
+	-- If a name is hidden again, paste the product's id into Config.Products.wheelSpins5.
+	Name = "Gilded Wheel Pack",
+	Aliases = { "Five Wheel Spins", "Wheel Pack", "Five Wheel Turns" },
 	ProductType = "DeveloperProduct",
 	Id = 0,
 	Handler = "wheelSpins",

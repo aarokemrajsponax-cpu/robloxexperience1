@@ -272,7 +272,7 @@ gifts 200–2,400) was worth nothing to anyone past their first hour.
   50k), Squad Overtime ×2 for 10 min (12%), 1 h (10%, floor 100k), a Gilded Box opened free (8%),
   3 h (6%, floor 300k), the jackpot 12 h (2%, floor 1M). Expected value per spin ≈ 50 minutes of
   the guest's own earning. Spins: one free a day (UTC), one more a day for finishing all three
-  Evening Commissions, and **Five Wheel Spins** (99 Robux), sold only where Roblox allows paid
+  Evening Commissions, and **Gilded Wheel Pack** (five spins, 99 Robux), sold only where Roblox allows paid
   random items (`Policy.paidRandomAllowed`); spins held are capped at 99. No prize is Gems.
 - **The Butler** (199 Robux, once): the squad's tip jar emptied into the guest's Gilt every minute
   while they're in the house. It earns nothing the jar wouldn't; it only never stops at full.

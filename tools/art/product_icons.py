@@ -86,7 +86,7 @@ PRODUCTS = [
     ("islandJetSki", "Island Jet Ski", "product", "🚤", "JET SKI", (60, 200, 220)),
     ("islandHelicopter", "Island Helicopter", "product", "🚁", "HELICOPTER", (120, 210, 150)),
     ("playGiftsAll", "Open Every Gift Now", "product", "🎁", "EVERY GIFT", (232, 186, 82)),
-    ("wheelSpins5", "Five Wheel Spins", "product", "draw:wheel", "5 WHEEL SPINS", (255, 205, 90)),
+    ("wheelSpins5", "Gilded Wheel Pack", "product", "draw:wheel", "5 WHEEL SPINS", (255, 205, 90)),
     ("butler", "The Butler", "product", "🤵", "THE BUTLER", (120, 200, 130)),
     ("salute_goldLeaf", "Salute: Gold Confetti", "product", "🎊", "GOLD CONFETTI", (255, 210, 100)),
     ("salute_encore", "Salute: Encore", "product", "👏", "ENCORE", (255, 190, 140)),

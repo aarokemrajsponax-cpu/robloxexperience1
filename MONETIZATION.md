@@ -268,7 +268,7 @@ and only while gifts are left today (`Store.eligibility`). *Honesty:* "Nothing i
 for them instead" is on the panel. *Metrics:* panel opens → prompt → bought; gifts claimed per day
 by buyers vs players.
 
-**Five Wheel Spins** (99, Build 131, `wheelSpins5`). A paid random reward, so treated as one (§0.15):
+**Gilded Wheel Pack** (five spins, 99, Build 131, `wheelSpins5`; first made as "Five Wheel Spins", which Roblox's text filter hid as #s: that name still matches). A paid random reward, so treated as one (§0.15):
 each prize's chance is on the wheel and they add to 100; the roll is the server's; sold only where
 `ArePaidRandomItemsRestricted` is false (the screen doesn't offer it, `Store.eligibility` refuses
 it). Every guest has a free spin a day and one more for all three Evening Commissions; spins held

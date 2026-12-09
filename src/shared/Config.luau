@@ -252,6 +252,11 @@ local defaults = {
 		salute_fireworks = 3717087849,
 		salute_grand = 3717088010,
 		salute_finale = 3717088065,
+		-- (Build 132) Builds 129-131's products: found by name, or paste the id from Creator Hub
+		-- here (needed if Roblox's filter shows a product's name as #s).
+		playGiftsAll = 0, -- Open Every Gift Now
+		wheelSpins5 = 0, -- Gilded Wheel Pack (made as "Five Wheel Spins" before)
+		butler = 0, -- The Butler
 		-- More of what guests buy (developer products, found by their names in ProductConfig).
 		-- AJKR's developer products (Creator Hub ids, pasted so nothing depends on names).
 		giltPurse1 = 3716215371, -- Gilt Purse
