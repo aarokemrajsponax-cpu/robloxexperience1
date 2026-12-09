@@ -473,6 +473,70 @@ function Wardrobe.seasonPieces(seasonId: string): { Item }
 	return out
 end
 
+-- (Build 124) The kinds a guest dresses in today (the Boutique's own): the Wardrobe shows every
+-- piece of these, the ones still to find with how each is had.
+Wardrobe.Wearable = { "look", "aura", "trail" } :: { Kind }
+
+local function thousands(n: number): string
+	local text = tostring(math.floor(n))
+	local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return if out:sub(1, 1) == "," then out:sub(2) else out
+end
+
+-- (Build 124) How a piece is had, in a few words ("Reach level 10", "In the Boutique for 2,000
+-- Gilt"...), for the Wardrobe's "Still to find". Never a promise of a date: a season's piece says
+-- it's sold in its season, the rotation's that it comes and goes.
+function Wardrobe.howToGet(item: Item): string
+	local s = item.source
+	if s == "level" then
+		return "Reach level " .. tostring(item.level or 1)
+	elseif s == "rank" then
+		return "Reach the wealth rank that unlocks it"
+	elseif s == "gilt" then
+		return "In the Boutique for " .. thousands(item.gilt or 0) .. " Gilt"
+	elseif s == "standing" then
+		return "In the Boutique for " .. thousands(item.gilt or 0) .. " Gilt, as a " .. tostring(item.standing or "regular")
+	elseif s == "boutique" then
+		return if item.always then "In the Boutique" else "In the Boutique, when it's on the shelves"
+	elseif s == "season" then
+		return "In the Boutique during its season"
+	elseif s == "blackCard" then
+		return "While you hold the Black Card"
+	elseif s == "goldKey" then
+		return "With the Gold Key"
+	elseif s == "ledger" then
+		return "From the Ledger"
+	elseif s == "island" then
+		return "Found on Luxury Island"
+	elseif s == "prestige" then
+		return "A Prestige reward"
+	elseif s == "trophy" then
+		return "Won as a trophy"
+	elseif s == "advent" then
+		return "From the Evening Calendar"
+	elseif s == "tour" then
+		return "Take the House Tour"
+	elseif s == "introduction" then
+		return "In a new guest's welcome offer"
+	end
+	return "Somewhere in the house"
+end
+
+-- The order "Still to find" lists pieces in: what play brings first (levels, then Gilt), then the
+-- Boutique's, then the rest; within each, nearest first.
+local FIND_ORDER: { [string]: number } = { level = 1, gilt = 2, standing = 3, season = 4, boutique = 5 }
+function Wardrobe.findOrder(a: Item, b: Item): boolean
+	local ra, rb = FIND_ORDER[a.source] or 9, FIND_ORDER[b.source] or 9
+	if ra ~= rb then
+		return ra < rb
+	end
+	local va, vb = a.level or a.gilt or 0, b.level or b.gilt or 0
+	if va ~= vb then
+		return va < vb
+	end
+	return a.name < b.name
+end
+
 -- The tier product a Robux price maps to (the nearest tier at or above it).
 function Wardrobe.tierFor(robux: number): number
 	for _, t in Wardrobe.Tiers do

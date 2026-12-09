@@ -12,11 +12,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Build = require(ReplicatedStorage.Shared.Build)
 local Caps = require(ReplicatedStorage.Shared.Caps)
+local Ease = require(ReplicatedStorage.Shared.Ease)
 local Names = require(ReplicatedStorage.Shared.Names)
 local Voice = require(ReplicatedStorage.Shared.Voice)
 local CurioState = require(script.Parent.Parent.CurioState)
 local Sound = require(script.Parent.Parent.Sound)
 local Icons = require(script.Parent.Icons)
+local GiltBurst = require(script.Parent.GiltBurst)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
@@ -177,11 +179,51 @@ function WelcomeBack.reveal(onDone: (() -> ())?): boolean
 	local big = Theme.text(content, "+0 GILT", 46, "display", { Name = "Amount", LayoutOrder = 4, TextColor3 = Color3.fromRGB(255, 214, 110), TextXAlignment = Enum.TextXAlignment.Center })
 	local hours = require(ReplicatedStorage.Shared.Brainrots).OFFLINE_HOURS
 	Theme.text(content, string.format(R.away, awayFor(offlineSeconds), hours), 14, "body", { Name = "Away", LayoutOrder = 5, TextColor3 = C.bone, TextXAlignment = Enum.TextXAlignment.Center })
+	-- (Build 124) The away window as a meter, 0 to 12 hours: how much of it this absence used,
+	-- and that anything past it isn't counted (so the guest knows when to come back).
+	do
+		local window = hours * 3600
+		local used = math.clamp(offlineSeconds / window, 0, 1)
+		local meter = Instance.new("Frame")
+		meter.Name = "AwayMeter"
+		meter.BackgroundTransparency = 1
+		meter.Size = UDim2.new(0.84, 0, 0, 30)
+		meter.LayoutOrder = 6
+		meter.Parent = content
+		local track = Instance.new("Frame")
+		track.Name = "Track"
+		track.BorderSizePixel = 0
+		track.BackgroundColor3 = Color3.fromRGB(44, 40, 36)
+		track.Size = UDim2.new(1, 0, 0, 8)
+		track.Parent = meter
+		local tc = Instance.new("UICorner")
+		tc.CornerRadius = UDim.new(0, 4)
+		tc.Parent = track
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BorderSizePixel = 0
+		fill.BackgroundColor3 = Color3.new(1, 1, 1)
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.Parent = track
+		local fc = Instance.new("UICorner")
+		fc.CornerRadius = UDim.new(0, 4)
+		fc.Parent = fill
+		Theme.metal(fill, true)
+		fill:SetAttribute("Used", used)
+		Ease.play(fill, Ease.scaled(TweenInfo.new(1.6, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)), { Size = UDim2.fromScale(used, 1) })
+		for side = 0, 1 do
+			local t = Theme.text(meter, if side == 0 then "0h" else tostring(hours) .. "h", 12, "body", { Name = "Mark" .. tostring(side), TextColor3 = C.dim, AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.fromOffset(40, 16), AnchorPoint = Vector2.new(side, 0), Position = UDim2.new(side, 0, 0, 12) })
+			t.TextXAlignment = if side == 0 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		end
+		local counted = math.min(offlineSeconds, window) / 3600
+		local words = if used >= 1 then string.format(R.meterFull, hours, hours) else string.format(R.meter, if counted >= 1 then tostring(math.floor(counted * 10 + 0.5) / 10) else "Less than 1", hours)
+		Theme.text(content, words, 13, "body", { Name = "Window", LayoutOrder = 7, TextColor3 = if used >= 1 then C.lightGold else C.smoke, TextXAlignment = Enum.TextXAlignment.Center })
+	end
 	if offlineRate > 0 then
-		Theme.text(content, string.format(R.rate, commas(offlineRate)), 14, "body", { Name = "Rate", LayoutOrder = 6, TextColor3 = C.smoke, TextXAlignment = Enum.TextXAlignment.Center })
+		Theme.text(content, string.format(R.rate, commas(offlineRate)), 14, "body", { Name = "Rate", LayoutOrder = 8, TextColor3 = C.smoke, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 	if awayGilt > offlineGilt then
-		Theme.text(content, string.format(R.jar, commas(awayGilt)), 14, "body", { Name = "Jar", LayoutOrder = 7, TextColor3 = C.smoke, TextXAlignment = Enum.TextXAlignment.Center })
+		Theme.text(content, string.format(R.jar, commas(awayGilt)), 14, "body", { Name = "Jar", LayoutOrder = 9, TextColor3 = C.smoke, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 	local keys = Instance.new("Frame")
 	keys.Name = "Keys"
@@ -208,7 +250,12 @@ function WelcomeBack.reveal(onDone: (() -> ())?): boolean
 		local r = CurioState.ask({ op = "collect" })
 		if type(r) == "table" and r.ok and type(r.gilt) == "number" then
 			awayGilt = 0
-			pcall(Sound.play, "coinDrop", 0.7)
+			-- (Build 124) The Gilt flies from the key into your purse, coin by coin.
+			if r.gilt > 0 then
+				GiltBurst.fly(collect, r.gilt)
+			else
+				pcall(Sound.play, "coinDrop", 0.7)
+			end
 			Toast.show("Your brainrots", "+" .. commas(r.gilt) .. " Gilt", 3)
 			finish()
 		else
@@ -275,7 +322,11 @@ function WelcomeBack.open(name: string, nights: number, news: boolean, present: 
 			if type(r) == "table" and r.ok and type(r.gilt) == "number" then
 				button.Text = Caps(V.jar.done)
 				awayGilt = 0
-				pcall(Sound.play, "coinDrop", 0.6)
+				if r.gilt > 0 then
+					GiltBurst.fly(button, r.gilt)
+				else
+					pcall(Sound.play, "coinDrop", 0.6)
+				end
 				Toast.show("Your brainrots", "+" .. commas(r.gilt) .. " Gilt", 3)
 			else
 				button:SetAttribute("Done", nil)

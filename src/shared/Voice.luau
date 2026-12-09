@@ -237,7 +237,7 @@ Voice.Tour = {
 		stop = "boutique",
 		place = "mirror",
 		title = "The Wardrobe",
-		line = "Wear what you own: your look, your nameplate, your table, your lamp and your trail.",
+		line = "Wear what you own (outfits, auras and trails), and see how to get the rest.",
 	},
 	{
 		stop = "basement",
@@ -466,6 +466,9 @@ Voice.WelcomeBack = {
 		jar = "In your tip jar now: %s Gilt",
 		collect = "Collect %s Gilt",
 		later = "Later",
+		-- (Build 124) The away window, as a meter: how much of it this absence used.
+		meter = "%s of %d hours counted",
+		meterFull = "All %d hours counted: anything longer isn't, so come back within %d hours",
 	},
 	title = "Welcome back",
 	heading = "Good to see you, %s",
@@ -515,13 +518,13 @@ Voice.TourGift = {
 }
 
 Voice.WhatsNew = {
-	build = 123,
+	build = 124,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"A new opening: the house itself behind the title, and Skip whenever you like.",
-		"Your level is one short chip now (LV 12): tap it for your XP and rewards.",
-		"Collected Gilt flies into your purse, coin by coin.",
-		"New guests: a 3D welcome gift, their first Gilt at once, then one clear next step.",
+		"The Wardrobe shows every outfit, aura and trail, and how to get the ones you haven't.",
+		"The Badge Book marks the badges you're almost there on, and how to earn every one.",
+		"Every curio: how many of each rarity you've found. Tap one to see it alone.",
+		"Back after a while? A meter shows how much of the 12-hour away window counted.",
 	},
 }
 
@@ -748,6 +751,7 @@ Voice.Objective = {
 	-- (Build 97) Every game tried: the loop that grows a Fortune.
 	more = "Steal a bigger haul: every haul grows your Fortune",
 	moreHow = "Tap Take me there: straight into Steal a Luxe.",
+	moreNext = "Level %d brings %s.",
 	takeMe = "Take me there",
 }
 

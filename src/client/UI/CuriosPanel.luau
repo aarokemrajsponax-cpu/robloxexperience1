@@ -114,6 +114,28 @@ local function listFor(cabinet: { [string]: any }?): { string }
 	return out
 end
 
+-- (Build 124) How many of each rarity the guest has found, of those the book shows this term
+-- (a rarity with none in the book is left out): { rarity, have, total } in rarity order.
+function CuriosPanel.rarityCounts(): { { rarity: string, have: number, total: number } }
+	local term = Rating.term().id
+	local out = {}
+	for _, r in Curios.Rarities do
+		local have, total = 0, 0
+		for _, c in Curios.List do
+			if c.rarity == r and (Curios.shown(c.id, term) or CurioState.count(c.id) > 0) then
+				total += 1
+				if CurioState.count(c.id) > 0 then
+					have += 1
+				end
+			end
+		end
+		if total > 0 then
+			table.insert(out, { rarity = r, have = have, total = total })
+		end
+	end
+	return out
+end
+
 function CuriosPanel.open(start: string?)
 	if Root.isOpen(NAME) then
 		return
@@ -419,20 +441,81 @@ function CuriosPanel.open(start: string?)
 			showCard()
 			return
 		end
+		-- (Build 124) The whole book: how much of each rarity is found, above the shelf (a chip
+		-- per rarity, its count and a bar; tapping one shows that rarity alone, again for all).
+		local cards: Instance = shelf
+		if tab == "book" then
+			Theme.list(shelf, 10).VerticalAlignment = Enum.VerticalAlignment.Top
+			local found = frame(shelf, "Found", 1, UDim2.new(1, -8, 0, 0))
+			found.AutomaticSize = Enum.AutomaticSize.Y
+			local fg = Instance.new("UIGridLayout")
+			fg.CellSize = UDim2.fromOffset(104, 44)
+			fg.CellPadding = UDim2.fromOffset(6, 6)
+			fg.SortOrder = Enum.SortOrder.LayoutOrder
+			fg.Parent = found
+			for i, r in CuriosPanel.rarityCounts() do
+				local colour = Curios.RarityColour[r.rarity] or C.gold
+				local on = rarityFilter == r.rarity
+				local chip = Instance.new("TextButton")
+				chip.Name = "Found_" .. r.rarity
+				chip.Text = ""
+				chip.AutoButtonColor = false
+				chip.LayoutOrder = i
+				chip.BackgroundColor3 = if on then Color3.fromRGB(44, 38, 28) else Color3.fromRGB(24, 22, 26)
+				chip.Parent = found
+				corner(chip, 8)
+				local cs = Instance.new("UIStroke")
+				cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				cs.Color = colour
+				cs.Transparency = if on then 0.05 else if r.have >= r.total then 0.25 else 0.7
+				cs.Parent = chip
+				local rn = Theme.text(chip, r.rarity, 11, "caps", { TextColor3 = colour, TextXAlignment = Enum.TextXAlignment.Left, AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 4) })
+				rn.Name = "Rarity"
+				Theme.fit(rn, 13, 10)
+				local count = Theme.text(chip, string.format("%d / %d", r.have, r.total), 13, "bodyBold", { TextXAlignment = Enum.TextXAlignment.Left, AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -16, 0, 15), Position = UDim2.fromOffset(8, 19) })
+				count.Name = "Count"
+				count.TextColor3 = if r.have >= r.total then colour else C.bone
+				local track = Instance.new("Frame")
+				track.Name = "Track"
+				track.BorderSizePixel = 0
+				track.BackgroundColor3 = Color3.fromRGB(46, 44, 48)
+				track.Position = UDim2.new(0, 8, 1, -8)
+				track.Size = UDim2.new(1, -16, 0, 4)
+				track.Parent = chip
+				corner(track, 2)
+				local bar = Instance.new("Frame")
+				bar.Name = "Fill"
+				bar.BorderSizePixel = 0
+				bar.BackgroundColor3 = colour
+				bar.Size = UDim2.fromScale(if r.total > 0 then math.clamp(r.have / r.total, 0, 1) else 0, 1)
+				bar.Parent = track
+				corner(bar, 2)
+				chip.Activated:Connect(function()
+					Theme.playClick()
+					rarityFilter = if rarityFilter == r.rarity then nil else r.rarity
+					fill()
+				end)
+			end
+			local book = frame(shelf, "Book", 2, UDim2.new(1, -8, 0, 0))
+			book.AutomaticSize = Enum.AutomaticSize.Y
+			cards = book
+		end
 		local grid = Instance.new("UIGridLayout")
 		grid.CellSize = UDim2.fromOffset(112, 116)
 		grid.CellPadding = UDim2.fromOffset(8, 8)
 		grid.SortOrder = Enum.SortOrder.LayoutOrder
-		grid.Parent = shelf
+		grid.Parent = cards
 		local ids = listFor(cabinet)
 		if #ids == 0 then
 			grid:Destroy()
-			Theme.list(shelf, 8)
+			if cards == shelf then
+				Theme.list(shelf, 8)
+			end
 			local empty = if tab == "starred" then "Star a curio to keep it here." elseif tab == "cabinet" then "One moment..." else "Nothing here yet. Curios turn up among the pieces at the tables."
-			Theme.text(shelf, empty, 14, "body", { LayoutOrder = 1, TextColor3 = C.dim })
+			Theme.text(cards, empty, 14, "body", { LayoutOrder = 1, TextColor3 = C.dim })
 		end
 		for i, id in ids do
-			card(shelf, id, i)
+			card(cards, id, i)
 		end
 		showCard()
 	end

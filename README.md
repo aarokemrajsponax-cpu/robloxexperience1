@@ -377,6 +377,45 @@ a Nightly attempt or a Mythic's odds.
 - **The launch kit**: page text, icon, thumbnails and the gameplay video's shot list are in
   [`LAUNCH.md`](LAUNCH.md).
 
+## Build 124 — every menu shows what's left and how to get it; the away window as a meter
+
+**The Badge Book** (`UI/BadgeBookPanel`)
+- A gold meter under the title: how much of the book is filled in (2 of 151, 1%).
+- The house's own tabs (they scroll sideways with arrows, the chosen one in gold), as on every
+  other panel. Two groups were both called "The Grand Ballroom": the Runway, trivia and Arena
+  badges are now "Ballroom party games".
+- A badge not yet earned wears a small padlock and says "How: ..."; the three nearest to being
+  earned wear a gold ALMOST THERE chip (and the summary counts them). Each badge names its tier.
+  Set in the house's own type (it used the old raw Gotham faces).
+
+**The Wardrobe** (`UI/WardrobePanel`, `server/Shop` op "wardrobe", `shared/Wardrobe.howToGet`)
+- Every outfit, aura and trail is shown, not just what you own: under each kind, "Still to
+  find", each piece with its colour, a padlock and how it's had ("Reach level 15", "In the
+  Boutique for 800 Gilt", "While you hold the Black Card"...). Pressing one says how again and
+  asks the server for nothing. A season's piece only in its season; nothing that can't be
+  delivered yet; no one-off welcome offer; the wealth ranks keep their own row.
+- Putting a piece on plays the house's shimmer.
+
+**The Collection** (`UI/CuriosPanel`)
+- Every curio: a chip for each rarity with how many you've found ("3 / 20") and a bar. Tap one
+  to see that rarity alone; tap again for all.
+
+**Satisfying actions and coming back**
+- Coins fly into the purse (`UI/GiltBurst`) on every tip-jar collect: the Collection's Collect,
+  the Welcome back card's and the reveal's.
+- The reveal after time away shows the 12-hour window as a meter (0h to 12h) with how much of
+  it counted ("8 of 12 hours counted"); when the whole window was used, it says anything longer
+  isn't counted, so come back within 12 hours (`UI/WelcomeBack`).
+- The goal card always names the next reward: "Level 15 brings Gold Studs." (`UI/Objective`).
+- Tips and hint bubbles wait until a new guest's first steps are done (one thing at a time).
+
+**Fixes**
+- The Ledger showed its term as an id ("The Ledger · 2026-autumn"); now "Autumn 2026" (the Ledger
+  and the Boutique's Ledger tab).
+- The tour and the Menu described the Wardrobe as table felts and lamps (retired since Build 96).
+
+Checked: see the commit. Automated testing only: no live Studio playtest.
+
 ## Build 123 — a cinematic opening, a short level chip, and a new guest's first minute
 
 **The level display** (it kept getting long)

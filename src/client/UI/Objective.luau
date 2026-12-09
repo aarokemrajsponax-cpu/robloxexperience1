@@ -19,6 +19,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ease = require(ReplicatedStorage.Shared.Ease)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Voice = require(ReplicatedStorage.Shared.Voice)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 local Fade = require(script.Parent.Fade)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
@@ -76,6 +77,19 @@ local function number(n: number): string
 end
 
 -- What the guest should do next, from what the house told us on arrival and since.
+-- (Build 124) The next level that brings a piece to wear, and that piece's name (nil past the last).
+function Objective.nextLevelPiece(): (number?, string?)
+	local lv = tonumber(Players.LocalPlayer:GetAttribute("Level")) or 1
+	local best: number?, name: string? = nil, nil
+	for _, item in Wardrobe.all do
+		local at = item.level
+		if item.source == "level" and at and at > lv and (best == nil or at < (best :: number)) then
+			best, name = at, item.name
+		end
+	end
+	return best, name
+end
+
 function Objective.current(): Goal?
 	local guest = State.guest
 	if guest == nil then
@@ -143,7 +157,10 @@ function Objective.current(): Goal?
 	-- (Build 97) Every game tried: back to the house's own loop, a bigger haul in Steal a Luxe,
 	-- one tap in. (It used to send them to beat a score at the Salon's sorting tables.)
 	if tried then
-		return { key = "more:luxe", title = V.next, line = V.more, how = V.moreHow, go = "try:luxe" }
+		-- (Build 124) Always something to reach for: the next level's piece, named.
+		local at, piece = Objective.nextLevelPiece()
+		local how = if at and piece then string.format(V.moreNext, at, piece) .. " " .. V.moreHow else V.moreHow
+		return { key = "more:luxe", title = V.next, line = V.more, how = how, go = "try:luxe" }
 	end
 	return nil
 end

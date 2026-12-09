@@ -945,7 +945,13 @@ local function render()
 		end
 	elseif currentTab == "ledger" then
 		local v = s.ledger.view
-		Theme.text(frame, "The Ledger · " .. tostring(v.term), 22, "display", { LayoutOrder = add() })
+		-- (Build 124) The term in words ("Autumn 2026"), never its id ("2026-autumn").
+		local termWords = tostring(v.term or "")
+		local ty, ts = string.match(termWords, "^(%d+)%-(%a+)$")
+		if ty and ts then
+			termWords = string.upper(string.sub(ts, 1, 1)) .. string.sub(ts, 2) .. " " .. ty
+		end
+		Theme.text(frame, "The Ledger · " .. termWords, 22, "display", { LayoutOrder = add() })
 		note(frame, string.format("Page %d of %d", v.page, v.pages), add())
 		note(frame, "Fifty pages a Term, turned by playing anything, anywhere in the house. Every guest has the free row.", add())
 		if v.leather then

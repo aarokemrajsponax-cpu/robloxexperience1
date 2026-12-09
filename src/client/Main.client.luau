@@ -354,8 +354,10 @@ end)
 start("Tips", function()
 	local Hints = require(script.Parent.UI.Hints)
 	local AbuseShow = require(script.Parent.World.AbuseShow)
+	-- (Build 124) Never over a new guest's first steps (the gift, the first Gilt): one thing at a time.
+	local FirstStepsT = require(script.Parent.UI.FirstSteps)
 	Hints.isBusy = function(): boolean
-		return TableClient.isSeated() or AbuseShow.openingUp() or AbuseShow.cardUp()
+		return TableClient.isSeated() or AbuseShow.openingUp() or AbuseShow.cardUp() or not FirstStepsT.settled()
 	end
 	TableClient.Seated.Event:Connect(Hints.noteSat)
 	Hints.start()
@@ -548,7 +550,7 @@ start("Curios", function()
 		{ id = "boutique", title = "The Boutique", line = "Outfits, auras and trails everyone sees you wear; brainrots and boosters.", glyph = "🛍️", open = function()
 			BoutiquePanel.open()
 		end },
-		{ id = "wardrobe", title = "Your Wardrobe", line = "Wear what you own.", glyph = "👔", open = WardrobePanel.open },
+		{ id = "wardrobe", title = "Your Wardrobe", line = "Wear what you own, and see how to get the rest.", glyph = "👔", open = WardrobePanel.open },
 		{ id = "ledger", title = "The Ledger", line = "This term's rewards, page by page.", glyph = "📖", open = LedgerPanel.open },
 		{ id = "register", title = "The Register", line = "The house's badges and your records.", glyph = "🏅", open = RegisterPanel.open },
 		{ id = "guestbook", title = "The Livre d'Or", line = "Sign the guest book, and read who came.", glyph = "✒️", open = GuestBookPanel.open },
@@ -1254,8 +1256,9 @@ do
 	local HandHints = require(script.Parent.UI.HandHints)
 	local FortunePlaqueM = require(script.Parent.UI.FortunePlaque)
 	local V = require(ReplicatedStorage.Shared.Voice).GuideHand
+	local FirstStepsH = require(script.Parent.UI.FirstSteps)
 	HandHints.isBusy = function(): boolean
-		return Tour.active() or TableClient.isSeated() or Welcome.showing() or Title.isShowing()
+		return Tour.active() or TableClient.isSeated() or Welcome.showing() or Title.isShowing() or not FirstStepsH.settled()
 	end
 	HandHints.add({ id = "hint_fortune", title = V.fortune.title, line = V.fortune.line, target = FortunePlaqueM.target })
 	HandHints.add({ id = "hint_play", title = V.play.title, line = V.play.line, target = Hud.playTarget })

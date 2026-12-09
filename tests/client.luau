@@ -3997,6 +3997,49 @@ do
 	snapshot("wardrobe-full")
 	Root2.close()
 	advance(1)
+	-- (Build 124) Every outfit, aura and trail still to find, each saying how it's had.
+	invokeResults.ShopAsk = {
+		kinds = { trail = { { id = "trail_jade", name = "Jade Wake", kind = "trail", style = { colour = roblox.Color3.fromRGB(90, 200, 150) } } } },
+		equipped = { trail = "" },
+		names = {},
+		find = {
+			look = { { id = "look_level_15", name = "Gold Studs", kind = "look", how = "Reach level 15", style = { accessory = "earrings" } } },
+			trail = {
+				{ id = "trail_level_5", name = "First Steps in Gold", kind = "trail", how = "Reach level 5", style = { colour = roblox.Color3.fromRGB(240, 200, 90) } },
+				{ id = "trail_ember", name = "Ember Wake", kind = "trail", how = "In the Boutique for 2,000 Gilt", style = { colour = roblox.Color3.fromRGB(240, 120, 60) } },
+			},
+		},
+	}
+	serverSays("Shop", { op = "open", panel = "wardrobe" })
+	advance(1)
+	check("Build 124: the Wardrobe shows what's still to find, kind by kind", textOnScreen("Still to find  ·  1") ~= nil and textOnScreen("Still to find  ·  2") ~= nil)
+	check("...each piece with how it's had", textOnScreen("Gold Studs") ~= nil and textOnScreen("Reach level 15") ~= nil and textOnScreen("In the Boutique for 2,000 Gilt") ~= nil)
+	check("...a padlock on each, and the pieces owned still there to wear", find(playerGui, function(d)
+		return d.Name == "Find_trail_ember" and d:FindFirstChild("Locked") ~= nil
+	end) ~= nil and textOnScreen("Jade Wake") ~= nil)
+	check("...an outfit section even with no outfit owned yet (the house's own, and the rest to find)", find(playerGui, function(d)
+		return d.Name == "Row_look"
+	end) ~= nil)
+	snapshot("wardrobe-find")
+	do
+		local sentBefore = #sent
+		local pieceKey = find(playerGui, function(d)
+			return d.Name == "Find_look_level_15" and d:IsA("TextButton")
+		end)
+		if pieceKey then
+			signalOf(pieceKey, "Activated"):Fire()
+		end
+		advance(0.5)
+		local equipAsked = false
+		for i = sentBefore + 1, #sent do
+			if sent[i].remote == "ShopAsk" and sent[i].message[1] and sent[i].message[1].op == "equip" then
+				equipAsked = true
+			end
+		end
+		check("...pressing one says how again, and asks the server for nothing", pieceKey ~= nil and not equipAsked and textOnScreen("Reach level 15.") ~= nil)
+	end
+	Root2.close()
+	advance(1)
 end
 invokeResults.ShopAsk = ledgerView
 serverSays("Shop", { op = "open", panel = "ledger" })
@@ -4578,6 +4621,17 @@ do
 		return false
 	end)())
 	check("...and the Gilt is said", textOnScreen("+240 Gilt from your brainrots") ~= nil)
+	check("Build 124: ...and the coins fly from the jar into your purse", (function()
+		local toastsL = playerGui:FindFirstChild("MaisonToasts")
+		local n = 0
+		for _, d in (toastsL and toastsL:GetDescendants() or {}) do
+			if d.Name == "Coin" then
+				n += 1
+			end
+		end
+		return n >= 5
+	end)())
+	advance(2)
 	press("Yours")
 	advance(0.4)
 	check("your curios, with how many you hold", textOnScreen("Croissantino Furioso") ~= nil and textOnScreen("×3") ~= nil and textOnScreen("5 curios, 3 of") ~= nil)
@@ -4616,6 +4670,47 @@ do
 	check("the whole book shows the ones still to find", press("Every curio"))
 	advance(0.4)
 	check("dark, as 'Not found yet'", textOnScreen("Not found yet") ~= nil)
+	do
+		-- (Build 124) How much of each rarity is found, above the book; tapping one shows it alone.
+		local chip = find(playerGui, function(d)
+			return d.Name == "Found_Common" and d:IsA("TextButton")
+		end)
+		local CuriosT = module("ReplicatedStorage", "Shared", "Curios")
+		local CPanel = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "CuriosPanel")
+		local counts = CPanel.rarityCounts()
+		local common = nil
+		for _, r in counts do
+			if r.rarity == "Common" then
+				common = r
+			end
+		end
+		check("Build 124: the whole book says how much of each rarity is found", chip ~= nil and common ~= nil and chip:FindFirstChild("Count") ~= nil and chip.Count.Text == string.format("%d / %d", common.have, common.total) and common.have >= 1, chip and chip:FindFirstChild("Count") and chip.Count.Text)
+		check("...a chip for each rarity the book holds", #counts >= 4 and #counts <= #CuriosT.Rarities, #counts)
+		if chip then
+			signalOf(chip, "Activated"):Fire()
+		end
+		advance(0.3)
+		local onlyCommon = true
+		local cardsSeen = 0
+		for _, d in playerGui:GetDescendants() do
+			local id = string.match(d.Name, "^Curio_(.+)$")
+			if id and d:IsA("TextButton") and CuriosT.byId[id] then
+				cardsSeen += 1
+				if CuriosT.byId[id].rarity ~= "Common" then
+					onlyCommon = false
+				end
+			end
+		end
+		check("...tapping a rarity shows that rarity alone", chip ~= nil and cardsSeen > 0 and onlyCommon, cardsSeen)
+		snapshot("collection-book")
+		local again = find(playerGui, function(d)
+			return d.Name == "Found_Common" and d:IsA("TextButton")
+		end)
+		if again then
+			signalOf(again, "Activated"):Fire()
+		end
+		advance(0.3)
+	end
 	check("the Gems tab", press("Gems"))
 	advance(0.4)
 	check("packs at Roblox's price, and one not on sale says so", textOnScreen(utf8.char(0xE002) .. " 99") ~= nil and textOnScreen("not on sale yet") ~= nil)
@@ -6632,6 +6727,43 @@ check("Build 94: a badge made on Roblox shows its own picture", find(playerGui, 
 	return d.Name == "BadgeIcon" and d.Parent ~= nil and d.Parent.Name == "Badge_metOwner" and d.Image == "rbxassetid://777123"
 end) ~= nil)
 snapshot("badge-book")
+;(function()
+	-- (Build 124) The book filled in at a glance; the nearest few marked; the rest locked, each
+	-- saying how; in the house's own tabs and type.
+	local panelB = find(playerGui, function(d)
+		return d.Name == "BadgeBook" and d:IsA("Frame")
+	end)
+	local meter = panelB and panelB:FindFirstChild("Completion", true)
+	local share = meter and meter:FindFirstChild("Share")
+	check("Build 124: a gold meter says how much of the book is filled in", share ~= nil and share.Text == "1%" and math.abs(meter.Track.Fill.Size.X.Scale - 2 / 151) < 1e-6, share and share.Text)
+	local almost, locks, hows, offBrand = 0, 0, 0, 0
+	local BrandB = module("ReplicatedStorage", "Shared", "Brand")
+	local houseFaces = {}
+	for _, f in BrandB.Fonts do
+		houseFaces[f.Family] = true
+	end
+	local shelfB = panelB and panelB:FindFirstChild("Badges", true)
+	for _, d in (shelfB and shelfB:GetDescendants() or {}) do
+		if d.Name == "AlmostThere" then
+			almost += 1
+		elseif d.Name == "Locked" then
+			locks += 1
+		elseif d.Name == "How" and d:IsA("TextLabel") and string.sub(d.Text, 1, 5) == "How: " then
+			hows += 1
+		end
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Name ~= "Glyph" and not houseFaces[d.FontFace.Family] then
+			offBrand += 1
+		end
+	end
+	check("...the three nearest to being earned wear Almost there", almost == 3, almost)
+	check("...every badge not yet earned wears a padlock and says how to earn it", locks > 0 and locks == hows, locks, hows)
+	local earnedCard = panelB and panelB:FindFirstChild("Badge_metOwner", true)
+	check("...an earned one wears no padlock, and says its tier", earnedCard ~= nil and earnedCard:FindFirstChild("Locked", true) == nil and earnedCard:FindFirstChild("Tier") ~= nil and earnedCard.Tier.Text ~= "")
+	check("...its badges set in the house's own type throughout", offBrand == 0, offBrand)
+	check("...and the house's own tabs, each group named once (the Ballroom's party games their own)", panelB ~= nil and panelB:FindFirstChild("Groups", true) ~= nil and textOnScreen("Ballroom party games") ~= nil)
+	local summaryB = panelB and panelB:FindFirstChild("Summary", true)
+	check("...the summary counts the ones almost there", summaryB ~= nil and string.find(summaryB.Text, "3 almost there", 1, true) ~= nil, summaryB and summaryB.Text)
+end)()
 check("its groups", press("HOLIDAYS") and (function()
 	advance(0.3)
 	return textOnScreen("All Hallows' Hunter") ~= nil
@@ -6673,6 +6805,28 @@ advance(0.5)
 	press(Voice.WelcomeBack.go)
 	advance(0.4)
 	check("Let's go puts it away", not WelcomeBack.isOpen())
+	-- (Build 124) The reveal after time away: the 12-hour window as a meter, how much of it counted,
+	-- and the Gilt flying into the purse on Collect.
+	WelcomeBack.noteAway(2400, 2400, 8 * 3600, 300)
+	check("Build 124: back after eight hours away, the reveal", WelcomeBack.reveal() == true)
+	advance(2)
+	local meterW = find(playerGui, function(d)
+		return d.Name == "AwayMeter"
+	end)
+	local fillW = meterW and meterW:FindFirstChild("Track") and meterW.Track:FindFirstChild("Fill")
+	check("...the away window as a meter: 8 of its 12 hours used", fillW ~= nil and math.abs(fillW.Size.X.Scale - 8 / 12) < 0.02 and textOnScreen("8 of 12 hours counted") ~= nil and textOnScreen("0h") ~= nil and textOnScreen("12h") ~= nil, fillW and fillW.Size.X.Scale)
+	snapshot("away-reveal")
+	check("...Collect", press("Collect 2,400 Gilt"))
+	advance(0.4)
+	local coinsW = 0
+	local toastsW = playerGui:FindFirstChild("MaisonToasts")
+	for _, d in (toastsW and toastsW:GetDescendants() or {}) do
+		if d.Name == "Coin" then
+			coinsW += 1
+		end
+	end
+	check("...the Gilt flies into the purse, coin by coin, and the reveal steps aside", coinsW >= 5 and not WelcomeBack.revealing(), coinsW)
+	advance(2)
 	invokeResults.CurioAsk = curioWas
 	-- A new guest's welcome bonus has no capsule on the screen (Start Here says it).
 	LocalPlayer:SetAttribute("WelcomeBonusLeft", 1795)

@@ -62,7 +62,13 @@ function LedgerPanel.open()
 	end, 300).LayoutOrder = 2
 
 	local function show(v: { [string]: any })
-		title.Text = "The Ledger · " .. tostring(v.term or "")
+		-- (Build 124) The term in words ("Autumn 2026"), never its id ("2026-autumn").
+		local term = tostring(v.term or "")
+		local year, season = string.match(term, "^(%d+)%-(%a+)$")
+		if year and season then
+			term = string.upper(string.sub(season, 1, 1)) .. string.sub(season, 2) .. " " .. year
+		end
+		title.Text = if term ~= "" then "The Ledger · " .. term else "The Ledger"
 		pageText.Text = string.format("Page %d", v.page or 0)
 		of.Text = Caps(string.format("of %d", v.pages or 50))
 		fill.Size = UDim2.fromScale(math.clamp(v.progress or 0, 0, 1), 1)

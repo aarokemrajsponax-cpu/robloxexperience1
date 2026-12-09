@@ -225,6 +225,17 @@ SHAPES.gift = function(p)
 	p.line(17.2, 6.6, 12, 7.5)
 end
 
+-- (Build 124) A padlock: its body, a keyhole, and the shackle over the top.
+SHAPES.lock = function(p)
+	p.box(5, 10.5, 14, 10.5, 2)
+	p.dot(12, 15, 1.6)
+	p.line(12, 15, 12, 18, 1.6)
+	p.line(8, 10.5, 8, 7.5)
+	p.line(16, 10.5, 16, 7.5)
+	curve(p, 8, 7.5, 8, 3, 12, 3)
+	curve(p, 12, 3, 16, 3, 16, 7.5)
+end
+
 -- A world with a ring round it.
 SHAPES.planet = function(p)
 	p.ring(12, 12, 5.8)

@@ -251,6 +251,34 @@ check("the house default is always allowed", askAs(ada, { op = "equip", kind = "
 check("a Gold Key piece needs the Gold Key", askAs(ada, { op = "equip", kind = "nameplate", id = "plate_goldkey" }).ok == false)
 local wardrobe = askAs(ada, { op = "wardrobe" })
 check("the wardrobe lists what she owns by kind", wardrobe and #wardrobe.kinds.trail >= 1)
+do
+	-- (Build 124) Every outfit, aura and trail still to find, each saying how it's had.
+	local find = wardrobe and wardrobe.find
+	local lvl, ownedListed, rankListed = nil, false, false
+	for _, kind in { "look", "aura", "trail" } do
+		for _, p in (find and find[kind] or {}) do
+			if p.id == "trail_level_5" then
+				lvl = p
+			end
+			if profiles[ada].Data.owned[p.id] then
+				ownedListed = true
+			end
+			if string.find(p.id, "_rank_", 1, true) then
+				rankListed = true
+			end
+		end
+	end
+	check("Build 124: the wardrobe lists what's still to find, each with how it's had", lvl ~= nil and lvl.how == "Reach level 5", lvl and lvl.how)
+	check("...never a piece she already owns, nor a wealth rank's (those have their own row)", not ownedListed and not rankListed)
+	check("...and only the kinds worn today (no retired table felts)", find ~= nil and find.table == nil and find.look ~= nil)
+	local ember = nil
+	for _, p in (find and find.trail or {}) do
+		if p.id == "trail_ember" then
+			ember = p
+		end
+	end
+	check("...a piece sold in the Boutique says so", ember ~= nil and string.find(ember.how, "Boutique", 1, true) ~= nil, ember and ember.how)
+end
 check("the screen is told what she owns and wears", lastOp(ada, "state") ~= nil and lastOp(ada, "state").gilt == profiles[ada].Data.gilt)
 
 ---------------------------------------------------------------------------------------------------

@@ -11,6 +11,8 @@ local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 local BoutiquePanel = require(script.Parent.BoutiquePanel)
 local Closet = require(script.Parent.Parent.Closet)
+local Icons = require(script.Parent.Icons)
+local Sound = require(script.Parent.Parent.Sound)
 
 local WardrobePanel = {}
 
@@ -28,7 +30,7 @@ function WardrobePanel.open()
 	local group, content = Theme.glass(Root.panels, NAME, UDim2.fromOffset(w, h))
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "The Wardrobe", 26, "display", { LayoutOrder = 1 })
-	Theme.text(content, "Tap anything you own to wear it. It changes at once.", 14, "body", { LayoutOrder = 2, TextColor3 = Brand.Colours.smoke })
+	Theme.text(content, "Tap a piece you own to wear it: it changes at once. The rest say how they're had.", 14, "body", { LayoutOrder = 2, TextColor3 = Brand.Colours.smoke })
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
@@ -80,6 +82,93 @@ function WardrobePanel.open()
 		return k
 	end
 
+	-- (Build 124) Put on: a shimmer you can hear, and the name said.
+	local function worn(r: any, name: string)
+		local ok = type(r) == "table" and r.ok
+		if ok then
+			pcall(Sound.shimmer)
+		end
+		Toast.show("The Wardrobe", if ok then name .. ", worn." else "That can't be worn just now.", 2)
+	end
+
+	-- (Build 124) A piece still to find: its colour, its name, how it's had, and a padlock.
+	-- Pressing it says how again (and asks the server for nothing).
+	local function toFind(parent: Instance, p: { [string]: any }, order: number)
+		local b = Instance.new("TextButton")
+		b.Name = "Find_" .. tostring(p.id)
+		b.LayoutOrder = order
+		b.AutoButtonColor = false
+		b.Text = ""
+		b.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+		b.BackgroundTransparency = 0.2
+		b.Parent = parent
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0, 12)
+		round.Parent = b
+		local edge = Instance.new("UIStroke")
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Color = Brand.Colours.gold
+		edge.Transparency = 0.65
+		edge.Parent = b
+		local dot = Instance.new("Frame")
+		dot.Name = "Swatch"
+		dot.AnchorPoint = Vector2.new(0, 0.5)
+		dot.Position = UDim2.new(0, 12, 0, 18)
+		dot.Size = UDim2.fromOffset(12, 12)
+		dot.BorderSizePixel = 0
+		dot.BackgroundColor3 = BoutiquePanel.swatch(p.style)
+		dot.BackgroundTransparency = 0.35
+		dot.Parent = b
+		local dr = Instance.new("UICorner")
+		dr.CornerRadius = UDim.new(0.5, 0)
+		dr.Parent = dot
+		local name = Instance.new("TextLabel")
+		name.Name = "PieceName"
+		name.BackgroundTransparency = 1
+		name.Position = UDim2.fromOffset(32, 8)
+		name.Size = UDim2.new(1, -58, 0, 18)
+		name.FontFace = Brand.Fonts.bodyBold
+		name.TextSize = 14
+		name.TextColor3 = Color3.fromRGB(214, 210, 200)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		name.Text = tostring(p.name)
+		name.Parent = b
+		local how = Instance.new("TextLabel")
+		how.Name = "How"
+		how.BackgroundTransparency = 1
+		how.Position = UDim2.fromOffset(32, 27)
+		how.Size = UDim2.new(1, -40, 0, 28)
+		how.FontFace = Brand.Fonts.body
+		how.TextSize = 12
+		how.TextWrapped = true
+		how.TextColor3 = Brand.Colours.smoke
+		how.TextXAlignment = Enum.TextXAlignment.Left
+		how.TextYAlignment = Enum.TextYAlignment.Top
+		how.Text = tostring(p.how)
+		how.Parent = b
+		Theme.fit(how, 12, 11)
+		local lock = Instance.new("Frame")
+		lock.Name = "Locked"
+		lock.BackgroundTransparency = 1
+		lock.AnchorPoint = Vector2.new(1, 0)
+		lock.Position = UDim2.new(1, -8, 0, 8)
+		lock.Size = UDim2.fromOffset(16, 16)
+		lock.Parent = b
+		Icons.draw(lock, "lock", Brand.Colours.lightGold, 15, 2)
+		b.MouseEnter:Connect(function()
+			edge.Transparency = 0.2
+		end)
+		b.MouseLeave:Connect(function()
+			edge.Transparency = 0.65
+		end)
+		b.Activated:Connect(function()
+			Theme.playClick()
+			Toast.show(tostring(p.name), tostring(p.how) .. ".", 3)
+		end)
+		return b
+	end
+
 	local function fill(data: { [string]: any })
 		for _, c in scroll:GetChildren() do
 			if c:IsA("GuiObject") then
@@ -92,9 +181,11 @@ function WardrobePanel.open()
 			return order
 		end
 		local any = false
+		local finds = if type(data.find) == "table" then data.find else {}
 		for _, kind in Wardrobe.Kinds do
 			local pieces = data.kinds[kind] or {}
-			if #pieces > 0 and kind ~= "suite" then
+			local still = if type(finds[kind]) == "table" then finds[kind] else {}
+			if (#pieces > 0 or #still > 0) and kind ~= "suite" then
 				any = true
 				Theme.text(scroll, Wardrobe.KindNames[kind] :: string, 12, "caps", { LayoutOrder = add(), TextXAlignment = Enum.TextXAlignment.Left })
 				local wearing = data.equipped[kind] or ""
@@ -117,8 +208,27 @@ function WardrobePanel.open()
 				for i, p in pieces do
 					piece(rowFrame, p.name, p.id == wearing, BoutiquePanel.swatch(p.style), i, function()
 						local r = Closet.ask({ op = "equip", kind = kind, id = p.id })
-						Toast.show("The Wardrobe", if type(r) == "table" and r.ok then p.name .. ", worn." else "That can't be worn just now.", 2)
+						worn(r, p.name)
 					end)
+				end
+				if #still > 0 then
+					-- (Build 124) The rest of this kind, locked, each saying how it's had.
+					Theme.text(scroll, string.format("Still to find  ·  %d", #still), 12, "body", { LayoutOrder = add(), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Brand.Colours.smoke })
+					local findRow = Instance.new("Frame")
+					findRow.Name = "Find_" .. kind
+					findRow.BackgroundTransparency = 1
+					findRow.AutomaticSize = Enum.AutomaticSize.Y
+					findRow.Size = UDim2.new(1, 0, 0, 0)
+					findRow.LayoutOrder = add()
+					findRow.Parent = scroll
+					local fg = Instance.new("UIGridLayout")
+					fg.CellSize = UDim2.new(1 / cols, -math.ceil(8 * (cols - 1) / cols), 0, 62)
+					fg.CellPadding = UDim2.fromOffset(8, 8)
+					fg.SortOrder = Enum.SortOrder.LayoutOrder
+					fg.Parent = findRow
+					for i, p in still do
+						toFind(findRow, p, i)
+					end
 				end
 			end
 		end
@@ -152,7 +262,7 @@ function WardrobePanel.open()
 						return
 					end
 					local r = Closet.ask({ op = "equip", kind = p.kind, id = p.id })
-					Toast.show("The Wardrobe", if type(r) == "table" and r.ok then p.name .. ", worn." else "That can't be worn just now.", 2)
+					worn(r, p.name)
 				end)
 				k.Name = "Rank_" .. tostring(p.id)
 				if not p.owned then

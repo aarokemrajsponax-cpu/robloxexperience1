@@ -26,6 +26,7 @@ local Standing = require(ReplicatedStorage.Shared.Standing)
 local Salutes = require(ReplicatedStorage.Shared.Salutes)
 local Suite = require(ReplicatedStorage.Shared.Suite)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
+local Seasons = require(ReplicatedStorage.Shared.Seasons)
 
 local Analytics = require(script.Parent.Analytics)
 local BlackCard = require(script.Parent.BlackCard)
@@ -1040,7 +1041,26 @@ onAsk = function(player: Player, request: unknown): any
 			local rk = GiltScale.Ranks[item.rank or 1]
 			table.insert(ranks, { id = item.id, name = item.name, kind = item.kind, rank = item.rank, rankName = rk and rk.name or "", owned = Dressing.canWear(data, item), style = item.style })
 		end
-		return { kinds = out, equipped = data.equipped, names = Wardrobe.KindNames, ranks = ranks }
+		-- (Build 124) Every outfit, aura and trail still to find, with how each is had (the
+		-- wealth ranks' have their own row; a season's only in its season; nothing that can't be
+		-- delivered yet, and no one-off welcome offer).
+		local find = {}
+		local season = Seasons.now().id
+		for _, kind in Wardrobe.Wearable do
+			local still = {}
+			for _, item in Wardrobe.all do
+				if item.kind == kind and not data.owned[item.id] and item.source ~= "rank" and item.source ~= "introduction" and not Wardrobe.retired(item) and (item.source ~= "season" or item.season == season) and Wardrobe.deliverable(item) and not Dressing.canWear(data, item) then
+					table.insert(still, item)
+				end
+			end
+			table.sort(still, Wardrobe.findOrder)
+			local shown = {}
+			for _, item in still do
+				table.insert(shown, { id = item.id, name = item.name, kind = item.kind, rarity = item.rarity, how = Wardrobe.howToGet(item), style = item.style })
+			end
+			find[kind] = shown
+		end
+		return { kinds = out, equipped = data.equipped, names = Wardrobe.KindNames, ranks = ranks, find = find }
 	end
 	return nil
 end

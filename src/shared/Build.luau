@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 123,
-	label = "Build 123 · 9 Dec · a cinematic opening with Skip, a short level chip, a 3D welcome gift, your first Gilt at once, and one thing at a time for new guests",
+	number = 124,
+	label = "Build 124 · 9 Dec · the Badge Book, the Wardrobe and the Collection show what's left and how to get it, the away window as a meter, and coins on every collect",
 }

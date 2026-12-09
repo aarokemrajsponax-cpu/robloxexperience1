@@ -164,11 +164,17 @@ local function jarCard(parent: Instance, width: number, order: number)
 	local status = label(card, "Status", "", 13, Brand.Fonts.bodyMedium, C.smoke, { Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, -right, 0, 18) })
 	local earn = label(card, "Earns", "", 13, Brand.Fonts.body, C.dim, { Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, -right, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 	-- Collect, and the Feast under it.
-	local collect = greenKey(card, "Collect", "COLLECT", UDim2.fromOffset(right - 14, 50), function()
+	local collect: GuiObject
+	collect = greenKey(card, "Collect", "COLLECT", UDim2.fromOffset(right - 14, 50), function()
 		task.spawn(function()
 			local r = ask({ op = "collect" }, "Tip jar")
 			if r and r.ok then
-				Toast.show("Tip jar", string.format("+%s Gilt from your brainrots", commas(r.gilt or 0)), 3)
+				-- (Build 124) The Gilt flies from the jar into your purse, coin by coin.
+				local gilt = if type(r.gilt) == "number" then r.gilt else 0
+				if gilt > 0 then
+					require(script.Parent.GiltBurst).fly(collect, gilt)
+				end
+				Toast.show("Tip jar", string.format("+%s Gilt from your brainrots", commas(gilt)), 3)
 			end
 		end)
 	end)

@@ -34,7 +34,7 @@ BadgeBook.Groups = {
 	{ id = "attractions", name = "The attractions" },
 	{ id = "island", name = "Luxury Island" },
 	{ id = "racing", name = "The Grand Prix" },
-	{ id = "pavilion", name = "The Grand Ballroom" },
+	{ id = "pavilion", name = "Ballroom party games" },
 	{ id = "secrets", name = "Secrets" },
 }
 
