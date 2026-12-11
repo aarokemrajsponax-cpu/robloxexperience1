@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 132,
-	label = "Build 132 · 9 Dec · review pass: the three evening commissions share one evening's Ledger points, and the monetisation notes",
+	number = 133,
+	label = "Build 133 · 11 Dec · a 75-minute playtest model: the tables pay eight times more, tips in the heist for a slow team, a second wind in Steal a Luxe",
 }

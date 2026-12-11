@@ -277,3 +277,16 @@ gifts 200–2,400) was worth nothing to anyone past their first hour.
 - **The Butler** (199 Robux, once): the squad's tip jar emptied into the guest's Gilt every minute
   while they're in the house. It earns nothing the jar wouldn't; it only never stops at full.
   Offered on the jar-full card (once a session) and in the Boutique.
+
+## Build 133: the tables' pay, and two kindnesses that cost no Gilt
+
+- **The Salon tables**: a banked run paid `Scoring.giltForRun` (points ÷ 40, at most 400) at the
+  payout scale, so at most 4,000 Gilt, about a twentieth of a good Steal a Luxe haul. It's now
+  multiplied by `Config.Gilt.gameScale.tables` (**8**): at most 32,000 a run, through `Gilt.pay`
+  (boosts and the day's soft cap apply as before). The brainrot run bonus follows the same figure.
+- **Tips from the inside** (`shared/Executive.Tips`): three at most in a heist's maze, each the
+  digits of one clue nobody has found, at half, 0.7 and 0.85 of its clock, only if the code isn't
+  complete. Nobody is paid for a tipped clue, and the quickness bonus is unchanged: a fast team is
+  paid exactly as before; a slow one can now reach the vault.
+- **A second wind** in Steal a Luxe: caught twice without banking, guards and cameras take 1.6×
+  as long to notice that guest until they bank. Pieces and pay are unchanged.

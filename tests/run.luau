@@ -279,6 +279,8 @@ do
 	check("run grade floors the streak divisor at 6 (90 points)", math.abs(p4 - 90) < 1e-9, p4)
 	check("gilt for a 9,000-point run = 225", Scoring.giltForRun(9000) == 225)
 	check("gilt caps at 400", Scoring.giltForRun(50000) == 400)
+	-- (Build 133) The tables pay at their own multiple, as the other games (TableService).
+	check("the tables' run Gilt is multiplied eight times (Config.Gilt.gameScale.tables)", Config.data.Gilt.gameScale.tables == 8)
 end
 
 -- 5. The clock never leaves its budget.

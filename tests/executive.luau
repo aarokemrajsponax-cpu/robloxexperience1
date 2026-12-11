@@ -707,6 +707,52 @@ do
 	-- The second copy, alone: out of time in the maze.
 	local solo = select(2, Game.member(guests[21]))
 	check("the second copy ran its own heist", solo.phase == "maze" or solo.phase == "hall")
+	-- (Build 133) A slow group's tips from the inside: at half, seven tenths and seventeen twentieths
+	-- of the maze's time, the lowest clue nobody has found, on every screen, paid to nobody.
+	if solo.phase == "hall" then
+		solo.phaseEnds = now()
+		advance(0.3)
+	end
+	local function found()
+		local n = 0
+		for _ in solo.clues do
+			n += 1
+		end
+		return n
+	end
+	local function tipsSeen()
+		local n = 0
+		for _, m in guests[21].inbox do
+			if m.op == "clue" and m.tip == true and m.by == Plan.TIP_BY then
+				n += 1
+			end
+		end
+		return n
+	end
+	local late = now() - solo.mazeAt
+	check("(the second copy's guest, alone and slow: deep into the maze)", solo.phase == "maze" and late >= Plan.Timing.maze * Plan.Tips[#Plan.Tips])
+	check("a slow group gets three tips from the inside, each one clue nobody had found", solo.tips == #Plan.Tips and tipsSeen() == #Plan.Tips)
+	local unpaid = true
+	for n, c in solo.clues do
+		if c.by == Plan.TIP_BY and (member(guests[21]).paid["clue" .. n] or member(guests[21]).clues[n]) then
+			unpaid = false
+		end
+	end
+	check("...paid to nobody, and never the whole code", unpaid and found() < #Plan.Clues)
+	-- The same maze from the start: no tip while there's time, then one at a time.
+	solo.clues = {}
+	solo.tips = 0
+	solo.mazeAt = now() - 10
+	solo.phaseEnds = now() + Plan.Timing.maze - 10
+	advance(1)
+	check("a fresh maze: no tip while there's time", solo.tips == 0 and found() == 0)
+	solo.mazeAt = now() - Plan.Timing.maze * Plan.Tips[1] - 1
+	advance(0.3)
+	local tip = last(guests[21], "clue")
+	check("half its time gone: a tip gives the lowest clue nobody found", solo.tips == 1 and found() == 1 and solo.clues[1] ~= nil and solo.clues[1].by == Plan.TIP_BY and tip ~= nil and tip.n == 1 and tip.tip == true)
+	advance(2)
+	check("...and just the one until the next share of the time", solo.tips == 1 and found() == 1)
+	check("tipClue: the lowest clue not found, nothing once the code is complete", Plan.tipClue({ [1] = true, [3] = true }) == 2 and Plan.tipClue({ true, true, true, true, true, true, true }) == nil)
 	solo.phaseEnds = now()
 	advance(0.3)
 	local fail = last(guests[21], "results")

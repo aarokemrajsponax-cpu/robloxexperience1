@@ -61,6 +61,23 @@ Executive.Timing = {
 	results = 14,
 }
 
+-- (Build 133) Tips from the inside: a slow group isn't left with nothing for fourteen minutes.
+-- When this share of the maze's time has gone and the code still isn't complete, the house's man
+-- on the inside sends the digits of one clue nobody has found yet (on every screen, the lowest
+-- such clue; nobody is paid for it, and the quickness bonus is untouched). Three tips at most:
+-- a group still finds four clues itself.
+Executive.Tips = { 0.5, 0.7, 0.85 }
+Executive.TIP_BY = "a tip from the inside"
+-- The clue a tip gives: the lowest one not yet found (nil once the code is complete).
+function Executive.tipClue(found: { [number]: any }): number?
+	for n = 1, #Executive.Clues do
+		if not found[n] then
+			return n
+		end
+	end
+	return nil
+end
+
 ---------------------------------------------------------------------------------------------------
 -- The places (boxes on the floor: minX, minZ, maxX, maxZ)
 ---------------------------------------------------------------------------------------------------

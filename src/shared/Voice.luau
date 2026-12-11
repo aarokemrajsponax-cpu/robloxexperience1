@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 132,
+	build = 133,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"The Salon tables now pay eight times more Gilt for every banked run.",
+		"The Executive heist: running low on time, a tip from the inside gives your team a clue.",
+		"Steal a Luxe: caught twice in a row? A second wind. The guards are slower to notice you.",
 		"The Gilded Wheel: a free spin every day, and one more for all three Commissions.",
-		"Ascension: spend Gilt to earn more, for good. Twenty levels. Menu → Ascension.",
-		"The Brainrot Index: find different brainrots, your squad earns up to double.",
-		"Gifts for time played, eleven a day. Watch the chip at the bottom left.",
 	},
 }
 

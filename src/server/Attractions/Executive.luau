@@ -29,7 +29,9 @@
 --                shown the results report on the way up (Gilt already paid; skipping it changes
 --                nothing). Then home.
 --   Out of time in the maze or the showdown, the heist ends there: everyone keeps what they were
---   paid and is shown what it was.
+--   paid and is shown what it was. (Build 133) A slow group gets help first: at half, seven tenths
+--   and seventeen twentieths of the maze's time, if the code isn't complete, a tip from the inside
+--   gives the digits of one clue nobody has found (shared/Executive.Tips; nobody is paid for it).
 --
 -- Every reward is paid as it's earned, once, under its own key in the guest's heist record, at the
 -- house's payout scale and in full (Gilt.give through ctx.prize: outside boosts and the day's soft
@@ -312,6 +314,7 @@ type Inst = {
 	guards: { Actor },
 	serial: number,
 	mazeAt: number,
+	tips: number, -- (Build 133) how many tips from the inside this maze has had
 	vaultAt: number,
 	points: { [string]: { progress: number, taken: boolean, by: { [number]: number } } },
 	key: { state: string, carrier: number?, at: Vector3 },
@@ -365,6 +368,7 @@ local function newInst(k: number): Inst
 		guards = {},
 		serial = 0,
 		mazeAt = 0,
+		tips = 0,
 		vaultAt = 0,
 		points = {},
 		key = { state = "locked", carrier = nil, at = Plan.KeyAt },
@@ -669,7 +673,7 @@ local function foundSet(inst: Inst): { [number]: boolean }
 	return f
 end
 
-local function clueFound(inst: Inst, n: number, finders: { Member })
+local function clueFound(inst: Inst, n: number, finders: { Member }, by: string?)
 	if inst.clues[n] then
 		return
 	end
@@ -677,7 +681,7 @@ local function clueFound(inst: Inst, n: number, finders: { Member })
 	for _, m in finders do
 		table.insert(names, m.name)
 	end
-	inst.clues[n] = { by = table.concat(names, " & "), at = Executive.now() }
+	inst.clues[n] = { by = by or table.concat(names, " & "), at = Executive.now() }
 	for _, m in finders do
 		m.clues[n] = true
 		m.active = true
@@ -687,7 +691,21 @@ local function clueFound(inst: Inst, n: number, finders: { Member })
 	if b then
 		ExecutiveBuild.clueLit(b, n)
 	end
-	sendAll(inst, { op = "clue", n = n, digits = Plan.digitsOf(inst.code, n), by = inst.clues[n].by, ready = codeReady(inst), partial = Plan.partial(inst.code, foundSet(inst)) })
+	sendAll(inst, { op = "clue", n = n, digits = Plan.digitsOf(inst.code, n), by = inst.clues[n].by, tip = by ~= nil, ready = codeReady(inst), partial = Plan.partial(inst.code, foundSet(inst)) })
+end
+
+-- (Build 133) A tip from the inside, when its share of the maze's time has gone (shared/Executive.Tips).
+local function tipStep(inst: Inst, now: number)
+	local nextAt = Plan.Tips[inst.tips + 1]
+	if not nextAt or now < inst.mazeAt + T.maze * nextAt then
+		return
+	end
+	inst.tips += 1
+	local n = Plan.tipClue(inst.clues)
+	if n then
+		clueFound(inst, n, {}, Plan.TIP_BY)
+		note(nil, "Heist tip", { clue = n })
+	end
 end
 
 
@@ -719,6 +737,7 @@ local function prepare(inst: Inst, start: number)
 	inst.alarm = 0
 	inst.alarmAt = 0
 	inst.mazeAt = 0
+	inst.tips = 0
 	inst.vaultAt = 0
 	inst.points = {}
 	for _, pt in Plan.Points do
@@ -813,6 +832,7 @@ end
 local function beginMaze(inst: Inst)
 	setPhase(inst, "maze", T.maze)
 	inst.mazeAt = Executive.now()
+	inst.tips = 0
 	for room, round in Plan.GuardRounds do
 		if room ~= "corridor" then
 			local g = spawnActor(inst, "guard", round[1], round)
@@ -1494,6 +1514,9 @@ local function phaseStep(inst: Inst, dt: number)
 		end
 	elseif ph == "maze" then
 		mazeStep(inst, dt)
+		if inst.phase == "maze" then
+			tipStep(inst, now)
+		end
 		if inst.phase == "maze" and now >= inst.phaseEnds then
 			endEvent(inst, "failed")
 		end

@@ -911,6 +911,12 @@ function LuxeHud.on(m: { [string]: any })
 	elseif op == "caught" then
 		local n = tonumber(m.n) or 0
 		Toast.show("Caught", if n > 0 then string.format("The guards took back %d %s. You're shown out to the courtyard.", n, if n == 1 then "piece" else "pieces") else "You're shown out to the courtyard.", 5)
+		if m.secondWind == true then
+			-- (Build 133) A run of bad luck: said once, plainly, with what it does.
+			task.delay(1.2, function()
+				Toast.show("Second wind", "The guards are slower to notice you until you next bank. Go again.", 5)
+			end)
+		end
 	elseif op == "woke" then
 		-- Lifting a piece woke security: said once a trip, plainly; the card says the rest.
 		view.awake = true

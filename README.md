@@ -3117,6 +3117,30 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 133 — a 75-minute playtest model, and what it found
+
+`tests/playtest75.luau` models twenty guests on one server for up to 75 minutes each: kids from a
+TikTok or YouTube ad, Reddit arrivals, a younger sibling, adults at lunch, a parent, a min-maxer,
+an AFK farmer and two returning regulars. Each plays the house's real systems (the real payouts,
+gifts, wheel, commissions, events and prices) with an attention meter, a boredom rate and a
+modelled chance to buy what's actually offered to them. It's a model, not people: its output
+(`tests/playtest75.out.txt`) shows where attention drops, never real revenue. `BEFORE=1` runs the
+house without this build's fixes, to compare.
+
+What it found, and what changed:
+- **The Salon tables paid about a twentieth of Steal a Luxe** (at most 4,000 a banked run). A
+  run's Gilt is now multiplied by `Config.Gilt.gameScale.tables` (8), as the other games are.
+- **Slow teams lost the heist to its clock.** Younger players ran out the maze's fourteen minutes
+  and left with a few clues. Now, at half, seven tenths and seventeen twentieths of the maze's
+  time, if the code isn't complete, *a tip from the inside* gives everyone the digits of one clue
+  nobody has found (`shared/Executive.Tips`; nobody is paid for it, three at most).
+- **Caught twice in a row in Steal a Luxe** was the most common quit. Now a guest caught twice
+  without banking gets a *second wind*: guards and cameras take 1.6× as long to notice them until
+  they bank (`Config.Attractions.luxe.secondWindAfter`, `secondWind`). The pay is unchanged.
+
+The model, before and after (same seed): average stay 69.0 → 70.4 of 75 minutes; guests who
+stayed the whole session 12 → 15 of 20; "ran out of time in the heist's maze" 3 → 0.
+
 ## Build 132 — review pass
 
 - **The Ledger keeps its pace.** Build 129 made three Evening Commissions a day, and each paid a

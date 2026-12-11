@@ -11,6 +11,7 @@ local Catalogue = require(ReplicatedStorage.Shared.Catalogue)
 local Clock = require(ReplicatedStorage.Shared.Clock)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Deal = require(ReplicatedStorage.Shared.Deal)
+local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local Nightly = require(ReplicatedStorage.Shared.Nightly)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rooms = require(ReplicatedStorage.Shared.Rooms)
@@ -459,10 +460,12 @@ local function bank(s: Session, reason: string?): { [string]: any }
 			summary.newBest = previous > 0
 		end
 		summary.best = data.best[roomId]
-		local paid = Gilt.pay(player, data, Scoring.giltForRun(s.score), "Banked run: " .. roomId)
+		-- (Build 133) At the tables' own multiple (Config.Gilt.gameScale.tables), as the other games.
+		local runGilt = Scoring.giltForRun(s.score) * Fortune.gameScale("tables")
+		local paid = Gilt.pay(player, data, runGilt, "Banked run: " .. roomId)
 		summary.gilt = paid
 		-- The brainrot walking beside them adds its bonus on top.
-		local okBonus, bonus = pcall(Brainrots.runBonus, player, data, Scoring.giltForRun(s.score))
+		local okBonus, bonus = pcall(Brainrots.runBonus, player, data, runGilt)
 		if okBonus and bonus then
 			summary.brainrot = bonus
 			summary.gilt += bonus.gilt

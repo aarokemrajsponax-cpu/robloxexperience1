@@ -42,6 +42,18 @@ local Luxe = {}
 
 local ID = "luxe"
 
+-- (Build 133) A second wind: caught `secondWindAfter` times without banking, a guest is noticed
+-- that many times more slowly (guards and cameras, `secondWind`) until they bank. Nothing else
+-- changes: the same pieces, the same pay. A run of bad luck shouldn't end someone's evening.
+function Luxe.windOf(ctx: Types.Ctx, run: { caughtRow: number? }): number
+	local c = ctx.cfg(ID)
+	local after = tonumber(c.secondWindAfter) or 2
+	if (run.caughtRow or 0) >= after then
+		return math.max(1, tonumber(c.secondWind) or 1.6)
+	end
+	return 1
+end
+
 -- How a guard walks toward a point (set by tests; in the game, his Humanoid walks him there).
 Luxe.walk = function(guard: any, target: Vector3, speed: number)
 	local h = guard.humanoid
@@ -178,6 +190,7 @@ type Run = {
 	exposure: { [number]: number }, -- camera -> how long it's had them in view
 	quietUntil: { [number]: number }, -- camera -> it won't spot them again before this
 	awake: boolean?, -- (Build 82) security is awake for them: they've lifted something this trip
+	caughtRow: number?, -- (Build 133) caught this many times since they last banked (a second wind)
 }
 type Alarm = { level: number, untilAt: number, at: Vector3? }
 type Cam = { def: Plan.Camera, head: BasePart?, world: Vector3 }
@@ -905,6 +918,7 @@ end
 -- A guard caught a guest: the bag is lost and they're shown out to the courtyard.
 local function caught(ctx: Types.Ctx, player: Player, run: Run)
 	local lost = worthOf(run.bag)
+	run.caughtRow = (run.caughtRow or 0) + 1
 	local n = #run.bag
 	drop(ctx, run)
 	stopChasing(player)
@@ -922,7 +936,7 @@ local function caught(ctx: Types.Ctx, player: Player, run: Run)
 	end
 	resetSpeed(ctx, player, run)
 	ctx.teleport(player, Plan.Arrival + origin)
-	ctx.send(player, { op = "caught", lost = lost, n = n })
+	ctx.send(player, { op = "caught", lost = lost, n = n, secondWind = Luxe.windOf(ctx, run) > 1 })
 	ctx.tally(player, "luxeCaught", 1)
 	push(ctx, player, run, true)
 end
@@ -1012,6 +1026,7 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 		p.lifted[tostring(spotId)] = wall + c.respawn
 	end
 	run.bag = {}
+	run.caughtRow = 0
 	run.giltOf = {}
 	run.from = {}
 	stopChasing(player)
@@ -1166,7 +1181,7 @@ local function guardStep(ctx: Types.Ctx, g: Guard, dt: number)
 		local s = g.suspicion[player] or 0
 		if seen then
 			g.lastSeen = if g.target == player then now else g.lastSeen
-			s = math.min(1, s + dt / c.noticeSeconds * (1 + near))
+			s = math.min(1, s + dt / (c.noticeSeconds * Luxe.windOf(ctx, run)) * (1 + near))
 			if s >= 1 and g.state ~= "chase" then
 				g.state = "chase"
 				g.target = player
@@ -1368,7 +1383,7 @@ local function cameraStep(ctx: Types.Ctx, dt: number)
 				end
 			end
 			if inView then
-				local e = (run.exposure[i] or 0) + dt
+				local e = (run.exposure[i] or 0) + dt / Luxe.windOf(ctx, run)
 				if e >= need then
 					run.exposure[i] = 0
 					run.quietUntil[i] = now + 4

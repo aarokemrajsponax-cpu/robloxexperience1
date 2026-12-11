@@ -1154,7 +1154,10 @@ function ExecutiveHud.on(m: { [string]: any })
 		end
 		view.ready = m.ready == true
 		local c = if n then Plan.Clues[n] else nil
-		if c and n then
+		if c and n and m.tip == true then
+			-- (Build 133) A tip from the inside: a slow group's help, said plainly.
+			banner("A tip from the inside", string.format("Clue %d · %s: %s. One fewer room to search.", n, roomName(c.room), tostring(m.digits or "")), GOLD, 5)
+		elseif c and n then
 			Toast.show(string.format("Clue %d of 7 · %s", n, roomName(c.room)), string.format("%s · found by %s", tostring(m.digits or ""), tostring(m.by or "a guest")), 3)
 		end
 		Sound.play("found", 0.6)

@@ -1,0 +1,560 @@
+PLAYTEST 75: 20 guests, one server, up to 75 minutes each (Build 133). A MODEL of people on the house's real systems.
+who  age kind of player                         device   stayed     earned game gift spin  qst    R$ attention@15m  why they left / bought
+Jay  8   TikTok ad, wants action now            phone       75m  2,318,199    5    9    1    1     0 98,74,43,13,13 stayed to the end
+Lily 10  TikTok ad, loves pets and collecting   tablet      75m  2,717,623    6    9    1    1     0 100,85,75,40,18 stayed to the end
+Max  12  Reddit post, competitive               desktop     75m  6,230,188    5    9    1    1     0 100,89,86,84,65 stayed to the end
+Ava  14  TikTok ad, skeptical, switches fast    phone       48m  1,750,183    3    7    1    1    99 70,57,0        left: got bored: nothing new for a while
+Noah 9   friend's invite, plays with them       phone       75m  3,491,023    5    9    1    2     0 92,75,55,58,27 stayed to the end
+Zoe  16  YouTube video, wants to get rich       desktop     75m  3,829,896    6    9    1    1     0 100,100,99,84,61 stayed to the end
+Ben  11  Reddit ad, gets bored easily           desktop     70m  4,041,907    6    9    1    2     0 83,57,33,17    left: got bored: nothing new for a while
+Mia  13  TikTok ad, fashion and status          phone       75m  2,757,225    6    9    1    1     0 100,80,80,78,63 stayed to the end
+Leo  7   younger sibling, taps everything       tablet      62m  1,272,515    4    8    1    1     0 86,85,24,10    left: got bored: nothing new for a while
+Ivy  15  searching 'brainrot tycoon'            desktop     75m  3,404,128    6    9    1    1     0 92,90,80,91,88 stayed to the end
+Dan  24  adult, wants a good game, plays tables desktop     75m  3,476,011    6    9    1    1     0 97,90,96,94,85 stayed to the end
+Kim  31  adult, casual on a phone at lunch      phone       30m    729,137    4    6    1    1     0 95,84          stayed to the end
+Raj  19  min-maxer, grinds the best rate        desktop     75m  4,676,301    6    9    1    1     0 96,100,100,92,78 stayed to the end
+Sky  12  AFK farmer: parks and lets the squad e desktop     75m    499,333    0    9    1    0     0 100,100,86,71,49 stayed to the end
+Ana  10  TikTok ad, unlucky, falls a lot        phone       75m  2,770,487    6    9    1    1     0 87,91,73,50,15,15 stayed to the end
+Tom  13  returning regular, day 4               desktop     75m  5,241,964    6    9    1    2     0 100,91,88,91,83 stayed to the end
+Eve  17  returning whale-ish, day 12            desktop     75m 20,174,620    6    9    1    2     0 97,91,100,100,90 stayed to the end
+Gia  11  friend's invite, social, party games   phone       75m  3,984,913    5    9    1    1     0 100,88,84,66,21 stayed to the end
+Oli  9   YouTube ad, wants the heist            tablet      73m  2,229,377    6    9    1    1     0 89,79,14,14    left: got bored: nothing new for a while
+Pat  40  parent playing with their kid, patient desktop     75m  4,752,579    6    9    1    2     0 100,100,100,95,100 stayed to the end
+
+Average stay: 70.4 of 75 minutes; 15 of 20 stayed the whole session; Robux (modelled): 99 in all, 5 a guest.
+  tiktok    5 guests, 69.5 minutes on average, R$99
+  reddit    3 guests, 58.2 minutes on average, R$0
+  youtube   3 guests, 74.4 minutes on average, R$0
+  search    2 guests, 75.0 minutes on average, R$0
+  friend    5 guests, 72.4 minutes on average, R$0
+  returning 2 guests, 75.0 minutes on average, R$0
+
+Gilt from each source, all guests together:
+  luxe            1,502,400
+  basement        3,357,678
+  executive      17,025,800
+  gala            5,144,400
+  race            1,534,000
+  tables            466,080
+  squad           5,428,651
+  gifts          24,373,300
+  wheel           2,211,300
+  quests         10,454,000
+  events          8,850,000
+
+What the guests said (each once a guest; most common first):
+   3 x basement   e.g. "Basement stage 7 took 3 falls" (Ava, Noah, Leo)
+   3 x caught     e.g. "caught twice in a row in Steal a Luxe and lost the whole bag both times" (Raj, Tom, Eve)
+   2 x heistlong  e.g. "the heist ran to its clocks: 21 minutes" (Jay, Ana)
+   1 x wheelxp    e.g. "the free spin gave only XP" (Max)
+
+Offers shown and bought (modelled):
+  doubleGilt     shown 18 times (R$998)
+  wheelSpins5    shown 20 times (R$99)
+  playGiftsAll   shown 20 times (R$99)
+  basementSkip   shown 4 times (R$19)
+  introduction   shown 17 times (R$99)
+  bought: Open Every Gift Now (R$99) x1
+  the most cards any guest saw in five minutes: 3
+
+Each guest's visit (minute, [attention], what happened):
+[Jay] 8, TikTok ad, wants action now (tiktok, phone)
+     0.8  [ 59]  the welcome gift: Bananino Ballerino (Common)
+     0.9  [ 67]  the welcome gift's first Gilt: +16,000
+     2.7  [ 69]  caught in Steal a Luxe with 2 pieces: the bag lost
+     3.4  [ 77]  opened the Hourly Drop: +250,000 Gilt and its piece
+     3.6  [ 83]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     3.8  [ 90]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+     6.6  [ 94]  banked a 3-piece haul: +10,800 Gilt
+     6.6  [ 98]  bought a bigger bag (first upgrade)
+     6.7  [100]  bought Jade for 75,000 Gilt
+     7.5  [ 92]  play gift 2: 150 XP
+     9.4  [100]  Basement checkpoint 1: +2,550 Gilt
+    10.7  [100]  Basement checkpoint 2: +3,300 Gilt
+    12.0  [100]  Basement checkpoint 3: +4,050 Gilt
+    13.6  [100]  Basement checkpoint 4: +8,400 Gilt (1 falls)
+    13.6  [100]  bought Oxblood Wing Chair for 56,500 Gilt
+    14.5  [ 83]  play gift 3 (A Fuller Purse): +50,000 Gilt
+    14.6  [ 85]  play gift 4: Squad Overtime ×2
+    19.2  [100]  Grand Prix, place 1: +60,000 Gilt
+    19.2  [100]  bought Walnut Nightstands for 65,500 Gilt
+    19.9  [ 84]  the Hot Spot moved: basement
+    24.0  [ 92]  Luxury Trivia, 8 right: +38,400 Gilt
+    24.0  [ 93]  joined Showtime with the whole server: +4,000 Gilt
+   ... 41 more
+    81.6  [ 13]  collected the squad's jar: +113,473 Gilt
+[Lily] 10, TikTok ad, loves pets and collecting (tiktok, tablet)
+     0.8  [ 58]  the welcome gift: Bananino Ballerino (Common)
+     0.9  [ 65]  the welcome gift's first Gilt: +16,000
+     2.6  [ 66]  caught in Steal a Luxe with 2 pieces: the bag lost
+     3.2  [ 74]  opened the Hourly Drop: +250,000 Gilt and its piece
+     3.4  [ 79]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     3.6  [ 85]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+     6.2  [ 88]  banked a 3-piece haul: +10,800 Gilt
+     6.2  [ 92]  bought a bigger bag (first upgrade)
+     6.3  [ 96]  bought Jade for 75,000 Gilt
+     7.1  [ 91]  play gift 2: 150 XP
+     8.8  [ 98]  Basement checkpoint 1: +2,550 Gilt
+    10.2  [ 97]  Basement checkpoint 2: +3,300 Gilt (1 falls)
+    11.4  [ 98]  Basement checkpoint 3: +4,050 Gilt
+    12.9  [ 98]  Basement checkpoint 4: +8,400 Gilt (1 falls)
+    12.9  [100]  bought Oxblood Wing Chair for 56,500 Gilt
+    13.7  [ 88]  play gift 3 (A Fuller Purse): +50,000 Gilt
+    13.9  [ 90]  play gift 4: Squad Overtime ×2
+    17.7  [ 99]  Luxury Trivia, 3 right: +14,400 Gilt
+    17.7  [100]  bought Popcorn Cart for 56,500 Gilt
+    18.4  [ 90]  the Hot Spot moved: basement
+    22.2  [ 99]  Luxury Trivia, 6 right: +28,800 Gilt
+    22.2  [ 99]  joined Showtime with the whole server: +4,000 Gilt
+   ... 43 more
+    85.9  [ 18]  collected the squad's jar: +85,757 Gilt
+[Max] 12, Reddit post, competitive (reddit, desktop)
+     0.6  [ 63]  the welcome gift: Bananino Ballerino (Common)
+     0.7  [ 72]  the welcome gift's first Gilt: +16,000
+     3.4  [ 94]  Grand Prix, place 1: +60,000 Gilt
+     3.8  [100]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.0  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.2  [100]  the wheel (free): 200 XP
+     5.1  [100]  Basement checkpoint 1: +2,550 Gilt
+     5.7  [100]  Basement checkpoint 2: +3,300 Gilt
+     6.2  [100]  Basement checkpoint 3: +4,050 Gilt
+     6.8  [100]  Basement checkpoint 4: +8,400 Gilt
+     6.8  [100]  bought Club Leather Armchair for 84,500 Gilt
+     7.7  [ 96]  play gift 2: 150 XP
+     8.9  [ 98]  Executive Suite: the lift goes down
+     8.9  [ 98]  Executive Suite: 1 tip from the inside
+    10.5  [ 96]  Executive Suite: a clue
+    12.1  [ 95]  Executive Suite: a clue
+    13.6  [ 93]  Executive Suite: a clue
+    15.2  [ 91]  Executive Suite: a clue
+    16.8  [ 90]  Executive Suite: the vault opens
+    18.4  [ 88]  Executive Suite: his treasury
+    19.9  [ 86]  Executive Suite: the showdown
+    21.5  [ 84]  Executive Suite: the bodyguards' wave
+   ... 72 more
+    84.7  [ 65]  collected the squad's jar: +100,984 Gilt
+[Ava] 14, TikTok ad, skeptical, switches fast (tiktok, phone)
+     0.7  [ 59]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.8  [ 67]  the welcome gift's first Gilt: +16,000
+     2.2  [ 78]  Basement checkpoint 1: +2,550 Gilt
+     3.6  [ 77]  Basement checkpoint 2: +3,300 Gilt (2 falls)
+     4.5  [ 80]  Basement checkpoint 3: +4,050 Gilt
+     5.7  [ 81]  Basement checkpoint 4: +8,400 Gilt (1 falls)
+     6.4  [ 74]  opened the Hourly Drop: +250,000 Gilt and its piece
+     6.5  [ 77]  play gift 1 (A Purse of Gilt): +34,200 Gilt
+     6.7  [ 79]  play gift 2: 150 XP
+     6.9  [ 82]  the wheel (free): Squad ×2
+     8.4  [ 82]  Basement checkpoint 5: +5,550 Gilt
+     9.3  [ 82]  Basement checkpoint 6: +6,300 Gilt
+    11.2  [ 73]  Basement checkpoint 7: +7,050 Gilt (3 falls)
+    12.2  [ 75]  Basement checkpoint 8: +16,800 Gilt
+    12.2  [ 79]  bought Club Leather Armchair for 84,500 Gilt
+    13.0  [ 64]  play gift 3 (A Fuller Purse): +77,900 Gilt
+    13.0  [ 64]  BOUGHT Open Every Gift Now for R$99 (the next gift's a while away)
+    13.2  [ 66]  play gift 4: Squad Overtime ×2
+    16.6  [ 77]  Luxury Trivia, 8 right: +38,400 Gilt
+    16.6  [ 81]  bought A Wall of Books for 94,000 Gilt
+    17.2  [ 70]  the Hot Spot moved: basement
+    17.3  [ 70]  collected the squad's jar: +3,998 Gilt
+   ... 26 more
+    47.6  [  0]  LEFT: got bored: nothing new for a while
+[Noah] 9, friend's invite, plays with them (friend, phone)
+     0.8  [ 75]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.9  [ 82]  the welcome gift's first Gilt: +16,000
+     5.3  [ 93]  Grand Prix, place 2: +32,000 Gilt
+     5.9  [ 92]  opened the Hourly Drop: +250,000 Gilt and its piece
+     6.1  [ 95]  play gift 1 (A Purse of Gilt): +63,500 Gilt
+     6.2  [ 97]  play gift 2: 150 XP
+     6.4  [100]  the wheel (free): 3 hrs of Gilt, +1,143,000 Gilt
+    10.4  [100]  Luxury Trivia, 7 right: +50,400 Gilt
+    10.4  [100]  bought Gold Hoops for 375,000 Gilt
+    11.2  [ 95]  play gift 3 (A Fuller Purse): +140,000 Gilt
+    15.1  [ 96]  Luxury Trivia, 6 right: +43,200 Gilt
+    15.1  [100]  bought Marble Muse for 337,500 Gilt
+    16.0  [ 92]  play gift 4: Squad Overtime ×2
+    16.0  [ 92]  collected the squad's jar: +3,622 Gilt
+    20.4  [ 97]  Evening Commission done (Finish two Grand Prix races): +210,000 Gilt
+    20.4  [ 97]  Grand Prix, place 2: +32,000 Gilt
+    20.4  [100]  bought Media Wall for 300,000 Gilt
+    21.1  [ 90]  the Hot Spot moved: basement
+    21.3  [ 94]  play gift 5 (A Gilt Chest): +216,000 Gilt
+    24.1  [100]  banked a 3-piece haul: +10,800 Gilt
+    24.1  [100]  bought a bigger bag (first upgrade)
+    24.1  [100]  bought Velvet Screen for 281,500 Gilt
+   ... 34 more
+    75.3  [ 45]  bought Ring of Candles for 140,500 Gilt
+[Zoe] 16, YouTube video, wants to get rich (youtube, desktop)
+     0.6  [ 62]  the welcome gift: Bananino Ballerino (Common)
+     0.7  [ 73]  the welcome gift's first Gilt: +16,000
+     2.8  [ 87]  banked a 3-piece haul: +10,800 Gilt
+     2.8  [ 91]  bought a bigger bag (first upgrade)
+     3.4  [100]  opened the Hourly Drop: +250,000 Gilt and its piece
+     3.5  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     3.7  [100]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+     6.1  [100]  banked a 4-piece haul: +14,400 Gilt
+     6.1  [100]  bought Jade for 75,000 Gilt
+     6.9  [ 97]  play gift 2: 150 XP
+     9.3  [ 98]  banked a 4-piece haul: +14,400 Gilt
+     9.4  [100]  bought Oxblood Wing Chair for 56,500 Gilt
+    10.2  [100]  play gift 3 (A Fuller Purse): +79,800 Gilt
+    11.3  [100]  Basement checkpoint 1: +2,550 Gilt
+    11.9  [100]  Basement checkpoint 2: +3,300 Gilt
+    12.6  [100]  Basement checkpoint 3: +4,050 Gilt
+    13.8  [ 98]  Basement checkpoint 4: +8,400 Gilt (2 falls)
+    13.8  [100]  bought Walnut Nightstands for 65,500 Gilt
+    14.6  [ 94]  play gift 4: Squad Overtime ×2
+    15.7  [ 95]  Basement checkpoint 5: +8,325 Gilt
+    16.4  [ 95]  Basement checkpoint 6: +9,450 Gilt
+    17.2  [ 97]  Basement checkpoint 7: +10,575 Gilt
+   ... 59 more
+    79.1  [ 61]  the Hot Spot moved: luxe
+[Ben] 11, Reddit ad, gets bored easily (reddit, desktop)
+     0.6  [ 64]  the welcome gift: Croissantino Furioso (Common)
+     0.7  [ 72]  the welcome gift's first Gilt: +16,000
+     3.9  [ 88]  Grand Prix, place 2: +32,000 Gilt
+     4.4  [ 91]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.5  [ 97]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.7  [ 99]  play gift 2: 150 XP
+     4.9  [100]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+     6.1  [100]  Basement checkpoint 1: +2,550 Gilt
+     6.8  [100]  Basement checkpoint 2: +3,300 Gilt
+     7.6  [100]  Basement checkpoint 3: +4,050 Gilt
+     8.4  [100]  Basement checkpoint 4: +8,400 Gilt
+     8.5  [100]  bought Club Leather Armchair for 84,500 Gilt
+     9.3  [ 90]  play gift 3 (A Fuller Purse): +115,000 Gilt
+    12.2  [100]  Luxury Trivia, 10 right: +72,000 Gilt
+    12.2  [100]  bought Ivory Border Rug for 112,500 Gilt
+    13.1  [ 90]  play gift 4: Squad Overtime ×2
+    14.3  [ 90]  Basement checkpoint 5: +8,325 Gilt
+    15.6  [ 88]  Basement checkpoint 6: +9,450 Gilt (2 falls)
+    16.5  [ 89]  Basement checkpoint 7: +10,575 Gilt
+    17.3  [ 90]  Basement checkpoint 8: +25,200 Gilt
+    17.3  [ 94]  bought A Wall of Books for 94,000 Gilt
+    18.0  [ 79]  the Hot Spot moved: basement
+   ... 50 more
+    69.6  [  1]  LEFT: got bored: nothing new for a while
+[Mia] 13, TikTok ad, fashion and status (tiktok, phone)
+     0.7  [ 58]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.8  [ 66]  the welcome gift's first Gilt: +16,000
+     3.3  [ 78]  banked a 3-piece haul: +10,800 Gilt
+     3.3  [ 82]  bought a bigger bag (first upgrade)
+     3.9  [ 88]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.1  [ 93]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.3  [100]  the wheel (free): 30 min of Gilt, +50,000 Gilt
+     6.7  [100]  banked a 3-piece haul: +10,800 Gilt
+     6.7  [100]  bought Arcade Cabinet for 187,500 Gilt
+     7.6  [ 96]  play gift 2: 150 XP
+     9.0  [100]  Basement checkpoint 1: +2,550 Gilt
+    10.0  [100]  Basement checkpoint 2: +3,300 Gilt
+    11.1  [100]  Basement checkpoint 3: +4,050 Gilt
+    12.1  [100]  Basement checkpoint 4: +8,400 Gilt
+    12.2  [100]  bought Double Vanity for 103,000 Gilt
+    13.0  [ 92]  play gift 3 (A Fuller Purse): +66,000 Gilt
+    13.2  [ 94]  play gift 4: Squad Overtime ×2
+    16.7  [100]  Luxury Trivia, 6 right: +28,800 Gilt
+    16.7  [100]  bought A Wall of Books for 94,000 Gilt
+    17.3  [ 92]  the Hot Spot moved: basement
+    20.9  [ 99]  Luxury Trivia, 5 right: +24,000 Gilt
+    20.9  [100]  joined Showtime with the whole server: +4,000 Gilt
+   ... 43 more
+    82.9  [ 63]  joined Showtime with the whole server: +4,000 Gilt
+[Leo] 7, younger sibling, taps everything (friend, tablet)
+     0.9  [ 76]  the welcome gift: Croissantino Furioso (Common)
+     1.0  [ 82]  the welcome gift's first Gilt: +16,000
+     6.3  [ 93]  Grand Prix, place 4: +10,000 Gilt
+     7.1  [ 87]  opened the Hourly Drop: +250,000 Gilt and its piece
+     7.2  [ 90]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     7.4  [ 92]  play gift 2: 150 XP
+     7.6  [ 98]  the wheel (free): 30 min of Gilt, +55,300 Gilt
+    12.3  [100]  Luxury Trivia, 5 right: +36,000 Gilt
+    12.3  [100]  bought A Wall of Books for 94,000 Gilt
+    13.1  [ 88]  play gift 3 (A Fuller Purse): +56,200 Gilt
+    13.3  [ 90]  play gift 4: Squad Overtime ×2
+    18.0  [ 92]  Luxury Trivia, 6 right: +28,800 Gilt
+    18.0  [ 96]  bought Club Leather Armchair for 84,500 Gilt
+    18.6  [ 81]  the Hot Spot moved: basement
+    18.9  [ 86]  play gift 5 (A Gilt Chest): +103,000 Gilt
+    18.9  [ 86]  collected the squad's jar: +4,270 Gilt
+    21.2  [ 95]  Basement checkpoint 1: +3,825 Gilt
+    23.3  [ 93]  Basement checkpoint 2: +4,950 Gilt (2 falls)
+    25.0  [ 93]  Basement checkpoint 3: +6,075 Gilt
+    26.8  [ 94]  Basement checkpoint 4: +12,600 Gilt
+    26.8  [ 98]  bought Double Vanity for 103,000 Gilt
+    27.7  [ 80]  play gift 6, A Gilded Box: Macaron Maestro (Rare)
+   ... 24 more
+    62.1  [ 10]  LEFT: got bored: nothing new for a while
+[Ivy] 15, searching 'brainrot tycoon' (search, desktop)
+     0.6  [ 65]  the welcome gift: Croissantino Furioso (Common)
+     0.7  [ 75]  the welcome gift's first Gilt: +16,000
+     1.9  [ 84]  Basement checkpoint 1: +2,550 Gilt
+     2.6  [ 88]  Basement checkpoint 2: +3,300 Gilt
+     3.3  [ 91]  Basement checkpoint 3: +4,050 Gilt
+     4.1  [ 95]  Basement checkpoint 4: +8,400 Gilt
+     4.6  [100]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.8  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     5.0  [100]  play gift 2: 150 XP
+     5.2  [100]  the wheel (free): Squad ×2
+     7.3  [100]  banked a 3-piece haul: +10,800 Gilt
+     7.3  [100]  bought a bigger bag (first upgrade)
+     7.3  [100]  bought Jade for 75,000 Gilt
+     8.1  [ 99]  play gift 3 (A Fuller Purse): +78,700 Gilt
+    11.0  [100]  Luxury Trivia, 6 right: +151,200 Gilt
+    11.0  [100]  bought Ivory Border Rug for 112,500 Gilt
+    16.2  [100]  Evening Commission done (File twelve pieces of jewelry in the Salon): +118,000 Gilt
+    16.2  [100]  a banked run at a Salon table (10549 points): +21,040 Gilt
+    16.2  [100]  bought A Portrait of a Stranger for 112,500 Gilt
+    17.1  [ 92]  play gift 4: Squad Overtime ×2
+    17.1  [ 92]  collected the squad's jar: +3,990 Gilt
+    19.4  [ 92]  banked a 4-piece haul: +14,400 Gilt
+   ... 58 more
+    79.4  [ 88]  joined Showtime with the whole server: +4,000 Gilt
+[Dan] 24, adult, wants a good game, plays tables (search, desktop)
+     0.6  [ 65]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.7  [ 72]  the welcome gift's first Gilt: +16,000
+     4.0  [ 70]  took the Concierge's tour
+     8.3  [ 91]  Evening Commission done (File twelve pieces of jewelry in the Salon): +8,000 Gilt
+     8.3  [ 91]  a banked run at a Salon table (12435 points): +24,800 Gilt
+     8.8  [ 93]  opened the Hourly Drop: +250,000 Gilt and its piece
+     9.0  [ 96]  play gift 1 (A Purse of Gilt): +32,300 Gilt
+     9.2  [ 98]  play gift 2: 150 XP
+     9.4  [100]  the wheel (free): 1 hr of Gilt, +194,000 Gilt
+    10.6  [ 99]  Basement checkpoint 1: +2,550 Gilt (1 falls)
+    11.2  [ 99]  Basement checkpoint 2: +3,300 Gilt
+    12.1  [ 98]  Basement checkpoint 3: +4,050 Gilt (1 falls)
+    12.7  [ 98]  Basement checkpoint 4: +8,400 Gilt
+    12.7  [100]  bought Round Silk Rug for 131,500 Gilt
+    13.5  [ 97]  play gift 3 (A Fuller Purse): +64,600 Gilt
+    14.8  [ 95]  Basement checkpoint 5: +8,325 Gilt (1 falls)
+    15.4  [ 96]  Basement checkpoint 6: +9,450 Gilt
+    16.1  [ 96]  Basement checkpoint 7: +10,575 Gilt
+    16.7  [ 97]  Basement checkpoint 8: +25,200 Gilt
+    16.8  [100]  bought Sun Loungers for 131,500 Gilt
+    17.5  [ 94]  the Hot Spot moved: basement
+    17.7  [ 96]  play gift 4: Squad Overtime ×2
+   ... 46 more
+    76.6  [100]  bought Media Wall for 300,000 Gilt
+[Kim] 31, adult, casual on a phone at lunch (reddit, phone)
+     0.7  [ 62]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.8  [ 71]  the welcome gift's first Gilt: +16,000
+     6.2  [ 92]  Evening Commission done (File twelve pieces of jewelry in the Salon): +8,000 Gilt
+     6.2  [ 92]  a banked run at a Salon table (8357 points): +16,640 Gilt
+     6.8  [ 91]  opened the Hourly Drop: +250,000 Gilt and its piece
+     7.0  [ 94]  play gift 1 (A Purse of Gilt): +29,300 Gilt
+     7.2  [ 96]  play gift 2: 150 XP
+     7.4  [100]  the wheel's Gilded Box: Le Chat Couture (Rare)
+    10.9  [100]  Luxury Trivia, 7 right: +50,400 Gilt
+    10.9  [100]  bought Club Leather Armchair for 84,500 Gilt
+    11.7  [ 96]  play gift 3 (A Fuller Purse): +120,000 Gilt
+    13.3  [ 95]  caught in Steal a Luxe with 2 pieces: the bag lost
+    13.3  [ 99]  bought A Wall of Books for 94,000 Gilt
+    14.2  [ 96]  play gift 4: Squad Overtime ×2
+    19.5  [ 97]  a banked run at a Salon table (7598 points): +15,120 Gilt
+    19.5  [100]  bought Jade for 75,000 Gilt
+    20.1  [ 88]  the Hot Spot moved: basement
+    20.4  [ 94]  play gift 5 (A Gilt Chest): +160,000 Gilt
+    20.4  [ 95]  collected the squad's jar: +21,347 Gilt
+    22.1  [ 99]  Basement checkpoint 1: +3,825 Gilt (1 falls)
+    23.3  [ 97]  Basement checkpoint 2: +4,950 Gilt (1 falls)
+    24.7  [ 95]  Basement checkpoint 3: +6,075 Gilt (2 falls)
+   ... 5 more
+    31.9  [100]  bought Round Glass for 84,500 Gilt
+[Raj] 19, min-maxer, grinds the best rate (youtube, desktop)
+     0.6  [ 62]  the welcome gift: Bananino Ballerino (Common)
+     0.7  [ 73]  the welcome gift's first Gilt: +16,000
+     1.5  [ 81]  Basement checkpoint 1: +2,550 Gilt
+     1.9  [ 85]  Basement checkpoint 2: +3,300 Gilt
+     2.4  [ 89]  Basement checkpoint 3: +4,050 Gilt
+     3.1  [ 93]  Basement checkpoint 4: +8,400 Gilt (1 falls)
+     3.5  [100]  opened the Hourly Drop: +250,000 Gilt and its piece
+     3.7  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     3.9  [100]  the wheel (free): 30 min of Gilt, +50,000 Gilt
+     5.7  [100]  banked a 3-piece haul: +10,800 Gilt
+     5.7  [100]  bought a bigger bag (first upgrade)
+     5.7  [100]  bought Club Leather Armchair for 84,500 Gilt
+     6.5  [ 99]  play gift 2: 150 XP
+     7.4  [ 99]  Basement checkpoint 5: +5,550 Gilt
+     7.8  [ 99]  Basement checkpoint 6: +6,300 Gilt
+     8.3  [100]  Basement checkpoint 7: +7,050 Gilt
+     8.8  [100]  Basement checkpoint 8: +16,800 Gilt
+     8.9  [100]  bought Jade for 75,000 Gilt
+     9.7  [100]  play gift 3 (A Fuller Purse): +96,600 Gilt
+    10.6  [100]  Basement checkpoint 9: +8,550 Gilt
+    11.1  [100]  Basement checkpoint 10: +9,300 Gilt
+    11.9  [ 99]  Basement checkpoint 11: +10,050 Gilt (1 falls)
+   ... 70 more
+    76.4  [ 78]  the Hot Spot moved: luxe
+[Sky] 12, AFK farmer: parks and lets the squad earn (friend, desktop)
+     0.6  [ 73]  the welcome gift: Bananino Ballerino (Common)
+     0.7  [ 83]  the welcome gift's first Gilt: +16,000
+     5.7  [ 83]  still away from the keyboard (the squad earns)
+     5.9  [ 87]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     6.1  [ 89]  play gift 2: 150 XP
+     6.3  [ 98]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+    11.3  [ 98]  still away from the keyboard (the squad earns)
+    11.4  [100]  play gift 3 (A Fuller Purse): +50,000 Gilt
+    11.6  [100]  play gift 4: Squad Overtime ×2
+    16.6  [100]  still away from the keyboard (the squad earns)
+    16.8  [100]  play gift 5 (A Gilt Chest): +100,000 Gilt
+    16.8  [100]  collected the squad's jar: +4,000 Gilt
+    21.8  [100]  still away from the keyboard (the squad earns)
+    21.9  [100]  play gift 6, A Gilded Box: Coccodrillo Cameriere (Rare)
+    26.9  [100]  still away from the keyboard (the squad earns)
+    31.9  [ 95]  still away from the keyboard (the squad earns)
+    32.1  [ 99]  play gift 7 (A Gilt Vault): +200,000 Gilt
+    32.1  [100]  collected the squad's jar: +17,333 Gilt
+    37.1  [100]  still away from the keyboard (the squad earns)
+    42.1  [ 94]  still away from the keyboard (the squad earns)
+    47.1  [ 88]  still away from the keyboard (the squad earns)
+    47.3  [ 83]  play gift 8: Squad Overtime ×3
+   ... 10 more
+    77.5  [ 49]  collected the squad's jar: +24,000 Gilt
+[Ana] 10, TikTok ad, unlucky, falls a lot (tiktok, phone)
+     0.8  [ 58]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.9  [ 66]  the welcome gift's first Gilt: +16,000
+     3.3  [ 78]  banked a 2-piece haul: +7,200 Gilt
+     3.3  [ 82]  bought a bigger bag (first upgrade)
+     4.0  [ 88]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.2  [ 93]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.4  [ 99]  the wheel (free): 10 min of Gilt, +20,000 Gilt
+     6.8  [100]  banked a 2-piece haul: +7,200 Gilt
+     6.8  [100]  bought Jade for 75,000 Gilt
+     7.7  [ 95]  play gift 2: 150 XP
+     9.7  [100]  Basement checkpoint 1: +2,550 Gilt
+    11.2  [100]  Basement checkpoint 2: +3,300 Gilt
+    13.0  [ 99]  Basement checkpoint 3: +4,050 Gilt (1 falls)
+    14.8  [ 99]  Basement checkpoint 4: +8,400 Gilt (1 falls)
+    14.9  [100]  bought Oxblood Wing Chair for 56,500 Gilt
+    15.7  [ 85]  play gift 3 (A Fuller Purse): +50,000 Gilt
+    15.9  [ 87]  play gift 4: Squad Overtime ×2
+    15.9  [ 87]  collected the squad's jar: +3,587 Gilt
+    20.0  [ 96]  Luxury Trivia, 3 right: +14,400 Gilt
+    20.0  [100]  bought Popcorn Cart for 56,500 Gilt
+    20.6  [ 89]  the Hot Spot moved: basement
+    24.8  [ 97]  Luxury Trivia, 4 right: +19,200 Gilt
+   ... 47 more
+    95.2  [ 15]  collected the squad's jar: +169,866 Gilt
+[Tom] 13, returning regular, day 4 (returning, desktop)
+     0.2  [ 78]  Welcome back: the squad's jar while away
+     3.3  [ 86]  Grand Prix, place 3: +20,000 Gilt
+     3.3  [ 90]  bought Midnight Velvet Bed for 422,000 Gilt
+     4.4  [ 96]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.6  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.8  [100]  play gift 2: 150 XP
+     5.0  [100]  the wheel's Gilded Box: Homard de Luxe (Epic)
+     6.4  [ 97]  caught in Steal a Luxe with 2 pieces: the bag lost
+     6.4  [100]  bought Emerald Crescent for 394,000 Gilt
+     9.1  [ 88]  caught in Steal a Luxe with 4 pieces: the bag lost
+     9.1  [ 92]  bought Media Wall for 300,000 Gilt
+     9.9  [ 93]  play gift 3 (A Fuller Purse): +111,000 Gilt
+    12.8  [100]  Luxury Trivia, 9 right: +64,800 Gilt
+    12.8  [100]  bought Velvet Screen for 281,500 Gilt
+    13.7  [ 95]  play gift 4: Squad Overtime ×2
+    16.1  [ 97]  banked a 4-piece haul: +34,800 Gilt
+    16.1  [100]  bought Leather Recliners for 225,000 Gilt
+    16.7  [ 95]  the Hot Spot moved: basement
+    19.7  [100]  Luxury Trivia, 8 right: +38,400 Gilt
+    19.7  [100]  joined Showtime with the whole server: +4,000 Gilt
+    19.9  [100]  play gift 5 (A Gilt Chest): +233,000 Gilt
+    19.9  [100]  collected the squad's jar: +53,991 Gilt
+   ... 56 more
+    80.1  [ 83]  joined Showtime with the whole server: +4,000 Gilt
+[Eve] 17, returning whale-ish, day 12 (returning, desktop)
+     0.2  [ 78]  Welcome back: the squad's jar while away
+     1.8  [ 80]  caught in Steal a Luxe with 3 pieces: the bag lost
+     1.8  [ 86]  bought Hundred Bands for 4,500,000 Gilt
+     2.9  [ 90]  opened the Hourly Drop: +375,000 Gilt and its piece
+     3.1  [ 95]  play gift 1 (A Purse of Gilt): +488,000 Gilt
+     3.3  [100]  the wheel's Gilded Box: Coccodrillo Cameriere (Rare)
+     3.3  [100]  bought a squad place for 3,500,000 Gilt
+     4.1  [100]  Basement checkpoint 1: +3,825 Gilt
+     4.6  [100]  Basement checkpoint 2: +4,950 Gilt
+     5.1  [100]  Basement checkpoint 3: +6,075 Gilt
+     5.7  [100]  Basement checkpoint 4: +12,600 Gilt
+     5.7  [100]  bought Iced Window Grillz for 3,937,500 Gilt
+     6.5  [ 97]  play gift 2: 150 XP
+     8.1  [ 90]  caught in Steal a Luxe with 3 pieces: the bag lost
+     8.1  [ 96]  bought Ermine Cape for 3,750,000 Gilt
+     8.9  [ 97]  play gift 3 (A Fuller Purse): +1,084,000 Gilt
+     9.8  [ 97]  Basement checkpoint 5: +8,325 Gilt
+    10.6  [ 95]  Basement checkpoint 6: +9,450 Gilt (1 falls)
+    11.2  [ 95]  Basement checkpoint 7: +10,575 Gilt
+    11.7  [ 96]  Basement checkpoint 8: +25,200 Gilt
+    11.7  [100]  bought Gold Bar Orbit for 2,812,500 Gilt
+    12.6  [ 96]  play gift 4: Squad Overtime ×2
+   ... 66 more
+    75.0  [100]  bought Onyx Top Hat for 562,500 Gilt
+[Gia] 11, friend's invite, social, party games (friend, phone)
+     0.7  [ 75]  the welcome gift: Croissantino Furioso (Common)
+     0.8  [ 81]  the welcome gift's first Gilt: +16,000
+     4.5  [ 93]  Luxury Trivia, 4 right: +28,800 Gilt
+     5.1  [ 96]  opened the Hourly Drop: +250,000 Gilt and its piece
+     5.2  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     5.4  [100]  play gift 2: 150 XP
+     5.6  [100]  the wheel (free): 1 hr of Gilt, +100,000 Gilt
+     9.3  [100]  Luxury Trivia, 5 right: +36,000 Gilt
+     9.3  [100]  bought Ivory Border Rug for 112,500 Gilt
+    10.1  [ 95]  play gift 3 (A Fuller Purse): +136,000 Gilt
+    14.1  [100]  Grand Prix, place 1: +60,000 Gilt
+    14.1  [100]  bought Round Silk Rug for 131,500 Gilt
+    14.9  [ 92]  play gift 4: Squad Overtime ×2
+    18.5  [ 98]  Luxury Trivia, 5 right: +96,000 Gilt
+    18.5  [100]  bought Ink Bench for 122,000 Gilt
+    19.2  [ 92]  the Hot Spot moved: basement
+    22.9  [100]  Luxury Trivia, 7 right: +105,600 Gilt
+    22.9  [100]  joined Showtime with the whole server: +4,000 Gilt
+    23.1  [100]  play gift 5 (A Gilt Chest): +281,000 Gilt
+    23.1  [100]  collected the squad's jar: +4,505 Gilt
+    24.8  [ 99]  Basement checkpoint 1: +3,825 Gilt (1 falls)
+    25.8  [ 99]  Basement checkpoint 2: +4,950 Gilt
+   ... 45 more
+    89.1  [ 21]  collected the squad's jar: +48,042 Gilt
+[Oli] 9, YouTube ad, wants the heist (youtube, tablet)
+     0.8  [ 63]  the welcome gift: Pigeonetto Parisiano (Common)
+     0.9  [ 72]  the welcome gift's first Gilt: +16,000
+     3.5  [ 85]  banked a 3-piece haul: +10,800 Gilt
+     3.5  [ 89]  bought a bigger bag (first upgrade)
+     4.2  [ 95]  opened the Hourly Drop: +250,000 Gilt and its piece
+     4.3  [100]  play gift 1 (A Purse of Gilt): +20,000 Gilt
+     4.6  [100]  the wheel (free): Squad ×2
+     8.3  [100]  Luxury Trivia, 7 right: +50,400 Gilt
+     8.3  [100]  bought Jade for 75,000 Gilt
+     9.2  [ 91]  play gift 2: 150 XP
+     9.3  [ 97]  play gift 3 (A Fuller Purse): +141,000 Gilt
+    12.0  [ 97]  banked a 3-piece haul: +10,800 Gilt
+    12.0  [100]  bought A Wall of Books for 94,000 Gilt
+    12.8  [ 94]  play gift 4: Squad Overtime ×2
+    15.5  [ 94]  banked a 3-piece haul: +10,800 Gilt
+    15.5  [ 98]  bought Ember for 75,000 Gilt
+    16.2  [ 89]  collected the squad's jar: +3,689 Gilt
+    22.0  [100]  Evening Commission done (File twelve pieces of jewelry in the Salon): +183,000 Gilt
+    22.0  [100]  a banked run at a Salon table (7555 points): +15,040 Gilt
+    22.0  [100]  bought Ivory Border Rug for 112,500 Gilt
+    22.7  [ 83]  the Hot Spot moved: basement
+    26.5  [ 90]  Luxury Trivia, 6 right: +28,800 Gilt
+   ... 36 more
+    73.2  [  2]  LEFT: got bored: nothing new for a while
+[Pat] 40, parent playing with their kid, patient (friend, desktop)
+     0.6  [ 74]  the welcome gift: Bananino Ballerino (Common)
+     0.7  [ 80]  the welcome gift's first Gilt: +16,000
+     4.2  [ 77]  took the Concierge's tour
+     7.2  [ 91]  Luxury Trivia, 8 right: +57,600 Gilt
+     7.6  [ 95]  opened the Hourly Drop: +250,000 Gilt and its piece
+     7.8  [ 98]  play gift 1 (A Purse of Gilt): +83,200 Gilt
+     8.0  [100]  the wheel (free): 1 hr of Gilt, +499,000 Gilt
+    12.5  [100]  Evening Commission done (File twelve pieces of jewelry in the Salon): +250,000 Gilt
+    12.5  [100]  a banked run at a Salon table (9918 points): +19,760 Gilt
+    12.6  [100]  bought Velvet Screen for 281,500 Gilt
+    13.4  [ 95]  play gift 2: 150 XP
+    13.6  [ 99]  play gift 3 (A Fuller Purse): +142,000 Gilt
+    18.0  [100]  a banked run at a Salon table (10721 points): +21,440 Gilt
+    18.0  [100]  bought Ebony Display Shelves for 262,500 Gilt
+    18.6  [ 94]  the Hot Spot moved: basement
+    21.6  [100]  Luxury Trivia, 5 right: +24,000 Gilt
+    21.6  [100]  joined Showtime with the whole server: +4,000 Gilt
+    21.8  [100]  play gift 4: Squad Overtime ×2
+    21.8  [100]  collected the squad's jar: +3,524 Gilt
+    24.9  [ 99]  Grand Prix, place 2: +32,000 Gilt
+    24.9  [100]  bought Walnut Dresser for 206,500 Gilt
+    25.8  [ 98]  play gift 5 (A Gilt Chest): +211,000 Gilt
+   ... 47 more
+    80.8  [100]  collected the squad's jar: +76,584 Gilt

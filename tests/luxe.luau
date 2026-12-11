@@ -767,6 +767,26 @@ Luxe.runs[ava].awake = true -- (as if they'd lifted something again)
 faceGuard(Vector3.new(0, 0, -50), Vector3.new(0, 0, 0))
 steps(15)
 check("then they can be noticed again", (g1.suspicion[ava] or 0) > 0 or g1.state == "chase")
+-- (Build 133) A second wind: caught twice without banking, they're noticed more slowly until they
+-- bank (guards and cameras alike); once is just bad luck.
+local runA = Luxe.runs[ava]
+check("caught once: no second wind yet", runA.caughtRow == 1 and Luxe.windOf(Attractions.ctx, runA) == 1 and c.secondWind ~= true)
+local function noticeAfter(row, n)
+	runA.caughtRow = row
+	runA.grace = 0
+	runA.awake = true
+	calm()
+	g1.suspicion[ava] = nil
+	g1.state, g1.target = "patrol", nil
+	faceGuard(Vector3.new(0, 0, -60), Vector3.new(0, 0, 0))
+	standIn(ava, Vector3.new(0, 0, -60 + C.seeRange * 0.8))
+	steps(n)
+	return g1.suspicion[ava] or (if g1.state == "chase" then 1 else 0)
+end
+local plain = noticeAfter(0, 3)
+local wind = noticeAfter(C.secondWindAfter, 3)
+check("caught twice in a row: a second wind, guards slower to notice them", C.secondWindAfter == 2 and C.secondWind > 1 and Luxe.windOf(Attractions.ctx, runA) == C.secondWind and plain > 0 and wind > 0 and wind < plain * 0.8, plain, wind)
+runA.caughtRow = 1
 steps(C.dropBack * 10)
 check("the plinth they emptied is filled again in a few seconds (not the five-minute wait)", s5.piece ~= nil and s5.model ~= nil)
 -- He walks his rounds.
@@ -809,7 +829,9 @@ local function bankOne(g, s, piece)
 	return res, last(g, "banked")
 end
 local gemsWas = data(ava).gems
+Luxe.runs[ava].caughtRow = 2
 local res, b2 = bankOne(ava, spotC, nil)
+check("(Build 133) banking ends a second wind: their catches count from nothing again", Luxe.runs[ava].caughtRow == 0 and Luxe.windOf(Attractions.ctx, Luxe.runs[ava]) == 1)
 check("the Crown Jewel can be taken and banked", res.ok == true and b2 ~= nil and b2.worth == Plan.byId.crownJewel.worth and b2.pieces[1].id == "crownJewel", res.why)
 check("(Build 96) a later haul isn't marked first; the Crown Jewel is massive once three are banked", b2 and b2.first == false and (page(ava).hauls <= 3 or b2.size == "massive"), b2 and b2.size)
 check("it pays its worth, and never a Gem (those come only from Robux)", b2.gems == nil and data(ava).gems == gemsWas, b2.gems)

@@ -992,6 +992,10 @@ local defaults = {
 			chaseGiveUp = 5, -- seconds out of his sight before he gives up
 			catchReach = 4.5,
 			caughtGrace = 6, -- seconds after being shown out before anyone notices you again
+			-- (Build 133) Caught this many times in a row without banking: guards and cameras take
+			-- `secondWind` times as long to notice that guest until they next bank.
+			secondWindAfter = 2,
+			secondWind = 1.6,
 			respawn = 300, -- seconds before a piece taken is back on its own plinth (each its own timer)
 			dropBack = 20, -- seconds before the pieces a caught guest dropped are back on their plinths
 			reach = 11, -- how close a guest must stand to take a piece
@@ -1182,7 +1186,11 @@ local defaults = {
 		-- Applied to their Gilt only (Luxe.pieceGilt, Basement.stageRaw and its chest and
 		-- secrets), never to the worth a haul adds to the Estate.
 		-- (Build 118: the Executive Suite doubled, so it pays clearly the most per minute again.)
-		gameScale = { luxe = 3, basement = 3, executive = 2 },
+		-- (Build 133) The Salon's tables (the house's first game) were paid at the plain scale: at most
+		-- 4,000 Gilt a banked run, about a twentieth of Steal a Luxe a minute, so the 75-minute playtest's
+		-- table players earned almost nothing. Eight times: a strong run pays up to 32,000, a good
+		-- player about 8,000 a minute, below the action games and above nothing.
+		gameScale = { luxe = 3, basement = 3, executive = 2, tables = 8 },
 		-- (Build 120) The owner's call: the daily calendar's gifts, the Hourly Drop and everything
 		-- Admin Abuse and Mega Abuse pay out (coins, keys, the Parade, the Gold Tile, the Piñata,
 		-- the owner's gifts and the Crown's bonus, Mega Abuse's giveaways, golden pieces) are this
