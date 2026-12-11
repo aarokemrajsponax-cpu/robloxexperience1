@@ -1140,7 +1140,8 @@ function QuickDock.start()
 		QuickDock.openMore()
 	end)
 	dock = f
-	tourKey = buildTourKey(COLUMNS * keyWidth() + (COLUMNS - 1) * GAP, if touch then 50 else 52)
+	-- (Build 134) Never narrower than its name: one column of keys left HOUSE TOUR clipped.
+	tourKey = buildTourKey(math.max(COLUMNS * keyWidth() + (COLUMNS - 1) * GAP, 196), if touch then 50 else 52)
 	-- The ‹ key just right of the dock's top corner (clear of the T key's chip), and the KEYS ›
 	-- tab where the dock begins, for while it's folded away. Bigger to the touch on a phone.
 	local side = if touch then 40 else 30

@@ -12500,8 +12500,8 @@ end)()
 	check("no errors from Ascension", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
--- (Build 131) The Gilded Wheel (its prizes in a ring with their chances, the spin the server's, the
--- light stopping where it stopped), its chip, and the full tip jar's card (Collect, and the Butler once).
+-- (Build 131) The Gilded Wheel (its prizes round a wheel with their chances, the spin the server's,
+-- the wheel stopping where it stopped), its chip, and the full tip jar's card (Collect, and the Butler once).
 ;(function()
 	local errorsBefore = #errors
 	local RootW = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
@@ -12551,7 +12551,14 @@ end)()
 	answers.wheel = { ok = true, spins = 0, free = false, prizes = prizes, pack = 5, packPrice = 99 }
 	check("SPIN", press("SPIN"))
 	advance(1.5)
-	check("the light runs two turns and stops on the server's prize, paid", hops == 2 * 8 + 5 and textOnScreen("+200,000 Gilt") ~= nil and Wheel.spinning() == false, hops)
+	-- (Build 134) A real wheel now: the disc turns two whole turns and more, a tick a wedge, and
+	-- rests with the server's prize (the fifth: its middle at 202.5°) under the pointer at the top.
+	local disc = find(playerGui, function(d)
+		return d.Name == "Disc" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "Stage"
+	end) :: Frame?
+	local rest = if disc then (disc.Rotation + 202.5) % 360 else -1
+	check("the wheel turns two turns and more and stops on the server's prize, paid", hops >= 16 and hops <= 24 and textOnScreen("+200,000 Gilt") ~= nil and Wheel.spinning() == false, hops)
+	check("...the server's prize rests under the pointer (and stays there when the card redraws)", rest >= 0 and (rest < 0.5 or rest > 359.5), rest)
 	check("...and the card now says none are left", textOnScreen("No spins left today") ~= nil and textOnScreen("TOMORROW") ~= nil)
 	Wheel.hop = savedHop
 	LocalPlayer:SetAttribute("WheelSpins", 0)

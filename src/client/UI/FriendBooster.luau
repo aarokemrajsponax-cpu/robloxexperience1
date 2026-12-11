@@ -220,9 +220,12 @@ end
 -- The card and the pill
 ---------------------------------------------------------------------------------------------------
 
--- The Friend Boost's own colour (the dock's Invite key's): a fresh green, light and deep.
-local GREEN = rgb(110, 235, 140)
-local DEEP = rgb(18, 104, 56)
+-- The Friend Boost's own colour: (Build 134) emerald and mint in the house's gold and black (it
+-- was a bright green that clashed), light and deep, and the gold of its edges and words.
+local GREEN = rgb(120, 230, 170)
+local DEEP = rgb(12, 40, 28)
+local EDGE_GOLD = rgb(232, 190, 96)
+local WORD_GOLD = rgb(255, 232, 170)
 local CARD_BG = rgb(14, 16, 18)
 
 -- A glossy fill in the boost's green: light at the top, deep at the foot, a sheen across the top.
@@ -230,13 +233,13 @@ local CARD_BG = rgb(14, 16, 18)
 -- too, and a dark one put them out.)
 local function gloss(target: GuiObject, radius: number, words: boolean?)
 	if words then
-		target.BackgroundColor3 = GREEN:Lerp(DEEP, 0.4)
+		target.BackgroundColor3 = rgb(26, 76, 54)
 	else
 		local g = Instance.new("UIGradient")
 		g.Rotation = 90
 		g.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, GREEN:Lerp(Color3.new(1, 1, 1), 0.2)),
-			ColorSequenceKeypoint.new(0.55, GREEN:Lerp(DEEP, 0.5)),
+			ColorSequenceKeypoint.new(0, rgb(44, 112, 80)),
+			ColorSequenceKeypoint.new(0.55, rgb(22, 64, 46)),
 			ColorSequenceKeypoint.new(1, DEEP),
 		})
 		g.Parent = target
@@ -274,7 +277,8 @@ local function steps(parent: Instance, y: number, n: number)
 		seg.Size = UDim2.new(0.25, -gap + (if i == 1 or i == 4 then gap / 2 else 0), 0, 10)
 		corner(seg, 5)
 		if lit then
-			gloss(seg, 5)
+			-- (Build 134) Mint, lit: it reads against the dark card.
+			seg.BackgroundColor3 = GREEN
 		end
 		if here then
 			local st = Instance.new("UIStroke")
@@ -314,20 +318,23 @@ local function inviteKey(parent: Instance): TextButton
 	k.Size = UDim2.new(1, 0, 0, 40)
 	k.ZIndex = 4
 	corner(k, 12)
-	gloss(k, 12, true)
+	-- (Build 134) The house's gold, as every key that does the main thing.
+	k.BackgroundColor3 = rgb(240, 204, 128)
+	local kg = Instance.new("UIGradient")
+	kg.Rotation = 90
+	kg.Color = ColorSequence.new(Color3.new(1, 1, 1), rgb(196, 160, 112))
+	kg.Parent = k
 	local st = Instance.new("UIStroke")
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	st.Color = GREEN:Lerp(Color3.new(1, 1, 1), 0.6)
+	st.Color = rgb(255, 236, 180)
 	st.Thickness = 1.5
 	st.Parent = k
 	-- (The words are the key's own, so a screen reader and a gamepad find them.)
 	k.Text = "INVITE FRIENDS"
 	k.FontFace = HEAVY
 	k.TextSize = 17
-	k.TextColor3 = Color3.new(1, 1, 1)
-	k.TextStrokeColor3 = rgb(6, 30, 14)
-	k.TextStrokeTransparency = 0.35
-	label(k, "Icon", "✉️", HEAVY, 16, Color3.new(1, 1, 1), {
+	k.TextColor3 = rgb(26, 18, 6)
+	label(k, "Icon", "✉️", HEAVY, 16, rgb(26, 18, 6), {
 		Position = UDim2.fromOffset(14, 0),
 		Size = UDim2.new(0, 24, 1, 0),
 		ZIndex = 6,
@@ -365,16 +372,16 @@ local function drawCard(arrived: Friend?)
 	c.Position = UDim2.fromScale(1, 1)
 	c.Size = UDim2.fromOffset(W, height)
 	card = c
-	Theme.glow(c, GREEN, 18, if n > 0 then 1.1 else 0.6)
+	Theme.glow(c, rgb(60, 170, 120), 18, if n > 0 then 0.9 else 0.5)
 	local fill = frame(c, "Fill", CARD_BG, 0.02)
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.ZIndex = 2
 	corner(fill, 18)
 	local edge = Instance.new("UIStroke")
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Color = GREEN
-	edge.Thickness = 2
-	edge.Transparency = 0.15
+	edge.Color = EDGE_GOLD
+	edge.Thickness = 1.6
+	edge.Transparency = 0.2
 	edge.Parent = fill
 	-- The header: a glossy green band, the boost's name in white, and a live light while it's on.
 	local head = frame(fill, "Header", Color3.new(1, 1, 1), 0)
@@ -390,13 +397,13 @@ local function drawCard(arrived: Friend?)
 	square.ZIndex = 3
 	local sqg = Instance.new("UIGradient")
 	sqg.Rotation = 90
-	sqg.Color = ColorSequence.new(GREEN:Lerp(DEEP, 0.5):Lerp(DEEP, 0.26), DEEP)
+	sqg.Color = ColorSequence.new(rgb(22, 64, 46):Lerp(DEEP, 0.4), DEEP)
 	sqg.Parent = square
 	bold(head, "Title", "👥  FRIEND BOOST", 17, {
 		Position = UDim2.fromOffset(14, 0),
 		Size = UDim2.new(1, -110, 1, 0),
 		ZIndex = 5,
-	})
+	}).TextColor3 = WORD_GOLD
 	if n > 0 then
 		local live = frame(head, "Live", rgb(8, 40, 20), 0.15)
 		live.AnchorPoint = Vector2.new(1, 0.5)
@@ -536,7 +543,7 @@ local function drawCard(arrived: Friend?)
 	end)
 end
 
--- Folded: a glossy green capsule like a key on the dock: the boost (and the faces), or, with nobody
+-- Folded: an emerald capsule with a gold edge, like the HOUSE TOUR key above it: the boost (and the faces), or, with nobody
 -- here, an invitation.
 local function drawPill()
 	local h = holder
@@ -549,10 +556,14 @@ local function drawPill()
 	end
 	local n = #friends
 	local shown = math.min(n, 3)
-	local text = if n > 0 then percent(boost) .. " GILT" else "FRIEND BOOST  " .. percent(boostFor(1))
-	local wordsW = Theme.measure(text, 16, HEAVY).X
+	-- (Build 134) In the house's colours: emerald lacquer with a gold edge, the words in light
+	-- gold, the boost in a mint chip (the bright green clashed with the gold and black).
+	local text = if n > 0 then percent(boost) .. " GILT" else "FRIEND BOOST"
+	local chipText = if n > 0 then nil else percent(boostFor(1))
+	local wordsW = Theme.measure(text, 15, HEAVY).X
+	local chipW = if chipText then Theme.measure(chipText, 13, HEAVY).X + 16 else 0
 	local facesW = if n > 0 then shown * 24 - (shown - 1) * 6 + 10 else 0
-	local width = 14 + 26 + 8 + wordsW + 14 + facesW
+	local width = 10 + 28 + 9 + wordsW + (if chipText then 8 + chipW else 0) + 14 + facesW
 	local p = Instance.new("TextButton")
 	p.Name = "Pill"
 	p.AutoButtonColor = false
@@ -563,23 +574,72 @@ local function drawPill()
 	p.BackgroundColor3 = Color3.new(1, 1, 1)
 	p.BorderSizePixel = 0
 	corner(p, 21)
-	gloss(p, 21)
+	local fill = Instance.new("UIGradient")
+	fill.Rotation = 90
+	fill.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rgb(34, 92, 66)),
+		ColorSequenceKeypoint.new(0.5, rgb(20, 58, 42)),
+		ColorSequenceKeypoint.new(1, rgb(10, 26, 19)),
+	})
+	fill.Parent = p
+	local sheen = frame(p, "Sheen", Color3.new(1, 1, 1), 0)
+	sheen.Position = UDim2.fromOffset(4, 2)
+	sheen.Size = UDim2.new(1, -8, 0.44, 0)
+	sheen.ZIndex = p.ZIndex + 1
+	corner(sheen, 17)
+	local sg = Instance.new("UIGradient")
+	sg.Rotation = 90
+	sg.Transparency = NumberSequence.new(0.82, 1)
+	sg.Parent = sheen
 	local edge = Instance.new("UIStroke")
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	edge.Color = GREEN:Lerp(Color3.new(1, 1, 1), 0.6)
-	edge.Thickness = 1.5
+	edge.Color = Color3.new(1, 1, 1)
+	edge.Thickness = 1.6
 	edge.Parent = p
-	label(p, "Icon", "👥", Brand.Fonts.heavy, 20, Color3.new(1, 1, 1), {
-		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(0, 28, 1, 0),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		ZIndex = 4,
+	local edgeSheen = Instance.new("UIGradient")
+	edgeSheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rgb(168, 120, 44)),
+		ColorSequenceKeypoint.new(0.5, rgb(255, 230, 160)),
+		ColorSequenceKeypoint.new(1, rgb(168, 120, 44)),
 	})
-	bold(p, if n > 0 then "Boost" else "Word", text, 16, {
-		Position = UDim2.fromOffset(46, 0),
+	edgeSheen.Parent = edge
+	-- The icon in a gold ring, as on the HOUSE TOUR key beside it.
+	local ring = frame(p, "IconRing", rgb(12, 36, 26), 0)
+	ring.AnchorPoint = Vector2.new(0, 0.5)
+	ring.Position = UDim2.new(0, 8, 0.5, 0)
+	ring.Size = UDim2.fromOffset(28, 28)
+	ring.ZIndex = 4
+	corner(ring, 14)
+	local rs = Instance.new("UIStroke")
+	rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rs.Color = rgb(232, 190, 96)
+	rs.Thickness = 1.2
+	rs.Parent = ring
+	label(ring, "Icon", "👥", Brand.Fonts.heavy, 15, Color3.new(1, 1, 1), {
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 5,
+	})
+	local words = label(p, if n > 0 then "Boost" else "Word", text, HEAVY, 15, rgb(255, 232, 170), {
+		Position = UDim2.fromOffset(10 + 28 + 9, 0),
 		Size = UDim2.new(0, wordsW + 4, 1, 0),
 		ZIndex = 4,
 	})
+	words.TextStrokeColor3 = rgb(4, 20, 12)
+	words.TextStrokeTransparency = 0.55
+	if chipText then
+		local chip = frame(p, "Chip", rgb(120, 230, 170), 0)
+		chip.AnchorPoint = Vector2.new(0, 0.5)
+		chip.Position = UDim2.new(0, 10 + 28 + 9 + wordsW + 8, 0.5, 0)
+		chip.Size = UDim2.fromOffset(chipW, 24)
+		chip.ZIndex = 4
+		corner(chip, 12)
+		label(chip, "Amount", chipText, HEAVY, 13, rgb(8, 36, 22), {
+			Size = UDim2.fromScale(1, 1),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+		})
+	end
 	if n > 0 then
 		local faces = frame(p, "Faces", Color3.new(0, 0, 0), 1)
 		faces.AnchorPoint = Vector2.new(1, 0.5)
@@ -592,13 +652,22 @@ local function drawPill()
 		list.Padding = UDim.new(0, -6)
 		list.Parent = faces
 		for i = 1, shown do
-			local ring = face(faces, friends[i], 24, i)
-			local ringEdge = ring:FindFirstChildOfClass("UIStroke")
+			local ring_ = face(faces, friends[i], 24, i)
+			local ringEdge = ring_:FindFirstChildOfClass("UIStroke")
 			if ringEdge then
-				ringEdge.Color = Color3.new(1, 1, 1)
+				ringEdge.Color = rgb(232, 190, 96)
 			end
 		end
 	end
+	-- (A lift under the pointer, as the house's other keys.)
+	local lift = Instance.new("UIScale")
+	lift.Parent = p
+	p.MouseEnter:Connect(function()
+		tween(lift, 0.15, { Scale = 1.04 })
+	end)
+	p.MouseLeave:Connect(function()
+		tween(lift, 0.15, { Scale = 1 })
+	end)
 	p.Activated:Connect(function()
 		FriendBooster.unfold()
 	end)

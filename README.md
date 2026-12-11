@@ -3117,6 +3117,22 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 134 — the interface, looked at screen by screen
+
+The main screens were rendered on desktop and phone (`tools/ui/render.py` over the client suite's
+snapshots) and compared against a Figma board ("Build 134 · UI upgrade"). What changed:
+- **The Gilded Wheel is a real wheel** (`UI/WheelPanel`): eight wedges in jewel colours (the
+  jackpot in gold) round a gold hub with SPIN and the spins left, lamps round the rim, and a gold
+  pointer at the top. The server still rolls and pays first; the disc then turns two whole turns
+  and more, slowing over about four seconds with a tick per wedge, and stops with that prize
+  under the pointer. Where there's room (desktop, and a phone held sideways) every prize and its
+  chance is listed beside the wheel, with the rules and the pack's Roblox price; elsewhere the
+  wheel sits above the rest. It rests on the commonest prize before the first spin.
+- **HOUSE TOUR** is never narrower than its name (it was clipped on desktop).
+- **The Friend Boost** pill and card in the house's colours: emerald lacquer, a gold edge, light
+  gold words, the boost in a mint chip, and a gold INVITE FRIENDS key (it was a bright green that
+  clashed with the gold and black).
+
 ## Build 133 — a 75-minute playtest model, and what it found
 
 `tests/playtest75.luau` models twenty guests on one server for up to 75 minutes each: kids from a

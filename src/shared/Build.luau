@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 133,
-	label = "Build 133 · 11 Dec · a 75-minute playtest model: the tables pay eight times more, tips in the heist for a slow team, a second wind in Steal a Luxe",
+	number = 134,
+	label = "Build 134 · 11 Dec · the Gilded Wheel is a real wheel, HOUSE TOUR no longer clipped, the Friend Boost in the house's colours",
 }
