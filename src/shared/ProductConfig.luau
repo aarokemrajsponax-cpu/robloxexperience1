@@ -62,6 +62,36 @@ ProductConfig.Settings = {
 	PassConfirmTries = 5, -- a pass bought here is confirmed with Roblox this many times (2, 4, 6... s apart)
 }
 
+-- (Build 142) The lean store. A smaller store that earns its place beats seventy products.
+-- Launch: the products worth having on sale from day one. The owner is told about a missing
+-- one of these only (Catalog.missing), so nothing else needs making in Creator Hub to launch.
+-- Every other product still sells if it's made (nothing here is switched off by Launch).
+ProductConfig.Launch = {
+	"doubleGilt", "butler", "brainrotPenthouse", "ledger", "introduction", "season",
+	"tier49", "tier79", "tier99", "tier149", "tier199", "tier249", "tier299", "tier399", "tier499", "tier599",
+	"gems1", "gems2", "goldenHour", "megalodonRainmaker", "spectacleFireworks", "salute_goldLeaf",
+	"grandPrixGarage", "goldKey", "velocityElite",
+} :: { string }
+
+-- Held back: never offered or sold while Config Store.hold.<key> is true (the default), even if
+-- the product exists in Creator Hub. Each one pays to take something from another guest, or
+-- sells the way out of a moment the game made hard. A receipt for one is still granted (a guest
+-- who paid always gets it), and credits already held still work. The owner can turn any one back
+-- on, live, with Config Store.hold.<key> = false.
+ProductConfig.Held = {
+	ballroomBomb = "pays to make another guest's table lose",
+	ballroomBlackout = "pays to make another guest's table lose",
+	ballroomFreeze = "pays to make another guest's table lose",
+	ballroomShield = "only answers paid sabotage, which is held back",
+	luxeMidwaySteal = "pays to take a piece out of another guest's bag",
+	basementPush = "pays to shove another guest off their run",
+	chronosDefiance = "sold on a clock, the moment a run fails",
+	reviveVelvet = "sold on a clock, the moment a run fails",
+	reviveObsidian = "sold on a clock, the moment a run fails",
+	reviveMidnight = "sold on a clock, the moment a run fails",
+	playGiftsAll = "sells the end of a wait for gifts that are free",
+} :: { [string]: string }
+
 -- The fraud-and-anomaly check (server Purchases/Risk). It never refuses or swallows a paid
 -- receipt: Normal and Review change nothing for the guest; Restricted only pauses *new* prompts.
 ProductConfig.Risk = {

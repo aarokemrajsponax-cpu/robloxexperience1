@@ -235,7 +235,8 @@ local function ballroomState(): string
 	return if type(v) == "string" then v else "open"
 end
 local function updateSabotageKey()
-	local want = ballroomState() == "playing" and not (mySeat ~= nil and playing) and (inRoom or mySeat ~= nil)
+	-- (Build 142) Not for a guest with no sabotage to send (none sold here, none held).
+	local want = ballroomState() == "playing" and not (mySeat ~= nil and playing) and (inRoom or mySeat ~= nil) and Players.LocalPlayer:GetAttribute("SabotageOpen") ~= false
 	if want and not sabotageKey then
 		local k = Theme.key(Root.hud, "💣  Sabotage", true, function()
 			tableEvent:FireServer({ op = "sabotageInfo" })

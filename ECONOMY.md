@@ -299,3 +299,52 @@ gifts 200–2,400) was worth nothing to anyone past their first hour.
   paid exactly as before; a slow one can now reach the vault.
 - **A second wind** in Steal a Luxe: caught twice without banking, guards and cameras take 1.6×
   as long to notice that guest until they bank. Pieces and pay are unchanged.
+
+## Builds 139–142: the living house, the House Fund, the exact present, the lean store
+
+All of these are in hours of the guest's **own** earning (`Income.hourly`), with a floor for a
+brand-new guest, paid once by the server and shown before they're won (`Config.Living`):
+
+- **The day's hunt** (six pieces hidden each day, UTC, in rooms chosen by the date): each piece
+  **0.08 h** (floor 60 Gilt), all six **1 h** more (floor 800). A piece is found once a day; a
+  friend standing near shares the find, and both are paid. At most about **1.5 h a day**.
+- **The week's card** (six stamps for the prize; `LivingHouse.Stamps`): once a day each for all of
+  the day's hunt found, the three Evening Commissions, three finds shared with a friend, and
+  helping fill a House Fund; once a week for the Week's Commission. Its **prize is a cosmetic never
+  sold** (`Wardrobe`, source `weekly`), with **3 h** of Gilt (floor 3,000). A guest who already
+  owns that piece gets twice the Gilt instead.
+- **The House Fund** (the whole server fills it together within the hour; target 24 + 12 per
+  further guest; each thing done adds its `fundPoints`, at most three times a single deed's):
+  everyone who put something in is paid **0.5 h** (floor 400) when it fills, and nobody else.
+- **The spotlight brainrot** (one a week): earns **×1.25** in a squad. No other boost changes.
+- **The House Rule** (one a day, for 8 minutes at half past every hour): an existing house event
+  (`AdminService.startEvent`): nothing new is printed.
+
+Together these add at most about **2 h of earning a day** and **3 h a week** for a guest who does
+everything: less than the play gifts give in one long day. Nothing here is sold, and nothing here
+is random.
+
+**Build 141: the present shown is the present paid.** The calendar quotes each guest's hourly
+figure once a day (`data.calendar.quote`) and pays every present that day from that quote, so the
+figure on the tile is exactly the Gilt that flies to the bar, even if the guest's earning rose in
+between. A quote from another day is ignored; a damaged one is mended.
+
+**Build 142: the lean store** (`ProductConfig.Launch`, `ProductConfig.Held`, `Config.Store.hold`).
+Of 75 catalogue entries, 25 are the launch list (the only ones the owner is told to make in Creator
+Hub if missing). Eleven are **held back** by default and never offered or sold, even though most
+already exist in Creator Hub:
+
+| Held back | Why |
+| --- | --- |
+| Ballroom: Parcel Bomb, Blackout, Butterfingers | pays to make another guest's table lose |
+| Ballroom: Shield | only answers paid sabotage |
+| Midway Steal, Basement Push | pays to take from, or shove, another guest |
+| Chronos Defiance, the three room revives | sold on a clock, the moment a run fails |
+| Open Every Gift Now | sells the end of a wait for gifts that are free |
+
+A receipt for a held-back product is still granted (a guest who paid always gets it), and credits
+already held still work. Each can be turned back on, live, with `Config.Store.hold.<key> = false`.
+**Still to decide (the owner's call):** Gilt bought with Robux counts on the Wealthiest boards
+(since Build 108). In a game called "Become the Richest Guest", that's the one place money buys
+rank. Counting only earned Gilt on the boards would make them fair; it's left as it is until the
+owner decides.

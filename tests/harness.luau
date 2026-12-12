@@ -444,6 +444,12 @@ local stubs = {
 				table.insert(customEvents, { player = player, name = name, value = value, fields = fields })
 			end,
 			step = function() end,
+			reach = function() end,
+			begin = function() end,
+			client = function() end,
+			isNew = function()
+				return false
+			end,
 			stamp = function()
 				return nil
 			end,

@@ -282,7 +282,7 @@ local stubs = {
 		}
 	end,
 	["ServerScriptService.Server.Analytics"] = function()
-		return { custom = function() end, step = function() end }
+		return { custom = function() end, step = function() end, reach = function() end }
 	end,
 	["ServerScriptService.Server.Boards"] = function()
 		return {

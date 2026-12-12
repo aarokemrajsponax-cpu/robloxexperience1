@@ -83,7 +83,16 @@ end
 
 -- On sale: a valid entry with an id.
 function Catalog.enabled(key: string): boolean
-	return ProductConfig.byKey[key] ~= nil and disabled[key] == nil and Catalog.idOf(key) ~= 0
+	return ProductConfig.byKey[key] ~= nil and disabled[key] == nil and not Catalog.held(key) and Catalog.idOf(key) ~= 0
+end
+
+-- (Build 142) Held back from sale (ProductConfig.Held, switched by Config Store.hold.<key>): never
+-- offered or sold. Receipts don't ask this (Receipts uses disabledWhy), so a paid one is granted.
+function Catalog.held(key: string): boolean
+	return ProductConfig.Held[key] ~= nil and Config.get("Store.hold." .. key) ~= false
+end
+function Catalog.heldWhy(key: string): string?
+	return if Catalog.held(key) then ProductConfig.Held[key] else nil
 end
 
 function Catalog.disabledWhy(key: string): string?
@@ -202,7 +211,13 @@ end
 -- products aren't on sale yet because no product with their name exists in Creator Hub: every one
 -- is money the house can't take. (Never the timed rooms' revives: nothing offers them now. Never
 -- the VIP Velocity Elite product while its game pass is on sale.)
+-- (Build 142) Only the launch products (ProductConfig.Launch) are asked for: the rest are for later,
+-- and the held-back ones (ProductConfig.Held) are never asked for.
 local lastMissing = ""
+local launch: { [string]: boolean } = {}
+for _, key in ProductConfig.Launch do
+	launch[key] = true
+end
 function Catalog.missing(): { string }
 	local skip: { [string]: boolean } = {}
 	for _, key in ProductConfig.RoomRevives do
@@ -213,7 +228,18 @@ function Catalog.missing(): { string }
 	end
 	local out = {}
 	for _, e in ProductConfig.List do
-		if e.ProductType == "DeveloperProduct" and not skip[e.Key] and Catalog.idOf(e.Key) == 0 then
+		if e.ProductType == "DeveloperProduct" and launch[e.Key] and not skip[e.Key] and not Catalog.held(e.Key) and Catalog.idOf(e.Key) == 0 then
+			table.insert(out, e.Name)
+		end
+	end
+	return out
+end
+
+-- (Build 142) The products not made yet that aren't needed to launch (made later, if ever).
+function Catalog.later(): { string }
+	local out = {}
+	for _, e in ProductConfig.List do
+		if e.ProductType == "DeveloperProduct" and not launch[e.Key] and not Catalog.held(e.Key) and e.Key ~= "velocityEliteProduct" and Catalog.idOf(e.Key) == 0 then
 			table.insert(out, e.Name)
 		end
 	end
@@ -251,7 +277,7 @@ end
 function Catalog.status(): { { key: string, id: number, enabled: boolean, why: string? } }
 	local out = {}
 	for _, e in ProductConfig.List do
-		table.insert(out, { key = e.Key, id = Catalog.idOf(e.Key), enabled = Catalog.enabled(e.Key), why = disabled[e.Key] })
+		table.insert(out, { key = e.Key, id = Catalog.idOf(e.Key), enabled = Catalog.enabled(e.Key), why = disabled[e.Key] or (if Catalog.held(e.Key) then "held back: " .. ProductConfig.Held[e.Key] else nil) })
 	end
 	return out
 end

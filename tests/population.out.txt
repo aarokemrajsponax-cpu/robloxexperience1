@@ -1,0 +1,114 @@
+POPULATION 30: 40000 simulated players per line, thirty days from their first visit (Build 142). A SIMULATION: a model of people, not people.
+Tuned on PUBLISHED benchmarks (GameAnalytics via GameDevReports, data to mid-2026, established titles): median game D1 10.3% D7 1.6% D30 0.5%; top 1% D1 22.2% D7 9.1% D30 4.7%.
+Devices: mobile 80% / PC 17% / console 3% (PUBLISHED, Roblox 2024 annual report); phone 68 / tablet 12 of the mobile (ASSUMPTION). Kinds of player and what they care about: ASSUMPTION.
+
+Tuning (K -1.85, forgetting 1.064 a day, wear 0.196, lever weight 2.07, buy 0.0159):
+  median game   model D1  10.6% D7   1.6% D30   0.6%   published  10.3%   1.6%   0.5%   (tuned)
+  top-1% game   model D1  24.9% D7   9.3% D30   5.3%   published  22.2%   9.1%   4.7%   (D7 tuned; D1 and D30 are the model's own: a check)
+
+The scorecard (0.25 = the median game, 0.9 = the best; a JUDGEMENT, the evidence is in tests/population.luau):
+                 first   daily variety   depth  social compete    fair
+  Build 138       0.60    0.75    0.35    0.75    0.45    0.60    0.45
+  Build 139       0.60    0.80    0.65    0.75    0.50    0.60    0.45
+  Build 140       0.60    0.80    0.65    0.75    0.60    0.60    0.45
+  Build 141       0.60    0.85    0.65    0.75    0.60    0.60    0.45
+  Build 142       0.60    0.85    0.65    0.75    0.60    0.60    0.70
+
+Scenarios                                                       D1     D7    D14    D30  visits  payers
+  a median Roblox game (tuned to the published median)          10.6%   1.6%   0.8%   0.6%   1.48    1.9%
+  a top-1% game (tuned on day 7 only)                           24.9%   9.3%   6.8%   5.3%   3.50    3.9%
+  this house, Build 138 (before the living house)               16.7%   4.0%   2.6%   1.8%   2.10    2.9%
+  + the living house (rule, hunt, weekly card)                  17.9%   4.6%   3.0%   2.2%   2.28    2.9%
+  + the House Fund, friends' cards, hunt invites                18.3%   4.9%   3.3%   2.4%   2.34    3.1%
+  + the daily present exact, and shown flying in                18.5%   4.9%   3.3%   2.5%   2.37    3.2%
+  + the lean store = Build 142, as it is now                    19.3%   5.7%   3.8%   2.8%   2.53    3.0%
+  Build 138 + the living house only                             17.9%   4.6%   3.0%   2.2%   2.28    2.9%
+  Build 138 + the social pieces only                            17.0%   4.2%   2.8%   1.9%   2.17    2.9%
+  Build 138 + the lean store only                               17.5%   4.5%   2.9%   2.0%   2.21    2.5%
+  NEXT: first visit tuned from the real funnel (first 0.8)      20.1%   5.9%   3.9%   2.9%   2.60    3.0%
+  NEXT: something new from the owner every week (variety 0.8)   19.7%   6.1%   4.0%   3.0%   2.61    3.0%
+  NEXT: a friends-first launch (30% come with a friend)         21.1%   6.7%   4.7%   3.5%   2.82    3.2%
+  NEXT: checked with a gamepad on console                       19.4%   5.7%   3.8%   2.9%   2.54    3.0%
+  NEXT: all four together                                       22.6%   7.5%   5.3%   4.0%   3.01    3.3%
+  D1/D7/D14/D30: came back on that day. visits: in thirty-one days, the first included. payers: paid anything in 30 days
+  (the median game tuned to 2% payers: an ASSUMPTION). Robux per player isn't shown: a few big spenders swing it more
+  from run to run than any build does, so it can't rank builds. Average price of a purchase (REAL reference prices, cheap
+  ones likelier): R$ 166 with the held-back products on sale, R$ 219 without.
+
+Build 142 against the median game: D1 x1.8, D7 x3.6, D30 x5.1. Against Build 138: D7 +1.7 points, D30 +1.0 points.
+On day 7 Build 142 sits 53% of the way from the median game to a top-1% game.
+
+Build 142 by kind of player                 share     D1     D7    D30
+  casual                                    38.3%  19.2%   5.2%   2.5%
+  progression                               18.0%  19.9%   6.0%   3.1%
+  collector                                 14.8%  18.9%   6.4%   3.7%
+  social                                    15.2%  19.6%   6.0%   3.0%
+  explorer                                   8.1%  19.2%   4.9%   2.1%
+  competitive                                5.6%  18.5%   6.5%   2.6%
+Build 142 by device                         share     D1     D7    D30
+  phone                                     68.0%  19.0%   5.4%   2.6%
+  tablet                                    12.3%  20.0%   5.7%   2.5%
+  PC                                        16.8%  20.3%   7.3%   4.0%
+  console                                    2.9%  17.6%   3.5%   1.5%   (no gamepad tried on this house: friction assumed)
+
+The ones who left (gone a week before day 30), Build 142 (Build 138):
+   73.8% ( 77.3%)  never came back after the first visit: the first visit and day 1 are where most are lost
+   26.2% ( 22.7%)  came back, then stopped
+
+Who comes back on each day (% of new players): day, median game, top-1% game, Build 138, Build 142
+   1  10.62  24.92  16.66  19.31
+   2   6.34  19.42  11.25  13.88
+   3   4.14  15.43   8.29  10.67
+   4   2.97  12.97   6.50   8.47
+   5   2.29  11.31   5.18   7.33
+   6   1.84  10.22   4.45   6.35
+   7   1.57   9.32   3.98   5.68
+   8   1.24   8.58   3.66   5.16
+   9   1.20   8.17   3.21   4.74
+  10   1.07   7.74   2.96   4.46
+  11   0.99   7.35   2.86   4.19
+  12   0.92   7.13   2.69   4.06
+  13   0.87   6.88   2.65   3.87
+  14   0.83   6.81   2.60   3.78
+  15   0.78   6.58   2.44   3.64
+  16   0.80   6.51   2.44   3.60
+  17   0.80   6.52   2.39   3.50
+  18   0.73   6.29   2.30   3.37
+  19   0.72   6.21   2.21   3.34
+  20   0.68   6.16   2.25   3.32
+  21   0.67   5.96   2.10   3.28
+  22   0.68   5.80   2.08   3.14
+  23   0.66   5.75   2.04   3.15
+  24   0.64   5.73   1.96   3.11
+  25   0.64   5.53   1.97   3.04
+  26   0.62   5.53   1.99   2.96
+  27   0.59   5.49   1.90   2.88
+  28   0.58   5.43   1.81   2.85
+  29   0.57   5.40   1.80   2.94
+  30   0.55   5.34   1.81   2.83
+
+Sensitivity of Build 142 to its own scorecard (each lever 0.1 lower / higher; points of D7 and D30):
+  social    D7 +0.53   D30 +0.31   (D7   5.5% to   6.0%)
+  variety   D7 +0.47   D30 +0.17   (D7   5.5% to   5.9%)
+  fair      D7 +0.40   D30 +0.28   (D7   5.5% to   5.9%)
+  daily     D7 +0.37   D30 +0.21   (D7   5.5% to   5.9%)
+  depth     D7 +0.36   D30 +0.29   (D7   5.5% to   5.8%)
+  first     D7 +0.16   D30 +0.05   (D7   5.6% to   5.8%)
+  compete   D7 +0.15   D30 +0.09   (D7   5.6% to   5.8%)
+
+Sensitivity to the assumptions about people (each a quarter lower / higher, the model retuned each time):
+  habit       a quarter lower: D7   5.6% D30   2.5%      higher: D7   5.4% D30   2.7%
+  taste       a quarter lower: D7   5.2% D30   2.7%      higher: (couldn't be retuned to the anchors)
+  friendPull  a quarter lower: (couldn't be retuned to the anchors)  higher: (couldn't be retuned to the anchors)
+  appetite    a quarter lower: D7   5.4% D30   2.5%      higher: D7   5.3% D30   2.6%
+  forget      a quarter lower: D7   5.6% D30   2.7%      higher: D7   5.5% D30   2.7%
+  firstDays   a quarter lower: D7   5.7% D30   2.8%      higher: D7   5.6% D30   2.8%
+  topScore    a quarter lower: D7   9.9% D30   5.5%      higher: D7   4.8% D30   2.3%
+Against the previous model (tests/retention.luau, Build 138; its ordinary game assumed to keep D1 25% D7 9% D30 3%):
+  previous: Build 138 kept D1 38%, D7 20%, D30 7%: x1.5, x2.2, x3.5 its ordinary game (25 / 9 / 2 in its own runs)
+  now:      Build 138 keeps D1  16.7%, D7   4.0%, D30   1.8%: x1.6, x2.5 its median game (tuned to the PUBLISHED 10.3 / 1.6 / 0.5)
+  The house didn't get worse: the old yardstick was far kinder than the published median. Measured against the
+  real median, the same house keeps about as many times more players as before; it's the baseline that dropped.
+
+What can't be known here: real players (the Creator Dashboard's D1/D7/D30 replace every figure above once the game is live),
+a console playtest, Creator Hub data, and what friends across servers actually do. Compare builds with this; never forecast with it.

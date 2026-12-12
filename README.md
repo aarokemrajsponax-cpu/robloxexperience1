@@ -3117,6 +3117,66 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Builds 139–142 — the living house, playing together, the exact present, a lean store, and an honest model
+
+- **Build 139: the house changes every day and every week** (`server/LivingHouse.luau`,
+  `shared/WeeklyContent.luau`, `client/World/LivingHunt.luau`, `client/UI/TodayPanel.luau`).
+  - **The day's hunt:** six pieces hidden round the house each day (UTC), in rooms the date picks.
+    Each pays a little, and all six pay an hour of the guest's own earning.
+  - **The week's card:** six stamps (the day's hunt, the three Evening Commissions, finds shared
+    with a friend, helping fill a House Fund, the Week's Commission). The prize is a cosmetic
+    that's never sold, plus Gilt.
+  - **A House Rule each day** (an existing house event for 8 minutes at half past every hour) and
+    **a spotlight brainrot each week** (×1.25 in a squad).
+  - The **Today** panel shows all of it in one place, with what's left and when it turns over.
+    Every amount is in `ECONOMY.md`; nothing here is sold or random.
+- **Build 140: reasons to play together.** A friend standing near shares a hunt find, and both are
+  paid. **The House Fund** is a goal the whole server fills within the hour, and only those who
+  helped are paid when it fills. **Friends compared** puts your collection beside each friend's in
+  the server. The Today panel has **Invite a friend to hunt** (Roblox's own invite prompt). These
+  work between people in the same server.
+- **Build 141: the present shown is the present paid.** The calendar quotes each guest's hourly
+  figure once a day and pays every present that day from that quote, so the tile's figure is
+  exactly the Gilt that arrives.
+  - **The onboarding funnel** (`server/Analytics.luau`, `Analytics.Onboarding`): eight first
+    steps, from "Player joined" to "First new area discovered". The server decides each from what
+    it saw, logs it once per guest ever, in order, and keeps it in saved data. Read it in Creator
+    Hub → Analytics → Funnels.
+  - The step names replaced the older ten-step "first evening" before the house opened to the
+    public, so no real counts were lost. Don't rename them once live.
+- **Build 142: a lean store** (`ProductConfig.Launch`, `ProductConfig.Held`, `Config.Store.hold`).
+  - **The launch list:** 25 of the 75 catalogue entries are the only ones to make in Creator Hub
+    (`Catalog.missing()` lists those still at `Id = 0`).
+  - **Held back:** eleven are off sale by default, even where they already exist: the four Ballroom
+    sabotage pieces, Midway Steal, Basement Push, Chronos Defiance, the three revives, and Open
+    Every Gift Now. The reasons are in `ECONOMY.md`.
+  - A held product is never offered, and its Ballroom Sabotage key is hidden. A receipt for one is
+    still granted, and credits already held still work. Each can be turned back on, live, with
+    `Config.Store.hold.<key> = false`.
+  - **Still the owner's decision:** whether Gilt bought with Robux counts on the Wealthiest boards.
+- **A population model** (`tests/population.luau`, written to `tests/population.out.txt`; part of
+  `tools/check.sh` with 17 checks). It **replaces the optimistic yardstick** of Build 138's
+  `tests/retention.luau`, whose "ordinary game" (D1 25%, D7 9%, D30 2%) was a rule of thumb.
+  - How it works: 40,000 simulated new players of six kinds (casual, progression, collector,
+    social, explorer, competitive) on four devices (80% mobile, 17% PC, 3% console). It is tuned
+    so a game scoring the median on every lever keeps the **published median** (D1 10.3%, D7 1.6%,
+    D30 0.5%; GameAnalytics, data to mid-2026), and a near-best game keeps the top 1% on D7 (9.1%).
+  - **What it says** (a simulation, not players):
+
+    | Build | D1 | D7 | D30 |
+    | --- | --- | --- | --- |
+    | 138 | 16.7% | 4.0% | 1.8% |
+    | 142 | 19.3% | 5.7% | 2.8% |
+
+    Build 142 is about 1.8×, 3.6× and 5× the median game. Three in four of those who leave never
+    come back after their first visit.
+  - Biggest levers: social play, variety and fairness. The four next steps it tests (a first
+    visit tuned from the real funnel, weekly owner content, a friends-first launch, a console
+    check) together reach D7 7.5%.
+  - Build 138's earlier figures (38% / 20% / 7%) shouldn't be quoted. The game's standing against
+    an ordinary game is about the same in both models; the starting point was wrong. The Creator
+    Dashboard's real retention replaces both once players arrive.
+
 ## Build 138 — the daily calendar keeps up with you, and a 30-day retention model
 
 - **A retention model** (`tests/retention.luau`, written to `tests/retention.out.txt`): the twenty

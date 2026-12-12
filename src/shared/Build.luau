@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 138,
-	label = "Build 138 · 12 Dec · the daily calendar keeps up with you, and a 30-day retention model",
+	number = 142,
+	label = "Build 142 · 12 Dec · the living house: a daily hunt, the week's card, the House Fund, and a lean store",
 }

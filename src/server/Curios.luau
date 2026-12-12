@@ -133,6 +133,9 @@ function Curios.give(player: Player?, data: Profiles.Data, id: string, n: number
 	end
 	if player then
 		Analytics.custom(player, "Curio", n or 1, { curio = id, rarity = c.rarity, source = source or "" })
+		if c.family == "meme" then
+			Analytics.reach(player, 3) -- (Build 141) the funnel: a first brainrot
+		end
 	end
 	Curios.arrived(player, data, id)
 	return true

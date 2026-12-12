@@ -150,6 +150,10 @@ Analytics.isNew = function(player)
 	local first = if data then tonumber(data.firstVisit) or 0 else 0
 	return first > 0 and os.time() - first <= 7 * 86400
 end
+-- (Build 141) Where each guest's onboarding funnel is kept: their saved data.
+Analytics.data = function(player)
+	return require(script.Parent.Profiles).get(player)
+end
 boot("Analytics", Analytics.start)
 -- Trend Watch (the owner's LIVE OPERATIONS page): the house's own counts of what guests do, from
 -- every server, and the owner's ideas. No outside trend source.
@@ -583,6 +587,7 @@ AdminService.openGrandPrix = function(by: string): (boolean, string?, string?)
 end
 BallroomService.requestOpen = Purchases.Sabotage.openNow
 BallroomService.sabotageInfo = Purchases.Sabotage.info
+BallroomService.sabotageOpen = Purchases.Sabotage.any
 FloorShow.requestOpen = Purchases.Sabotage.openNow
 FloorShow.openOffer = Purchases.Sabotage.openOffer
 -- A guest at the Foyer's piano: the Pianist gets up for them, and sits back down after.
@@ -871,9 +876,6 @@ Progress.levelUp = function(player, level, gilt)
 	local data = require(script.Parent.Profiles).get(player)
 	if not data then
 		return
-	end
-	if level >= 2 then
-		Analytics.step(player, 9)
 	end
 	data.gilt += gilt
 	Analytics.source(player, "Gilt", gilt, data.gilt, "Level " .. tostring(level))
@@ -1242,6 +1244,52 @@ boot("The Grand Auction", function()
 		AdminService.tally(player, stat, n, once)
 	end
 	Auction.start()
+end)
+
+-- (Build 139) The living house: the day's hunt, the House Rule on the half hour, the week's card
+-- with its never-sold prize, the week's spotlight brainrot and this server's House Fund.
+boot("The living house", function()
+	local LivingS = require(script.Parent.LivingHouse)
+	local Living = require(ReplicatedStorage.Shared.LivingHouse)
+	local Coll = require(script.Parent.Collection)
+	local Saved = require(script.Parent.Profiles)
+	LivingS.startRule = function(id, seconds)
+		AdminService.startEvent(id, seconds, "The house", true)
+	end
+	LivingS.ruleActive = AdminService.active
+	LivingS.challenge = function(player)
+		Analytics.reach(player, 7) -- (Build 141) the funnel: a first challenge done
+	end
+	LivingS.trusted = Integrity.trusted
+	LivingS.notice = function(player, title, line)
+		Coll.notice(player, title, line)
+	end
+	LivingS.celebrate = function()
+		pcall(AdminService.fx, "confetti", "The house")
+	end
+	Coll.progressed = function(player, kind, amount)
+		LivingS.fund(player, kind, amount)
+	end
+	Coll.done = function(player, slot)
+		LivingS.fund(player, "commission", 1)
+		local data = Saved.get(player)
+		if data and slot == "week" then
+			LivingS.stamp(player, data, "week")
+		end
+		LivingS.challenge(player)
+	end
+	local wheelTrio = Coll.trioDone
+	Coll.trioDone = function(player, data)
+		wheelTrio(player, data)
+		LivingS.stamp(player, data, "trio")
+	end
+	require(script.Parent.Brainrots).spotlight = function(id)
+		if Living.enabled() and Living.spotlight(LivingS.now()) == id then
+			return Living.spotlightBoost()
+		end
+		return 1
+	end
+	LivingS.start()
 end)
 
 -- Last: saved profiles (everything listening for them is connected by now).

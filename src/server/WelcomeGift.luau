@@ -109,7 +109,6 @@ function WelcomeGift.claim(player: Player, id: unknown): { [string]: any }
 	Curios.push(player)
 	Curios.announce(player, id, "A welcome gift from the house. It earns Gilt every hour, even while you're away (up to 12 hours).")
 	Analytics.custom(player, "Welcome gift", 1, { curio = id })
-	Analytics.step(player, 5)
 	pcall(WelcomeGift.claimed, player, id)
 	return { ok = true, id = id, rate = Brainrots.rate(data), starter = if okS and type(starter) == "number" then starter else 0 }
 end

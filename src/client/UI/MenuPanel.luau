@@ -21,7 +21,7 @@ export type Tile = { id: string, title: string, line: string, glyph: string, ope
 local ICONS: { [string]: string } = {
 	collection = "collection", trading = "trade", gems = "gems", gemShop = "spark", badges = "badge", boutique = "bag",
 	wardrobe = "wardrobe", ledger = "book", register = "crown", guestbook = "pen", circle = "circle", help = "help",
-	settings = "gear", daily = "daily",
+	settings = "gear", daily = "daily", today = "eye",
 }
 MenuPanel.tiles = {} :: { Tile }
 

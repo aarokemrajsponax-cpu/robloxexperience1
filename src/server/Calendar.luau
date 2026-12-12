@@ -38,7 +38,27 @@ local function page(data: Profiles.Data): Page
 	c.step = if type(c.step) == "number" and c.step == c.step then math.clamp(math.floor(c.step), 0, 6) else 0
 	c.weeks = if type(c.weeks) == "number" and c.weeks == c.weeks then math.max(0, math.floor(c.weeks)) else 0
 	c.total = if type(c.total) == "number" and c.total == c.total then math.max(0, math.floor(c.total)) else 0
+	-- (Build 141) The figure the screen was last shown today (what the guest earned an hour then).
+	local q = c.quote
+	if type(q) ~= "table" or type(q.day) ~= "number" or type(q.hourly) ~= "number" or q.hourly ~= q.hourly or q.hourly < 0 or q.hourly == math.huge then
+		c.quote = nil
+	end
 	return c :: Page
+end
+
+-- (Build 141) What the guest earns an hour, as the screen was shown it today: a present pays
+-- exactly what its tile said, even if the guest's earning moved between looking and opening. (A
+-- day with nothing shown yet: their earning now.)
+local function quoted(c: any, today: number, data: Profiles.Data): number
+	local q = c.quote
+	if type(q) == "table" and q.day == today then
+		return q.hourly
+	end
+	return Income.hourly(data)
+end
+
+local function quote(c: any, today: number, hourly: number)
+	c.quote = { day = today, hourly = hourly }
 end
 
 -- (Build 111) The guest's page of this Christmas's calendar (shared/Advent), while it's up and
@@ -69,6 +89,8 @@ function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 	local t = now or os.time()
 	local today = Evenings.today(t)
 	local x = xmas(data, t)
+	local hourly = Income.hourly(data)
+	quote(c, today, hourly)
 	if x then
 		return {
 			op = "calendar",
@@ -80,8 +102,13 @@ function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 			total = c.total,
 			ready = c.day ~= today and x.opened < Advent.DAYS,
 			nextIn = (today + 1) * 86400 - t,
-			hourly = Income.hourly(data),
+			hourly = hourly,
 		}
+	end
+	-- (Build 141) The seven evenings' Gilt, worked out here: what the tiles show is what opening pays.
+	local gilts = {}
+	for step = 1, 7 do
+		gilts[step] = Evenings.present(step, c.weeks, hourly).gilt
 	end
 	return {
 		op = "calendar",
@@ -91,7 +118,8 @@ function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 		ready = c.day ~= today,
 		nextIn = (today + 1) * 86400 - t,
 		-- (Build 138) What the guest earns an hour: the presents are at least so many hours of it.
-		hourly = Income.hourly(data),
+		hourly = hourly,
+		gilts = gilts,
 	}
 end
 
@@ -120,7 +148,7 @@ function Calendar.open(player: Player, data: Profiles.Data): { [string]: any }
 				extra = Advent.OWNED_INSTEAD
 			end
 		end
-		local gilt = Gilt.give(player, data, Advent.giltFor(gift, Income.hourly(data)) + extra, "Christmas Calendar")
+		local gilt = Gilt.give(player, data, Advent.giltFor(gift, quoted(c, today, data)) + extra, "Christmas Calendar")
 		if gift.xp > 0 then
 			pcall(Calendar.xp, player, gift.xp)
 		end
@@ -141,7 +169,7 @@ function Calendar.open(player: Player, data: Profiles.Data): { [string]: any }
 		return s
 	end
 	local step = c.step + 1
-	local present = Evenings.present(step, c.weeks, Income.hourly(data))
+	local present = Evenings.present(step, c.weeks, quoted(c, today, data))
 	c.day = today
 	c.total += 1
 	if step >= 7 then

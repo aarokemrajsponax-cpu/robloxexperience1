@@ -233,6 +233,24 @@ local defaults = {
 		},
 	},
 
+	-- (Build 142) The lean store (ProductConfig.Launch / ProductConfig.Held): true holds that
+	-- product back (never offered or sold; receipts and credits still honoured). False sells it.
+	Store = {
+		hold = {
+			ballroomBomb = true,
+			ballroomBlackout = true,
+			ballroomFreeze = true,
+			ballroomShield = true,
+			luxeMidwaySteal = true,
+			basementPush = true,
+			chronosDefiance = true,
+			reviveVelvet = true,
+			reviveObsidian = true,
+			reviveMidnight = true,
+			playGiftsAll = true,
+		},
+	},
+
 	-- Developer products and passes (Appendix I3). Developer products are found by their names
 	-- (ProductConfig), so 0 is fine for them; an id here (or in Roblox Configs) overrides that.
 	-- Game passes can't be found by name: paste their ids. Prices are always read live.
@@ -381,6 +399,7 @@ local defaults = {
 		satchel = { rate = 1, burst = 3 }, -- a flex every few seconds (the Satchel waits three anyway)
 		lightsOut = { rate = 6, burst = 10 }, -- Lights Out on the floor: joining, leaving, a shove or two a second
 		auctionAsk = { rate = 3, burst = 8 },
+		livingAsk = { rate = 2, burst = 6 }, -- (Build 139) the TODAY card and friends compared
 	},
 
 	-- Levels (Shared/Levels has the curve): XP for each thing the server sees happen.
@@ -1156,6 +1175,36 @@ local defaults = {
 		enabled = true,
 		bonus = 1.5,
 		minutes = 20,
+	},
+
+	-- (Build 139) The living house (shared/LivingHouse; the weeks themselves are in
+	-- shared/WeeklyContent): a daily hunt, a House Rule each day, the week's card and its prize, the
+	-- week's spotlight brainrot and each server's House Fund. Rewards are hours of the guest's own
+	-- earning (shared/Income), never less than their floor at the house's scale.
+	Living = {
+		enabled = true,
+		huntPieces = 6, -- hidden each day (UTC), in rooms chosen by the date
+		huntReach = 6, -- studs: how close a guest walks to find one
+		pieceHours = 0.08, -- each piece found
+		pieceFloor = 60,
+		huntHours = 1, -- all of today's found
+		huntFloor = 800,
+		shareReach = 60, -- studs: a friend this near shares a find (both are paid for it)
+		togetherShares = 3, -- shared finds in a day for the card's "Found together" stamp
+		ruleMinute = 30, -- the day's House Rule runs from this minute of every hour...
+		ruleMinutes = 8, -- ...for this many minutes
+		stampsNeeded = 6, -- stamps on the week's card for its prize
+		prizeHours = 3, -- Gilt that comes with the prize
+		prizeFloor = 3000,
+		spotlightBoost = 1.25, -- the week's spotlight brainrot earns this much more in a squad
+		fundBase = 24, -- a server's House Fund for one guest...
+		fundPerGuest = 12, -- ...and this much more for each further guest
+		fundHours = 0.5, -- paid to everyone who put something in, when it fills
+		fundFloor = 400,
+		-- What each thing done puts into the Fund (shared/Commissions kinds, a hunt find, a
+		-- commission finished).
+		fundPoints = { hunt = 3, commission = 5, luxeBank = 2, luxeJob = 1, luxeEscape = 2, basementClear = 3, executiveWin = 3, stride = 1, race = 2, raceWin = 1, trivia = 1, runway = 1, arena = 1, ballroom = 1, nightly = 1, rounds = 1 },
+		pin = "", -- a week's id (shared/WeeklyContent) to show it every week, "" for the rotation
 	},
 
 	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's

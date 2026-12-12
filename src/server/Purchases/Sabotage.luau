@@ -134,17 +134,32 @@ function Sabotage.openOffer(player: Player): (number?, number)
 	return Catalog.price(Sabotage.KEYS.open) or (if e then e.Pricing.ReferencePrice else nil), held
 end
 
--- The prices (Roblox's own, or the catalog's until Roblox says) and the credits held.
+-- The prices (Roblox's own, or the catalog's until Roblox says) and the credits held. (Build 142)
+-- A kind that isn't sold (held back in the lean store, or not made yet) has no price: its screen
+-- says so, and nothing can be bought from it.
 function Sabotage.info(player: Player): { [string]: any }
 	local prices, credits = {}, {}
 	local data = Profiles.get(player)
 	for kind, key in Sabotage.KEYS do
 		local e = ProductConfig.byKey[key]
 		local live = Catalog.price(key)
-		prices[kind] = live or (if e then e.Pricing.ReferencePrice else 0)
+		prices[kind] = if Store.sellable(key) then live or (if e then e.Pricing.ReferencePrice else 0) else 0
 		credits[kind] = if data then Perks.credits(data, credit(kind)) else 0
 	end
 	return { prices = prices, credits = credits }
+end
+
+-- (Build 142) Whether this guest has any sabotage to send: one on sale, or a credit already held.
+-- With the lean store's holds (the default), a guest who never bought one has none, and the
+-- Ballroom shows no Sabotage key.
+function Sabotage.any(player: Player): boolean
+	local data = Profiles.get(player)
+	for kind, key in Sabotage.KEYS do
+		if kind ~= "open" and (Store.sellable(key) or (data and Perks.credits(data, credit(kind)) > 0)) then
+			return true
+		end
+	end
+	return false
 end
 
 local function grant(ctx: Grants.Context)

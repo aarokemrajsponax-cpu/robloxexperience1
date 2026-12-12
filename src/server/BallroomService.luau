@@ -135,6 +135,10 @@ end
 BallroomService.sabotageInfo = function(_player: Player): { [string]: any }
 	return { prices = {}, credits = {} }
 end
+-- (Build 142) Whether a guest has any sabotage to send (Main: Purchases/Sabotage.any).
+BallroomService.sabotageOpen = function(_player: Player): boolean
+	return true
+end
 
 -- The Ballroom's hours: open (an evening may start) or closed, and until when (os.clock).
 local doorState: "open" | "closed" = "open"
@@ -284,6 +288,13 @@ local function publish()
 		untilClock = if e.state == "gathering" then e.gatherEndsAt else 0
 	end
 	Workspace:SetAttribute("BallroomState", state)
+	-- (Build 142) The Sabotage key shows only to a guest with some to send (Purchases/Sabotage.any).
+	for _, p in Players:GetPlayers() do
+		local ok, open = pcall(BallroomService.sabotageOpen, p)
+		pcall(function()
+			p:SetAttribute("SabotageOpen", not ok or open == true)
+		end)
+	end
 	Workspace:SetAttribute("BallroomAt", if untilClock > 0 then serverNow() + (untilClock - os.clock()) else nil)
 	Workspace:SetAttribute("BallroomPot", GiltScale.scaled(if e and e.state ~= "gathering" then e.pot else potFor(realSeated())))
 end
@@ -1225,6 +1236,13 @@ local function onMessage(player: Player, message: unknown)
 		end
 		return
 	elseif m.op == "sabotageInfo" then
+		if not BallroomService.sabotageOpen(player) then
+			pcall(function()
+				player:SetAttribute("SabotageOpen", false)
+			end)
+			send(player, { op = "sabotageRefused", why = "Sabotage isn't sold in this house." })
+			return
+		end
 		local info = sabotageTargets(player)
 		local extra = BallroomService.sabotageInfo(player)
 		info.prices = extra.prices

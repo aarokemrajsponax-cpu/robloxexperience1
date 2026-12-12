@@ -565,6 +565,9 @@ start("Curios", function()
 		{ id = "directory", title = "Every game", line = "Every game, and the way there.", glyph = "🎲", open = function()
 			require(script.Parent.UI.DirectoryPanel).open()
 		end },
+		{ id = "today", title = "Today in the house", line = "The day's hunt, the House Rule, the week's card.", glyph = "🔎", open = function()
+			require(script.Parent.UI.TodayPanel).open()
+		end },
 		{ id = "daily", title = if XmasCalendar.active() then "The Christmas Calendar" else "The Evening Calendar", line = if XmasCalendar.active() then "A gift a day: twenty-five to unwrap." else "A present for every day you come.", glyph = if XmasCalendar.active() then "🎁" else "🗓️", open = CalendarPanel.open },
 		{ id = "collection", title = "Your Collection", line = "Your brainrots, their tip jar, every curio.", glyph = "🏺", open = function()
 			CuriosPanel.open("squad")
@@ -703,6 +706,51 @@ start("Play gifts", function()
 		end
 	end
 	PlayGiftsPanel.start()
+end)
+-- (Build 139) The living house: the day's hunt drawn here (found pieces hidden), the TODAY chip
+-- beside the wheel's (or the play gifts'), its panel, and what the server says (finds, stamps, the
+-- week's prize, the House Fund).
+start("The living house", function()
+	local TodayPanel = require(script.Parent.UI.TodayPanel)
+	local LivingHunt = require(script.Parent.World.LivingHunt)
+	local FirstStepsT = require(script.Parent.UI.FirstSteps)
+	LivingHunt.start()
+	TodayPanel.hidden = function(): boolean
+		return require(script.Parent.UI.QuickDock).isSorting() or Welcome.showing() or not FirstStepsT.settled()
+	end
+	TodayPanel.beside = function()
+		local wheel = require(script.Parent.UI.WheelPanel).chip()
+		if wheel and wheel.Parent and wheel.Visible then
+			return wheel
+		end
+		local gifts = require(script.Parent.UI.PlayGiftsPanel).chip()
+		return if gifts and gifts.Parent and gifts.Visible then gifts else nil
+	end
+	TodayPanel.invite = Invite.hunt
+	TodayPanel.gilt = function(n: number)
+		if n > 0 then
+			require(script.Parent.UI.GiltBurst).fly(nil, n)
+		end
+	end
+	TodayPanel.burst = LivingHunt.burst
+	TodayPanel.prize = function(item: { [string]: any })
+		Acquired.show({
+			kicker = "The week's card: filled",
+			title = tostring(item.name or "Yours"),
+			line = string.upper(tostring(item.kindName or "")) .. "  ·  Never sold: yours for good",
+			art = function(holder: Frame, px: number)
+				local a = ProductArt.draw(holder, item.kind, item.style, px)
+				a.AnchorPoint = Vector2.new(0.5, 0.5)
+				a.Position = UDim2.fromScale(0.5, 0.5)
+			end,
+		})
+	end
+	TodayPanel.start()
+	Remotes.event("Living").OnClientEvent:Connect(function(m: any)
+		if type(m) == "table" then
+			TodayPanel.heard(m)
+		end
+	end)
 end)
 -- (Build 131) The Gilded Wheel: its chip beside the play gifts' while a spin waits, its card.
 start("The Gilded Wheel", function()

@@ -342,9 +342,11 @@ local function welcome(player: Player, data: Profiles.Data)
 			pcall(Guests.nightCounted, player)
 		end)
 	end
-	-- (Build 93) The funnel's last step: a new guest back on a later day than their first.
-	if not visit.firstVisit and (tonumber(data.firstVisit) or 0) > 0 and today > math.floor(data.firstVisit / 86400) then
-		Analytics.step(player, 10)
+	-- (Build 141) The onboarding funnel: a first visit enters it ("Player joined"), anyone else
+	-- never does. (A new guest back on a later day is a custom event: retention is Roblox's own.)
+	Analytics.begin(player, visit.firstVisit == true)
+	if not visit.firstVisit and (tonumber(data.firstVisit) or 0) > 0 and today > math.floor(data.firstVisit / 86400) and Analytics.isNew(player) then
+		Analytics.custom(player, "Back another day", 1)
 	end
 	player:SetAttribute("FirstVisit", visit.firstVisit)
 	-- (Build 101) In Studio, what the house decided, in the Output: new or returning, and whether
@@ -394,8 +396,11 @@ local function trackZones()
 				end
 				if zone ~= visit.zone then
 					visit.zone = zone
+					-- (Build 141) The funnel's last step: a room past the Foyer.
+					if zone ~= nil and zone ~= "foyer" then
+						Analytics.reach(player, 8)
+					end
 					if zone == "foyer" then
-						Analytics.step(player, 4)
 						if not visit.greeted then
 							visit.greeted = true
 							local data = Profiles.get(player)
@@ -446,7 +451,7 @@ local function onFunnel(player: Player, step: unknown)
 		return
 	end
 	visit.funnel[step] = true
-	Analytics.step(player, step)
+	Analytics.client(player, step)
 end
 
 function Guests.start()

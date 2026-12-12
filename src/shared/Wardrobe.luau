@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour" | "level"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour" | "level" | "weekly"
 
 export type Item = {
 	id: string,
@@ -28,6 +28,7 @@ export type Item = {
 	rarity: string?, -- (Build 110) Common, Uncommon, Rare, Epic, Legendary or Mythic: said on its card
 	rank: number?, -- (Build 119) the wealth rank that unlocks it (source "rank")
 	level: number?, -- (Build 122) the level that unlocks it (source "level")
+	week: string?, -- (Build 139) the week whose card wins it (source "weekly": shared/WeeklyContent)
 	style: { [string]: any },
 }
 
@@ -285,6 +286,16 @@ for _, it in {
 	{ id = "aura_level_75", name = "Money Storm", rarity = "Mythic", source = "level", level = 75, line = "Notes and gold light whirling round you. For reaching level 75.", style = { glyph = "💸", orbit = 7, aurora = { rgb(60, 200, 110), rgb(255, 214, 90) }, particle = "sparkles", colours = { rgb(120, 240, 150), rgb(255, 230, 140) }, rate = 14 } },
 	{ id = "look_level_90", name = "Iced Grillz", rarity = "Mythic", source = "level", level = 90, line = "A full set of diamonds. For reaching level 90.", style = { accessory = "grillz", colour = rgb(226, 240, 255), accent = rgb(140, 200, 255) } },
 	{ id = "trail_level_100", name = "The Hundredth Comet", rarity = "Mythic", source = "level", level = 100, line = "A blazing gold comet behind you. For reaching level 100, the top.", style = { colour = rgb(255, 200, 60), colour2 = rgb(255, 120, 200), width = 2 } },
+	-- (Build 139) The weeks' prizes (shared/WeeklyContent): each won with a full card in its week,
+	-- never sold. A week comes round again after the last, and its prize with it.
+	{ id = "aura_week_velvet", name = "Velvet Hour", rarity = "Epic", source = "weekly", week = "velvet", line = "Deep red light and gold sparks round you. Velvet Week's prize.", style = { aurora = { rgb(150, 20, 44), rgb(236, 190, 90) }, particle = "sparkles", colours = { rgb(255, 120, 140), rgb(255, 220, 150) }, rate = 10 } },
+	{ id = "trail_week_pearl", name = "String of Pearls", rarity = "Epic", source = "weekly", week = "pearl", line = "Pearl-white light behind you, with a sheen of every colour. Pearl Week's prize.", style = { colour = rgb(246, 240, 230), colour2 = rgb(214, 232, 255), width = 1.3 } },
+	{ id = "look_week_neon", name = "Neon Chain", rarity = "Epic", source = "weekly", week = "neon", line = "A chain lit pink and ice-blue. Neon Week's prize.", style = { accessory = "chain", colour = rgb(255, 60, 170), accent = rgb(70, 220, 255) } },
+	{ id = "aura_week_goldrush", name = "Gold Rush", rarity = "Epic", source = "weekly", week = "goldrush", line = "Gold nuggets circling you. Gold Rush Week's prize.", style = { glyph = "⭐", orbit = 5, particle = "sparkles", colours = { rgb(255, 210, 80), rgb(255, 244, 200) }, rate = 8 } },
+	{ id = "trail_week_midnight", name = "Midnight Comet", rarity = "Epic", source = "weekly", week = "midnight", line = "Silver-blue light streaming behind you. Midnight Week's prize.", style = { colour = rgb(170, 190, 240), colour2 = rgb(240, 244, 255), width = 1.4 } },
+	{ id = "aura_week_garden", name = "Glasshouse", rarity = "Epic", source = "weekly", week = "garden", line = "Rose-pink petals of light drifting round you. Garden Week's prize.", style = { aurora = { rgb(240, 110, 150), rgb(130, 210, 150) }, particle = "sparkles", colours = { rgb(255, 170, 200), rgb(200, 255, 210) }, rate = 12 } },
+	{ id = "look_week_diamond", name = "Diamond Studs", rarity = "Epic", source = "weekly", week = "diamond", line = "A pair of ice-white diamond studs. Diamond Week's prize.", style = { accessory = "earrings", colour = rgb(226, 240, 255), accent = rgb(140, 200, 255) } },
+	{ id = "trail_week_carnival", name = "Carnival Ribbon", rarity = "Epic", source = "weekly", week = "carnival", line = "Green and gold ribbon twisting behind you. Carnival Week's prize.", style = { colour = rgb(120, 220, 120), colour2 = rgb(255, 214, 90), width = 1.3 } },
 	{ id = "look_rank_sovereign", name = "The Sovereign's Crown", rarity = "Mythic", source = "rank", rank = 10, line = "The crown of the wealthiest there is. For reaching Sovereign of the Maison.", style = { accessory = "crown", colour = rgb(255, 214, 90), accent = rgb(255, 60, 90) } },
 } :: { any } do
 	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
@@ -555,6 +566,8 @@ function Wardrobe.howToGet(item: Item): string
 		return "Won as a trophy"
 	elseif s == "advent" then
 		return "From the Evening Calendar"
+	elseif s == "weekly" then
+		return "Fill the week's card in its week (TODAY)"
 	elseif s == "tour" then
 		return "Take the House Tour"
 	elseif s == "introduction" then

@@ -111,6 +111,7 @@ local function tick(player: Player, slot: string, g: Commissions.Goal, kind: Com
 		end
 		Collection.notice(player, title, string.format("%s. +%s Gilt.", g.text, Gilt.format(paid)))
 		Analytics.custom(player, "Commission done", nil, { slot = slot, goal = g.id })
+		pcall(Collection.done, player, slot)
 		-- (Build 129) All three of the evening's done: the bonus, once a day.
 		if not big then
 			local today = Commissions.day()
@@ -134,6 +135,10 @@ local function tick(player: Player, slot: string, g: Commissions.Goal, kind: Com
 	end
 end
 
+-- (Build 139) A Commission finished, by its slot ("evening", "evening2", "week", "season"...) (set
+-- by Main: the House Fund, the week's card, the onboarding funnel).
+Collection.done = function(_player: Player, _slot: string) end
+
 -- (Build 131) All three Evening Commissions done today (set by Main: a spin of the Gilded Wheel).
 Collection.trioDone = function(_player: Player, _data: Profiles.Data) end
 
@@ -141,8 +146,12 @@ Collection.trioDone = function(_player: Player, _data: Profiles.Data) end
 Collection.observed = function(_kind: string, _amount: number?) end
 
 -- Something happened that a Commission might count.
+-- (Build 139) Something a guest did that a Commission can count (set by Main: the House Fund).
+Collection.progressed = function(_player: Player, _kind: string, _amount: number?) end
+
 function Collection.event(player: Player, kind: Commissions.Kind, room: string?, case: string?, amount: number?)
 	pcall(Collection.observed, kind, amount)
+	pcall(Collection.progressed, player, kind, amount)
 	for i, g in Commissions.evenings() do
 		tick(player, Commissions.EVENING_SLOTS[i], g, kind, room, case, amount)
 	end

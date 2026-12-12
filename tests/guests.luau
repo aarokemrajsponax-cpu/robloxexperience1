@@ -259,7 +259,7 @@ local stubs = {
 		}
 	end,
 	["ServerScriptService.Server.Analytics"] = function()
-		return { custom = function() end, step = function() end, source = function() end, stamp = function() end }
+		return { custom = function() end, step = function() end, reach = function() end, begin = function() end, client = function() end, isNew = function() return false end, source = function() end, stamp = function() end }
 	end,
 	["ServerScriptService.Server.LiveConfig"] = function()
 		return { overrides = {} }
@@ -588,8 +588,8 @@ local project = serde.decode("json", fs.readFile("default.project.json"))
 check("Rojo tells Studio not to spawn anyone by itself", project.tree.Players and project.tree.Players["$properties"] and project.tree.Players["$properties"].CharacterAutoLoads == false)
 
 ---------------------------------------------------------------------------------------------------
--- 5. (Build 93) The first-session funnel follows the house as it is now: each step logged once, in
--- order of the first session, the later ones only for a guest in their first week
+-- 5. (Build 141) The onboarding funnel: eight steps, decided on the server, each logged once per
+-- guest ever (kept in their saved data), in order, and only for guests new to the house
 ---------------------------------------------------------------------------------------------------
 do
 	local logged = {}
@@ -618,20 +618,20 @@ do
 		end,
 		Enum = Enum,
 	}
-	local A = luau.load(fs.readFile("src/server/Analytics.luau"), { debugName = "Analytics", environment = env, injectGlobals = true })()
-	local names = A.FirstEvening
-	check("the funnel's steps are the house as it is now", names[4] == "Foyer entered" and names[5] == "Welcome gift chosen" and names[6] == "First attraction entered" and names[7] == "First attraction reward" and names[8] == "First Gilt spent" and names[9] == "Level 2 reached" and names[10] == "Back another day" and #names == 10)
-	local newcomer, veteran = { Name = "New" }, { Name = "Old" }
-	A.isNew = function(p)
-		return p == newcomer
+	local function load()
+		return luau.load(fs.readFile("src/server/Analytics.luau"), { debugName = "Analytics", environment = env, injectGlobals = true })()
 	end
-	A.step(newcomer, 6)
-	A.step(newcomer, 6)
-	A.sink(newcomer, "Gilt", 100, 0, "a rug")
-	A.sink(newcomer, "Gems", 5, 0, "a pack")
-	A.step(veteran, 4)
-	A.step(veteran, 6)
-	A.sink(veteran, "Gilt", 100, 0, "a rug")
+	local A = load()
+	local names = A.Onboarding
+	check("Build 141: the funnel's eight steps, by the names the Creator Hub shows", #names == 8 and names[1] == "Player joined" and names[2] == "Introduction completed" and names[3] == "First brainrot collected" and names[4] == "First Gilt earned" and names[5] == "First brainrot placed or used" and names[6] == "First upgrade purchased" and names[7] == "First challenge completed" and names[8] == "First new area discovered")
+	local saved = {}
+	A.data = function(p)
+		return saved[p]
+	end
+	A.isNew = function()
+		return true
+	end
+	local newcomer, veteran = { Name = "New" }, { Name = "Old" }
 	local function steps(p)
 		local out = {}
 		for _, l in logged do
@@ -641,16 +641,76 @@ do
 		end
 		return out
 	end
-	local n, v = steps(newcomer), steps(veteran)
-	check("each step is logged once, by its number and name", #n == 2 and n[1] == 6 and n[2] == 8 and logged[1].name == "First attraction entered")
-	check("...spending Gilt is the 'First Gilt spent' step (Gems aren't)", table.find(n, 8) ~= nil)
-	check("...a guest past their first week only reaches the steps every visit has", #v == 1 and v[1] == 4)
-	-- Where each step is logged from.
+	-- Something happens before the guest's data is in: kept, not lost, not logged yet.
+	A.reach(newcomer, 3)
+	check("a step before the guest's data is in: kept, nothing logged yet", #steps(newcomer) == 0)
+	saved[newcomer] = {}
+	saved[veteran] = {}
+	A.begin(newcomer, true)
+	A.begin(veteran, false)
+	check("a first visit enters the funnel: 'Player joined'", table.concat(steps(newcomer), ",") == "1" and logged[1].name == "Player joined")
+	check("...a returning guest never does (nothing is made up for them)", #steps(veteran) == 0 and saved[veteran].funnel.skip == true)
+	A.client(newcomer, 1)
+	A.client(newcomer, 2)
+	check("the screen's first two moments are timed, never funnel steps", #steps(newcomer) == 1 and A.stamp(newcomer, "Play pressed") ~= nil)
+	A.client(newcomer, 3)
+	check("control handed over after the intro: 'Introduction completed', then the brainrot kept from before", table.concat(steps(newcomer), ",") == "1,2,3")
+	A.source(newcomer, "Gems", 5, 5, "a pack")
+	check("Gems aren't Gilt", #steps(newcomer) == 3)
+	A.source(newcomer, "Gilt", 200, 200, "Brainrot jar")
+	A.source(newcomer, "Gilt", 200, 400, "Brainrot jar")
+	check("the first Gilt the server pays: 'First Gilt earned', once", table.concat(steps(newcomer), ",") == "1,2,3,4")
+	-- Out of order: an area found before using a brainrot, an upgrade, a challenge.
+	A.reach(newcomer, 8)
+	check("a step reached early waits for the ones before it (the funnel reads the same however a guest plays)", #steps(newcomer) == 4 and saved[newcomer].funnel.reached["8"] == true)
+	A.reach(newcomer, 5)
+	A.sink(newcomer, "Gilt", 500, 0, "boosterGold")
+	A.sink(newcomer, "Gems", 9, 0, "luxe_golden")
+	check("...a booster or a Gem buy isn't an upgrade", table.concat(steps(newcomer), ",") == "1,2,3,4,5")
+	A.sink(newcomer, "Gilt", 500, 0, "luxe_bag")
+	A.reach(newcomer, 7)
+	check("...an upgrade, a challenge, and the waiting area then logged in turn", table.concat(steps(newcomer), ",") == "1,2,3,4,5,6,7,8")
+	for k = 1, 8 do
+		A.reach(newcomer, k)
+	end
+	A.reach(newcomer, 9)
+	A.reach(newcomer, 0.5)
+	check("...each once; a step that isn't one is ignored", #steps(newcomer) == 8)
+	A.reach(veteran, 3)
+	A.sink(veteran, "Gilt", 100, 0, "Squad place 2")
+	check("a guest outside the funnel logs nothing", #steps(veteran) == 0)
+	-- Another server (a fresh copy of the module, the same saved data): never again.
+	local before = #logged
+	local B = load()
+	B.data = function(p)
+		return saved[p]
+	end
+	B.isNew = A.isNew
+	B.begin(newcomer, false)
+	for k = 1, 8 do
+		B.reach(newcomer, k)
+	end
+	check("in another server, another day: nothing logged twice (it's in the guest's saved data)", #logged == before)
+	-- A guest new to the house who joined mid-way (their data says first visit but old): the server
+	-- decides newness, not the screen.
+	local late = { Name = "Late" }
+	saved[late] = {}
+	B.isNew = function()
+		return false
+	end
+	B.begin(late, true)
+	check("...and a 'first visit' the house doesn't count as new stays out", saved[late].funnel.skip == true and #logged == before)
+	-- A damaged record is mended, not trusted.
+	local odd = { Name = "Odd" }
+	saved[odd] = { funnel = { v = 2, logged = "lots", reached = "junk" } }
+	B.reach(odd, 1)
+	check("...a damaged record mended, never a crash", type(saved[odd].funnel.reached) == "table" and saved[odd].funnel.logged == 1)
+	-- Where each step is decided.
 	local function has(path, text)
 		return string.find(fs.readFile(path), text, 1, true) ~= nil
 	end
-	check("...the gift, the first attraction, its first reward, Level 2 and a later day each log theirs", has("src/server/WelcomeGift.luau", "Analytics.step(player, 5)") and has("src/server/Attractions/init.luau", "Analytics.step(player, 6)") and has("src/server/Attractions/init.luau", "Analytics.step(player, 7)") and has("src/server/Main.server.luau", "Analytics.step(player, 9)") and has("src/server/Guests.luau", "Analytics.step(player, 10)"))
-	check("...and the tables' old sorting steps no longer do", not has("src/server/TableService.luau", "Analytics.step("))
+	check("...joined and areas in Guests, the intro from the screen (once a visit), a brainrot in Curios, its use in Brainrots, a challenge in Main, an attraction as an area", has("src/server/Guests.luau", "Analytics.begin(player") and has("src/server/Guests.luau", "Analytics.reach(player, 8)") and has("src/server/Guests.luau", "Analytics.client(player, step)") and has("src/server/Curios.luau", "Analytics.reach(player, 3)") and has("src/server/Brainrots.luau", "Analytics.reach(player, 5)") and has("src/server/Main.server.luau", "Analytics.reach(player, 7)") and has("src/server/Attractions/init.luau", "Analytics.reach(player, 8)"))
+	check("...and the old ten-step funnel's calls are gone", not has("src/server/WelcomeGift.luau", "Analytics.step(") and not has("src/server/Attractions/init.luau", "Analytics.step(") and not has("src/server/Main.server.luau", "Analytics.step(") and not has("src/server/TableService.luau", "Analytics.step("))
 end
 
 print(string.format("%d passed, %d failed", passed, failed))

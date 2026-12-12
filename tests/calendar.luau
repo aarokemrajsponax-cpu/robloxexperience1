@@ -123,6 +123,43 @@ do
 	local fake = askAs(rhea, { op = "open", hourly = 1e12 })
 	check("...and a screen can't raise it", (not fake or fake.ok ~= true or fake.gilt == Evenings.present(2, 0, hourly).gilt) and rd.gilt - g1 <= Evenings.present(2, 0, hourly).gilt)
 end
+-- (Build 141) Shown is paid: each evening's Gilt is worked out on the server and sent; opening pays
+-- exactly the figure the screen was shown today, even if the guest's earning moved in between.
+do
+	local sky = H.guest("Sky", 628)
+	local sd = profiles[sky].Data
+	sd.income = { play = 1000000 }
+	local h1 = IncomeS.hourly(sd)
+	local st = askAs(sky, { op = "state" })
+	check("Build 141: the calendar sends each evening's Gilt, worked out on the server", type(st.gilts) == "table" and #st.gilts == 7 and st.gilts[1] == Evenings.present(1, 0, h1).gilt and st.gilts[7] == Evenings.present(7, 0, h1).gilt)
+	sd.income = { play = 3000000 }
+	local g0 = sd.gilt
+	local r1 = askAs(sky, { op = "open" })
+	check("...opening pays exactly tonight's tile, though the guest earns more since looking", r1.ok == true and r1.gilt == st.gilts[1] and sd.gilt == g0 + st.gilts[1] and r1.gilt < Evenings.present(1, 0, IncomeS.hourly(sd)).gilt, r1.gilt)
+	check("...and the card drawn after shows the figures as they are now", r1.gilts[2] == Evenings.present(2, 0, IncomeS.hourly(sd)).gilt)
+	sd.calendar.day = today - 1
+	local g1 = sd.gilt
+	local r2 = askAs(sky, { op = "open" })
+	check("...the next evening pays what that card showed", r2.ok == true and r2.gilt == r1.gilts[2] and sd.gilt == g1 + r1.gilts[2])
+	-- A figure from another day is never used (nor one that isn't a number).
+	sd.calendar.day = today - 1
+	sd.calendar.quote = { day = today - 1, hourly = 1e12 }
+	local g2 = sd.gilt
+	local r3 = askAs(sky, { op = "open" })
+	check("...a figure from another day is never used: their earning now", r3.ok == true and r3.gilt == Evenings.present(3, 0, IncomeS.hourly(sd)).gilt and sd.gilt == g2 + r3.gilt, r3.gilt)
+	sd.calendar.day = today - 1
+	sd.calendar.quote = { day = today, hourly = 0 / 0 }
+	local r4 = askAs(sky, { op = "open" })
+	check("...and a damaged one is mended, not trusted", r4.ok == true and r4.gilt == Evenings.present(4, 0, IncomeS.hourly(sd)).gilt, r4.gilt)
+	-- Across servers: the figure is in the guest's saved page, not a server's memory.
+	sd.calendar.day = today - 1
+	local st5 = askAs(sky, { op = "state" })
+	profiles[sky].Data = H.deepCopy(sd)
+	sd = profiles[sky].Data
+	sd.income = { play = 9000000 }
+	local r5 = askAs(sky, { op = "open" })
+	check("...even opened in another server the same day: exactly what was shown", r5.ok == true and r5.gilt == st5.gilts[5], r5.gilt)
+end
 check("(Build 120) every evening's Gilt is a hundred times its figure (the owner's call)", Evenings.present(1, 0).gilt == Evenings.Week[1].gilt * 100 and Evenings.present(7, 1).gilt == Evenings.SeventhAgain.gilt * 100, Evenings.present(1, 0).gilt)
 check("no present in the calendar holds a Gem", (function()
 	for _, p in Evenings.Week do

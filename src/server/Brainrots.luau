@@ -132,6 +132,12 @@ Brainrots.multiplier = function(_data: Profiles.Data): number
 	return 1
 end
 
+-- (Build 139) How many times as much brainrot `id` earns this week: the week's spotlight more
+-- (set by Main: shared/LivingHouse), every other one its own rate.
+Brainrots.spotlight = function(_id: string): number
+	return 1
+end
+
 function Brainrots.rate(data: Profiles.Data): number
 	local s = squadOf(data)
 	local total = 0
@@ -139,7 +145,12 @@ function Brainrots.rate(data: Profiles.Data): number
 		if i > Brainrots.slots(data) then
 			break
 		end
-		total += BrainrotList.rate(id, held(data, id), s.mut[id])
+		local one = BrainrotList.rate(id, held(data, id), s.mut[id])
+		local ok, m = pcall(Brainrots.spotlight, id)
+		if ok and type(m) == "number" and m > 1 then
+			one = math.floor(one * m + 0.5)
+		end
+		total += one
 	end
 	if total > 0 then
 		local ok, m = pcall(Brainrots.multiplier, data)
@@ -326,6 +337,16 @@ function Brainrots.state(data: Profiles.Data): { [string]: any }
 		frenzyMult = s.boostMult,
 		boosts = boostList(data),
 		boosted = table.clone(usedToday(data)),
+		spotlight = (function(): { id: string, boost: number }?
+			-- (Build 139) The week's spotlight, if one of the squad's: its id and how much more.
+			for _, id in s.ids do
+				local ok, m = pcall(Brainrots.spotlight, id)
+				if ok and type(m) == "number" and m > 1 then
+					return { id = id, boost = m }
+				end
+			end
+			return nil
+		end)(),
 	}
 end
 
@@ -674,8 +695,16 @@ function Brainrots.start()
 		end
 		return true, nil
 	end
+	-- (Build 141) Putting a brainrot to work, the first time: the funnel's "placed or used".
+	local USED = { squadAdd = true, walk = true, collect = true, boost = true }
 	for _, op in { "squadAdd", "squadRemove", "walk", "collect", "brainrotBuy", "boost", "summon", "placeBuy" } do
-		Curios.ops[op] = onOp
+		Curios.ops[op] = function(player: Player, data: Profiles.Data, r: { [string]: any }): { [string]: any }
+			local out = onOp(player, data, r)
+			if USED[op] and type(out) == "table" and out.ok == true then
+				Analytics.reach(player, 5)
+			end
+			return out
+		end
 	end
 	Curios.squadState = Brainrots.state
 	-- Before a curio count changes (a find, a trade): the jar is settled at the old rate.

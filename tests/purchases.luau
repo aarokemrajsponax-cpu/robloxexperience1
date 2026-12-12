@@ -98,6 +98,15 @@ MarketplaceService.devProducts = {
 }
 run(Catalog.discover)
 
+-- (Build 142) The lean store holds some products back by default (ProductConfig.Held). The
+-- sections below test each product's own mechanism, which still works for an owner who turns
+-- one back on, so they run with every hold off; section Z checks the holds themselves.
+local HELD_DEFAULTS = {}
+for key in ProductConfig.Held do
+	HELD_DEFAULTS[key] = Config.get("Store.hold." .. key)
+	Config.set("Store.hold." .. key, false)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- A. The catalog
 ---------------------------------------------------------------------------------------------------
@@ -3178,7 +3187,8 @@ do
 	Grants.runAfter(g3)
 	check("Ballroom: its receipt opens the Ballroom for everyone", opened == 1 and Perks.credits(sd, "ballroom_open") == 0)
 	local info = Sab.info(sabGuest)
-	check("Ballroom: the panel's prices are Roblox's own", info.prices.bomb == 19 and info.prices.open == 49 and info.prices.shield == 15)
+	check("Ballroom: the panel's prices are Roblox's own", info.prices.bomb == 19 and info.prices.open == 49)
+	check("...and one not made in Creator Hub has no price, so nothing offers it (Build 142)", not Catalog.enabled("ballroomShield") and info.prices.shield == 0)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -3327,6 +3337,82 @@ do
 		Mischief.offer(mo, "push")
 	end)
 	check("holding the most the house keeps (10), Roblox's window isn't opened for another", #prompts == before and Mischief.held(mo, "push") == 10)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Z. (Build 142) The lean store: products worth having at launch, and the ones held back
+---------------------------------------------------------------------------------------------------
+do
+	local Mischief = purchases("Mischief")
+	local heldN, allOn, allKnown = 0, true, true
+	for key, why in ProductConfig.Held do
+		heldN += 1
+		allOn = allOn and HELD_DEFAULTS[key] == true
+		allKnown = allKnown and ProductConfig.byKey[key] ~= nil and type(why) == "string" and #why > 10
+	end
+	check("Z: eleven products are held back by default, each one switchable in Config", heldN == 11 and allOn, heldN)
+	check("...every one a real product, with the reason it's held", allKnown)
+	local launchKnown = true
+	for _, key in ProductConfig.Launch do
+		launchKnown = launchKnown and ProductConfig.byKey[key] ~= nil and ProductConfig.Held[key] == nil
+	end
+	check("the launch list is real products, none of them held back", launchKnown and #ProductConfig.Launch >= 20 and #ProductConfig.Launch <= 30, #ProductConfig.Launch)
+	check("...and it's well under the whole catalogue", #ProductConfig.Launch < #ProductConfig.List / 2, #ProductConfig.List)
+	for key, on in HELD_DEFAULTS do
+		Config.set("Store.hold." .. key, on)
+	end
+	local zed = guest("Zed", 2142)
+	-- Every held product here has an id (Midway Steal and Basement Push were found by name above).
+	local offSale, refused = true, true
+	for key in ProductConfig.Held do
+		offSale = offSale and not Catalog.enabled(key) and Catalog.held(key) and Catalog.heldWhy(key) == ProductConfig.Held[key]
+		local ok = Store.prompt(zed, key, "test")
+		refused = refused and ok == false
+	end
+	check("held back: none is on sale, even made in Creator Hub", offSale)
+	check("...and asking for one never opens Roblox's purchase window", refused)
+	check("...the plays that take from another guest aren't offered", not Mischief.onSale("midway") and not Mischief.onSale("push"))
+	local Sabotage = purchases("Sabotage")
+	local zi = Sabotage.info(zed)
+	check("...the Ballroom's sabotage has no price on a guest's screen, and they've none to send", zi.prices.bomb == 0 and zi.prices.blackout == 0 and zi.prices.freeze == 0 and zi.prices.shield == 0 and Sabotage.any(zed) == false)
+	Perks.add(profiles[zed].Data, "ballroom_bomb", 1)
+	check("...but a guest who bought one before still has it to send", Sabotage.any(zed) == true)
+	check("...and the Offers page doesn't sell them by name", perk(zed, { op = "buy", key = "ballroomBomb" }).ok == false)
+	local r = receipt(zed, 7901, "Z-HELD-1", 19)
+	check("a receipt for a held-back product is still granted: a guest who paid always gets it", r == GRANTED and Mischief.held(zed, "midway") == 1)
+	local spent
+	run(function()
+		spent = Mischief.spend(zed, "midway")
+	end)
+	check("...and a play already held can still be used", spent == true and Mischief.held(zed, "midway") == 0)
+	local status = {}
+	for _, row in Catalog.status() do
+		status[row.key] = row
+	end
+	check("the owner's status list says why each is held", status.ballroomBomb.enabled == false and string.find(status.ballroomBomb.why or "", "held back", 1, true) ~= nil)
+	-- Only launch products are asked for: nothing else needs making in Creator Hub to launch.
+	local launch = {}
+	for _, key in ProductConfig.Launch do
+		launch[ProductConfig.byKey[key].Name] = true
+	end
+	local onlyLaunch = true
+	for _, name in Catalog.missing() do
+		onlyLaunch = onlyLaunch and launch[name] == true
+	end
+	check("the owner is asked to make launch products only", onlyLaunch, table.concat(Catalog.missing(), ", "))
+	local laterHeld = false
+	for _, name in Catalog.later() do
+		for key in ProductConfig.Held do
+			laterHeld = laterHeld or ProductConfig.byKey[key].Name == name
+		end
+	end
+	check("...never a held-back one, even as one for later", not laterHeld)
+	-- The owner turns one back on, live: it's on sale again at once.
+	Config.set("Store.hold.basementPush", false)
+	check("turned back on in Config, it's on sale again", Mischief.onSale("push") and Catalog.enabled("basementPush"))
+	Config.set("Store.hold.basementPush", true)
+	check("...and held again", not Mischief.onSale("push"))
+	check("Store.hold can't be set to a non-true/false value", Config.set("Store.hold.basementPush", "yes") == false)
 end
 
 H.finish()

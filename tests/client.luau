@@ -3816,6 +3816,16 @@ advance(0.5)
 check("a Blackout lands: the screen goes dark, saying who sent it", textOnScreen("from Ben") ~= nil)
 snapshot("sabotaged")
 advance(7)
+-- (Build 142) With no sabotage to send (the lean store holds it back), no Sabotage key at all.
+do
+	local sabKeyBefore = textOnScreen("💣  Sabotage") ~= nil
+	LocalPlayer:SetAttribute("SabotageOpen", false)
+	advance(1)
+	check("Build 142: none sold and none held, the Ballroom shows no Sabotage key", sabKeyBefore and textOnScreen("💣  Sabotage") == nil)
+	LocalPlayer:SetAttribute("SabotageOpen", nil)
+	advance(1)
+	check("...and with some to send, it's back", textOnScreen("💣  Sabotage") ~= nil)
+end
 workspace:SetAttribute("BallroomState", "closed")
 root.Position = Vector3.new(0, 5, -40)
 root.CFrame = CFrame.new(0, 5, -40)
@@ -12909,6 +12919,165 @@ end)()
 	RootW.close()
 	advance(0.6)
 	check("no errors from the wheel or the jar's card", #errors == errorsBefore, errors[errorsBefore + 1])
+end)()
+
+-- (Build 139/140) TODAY in the house: its chip (the hunt's count, gold until looked at), its card
+-- in three tabs (the day's hunt, the House Rule, the spotlight and the Fund; the week's card and
+-- its never-sold prize; friends compared, or an invite), and what the server says.
+;(function()
+	local errorsBefore = #errors
+	local RootT = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+	local Today = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "TodayPanel")
+	local Living = module("ReplicatedStorage", "Shared", "LivingHouse")
+	local Weekly = module("ReplicatedStorage", "Shared", "WeeklyContent")
+	local W = module("ReplicatedStorage", "Shared", "Wardrobe")
+	RootT.close()
+	advance(1)
+	local function asked(remote, op)
+		local n = 0
+		for _, m in sent do
+			if m.remote == remote and type(m.message) == "table" and type(m.message[1]) == "table" and m.message[1].op == op then
+				n += 1
+			end
+		end
+		return n
+	end
+	local wk = Weekly.byId.velvet
+	local item = W.get(wk.prize)
+	local stamps = {}
+	for i, st in Living.Stamps do
+		stamps[i] = { kind = st.kind, name = st.name, line = st.line, daily = st.daily, today = i <= 2, n = if i <= 2 then 1 else 0 }
+	end
+	local state = {
+		ok = true,
+		enabled = true,
+		hourly = 120000,
+		week = { id = wk.id, name = wk.name, line = wk.line, glyph = wk.glyph, endsIn = 2 * 86400 + 4 * 3600 },
+		hunt = { one = wk.hunt.one, many = wk.hunt.many, glyph = wk.hunt.glyph, total = 6, found = { 1, 3 }, done = false, shared = 0, where = "2 in the Library, 1 in the Foyer, 1 in the Salon", piece = 9600, reward = 120000, endsIn = 5 * 3600 },
+		rule = { id = "giants", name = Weekly.Rules.giants.name, line = Weekly.Rules.giants.line, glyph = Weekly.Rules.giants.glyph, on = false, startsIn = 12 * 60, endsIn = 20 * 60 },
+		card = { count = 4, need = 6, stamps = stamps, won = false, gilt = 360000, prize = { id = item.id, name = item.name, kind = item.kind, kindName = W.KindNames[item.kind], rarity = item.rarity, line = item.line, style = item.style, owned = false } },
+		spotlight = { id = wk.spotlight, name = "The week's star", rarity = "Rare", boost = 1.25, held = 1 },
+		fund = { points = 30, target = 48, mine = 9, done = false, endsIn = 1800 },
+	}
+	local answers = {
+		state = state,
+		compare = { ok = true, mine = { kinds = 10, stars = 14, total = 54 }, friends = { { userId = 2, name = "Bea", kinds = 12, stars = 20, hunt = 3, theyHave = { { id = "lobsterLuxe", name = "Lobster Luxe" } }, theyHaveCount = 3, youHave = { { id = "pianoPanda", name = "Piano Panda" } }, youHaveCount = 1 } } },
+	}
+	invokeResults.LivingAsk = function(req)
+		return answers[req.op]
+	end
+	local savedHidden = Today.hidden
+	Today.hidden = function()
+		return false
+	end
+	LocalPlayer:SetAttribute("LivingFound", "1,3")
+	LocalPlayer:SetAttribute("LivingStamps", 4)
+	LocalPlayer:SetAttribute("LivingPrize", false)
+	LocalPlayer:SetAttribute("LivingHuntDone", false)
+	Today.start()
+	advance(1.2)
+	local chip = Today.chip()
+	check("Build 139: a TODAY chip with the hunt's count, gold till looked at", chip ~= nil and chip.Visible == true and textOnScreen("HUNT 2/6") ~= nil and chip:GetAttribute("Fresh") == true)
+	snapshot("today-chip")
+	signalOf(chip, "Activated"):Fire()
+	advance(0.8)
+	check("...a press opens TODAY: the week, when it really ends", RootT.isOpen("Today") and textOnScreen(wk.name) ~= nil and textOnScreen("ends in 2d 4h") ~= nil and asked("LivingAsk", "state") >= 1)
+	local dot1 = find(playerGui, function(d)
+		return d.Name == "Dot1"
+	end)
+	local dot2 = find(playerGui, function(d)
+		return d.Name == "Dot2"
+	end)
+	check("...the day's hunt: what to find, a dot a piece (found ones lit), where the rest are", textOnScreen("Find 6 " .. wk.hunt.many) ~= nil and dot1 ~= nil and dot1:GetAttribute("Found") == true and dot2 ~= nil and dot2:GetAttribute("Found") == false and textOnScreen("2 in the Library") ~= nil)
+	check("...what a piece pays and all six pay, the server's figures", textOnScreen("Each +9,600 Gilt") ~= nil and textOnScreen("All 6 +120K") ~= nil)
+	check("...today's House Rule and when it's next", textOnScreen(Weekly.Rules.giants.name) ~= nil and textOnScreen("next in 12m") ~= nil)
+	check("...the spotlight (+25% all week) and the House Fund (30 of 48, yours 9)", textOnScreen("Earns +25%") ~= nil and textOnScreen("30 / 48") ~= nil and textOnScreen("Yours: 9") ~= nil)
+	snapshot("today")
+	advance(1.2)
+	check("...looked at: the chip stops calling", chip:GetAttribute("Fresh") == false)
+	check("the week's card tab", press("Week's card"))
+	advance(0.8)
+	check("...the stamps (4 of 6), how each is earned, which are done today", textOnScreen("4 of 6 stamps") ~= nil and textOnScreen("done today") ~= nil and textOnScreen("once a week") ~= nil)
+	check("...the prize: named, never sold, and its Gilt", textOnScreen(item.name) ~= nil and textOnScreen("never sold") ~= nil and textOnScreen("+360K Gilt with it") ~= nil)
+	snapshot("today-card")
+	check("the friends tab", press("Friends here"))
+	advance(0.8)
+	check("...a friend's collection beside yours: what she has that you don't, and the other way", textOnScreen("They have 3 you don't: Lobster Luxe and 2 more") ~= nil and textOnScreen("You have 1 they don't: Piano Panda") ~= nil and asked("LivingAsk", "compare") >= 1)
+	snapshot("today-friends")
+	answers.compare = { ok = true, mine = { kinds = 10, stars = 14, total = 54 }, friends = {} }
+	local invited = 0
+	local savedInvite = Today.invite
+	Today.invite = function()
+		invited += 1
+	end
+	Today.open("friends")
+	advance(0.8)
+	check("...no friends here: why hunting together helps, and an invite", textOnScreen("No friends in this server") ~= nil and press("Invite a friend to hunt") and invited == 1)
+	snapshot("today-invite")
+	Today.invite = savedInvite
+	RootT.close()
+	advance(0.6)
+	-- What the server says.
+	local flew, prized = 0, nil
+	local savedGilt, savedPrize = Today.gilt, Today.prize
+	Today.gilt = function(n)
+		flew += n
+	end
+	Today.prize = function(p)
+		prized = p
+	end
+	Today.heard({ op = "found", i = 2, gilt = 9600, found = 3, total = 6, one = wk.hunt.one, where = "1 in the Foyer" })
+	advance(0.5)
+	check("a find: Gilt into the bar, a toast with how many and where the rest are", flew == 9600 and textOnScreen("Found a " .. wk.hunt.one) ~= nil and textOnScreen("3 of 6") ~= nil)
+	Today.heard({ op = "found", i = 4, gilt = 9600, found = 4, total = 6, one = wk.hunt.one, by = "Bea", where = "1 in the Foyer" })
+	advance(0.5)
+	check("...a friend's find shared: said who", textOnScreen("Bea found one for you") ~= nil)
+	Today.heard({ op = "prize", week = wk.name, piece = { id = item.id, name = item.name, kind = item.kind, kindName = "Auras", style = item.style }, gilt = 360000 })
+	advance(0.5)
+	check("the card filled: the prize revealed, its Gilt flown", prized ~= nil and prized.id == item.id and flew == 9600 * 2 + 360000)
+	Today.gilt, Today.prize = savedGilt, savedPrize
+	-- Hunt done: the chip moves on to the card.
+	LocalPlayer:SetAttribute("LivingFound", "1,2,3,4,5,6")
+	LocalPlayer:SetAttribute("LivingHuntDone", true)
+	advance(1.2)
+	check("the hunt done: the chip shows the card's count", textOnScreen("CARD 4/6") ~= nil)
+	LocalPlayer:SetAttribute("LivingPrize", true)
+	advance(1.2)
+	check("...and the card won: TODAY ✓", textOnScreen("TODAY ✓") ~= nil)
+	-- The pieces in the world: the ones this guest found are hidden on this screen only.
+	local Hunt = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "LivingHunt")
+	local hf = Instance.new("Folder")
+	hf.Name = "LivingHunt"
+	local parts = {}
+	for i = 1, 3 do
+		local p = Instance.new("Part")
+		p.Name = "HuntPiece"
+		p.Anchored = true
+		p.Position = Vector3.new(i * 20, 3, 0)
+		p:SetAttribute("Id", i)
+		p:SetAttribute("Day", 1)
+		local l = Instance.new("PointLight")
+		l.Parent = p
+		p.Parent = hf
+		parts[i] = p
+	end
+	LocalPlayer:SetAttribute("LivingFound", "1,3")
+	hf.Parent = workspace
+	advance(0.5)
+	local n, left = Hunt.counts()
+	check("the day's pieces in the world: the ones found hidden on this screen, the rest shown", n == 3 and left == 1 and parts[1].LocalTransparencyModifier == 1 and parts[2].LocalTransparencyModifier == 0 and parts[3].LocalTransparencyModifier == 1 and parts[1].PointLight.Enabled == false and parts[2].PointLight.Enabled == true, n, left)
+	LocalPlayer:SetAttribute("LivingFound", "1,2,3")
+	advance(0.5)
+	check("...a find hides it at once", parts[2].LocalTransparencyModifier == 1 and select(2, Hunt.counts()) == 0)
+	hf:Destroy()
+	advance(0.3)
+	Today.hidden = savedHidden
+	invokeResults.LivingAsk = nil
+	for _, a in { "LivingFound", "LivingStamps", "LivingPrize", "LivingHuntDone" } do
+		LocalPlayer:SetAttribute(a, nil)
+	end
+	advance(1.2)
+	check("no errors from TODAY", #errors == errorsBefore, errors[errorsBefore + 1])
 end)()
 
 ---------------------------------------------------------------------------------------------------

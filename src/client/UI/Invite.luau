@@ -51,4 +51,10 @@ function Invite.ballroom()
 	prompt("ballroom", "Lights Out in the Grand Ballroom: come and play the next game on the dance floor with me.")
 end
 
+-- (Build 140) "Invite a friend to hunt" (the TODAY card): to the house, for the day's hunt. A
+-- piece one of you finds counts for every friend near; nothing is given for sending an invite.
+function Invite.hunt()
+	prompt("hunt", "Hunt with me in the Maison: six hidden pieces a day, and a find counts for both of us when we're together.")
+end
+
 return Invite

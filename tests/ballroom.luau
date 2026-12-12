@@ -171,6 +171,13 @@ local function newGuest(name: string, userId: number)
 		root = root,
 		inbox = {},
 		CharacterAdded = signal(),
+		attrs = {},
+		SetAttribute = function(self, k, v)
+			self.attrs[k] = v
+		end,
+		GetAttribute = function(self, k)
+			return self.attrs[k]
+		end,
 	}
 end
 
@@ -323,7 +330,7 @@ local stubs = {
 		}
 	end,
 	["ServerScriptService.Server.Analytics"] = function()
-		return { custom = function() end, step = function() end, source = function() end }
+		return { custom = function() end, step = function() end, reach = function() end, source = function() end }
 	end,
 	["ServerScriptService.Server.Gilt"] = function()
 		return {
@@ -818,6 +825,24 @@ local info
 send(cleoW, { op = "sabotageInfo" })
 info = last(cleoW, "sabotageInfo")
 check("the panel lists the tables still lit, and how many are left to send", info ~= nil and #info.targets >= 2 and info.left == Sab.perEvening and info.playing == true and info.canSend == true)
+-- (Build 142) The lean store holds sabotage back by default: a guest with none to send (none sold,
+-- none held) has no panel, and is told why; the Sabotage key goes from their screen.
+do
+	local wired = BallroomService.sabotageOpen
+	BallroomService.sabotageOpen = function(_player)
+		return false
+	end
+	local mN = mark(cleoW)
+	send(cleoW, { op = "sabotageInfo" })
+	local refused = take(cleoW, "sabotageRefused", mN)
+	check("Build 142: none sold and none held: no sabotage panel, and the guest is told why", #take(cleoW, "sabotageInfo", mN) == 0 and #refused == 1 and string.find(refused[1].why or "", "isn't sold", 1, true) ~= nil)
+	check("...and the Sabotage key leaves their screen", cleoW:GetAttribute("SabotageOpen") == false)
+	BallroomService.sabotageOpen = wired
+	for i = #cleoW.inbox, mN + 1, -1 do
+		table.remove(cleoW.inbox, i) -- (so the checks below start from what they always did)
+	end
+	cleoW:SetAttribute("SabotageOpen", nil)
+end
 -- A guest watching sends one: the first bounces off the table's free Shield.
 local victim = lit()
 send(cleoW, { op = "sabotage", kind = "bomb", seat = victim })

@@ -33,6 +33,7 @@ Remotes.Events = {
 	"LightsOut", -- Lights Out on the dance floor: client -> server (join, leave, shove, open now); server -> client (the show)
 	"Emote", -- client -> server: play the money move you wear; server -> clients near: draw its effect
 	"Fests", -- (Build 116) the season's currency: server -> client ({ op = "earned" })
+	"Living", -- (Build 139) server -> client: a hunt piece found or shared, a stamp, the week's prize, the House Fund
 }
 
 Remotes.Functions = {
@@ -63,6 +64,7 @@ Remotes.Functions = {
 	"CodeAsk", -- client -> server: redeem a code (Build 107: the house's codes, Config.Codes)
 	"WelcomeGiftAsk", -- client -> server: the house's welcome gift (choose your first brainrot)
 	"PlayGiftAsk", -- (Build 129) client -> server: the house's gifts for time played (the ladder, open one)
+	"LivingAsk", -- (Build 139) client -> server: what's on today (the hunt, the House Rule, the week's card, the Fund), friends compared
 }
 
 local folder: Folder? = nil
