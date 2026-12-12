@@ -163,6 +163,31 @@ function FirstSteps.collect(from: GuiObject?)
 	end)
 end
 
+-- (Build 145) The house paid the first jar in (server/WelcomeGift's safety net, 45 seconds after the
+-- gift with the Collect key still unpressed): the same coins into the Gilt bar, and a line that
+-- says it was paid in and that the next jar is theirs to collect. The step is done.
+function FirstSteps.paidIn(gilt: number)
+	if type(gilt) ~= "number" or gilt <= 0 then
+		return
+	end
+	local from = FirstSteps.keyTarget()
+	collected = true
+	pcall(function()
+		require(script.Parent.GiltBurst).fly(from, gilt)
+	end)
+	local amount = tostring(math.floor(gilt))
+	while true do
+		local k, n = string.gsub(amount, "^(%d+)(%d%d%d)", "%1,%2")
+		amount = k
+		if n == 0 then
+			break
+		end
+	end
+	FirstSteps.toast(V.paidInTitle, string.format(V.paidIn, amount), 7)
+	FirstSteps.refresh()
+	pointNext()
+end
+
 -- The goal card's first steps, while there are any (Objective.first).
 function FirstSteps.goal(): any
 	if not new() or collected then

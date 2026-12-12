@@ -425,6 +425,9 @@ start("Curios", function()
 			-- (Build 123: the first of a new guest's first steps, UI/FirstSteps.)
 			require(script.Parent.UI.FirstSteps).offered()
 			require(script.Parent.UI.WelcomeGiftPanel).offer(m)
+		elseif op == "firstGilt" and type(m.gilt) == "number" then
+			-- (Build 145) The house paid the gift's first jar in (the safety net under the first Gilt).
+			require(script.Parent.UI.FirstSteps).paidIn(m.gilt)
 		elseif op == "luckyBox" and type(m.result) == "table" then
 			require(script.Parent.UI.LuckyBoxPanel).reveal(m.result)
 		elseif op == "luckyPull" then

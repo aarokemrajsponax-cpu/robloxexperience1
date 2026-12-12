@@ -549,6 +549,60 @@ do
 		local line = lastLine(sol)
 		check("Build 123: a first visit with the gift offered: the Concierge speaks of the gift alone (no House Tour over the picker)", count(sol, "welcomeGift") == 1 and line ~= nil and string.find(line.line, "gift", 1, true) ~= nil and string.find(line.line, "Sol", 1, true) ~= nil and string.find(line.line, "House Tour", 1, true) == nil, line and line.line)
 	end
+	do
+		-- (Build 145) The safety net under the first Gilt: 45 seconds after the gift, a first visit
+		-- whose starter hour is still in the jar has it paid in, and their screen is told.
+		local waiting = {}
+		local savedWaiting = WelcomeGift.waitingForGilt
+		WelcomeGift.waitingForGilt = function(p)
+			return waiting[p] == true
+		end
+		local function claimFor(name, id)
+			local p = H.guest(name, 820 + #name + string.byte(name))
+			waiting[p] = true
+			run(function()
+				Concierge.greet(p, true)
+			end)
+			local r = ask(p, { op = "claim", id = "croissantino" })
+			return p, profiles[p].Data, r
+		end
+		local tia, td, tr = claimFor("Tia")
+		local before = td.gilt
+		advance(WelcomeGift.FIRST_GILT_SECONDS - 2)
+		check("Build 145: a first visit's starter hour waits in the jar for its Collect key (no Gilt paid in yet)", tr.ok == true and tr.starter > 0 and count(tia, "firstGilt") == 0 and td.gilt == before)
+		advance(3)
+		local paid = last(tia, "firstGilt")
+		local since = Brainrots.rate(td) * (WelcomeGift.FIRST_GILT_SECONDS + 2) / 3600
+		check("...45 seconds on, still there: the house pays the jar in and the screen is told (its own Gilt: the hour and the seconds since)", paid ~= nil and paid.gilt >= tr.starter and paid.gilt <= tr.starter + since + 1 and td.gilt == before + paid.gilt and Brainrots.squadOf(td).held < 1, paid and paid.gilt, tr.starter)
+		advance(WelcomeGift.FIRST_GILT_SECONDS + 5)
+		check("...once only", count(tia, "firstGilt") == 1)
+		-- Uma collects it herself first; Vic collects it but (outside the timing) still counts as waiting.
+		local uma, ud = claimFor("Uma")
+		advance(10)
+		Brainrots.collect(uma, ud)
+		waiting[uma] = false
+		local vic, vd = claimFor("Vic")
+		advance(10)
+		Brainrots.collect(vic, vd)
+		local umaGilt, vicGilt = ud.gilt, vd.gilt
+		advance(WelcomeGift.FIRST_GILT_SECONDS)
+		check("...a guest who collected it themselves: nothing more (their first Gilt is in)", count(uma, "firstGilt") == 0 and ud.gilt == umaGilt)
+		check("...and never a second jar: what's refilled since is far under the starter hour", count(vic, "firstGilt") == 0 and vd.gilt == vicGilt)
+		-- Wes leaves; Xan is a returning guest choosing the gift late (not a first visit).
+		local wes, wd = claimFor("Wes")
+		wes.Parent = nil
+		local xan = H.guest("Xan", 899)
+		run(function()
+			Concierge.greet(xan, false)
+		end)
+		local xr = ask(xan, { op = "claim", id = "bananino" })
+		local xanGilt = profiles[xan].Data.gilt
+		advance(WelcomeGift.FIRST_GILT_SECONDS + 5)
+		check("...a guest who has left: nothing paid, nothing sent", count(wes, "firstGilt") == 0 and Brainrots.squadOf(wd).held >= 1)
+		check("...a returning guest choosing the gift late: theirs to collect (the net is for a first visit)", xr.ok == true and count(xan, "firstGilt") == 0 and profiles[xan].Data.gilt == xanGilt)
+		check("...booked as its own source, so the first-Gilt timing says how many needed it", WelcomeGift.FIRST_GILT_SKU == "Brainrots (first Gilt)")
+		WelcomeGift.waitingForGilt = savedWaiting
+	end
 	Concierge.autoTour = auto
 end
 

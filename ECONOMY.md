@@ -415,3 +415,12 @@ from any server (the Circle's record is shared by every server).
   paid.
 - The competitive Circle board (the five best members' points) is unchanged; these points count
   there too.
+
+## Build 145: the first Gilt's safety net (`WelcomeGift.FIRST_GILT_SECONDS`)
+
+- If the welcome gift's starter hour is still in its jar 45 s after the gift was chosen, on a
+  first visit, the house collects it for the guest.
+- It's the jar's own Gilt (the hour from Build 123, plus the seconds since). Nothing new is minted
+  and nothing else changes.
+- It's booked as `Brainrots (first Gilt)` rather than `Brainrots`, so the economy events and the
+  first-Gilt timing can tell the two apart.

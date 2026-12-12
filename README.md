@@ -3117,6 +3117,58 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 145 — the first Gilt, timed and never missed
+
+The aim for a new guest: **90–95% earn their first Gilt** (the funnel's step 4, "First Gilt earned")
+on their first visit. Nobody knows today's share yet: no real players have come. This build makes
+it measurable to the second and puts a floor under it.
+
+- **Timed** (`server/Analytics.luau`). These are custom events (Creator Hub → Analytics → Custom
+  events). Each is logged once per guest, on their first visit only. Values are whole seconds.
+
+  | Event | Value | Field |
+  | --- | --- | --- |
+  | Seconds to first Gilt | from joining to the first Gilt | where it came from: `Brainrots` (the Collect key), `Brainrots (first Gilt)` (the safety net), a game's own name… |
+  | Seconds from control to first Gilt | from the moment the screen hands over control; the guest's own time on the Home Screen is left out | the same |
+  | Left before first Gilt | how long a first visit lasted that ended before any Gilt | the furthest funnel step reached, e.g. `3 First brainrot collected` |
+
+  How to read them:
+  - **The share that reached it:** the funnel's step 4 count ÷ its step 1 count. The target is
+    0.90–0.95.
+  - **Where the rest stopped:** "Left before first Gilt", broken down by its field.
+  - **How many needed the safety net:** the "Seconds to first Gilt" events from
+    `Brainrots (first Gilt)` ÷ all of them. If that share is high, the Collect key isn't clear
+    enough. That is the next thing to fix.
+- **A safety net under it** (`server/WelcomeGift.firstGilt`). The welcome gift's jar starts with an
+  hour of its earnings (Build 123). If that hour is still in the jar **45 seconds** after the gift
+  was chosen, on a first visit, and no Gilt has come yet, the house pays it in.
+  - The guest's screen shows the same coins flying to the Gilt bar, and says: "+1,620 Gilt from
+    your brainrot's tip jar, paid in for you. It fills again every hour: collect it yourself next
+    time."
+  - The goal card moves on to the first game, with the gold hand on it.
+  - It's the jar's own Gilt, not new Gilt.
+  - It never fires for a returning guest, a guest who has left, or one who collected the jar
+    themselves.
+- **The house's own wait, measured on three screens** (client suite). This is a new guest who
+  answers at once: the gift card's arrival, Choose, the brainrot's reveal (which closes by itself,
+  no tap), then the Collect key.
+
+  | Screen | Gift card up | Collect key after Choose |
+  | --- | --- | --- |
+  | Desktop 1280×720 | 0.0 s | 3.6 s |
+  | Phone 844×390 | 0.0 s | 3.6 s |
+  | Tablet 1180×820 | 0.0 s | 3.6 s |
+
+  The test fails if the card takes over 1 second or the Collect key over 5. The 3.6 s is the
+  brainrot's reveal: 3 s for a Common, then 0.4 s to fade, then the goal card. A tap after 0.6 s
+  closes the reveal sooner. It's the same on every screen because it's the house's own timing.
+  The tests can't see a slow phone's frame rate or loading.
+- **Not done, on purpose:** a guest who puts the gift off ("Not now") isn't given one chosen for
+  them. Their goal card keeps its Choose key.
+- **The retention model is not credited for this build.** It is measurement plus a floor, and the
+  real funnel will say what it's worth. "NEXT: first visit tuned from the real funnel" stays the
+  model's next step, and it needs these numbers.
+
 ## Build 144 — friends across servers: gifts that wait for a friend, the Circle's week together
 
 Friends no longer need to be in the same server to play together.

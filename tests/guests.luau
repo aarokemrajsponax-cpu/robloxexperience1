@@ -713,6 +713,123 @@ do
 	check("...and the old ten-step funnel's calls are gone", not has("src/server/WelcomeGift.luau", "Analytics.step(") and not has("src/server/Attractions/init.luau", "Analytics.step(") and not has("src/server/Main.server.luau", "Analytics.step(") and not has("src/server/TableService.luau", "Analytics.step("))
 end
 
+---------------------------------------------------------------------------------------------------
+-- 6. (Build 145) A new guest's first Gilt, timed: how long from joining and from control, where it
+-- came from; and for a first visit that ends before it, how long they stayed and how far they got
+---------------------------------------------------------------------------------------------------
+do
+	local custom = {}
+	local clock = 1000
+	local removing
+	local fakeAnalytics = {
+		LogOnboardingFunnelStepEvent = function() end,
+		LogEconomyEvent = function() end,
+		LogCustomEvent = function(_, player, name, value, fields)
+			table.insert(custom, { player = player, name = name, value = value, fields = fields })
+		end,
+	}
+	local fakePlayers = {
+		PlayerRemoving = {
+			Connect = function(_, fn)
+				removing = fn
+			end,
+		},
+	}
+	local env = {
+		game = {
+			GetService = function(_, name)
+				if name == "AnalyticsService" then
+					return fakeAnalytics
+				elseif name == "Players" then
+					return fakePlayers
+				end
+				return { Shared = {} }
+			end,
+		},
+		script = { Parent = {} },
+		require = function()
+			return { data = { Analytics = { enabled = true } } }
+		end,
+		Enum = Enum,
+		os = {
+			clock = function()
+				return clock
+			end,
+			time = os.time,
+		},
+	}
+	local A = luau.load(fs.readFile("src/server/Analytics.luau"), { debugName = "Analytics", environment = env, injectGlobals = true })()
+	A.start()
+	local saved = {}
+	A.data = function(p)
+		return saved[p]
+	end
+	local function events(p, name)
+		local out = {}
+		for _, e in custom do
+			if e.player == p and e.name == name then
+				table.insert(out, e)
+			end
+		end
+		return out
+	end
+	local function field(e)
+		for _, v in (e and e.fields or {}) do
+			return v
+		end
+		return nil
+	end
+	local ana, bo, cy, dee = { Name = "Ana" }, { Name = "Bo" }, { Name = "Cy" }, { Name = "Dee" }
+	for _, p in { ana, bo, cy, dee } do
+		saved[p] = {}
+	end
+	-- Ana: joins, the screen hands over control 20 s later, her first Gilt (the jar) 34 s after that.
+	A.begin(ana, true)
+	check("Build 145: a first visit is waiting for its first Gilt", A.waitingForGilt(ana) == true)
+	clock += 20
+	A.client(ana, 3)
+	clock += 34
+	A.source(ana, "Gilt", 60, 60, "Brainrots")
+	local first = events(ana, A.FirstGiltSeconds)
+	local fromControl = events(ana, A.ControlToGiltSeconds)
+	check("...the first Gilt: 'Seconds to first Gilt' from joining, with where it came from", #first == 1 and first[1].value == 54 and field(first[1]) == "Brainrots", first[1] and first[1].value, field(first[1]))
+	check("...and 'Seconds from control to first Gilt' (the house's part, the screen's own time left out)", #fromControl == 1 and fromControl[1].value == 34 and field(fromControl[1]) == "Brainrots", fromControl[1] and fromControl[1].value)
+	clock += 10
+	A.source(ana, "Gilt", 500, 560, "Steal a Luxe")
+	removing(ana)
+	check("...once: the next Gilt isn't timed, and leaving afterwards logs nothing more", #events(ana, A.FirstGiltSeconds) == 1 and #events(ana, A.ControlToGiltSeconds) == 1 and #events(ana, A.LeftBeforeGilt) == 0 and A.waitingForGilt(ana) == nil)
+	-- Bo: joins, gets control, chooses the gift (step 3), leaves 95 s in without any Gilt.
+	A.begin(bo, true)
+	clock += 15
+	A.client(bo, 3)
+	A.reach(bo, 3)
+	clock += 80
+	removing(bo)
+	local left = events(bo, A.LeftBeforeGilt)
+	check("a first visit that ends before its first Gilt: 'Left before first Gilt', how long they stayed, the furthest step", #left == 1 and left[1].value == 95 and field(left[1]) == "3 First brainrot collected" and #events(bo, A.FirstGiltSeconds) == 0, left[1] and left[1].value, field(left[1]))
+	-- Cy: a returning guest (outside the funnel) is never timed.
+	saved[cy].funnel = { v = 2, skip = true }
+	A.begin(cy, false)
+	A.source(cy, "Gilt", 60, 60, "Brainrots")
+	removing(cy)
+	check("a returning guest is never timed (no first-Gilt events, nothing on leaving)", #events(cy, A.FirstGiltSeconds) == 0 and #events(cy, A.LeftBeforeGilt) == 0 and A.waitingForGilt(cy) == nil)
+	-- Eve: in the funnel from her first visit (no Gilt then), back for a second: not timed again.
+	local eve = { Name = "Eve" }
+	saved[eve] = { funnel = { v = 2, logged = 3, reached = { ["1"] = true, ["2"] = true, ["3"] = true } } }
+	A.begin(eve, false)
+	clock += 30
+	A.source(eve, "Gilt", 60, 60, "Brainrots")
+	A.begin(eve, false)
+	removing(eve)
+	check("...nor a second visit still in the funnel: only the first visit is timed", #events(eve, A.FirstGiltSeconds) == 0 and #events(eve, A.LeftBeforeGilt) == 0 and saved[eve].funnel.logged == 4)
+	-- Dee: never got past the screen (no control); her first Gilt, from the house's safety net.
+	A.begin(dee, true)
+	clock += 50
+	A.source(dee, "Gilt", 60, 60, "Brainrots (first Gilt)")
+	check("...a first Gilt with no control yet: timed from joining only, its source named", #events(dee, A.FirstGiltSeconds) == 1 and field(events(dee, A.FirstGiltSeconds)[1]) == "Brainrots (first Gilt)" and #events(dee, A.ControlToGiltSeconds) == 0)
+	check("...the three events by the names the Creator Hub shows", A.FirstGiltSeconds == "Seconds to first Gilt" and A.ControlToGiltSeconds == "Seconds from control to first Gilt" and A.LeftBeforeGilt == "Left before first Gilt")
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	process.exit(1)

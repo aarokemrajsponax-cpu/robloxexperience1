@@ -53,6 +53,17 @@ Analytics.ClientNames = { "Intro shown", "Play pressed", "Control given" }
 local stamps: { [Player]: { [string]: number } } = {}
 local pending: { [Player]: { [number]: boolean } } = {}
 
+-- (Build 145) A new guest's first Gilt, timed. The funnel says how many reach it; these say how
+-- long it took (from joining, and from the moment the screen gave them control) and where it came
+-- from, and, for each first visit that ended before it, how long they stayed and the furthest
+-- step they reached. Only a first visit in the funnel is timed, once (Creator Hub → Analytics →
+-- Custom events; the value is whole seconds).
+Analytics.FirstGiltSeconds = "Seconds to first Gilt"
+Analytics.ControlToGiltSeconds = "Seconds from control to first Gilt"
+Analytics.LeftBeforeGilt = "Left before first Gilt"
+type Visit = { joined: number, gilt: boolean, furthest: number }
+local visits: { [Player]: Visit } = {}
+
 local function enabled(): boolean
 	return Config.data.Analytics.enabled
 end
@@ -69,6 +80,10 @@ local function logStep(player: Player, step: number)
 		return
 	end
 	note(player, name)
+	local v = visits[player]
+	if v then
+		v.furthest = math.max(v.furthest, step)
+	end
 	if not enabled() then
 		return
 	end
@@ -128,7 +143,45 @@ function Analytics.begin(player: Player, firstVisit: boolean)
 			f.reached[tostring(step)] = true
 		end
 	end
+	if firstVisit then
+		visits[player] = { joined = os.clock(), gilt = f.reached["4"] == true, furthest = f.logged }
+	end
 	flush(player, f)
+end
+
+-- (Build 145) The first Gilt of a timed first visit: how long it took, and where it came from.
+local function firstGilt(player: Player, sku: string?)
+	local v = visits[player]
+	if not v or v.gilt then
+		return
+	end
+	v.gilt = true
+	local now = os.clock()
+	local source = if type(sku) == "string" and sku ~= "" then sku else "unnamed"
+	Analytics.custom(player, Analytics.FirstGiltSeconds, math.floor(math.max(0, now - v.joined) + 0.5), { source })
+	local control = Analytics.stamp(player, "Control given")
+	if control then
+		Analytics.custom(player, Analytics.ControlToGiltSeconds, math.floor(math.max(0, now - control) + 0.5), { source })
+	end
+end
+
+-- Whether this session's first visit is still waiting for its first Gilt (nil: not timed).
+function Analytics.waitingForGilt(player: Player): boolean?
+	local v = visits[player]
+	return if v then not v.gilt else nil
+end
+
+-- (Build 145) A timed first visit ended before its first Gilt: how long they stayed, and the
+-- furthest funnel step they reached (where to look first).
+function Analytics.left(player: Player)
+	local v = visits[player]
+	visits[player] = nil
+	if not v or v.gilt then
+		return
+	end
+	local step = v.furthest
+	local name = Analytics.Onboarding[step]
+	Analytics.custom(player, Analytics.LeftBeforeGilt, math.floor(math.max(0, os.clock() - v.joined) + 0.5), { if name then string.format("%d %s", step, name) else "0 before joining" })
 end
 
 -- The guest has reached step `step` (logged now, or as soon as the steps before it are).
@@ -224,6 +277,7 @@ end
 
 function Analytics.source(player: Player, currency: string, amount: number, balance: number, sku: string)
 	if currency == "Gilt" and amount > 0 then
+		firstGilt(player, sku)
 		Analytics.reach(player, 4)
 	end
 	if not enabled() or amount <= 0 then
@@ -253,6 +307,7 @@ end
 
 function Analytics.start()
 	Players.PlayerRemoving:Connect(function(player)
+		pcall(Analytics.left, player)
 		pending[player] = nil
 		stamps[player] = nil
 	end)

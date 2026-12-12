@@ -5250,6 +5250,88 @@ do
 		invokeResults.CurioAsk = curioWas
 		advance(0.5)
 	end
+	;(function()
+		-- (Build 145) The house's own wait, on this device, between the gift arriving and the Collect
+		-- key, for a new guest who answers at once: the card coming up, then (after Choose) the
+		-- brainrot's own reveal, which the server sends with the claim and which goes by itself.
+		-- Then the safety net: the house paid the jar in (no Collect pressed within 45 seconds).
+		local FirstStepsM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FirstSteps")
+		local ObjectiveM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Objective")
+		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
+		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+		FirstStepsM.reset()
+		RootF.close()
+		if HandM.active() then
+			HandM.clear()
+		end
+		advance(0.5)
+		local function until_(pred, limit)
+			local waited = 0
+			while not pred() and waited < limit do
+				advance(0.1)
+				waited += 0.1
+			end
+			return if pred() then waited else nil
+		end
+		local function chooseKey()
+			return find(playerGui, function(d)
+				return d:IsA("TextButton") and d.Name == "Key_Choose" and d.Visible and d.Parent ~= nil and d.Parent.Name == "Gift_bananino"
+			end)
+		end
+		local giftWas = invokeResults.WelcomeGiftAsk
+		invokeResults.WelcomeGiftAsk = function(request)
+			if request.op == "claim" then
+				-- (The server's own order: the reveal is sent before the answer comes back.)
+				serverSays("Curio", { op = "found", id = request.id, line = "A welcome gift from the house. It earns Gilt every hour, even while you're away (up to 12 hours).", gilt = 0 })
+				return { ok = true, id = request.id, starter = 1600 }
+			end
+			return { ok = false }
+		end
+		serverSays("Curio", {
+			op = "welcomeGift",
+			choices = {
+				{ id = "croissantino", name = "Croissantino", line = "", glyph = "🥐", rarity = "Common", rate = 1600, ability = "" },
+				{ id = "pigeonetto", name = "Pigeonetto Parisiano", line = "", glyph = "🐦", rarity = "Common", rate = 1600, ability = "" },
+				{ id = "bananino", name = "Bananino Ballerino", line = "", glyph = "🍌", rarity = "Common", rate = 1600, ability = "" },
+			},
+		})
+		local toCard = until_(function()
+			return chooseKey() ~= nil and textOnScreen("A welcome gift from the house") ~= nil
+		end, 10)
+		local key = chooseKey()
+		if key then
+			signalOf(key, "Activated"):Fire()
+		end
+		local toCollect = until_(function()
+			local _, goal = ObjectiveM.keyTarget()
+			return goal == "first:collect" and textOnScreen("Your first Gilt") ~= nil
+		end, 15)
+		print(string.format("house wait (%s, %dx%d): gift card up in %s s, then the Collect key %s s after Choose", process.args[3] or "desktop", DEVICE.size.X, DEVICE.size.Y, if toCard then string.format("%.1f", toCard) else "never", if toCollect then string.format("%.1f", toCollect) else "never"))
+		check("Build 145: the gift's card is up and answerable within a second of the server's offer", toCard ~= nil and toCard <= 1, toCard)
+		check("...after Choose, the brainrot's own reveal, then the Collect key within 5 seconds, with no tap", toCollect ~= nil and toCollect <= 5, toCollect)
+		invokeResults.WelcomeGiftAsk = giftWas
+		-- The safety net: the house paid the first jar in.
+		serverSays("Curio", { op = "firstGilt", gilt = 1620 })
+		advance(0.25)
+		local coins = 0
+		for _, d in playerGui.MaisonToasts:GetDescendants() do
+			if d.Name == "Coin" and d:IsA("Frame") then
+				coins += 1
+			end
+		end
+		check("...the first Gilt paid in by the house: the same coins fly into the Gilt bar", coins >= 5 and coins <= 12 and textOnScreen("+1,620 Gilt") ~= nil, coins)
+		check("...and it says so: paid in for you, collect it yourself next time", textOnScreen("+1,620 Gilt from your brainrot's tip jar, paid in for you") ~= nil and textOnScreen("collect it yourself next time") ~= nil and FirstStepsM.state().collected == true)
+		snapshot("first-gilt-paid-in")
+		advance(4)
+		local nextKey, nextGoal = ObjectiveM.keyTarget()
+		check("...the goal card moves on to the first game, with the gold hand on it", nextGoal ~= nil and string.sub(nextGoal, 1, 6) ~= "first:" and FirstStepsM.state().pointed == true and HandM.active() and HandM.target() == nextKey, nextGoal)
+		HandM.clear()
+		serverSays("Curio", { op = "firstGilt", gilt = -5 })
+		serverSays("Curio", { op = "firstGilt", gilt = "lots" })
+		advance(0.5)
+		check("...and nonsense from the remote is ignored", #errors == 0, errors[1])
+		advance(0.5)
+	end)()
 	-- A find: the reveal.
 	serverSays("Curio", { op = "found", id = "goldenGoose", line = "Among the pieces, a curio.", gilt = 400 })
 	advance(0.8)

@@ -544,7 +544,8 @@ function Brainrots.runBonus(player: Player, data: Profiles.Data, base: number): 
 end
 
 -- Collects the jar: its whole Gilt, paid as it is (no boost, no daily cap: it's the squad's own).
-function Brainrots.collect(player: Player, data: Profiles.Data): { [string]: any }
+-- (`why`: what the Gilt is booked as, "Brainrots" unless the house collected it for the guest.)
+function Brainrots.collect(player: Player, data: Profiles.Data, why: string?): { [string]: any }
 	Brainrots.settle(data)
 	local s = squadOf(data)
 	local n = math.floor(s.held)
@@ -553,7 +554,7 @@ function Brainrots.collect(player: Player, data: Profiles.Data): { [string]: any
 	end
 	s.held -= n
 	s.full = nil
-	Gilt.give(player, data, n, "Brainrots")
+	Gilt.give(player, data, n, why or "Brainrots")
 	push(player, data)
 	return { ok = true, gilt = n }
 end

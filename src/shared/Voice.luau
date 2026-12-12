@@ -534,7 +534,8 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 144,
+	-- (Build 145 changed only a new guest's first minute: the news is still Build 144's.)
+	build = 145,
 	lines = {
 		-- (One short line each: read at a glance.)
 		"Gifts for friends: five a day, free. They wait for your friends in any server.",
@@ -729,6 +730,9 @@ Voice.FirstSteps = {
 	-- (The toast after: what happens next, and AFK mode in a sentence.)
 	collectedTitle = "First Gilt collected",
 	collected = "Your brainrot keeps earning, even while you're away (up to 12 hours). Next: Steal a Luxe for much more.",
+	-- (Build 145) The house paid the first jar in (its Collect key not pressed within 45 seconds).
+	paidInTitle = "Your first Gilt",
+	paidIn = "+%s Gilt from your brainrot's tip jar, paid in for you. It fills again every hour: collect it yourself next time.",
 	-- (The gold hand on the next goal's key.)
 	nextTitle = "Your next move",
 	nextLine = "Steal a Luxe: grab treasure and bank it at the car for a big haul of Gilt.",

@@ -27,8 +27,21 @@ WelcomeGift.CHOICES = { "croissantino", "pigeonetto", "bananino" } :: { string }
 -- first Gilt is there to collect at once (instead of an hour into their first visit).
 WelcomeGift.STARTER_HOURS = 1
 
+-- (Build 145) A safety net under the first Gilt. If the gift's starter hour is still in its jar
+-- this long after it was chosen (the Collect key missed, or not understood) and no other Gilt has
+-- come their way, the house pays it in for them and their screen says so, with the same coins.
+-- The lesson stays (the next jar is theirs to collect); the first Gilt is never missed. Only on a
+-- guest's first visit (a returning guest choosing the gift late knows what Gilt is), and only
+-- ever after a claim, so once a guest, like the gift.
+WelcomeGift.FIRST_GILT_SECONDS = 45
+WelcomeGift.FIRST_GILT_SKU = "Brainrots (first Gilt)"
+
 -- Hooks (set by Main): the first-session funnel's step for the gift.
 WelcomeGift.claimed = function(_player: Player, _id: string) end
+-- Whether this guest is on their first visit with no Gilt yet (Analytics times it).
+WelcomeGift.waitingForGilt = function(player: Player): boolean
+	return Analytics.waitingForGilt(player) == true
+end
 
 local function flags(data: Profiles.Data): { [string]: boolean }
 	local d = data :: any
@@ -110,7 +123,39 @@ function WelcomeGift.claim(player: Player, id: unknown): { [string]: any }
 	Curios.announce(player, id, "A welcome gift from the house. It earns Gilt every hour, even while you're away (up to 12 hours).")
 	Analytics.custom(player, "Welcome gift", 1, { curio = id })
 	pcall(WelcomeGift.claimed, player, id)
+	if okS and type(starter) == "number" and starter > 0 then
+		task.delay(WelcomeGift.FIRST_GILT_SECONDS, function()
+			pcall(WelcomeGift.firstGilt, player, starter)
+		end)
+	end
 	return { ok = true, id = id, rate = Brainrots.rate(data), starter = if okS and type(starter) == "number" then starter else 0 }
+end
+
+-- (Build 145) The safety net (FIRST_GILT_SECONDS after a claim): the jar paid in for a guest who
+-- still has their starter hour in it and no Gilt yet. Returns what was paid (0: nothing to do).
+function WelcomeGift.firstGilt(player: Player, starter: number): number
+	if player.Parent == nil then
+		return 0
+	end
+	local data = Profiles.get(player)
+	if not data then
+		return 0
+	end
+	local okW, waiting = pcall(WelcomeGift.waitingForGilt, player)
+	if not okW or waiting ~= true then
+		return 0
+	end
+	Brainrots.settle(data)
+	-- (Collected already: what's in the jar since is a few seconds' worth, far under the hour.)
+	if Brainrots.squadOf(data).held < starter then
+		return 0
+	end
+	local r = Brainrots.collect(player, data, WelcomeGift.FIRST_GILT_SKU)
+	if not r.ok or type(r.gilt) ~= "number" then
+		return 0
+	end
+	Remotes.event("Curio"):FireClient(player, { op = "firstGilt", gilt = r.gilt })
+	return r.gilt
 end
 
 local function onAsk(player: Player, request: any): { [string]: any }
