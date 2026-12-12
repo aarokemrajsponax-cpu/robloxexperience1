@@ -510,6 +510,17 @@ local defaults = {
 		refreshSeconds = 120,
 		inviteSeconds = 90, -- an invitation or a request waits this long for an answer
 		storeName = "MaisonNoir_Circles",
+		-- (Build 144) The living house counts for a Circle too (points each)...
+		huntPoints = 2, -- a piece of the day's hunt
+		stampPoints = 5, -- a stamp on the week's card
+		fundPoints = 5, -- a House Fund filled with you in it
+		visitPoints = 3, -- the first visit of a day
+		-- ...and the Circle's week together: goalPerMember for each member who put in goalActiveMin
+		-- (two at the least); when it fills, each of them is paid goalHours of their own earning.
+		goalPerMember = 60,
+		goalActiveMin = 10,
+		goalHours = 1,
+		goalFloor = 1000,
 	},
 
 	-- Notifications (§13): Roblox experience notifications, for opted-in guests aged 13+. Asked
@@ -1214,6 +1225,25 @@ local defaults = {
 		enabled = true,
 		daysForWeek = 4,
 		restMost = 2,
+	},
+
+	-- (Build 144) Gifts between friends, across servers (server/FriendMail): a free gift a day to each
+	-- of up to sendDaily Roblox friends who play here. It waits in the friend's mailbox (storeName)
+	-- until they're in the house, in any server, and pays giftHours of their own earning (at least
+	-- giftFloor). A guest opens at most receiveDaily a day; the rest wait, never lost (the mailbox
+	-- keeps the newest `keep`). A sender's account must be minAccountAgeDays old. friendsChecked:
+	-- how many of a guest's Roblox friends are looked at.
+	FriendMail = {
+		enabled = true,
+		sendDaily = 5,
+		receiveDaily = 10,
+		giftHours = 0.1,
+		giftFloor = 100,
+		keep = 30,
+		friendsChecked = 50,
+		minAccountAgeDays = 7,
+		pollSeconds = 300,
+		storeName = "MaisonNoir_FriendMail_v1",
 	},
 
 	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's

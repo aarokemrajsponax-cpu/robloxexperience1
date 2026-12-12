@@ -5,7 +5,7 @@
 -- on, "CARD 4/6" once it's done, "TODAY ✓" when the week's card is won; it breathes gold until the
 -- guest has looked at the day once (a new day starts it again).
 --
--- The panel, in four tabs:
+-- The panel, in four tabs (Build 144: the Friends tab has gifts for friends and the Circle's week):
 --   Today: the week (its name and when it really ends), the day's hunt (dots for the pieces, where
 --     the rest are, what each pays and all six pay), today's House Rule (on now, or when next),
 --     the week's spotlight brainrot, and this server's House Fund.
@@ -270,13 +270,107 @@ local function cardTab(body: Frame, s: { [string]: any }, room: number, wide: bo
 	end
 end
 
-local function friendsTab(body: Frame, c: { [string]: any }?, room: number)
+-- (Build 144) Gifts for friends who play here: free, one a friend a day, waiting for them in any
+-- server until they open it. The server checks everything; this only asks.
+local function giftsSection(body: Frame, g: { [string]: any }?, room: number, redraw: () -> ())
+	local rose = rgb(255, 160, 196)
+	local gs = section(body, "Gifts", "Gifts for friends", 1, rose)
+	if not g or g.ok ~= true or g.enabled == false then
+		line(gs, "The post is resting just now.", 1, 15, C.bone, "bodyBold").Name = "Resting"
+		return
+	end
+	local left = tonumber(g.left) or 0
+	local most = tonumber(g.sendDaily) or 5
+	line(gs, string.format("%d of %d gifts left today", left, most), 1, 17, C.bone, "bodyBold").Name = "Left"
+	line(gs, "Free, from the house. A gift waits for your friend in any server until they open it.", 2, 13, MUTED).Name = "How"
+	chips(gs, 3, {
+		{ "🎁", string.format("Each +%s Gilt for them", Rules.short(tonumber(g.gift) or 0)) },
+		{ "✉", string.format("Opened today: %d/%d", tonumber(g.opened) or 0, tonumber(g.receiveDaily) or 10) },
+	}, room)
+	local friends = if type(g.friends) == "table" then g.friends else {}
+	if #friends == 0 and g.looking then
+		line(gs, "Looking for your friends who play here…", 4, 13, MUTED).Name = "Looking"
+		return
+	elseif #friends == 0 then
+		line(gs, "None of your friends play here yet. Invite one: a gift can wait for them from their first visit.", 4, 13, MUTED).Name = "None"
+		local k = Theme.key(gs, "Invite a friend", false, function()
+			pcall(TodayPanel.invite)
+		end, math.min(220, room))
+		k.Name = "InviteGift"
+		k.LayoutOrder = 5
+		return
+	end
+	local shown = math.min(#friends, 8)
+	for i = 1, shown do
+		local fr = friends[i]
+		local row = blank(gs, "Gift" .. i, 3 + i, 44)
+		row:SetAttribute("UserId", fr.userId)
+		row:SetAttribute("Sent", fr.sent == true)
+		local where = if fr.here then " · here" elseif fr.online then " · online" else ""
+		Theme.text(row, tostring(fr.name) .. where, 14, "bodyBold", {
+			Name = "Name",
+			Size = UDim2.new(1, -124, 1, 0),
+			TextColor3 = if fr.sent then MUTED else C.bone,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextWrapped = false,
+		})
+		local can = not fr.sent and left > 0
+		local key = Theme.key(row, if fr.sent then "Sent ✓" else "Send", can, function()
+			if not can then
+				Toast.show("Gifts for friends", if fr.sent then "You've sent them a gift today. Another tomorrow." else "That's all your gifts for today. More tomorrow.", 3)
+				return
+			end
+			local r = ask({ op = "gift", userId = fr.userId })
+			if r and r.ok == true then
+				pcall(Sound.play, "chime", 0.5)
+				Toast.show("Gift sent 🎁", string.format("It waits for %s in any server. %d left today.", tostring(fr.name), tonumber(r.left) or 0), 4)
+			else
+				Toast.show("Gifts for friends", tostring(r and r.why or "The post is busy. Try again in a moment."), 4)
+			end
+			redraw()
+		end, 112)
+		key.Name = "Send"
+		key.AnchorPoint = Vector2.new(1, 0.5)
+		key.Position = UDim2.new(1, 0, 0.5, 0)
+	end
+	if #friends > shown then
+		line(gs, string.format("And %d more friends who play here.", #friends - shown), 4 + shown, 12, MUTED).Name = "More"
+	end
+end
+
+-- (Build 144) The Circle's week together: a goal filled from any server; everyone who put in their
+-- share is paid when it fills.
+local function circleSection(body: Frame, cg: { [string]: any }?, order: number, room: number)
+	local violet = rgb(190, 165, 255)
+	local cs = section(body, "Circle", "Your Circle's week", order, violet)
+	if type(cg) ~= "table" then
+		line(cs, "Not in a Circle yet", 1, 16, C.bone, "bodyBold").Name = "NoCircle"
+		line(cs, "Found or join one at the Livre d'Or. Each week a Circle fills a goal together, from any server, and everyone who put in their share is paid.", 2, 13, MUTED).Name = "How"
+		return
+	end
+	local pts = tonumber(cg.points) or 0
+	local target = math.max(1, tonumber(cg.target) or 1)
+	line(cs, string.format("%s %s", tostring(cg.emblem or ""), tostring(cg.name)), 1, 15, Info.lift(violet, 0.3), "bodyBold").Name = "CircleName"
+	line(cs, if cg.met then "The week is filled ✓" else string.format("%d of %d points", math.min(pts, target), target), 2, 17, C.bone, "bodyBold").Name = "Headline"
+	Info.meter(cs, math.clamp(pts / target, 0, 1), violet, 3, 10)
+	local mine = tonumber(cg.mine) or 0
+	local share = tonumber(cg.share) or 10
+	line(cs, if mine >= share then string.format("Your share: %d points ✓", mine) else string.format("Your share: %d of %d points", mine, share), 4, 14, C.bone, "bodyBold").Name = "Share"
+	local gilt = Rules.short(tonumber(cg.gilt) or 0)
+	line(cs, if cg.paid then string.format("Paid this week: +%s Gilt for your share.", gilt) else string.format("When it fills, everyone who put in their share is paid: +%s Gilt for you. Hunt pieces, card stamps, a House Fund, a day's visit, the Nightly, the Library and the Ballroom all count.", gilt), 5, 13, MUTED).Name = "How"
+	chips(cs, 6, { { "⏳", "This week ends in " .. when(tonumber(cg.endsIn) or 0) } }, room)
+end
+
+local function friendsTab(body: Frame, c: { [string]: any }?, room: number, g: { [string]: any }?, redraw: () -> ())
+	giftsSection(body, g, room, redraw)
+	circleSection(body, if g and type(g.circle) == "table" then g.circle else nil, 2, room)
 	local mine = if c and type(c.mine) == "table" then c.mine else { kinds = 0, stars = 0, total = 0 }
-	local me = section(body, "Mine", "Your collection", 1, C.gold)
+	local me = section(body, "Mine", "Your collection", 3, C.gold)
 	line(me, string.format("%d of %d brainrots · ★ %d", tonumber(mine.kinds) or 0, tonumber(mine.total) or 0, tonumber(mine.stars) or 0), 1, 16, C.bone, "bodyBold")
 	local friends = if c and type(c.friends) == "table" then c.friends else {}
 	if #friends == 0 then
-		local none = section(body, "None", "Friends here", 2, rgb(160, 200, 255))
+		local none = section(body, "None", "Friends here", 4, rgb(160, 200, 255))
 		line(none, "No friends in this server right now.", 1, 15, C.bone, "bodyBold")
 		line(none, "Hunting together is quicker: a piece one of you finds counts for every friend near. Three finds together stamp the week's card.", 2, 13, MUTED)
 		local k = Theme.key(none, "Invite a friend to hunt", true, function()
@@ -287,7 +381,7 @@ local function friendsTab(body: Frame, c: { [string]: any }?, room: number)
 		return
 	end
 	for i, fr in friends do
-		local f = section(body, "Friend" .. i, tostring(fr.name), 1 + i, rgb(160, 200, 255))
+		local f = section(body, "Friend" .. i, tostring(fr.name), 3 + i, rgb(160, 200, 255))
 		f:SetAttribute("UserId", fr.userId)
 		line(f, string.format("%d brainrots · ★ %d · hunt today %d/%d", tonumber(fr.kinds) or 0, tonumber(fr.stars) or 0, tonumber(fr.hunt) or 0, Living.huntCount()), 1, 14, C.bone, "bodyBold")
 		local function names(list: any, n: number): string
@@ -413,7 +507,7 @@ local function draw(s: { [string]: any }, which: string?)
 		TextColor3 = MUTED,
 	})
 	sub.Name = "Week"
-	Theme.tabs(content, { { "today", "Today" }, { "card", "Week's card" }, { "friends", "Friends here" }, { "regulars", "Regulars" } }, tab, function(id: string)
+	Theme.tabs(content, { { "today", "Today" }, { "card", "Week's card" }, { "friends", "Friends" }, { "regulars", "Regulars" } }, tab, function(id: string)
 		if id == tab then
 			return
 		end
@@ -441,7 +535,11 @@ local function draw(s: { [string]: any }, which: string?)
 	if tab == "card" then
 		cardTab(body :: any, s, room, not Root.phone())
 	elseif tab == "friends" then
-		friendsTab(body :: any, ask({ op = "compare" }), room)
+		friendsTab(body :: any, ask({ op = "compare" }), room, ask({ op = "gifts" }), function()
+			if Root.isOpen(NAME) then
+				draw(s, "friends")
+			end
+		end)
 	elseif tab == "regulars" then
 		regularsTab(body :: any, s, room)
 	else
@@ -634,6 +732,18 @@ function TodayPanel.heard(m: { [string]: any })
 		pcall(Sound.play, "chime", 0.6)
 		local weeks = tonumber(m.weeks) or 1
 		Toast.show("A regular week ✓", string.format("%d regular week%s on your ladder%s", weeks, if weeks == 1 then "" else "s", if m.banked then string.format(" · a rest day banked (%d)", tonumber(m.rest) or 1) else ""), 5)
+	elseif op == "giftIn" then
+		-- (Build 144) A friend's gift, opened in whatever server this guest is in.
+		pcall(Sound.play, "coinDrop", 0.7)
+		pcall(TodayPanel.gilt, tonumber(m.gilt) or 0)
+		local more = tonumber(m.waiting) or 0
+		Toast.show(string.format("A gift from %s 🎁", tostring(m.name)), string.format("+%s Gilt%s%s", Rules.format(tonumber(m.gilt) or 0), if m.canReturn then " · send one back: TODAY → Friends" else "", if more > 0 then string.format(" · %d more wait for tomorrow", more) else ""), 5)
+	elseif op == "giftOpened" then
+		Toast.show("Your gift was opened", string.format("%s opened your gift.", tostring(m.name)), 4)
+	elseif op == "circleGoal" then
+		pcall(Sound.shimmer)
+		pcall(TodayPanel.gilt, tonumber(m.gilt) or 0)
+		Toast.show(string.format("%s: the week is filled!", tostring(m.name)), string.format("Everyone who put in their share is paid: +%s Gilt for you.", Rules.format(tonumber(m.gilt) or 0)), 6)
 	elseif op == "rung" then
 		pcall(Sound.shimmer)
 		pcall(TodayPanel.gilt, tonumber(m.gilt) or 0)
@@ -642,7 +752,7 @@ function TodayPanel.heard(m: { [string]: any })
 		end
 		Toast.show(string.format("The House Regulars: %s", tostring(m.name)), string.format("%s  +%s Gilt", tostring(m.line), Rules.format(tonumber(m.gilt) or 0)), 6)
 	end
-	if Root.isOpen(NAME) and (op == "found" or op == "huntDone" or op == "stamp" or op == "prize" or op == "fund" or op == "regularWeek" or op == "rung") then
+	if Root.isOpen(NAME) and (op == "found" or op == "huntDone" or op == "stamp" or op == "prize" or op == "fund" or op == "regularWeek" or op == "rung" or op == "giftIn" or op == "circleGoal" or (op == "giftsReady" and tab == "friends")) then
 		task.spawn(function()
 			local s = ask({ op = "state" })
 			if s and s.ok == true and Root.isOpen(NAME) then

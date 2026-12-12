@@ -1003,6 +1003,7 @@ end
 ---------------------------------------------------------------------------------------------------
 H.check = check
 H.run = run
+H.task = taskShim -- (a test can wait inside a stub, as a slow store would)
 H.advance = advance
 H.signal = signal
 H.heartbeat = heartbeat

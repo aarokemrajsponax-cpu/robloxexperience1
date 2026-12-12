@@ -6,6 +6,9 @@
 -- ranked Library wins, counted Ballroom evenings), and the top Circles hang on the Tonight board.
 -- Records live in a DataStore (one per Circle, plus one per crest to keep crests unique) and the
 -- week's scores in an OrderedDataStore, so every server agrees.
+-- (Build 145) The Circle's week together: a goal the members fill between them, from any server,
+-- with what they do in the living house as well (the day's hunt, the week's card, a House Fund, a
+-- visit). Everyone who put in their share is paid once it fills (CircleService.goal).
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -19,6 +22,8 @@ local Fortune = require(ReplicatedStorage.Shared.Fortune)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rival = require(ReplicatedStorage.Shared.Rival)
 local Analytics = require(script.Parent.Analytics)
+local Gilt = require(script.Parent.Gilt)
+local Income = require(script.Parent.Income)
 local Private = require(script.Parent.Private)
 local Profiles = require(script.Parent.Profiles)
 
@@ -79,6 +84,9 @@ local offers: { [number]: { Offer } } = {}
 local function send(player: Player, message: { [string]: any })
 	Remotes.event("Shop"):FireClient(player, message)
 end
+
+-- (Build 145) Tells a guest's own screen the Circle's week filled (set by Main: the Living remote).
+CircleService.goalMet = function(_player: Player, _info: { [string]: any }) end
 
 local function choiceOf(r: Record): Circle.Choice
 	return { adjective = r.adjective, noun = r.noun, emblem = r.emblem, colour = r.colour }
@@ -159,6 +167,57 @@ local function update(id: string, change: (Record) -> Record?): Record?
 		records[id] = result
 	end
 	return result
+end
+
+-- (Build 145) The Circle's week together: every member's points this week added up. The goal is
+-- goalPerMember for each member who has put in at least goalActiveMin (two such members at the
+-- least), so a Circle of quiet members isn't held back by them, and nobody fills it alone.
+function CircleService.goal(r: Record, week: number): { points: number, target: number, active: number, met: boolean }
+	local c = cfg()
+	local points, active = 0, 0
+	for _, m in r.members do
+		if m.week == week then
+			points += m.points
+			if m.points >= c.goalActiveMin then
+				active += 1
+			end
+		end
+	end
+	local target = c.goalPerMember * math.max(2, active)
+	return { points = points, target = target, active = active, met = active >= 2 and points >= target }
+end
+
+-- Pays a member their share of a filled week, once a week, by the server they're in. Only a member
+-- who put in at least goalActiveMin this week is paid.
+local function goalCheck(player: Player, data: Profiles.Data, r: Record)
+	local c = cfg()
+	local week = Rival.week()
+	local circle: any = data.circle
+	if circle.goalWeek == week or circle.id ~= r.id then
+		return
+	end
+	local me = r.members[tostring(player.UserId)]
+	if not me or me.week ~= week or me.points < c.goalActiveMin then
+		return
+	end
+	local g = CircleService.goal(r, week)
+	if not g.met then
+		return
+	end
+	circle.goalWeek = week
+	local gilt = Gilt.give(player, data, Income.hours(data, c.goalHours, c.goalFloor), "The Circle's week")
+	Analytics.custom(player, "Circle goal met", g.active, { members = count(r) })
+	CircleService.goalMet(player, { name = Circle.name(choiceOf(r)), gilt = gilt, points = g.points, target = g.target, active = g.active })
+end
+
+-- Looks at every member of this Circle in this server.
+local function goalCheckHere(r: Record)
+	for _, other in Players:GetPlayers() do
+		local od = Profiles.get(other)
+		if od and od.circle.id == r.id then
+			goalCheck(other, od, r)
+		end
+	end
 end
 
 local function publishWeek(r: Record)
@@ -431,8 +490,39 @@ function CircleService.add(player: Player, source: string, detail: number?)
 		end)
 		if r then
 			publishWeek(r)
+			goalCheckHere(r)
 		end
 	end)
+end
+
+-- (Build 145) The Circle's week as a guest sees it (the Livre d'Or and the Today panel), or nil.
+function CircleService.goalView(player: Player, data: Profiles.Data): { [string]: any }?
+	local r = CircleService.of(data)
+	if not r or not cfg().enabled then
+		return nil
+	end
+	local c = cfg()
+	local week = Rival.week()
+	local g = CircleService.goal(r, week)
+	local me = r.members[tostring(player.UserId)]
+	local mine = if me and me.week == week then me.points else 0
+	if data.circle.week == week then
+		mine = math.max(mine, data.circle.points)
+	end
+	return {
+		name = Circle.name(choiceOf(r)),
+		emblem = Circle.Emblems[r.emblem],
+		points = g.points,
+		target = g.target,
+		active = g.active,
+		members = count(r),
+		met = g.met,
+		paid = (data.circle :: any).goalWeek == week,
+		mine = mine,
+		share = c.goalActiveMin,
+		gilt = Income.hours(data, c.goalHours, c.goalFloor),
+		endsIn = (week + 1) * 7 * 86400 - 3 * 86400 - os.time(),
+	}
 end
 
 -- What the Livre d'Or shows a guest: their Circle, or how to found or join one.
@@ -458,7 +548,7 @@ function CircleService.view(player: Player, data: Profiles.Data): { [string]: an
 		table.sort(members, function(a, b)
 			return a.points > b.points
 		end)
-		out.circle = { id = r.id, name = Circle.name(choiceOf(r)), emblem = r.emblem, colour = r.colour, members = members, score = score(r, week), host = r.host == player.UserId }
+		out.circle = { id = r.id, name = Circle.name(choiceOf(r)), emblem = r.emblem, colour = r.colour, members = members, score = score(r, week), host = r.host == player.UserId, goal = CircleService.goalView(player, data) }
 	end
 	-- Guests in the house: to invite (if you're in a Circle) or to ask to join (if you aren't).
 	local guests = {}
@@ -519,9 +609,36 @@ function CircleService.start()
 	task.spawn(function()
 		while true do
 			refreshBoard()
+			CircleService.refreshGoals()
 			task.wait(cfg().refreshSeconds)
 		end
 	end)
+end
+
+-- (Build 145) Reads afresh each Circle with a member in this server (once each), so points put in
+-- from other servers count, and pays anyone here whose Circle's week has filled.
+function CircleService.refreshGoals()
+	local seen: { [string]: boolean } = {}
+	for _, player in Players:GetPlayers() do
+		local data = Profiles.get(player)
+		local id = data and data.circle.id or ""
+		if data and id ~= "" and not seen[id] then
+			seen[id] = true
+			local s = getStore()
+			if s then
+				local ok, value = pcall(function()
+					return s:GetAsync("circle:" .. id)
+				end)
+				if ok and type(value) == "table" then
+					records[id] = value :: Record
+				end
+			end
+			local r = records[id]
+			if r then
+				goalCheckHere(r)
+			end
+		end
+	end
 end
 
 return CircleService

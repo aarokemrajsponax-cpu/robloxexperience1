@@ -3117,6 +3117,63 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 144 — friends across servers: gifts that wait for a friend, the Circle's week together
+
+Friends no longer need to be in the same server to play together.
+
+- **Gifts for friends** (`server/FriendMail.luau`, `Config.FriendMail`, saved in `data.friendMail`).
+  - **Sending:** each day a guest can send a free gift to up to five Roblox friends who play here,
+    one per friend.
+  - **Waiting:** the gift waits in the friend's mailbox (a DataStore, one key per guest).
+  - **Arriving:**
+    - If the friend is in another server, it's opened there at once (a MessagingService word).
+    - If they're in this server, it's opened straight away.
+    - Otherwise it's opened when they next arrive.
+    - Every server also checks its guests' mailboxes every five minutes, in case a word is lost.
+  - **What it's worth:** 0.1 h of the friend's own earning. A guest opens up to ten a day; the
+    rest wait, never lost.
+  - **What the sender hears:** when it's opened. Nothing more.
+  - **Checks**, all on the server: the friends list comes from Roblox, the friend must have been
+    here, and the sender's account must be a week old.
+  - Amounts and limits are in `ECONOMY.md`.
+- **The Circle's week together** (`CircleService.goal`, `goalView`, `refreshGoals`).
+  - What counts: the living house now earns a Circle points (hunt pieces, card stamps, a House
+    Fund, a day's first visit), on top of the Nightly, the Library and the Ballroom.
+  - The goal is 60 points for each member who has put in 10 (two at the least).
+  - It fills from any server, because every server shares the Circle's record and reads it again
+    every two minutes.
+  - When it fills, each member who put in their share is paid an hour of their own earning, once a
+    week, by the server they're in.
+- **The Today panel's Friends tab** (it was "Friends here"), top to bottom:
+  - Gifts: how many are left today, what one is worth to the friend, what's been opened, and each
+    friend who plays here (here, online, or sent ✓) with a Send key.
+  - The Circle's week: a meter, your own share, and what it pays.
+  - Friends compared, as before.
+- **Messages:**
+  - A gift opened shows who sent it, its Gilt, and how to send one back.
+  - The sender is told when theirs is opened.
+  - The Circle's filled week is announced.
+- **Creator Hub custom events:** `Friend gift sent`, `Friend gift opened`, `Circle goal met`.
+- **The model** (`tests/population.luau`): friends across servers moves the social lever from 0.6
+  to 0.7. That figure is **a judgement, not a measurement**; the gift events will show what it's
+  really worth.
+
+  | Line (a simulation, not players) | D1 | D7 | D30 | Became a regular | Regulars back next week |
+  | --- | --- | --- | --- | --- | --- |
+  | Build 143 | 20.2% | 6.2% | 3.1% | 9.4% | 91.2% |
+  | Build 144 | 20.6% | 6.4% | 3.4% | 9.7% | 91.9% |
+  | Build 144 + the four next steps | 24.0% | 8.7% | 5.0% | 12.3% | 92.6% |
+  | A top-1% game in the model | 24.9% | 9.3% | 5.3% | 13.6% | 93.0% |
+
+  - Against a top-1% game, Build 144 keeps 83%, 69% and 64% as many players on days 1, 7 and 30.
+  - The biggest single next step the model sees is still **a friends-first launch**: if 30% of new
+    players come with a friend, D7 goes from 6.4% to 8.0%. That's the owner's marketing, not code.
+- **Tests:** `tests/friendmail.luau` (47 checks: sending, receiving in another server, limits,
+  damage, the store failing, the switch, the Circle's week from two servers, where its points come
+  from); the client suite (the Friends tab and its messages on three devices).
+- **Not done:** joining a Circle still happens in the same server (an invitation or a request
+  answered in the house). An invitation by friend mail would be the next step.
+
 ## Build 143 — the House Regulars: regular weeks kept for good, rest days, a 13-week season
 
 The aim of this build is the guests who already come back: keep nine in ten of them coming back

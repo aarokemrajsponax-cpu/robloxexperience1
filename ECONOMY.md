@@ -377,3 +377,41 @@ good. Each rung of the ladder pays once, from the server, in hours of the guest'
   streak restore for Gems; that's intended.
 - **Nothing here is sold, random, or taken away.** A week away doesn't lower the count, and no
   message counts down to a loss.
+
+## Build 144: friends across servers (`Config.FriendMail`, `Config.Circles`)
+
+**Gifts for friends** (`server/FriendMail.luau`). They're free and nothing is sold.
+
+| Rule | Value |
+| --- | --- |
+| Gifts a guest can send a day | 5 (one per friend a day) |
+| Who can receive one | a Roblox friend who has been to the house (they have a mailbox) |
+| What a gift pays the friend | 0.1 h of **their own** earning (floor 100 Gilt) |
+| Gifts a guest can open a day | 10; any more wait for the next day, never lost |
+| Mailbox | keeps the newest 30 |
+| Sender's account | at least 7 days old |
+
+- **At most 1 h of earning a day from gifts**, and only with ten friends sending. The sender pays
+  nothing and gets nothing but the word that it was opened. Using alternative accounts to farm
+  gifts is bounded by that daily cap and the account-age rule.
+- The server checks everything: the friend is on the sender's Roblox friends list (read by the
+  server from Roblox), they play here, it's the first gift to them today, and there's one left.
+
+**The Circle's week together** (`CircleService.goal`): a goal the members fill between them,
+from any server (the Circle's record is shared by every server).
+
+| Points for a Circle | Each |
+| --- | --- |
+| A piece of the day's hunt | 2 |
+| A stamp on the week's card | 5 |
+| A House Fund filled with you in it | 5 |
+| The first visit of a day | 3 |
+| The Nightly, a ranked Library win, a Ballroom evening | as before |
+
+- **The goal** is 60 points for each member who has put in at least 10 this week, with two such
+  members at the least. A quiet member doesn't raise it, and nobody fills it alone.
+- **When it fills**, each member who put in their 10 is paid **1 h** of their own earning (floor
+  1,000), once a week, by the server they're in. Members who didn't put in their share aren't
+  paid.
+- The competitive Circle board (the five best members' points) is unchanged; these points count
+  there too.

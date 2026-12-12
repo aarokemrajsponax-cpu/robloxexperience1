@@ -1047,6 +1047,19 @@ Streak.rest = function(player, data, missed)
 	return Regulars.useRest(player, data, missed)
 end
 boot("The House Regulars", Regulars.start)
+
+-- (Build 144) Friends across servers: gifts that wait in a friend's mailbox until they're in the
+-- house (any server), and the Circle's week together, filled from the living house too.
+local FriendMail = require(script.Parent.FriendMail)
+boot("Gifts between friends", FriendMail.start)
+Regulars.visited = function(player)
+	CircleService.add(player, "visit")
+end
+CircleService.goalMet = function(player, info)
+	pcall(function()
+		Remotes.event("Living"):FireClient(player, { op = "circleGoal", name = info.name, gilt = info.gilt, points = info.points, target = info.target })
+	end)
+end
 boot("The daily streak", Streak.start)
 -- (Build 128) Each guest's own earning an hour (squad and play): Gilt purses, commissions and play
 -- gifts pay hours of it.
@@ -1269,6 +1282,16 @@ boot("The living house", function()
 		Analytics.reach(player, 7) -- (Build 141) the funnel: a first challenge done
 	end
 	LivingS.trusted = Integrity.trusted
+	LivingS.circle = function(player, source)
+		CircleService.add(player, source)
+	end
+	LivingS.gifts = function(player, data)
+		local v = FriendMail.view(player, data)
+		v.ok = true
+		v.circle = CircleService.goalView(player, data)
+		return v
+	end
+	LivingS.sendGift = FriendMail.send
 	LivingS.notice = function(player, title, line)
 		Coll.notice(player, title, line)
 	end

@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 143,
+	build = 144,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"Gifts for friends: five a day, free. They wait for your friends in any server.",
+		"The Circle's week: a goal filled together from any server. All who help are paid.",
 		"The House Regulars: four days in a week make a regular week, kept for good.",
-		"Climb the ladder for titles and pieces never sold. A week away takes nothing back.",
 		"Rest days: each regular week banks one, so a missed day keeps your streak.",
-		"Five new weeks: Emerald, Masquerade, Tea Party, Starlight and Heist.",
 	},
 }
 

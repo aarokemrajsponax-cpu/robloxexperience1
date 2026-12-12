@@ -134,7 +134,7 @@ local TEMPLATE: Data = {
 	standing = "Guest",
 	blackCard = { active = false, months = {} },
 	suite = {},
-	circle = { id = "", week = -1, points = 0 },
+	circle = { id = "", week = -1, points = 0, goalWeek = -1 },
 	memory = { lastSeen = 0, highlight = "", highlightAt = 0, tables = {}, admired = 0, admiredSince = 0, signedDay = -1 },
 	perks = { credits = {}, luck = { remaining = 0 }, velocity = false, velocityPass = false, rains = {}, piano = { seconds = 0 }, bar = { pourDay = -1, served = 0 }, shows = { memes = {} } },
 	risk = { regions = {}, purchases = {}, failures = {}, state = "Normal", restrictedUntil = 0 },
@@ -153,6 +153,7 @@ local TEMPLATE: Data = {
 	seenBuild = 0,
 	welcomeBonus = { left = -1 },
 	regulars = { days = {}, weeks = 0, last = -1, rest = 0, rung = 0 },
+	friendMail = { day = -1, sent = {}, opened = 0, given = 0, got = 0 },
 }
 
 -- Each migration moves data from schema n to n + 1. Add new ones at the end.

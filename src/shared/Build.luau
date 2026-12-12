@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 143,
-	label = "Build 143 · 12 Dec · the House Regulars: regular weeks kept for good, rest days for the streak, a 13-week season",
+	number = 144,
+	label = "Build 144 · 12 Dec · friends across servers: gifts that wait for a friend in any server, the Circle's week together",
 }

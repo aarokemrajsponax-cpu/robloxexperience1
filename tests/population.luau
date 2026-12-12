@@ -150,7 +150,12 @@ local B142 = with(B141, { fair = 0.7 })
 -- five never-sold pieces), rest days banked by regular weeks that keep the daily streak through a
 -- day away, and the weekly season grown from 8 weeks to 13 (a regular's first season never repeats).
 local B143 = with(B142, { daily = 0.9, variety = 0.75, depth = 0.85 })
-local NOW, NOWNAME = B143, "Build 143"
+-- Build 144, friends across servers: a free gift a day for each of five friends who play here, waiting
+-- in their mailbox until they're in (any server), and the Circle's week filled together from any
+-- server. Friends needn't share a server to play together any more. A JUDGEMENT of the lever (0.6 to
+-- 0.7), not a measurement: Creator Hub's "Friend gift sent/opened" will say what it's worth.
+local B144 = with(B143, { social = 0.7 })
+local NOW, NOWNAME = B144, "Build 144"
 
 local SCENARIOS = {
 	{ id = "median", name = "a median Roblox game (tuned to the published median)", s = scores({}) },
@@ -160,15 +165,16 @@ local SCENARIOS = {
 	{ id = "b140", name = "+ the House Fund, friends' cards, hunt invites", s = B140, store = STORE_BEFORE },
 	{ id = "b141", name = "+ the daily present exact, and shown flying in", s = B141, store = STORE_BEFORE },
 	{ id = "b142", name = "+ the lean store = Build 142", s = B142 },
-	{ id = "b143", name = "+ the House Regulars, a 13-week season = Build 143 (now)", s = B143 },
+	{ id = "b143", name = "+ the House Regulars, a 13-week season = Build 143", s = B143 },
+	{ id = "b144", name = "+ friends across servers = Build 144 (now)", s = B144 },
 	{ id = "livingOnly", name = "Build 138 + the living house only", s = with(B138, { variety = 0.65, daily = 0.8, social = 0.5 }), store = STORE_BEFORE },
 	{ id = "socialOnly", name = "Build 138 + the social pieces only", s = with(B138, { social = 0.55 }), store = STORE_BEFORE },
 	{ id = "storeOnly", name = "Build 138 + the lean store only", s = with(B138, { fair = 0.7 }) },
-	{ id = "nextFirst", name = "NEXT: first visit tuned from the real funnel (first 0.8)", s = with(B143, { first = 0.8 }) },
-	{ id = "nextWeekly", name = "NEXT: something new from the owner every week (variety 0.85)", s = with(B143, { variety = 0.85 }) },
-	{ id = "nextFriends", name = "NEXT: a friends-first launch (30% come with a friend)", s = B143, friendShare = 0.30 },
-	{ id = "nextConsole", name = "NEXT: checked with a gamepad on console", s = B143, console = 0.10 },
-	{ id = "nextAll", name = "NEXT: all four together", s = with(B143, { first = 0.8, variety = 0.85 }), friendShare = 0.30, console = 0.10 },
+	{ id = "nextFirst", name = "NEXT: first visit tuned from the real funnel (first 0.8)", s = with(B144, { first = 0.8 }) },
+	{ id = "nextWeekly", name = "NEXT: something new from the owner every week (variety 0.85)", s = with(B144, { variety = 0.85 }) },
+	{ id = "nextFriends", name = "NEXT: a friends-first launch (30% come with a friend)", s = B144, friendShare = 0.30 },
+	{ id = "nextConsole", name = "NEXT: checked with a gamepad on console", s = B144, console = 0.10 },
+	{ id = "nextAll", name = "NEXT: all four together", s = with(B144, { first = 0.8, variety = 0.85 }), friendShare = 0.30, console = 0.10 },
 }
 
 ---------------------------------------------------------------------------------------------------
@@ -500,7 +506,7 @@ local results = {}
 for _, sc in SCENARIOS do
 	results[sc.id] = simulate(sc, P, N_MAIN, 7001, true)
 end
-local med, now, before = results.median, results.b143, results.b138
+local med, now, before = results.median, results.b144, results.b138
 
 say("POPULATION 30: %d simulated players per line, thirty days from their first visit (%s). A SIMULATION: a model of people, not people.", N_MAIN, NOWNAME)
 say("Tuned on PUBLISHED benchmarks (GameAnalytics via GameDevReports, data to mid-2026, established titles): median game D1 10.3%% D7 1.6%% D30 0.5%%; top 1%% D1 22.2%% D7 9.1%% D30 4.7%%.")
@@ -517,7 +523,7 @@ for _, l in LEVERS do
 	hdr ..= string.format("%8s", l)
 end
 say("%s", hdr)
-for _, id in { "b138", "b139", "b140", "b141", "b142", "b143" } do
+for _, id in { "b138", "b139", "b140", "b141", "b142", "b143", "b144" } do
 	local sc
 	for _, x in SCENARIOS do
 		if x.id == id then
@@ -583,7 +589,7 @@ end
 -- now logs the real figure ("Regular week" and "Regular came back", Creator Hub custom events).
 local LONG = 91
 local long = {}
-for _, id in { "median", "top", "b142", "b143", "nextAll" } do
+for _, id in { "median", "top", "b142", "b143", "b144", "nextAll" } do
 	local sc = nil
 	for _, x in SCENARIOS do
 		if x.id == id then
@@ -593,19 +599,19 @@ for _, id in { "median", "top", "b142", "b143", "nextAll" } do
 	long[id] = simulate(sc, P, N_MAIN, 9101, false, LONG)
 end
 say("")
-say("REGULARS (Build 143): thirteen weeks from the first visit. EXTRAPOLATED: the model is tuned to days 1, 7 and 30 only,")
+say("REGULARS (%s): thirteen weeks from the first visit. EXTRAPOLATED: the model is tuned to days 1, 7 and 30 only,", NOWNAME)
 say("and nothing published says how regulars behave after that. Read it as builds compared, not as a forecast.")
 say("                                           became a   regular weeks   regulars back   smoothed    smoothed")
 say("                                           regular    per regular     the next week   day 30      day 90")
-for _, id in { "top", "b143", "nextAll", "b142", "median" } do
+for _, id in { "top", "b144", "nextAll", "b143", "b142", "median" } do
 	local x = long[id]
-	local name = ({ top = "a top-1% game", b142 = "Build 142", b143 = "Build 143 (the House Regulars)", nextAll = "Build 143 + the four NEXT steps", median = "a median game" })[id]
+	local name = ({ top = "a top-1% game", b142 = "Build 142", b143 = "Build 143 (the House Regulars)", b144 = "Build 144 (friends across servers)", nextAll = "Build 144 + the four NEXT steps", median = "a median game" })[id]
 	say("  %-40s %s      %5.1f          %s        %s     %s", name, pc(x.everRegular), x.regularWeeks, pc(x.back), pc(x.w30), pc(x.w90))
 end
 say("  became a regular: of new players, the share with at least one week of 4+ days in 13 weeks.")
-local wkLine = "  regulars back the next week, by week (Build 143):"
-for k = 1, #long.b143.byWeek do
-	wkLine ..= string.format(" %d:%.0f%%", k, long.b143.byWeek[k] * 100)
+local wkLine = "  regulars back the next week, by week (" .. NOWNAME .. "):"
+for k = 1, #long.b144.byWeek do
+	wkLine ..= string.format(" %d:%.0f%%", k, long.b144.byWeek[k] * 100)
 end
 say("%s", wkLine)
 say("")
@@ -710,13 +716,13 @@ for key in ProductConfig.Held do
 	heldOn = heldOn and Config.get("Store.hold." .. key) == true
 end
 check("...and a lean store: eleven products held back by default", HELD == 11 and heldOn)
-check("Build 143 keeps more players than Build 138 on days 7 and 30", now.d7 > before.d7 and now.d30 > before.d30)
-check("...and at least as many as Build 142 (the House Regulars take nothing away)", now.d7 >= results.b142.d7 - 0.002 and now.d30 >= results.b142.d30 - 0.002)
+check("Build 144 keeps more players than Build 138 on days 7 and 30", now.d7 > before.d7 and now.d30 > before.d30)
+check("...and at least as many as Build 143, and 143 as 142 (nothing added takes anything away)", now.d7 >= results.b143.d7 - 0.002 and now.d30 >= results.b143.d30 - 0.002 and results.b143.d7 >= results.b142.d7 - 0.002 and results.b143.d30 >= results.b142.d30 - 0.002)
 check("...and every build in between keeps at least as many on day 7 as the one before", results.b139.d7 >= before.d7 - 0.002 and results.b140.d7 >= results.b139.d7 - 0.002 and results.b141.d7 >= results.b140.d7 - 0.002 and now.d7 >= results.b141.d7 - 0.002)
 check("no build of this house is reported above a top-1% game on day 30", now.d30 <= top.d30 + 0.003, now.d30)
 check("most of the sensitivity runs retune to the same published anchors", sensOk >= #ASSUME * 2 - 3, sensOk)
 check("regulars: a top-1% game makes more of them, and keeps more of them, than a median game", long.top.everRegular > long.median.everRegular and long.top.back >= long.median.back, string.format("%.3f %.3f", long.top.everRegular, long.top.back))
-check("regulars: the long run agrees with the short one on day 30 (same rolls, a week smoothed: within 25%)", near(long.b143.w30, (now.curve[27] + now.curve[30] + now.d30) / 3, 0.25), long.b143.w30)
+check("regulars: the long run agrees with the short one on day 30 (same rolls, a week smoothed: within 25%)", near(long.b144.w30, (now.curve[27] + now.curve[30] + now.d30) / 3, 0.25), long.b144.w30)
 check("regulars: nobody plays more than every day (a regular week is 4 to 7 days)", long.top.regularWeeks <= 13 and long.top.back <= 1)
 check("the tuning settles inside its bounds (the loop wears: wear isn't pinned at zero)", P.FADE > 0.05 and P.DECAY > 0, P.FADE)
 

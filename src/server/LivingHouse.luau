@@ -74,6 +74,15 @@ end
 LivingS.holds = function(data: Profiles.Data, id: string): number
 	return (require(script.Parent.Curios) :: any).count(data, id)
 end
+-- (Build 144) Friends across servers (set by Main): something done here counts for the guest's
+-- Circle (CircleService.add); the Friends tab's gifts and Circle week; a gift sent.
+LivingS.circle = function(_player: Player, _source: string) end
+LivingS.gifts = function(_player: Player, _data: Profiles.Data): { [string]: any }
+	return { ok = false }
+end
+LivingS.sendGift = function(_player: Player, _data: Profiles.Data, _userId: number): { [string]: any }
+	return { ok = false, why = "Gifts aren't open here." }
+end
 -- (Build 143) The Regulars tab's figures (server/Regulars.state).
 LivingS.regulars = function(player: Player, data: Profiles.Data): { [string]: any }
 	return (require(script.Parent.Regulars) :: any).state(player, data)
@@ -228,6 +237,7 @@ function LivingS.stamp(player: Player, data: Profiles.Data, kind: string): boole
 	c.stamps[key] = true
 	local n = count(c)
 	mark(player, nil, c)
+	task.spawn(LivingS.circle, player, "stamp")
 	local s = Living.stampByKind[kind]
 	send(player, { op = "stamp", kind = kind, name = s.name, count = n, need = Living.need() })
 	Analytics.custom(player, "Week card stamp", n, { kind = kind })
@@ -277,6 +287,7 @@ local function fundFill()
 			local paid = Gilt.give(player, data, Living.fundGilt(Income.hourly(data)), "The House Fund")
 			send(player, { op = "fund", gilt = paid, put = put })
 			LivingS.stamp(player, data, "fund")
+			task.spawn(LivingS.circle, player, "fund")
 		end
 	end
 	pcall(LivingS.celebrate)
@@ -517,6 +528,7 @@ local function give(player: Player, data: Profiles.Data, i: number, by: Player?)
 	local w = Living.theme(LivingS.now())
 	local gilt = Gilt.give(player, data, Living.pieceGilt(hourly), "The daily hunt")
 	LivingS.fund(player, "hunt")
+	task.spawn(LivingS.circle, player, "hunt")
 	if by then
 		h.shared += 1
 	end
@@ -769,11 +781,19 @@ local function onAsk(player: Player, r: any): any
 		return { ok = false, why = "One moment: the house is still opening your ledger." }
 	end
 	local msg = RemoteGuard.message(r, 2)
-	local op = if msg then RemoteGuard.oneOf(msg.op, { state = true, compare = true }) else nil
+	local op = if msg then RemoteGuard.oneOf(msg.op, { state = true, compare = true, gifts = true, gift = true }) else nil
 	if op == "state" then
 		return LivingS.state(player, data)
 	elseif op == "compare" then
 		return LivingS.compare(player, data)
+	elseif op == "gifts" then
+		return LivingS.gifts(player, data)
+	elseif op == "gift" then
+		local id = RemoteGuard.number((msg :: any).userId, 1, 2 ^ 52, true)
+		if not id then
+			return { ok = false, why = "Choose a friend." }
+		end
+		return LivingS.sendGift(player, data, id)
 	end
 	return { ok = false, why = "That isn't something the house does today." }
 end

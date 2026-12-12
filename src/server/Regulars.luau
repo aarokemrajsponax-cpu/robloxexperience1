@@ -35,6 +35,9 @@ Regulars.now = function(): number
 	return os.time()
 end
 
+-- (Build 144) A guest's first visit of a day (set by Main: points for their Circle).
+Regulars.visited = function(_player: Player) end
+
 local event: RemoteEvent? = nil
 local function send(player: Player, message: { [string]: any })
 	local ev = event
@@ -118,6 +121,7 @@ function Regulars.visit(player: Player, data: Profiles.Data)
 	local week = Rules.week(t)
 	local before = Rules.daysIn(p.days, week)
 	table.insert(p.days, today)
+	task.spawn(Regulars.visited, player)
 	while #p.days > Rules.KEEP do
 		table.remove(p.days, 1)
 	end

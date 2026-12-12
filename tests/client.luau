@@ -12973,8 +12973,26 @@ end)()
 		state = state,
 		compare = { ok = true, mine = { kinds = 10, stars = 14, total = 54 }, friends = { { userId = 2, name = "Bea", kinds = 12, stars = 20, hunt = 3, theyHave = { { id = "lobsterLuxe", name = "Lobster Luxe" } }, theyHaveCount = 3, youHave = { { id = "pianoPanda", name = "Piano Panda" } }, youHaveCount = 1 } } },
 	}
+	-- (Build 144) Gifts for friends who play here, and the Circle's week.
+	answers.gifts = {
+		ok = true, enabled = true, left = 4, sendDaily = 5, opened = 1, receiveDaily = 10, gift = 960, given = 3, got = 2,
+		friends = { { userId = 2, name = "Bea", online = true, here = true, sent = false }, { userId = 3, name = "Cal", online = false, here = false, sent = true } },
+		circle = { name = "The Velvet Keys", emblem = "🔑", points = 90, target = 120, active = 2, members = 4, met = false, paid = false, mine = 24, share = 10, gilt = 96000, endsIn = 2 * 86400 + 4 * 3600 },
+	}
+	answers.gift = function(req)
+		if req.userId == 2 then
+			answers.gifts.left = 3
+			answers.gifts.friends[1].sent = true
+			return { ok = true, name = "Bea", left = 3 }
+		end
+		return { ok = false, why = "Gifts go to your friends on Roblox." }
+	end
 	invokeResults.LivingAsk = function(req)
-		return answers[req.op]
+		local a = answers[req.op]
+		if type(a) == "function" then
+			return a(req)
+		end
+		return a
 	end
 	local savedHidden = Today.hidden
 	Today.hidden = function()
@@ -13010,11 +13028,26 @@ end)()
 	check("...the stamps (4 of 6), how each is earned, which are done today", textOnScreen("4 of 6 stamps") ~= nil and textOnScreen("done today") ~= nil and textOnScreen("once a week") ~= nil)
 	check("...the prize: named, never sold, and its Gilt", textOnScreen(item.name) ~= nil and textOnScreen("never sold") ~= nil and textOnScreen("+360K Gilt with it") ~= nil)
 	snapshot("today-card")
-	check("the friends tab", press("Friends here"))
+	check("the friends tab", press("Friends"))
 	advance(0.8)
 	check("...a friend's collection beside yours: what she has that you don't, and the other way", textOnScreen("They have 3 you don't: Lobster Luxe and 2 more") ~= nil and textOnScreen("You have 1 they don't: Piano Panda") ~= nil and asked("LivingAsk", "compare") >= 1)
-	snapshot("today-friends")
+	do
+		-- (Build 144) Gifts for friends, and the Circle's week.
+		check("Build 144: gifts for friends: how many are left today, what one's worth to them, what's been opened", textOnScreen("4 of 5 gifts left today") ~= nil and textOnScreen("Each +960 Gilt for them") ~= nil and textOnScreen("Opened today: 1/10") ~= nil and asked("LivingAsk", "gifts") >= 1)
+		check("...each friend who plays here, where they are, and whether they've had one today", textOnScreen("Bea · here") ~= nil and textOnScreen("Cal") ~= nil and textOnScreen("Sent ✓") ~= nil)
+		check("...the Circle's week: its name, the points against the goal, the guest's own share, what it pays", textOnScreen("🔑 The Velvet Keys") ~= nil and textOnScreen("90 of 120 points") ~= nil and textOnScreen("Your share: 24 points ✓") ~= nil and textOnScreen("+96K Gilt for you") ~= nil and textOnScreen("This week ends in 2d 4h") ~= nil)
+		snapshot("today-friends")
+		local sendKey = find(playerGui, function(d)
+			return d:IsA("TextButton") and d.Name == "Send" and d.Parent ~= nil and d.Parent.Name == "Gift1"
+		end)
+		check("...Send (on Bea's row): the server is asked, the gift said, the tab shows it sent", sendKey ~= nil and (function()
+			signalOf(sendKey, "Activated"):Fire()
+			advance(0.8)
+			return asked("LivingAsk", "gift") == 1 and textOnScreen("It waits for Bea in any server. 3 left today.") ~= nil and textOnScreen("3 of 5 gifts left today") ~= nil
+		end)())
+	end
 	answers.compare = { ok = true, mine = { kinds = 10, stars = 14, total = 54 }, friends = {} }
+	answers.gifts = { ok = true, enabled = true, left = 5, sendDaily = 5, opened = 0, receiveDaily = 10, gift = 960, given = 0, got = 0, friends = {} }
 	local invited = 0
 	local savedInvite = Today.invite
 	Today.invite = function()
@@ -13023,7 +13056,19 @@ end)()
 	Today.open("friends")
 	advance(0.8)
 	check("...no friends here: why hunting together helps, and an invite", textOnScreen("No friends in this server") ~= nil and press("Invite a friend to hunt") and invited == 1)
+	check("...no friends who play here yet: a gift can wait for them, and an invite; no Circle: where to find one", textOnScreen("None of your friends play here yet") ~= nil and press("Invite a friend") and invited == 2 and textOnScreen("Not in a Circle yet") ~= nil and textOnScreen("Livre d'Or") ~= nil)
 	snapshot("today-invite")
+	do
+		-- (Build 144) The server still looking (in the background): said; told it's done, the tab shows them.
+		answers.gifts = { ok = true, enabled = true, left = 5, sendDaily = 5, opened = 0, receiveDaily = 10, gift = 960, friends = {}, looking = true }
+		Today.open("friends")
+		advance(0.8)
+		check("Build 144: the server still looking for friends who play here: said, no invite yet", textOnScreen("Looking for your friends who play here") ~= nil and textOnScreen("None of your friends play here yet") == nil)
+		answers.gifts = { ok = true, enabled = true, left = 5, sendDaily = 5, opened = 0, receiveDaily = 10, gift = 960, friends = { { userId = 4, name = "Dot", online = true, here = false, sent = false } } }
+		Today.heard({ op = "giftsReady" })
+		advance(0.8)
+		check("...told the looking is done: the tab shows them", textOnScreen("Dot · online") ~= nil and textOnScreen("Looking for your friends") == nil)
+	end
 	Today.invite = savedInvite
 	do
 		-- (Build 143) The Regulars tab.
@@ -13072,6 +13117,18 @@ end)()
 		Today.heard({ op = "rung", name = "Pillar of the House", line = "Eight regular weeks: the lamps light your way.", weeks = 8, gilt = 480000, piece = { id = key.id, name = key.name, kind = key.kind, kindName = "Trails", style = key.style } })
 		advance(0.5)
 		check("...a rung: its piece revealed, its Gilt flown, its name said", prized ~= nil and prized.id == key.id and flew == 9600 * 2 + 360000 + 480000 and textOnScreen("The House Regulars: Pillar of the House") ~= nil)
+	end
+	do
+		-- (Build 144) A friend's gift opened here (from any server), a gift of ours opened, the Circle's week filled.
+		Today.heard({ op = "giftIn", from = 2, name = "Bea", gilt = 960, waiting = 2, canReturn = true })
+		advance(0.5)
+		check("a friend's gift: who from, its Gilt flown, how to send one back, what waits for tomorrow", flew == 9600 * 2 + 360000 + 480000 + 960 and textOnScreen("A gift from Bea") ~= nil and textOnScreen("send one back: TODAY → Friends") ~= nil and textOnScreen("2 more wait for tomorrow") ~= nil)
+		Today.heard({ op = "giftOpened", name = "Cal" })
+		advance(0.5)
+		check("...a gift we sent, opened: said who", textOnScreen("Cal opened your gift.") ~= nil)
+		Today.heard({ op = "circleGoal", name = "The Velvet Keys", gilt = 96000, points = 130, target = 120 })
+		advance(0.5)
+		check("...the Circle's week filled: said, its Gilt flown", flew == 9600 * 2 + 360000 + 480000 + 960 + 96000 and textOnScreen("The Velvet Keys: the week is filled!") ~= nil)
 	end
 	Today.gilt, Today.prize = savedGilt, savedPrize
 	-- Hunt done: the chip moves on to the card.

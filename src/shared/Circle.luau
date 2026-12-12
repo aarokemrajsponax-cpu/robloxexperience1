@@ -60,6 +60,16 @@ function Circle.points(source: string, detail: number?): number
 		return c.libraryWin
 	elseif source == "ballroom" then
 		return math.max(0, detail or 0)
+	-- (Build 145) The living house: a piece of the day's hunt, a stamp on the week's card, a House
+	-- Fund filled with you in it, and a day's visit.
+	elseif source == "hunt" then
+		return c.huntPoints
+	elseif source == "stamp" then
+		return c.stampPoints
+	elseif source == "fund" then
+		return c.fundPoints
+	elseif source == "visit" then
+		return c.visitPoints
 	end
 	return 0
 end
