@@ -121,9 +121,10 @@ local function box(parent: Instance, n: number, s: { [string]: any }, onUnwrap: 
 		if isNext and s.ready then
 			onUnwrap()
 		elseif opened then
-			Toast.show("Day " .. n .. " · " .. gift.name, "Unwrapped: " .. Advent.words(gift) .. ".", 3)
+			-- (Build 138: its Gilt was so many hours of what the guest earned then; not said again here.)
+			Toast.show("Day " .. n .. " · " .. gift.name, if gift.item then "Unwrapped: a Christmas piece for your wardrobe, and its Gilt." else "Unwrapped: its Gilt is in your purse.", 3)
 		else
-			Toast.show("Day " .. n .. " · still wrapped", gift.name .. ": " .. Advent.words(gift) .. ".", 3.5)
+			Toast.show("Day " .. n .. " · still wrapped", gift.name .. ": " .. Advent.words(gift, tonumber(s.hourly)) .. ".", 3.5)
 		end
 	end)
 	return b

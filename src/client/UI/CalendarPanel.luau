@@ -31,7 +31,7 @@ CalendarPanel.isBusy = function(): boolean
 	return false
 end
 
-type State = { ok: boolean?, why: string?, step: number, weeks: number, total: number, ready: boolean, nextIn: number, opened: number?, gilt: number?, gems: number?, xp: number?, curio: string? }
+type State = { ok: boolean?, why: string?, step: number, weeks: number, total: number, ready: boolean, nextIn: number, opened: number?, gilt: number?, gems: number?, xp: number?, curio: string?, hourly: number? }
 
 local function ask(request: { [string]: any }): State?
 	local ok, r = pcall(function()
@@ -178,7 +178,8 @@ local function draw(s: State)
 	Theme.text(content, "The Evening Calendar", 11, "caps", { LayoutOrder = 1 })
 	local headline = if s.ready then (if s.step == 6 then "The seventh evening: the best of them" else "Tonight's present is waiting") else "Tonight's present is open"
 	Theme.text(content, headline, 24, "display", { LayoutOrder = 2 })
-	local total = Evenings.weekTotal(s.weeks)
+	local hourly = tonumber(s.hourly) or 0
+	local total = Evenings.weekTotal(s.weeks, hourly)
 	Theme.text(content, string.format("A present every day you come: open the next one, any day. Miss a day and nothing is lost. This week: %s Gilt and %d XP in all.", Rules.format(total.gilt), total.xp), 14, "body", {
 		LayoutOrder = 3,
 		TextColor3 = rgb(206, 200, 190),
@@ -202,10 +203,10 @@ local function draw(s: State)
 	grid.Parent = row
 	for step = 1, 7 do
 		local state = if step <= s.step then "opened" elseif step == s.step + 1 and s.ready then "today" else "later"
-		tile(row, step, Evenings.present(step, s.weeks), state, tileW)
+		tile(row, step, Evenings.present(step, s.weeks, hourly), state, tileW)
 	end
 	-- The seventh's present, said in full.
-	local best = Evenings.present(7, s.weeks)
+	local best = Evenings.present(7, s.weeks, hourly)
 	Theme.text(content, "The seventh evening: " .. Evenings.words(best) .. (if best.curio then " (The Seventh Evening, a key to the house)" else "") .. ".", 13, "body", {
 		LayoutOrder = 5,
 		TextColor3 = rgb(196, 184, 255),
@@ -220,7 +221,7 @@ local function draw(s: State)
 	local kl = Theme.list(keys, 10, true)
 	kl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	if s.ready then
-		local present = Evenings.present(s.step + 1, s.weeks)
+		local present = Evenings.present(s.step + 1, s.weeks, hourly)
 		local busy = false
 		Theme.key(keys, "Open tonight's present", true, function()
 			if busy then
@@ -238,7 +239,9 @@ local function draw(s: State)
 			end
 			Sound.shimmer()
 			pcall(Sound.play, "coinDrop", 0.8)
-			Toast.show("The Evening Calendar", "Evening " .. tostring(r.opened) .. ": " .. Evenings.words(present) .. ".", 4)
+			-- (What the server paid, exactly.)
+			local paid = { gilt = tonumber(r.gilt) or present.gilt, xp = tonumber(r.xp) or present.xp, curio = r.curio }
+			Toast.show("The Evening Calendar", "Evening " .. tostring(r.opened) .. ": " .. Evenings.words(paid) .. ".", 4)
 			draw(r)
 		end, math.min(300, inner)).LayoutOrder = 1
 	else

@@ -14,6 +14,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Analytics = require(script.Parent.Analytics)
 local Curios = require(script.Parent.Curios)
 local Gilt = require(script.Parent.Gilt)
+local Income = require(script.Parent.Income)
 local Profiles = require(script.Parent.Profiles)
 local RemoteGuard = require(script.Parent.RemoteGuard)
 
@@ -79,6 +80,7 @@ function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 			total = c.total,
 			ready = c.day ~= today and x.opened < Advent.DAYS,
 			nextIn = (today + 1) * 86400 - t,
+			hourly = Income.hourly(data),
 		}
 	end
 	return {
@@ -88,6 +90,8 @@ function Calendar.state(data: Profiles.Data, now: number?): { [string]: any }
 		total = c.total,
 		ready = c.day ~= today,
 		nextIn = (today + 1) * 86400 - t,
+		-- (Build 138) What the guest earns an hour: the presents are at least so many hours of it.
+		hourly = Income.hourly(data),
 	}
 end
 
@@ -116,7 +120,7 @@ function Calendar.open(player: Player, data: Profiles.Data): { [string]: any }
 				extra = Advent.OWNED_INSTEAD
 			end
 		end
-		local gilt = Gilt.give(player, data, Advent.giltOf(gift) + extra, "Christmas Calendar")
+		local gilt = Gilt.give(player, data, Advent.giltFor(gift, Income.hourly(data)) + extra, "Christmas Calendar")
 		if gift.xp > 0 then
 			pcall(Calendar.xp, player, gift.xp)
 		end
@@ -137,7 +141,7 @@ function Calendar.open(player: Player, data: Profiles.Data): { [string]: any }
 		return s
 	end
 	local step = c.step + 1
-	local present = Evenings.present(step, c.weeks)
+	local present = Evenings.present(step, c.weeks, Income.hourly(data))
 	c.day = today
 	c.total += 1
 	if step >= 7 then

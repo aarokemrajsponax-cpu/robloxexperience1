@@ -7276,7 +7276,7 @@ end)()
 	local state = { ok = true, op = "calendar", step = 2, weeks = 0, total = 2, ready = true, nextIn = 5 * 3600 }
 	invokeResults.CalendarAsk = function(req)
 		if type(req) == "table" and req.op == "open" then
-			state = { ok = true, op = "calendar", step = 3, weeks = 0, total = 3, ready = false, nextIn = 5 * 3600 + 60, opened = 3, gilt = 220, xp = 0 }
+			state = { ok = true, op = "calendar", step = 3, weeks = 0, total = 3, ready = false, nextIn = 5 * 3600 + 60, opened = 3, gilt = 22000, xp = 0 }
 		end
 		return state
 	end
@@ -7327,6 +7327,13 @@ end)()
 	Root2.close("TestBusy")
 	advance(1.2)
 	check("...and comes once the screen is clear", textOnScreen("Tonight's present is waiting") ~= nil)
+	Root2.close()
+	advance(0.5)
+	-- (Build 138) A guest who earns two million an hour: each present is hours of that.
+	state = { ok = true, op = "calendar", step = 2, weeks = 0, total = 2, ready = true, nextIn = 3600, hourly = 2000000 }
+	CalendarPanel.open()
+	advance(1)
+	check("Build 138: for a guest earning 2M an hour, tonight's present is 1.5M (three quarters of an hour) and the seventh 6,000,000 (three hours)", textOnScreen("1.5M") ~= nil and textOnScreen("The seventh evening: 6,000,000 Gilt") ~= nil)
 	Root2.close()
 	advance(0.5)
 	invokeResults.CalendarAsk = nil

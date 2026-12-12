@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 137,
-	label = "Build 137 · 12 Dec · screens as pictures, not paragraphs, and every word fits",
+	number = 138,
+	label = "Build 138 · 12 Dec · the daily calendar keeps up with you, and a 30-day retention model",
 }

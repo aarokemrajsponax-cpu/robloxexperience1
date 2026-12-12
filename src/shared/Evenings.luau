@@ -7,6 +7,7 @@
 -- The day turns at midnight UTC, the same moment for everyone, and the calendar says when.
 
 local Fortune = require(script.Parent.Fortune)
+local Rules = require(script.Parent.Income)
 
 local Evenings = {}
 
@@ -32,12 +33,22 @@ function Evenings.today(now: number?): number
 	return math.floor((now or os.time()) / 86400)
 end
 
--- The present for evening `step` (1 to 7) of week `weeks` (0: the first week).
--- (Build 120) Its Gilt is the figure above times the calendar's boost (Config Gilt.eventBoost):
--- what the calendar shows and what the server pays.
-function Evenings.present(step: number, weeks: number): Present
-	local p = if step >= 7 and weeks > 0 then Evenings.SeventhAgain else Evenings.Week[math.clamp(step, 1, 7)]
-	return { gilt = math.floor(p.gilt * Fortune.eventBoost("calendar")), xp = p.xp, curio = p.curio }
+-- (Build 138) ...and never less than this many hours of the guest's own Gilt (shared/Income, as the
+-- streak's gifts, the wheel and the play gifts already are): a fixed figure was worth a minute or
+-- two to a guest earning a million an hour, so the present that brings them back meant nothing.
+Evenings.HOURS = { 0.5, 0.5, 0.75, 1, 1, 1.5, 3 } :: { number }
+
+-- The present for evening `step` (1 to 7) of week `weeks` (0: the first week), for a guest who
+-- earns `hourly` Gilt an hour (shared/Income; nil or 0 for the figure alone).
+-- (Build 120) Its Gilt is the figure above times the calendar's boost (Config Gilt.eventBoost);
+-- (Build 138) or so many hours of the guest's own, if more. What the calendar shows is what the
+-- server pays: both work it out here.
+function Evenings.present(step: number, weeks: number, hourly: number?): Present
+	local s = math.clamp(math.floor(step), 1, 7)
+	local p = if s >= 7 and weeks > 0 then Evenings.SeventhAgain else Evenings.Week[s]
+	local figure = math.floor(p.gilt * Fortune.eventBoost("calendar"))
+	local gilt = if hourly and hourly > 0 then Rules.hours(hourly, Evenings.HOURS[s], figure) else figure
+	return { gilt = gilt, xp = p.xp, curio = p.curio }
 end
 
 -- A present in words: "300 Gilt + 60 XP", "1500 Gilt + 100 XP + a curio".
@@ -56,10 +67,10 @@ function Evenings.words(p: Present): string
 end
 
 -- What the whole first week brings, added up (for the calendar's own line).
-function Evenings.weekTotal(weeks: number): Present
+function Evenings.weekTotal(weeks: number, hourly: number?): Present
 	local t: Present = { gilt = 0, xp = 0 }
 	for step = 1, 7 do
-		local p = Evenings.present(step, weeks)
+		local p = Evenings.present(step, weeks, hourly)
 		t.gilt += p.gilt
 		t.xp += p.xp
 	end

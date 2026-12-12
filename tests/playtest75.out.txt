@@ -1,4 +1,4 @@
-PLAYTEST 75: 20 guests, one server, up to 75 minutes each (Build 133). A MODEL of people on the house's real systems.
+PLAYTEST 75: 20 guests, one server, up to 75 minutes each (Build 138). A MODEL of people on the house's real systems.
 who  age kind of player                         device   stayed     earned game gift spin  qst    R$ attention@15m  why they left / bought
 Jay  8   TikTok ad, wants action now            phone       75m  2,318,199    5    9    1    1     0 98,74,43,13,13 stayed to the end
 Lily 10  TikTok ad, loves pets and collecting   tablet      75m  2,717,623    6    9    1    1     0 100,85,75,40,18 stayed to the end

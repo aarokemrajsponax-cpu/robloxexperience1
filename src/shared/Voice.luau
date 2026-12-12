@@ -534,12 +534,12 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 137,
+	build = 138,
 	lines = {
 		-- (One short line each: read at a glance.)
 		"Screens as pictures, not paragraphs: How to play, every game, Prestige and the odds.",
+		"The daily calendar keeps up with you: each present is hours of your own Gilt.",
 		"Steal a Luxe's Upgrades: a card each, with its level, now and next.",
-		"Lucky Box odds as a chart, and the Suite's toolkit as level pills.",
 		"Every word fits: long names, keys and cards tidied on every screen.",
 	},
 }

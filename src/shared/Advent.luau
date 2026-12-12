@@ -10,6 +10,7 @@
 
 local Config = require(script.Parent.Config)
 local Fortune = require(script.Parent.Fortune)
+local Rules = require(script.Parent.Income)
 
 local Advent = {}
 
@@ -70,14 +71,29 @@ function Advent.giltOf(g: Gift): number
 	return Fortune.scaled(g.gilt) * Fortune.eventBoost("calendar")
 end
 
--- A gift in words: "3,000 Gilt + 60 XP", "+ the Candy Cane Trail".
-function Advent.words(g: Gift): string
+-- (Build 138) Each gift's Gilt is never less than this many hours of the guest's own (shared/Income),
+-- the last day's more: as the Evening Calendar's presents.
+Advent.HOURS = 0.75
+Advent.LAST_HOURS = 3
+
+-- A gift's Gilt for a guest who earns `hourly` Gilt an hour (nil or 0: the figure alone).
+function Advent.giltFor(g: Gift, hourly: number?): number
+	local figure = Advent.giltOf(g)
+	if not hourly or hourly <= 0 then
+		return figure
+	end
+	local last = Advent.Gifts[Advent.DAYS] == g
+	return Rules.hours(hourly, if last then Advent.LAST_HOURS else Advent.HOURS, figure)
+end
+
+-- A gift in words: "3,000 Gilt + 60 XP", "+ the Candy Cane Trail" (for a guest earning `hourly`).
+function Advent.words(g: Gift, hourly: number?): string
 	local function commas(n: number): string
 		local s = tostring(math.floor(n))
 		local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 		return if out:sub(1, 1) == "," then out:sub(2) else out
 	end
-	local parts = { commas(Advent.giltOf(g)) .. " Gilt" }
+	local parts = { commas(Advent.giltFor(g, hourly)) .. " Gilt" }
 	if g.xp > 0 then
 		table.insert(parts, tostring(g.xp) .. " XP")
 	end

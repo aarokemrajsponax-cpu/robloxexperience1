@@ -3117,6 +3117,33 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 138 — the daily calendar keeps up with you, and a 30-day retention model
+
+- **A retention model** (`tests/retention.luau`, written to `tests/retention.out.txt`): the twenty
+  guests of the 75-minute playtest (now in `tests/personas.luau`, shared by both), followed for
+  thirty days after their first visit (`tests/playtest75.day1.json`). It reads the house's real
+  daily systems (both calendars, the streak, the tip jar's 12 hours at 20%, the free spin, the play
+  gifts, Ascension, how much there is to find, every offer's Robux price) and models the rest:
+  how often a guest plays Roblox at all, how hard the game they already play pulls, how fast an
+  unvisited game fades from mind, how a loop wears with repeat visits, and what an offer sells.
+  - It is first tuned on **an ordinary game** (D1 25%, D7 9%, rules of thumb), so it says how this
+    house compares, not what it will do. It is a model of people, not people, and every absolute
+    figure leans on that yardstick: the Creator Dashboard's real D1/D7/D30 replace it once live.
+  - **What it says, Build 138:** D1 38%, D7 20%, D30 7% (the ordinary game: 25%, 9%, 2%); about
+    5 visits and 3½ hours in the month; 8% of guests spend, about R$11 a guest. It is the guest's
+    first choice on a third of their Roblox days, but becomes the game they play most in only
+    about 6% of rolls.
+  - **Why guests stop:** "a few visits in, the loop wore thin" (69%), then "their usual game won the
+    day" (16%). The biggest levers it finds are how strongly the guest's usual game pulls (that's
+    the market), friends (everyone with a friend: D7 25%, D30 11%) and variety over the first week
+    (a weekly update: D7 +2). The streak is worth almost nothing to it, and is left gentle.
+- **The daily calendar keeps up with you** (what the model found): a fixed present was worth 0.01
+  to 0.1 hours of a guest's own earning by their second day. Each evening's present is now at
+  least 0.5, 0.5, 0.75, 1, 1, 1.5 and 3 hours of the guest's own Gilt (`Evenings.HOURS`) and each
+  Christmas gift 0.75 hours (the last 3), or its figure if more. The server sends the guest's
+  hourly figure, the screen works out each present with the same shared rule, and the server pays
+  exactly that. In the model: D7 +1, D30 +2 points. See `ECONOMY.md`.
+
 ## Build 137 — screens as pictures, not paragraphs, and every word fits
 
 - **An infographic kit** (`UI/Info`): a glyph in a ringed disc, stat tiles, a big figure with its

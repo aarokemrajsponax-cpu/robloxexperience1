@@ -15,6 +15,8 @@ local Evenings = module("ReplicatedStorage", "Shared", "Evenings")
 local CuriosS = module("ServerScriptService", "Server", "Curios")
 local Achievements = module("ServerScriptService", "Server", "Achievements")
 local Calendar = module("ServerScriptService", "Server", "Calendar")
+local IncomeS = module("ServerScriptService", "Server", "Income")
+local IncomeRules = module("ReplicatedStorage", "Shared", "Income")
 local Config = module("ReplicatedStorage", "Shared", "Config")
 -- (The evenings first, as the rest of the year; the Christmas Calendar has its own part below.)
 Config.set("Advent.enabled", false)
@@ -94,6 +96,33 @@ laterDay(1)
 gilt0, gems0 = data.gilt, data.gems
 r = askAs(ivy, { op = "open" })
 check("the second week's seventh: more Gilt, not a second curio", r.ok == true and r.opened == 7 and r.curio == nil and r.gilt == Evenings.present(7, 1).gilt and data.gilt == gilt0 + Evenings.present(7, 1).gilt and data.gems == gems0 and CuriosS.count(data, Evenings.CURIO) == 1)
+-- (Build 138) A guest who earns well: each present is at least so many hours of their own Gilt.
+do
+	local rhea = H.guest("Rhea", 627)
+	local rd = profiles[rhea].Data
+	rd.income = { play = 2000000 }
+	local hourly = IncomeS.hourly(rd)
+	local st = askAs(rhea, { op = "state" })
+	check("Build 138: the calendar tells the screen what the guest earns an hour", st.ok == true and st.hourly == hourly and hourly >= 2000000, st.hourly)
+	local g0 = rd.gilt
+	local rr = askAs(rhea, { op = "open" })
+	local want = Evenings.present(1, 0, hourly).gilt
+	check("...the first evening pays half an hour of it, not the figure, exactly as the screen works it out", rr.ok == true and rr.gilt == want and want == IncomeRules.hours(hourly, 0.5, 0) and want > Evenings.present(1, 0).gilt and rd.gilt == g0 + want, rr.gilt)
+	check("...the seventh three hours of it", Evenings.present(7, 0, hourly).gilt == IncomeRules.hours(hourly, 3, 0))
+	check("...a guest who earns little still gets the figure, never less", Evenings.present(1, 0, 1000).gilt == Evenings.present(1, 0).gilt and Evenings.present(3, 0, 0).gilt == Evenings.present(3, 0).gilt and Evenings.present(5, 0, nil).gilt == Evenings.present(5, 0).gilt)
+	check("...and the week's line adds them up the same way", Evenings.weekTotal(0, hourly).gilt == (function()
+		local t = 0
+		for step = 1, 7 do
+			t += Evenings.present(step, 0, hourly).gilt
+		end
+		return t
+	end)())
+	-- (What a screen sends can't raise it: the server reads the guest's own earning.)
+	rd.calendar.day = today - 1
+	local g1 = rd.gilt
+	local fake = askAs(rhea, { op = "open", hourly = 1e12 })
+	check("...and a screen can't raise it", (not fake or fake.ok ~= true or fake.gilt == Evenings.present(2, 0, hourly).gilt) and rd.gilt - g1 <= Evenings.present(2, 0, hourly).gilt)
+end
 check("(Build 120) every evening's Gilt is a hundred times its figure (the owner's call)", Evenings.present(1, 0).gilt == Evenings.Week[1].gilt * 100 and Evenings.present(7, 1).gilt == Evenings.SeventhAgain.gilt * 100, Evenings.present(1, 0).gilt)
 check("no present in the calendar holds a Gem", (function()
 	for _, p in Evenings.Week do
@@ -364,6 +393,15 @@ do
 		end
 		check("...a missed day loses nothing, and the fifth gift is a Christmas piece, now hers to wear", r.ok == true and r.gift == 5 and nd.owned.trail_candycane == true and type(r.piece) == "table" and r.piece.id == "trail_candycane")
 		check("...and the screen is told how many are unwrapped", askAs(noel, { op = "state" }).opened == 5)
+		-- (Build 138) A guest who earns well: each gift at least three quarters of an hour of it.
+		local nell = H.guest("Nell", 629)
+		local nld = profiles[nell].Data
+		nld.income = { play = 2000000 }
+		local hr = IncomeS.hourly(nld)
+		local gn = nld.gilt
+		local rn = askAs(nell, { op = "open" })
+		check("Build 138: a guest who earns well unwraps at least three quarters of an hour of their own Gilt", rn.ok == true and rn.gilt == Advent.giltFor(Advent.Gifts[1], hr) and rn.gilt == IncomeRules.hours(hr, 0.75, 0) and nld.gilt == gn + rn.gilt, rn.gilt)
+		check("...the last day three hours, and a guest who earns little the figure", Advent.giltFor(Advent.Gifts[25], hr) == IncomeRules.hours(hr, 3, 0) and Advent.giltFor(Advent.Gifts[3], 100) == Advent.giltOf(Advent.Gifts[3]) and Advent.giltFor(Advent.Gifts[3]) == Advent.giltOf(Advent.Gifts[3]))
 	else
 		check("(the Christmas Calendar's live part runs in December)", true)
 	end

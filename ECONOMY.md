@@ -207,6 +207,15 @@ Abuse pay out are **×100** (`Gilt.eventBoost`). At the house's scale: an evenin
 toward the day's soft cap. These are now the largest free sources in the house: watch spending and
 Boutique prices against them in live data.
 
+**Build 138: the calendar keeps up with the guest.** A fixed present was worth a minute or two of
+the guest's own earning by their second day (the retention model, `tests/retention.luau`, measured
+0.01 to 0.1 hours), so it gave no reason to come back. Each evening's present is now at least
+0.5, 0.5, 0.75, 1, 1, 1.5 and 3 hours of the guest's own earning (`Evenings.HOURS`), and each
+Christmas gift 0.75 hours (the twenty-fifth 3 hours), or the figure above if more. It's paid
+exactly (`Gilt.give`, no boost) and shown before it's opened (the server sends the guest's hourly
+figure; the screen works the present out with the same shared rule). At most 8.25 hours of
+earning a week for opening every evening: about what the play gifts give in two long days.
+
 ## 15. Trading money
 
 - Gilt and Gems can be part of a trade: **100,000 Gilt** and **100 Gems** at most on one side, and
