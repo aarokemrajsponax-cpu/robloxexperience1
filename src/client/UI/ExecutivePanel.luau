@@ -154,6 +154,16 @@ local function toolCard(parent: Instance, t: Plan.Tool, order: number, w: number
 	end
 	key.Name = "Key_" .. t.id
 	key.Size = UDim2.new(1, 0, 0, 36)
+	-- (Build 136) A long price on a narrow card ("UPGRADE · 900,000") wrapped onto two lines in
+	-- the key: it's set a size smaller to fit on one.
+	key.TextWrapped = false
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = key.TextSize
+	fit.MinTextSize = 9
+	fit.Parent = key
+	if Theme.measure(key.Text, key.TextSize, key.FontFace).X > w - 24 - 20 then
+		key.TextScaled = true
+	end
 	key.AnchorPoint = Vector2.new(0, 1)
 	key.Position = UDim2.fromScale(0, 1)
 end

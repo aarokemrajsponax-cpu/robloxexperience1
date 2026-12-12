@@ -662,8 +662,16 @@ local REVERB: { [string]: Enum.ReverbType } = {
 -- carries, muffled, into the street and up the stair. A room's music fills out as the run builds;
 -- the Ballroom band thins as lamps go out. Each space plays a playlist (Config.Assets.Playlists)
 -- or a single track set for it.
-type Song = { id: string, gain: number }
+type Song = { id: string, gain: number, name: string?, pick: boolean? }
 type Deck = { songs: { Song }, at: number, name: string }
+
+-- (Build 136) Recordings Roblox won't load for this experience (withdrawn, or not shared for use
+-- in others): skipped from then on, so a list never sticks on a silent song.
+local badSongs: { [string]: boolean } = {}
+-- The song a room has just started, for the "now playing" line (UI/NowPlaying): its name, and the
+-- room's key.
+local songStarted = Instance.new("BindableEvent")
+Sound.NowPlaying = songStarted.Event
 
 local mix = { zone = "", intensity = nil :: number?, lit = nil :: number?, soiree = false, attraction = nil :: string?, mood = nil :: string? }
 local loops: { [string]: Sound? } = {}
@@ -687,19 +695,65 @@ local function gainOf(key: string): number
 	return if d then d.songs[d.at].gain else 1
 end
 
--- The next song in a playlist, after a breath of quiet.
-local function advance(key: string)
+local advance: (key: string) -> ()
+
+-- Said once a room's song starts while it's heard, for the "now playing" line.
+local announced: { [string]: string } = {}
+local function announce(key: string)
+	local d = decks[key]
+	local song = d and d.songs[d.at]
+	if song and song.name and (targets[key] or 0) > 0 and announced[key] ~= song.id then
+		announced[key] = song.id
+		songStarted:Fire(song.name, key)
+	end
+end
+
+-- (Build 136) Roblox asked for the song; one it won't load is passed over at once.
+local function watch(key: string, s: Sound, id: string)
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ s }, function(_: string, status: Enum.AssetFetchStatus)
+				if status == Enum.AssetFetchStatus.Failure then
+					badSongs[id] = true
+					if loops[key] == s and s.SoundId == id then
+						advance(key)
+					end
+				end
+			end)
+		end)
+	end)
+end
+
+-- The next song in a playlist (passing over any Roblox won't load), after a breath of quiet.
+advance = function(key: string)
 	local s, d = loops[key], decks[key]
 	if not s or not d or #d.songs < 2 then
 		return
 	end
-	d.at = d.at % #d.songs + 1
-	s.SoundId = d.songs[d.at].id
+	local tries = 0
+	repeat
+		d.at = d.at % #d.songs + 1
+		tries += 1
+	until not badSongs[d.songs[d.at].id] or tries >= #d.songs
+	if badSongs[d.songs[d.at].id] then
+		-- (Not one of them will load: the room rests quiet rather than trying them over and over,
+		-- and they're forgiven, so coming back to the room tries again: Roblox's "Failure" isn't
+		-- always the last word.)
+		for _, song in d.songs do
+			badSongs[song.id] = nil
+		end
+		s:Stop()
+		return
+	end
+	local id = d.songs[d.at].id
+	s.SoundId = id
 	s.TimePosition = 0
 	s.Volume = (targets[key] or 0) * gainOf(key)
+	watch(key, s, id)
 	task.delay(Config.data.Music.gap, function()
 		if loops[key] == s and (targets[key] or 0) > 0 and not s.IsPlaying then
 			s:Play()
+			announce(key)
 		end
 	end)
 end
@@ -717,8 +771,22 @@ local function loop(key: string, songs: { Song }, into: SoundGroup, parent: Inst
 		s = nil
 	end
 	if not s then
-		-- Every guest starts somewhere different in the list.
-		local deck = { songs = songs, at = math.random(1, #songs), name = name }
+		-- Every guest starts somewhere different in the list (Build 136: at one of the owner's own
+		-- favourites, where the list marks some), passing over any Roblox won't load.
+		local picks = {}
+		for i, song in songs do
+			if song.pick and not badSongs[song.id] then
+				table.insert(picks, i)
+			end
+		end
+		local start = if #picks > 0 then picks[math.random(1, #picks)] else math.random(1, #songs)
+		for _ = 1, #songs do
+			if not badSongs[songs[start].id] then
+				break
+			end
+			start = start % #songs + 1
+		end
+		local deck = { songs = songs, at = start, name = name }
 		local ns = Instance.new("Sound")
 		ns.Name = key
 		ns.SoundId = songs[deck.at].id
@@ -732,6 +800,9 @@ local function loop(key: string, songs: { Song }, into: SoundGroup, parent: Inst
 		loops[key] = ns
 		decks[key] = deck
 		s = ns
+		if #songs > 1 then
+			watch(key, ns, ns.SoundId)
+		end
 	end
 	return s
 end
@@ -748,28 +819,31 @@ local TRACK_FOR: { [string]: string } = {
 	foyer = "lounge",
 	-- (Build 87: the street-luxury beats play at the Executive Suite's door and nowhere else in
 	-- the house; the other rooms have the jazz trio or the lounge's downtempo.)
-	vault = "luxeLounge",
-	suite = "salon",
-	terrace = "luxeLounge",
-	street = "luxeLounge",
-	club = "salon",
-	boutique = "luxeLounge",
+	-- (Build 136) The owner's own soundtrack (Config Assets.Playlists: house, jazz, night): the
+	-- party rooms play luxury house, the quiet ones jazz and lounge, and the open air, the Vault and
+	-- the island the dreamy late-night chill.
+	vault = "night",
+	suite = "jazz",
+	terrace = "night",
+	street = "night",
+	club = "house",
+	boutique = "house",
 	-- (Build 82: the Salon's old beats are the Executive's fight now; the Salon, the Library and the
 	-- attractions' anterooms play street luxury with the rest of the house.)
 	-- (Build 87: each anteroom a sound of its own. The street-luxury beats the guests love play at
 	-- the Executive Suite's door, never in the Salon, the Luxe Lounge or on the Basement Stair.)
-	salon = "salon",
-	velvet = "luxeLounge",
+	salon = "jazz",
+	velvet = "house",
 	obsidian = "cellarDoor",
 	midnight = "street",
-	library = "salon",
+	library = "jazz",
 	ballroom = "ballroom",
 	-- The attractions (away from the house), each with a sound of its own (Build 78): lo-fi and
 	-- downtempo on Luxury Island (Build 80: no more piano there); a tense, stylish heist score in Steal a Luxe (and a harder one when
 	-- the residence locks down); fast electronic for the Basement's course; something dark and
 	-- quiet for the Executive Suite, and its own score when the Executive himself steps out. (The
 	-- Grand Ballroom plays its own records: World/GalaView.)
-	attraction_island = "street",
+	attraction_island = "night",
 	attraction_luxe = "luxe",
 	attraction_luxe_alarm = "luxeAlarm",
 	attraction_basement = "basement",
@@ -784,7 +858,7 @@ local function playlist(track: string): { Song }
 	if type(songs) == "table" then
 		for _, song in songs do
 			if type(song) == "table" and type(song.id) == "string" and song.id ~= "" then
-				table.insert(out, { id = song.id, gain = tonumber(song.gain) or 1 })
+				table.insert(out, { id = song.id, gain = tonumber(song.gain) or 1, name = if type(song.name) == "string" then song.name else nil, pick = song.pick == true })
 			end
 		end
 	end
@@ -1143,6 +1217,10 @@ local function fadeTo(s: Sound, volume: number)
 		if not s.IsPlaying then
 			s:Play()
 		end
+	end
+	if volume > 0 then
+		-- (A song heard for the first time: its name, once.)
+		announce(key)
 	end
 	-- Each song in a playlist carries its own gain, so they all sit at one level.
 	local t = TweenService:Create(s, TweenInfo.new(Config.data.Music.crossfade), { Volume = volume * gainOf(key) })

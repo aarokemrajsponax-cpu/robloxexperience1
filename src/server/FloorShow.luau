@@ -891,7 +891,7 @@ function FloorShow.join(player: Player): (boolean, string?)
 	end
 	if doorState == "closed" and not s then
 		queued[player] = true
-		return false, string.format("The Grand Ballroom is closed: it opens in %s. You'll be told when it does.", clockText(doorUntil - now))
+		return false, string.format("Lights Out isn't on just now: the next game opens in %s. You'll be told when it does.", clockText(doorUntil - now))
 	end
 	if s and s.state ~= "gathering" then
 		-- (Asked to be reminded: they are, when it next opens.)
@@ -978,7 +978,7 @@ end
 
 function FloorShow.openNow(by: string?): (boolean, string?)
 	if show or doorState == "open" then
-		return false, "The Grand Ballroom is open already."
+		return false, "Lights Out is open already."
 	end
 	doorState = "open"
 	doorUntil = FloorShow.clock() + cfg().openSeconds
@@ -1037,7 +1037,7 @@ local function onMessage(player: Player, request: unknown)
 		end
 	elseif op == "openNow" then
 		if not FloorShow.isClosed() then
-			send(player, { op = "refused", why = "The Grand Ballroom is open already." })
+			send(player, { op = "refused", why = "Lights Out is open already." })
 			return
 		end
 		local ok, why = FloorShow.requestOpen(player)

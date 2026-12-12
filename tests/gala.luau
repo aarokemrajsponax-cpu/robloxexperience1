@@ -12,6 +12,7 @@
 --                              lune run tests/gala.luau
 
 local H = require("./harness")
+local process = require("@lune/process")
 local check, run, advance = H.check, H.run, H.advance
 local Vector3, CFrame = H.Vector3, H.CFrame
 local module, profiles = H.module, H.profiles
@@ -103,6 +104,18 @@ local function inside(g)
 	return Attractions.inside(g) == "gala"
 end
 local I = Game.internals
+
+-- EXPORT=<file>: the built hall (and the house) as JSON for the 3D viewer (tools/view), as
+-- tests/smoke.luau does for the house. EXPORT_ONLY=1 stops after writing it.
+if process.env.EXPORT then
+	-- (The harness keeps no Lighting: the house's night, as server/Season sets it.)
+	local C3 = H.Color3 or require("@lune/roblox").Color3
+	local night = { ClockTime = 0.2, Brightness = 1.4, Ambient = C3.fromRGB(54, 46, 48), OutdoorAmbient = C3.fromRGB(70, 66, 84), ExposureCompensation = 0.42 }
+	require("../tools/view/export")(workspace, night, process.env.EXPORT)
+	if process.env.EXPORT_ONLY then
+		process.exit(0)
+	end
+end
 
 ---------------------------------------------------------------------------------------------------
 -- 1. The doors in the Ballroom, and the hall as built

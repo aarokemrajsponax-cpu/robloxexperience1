@@ -567,6 +567,9 @@ local function triviaStep(ctx: Types.Ctx)
 	local finishing = phase == "results"
 	if next(trivia.seats) == nil and not finishing then
 		triviaReset()
+		-- (Build 136) Everyone has left the podiums: the hall's cards say it's open again (they
+		-- went on saying "Starting" or "Playing").
+		tell(ctx, { kind = "trivia", phase = "idle" })
 		return
 	end
 	if phase == "lobby" then

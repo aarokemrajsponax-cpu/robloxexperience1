@@ -3067,7 +3067,7 @@ do
 		end
 	end
 	check("music: four playlists of at least five songs, each with its level", wellFormed and assets.Playlists.table == nil)
-	check("music (Build 87): calm rooms of their own: the Salon, the Luxe Lounge and the Basement Stair; the street beats only at the Executive Suite's door", SoundModule.trackFor("salon") == "salon" and SoundModule.trackFor("velvet") == "luxeLounge" and SoundModule.trackFor("obsidian") == "cellarDoor" and SoundModule.trackFor("midnight") == "street" and (function()
+	check("music (Build 87, 136): calm rooms of their own: the Salon's jazz, the Luxe Lounge's house and the Basement Stair; the street beats only at the Executive Suite's door", SoundModule.trackFor("salon") == "jazz" and SoundModule.trackFor("velvet") == "house" and SoundModule.trackFor("obsidian") == "cellarDoor" and SoundModule.trackFor("midnight") == "street" and (function()
 		-- (...and nowhere else in the house.)
 		for _, z in { "foyer", "vault", "suite", "terrace", "street", "club", "boutique", "library", "salon", "velvet", "obsidian", "ballroom" } do
 			if SoundModule.trackFor(z) == "street" then
@@ -3077,6 +3077,137 @@ do
 		return true
 	end)() and #assets.Playlists.salon >= 3 and #assets.Playlists.luxeLounge >= 3 and #assets.Playlists.cellarDoor >= 3 and assets.Playlists.executiveBoss[1].id == "rbxassetid://9044976005")
 	check("...and the Suite's search for the codes: cinematic tension, the buzzing drone gone", assets.Playlists.executive[1].id == "rbxassetid://121885898352841")
+	-- (Build 136) The owner's own soundtrack: luxury house, jazz and lounge, and dreamy late-night
+	-- chill, each song at its own level so the list sits at one loudness.
+	do
+		local ownOk, ownWhy, seen = true, nil, {}
+		for track, least in { house = 40, jazz = 40, night = 40 } do
+			local list = assets.Playlists[track]
+			local picks = 0
+			if type(list) ~= "table" or #list < least then
+				ownOk, ownWhy = false, track
+				continue
+			end
+			for _, song in list do
+				if not string.match(song.id, "^rbxassetid://%d+$") or song.gain < 0.3 or song.gain > 2.5 or type(song.name) ~= "string" or song.name == "" or seen[song.id] then
+					ownOk, ownWhy = false, song.id
+				end
+				seen[song.id] = true
+				if song.pick then
+					picks += 1
+				end
+			end
+			if picks == 0 then
+				ownOk, ownWhy = false, track .. ": no favourites"
+			end
+		end
+		check("music (Build 136): the owner's soundtrack: three lists of 40+ named songs, each at its own level, none twice", ownOk, ownWhy)
+		local private = false
+		for _, id in { "117496769617516", "140331368291861", "132515049116690", "140223010238256", "129828666381399", "110301431002910" } do
+			if seen["rbxassetid://" .. id] then
+				private = true
+			end
+		end
+		check("...leaving out the five Roblox won't share with other experiences, and the game remix", not private)
+		local placed = true
+		for zone, track in { club = "house", boutique = "house", velvet = "house", salon = "jazz", library = "jazz", suite = "jazz", terrace = "night", street = "night", vault = "night", attraction_island = "night", foyer = "lounge", ballroom = "ballroom", midnight = "street" } do
+			if SoundModule.trackFor(zone) ~= track then
+				placed = false
+			end
+		end
+		check("...the party rooms play luxury house, the quiet rooms jazz, the open air and the island the late-night chill (the piano still the Foyer's)", placed)
+		-- A guest's first song in a room: one of the owner's favourites. (A list of its own here, so
+		-- the room starts fresh whatever earlier checks played in it.)
+		local function inList(list, id)
+			for i, song in list do
+				if song.id == id then
+					return i, song
+				end
+			end
+			return nil, nil
+		end
+		local realHouse = assets.Playlists.house
+		assets.Playlists.house = {
+			{ id = "rbxassetid://990001", gain = 1, name = "Test One" },
+			{ id = "rbxassetid://990002", gain = 1.2, name = "Test Two", pick = true },
+			{ id = "rbxassetid://990003", gain = 0.8, name = "Test Three" },
+		}
+		local started = {}
+		local startedConn = SoundModule.NowPlaying:Connect(function(name, key)
+			table.insert(started, { name = name, key = key })
+		end)
+		SoundModule.enterZone("club")
+		advance(3)
+		local club = loopNamed("Music_club")
+		check("...a guest's first song in a room is one of the owner's favourites", club ~= nil and club.SoundId == "rbxassetid://990002" and club.Volume > 0, club and club.SoundId)
+		check("...and its name is told, once, for the \"now playing\" line", #started == 1 and started[1].name == "Test Two" and started[1].key == "Music_club", started[1] and started[1].name)
+		-- Roblox won't load it (withdrawn, or not shared): passed over at once, never a silent room.
+		local function refuse(id)
+			local asked = #preloads
+			for i = 1, asked do
+				local p = preloads[i]
+				if p.callback then
+					for _, item in p.list do
+						if item == club then
+							p.callback(id, roblox.Enum.AssetFetchStatus.Failure)
+						end
+					end
+				end
+			end
+			advance(Config.data.Music.gap + 0.2)
+		end
+		refuse("rbxassetid://990002")
+		check("...a song Roblox won't load is passed over at once: the next one plays at its own level", club ~= nil and club.SoundId == "rbxassetid://990003" and club.Volume > 0, club and club.SoundId)
+		check("...and the new song's name is told", #started == 2 and started[2].name == "Test Three", #started)
+		refuse("rbxassetid://990003")
+		check("...and the next", club ~= nil and club.SoundId == "rbxassetid://990001", club and club.SoundId)
+		refuse("rbxassetid://990001")
+		check("...and when none will load, the room rests on its last rather than trying them over and over", club ~= nil and club.SoundId == "rbxassetid://990001" and #started == 3, club and club.SoundId)
+		startedConn:Disconnect()
+		assets.Playlists.house = realHouse
+		SoundModule.enterZone("salon")
+		advance(3)
+		SoundModule.enterZone("club")
+		advance(3)
+		club = loopNamed("Music_club")
+		local _, real = inList(realHouse, club and club.SoundId)
+		check("...and with the owner's own list back, the Club starts on one of their favourites", real ~= nil and real.pick == true, club and club.SoundId)
+		-- The "now playing" line: ♪ and the title, never more than one a minute, and off in Settings.
+		local NowPlayingM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "NowPlaying")
+		local State = module("StarterPlayer", "StarterPlayerScripts", "Client", "State")
+		local Settings = module("ReplicatedStorage", "Shared", "Settings")
+		local RootM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+		local ToastM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Toast")
+		local toasts = {}
+		local toastShow = ToastM.show
+		ToastM.show = function(title, line, seconds)
+			table.insert(toasts, { title = title, line = line })
+			return toastShow(title, line, seconds)
+		end
+		local gap, titles, seated, music = NowPlayingM.GAP, State.settings.songTitles, State.seated, State.settings.music
+		State.settings.songTitles, State.seated, State.settings.music = "On", false, "On"
+		while RootM.isOpen() do
+			RootM.close()
+		end
+		local why = `open {RootM.isOpen()}`
+		NowPlayingM.GAP = 0
+		NowPlayingM.show("Velvet Hour")
+		local firstToast = toasts[1]
+		NowPlayingM.GAP = 60
+		NowPlayingM.show("Second Song")
+		local afterGap = #toasts
+		NowPlayingM.GAP = 0
+		State.settings.songTitles = "Off"
+		NowPlayingM.show("Third Song")
+		local afterOff = #toasts
+		ToastM.show = toastShow
+		NowPlayingM.GAP, State.settings.songTitles, State.seated, State.settings.music = gap, titles, seated, music
+		check("now playing: a new song's name, briefly: \"♪  Velvet Hour\"", firstToast ~= nil and firstToast.title == "♪  Velvet Hour" and firstToast.line == "Now playing", if firstToast then firstToast.title else why)
+		check("...never more than one a minute", afterGap == 1, afterGap)
+		check("...and never with Settings: Song titles off", afterOff == 1 and Settings.validate("songTitles", "Off") and Settings.validate("songTitles", "On"), afterOff)
+		SoundModule.enterZone("salon")
+		advance(3)
+	end
 	-- (Build 80: the grand piano is the lobby's alone; every other room plays street luxury.)
 	local pianoLists = {}
 	for _, track in { "ballroom", "street", "executiveBoss" } do
@@ -8780,6 +8911,55 @@ end)()
 	advance(0.3)
 	check("walking away: the cards go", #Prompts.cards() == 0)
 
+	-- (Build 136) A prompt at the edge of its reach blinks out and straight back (the guest edging
+	-- along the boutique's shelves): its card stays where it is, the same card, with no entrance
+	-- played again. (Every blink used to rebuild it at the foot of the column and spring it in, so
+	-- the card under the pointer kept sliding away from it.)
+	local blink = {}
+	for i, spec in { { "Browse", "The Boutique's rail" }, { "Wardrobe", "Your pieces" } } do
+		local part = Instance.new("Part")
+		part.Name = "BlinkThing" .. i
+		part.Parent = workspace
+		local p = Instance.new("ProximityPrompt")
+		p.Style = roblox.Enum.ProximityPromptStyle.Custom
+		p.ActionText = spec[1]
+		p.ObjectText = spec[2]
+		p.Parent = part
+		table.insert(blink, p)
+		services.ProximityPromptService.PromptShown:Fire(p, roblox.Enum.ProximityPromptInputType.Keyboard)
+	end
+	advance(0.6)
+	local function cardOf(p)
+		for _, card in Prompts.cards() do
+			local object = card:FindFirstChild("Object") :: any
+			if object and object.Text == p.ObjectText then
+				return card
+			end
+		end
+		return nil
+	end
+	local firstCard, firstOrder = cardOf(blink[1]), cardOf(blink[1]) and (cardOf(blink[1]) :: any).LayoutOrder
+	services.ProximityPromptService.PromptHidden:Fire(blink[1])
+	advance(0.1)
+	services.ProximityPromptService.PromptShown:Fire(blink[1], roblox.Enum.ProximityPromptInputType.Keyboard)
+	advance(0.4)
+	local again = cardOf(blink[1])
+	check("Build 136: a prompt that blinks out and back keeps its very card, in its place (it used to be rebuilt and slide)", firstCard ~= nil and again == firstCard and (again :: any).LayoutOrder == firstOrder and #Prompts.cards() == 2)
+	-- Gone for longer than a beat: the card goes; back again, it takes its old place at the top.
+	services.ProximityPromptService.PromptHidden:Fire(blink[1])
+	advance(0.4)
+	check("...gone for longer than a beat, its card goes", cardOf(blink[1]) == nil and #Prompts.cards() == 1)
+	services.ProximityPromptService.PromptShown:Fire(blink[1], roblox.Enum.ProximityPromptInputType.Keyboard)
+	advance(0.4)
+	local back, other = cardOf(blink[1]), cardOf(blink[2])
+	check("...and back, it takes its old place above the one that came after it", back ~= nil and other ~= nil and (back :: any).LayoutOrder < (other :: any).LayoutOrder)
+	for _, p in blink do
+		services.ProximityPromptService.PromptHidden:Fire(p)
+		p.Parent.Parent = nil
+	end
+	advance(0.3)
+	check("...and walking away, every card goes", #Prompts.cards() == 0)
+
 	-- A tap on a card works for a prompt that's held (a lift, a terminal, a safe) as for one that
 	-- isn't: the card holds it the whole way (until Build 77 it let go after one frame, so a held
 	-- prompt could never be finished from a phone), says HOLD on a keyboard, and fills while held.
@@ -10760,8 +10940,27 @@ coroutine.wrap(function()
 	signalOf(LocalPlayer, "attr:Attraction"):Fire()
 	serverSays("Attraction", { op = "entered", id = "gala" })
 	advance(1)
-	check("the Grand Ballroom's screen: the hall at a glance", GalaHud.mounted() and textOnScreen("THE GRAND BALLROOM") ~= nil and textOnScreen("♪  Stadium Rave  ·  the next record in 1:19") ~= nil or textOnScreen("♪  Stadium Rave  ·  the next record in 1:20") ~= nil)
+	check("the Grand Ballroom's screen: the hall at a glance", GalaHud.mounted() and textOnScreen("THE GRAND BALLROOM") ~= nil and textOnScreen("Stadium Rave") ~= nil and (textOnScreen("NEXT 1:19") ~= nil or textOnScreen("NEXT 1:20") ~= nil))
 	check("...today's Gilt from the hall, of the day's most", textOnScreen("💰 312 / 2,500 today") ~= nil)
+	-- (Build 136) The card redrawn: where in the hall you are, a bar filling towards the day's most,
+	-- the dance floor's minutes and the photo sets, and each activity a key that leads you to it.
+	local galaCard = find(playerGui, function(d)
+		return d.Name == "GalaCard"
+	end)
+	local todayFill = galaCard and galaCard:FindFirstChild("Fill", true)
+	check("Build 136: ...where in the hall you are, and today's Gilt as a bar filling to the day's most", find(galaCard, function(d)
+		return d.Name == "Zone" and string.sub(d.Text, 1, #"YOU'RE IN  ·  ") == "YOU'RE IN  ·  " and #d.Text > #"YOU'RE IN  ·  "
+	end) ~= nil and todayFill ~= nil and math.abs(todayFill.Size.X.Scale - 312 / 2500) < 0.01, todayFill and todayFill.Size.X.Scale)
+	check("...the dance floor's minutes and the photo sets, beside it", textOnScreen("💃 3/10 MIN   📸 1/3") ~= nil)
+	local runwayRow = galaCard and galaCard:FindFirstChild("Runway", true)
+	check("...the Runway signing up: its pill in gold, pulsing (a place in it now)", runwayRow ~= nil and runwayRow:IsA("TextButton") and (runwayRow :: any).State:FindFirstChildOfClass("UIStroke"):GetAttribute("Pulsing") == true)
+	if runwayRow then
+		signalOf(runwayRow, "Activated"):Fire()
+	end
+	advance(0.3)
+	local pin = workspace:FindFirstChild("MaisonWaypoint")
+	local origin = Config.data.Attractions.gala.origin
+	check("...and a tap on its row leads you there: a gold pin over the models' book", pin ~= nil and (pin.CFrame.Position - (Vector3.new(origin[1], origin[2], origin[3]) + GalaPlan.RUNWAY.book + Vector3.new(0, 3, 0))).Magnitude < 0.1, pin and pin.CFrame.Position)
 	check("...the three activities, each with what it's doing", textOnScreen("🎓 Open") ~= nil and textOnScreen("👗 Signing up") ~= nil and textOnScreen("MIDNIGHT GALA") ~= nil and textOnScreen("🔦 Open") ~= nil and textOnScreen("SPOTLIGHT CHASE") ~= nil)
 	check("...and its keys: Leave (Build 98: was Ballroom), Dance & music", textOnScreen("Leave") ~= nil and textOnScreen("Dance & music") ~= nil)
 	check("the hall's own light on this screen", Lighting:FindFirstChild("GalaBloom") ~= nil and math.abs(Lighting.ClockTime - 21) < 0.01)
@@ -11091,15 +11290,48 @@ coroutine.wrap(function()
 	end
 	advance(0.5)
 	check("a tap on the piece: a closer look, saying it's yours for good", preview ~= nil and textOnScreen("A closer look") ~= nil and textOnScreen("Velvet Smoking Jacket") ~= nil and textOnScreen("Permanent: yours for good") ~= nil)
-	check("Build 112: ...and it turns round on its stand as it opens", find(playerGui, function(d)
+	-- (Build 136) The owner's report: going to buy, the piece "starts moving away" and won't take
+	-- the click. The closer look sprang up from 78% size, 24 px low, with the piece spinning on its
+	-- stand for a second and a half: the key and the piece slid out from under the pointer.
+	check("Build 136: the piece holds still as its closer look opens (it used to spin away from the pointer)", find(playerGui, function(d)
+		return d:GetAttribute("Spinning") == true
+	end) == nil)
+	local closerCard = find(playerGui, function(d)
+		return d.Name == "BoutiqueCloser"
+	end)
+	check("...the card arrives calmly (a few pixels, no big spring), so its keys stay under the pointer", closerCard ~= nil and closerCard:GetAttribute("Calm") == true)
+	check("...and a closer look at a piece on sale ends in its Buy key (it had none)", textOnScreen("Buy · ") ~= nil and find(playerGui, function(d)
+		return d.Name == "BuyRobux" and d:IsA("TextButton") and d.Visible ~= false
+	end) ~= nil)
+	local turnKey = find(playerGui, function(d)
+		return d.Name == "Turn" and d:IsA("TextButton")
+	end)
+	if turnKey then
+		signalOf(turnKey, "Activated"):Fire()
+	end
+	advance(0.1)
+	check("...it still turns round on its stand, at a tap of its own", turnKey ~= nil and find(playerGui, function(d)
 		return d:GetAttribute("Spinning") == true
 	end) ~= nil)
-	advance(1.8)
+	advance(1.2)
 	check("...then faces you again, its full size", find(playerGui, function(d)
 		return d:GetAttribute("Spinning") == true
 	end) == nil)
 	snapshot("boutique-closer")
-	press("Close")
+	local robuxAsked = #sent
+	check("...and its Buy key asks for the piece (the Robux purchase)", pressNamed("BuyRobux") and (function()
+		advance(0.5)
+		for i = robuxAsked + 1, #sent do
+			if sent[i].remote == "ShopAsk" and sent[i].message[1] and sent[i].message[1].op == "buy" and sent[i].message[1].item == "look_velvet" then
+				return true
+			end
+		end
+		return false
+	end)())
+	advance(0.5)
+	if RootM.isOpen("BoutiqueCloser") then
+		press("Close")
+	end
 	advance(0.5)
 	local asked = #sent
 	check("Gilt asks first: the price, what you hold, and not enough is said plainly", press("2,000 Gilt") and (function()

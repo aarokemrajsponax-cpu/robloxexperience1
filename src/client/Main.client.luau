@@ -357,6 +357,7 @@ start("Screen effects", function()
 	walkFX = ScreenFX.walkLayer()
 end)
 start("Abuse music", require(script.Parent.World.AbuseMusic).start)
+start("Now playing", require(script.Parent.UI.NowPlaying).start)
 -- The chat: the owner speaks as AJKR (and nobody else can).
 start("Chat names", require(script.Parent.UI.ChatNames).start)
 -- Admin Abuse as a show: the opening, the owner's hologram and the giant, the realms, the owner's

@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ease = require(ReplicatedStorage.Shared.Ease)
 local GiltScale = require(ReplicatedStorage.Shared.Fortune)
 local Plan = require(ReplicatedStorage.Shared.Gala)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -23,6 +24,7 @@ local Sound = require(script.Parent.Parent.Sound)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 local Moment = require(script.Parent.Moment)
+local Waypoint = require(script.Parent.Parent.World.Waypoint)
 
 local GalaHud = {}
 
@@ -37,7 +39,9 @@ local WARM = rgb(255, 196, 120)
 local GOOD = rgb(120, 225, 150)
 local BAD = rgb(240, 110, 110)
 local CARD_W = 320
-local CARD_H = 166
+local CARD_H = 200
+local MINT = rgb(130, 228, 170)
+local LILAC = rgb(200, 150, 255)
 
 local card: Frame? = nil
 local keys: Frame? = nil
@@ -51,6 +55,9 @@ local zone = "entrance"
 local trivia: { [string]: any } = {}
 local arena: { [string]: any } = {}
 local liveTick = 0
+-- (Build 136) Where a tap on one of the card's rows is leading this guest (a gold pin and its arc,
+-- World/Waypoint), until they're there.
+local guiding: string? = nil
 
 local function act(request: { [string]: any }): { [string]: any }?
 	request.op = "act"
@@ -92,33 +99,113 @@ local function stroke(f: GuiObject, colour: Color3, t: number)
 end
 
 -- One of the hall's activities, as a row: its name on the left, where it stands (Open, Playing,
--- Signing up...) in a small pill on the right.
-local function chip(parent: Instance, name: string, order: number): (TextLabel, TextLabel)
-	local f = Instance.new("Frame")
+-- Signing up...) in a small pill on the right, and a gold "›". (Build 136) The row is a key: a tap
+-- leads the guest to it across the hall (a gold pin over the place and an arc of light to it).
+local function chip(parent: Instance, name: string, order: number, onPress: () -> ()): (TextLabel, TextLabel)
+	local f = Instance.new("TextButton")
 	f.Name = name
+	f.Text = ""
+	f.AutoButtonColor = false
 	f.BackgroundColor3 = rgb(255, 255, 255)
-	f.BackgroundTransparency = 0.96
-	f.Size = UDim2.new(1, 0, 0, 28)
+	f.BackgroundTransparency = 0.95
+	f.Size = UDim2.new(1, 0, 0, 30)
 	f.LayoutOrder = order
 	f.Parent = parent
-	corner(f, 7)
+	corner(f, 8)
 	local small = label(f, "Word", "", 11, Brand.Fonts.bodyBold, C.bone)
 	small.Position = UDim2.fromOffset(10, 0)
-	small.Size = UDim2.new(1, -124, 1, 0)
+	small.Size = UDim2.new(1, -140, 1, 0)
 	small.TextXAlignment = Enum.TextXAlignment.Left
 	local pill = Instance.new("Frame")
 	pill.Name = "State"
-	pill.BackgroundColor3 = rgb(0, 0, 0)
-	pill.BackgroundTransparency = 0.45
+	pill.BackgroundColor3 = MINT
+	pill.BackgroundTransparency = 0.82
 	pill.AnchorPoint = Vector2.new(1, 0.5)
-	pill.Position = UDim2.new(1, -5, 0.5, 0)
-	pill.Size = UDim2.fromOffset(110, 20)
+	pill.Position = UDim2.new(1, -22, 0.5, 0)
+	pill.Size = UDim2.fromOffset(108, 20)
 	pill.Parent = f
 	corner(pill, 10)
+	local ring = Instance.new("UIStroke")
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Color = MINT
+	ring.Transparency = 0.45
+	ring.Parent = pill
 	local big = label(pill, "Figure", "", 11, Brand.Fonts.bodyBold, C.bone)
 	big.Size = UDim2.fromScale(1, 1)
 	big.TextXAlignment = Enum.TextXAlignment.Center
+	local arrow = label(f, "Go", "›", 16, Brand.Fonts.heavy, GOLD)
+	arrow.AnchorPoint = Vector2.new(1, 0.5)
+	arrow.Position = UDim2.new(1, -6, 0.5, 0)
+	arrow.Size = UDim2.fromOffset(12, 20)
+	arrow.TextXAlignment = Enum.TextXAlignment.Center
+	f.MouseEnter:Connect(function()
+		f.BackgroundTransparency = 0.88
+	end)
+	f.MouseLeave:Connect(function()
+		f.BackgroundTransparency = 0.95
+	end)
+	f.Activated:Connect(onPress)
 	return big, small
+end
+
+-- A row's pill in the colour of where its activity stands: mint while it's open to walk into,
+-- gold while it's starting or under way (a soft pulse: there's a place in it now), lilac for the
+-- results, solid gold with dark words once this guest is in it.
+local STARTING = { Starting = true, ["Signing up"] = true }
+local function tint(figure: TextLabel, state: string, mine: boolean)
+	local pill = figure.Parent
+	if not pill or not pill:IsA("Frame") then
+		return
+	end
+	local colour = if mine then GOLD elseif STARTING[state] then GOLD elseif state == "Results" then LILAC elseif state == "Open" or state == "Next show" then MINT else WARM
+	pill.BackgroundColor3 = colour
+	pill.BackgroundTransparency = if mine then 0.05 else 0.82
+	figure.TextColor3 = if mine then rgb(30, 20, 6) else colour
+	local ring = pill:FindFirstChildOfClass("UIStroke")
+	if ring then
+		ring.Color = colour
+		local pulse = not mine and STARTING[state] == true
+		if pulse and ring:GetAttribute("Pulsing") ~= true then
+			ring:SetAttribute("Pulsing", true)
+			ring.Transparency = 0
+			Ease.play(ring, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.7 })
+		elseif not pulse and ring:GetAttribute("Pulsing") == true then
+			ring:SetAttribute("Pulsing", false)
+			Ease.play(ring, Ease.info(0.2, Enum.EasingStyle.Quad), { Transparency = 0.45 })
+		end
+	end
+end
+
+-- (Build 136) Where each part of the hall is, for a guide there: the place a guest goes to join in.
+local SPOTS: { [string]: { at: Vector3, name: string } } = {
+	trivia = { at = Plan.TRIVIA.host, name = "Luxury Trivia · the podiums" },
+	runway = { at = Plan.RUNWAY.book, name = "The Runway · sign the book" },
+	arena = { at = Plan.ARENA.gate, name = "The Daily Arena · the gate" },
+	dance = { at = Plan.DANCE.centre, name = "The dance floor" },
+	exchange = { at = Plan.STANDS[1], name = "The Exchange" },
+}
+
+local function hallOrigin(): Vector3?
+	local o = ((Config.data :: any).Attractions.gala or {}).origin
+	if type(o) == "table" then
+		return Vector3.new(o[1], o[2], o[3])
+	end
+	return nil
+end
+
+local function guide(where: string)
+	local spot = SPOTS[where]
+	local o = hallOrigin()
+	if not spot or not o then
+		return
+	end
+	if zone == where then
+		Toast.show(spot.name, "You're here.", 2)
+		return
+	end
+	guiding = where
+	Waypoint.show(o + spot.at, spot.name)
+	Sound.ui()
 end
 
 local function clock(s: number): string
@@ -161,32 +248,50 @@ local function draw()
 	if not card then
 		return
 	end
-	parts.zone.Text = string.upper(Plan.zoneName(zone))
+	parts.zone.Text = "YOU'RE IN  ·  " .. string.upper(Plan.zoneName(zone))
 	local juke = view.juke
 	if type(juke) == "table" then
 		local left = tonumber(juke.changeIn) or 0
-		parts.record.Text = string.format("♪  %s  ·  the next record in %s", tostring(juke.name or "The jukebox"), clock(left))
+		parts.record.Text = tostring(juke.name or "The jukebox")
+		parts.next.Text = "NEXT " .. clock(left)
 	else
-		parts.record.Text = "♪  The jukebox"
+		parts.record.Text = "The jukebox"
+		parts.next.Text = ""
 	end
 	local today = view.today
 	if type(today) == "table" then
-		parts.gilt.Text = string.format("💰 %s / %s today", Plan.commas(tonumber(today.gilt) or 0), Plan.commas(tonumber(today.cap) or GiltScale.scaled(Plan.REWARDS.dailyGilt)))
-		parts.gilt.TextColor3 = if (tonumber(today.gilt) or 0) >= (tonumber(today.cap) or math.huge) then GOLD else C.smoke
+		local got = tonumber(today.gilt) or 0
+		local cap = tonumber(today.cap) or GiltScale.scaled(Plan.REWARDS.dailyGilt)
+		parts.gilt.Text = string.format("💰 %s / %s today", Plan.commas(got), Plan.commas(cap))
+		parts.gilt.TextColor3 = if got >= cap then GOLD else C.bone
+		parts.fill.Size = UDim2.fromScale(math.clamp(if cap > 0 then got / cap else 0, 0, 1), 1)
+		-- The day's two easy ones: the minutes on the dance floor and the photo sets.
+		local sets = 0
+		if type(today.sets) == "table" then
+			for _, v in today.sets do
+				if v then
+					sets += 1
+				end
+			end
+		end
+		parts.daily.Text = string.format("💃 %d/%d MIN   📸 %d/%d", tonumber(today.minutes) or 0, tonumber(today.minutesCap) or Plan.REWARDS.danceMinutes, sets, #Plan.PhotoSets)
 	end
 	local t = if type(view.trivia) == "table" then view.trivia else {}
-	parts.trivia.Text = "🎓 " .. (PHASES.trivia[tostring(t.phase or "idle")] or "Open")
+	local tState = PHASES.trivia[tostring(t.phase or "idle")] or "Open"
+	parts.trivia.Text = "🎓 " .. (if t.seated then "You're in" else tState)
 	parts.triviaWord.Text = if t.seated then "LUXURY TRIVIA · YOU'RE PLAYING" elseif (tonumber(t.seats) or 0) > 0 then string.format("TRIVIA · %d AT THE PODIUMS", tonumber(t.seats) or 0) else "LUXURY TRIVIA"
-	parts.trivia.TextColor3 = if t.seated then GOLD else C.bone
+	tint(parts.trivia, tState, t.seated == true)
 	local r = if type(view.runway) == "table" then view.runway else {}
-	parts.runway.Text = "👗 " .. (PHASES.runway[tostring(r.phase or "idle")] or "Next show")
+	local rState = PHASES.runway[tostring(r.phase or "idle")] or "Next show"
+	parts.runway.Text = "👗 " .. (if r.mine then "You're in" else rState)
 	parts.runwayWord.Text = if r.mine then "THE RUNWAY · YOU'RE WALKING" elseif type(r.theme) == "string" then string.upper(r.theme) else "THE RUNWAY"
-	parts.runway.TextColor3 = if r.mine then GOLD else C.bone
+	tint(parts.runway, rState, r.mine == true)
 	local a = if type(view.arena) == "table" then view.arena else {}
 	local ch = Plan.challengeById[tostring(a.challenge or "")] or Plan.challengeFor(Plan.day())
-	parts.arena.Text = ch.glyph .. " " .. (PHASES.arena[tostring(a.phase or "idle")] or "Open")
+	local aState = PHASES.arena[tostring(a.phase or "idle")] or "Open"
+	parts.arena.Text = ch.glyph .. " " .. (if a.mine then "You're in" else aState)
 	parts.arenaWord.Text = if a.mine then "THE ARENA · YOU'RE IN" else string.upper(ch.name)
-	parts.arena.TextColor3 = if a.mine then GOLD else C.bone
+	tint(parts.arena, aState, a.mine == true)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -345,7 +450,22 @@ local function banner(heading: string, line: string, accent: Color3, seconds: nu
 		local k = key
 		local b = Theme.key(row, k[1], false, function()
 			task.spawn(function()
-				act({ act = "quit", what = k[2] })
+				local r = act({ act = "quit", what = k[2] })
+				-- (Build 136) Out of it on this screen too: until now the card went on saying
+				-- "You're in" and the key to join again never came back (the server says nothing
+				-- more to a guest who's left).
+				if r and r.ok == true then
+					if view.busy == k[2] then
+						view.busy = nil
+					end
+					local t = view[k[2]]
+					if type(t) == "table" then
+						t.seated = false
+						t.mine = false
+					end
+					draw()
+					drawKeys()
+				end
 				clearLive()
 			end)
 		end, 170)
@@ -408,9 +528,34 @@ end
 
 -- Luxury Trivia's question at the podium: four answers, the time counted down.
 local function questionCard(m: { [string]: any })
-	local _, inner = liveCard(208, GOLD)
+	local _, inner = liveCard(216, GOLD)
 	local head = label(inner, "Heading", string.format("QUESTION %d OF %d", tonumber(m.n) or 1, tonumber(m.of) or Plan.TRIVIA_QUESTIONS), 12, Brand.Fonts.bodyBold, GOLD)
 	head.LayoutOrder = 1
+	-- (Build 136) The time left as a gold line draining away under the heading (amber, then red,
+	-- in the last seconds), as well as the figure.
+	local track = Instance.new("Frame")
+	track.Name = "Timer"
+	track.BorderSizePixel = 0
+	track.BackgroundColor3 = rgb(255, 255, 255)
+	track.BackgroundTransparency = 0.9
+	track.Size = UDim2.new(1, 0, 0, 4)
+	track.LayoutOrder = 1
+	track.Parent = inner
+	corner(track, 2)
+	local drain = Instance.new("Frame")
+	drain.Name = "Left"
+	drain.BorderSizePixel = 0
+	drain.BackgroundColor3 = GOLD
+	drain.Size = UDim2.fromScale(1, 1)
+	drain.Parent = track
+	corner(drain, 2)
+	local total = math.max(1, tonumber(m.left) or Plan.TRIVIA_ANSWER)
+	Ease.play(drain, TweenInfo.new(total, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+	task.delay(math.max(0, total - 3), function()
+		if drain.Parent then
+			Ease.play(drain, Ease.info(0.4, Enum.EasingStyle.Quad), { BackgroundColor3 = BAD })
+		end
+	end)
 	local q = label(inner, "Question", tostring(m.q or ""), 18, Brand.Fonts.display, C.bone)
 	q.LayoutOrder = 2
 	q.Size = UDim2.new(1, 0, 0, 48)
@@ -634,8 +779,10 @@ function GalaHud.on(m: { [string]: any })
 					Sound.play("celebrate", 0.7)
 					Moment.show({ kicker = "The Grand Ballroom", title = "Luxury Trivia is yours", line = string.format("%s points, %d right", Plan.commas(tonumber(mine.score) or 0), tonumber(mine.right) or 0), tone = GOLD, seconds = 5, big = true })
 				end
+				-- (Build 136: only this result's own card: a newer one, the Runway's vote, say, stays.)
+				local shown = liveTick
 				task.delay(Plan.TRIVIA_RESULTS, function()
-					if live and live.Name == "GalaLive" then
+					if live and liveTick == shown then
 						clearLive()
 					end
 				end)
@@ -682,8 +829,9 @@ function GalaHud.on(m: { [string]: any })
 			else
 				banner("THE RUNWAY", "No votes this time: every model walked beautifully.", rgb(200, 150, 255))
 			end
+			local shown = liveTick
 			task.delay(Plan.RUNWAY_RESULTS, function()
-				if live and live.Name == "GalaLive" then
+				if live and liveTick == shown then
 					clearLive()
 				end
 			end)
@@ -736,8 +884,9 @@ function GalaHud.on(m: { [string]: any })
 						Sound.play("celebrate", 0.7)
 						Moment.show({ kicker = "The Grand Ballroom  ·  the Daily Arena", title = "The Arena is yours", line = string.format("%d points", tonumber(row.points) or 0), tone = ch.colour, seconds = 5, big = true, value = if (tonumber(row.paid) or 0) > 0 then tonumber(row.paid) else nil })
 					end
+					local shown = liveTick
 					task.delay(Plan.ARENA_RESULTS, function()
-						if live and live.Name == "GalaLive" then
+						if live and liveTick == shown then
 							clearLive()
 						end
 					end)
@@ -789,8 +938,20 @@ local function watchZone()
 			local z = Plan.zoneAt(root.Position - Vector3.new(o[1], o[2], o[3]))
 			if z ~= zone then
 				zone = z
+				-- (There: the guide's pin goes.)
+				if guiding and (z == guiding or (guiding == "dance" and z == "dance")) then
+					guiding = nil
+					Waypoint.clear()
+				end
 				draw()
 				drawKeys()
+			end
+		end
+		-- (The equaliser, dancing to the record.)
+		local bars = parts.bars
+		if type(bars) == "table" then
+			for _, bar in bars do
+				Ease.play(bar, Ease.info(0.45, Enum.EasingStyle.Sine), { Size = UDim2.new(0, 4, 0.25 + math.random() * 0.75, 0) })
 			end
 		end
 		-- (The record's clock, second by second.)
@@ -820,30 +981,101 @@ function GalaHud.mount()
 	pad.PaddingTop = UDim.new(0, 10)
 	pad.Parent = c
 	HudCard.style(c, GOLD)
-	local title = label(c, "Title", "THE GRAND BALLROOM", 11, Brand.Fonts.heavy, GOLD)
-	title.Position = UDim2.fromOffset(0, 0)
-	title.Size = UDim2.new(0.55, 0, 0, 16)
+	-- (Build 136) The hall at a glance, redrawn: a crest and where in the hall you are; the record
+	-- playing with a little equaliser dancing to it, and when the next goes on; today's Gilt from
+	-- the hall as a bar filling towards the day's most, with the dance floor's minutes and the
+	-- photo sets beside it; and the three activities, each a key that leads you to it.
+	local crest = Instance.new("TextLabel")
+	crest.Name = "Crest"
+	crest.BackgroundColor3 = rgb(40, 30, 16)
+	crest.Size = UDim2.fromOffset(30, 30)
+	crest.Text = "💃"
+	crest.TextSize = 16
+	crest.FontFace = Brand.Fonts.body
+	crest.Parent = c
+	corner(crest, 15)
+	stroke(crest, GOLD, 0.2)
+	local title = label(c, "Title", "THE GRAND BALLROOM", 12, Brand.Fonts.heavy, GOLD)
+	title.Position = UDim2.fromOffset(38, 0)
+	title.Size = UDim2.new(1, -38, 0, 16)
 	parts.zone = label(c, "Zone", "", 10, Brand.Fonts.bodyBold, WARM)
-	parts.zone.TextXAlignment = Enum.TextXAlignment.Right
-	parts.zone.AnchorPoint = Vector2.new(1, 0)
-	parts.zone.Position = UDim2.new(1, 0, 0, 1)
-	parts.zone.Size = UDim2.new(0.45, 0, 0, 15)
-	parts.record = label(c, "Record", "", 12, Brand.Fonts.body, C.bone)
-	parts.record.Position = UDim2.fromOffset(0, 21)
-	parts.record.Size = UDim2.new(1, 0, 0, 16)
-	parts.gilt = label(c, "TodayGilt", "", 11, Brand.Fonts.bodyBold, C.smoke)
-	parts.gilt.Position = UDim2.fromOffset(0, 39)
-	parts.gilt.Size = UDim2.new(1, 0, 0, 15)
+	parts.zone.Position = UDim2.fromOffset(38, 16)
+	parts.zone.Size = UDim2.new(1, -38, 0, 14)
+	-- The record, with its equaliser.
+	local eq = Instance.new("Frame")
+	eq.Name = "Equaliser"
+	eq.BackgroundTransparency = 1
+	eq.Position = UDim2.fromOffset(2, 38)
+	eq.Size = UDim2.fromOffset(16, 14)
+	eq.Parent = c
+	local bars = {}
+	for i = 1, 3 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar" .. i
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = GOLD
+		bar.AnchorPoint = Vector2.new(0, 1)
+		bar.Position = UDim2.new(0, (i - 1) * 6, 1, 0)
+		bar.Size = UDim2.new(0, 4, 0.5, 0)
+		bar.Parent = eq
+		corner(bar, 2)
+		bars[i] = bar
+	end
+	parts.bars = bars
+	parts.record = label(c, "Record", "", 12, Brand.Fonts.bodyBold, C.bone)
+	parts.record.Position = UDim2.fromOffset(24, 35)
+	parts.record.Size = UDim2.new(1, -96, 0, 18)
+	parts.next = label(c, "Next", "", 10, Brand.Fonts.bodyBold, C.smoke)
+	parts.next.AnchorPoint = Vector2.new(1, 0)
+	parts.next.Position = UDim2.new(1, 0, 0, 37)
+	parts.next.Size = UDim2.fromOffset(72, 16)
+	parts.next.TextXAlignment = Enum.TextXAlignment.Right
+	-- Today: the bar, its figures, the dance floor's minutes and the photo sets.
+	parts.gilt = label(c, "TodayGilt", "", 11, Brand.Fonts.bodyBold, C.bone)
+	parts.gilt.Position = UDim2.fromOffset(0, 58)
+	parts.gilt.Size = UDim2.new(0.55, 0, 0, 15)
+	parts.daily = label(c, "Daily", "", 10, Brand.Fonts.bodyBold, C.smoke)
+	parts.daily.AnchorPoint = Vector2.new(1, 0)
+	parts.daily.Position = UDim2.new(1, 0, 0, 59)
+	parts.daily.Size = UDim2.new(0.45, 0, 0, 14)
+	parts.daily.TextXAlignment = Enum.TextXAlignment.Right
+	local track = Instance.new("Frame")
+	track.Name = "TodayBar"
+	track.BorderSizePixel = 0
+	track.BackgroundColor3 = rgb(255, 255, 255)
+	track.BackgroundTransparency = 0.9
+	track.Position = UDim2.fromOffset(0, 77)
+	track.Size = UDim2.new(1, 0, 0, 5)
+	track.ClipsDescendants = true
+	track.Parent = c
+	corner(track, 3)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.BackgroundColor3 = GOLD
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Parent = track
+	corner(fill, 3)
+	local leaf = Instance.new("UIGradient")
+	leaf.Color = ColorSequence.new(rgb(255, 236, 170), rgb(214, 160, 60))
+	leaf.Parent = fill
+	parts.fill = fill
 	local row = Instance.new("Frame")
 	row.Name = "Activities"
 	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromOffset(0, 60)
-	row.Size = UDim2.new(1, 0, 0, 28 * 3 + 8)
+	row.Position = UDim2.fromOffset(0, 90)
+	row.Size = UDim2.new(1, 0, 0, 30 * 3 + 8)
 	row.Parent = c
 	Theme.list(row, 4)
-	parts.trivia, parts.triviaWord = chip(row, "Trivia", 1)
-	parts.runway, parts.runwayWord = chip(row, "Runway", 2)
-	parts.arena, parts.arenaWord = chip(row, "Arena", 3)
+	parts.trivia, parts.triviaWord = chip(row, "Trivia", 1, function()
+		guide("trivia")
+	end)
+	parts.runway, parts.runwayWord = chip(row, "Runway", 2, function()
+		guide("runway")
+	end)
+	parts.arena, parts.arenaWord = chip(row, "Arena", 3, function()
+		guide("arena")
+	end)
 	card = c
 
 	local k = Instance.new("Frame")
@@ -877,6 +1109,10 @@ function GalaHud.unmount()
 		keys = nil
 	end
 	Root.setBottom("GalaKeys", nil)
+	if guiding then
+		guiding = nil
+		Waypoint.clear()
+	end
 	parts = {}
 	trivia, arena = {}, {}
 end

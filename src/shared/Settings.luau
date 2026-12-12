@@ -68,6 +68,7 @@ Settings.Definitions = {
 	-- Sound
 	choice("music", "Sound", "Music", { "On", "Off" }, true),
 	level("musicLevel", "Sound", "Music volume", 65, true),
+	choice("songTitles", "Sound", "Song titles", { "On", "Off" }, true, "a new song's name, briefly, as it starts"),
 	choice("effects", "Sound", "Effects", { "On", "Off" }, true),
 	level("effectsLevel", "Sound", "Effects volume", 85, true),
 	choice("ambience", "Sound", "Ambience", { "On", "Off" }, true),

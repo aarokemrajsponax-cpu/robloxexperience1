@@ -110,13 +110,19 @@ local PERMANENT = "Permanent: yours for good"
 
 -- A closer look at a piece (its picture large, all its words, what it is for good), and, for
 -- Gilt, the purchase confirmed before anything is spent: the price, and what you hold.
-local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
+-- (Build 136) `robuxBuy`: from a tap on a piece's picture, its Robux price and key, so a closer look
+-- can end in a purchase too.
+local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?, robuxBuy: { price: number, press: () -> () }?)
 	local CARD = "BoutiqueCloser"
 	if Root.isOpen(CARD) then
 		Root.close(CARD)
 	end
 	local size = Root.size()
 	local group, content = Theme.glass(Root.panels, CARD, UDim2.fromOffset(math.min(440, size.X - 24), math.min(if onBuy then 430 else 400, size.Y - 40)), nil, nil, "ruby")
+	-- (Build 136) A card you're about to press arrives calmly (Root: a small rise, no big spring):
+	-- with the full spring, and the piece spinning as it opened, the key and the piece moved out
+	-- from under the pointer just as the guest went to press.
+	group:SetAttribute("Calm", true)
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, if onBuy then "Confirm your purchase" else "A closer look", 11, "caps", { LayoutOrder = 1 })
 	local artHolder = Instance.new("Frame")
@@ -127,7 +133,8 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 	local art = ProductArt.draw(artHolder, card.kind, card.style, 128)
 	art.AnchorPoint = Vector2.new(0.5, 0)
 	art.Position = UDim2.fromScale(0.5, 0)
-	-- (Build 112) On the display stand: it turns round twice as the card opens, and again at a tap.
+	-- (Build 112) On the display stand: it turns round at a tap. (Build 136: no longer by itself as
+	-- the card opens: it moved while the guest went to press.)
 	local turn = Instance.new("TextButton")
 	turn.Name = "Turn"
 	turn.Text = ""
@@ -139,11 +146,6 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 	turn.Parent = artHolder
 	turn.Activated:Connect(function()
 		Flourish.spin(art, 1, 0.9)
-	end)
-	task.delay(0.15, function()
-		if art.Parent then
-			Flourish.spin(art, 2, 1.5)
-		end
 	end)
 	Theme.text(content, card.name, 22, "display", { LayoutOrder = 3 })
 	Theme.text(content, string.upper(tostring(card.kindName or "")) .. "  ·  " .. PERMANENT, 11, "bodyBold", { LayoutOrder = 4, TextColor3 = Color3.fromRGB(255, 196, 160) })
@@ -189,6 +191,13 @@ local function closer(card: Card, giltPrice: number?, onBuy: (() -> ())?)
 		end, 230)
 		local madeBuy = buyKey :: TextButton
 		madeBuy.LayoutOrder = 1
+	elseif robuxBuy then
+		local k = Theme.key(keys, "Buy · " .. robux(robuxBuy.price), true, function()
+			Root.close(CARD)
+			robuxBuy.press()
+		end, 230)
+		k.Name = "BuyRobux"
+		k.LayoutOrder = 1
 	end
 	Theme.key(keys, if onBuy then "Not now" else "Close", false, function()
 		Root.close(CARD)
@@ -249,7 +258,17 @@ local function row(parent: Instance, card: Card, order: number, mode: "robux" | 
 	look.Position = UDim2.fromOffset(0, 0)
 	look.Parent = r
 	look.Activated:Connect(function()
-		closer(card, nil, nil)
+		-- (Build 136) A tap on the piece: a closer look, with its Robux key where it's on sale.
+		if mode == "robux" and not card.owned and not giftFor and type(card.robux) == "number" then
+			closer(card, nil, nil, {
+				price = card.robux,
+				press = function()
+					after(Closet.ask({ op = "buy", item = card.id }))
+				end,
+			})
+		else
+			closer(card, nil, nil)
+		end
 	end)
 	local texts = Instance.new("Frame")
 	texts.BackgroundTransparency = 1
@@ -458,6 +477,7 @@ local function confirm(title: string, line: string, gilt: number, onYes: () -> (
 	end
 	local size = Root.size()
 	local group, content = Theme.glass(Root.panels, CARD, UDim2.fromOffset(math.min(420, size.X - 24), math.min(280, size.Y - 40)), nil, nil, "ruby")
+	group:SetAttribute("Calm", true) -- (Build 136: see closer)
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "Confirm your purchase", 11, "caps", { LayoutOrder = 1 })
 	Theme.text(content, title, 22, "display", { LayoutOrder = 2 })
@@ -996,7 +1016,13 @@ BoutiquePanel.render = render
 -- confirmation or a closer look is open over them, and drawn again only if what they show changed.
 local asking = false
 local again = false
+-- (Build 136) And not while the pointer is over the shelves: a row redrawn under it moved what the
+-- guest was about to press.
+local hovering = false
 local function pointerDown(): boolean
+	if hovering then
+		return true
+	end
 	local ok, down = pcall(function()
 		return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or #UserInputService:GetMouseButtonsPressed() > 0
 	end)
@@ -1026,7 +1052,7 @@ local function refresh()
 				-- (Never while a button or a finger is down: a click that began on a key must
 				-- end on the same key, not on one drawn since.)
 				local waited = 0
-				while pointerDown() and waited < 6 and list do
+				while pointerDown() and waited < 8 and list do
 					task.wait(0.15)
 					waited += 0.15
 				end
@@ -1103,6 +1129,13 @@ function BoutiquePanel.open(tab: string?, forGuest: { userId: number, name: stri
 	pad.PaddingRight = UDim.new(0, 8)
 	pad.Parent = scroll
 	list = scroll
+	hovering = false
+	scroll.MouseEnter:Connect(function()
+		hovering = true
+	end)
+	scroll.MouseLeave:Connect(function()
+		hovering = false
+	end)
 	Theme.text(scroll, "One moment...", 14, "body", { LayoutOrder = 1, TextColor3 = Brand.Colours.dim })
 
 	local footer = Instance.new("Frame")
@@ -1124,6 +1157,7 @@ function BoutiquePanel.open(tab: string?, forGuest: { userId: number, name: stri
 	Root.open(NAME, group, function()
 		conn:Disconnect()
 		list = nil
+		hovering = false
 		drawn = nil
 		balance = nil
 		giftFor = nil

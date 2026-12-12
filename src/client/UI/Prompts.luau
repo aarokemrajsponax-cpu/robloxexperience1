@@ -42,6 +42,15 @@ local shown: { [ProximityPrompt]: TextButton } = {}
 local wires: { [ProximityPrompt]: { RBXScriptConnection } } = {}
 local column: Frame? = nil
 local serial = 0
+-- (Build 136) Each prompt keeps the place in the column it first had, and a card whose prompt
+-- blinks out for a moment (the guest edging along the boutique's shelves, at the edge of a
+-- prompt's reach) waits a beat before it goes: if the prompt comes straight back, the same card
+-- stays put, with no entrance played again. Until now every blink rebuilt the card at the foot of
+-- the column and sprang it in, so the card under the pointer kept sliding away from it.
+local order: { [ProximityPrompt]: number } = setmetatable({}, { __mode = "k" }) :: any
+local leaving: { [ProximityPrompt]: number } = {}
+local GRACE = 0.25
+local tickets = 0
 
 -- (Four at most at once: the nearest.)
 local MOST = 4
@@ -99,10 +108,15 @@ local function align()
 end
 
 local function build(prompt: ProximityPrompt): TextButton
-	serial += 1
+	local place = order[prompt]
+	if not place then
+		serial += 1
+		place = serial
+		order[prompt] = place
+	end
 	local button = Instance.new("TextButton")
 	button.Name = "Pill"
-	button.LayoutOrder = serial
+	button.LayoutOrder = place
 	button.AutoButtonColor = false
 	button.Text = ""
 	-- (Build 109) Smoked obsidian glass with a fine champagne ring, a champagne key cap; a hold
@@ -278,6 +292,7 @@ function Prompts.hold(name: string, on: boolean)
 end
 
 local function drop(prompt: ProximityPrompt)
+	leaving[prompt] = nil
 	local own = wires[prompt]
 	if own then
 		wires[prompt] = nil
@@ -317,6 +332,13 @@ function Prompts.start()
 		if State.seated then
 			return
 		end
+		-- (Back within the beat it was given: the same card, still in its place, nothing replayed.)
+		local still = shown[prompt]
+		if leaving[prompt] and still and still.Parent then
+			leaving[prompt] = nil
+			refresh()
+			return
+		end
 		drop(prompt)
 		local card = build(prompt)
 		refresh()
@@ -347,7 +369,21 @@ function Prompts.start()
 			end
 		end
 	end)
-	ProximityPromptService.PromptHidden:Connect(drop)
+	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
+		if not shown[prompt] or not prompt.Parent then
+			drop(prompt)
+			return
+		end
+		-- (A beat's grace: see "leaving" above.)
+		tickets += 1
+		local mark = tickets
+		leaving[prompt] = mark
+		task.delay(GRACE, function()
+			if leaving[prompt] == mark then
+				drop(prompt)
+			end
+		end)
+	end)
 	-- While a panel is open the guest is in a menu: the prompts in the world step aside, and
 	-- can't be set off behind it.
 	Root.PanelsChanged:Connect(refresh)
@@ -366,6 +402,7 @@ function Prompts.clear()
 		card:Destroy()
 		shown[prompt] = nil
 	end
+	table.clear(leaving)
 	align()
 end
 

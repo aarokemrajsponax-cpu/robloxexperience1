@@ -1789,6 +1789,167 @@ local defaults = {
 				{ id = "rbxassetid://9042940674", gain = 0.50 }, -- Neon · Montmorency Records (Fashion & Luxury Pop), 3:00
 				{ id = "rbxassetid://1843564781", gain = 0.64 }, -- DJ Set · Marco Cimino (LUXURY AND CHILL), 3:13
 			},
+			-- (Build 136) The house's own soundtrack, chosen by the owner for "a luxury city at
+			-- night": 144 of the 150 recordings they picked (the five that aren't shared for use in
+			-- other experiences, and one remix of another game's music, are left out), every one
+			-- checked as audio on Roblox (APM Music or DistroKid's licensed catalogue) and evened to the
+			-- house's level (`gain`, measured, to about -16.7 dBFS; the quietest held at 2.5). Three
+			-- moods, each a list a guest's room plays in turn, starting at one of the owner's own
+			-- favourites (`pick`); `name` is what the "now playing" line shows. A recording Roblox
+			-- won't load is skipped and not tried again (client/Sound).
+			--   house  luxury house and electronic: the Club hall, the Boutique, the Luxe Lounge
+			--   jazz   jazz, soul and lounge: the Salon, the Library, your Suite
+			--   night  dreamy late-night chill: the street, the Terrace, the Vault, Luxury Island
+			house = {
+				{ id = "rbxassetid://136737694222129", gain = 1.01, name = "Eiffel Disco Synthwave" }, -- #1, 3:33
+				{ id = "rbxassetid://1836105293", gain = 0.46, name = "Tender Tropical House" }, -- #2, 2:31
+				{ id = "rbxassetid://85837065623863", gain = 0.47, name = "Electronic EDM Rhythm" }, -- #3, 4:27
+				{ id = "rbxassetid://122920514853213", gain = 0.69, name = "Carry-On Clouds" }, -- #4, 4:13
+				{ id = "rbxassetid://125586394550795", gain = 0.71, name = "Deep Hotel Lobby", pick = true }, -- #5, 2:14
+				{ id = "rbxassetid://140140406558084", gain = 0.84, name = "Chill Deep House Ibiza", pick = true }, -- #6, 3:10
+				{ id = "rbxassetid://137929086677171", gain = 1.08, name = "House Trained" }, -- #7, 2:07
+				{ id = "rbxassetid://131436821410072", gain = 1.01, name = "Retro Synthwave Disco Beat" }, -- #8, 3:40
+				{ id = "rbxassetid://80225919436233", gain = 0.58, name = "Deep House Techno Pulse" }, -- #9, 5:00
+				{ id = "rbxassetid://88958650370122", gain = 0.69, name = "Floating Monolith" }, -- #10, 4:04
+				{ id = "rbxassetid://127647930646291", gain = 0.57, name = "Albanian Electronic Heritage" }, -- #11, 2:15
+				{ id = "rbxassetid://1836042433", gain = 0.47, name = "Beach Rave" }, -- #12, 2:28
+				{ id = "rbxassetid://75572650043316", gain = 0.74, name = "Summer Afro House Party" }, -- #13, 2:14
+				{ id = "rbxassetid://97872745063952", gain = 0.89, name = "Synthetic Waves" }, -- #14, 4:05
+				{ id = "rbxassetid://91933639695889", gain = 0.71, name = "Quiet Terminal Lights" }, -- #15, 4:17
+				{ id = "rbxassetid://140375910918676", gain = 2.50, name = "Rhythm of My Life" }, -- #16, 2:05
+				{ id = "rbxassetid://128285936198049", gain = 0.81, name = "Ibiza Sunset Deep House", pick = true }, -- #17, 4:11
+				{ id = "rbxassetid://1836798379", gain = 0.60, name = "Until Sunrise" }, -- #18, 2:57
+				{ id = "rbxassetid://1836800628", gain = 0.68, name = "London Loves" }, -- #19, 4:14
+				{ id = "rbxassetid://133244468349763", gain = 0.80, name = "Brutalist Peace" }, -- #20, 3:55
+				{ id = "rbxassetid://102643557966618", gain = 0.72, name = "Elevator to the Blue" }, -- #21, 4:02
+				{ id = "rbxassetid://137105458548171", gain = 0.98, name = "Funky Beach Party Vibes", pick = true }, -- #22, 2:50
+				{ id = "rbxassetid://134424016297034", gain = 0.84, name = "Momentum Core" }, -- #23, 4:13
+				{ id = "rbxassetid://83386931295181", gain = 0.81, name = "Zero Gravity" }, -- #24, 4:14
+				{ id = "rbxassetid://104439502290763", gain = 0.60, name = "Bright Heart House" }, -- #25, 2:22
+				{ id = "rbxassetid://106683131320210", gain = 0.63, name = "Electronic House Basslines" }, -- #26, 2:06
+				{ id = "rbxassetid://114110603823378", gain = 0.71, name = "Aquarium in the Lobby" }, -- #27, 4:31
+				{ id = "rbxassetid://84101845752150", gain = 0.46, name = "Gozalo Bailalo" }, -- #28, 2:55
+				{ id = "rbxassetid://94280190682991", gain = 0.52, name = "Dream Simulator" }, -- #29, 4:27
+				{ id = "rbxassetid://73182362541595", gain = 0.78, name = "Summer Air Chill House" }, -- #30, 3:14
+				{ id = "rbxassetid://99303089615134", gain = 0.83, name = "Power On" }, -- #31, 3:22
+				{ id = "rbxassetid://99410272158017", gain = 0.76, name = "Clean Finish" }, -- #32, 3:04
+				{ id = "rbxassetid://1835983198", gain = 0.47, name = "Models On Runway" }, -- #33, 2:06
+				{ id = "rbxassetid://136135836898726", gain = 0.79, name = "The Jungle Club Awakens" }, -- #34, 3:45
+				{ id = "rbxassetid://105921642556219", gain = 1.17, name = "SATISFY" }, -- #35, 3:27
+				{ id = "rbxassetid://101048309929837", gain = 0.91, name = "Shinjuku Sweep" }, -- #36, 3:09
+				{ id = "rbxassetid://110492474571322", gain = 0.77, name = "Eco Brutalism" }, -- #37, 4:00
+				{ id = "rbxassetid://70453269727401", gain = 0.80, name = "Luxury Sunset Piano House", pick = true }, -- #38, 2:46
+				{ id = "rbxassetid://111066375253683", gain = 0.60, name = "Heartbeat of a Calm House" }, -- #39, 3:09
+				{ id = "rbxassetid://135619371803579", gain = 0.69, name = "Window Seat Weather" }, -- #40, 4:43
+				{ id = "rbxassetid://127270758460375", gain = 0.77, name = "Cloud Corridor" }, -- #41, 4:10
+				{ id = "rbxassetid://76920308266125", gain = 0.72, name = "Golden Sun" }, -- #42, 2:30
+				{ id = "rbxassetid://125811485497985", gain = 0.81, name = "Salt on Your Skin" }, -- #43, 4:27
+				{ id = "rbxassetid://87072328694282", gain = 0.71, name = "Blue Ticket Weather" }, -- #44, 4:00
+				{ id = "rbxassetid://1839744286", gain = 0.64, name = "Tropical Summer" }, -- #45, 2:10
+				{ id = "rbxassetid://91451144650355", gain = 0.90, name = "Concrete Canopy" }, -- #46, 3:39
+				{ id = "rbxassetid://86425849459763", gain = 0.73, name = "Blue Hour Checkout" }, -- #47, 4:38
+				{ id = "rbxassetid://105564854522103", gain = 0.75, name = "Lobby Lounge", pick = true }, -- #48, 2:19
+				{ id = "rbxassetid://120130206787120", gain = 0.69, name = "Streetlights Melt" }, -- #49, 5:08
+				{ id = "rbxassetid://114058082224465", gain = 0.72, name = "Keycard to the Quiet" }, -- #50, 4:27
+			},
+			jazz = {
+				{ id = "rbxassetid://1845341094", gain = 1.24, name = "Chill Jazz" }, -- #51, 2:33
+				{ id = "rbxassetid://140349625136896", gain = 0.99, name = "Coffee Shop Jazz Hour" }, -- #53, 2:52
+				{ id = "rbxassetid://112264709514001", gain = 0.92, name = "Bossa Breeze" }, -- #54, 3:54
+				{ id = "rbxassetid://140451602298798", gain = 1.00, name = "Peaceful Jazz Instrumental" }, -- #55, 3:19
+				{ id = "rbxassetid://135242814447458", gain = 0.95, name = "Uptown Stroll" }, -- #56, 5:19
+				{ id = "rbxassetid://115115619185822", gain = 0.94, name = "Relaxing Elevator Jazz" }, -- #57, 1:22
+				{ id = "rbxassetid://101443293051695", gain = 0.94, name = "Smooth Ambient Jazz Piano & Trumpet" }, -- #58, 3:13
+				{ id = "rbxassetid://105647451905847", gain = 0.98, name = "City Lights Swing" }, -- #59, 4:14
+				{ id = "rbxassetid://116784539951494", gain = 1.04, name = "Ambient Clarity" }, -- #61, 3:03
+				{ id = "rbxassetid://121615455804057", gain = 0.98, name = "Warm Elevator Jazz" }, -- #62, 2:07
+				{ id = "rbxassetid://138532500892337", gain = 1.04, name = "Soft Jazz of the Espresso Machine" }, -- #63, 2:18
+				{ id = "rbxassetid://79463407625396", gain = 0.93, name = "Easy Listening Positive Jazz" }, -- #64, 3:37
+				{ id = "rbxassetid://114380952258590", gain = 0.98, name = "Skyline Blue", pick = true }, -- #65, 2:53
+				{ id = "rbxassetid://136687089974030", gain = 0.93, name = "Rainy Day Work Piano" }, -- #66, 2:54
+				{ id = "rbxassetid://125114204214284", gain = 0.98, name = "Golden Beach Jazz" }, -- #67, 2:32
+				{ id = "rbxassetid://1841979451", gain = 1.22, name = "Piano Bar Jazz" }, -- #68, 2:30
+				{ id = "rbxassetid://1837196544", gain = 1.08, name = "Palm Beach" }, -- #69, 2:30
+				{ id = "rbxassetid://140669874804098", gain = 1.17, name = "Peaceful Nature Walk" }, -- #70, 3:26
+				{ id = "rbxassetid://137573587477809", gain = 0.73, name = "Hot Tub Heat" }, -- #71, 2:22
+				{ id = "rbxassetid://138532985066732", gain = 0.71, name = "Island Smooth Waves" }, -- #72, 2:34
+				{ id = "rbxassetid://88120440731435", gain = 0.97, name = "Sunset Chill Jazz" }, -- #74, 2:49
+				{ id = "rbxassetid://140566103832758", gain = 1.15, name = "Dreams Above the Rain" }, -- #75, 4:27
+				{ id = "rbxassetid://96586444307813", gain = 1.06, name = "Upbeat Lounge Elevator Jazz" }, -- #76, 2:08
+				{ id = "rbxassetid://140464228692903", gain = 0.68, name = "Smooth Jazz Nights" }, -- #77, 4:00
+				{ id = "rbxassetid://136228570470406", gain = 0.94, name = "Apartment Windows with Modern Chill Jazz", pick = true }, -- #78, 2:18
+				{ id = "rbxassetid://140515672182827", gain = 1.01, name = "Quiet Streets at 2AM" }, -- #79, 2:58
+				{ id = "rbxassetid://72625866394623", gain = 1.01, name = "Chill Elevator Jazz Muzak" }, -- #81, 2:58
+				{ id = "rbxassetid://128746954935989", gain = 0.87, name = "Midnight Lobby Sway", pick = true }, -- #82, 2:18
+				{ id = "rbxassetid://100144377856927", gain = 1.07, name = "Blues in Silk" }, -- #83, 3:44
+				{ id = "rbxassetid://140073352616820", gain = 0.91, name = "Wah-Wah Funky Smooth Jazz" }, -- #84, 2:51
+				{ id = "rbxassetid://80900515881139", gain = 1.00, name = "Moonlight Through the Restaurant Window" }, -- #85, 1:41
+				{ id = "rbxassetid://127066705522583", gain = 1.12, name = "Snowy Cafe Silence" }, -- #86, 3:34
+				{ id = "rbxassetid://79793174450412", gain = 0.86, name = "Golden Hour Groove" }, -- #87, 5:42
+				{ id = "rbxassetid://138524894251708", gain = 0.73, name = "Lobby in Slow Time" }, -- #88, 3:31
+				{ id = "rbxassetid://112151685473264", gain = 1.15, name = "Cafe Candlelight" }, -- #89, 4:30
+				{ id = "rbxassetid://104748407843789", gain = 1.04, name = "1930s Jazz Vibes" }, -- #90, 1:40
+				{ id = "rbxassetid://1840434123", gain = 2.50, name = "Hotel Deluxe" }, -- #91, 3:03
+				{ id = "rbxassetid://1835375761", gain = 0.99, name = "Tender Jazz" }, -- #92, 3:05
+				{ id = "rbxassetid://138070778335004", gain = 1.02, name = "Coffee Shop Music" }, -- #94, 2:46
+				{ id = "rbxassetid://73877786945623", gain = 0.88, name = "Horizon Glow" }, -- #95, 3:30
+				{ id = "rbxassetid://130475108326363", gain = 0.87, name = "First Light Reflections" }, -- #96, 5:00
+				{ id = "rbxassetid://102819340393732", gain = 0.98, name = "After Midnight Silence" }, -- #97, 2:53
+				{ id = "rbxassetid://138093550740219", gain = 0.54, name = "Relaxing Jazz Bossa Evening" }, -- #98, 2:28
+				{ id = "rbxassetid://83241783099960", gain = 0.67, name = "Slowly Sax Jazz" }, -- #99, 2:54
+				{ id = "rbxassetid://129607382254614", gain = 0.85, name = "Rio Elegance", pick = true }, -- #100, 4:26
+			},
+			night = {
+				{ id = "rbxassetid://140722099430139", gain = 0.71, name = "Morning" }, -- #101, 2:23
+				{ id = "rbxassetid://9043887091", gain = 0.56, name = "Lo-fi Chill A" }, -- #102, 2:17
+				{ id = "rbxassetid://140653696800228", gain = 0.51, name = "Speak No Evil" }, -- #103, 2:46
+				{ id = "rbxassetid://140683966043041", gain = 0.91, name = "Chill Zone Here" }, -- #104, 2:54
+				{ id = "rbxassetid://128057321669015", gain = 0.72, name = "Ambient Lobby" }, -- #105, 2:47
+				{ id = "rbxassetid://140658234151287", gain = 0.58, name = "Time" }, -- #106, 3:12
+				{ id = "rbxassetid://124321587092109", gain = 0.51, name = "Summer Chill Darkness" }, -- #107, 2:16
+				{ id = "rbxassetid://87430596091033", gain = 0.75, name = "Deep Space" }, -- #108, 6:59
+				{ id = "rbxassetid://125032085440264", gain = 1.00, name = "Quiet Interlude" }, -- #109, 2:32
+				{ id = "rbxassetid://140628387917926", gain = 0.62, name = "Deadlines" }, -- #110, 1:49
+				{ id = "rbxassetid://130730123384100", gain = 0.54, name = "Hotel Lobby Ambience" }, -- #111, 2:43
+				{ id = "rbxassetid://140439107589392", gain = 0.95, name = "Chillout Indie Guitar" }, -- #112, 2:45
+				{ id = "rbxassetid://9046863253", gain = 0.65, name = "Poolside", pick = true }, -- #113, 2:45
+				{ id = "rbxassetid://1836098504", gain = 0.59, name = "Tender Chillstep" }, -- #114, 2:36
+				{ id = "rbxassetid://140653878167561", gain = 0.74, name = "Cant" }, -- #115, 2:19
+				{ id = "rbxassetid://9046862941", gain = 0.76, name = "Sunset Chill (Bed Version)" }, -- #116, 2:14
+				{ id = "rbxassetid://82061470648013", gain = 0.79, name = "Hidden Lotus Pond" }, -- #117, 3:53
+				{ id = "rbxassetid://140509927635162", gain = 1.02, name = "Peaceful Piano Chill" }, -- #118, 3:51
+				{ id = "rbxassetid://137341728178216", gain = 0.97, name = "Background Beats for Deep Work" }, -- #119, 2:25
+				{ id = "rbxassetid://105015132623623", gain = 0.93, name = "Tranquil Textures" }, -- #120, 2:43
+				{ id = "rbxassetid://140544086011379", gain = 1.06, name = "Grand Rising Lofi Chillhop" }, -- #122, 2:25
+				{ id = "rbxassetid://105207989327304", gain = 0.71, name = "AFK Ambient Drift" }, -- #123, 3:47
+				{ id = "rbxassetid://9046863579", gain = 0.59, name = "City Lights" }, -- #124, 2:00
+				{ id = "rbxassetid://114017097350400", gain = 0.74, name = "Last Train Home" }, -- #125, 2:55
+				{ id = "rbxassetid://108033952936438", gain = 0.60, name = "Park Walk" }, -- #126, 3:57
+				{ id = "rbxassetid://9046864489", gain = 0.68, name = "Violet Clouds" }, -- #127, 2:16
+				{ id = "rbxassetid://131741385469437", gain = 0.97, name = "Nordic Neighborhood" }, -- #128, 2:21
+				{ id = "rbxassetid://73438711008002", gain = 0.79, name = "Neon Rain", pick = true }, -- #129, 3:07
+				{ id = "rbxassetid://9042666762", gain = 0.65, name = "Chillin at Home" }, -- #130, 2:34
+				{ id = "rbxassetid://103242337793681", gain = 0.65, name = "The Morning Feels Like Magic" }, -- #131, 3:05
+				{ id = "rbxassetid://114854851606017", gain = 0.94, name = "LoFi Relaxing Background Music" }, -- #132, 3:33
+				{ id = "rbxassetid://9046865270", gain = 0.71, name = "Glowing Light" }, -- #133, 3:09
+				{ id = "rbxassetid://123329423547981", gain = 0.84, name = "Lo-fi Chillhop Beat & Saxophone" }, -- #134, 2:20
+				{ id = "rbxassetid://139915816319200", gain = 1.05, name = "Cozumel Waves Lo-Fi Tropical Chill" }, -- #135, 2:13
+				{ id = "rbxassetid://138099443718294", gain = 0.89, name = "Ocean Latte" }, -- #136, 3:35
+				{ id = "rbxassetid://9042295159", gain = 0.60, name = "Spirit Warmth", pick = true }, -- #137, 2:12
+				{ id = "rbxassetid://138228842409204", gain = 0.72, name = "Orbital Dawn" }, -- #138, 4:10
+				{ id = "rbxassetid://136419664364400", gain = 0.52, name = "Infinite Focus Loop" }, -- #139, 2:01
+				{ id = "rbxassetid://133196628871645", gain = 0.95, name = "Desert Planet" }, -- #140, 2:33
+				{ id = "rbxassetid://119721983234750", gain = 0.97, name = "Neon Sidewalks", pick = true }, -- #141, 2:44
+				{ id = "rbxassetid://97206150860652", gain = 0.72, name = "Chill Hip-Hop Vibe" }, -- #142, 2:01
+				{ id = "rbxassetid://82171845607879", gain = 0.91, name = "Ambient Prestige" }, -- #143, 2:27
+				{ id = "rbxassetid://140628946712823", gain = 1.41, name = "Falling Into Chill" }, -- #144, 5:19
+				{ id = "rbxassetid://95270108291201", gain = 1.00, name = "Cozy Lounge" }, -- #145, 2:38
+				{ id = "rbxassetid://1839746621", gain = 0.59, name = "Chill" }, -- #146, 3:20
+				{ id = "rbxassetid://130565436067109", gain = 0.91, name = "Nebula Shimmer" }, -- #147, 4:21
+				{ id = "rbxassetid://78972962223923", gain = 1.08, name = "Autumn Leaves" }, -- #148, 2:43
+				{ id = "rbxassetid://140319470451829", gain = 1.07, name = "Easy Flow" }, -- #149, 2:35
+				{ id = "rbxassetid://140498366624472", gain = 0.95, name = "Dusk's Gentle Groove" }, -- #150, 2:35
+			},
 		},
 		-- Music for Admin Abuse and the owner's effects (World/AbuseMusic), from the same licensed
 		-- library (APM Music, uploaded by APMOfficial): it takes over from the house's music while

@@ -3117,6 +3117,47 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 136 — the Boutique holds still, the Ballroom and the Suite polished, the owner's soundtrack
+
+- **The Boutique click bug.** Clicking a product made it slide away before the click landed. Three
+  things moved it at once: the closer-look and confirm cards rose 24 px and grew from 78 %; the
+  product started an automatic turn that squeezed it narrow for 1.5 s; and the prompt cards at
+  the foot of the screen were rebuilt and re-animated each time Roblox blinked them hidden and
+  shown. Now:
+  - the two cards open "calm" (`Calm` attribute: a 6 px settle from 96 %, `Root.show`);
+  - the product turns only when you press Turn;
+  - a prompt hidden for less than a quarter of a second keeps its card and its place in the
+    column (`UI/Prompts`);
+  - the shelf doesn't redraw under the pointer;
+  - the closer look has its own **Buy** key for Robux items.
+- **The Grand Ballroom** (`UI/GalaHud`). The card is redrawn: a crest, where you are, the record
+  and the next show, the day's Gilt as a bar, and the day's dance and photo goals. Each activity
+  row is a key: tap it and a gold arrow leads you there. It pulses gold while signing up and turns
+  mint when open. Bugs fixed:
+  - after Leave, the card stayed "You're in" (busy) for good;
+  - a results card's timer could clear a newer card;
+  - the trivia board never went back to idle when the podiums emptied;
+  - guests standing in the hall were told "The Grand Ballroom is closed" (it's Lights Out that's
+    between games).
+
+  The trivia question has a draining timer bar, red for the last three seconds.
+- **The Executive Suite.** Its card measures its words, so nothing spills off the foot. The Hot
+  Spot pill no longer shows mid-heist. The toolkit's prices fit their keys
+  ("UPGRADE · 900,000" wrapped). A newer surprise line is no longer cleared by an older timer.
+- **The owner's soundtrack** (`Config Assets.Playlists`: `house` 50, `jazz` 45, `night` 49 songs).
+  - Each song has its own gain, measured from the recording so the list sits at one loudness, and
+    its owner's favourites are marked (`pick`).
+  - Six were left out: five that Roblox doesn't share with other experiences, and one game remix.
+  - The party rooms (the Club, the Boutique, the Luxe Lounge) play luxury house. The quiet ones
+    (the Salon, the Library, the Suite) play jazz and lounge. The Vault, the Terrace, the street
+    and Luxury Island play the late-night chill. The Foyer keeps its piano.
+  - A guest starts on one of the favourites.
+  - A song Roblox won't load is skipped at once. If none will, the room rests and tries again
+    when you come back.
+  - A new song's name shows briefly ("♪  title · Now playing"), at most once a minute, never over
+    a panel or a table. Settings → Sound → Song titles turns it off.
+  - Needs a check in Studio: whether every song plays in the published game.
+
 ## Build 135 — light the house can be seen by
 
 The house was exported (`tests/smoke.luau` with `EXPORT`) and rendered room by room in the 3D

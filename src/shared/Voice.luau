@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 135,
+	build = 136,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"The house is better lit: every big room glows warm from its ceiling.",
-		"The Gilded Wheel is a real wheel now: it turns, slows, and stops on your prize.",
-		"The Friend Boost and the House Tour key, redone in the house's gold.",
-		"The Salon tables pay eight times more, and a tip helps slow heist teams.",
+		"A new soundtrack: luxury house, late-night jazz and dreamy chill, room by room.",
+		"The Boutique holds still when you click, and buys straight from a closer look.",
+		"The Grand Ballroom card points the way: tap an activity and follow the arrow.",
+		"The Executive Suite's cards and toolkit read cleanly on every screen.",
 	},
 }
 
@@ -876,9 +876,11 @@ Voice.Ballroom = {
 	padJoined = "Stay in the Grand Ballroom: when it starts, you're brought onto the floor.",
 	padOnKicker = "Lights Out is on",
 	padPlaying = "Watch the floor. Ask to be reminded, and you'll be told when the next one opens.",
-	padClosedKicker = "The Grand Ballroom is closed",
-	padClosed = "It opens in {time}. Ask to be reminded, or open it now for everyone.",
-	padClosedFree = "It opens in {time}. Ask to be reminded, and you'll be told when it does.",
+	-- (Build 136: "The Grand Ballroom is closed", said to guests standing in it: it's Lights Out
+	-- that keeps hours, never the hall.)
+	padClosedKicker = "Lights Out · between games",
+	padClosed = "The next game opens in {time}. Ask to be reminded, or open it now for everyone.",
+	padClosedFree = "The next game opens in {time}. Ask to be reminded, and you'll be told when it does.",
 	openHeld = "1 held",
 	resultTitle = "The evening is over",
 	onlyLast = "Only the last lamp is paid. Next time, it could be you.",

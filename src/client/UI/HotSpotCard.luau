@@ -89,13 +89,20 @@ function HotSpotCard.refresh()
 	-- (Not over the Home Screen, and not at a table: as the house's event strip.)
 	local okBusy, busy = pcall(HotSpotCard.isBusy)
 	local visible = HotSpot.enabled() and not hidden and State.seated ~= true and Announce.ready() and not (okBusy and busy == true)
+	-- (Build 136) Inside one of the house's games that isn't the Hot Spot, the pill steps aside:
+	-- mid-heist, at the vault's keypad or in a round of trivia it pointed somewhere else, at the top
+	-- of a screen that needs every inch. In the Hot Spot itself it stays: "YOU'RE IN IT".
+	local inside = player:GetAttribute("Attraction")
+	local spot, ends = HotSpot.at(now())
+	local here = inside == spot.id
+	if type(inside) == "string" and inside ~= "" and not here then
+		visible = false
+	end
 	p.Visible = visible
 	if not visible then
 		Root.setTop(PILL, nil)
 		return
 	end
-	local spot, ends = HotSpot.at(now())
-	local here = player:GetAttribute("Attraction") == spot.id
 	hot.Text = string.format("%s  HOT SPOT  ·  %s  ×%s  ·  %s", spot.glyph, string.upper(spot.name), tostring(HotSpot.bonus()), if here then "YOU'RE IN IT" else HotSpot.clock(ends - now()))
 	if edge then
 		(edge :: UIStroke).Color = if here then HOT else GOLD

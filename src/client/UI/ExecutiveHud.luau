@@ -306,8 +306,12 @@ local function drawCard()
 		end
 		return lines
 	end
-	local headH = math.max(1, linesOf(b, 15, 0.56)) * 19
-	local lineH = linesOf(line, 12, 0.54) * 16
+	-- (Build 136) Measured, wrapped to the card's width at the size the screen draws them (the
+	-- estimate from the letters' count came up a line short on longer lines: "Stay out of the red
+	-- light." ran out under the card's foot).
+	local inner = w - 28
+	local headH = if b == "" then 19 else math.max(19, Theme.measureAs(b, 15, "bodyBold", inner).Y + 2, linesOf(b, 15, 0.56) * 19)
+	local lineH = if line == "" then 0 else math.max(Theme.measureAs(line, 12, "body", inner).Y + 2, linesOf(line, 12, 0.54) * 16)
 	parts.head.Size = UDim2.new(1, 0, 0, headH)
 	parts.head.TextWrapped = true
 	parts.line.Size = UDim2.new(1, 0, 0, lineH)
@@ -491,6 +495,7 @@ local function notice(title: string, line: string, colour: Color3?, seconds: num
 end
 
 -- The Executive steps out of the lift: his name card and his line, letterboxed in ruby.
+local surprises = 0
 local function surprise(line: string, seconds: number)
 	local s = parts.surprise :: Frame?
 	if not s then
@@ -499,8 +504,12 @@ local function surprise(line: string, seconds: number)
 	s.Visible = true
 	parts.surpriseLine.Text = "“" .. line .. "”"
 	Sound.play("showDrop", 0.7)
+	-- (Build 136) Only this line's own timer puts it away: a second line soon after the first was
+	-- cut short by the first one's.
+	surprises += 1
+	local mine = surprises
 	task.delay(seconds, function()
-		if parts.surprise == s then
+		if parts.surprise == s and surprises == mine then
 			s.Visible = false
 		end
 	end)

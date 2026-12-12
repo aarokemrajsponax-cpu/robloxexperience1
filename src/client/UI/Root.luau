@@ -325,10 +325,14 @@ local function show(group: Frame)
 	local startPos = group.Position
 	-- (Build 94) It springs up into place, a touch past full size, and a band of light sweeps
 	-- across its glass as it lands (UI/Flourish; calmer with the motion setting turned down).
-	group.Position = startPos + UDim2.fromOffset(0, 24)
+	-- (Build 136) A card that stands between a guest and a purchase (a closer look, a "confirm")
+	-- arrives calmly: barely a rise, barely a pop, so the key you're reaching for doesn't move
+	-- away from the pointer while it lands.
+	local calm = group:GetAttribute("Calm") == true
+	group.Position = startPos + UDim2.fromOffset(0, if calm then 6 else 24)
 	openScale(group)
-	Fade.to(group, Ease.scaled(Ease.info(0.3, Enum.EasingStyle.Quad)), 0, { Position = startPos })
-	Flourish.pop(group, 0.78) -- (Build 112: was 0.86, a bigger arrival)
+	Fade.to(group, Ease.scaled(Ease.info(if calm then 0.18 else 0.3, Enum.EasingStyle.Quad)), 0, { Position = startPos })
+	Flourish.pop(group, if calm then 0.96 else 0.78) -- (Build 112: was 0.86, a bigger arrival)
 	local fill = group:FindFirstChild("Fill")
 	Flourish.sheen(if fill and fill:IsA("GuiObject") then fill else group, 0.18)
 	-- (Build 110) Its cards cascade in, and each lifts under the pointer (once it's filled in).
