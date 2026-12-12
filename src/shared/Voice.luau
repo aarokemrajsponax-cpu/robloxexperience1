@@ -534,11 +534,11 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 134,
+	build = 135,
 	lines = {
 		-- (One short line each: read at a glance.)
+		"The house is better lit: every big room glows warm from its ceiling.",
 		"The Gilded Wheel is a real wheel now: it turns, slows, and stops on your prize.",
-		"Every prize on the wheel and its chance, listed beside it.",
 		"The Friend Boost and the House Tour key, redone in the house's gold.",
 		"The Salon tables pay eight times more, and a tip helps slow heist teams.",
 	},

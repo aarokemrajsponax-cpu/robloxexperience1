@@ -407,6 +407,37 @@ do
 	check("and every seat sits level", tilted == 0, tilted)
 end
 check("light budget (under 165 lit)", lights < 165, lights)
+do
+	-- (Build 135) Soft fill light high in each big room (World/Fill): every listed room has its
+	-- lights, none casts a shadow, each inside its room and under its ceiling, each kept on every
+	-- screen.
+	local FillM = module("ServerScriptService", "Server", "World", "Fill")
+	local want, inRoom = 0, 0
+	for _, r in FillM.rooms() do
+		for _, at in FillM.spots(r) do
+			want += 1
+			if at.X > r.minX and at.X < r.maxX and at.Z > r.minZ and at.Z < r.maxZ and at.Y > r.floorY + 8 and at.Y < r.floorY + r.height then
+				inRoom += 1
+			end
+		end
+	end
+	local got, shadowed, kept = 0, 0, 0
+	local folder = maison:FindFirstChild("RoomFill")
+	for _, d in (if folder then folder:GetDescendants() else {}) do
+		if d:IsA("PointLight") then
+			got += 1
+			if d.Shadows then
+				shadowed += 1
+			end
+			local m = d:FindFirstAncestorWhichIsA("Model")
+			if m and m.ModelStreamingMode == Enum.ModelStreamingMode.Persistent then
+				kept += 1
+			end
+		end
+	end
+	check("(Build 135) the big rooms have their fill light: nine rooms, each light inside its room", #FillM.rooms() == 9 and want >= 18 and inRoom == want and got == want, want, inRoom, got)
+	check("...shadowless, and kept on every screen", shadowed == 0 and kept == got, shadowed, kept)
+end
 
 -- Season lighting setup (server)
 local okSeason, errSeason = pcall(function()

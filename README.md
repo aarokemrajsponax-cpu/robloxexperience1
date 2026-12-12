@@ -3117,6 +3117,20 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 135 — light the house can be seen by
+
+The house was exported (`tests/smoke.luau` with `EXPORT`) and rendered room by room in the 3D
+viewer (`tools/view`). The rooms grew twice over in Build 79 and kept their lamps, which reach 12
+to 16 studs: in rooms ninety studs across, most of every wall and floor fell into near black.
+- **Soft fill light** (`server/World/Fill`): two broad, warm, shadowless lights high under the
+  ceiling of each big room (four in the Foyer): the Foyer, the four card rooms, the Boutique, the
+  Vault, the Club hall and the Library. Each is a HouseLamp (the season tints it), kept on every
+  screen, and the house stays under its light budget (159 of 165 at most, in any season).
+- **A warmer night**: the house's ambient from (34, 32, 36) to (54, 46, 48), exposure 0.35 to 0.42.
+  The grade still keeps the blacks deep.
+- The viewer only approximates Roblox's lighting: the right brightness wants a look in Studio
+  (`Fill.BRIGHTNESS`, and the ambient in `server/Season`).
+
 ## Build 134 — the interface, looked at screen by screen
 
 The main screens were rendered on desktop and phone (`tools/ui/render.py` over the client suite's

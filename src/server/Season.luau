@@ -16,7 +16,10 @@ local Season = {}
 local current: Seasons.Season? = nil
 local grade: ColorCorrectionEffect? = nil
 
-local BASE_AMBIENT = Color3.fromRGB(34, 32, 36)
+-- (Build 135: from 34, 32, 36. Rendered views showed the grown rooms' walls and floors falling
+-- into near black between their lamps; a warmer, lighter fill lets them read, the grade still
+-- keeps the blacks deep.)
+local BASE_AMBIENT = Color3.fromRGB(54, 46, 48)
 local BASE_OUTDOOR = Color3.fromRGB(70, 72, 92)
 
 local function effect<T>(className: string, name: string): T
@@ -51,7 +54,7 @@ local function setupLighting()
 	-- catch the lamps.
 	Lighting.EnvironmentDiffuseScale = 0.55
 	Lighting.EnvironmentSpecularScale = 1
-	Lighting.ExposureCompensation = 0.35
+	Lighting.ExposureCompensation = 0.42 -- (Build 135: from 0.35, with the rooms' fill light)
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.3
 	Lighting.FogEnd = 100000

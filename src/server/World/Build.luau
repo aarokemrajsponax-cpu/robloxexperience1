@@ -189,6 +189,8 @@ function Build.run(options: Options?): Folder
 	step("the attractions' rooms", function() Lobbies.build(root) end)
 	-- The Grand Prix's circuit, on the street (laid at the grown size).
 	step("the Grand Prix circuit", function() Circuit.build(root) end)
+	-- (Build 135) Soft fill light high in the big rooms, so they read (World/Fill).
+	step("the rooms' fill light", function() require(script.Parent.Fill).build(root) end)
 	step("the lamps, kept on every screen", function()
 		Build.persistLamps(root)
 	end)

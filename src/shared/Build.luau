@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 134,
-	label = "Build 134 · 11 Dec · the Gilded Wheel is a real wheel, HOUSE TOUR no longer clipped, the Friend Boost in the house's colours",
+	number = 135,
+	label = "Build 135 · 12 Dec · soft fill light in the big rooms and a warmer night, so the house reads",
 }
