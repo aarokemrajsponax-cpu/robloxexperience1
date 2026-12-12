@@ -1,9 +1,9 @@
 --!strict
--- Maison Prestige on a guest's screen (shared/Prestige): the laurel they hold, how many laurel
--- points they have and what the next laurel asks for (its points, and from the fourth laurel its
--- great deed, shown ticked or not), then the ten laurels in order, each with its medallion, its
--- needs and what it brings, the ones held marked with the day they came. Every figure is the
--- server's (EmpireAsk "prestige"); the Laurel Flourish asks the server, which decides.
+-- Maison Prestige on a guest's screen (shared/Prestige): the laurel they hold, their laurel points
+-- as one big figure with a bar to the next laurel (and its great deed, ticked or not), then (Build
+-- 137) the ten laurels along a line, first to last: each its colour, lit where held, the one the
+-- guest holds ringed and marked. Tap one for what it needs and brings (and the day it came). Every
+-- figure is the server's (EmpireAsk "prestige"); the Laurel Flourish asks the server, which decides.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +12,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Rules = require(ReplicatedStorage.Shared.Prestige)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
+local Info = require(script.Parent.Info)
 local Toast = require(script.Parent.Toast)
 
 local PrestigePanel = {}
@@ -71,54 +72,40 @@ local function dateOf(t: number): string
 	return string.format("%d %s %d", d.day, MONTHS[d.month] or "", d.year)
 end
 
--- One laurel on the ladder.
-local function rung(parent: Instance, order: number, row: { [string]: any }, points: number)
+-- What one laurel needs and brings, and where the guest stands with it: the card under the ladder.
+local function detail(parent: Instance, row: { [string]: any }, points: number)
+	for _, c in parent:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
 	local l = Rules.get(tonumber(row.level) or 0)
 	if not l then
 		return
 	end
 	local held = row.held == true
-	local f = Instance.new("Frame")
-	f.Name = "Laurel" .. tostring(l.level)
-	f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	f.BackgroundTransparency = if held then 0.94 else 0.975
-	f.AutomaticSize = Enum.AutomaticSize.Y
-	f.Size = UDim2.new(1, 0, 0, 0)
-	f.LayoutOrder = order
-	f.Parent = parent
-	corner(f, 10)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 10)
-	pad.PaddingBottom = UDim.new(0, 10)
-	pad.PaddingLeft = UDim.new(0, 10)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.Parent = f
-	if held then
-		local edge = Instance.new("UIStroke")
-		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		edge.Color = l.colour
-		edge.Transparency = 0.55
-		edge.Parent = f
-	end
-	local m = medallion(f, l, held, 40)
-	m.Position = UDim2.fromOffset(0, 0)
+	parent:SetAttribute("Laurel", l.level)
+	local m = medallion(parent, l, held, 44)
+	m.AnchorPoint = Vector2.new(0, 0.5)
+	m.Position = UDim2.new(0, 12, 0.5, 0)
 	local words = Instance.new("Frame")
 	words.Name = "Words"
 	words.BackgroundTransparency = 1
-	words.Position = UDim2.fromOffset(54, 0)
-	words.Size = UDim2.new(1, -54, 0, 0)
-	words.AutomaticSize = Enum.AutomaticSize.Y
-	words.Parent = f
-	Theme.list(words, 2).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(words, l.name, 15, "bodyBold", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if held then l.colour else C.bone, Size = UDim2.new(1, 0, 0, 19), AutomaticSize = Enum.AutomaticSize.None })
+	words.Position = UDim2.fromOffset(68, 0)
+	words.Size = UDim2.new(1, -80, 1, 0)
+	words.Parent = parent
+	local wl = Theme.list(words, 1)
+	wl.VerticalAlignment = Enum.VerticalAlignment.Center
+	wl.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	Theme.text(words, l.name, 15, "bodyBold", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if held then l.colour else C.bone })
 	local needs = string.format("%d laurel points", l.points)
 	if type(row.milestone) == "string" then
 		needs ..= "  ·  " .. (if row.milestoneMet then "✓ " else "") .. row.milestone
 	end
-	Theme.text(words, needs, 12, "body", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = if row.milestoneMet or not row.milestone then C.smoke else C.lightGold, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
-	Theme.text(words, table.concat(l.rewards, "  ·  "), 12, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = if held then C.bone else C.smoke, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
+	Theme.text(words, needs, 12, "body", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = if row.milestoneMet or not row.milestone then C.smoke else C.lightGold })
+	Theme.text(words, table.concat(l.rewards, "  ·  "), 12, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = C.bone })
 	local state = if held and type(row.since) == "number" then "Held since " .. dateOf(row.since) elseif held then "Held" elseif points >= l.points then "Points reached: the deed remains" else string.format("%d more points", l.points - points)
-	Theme.text(words, state, 11, "caps", { LayoutOrder = 4, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if held then GOLD else C.smoke, Size = UDim2.new(1, 0, 0, 15), AutomaticSize = Enum.AutomaticSize.None })
+	Theme.text(words, state, 11, "caps", { LayoutOrder = 4, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if held then GOLD else C.smoke })
 end
 
 function PrestigePanel.open()
@@ -130,9 +117,9 @@ function PrestigePanel.open()
 	local h = math.min(700, size.Y - 40)
 	local group, content = Theme.glass(Root.panels, NAME, UDim2.fromOffset(w, h))
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(content, "Maison Prestige", 11, "caps", { LayoutOrder = 1 })
-	local title = Theme.text(content, "One moment.", 26, "display", { LayoutOrder = 2 })
-	Theme.text(content, "Ten laurels, earned for good: nothing you own is ever reset. Every badge earns laurel points by its tier, and from the Gold Laurel on, each laurel also asks for one great deed.", 13, "body", { LayoutOrder = 3, TextColor3 = C.smoke, TextWrapped = true })
+	Theme.text(content, "Maison Prestige", 11, "caps", { LayoutOrder = 0 })
+	local title = Theme.text(content, "One moment.", 26, "display", { LayoutOrder = 1 })
+	Theme.text(content, "Ten laurels, kept for good: nothing is ever reset. Badges earn the points.", 13, "body", { LayoutOrder = 2, TextColor3 = C.smoke, TextWrapped = true })
 
 	-- Where the guest stands: points, and a bar to the next laurel.
 	local standing = Instance.new("Frame")
@@ -140,10 +127,16 @@ function PrestigePanel.open()
 	standing.BackgroundTransparency = 1
 	standing.Size = UDim2.new(1, 0, 0, 0)
 	standing.AutomaticSize = Enum.AutomaticSize.Y
-	standing.LayoutOrder = 4
+	standing.LayoutOrder = 3
 	standing.Parent = content
 	Theme.list(standing, 6).VerticalAlignment = Enum.VerticalAlignment.Top
-	local pointsLine = Theme.text(standing, "", 14, "bodyBold", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
+	-- (The points as one big figure, drawn when the server's figures come.)
+	local pointsHolder = Instance.new("Frame")
+	pointsHolder.Name = "Points"
+	pointsHolder.BackgroundTransparency = 1
+	pointsHolder.Size = UDim2.new(1, 0, 0, 58)
+	pointsHolder.LayoutOrder = 1
+	pointsHolder.Parent = standing
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	track.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -161,20 +154,31 @@ function PrestigePanel.open()
 	local deedLine = Theme.text(standing, "", 12, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, TextColor3 = C.smoke })
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "Ladder"
+	scroll.Name = "Laurels"
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.LayoutOrder = 5
-	scroll.Size = UDim2.new(1, 0, 1, -(18 + 34 + 52 + 70 + 56 + 40))
+	scroll.LayoutOrder = 4
+	scroll.Size = UDim2.new(1, 0, 0, 100)
+	scroll.ScrollingEnabled = false
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 3
-	scroll.ScrollBarImageColor3 = C.gold
+	scroll.ScrollBarThickness = 0
 	scroll.Parent = content
-	Theme.list(scroll, 6).VerticalAlignment = Enum.VerticalAlignment.Top
-	local spad = Instance.new("UIPadding")
-	spad.PaddingRight = UDim.new(0, 8)
-	spad.Parent = scroll
+
+	-- The laurel looked at: the next one, until a rung is tapped.
+	local card = Instance.new("Frame")
+	card.Name = "Detail"
+	card.LayoutOrder = 5
+	card.Size = UDim2.new(1, 0, 0, 84)
+	card.BackgroundColor3 = Color3.fromRGB(20, 17, 12)
+	card.BackgroundTransparency = 0.15
+	card.Parent = content
+	corner(card, 12)
+	local cardEdge = Instance.new("UIStroke")
+	cardEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	cardEdge.Color = GOLD
+	cardEdge.Transparency = 0.55
+	cardEdge.Parent = card
 
 	local keys = Instance.new("Frame")
 	keys.Name = "Keys"
@@ -208,6 +212,8 @@ function PrestigePanel.open()
 		local level = tonumber(v.level) or 0
 		local points = tonumber(v.points) or 0
 		local held = Rules.get(level)
+		local pointsLabel = "laurel points"
+		local accent = if held then held.colour else GOLD
 		title.Text = if held then held.name else "No laurel yet"
 		title.TextColor3 = if held then held.colour else C.bone
 		local nxt = v.next
@@ -215,7 +221,8 @@ function PrestigePanel.open()
 			local target = Rules.get(tonumber(nxt.level) or 0)
 			local from = if held then held.points else 0
 			local to = if target then target.points else from + 1
-			pointsLine.Text = string.format("%d laurel points  ·  %s", points, if (tonumber(nxt.short) or 0) > 0 then string.format("%d more for the %s", tonumber(nxt.short) or 0, tostring(nxt.name)) else "enough points for the " .. tostring(nxt.name))
+			pointsLabel = "laurel points  ·  " .. (if (tonumber(nxt.short) or 0) > 0 then string.format("%d more for the %s", tonumber(nxt.short) or 0, tostring(nxt.name)) else "enough points for the " .. tostring(nxt.name))
+			accent = if target then target.colour else GOLD
 			fillBar.Size = UDim2.new(math.clamp((points - from) / math.max(1, to - from), 0, 1), 0, 1, 0)
 			fillBar.BackgroundColor3 = if target then target.colour else GOLD
 			if type(nxt.milestone) == "string" then
@@ -226,23 +233,65 @@ function PrestigePanel.open()
 				deedLine.TextColor3 = C.smoke
 			end
 		else
-			pointsLine.Text = string.format("%d laurel points  ·  every laurel is yours", points)
+			pointsLabel = "laurel points  ·  every laurel is yours"
 			fillBar.Size = UDim2.new(1, 0, 1, 0)
 			fillBar.BackgroundColor3 = if held then held.colour else GOLD
 			deedLine.Text = "The house has nothing higher to give."
 		end
+		for _, child in pointsHolder:GetChildren() do
+			child:Destroy()
+		end
+		Info.big(pointsHolder, tostring(points), pointsLabel, accent, 1)
 		flourish.Visible = v.flourish == true
 		for _, child in scroll:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
 		end
-		for i, r in (if type(v.levels) == "table" then v.levels else {}) do
-			rung(scroll, i, r, points)
+		-- The ten laurels along a line, first to last, lit where held; tap one to look at it.
+		local levels: { { [string]: any } } = if type(v.levels) == "table" then v.levels else {}
+		local rungs: { Info.Rung } = {}
+		local byLevel: { [number]: { [string]: any } } = {}
+		for _, r in levels do
+			local l = Rules.get(tonumber(r.level) or 0)
+			if l then
+				byLevel[l.level] = r
+				-- (A word under each: "Silver" for the Silver Laurel, "Legend" for the Maison Legend.)
+				local word = string.gsub(l.name, " Laurel$", "")
+				word = string.gsub(word, "^Maison ", "")
+				table.insert(rungs, {
+					icon = l.numeral,
+					name = word,
+					tint = l.colour,
+					reached = r.held == true,
+				})
+			end
+		end
+		local ladder = Info.strip(scroll, rungs, level, 1, 38)
+		for i = 1, #rungs do
+			local rungFrame = ladder:FindFirstChild("Rung" .. i)
+			local r = levels[i]
+			if rungFrame and r then
+				local pick = Instance.new("TextButton")
+				pick.Name = "Pick"
+				pick.BackgroundTransparency = 1
+				pick.Text = ""
+				pick.Size = UDim2.fromScale(1, 1)
+				pick.ZIndex = 3
+				pick.Parent = rungFrame
+				pick.Activated:Connect(function()
+					Theme.playClick()
+					detail(card, r, points)
+				end)
+			end
+		end
+		local shown = byLevel[if type(nxt) == "table" then tonumber(nxt.level) or level else level] or levels[1]
+		if shown then
+			detail(card, shown, points)
 		end
 	end
 
-	Theme.fillRest(scroll)
+	Theme.fitHeight(group, content)
 	Root.open(NAME, group)
 	task.spawn(function()
 		local r = ask({ op = "prestige" })

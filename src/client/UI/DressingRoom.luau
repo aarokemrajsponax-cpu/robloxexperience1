@@ -658,6 +658,8 @@ function DressingRoom.open(startTab: string?)
 	pieceName.Position = UDim2.fromOffset(18, 12)
 	pieceName.Size = UDim2.new(1, -150, 0, 26)
 	pieceName.ZIndex = 7
+	-- (Build 137) A long name a size or two smaller, rather than cut short.
+	Theme.fit(pieceName, pieceName.TextSize, 14)
 	local chip = Instance.new("TextLabel")
 	chip.Name = "Rarity"
 	chip.AnchorPoint = Vector2.new(1, 0)
@@ -865,6 +867,20 @@ function DressingRoom.open(startTab: string?)
 		local nm = label(b, "PieceName", e.name, 14, Brand.Fonts.bodyBold, C.bone)
 		nm.Position = UDim2.fromOffset(12, 90)
 		nm.Size = UDim2.new(1, -24, 0, 18)
+		-- (Build 137) A long name ("Diamond Tennis Chain") a size smaller, and on two lines if it
+		-- still won't fit: never cut short.
+		local room = math.floor(cellW) - 24
+		if Theme.measure(e.name, nm.TextSize, nm.FontFace).X > room then
+			nm.TextSize = Theme.textSize(12, "body")
+			if Theme.measure(e.name, nm.TextSize, nm.FontFace).X > room then
+				nm.TextWrapped = true
+				nm.TextTruncate = Enum.TextTruncate.None
+				nm.TextYAlignment = Enum.TextYAlignment.Top
+				nm.Position = UDim2.fromOffset(12, 84)
+				nm.Size = UDim2.new(1, -24, 0, 32)
+			end
+		end
+		local twoLines = nm.TextWrapped
 		-- (Its part of the body, or Title / Nameplate, in a small tag at the art's top right.)
 		if e.slot then
 			local slotTag = Instance.new("TextLabel")
@@ -887,7 +903,7 @@ function DressingRoom.open(startTab: string?)
 			sp.Parent = slotTag
 		end
 		local rl = label(b, "Rarity", string.upper(e.rarity), 11, Brand.Fonts.bodyBold, rc)
-		rl.Position = UDim2.fromOffset(12, 110)
+		rl.Position = UDim2.fromOffset(12, if twoLines then 117 else 110)
 		rl.Size = UDim2.new(1, -24, 0, 14)
 		b.MouseEnter:Connect(function()
 			if e.key ~= chosenKey then

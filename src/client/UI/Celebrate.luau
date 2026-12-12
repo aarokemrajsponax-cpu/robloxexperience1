@@ -575,6 +575,13 @@ local function nextBadge()
 	top.Size = UDim2.new(1, -104, 0, 14)
 	top.FontFace = NeoFX.MONO_BOLD
 	top.TextSize = 11
+	top.TextWrapped = false
+	-- (Build 137) A size smaller where the tally beside it leaves less room: never cut short.
+	local topFit = Instance.new("UITextSizeConstraint")
+	topFit.MaxTextSize = 11
+	topFit.MinTextSize = 8
+	topFit.Parent = top
+	top.TextScaled = true
 	top.TextXAlignment = Enum.TextXAlignment.Left
 	top.TextColor3 = neo.a
 	top.Text = "BADGE EARNED  ·  " .. string.upper(tostring(b.tier or ""))

@@ -134,6 +134,8 @@ function WardrobePanel.open()
 		name.TextTruncate = Enum.TextTruncate.AtEnd
 		name.Text = tostring(p.name)
 		name.Parent = b
+		-- (Build 137) A long name a size smaller, rather than cut short.
+		Theme.fit(name, 14, 11)
 		local how = Instance.new("TextLabel")
 		how.Name = "How"
 		how.BackgroundTransparency = 1

@@ -28,6 +28,7 @@ local CurioReveal = require(script.Parent.CurioReveal)
 local GemShopPanel = require(script.Parent.GemShopPanel)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
+local Info = require(script.Parent.Info)
 local Toast = require(script.Parent.Toast)
 
 local LuckyBoxPanel = {}
@@ -339,40 +340,44 @@ render = function()
 	g.BackgroundColor3 = Color3.fromRGB(30, 24, 18)
 	g.BackgroundTransparency = 0.2
 	g.BorderSizePixel = 0
-	g.Size = UDim2.new(1, 0, 0, 66)
+	g.Size = UDim2.new(1, 0, 0, 78)
 	g.LayoutOrder = 2
 	g.Parent = body
 	corner(g, 8)
-	Theme.text(g, if left <= 1 then string.format("Your next open is a sure %s or better", tostring(pity.rarity or def.pity.rarity)) else string.format("%s or better, guaranteed within %d opens", tostring(pity.rarity or def.pity.rarity), left), 13, "bodyBold", {
-		Name = "Line",
-		Position = UDim2.fromOffset(12, 6),
-		Size = UDim2.new(1, -24, 0, 18),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.bone,
-	})
-	local track = frame(g, "Track", UDim2.new(1, -24, 0, 6), UDim2.new(0.5, 0, 0, 34), Color3.fromRGB(60, 52, 44), 2)
+	-- (Build 137) The counter as one big figure: the opens left to a sure one, a bar filling to it.
+	local sure = tostring(pity.rarity or def.pity.rarity)
+	local big = Info.big(g, if left <= 1 then "1" else tostring(left), if left <= 1 then string.format("open to a sure %s or better: your next", sure) else string.format("opens to a sure %s or better", sure), def.glow, 1)
+	big.Position = UDim2.fromOffset(12, 0)
+	big.Size = UDim2.new(1, -24, 0, 46)
+	local track = frame(g, "Track", UDim2.new(1, -24, 0, 6), UDim2.new(0.5, 0, 0, 50), Color3.fromRGB(60, 52, 44), 2)
 	corner(track, 3)
 	local done = math.clamp((at - left) / math.max(1, at - 1), 0, 1)
 	local fill = frame(track, "Fill", UDim2.fromScale(done, 1), UDim2.fromScale(done / 2, 0.5), def.glow, 3)
 	corner(fill, 3)
-	Theme.text(g, string.format("If %d opens in a row bring no %s or better, the next one does (by the same odds among those).", at - 1, tostring(pity.rarity or def.pity.rarity)), 10, "body", {
+	Theme.text(g, string.format("Never more than %d opens without one.", at), 10, "body", {
 		Name = "How",
-		Position = UDim2.fromOffset(12, 40),
-		Size = UDim2.new(1, -24, 0, 24),
-		TextWrapped = true,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(12, 58),
+		Size = UDim2.new(1, -24, 0, 14),
+		TextWrapped = false,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.smoke,
 	})
+	-- The odds at a glance: a bar for each rarity, its share of every open.
+	local bars: { Info.Bar } = {}
+	for _, t in def.odds do
+		table.insert(bars, { label = tostring(t.rarity), share = tonumber(t.chance) or 0, text = Boxes.percent(tonumber(t.chance) or 0), colour = CurioList.RarityColour[t.rarity] or C.gold })
+	end
+	sectionLabel(body, "The odds at a glance", 3)
+	Info.bars(body, bars, 4, 24).Name = "OddsChart"
 	-- The odds of every brainrot in it, by rarity (rarest first), adding up to 100%.
-	sectionLabel(body, "What's inside  ·  every open gives one", 3)
+	sectionLabel(body, "Every brainrot inside, and its chance", 5)
 	local scroll = Instance.new("Frame")
 	scroll.Name = "Odds"
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.AutomaticSize = Enum.AutomaticSize.Y
 	scroll.Size = UDim2.new(1, 0, 0, 0)
-	scroll.LayoutOrder = 4
+	scroll.LayoutOrder = 6
 	scroll.Parent = body
 	Theme.list(scroll, 4).VerticalAlignment = Enum.VerticalAlignment.Top
 	local order = 0
@@ -396,19 +401,19 @@ render = function()
 		Boxes.percent((tonumber(mut.gold) or 0) * 100), Boxes.percent((tonumber(mut.diamond) or 0) * 100),
 		Boxes.percent((tonumber(mut.rainbow) or 0) * 100), Boxes.percent((tonumber(mut.plain) or 0) * 100)), 11, "body", {
 		Name = "Mutations",
-		LayoutOrder = 5,
+		LayoutOrder = 7,
 		TextWrapped = true,
 		TextColor3 = C.bone,
 	})
 	Theme.text(body, "Every brainrot here is also found free at the tables. For a sure thing, the Cabinet sells the exact curio you choose.", 11, "body", {
 		Name = "Free",
-		LayoutOrder = 6,
+		LayoutOrder = 8,
 		TextWrapped = true,
 		TextColor3 = C.smoke,
 	})
 	Theme.text(body, string.format("You hold %s Gems and %s Gilt.", number(tonumber(s.gems) or 0), number(tonumber(s.gilt) or 0)), 11, "bodyBold", {
 		Name = "Purse",
-		LayoutOrder = 7,
+		LayoutOrder = 9,
 		TextColor3 = C.lightGold,
 	})
 	if keys then
@@ -434,7 +439,7 @@ function LuckyBoxPanel.open()
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "The Grand Ballroom  ·  Luxe Lucky Boxes", 11, "caps", { LayoutOrder = 1 })
 	Theme.text(content, "Pick a box", 26, "display", { LayoutOrder = 2 })
-	Theme.text(content, "Every box gives one brainrot. The odds of each are shown below, and they add up to 100%.", 13, "body", { LayoutOrder = 3, TextWrapped = true, TextColor3 = C.smoke })
+	Theme.text(content, "Every box gives one brainrot. The odds are shown first, and add up to 100%.", 13, "body", { LayoutOrder = 3, TextWrapped = true, TextColor3 = C.smoke })
 	-- The boxes, the guarantee and the odds scroll; the keys stay in view beneath them.
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Body"

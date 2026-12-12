@@ -270,7 +270,7 @@ moment("attractions", "crownJewel", "The Crown Jewel", "Carry the Crown Jewel ou
 moment("attractions", "basementClear", "The Treasury", "Reach the Treasury at the foot of the Maison Basement.", "🗝️", "silver")
 moment("attractions", "executiveBoss", "The Corner Office", "Beat the Executive in his own office.", "🕴️", "gold")
 moment("attractions", "auctionWin", "Sold to You", "Win a lot at the Grand Auction.", "🔨", "gold")
-moment("attractions", "basementQuick", "Under Sixteen Minutes", "Clear all thirty-two stages of the Basement in under sixteen minutes, no skips.", "⏱️", "gold")
+moment("attractions", "basementQuick", "Under Sixteen Minutes", "All 32 Basement stages in under 16 minutes, no skips.", "⏱️", "gold")
 moment("attractions", "basementSecrets", "Every Secret", "Find all eight secrets in the Maison Basement's four courses.", "🔎", "gold")
 
 -- Luxury Island
@@ -300,7 +300,7 @@ ladder("racing", "trialLaps", "⏱️", "Drive %d timed laps.", {
 	{ 1, "Hot Lap", "firstTrial" }, { 25, "Lapping It Up" }, { 100, "The Hundred Laps" },
 }, "Drive a timed lap.")
 moment("racing", "lapAce", "Lap Ace", "Drive a timed lap of the Grand Boulevard in under 12 seconds.", "⚡", "gold")
-moment("racing", "coastAce", "Coast Ace", "A timed lap of the Coastal Circuit in under 11 seconds (retired with the island's garage: kept by those who earned it).", "🌊", "gold")
+moment("racing", "coastAce", "Coast Ace", "A Coastal Circuit lap under 11 seconds. Retired, kept by its holders.", "🌊", "gold")
 
 -- The Grand Ballroom
 ladder("pavilion", "runwayWins", "👗", "Win %d rounds on the Runway.", {

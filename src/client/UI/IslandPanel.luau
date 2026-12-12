@@ -357,7 +357,7 @@ function IslandPanel.open(which: string?)
 	end
 
 	local function liveriesTab(s: { [string]: any })
-		Theme.text(body, "Your jet's livery: every one is a look, nothing more. It's worn on your jet on the airstrip and in the cabin as you fly.", 13, "body", { LayoutOrder = 1, TextColor3 = C.smoke, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+		Theme.text(body, "Looks for your jet, on the airstrip and in the cabin. Only looks.", 13, "body", { LayoutOrder = 1, TextColor3 = C.smoke, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 		for i, l in (if type(s.liveries) == "table" then s.liveries else {}) do
 			local def = Plan.liveryById[tostring(l.id)]
 			if def then

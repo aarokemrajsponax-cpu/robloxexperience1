@@ -4007,8 +4007,25 @@ do
 		end
 	end
 	check("The rooms: every place in a line", #missing == 0, table.concat(missing, ", "))
-	check("...the Suite, the Vault and the rest explained: what each is and how it works", textOnScreen("Ring the bell inside to furnish them") ~= nil and textOnScreen("The Archivist at the desk") ~= nil)
-	check("...and the Executive Suite as it is now: the hourly heist, joined in the five minutes before, no invitation", textOnScreen("Join in the Executive's Anteroom in the five minutes before the hour") ~= nil and textOnScreen("ten-digit code") ~= nil and textOnScreen("You need an invitation") == nil and textOnScreen("stun pistol") == nil)
+	check("...the Suite, the Vault and the rest, each in a line", textOnScreen("ring the bell inside to furnish them") ~= nil and textOnScreen("Your collection and your badges, kept for good.") ~= nil)
+	check("...and the Executive Suite as it is now: the hourly heist, joined before the hour, no invitation", textOnScreen("Join by the hour") ~= nil and textOnScreen("Find 7 clues") ~= nil and textOnScreen("Up to 2,000,000 Gilt") ~= nil and textOnScreen("You need an invitation") == nil and textOnScreen("stun pistol") == nil)
+	check("(Build 137) each game a picture: its glyph in a disc of its colour, three beats, what it pays", (function()
+		local games = 0
+		for _, d in playerGui:GetDescendants() do
+			if d.Name == "Row" and d:FindFirstChild("Icon") and d:FindFirstChild("Words") and d.Words:FindFirstChild("Beats") and d.Words:FindFirstChild("Prize") then
+				local chips = 0
+				for _, c in d.Words.Beats:GetChildren() do
+					if c.Name == "Chip" then
+						chips += 1
+					end
+				end
+				if chips == 3 then
+					games += 1
+				end
+			end
+		end
+		return games == 6
+	end)())
 	check("...and no room that isn't there any more (the old timed rooms, round IV)", textOnScreen("The Velvet Room") == nil and textOnScreen("round IV") == nil)
 	local goKeys = 0
 	for _, d in playerGui:GetDescendants() do
@@ -4044,7 +4061,7 @@ do
 	press("Extras")
 	advance(0.6)
 	check("Extras: the Grand Prix, the Grand Ballroom, the Library, curios and brainrots, holidays, events", textOnScreen("The Grand Prix") ~= nil and textOnScreen("The Grand Ballroom") ~= nil and textOnScreen("The Library") ~= nil and textOnScreen("Curios and brainrots") ~= nil and textOnScreen("Holiday games") ~= nil and textOnScreen("Events") ~= nil)
-	check("...each saying how it works and what you get", textOnScreen("press E to drive") ~= nil and textOnScreen("five lights") ~= nil and textOnScreen("lamp goes out") ~= nil and textOnScreen("You get: Gilt for the top three, the most for the winner.") ~= nil and textOnScreen("You get: The last lamp still lit wins the whole pot of Gilt.") ~= nil)
+	check("...each in a line, with what you get on a gold chip", textOnScreen("A race every 10 minutes") ~= nil and textOnScreen("the chairs, the lights, the spinner") ~= nil and textOnScreen("Gilt for the top three") ~= nil and textOnScreen("The last lamp lit wins the pot") ~= nil)
 	snapshot("howto-extras")
 	press("Gilt & Shop")
 	advance(0.6)
@@ -9651,7 +9668,7 @@ coroutine.wrap(function()
 	check("...which asks the server for it (nothing else)", sent[#sent].remote == "EmpireAsk" and sent[#sent].message[1].op == "fortune")
 	check("...the Fortune and its rank, and how far to the next", textOnScreen("128,400") ~= nil and textOnScreen("TYCOON") ~= nil and textOnScreen("121,600 more to become Baron") ~= nil)
 	check("...the house's aim", textOnScreen(FortuneRules.TAGLINE) ~= nil)
-	check("...what it's made of, part by part", textOnScreen("Everything banked in the games (hauls, chests, auctions)") ~= nil and textOnScreen("75,000") ~= nil and textOnScreen("31,000") ~= nil and textOnScreen("8,400") ~= nil)
+	check("...what it's made of, part by part", textOnScreen("Banked in the games: hauls, chests, auctions") ~= nil and textOnScreen("75,000") ~= nil and textOnScreen("31,000") ~= nil and textOnScreen("8,400") ~= nil)
 	check("...the wealthiest in this house, richest first", textOnScreen("1.  Ada") ~= nil and textOnScreen("2.  Wren") ~= nil and textOnScreen("120K") ~= nil)
 	check("...and that the boards rank all of it, bought Gilt and Gems too", textOnScreen("Gilt and Gems bought with Robux count too") ~= nil)
 	snapshot("fortune")
@@ -9902,14 +9919,37 @@ coroutine.wrap(function()
 	}
 	check("Upgrades opens the board", press("Upgrades") and (advance(0.6) or true) and LuxePanel.isOpen())
 	check("...which asks the server for it", sent[#sent].remote == "AttractionAsk" and sent[#sent].message[1].op == "state" and sent[#sent].message[1].id == "luxe")
-	check("...every upgrade with what it does now, next, and its price", textOnScreen("A bigger bag  ·  2 of 6") ~= nil and textOnScreen("Next: carries 5 pieces") ~= nil and textOnScreen("4,000 Gilt") ~= nil and textOnScreen("2,500 Gilt") ~= nil)
-	check("...at the top, no price", textOnScreen("At its best") ~= nil)
-	check("...and Quick hands: lifts that take less holding", textOnScreen("Quick hands  ·  1 of 4") ~= nil and textOnScreen("Next: lift 15% quicker") ~= nil and textOnScreen("3,000 Gilt") ~= nil)
-	check("...Stride, and where to train it", textOnScreen("Speed  ·  level 3 of 11") ~= nil and textOnScreen("7% faster in the residence  ·  120 of 180 points to the next level") ~= nil and textOnScreen("Walk the treadmills in the Luxe Lounge to train it: a point a second.") ~= nil)
+	check("...every upgrade with what it does now, next, and its price", textOnScreen("A bigger bag") ~= nil and textOnScreen("Level 2 of 6") ~= nil and textOnScreen("Next: carries 5 pieces") ~= nil and textOnScreen("4,000 Gilt") ~= nil and textOnScreen("2,500 Gilt") ~= nil)
+	check("...at the top, no price", textOnScreen("At its best") ~= nil and textOnScreen("Level 4 of 4") ~= nil)
+	check("...and Quick hands: lifts that take less holding", textOnScreen("Quick hands") ~= nil and textOnScreen("Next: lift 15% quicker") ~= nil and textOnScreen("3,000 Gilt") ~= nil)
+	-- (Build 137) Each upgrade a card: its glyph, and its level as pips, lit up to its level.
+	local bagCard = find(playerGui, function(d)
+		return d.Name == "Upgrade" and d:GetAttribute("Level") == 2
+	end)
+	local bagPips = bagCard and bagCard:FindFirstChild("Pips", true)
+	check("Build 137: ...each upgrade a card with a glyph and its level as pips (the bag: 2 of 6 lit)", bagCard ~= nil and bagCard:FindFirstChild("Icon", true) ~= nil and bagPips ~= nil and #bagPips:GetChildren() == 6 and bagPips.Pip2:GetAttribute("Owned") == true and bagPips.Pip3:GetAttribute("Owned") == false)
+	local speedCard = find(playerGui, function(d)
+		return d.Name == "Speed" and d:FindFirstChild("Meter") ~= nil
+	end)
+	check("...Stride, and where to train it", textOnScreen("Speed  ·  level 3 of 11") ~= nil and textOnScreen("+7% faster in the residence") ~= nil and textOnScreen("120 of 180 points to the next level") ~= nil and textOnScreen("Train on the Lounge treadmills: a point a second") ~= nil)
+	check("Build 137: ...Speed's points as a meter (120 of 100 to 180: a quarter)", speedCard ~= nil and math.abs((speedCard.Meter:GetAttribute("Share") or 0) - 0.25) < 0.01)
 	check("...the golden treadmill, for its price in Gems", textOnScreen("150 Gems") ~= nil)
-	check("...and the records", textOnScreen("Hauls banked: 12  ·  in all: 48,200  ·  best: 9,100") ~= nil)
-	check("...the Collection: the rank and what the next one takes", textOnScreen("Rank: Gentleman Thief") ~= nil and textOnScreen("48,200 banked of the 100,000 for Gallery Ghost") ~= nil)
-	check("...every wing's set: what's banked of it and its reward, or complete", textOnScreen("The Garden Hall  ·  6 / 6") ~= nil and textOnScreen("Set complete") ~= nil and textOnScreen("The Long Gallery  ·  3 / 7") ~= nil and textOnScreen("Set: +5,000 Gilt") ~= nil)
+	local records = find(playerGui, function(d)
+		return d.Name == "Records"
+	end)
+	local recordValues = {}
+	for _, t in (if records then records:GetChildren() else {}) do
+		if t:GetAttribute("Value") then
+			table.insert(recordValues, t:GetAttribute("Value"))
+		end
+	end
+	check("...and the records, as three tiles", #recordValues == 3 and table.concat(recordValues, "|") == "12|48,200|9,100" and textOnScreen("Gilt banked") ~= nil and textOnScreen("Best haul") ~= nil, table.concat(recordValues, "|"))
+	check("...the Collection: the rank and what the next one takes", textOnScreen("Gentleman Thief") ~= nil and textOnScreen("48,200 of 100,000 for Gallery Ghost") ~= nil)
+	local wingLong = find(playerGui, function(d)
+		return d.Name == "Set2" and d:FindFirstChild("Meter") ~= nil
+	end)
+	check("...every wing's set: what's banked of it and its reward, or complete", textOnScreen("The Garden Hall") ~= nil and textOnScreen("6 / 6") ~= nil and textOnScreen("Set complete") ~= nil and textOnScreen("The Long Gallery") ~= nil and textOnScreen("3 / 7") ~= nil and textOnScreen("Set: +5,000 Gilt") ~= nil)
+	check("Build 137: ...each wing's share as a bar (3 of 7)", wingLong ~= nil and math.abs((wingLong.Meter:GetAttribute("Share") or 0) - 3 / 7) < 0.01)
 	snapshot("luxe-board")
 	invokeResults.AttractionAsk = { ok = false, why = "That's 4,000 Gilt." }
 	press("4,000 Gilt")
@@ -10513,7 +10553,13 @@ coroutine.wrap(function()
 	serverSays("Attraction", { op = "panel", id = "executive" })
 	advance(0.8)
 	check("the Quartermaster's board: tonight's heist and the Stealth Toolkit", ExecutivePanel.isOpen() and textOnScreen("Tonight's heist") ~= nil and textOnScreen("The Stealth Toolkit") ~= nil and textOnScreen("Join the heist") ~= nil)
-	check("...each tool: what it does at each level, its level, its exact next price (or owned · max)", textOnScreen("Upgrade · 900,000") ~= nil and textOnScreen("Buy · 450,000") ~= nil and textOnScreen("Owned · max") ~= nil and textOnScreen("Level 1 of 3") ~= nil and textOnScreen("+25% before an alarm / +50% before an alarm / +75% before an alarm") ~= nil)
+	check("...each tool: what it does at each level, its level, its exact next price (or owned · max)", textOnScreen("Upgrade · 900,000") ~= nil and textOnScreen("Buy · 450,000") ~= nil and textOnScreen("Owned · max") ~= nil and textOnScreen("more time unseen") ~= nil)
+	-- (Build 137) Its three levels as pills: lit where owned.
+	local veil = find(playerGui, function(d)
+		return d.Name == "Tool_veil"
+	end)
+	local pills = veil and veil:FindFirstChild("Level")
+	check("...its levels as three pills, each its figure, lit where owned (Shadow Veil: level 1 of 3)", pills ~= nil and pills:GetAttribute("Level") == 1 and pills.Pip1.Text == "+25%" and pills.Pip1:GetAttribute("Owned") == true and pills.Pip2.Text == "+50%" and pills.Pip2:GetAttribute("Owned") == false and pills.Pip3.Text == "+75%")
 	check("...and plainly optional", textOnScreen("Nothing here is needed to finish one") ~= nil)
 	snapshot("executive-toolkit")
 	invokeResults.AttractionAsk = { ok = true, tool = "veil", level = 2, price = 900000 }
@@ -10742,9 +10788,30 @@ coroutine.wrap(function()
 	check("the Fortune screen has a key to Maison Prestige", textOnScreen("Maison Prestige") ~= nil)
 	press("Maison Prestige")
 	advance(0.6)
-	check("the Prestige card: the laurel held and the points to the next", PrestigePanel.isOpen() and textOnScreen("Silver Laurel") ~= nil and textOnScreen("72 laurel points  ·  18 more for the Gold Laurel") ~= nil)
+	check("the Prestige card: the laurel held, and the points as one big figure, with those to the next", PrestigePanel.isOpen() and textOnScreen("Silver Laurel") ~= nil and find(playerGui, function(d)
+		return d.Name == "Big" and d:GetAttribute("Value") == "72"
+	end) ~= nil and textOnScreen("laurel points  ·  18 more for the Gold Laurel") ~= nil)
 	check("...the next laurel's great deed, ticked when done", textOnScreen("✓ Its great deed is done: Reach the Treasury at the foot of the Maison Basement.") ~= nil)
-	check("...every laurel, with what it needs and brings", textOnScreen("Maison Legend") ~= nil and textOnScreen("460 laurel points  ·  Become Sovereign of the Maison") ~= nil and textOnScreen("The title Gold Laurel  ·  A gold border  ·  The Laurel Flourish: a shower of gold leaves, at a key") ~= nil)
+	-- (Build 137) The ten laurels along a line: lit where held, a marker where the guest stands.
+	local ladder = find(playerGui, function(d)
+		return d.Name == "Strip" and d:IsA("Frame") and d:GetAttribute("Current") ~= nil
+	end)
+	local function rungOf(i)
+		return ladder and ladder:FindFirstChild("Rung" .. i)
+	end
+	check("...every laurel along a line: the three held lit, a marker at the third", ladder ~= nil and ladder:GetAttribute("Current") == 3 and rungOf(3) and rungOf(3):FindFirstChild("Marker") ~= nil and rungOf(3):GetAttribute("Reached") == true and rungOf(4) and rungOf(4):GetAttribute("Reached") == false and rungOf(10) ~= nil and rungOf(10).Name ~= nil and textOnScreen("Legend") ~= nil)
+	check("...the next laurel looked at first: what it brings", textOnScreen("The title Gold Laurel  ·  A gold border  ·  The Laurel Flourish: a shower of gold leaves, at a key") ~= nil)
+	local function pickRung(i)
+		local r = rungOf(i)
+		local pick = r and r:FindFirstChild("Pick")
+		if pick then
+			signalOf(pick, "Activated"):Fire()
+		end
+		advance(0.2)
+	end
+	pickRung(10)
+	check("...tap a laurel: what it needs", textOnScreen("460 laurel points  ·  Become Sovereign of the Maison") ~= nil)
+	pickRung(1)
 	check("...the laurels held, with the day they came", textOnScreen("Held since 26 Oct 2026") ~= nil)
 	check("...no Flourish key before its laurel", (function()
 		local key = find(playerGui, function(d)
@@ -11536,10 +11603,24 @@ coroutine.wrap(function()
 	-- The closer look of one that's closed: how to open it first.
 	signalOf(ex, "Activated"):Fire()
 	advance(0.8)
-	check("a tap: its closer look, over the cards", RootM.isOpen("DirectoryCard") and textOnScreen("How it plays") ~= nil and textOnScreen("What it pays") ~= nil)
+	-- (Build 137) A picture first: three beats, three facts; the full rules folded away.
+	local function rulesShown()
+		local rules = find(playerGui, function(d)
+			return d.Name == "Rules" and d:IsA("Frame") and d.Parent and d.Parent.Name == "Body"
+		end)
+		return rules ~= nil and rules.Visible
+	end
+	check("a tap: its closer look, over the cards, as a picture: three beats and three facts", RootM.isOpen("DirectoryCard") and textOnScreen("Join by the hour") ~= nil and textOnScreen("Find 7 clues") ~= nil and textOnScreen("Crack the vault") ~= nil and textOnScreen("Every hour") ~= nil and textOnScreen("Up to 20") ~= nil and textOnScreen("2,000,000") ~= nil)
+	check("...the full rules folded away under a key", not rulesShown() and textOnScreen("Full rules") ~= nil)
+	press("Full rules")
+	advance(0.3)
+	check("...and there at a tap: how it plays and what it pays", rulesShown() and textOnScreen("How it plays") ~= nil and textOnScreen("What it pays") ~= nil)
 	check("...how to get in: when it opens, in plain words (open to everyone, every hour)", textOnScreen("How to get in") ~= nil and textOnScreen("The Suite opens to everyone at the top of every hour.") ~= nil)
 	check("...no invitation, no stun pistol any more", textOnScreen("invitation") == nil and textOnScreen("stun pistol") == nil)
 	check("...the three steps of how it plays (the maze's seven clues, the vault's code)", textOnScreen("find the seven clues") ~= nil and textOnScreen("Type the code at the vault door") ~= nil)
+	press("Hide the rules")
+	advance(0.3)
+	check("...and folded again", not rulesShown() and textOnScreen("Full rules") ~= nil)
 	check("...and the ways there: Take me there, Walk me there, Back", textOnScreen("Take me there") ~= nil and textOnScreen("Walk me there") ~= nil and textOnScreen("Back") ~= nil)
 	snapshot("directory-locked")
 	local walks = sentOps("Travel", "way")
@@ -11567,7 +11648,9 @@ coroutine.wrap(function()
 	check("opened again: the card last looked at is marked", cards.executive ~= nil and cards.executive:GetAttribute("Look") == "selected")
 	signalOf(cards.luxe, "Activated"):Fire()
 	advance(0.8)
-	check("an open one: what it pays, and you so far", textOnScreen("a fifth of it comes to your purse as Gilt") ~= nil and textOnScreen("You so far") ~= nil and textOnScreen("How to open it") == nil)
+	check("an open one: what it pays, and you so far", textOnScreen("⅕ of each haul") ~= nil and find(playerGui, function(d)
+		return d.Name == "SoFar" and d:IsA("TextLabel") and d.Text ~= ""
+	end) ~= nil and textOnScreen("How to open it") == nil)
 	local goes = sentOps("Travel", "go")
 	press("Take me there")
 	advance(0.3)
@@ -11759,7 +11842,9 @@ end)()
 	check("...a key for Gems and one for Gilt, saying when there's too little", textOnScreen("Open  ·  100 Gems") ~= nil and textOnScreen("Insufficient Gilt") ~= nil and textOnScreen("You hold 1,000 Gems and 0 Gilt") ~= nil)
 	check("...every brainrot's chance, before the key", textOnScreen("10%") ~= nil and textOnScreen("7.5%") ~= nil and textOnScreen("0.5%") ~= nil and textOnScreen("You hold 2") ~= nil)
 	check("...the mutation odds", textOnScreen("Gold 8%") ~= nil and textOnScreen("Rainbow 0.5%") ~= nil)
-	check("...and the guarantee counter", textOnScreen("guaranteed within 17 opens") ~= nil)
+	check("...and the guarantee counter: one big figure, the opens to a sure one", textOnScreen("opens to a sure Legendary or better") ~= nil and find(playerGui, function(d)
+		return d.Name == "Big" and d:GetAttribute("Value") == "17"
+	end) ~= nil)
 	check("...and what lately came out here, as it came", textOnScreen("Lately in this house") ~= nil and textOnScreen("Bo: Gold") ~= nil)
 	snapshot("lucky-boxes")
 	pressNamed("Box_noir")

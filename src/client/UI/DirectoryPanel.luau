@@ -34,6 +34,7 @@ local Rules = require(ReplicatedStorage.Shared.Fortune)
 local PieceIcon = require(script.Parent.PieceIcon)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
+local Info = require(script.Parent.Info)
 local State = require(script.Parent.Parent.State)
 
 local DirectoryPanel = {}
@@ -726,7 +727,6 @@ function DirectoryPanel.closer(id: string)
 	local w = math.min(if sx >= 900 then 860 else 580, sx - 24)
 	local inner = w - 48
 	local twoCols = inner >= 700
-	local colW = if twoCols then math.floor((inner - 20) / 2) else inner
 	local group, content = Theme.glass(Root.panels, CARD, UDim2.fromOffset(w, 600), nil, nil, e.mood)
 	group:SetAttribute("Destination", id)
 	group:SetAttribute("Columns", if twoCols then 2 else 1)
@@ -770,7 +770,8 @@ function DirectoryPanel.closer(id: string)
 		TextWrapped = false,
 	})
 	Theme.fit(title, 24, 16)
-	Theme.text(words, e.tagline, 13, "body", {
+	Theme.text(words, e.short, 14, "bodyMedium", {
+		Name = "Short",
 		LayoutOrder = 3,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.smoke,
@@ -795,8 +796,8 @@ function DirectoryPanel.closer(id: string)
 		Root.close(CARD)
 	end)
 
-	-- Its words: how it plays on the left, what opens it and what it pays on the right (or all in
-	-- one column, one after the other).
+	-- (Build 137) Its words, as a picture: how it goes in three beats, three facts at a glance,
+	-- what opens it (where it's closed to this guest), and the full rules a tap away.
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
@@ -804,34 +805,30 @@ function DirectoryPanel.closer(id: string)
 	body.Size = UDim2.new(1, 0, 0, 0)
 	body.LayoutOrder = 2
 	body.Parent = content
-	local bl = Theme.list(body, if twoCols then 20 else 10, twoCols)
+	local bl = Theme.list(body, 10)
 	bl.VerticalAlignment = Enum.VerticalAlignment.Top
-	bl.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	local function column(name: string, order: number): Frame
-		local col = Instance.new("Frame")
-		col.Name = name
-		col.BackgroundTransparency = 1
-		col.AutomaticSize = Enum.AutomaticSize.Y
-		col.Size = UDim2.new(0, colW, 0, 0)
-		col.LayoutOrder = order
-		col.Parent = body
-		Theme.list(col, 8).HorizontalAlignment = Enum.HorizontalAlignment.Left
-		return col
-	end
-	local left = column("Plays", if twoCols then 1 else 2)
-	local right = column("Pays", if twoCols then 2 else 3)
+	bl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	if soon(e) then
-		heading(left, "Coming soon", 0, GOLD)
-	elseif open == false and e.unlock then
-		-- What opens it, first, in a box of its own (in one column, before how it plays).
+		heading(body, "Coming soon", 0, GOLD)
+	end
+	local beats = Info.beats(body, e.beats, e.accent, 1, 48)
+	beats.Name = "Plays"
+	local facts = {}
+	for _, f in e.facts do
+		table.insert(facts, { icon = f.icon, label = f.label, value = fill(f.value), accent = e.accent })
+	end
+	local tiles = Info.tiles(body, facts, 2, if inner >= 480 then 3 else 1, 58)
+	tiles.Name = "Facts"
+	if open == false and e.unlock and not soon(e) then
+		-- What opens it, in a box of its own: each way numbered, with how far this guest has come.
 		local box = Instance.new("Frame")
 		box.Name = "Unlock"
 		box.BackgroundColor3 = rgb(16, 14, 12)
 		box.BackgroundTransparency = 0.2
 		box.AutomaticSize = Enum.AutomaticSize.Y
 		box.Size = UDim2.new(1, 0, 0, 0)
-		box.LayoutOrder = 1
-		box.Parent = if twoCols then right else column("Opens", 1)
+		box.LayoutOrder = 3
+		box.Parent = body
 		local bc = Instance.new("UICorner")
 		bc.CornerRadius = UDim.new(0, 10)
 		bc.Parent = box
@@ -849,8 +846,6 @@ function DirectoryPanel.closer(id: string)
 		Theme.list(box, 6).HorizontalAlignment = Enum.HorizontalAlignment.Left
 		heading(box, "🔒  How to get in", 1, GOLD)
 		if e.ways then
-			-- Each way, numbered, with how far this guest has come towards it (the server's figures,
-			-- and their own Gilt, Gems and Fortune).
 			paragraph(box, fill(e.waysLead or ""), 2, C.bone)
 			for n, way in e.ways do
 				local met, note = wayProgress(e, n)
@@ -905,17 +900,39 @@ function DirectoryPanel.closer(id: string)
 			paragraph(box, fill(e.unlock), 2, C.bone)
 		end
 	end
-	heading(left, "How it plays", 1)
-	for n, s in e.steps do
-		step(left, n, fill(s), e.accent, 1 + n)
-	end
-	heading(right, "What it pays", 10)
-	paragraph(right, fill(e.rewards), 11)
 	local done = progress(e)
 	if done and open ~= false then
-		heading(right, "You so far", 20)
-		paragraph(right, done, 21, e.accent:Lerp(Color3.new(1, 1, 1), 0.35))
+		Info.chip(body, "📈", done, e.accent, 4).Name = "SoFar"
 	end
+	-- The full rules, for whoever wants them: the three steps in full and what it pays, in the
+	-- picture's place at a tap.
+	local rules = Instance.new("Frame")
+	rules.Name = "Rules"
+	rules.BackgroundTransparency = 1
+	rules.AutomaticSize = Enum.AutomaticSize.Y
+	rules.Size = UDim2.new(1, 0, 0, 0)
+	rules.LayoutOrder = 6
+	rules.Visible = false
+	rules.Parent = body
+	Theme.list(rules, 8).HorizontalAlignment = Enum.HorizontalAlignment.Left
+	heading(rules, "How it plays", 1)
+	for n, st in e.steps do
+		step(rules, n, fill(st), e.accent, 1 + n)
+	end
+	heading(rules, "What it pays", 10)
+	paragraph(rules, fill(e.rewards), 11)
+	-- (The rules take the picture's place, so the card never grows off the screen; the card's
+	-- height follows on its own, from fitHeight.)
+	local more: TextButton
+	more = Theme.key(body, "Full rules", false, function()
+		local show = not rules.Visible
+		rules.Visible = show
+		beats.Visible = not show
+		tiles.Visible = not show
+		more.Text = Caps(if show then "Hide the rules" else "Full rules")
+	end, 180)
+	more.Name = "Key_Rules"
+	more.LayoutOrder = 5
 
 	-- The ways there.
 	local why = blocked(e)

@@ -562,10 +562,10 @@ start("Curios", function()
 		QuickDock.setSeated(false)
 	end)
 	for _, tile in {
-		{ id = "directory", title = "Every game", line = "The Maison Directory: every game, and the way there.", glyph = "🎲", open = function()
+		{ id = "directory", title = "Every game", line = "Every game, and the way there.", glyph = "🎲", open = function()
 			require(script.Parent.UI.DirectoryPanel).open()
 		end },
-		{ id = "daily", title = if XmasCalendar.active() then "The Christmas Calendar" else "The Evening Calendar", line = if XmasCalendar.active() then "A Christmas gift every day you visit: twenty-five to unwrap." else "A present every day you come: seven to a week.", glyph = if XmasCalendar.active() then "🎁" else "🗓️", open = CalendarPanel.open },
+		{ id = "daily", title = if XmasCalendar.active() then "The Christmas Calendar" else "The Evening Calendar", line = if XmasCalendar.active() then "A gift a day: twenty-five to unwrap." else "A present for every day you come.", glyph = if XmasCalendar.active() then "🎁" else "🗓️", open = CalendarPanel.open },
 		{ id = "collection", title = "Your Collection", line = "Your brainrots, their tip jar, every curio.", glyph = "🏺", open = function()
 			CuriosPanel.open("squad")
 		end },
@@ -578,19 +578,19 @@ start("Curios", function()
 		{ id = "gemShop", title = "The Gem Shop", line = "Auras, titles and Surges, for Gems.", glyph = "✨", open = function()
 			GemShopPanel.open()
 		end },
-		{ id = "wheel", title = "The Gilded Wheel", line = "A free spin every day: Gilt, XP, Squad Overtime, Lucky Boxes. Odds on the wheel.", glyph = "🎡", open = function()
+		{ id = "wheel", title = "The Gilded Wheel", line = "A free spin a day. Odds on the wheel.", glyph = "🎡", open = function()
 			require(script.Parent.UI.WheelPanel).open()
 		end },
-		{ id = "ascension", title = "Ascension", line = "Spend Gilt to earn more, for good: twenty levels, and the Brainrot Index.", glyph = "✦", open = function()
+		{ id = "ascension", title = "Ascension", line = "Spend Gilt to earn more, for good.", glyph = "✦", open = function()
 			require(script.Parent.UI.AscensionPanel).open()
 		end },
 		{ id = "badges", title = "The Badge Book", line = "Every badge, and how far along you are.", glyph = "🏅", open = function()
 			BadgeBookPanel.open()
 		end },
-		{ id = "boutique", title = "The Boutique", line = "Outfits, auras and trails everyone sees you wear; brainrots and boosters.", glyph = "🛍️", open = function()
+		{ id = "boutique", title = "The Boutique", line = "Looks everyone sees, brainrots, boosts.", glyph = "🛍️", open = function()
 			BoutiquePanel.open()
 		end },
-		{ id = "wardrobe", title = "The Dressing Room", line = "Your outfits, titles, auras and trails: try them on in 3D and wear them.", glyph = "👔", open = function()
+		{ id = "wardrobe", title = "The Dressing Room", line = "Try on your looks in 3D, and wear them.", glyph = "👔", open = function()
 			require(script.Parent.UI.DressingRoom).open()
 		end },
 		{ id = "ledger", title = "The Ledger", line = "This term's rewards, page by page.", glyph = "📖", open = LedgerPanel.open },

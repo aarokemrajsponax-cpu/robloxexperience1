@@ -218,6 +218,11 @@ function LuxeHud.featuredLine(): string
 	local piece, left = Plan.featuredAt(if okTime and type(t) == "number" then t else os.time())
 	local wing = Plan.Wings[piece.wing]
 	local text = string.format("⭐ FEATURED ×%d: %s  ·  %s  ·  %d:%02d", Plan.FEATURED_MULT, piece.name, if wing then wing.name else "", left // 60, left % 60)
+	-- (Build 137) Where a long name and its wing won't both fit the card's line: just the piece
+	-- and its clock, never cut short.
+	if not wing or (utf8.len(text) or #text) > 46 then
+		text = string.format("⭐ FEATURED ×%d: %s  ·  %d:%02d", Plan.FEATURED_MULT, piece.name, left // 60, left % 60)
+	end
 	local l = parts.featured
 	if l then
 		l.Text = text

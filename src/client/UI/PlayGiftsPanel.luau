@@ -24,6 +24,7 @@ local Rules = require(ReplicatedStorage.Shared.Fortune)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Icons = require(script.Parent.Icons)
 local Root = require(script.Parent.Root)
+local Info = require(script.Parent.Info)
 local Theme = require(script.Parent.Theme)
 local Toast = require(script.Parent.Toast)
 local Sound = require(script.Parent.Parent.Sound)
@@ -222,11 +223,23 @@ local function draw(s: { [string]: any })
 	local waiting = Ladder.waiting(taken, played)
 	local headline = if waiting > 0 then (if waiting == 1 then "A gift is waiting" else string.format("%d gifts are waiting", waiting)) elseif Ladder.next(taken) then "The longer you stay, the better they get" else "Every gift opened today"
 	Theme.text(content, headline, 24, "display", { LayoutOrder = 2 }).Name = "Headline"
-	local line = if Root.phone() then string.format("You've played %s today. New gifts at midnight (UTC).", Ladder.clock(played)) else string.format("Eleven gifts a day for time in the house, from a minute to two hours: Gilt (yours grows with what you earn), XP, Squad Overtime and free Lucky Boxes. You've played %s today. They start again at midnight (UTC).", Ladder.clock(played))
-	Theme.text(content, line, 14, "body", {
-		LayoutOrder = 3,
-		TextColor3 = rgb(206, 200, 190),
-	}).Name = "Line"
+	-- (Build 137) Three chips, not a paragraph: how many a day, today's time, when they renew.
+	-- (What each gift is, its tile says.)
+	local facts = Instance.new("Frame")
+	facts.Name = "Line"
+	facts.BackgroundTransparency = 1
+	facts.Size = UDim2.new(1, 0, 0, 24)
+	facts.LayoutOrder = 3
+	facts.Parent = content
+	local fl = Theme.list(facts, 8, true)
+	fl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	fl.VerticalAlignment = Enum.VerticalAlignment.Center
+	local room = w - 48
+	if not Root.phone() then
+		Info.chip(facts, "🎁", string.format("%d gifts a day", #gifts), C.gold, 1, nil, math.floor(room / 3) - 8)
+	end
+	Info.chip(facts, "⏱️", string.format("Played %s today", Ladder.clock(played)), C.gold, 2, nil, math.floor(room / (if Root.phone() then 2 else 3)) - 8)
+	Info.chip(facts, "🌙", "New at midnight (UTC)", C.gold, 3, nil, math.floor(room / (if Root.phone() then 2 else 3)) - 8)
 	local inner = w - 48
 	local th = layout().h
 	local tileW: number

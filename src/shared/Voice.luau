@@ -534,20 +534,22 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 136,
+	build = 137,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"A new soundtrack: luxury house, late-night jazz and dreamy chill, room by room.",
-		"The Boutique holds still when you click, and buys straight from a closer look.",
-		"The Grand Ballroom card points the way: tap an activity and follow the arrow.",
-		"The Executive Suite's cards and toolkit read cleanly on every screen.",
+		"Screens as pictures, not paragraphs: How to play, every game, Prestige and the odds.",
+		"Steal a Luxe's Upgrades: a card each, with its level, now and next.",
+		"Lucky Box odds as a chart, and the Suite's toolkit as level pills.",
+		"Every word fits: long names, keys and cards tidied on every screen.",
 	},
 }
 
 -- How to play (the key at the top right): the whole game, explained step by step in plain words,
 -- on five pages: the basics, sorting (the six cases, pictured), the rooms (each with a Go key that
 -- takes you there), Gilt and the Shop, and the extras.
-export type GuideItem = { title: string, line: string, how: string?, win: string?, key: string?, action: string?, place: string? }
+-- (Build 137) Each a card with a picture: `icon` in a disc, one short `line`, and `win` (what you get) as a
+-- gold chip.
+export type GuideItem = { title: string, line: string, icon: string?, win: string?, key: string?, action: string?, place: string? }
 -- Tips: short words at the foot of the screen, one at a time and never often (UI/Hints), for the
 -- new and the regular alike. `after`: seconds into the visit before it may show; `sat`: how many
 -- times the guest has sat at a table first; `every`: seconds before it may show again (0: once a
@@ -630,66 +632,76 @@ Voice.Guide = {
 		-- (Build 111) The card tables last: the house is played in its games now.
 		{ "sorting", "Card tables" },
 	},
+	-- (Build 137) Pictures first, a line each: the guide reads at a glance.
 	basics = {
-		lead = "Become The Richest Guest is played in the Maison, a grand house full of games. Play them to earn Gilt (the house's gold coins), grow your Fortune and become the wealthiest guest in the house. Spend what you earn on looks, your Suite and your collection.",
+		lead = "A grand house full of games: play them, earn Gilt and become the wealthiest guest.",
+		loop = {
+			{ icon = "🎮", words = "Play the games" },
+			{ icon = "💰", words = "Earn Gilt" },
+			{ icon = "👑", words = "Grow your Fortune" },
+			{ icon = "🛍️", words = "Spend it on looks" },
+		},
 		heading = "Your first five minutes",
 		steps = {
-			{ title = "See every game", line = "Press the gold Play key at the top right. Each game has a card: what it is, how to play it, and a key that takes you there.", key = "Open it", action = "directory" },
-			{ title = "Start with Steal a Luxe", line = "Its door is the Luxe Lounge, off the Foyer. Pick up treasures, keep out of the guards' sight, and carry them to the getaway car. Every trip grows your Fortune.", place = "velvet", key = "Take me there" },
-			{ title = "Spend it", line = "Press Shop at the top right for outfits, auras and trails everyone sees you wear. Upstairs, your own Suite is yours to furnish.", key = "Shop", action = "shop" },
+			{ icon = "🗺️", title = "See every game", line = "Every game on a card, with a key that takes you there.", key = "Open it", action = "directory" },
+			{ icon = "💎", title = "Start with Steal a Luxe", line = "Grab treasure, dodge the guards, bank it at the car.", place = "velvet", key = "Take me there" },
+			{ icon = "🛍️", title = "Spend it", line = "Outfits, auras and trails, and your own Suite.", key = "Shop", action = "shop" },
 		} :: { GuideItem },
-		after = "Lost at any time? Press How to play or Play at the top right, or talk to the Concierge by the front door.",
+		after = "Lost? Press How to play or Play at the top right, or ask the Concierge at the front door.",
 	},
 	sorting = {
-		lead = "Every treasure belongs in one of six cases along the bottom of the table. Each case shows a piece that goes in it.",
+		lead = "Every treasure goes in one of six cases. Each case shows a piece that belongs in it.",
 		heading = "Good to know",
 		tips = {
-			{ title = "Moving a piece", line = "Drag it onto its case. On a phone you can also tap the piece, then tap the case. On a keyboard, keys 1 to 6 pick the cases." },
-			{ title = "A wrong case", line = "It only breaks your streak. Shrug it off and sort the next one." },
-			{ title = "Not sure where it goes?", line = "In the Salon, wait a moment and a thread of gold runs from the piece to its case." },
-			{ title = "Rounds", line = "Clear the table to finish a round. Then pick Next round (more pieces, more points) or Bank the run to take your Gilt now." },
-			{ title = "Clocks", line = "The Salon has no clock: take your time. Tonight's table has one: gentle on some nights, brisk or hard on others." },
+			{ icon = "✋", title = "Moving a piece", line = "Drag it to its case. Or tap it, then the case. Keys 1 to 6 work too." },
+			{ icon = "❌", title = "A wrong case", line = "It only breaks your streak. Shrug it off." },
+			{ icon = "🧵", title = "Not sure where?", line = "In the Salon, a thread of gold runs to the right case." },
+			{ icon = "🔁", title = "Rounds", line = "Clear the table, then Next round or Bank the run." },
+			{ icon = "⏱️", title = "Clocks", line = "The Salon has none. Tonight's table does." },
 		} :: { GuideItem },
 		key = "Try it at a table",
 	},
 	rooms = {
-		lead = "Every place in the house: what it is, how it works, and what you get. Go takes you straight there.",
+		lead = "Every place in the house. Go takes you straight there.",
 		heading = "Where to sort",
 		sort = {
-			{ place = "salon", title = "The Salon", line = "The tables, and the calmest room: no clock at all.", how = "Sit at any table and sort at your own pace. The best place to learn.", win = "Gilt for every run you bank." },
+			{ place = "salon", icon = "🃏", title = "The Salon", line = "The calmest room: card tables, no clock.", win = "Gilt for every run you bank" },
 		} :: { GuideItem },
-		-- (The games: drawn from shared/Directory, the same words as the Maison Directory's cards.)
+		-- (The games: drawn from shared/Directory, each with its glyph, colour and three beats.)
 		headingGames = "The games",
 		heading2 = "Around the house",
 		visit = {
-			{ place = "concierge", title = "The Concierge", line = "Stands by the front door, ready to help.", how = "Speak to him and pick Show me the house: he walks you round every room and explains it." },
-			{ place = "boutique", title = "The Boutique", line = "The house's shop for looks.", how = "Boosters and brainrots for Gilt, nameplates, trails and emotes for Gilt or Robux (always with the price shown first). The Wardrobe beside it is where you wear what you own." },
-			{ place = "vault", title = "The Vault", line = "Your collection, kept for good.", how = "Every piece you've sorted stands on its shelves. The console under the eight domes shows your curios, how complete your collection is, and who may look round. The Archivist at the desk keeps your badges and records." },
-			{ place = "terrace", title = "The Terrace", line = "A rooftop to relax on, and the jet to Luxury Island.", how = "A bar with treats, a fire pit and loungers under the stars. The private jet to Luxury Island boards at the Jet Lounge: the Island Key opens it, for a Tycoon, and its card shows the price first." },
-			{ place = "suite", title = "Your Suite", line = "Your own private rooms upstairs.", how = "Ring the bell inside to furnish them. Only you can go in, unless you invite friends with the Suites key." },
+			{ place = "concierge", icon = "🛎️", title = "The Concierge", line = "By the front door: ask him for a tour of the house." },
+			{ place = "boutique", icon = "🛍️", title = "The Boutique", line = "Looks, boosters and brainrots. Prices shown first." },
+			{ place = "vault", icon = "🏛️", title = "The Vault", line = "Your collection and your badges, kept for good." },
+			{ place = "terrace", icon = "🌃", title = "The Terrace", line = "A rooftop bar, and the jet to Luxury Island." },
+			{ place = "suite", icon = "🛏️", title = "Your Suite", line = "Your private rooms: ring the bell inside to furnish them." },
 		} :: { GuideItem },
 	},
 	gilt = {
-		lead = "Gilt is the house's money. You earn it in every game, and spend it on things you keep.",
+		lead = "Gilt is the house's money: earned in every game, spent on things you keep.",
+		-- The house's three measures of wealth, as tiles.
+		money = {
+			{ icon = "💰", label = "Gilt", value = "Every game pays it" },
+			{ icon = "💎", label = "Gems", value = "Robux or trades" },
+			{ icon = "👑", label = "Fortune", value = "All you own" },
+		},
 		items = {
-			{ title = "Gilt", line = "Earned everywhere: the tables, Steal a Luxe, the Basement, the Grand Ballroom and the races.", how = "Your Gilt is shown at the top left of the screen." },
-			{ title = "Gems", line = "Rarer than Gilt.", how = "Bought with Robux (a Gem pack in the shop), or traded with another guest. No game, race, present or streak pays them: those all pay Gilt. Spend Gems in the Gem Shop and the Cabinet." },
-			{ title = "Your Fortune", line = "Everything you own, added up.", how = "Your Gilt, Gems, collection, Suite and all you've banked in the games. It's under your Gilt: tap it for the Wealthiest boards, which rank all of it, Gilt and Gems bought with Robux included." },
-			{ title = "The Shop", line = "Everything for sale, in one place.", how = "Looks, table styles, lamps and more for Gilt. Some special things are for Robux, always with the price shown first.", key = "Shop", action = "shop" },
-			{ title = "Levels and badges", line = "Everything you do counts.", how = "Sorting, racing and playing earn XP and raise your level. Badges in the Badge Book mark what you've done." },
-			{ place = "tonight", title = "Tonight's table", line = "Optional: once a day, everyone plays the same table.", how = "Press Play and you're seated at a free Salon table: five rounds against tonight's clock, with the same pieces for every guest in every server. One try a day; the best scores go up on the board in the Foyer.", key = "Play", action = "nightly" },
+			{ icon = "🛒", title = "The Shop", line = "Looks, table styles and lamps. The price shown first, always.", key = "Shop", action = "shop" },
+			{ icon = "🏅", title = "Levels and badges", line = "Everything you do earns XP. Badges mark what you've done." },
+			{ place = "tonight", icon = "🌙", title = "Tonight's table", line = "Optional: one try a day, the same deal for everyone.", key = "Play", action = "nightly" },
 		} :: { GuideItem },
 	},
 	extras = {
 		lead = "Big games and fun on the side. All optional, all worth a try.",
 		items = {
-			{ place = "grandPrix", title = "The Grand Prix", line = "Ultra-luxury cars on the street outside.", how = "Walk up to any car and press E to drive (or F to ride along with a friend). Every 10 minutes a race opens: press Race, line up on the grid, wait for the five lights, then three laps. Reset puts a stuck car right.", win = "Gilt for the top three, the most for the winner." },
-			{ place = "ballroom", title = "The Grand Ballroom", line = "Lights Out: party games on the dance floor.", how = "When it opens, press Join before the countdown ends. Then round after round: the Chairs (when the music stops, stand on a gold seat), Lights Out (be in a circle of light when it goes dark) and, at the end, the Spinner (shove the other guest out of the ring). Out of a round, your lamp goes out.", win = "The last lamp still lit wins the whole pot of Gilt." },
-			{ place = "library", title = "The Library", line = "Tête-à-Tête: one on one.", how = "Sit at a Library table to face another player. You both get exactly the same pieces; three in a row sends a parcel of lookalikes across to them.", win = "First to win three hands wins the match." },
-			{ title = "Curios and brainrots", line = "Collectibles found as you play.", how = "They turn up at the tables. Open Collection (left of the screen) to see them, and Trade to swap with friends safely.", win = "Brainrots earn you Gilt every hour, and a little while you're offline too (AFK mode)." },
-			{ title = "Luxe Lucky Boxes", line = "Three gift boxes just inside the Grand Ballroom.", how = "Walk up and press E. Open one with Gems, or save up Gilt for one. Every box gives one brainrot; the odds of each are shown first, with a counter to a guaranteed rarer one. Only where Roblox allows paid random items.", win = "A brainrot every time, Rare or better." },
-			{ title = "Holiday games", line = "In their season, the house throws a party.", how = "Trick or Treat on Hallows Lane, the Turkey Round-Up, Santa's Sleigh, the Great Egg Hunt and the Luck of the Irish.", win = "Gifts, Gilt and the holiday's own curios." },
-			{ title = "Events", line = "Golden Hour and more.", how = "Watch the strip at the top of the screen: while an event is on, it pays extra.", win = "More Gilt while they last." },
+			{ place = "grandPrix", icon = "🏎️", title = "The Grand Prix", line = "Supercars on the street. A race every 10 minutes.", win = "Gilt for the top three" },
+			{ place = "ballroom", icon = "💃", title = "The Grand Ballroom", line = "Lights Out: the chairs, the lights, the spinner.", win = "The last lamp lit wins the pot" },
+			{ place = "library", icon = "📚", title = "The Library", line = "Tête-à-Tête: one on one, the very same pieces.", win = "First to three hands" },
+			{ icon = "🧸", title = "Curios and brainrots", line = "Found as you play. Trade them safely with friends.", win = "Brainrots earn Gilt every hour" },
+			{ icon = "🎁", title = "Luxe Lucky Boxes", line = "In the Grand Ballroom. The odds are shown first.", win = "Rare or better, every time" },
+			{ icon = "🎃", title = "Holiday games", line = "In season: Trick or Treat, the Sleigh and more.", win = "Gifts and the holiday's curios" },
+			{ icon = "✨", title = "Events", line = "Golden Hour and more: watch the strip at the top.", win = "Extra Gilt while they last" },
 		} :: { GuideItem },
 	},
 	next = "Next: ",

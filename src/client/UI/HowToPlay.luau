@@ -18,6 +18,7 @@ local Directory = require(ReplicatedStorage.Shared.Directory)
 local Voice = require(ReplicatedStorage.Shared.Voice)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
+local Info = require(script.Parent.Info)
 local PieceIcon = require(script.Parent.PieceIcon)
 local State = require(script.Parent.Parent.State)
 
@@ -191,65 +192,132 @@ local function heading(parent: Instance, text: string, order: number)
 	h.TextYAlignment = Enum.TextYAlignment.Bottom
 end
 
--- One line of the guide: (a number in a gold ring,) a name, a plain line, and a key at the right.
-local function row(parent: Instance, order: number, n: number?, title: string, line: string, keyText: string?, onPress: (() -> ())?, how: string?, win: string?): Frame
+-- (Build 137) One card of the guide, a picture first: (a number in a gold ring,) an icon in a disc
+-- of its colour, a name, one short line, chips (what you get, how it goes), and a key at the right.
+-- Every card is the same height for its kind, so a page reads as a set, not a wall of words.
+type CardSpec = {
+	n: number?,
+	icon: string?,
+	accent: Color3?,
+	title: string,
+	line: string?,
+	beats: { { string } }?, -- { icon, words }: how it goes, three chips of one width
+	prize: string?, -- what you get, a gold chip
+	keyText: string?,
+	onPress: (() -> ())?,
+	height: number?,
+	width: number, -- the card's width, for laying its chips out
+	compact: boolean?, -- (two to a row) a small key under its picture
+}
+
+local function card(parent: Instance, order: number, spec: CardSpec): Frame
+	local accent = spec.accent or C.gold
+	local beats: { { string } } = spec.beats or {}
+	local rowsOfChips = (if #beats > 0 then 1 else 0) + (if spec.prize then 1 else 0)
+	local h = spec.height or (52 + rowsOfChips * 28 + (if spec.line and spec.line ~= "" then 18 else 0))
 	local r = Instance.new("Frame")
 	r.Name = "Row"
-	r.BackgroundTransparency = 1
-	r.AutomaticSize = Enum.AutomaticSize.Y
-	r.Size = UDim2.new(1, 0, 0, 0)
 	r.LayoutOrder = order
+	r.Size = UDim2.new(1, 0, 0, h)
+	r.BackgroundColor3 = accent:Lerp(Color3.new(0, 0, 0), 0.88)
+	r.BackgroundTransparency = 0.12
+	r.BorderSizePixel = 0
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0, 14)
+	rc.Parent = r
+	local rs = Instance.new("UIStroke")
+	rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rs.Color = accent
+	rs.Transparency = 0.55
+	rs.Parent = r
+	local shade = Instance.new("UIGradient")
+	shade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.35) })
+	shade.Parent = r
 	r.Parent = parent
-	local left = 0
-	if n then
+	local left = 12
+	-- (Build 137) The step's number: a gold badge on the corner of its picture (the words keep
+	-- the room), or a ring of its own where there's no picture.
+	local function numberRing(size: number): TextLabel
 		local ring = Instance.new("TextLabel")
 		ring.Name = "Number"
-		ring.Size = UDim2.fromOffset(28, 28)
-		ring.Position = UDim2.fromOffset(0, 2)
-		ring.BackgroundColor3 = Color3.fromRGB(28, 24, 18)
+		ring.Size = UDim2.fromOffset(size, size)
+		ring.BackgroundColor3 = C.gold
 		ring.FontFace = Brand.Fonts.figures
-		ring.TextSize = 15
-		ring.TextColor3 = C.lightGold
-		ring.Text = tostring(n)
-		local rc = Instance.new("UICorner")
-		rc.CornerRadius = UDim.new(1, 0)
-		rc.Parent = ring
-		local rs = Instance.new("UIStroke")
-		rs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		rs.Color = C.gold
-		rs.Transparency = 0.2
-		rs.Thickness = 1.25
-		rs.Parent = ring
+		ring.TextSize = if size < 24 then 12 else 14
+		ring.TextColor3 = C.nearBlack
+		ring.Text = tostring(spec.n)
+		ring.ZIndex = 3
+		local nc = Instance.new("UICorner")
+		nc.CornerRadius = UDim.new(1, 0)
+		nc.Parent = ring
+		local ns = Instance.new("UIStroke")
+		ns.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ns.Color = C.nearBlack
+		ns.Thickness = 2
+		ns.Parent = ring
 		ring.Parent = r
-		left = 40
+		return ring
 	end
-	-- (A key as wide as its words need, on one line.)
+	if spec.icon then
+		local size = if spec.compact then 44 else math.min(52, h - 20)
+		local disc = Info.disc(r, spec.icon, size, accent, "Icon")
+		if spec.compact then
+			-- (A compact card's picture heads a column of its own, its key under it.)
+			disc.Position = UDim2.fromOffset(left + 6, 12)
+		else
+			disc.AnchorPoint = Vector2.new(0, 0.5)
+			disc.Position = UDim2.new(0, left, 0.5, 0)
+		end
+		if spec.n then
+			local ring = numberRing(22)
+			if spec.compact then
+				ring.Position = UDim2.fromOffset(left, 6)
+			else
+				ring.AnchorPoint = Vector2.new(0, 0.5)
+				ring.Position = UDim2.new(0, left - 6, 0.5, -math.floor(size / 2) + 5)
+			end
+		end
+		left += (if spec.compact then 56 else size) + 12
+	elseif spec.n then
+		local ring = numberRing(26)
+		ring.AnchorPoint = Vector2.new(0, 0.5)
+		ring.Position = UDim2.new(0, left, 0.5, 0)
+		left += 34
+	end
+	-- (A key as wide as its words need, on one line; a small one under a compact card's picture.)
 	-- (Measured at a phone's lettering, the largest a key's words are ever set.)
-	local keyW = if keyText then math.clamp(math.ceil(Theme.measure(Caps(keyText), 19, Brand.Fonts.bodyBold).X) + 30, 96, 210) else 0
+	local keyW = if spec.keyText then (if spec.compact then 56 else math.clamp(math.ceil(Theme.measure(Caps(spec.keyText), 19, Brand.Fonts.bodyBold).X) + 30, 84, 190)) else 0
+	local rightRoom = if spec.keyText and not spec.compact then keyW + 22 else 12
+	local wordsW = spec.width - left - rightRoom
 	local words = Instance.new("Frame")
 	words.Name = "Words"
 	words.BackgroundTransparency = 1
 	words.Position = UDim2.fromOffset(left, 0)
-	words.AutomaticSize = Enum.AutomaticSize.Y
-	words.Size = UDim2.new(1, -(left + (if keyText then keyW + 12 else 0)), 0, 0)
+	words.Size = UDim2.new(1, -(left + rightRoom), 1, 0)
 	words.Parent = r
-	local list = Theme.list(words, 1)
+	local list = Theme.list(words, 4)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	Theme.text(words, title, 16, "bodyBold", { Name = "Title", LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
-	Theme.text(words, line, 14, "bodyMedium", {
-		Name = "Line",
-		LayoutOrder = 2,
+	list.VerticalAlignment = if spec.compact then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Center
+	if spec.compact then
+		local top = Instance.new("UIPadding")
+		top.PaddingTop = UDim.new(0, 12)
+		top.Parent = words
+	end
+	local title = Theme.text(words, spec.title, 16, "bodyBold", {
+		Name = "Title",
+		LayoutOrder = 1,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.bone,
-		TextWrapped = true,
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Size = UDim2.new(1, 0, 0, 0),
+		TextColor3 = Info.lift(accent, 0.55),
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.new(1, 0, 0, 20),
 	})
-	-- How it works, then what you get (in gold).
-	if how then
-		Theme.text(words, how, 14, "body", {
-			Name = "How",
-			LayoutOrder = 3,
+	Theme.fit(title, 16, 12)
+	if spec.line and spec.line ~= "" then
+		Theme.text(words, spec.line, 13, "body", {
+			Name = "Line",
+			LayoutOrder = 2,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = C.smoke,
 			TextWrapped = true,
@@ -257,26 +325,65 @@ local function row(parent: Instance, order: number, n: number?, title: string, l
 			Size = UDim2.new(1, 0, 0, 0),
 		})
 	end
-	if win then
-		Theme.text(words, "You get: " .. win, 14, "bodyMedium", {
-			Name = "Win",
-			LayoutOrder = 4,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = C.lightGold,
-			TextWrapped = true,
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Size = UDim2.new(1, 0, 0, 0),
-		})
+	if #beats > 0 then
+		local row = Instance.new("Frame")
+		row.Name = "Beats"
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, 24)
+		row.LayoutOrder = 3
+		row.Parent = words
+		local cl = Theme.list(row, 6, true)
+		cl.HorizontalAlignment = Enum.HorizontalAlignment.Left
+		local each = math.floor((wordsW - 6 * (#beats - 1)) / #beats)
+		for i, c in beats do
+			Info.chip(row, c[1], c[2], accent, i, each)
+		end
 	end
-	if keyText and onPress then
-		local k = Theme.key(r, keyText, false, onPress, keyW)
+	if spec.prize then
+		local row = Instance.new("Frame")
+		row.Name = "Prize"
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, 24)
+		row.LayoutOrder = 4
+		row.Parent = words
+		Info.chip(row, "🏆", spec.prize, C.gold, 1, nil, wordsW)
+	end
+	if spec.keyText and spec.onPress then
+		local k = Theme.key(r, spec.keyText, false, spec.onPress, keyW)
 		k.Name = "Key"
-		-- (Level with the row's title, however long what's under it runs.)
-		k.AnchorPoint = Vector2.new(1, 0)
-		k.Position = UDim2.new(1, 0, 0, 2)
-		k.Size = UDim2.fromOffset(keyW, 34)
+		if spec.compact then
+			k.Position = UDim2.fromOffset(12, 62)
+			k.Size = UDim2.fromOffset(keyW, 28)
+		else
+			k.AnchorPoint = Vector2.new(1, 0.5)
+			k.Position = UDim2.new(1, -12, 0.5, 0)
+			k.Size = UDim2.fromOffset(keyW, 36)
+		end
 	end
 	return r
+end
+
+-- Cards two to a row where the page is wide enough (each the same height, a small key at the top
+-- right), else one to a row.
+local function grid(parent: Instance, order: number, specs: { CardSpec }, height: number, two: boolean, pageW: number)
+	local g = Instance.new("Frame")
+	g.Name = "Cards"
+	g.BackgroundTransparency = 1
+	g.LayoutOrder = order
+	g.Parent = parent
+	local rows = if two then math.ceil(#specs / 2) else #specs
+	g.Size = UDim2.new(1, 0, 0, rows * (height + 10) - 10)
+	local layout = Instance.new("UIGridLayout")
+	layout.CellPadding = UDim2.fromOffset(10, 10)
+	layout.CellSize = if two then UDim2.new(0.5, -5, 0, height) else UDim2.new(1, 0, 0, height)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = g
+	for i, spec in specs do
+		spec.height = height
+		spec.compact = two
+		spec.width = if two then math.floor((pageW - 10) / 2) else pageW
+		card(g, i, spec)
+	end
 end
 
 -- The six cases, each with the piece drawn on it at the table and what it holds.
@@ -338,12 +445,11 @@ local function caseGrid(parent: Instance, order: number)
 	end
 end
 
--- A paragraph across the page.
+-- A line across the page (one sentence: the page's point, before its pictures).
 local function paragraph(parent: Instance, text: string, order: number, size: number?)
 	Theme.text(parent, text, size or 15, "body", {
 		Name = "Lead",
 		LayoutOrder = order,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.bone,
 		TextWrapped = true,
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -417,10 +523,26 @@ function HowToPlay.guide(page: string?)
 		order += 1
 		return order
 	end
+	-- (The page's width inside its scroll; two cards to a row where it's wide enough.)
+	local pageW = w - 48 - 12
+	local two = pageW >= 520
+	local function specFor(item: Voice.GuideItem, n: number?, accent: Color3?): CardSpec
+		local press = pressFor(item)
+		return {
+			n = n,
+			icon = item.icon,
+			accent = accent,
+			title = item.title,
+			line = item.line,
+			prize = item.win,
+			keyText = if press then keyFor(item) else nil,
+			onPress = press,
+			width = pageW,
+		}
+	end
 	local function rows(list: { Voice.GuideItem }, numbered: boolean)
 		for i, item in list do
-			local press = pressFor(item)
-			row(scroll, nextOrder(), if numbered then i else nil, item.title, item.line, if press then keyFor(item) else nil, press, item.how, item.win)
+			card(scroll, nextOrder(), specFor(item, if numbered then i else nil))
 		end
 	end
 	local function nextKey(after: string)
@@ -461,17 +583,23 @@ function HowToPlay.guide(page: string?)
 		end
 		scroll.CanvasPosition = Vector2.zero
 		if id == "basics" then
+			-- The whole game in one picture: play, earn, grow, spend. Then the first three moves.
 			local B = G.basics
 			paragraph(scroll, B.lead, nextOrder(), 16)
+			Info.beats(scroll, B.loop, C.gold, nextOrder(), 52)
 			heading(scroll, B.heading, nextOrder())
 			rows(B.steps, true)
-			paragraph(scroll, B.after, nextOrder(), 14)
+			paragraph(scroll, B.after, nextOrder(), 13)
 		elseif id == "sorting" then
 			local S = G.sorting
-			paragraph(scroll, S.lead, nextOrder(), 16)
+			paragraph(scroll, S.lead, nextOrder(), 15)
 			caseGrid(scroll, nextOrder())
 			heading(scroll, S.heading, nextOrder())
-			rows(S.tips, false)
+			local specs = {}
+			for _, item in S.tips do
+				table.insert(specs, specFor(item))
+			end
+			grid(scroll, nextOrder(), specs, if two then 96 else 76, two, pageW)
 			local holder = Instance.new("Frame")
 			holder.Name = "Try"
 			holder.BackgroundTransparency = 1
@@ -486,37 +614,54 @@ function HowToPlay.guide(page: string?)
 			k.Position = UDim2.fromScale(0.5, 0.5)
 		elseif id == "rooms" then
 			local R = G.rooms
-			paragraph(scroll, R.lead, nextOrder(), 16)
+			paragraph(scroll, R.lead, nextOrder(), 15)
 			heading(scroll, R.heading, nextOrder())
 			rows(R.sort, false)
-			-- The games, in the Maison Directory's own words (shared/Directory), each with its Go.
+			-- The games, each in its own colour and glyph (shared/Directory): how it goes in three
+			-- pictured beats, what it pays, and its Go.
 			heading(scroll, R.headingGames, nextOrder())
-			local games: { Voice.GuideItem } = {}
 			local figures = Directory.figures(nil)
 			for _, e in Directory.List do
-				local how = table.concat(e.steps, " ")
-				if e.ways then
-					-- (How to get in, one way a line, numbered: never a sentence to untangle.)
-					local lines = { "", Directory.fill(e.waysLead or "", figures) }
-					for n, way in e.ways do
-						table.insert(lines, string.format("%d. %s", n, Directory.fill(way, figures)))
-					end
-					if e.waysAfter then
-						table.insert(lines, Directory.fill(e.waysAfter, figures))
-					end
-					how ..= "\n" .. table.concat(lines, "\n")
+				local beats: { { string } } = {}
+				for _, beat in e.beats do
+					table.insert(beats, { beat.icon, beat.words })
 				end
-				table.insert(games, { place = e.place, title = e.name, line = e.tagline, how = how, win = Directory.fill(e.rewards, figures) } :: any)
+				local item = { place = e.place, title = e.name, line = e.short } :: any
+				local press = pressFor(item)
+				local spec: CardSpec = {
+					icon = e.glyph,
+					accent = e.accent,
+					title = e.name,
+					beats = beats,
+					prize = Directory.fill(e.prize, figures),
+					keyText = G.go,
+					onPress = press,
+					width = pageW,
+				}
+				card(scroll, nextOrder(), spec)
 			end
-			rows(games, false)
 			heading(scroll, R.heading2, nextOrder())
-			rows(R.visit, false)
+			local specs = {}
+			for _, item in R.visit do
+				table.insert(specs, specFor(item))
+			end
+			grid(scroll, nextOrder(), specs, if two then 96 else 76, two, pageW)
 		elseif id == "gilt" then
-			paragraph(scroll, G.gilt.lead, nextOrder(), 16)
+			-- The house's three measures of wealth, side by side; then where they go.
+			paragraph(scroll, G.gilt.lead, nextOrder(), 15)
+			local money: { Info.Tile } = {}
+			for _, m in G.gilt.money do
+				table.insert(money, { icon = m.icon, label = m.label, value = m.value, accent = nil })
+			end
+			Info.tiles(scroll, money, nextOrder(), if two then 3 else 1, 60)
 			rows(G.gilt.items, false)
 		else
-			paragraph(scroll, G.extras.lead, nextOrder(), 16)
-			rows(G.extras.items, false)
+			paragraph(scroll, G.extras.lead, nextOrder(), 15)
+			local specs = {}
+			for _, item in G.extras.items do
+				table.insert(specs, specFor(item))
+			end
+			grid(scroll, nextOrder(), specs, if two then 112 else 96, two, pageW)
 		end
 		nextKey(id)
 	end

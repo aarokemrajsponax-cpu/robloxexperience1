@@ -233,6 +233,8 @@ local function featured(body: GuiObject)
 		m.AnchorPoint = Vector2.new(0.5, 0)
 		m.Position = UDim2.fromScale(0.5, 0)
 		local label = Theme.text(b, (if chosen then "✓ " else "") .. (Curios.byId[id] :: any).name, 11, "body", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, 0, 0, 38), Position = UDim2.fromOffset(0, 58), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = if chosen then GOOD else C.bone })
+		-- (Build 137) A long word ("Croissantino") set a size smaller, never broken in two.
+		Theme.fit(label, 11, 8)
 		Theme.fit(label, 11, 8)
 		b.Activated:Connect(function()
 			if chosen then
@@ -409,8 +411,9 @@ local function suite(body: GuiObject)
 				sw.Parent = f
 				corner(sw, 4)
 			end
-			Theme.text(f, t.name, 14, "bodyBold", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -240, 0, 20), Position = UDim2.fromOffset(66, 8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if chosenNow then GOOD else C.bone })
-			Theme.text(f, t.line, 11, "body", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -240, 0, 16), Position = UDim2.fromOffset(66, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke, TextTruncate = Enum.TextTruncate.AtEnd })
+			-- (Build 137) The look's line on up to two lines beside its key, never under it.
+			Theme.text(f, t.name, 14, "bodyBold", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -246, 0, 20), Position = UDim2.fromOffset(66, 6), TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = if chosenNow then GOOD else C.bone })
+			Theme.text(f, t.line, 11, "body", { AutomaticSize = Enum.AutomaticSize.None, Size = UDim2.new(1, -246, 0, 28), Position = UDim2.fromOffset(66, 27), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.smoke, TextTruncate = Enum.TextTruncate.AtEnd })
 			local keyText = if chosenNow then "Chosen" elseif tv.open then "Choose" else tostring(tv.price)
 			local buyable = not tv.open and (t.gilt ~= nil or t.gems ~= nil)
 			local k = Theme.key(f, keyText, tv.open == true and not chosenNow, function()

@@ -886,9 +886,20 @@ sizeToFit = function(label: TextLabel | TextButton, size: number, least: number)
 		return size
 	end
 	local grows = label.AutomaticSize == Enum.AutomaticSize.Y or label.AutomaticSize == Enum.AutomaticSize.XY
+	-- (Build 137) Wrapped words also fit one by one: a word wider than the box ("Croissantino" in a
+	-- narrow tile) is set smaller rather than broken in two.
+	local longest = ""
+	if label.TextWrapped then
+		for word in string.gmatch(label.Text, "%S+") do
+			if #word > #longest then
+				longest = word
+			end
+		end
+	end
 	while size > least do
 		local set = Theme.measure(label.Text, size, label.FontFace, if label.TextWrapped then w else nil)
-		if set.X <= w + 1 and (grows or set.Y <= h + 2) then
+		local wordFits = longest == "" or Theme.measure(longest, size, label.FontFace).X <= w + 1
+		if set.X <= w + 1 and (grows or set.Y <= h + 2) and wordFits then
 			break
 		end
 		size -= 1

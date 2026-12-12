@@ -543,14 +543,15 @@ Executive.Lines = {
 ---------------------------------------------------------------------------------------------------
 -- The Stealth Toolkit: optional, kept for every heist, nothing needed to finish one
 ---------------------------------------------------------------------------------------------------
-export type Tool = { id: string, name: string, glyph: string, line: string, levels: { string }, prices: { number }, effect: { number } }
+-- (Build 137) `short`: each level in a word, for its pill on the card; `unit`: what those words measure.
+export type Tool = { id: string, name: string, glyph: string, line: string, levels: { string }, short: { string }, unit: string, prices: { number }, effect: { number } }
 Executive.Toolkit = {
-	{ id = "veil", name = "Shadow Veil", glyph = "◐", line = "Cameras take longer to notice you.", levels = { "+25% before an alarm", "+50% before an alarm", "+75% before an alarm" }, prices = { 45000, 120000, 300000 }, effect = { 1.25, 1.5, 1.75 } },
-	{ id = "decoy", name = "Decoy Chime", glyph = "✦", line = "Toss a chime: guards nearby turn to it. Once a minute.", levels = { "6 seconds", "9 seconds", "12 seconds" }, prices = { 60000, 150000, 360000 }, effect = { 6, 9, 12 } },
-	{ id = "recovery", name = "Quiet Recovery", glyph = "◌", line = "Out of the light, your detection drains faster.", levels = { "1.5× as fast", "2× as fast", "3× as fast" }, prices = { 35000, 90000, 220000 }, effect = { 1.5, 2, 3 } },
-	{ id = "compass", name = "Clue Compass", glyph = "➶", line = "Points to the nearest clue you haven't found.", levels = { "8 seconds a room", "14 seconds a room", "20 seconds a room" }, prices = { 45000, 110000, 260000 }, effect = { 8, 14, 20 } },
-	{ id = "warning", name = "Early Warning", glyph = "◎", line = "A ring at your feet glows as a camera's gaze nears.", levels = { "3 studs ahead", "5 studs ahead", "8 studs ahead" }, prices = { 35000, 80000, 200000 }, effect = { 3, 5, 8 } },
-	{ id = "mirror", name = "Mirror Coat", glyph = "◇", line = "A guard's tag shrugged off, a few times a heist.", levels = { "Once a heist", "Twice a heist", "Three times a heist" }, prices = { 150000, 400000, 900000 }, effect = { 1, 2, 3 } },
+	{ id = "veil", name = "Shadow Veil", glyph = "◐", line = "Cameras take longer to notice you.", levels = { "+25% before an alarm", "+50% before an alarm", "+75% before an alarm" }, short = { "+25%", "+50%", "+75%" }, unit = "more time unseen", prices = { 45000, 120000, 300000 }, effect = { 1.25, 1.5, 1.75 } },
+	{ id = "decoy", name = "Decoy Chime", glyph = "✦", line = "Toss a chime: guards nearby turn to it. Once a minute.", levels = { "6 seconds", "9 seconds", "12 seconds" }, short = { "6 s", "9 s", "12 s" }, unit = "guards turned away", prices = { 60000, 150000, 360000 }, effect = { 6, 9, 12 } },
+	{ id = "recovery", name = "Quiet Recovery", glyph = "◌", line = "Out of the light, your detection drains faster.", levels = { "1.5× as fast", "2× as fast", "3× as fast" }, short = { "1.5×", "2×", "3×" }, unit = "faster cool-off", prices = { 35000, 90000, 220000 }, effect = { 1.5, 2, 3 } },
+	{ id = "compass", name = "Clue Compass", glyph = "➶", line = "Points to the nearest clue you haven't found.", levels = { "8 seconds a room", "14 seconds a room", "20 seconds a room" }, short = { "8 s", "14 s", "20 s" }, unit = "of pointing a room", prices = { 45000, 110000, 260000 }, effect = { 8, 14, 20 } },
+	{ id = "warning", name = "Early Warning", glyph = "◎", line = "A ring at your feet glows as a camera's gaze nears.", levels = { "3 studs ahead", "5 studs ahead", "8 studs ahead" }, short = { "3", "5", "8" }, unit = "studs of warning", prices = { 35000, 80000, 200000 }, effect = { 3, 5, 8 } },
+	{ id = "mirror", name = "Mirror Coat", glyph = "◇", line = "A guard's tag shrugged off, a few times a heist.", levels = { "Once a heist", "Twice a heist", "Three times a heist" }, short = { "1", "2", "3" }, unit = "tags shrugged off", prices = { 150000, 400000, 900000 }, effect = { 1, 2, 3 } },
 } :: { Tool }
 Executive.toolById = {} :: { [string]: Tool }
 for _, t in Executive.Toolkit do

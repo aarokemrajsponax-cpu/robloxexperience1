@@ -279,7 +279,7 @@ local function draw()
 	local t = if type(view.trivia) == "table" then view.trivia else {}
 	local tState = PHASES.trivia[tostring(t.phase or "idle")] or "Open"
 	parts.trivia.Text = "🎓 " .. (if t.seated then "You're in" else tState)
-	parts.triviaWord.Text = if t.seated then "LUXURY TRIVIA · YOU'RE PLAYING" elseif (tonumber(t.seats) or 0) > 0 then string.format("TRIVIA · %d AT THE PODIUMS", tonumber(t.seats) or 0) else "LUXURY TRIVIA"
+	parts.triviaWord.Text = if t.seated then "LUXURY TRIVIA · YOU'RE PLAYING" elseif (tonumber(t.seats) or 0) > 0 then string.format("TRIVIA · %d PLAYING", tonumber(t.seats) or 0) else "LUXURY TRIVIA"
 	tint(parts.trivia, tState, t.seated == true)
 	local r = if type(view.runway) == "table" then view.runway else {}
 	local rState = PHASES.runway[tostring(r.phase or "idle")] or "Next show"

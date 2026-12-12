@@ -3117,6 +3117,47 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 137 — screens as pictures, not paragraphs, and every word fits
+
+- **An infographic kit** (`UI/Info`): a glyph in a ringed disc, stat tiles, a big figure with its
+  label, numbered beats on a gold line, a horizontal strip of stops with a marker, odds bars,
+  chips, level pips and a glossy meter. Every wordy screen was redrawn with it:
+  - **How to play**: cards with a picture and a number badge, two to a row where there's room;
+    each game as three beats and its prize; the money as three tiles.
+  - **The Maison Directory's closer look**: three beats and three facts first, the full rules
+    folded under a key (they take the picture's place, so the card never runs off the screen).
+  - **Prestige**: the ten laurels as a strip (names take turns on two rows), the points as a big
+    figure, a tapped laurel's rewards in a detail card.
+  - **Lucky Boxes**: the pity guarantee as a big figure, and the odds as a bar chart before the
+    full table.
+  - **The Executive Suite's toolkit**: each tool's three levels as pills, its figure on each.
+  - **Steal a Luxe's Upgrades**: a card per upgrade (glyph, level pips, now and next, the price on
+    its key), Speed as a meter, the records as three tiles, the Collection's rank and each wing as
+    a bar.
+  - **The play gifts**: three chips instead of a paragraph. The Menu's lines and the jet liveries'
+    lead were cut to a line.
+- **Every word fits.** A scanner over every UI snapshot (preview fonts set to the game's faces)
+  found the lines that ran past their boxes, and each was fixed:
+  - long beat chips, the Fortune's estate row, the Gala's trivia line and the Luxe card's
+    featured line (the wing is left out when the name is long);
+  - the Dressing Room's long piece names (a size smaller, then two lines);
+  - the Vault's long curio words (a size smaller, never broken in two) and its Suite looks' lines;
+  - the jar-full card's three keys (one under another when they don't fit side by side);
+  - the badge banner's title beside its tally, and two long badge lines;
+  - How to play's narrow cards: the key sits under the picture, so a title like "The Grand
+    Ballroom" has the card's whole width;
+  - the Luxe board's rank is a crest card (glyph, the rank's name, what's next), not a big figure
+    that a long rank name squeezed into nine lines;
+  - the Wardrobe's and the Dressing Room's long piece names step down a size to fit.
+- `Theme.sizeToFit` (behind `Theme.fit`) now also makes the longest single word fit its box, so a
+  wrapped label never breaks a word in two.
+- The Directory card's Full rules key now shows and folds the rules in its own press (it relied on
+  a Visible-changed signal, which the test harness never fired, so folding couldn't be tested).
+- Checked: the client suite on desktop, phone and tablet (1800 checks each), the 39 server suites,
+  the 75-minute playtest, and the text scanner. What's left in the scanner is the harness's own
+  doing (it has no on-screen sizes, so `Theme.fit` and the keys' word fitting can't run there):
+  real text sizes still want a look in Studio.
+
 ## Build 136 — the Boutique holds still, the Ballroom and the Suite polished, the owner's soundtrack
 
 - **The Boutique click bug.** Clicking a product made it slide away before the click landed. Three

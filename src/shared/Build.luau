@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 136,
-	label = "Build 136 · 12 Dec · the owner's soundtrack, a Boutique that holds still, the Ballroom and the Suite polished",
+	number = 137,
+	label = "Build 137 · 12 Dec · screens as pictures, not paragraphs, and every word fits",
 }

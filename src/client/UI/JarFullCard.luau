@@ -34,7 +34,7 @@ function JarFullCard.show(gilt: number, butlerPrice: number?)
 	list.VerticalAlignment = Enum.VerticalAlignment.Top
 	Theme.text(content, "Your tip jar", 11, "caps", { LayoutOrder = 1 })
 	Theme.text(content, string.format("%s Gilt waiting", Fortune.short(gilt)), 24, "display", { LayoutOrder = 2 }).Name = "Headline"
-	Theme.text(content, if offer then string.format("It's full, so your squad has stopped earning until you collect. The Butler empties it into your Gilt every minute while you play, so it never sits full. A convenience: it earns nothing more.") else "It's full, so your squad has stopped earning until you collect.", 14, "body", {
+	Theme.text(content, if offer then "It's full: your squad stops earning until you collect. The Butler empties it every minute while you play. A convenience only: it earns nothing more." else "It's full, so your squad has stopped earning until you collect.", 14, "body", {
 		LayoutOrder = 3,
 		TextColor3 = rgb(206, 200, 190),
 	}).Name = "Line"
@@ -45,8 +45,8 @@ function JarFullCard.show(gilt: number, butlerPrice: number?)
 	keys.Size = UDim2.new(1, 0, 0, 0)
 	keys.LayoutOrder = 4
 	keys.Parent = content
-	-- (Three keys don't fit side by side on a phone: one under another there.)
-	local stack = Root.phone() and type(butlerPrice) == "number" and offer
+	-- (Three keys don't fit side by side on the card: one under another, as wide as each other.)
+	local stack = offer and (Root.phone() or w - 48 < 140 + 220 + 120 + 20)
 	local kl = Theme.list(keys, if stack then 8 else 10, not stack)
 	kl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	local collect = Theme.key(keys, "Collect", true, function()

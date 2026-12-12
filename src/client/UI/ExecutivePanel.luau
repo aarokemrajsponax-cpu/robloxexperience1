@@ -86,11 +86,6 @@ local function gilt(): number
 	return tonumber(Players.LocalPlayer:GetAttribute("Gilt")) or 0
 end
 
--- What a tool does at each level, said once ("+25% / +50% / +75%").
-local function ladder(t: Plan.Tool): string
-	return table.concat(t.levels, " / ")
-end
-
 local draw: () -> ()
 
 local function buy(t: Plan.Tool)
@@ -125,20 +120,36 @@ local function toolCard(parent: Instance, t: Plan.Tool, order: number, w: number
 	stroke(glyph, GOLD, 0.5)
 	Theme.text(glyph, t.glyph, 16, "bodyBold", { Size = UDim2.fromScale(1, 1), AutomaticSize = Enum.AutomaticSize.None, TextColor3 = GOLD })
 	Theme.text(f, t.name, 14, "caps", { Name = "Name", Position = UDim2.fromOffset(38, 5), Size = UDim2.new(1, -38, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
-	Theme.text(f, t.line .. " " .. ladder(t) .. ".", 12, "body", { Name = "Line", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
-	-- The level: three pips and a word.
-	local pips = blank(f, "Level", UDim2.new(1, 0, 0, 14))
-	pips.AnchorPoint = Vector2.new(0, 1)
-	pips.Position = UDim2.new(0, 0, 1, -42)
+	Theme.text(f, t.line, 12, "body", { Name = "Line", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	-- (Build 137) Its three levels as pills, each its figure: lit gold where owned, the next one
+	-- ringed (what the key buys), the rest dim. What the figures measure, under them.
+	local pills = blank(f, "Level", UDim2.new(1, 0, 0, 26))
+	pills.AnchorPoint = Vector2.new(0, 1)
+	pills.Position = UDim2.new(0, 0, 1, -44)
+	pills:SetAttribute("Level", level)
+	local gap = 6
+	local pw = math.floor((w - 24 - gap * (most - 1)) / most)
 	for i = 1, most do
-		local p = blank(pips, "Pip" .. i, UDim2.fromOffset(16, 4))
-		p.AnchorPoint = Vector2.new(0, 0.5)
-		p.Position = UDim2.new(0, (i - 1) * 20, 0.5, 0)
-		p.BackgroundTransparency = 0
-		p.BackgroundColor3 = if i <= level then GOLD else Color3.fromRGB(60, 62, 70)
-		corner(p, 2)
+		local owned = i <= level
+		local nextOne = i == level + 1
+		local p = Theme.text(pills, t.short[i] or t.levels[i], 13, "bodyBold", {
+			Name = "Pip" .. i,
+			AutomaticSize = Enum.AutomaticSize.None,
+			Position = UDim2.fromOffset((i - 1) * (pw + gap), 0),
+			Size = UDim2.fromOffset(pw, 26),
+			TextWrapped = false,
+			BackgroundTransparency = if owned then 0 else 0.2,
+			BackgroundColor3 = if owned then GOLD else Color3.fromRGB(28, 29, 34),
+			TextColor3 = if owned then C.nearBlack elseif nextOne then C.lightGold else C.dim,
+		})
+		p:SetAttribute("Owned", owned)
+		corner(p, 13)
+		if not owned then
+			stroke(p, if nextOne then GOLD else Color3.fromRGB(70, 72, 80), if nextOne then 0.2 else 0.5)
+		end
 	end
-	Theme.text(pips, if level <= 0 then "Not owned" elseif level >= most then string.format("Level %d · max", level) else string.format("Level %d of %d", level, most), 11, "caps", { Name = "Word", Position = UDim2.fromOffset(most * 20 + 6, -1), Size = UDim2.new(1, -(most * 20 + 6), 0, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	local unit = Theme.text(f, t.unit, 10, "caps", { Name = "Unit", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -74), Size = UDim2.new(1, 0, 0, 14), AutomaticSize = Enum.AutomaticSize.None, TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.smoke })
+	Theme.fit(unit, 10, 8)
 	-- The key: Buy (or Upgrade) with its exact price, or OWNED · MAX.
 	local key: TextButton
 	if level >= most then
@@ -181,13 +192,14 @@ local function heistCard(parent: Instance, w: number, h: number, order: number)
 	Theme.text(f, "The Executive Suite", 12, "caps", { LayoutOrder = 1, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD })
 	Theme.text(f, "Tonight's heist", 24, "display", { LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left })
 	local cap = tonumber(Workspace:GetAttribute("HeistCapacity")) or Plan.CAPACITY
+	-- (Build 137) The heist in four icons, a few words each.
 	for i, line in {
-		"Leaves at the top of every hour",
-		"Joining opens five minutes before; entry closes when it starts",
-		string.format("Up to %d guests · everyone keeps their own loot", math.min(cap, Plan.CAPACITY)),
-		"No group, no line: join, and wait in the private lift lobby",
+		{ "⏰", "Leaves at the top of every hour" },
+		{ "🚪", "Join in the 5 minutes before" },
+		{ "👥", string.format("Up to %d guests · own loot each", math.min(cap, Plan.CAPACITY)) },
+		{ "⬇️", "No group needed: just join" },
 	} do
-		Theme.text(f, "·  " .. line, 12, "body", { LayoutOrder = 2 + i, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
+		Theme.text(f, line[1] .. "   " .. line[2], 13, "bodyMedium", { Name = "Fact" .. i, LayoutOrder = 2 + i, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.bone })
 	end
 	local tiles = blank(f, "Tiles", UDim2.new(1, 0, 0, 52), 10)
 	local half = math.floor((w - 32 - 8) / 2)
