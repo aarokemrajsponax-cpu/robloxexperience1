@@ -5,7 +5,7 @@
 -- on, "CARD 4/6" once it's done, "TODAY ✓" when the week's card is won; it breathes gold until the
 -- guest has looked at the day once (a new day starts it again).
 --
--- The panel, in three tabs:
+-- The panel, in four tabs:
 --   Today: the week (its name and when it really ends), the day's hunt (dots for the pieces, where
 --     the rest are, what each pays and all six pay), today's House Rule (on now, or when next),
 --     the week's spotlight brainrot, and this server's House Fund.
@@ -13,6 +13,8 @@
 --     never sold: drawn, named, and its Gilt.
 --   Friends here: each friend's collection beside yours (what they have that you don't, and the
 --     other way round), or an invite to hunt together.
+--   Regulars (Build 143): this week's days (four make a regular week), the ladder of regular weeks
+--     (counted for good, never in a row) with each rung's Gilt and piece, and the rest days banked.
 --
 -- Every figure is the server's (what it shows is what it pays); every countdown is a real end.
 
@@ -312,6 +314,87 @@ end
 -- The panel
 ---------------------------------------------------------------------------------------------------
 local lookedDay = -1
+-- (Build 143) The week's days, Monday to Sunday: lit when played, today ringed.
+local DAY_LETTERS = { "M", "T", "W", "T", "F", "S", "S" }
+local function weekDots(parent: Instance, order: number, played: { any }, todayIndex: number, colour: Color3): Frame
+	local row = blank(parent, "Days", order, 30)
+	local l = Theme.list(row, 8, true)
+	l.VerticalAlignment = Enum.VerticalAlignment.Center
+	for i = 1, 7 do
+		local on = played[i] == true
+		local d = Instance.new("Frame")
+		d.Name = "Day" .. i
+		d.LayoutOrder = i
+		d.Size = UDim2.fromOffset(28, 28)
+		d.BackgroundColor3 = if on then colour else colour:Lerp(Color3.new(0, 0, 0), 0.75)
+		d.BackgroundTransparency = if on then 0 else 0.2
+		d:SetAttribute("Played", on)
+		corner(d, 14)
+		local st = Instance.new("UIStroke")
+		st.Color = if i == todayIndex then C.bone else colour
+		st.Thickness = if i == todayIndex then 2 else 1
+		st.Transparency = if on or i == todayIndex then 0.1 else 0.5
+		st.Parent = d
+		Theme.text(d, DAY_LETTERS[i], 12, "bodyBold", {
+			Size = UDim2.fromScale(1, 1),
+			AutomaticSize = Enum.AutomaticSize.None,
+			TextColor3 = if on then rgb(20, 16, 10) else MUTED,
+		})
+		d.Parent = row
+	end
+	return row
+end
+
+local function regularsTab(body: Frame, s: { [string]: any }, room: number)
+	local g = if type(s.regulars) == "table" then s.regulars else {}
+	local need = tonumber(g.need) or 4
+	local n = tonumber(g.thisWeek) or 0
+	local weeks = tonumber(g.weeks) or 0
+	-- This week.
+	local top = section(body, "ThisWeek", "This week", 1, C.brightGold)
+	line(top, if g.regularNow then "A regular week ✓" else string.format("%d of %d days", math.min(n, need), need), 1, 18, C.bone, "bodyBold").Name = "Headline"
+	weekDots(top, 2, if type(g.played) == "table" then g.played else {}, tonumber(g.todayIndex) or 0, C.brightGold)
+	local left = math.max(0, need - n)
+	line(top, if g.regularNow then "This week counts on your ladder. Every day you come still keeps your streak." else string.format("Come %d more day%s this week to make it a regular week. A short visit counts.", left, if left == 1 then "" else "s"), 3, 13, MUTED).Name = "How"
+	chips(top, 4, { { "⏳", "This week ends in " .. when(tonumber(g.endsIn) or 0) } }, room)
+	-- The ladder.
+	local amber = rgb(255, 196, 110)
+	local lad = section(body, "Ladder", "The House Regulars", 2, amber)
+	line(lad, if weeks > 0 then string.format("%s · %d regular week%s", tostring(g.title), weeks, if weeks == 1 then "" else "s") else "Your first regular week makes you a Regular", 1, 17, C.bone, "bodyBold").Name = "Title"
+	line(lad, "Regular weeks count for good. They needn't be in a row, and a week away never takes one back.", 2, 13, MUTED).Name = "Rule"
+	local nx = g.next
+	if type(nx) == "table" then
+		local prev = 0
+		for _, r in (if type(g.rungs) == "table" then g.rungs else {}) :: { any } do
+			if r.reached then
+				prev = tonumber(r.weeks) or prev
+			end
+		end
+		local span = math.max(1, (tonumber(nx.weeks) or 1) - prev)
+		Info.meter(lad, math.clamp((weeks - prev) / span, 0, 1), amber, 3, 10)
+		line(lad, string.format("%d more regular week%s to %s", tonumber(nx.toGo) or 0, if (tonumber(nx.toGo) or 0) == 1 then "" else "s", tostring(nx.name)), 4, 13, Info.lift(amber, 0.3), "bodyBold").Name = "Next"
+	end
+	for i, r in (if type(g.rungs) == "table" then g.rungs else {}) :: { any } do
+		local reward = string.format("+%s Gilt", Rules.short(tonumber(r.gilt) or 0))
+		if type(r.piece) == "table" then
+			local kind = string.gsub(tostring(r.piece.kindName or ""), "s$", "")
+			reward ..= string.format(" · %s (%s %s)", tostring(r.piece.name), string.lower(tostring(r.piece.rarity or "")), string.lower(kind))
+		end
+		local w = tonumber(r.weeks) or 0
+		local t = line(lad, string.format("%s  %d week%s · %s · %s", if r.reached then "✓" else "○", w, if w == 1 then "" else "s", tostring(r.name), reward), 4 + i, 13, if r.reached then C.bone else MUTED)
+		t.Name = "Rung" .. i
+		t:SetAttribute("Reached", r.reached == true)
+	end
+	-- Rest days.
+	local blue = rgb(160, 200, 255)
+	local rest = tonumber(g.rest) or 0
+	local most = math.max(1, tonumber(g.restMost) or 2)
+	local rs = section(body, "Rest", "Rest days", 3, blue)
+	line(rs, string.format("%d of %d banked", rest, most), 1, 17, C.bone, "bodyBold").Name = "Banked"
+	Info.pips(rs, rest, most, blue, 2, 10)
+	line(rs, "Each regular week banks one. Miss a day and one is spent, so your daily streak holds.", 3, 13, MUTED).Name = "How"
+end
+
 local tab = "today"
 local function draw(s: { [string]: any }, which: string?)
 	if Root.isOpen(NAME) then
@@ -330,7 +413,7 @@ local function draw(s: { [string]: any }, which: string?)
 		TextColor3 = MUTED,
 	})
 	sub.Name = "Week"
-	Theme.tabs(content, { { "today", "Today" }, { "card", "Week's card" }, { "friends", "Friends here" } }, tab, function(id: string)
+	Theme.tabs(content, { { "today", "Today" }, { "card", "Week's card" }, { "friends", "Friends here" }, { "regulars", "Regulars" } }, tab, function(id: string)
 		if id == tab then
 			return
 		end
@@ -359,6 +442,8 @@ local function draw(s: { [string]: any }, which: string?)
 		cardTab(body :: any, s, room, not Root.phone())
 	elseif tab == "friends" then
 		friendsTab(body :: any, ask({ op = "compare" }), room)
+	elseif tab == "regulars" then
+		regularsTab(body :: any, s, room)
 	else
 		todayTab(body :: any, s, room)
 	end
@@ -544,8 +629,20 @@ function TodayPanel.heard(m: { [string]: any })
 	elseif op == "fund" then
 		pcall(TodayPanel.gilt, tonumber(m.gilt) or 0)
 		Toast.show("The House Fund is full!", string.format("Everyone who helped is paid: +%s Gilt for you.", Rules.format(tonumber(m.gilt) or 0)), 5)
+	elseif op == "regularWeek" then
+		-- (Build 143) A regular week: counted on the ladder for good, and a rest day banked.
+		pcall(Sound.play, "chime", 0.6)
+		local weeks = tonumber(m.weeks) or 1
+		Toast.show("A regular week ✓", string.format("%d regular week%s on your ladder%s", weeks, if weeks == 1 then "" else "s", if m.banked then string.format(" · a rest day banked (%d)", tonumber(m.rest) or 1) else ""), 5)
+	elseif op == "rung" then
+		pcall(Sound.shimmer)
+		pcall(TodayPanel.gilt, tonumber(m.gilt) or 0)
+		if type(m.piece) == "table" then
+			pcall(TodayPanel.prize, m.piece)
+		end
+		Toast.show(string.format("The House Regulars: %s", tostring(m.name)), string.format("%s  +%s Gilt", tostring(m.line), Rules.format(tonumber(m.gilt) or 0)), 6)
 	end
-	if Root.isOpen(NAME) and (op == "found" or op == "huntDone" or op == "stamp" or op == "prize" or op == "fund") then
+	if Root.isOpen(NAME) and (op == "found" or op == "huntDone" or op == "stamp" or op == "prize" or op == "fund" or op == "regularWeek" or op == "rung") then
 		task.spawn(function()
 			local s = ask({ op = "state" })
 			if s and s.ok == true and Root.isOpen(NAME) then

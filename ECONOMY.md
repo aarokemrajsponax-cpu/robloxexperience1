@@ -348,3 +348,32 @@ already held still work. Each can be turned back on, live, with `Config.Store.ho
 (since Build 108). In a game called "Become the Richest Guest", that's the one place money buys
 rank. Counting only earned Gilt on the boards would make them fair; it's left as it is until the
 owner decides.
+
+## Build 143: the House Regulars (`Config.Regulars`, `shared/Regulars.luau`)
+
+Four days in a week (UTC, Monday to Sunday) make a **regular week**; regular weeks are kept for
+good. Each rung of the ladder pays once, from the server, in hours of the guest's own earning
+(`Income.hours`), with a floor for a new guest:
+
+| Regular weeks | Rung | Gilt | Floor | Piece (never sold) |
+| --- | --- | --- | --- | --- |
+| 1 | Regular | 2 h | 1,500 | |
+| 2 | Familiar Face | 2 h | 2,000 | |
+| 4 | Fixture | 3 h | 3,000 | The Brass Key (aura, Rare) |
+| 8 | Pillar of the House | 4 h | 4,000 | Lamplighter (trail, Epic) |
+| 13 | Part of the Furniture | 6 h | 6,000 | The Regular's Top Hat (look, Epic) |
+| 26 | Keeper of the Keys | 8 h | 8,000 | Keeper of the Keys (aura, Legendary) |
+| 52 | Heart of the House | 12 h | 12,000 | Heart of the House (look, Legendary) |
+
+- **The whole ladder is 37 h of earning, over a year at the quickest** (17 h in the first
+  13 weeks). That's about 0.7 h a week, less than a quarter of the week's card (3 h). It rewards
+  coming back, not grinding, and is small beside what a regular already earns.
+- Each rung pays once: the last rung paid is saved with the count, and a damaged record is
+  mended on load. Turned off (`Config.Regulars.enabled = false`), no day is counted and no rest
+  day is spent; weeks already earned stay.
+- **Rest days** cost and pay no Gilt. Each regular week banks one (`restMost`, 2 at most). They
+  only keep a daily streak of two or more from breaking: the streak counts up by one, as if the
+  guest had come the day before. They can't be bought. This means fewer guests will need the
+  streak restore for Gems; that's intended.
+- **Nothing here is sold, random, or taken away.** A week away doesn't lower the count, and no
+  message counts down to a loss.

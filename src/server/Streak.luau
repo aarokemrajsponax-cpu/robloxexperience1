@@ -35,6 +35,11 @@ Streak.RESTORE_BASE = 10
 Streak.RESTORE_PER_DAY = 2
 Streak.RESTORE_MOST = 99
 Streak.now = os.time
+-- (Build 143) Set by Main: spends `missed` banked rest days to keep a streak (Regulars.useRest);
+-- true if it did.
+Streak.rest = function(_player: Player, _data: any, _missed: number): boolean
+	return false
+end
 
 export type Page = { day: number, count: number, best: number, lost: { count: number, day: number }? }
 
@@ -124,7 +129,16 @@ function Streak.arrive(player: Player, data: Profiles.Data)
 	end
 	local broke = p.count > 0 and p.day < now - 1
 	local was = p.count
-	if p.day == now - 1 then
+	-- (Build 143) Days missed, covered by rest days the guest banked as a regular (Regulars).
+	local rested = 0
+	if broke and was >= 2 then
+		local missed = now - p.day - 1
+		if Streak.rest(player, data, missed) then
+			broke = false
+			rested = missed
+		end
+	end
+	if p.day == now - 1 or rested > 0 then
 		p.count += 1
 	else
 		p.count = 1
@@ -146,6 +160,7 @@ function Streak.arrive(player: Player, data: Profiles.Data)
 		next = math.floor((Streak.boostFor(p.count + 1) - 1) * 100 + 0.5),
 		gift = paid,
 		broke = broke,
+		rested = if rested > 0 then rested else nil,
 		giftAt = giftAt,
 		giftGilt = giftGilt,
 		lost = if p.lost then p.lost.count else nil,

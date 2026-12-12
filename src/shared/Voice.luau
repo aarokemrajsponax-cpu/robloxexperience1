@@ -534,13 +534,13 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	build = 142,
+	build = 143,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"A hunt every day: six pieces hidden round the house. Find them with friends.",
-		"The week's card: six stamps for a prize that's never sold.",
-		"The House Fund: fill it with everyone here, and all who helped are paid.",
-		"A House Rule each day, and a spotlight brainrot each week.",
+		"The House Regulars: four days in a week make a regular week, kept for good.",
+		"Climb the ladder for titles and pieces never sold. A week away takes nothing back.",
+		"Rest days: each regular week banks one, so a missed day keeps your streak.",
+		"Five new weeks: Emerald, Masquerade, Tea Party, Starlight and Heist.",
 	},
 }
 

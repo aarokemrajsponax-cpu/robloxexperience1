@@ -16,6 +16,7 @@
 --   The House Fund   everyone in a server fills it together, once an hour, from what they do; when
 --                    it's full everyone who put something in is paid and gets a stamp.
 --   Friends compared (Build 140) a guest's collection beside each of their friends' in the server.
+--   The Regulars    (Build 143) server/Regulars: its figures ride along with the rest (`regulars`).
 --
 -- Kept in the guest's record (`living`: today's finds and shares; the week's card). Nothing a screen
 -- sends says what was found, paid or stamped: it can only ask what's on.
@@ -72,6 +73,10 @@ LivingS.giveBrainrot = function(player: Player, data: Profiles.Data, id: string)
 end
 LivingS.holds = function(data: Profiles.Data, id: string): number
 	return (require(script.Parent.Curios) :: any).count(data, id)
+end
+-- (Build 143) The Regulars tab's figures (server/Regulars.state).
+LivingS.regulars = function(player: Player, data: Profiles.Data): { [string]: any }
+	return (require(script.Parent.Regulars) :: any).state(player, data)
 end
 LivingS.areFriends = function(a: Player, b: Player): boolean
 	return Friends.are(a, b)
@@ -182,9 +187,15 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The week's card
 ---------------------------------------------------------------------------------------------------
+-- (Build 143) The week a card was started in (kept on the card): its prize is the one the guest was
+-- shown, even if the rotation changes mid-week (an update adds weeks).
+local function cardWeek(c: Card): WeeklyContent.Week
+	return WeeklyContent.byId[c.theme] or Living.theme(LivingS.now())
+end
+
 local function awardPrize(player: Player, data: Profiles.Data, c: Card)
 	c.prize = true
-	local w = Living.theme(LivingS.now())
+	local w = cardWeek(c)
 	local item = Wardrobe.get(w.prize)
 	local hourly = Income.hourly(data)
 	local gilt = Living.prizeGilt(hourly)
@@ -638,7 +649,7 @@ function LivingS.state(player: Player, data: Profiles.Data): { [string]: any }
 	local on, s, e = Living.ruleWindow(t)
 	local ruleId = Living.rule(if on then t else s)
 	local info = Living.ruleInfo(ruleId)
-	local prize = Wardrobe.get(w.prize)
+	local prize = Wardrobe.get(cardWeek(c).prize)
 	local spot = CurioList.byId[w.spotlight]
 	local found = foundSet(h)
 	local stamps = {}
@@ -681,6 +692,7 @@ function LivingS.state(player: Player, data: Profiles.Data): { [string]: any }
 		},
 		spotlight = { id = w.spotlight, name = if spot then spot.name else w.spotlight, rarity = if spot then spot.rarity else nil, boost = Living.spotlightBoost(), held = LivingS.holds(data, w.spotlight) },
 		fund = LivingS.fundState(player),
+		regulars = LivingS.regulars(player, data),
 	}
 end
 

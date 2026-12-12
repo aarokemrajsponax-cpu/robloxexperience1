@@ -3117,6 +3117,80 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 143 — the House Regulars: regular weeks kept for good, rest days, a 13-week season
+
+The aim of this build is the guests who already come back: keep nine in ten of them coming back
+the week after.
+
+- **Regular weeks** (`shared/Regulars.luau`, `server/Regulars.luau`, saved in `data.regulars`).
+  - The server keeps the days (UTC) a guest visited: a visit is joining, or still being here
+    when the day turns. Four days in a Monday-to-Sunday week make **a regular week**
+    (`Config.Regulars.daysForWeek`, 1 to 7, live).
+  - Regular weeks are **counted for good**: a week away takes nothing back. A short visit counts
+    as much as a long one.
+- **The House Regulars ladder**, seven rungs:
+
+  | Regular weeks | Rung | Reward |
+  | --- | --- | --- |
+  | 1 | Regular | Gilt |
+  | 2 | Familiar Face | Gilt |
+  | 4 | Fixture | Gilt + an aura |
+  | 8 | Pillar of the House | Gilt + a trail |
+  | 13 | Part of the Furniture | Gilt + a look |
+  | 26 | Keeper of the Keys | Gilt + an aura |
+  | 52 | Heart of the House | Gilt + a look |
+
+  - The Gilt is in hours of the guest's own earning (2 to 12 h, with a floor). Every amount is in
+    `ECONOMY.md`.
+  - The five pieces are never sold. Each rung pays once, by the server, and the next one is
+    shown before it is reached.
+- **Rest days for the daily streak.** Each regular week banks one, two at most. If a guest with a
+  streak of two or more misses days, banked rest days cover them (one per day missed), so the
+  streak holds. A guest without enough rest days breaks the streak as before.
+  - **No penalty and no nagging:** nothing is taken away, and there is no countdown, guilt
+    message or "you'll lose it" warning anywhere.
+- **The Today panel's fourth tab, Regulars.**
+  - This week: seven dots, today ringed, "3 of 4 days", and "Come 1 more day this week to make it
+    a regular week. A short visit counts." The week's real end time is shown.
+  - The ladder, with every rung, its reward and what's owned.
+  - Rest days banked.
+  - A regular week and each rung are announced once, with the prize reveal for a piece. The
+    streak's toast says when a rest day kept it.
+- **A 13-week season** (`shared/WeeklyContent.luau`): five new weeks (Emerald, Masquerade, Tea
+  Party, Starlight, Heist), each with its own hunt piece, spotlight brainrot, seven House Rules and
+  a weekly prize never sold. The house now goes 13 weeks before a week repeats; it was 8.
+  - The week's card keeps the prize it opened with, even if the rotation changes mid-week.
+- **Measured in Creator Hub** (Analytics → Custom events, logged by the server):
+
+  | Event | Logged when | Value |
+  | --- | --- | --- |
+  | `Regular week` | the day that makes a regular week | regular weeks so far |
+  | `Regular came back` | a guest's first visit in a week after a regular week | regular weeks |
+  | `Regulars rung` | a rung is paid | the rung's weeks |
+  | `Rest day used` | rest days keep a streak | days covered |
+
+  - **Regulars kept** = `Regular came back` in week W ÷ `Regular week` in week W−1. The model
+    defines it the same way, so the two figures compare directly. This is the number to read
+    each Monday.
+- **The model** (`tests/population.luau`) now follows its players for 91 days too and counts
+  regulars the same way.
+
+  | Line (a simulation, not players) | Became a regular | Regulars back the next week |
+  | --- | --- | --- |
+  | Build 142 | 8.6% | 90.9% |
+  | Build 143 | 9.4% | 91.2% |
+  | Build 143 + the four next steps | 11.7% | 92.1% |
+  | A top-1% game in the model | 13.6% | 93.0% |
+
+  - By week, Build 143's regulars come back 75% after their first regular week, 90% after the
+    second, then 95 to 98%. **The first two weeks are where regulars are lost.**
+  - Day 1/7/30 (Build 143, model): 20.2%, 6.2%, 3.1%. That's 81%, 66% and 59% of a top-1% game.
+  - There's no published benchmark for weekly regulars, so the top-1% line is the model's own: it
+    is tuned on published day 1/7/30 retention only. Creator Hub's real figures replace all of
+    these once players arrive.
+- **Tests:** `tests/regulars.luau` (51 checks); `tests/living.luau` (13 weeks, and the card's
+  prize holding mid-week); the client suite (the Regulars tab on three devices, its messages).
+
 ## Builds 139–142 — the living house, playing together, the exact present, a lean store, and an honest model
 
 - **Build 139: the house changes every day and every week** (`server/LivingHouse.luau`,

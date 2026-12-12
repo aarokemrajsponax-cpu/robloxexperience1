@@ -32,7 +32,7 @@ local Vector3 = H.Vector3
 ---------------------------------------------------------------------------------------------------
 -- 1. The week's content, checked against the house's own lists
 ---------------------------------------------------------------------------------------------------
-check("eight weeks in the rotation, each with its own id", #Weekly.Weeks == 8)
+check("thirteen weeks in the rotation (a season before it repeats), each with its own id", #Weekly.Weeks == 13)
 local ids, prizes, spotlights = {}, {}, {}
 local allGood = true
 local why = ""
@@ -95,7 +95,7 @@ local nSpot = 0
 for _ in spotlights do
 	nSpot += 1
 end
-check("...eight different spotlights", nSpot == 8)
+check("...thirteen different spotlights", nSpot == 13)
 local weeklyItems = 0
 for _, item in Wardrobe.all do
 	if item.source == "weekly" then
@@ -105,7 +105,7 @@ for _, item in Wardrobe.all do
 		end
 	end
 end
-check("...and every weekly Wardrobe piece is one week's prize", weeklyItems == 8 and allGood, weeklyItems)
+check("...and every weekly Wardrobe piece is one week's prize", weeklyItems == 13 and allGood, weeklyItems)
 check("the weekly piece's how-to-get line says where it's won", string.find(Wardrobe.howToGet(Wardrobe.get(Weekly.Weeks[1].prize)), "card") ~= nil)
 local huntRoomsOk = #Weekly.HuntRooms >= 6
 for _, r in Weekly.HuntRooms do
@@ -132,14 +132,14 @@ end
 check("one theme all week", sameWeek)
 check("...a new one next Monday", Living.theme(monday + 7 * 86400).id ~= Living.theme(monday).id)
 local cycle = {}
-for k = 0, 7 do
+for k = 0, 12 do
 	cycle[Living.theme(monday + k * 7 * 86400).id] = true
 end
 local nCycle = 0
 for _ in cycle do
 	nCycle += 1
 end
-check("...and all eight in eight weeks, then round again", nCycle == 8 and Living.theme(monday + 8 * 7 * 86400).id == Living.theme(monday).id)
+check("...and all thirteen in thirteen weeks, then round again", nCycle == 13 and Living.theme(monday + 13 * 7 * 86400).id == Living.theme(monday).id)
 check("the week ends when it says (seconds to next Monday)", Living.weekEnds(monday + 100) == monday + 7 * 86400)
 
 local tue = monday + 86400
@@ -412,12 +412,24 @@ check("the next day: the daily stamps again", LivingS.count(LivingS.card(D(cal))
 local gc = D(cal).gilt
 T += 86400
 check("still this week", Living.week(T) == Living.week(Tsave))
+-- (Build 143) The rotation changes mid-week (an update adds weeks; here the owner pins another):
+-- the card keeps the prize it showed.
+local otherWeek = nil
+for _, w in Weekly.Weeks do
+	if w.prize ~= prizeId then
+		otherWeek = w
+		break
+	end
+end
+Config.set("Living.pin", otherWeek.id)
+check("the rotation changes mid-week: the card still shows the prize it started with", Living.theme(T).id == otherWeek.id and LivingS.state(cal, D(cal)).card.prize.id == prizeId)
 LivingS.stamp(cal, D(cal), "trio")
 local before6 = LivingS.count(LivingS.card(D(cal)))
 LivingS.stamp(cal, D(cal), "hunt")
 local pm = last(cal, "prize")
 check("six stamps: the week's prize, a piece no one can buy", before6 == 5 and pm ~= nil and pm.piece ~= nil and pm.piece.id == prizeId and D(cal).owned[prizeId] == true)
 check("...and its Gilt, exactly as the card showed", pm.gilt == Living.prizeGilt(IncomeS.hourly(D(cal))) and D(cal).gilt == gc + pm.gilt and pm.gilt == shownPrizeGilt)
+Config.set("Living.pin", "")
 LivingS.stamp(cal, D(cal), "fund")
 check("...once a week", countOp(cal, "prize") == 1)
 check("the card says it's won", LivingS.state(cal, D(cal)).card.won == true and LivingS.state(cal, D(cal)).card.prize.owned == true)

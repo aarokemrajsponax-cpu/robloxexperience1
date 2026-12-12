@@ -12958,6 +12958,16 @@ end)()
 		card = { count = 4, need = 6, stamps = stamps, won = false, gilt = 360000, prize = { id = item.id, name = item.name, kind = item.kind, kindName = W.KindNames[item.kind], rarity = item.rarity, line = item.line, style = item.style, owned = false } },
 		spotlight = { id = wk.spotlight, name = "The week's star", rarity = "Rare", boost = 1.25, held = 1 },
 		fund = { points = 30, target = 48, mine = 9, done = false, endsIn = 1800 },
+		regulars = (function()
+			-- (Build 143) The Regulars tab: five regular weeks (Fixture), three days this week.
+			local RG = module("ReplicatedStorage", "Shared", "Regulars")
+			local rungs = {}
+			for i, r in RG.Rungs do
+				local it = if r.piece then W.get(r.piece) else nil
+				rungs[i] = { weeks = r.weeks, name = r.name, line = r.line, gilt = r.hours * 120000, reached = r.weeks <= 5, piece = if it then { id = it.id, name = it.name, kind = it.kind, kindName = W.KindNames[it.kind], rarity = it.rarity, style = it.style, owned = r.weeks <= 5 } else nil }
+			end
+			return { enabled = true, weeks = 5, title = "Fixture", thisWeek = 3, need = 4, regularNow = false, played = { true, true, false, true, false, false, false }, todayIndex = 4, rest = 1, restMost = 2, next = { weeks = 8, name = "Pillar of the House", toGo = 3 }, rungs = rungs, endsIn = 3 * 86400 + 5 * 3600 }
+		end)(),
 	}
 	local answers = {
 		state = state,
@@ -13015,6 +13025,23 @@ end)()
 	check("...no friends here: why hunting together helps, and an invite", textOnScreen("No friends in this server") ~= nil and press("Invite a friend to hunt") and invited == 1)
 	snapshot("today-invite")
 	Today.invite = savedInvite
+	do
+		-- (Build 143) The Regulars tab.
+		check("the Regulars tab", press("Regulars"))
+		advance(0.8)
+		local d1 = find(playerGui, function(d)
+			return d.Name == "Day1"
+		end)
+		local d3 = find(playerGui, function(d)
+			return d.Name == "Day3"
+		end)
+		check("...this week: 3 of 4 days, the days lit Monday to Sunday, what makes it a regular week", textOnScreen("3 of 4 days") ~= nil and d1 ~= nil and d1:GetAttribute("Played") == true and d3 ~= nil and d3:GetAttribute("Played") == false and textOnScreen("Come 1 more day this week to make it a regular week") ~= nil)
+		check("...when the week really ends", textOnScreen("This week ends in 3d 5h") ~= nil)
+		check("...the ladder: her title and weeks, counted for good, and how far to the next", textOnScreen("Fixture · 5 regular weeks") ~= nil and textOnScreen("never takes one back") ~= nil and textOnScreen("3 more regular weeks to Pillar of the House") ~= nil)
+		check("...every rung, reached ones ticked, with its Gilt and piece", textOnScreen("✓  4 weeks · Fixture · +360K Gilt · The Brass Key (rare aura)") ~= nil and textOnScreen("○  8 weeks · Pillar of the House") ~= nil and textOnScreen("52 weeks · Heart of the House") ~= nil)
+		check("...and the rest days banked, and what they do", textOnScreen("1 of 2 banked") ~= nil and textOnScreen("your daily streak holds") ~= nil)
+		snapshot("today-regulars")
+	end
 	RootT.close()
 	advance(0.6)
 	-- What the server says.
@@ -13035,6 +13062,17 @@ end)()
 	Today.heard({ op = "prize", week = wk.name, piece = { id = item.id, name = item.name, kind = item.kind, kindName = "Auras", style = item.style }, gilt = 360000 })
 	advance(0.5)
 	check("the card filled: the prize revealed, its Gilt flown", prized ~= nil and prized.id == item.id and flew == 9600 * 2 + 360000)
+	do
+		-- (Build 143) A regular week, and a rung with its piece.
+		Today.heard({ op = "regularWeek", weeks = 6, rest = 2, banked = true, title = "Fixture" })
+		advance(0.5)
+		check("a regular week: said, with the ladder's count and the rest day banked", textOnScreen("A regular week ✓") ~= nil and textOnScreen("6 regular weeks on your ladder · a rest day banked (2)") ~= nil)
+		local key = W.get("trail_regular_lamplighter")
+		prized = nil
+		Today.heard({ op = "rung", name = "Pillar of the House", line = "Eight regular weeks: the lamps light your way.", weeks = 8, gilt = 480000, piece = { id = key.id, name = key.name, kind = key.kind, kindName = "Trails", style = key.style } })
+		advance(0.5)
+		check("...a rung: its piece revealed, its Gilt flown, its name said", prized ~= nil and prized.id == key.id and flew == 9600 * 2 + 360000 + 480000 and textOnScreen("The House Regulars: Pillar of the House") ~= nil)
+	end
 	Today.gilt, Today.prize = savedGilt, savedPrize
 	-- Hunt done: the chip moves on to the card.
 	LocalPlayer:SetAttribute("LivingFound", "1,2,3,4,5,6")

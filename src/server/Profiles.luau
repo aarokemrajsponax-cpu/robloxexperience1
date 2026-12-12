@@ -152,6 +152,7 @@ local TEMPLATE: Data = {
 	racing = { day = -1, gems = 0, races = 0, wins = 0, best = 0 },
 	seenBuild = 0,
 	welcomeBonus = { left = -1 },
+	regulars = { days = {}, weeks = 0, last = -1, rest = 0, rung = 0 },
 }
 
 -- Each migration moves data from schema n to n + 1. Add new ones at the end.

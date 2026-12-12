@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 142,
-	label = "Build 142 · 12 Dec · the living house: a daily hunt, the week's card, the House Fund, and a lean store",
+	number = 143,
+	label = "Build 143 · 12 Dec · the House Regulars: regular weeks kept for good, rest days for the streak, a 13-week season",
 }

@@ -172,6 +172,11 @@ function Herald.start()
 			if gift > 0 then
 				line = string.format("%s Gilt from the house.  %s", Rules.format(gift), line)
 			end
+			-- (Build 143) Rest days a regular banked kept the streak through the days away.
+			local rested = tonumber(m.rested)
+			if rested and rested > 0 then
+				line = string.format("%s kept your streak. %s", if rested == 1 then "A rest day" else string.format("%d rest days", rested), line)
+			end
 			-- (The next gift, plainly: how many days away.)
 			local giftAt, giftGilt = tonumber(m.giftAt), tonumber(m.giftGilt)
 			if giftAt and giftGilt and giftAt > count then

@@ -12,7 +12,7 @@ local SoundSheet = require(script.Parent.SoundSheet)
 local Wardrobe = {}
 
 export type Kind = "look" | "aura" | "table" | "lamp" | "chime" | "trail" | "gesture" | "flourish" | "nameplate" | "card" | "suite"
-export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour" | "level" | "weekly"
+export type Source = "blackCard" | "boutique" | "gilt" | "goldKey" | "introduction" | "ledger" | "season" | "standing" | "island" | "prestige" | "trophy" | "advent" | "rank" | "tour" | "level" | "weekly" | "regulars"
 
 export type Item = {
 	id: string,
@@ -29,6 +29,7 @@ export type Item = {
 	rank: number?, -- (Build 119) the wealth rank that unlocks it (source "rank")
 	level: number?, -- (Build 122) the level that unlocks it (source "level")
 	week: string?, -- (Build 139) the week whose card wins it (source "weekly": shared/WeeklyContent)
+	weeks: number?, -- (Build 143) the regular weeks that win it (source "regulars": shared/Regulars)
 	style: { [string]: any },
 }
 
@@ -296,6 +297,18 @@ for _, it in {
 	{ id = "aura_week_garden", name = "Glasshouse", rarity = "Epic", source = "weekly", week = "garden", line = "Rose-pink petals of light drifting round you. Garden Week's prize.", style = { aurora = { rgb(240, 110, 150), rgb(130, 210, 150) }, particle = "sparkles", colours = { rgb(255, 170, 200), rgb(200, 255, 210) }, rate = 12 } },
 	{ id = "look_week_diamond", name = "Diamond Studs", rarity = "Epic", source = "weekly", week = "diamond", line = "A pair of ice-white diamond studs. Diamond Week's prize.", style = { accessory = "earrings", colour = rgb(226, 240, 255), accent = rgb(140, 200, 255) } },
 	{ id = "trail_week_carnival", name = "Carnival Ribbon", rarity = "Epic", source = "weekly", week = "carnival", line = "Green and gold ribbon twisting behind you. Carnival Week's prize.", style = { colour = rgb(120, 220, 120), colour2 = rgb(255, 214, 90), width = 1.3 } },
+	-- (Build 143) The five new weeks' prizes.
+	{ id = "aura_week_emerald", name = "Green Fire", rarity = "Epic", source = "weekly", week = "emerald", line = "Emerald light flickering round you. Emerald Week's prize.", style = { aurora = { rgb(20, 120, 70), rgb(140, 255, 190) }, particle = "sparkles", colours = { rgb(90, 230, 150), rgb(210, 255, 225) }, rate = 10 } },
+	{ id = "look_week_masquerade", name = "Masquerade Shades", rarity = "Epic", source = "weekly", week = "masquerade", line = "Lilac lenses in a gold frame. Masquerade Week's prize.", style = { accessory = "shades", colour = rgb(190, 160, 255), accent = rgb(236, 190, 90) } },
+	{ id = "trail_week_tea", name = "Afternoon Tea", rarity = "Epic", source = "weekly", week = "teaparty", line = "Rose and cream light behind you. Tea Party Week's prize.", style = { colour = rgb(255, 196, 206), colour2 = rgb(255, 246, 228), width = 1.2 } },
+	{ id = "aura_week_starlight", name = "Fallen Stars", rarity = "Epic", source = "weekly", week = "starlight", line = "Little stars circling you. Starlight Week's prize.", style = { glyph = "🌟", orbit = 5, particle = "sparkles", colours = { rgb(255, 238, 160), rgb(255, 255, 240) }, rate = 9 } },
+	{ id = "look_week_heist", name = "The Getaway Cap", rarity = "Epic", source = "weekly", week = "heist", line = "A black cap with a ruby-red band. Heist Week's prize.", style = { accessory = "cap", colour = rgb(26, 24, 28), accent = rgb(230, 40, 70) } },
+	-- (Build 143) The House Regulars' ladder (shared/Regulars): never sold, only kept by coming back.
+	{ id = "aura_regular_key", name = "The Brass Key", rarity = "Rare", source = "regulars", weeks = 4, line = "A brass key turning slowly round you. For four regular weeks.", style = { glyph = "🔑", orbit = 3, particle = "sparkles", colours = { rgb(214, 170, 90), rgb(255, 232, 170) }, rate = 6 } },
+	{ id = "trail_regular_lamplighter", name = "Lamplighter", rarity = "Epic", source = "regulars", weeks = 8, line = "Warm lamplight left behind you. For eight regular weeks.", style = { colour = rgb(255, 196, 110), colour2 = rgb(255, 240, 200), width = 1.2 } },
+	{ id = "look_regular_tophat", name = "The Regular's Top Hat", rarity = "Epic", source = "regulars", weeks = 13, line = "Black silk, a brass band. For a season of regular weeks.", style = { accessory = "tophat", colour = rgb(24, 22, 26), accent = rgb(214, 170, 90) } },
+	{ id = "aura_regular_keeper", name = "Keeper of the Keys", rarity = "Legendary", source = "regulars", weeks = 26, line = "The house's keys circling you in gold. For half a year of regular weeks.", style = { glyph = "🔑", orbit = 6, aurora = { rgb(120, 80, 20), rgb(255, 214, 120) }, particle = "sparkles", colours = { rgb(255, 214, 120), rgb(255, 250, 230) }, rate = 10 } },
+	{ id = "look_regular_cape", name = "Heart of the House", rarity = "Legendary", source = "regulars", weeks = 52, line = "Deep red velvet lined in gold. For a year of regular weeks.", style = { accessory = "cape", colour = rgb(120, 14, 30), accent = rgb(236, 190, 90) } },
 	{ id = "look_rank_sovereign", name = "The Sovereign's Crown", rarity = "Mythic", source = "rank", rank = 10, line = "The crown of the wealthiest there is. For reaching Sovereign of the Maison.", style = { accessory = "crown", colour = rgb(255, 214, 90), accent = rgb(255, 60, 90) } },
 } :: { any } do
 	it.kind = if string.sub(it.id, 1, 5) == "look_" then "look" elseif string.sub(it.id, 1, 5) == "aura_" then "aura" else "trail"
@@ -568,6 +581,8 @@ function Wardrobe.howToGet(item: Item): string
 		return "From the Evening Calendar"
 	elseif s == "weekly" then
 		return "Fill the week's card in its week (TODAY)"
+	elseif s == "regulars" then
+		return string.format("Be a regular for %d weeks (TODAY → Regulars)", tonumber(item.weeks) or 1)
 	elseif s == "tour" then
 		return "Take the House Tour"
 	elseif s == "introduction" then

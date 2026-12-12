@@ -1207,6 +1207,15 @@ local defaults = {
 		pin = "", -- a week's id (shared/WeeklyContent) to show it every week, "" for the rotation
 	},
 
+	-- (Build 143) The House Regulars (shared/Regulars): a regular week is this many days played in a
+	-- week (Monday to Monday, UTC); each one banks a rest day for the daily streak, up to restMost.
+	-- The ladder's Gilt and pieces are in shared/Regulars.
+	Regulars = {
+		enabled = true,
+		daysForWeek = 4,
+		restMost = 2,
+	},
+
 	-- (Build 112) Steal a Luxe: as a piece is lifted, a man's voice says its name (Roblox's
 	-- text-to-speech, AudioTextToSpeech). `voiceId` is Roblox's voice: "3" is its first United
 	-- States male voice, "1" its British male, "5" its second US male. Set enabled = false for no

@@ -1039,6 +1039,14 @@ boot("The newcomer's welcome", Newcomer.start)
 -- The daily streak: a little more Gilt for every day in a row, and a Gilt gift at its milestones.
 local Streak = require(script.Parent.Streak)
 GiltService.streak = Streak.mult
+-- (Build 143) The House Regulars: regular weeks counted for good, the ladder, and rest days that keep
+-- the streak (counted before the streak moves, so today's regular week banks today's rest day).
+local Regulars = require(script.Parent.Regulars)
+Streak.rest = function(player, data, missed)
+	Regulars.visit(player, data)
+	return Regulars.useRest(player, data, missed)
+end
+boot("The House Regulars", Regulars.start)
 boot("The daily streak", Streak.start)
 -- (Build 128) Each guest's own earning an hour (squad and play): Gilt purses, commissions and play
 -- gifts pay hours of it.
