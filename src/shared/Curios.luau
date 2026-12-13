@@ -14,8 +14,11 @@
 -- Curios change no score. A found curio also pays a little Gilt (Curios.RarityGilt), so the meme
 -- set is worth chasing at the tables. Most can be traded (Trading); a few can't, and say so.
 --
--- The names are the house's own: original characters in the spirit of the internet's brainrot
--- memes, not copies of anyone's.
+-- (Build 146) Thirteen of the brainrots are the internet's own Italian brainrots, under their real
+-- names (shared/Roster: ids and rarities kept, one switch to put them back); every other brainrot
+-- is a Maison original, only had here, and its card says so (`original`).
+
+local Roster = require(script.Parent.Roster)
 
 local Curios = {}
 
@@ -34,6 +37,8 @@ export type Curio = {
 	gems: number?, -- its price in the Cabinet, when it's sold there
 	tradeable: boolean,
 	how: string, -- how it's had, in words, for its card
+	real: boolean?, -- (Build 146) one of the internet's real brainrots (shared/Roster)
+	original: boolean?, -- (Build 146) a brainrot only the Maison has
 }
 
 local rgb = Color3.fromRGB
@@ -240,6 +245,19 @@ function Curios.shown(id: string, termId: string): boolean
 	end
 	local a, b = Curios.termIndex(season), Curios.termIndex(termId)
 	return a == nil or b == nil or a <= b
+end
+
+-- (Build 146) The real brainrots take their real names, words and glyphs; the rest of the meme
+-- set are the Maison's originals.
+for _, c in Curios.List do
+	local r = Roster.real(c.id)
+	local meme = (c.family :: string) == "meme"
+	if r and meme then
+		c.name, c.line, c.glyph, c.accent, c.colour = r.name, r.line, r.glyph, r.accent, r.colour
+		c.real = true
+	elseif meme then
+		c.original = true
+	end
 end
 
 Curios.byId = {} :: { [string]: Curio }

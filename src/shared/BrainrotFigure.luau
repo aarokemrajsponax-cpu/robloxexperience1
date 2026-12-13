@@ -12,13 +12,13 @@
 -- as PrimaryPart and every other part welded to it: move the root and the figure goes with it.
 -- Nothing in it collides, is hit by a ray or touched.
 
+local Roster = require(script.Parent.Roster)
+
 local BrainrotFigure = {}
 
 local rgb = Color3.fromRGB
 local WHITE = rgb(250, 250, 250)
 local INK = rgb(20, 16, 20)
-local SHOE = rgb(30, 24, 26)
-local GLOVE = rgb(248, 246, 240)
 local GOLD = rgb(242, 190, 70)
 
 export type Spec = {
@@ -28,6 +28,8 @@ export type Spec = {
 	mood: string?, -- "happy", "angry", "smug", "sleepy", "proud", "shy"
 	wear: { string }?, -- what it wears or carries
 	feature: { [string]: any }?, -- the shape's own options
+	limbs: Color3?, -- (Build 146) its arms' and legs' colour (default: its own, a shade down)
+	iris: Color3?, -- (Build 146) its eyes' colour (default: a warm brown)
 }
 
 -- Each brainrot: what it's built as, its mood, and what it wears.
@@ -93,7 +95,7 @@ BrainrotFigure.Specs = {
 ---------------------------------------------------------------------------------------------------
 -- The pieces
 ---------------------------------------------------------------------------------------------------
-type Ctx = { model: Model, root: BasePart, s: number, flex: boolean }
+type Ctx = { model: Model, root: BasePart, s: number, flex: boolean, tone: Color3?, iris: Color3? }
 
 local function weld(c: Ctx, p: BasePart)
 	p.Anchored = false
@@ -173,25 +175,90 @@ local function light(c: Color3, by: number): Color3
 	return c:Lerp(rgb(255, 255, 255), by)
 end
 
+-- (Build 146) Shared by the faces and the real brainrots below.
+local SKIN = rgb(236, 194, 160)
+
+-- A rod from `a` to `b` (figure units), `thick` across.
+local function rod(c: Ctx, name: string, a: Vector3, b: Vector3, thick: number, colour: Color3, material: Enum.Material?): BasePart
+	local d = b - a
+	local len = math.max(d.Magnitude, 0.01)
+	local dir = d / len
+	local up = if math.abs(dir.Y) < 0.95 then V(0, 1, 0) else V(1, 0, 0)
+	local y = (up - dir * dir:Dot(up)).Unit
+	return piece(c, name, "cylinder", V(len, thick, thick), CFrame.fromMatrix((a + b) / 2, dir, y, dir:Cross(y)), colour, material)
+end
+
+-- A flat blade from `a` to `b`, `w` wide.
+local function blade(c: Ctx, name: string, a: Vector3, b: Vector3, w: number, colour: Color3, material: Enum.Material?): BasePart
+	local d = b - a
+	local len = math.max(d.Magnitude, 0.01)
+	local dir = d / len
+	local side = if math.abs(dir.Z) < 0.95 then V(0, 0, 1) else V(1, 0, 0)
+	local x = (side - dir * dir:Dot(side)).Unit
+	return piece(c, name, "block", V(w, len, w * 0.3), CFrame.fromMatrix((a + b) / 2, dir:Cross(x), dir, x), colour, material)
+end
+
+-- A limb through `pts`, with a joint at each bend so it reads as one piece.
+local function bent(c: Ctx, name: string, pts: { Vector3 }, thick: number, colour: Color3, material: Enum.Material?)
+	for i = 1, #pts - 1 do
+		rod(c, name, pts[i], pts[i + 1], thick, colour, material)
+	end
+	for i = 2, #pts - 1 do
+		piece(c, name, "ball", V(thick, thick, thick), CFrame.new(pts[i]), colour, material)
+	end
+end
+
+-- A rotation that faces `look` (its -Z along it).
+local function facing(look: Vector3): CFrame
+	local back = -look.Unit
+	local right = V(0, 1, 0):Cross(back)
+	right = if right.Magnitude < 1e-4 then V(1, 0, 0) else right.Unit
+	return CFrame.fromMatrix(V(0, 0, 0), right, back:Cross(right), back)
+end
+
+-- An eye at `p` looking along `look`, `size` across: a white with an iris of `iris` and its pupil
+-- (a slit for a cat or a crocodile), a glint; `lid` (the skin's colour) half-shuts it, calm.
+-- No `iris`: a bead, black and glossy (a shark's, a goose's).
+local function eyeAt(c: Ctx, p: Vector3, look: Vector3, size: number, iris: Color3?, slit: boolean?, lid: Color3?)
+	local R = facing(look)
+	local f = look.Unit
+	if not iris then
+		piece(c, "Eye", "ball", V(size, size, size), CFrame.new(p), rgb(14, 14, 18))
+		piece(c, "Glint", "ball", V(size * 0.3, size * 0.3, size * 0.3), CFrame.new(p + f * size * 0.38) * R * CFrame.new(size * 0.12, size * 0.14, 0), WHITE, Enum.Material.Neon)
+		return
+	end
+	piece(c, "Eye", "ball", V(size, size, size), CFrame.new(p), WHITE)
+	piece(c, "Iris", "egg", V(size * 0.66, size * 0.66, size * 0.3), CFrame.new(p + f * size * 0.37) * R, iris)
+	if slit then
+		piece(c, "Pupil", "egg", V(size * 0.14, size * 0.56, size * 0.12), CFrame.new(p + f * size * 0.46) * R, INK)
+	else
+		piece(c, "Pupil", "egg", V(size * 0.34, size * 0.34, size * 0.14), CFrame.new(p + f * size * 0.46) * R, INK)
+	end
+	piece(c, "Glint", "ball", V(size * 0.16, size * 0.16, size * 0.16), CFrame.new(p + f * size * 0.5) * R * CFrame.new(size * 0.12, size * 0.14, 0), WHITE, Enum.Material.Neon)
+	if lid then
+		piece(c, "Lid", "egg", V(size * 1.08, size * 0.6, size * 1.08), CFrame.new(p) * R * CFrame.new(0, size * 0.26, 0), lid)
+	end
+end
+
+-- A brow over an eye at `p`: tilted down at the middle when cross (`tilt` > 0 on the right eye).
+local function browAt(c: Ctx, p: Vector3, look: Vector3, size: number, tilt: number, colour: Color3)
+	piece(c, "Brow", "block", V(size * 0.95, size * 0.18, size * 0.2), CFrame.new(p) * facing(look) * CFrame.new(0, size * 0.66, -size * 0.2) * CFrame.Angles(0, 0, math.rad(tilt)), colour)
+end
+
 -- The face: two big eyes with a glint, brows for its mood, a mouth. `centre`: the middle of the
 -- face, on its front surface; `r`: how big the face is.
-local function face(c: Ctx, centre: Vector3, r: number, mood: string, big: boolean?, beak: boolean?)
-	local eye = r * (if big then 0.62 else 0.48)
+local function face(c: Ctx, centre: Vector3, r: number, mood: string, big: boolean?, beak: boolean?, skin: Color3?)
+	-- (Build 146) Eyes made as eyes, not googly discs: a white, a warm iris, a pupil and a glint,
+	-- set into the face; half-shut by a lid of its own colour when sleepy, glancing when smug.
+	local size = r * (if big then 0.6 else 0.46)
 	local gap = r * 0.42
 	for _, side in { -1, 1 } do
-		local e = centre + V(side * gap, r * 0.12, 0)
-		piece(c, "Eye", "egg", V(eye * 0.86, eye, eye * 0.5), at(e.X, e.Y, e.Z), WHITE)
-		local look = if mood == "smug" then V(side * 0.04 * r, -0.05 * r, 0) else V(0, 0, 0)
-		local pupil = e + look + V(0, mood == "sleepy" and -0.08 * r or 0, -eye * 0.22)
-		piece(c, "Pupil", "egg", V(eye * 0.46, eye * (if mood == "sleepy" then 0.28 else 0.52), eye * 0.2), at(pupil.X, pupil.Y, pupil.Z), INK)
-		piece(c, "Glint", "ball", V(eye * 0.16, eye * 0.16, eye * 0.16), at(pupil.X + eye * 0.1, pupil.Y + eye * 0.12, pupil.Z - eye * 0.1), WHITE, Enum.Material.Neon)
-		-- Brows: down at the middle when angry, up when proud or shy, half-shut lids when sleepy.
-		local brow = e + V(0, eye * 0.62, -eye * 0.15)
+		local e = centre + V(side * gap, r * 0.12, size * 0.12)
+		local look = if mood == "smug" then V(side * 0.25, -0.08, -1) elseif mood == "shy" then V(side * 0.1, -0.2, -1) else V(side * 0.08, 0, -1)
+		eyeAt(c, e, look, size, c.iris or rgb(96, 64, 40), false, if mood == "sleepy" then (skin or shade(WHITE, 0.2)) else nil)
+		-- Brows: down at the middle when angry, up when proud or shy.
 		local tilt = if mood == "angry" then -side * 24 elseif mood == "proud" or mood == "shy" then side * 12 elseif mood == "smug" then side * 6 else 0
-		piece(c, "Brow", "block", V(eye * 0.8, eye * 0.13, eye * 0.12), at(brow.X, brow.Y, brow.Z) * CFrame.Angles(0, 0, math.rad(tilt)), INK)
-		if mood == "sleepy" then
-			piece(c, "Lid", "egg", V(eye * 0.92, eye * 0.5, eye * 0.56), at(e.X, e.Y + eye * 0.26, e.Z - 0.005), shade(WHITE, 0.25))
-		end
+		browAt(c, e, V(0, 0, -1), size, tilt, if skin then shade(skin, 0.55) else INK)
 	end
 	-- The mouth: a grin, a grimace, a smirk, an o. (A bird's beak is its mouth.)
 	local m = centre + V(0, -r * 0.34, -0.01)
@@ -215,21 +282,24 @@ local function face(c: Ctx, centre: Vector3, r: number, mood: string, big: boole
 	end
 end
 
--- Little legs with shoes, and arms with white gloves, for a figure with none of its own.
+-- Little legs with shoes, and arms with hands, for a figure with none of its own.
 -- `hip`: where the legs join (their height); `shoulder`: the arms' height; `wide`: how far apart.
+-- (Build 146) In the figure's own colour (c.tone), solid and bent at the elbow, not the black
+-- sticks and white cartoon gloves every figure used to share.
 local function limbs(c: Ctx, hip: number, shoulder: number, wide: number)
 	local flex = c.flex
+	local tone = c.tone or INK
 	for _, side in { -1, 1 } do
 		local x = side * wide * 0.45
-		piece(c, "Leg", "cylinder", V(hip, 0.05, 0.05), upright(x, hip / 2, 0), INK)
-		piece(c, "Shoe", "egg", V(0.12, 0.07, 0.17), at(x, 0.035, -0.03), SHOE)
-		local ax = side * (wide * 0.5 + 0.06)
-		local arm = if flex then CFrame.Angles(0, 0, math.rad(side * 70)) else CFrame.Angles(0, 0, math.rad(side * 25))
-		piece(c, "Arm", "cylinder", V(0.2, 0.04, 0.04), at(ax, shoulder, 0) * arm, INK)
-		local hand = if flex then V(ax + side * 0.02, shoulder + 0.12, 0) else V(ax + side * 0.08, shoulder - 0.07, 0)
-		piece(c, "Glove", "ball", V(0.08, 0.08, 0.08), at(hand.X, hand.Y, hand.Z), GLOVE)
+		rod(c, "Leg", V(x, hip, 0), V(x * 1.05, 0.06, -0.01), 0.07, tone)
+		piece(c, "Shoe", "egg", V(0.13, 0.075, 0.19), at(x * 1.05, 0.037, -0.04), shade(tone, 0.45))
+		local s0 = V(side * (wide * 0.5 - 0.03), shoulder, 0)
+		local elbow = s0 + V(side * 0.1, if flex then 0.02 else -0.08, -0.02)
+		local hand = elbow + V(side * 0.06, if flex then 0.12 else 0.04, -0.03)
+		bent(c, "Arm", { s0, elbow, hand }, 0.055, tone)
+		piece(c, "Hand", "ball", V(0.075, 0.075, 0.075), CFrame.new(hand), light(tone, 0.12))
 		if flex then
-			piece(c, "Muscle", "egg", V(0.09, 0.07, 0.07), at(ax + side * 0.01, shoulder + 0.05, 0), light(INK, 0.15))
+			piece(c, "Muscle", "egg", V(0.09, 0.07, 0.07), CFrame.new(elbow + V(-side * 0.02, 0.04, 0)), light(tone, 0.08))
 		end
 	end
 end
@@ -267,20 +337,28 @@ end
 
 BODIES.wedge = function(c, sp, col, two)
 	-- A wedge of cheese with its holes, or a slice of pizza with its toppings.
+	-- (Build 146) Turned to show its shape from the front: the cheese's triangle, and the pizza a
+	-- real slice, point down, crust on top (each used to show a guest a flat box).
 	local pizza = sp.feature and sp.feature.pizza
-	piece(c, "Wedge", "wedge", V(0.56, 0.5, 0.5), at(0, 0.45, 0) * CFrame.Angles(0, math.rad(180), 0), col)
 	if pizza then
-		piece(c, "Crust", "cylinder", V(0.58, 0.09, 0.09), at(0, 0.72, 0.24), shade(col, 0.25))
-		for _, p in { V(-0.12, 0.42, -0.02), V(0.12, 0.55, 0.06), V(0.02, 0.3, -0.14) } do
-			piece(c, "Pepperoni", "cylinder", V(0.02, 0.11, 0.11), at(p.X, p.Y, p.Z - 0.02) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(45), 0, 0), two)
+		local d, h, cy = 0.22, 0.3, 0.5
+		piece(c, "Slice", "wedge", V(0.06, h * 2, d * 2), at(-d, cy, 0) * CFrame.Angles(math.pi, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), col)
+		piece(c, "Slice", "wedge", V(0.06, h * 2, d * 2), at(d, cy, 0) * CFrame.Angles(0, 0, math.pi) * CFrame.Angles(0, math.pi / 2, 0), col)
+		rod(c, "Crust", V(-d * 2 - 0.03, cy + h, 0.005), V(d * 2 + 0.03, cy + h, 0.005), 0.09, shade(col, 0.3))
+		for _, p in { V(-0.15, 0.71, 0), V(0.15, 0.71, 0), V(0, 0.37, 0) } do
+			piece(c, "Pepperoni", "cylinder", V(0.015, 0.1, 0.1), at(p.X, p.Y, -0.035) * CFrame.Angles(0, math.rad(90), 0), two)
 		end
-	elseif sp.feature and sp.feature.holes then
-		for _, p in { V(-0.16, 0.36, -0.08), V(0.17, 0.5, 0.04), V(0.0, 0.62, 0.12), V(-0.2, 0.58, 0.1) } do
-			piece(c, "Hole", "ball", V(0.09, 0.09, 0.09), at(p.X, p.Y, p.Z - 0.04), shade(col, 0.3))
+		limbs(c, 0.36, 0.6, 0.12)
+		return V(0, 0.55, -0.035), 0.13, cy + h + 0.04
+	end
+	piece(c, "Wedge", "wedge", V(0.4, 0.5, 0.6), at(0, 0.45, 0) * CFrame.Angles(0, math.rad(90), 0), col)
+	if sp.feature and sp.feature.holes then
+		for _, p in { V(0.22, 0.58, -0.2), V(-0.17, 0.27, -0.2), V(0.25, 0.27, -0.2), V(-0.05, 0.5, 0.0) } do
+			piece(c, "Hole", "ball", V(0.08, 0.08, 0.08), at(p.X, p.Y, p.Z), shade(col, 0.3))
 		end
 	end
 	limbs(c, 0.2, 0.36, 0.5)
-	return V(0, 0.42, -0.2), 0.2, 0.7
+	return V(0.06, 0.36, -0.2), 0.17, 0.7
 end
 
 BODIES.banana = function(c, _sp, col, _two)
@@ -436,7 +514,12 @@ BODIES.critter = function(c, sp, col, two)
 		end
 	else
 		for _, side in { -1, 1 } do
-			piece(c, "Foot", "egg", V(0.15, 0.08, 0.2), at(side * bodyR * 0.3, 0.04, -0.06), if f.beak then rgb(240, 150, 50) else shade(col, 0.15))
+			local feet = if f.beak then rgb(240, 150, 50) else shade(col, 0.15)
+			-- (Build 146) Short legs down to its feet, so it stands on them and doesn't float.
+			if bodyY - bodyR * 0.3 > 0.1 then
+				rod(c, "Leg", V(side * bodyR * 0.3, bodyY - bodyR * 0.3, -0.02), V(side * bodyR * 0.3, 0.06, -0.05), 0.065, feet)
+			end
+			piece(c, "Foot", "egg", V(0.15, 0.08, 0.2), at(side * bodyR * 0.3, 0.04, -0.06), feet)
 		end
 	end
 	if f.shell then
@@ -787,21 +870,514 @@ WEAR.cash = function(c, fc, r)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- (Build 146) The real brainrots (shared/Roster): each built to its own shape, not on the house's
+-- round body; with the eyes of its own kind (a shark's are black beads, a crocodile's and a cat's
+-- are slit, a ballerina's have lashes), its own limbs (a shark's trainers, a cactus's sandals, a
+-- goose's webbed feet), and no hat or wear but what it really has.
+---------------------------------------------------------------------------------------------------
+-- The body's own frame, turned a little so a long animal shows its side as well as its face.
+local function frame(yaw: number): (CFrame, (number, number, number) -> Vector3, (number, number, number, CFrame?) -> CFrame)
+	local F = CFrame.Angles(0, math.rad(yaw), 0)
+	local function P(x: number, y: number, z: number): Vector3
+		return F * V(x, y, z)
+	end
+	local function O(x: number, y: number, z: number, rot: CFrame?): CFrame
+		return CFrame.new(F * V(x, y, z)) * F.Rotation * (rot or CFrame.new())
+	end
+	return F, P, O
+end
+
+-- Tralalero Tralala: a blue shark standing on three legs, in trainers.
+BODIES.tralalero = function(c, _sp, _col, _two)
+	local _, P, O = frame(-28)
+	local BLUE, BELLY, SHOE = rgb(78, 124, 190), rgb(238, 240, 244), rgb(36, 92, 214)
+	piece(c, "Body", "egg", V(0.46, 0.46, 1.04), O(0, 0.58, 0.04), BLUE)
+	piece(c, "Belly", "egg", V(0.38, 0.3, 0.9), O(0, 0.5, -0.02), BELLY)
+	piece(c, "Snout", "egg", V(0.3, 0.26, 0.38), O(0, 0.58, -0.4), BLUE)
+	piece(c, "Tail", "egg", V(0.18, 0.2, 0.46), O(0, 0.62, 0.56, CFrame.Angles(math.rad(12), 0, 0)), BLUE)
+	piece(c, "Fin", "wedge", V(0.04, 0.34, 0.2), O(0, 0.8, 0.76, CFrame.Angles(math.rad(20), 0, 0)), BLUE)
+	piece(c, "Fin", "wedge", V(0.04, 0.2, 0.14), O(0, 0.5, 0.76, CFrame.Angles(math.rad(-20), 0, 0) * CFrame.Angles(0, 0, math.pi)), shade(BLUE, 0.1))
+	piece(c, "Dorsal", "wedge", V(0.05, 0.3, 0.3), O(0, 0.92, 0.1, CFrame.Angles(math.rad(10), 0, 0)), BLUE)
+	for _, side in { -1, 1 } do
+		piece(c, "Fin", "wedge", V(0.03, 0.2, 0.22), O(side * 0.24, 0.45, -0.08, CFrame.Angles(0, 0, math.rad(side * 60)) * CFrame.Angles(math.rad(25), 0, 0)), shade(BLUE, 0.12))
+		for i = 0, 2 do
+			piece(c, "Gill", "block", V(0.02, 0.11, 0.012), O(side * 0.19, 0.58, -0.25 + i * 0.045), shade(BLUE, 0.4))
+		end
+		eyeAt(c, P(side * 0.125, 0.64, -0.38), P(side, 0.1, -0.7) - P(0, 0, 0), 0.06)
+	end
+	piece(c, "Mouth", "egg", V(0.22, 0.05, 0.16), O(0, 0.5, -0.44), rgb(90, 30, 40))
+	for i = -2, 2 do
+		piece(c, "Tooth", "wedge", V(0.022, 0.035, 0.025), O(i * 0.04, 0.515, -0.5 + math.abs(i) * 0.02, CFrame.Angles(0, 0, math.pi)), WHITE)
+	end
+	-- Three legs, in the house's finest trainers.
+	for _, l in { { -0.1, -0.12 }, { 0.1, -0.12 }, { 0, 0.26 } } do
+		local x, z = l[1], l[2]
+		bent(c, "Leg", { P(x, 0.44, z), P(x, 0.24, z - 0.03), P(x, 0.09, z) }, 0.075, SKIN)
+		rod(c, "Sock", P(x, 0.11, z), P(x, 0.06, z), 0.085, WHITE)
+		piece(c, "Shoe", "egg", V(0.12, 0.08, 0.2), O(x, 0.045, z - 0.04), SHOE)
+		piece(c, "Sole", "block", V(0.125, 0.025, 0.21), O(x, 0.012, z - 0.04), WHITE)
+		piece(c, "Stripe", "block", V(0.13, 0.02, 0.07), O(x, 0.05, z - 0.02), WHITE)
+	end
+	return P(0, 0.6, -0.5), 0, 1.06
+end
+
+-- Bombardiro Crocodilo: a crocodile's head on a bomber.
+BODIES.bombardiro = function(c, _sp, _col, _two)
+	local _, P, O = frame(-28)
+	local OLIVE, GREEN, JAW, METAL = rgb(96, 112, 80), rgb(80, 142, 72), rgb(196, 200, 140), rgb(130, 136, 140)
+	piece(c, "Fuselage", "egg", V(0.32, 0.32, 1.0), O(0, 0.42, 0.22), OLIVE)
+	piece(c, "Tailcone", "egg", V(0.18, 0.18, 0.44), O(0, 0.47, 0.72), OLIVE)
+	rod(c, "Band", P(0, 0.42, 0.5), P(0, 0.42, 0.54), 0.262, rgb(220, 210, 170))
+	rod(c, "Collar", P(0, 0.43, -0.2), P(0, 0.43, -0.24), 0.31, METAL, Enum.Material.Metal)
+	piece(c, "Head", "egg", V(0.3, 0.26, 0.32), O(0, 0.46, -0.32), GREEN)
+	piece(c, "Jaw", "egg", V(0.22, 0.11, 0.52), O(0, 0.47, -0.6), GREEN)
+	piece(c, "Jaw", "egg", V(0.2, 0.08, 0.46), O(0, 0.385, -0.56), JAW)
+	piece(c, "Mouth", "block", V(0.16, 0.04, 0.36), O(0, 0.425, -0.56), rgb(150, 50, 60))
+	piece(c, "Snout", "egg", V(0.12, 0.06, 0.08), O(0, 0.5, -0.82), GREEN)
+	for _, side in { -1, 1 } do
+		for i = 0, 4 do
+			piece(c, "Tooth", "wedge", V(0.018, 0.035, 0.022), O(side * 0.085, 0.43, -0.42 - i * 0.07, CFrame.Angles(0, 0, math.pi)), WHITE)
+		end
+		piece(c, "Nostril", "ball", V(0.03, 0.03, 0.03), O(side * 0.035, 0.525, -0.83), rgb(40, 60, 40))
+		piece(c, "Brow", "egg", V(0.1, 0.09, 0.11), O(side * 0.08, 0.59, -0.36), GREEN)
+		eyeAt(c, P(side * 0.08, 0.6, -0.4), P(side * 0.3, 0.1, -1) - P(0, 0, 0), 0.07, rgb(230, 200, 60), true)
+		-- A wing's engine and propeller, a bomb under it.
+		rod(c, "Engine", P(side * 0.34, 0.42, -0.06), P(side * 0.34, 0.42, 0.3), 0.12, METAL, Enum.Material.Metal)
+		piece(c, "Spinner", "ball", V(0.07, 0.07, 0.07), O(side * 0.34, 0.42, -0.08), rgb(60, 60, 64))
+		for _, a in { 20, 110 } do
+			piece(c, "Blade", "block", V(0.03, 0.3, 0.012), O(side * 0.34, 0.42, -0.1, CFrame.Angles(0, 0, math.rad(a))), rgb(50, 50, 54))
+		end
+		piece(c, "Bomb", "egg", V(0.08, 0.08, 0.22), O(side * 0.18, 0.32, 0.18), rgb(60, 64, 60))
+		piece(c, "BombFin", "block", V(0.1, 0.01, 0.04), O(side * 0.18, 0.32, 0.3), rgb(60, 64, 60))
+		piece(c, "Wheel", "cylinder", V(0.05, 0.13, 0.13), O(side * 0.16, 0.065, 0.02), INK)
+		rod(c, "Strut", P(side * 0.16, 0.065, 0.02), P(side * 0.13, 0.3, 0.04), 0.03, METAL, Enum.Material.Metal)
+		piece(c, "Wingtip", "egg", V(0.1, 0.035, 0.26), O(side * 0.55, 0.44, 0.16), OLIVE)
+	end
+	for i = 0, 2 do
+		piece(c, "Scute", "egg", V(0.05, 0.04, 0.07), O(0, 0.585 - i * 0.01, -0.24 + i * 0.09), shade(GREEN, 0.2))
+	end
+	piece(c, "Wing", "block", V(1.1, 0.035, 0.26), O(0, 0.44, 0.16), OLIVE)
+	piece(c, "Fin", "wedge", V(0.03, 0.26, 0.22), O(0, 0.66, 0.84), OLIVE)
+	piece(c, "Stabiliser", "block", V(0.44, 0.025, 0.14), O(0, 0.5, 0.88), OLIVE)
+	piece(c, "Wheel", "cylinder", V(0.03, 0.07, 0.07), O(0, 0.035, 0.8), INK)
+	rod(c, "Strut", P(0, 0.035, 0.8), P(0, 0.4, 0.76), 0.025, METAL, Enum.Material.Metal)
+	return P(0, 0.5, -0.6), 0, 0.8
+end
+
+-- Ballerina Cappuccina: a prima ballerina with a cappuccino for a head, arms raised over it.
+BODIES.ballerina = function(c, _sp, _col, _two)
+	local PINK, TUTU, TUTU2, TIGHTS = rgb(240, 140, 180), rgb(255, 176, 204), rgb(255, 210, 226), rgb(252, 214, 214)
+	for _, side in { -1, 1 } do
+		piece(c, "Shoe", "egg", V(0.05, 0.1, 0.06), at(side * 0.045, 0.05, 0), rgb(250, 170, 190))
+		rod(c, "Leg", V(side * 0.045, 0.09, 0), V(side * 0.05, 0.4, 0), 0.05, TIGHTS)
+		bent(c, "Arm", { V(side * 0.08, 0.6, 0), V(side * 0.17, 0.76, 0), V(side * 0.06, 0.95, 0) }, 0.034, SKIN)
+		piece(c, "Hand", "ball", V(0.045, 0.045, 0.045), at(side * 0.055, 0.96, 0), SKIN)
+	end
+	piece(c, "Tutu", "cylinder", V(0.05, 0.58, 0.58), upright(0, 0.42, 0), TUTU)
+	piece(c, "Tutu", "cylinder", V(0.04, 0.5, 0.5), upright(0, 0.45, 0), TUTU2)
+	for i = 0, 9 do
+		local a = i * math.pi / 5
+		piece(c, "Ruffle", "egg", V(0.08, 0.05, 0.12), at(math.cos(a) * 0.28, 0.41, math.sin(a) * 0.28) * CFrame.Angles(0, -a, 0), if i % 2 == 0 then TUTU2 else TUTU)
+	end
+	piece(c, "Bodice", "egg", V(0.17, 0.2, 0.13), at(0, 0.53, 0), PINK)
+	rod(c, "Neck", V(0, 0.6, 0), V(0, 0.67, 0), 0.05, SKIN)
+	-- The cup, her head: foam on top, a heart in it, a handle at her side.
+	piece(c, "Cup", "cylinder", V(0.03, 0.15, 0.15), upright(0, 0.67, 0), WHITE)
+	piece(c, "Cup", "cylinder", V(0.16, 0.2, 0.2), upright(0, 0.75, 0), WHITE)
+	piece(c, "Rim", "cylinder", V(0.015, 0.21, 0.21), upright(0, 0.832, 0), WHITE)
+	piece(c, "Coffee", "cylinder", V(0.01, 0.18, 0.18), upright(0, 0.836, 0), rgb(150, 96, 56))
+	piece(c, "Foam", "cylinder", V(0.012, 0.14, 0.14), upright(0, 0.838, 0), rgb(240, 222, 190))
+	for _, side in { -1, 1 } do
+		piece(c, "Heart", "egg", V(0.03, 0.01, 0.04), at(side * 0.011, 0.845, 0.004) * CFrame.Angles(0, math.rad(side * 35), 0), rgb(150, 96, 56))
+	end
+	bent(c, "Handle", { V(0.1, 0.79, 0), V(0.15, 0.78, 0), V(0.15, 0.72, 0), V(0.1, 0.71, 0) }, 0.022, WHITE)
+	for _, side in { -1, 1 } do
+		local e = V(side * 0.045, 0.765, -0.095)
+		eyeAt(c, e, V(0, 0, -1), 0.055, rgb(110, 70, 40))
+		for k = -1, 1 do
+			piece(c, "Lash", "block", V(0.008, 0.022, 0.006), at(e.X + side * 0.014 + k * 0.012, e.Y + 0.034, e.Z - 0.012) * CFrame.Angles(0, 0, math.rad(-side * 20 - k * 15)), INK)
+		end
+		piece(c, "Blush", "egg", V(0.03, 0.015, 0.01), at(side * 0.07, 0.735, -0.098), rgb(255, 140, 150), Enum.Material.Neon).Transparency = 0.5
+	end
+	piece(c, "Lips", "egg", V(0.045, 0.022, 0.02), at(0, 0.715, -0.1), rgb(210, 40, 70))
+	-- The Ballroom's queen: a little tiara at the back of the cup.
+	for i = -1, 1 do
+		piece(c, "Tiara", "wedge", V(0.02, 0.04 - math.abs(i) * 0.012, 0.03), at(i * 0.035, 0.85 + (0.02 - math.abs(i) * 0.006), 0.07) * CFrame.Angles(0, math.rad(180), 0), GOLD, Enum.Material.Metal)
+	end
+	return V(0, 0.76, -0.1), 0, 0.98
+end
+
+-- Cappuccino Assassino: a cappuccino in a ninja's mask and headband, with two swords.
+BODIES.assassino = function(c, _sp, _col, _two)
+	local NINJA, STEEL = rgb(30, 28, 34), rgb(226, 232, 240)
+	for _, side in { -1, 1 } do
+		rod(c, "Leg", V(side * 0.08, 0.24, 0), V(side * 0.09, 0.06, 0), 0.07, NINJA)
+		piece(c, "Tabi", "egg", V(0.1, 0.06, 0.15), at(side * 0.09, 0.03, -0.02), NINJA)
+	end
+	piece(c, "Cup", "cylinder", V(0.06, 0.38, 0.38), upright(0, 0.22, 0), WHITE)
+	piece(c, "Cup", "cylinder", V(0.44, 0.44, 0.44), upright(0, 0.46, 0), WHITE)
+	piece(c, "Mask", "cylinder", V(0.13, 0.452, 0.452), upright(0, 0.31, 0), NINJA)
+	piece(c, "Headband", "cylinder", V(0.06, 0.452, 0.452), upright(0, 0.635, 0), NINJA)
+	piece(c, "Knot", "ball", V(0.06, 0.06, 0.06), at(0.06, 0.63, 0.22), NINJA)
+	piece(c, "BandTail", "block", V(0.04, 0.2, 0.012), at(0.08, 0.55, 0.24) * CFrame.Angles(math.rad(-30), 0, math.rad(20)), NINJA)
+	piece(c, "BandTail", "block", V(0.04, 0.18, 0.012), at(0.13, 0.54, 0.25) * CFrame.Angles(math.rad(-20), 0, math.rad(35)), NINJA)
+	piece(c, "Rim", "cylinder", V(0.03, 0.46, 0.46), upright(0, 0.68, 0), WHITE)
+	piece(c, "Coffee", "cylinder", V(0.01, 0.4, 0.4), upright(0, 0.692, 0), rgb(120, 76, 44))
+	piece(c, "Foam", "cylinder", V(0.012, 0.3, 0.3), upright(0, 0.695, 0), rgb(240, 222, 190))
+	piece(c, "Swirl", "cylinder", V(0.012, 0.1, 0.1), upright(0.03, 0.697, 0.02), rgb(170, 120, 80))
+	for _, side in { -1, 1 } do
+		local e = V(side * 0.085, 0.49, -0.205)
+		eyeAt(c, e, V(0, 0, -1), 0.09, rgb(140, 70, 30))
+		browAt(c, e, V(0, 0, -1), 0.085, side * 22, NINJA)
+	end
+	-- A sword raised in the right hand, one low in the left.
+	bent(c, "Arm", { V(0.22, 0.46, 0), V(0.34, 0.5, -0.04), V(0.36, 0.62, -0.1) }, 0.065, NINJA)
+	piece(c, "Hand", "ball", V(0.08, 0.08, 0.08), at(0.36, 0.63, -0.1), NINJA)
+	rod(c, "Hilt", V(0.355, 0.56, -0.096), V(0.368, 0.7, -0.106), 0.03, INK)
+	piece(c, "Guard", "cylinder", V(0.015, 0.08, 0.08), at(0.37, 0.71, -0.108) * CFrame.Angles(0, 0, math.rad(90 + 10)), GOLD, Enum.Material.Metal)
+	blade(c, "Blade", V(0.372, 0.72, -0.11), V(0.43, 1.02, -0.15), 0.04, STEEL)
+	bent(c, "Arm", { V(-0.22, 0.46, 0), V(-0.33, 0.38, -0.06), V(-0.32, 0.36, -0.18) }, 0.065, NINJA)
+	piece(c, "Hand", "ball", V(0.08, 0.08, 0.08), at(-0.32, 0.36, -0.18), NINJA)
+	rod(c, "Hilt", V(-0.28, 0.4, -0.16), V(-0.36, 0.32, -0.2), 0.03, INK)
+	blade(c, "Blade", V(-0.37, 0.31, -0.205), V(-0.6, 0.12, -0.31), 0.04, STEEL)
+	return V(0, 0.49, -0.22), 0, 1.02
+end
+
+-- Chimpanzini Bananini: a chimp in a banana, half peeled, arms up.
+BODIES.chimpanzini = function(c, _sp, _col, _two)
+	local BAN, BANG, FUR, FACE = rgb(246, 214, 70), rgb(196, 204, 70), rgb(84, 56, 40), rgb(214, 170, 130)
+	for _, side in { -1, 1 } do
+		rod(c, "Leg", V(side * 0.08, 0.12, 0), V(side * 0.1, 0.04, -0.02), 0.06, FUR)
+		piece(c, "Foot", "egg", V(0.1, 0.05, 0.14), at(side * 0.1, 0.025, -0.05), FACE)
+	end
+	local stack: { { number } } = { { 0.03, 0.16, 0.3 }, { 0.0, 0.3, 0.31 }, { -0.01, 0.44, 0.3 }, { 0.0, 0.56, 0.28 } }
+	for i, s in stack do
+		piece(c, "Banana", "egg", V(s[3], 0.24, s[3] * 0.92), at(s[1], s[2], 0) * CFrame.Angles(0, 0, math.rad((i - 2.5) * -5)), if i == 1 then BANG else BAN)
+	end
+	for _, p in { V(0.1, 0.32, -0.12), V(-0.08, 0.22, -0.12), V(0.06, 0.46, -0.13) } do
+		piece(c, "Speck", "egg", V(0.03, 0.02, 0.01), at(p.X, p.Y, p.Z), rgb(120, 90, 40))
+	end
+	-- The peel, open at the top in three.
+	for _, deg in { -55, 55, 180 } do
+		local a = math.rad(deg)
+		local p = V(math.sin(a) * 0.16, 0.6, -math.cos(a) * 0.16)
+		local rot = CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(20), 0, 0)
+		piece(c, "Peel", "egg", V(0.12, 0.3, 0.05), CFrame.new(p) * rot, BAN)
+		piece(c, "PeelIn", "egg", V(0.09, 0.25, 0.03), CFrame.new(p * 0.9 + V(0, 0, 0)) * rot, rgb(250, 240, 200))
+	end
+	piece(c, "Chest", "egg", V(0.24, 0.16, 0.22), at(0, 0.66, 0), FUR)
+	piece(c, "Head", "egg", V(0.28, 0.26, 0.26), at(0, 0.82, 0), FUR)
+	piece(c, "Face", "egg", V(0.2, 0.12, 0.06), at(0, 0.85, -0.11), FACE)
+	piece(c, "Muzzle", "egg", V(0.18, 0.13, 0.12), at(0, 0.765, -0.1), FACE)
+	piece(c, "Brow", "egg", V(0.21, 0.045, 0.06), at(0, 0.89, -0.12), shade(FUR, 0.2))
+	piece(c, "Mouth", "egg", V(0.1, 0.03, 0.03), at(0, 0.74, -0.155), INK)
+	piece(c, "Teeth", "block", V(0.07, 0.014, 0.02), at(0, 0.748, -0.162), WHITE)
+	for _, side in { -1, 1 } do
+		eyeAt(c, V(side * 0.045, 0.855, -0.13), V(0, 0, -1), 0.045, rgb(90, 50, 20))
+		piece(c, "Nostril", "ball", V(0.02, 0.015, 0.015), at(side * 0.015, 0.785, -0.16), shade(FACE, 0.5))
+		piece(c, "Ear", "egg", V(0.04, 0.1, 0.09), at(side * 0.15, 0.83, 0), FACE)
+		bent(c, "Arm", { V(side * 0.11, 0.66, 0), V(side * 0.24, 0.58, -0.02), V(side * 0.3, 0.68, -0.06) }, 0.06, FUR)
+		piece(c, "Hand", "ball", V(0.07, 0.07, 0.07), at(side * 0.3, 0.7, -0.06), FACE)
+	end
+	return V(0, 0.82, -0.13), 0, 0.95
+end
+
+-- Lirilì Larilà: an elephant who is mostly cactus, in very big sandals, with a stopwatch.
+BODIES.lirili = function(c, _sp, _col, _two)
+	local CACT, GREY, SANDAL = rgb(96, 160, 80), rgb(150, 150, 158), rgb(130, 84, 50)
+	local RIB = shade(CACT, 0.22)
+	for _, side in { -1, 1 } do
+		piece(c, "Sandal", "block", V(0.15, 0.03, 0.26), at(side * 0.1, 0.015, -0.03), SANDAL, Enum.Material.Leather)
+		piece(c, "Strap", "block", V(0.155, 0.025, 0.03), at(side * 0.1, 0.06, -0.08), SANDAL, Enum.Material.Leather)
+		piece(c, "Strap", "block", V(0.155, 0.025, 0.03), at(side * 0.1, 0.06, 0.03), SANDAL, Enum.Material.Leather)
+		for k = -1, 1 do
+			piece(c, "Toe", "ball", V(0.04, 0.04, 0.04), at(side * 0.1 + k * 0.04, 0.045, -0.13), CACT)
+		end
+		rod(c, "Leg", V(side * 0.1, 0.22, 0), V(side * 0.1, 0.05, -0.02), 0.1, CACT)
+	end
+	piece(c, "Cactus", "ball", V(0.34, 0.34, 0.34), at(0, 0.22, 0), CACT)
+	piece(c, "Cactus", "cylinder", V(0.4, 0.34, 0.34), upright(0, 0.42, 0), CACT)
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		piece(c, "Rib", "block", V(0.03, 0.46, 0.03), at(math.sin(a) * 0.163, 0.42, -math.cos(a) * 0.163) * CFrame.Angles(0, -a, 0), RIB)
+	end
+	for i, a in { 0.4, 1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0 } do
+		local y = 0.3 + (i % 3) * 0.12
+		piece(c, "Spine", "block", V(0.008, 0.008, 0.05), at(math.sin(a) * 0.18, y, -math.cos(a) * 0.18) * CFrame.Angles(0, -a, 0), rgb(250, 246, 220))
+	end
+	-- Its arms: a cactus's, one holding the stopwatch it stops time with.
+	bent(c, "Arm", { V(-0.16, 0.44, 0), V(-0.3, 0.44, 0), V(-0.3, 0.6, 0) }, 0.1, CACT)
+	piece(c, "ArmTop", "ball", V(0.1, 0.1, 0.1), at(-0.3, 0.6, 0), CACT)
+	bent(c, "Arm", { V(0.16, 0.36, 0), V(0.28, 0.36, 0), V(0.28, 0.47, -0.02) }, 0.1, CACT)
+	piece(c, "Watch", "cylinder", V(0.03, 0.13, 0.13), at(0.28, 0.54, -0.07) * CFrame.Angles(0, math.rad(90), 0), GOLD, Enum.Material.Metal)
+	piece(c, "Dial", "cylinder", V(0.005, 0.11, 0.11), at(0.28, 0.54, -0.087) * CFrame.Angles(0, math.rad(90), 0), rgb(250, 246, 236))
+	piece(c, "Hand", "block", V(0.006, 0.04, 0.004), at(0.28, 0.555, -0.091), INK)
+	piece(c, "Crown", "cylinder", V(0.03, 0.025, 0.025), upright(0.28, 0.615, -0.07), GOLD, Enum.Material.Metal)
+	-- The elephant: big ears swept back, a trunk, tusks, calm eyes.
+	piece(c, "Head", "egg", V(0.34, 0.3, 0.32), at(0, 0.74, -0.02), GREY)
+	for _, side in { -1, 1 } do
+		local rot = CFrame.Angles(0, math.rad(-side * 25), 0)
+		piece(c, "Ear", "egg", V(0.22, 0.26, 0.04), at(side * 0.24, 0.75, 0.04) * rot, GREY)
+		piece(c, "EarIn", "egg", V(0.16, 0.2, 0.02), at(side * 0.235, 0.75, 0.018) * rot, rgb(230, 170, 170))
+		rod(c, "Tusk", V(side * 0.06, 0.66, -0.15), V(side * 0.08, 0.6, -0.24), 0.03, rgb(246, 240, 220))
+		eyeAt(c, V(side * 0.09, 0.79, -0.15), V(side * 0.25, 0, -1), 0.05, rgb(60, 40, 30), false, GREY)
+	end
+	local trunk = { V(0, 0.71, -0.16), V(0, 0.6, -0.22), V(0, 0.5, -0.22), V(0, 0.44, -0.26), V(0, 0.45, -0.31) }
+	for i = 1, #trunk - 1 do
+		rod(c, "Trunk", trunk[i], trunk[i + 1], 0.1 - i * 0.012, GREY)
+		if i > 1 then
+			piece(c, "Trunk", "ball", V(0.1 - i * 0.012, 0.1 - i * 0.012, 0.1 - i * 0.012), CFrame.new(trunk[i]), GREY)
+		end
+	end
+	return V(0, 0.78, -0.17), 0, 0.9
+end
+
+-- Bombombini Gusini: a goose who is also a jet, goggles up.
+BODIES.gusini = function(c, _sp, _col, _two)
+	local _, P, O = frame(-28)
+	local JET, ORANGE = rgb(150, 158, 172), rgb(245, 150, 40)
+	for _, side in { -1, 1 } do
+		rod(c, "Leg", P(side * 0.07, 0.27, -0.02), P(side * 0.08, 0.04, -0.04), 0.035, ORANGE)
+		piece(c, "Foot", "egg", V(0.12, 0.025, 0.14), O(side * 0.08, 0.015, -0.08), ORANGE)
+		-- Swept wings, feathered on top; a missile under each.
+		local sweep = CFrame.Angles(0, math.rad(-side * 28), 0)
+		piece(c, "Wing", "block", V(0.4, 0.03, 0.18), O(side * 0.26, 0.34, 0.14, sweep), JET)
+		piece(c, "Feathers", "egg", V(0.32, 0.025, 0.12), O(side * 0.24, 0.36, 0.15, sweep), WHITE)
+		rod(c, "Missile", P(side * 0.36, 0.3, 0.02), P(side * 0.36, 0.3, 0.24), 0.04, WHITE)
+		piece(c, "Warhead", "ball", V(0.04, 0.04, 0.04), O(side * 0.36, 0.3, 0.01), rgb(220, 50, 50))
+		piece(c, "Fin", "wedge", V(0.025, 0.18, 0.16), O(side * 0.07, 0.5, 0.48, CFrame.Angles(0, 0, math.rad(-side * 12))), JET)
+		eyeAt(c, P(side * 0.058, 0.785, -0.35), P(side, 0.05, -0.4) - P(0, 0, 0), 0.032)
+		local lens = piece(c, "Goggle", "cylinder", V(0.02, 0.05, 0.05), O(side * 0.034, 0.835, -0.38, CFrame.Angles(math.rad(-30), math.rad(90), 0)), rgb(120, 200, 255), Enum.Material.Glass)
+		lens.Transparency = 0.15
+	end
+	piece(c, "Fuselage", "egg", V(0.26, 0.24, 0.92), O(0, 0.36, 0.1), JET)
+	piece(c, "Nose", "egg", V(0.16, 0.14, 0.26), O(0, 0.33, -0.34), JET)
+	local glass = piece(c, "Cockpit", "egg", V(0.12, 0.08, 0.2), O(0, 0.46, -0.06), rgb(110, 180, 230), Enum.Material.Glass)
+	glass.Transparency = 0.2
+	piece(c, "Stabiliser", "block", V(0.34, 0.02, 0.1), O(0, 0.38, 0.52), JET)
+	rod(c, "Exhaust", P(0, 0.36, 0.54), P(0, 0.36, 0.6), 0.14, rgb(60, 60, 66), Enum.Material.Metal)
+	piece(c, "Afterburn", "cylinder", V(0.01, 0.1, 0.1), O(0, 0.36, 0.605, CFrame.Angles(0, math.rad(90), 0)), ORANGE, Enum.Material.Neon)
+	bent(c, "Neck", { P(0, 0.4, -0.28), P(0, 0.56, -0.34), P(0, 0.7, -0.3) }, 0.1, WHITE)
+	piece(c, "Head", "egg", V(0.14, 0.13, 0.2), O(0, 0.76, -0.32), WHITE)
+	piece(c, "Beak", "egg", V(0.07, 0.045, 0.14), O(0, 0.74, -0.44), ORANGE)
+	piece(c, "Nail", "ball", V(0.03, 0.025, 0.03), O(0, 0.745, -0.51), rgb(40, 30, 30))
+	piece(c, "Strap", "cylinder", V(0.025, 0.15, 0.15), O(0, 0.81, -0.31, CFrame.Angles(0, 0, math.rad(90))), rgb(100, 60, 40), Enum.Material.Leather)
+	return P(0, 0.77, -0.4), 0, 0.86
+end
+
+-- Brr Brr Patapim: a tree with a monkey's long nose, very big feet, and a hat.
+BODIES.patapim = function(c, _sp, _col, _two)
+	local BARK, LEAF, FEET = rgb(118, 84, 54), rgb(80, 150, 60), rgb(222, 176, 140)
+	for _, side in { -1, 1 } do
+		bent(c, "Root", { V(side * 0.08, 0.34, 0), V(side * 0.12, 0.18, -0.01), V(side * 0.13, 0.06, -0.03) }, 0.05, BARK)
+		piece(c, "Foot", "egg", V(0.16, 0.07, 0.28), at(side * 0.13, 0.035, -0.07), FEET)
+		for k = -1, 1 do
+			piece(c, "Toe", "ball", V(0.045, 0.04, 0.045), at(side * 0.13 + k * 0.045, 0.03, -0.2), FEET)
+		end
+		bent(c, "Branch", { V(side * 0.15, 0.62, 0), V(side * 0.27, 0.7, -0.02), V(side * 0.34, 0.82, -0.02) }, 0.04, BARK)
+		rod(c, "Twig", V(side * 0.27, 0.7, -0.02), V(side * 0.37, 0.68, -0.03), 0.025, BARK)
+		piece(c, "Leaves", "ball", V(0.08, 0.08, 0.08), at(side * 0.35, 0.85, -0.02), LEAF)
+		piece(c, "Leaves", "ball", V(0.06, 0.06, 0.06), at(side * 0.39, 0.68, -0.03), shade(LEAF, 0.1))
+		local e = V(side * 0.055, 0.68, -0.16)
+		eyeAt(c, e, V(side * 0.15, 0, -1), 0.045, rgb(70, 50, 30))
+		browAt(c, e, V(0, 0, -1), 0.05, side * -10, shade(BARK, 0.35))
+	end
+	piece(c, "Flare", "cylinder", V(0.06, 0.34, 0.34), upright(0, 0.34, 0), BARK, Enum.Material.Wood)
+	piece(c, "Trunk", "cylinder", V(0.46, 0.3, 0.3), upright(0, 0.56, 0), BARK, Enum.Material.Wood)
+	for i = 0, 5 do
+		local a = i * math.pi / 3 + 0.5
+		piece(c, "Ridge", "block", V(0.025, 0.44, 0.03), at(math.sin(a) * 0.15, 0.56, -math.cos(a) * 0.15) * CFrame.Angles(0, -a, 0), shade(BARK, 0.3), Enum.Material.Wood)
+	end
+	piece(c, "Face", "egg", V(0.22, 0.3, 0.05), at(0, 0.62, -0.135), FEET)
+	piece(c, "Nose", "egg", V(0.11, 0.2, 0.1), at(0, 0.56, -0.19) * CFrame.Angles(math.rad(-12), 0, 0), rgb(206, 150, 120))
+	for _, p in { V(0, 0.86, 0), V(-0.12, 0.82, 0.04), V(0.12, 0.82, 0.04), V(0, 0.84, 0.1) } do
+		piece(c, "Leaves", "ball", V(0.22, 0.22, 0.22), CFrame.new(p), if p.X == 0 then LEAF else shade(LEAF, 0.12))
+	end
+	piece(c, "Brim", "cylinder", V(0.02, 0.26, 0.26), upright(0, 0.97, 0), rgb(50, 70, 40))
+	piece(c, "Hat", "cylinder", V(0.1, 0.16, 0.16), upright(0, 1.02, 0), rgb(50, 70, 40))
+	piece(c, "HatBand", "cylinder", V(0.02, 0.165, 0.165), upright(0, 0.99, 0), rgb(160, 30, 40))
+	return V(0, 0.62, -0.16), 0, 1.07
+end
+
+-- Trippi Troppi: a shrimp with a cat's head.
+BODIES.trippi = function(c, _sp, _col, _two)
+	local _, P, O = frame(-28)
+	local SHRIMP, SH2, CAT, CATD, MUZ = rgb(250, 140, 104), rgb(255, 186, 150), rgb(236, 150, 70), rgb(190, 100, 40), rgb(250, 236, 220)
+	for i, s in { { 0.0, 0.44, 0.3 }, { 0.13, 0.45, 0.28 }, { 0.25, 0.42, 0.25 }, { 0.35, 0.34, 0.22 }, { 0.42, 0.24, 0.18 }, { 0.46, 0.14, 0.15 } } do
+		piece(c, "Shell", "egg", V(s[3] * 0.95, s[3] * 0.9, s[3] * 0.8), O(0, s[2], s[1]), if i % 2 == 0 then SH2 else SHRIMP)
+	end
+	for k = -1, 1 do
+		piece(c, "Tailfan", "egg", V(0.1, 0.03, 0.16), O(k * 0.06, 0.07, 0.56, CFrame.Angles(0, math.rad(k * 25), 0)), SHRIMP)
+	end
+	for _, side in { -1, 1 } do
+		for _, z in { 0.0, 0.12, 0.24 } do
+			rod(c, "Leg", P(side * 0.07, 0.34, z), P(side * 0.12, 0.02, z - 0.03), 0.025, SH2)
+		end
+		rod(c, "Claw", P(side * 0.1, 0.4, -0.1), P(side * 0.16, 0.3, -0.24), 0.03, SHRIMP)
+		piece(c, "Pincer", "egg", V(0.05, 0.04, 0.08), O(side * 0.16, 0.3, -0.26), SHRIMP)
+		rod(c, "Antenna", P(side * 0.05, 0.74, -0.22), P(side * 0.14, 0.98, -0.42), 0.012, SHRIMP)
+		piece(c, "Ear", "wedge", V(0.03, 0.11, 0.1), O(side * 0.1, 0.78, -0.15, CFrame.Angles(0, math.rad(90), 0)), CAT)
+		piece(c, "EarIn", "wedge", V(0.02, 0.07, 0.06), O(side * 0.1, 0.77, -0.165, CFrame.Angles(0, math.rad(90), 0)), rgb(250, 190, 200))
+		eyeAt(c, P(side * 0.07, 0.65, -0.27), P(side * 0.2, 0, -1) - P(0, 0, 0), 0.06, rgb(120, 190, 80), true)
+		for k = -1, 1, 2 do
+			piece(c, "Whisker", "block", V(0.14, 0.006, 0.006), O(side * 0.12, 0.575 + k * 0.012, -0.3, CFrame.Angles(0, 0, math.rad(k * 8 * side))), WHITE)
+		end
+	end
+	piece(c, "Head", "egg", V(0.32, 0.28, 0.28), O(0, 0.62, -0.16), CAT)
+	for k = -1, 1 do
+		piece(c, "Stripe", "block", V(0.02, 0.06, 0.012), O(k * 0.04, 0.72, -0.27), CATD)
+	end
+	piece(c, "Muzzle", "egg", V(0.14, 0.08, 0.06), O(0, 0.57, -0.29), MUZ)
+	piece(c, "Nose", "egg", V(0.035, 0.025, 0.02), O(0, 0.6, -0.315), rgb(240, 120, 140))
+	return P(0, 0.64, -0.3), 0, 0.98
+end
+
+-- Strawberrelli Flamingelli: a flamingo whose body is a strawberry, on one leg.
+BODIES.flamingelli = function(c, _sp, _col, _two)
+	local PINK, RED, SEED, LEAF = rgb(250, 130, 160), rgb(225, 40, 60), rgb(250, 220, 110), rgb(70, 150, 60)
+	bent(c, "Leg", { V(-0.04, 0.48, 0), V(-0.04, 0.25, 0), V(-0.04, 0.03, 0) }, 0.03, PINK)
+	piece(c, "Foot", "egg", V(0.1, 0.02, 0.12), at(-0.04, 0.01, -0.04), PINK)
+	bent(c, "Leg", { V(0.05, 0.48, 0), V(0.09, 0.32, -0.06), V(0.05, 0.4, 0.06) }, 0.03, PINK)
+	piece(c, "Berry", "egg", V(0.38, 0.32, 0.34), at(0, 0.62, 0), RED)
+	piece(c, "Tip", "egg", V(0.22, 0.2, 0.2), at(0, 0.5, 0), RED)
+	for _, s in { { -0.1, 0.66 }, { 0.0, 0.7 }, { 0.1, 0.64 }, { -0.05, 0.58 }, { 0.06, 0.56 }, { 0.13, 0.7 }, { -0.13, 0.6 }, { 0.0, 0.52 } } do
+		local x, y = s[1], s[2]
+		local k = 1 - (x / 0.19) ^ 2 - ((y - 0.62) / 0.16) ^ 2
+		local z = if k > 0 then -0.17 * math.sqrt(k) else -0.1
+		piece(c, "Seed", "egg", V(0.022, 0.03, 0.012), at(x, y, z), SEED)
+	end
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		piece(c, "Leaf", "egg", V(0.06, 0.02, 0.16), at(math.sin(a) * 0.08, 0.77, -math.cos(a) * 0.08) * CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(-20), 0, 0), LEAF)
+	end
+	for _, side in { -1, 1 } do
+		piece(c, "Wing", "egg", V(0.06, 0.18, 0.24), at(side * 0.2, 0.64, 0.04) * CFrame.Angles(0, 0, math.rad(side * 10)), PINK)
+		eyeAt(c, V(side * 0.042, 1.025, -0.11), V(side, 0.1, -0.6), 0.028, rgb(250, 210, 60))
+	end
+	bent(c, "Neck", { V(0, 0.78, 0.02), V(0, 0.88, 0.06), V(0, 0.97, 0.02), V(0, 1.0, -0.06) }, 0.05, PINK)
+	piece(c, "Head", "egg", V(0.11, 0.1, 0.14), at(0, 1.01, -0.09), PINK)
+	rod(c, "Beak", V(0, 1.0, -0.15), V(0, 0.95, -0.22), 0.04, rgb(250, 240, 240))
+	rod(c, "BeakTip", V(0, 0.95, -0.22), V(0, 0.92, -0.24), 0.035, INK)
+	return V(0, 1.0, -0.14), 0, 1.06
+end
+
+-- Blueberrinni Octopusini: a blueberry with an octopus's eight arms.
+BODIES.octopusini = function(c, _sp, _col, _two)
+	local BERRY, TENT = rgb(64, 74, 150), rgb(100, 90, 180)
+	piece(c, "Berry", "ball", V(0.56, 0.56, 0.56), at(0, 0.48, 0), BERRY)
+	piece(c, "Bloom", "egg", V(0.4, 0.2, 0.1), at(0.04, 0.64, -0.2) * CFrame.Angles(math.rad(-40), 0, 0), light(BERRY, 0.18)).Transparency = 0.4
+	piece(c, "Crown", "cylinder", V(0.02, 0.1, 0.1), upright(0, 0.76, 0), rgb(40, 40, 80))
+	for i = 0, 4 do
+		local a = i * math.pi * 2 / 5
+		piece(c, "Sepal", "egg", V(0.04, 0.02, 0.1), at(math.sin(a) * 0.06, 0.765, -math.cos(a) * 0.06) * CFrame.Angles(0, -a, 0), rgb(40, 44, 90))
+	end
+	for _, side in { -1, 1 } do
+		eyeAt(c, V(side * 0.1, 0.52, -0.245), V(side * 0.1, 0, -1), 0.12, rgb(60, 160, 220))
+		piece(c, "Blush", "egg", V(0.06, 0.03, 0.02), at(side * 0.16, 0.44, -0.24), rgb(255, 140, 170), Enum.Material.Neon).Transparency = 0.5
+	end
+	piece(c, "Mouth", "egg", V(0.05, 0.04, 0.02), at(0, 0.41, -0.27), INK)
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + math.pi / 8
+		local d = V(math.sin(a), 0, -math.cos(a))
+		local pts = { d * 0.14 + V(0, 0.26, 0), d * 0.26 + V(0, 0.12, 0), d * 0.38 + V(0, 0.06, 0), d * 0.46 + V(0, 0.1, 0) }
+		for k = 1, 3 do
+			rod(c, "Tentacle", pts[k], pts[k + 1], 0.1 - k * 0.018, TENT)
+		end
+		piece(c, "Tentacle", "ball", V(0.082, 0.082, 0.082), CFrame.new(pts[2]), TENT)
+		piece(c, "Tentacle", "ball", V(0.064, 0.064, 0.064), CFrame.new(pts[3]), TENT)
+	end
+	return V(0, 0.5, -0.27), 0, 0.78
+end
+
+-- Girafa Celeste: a giraffe with a watermelon's body, in a space helmet.
+BODIES.girafa = function(c, _sp, _col, _two)
+	local MELON, STRIPE, TAN, SPOT = rgb(70, 150, 70), rgb(30, 90, 40), rgb(236, 190, 110), rgb(160, 100, 50)
+	for _, x in { -0.11, 0.11 } do
+		for _, z in { -0.1, 0.14 } do
+			rod(c, "Leg", V(x, 0.36, z), V(x, 0.04, z), 0.05, TAN)
+			piece(c, "Hoof", "cylinder", V(0.04, 0.055, 0.055), upright(x, 0.02, z), rgb(60, 40, 30))
+		end
+	end
+	piece(c, "Melon", "egg", V(0.42, 0.34, 0.5), at(0, 0.46, 0.02), MELON)
+	for k = -3, 3 do
+		local b = math.rad(k * 24)
+		piece(c, "Stripe", "egg", V(0.03, 0.02, 0.46), at(math.sin(b) * 0.2, 0.46 + math.cos(b) * 0.162, 0.02) * CFrame.Angles(0, 0, -b), STRIPE)
+	end
+	rod(c, "Neck", V(0, 0.56, -0.16), V(0, 0.86, -0.2), 0.09, TAN)
+	for i = 0, 3 do
+		piece(c, "Spot", "egg", V(0.045, 0.05, 0.02), at((i % 2 - 0.5) * 0.03, 0.62 + i * 0.06, -0.21 - i * 0.004), SPOT)
+	end
+	piece(c, "Head", "egg", V(0.13, 0.13, 0.22), at(0, 0.9, -0.24), TAN)
+	piece(c, "Muzzle", "egg", V(0.1, 0.08, 0.1), at(0, 0.88, -0.33), light(TAN, 0.3))
+	for _, side in { -1, 1 } do
+		rod(c, "Ossicone", V(side * 0.03, 0.95, -0.2), V(side * 0.035, 1.0, -0.2), 0.02, TAN)
+		piece(c, "Knob", "ball", V(0.03, 0.03, 0.03), at(side * 0.035, 1.005, -0.2), SPOT)
+		piece(c, "Ear", "egg", V(0.08, 0.03, 0.04), at(side * 0.08, 0.94, -0.2) * CFrame.Angles(0, 0, math.rad(side * -20)), TAN)
+		eyeAt(c, V(side * 0.05, 0.92, -0.3), V(side * 0.6, 0, -1), 0.035, rgb(60, 40, 20))
+	end
+	local helmet = piece(c, "Helmet", "ball", V(0.29, 0.29, 0.29), at(0, 0.92, -0.25), rgb(200, 230, 255), Enum.Material.Glass)
+	helmet.Transparency = 0.65
+	piece(c, "Collar", "cylinder", V(0.04, 0.18, 0.18), upright(0, 0.79, -0.21), rgb(230, 230, 236), Enum.Material.Metal)
+	piece(c, "Pack", "block", V(0.16, 0.12, 0.1), at(0, 0.66, 0.14), rgb(236, 236, 240))
+	rod(c, "Tail", V(0, 0.5, 0.27), V(0, 0.36, 0.32), 0.02, TAN)
+	piece(c, "Tuft", "ball", V(0.04, 0.04, 0.04), at(0, 0.35, 0.32), SPOT)
+	return V(0, 0.92, -0.32), 0, 1.07
+end
+
+-- La Vaca Saturno Saturnita: a cow's head on Saturn, walking on two feet.
+BODIES.saturnita = function(c, _sp, _col, _two)
+	local PLANET, BAND1, BAND2 = rgb(226, 184, 120), rgb(200, 150, 90), rgb(240, 214, 160)
+	for _, side in { -1, 1 } do
+		bent(c, "Leg", { V(side * 0.08, 0.3, 0), V(side * 0.09, 0.15, -0.01), V(side * 0.09, 0.04, -0.02) }, 0.06, SKIN)
+		piece(c, "Foot", "egg", V(0.09, 0.04, 0.15), at(side * 0.09, 0.02, -0.05), SKIN)
+	end
+	piece(c, "Planet", "ball", V(0.52, 0.52, 0.52), at(0, 0.5, 0), PLANET)
+	for i, y in { 0.42, 0.58, 0.66 } do
+		local d = 2 * math.sqrt(0.26 ^ 2 - (y - 0.5) ^ 2) + 0.006
+		piece(c, "Band", "cylinder", V(0.04, d, d), upright(0, y, 0), if i == 2 then BAND2 else BAND1)
+	end
+	local tilt = CFrame.Angles(math.rad(-12), 0, math.rad(8)) * CFrame.Angles(0, 0, math.rad(90))
+	piece(c, "Ring", "cylinder", V(0.015, 0.92, 0.92), CFrame.new(0, 0.5, 0) * tilt, rgb(236, 218, 170))
+	piece(c, "Ring", "cylinder", V(0.018, 0.72, 0.72), CFrame.new(0, 0.5, 0) * tilt, rgb(190, 160, 110))
+	piece(c, "Head", "egg", V(0.3, 0.26, 0.28), at(0, 0.86, -0.02), WHITE)
+	piece(c, "Patch", "egg", V(0.1, 0.08, 0.03), at(0.08, 0.92, -0.115), INK)
+	piece(c, "Patch", "egg", V(0.12, 0.1, 0.03), at(-0.1, 0.84, 0.1), INK)
+	piece(c, "Muzzle", "egg", V(0.2, 0.11, 0.12), at(0, 0.79, -0.13), rgb(246, 180, 180))
+	for _, side in { -1, 1 } do
+		piece(c, "Nostril", "egg", V(0.03, 0.02, 0.01), at(side * 0.04, 0.795, -0.19), rgb(150, 80, 90))
+		eyeAt(c, V(side * 0.07, 0.89, -0.135), V(side * 0.2, 0, -1), 0.06, rgb(40, 30, 30))
+		rod(c, "Horn", V(side * 0.08, 0.96, -0.02), V(side * 0.15, 1.03, -0.02), 0.035, rgb(240, 230, 200))
+		piece(c, "Ear", "egg", V(0.12, 0.05, 0.07), at(side * 0.18, 0.9, 0) * CFrame.Angles(0, 0, math.rad(side * -20)), WHITE)
+		piece(c, "EarIn", "egg", V(0.08, 0.02, 0.04), at(side * 0.18, 0.9, -0.025) * CFrame.Angles(0, 0, math.rad(side * -20)), rgb(246, 180, 180))
+	end
+	for _, p in { V(-0.46, 0.62, -0.1), V(0.44, 0.38, -0.12), V(0.3, 0.74, -0.2) } do
+		piece(c, "Star", "ball", V(0.03, 0.03, 0.03), CFrame.new(p), rgb(255, 240, 190), Enum.Material.Neon)
+	end
+	return V(0, 0.88, -0.15), 0, 1.04
+end
+
+-- Which body each real brainrot is built as (Roster: on while Roster.REAL is).
+BrainrotFigure.RealSpecs = {
+	unicornetto = { body = "tralalero" },
+	coccodrillo = { body = "bombardiro" },
+	reginaBallo = { body = "ballerina" },
+	espressivo = { body = "assassino" },
+	bananino = { body = "chimpanzini" },
+	croissantino = { body = "lirili" },
+	pigeonetto = { body = "gusini" },
+	spaghettone = { body = "patapim" },
+	gattinoGalattico = { body = "trippi" },
+	fenicottero = { body = "flamingelli" },
+	polpoPostino = { body = "octopusini" },
+	giraffa = { body = "girafa" },
+	moonCheese = { body = "saturnita" },
+} :: { [string]: Spec }
+
+---------------------------------------------------------------------------------------------------
 -- Building one
 ---------------------------------------------------------------------------------------------------
--- Builds the brainrot `id` (a meme curio), `height` studs tall. `colour`: its curio's colour (or
--- its mutation's, which tints it). Nil if it has no figure (a curio that isn't a brainrot).
-function BrainrotFigure.build(id: string, height: number, colour: Color3?, tint: Color3?): Model?
-	local sp = BrainrotFigure.Specs[id]
-	if not sp then
-		return nil
-	end
-	local body = BODIES[sp.body]
-	if not body then
-		return nil
-	end
-	local model = Instance.new("Model")
-	model.Name = "BrainrotFigure"
+-- The figure's root: the invisible part at its feet, anchored, its PrimaryPart.
+local function rootFor(model: Model): BasePart
 	local root = Instance.new("Part")
 	root.Name = "Root"
 	root.Anchored = true
@@ -814,6 +1390,96 @@ function BrainrotFigure.build(id: string, height: number, colour: Color3?, tint:
 	root.CFrame = CFrame.new()
 	root.Parent = model
 	model.PrimaryPart = root
+	return root
+end
+
+-- (Build 146) An artist's model of the brainrot, when the owner has put one in the place: a Model
+-- named by the brainrot's id in ReplicatedStorage.BrainrotModels, facing -Z, any size (a mesh from
+-- a modeller or the Creator Store). It's used instead of the part-built figure everywhere a
+-- brainrot stands or turns: grown or shrunk to `height`, stood on its feet at the origin, its
+-- joints taken out and every part welded to a root, as a built one is. Nil when there's none.
+function BrainrotFigure.fromStore(id: string, height: number, tint: Color3?): Model?
+	local okStore, store = pcall(function()
+		return game:GetService("ReplicatedStorage"):FindFirstChild("BrainrotModels")
+	end)
+	if not okStore or not store then
+		return nil
+	end
+	local src = store:FindFirstChild(id)
+	if not src or not src:IsA("Model") then
+		return nil
+	end
+	local model = src:Clone()
+	local parts: { BasePart } = {}
+	local lo: Vector3?, hi: Vector3?
+	for _, d in model:GetDescendants() do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			table.insert(parts, d)
+			local h = d.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local p = d.CFrame * Vector3.new(sx * h.X, sy * h.Y, sz * h.Z)
+						lo = if lo then Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z)) else p
+						hi = if hi then Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z)) else p
+					end
+				end
+			end
+		end
+	end
+	if #parts == 0 or not lo or not hi then
+		model:Destroy()
+		return nil
+	end
+	local k = height / math.max(hi.Y - lo.Y, 0.01)
+	local base = Vector3.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
+	model.Name = "BrainrotFigure"
+	local root = rootFor(model)
+	local c: Ctx = { model = model, root = root, s = 1, flex = false }
+	for _, p in parts do
+		local rel = p.CFrame.Position - base
+		p.Size = p.Size * k
+		p.CFrame = CFrame.new(rel * k) * p.CFrame.Rotation
+		for _, m in p:GetChildren() do
+			if m:IsA("SpecialMesh") then
+				m.Scale = m.Scale * k
+				m.Offset = m.Offset * k
+			end
+		end
+		if tint then
+			p.Color = p.Color:Lerp(tint, 0.35)
+		end
+		weld(c, p)
+	end
+	model:SetAttribute("Brainrot", id)
+	model:SetAttribute("Height", height)
+	model:SetAttribute("Artist", true)
+	return model
+end
+
+-- Builds the brainrot `id` (a meme curio), `height` studs tall. `colour`: its curio's colour (or
+-- its mutation's, which tints it). Nil if it has no figure (a curio that isn't a brainrot).
+-- (Build 146) An artist's model in the place wins (fromStore); a real brainrot (shared/Roster) is
+-- built to its own shape (RealSpecs); every other one is the Maison's own design.
+function BrainrotFigure.build(id: string, height: number, colour: Color3?, tint: Color3?): Model?
+	local stored = BrainrotFigure.fromStore(id, height, tint)
+	if stored then
+		return stored
+	end
+	local real = if Roster.real(id) then BrainrotFigure.RealSpecs[id] else nil
+	local sp = real or BrainrotFigure.Specs[id]
+	if not sp then
+		return nil
+	end
+	local body = BODIES[sp.body]
+	if not body then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "BrainrotFigure"
+	local root = rootFor(model)
 	local wear: { string } = sp.wear or {}
 	local c: Ctx = { model = model, root = root, s = height, flex = table.find(wear, "flex") ~= nil }
 	local col = sp.colour or colour or rgb(220, 180, 110)
@@ -821,11 +1487,23 @@ function BrainrotFigure.build(id: string, height: number, colour: Color3?, tint:
 		col = col:Lerp(tint, 0.45)
 	end
 	local two = sp.second or shade(col, 0.35)
+	-- (Build 146) Its limbs in its own colour, a shade down; its eyes a warm brown, or its own.
+	c.tone = sp.limbs or shade(col, 0.3)
+	c.iris = sp.iris
 	local fc, r, top = body(c, sp, col, two)
-	if sp.body ~= "queen" then
-		face(c, fc, r, sp.mood or "happy", sp.feature ~= nil and sp.feature.bigEyes == true, sp.feature ~= nil and sp.feature.beak == true)
+	if real then
+		-- (A real one has its own face, in its own colours: a mutation tints all but its eyes.)
+		if tint then
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") and d ~= root and d.Name ~= "Eye" and d.Name ~= "Iris" and d.Name ~= "Pupil" and d.Name ~= "Glint" then
+					d.Color = d.Color:Lerp(tint, 0.4)
+				end
+			end
+		end
+	elseif sp.body ~= "queen" then
+		face(c, fc, r, sp.mood or "happy", sp.feature ~= nil and sp.feature.bigEyes == true, sp.feature ~= nil and sp.feature.beak == true, col)
 	else
-		face(c, fc, r, sp.mood or "proud")
+		face(c, fc, r, sp.mood or "proud", nil, nil, two)
 	end
 	for _, w in wear do
 		local f = WEAR[w]

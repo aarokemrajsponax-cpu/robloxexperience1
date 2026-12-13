@@ -132,7 +132,7 @@ end
 function GiltBar.refresh()
 	fit()
 	local b = bar
-	local show = not seated and not Root.isOpen() and not GiltBar.isBusy()
+	local show = not seated and not Root.covered() and not GiltBar.isBusy()
 	local fold = State.get("giltBar") == "Hidden"
 	if b then
 		b.Visible = show and not fold

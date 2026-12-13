@@ -425,6 +425,11 @@ start("Curios", function()
 			-- (Build 123: the first of a new guest's first steps, UI/FirstSteps.)
 			require(script.Parent.UI.FirstSteps).offered()
 			require(script.Parent.UI.WelcomeGiftPanel).offer(m)
+		elseif op == "tutorial" then
+			-- (Build 146) A brand-new guest: how the house works in three cards, then the gift
+			-- (its last card's key, or a skip, opens it). The first steps wait for it as for the gift.
+			require(script.Parent.UI.FirstSteps).offered()
+			require(script.Parent.UI.Tutorial).start(m)
 		elseif op == "firstGilt" and type(m.gilt) == "number" then
 			-- (Build 145) The house paid the gift's first jar in (the safety net under the first Gilt).
 			require(script.Parent.UI.FirstSteps).paidIn(m.gilt)
@@ -1024,7 +1029,38 @@ local function startHud()
 		end
 		FirstSteps.keyTarget = Objective.keyTarget
 		FirstSteps.isBusy = function(): boolean
-			return CurioReveal.showing() or Welcome.showing() or Root.isOpen("WelcomeGift")
+			return CurioReveal.showing() or Welcome.showing() or Root.isOpen("WelcomeGift") or Root.isOpen("Tutorial")
+		end
+		-- (Build 146) The introduction's cards: after the WELCOME banner; the gold hand on the
+		-- Fortune plaque and the Gilt bar; its last card opens the gift.
+		local Tutorial = require(script.Parent.UI.Tutorial)
+		Tutorial.isBusy = function(): boolean
+			return Welcome.showing() or Title.isShowing() or CurioReveal.showing()
+		end
+		Tutorial.targets = function(): { [string]: GuiObject? }
+			local bar = Root.hud:FindFirstChild("GiltBar")
+			local slot = if bar then bar:FindFirstChild("Gilt") else nil
+			local gilt: GuiObject? = nil
+			if slot and slot:IsA("GuiObject") and bar and bar:IsA("GuiObject") and bar.Visible then
+				gilt = slot
+			else
+				local mini = Root.hud:FindFirstChild("GiltMini")
+				gilt = if mini and mini:IsA("GuiObject") and mini.Visible then mini else nil
+			end
+			return { fortune = require(script.Parent.UI.FortunePlaque).target(), gilt = gilt }
+		end
+		Tutorial.point = function(target: GuiObject)
+			-- (The hand alone, with no card of its own: the introduction's card says what it is.)
+			require(script.Parent.UI.GuideHand).point(target, "", "")
+		end
+		Tutorial.unpoint = function()
+			local GuideHand = require(script.Parent.UI.GuideHand)
+			if GuideHand.active() then
+				GuideHand.clear()
+			end
+		end
+		Tutorial.offerGift = function(m: { [string]: any })
+			require(script.Parent.UI.WelcomeGiftPanel).offer(m)
 		end
 		FirstSteps.toast = function(title: string, line: string, seconds: number)
 			Toast.show(title, line, seconds)

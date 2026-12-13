@@ -79,7 +79,7 @@ local function follow()
 		return
 	end
 	local bar = Root.hud:FindFirstChild("GiltBar")
-	p.Visible = if bar and bar:IsA("GuiObject") then bar.Visible else not Root.isOpen()
+	p.Visible = if bar and bar:IsA("GuiObject") then bar.Visible else not Root.covered()
 	local lp = levelPill
 	if lp then
 		lp.Visible = p.Visible

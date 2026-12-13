@@ -153,6 +153,88 @@ end
 
 local Furniture = module("ReplicatedStorage", "Shared", "Furniture")
 
+-- `brainrots <world.json> <shots.json> [id ...]`: every brainrot figure (shared/BrainrotFigure) on
+-- a studio floor, each in its own bay at the height it stands in the house, with a shot per bay.
+if process.args[1] == "brainrots" then
+	local BrainrotFigure = module("ReplicatedStorage", "Shared", "BrainrotFigure")
+	local out = process.args[2] or "brainrots.json"
+	local shotsOut = process.args[3] or "brainrots-shots.json"
+	local ids = {}
+	for i = 4, #process.args do
+		table.insert(ids, process.args[i])
+	end
+	if #ids == 0 then
+		for id in BrainrotFigure.Specs do
+			table.insert(ids, id)
+		end
+		table.sort(ids)
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Brainrots"
+	folder.Parent = workspace
+	local BAY, cols, H = 16, 8, 5
+	local shots = {}
+	for n, id in ids do
+		local col, row = (n - 1) % cols, (n - 1) // cols
+		local x, z = col * BAY, row * BAY
+		local floor = Instance.new("Part")
+		floor.Anchored = true
+		floor.Size = Vector3.new(BAY - 0.5, 1, BAY - 0.5)
+		floor.CFrame = CFrame.new(x, -0.5, z)
+		floor.Color = rgb(150, 138, 124)
+		floor.Material = Enum.Material.SmoothPlastic
+		floor.Parent = folder
+		local wall = Instance.new("Part")
+		wall.Anchored = true
+		wall.Size = Vector3.new(BAY - 0.5, 12, 0.5)
+		wall.CFrame = CFrame.new(x, 6, z + 4)
+		wall.Color = rgb(120, 112, 120)
+		wall.Material = Enum.Material.SmoothPlastic
+		wall.Parent = folder
+		local lamp = Instance.new("Part")
+		lamp.Anchored = true
+		lamp.Transparency = 1
+		lamp.Size = Vector3.new(1, 1, 1)
+		lamp.CFrame = CFrame.new(x - 2, 9, z - 6)
+		lamp.Parent = folder
+		local light = Instance.new("PointLight")
+		light.Brightness = 1.2
+		light.Range = 22
+		light.Color = rgb(255, 244, 230)
+		light.Parent = lamp
+		local fig = BrainrotFigure.build(id, H)
+		if fig then
+			fig.Parent = folder
+			BrainrotFigure.place(fig, CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(x - 3, 0, z - 10)))
+			local parts = 0
+			for _, d in fig:GetDescendants() do
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end
+			print(string.format("%-20s %4d parts", id, parts))
+		else
+			print("NO FIGURE " .. id)
+		end
+		table.insert(shots, {
+			name = string.format("%02d-%s", n, id),
+			pos = { x - 2.2, H * 0.62, z - 9.5 },
+			look = { x, H * 0.48, z },
+			fov = 40,
+			lights = 4,
+		})
+	end
+	lighting.ClockTime = 14
+	lighting.Brightness = 1.2
+	lighting.Ambient = rgb(80, 78, 86)
+	lighting.OutdoorAmbient = rgb(100, 100, 110)
+	lighting.ExposureCompensation = -0.2
+	exportWorld(workspace, lighting, out)
+	fs.writeFile(shotsOut, serde.encode("json", shots))
+	print(string.format("%d brainrots", #ids))
+	process.exit(0)
+end
+
 -- `suite house|full <world.json> <shots.json>`: the Suite's shell with every spot furnished, either
 -- with the house's own pieces only, or with the finest piece for each spot. The shell is grown to
 -- the Grand Scale as the house is (with the fireplace and the front doors built after), and the

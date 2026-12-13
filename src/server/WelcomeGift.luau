@@ -96,6 +96,19 @@ function WelcomeGift.offer(player: Player): boolean
 	return true
 end
 
+-- (Build 146) A brand-new guest is shown how the house works before the gift (UI/Tutorial): the
+-- client is sent the introduction, with the gift's three for its last card to offer. True if sent.
+-- The gift itself is unchanged: claimed from here, once, whatever the screen did.
+function WelcomeGift.teach(player: Player): boolean
+	local data = Profiles.get(player)
+	if not data or not WelcomeGift.eligible(data) then
+		return false
+	end
+	Remotes.event("Curio"):FireClient(player, { op = "tutorial", choices = WelcomeGift.view() })
+	pcall(Analytics.custom, player, "Introduction shown", 1)
+	return true
+end
+
 -- Whether a guest has nothing left to choose (chosen, or never able to): the tour waits for this.
 function WelcomeGift.settled(player: Player): boolean
 	local data = Profiles.get(player)

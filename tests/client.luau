@@ -5035,7 +5035,7 @@ do
 	advance(2)
 	press("Yours")
 	advance(0.4)
-	check("your curios, with how many you hold", textOnScreen("Croissantino Furioso") ~= nil and textOnScreen("×3") ~= nil and textOnScreen("5 curios, 3 of") ~= nil)
+	check("your curios, with how many you hold", textOnScreen("Lirilì Larilà") ~= nil and textOnScreen("×3") ~= nil and textOnScreen("5 curios, 3 of") ~= nil)
 	snapshot("collection")
 	local frog
 	for _, d in playerGui:GetDescendants() do
@@ -5062,7 +5062,7 @@ do
 		box.Text = "frog"
 		signalOf(box, "prop:Text"):Fire()
 		advance(0.2)
-		local ok = textOnScreen("Le Roi Grenouille") ~= nil and textOnScreen("Croissantino Furioso") == nil
+		local ok = textOnScreen("Le Roi Grenouille") ~= nil and textOnScreen("Lirilì Larilà") == nil
 		box.Text = ""
 		signalOf(box, "prop:Text"):Fire()
 		advance(0.2)
@@ -5330,6 +5330,192 @@ do
 		serverSays("Curio", { op = "firstGilt", gilt = "lots" })
 		advance(0.5)
 		check("...and nonsense from the remote is ignored", #errors == 0, errors[1])
+		advance(0.5)
+	end)()
+;(function()
+		-- (Build 146) A brand-new guest's introduction: how the house works in three cards, then
+		-- the gift (its last card's key, a skip, or its close key all bring the gift up).
+		local FirstStepsM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FirstSteps")
+		local TutorialM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Tutorial")
+		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
+		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+		local Plaque = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FortunePlaque")
+		local function fresh()
+			FirstStepsM.reset()
+			TutorialM.reset()
+			RootF.close()
+			if HandM.active() then
+				HandM.clear()
+			end
+			advance(0.5)
+		end
+		local function until_(pred, limit)
+			local waited = 0
+			while not pred() and waited < limit do
+				advance(0.1)
+				waited += 0.1
+			end
+			return if pred() then waited else nil
+		end
+		local function tutorialKey(name)
+			return find(playerGui, function(d)
+				if not (d:IsA("TextButton") and d.Name == name and d.Visible) then
+					return false
+				end
+				local a = d.Parent
+				while a and a.Name ~= "Tutorial" do
+					a = a.Parent
+				end
+				return a ~= nil
+			end)
+		end
+		local function press(name)
+			local k = tutorialKey(name)
+			if k then
+				signalOf(k, "Activated"):Fire()
+			end
+			advance(0.4)
+			return k ~= nil
+		end
+		local choices = {
+			{ id = "croissantino", name = "Lirilì Larilà", line = "An elephant who is mostly cactus, in very big sandals.", glyph = "🐘", rarity = "Common", rate = 1600, ability = "" },
+			{ id = "pigeonetto", name = "Bombombini Gusini", line = "A goose who is also a jet.", glyph = "✈️", rarity = "Common", rate = 1600, ability = "" },
+			{ id = "bananino", name = "Chimpanzini Bananini", line = "A chimp in a banana.", glyph = "🐒", rarity = "Common", rate = 1600, ability = "" },
+		}
+		fresh()
+		serverSays("Curio", { op = "tutorial", choices = choices })
+		local toCard = until_(function()
+			return textOnScreen("Become the richest guest") ~= nil
+		end, 15)
+		print(string.format("introduction (%s, %dx%d): first card up in %s s", process.args[3] or "desktop", DEVICE.size.X, DEVICE.size.Y, if toCard then string.format("%.1f", toCard) else "never"))
+		check("Build 146: a new guest is first told what the game is: become the richest guest", toCard ~= nil and toCard <= 2 and textOnScreen("HOW THE MAISON WORKS  ·  1 OF 3") ~= nil, toCard)
+		check("...with no gift on the screen yet, and the first steps holding the rest back", textOnScreen("A welcome gift from the house") == nil and FirstStepsM.state().offered == true and not FirstStepsM.settled())
+		local plaque = Plaque.target()
+		check("...the gold hand on their Fortune, the plaque in sight under the card", plaque ~= nil and plaque.Visible and HandM.active() and HandM.target() == plaque, HandM.target() and HandM.target().Name)
+		do
+			-- The card fits the screen, low down, keys and all.
+			local card = find(playerGui, function(d)
+				return d.Name == "Tutorial" and d:IsA("Frame")
+			end)
+			-- (Laid out by hand: anchored at its foot, a little above the screen's bottom edge.)
+			local scr = RootF.size()
+			local inside = card ~= nil and card.AnchorPoint.Y == 1 and card.Position.Y.Scale == 1 and card.Position.Y.Offset < 0 and card.Size.X.Offset <= scr.X and card.Size.Y.Offset - card.Position.Y.Offset <= scr.Y
+			check("...the card on the screen, low down, nothing off its edges", inside and card.Size.Y.Offset - card.Position.Y.Offset < scr.Y * 0.6, card and tostring(card.Size) .. " " .. tostring(card.Position) .. " on " .. tostring(scr))
+			check("...with a skip to the gift on every card", tutorialKey("Skip") ~= nil and textOnScreen("Skip to my gift") ~= nil)
+		end
+		advance(0.6)
+		do
+			local title = find(playerGui, function(d)
+				return d:IsA("TextLabel") and d.Text == "Become the richest guest"
+			end)
+			check("...the card drawn in full once it has eased in", title ~= nil and title.TextTransparency < 0.05, title and title.TextTransparency)
+			local layer = find(playerGui, function(d)
+				return d.Name == "MaisonGuideHand"
+			end)
+			local own = layer and layer:FindFirstChild("Card")
+			check("...and the hand with no card of its own: no second Got it to press", layer ~= nil and (own == nil or own.Visible == false))
+		end
+		snapshot("tutorial-1")
+		check("Next: what Gilt is", press("Next") and textOnScreen("Gilt is the house's money") ~= nil and textOnScreen("HOW THE MAISON WORKS  ·  2 OF 3") ~= nil)
+		local bar = RootF.hud:FindFirstChild("GiltBar")
+		local slot = bar and bar:FindFirstChild("Gilt")
+		local want = TutorialM.targets().gilt
+		check("...the gold hand on the Gilt bar, which stays in sight under the card", bar ~= nil and bar.Visible and want ~= nil and want == slot and HandM.active() and HandM.target() == want, string.format("bar %s, slot %s, want %s, hand %s", tostring(bar and bar.Visible), tostring(slot), tostring(want and want.Name), tostring(HandM.target() and HandM.target().Name)))
+		snapshot("tutorial-2")
+		check("Next: what a brainrot does, and why the house gives one", press("Next") and textOnScreen("Brainrots earn Gilt for you") ~= nil and textOnScreen("The house gives every new guest their first one, free") ~= nil and textOnScreen("Choose my brainrot") ~= nil)
+		check("...no hand left behind on the bar", not HandM.active())
+		snapshot("tutorial-3")
+		press("Next")
+		local toGift = until_(function()
+			return textOnScreen("A welcome gift from the house") ~= nil and textOnScreen("Lirilì Larilà") ~= nil
+		end, 3)
+		check("Choose my brainrot: the gift's three, the real brainrots at the door", toGift ~= nil and textOnScreen("Bombombini Gusini") ~= nil and textOnScreen("Chimpanzini Bananini") ~= nil and not TutorialM.showing() and TutorialM.state().done == true and TutorialM.state().skipped == false)
+		advance(0.6)
+		do
+			-- (Build 146) The three cards stand level: each line as tall on all three.
+			local heights: { [string]: { number } } = {}
+			local cards = 0
+			for _, id in { "croissantino", "pigeonetto", "bananino" } do
+				local card = find(playerGui, function(d)
+					return d.Name == "Gift_" .. id
+				end)
+				if card then
+					cards += 1
+					for _, c in card:GetChildren() do
+						if c:IsA("TextLabel") then
+							local key = tostring(c.LayoutOrder) .. (if c.Name == "Rarity" then "r" else "")
+							heights[key] = heights[key] or {}
+							table.insert(heights[key], if c.AutomaticSize == roblox.Enum.AutomaticSize.None then c.Size.Y.Offset else -1)
+						end
+					end
+				end
+			end
+			local level = cards == 3
+			local why = {}
+			for key, hs in heights do
+				if key ~= "2r" then
+					for _, h in hs do
+						if h ~= hs[1] or h <= 0 then
+							level = false
+							table.insert(why, key .. ": " .. table.concat(hs, "/"))
+							break
+						end
+					end
+				end
+			end
+			check("...the three cards level: each name, line and rate as tall on all three", level, table.concat(why, "; "))
+			-- (Build 146) And the panel tall enough for them: a card's fixed parts (its figure, its
+			-- levelled lines, its Choose key, its padding), the Not now key below, the glass's own
+			-- padding, and at least a line each for the title and the words. It was a set 400 on a
+			-- computer: the cards and Not now ran off its foot.
+			local panel = find(playerGui, function(d)
+				return d.Name == "WelcomeGift" and d:IsA("Frame") and d:FindFirstChild("Content") ~= nil
+			end)
+			local card = find(playerGui, function(d)
+				return d.Name == "Gift_croissantino"
+			end)
+			local cardH = 24
+			if card then
+				for _, c in card:GetChildren() do
+					if c:IsA("GuiObject") then
+						cardH += 6 + (if c.Size.Y.Offset > 0 then c.Size.Y.Offset else 14)
+					end
+				end
+			end
+			local need = cardH + 8 + 44 + 44 + 26 + 8 + 16 + 8
+			check("...and the panel tall enough for its cards and the Not now key", panel ~= nil and card ~= nil and panel.Size.Y.Offset >= need and textOnScreen("Not now") ~= nil, panel and string.format("%d tall, needs %d", panel.Size.Y.Offset, need))
+		end
+		snapshot("welcome-gift-real")
+		-- A skip goes straight to the gift.
+		fresh()
+		serverSays("Curio", { op = "tutorial", choices = choices })
+		until_(function()
+			return TutorialM.showing()
+		end, 15)
+		press("Skip")
+		check("Skip to my gift: the gift at once", textOnScreen("A welcome gift from the house") ~= nil and not TutorialM.showing() and TutorialM.state().skipped == true and not HandM.active())
+		-- And so does its close key: never nothing.
+		fresh()
+		serverSays("Curio", { op = "tutorial", choices = choices })
+		until_(function()
+			return TutorialM.showing()
+		end, 15)
+		RootF.close("Tutorial")
+		advance(0.4)
+		check("...and its close key: the gift, never nothing", textOnScreen("A welcome gift from the house") ~= nil and TutorialM.state().done == true)
+		fresh()
+		serverSays("Curio", { op = "tutorial", choices = "lots" })
+		serverSays("Curio", { op = "tutorial" })
+		advance(1)
+		check("...and nonsense from the remote is ignored", not TutorialM.showing() and #errors == 0, errors[1])
+		-- (Back as the suite found it: the first steps done with, the first Gilt in.)
+		fresh()
+		FirstStepsM.paidIn(1620)
+		advance(5)
+		if HandM.active() then
+			HandM.clear()
+		end
+		RootF.close()
 		advance(0.5)
 	end)()
 	-- A find: the reveal.
@@ -11353,7 +11539,7 @@ coroutine.wrap(function()
 	press("Collection")
 	advance(0.5)
 	check("the collection: each family's completion, and one nearly done says so", textOnScreen("So close: 1 to go") ~= nil and textOnScreen("3 of 42") ~= nil and textOnScreen("By rarity") ~= nil)
-	check("...every curio held, with its rarity, its words and when it was first had", textOnScreen("Croissantino Furioso  ·  COMMON  ·  ×3") ~= nil)
+	check("...every curio held, with its rarity, its words and when it was first had", textOnScreen("Lirilì Larilà  ·  COMMON  ·  ×3") ~= nil)
 	snapshot("showcase-collection")
 	press("History")
 	advance(0.4)

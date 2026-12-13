@@ -125,12 +125,12 @@ check("a set that isn't one: refused", r.ok == false and r.why == "Choose a set.
 r = flex(ada, "record", { item = "goldKey", set = "jet", line = "Hello everyone" })
 check("a caption that isn't the house's (nothing typed is ever shown): refused", r.ok == false and r.why == "Choose a caption.")
 r = flex(ada, "record", { item = "brainrot:croissantino", set = "garage", line = "woke" })
-check("on the mark, her own brainrot, a set and a caption: shot", r.ok == true and r.reel ~= nil and r.reel.text == "I woke up with Croissantino Furioso." and r.reel.mine == true and r.reel.likes == 0, r.why)
+check("on the mark, her own brainrot, a set and a caption: shot", r.ok == true and r.reel ~= nil and r.reel.text == "I woke up with Lirilì Larilà." and r.reel.mine == true and r.reel.likes == 0, r.why)
 -- (Paid through the house's Gilt, so its boosts apply on top of the base.)
 local firstPaid = r.gilt
 check("...the first reel of the day: a little Gilt", firstPaid >= Plan.REWARDS.firstReel and firstPaid < Plan.REWARDS.firstReel * 3 and data(ada).gilt == firstPaid, data(ada).gilt)
 local first = r.reel
-check("...everyone in the hall is told, and the wall shows it live", last(bo, "reel") ~= nil and last(bo, "reel").reel.id == first.id and string.find(wall.labels.Live.Text, "LIVE", 1, true) ~= nil and string.find(wall.labels.Top.Text, "Croissantino", 1, true) ~= nil)
+check("...everyone in the hall is told, and the wall shows it live", last(bo, "reel") ~= nil and last(bo, "reel").reel.id == first.id and string.find(wall.labels.Live.Text, "LIVE", 1, true) ~= nil and string.find(wall.labels.Top.Text, "Lirilì", 1, true) ~= nil)
 r = flex(ada, "record", { item = "goldKey", set = "yacht", line = "post" })
 check("a second straight after: one reel at a time", r.ok == false and string.find(r.why, "One reel at a time", 1, true) ~= nil, r.why)
 T += Plan.COOLDOWN + 1

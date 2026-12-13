@@ -38,7 +38,8 @@ FirstSteps.keyTarget = function(): (GuiObject?, string?)
 end
 
 -- How long the first steps may hold the rest back, at most (from the moment Play is pressed).
-FirstSteps.HOLD_SECONDS = 75
+-- (Build 146: 75 seconds to 100, for the introduction's three cards before the gift.)
+FirstSteps.HOLD_SECONDS = 100
 
 local began: number? = nil -- when Play was pressed, for a new guest
 local offered = false -- the server offered the welcome gift

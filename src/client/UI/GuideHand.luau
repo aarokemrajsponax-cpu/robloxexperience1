@@ -204,6 +204,9 @@ function GuideHand.point(target: GuiObject, title: string, line: string, onDone:
 	card.Size = UDim2.fromOffset(300, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.ZIndex = 52
+	-- (Build 146) No title: the hand and its ring alone, for a card elsewhere that says what it is
+	-- (the introduction's), so there's never a second Got it to press.
+	card.Visible = title ~= ""
 	card.Parent = layer
 	local cc = Instance.new("UICorner")
 	cc.CornerRadius = UDim.new(0, 16)
@@ -415,7 +418,7 @@ function GuideHand.point(target: GuiObject, title: string, line: string, onDone:
 		follow()
 		local beyond = rowBeyond()
 		hand.Visible = beyond <= 0
-		notch.Visible = beyond > 0
+		notch.Visible = beyond > 0 and title ~= ""
 		if beyond > 0 then
 			-- Past the end of the row, level with the target, the notch on the card's near edge.
 			-- (Clear of the dock's own small ‹ key too, which stands just past the row's end.)

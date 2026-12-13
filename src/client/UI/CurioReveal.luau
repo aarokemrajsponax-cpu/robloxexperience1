@@ -407,7 +407,8 @@ local function showNext()
 		kickEdge.Thickness = 2
 		kickEdge.Parent = kick
 	end
-	local rarityText = (if mutInfo then string.upper(mutInfo.name) .. "  ·  " else "") .. string.upper(c.rarity) .. (if Brainrots.is(c.id) then "  ·  BRAINROT" else "")
+	-- (Build 146) A Maison original says so: a brainrot only this house has.
+	local rarityText = (if mutInfo then string.upper(mutInfo.name) .. "  ·  " else "") .. string.upper(c.rarity) .. (if Brainrots.is(c.id) then (if c.original then "  ·  MAISON ORIGINAL" else "  ·  BRAINROT") else "")
 	line("Rarity", if heat >= 4 then "✦  " .. rarityText .. "  ✦" else rarityText, 16, Brand.Fonts.heavy, y, colour, 0.25)
 	local title = line("Name", c.name, if heat >= 4 then 46 else 38, Brand.Fonts.display, y + 22, C.bone, 0.3)
 	local titleEdge = Instance.new("UIStroke")

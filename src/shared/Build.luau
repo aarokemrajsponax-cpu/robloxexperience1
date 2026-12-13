@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 145,
-	label = "Build 145 · 12 Dec · the first Gilt, timed and never missed: how long new guests wait for it, a safety net under it",
+	number = 146,
+	label = "Build 146 · 13 Dec · real brainrots (13, by name) beside the house originals, every figure redrawn; a how-it-works before the welcome gift",
 }

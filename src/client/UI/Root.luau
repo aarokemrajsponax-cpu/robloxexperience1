@@ -470,6 +470,18 @@ function Root.isOpen(name: string?): boolean
 	return false
 end
 
+-- (Build 146) Whether an open panel covers the HUD. A light card (the introduction, which points
+-- the gold hand at the Gilt bar and the Fortune plaque) leaves the HUD in sight.
+Root.light = { Tutorial = true } :: { [string]: boolean }
+function Root.covered(): boolean
+	for _, p in stack do
+		if not Root.light[p.name] then
+			return true
+		end
+	end
+	return false
+end
+
 function Root.top(): string?
 	local p = stack[#stack]
 	return if p then p.name else nil

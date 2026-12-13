@@ -154,6 +154,8 @@ Voice.Concierge = {
 	firstWelcome = "Good evening, {name}, and welcome. I'm the Concierge: ask me anything, any time. For a walk round the house, press House Tour.",
 	-- (Build 123) A first visit with the welcome gift on the screen: the gift, and nothing else.
 	giftWelcome = "Good evening, {name}, and welcome to the Maison. First, a gift from the house: choose your first brainrot.",
+	-- (Build 146) A brand-new guest: the introduction's cards come first, then the gift.
+	tutorialWelcome = "Good evening, {name}, and welcome to the Maison. A minute of how the house works, and then a gift.",
 	firstTour = "Good evening, {name}, and welcome to the Maison. I'm the Concierge. Everyone here is out to become the richest guest; let me show you round first. Follow me and the gold trail. You can end the tour whenever you like.",
 	tourOffer = "Welcome to the Maison, where everyone is here to become the richest guest. Shall I show you round? It's quick.",
 	tourYes = "Show me the house",
@@ -534,14 +536,15 @@ Voice.RoomTitles = {
 } :: { [string]: { name: string, line: string } }
 
 Voice.WhatsNew = {
-	-- (Build 145 changed only a new guest's first minute: the news is still Build 144's.)
-	build = 145,
+	-- (Build 146) Some of a returning guest's brainrots have new names: said first, so nobody
+	-- thinks one was swapped.
+	build = 146,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Gifts for friends: five a day, free. They wait for your friends in any server.",
-		"The Circle's week: a goal filled together from any server. All who help are paid.",
-		"The House Regulars: four days in a week make a regular week, kept for good.",
-		"Rest days: each regular week banks one, so a missed day keeps your streak.",
+		"Thirteen brainrots now go by their real names: Tralalero Tralala and friends.",
+		"Yours are the same ones, same rarity and earnings, just properly named.",
+		"Every brainrot redrawn: real faces, arms and legs. Originals are marked.",
+		"New guests get a short how-it-works before their welcome gift.",
 	},
 }
 
@@ -736,6 +739,33 @@ Voice.FirstSteps = {
 	-- (The gold hand on the next goal's key.)
 	nextTitle = "Your next move",
 	nextLine = "Steal a Luxe: grab treasure and bank it at the car for a big haul of Gilt.",
+}
+
+-- (Build 146) A new guest's introduction (UI/Tutorial): three cards, then the gift. `point`: what
+-- the gold hand points at meanwhile (no words of its own: the card says it).
+Voice.Tutorial = {
+	kicker = "HOW THE MAISON WORKS  ·  %d OF %d",
+	skip = "Skip to my gift",
+	steps = {
+		{
+			title = "Become the richest guest",
+			line = "That's the game. Everything you own adds up to your Fortune, and the house's boards rank every guest by it.",
+			key = "Next",
+			point = "fortune",
+		},
+		{
+			title = "Gilt is the house's money",
+			line = "Your Gilt is up here. It buys brainrots, upgrades and outfits. You win it at the house's games, and your brainrots earn it for you.",
+			key = "Next",
+			point = "gilt",
+		},
+		{
+			title = "Brainrots earn Gilt for you",
+			line = "Each one fills a tip jar every hour, even while you're away (up to 12 hours). The house gives every new guest their first one, free. Pick yours.",
+			key = "Choose my brainrot",
+			point = "",
+		},
+	},
 }
 
 Voice.Objective = {

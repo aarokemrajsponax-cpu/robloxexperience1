@@ -3117,6 +3117,90 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 146 — real brainrots, every figure redrawn, and a how-it-works before the gift
+
+A guest played the game and told us four things. (1) The brainrots had brainrot-like names but
+weren't real brainrots. (2) The models looked AI-made. (3) They joined and had no clue what to do.
+(4) A free brainrot at the very start didn't make sense. This build answers all four. Thumbnails
+and the other bugs they saw come next (Builds 147–148).
+
+- **Thirteen real brainrots** (`shared/Roster.luau`). Each takes an existing brainrot's place and
+  keeps its **id and rarity**: saved bags, squads and trades hold ids, so nobody loses anything.
+  What changes is the name, the line, the glyph and the 3D figure.
+
+  | Rarity | Was (id) | Now |
+  | --- | --- | --- |
+  | Common | croissantino, pigeonetto, bananino, spaghettone | Lirilì Larilà, Bombombini Gusini, Chimpanzini Bananini, Brr Brr Patapim |
+  | Uncommon | espressivo, giraffa | Cappuccino Assassino, Girafa Celeste |
+  | Rare | coccodrillo, polpoPostino | Bombardiro Crocodilo, Blueberrinni Octopusini |
+  | Epic | fenicottero, gattinoGalattico | Strawberrelli Flamingelli, Trippi Troppi |
+  | Legendary | unicornetto | Tralalero Tralala |
+  | Mythic | moonCheese | La Vaca Saturno Saturnita |
+  | Secret | reginaBallo | Ballerina Cappuccina |
+
+  - The other **41** brainrots are the house's own. Their cards say **MAISON ORIGINAL**
+    (Collection: **ORIGINAL**).
+  - The welcome gift's three are the three real Commons at the door.
+  - Returning guests are told on the What's New card that theirs are the same ones, just
+    properly named.
+- **Legal: read this before publishing.** The Italian brainrot characters are claimed by others.
+  In 2025 the claimed owner of Tung Tung Tung Sahur had it removed from another Roblox game under
+  the EU's Digital Services Act. Lawsuits over these characters are still open. So:
+  - **Tung Tung Tung Sahur is left out.**
+  - **One switch puts it all back.** `Roster.REAL = false` returns every name, line, glyph and
+    figure to the house's own at once, with no saved data touched. `tests/roster.luau` checks
+    this.
+  - This is not legal advice. If a takedown or a letter arrives, flip the switch first and ask a
+    lawyer second.
+- **Every figure redrawn** (`shared/BrainrotFigure.luau`).
+  - The thirteen real ones are built in their own shapes (`RealSpecs`):
+    - Tralalero's three legs in trainers; Bombardiro's wings and nose cone.
+    - Ballerina's tutu and cup; Assassino's mask and two blades.
+    - Lirilì's cactus body and sandals; Patapim's long nose and feet.
+    - Saturnita's ring; Girafa's helmet; and so on.
+  - All 54 now share:
+    - eyes with an iris and a highlight, not black beads;
+    - limbs in the figure's own skin tone, not black sticks and white gloves;
+    - legs on any figure that stood floating;
+    - a pizza and a cheese that read as wedges from the front.
+  - **The honest ceiling.** These are still built from parts in code. Real sculpted meshes need
+    an artist. When one exists, put a Model named by the brainrot's id in
+    `ReplicatedStorage.BrainrotModels`. `BrainrotFigure.fromStore` then scales it, centres it,
+    tints it for mutations and uses it everywhere instead of the drawn one, with no code change.
+- **A how-it-works before the gift** (`client/UI/Tutorial.luau`, `server/WelcomeGift.teach`,
+  `Voice.Tutorial`). A new guest's first visit, after the WELCOME banner, shows three short cards
+  low on the screen, with no blur:
+  1. **Become the richest guest.** "That's the game." The gold hand points at the Fortune plaque.
+  2. **Gilt is the house's money.** What it buys and how you get it. The hand points at the Gilt
+     bar.
+  3. **Brainrots earn Gilt for you.** Each one fills a tip jar every hour, even while you're away
+     (up to 12 h). "The house gives every new guest their first one, free. Pick yours." The key
+     **Choose my brainrot** opens the gift, which now has a reason.
+
+  How it behaves:
+  - **Skip to my gift** and × are on every card.
+  - Nothing else (goal cards, the calendar, offers) shows until the gift is chosen.
+  - The Concierge's first line: "A minute of how the house works, and then a gift."
+  - A guest who already holds a brainrot, or is returning, never sees it.
+  - Analytics: the custom event **Introduction shown** (once per guest).
+- **Bugs found and fixed while testing this build:**
+  - **The HUD hid under its own introduction.** Any open panel hid the Gilt bar and the Fortune
+    plaque, so the cards' gold hand pointed at nothing. A light card (`Root.light`) now leaves the
+    HUD in sight.
+  - **Two cards at once.** The hand brought its own "Got it" card beside the introduction's. The
+    introduction's hand now has no card of its own.
+  - **The gift panel ran off its foot on a computer** (an older bug). It was a set 400 tall, and
+    the cards and **Not now** ran past it. It is now as tall as what's on it, and its three cards
+    stand level. On a screen too short for the full card (a tablet at 1180×820 was 8 short), it
+    uses the smaller card a phone gets.
+- **Tests.**
+  - New: `tests/roster.luau` (14 checks).
+  - `tests/concierge.luau`: 9 new checks for the introduction.
+  - `tests/client.luau`: the introduction on three screens; the hand on the plaque and the bar;
+    the card's layout; Skip and ×; the gift panel's height and level cards.
+  - Testing is automated only, with no live playtest in Studio. The 3D figures were checked in
+    rendered images, not in the game.
+
 ## Build 145 — the first Gilt, timed and never missed
 
 The aim for a new guest: **90–95% earn their first Gilt** (the funnel's step 4, "First Gilt earned")

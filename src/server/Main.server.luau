@@ -1013,6 +1013,7 @@ end
 -- by the Concierge as they first come in (server/WelcomeGift); the first tour waits for it.
 local WelcomeGift = require(script.Parent.WelcomeGift)
 Concierge.offerGift = WelcomeGift.offer
+Concierge.teach = WelcomeGift.teach
 -- (Build 121) The house tour's gift, once, for finishing it.
 Concierge.tourFinished = require(script.Parent.TourGift).finished
 Concierge.giftSettled = WelcomeGift.settled

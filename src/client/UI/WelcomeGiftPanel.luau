@@ -121,13 +121,51 @@ function WelcomeGiftPanel.offer(m: any)
 	end
 	local size = Root.size()
 	local w = Root.panelWidth(720)
-	-- (On a phone the words are set larger: the card is given the height they need there.)
-	local compact = Root.scale < 0.95
-	local h = math.min(if compact then 540 else 400, size.Y - 40)
+	local n = math.min(3, #m.choices)
+	local cardW = math.floor((w - 48 - 10 * (n - 1)) / n)
+	-- (Build 146) The three cards the same height: each line of words as tall as the longest of
+	-- the three (a real brainrot's name can take two lines, "Bombombini Gusini"), so the Choose
+	-- keys stand level.
+	local inner = cardW - 20
+	local nameH, lineH, rateH = 0, 0, 0
+	for i, o in m.choices do
+		if i <= 3 and type(o) == "table" then
+			nameH = math.max(nameH, Theme.measureAs(tostring(o.name or o.id or ""), 15, "bodyMedium", inner).Y)
+			lineH = math.max(lineH, Theme.measureAs(tostring(o.line or ""), 12, "body", inner).Y)
+			local r = tonumber(o.rate) or 0
+			if r > 0 then
+				rateH = math.max(rateH, Theme.measureAs("+" .. commas(r) .. " Gilt an hour", 13, "caps", inner).Y)
+			end
+		end
+	end
+	local function level(label: TextLabel, h: number)
+		if h > 0 then
+			label.AutomaticSize = Enum.AutomaticSize.None
+			label.Size = UDim2.new(1, 0, 0, h)
+		end
+	end
+	-- (Build 146) The panel as tall as what's on it: the title, the words, the tallest card and
+	-- the Not now key (it was a set 400 on a computer, and the cards and Not now ran off its foot),
+	-- never taller than the screen.
+	local TITLE = "A welcome gift from the house"
+	local WORDS = "Choose your first brainrot. It joins your squad and earns Gilt for you every hour, even while you're away. Free, and yours to keep."
+	local KEY = 44
+	local function neededFor(small: boolean): number
+		local cardH = 12 + (if small then 72 else 112) + 6 + nameH + 6 + Theme.measureAs("COMMON", 11, "caps", inner).Y + 6
+			+ (if small then 0 else lineH + 6) + (if rateH > 0 then rateH + 6 else 0) + KEY + 12
+		return 22 + Theme.measureAs(TITLE, 26, "display", w - 48).Y + 8 + Theme.measureAs(WORDS, 13, "body", w - 48).Y + 8 + cardH + 8 + KEY + 22 + 6
+	end
+	-- (On a phone, where the words are set larger, or any screen too short for the full card: a
+	-- smaller figure and no one-liner, so the whole card fits with its keys. The glass is never
+	-- taller than the room under the top keys: Theme.glass.)
+	local room = math.max(160, size.Y - 78)
+	local compact = Root.scale < 0.95 or neededFor(false) > room
+	local medal = if compact then 72 else 112
+	local h = math.min(math.max(neededFor(compact), if compact then 300 else 400), room)
 	local group, content = Theme.glass(Root.panels, NAME, UDim2.fromOffset(w, h))
 	Theme.list(content, 8).VerticalAlignment = Enum.VerticalAlignment.Top
-	Theme.text(content, "A welcome gift from the house", 26, "display", { LayoutOrder = 1 })
-	Theme.text(content, "Choose your first brainrot. It joins your squad and earns Gilt for you every hour, even while you're away. Free, and yours to keep.", 13, "body", {
+	Theme.text(content, TITLE, 26, "display", { LayoutOrder = 1 })
+	Theme.text(content, WORDS, 13, "body", {
 		LayoutOrder = 2,
 		TextColor3 = C.smoke,
 		TextWrapped = true,
@@ -142,8 +180,6 @@ function WelcomeGiftPanel.offer(m: any)
 	local rl = Theme.list(row, 10, true)
 	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	rl.VerticalAlignment = Enum.VerticalAlignment.Top
-	local n = math.min(3, #m.choices)
-	local cardW = math.floor((w - 48 - 10 * (n - 1)) / n)
 	local stands: { Stand } = {}
 	for i, o in m.choices do
 		if i > 3 or type(o) ~= "table" or type(o.id) ~= "string" then
@@ -175,9 +211,6 @@ function WelcomeGiftPanel.offer(m: any)
 		local cl = Theme.list(card, 6)
 		cl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		cl.VerticalAlignment = Enum.VerticalAlignment.Top
-		-- (On a phone, where the words are set larger: a smaller figure and no one-liner, so the
-		-- whole card fits on the screen with its keys.)
-		local medal = if compact then 72 else 112
 		local stage = figure(card, id, medal)
 		if stage then
 			table.insert(stands, stage)
@@ -200,16 +233,19 @@ function WelcomeGiftPanel.offer(m: any)
 			holder.Parent = card
 			pcall(CurioArt.medallion, holder, id, medal)
 		end
-		Theme.text(card, tostring(o.name or id), 15, "bodyMedium", { LayoutOrder = 2, TextColor3 = C.bone, TextWrapped = true })
+		local nl = Theme.text(card, tostring(o.name or id), 15, "bodyMedium", { LayoutOrder = 2, TextColor3 = C.bone, TextWrapped = true })
+		level(nl, nameH)
 		-- Its rarity, in its own colour.
 		local rarity = tostring(o.rarity or "Common")
 		Theme.text(card, string.upper(rarity), 11, "caps", { LayoutOrder = 2, TextColor3 = Curios.RarityColour[rarity] or C.smoke }).Name = "Rarity"
 		if not compact then
-			Theme.text(card, tostring(o.line or ""), 12, "body", { LayoutOrder = 3, TextColor3 = C.smoke, TextWrapped = true })
+			local ll = Theme.text(card, tostring(o.line or ""), 12, "body", { LayoutOrder = 3, TextColor3 = C.smoke, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+			level(ll, lineH)
 		end
 		local rate = tonumber(o.rate) or 0
 		if rate > 0 then
-			Theme.text(card, "+" .. commas(rate) .. " Gilt an hour", 13, "caps", { LayoutOrder = 4, TextColor3 = C.lightGold })
+			local rl2 = Theme.text(card, "+" .. commas(rate) .. " Gilt an hour", 13, "caps", { LayoutOrder = 4, TextColor3 = C.lightGold })
+			level(rl2, rateH)
 		end
 		Theme.key(card, "Choose", true, function()
 			choose(id)

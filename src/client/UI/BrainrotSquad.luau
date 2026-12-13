@@ -258,7 +258,7 @@ local function slotCard(parent: Instance, id: string?, order: number, locked: bo
 	medal.AnchorPoint = Vector2.new(0.5, 0)
 	medal.Position = UDim2.new(0.5, 0, 0, 10)
 	CurioArt.mutate(medal, mut)
-	local tag = (if mut then string.upper(Brainrots.Mutations[mut].name) .. "  ·  " else "") .. string.upper(c.rarity)
+	local tag = (if mut then string.upper(Brainrots.Mutations[mut].name) .. "  ·  " else "") .. string.upper(c.rarity) .. (if c.original then "  ·  ORIGINAL" else "")
 	label(card, "Name", c.name, 14, Brand.Fonts.heavy, C.bone, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 84), Size = UDim2.new(1, -12, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 	label(card, "Rarity", tag, 11, Brand.Fonts.heavy, if mut then Brainrots.Mutations[mut].colour else rarityColour, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 102), Size = UDim2.new(1, 0, 0, 14) })
 	label(card, "Stars", Brainrots.starText(Brainrots.stars(n)), 15, Brand.Fonts.heavy, rgb(255, 210, 80), { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 118), Size = UDim2.new(1, 0, 0, 18) })

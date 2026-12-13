@@ -199,6 +199,11 @@ end
 Concierge.giftSettled = function(_player: Player): boolean
 	return true
 end
+-- Set by Main (Build 146): shows a brand-new guest how the house works, then the gift
+-- (server/WelcomeGift.teach; true if it was sent).
+Concierge.teach = function(_player: Player): boolean
+	return false
+end
 Concierge.GIFT_WAIT = 30 -- seconds the first tour waits for the gift to be chosen, at most
 
 function Concierge.tour(player: Player)
@@ -520,15 +525,24 @@ function Concierge.greet(player: Player, firstVisit: boolean, nightlyPending: bo
 		end)
 		return
 	end
-	-- (Build 93) Anyone else who may still have the welcome gift is offered it as they come in.
-	local okOffer, offered = pcall(Concierge.offerGift, player)
+	-- (Build 146) A brand-new guest is shown how the house works first, and the gift comes at the
+	-- end of it (UI/Tutorial), so they know what it's for. Anyone else who may still have the
+	-- welcome gift (Build 93) is offered it as they come in.
+	local okTeach, taught = false, false
+	if firstVisit then
+		okTeach, taught = pcall(Concierge.teach, player)
+	end
+	local okOffer, offered = false, false
+	if not (okTeach and taught == true) then
+		okOffer, offered = pcall(Concierge.offerGift, player)
+	end
 	-- (Build 102: nobody is offered a tour on arrival; the HOUSE TOUR key is there for anyone who
 	-- wants one. A first visit gets a short welcome that says so.)
 	if firstVisit then
 		Concierge.markNews(player)
 		-- (Build 123) One thing at a time: with the gift on the screen, he speaks of the gift alone
 		-- (House Tour is pointed out once the first Gilt is in).
-		local line = if okOffer and offered == true then V.giftWelcome else V.firstWelcome
+		local line = if okTeach and taught == true then V.tutorialWelcome elseif okOffer and offered == true then V.giftWelcome else V.firstWelcome
 		Dialogue.say(player, V.speaker, (line:gsub("{name}", Names.of(player))), nil, nil, 5)
 	elseif not Concierge.newsSeen(player) then
 		-- (Build 101: a returning guest is never offered a tour, not even of what's new. What's new

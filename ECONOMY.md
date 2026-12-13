@@ -424,3 +424,13 @@ from any server (the Circle's record is shared by every server).
   and nothing else changes.
 - It's booked as `Brainrots (first Gilt)` rather than `Brainrots`, so the economy events and the
   first-Gilt timing can tell the two apart.
+
+## Build 146: the real brainrots (`shared/Roster.luau`)
+
+- No number changed. The thirteen brainrots that took real names kept their ids, rarities, hourly
+  rates, abilities, sell values and how they're had; only names, lines, glyphs and figures moved.
+  `Roster.REAL = false` puts those back too.
+- The welcome gift is the same three ids at the same rate. It now comes after a three-card
+  introduction, so a new guest's "Seconds to first Gilt" (Build 145) includes their reading time:
+  compare it before and after Build 146 with that in mind. The safety net still counts its 45 s
+  from the moment the gift is chosen.
