@@ -103,13 +103,41 @@ local function shell(m: Model)
 	local hw = Layout.Street.houseHalfWidth
 	Kit.span(m, "WallSouthL", Vector3.new(F.minX - 2, FLOOR, F.minZ - 2), Vector3.new(-hw, TOP, F.minZ), L.wall)
 	Kit.span(m, "WallSouthR", Vector3.new(hw, FLOOR, F.minZ - 2), Vector3.new(F.maxX + 2, TOP, F.minZ), L.wall)
+	-- (Build 148) The façade's inner face, between those two, is the front's stone; inside the hall it
+	-- wears the hall's plaster, round the front door.
+	local door = Layout.Door
+	local frontHalf = door.width / 2 + 1.2
+	local face = { collide = false, query = false }
+	Kit.span(m, "WallSouthFacingL", Vector3.new(-hw, FLOOR, F.minZ), Vector3.new(-frontHalf, TOP, F.minZ + 0.15), L.wall, face)
+	Kit.span(m, "WallSouthFacingR", Vector3.new(frontHalf, FLOOR, F.minZ), Vector3.new(hw, TOP, F.minZ + 0.15), L.wall, face)
+	Kit.span(m, "WallSouthFacingOverDoor", Vector3.new(-frontHalf, FLOOR + door.height + 1.4, F.minZ), Vector3.new(frontHalf, TOP, F.minZ + 0.15), L.wall, face)
 	-- The façade only reaches 62 studs; close the top of the entrance hall.
 	Kit.span(m, "Ceiling", Vector3.new(F.minX - 2, TOP, F.minZ - 2), Vector3.new(F.maxX + 2, TOP + 1, F.maxZ + 2), L.wall)
-	-- Coffers: a grid of shallow brass-edged panels
-	for x = F.minX + 6, F.maxX - 6, 12 do
-		for z = F.minZ + 6, F.maxZ - 6, 12 do
-			Kit.part(m, "Coffer", Vector3.new(10, 0.5, 10), CFrame.new(x, TOP - 0.25, z), L.panel, { collide = false, query = false, shadow = false })
-			Kit.part(m, "CofferEdge", Vector3.new(10.2, 0.12, 10.2), CFrame.new(x, TOP - 0.55, z), L.darkBrass, { collide = false, query = false, shadow = false })
+	-- Coffers. (Build 148) Real coffering is pale ribs standing proud of the ceiling with the
+	-- panels recessed between them, and a brass boss where ribs cross. It used to be the other way
+	-- round: a walnut panel hanging under each cell with a full dark-brass plate beneath it, which
+	-- from the floor read as a black grid. Each rib is one cell long, so the party (client
+	-- AbuseParty, which flies every "Coffer" and "CofferEdge" round the room) still has pieces.
+	local coffer = { color = Color3.fromRGB(196, 184, 162), material = Enum.Material.Plaster }
+	local trimOnly = { collide = false, query = false, shadow = false }
+	local RIB, DROP = 1.2, 0.7
+	local cell, x0, z0 = 12, F.minX, F.minZ
+	local nx, nz = math.floor((F.maxX - F.minX) / cell), math.floor((F.maxZ - F.minZ) / cell)
+	for i = 0, nx - 1 do
+		for j = 0, nz - 1 do
+			local cx, cz = x0 + cell * (i + 0.5), z0 + cell * (j + 0.5)
+			Kit.part(m, "Coffer", Vector3.new(cell - RIB, 0.1, cell - RIB), CFrame.new(cx, TOP - 0.05, cz), coffer, trimOnly)
+			-- The rib on the cell's east and north sides, unless that side is a wall (the
+			-- cornice finishes it there).
+			if i < nx - 1 then
+				Kit.part(m, "Coffer", Vector3.new(RIB, DROP, cell), CFrame.new(cx + cell / 2, TOP - DROP / 2, cz), L.moulding, trimOnly)
+			end
+			if F.maxZ - (cz + cell / 2) > 1 then
+				Kit.part(m, "Coffer", Vector3.new(cell, DROP, RIB), CFrame.new(cx, TOP - DROP / 2, cz + cell / 2), L.moulding, trimOnly)
+			end
+			if i < nx - 1 and F.maxZ - (cz + cell / 2) > 1 then
+				Kit.part(m, "CofferEdge", Vector3.new(RIB * 1.5, 0.3, RIB * 1.5), CFrame.new(cx + cell / 2, TOP - DROP - 0.15, cz + cell / 2), L.brass, trimOnly)
+			end
 		end
 	end
 	-- Wainscot and a brass hairline around the room, stopping at every doorway (the door frames
@@ -162,14 +190,30 @@ local function shell(m: Model)
 	} do
 		Kit.span(m, "Hairline", spec[1], spec[2], L.brass, { collide = false, query = false, shadow = false })
 	end
+	-- (Build 148) A walnut skirting at the panelling's foot, stopping at the doorways like the
+	-- panelling, and a two-step plaster cornice right round the top, where the walls meet the
+	-- coffered ceiling. The hall had neither: flat slabs met flat slabs.
+	local soft = { collide = false, query = false, shadow = false }
+	trim("Skirting", L.skirting, FLOOR, FLOOR + 0.6, 0.42, soft)
+	for _, step in { { 0.7, 0.6 }, { 1.1, 0.34 } } do
+		local y0, depth = TOP - step[1], step[2]
+		Kit.span(m, "Cornice", Vector3.new(F.minX, y0, F.minZ), Vector3.new(F.minX + depth, TOP, F.maxZ), L.moulding, soft)
+		Kit.span(m, "Cornice", Vector3.new(F.maxX - depth, y0, F.minZ), Vector3.new(F.maxX, TOP, F.maxZ), L.moulding, soft)
+		Kit.span(m, "Cornice", Vector3.new(F.minX, y0, F.maxZ - depth), Vector3.new(F.maxX, TOP, F.maxZ), L.moulding, soft)
+		Kit.span(m, "Cornice", Vector3.new(F.minX, y0, F.minZ), Vector3.new(F.maxX, TOP, F.minZ + depth), L.moulding, soft)
+	end
 end
+
+-- (Build 148) Verde antico, the green marble of old hotel lobbies, for the columns. They were black
+-- marble: two black lines the height of the hall.
+local VERDE: Kit.Look = { color = Color3.fromRGB(44, 70, 58), material = Enum.Material.Marble, reflectance = 0.08 }
 
 local function column(m: Model, x: number, z: number)
 	local base = Vector3.new(x, FLOOR, z)
-	Kit.part(m, "Plinth", Vector3.new(3.4, 1, 3.4), CFrame.new(base + Vector3.new(0, 0.5, 0)), L.blackMarble)
-	Kit.post(m, "Shaft", F.height - 3, 2.4, base + Vector3.new(0, 1, 0), L.blackMarble)
+	Kit.part(m, "Plinth", Vector3.new(3.4, 1, 3.4), CFrame.new(base + Vector3.new(0, 0.5, 0)), L.boneMarble)
+	Kit.post(m, "Shaft", F.height - 3, 2.4, base + Vector3.new(0, 1, 0), VERDE)
 	Kit.part(m, "Capital", Vector3.new(3.2, 1.2, 3.2), CFrame.new(base + Vector3.new(0, F.height - 1.4, 0)), L.brass)
-	Kit.part(m, "CapitalTop", Vector3.new(3.6, 0.8, 3.6), CFrame.new(base + Vector3.new(0, F.height - 0.4, 0)), L.blackMarble)
+	Kit.part(m, "CapitalTop", Vector3.new(3.6, 0.8, 3.6), CFrame.new(base + Vector3.new(0, F.height - 0.4, 0)), L.moulding)
 end
 
 local function sconce(m: Model, pos: Vector3, facing: Vector3)
@@ -395,17 +439,21 @@ local function wallOfNames(m: Model)
 end
 
 local function stair(m: Model)
+	-- (Build 148) Cream marble steps under the red runner and brass nosings. They were black marble,
+	-- solid to the floor, so the stair's whole side was a black sawtooth.
 	local model = Kit.model(m, "GrandStair")
 	local st = F.stair
 	local steps = st.topY
 	local depth = (st.toZ - st.fromZ) / steps
 	for i = 1, steps do
 		local z0 = st.fromZ + (i - 1) * depth
-		Kit.span(model, "Step", Vector3.new(st.x - 5, FLOOR, z0), Vector3.new(st.x + 5, FLOOR + i, z0 + depth), L.blackMarble)
+		Kit.span(model, "Step", Vector3.new(st.x - 5, FLOOR, z0), Vector3.new(st.x + 5, FLOOR + i, z0 + depth), L.boneMarble)
 		Kit.span(model, "Nosing", Vector3.new(st.x - 5, FLOOR + i - 0.1, z0 - 0.05), Vector3.new(st.x + 5, FLOOR + i + 0.02, z0 + 0.2), L.brass, { collide = false, query = false })
 		Kit.span(model, "StairRunner", Vector3.new(st.x - 3, FLOOR + i, z0), Vector3.new(st.x + 3, FLOOR + i + 0.05, z0 + depth), L.carpet, { collide = false, query = false })
+		-- (Build 148) ...and down the riser in front of it, so the runner reads from the floor.
+		Kit.span(model, "StairRunner", Vector3.new(st.x - 3, FLOOR + i - 1, z0 - 0.06), Vector3.new(st.x + 3, FLOOR + i, z0 - 0.01), L.carpet, { collide = false, query = false })
 	end
-	Kit.span(model, "Landing", Vector3.new(st.x - 5, FLOOR, st.toZ), Vector3.new(st.x + 5, FLOOR + steps, F.maxZ), L.blackMarble)
+	Kit.span(model, "Landing", Vector3.new(st.x - 5, FLOOR, st.toZ), Vector3.new(st.x + 5, FLOOR + steps, F.maxZ), L.boneMarble)
 	-- Balustrades: a brass rail on posts following the slope
 	for _, x in { st.x - 5, st.x + 5 } do
 		for i = 0, steps, 2 do
@@ -423,6 +471,7 @@ local function stair(m: Model)
 	Kit.part(model, "ArchHead", Vector3.new(9.2, 0.8, 2.4), CFrame.new(archPos + Vector3.new(0, 5.4, 0)), L.brass)
 	local nameplate = Kit.part(model, "ArchName", Vector3.new(8, 1.2, 0.1), CFrame.new(archPos + Vector3.new(0, 6.6, -1.25)), { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }, { collide = false, query = false, shadow = false })
 	Kit.engrave(nameplate, Enum.NormalId.Front, { { text = Voice.Foyer.stair, size = 0.7, font = Brand.Fonts.display, color = Brand.Colours.lightGold } }, { ppu = 60, lit = false })
+	Kit.plaque(nameplate, 0.25)
 	-- A sign at the foot of the stair, facing the front door, saying where it goes.
 	local signAt = Vector3.new(st.x - 6.6, FLOOR, st.fromZ - 1.2)
 	Kit.sign(model, "StairSign", CFrame.lookAt(signAt, signAt + Vector3.new(0, 0, -1)), 3, 1.5, {
@@ -555,6 +604,9 @@ local function boutiqueDoor(m: Model)
 	Kit.part(model, "GlowTop", Vector3.new(9.1, 0.18, 0.18), cf * CFrame.new(0, 10.6, -0.05), GLOW, NOTHING)
 	local under = Kit.part(model, "SignLine", Vector3.new(7.6, 0.6, 0.1), cf * CFrame.new(0, 12.55, -0.32), { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }, NOTHING)
 	Kit.engrave(under, Enum.NormalId.Front, { { text = "BRAINROT MARKET  ·  RARE PIECES  ·  NEW EVERY DAY", size = 0.36, font = Brand.Fonts.bodyBold, color = Color3.fromRGB(255, 226, 160) } }, { ppu = 60, lit = false })
+	-- (Build 148) The name and its line on one plaque: the wall behind them is ivory now.
+	local both = Kit.part(model, "SignPlate", Vector3.new(7.6, 1.85, 0.1), cf * CFrame.new(0, 11.925, -0.32), { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }, NOTHING)
+	Kit.plaque(both, 0.25)
 	local wash = Kit.part(model, "Wash", Vector3.new(0.4, 0.4, 0.4), cf * CFrame.new(0, 9.8, -1.6), { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }, NOTHING)
 	Kit.spotLight(wash, Enum.NormalId.Bottom, 1.6, 14, 80, Color3.fromRGB(255, 214, 160), false)
 end

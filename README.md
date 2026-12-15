@@ -3117,6 +3117,80 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 148 — a real house: ivory, walnut and stone instead of black
+
+The guest said "you can tell they're AI created" about the models, and the owner asked for all of
+it. The first thing to fix was measurable. In eight player's-eye renders of the house, **70 % of the
+visible surface was darker than RGB 40**: black marble, black walls, black panels, black ceilings.
+A real house of this kind is pale walls, wood and stone, with dark only as an accent. That
+near-black everywhere read as generated.
+
+- **New finishes** (`server/World/Kit.luau`, the shared palette, with the reason in a comment):
+  - walls in ivory plaster (214, 203, 182), wainscot in walnut, a pale moulding colour and a
+    dark-wood skirting;
+  - the street front in pale limestone with lighter trim, beside red-brick neighbours;
+  - velvets in burgundy and green with real colour instead of near-black;
+  - black marble kept, but only for floors and accents.
+  Each room keeps its character with its own colours: the Executive Anteroom in navy with white
+  panel mouldings, the Basement Stair in charcoal stone, the Library in walnut with green baize,
+  the Vault in plum, and pale ceilings in most rooms (the Library keeps a wood one).
+- **Joinery** (`server/World/RoomShell.luau`, `carpentry`). Every room built by the shell now gets,
+  on its inner walls:
+  - a skirting board, proud of the wainscot;
+  - a two-step cornice under the ceiling;
+  - optional panel mouldings (5.2-stud frames) with gaps left clear for windows.
+- **The Foyer**, the first room every guest sees:
+  - the same skirting and cornice;
+  - ivory facings on the inside of the front wall, which showed bare stone from inside;
+  - a real coffered ceiling: pale ribs standing proud, plaster panels recessed between them and a
+    brass boss where ribs cross. Before, a full dark-brass plate hung under every panel, and from
+    the floor the ceiling read as a black grid. The ribs are one cell long, so the house party
+    still flies them round the room;
+  - the Grand Stair in cream marble, with the red runner now running down the risers as well as
+    the treads. Its black steps, solid to the floor, made the stair's whole side a black sawtooth;
+  - the two columns in green verde antico marble with brass capitals, instead of black;
+  - the two Wealthiest boards as club honours boards: mahogany in a walnut surround, still dark
+    enough for their pale lettering. They were black plastic.
+- **Plaques behind gold words.** Gold text floating on a wall is another generated look. The
+  Foyer's arch name, the Boutique's sign, and the Library and Vault door names now sit on a black
+  lacquer plaque with a brass edge (`Kit.plaque`).
+- **Lounges in the two great halls** (`server/World/Lounges.luau`, new). The Executive Anteroom and
+  the Basement Stair were long, empty rooms. Each now has a furnished corner from the existing
+  furniture library:
+  - a rug, a coffee table, two sofas and two armchairs (all real seats with sit spots);
+  - two standing lamps and two plants;
+  - a large painting on the wall behind.
+  The Anteroom's is cognac leather and cream; the Stair's is green velvet and leather. The lamps
+  are unlit, because the house is at its light budget.
+- **One message at a time on a phone.** A QA pass on a phone found messages on top of each other.
+  At the first goal, three stacked: a toast over the HOUSE TOUR key and a tip over the bottom key.
+  - Toasts now rise clear of the corner keys when they're wide enough to reach them
+    (`client/UI/Toast.luau`).
+  - Tips wait while a toast, the guide hand or a brainrot's reveal is showing (`Hints.isBusy` in
+    `client/Main.client.luau`). A tip that's already up gives way within a quarter of a second
+    when a reveal starts (`Hints.giveWay`); on a phone it sat over the reveal's last lines.
+  - A mutation's stamp on the reveal (CHRISTMAS STAR, a Christmas-season mutation)
+    sits lower and less tilted (`client/UI/CurioReveal.luau`). On a phone its corner ran under
+    the cinema bar and lost its first letters.
+- **What's new** for returning guests swaps the new guests' how-it-works line for the redecoration.
+- **Counts.** About 6,500 parts (budget 9,000) and 159 lights (budget 165). The first lounge design used
+  palms and cost 560 more parts, so it uses fiddle-leaf plants.
+- **Before and after.** `marketing/renders/b148-redecorated.jpg` puts four player's-eye views of
+  Build 147 next to Build 148: the Foyer, the Grand Stair, the Executive Anteroom and the street.
+  They are preview renders, not thumbnails. The dark wedge on the street front is the renderer's
+  moon shadow, not something in the game.
+- **Honest limits.**
+  - The new look was checked in rendered views (`tools/view`), not in Studio. Roblox's own lighting
+    and materials will look different; walk the rooms in Studio before publishing.
+  - The ceilings are still built from parts. A real ceiling mesh would come from an artist.
+  - The staff are real R15 rigs, but they wear body colours until the owner sets catalog outfit
+    ids in `Config.Assets` (no ids were invented).
+  - Brainrot figures are still built from parts. `BrainrotModels` takes an artist's mesh for any
+    of them without code changes.
+- **Tests.** The type check is clean, all server suites pass, and the client suite passes on
+  desktop, phone and tablet, with two new checks: the stamp lands clear of the cinema bar on each
+  screen, and a tip gives way to a reveal.
+
 ## Build 147 — the Shot Kit: thumbnails taken in the game, not drawn
 
 The guest said the thumbnails "look too AI-generated". They were right about why. The old ones

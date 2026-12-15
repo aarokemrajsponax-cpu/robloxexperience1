@@ -23,6 +23,11 @@ export type Spec = {
 	rail: Kit.Look?,
 	sharedSouth: boolean?, -- the south wall already exists (built by the room next door)
 	sharedNorth: boolean?,
+	-- (Build 148) Panel mouldings on the three inner walls, between the wainscot and the picture
+	-- rail, in this look (none: plain walls). `keepClear` lists stretches of the far wall to leave
+	-- bare (a window), as { from Z, to Z }.
+	panels: Kit.Look?,
+	keepClear: { { number } }?,
 }
 
 function RoomShell.build(m: Model, spec: Spec)
@@ -79,6 +84,93 @@ function RoomShell.build(m: Model, spec: Spec)
 		Kit.span(m, "Rail", Vector3.new(b.minX, wain, b.maxZ - insetN - 0.45), Vector3.new(b.maxX, wain + 0.18, b.maxZ - insetN), rail, opts)
 		Kit.span(m, "Rail", Vector3.new(b.minX, top - 2.5, b.maxZ - insetN - 0.45), Vector3.new(b.maxX, top - 2.3, b.maxZ - insetN), rail, opts)
 		Kit.span(m, "Rail", Vector3.new(b.minX, top - 2.5, b.minZ + inset), Vector3.new(b.maxX, top - 2.3, b.minZ + inset + 0.45), rail, opts)
+	end
+	RoomShell.carpentry(m, spec)
+end
+
+-- (Build 148) The joinery a real room has and these had none of: a skirting board at the foot of
+-- the walls, a cornice where they meet the ceiling (two steps, so it reads by its shadow), and,
+-- where asked, panel mouldings. Thin and set back, so nothing is walked into (no collisions, no
+-- queries), and named so the Grand Scale grows them with their walls.
+local SKIRTING = 0.45 -- tall
+local PANEL_WIDTH = 5.2 -- a panel's width, at most (as drawn)
+
+-- Each inner wall: where its face is, which way it runs, and which way is into the room.
+local function faces(spec: Spec): { { axis: "x" | "z", at: number, from: number, to: number, into: number, far: boolean } }
+	local b = spec.bounds
+	local inset = if spec.sharedSouth then 0.2 else 0
+	local insetN = if spec.sharedNorth then 0.2 else 0
+	local farX = if spec.foyerSide == "east" then b.minX else b.maxX
+	local farInto = if spec.foyerSide == "east" then 1 else -1
+	return {
+		{ axis = "z", at = farX, from = b.minZ + inset, to = b.maxZ - insetN, into = farInto, far = true },
+		{ axis = "x", at = b.minZ + inset, from = b.minX, to = b.maxX, into = 1, far = false },
+		{ axis = "x", at = b.maxZ - insetN, from = b.minX, to = b.maxX, into = -1, far = false },
+	}
+end
+
+-- A strip along a wall face: from..to along it, y0..y1 up it, standing `out` proud of `proud` (the
+-- depth already there: a wainscot), so each strip is in front of what's behind it.
+local function strip(m: Model, name: string, f: any, from: number, to: number, y0: number, y1: number, proud: number, out: number, look: Kit.Look)
+	local d0, d1 = f.at + f.into * proud, f.at + f.into * (proud + out)
+	local opts = { collide = false, query = false, shadow = false }
+	if f.axis == "z" then
+		Kit.span(m, name, Vector3.new(math.min(d0, d1), y0, from), Vector3.new(math.max(d0, d1), y1, to), look, opts)
+	else
+		Kit.span(m, name, Vector3.new(from, y0, math.min(d0, d1)), Vector3.new(to, y1, math.max(d0, d1)), look, opts)
+	end
+end
+
+function RoomShell.carpentry(m: Model, spec: Spec)
+	local b = spec.bounds
+	local top = FLOOR + b.height
+	local wainDepth = if spec.wainscot then 0.45 else 0
+	local moulding = Kit.Looks.moulding
+	local skirting = Kit.Looks.skirting
+	for _, f in faces(spec) do
+		-- The skirting, proud of the wainscot (or the wall), and the two-step cornice.
+		strip(m, "Skirting", f, f.from, f.to, FLOOR, FLOOR + SKIRTING, wainDepth, 0.12, skirting)
+		strip(m, "Cornice", f, f.from, f.to, top - 0.55, top, 0, 0.5, moulding)
+		strip(m, "Cornice", f, f.from, f.to, top - 0.85, top - 0.55, 0, 0.28, moulding)
+		if spec.panels then
+			-- Panels between the wainscot (or the floor) and the picture rail, evenly spaced along
+			-- the wall, leaving out what's kept clear.
+			local y0 = FLOOR + (if spec.wainscot then 4.7 else 1.4)
+			local y1 = top - 3.3
+			local runs: { { number } } = { { f.from + 1, f.to - 1 } }
+			if f.far and spec.keepClear then
+				runs = {}
+				local cursor = f.from + 1
+				local gaps = table.clone(spec.keepClear)
+				table.sort(gaps, function(x, y)
+					return x[1] < y[1]
+				end)
+				for _, g in gaps do
+					if g[1] - 0.6 > cursor then
+						table.insert(runs, { cursor, g[1] - 0.6 })
+					end
+					cursor = math.max(cursor, g[2] + 0.6)
+				end
+				if cursor < f.to - 1 then
+					table.insert(runs, { cursor, f.to - 1 })
+				end
+			end
+			for _, r in runs do
+				local length = r[2] - r[1]
+				local n = math.max(1, math.ceil(length / (PANEL_WIDTH + 0.8)))
+				local each = length / n
+				if each >= 2 then
+					for i = 0, n - 1 do
+						local a0, a1 = r[1] + i * each + 0.4, r[1] + (i + 1) * each - 0.4
+						local t = 0.18
+						strip(m, "Moulding", f, a0, a1, y1 - t, y1, 0, 0.12, spec.panels)
+						strip(m, "Moulding", f, a0, a1, y0, y0 + t, 0, 0.12, spec.panels)
+						strip(m, "Moulding", f, a0, a0 + t, y0 + t, y1 - t, 0, 0.12, spec.panels)
+						strip(m, "Moulding", f, a1 - t, a1, y0 + t, y1 - t, 0, 0.12, spec.panels)
+					end
+				end
+			end
+		end
 	end
 end
 

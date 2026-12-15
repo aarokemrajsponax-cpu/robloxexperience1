@@ -492,9 +492,11 @@ local function showNext()
 		local stamp = Instance.new("TextLabel")
 		stamp.Name = "Stamp"
 		stamp.AnchorPoint = Vector2.new(0.5, 0.5)
-		stamp.Position = UDim2.fromOffset(CX + 150, CY - 120)
+		-- (Build 148: lower and less tilted than it was, at CY - 120 and 14 degrees. On a phone its
+		-- corner ran under the cinema bar, so "CHRISTMAS STAR" lost its first letters.)
+		stamp.Position = UDim2.fromOffset(CX + 140, CY - 95)
 		stamp.Size = UDim2.fromOffset(190, 46)
-		stamp.Rotation = 14
+		stamp.Rotation = 10
 		stamp.BackgroundColor3 = colour
 		stamp.BackgroundTransparency = 0.05
 		stamp.Text = stampWord

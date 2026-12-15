@@ -5540,10 +5540,42 @@ do
 			return d.Name == "Bar"
 		end) ~= nil and textOnScreen("CHRISTMAS STAR") ~= nil)
 		snapshot("brainrot-reveal")
+		;(function()
+			-- (Build 148) On a phone the stamp's corner ran under the top cinema bar ("HRISTMAS STAR").
+			-- Measured in the reveal's own layer, with the stamp still 1.3 times its size as it lands.
+			local RootR = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+			local stamp = find(playerGui, function(d)
+				return d.Name == "Stamp" and d:IsA("TextLabel")
+			end)
+			local stage = stamp and stamp.Parent
+			local fit = stage and stage:FindFirstChildWhichIsA("UIScale")
+			local clear: number? = nil
+			if stamp and stage and stage:IsA("GuiObject") and fit then
+				local size = RootR.size()
+				local r = math.rad(stamp.Rotation)
+				local half = (stamp.Size.Y.Offset * math.cos(r) + stamp.Size.X.Offset * math.sin(r)) / 2
+				local top = size.Y / 2 - stage.Size.Y.Offset * fit.Scale / 2 + (stamp.Position.Y.Offset - half * 1.3) * fit.Scale
+				clear = top - size.Y * 0.075
+			end
+			check("Build 148: the CHRISTMAS STAR stamp lands clear of the cinema bar", clear ~= nil and clear >= 2, clear)
+		end)()
 		advance(8)
 		check("...and goes by itself", find(playerGui, function(d)
 			return d.Name == "CurioReveal"
 		end) == nil)
+		;(function()
+			-- (Build 148) A tip that was already up gets out of a brainrot's way: on a phone it sat over
+			-- the reveal's last lines.
+			local HintsR = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Hints")
+			local words = "A tip, up when a brainrot arrives."
+			HintsR.show(words)
+			advance(0.4)
+			local up = textOnScreen(words) ~= nil
+			serverSays("Curio", { op = "found", id = "pigeonetto", line = "At the tables.", gilt = 0 })
+			advance(0.8)
+			check("Build 148: a tip that was up gives way to a brainrot's reveal", up and textOnScreen(words) == nil, up)
+			advance(8)
+		end)()
 		-- A brainrot that caught a mutation in Admin Abuse.
 		serverSays("Curio", { op = "mutated", id = "pigeonetto", mut = "cosmic", why = "Black hole" })
 		advance(1)

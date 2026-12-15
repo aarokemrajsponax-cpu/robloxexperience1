@@ -538,15 +538,17 @@ Voice.RoomTitles = {
 Voice.WhatsNew = {
 	-- (Build 146) Some of a returning guest's brainrots have new names: said first, so nobody
 	-- thinks one was swapped.
-	-- (Build 147 changed only the owner's Studio tools, so the news is still Build 146's. The number
-	-- moves with the build so a guest who missed 146 still hears about the new names.)
-	build = 147,
+	-- (Build 147 changed only the owner's Studio tools. The number moves with the build so a guest who
+	-- missed 146 still hears about the new names.)
+	-- (Build 148) The house redecorated. A returning guest hears it in place of the new guests'
+	-- how-it-works, which was never theirs to see.
+	build = 148,
 	lines = {
 		-- (One short line each: read at a glance.)
 		"Thirteen brainrots now go by their real names: Tralalero Tralala and friends.",
 		"Yours are the same ones, same rarity and earnings, just properly named.",
 		"Every brainrot redrawn: real faces, arms and legs. Originals are marked.",
-		"New guests get a short how-it-works before their welcome gift.",
+		"The house is redecorated: ivory and walnut, panelled halls, lounges to sit in.",
 	},
 }
 

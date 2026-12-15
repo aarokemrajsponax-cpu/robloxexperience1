@@ -15,7 +15,7 @@ local FLOOR = Layout.FLOOR
 
 local Velvet = {}
 
-local GREEN = { color = Color3.fromRGB(22, 58, 42), material = Enum.Material.Fabric }
+local GREEN = { color = Color3.fromRGB(38, 92, 68), material = Enum.Material.Fabric } -- (Build 148: a green velvet room, not a dark one)
 local MIRROR = { color = Color3.fromRGB(46, 48, 52), material = Enum.Material.Glass, reflectance = 0.55, transparency = 0 }
 
 local function mirrors(m: Model)
@@ -73,8 +73,8 @@ function Velvet.build(parent: Instance): Model
 		foyerSide = "east",
 		doorZ = Layout.RoomDoors.velvet.centre.Z,
 		wall = GREEN,
-		floor = { color = Color3.fromRGB(36, 26, 20), material = Enum.Material.WoodPlanks },
-		ceiling = { color = Color3.fromRGB(12, 22, 18), material = Enum.Material.Plaster },
+		floor = { color = Color3.fromRGB(84, 56, 38), material = Enum.Material.WoodPlanks },
+		ceiling = { color = Color3.fromRGB(210, 204, 188), material = Enum.Material.Plaster },
 		wainscot = L.darkWood,
 		rail = L.brass,
 		sharedSouth = true, -- the Salon's north wall

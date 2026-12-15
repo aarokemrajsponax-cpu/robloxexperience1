@@ -22,8 +22,10 @@ local VaultRoom = {}
 
 local INVISIBLE = { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }
 local GLASS = { color = Color3.fromRGB(214, 226, 236), material = Enum.Material.Glass, reflectance = 0.18, transparency = 0.9 }
-local VELVET = { color = Color3.fromRGB(22, 14, 28), material = Enum.Material.Fabric }
-local FLOOR_LOOK = { color = Color3.fromRGB(12, 12, 15), material = Enum.Material.Marble, reflectance = 0.22 }
+-- (Build 148) Plum velvet and a charcoal marble floor: still a dark room to show gold in, but stone and
+-- cloth, not black.
+local VELVET = { color = Color3.fromRGB(58, 32, 66), material = Enum.Material.Fabric }
+local FLOOR_LOOK = { color = Color3.fromRGB(34, 32, 36), material = Enum.Material.Marble, reflectance = 0.22 }
 local GOLD_LIGHT = Color3.fromRGB(255, 204, 122)
 local VIOLET_LIGHT = Color3.fromRGB(196, 128, 255)
 local function led(colour: Color3, transparency: number?): Kit.Look
@@ -267,6 +269,7 @@ function VaultRoom.build(parent: Instance): Model
 	Kit.part(m, "DoorHead", Vector3.new(V.doorWidth + 1.4, 0.5, 2.4), CFrame.new(d.X, FLOOR + 10.2, 43), L.brass)
 	local sign = Kit.part(m, "DoorName", Vector3.new(6, 1, 0.1), CFrame.lookAt(Vector3.new(d.X, FLOOR + 11.3, 41.7), Vector3.new(d.X, FLOOR + 11.3, 0)), INVISIBLE, { collide = false, query = false, shadow = false })
 	Kit.engrave(sign, Enum.NormalId.Front, { { text = "THE VAULT", size = 0.6, font = Brand.Fonts.display, color = Brand.Colours.lightGold } }, { ppu = 60, lit = false })
+	Kit.plaque(sign, 0.25)
 	-- Six cabinets: three on the west wall, three on the north wall.
 	local slots = {
 		CFrame.lookAt(Vector3.new(V.minX + 1, FLOOR, 48), Vector3.new(0, FLOOR, 48)),

@@ -62,7 +62,15 @@ end
 local function shown(): (UDim2, Vector2)
 	if Root.topClear() > 0 then
 		-- (Clear of whatever holds the foot: the satchel, and a game's keys just above it.)
-		return UDim2.new(0.5, 0, 1, -math.max(110, Root.bottomClear() + 64)), Vector2.new(0.5, 1)
+		local up = math.max(110, Root.bottomClear() + 64)
+		-- (Build 148) And clear of the keys stacked in the bottom-right corner (the House Tour, the
+		-- Friend Boost) wherever the notice would reach across them: on a phone, a new guest's
+		-- "First Gilt collected" stood over the House Tour's key.
+		local w = Root.size().X
+		if w / 2 + widest(false) / 2 > w - Root.cornerRow - 8 then
+			up = math.max(up, Root.cornerReach + 10)
+		end
+		return UDim2.new(0.5, 0, 1, -up), Vector2.new(0.5, 1)
 	end
 	if Root.phone() then
 		local a, b = phoneSpan()
@@ -118,6 +126,11 @@ local function guard(label: TextLabel)
 			task.wait()
 		end
 	end)
+end
+
+-- (Build 148) Whether a notice is on screen now (the tips wait for it: one thing at a time).
+function Toast.showing(): boolean
+	return current ~= nil
 end
 
 function Toast.hold(on: boolean)

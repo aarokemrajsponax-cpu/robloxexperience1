@@ -22,9 +22,9 @@ local T = Layout.Table
 local Ballroom = {}
 
 local INVISIBLE = { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }
-local PARQUET = { color = Color3.fromRGB(58, 36, 22), material = Enum.Material.WoodPlanks, reflectance = 0.06 }
+local PARQUET = { color = Color3.fromRGB(112, 74, 46), material = Enum.Material.WoodPlanks, reflectance = 0.06 } -- (Build 148: honey parquet)
 local MIRROR = { color = Color3.fromRGB(60, 64, 72), material = Enum.Material.Glass, reflectance = 0.45, transparency = 0.05 }
-local DRAPE = { color = Color3.fromRGB(56, 12, 22), material = Enum.Material.Fabric }
+local DRAPE = { color = Color3.fromRGB(108, 26, 40), material = Enum.Material.Fabric }
 
 local function shell(m: Model)
 	local top = Y + B.height

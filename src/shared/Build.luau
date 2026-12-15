@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 147,
-	label = "Build 147 · 13 Dec · the Shot Kit (Studio only, F7): five thumbnail shots staged with real brainrots, posed, in thumbnail light",
+	number = 148,
+	label = "Build 148 · 15 Dec · the house in real finishes (ivory plaster, walnut, a stone front), joinery, lounges in the two great halls; one message at a time on a phone",
 }

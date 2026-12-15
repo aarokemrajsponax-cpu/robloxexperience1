@@ -1,8 +1,8 @@
 --!strict
 -- (Build 93) The Wealthiest boards on the Foyer's back wall, built at the grown size (World/Build,
 -- after the Grand Scale) so they stand tall in the grown room: high either side of the Grand
--- Stair, over the Vault's door and the Boutique's, facing the front door. Each is a black lacquer
--- backplate in a brass frame under a brass cornice, lit by its own picture light; its face is
+-- Stair, over the Vault's door and the Boutique's, facing the front door. Each is a walnut
+-- backplate (black lacquer until Build 148) in a brass frame under a brass cornice, lit by its own picture light; its face is
 -- written by the server (server/WealthBoards: "In this house now" and "Of all time").
 
 local CollectionService = game:GetService("CollectionService")
@@ -15,6 +15,10 @@ local WealthWall = {}
 
 local L = Kit.Looks
 local LACQUER: Kit.Look = { color = Color3.fromRGB(10, 10, 12), material = Enum.Material.SmoothPlastic, reflectance = 0.06 }
+-- (Build 148) A club's honours board: gold lettering on mahogany in a walnut surround. They were
+-- black plastic, two great black squares on the ivory wall. The lettering is pale, so the face
+-- stays dark enough to read it.
+local MAHOGANY: Kit.Look = { color = Color3.fromRGB(58, 30, 22), material = Enum.Material.Wood }
 
 WealthWall.BOARDS = {
 	{ kind = "wealthHere", name = "WealthHereBoard" },
@@ -38,9 +42,9 @@ function WealthWall.build(root: Instance): { BasePart }
 	for _, b in WealthWall.BOARDS do
 		local cf = WealthWall.frameOf(b.kind)
 		local m = Kit.model(model, b.name)
-		Kit.part(m, "Backplate", Vector3.new(w + 2.6, h + 2.6, 0.4), cf, LACQUER)
+		Kit.part(m, "Backplate", Vector3.new(w + 2.6, h + 2.6, 0.4), cf, L.walnut)
 		Kit.part(m, "Frame", Vector3.new(w + 1.2, h + 1.2, 0.5), cf * CFrame.new(0, 0, -0.3), L.brass)
-		local face = Kit.part(m, "Face", Vector3.new(w, h, 0.2), cf * CFrame.new(0, 0, -0.6), L.ink)
+		local face = Kit.part(m, "Face", Vector3.new(w, h, 0.2), cf * CFrame.new(0, 0, -0.6), MAHOGANY)
 		face:SetAttribute("Board", b.name)
 		face:SetAttribute("Kind", b.kind)
 		CollectionService:AddTag(face, "MaisonBoard")

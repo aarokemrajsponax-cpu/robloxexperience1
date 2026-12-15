@@ -187,6 +187,7 @@ function Build.run(options: Options?): Folder
 	-- Built at the grown size: the attractions' rooms off the Foyer (their entrances, the Luxe
 	-- Lounge's treadmills).
 	step("the attractions' rooms", function() Lobbies.build(root) end)
+	step("the halls' lounges", function() require(script.Parent.Lounges).build(root) end)
 	-- The Grand Prix's circuit, on the street (laid at the grown size).
 	step("the Grand Prix circuit", function() Circuit.build(root) end)
 	-- (Build 135) Soft fill light high in the big rooms, so they read (World/Fill).

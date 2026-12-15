@@ -18,15 +18,23 @@ export type Look = {
 
 local C = Brand.Colours
 
+-- (Build 148) The house's finishes are real ones at the shades they really are. Until now the walls,
+-- ceilings and floors were near black (seventy parts in a hundred of what a guest saw were darker
+-- than RGB 40), with the same gold trim on everything: a guest who played it said the house
+-- "looks AI-made", and the darkness was most of why. Now: ivory plaster, walnut panelling, a pale
+-- stone front, velvets at the depth real velvet has. The mood comes from the lamps, not the paint.
 Kit.Looks = ({
-	blackMarble = { color = Color3.fromRGB(18, 18, 21), material = Enum.Material.Marble, reflectance = 0.08 },
+	blackMarble = { color = Color3.fromRGB(30, 29, 31), material = Enum.Material.Marble, reflectance = 0.08 },
 	boneMarble = { color = Color3.fromRGB(226, 219, 204), material = Enum.Material.Marble, reflectance = 0.05 },
-	wall = { color = Color3.fromRGB(22, 22, 26), material = Enum.Material.Plaster },
-	panel = { color = Color3.fromRGB(28, 28, 32), material = Enum.Material.Wood },
-	facade = { color = Color3.fromRGB(14, 14, 17), material = Enum.Material.Brick },
-	facadeTrim = { color = Color3.fromRGB(26, 26, 30), material = Enum.Material.Concrete },
-	neighbour = { color = Color3.fromRGB(34, 32, 34), material = Enum.Material.Brick },
-	neighbourStone = { color = Color3.fromRGB(58, 56, 54), material = Enum.Material.Limestone },
+	wall = { color = Color3.fromRGB(214, 203, 182), material = Enum.Material.Plaster }, -- ivory plaster
+	panel = { color = Color3.fromRGB(86, 56, 38), material = Enum.Material.Wood }, -- walnut panelling
+	-- The mouldings: a shade off the plaster, so they read by their shadow, as plaster mouldings do.
+	moulding = { color = Color3.fromRGB(228, 219, 200), material = Enum.Material.Plaster },
+	skirting = { color = Color3.fromRGB(58, 38, 27), material = Enum.Material.Wood },
+	facade = { color = Color3.fromRGB(190, 178, 156), material = Enum.Material.Limestone }, -- a pale stone front
+	facadeTrim = { color = Color3.fromRGB(226, 219, 204), material = Enum.Material.Limestone },
+	neighbour = { color = Color3.fromRGB(96, 58, 46), material = Enum.Material.Brick },
+	neighbourStone = { color = Color3.fromRGB(140, 132, 118), material = Enum.Material.Limestone },
 	-- Antique brass, a shade deeper than the gold of the type: under warm lamps it reads as metal,
 	-- not as a glowing yellow.
 	brass = { color = Color3.fromRGB(160, 122, 58), material = Enum.Material.Metal, reflectance = 0.15 },
@@ -39,21 +47,21 @@ Kit.Looks = ({
 	glassWarm = { color = Color3.fromRGB(255, 196, 120), material = Enum.Material.Glass, reflectance = 0.1, transparency = 0.25 },
 	windowGlow = { color = Color3.fromRGB(255, 184, 108), material = Enum.Material.Neon, transparency = 0.35 },
 	smokedGlass = { color = Color3.fromRGB(40, 44, 52), material = Enum.Material.Glass, reflectance = 0.2, transparency = 0.55 },
-	burgundyVelvet = { color = Color3.fromRGB(70, 18, 28), material = Enum.Material.Fabric },
-	deepVelvet = { color = Color3.fromRGB(46, 10, 18), material = Enum.Material.Fabric },
-	greenVelvet = { color = Color3.fromRGB(18, 48, 36), material = Enum.Material.Fabric },
+	burgundyVelvet = { color = Color3.fromRGB(112, 30, 42), material = Enum.Material.Fabric },
+	deepVelvet = { color = Color3.fromRGB(92, 24, 34), material = Enum.Material.Fabric },
+	greenVelvet = { color = Color3.fromRGB(36, 86, 64), material = Enum.Material.Fabric },
 	felt = { color = C.felt, material = Enum.Material.Fabric },
-	walnut = { color = Color3.fromRGB(52, 30, 20), material = Enum.Material.Wood },
-	darkWood = { color = Color3.fromRGB(30, 20, 16), material = Enum.Material.Wood },
-	carpet = { color = Color3.fromRGB(58, 16, 24), material = Enum.Material.Carpet },
-	leather = { color = Color3.fromRGB(58, 28, 20), material = Enum.Material.Leather },
+	walnut = { color = Color3.fromRGB(88, 56, 38), material = Enum.Material.Wood },
+	darkWood = { color = Color3.fromRGB(56, 37, 27), material = Enum.Material.Wood },
+	carpet = { color = Color3.fromRGB(104, 30, 42), material = Enum.Material.Carpet },
+	leather = { color = Color3.fromRGB(98, 54, 36), material = Enum.Material.Leather },
 	bone = { color = C.bone, material = Enum.Material.SmoothPlastic },
 	ink = { color = Color3.fromRGB(8, 9, 12), material = Enum.Material.SmoothPlastic },
 	rope = { color = Color3.fromRGB(110, 16, 30), material = Enum.Material.Fabric },
 	fire = { color = Color3.fromRGB(255, 130, 50), material = Enum.Material.Neon },
 	ember = { color = Color3.fromRGB(180, 60, 20), material = Enum.Material.Neon, transparency = 0.2 },
 	books = { color = Color3.fromRGB(60, 24, 20), material = Enum.Material.Fabric },
-	skyline = { color = Color3.fromRGB(10, 12, 18), material = Enum.Material.SmoothPlastic },
+	skyline = { color = Color3.fromRGB(26, 32, 46), material = Enum.Material.SmoothPlastic }, -- the city at night: dark, not a hole
 	cityLight = { color = Color3.fromRGB(255, 214, 150), material = Enum.Material.Neon, transparency = 0.2 },
 } :: any) :: { [string]: Look }
 
@@ -236,6 +244,21 @@ function Kit.sign(parent: Instance, name: string, cf: CFrame, width: number, hei
 	local board = Kit.part(model, "Board", Vector3.new(width, height, 0.12), cf * CFrame.new(0, y, 0), L.blackLacquer)
 	Kit.engrave(board, Enum.NormalId.Front, lines, { ppu = 100, lit = false, brightness = 1.2 })
 	return board
+end
+
+-- (Build 148) A mounted plaque behind words engraved on an invisible plate: black lacquer, a brass
+-- edge, set just behind the plate. The words were gold on the dark walls; now the walls are ivory,
+-- so words that hang on a wall hang on their own plaque. Named so the house grows it with the plate
+-- (World/Grand: "Plaque").
+function Kit.plaque(plate: BasePart, pad: number?): BasePart
+	local p = pad or 0.3
+	local parent = plate.Parent :: Instance
+	local w, h = plate.Size.X + p * 2, plate.Size.Y + p * 2
+	local behind = plate.CFrame * CFrame.new(0, 0, plate.Size.Z / 2 + 0.05)
+	local trim = { collide = false, query = false, shadow = false }
+	local back = Kit.part(parent, plate.Name .. "Plaque", Vector3.new(w, h, 0.08), behind, Kit.Looks.blackLacquer, trim)
+	Kit.part(parent, plate.Name .. "PlaqueEdge", Vector3.new(w + 0.16, h + 0.16, 0.05), behind * CFrame.new(0, 0, 0.05), Kit.Looks.brass, trim)
+	return back
 end
 
 -- Roblox's classic studs on a part's top face, quietly: the studs only show on plain Plastic, so

@@ -379,8 +379,12 @@ start("Tips", function()
 	-- (Build 124) Never over a new guest's first steps (the gift, the first Gilt): one thing at a time.
 	local FirstStepsT = require(script.Parent.UI.FirstSteps)
 	Hints.isBusy = function(): boolean
-		return TableClient.isSeated() or AbuseShow.openingUp() or AbuseShow.cardUp() or not FirstStepsT.settled()
+		-- (Build 148) Not over a notice or the gold hand either: on a phone, a new guest's first goal
+		-- had the "First Gilt collected" notice, the hand's card and a tip all up at once.
+		local GuideHandT = require(script.Parent.UI.GuideHand)
+		return TableClient.isSeated() or AbuseShow.openingUp() or AbuseShow.cardUp() or not FirstStepsT.settled() or Toast.showing() or GuideHandT.active() or CurioReveal.showing()
 	end
+	Hints.giveWay = CurioReveal.showing
 	TableClient.Seated.Event:Connect(Hints.noteSat)
 	Hints.start()
 end)

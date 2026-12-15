@@ -18,7 +18,7 @@ local Y = Layout.CLUB
 
 local Library = {}
 
-local BAIZE = { color = Color3.fromRGB(18, 44, 30), material = Enum.Material.Fabric }
+local BAIZE = { color = Color3.fromRGB(30, 80, 54), material = Enum.Material.Fabric } -- (Build 148: card-table green)
 local GREEN_SHADE = { color = Color3.fromRGB(26, 70, 48), material = Enum.Material.Glass, reflectance = 0.25, transparency = 0.1 }
 local INVISIBLE = { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }
 
@@ -126,6 +126,7 @@ local function hall(root: Model)
 		local pos = spec.at + Vector3.new(0, C.doorHeight + 1.4, -0.3)
 		local plate = Kit.part(m, "DoorName", Vector3.new(C.doorWidth, 1.2, 0.1), CFrame.new(pos), INVISIBLE, { collide = false, query = false, shadow = false })
 		Kit.engrave(plate, Enum.NormalId.Front, { { text = spec.name, size = 0.7, font = Brand.Fonts.display, color = Brand.Colours.lightGold } }, { ppu = 60, lit = false })
+		Kit.plaque(plate, 0.25)
 		-- Brass door frame
 		local d = spec.at
 		Kit.part(m, "JambL", Vector3.new(0.6, C.doorHeight, 2.4), CFrame.new(d + Vector3.new(-C.doorWidth / 2 - 0.3, C.doorHeight / 2, 1)), L.brass)
@@ -167,8 +168,8 @@ local function libraryRoom(root: Model)
 	local m = Kit.model(root, "Library")
 	local top = Y + B.height
 	local dw = C.doorWidth / 2
-	Kit.span(m, "Floor", Vector3.new(B.minX, Y - 1, B.minZ), Vector3.new(B.maxX, Y, B.maxZ), { color = Color3.fromRGB(40, 26, 18), material = Enum.Material.WoodPlanks })
-	Kit.span(m, "Ceiling", Vector3.new(B.minX - 2, top, B.minZ - 2), Vector3.new(B.maxX + 2, top + 1, B.maxZ + 2), { color = Color3.fromRGB(20, 16, 12), material = Enum.Material.Wood })
+	Kit.span(m, "Floor", Vector3.new(B.minX, Y - 1, B.minZ), Vector3.new(B.maxX, Y, B.maxZ), { color = Color3.fromRGB(96, 64, 42), material = Enum.Material.WoodPlanks })
+	Kit.span(m, "Ceiling", Vector3.new(B.minX - 2, top, B.minZ - 2), Vector3.new(B.maxX + 2, top + 1, B.maxZ + 2), { color = Color3.fromRGB(108, 74, 50), material = Enum.Material.Wood }) -- (Build 148: oak boards, not black)
 	Kit.span(m, "WallW", Vector3.new(B.minX - 2, Y, B.minZ), Vector3.new(B.minX, top, B.maxZ + 2), L.darkWood)
 	Kit.span(m, "WallE", Vector3.new(B.maxX, Y, B.minZ), Vector3.new(B.maxX + 2, top, B.maxZ + 2), L.darkWood)
 	Kit.span(m, "WallN", Vector3.new(B.minX - 2, Y, B.maxZ), Vector3.new(B.maxX + 2, top, B.maxZ + 2), L.darkWood)
@@ -176,7 +177,7 @@ local function libraryRoom(root: Model)
 	Kit.span(m, "WallS_W", Vector3.new(B.minX - 2, Y, B.minZ - 2), Vector3.new(C.minX - 2, top, B.minZ), L.darkWood)
 	Kit.span(m, "FacingS_A", Vector3.new(B.minX, Y, B.minZ), Vector3.new(C.libraryDoor.X - dw, top, B.minZ + 0.2), L.darkWood, { collide = false, query = false })
 	Kit.span(m, "FacingS_B", Vector3.new(C.libraryDoor.X + dw, Y, B.minZ), Vector3.new(B.maxX, top, B.minZ + 0.2), L.darkWood, { collide = false, query = false })
-	Kit.span(m, "Rug", Vector3.new(B.minX + 4, Y, B.minZ + 4), Vector3.new(B.maxX - 4, Y + 0.05, B.maxZ - 4), { color = Color3.fromRGB(46, 20, 18), material = Enum.Material.Carpet }, { collide = false, query = false })
+	Kit.span(m, "Rug", Vector3.new(B.minX + 4, Y, B.minZ + 4), Vector3.new(B.maxX - 4, Y + 0.05, B.maxZ - 4), { color = Color3.fromRGB(110, 36, 34), material = Enum.Material.Carpet }, { collide = false, query = false })
 	-- Walls of leather spines
 	local rng = Random.new(1789)
 	shelvesAlong(m, Vector3.new(B.minX, Y, B.minZ + 3), Vector3.new(B.minX, Y, B.maxZ - 3), Vector3.new(1, 0, 0), rng)

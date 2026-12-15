@@ -15,7 +15,8 @@ local FLOOR = Layout.FLOOR
 
 local Midnight = {}
 
-local INK = { color = Color3.fromRGB(12, 16, 32), material = Enum.Material.Fabric }
+-- (Build 148) Navy silk walls under a pale ceiling, not ink: a room at night still has colour.
+local INK = { color = Color3.fromRGB(38, 50, 86), material = Enum.Material.Fabric }
 
 local function roundWindow(m: Model)
 	local model = Kit.model(m, "RoundWindow")
@@ -61,10 +62,13 @@ function Midnight.build(parent: Instance): Model
 		foyerSide = "west",
 		doorZ = Layout.RoomDoors.midnight.centre.Z,
 		wall = INK,
-		floor = { color = Color3.fromRGB(14, 14, 20), material = Enum.Material.WoodPlanks },
-		ceiling = { color = Color3.fromRGB(6, 8, 16), material = Enum.Material.Plaster },
-		wainscot = { color = Color3.fromRGB(10, 12, 22), material = Enum.Material.Wood },
+		floor = { color = Color3.fromRGB(80, 54, 38), material = Enum.Material.WoodPlanks },
+		ceiling = { color = Color3.fromRGB(214, 206, 190), material = Enum.Material.Plaster },
+		wainscot = { color = Color3.fromRGB(30, 40, 70), material = Enum.Material.Wood },
 		rail = L.darkBrass,
+		-- (Build 148) White panel mouldings on the navy, clear of the round window.
+		panels = L.moulding,
+		keepClear = { { M.window.Z - 6, M.window.Z + 6 } },
 	})
 	roundWindow(root)
 	return root

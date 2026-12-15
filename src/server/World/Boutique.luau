@@ -22,7 +22,7 @@ local BoutiqueRoom = {}
 local INVISIBLE = { color = Color3.new(), material = Enum.Material.SmoothPlastic, transparency = 1 }
 local MIRROR = { color = Color3.fromRGB(70, 74, 82), material = Enum.Material.Glass, reflectance = 0.5, transparency = 0.02 }
 local VITRINE = { color = Color3.fromRGB(200, 214, 224), material = Enum.Material.Glass, reflectance = 0.2, transparency = 0.72 }
-local SATIN = { color = Color3.fromRGB(40, 12, 20), material = Enum.Material.Fabric }
+local SATIN = { color = Color3.fromRGB(100, 28, 42), material = Enum.Material.Fabric } -- (Build 148: from near black)
 
 local function prompt(parent: Instance, name: string, action: string, object: string, offset: number): ProximityPrompt
 	local p = Instance.new("ProximityPrompt")

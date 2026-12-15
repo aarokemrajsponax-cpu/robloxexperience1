@@ -23,6 +23,11 @@ local Hints = {}
 Hints.isBusy = function(): boolean
 	return false
 end
+-- (Build 148) Set by Main: a moment big enough that a tip already up gets out of its way (a
+-- brainrot's reveal). On a phone a tip at the foot of the screen sat over the reveal's last lines.
+Hints.giveWay = function(): boolean
+	return false
+end
 
 local GAP = 75 -- seconds at least between two tips
 local SHOW = 8 -- seconds a tip stays
@@ -200,6 +205,14 @@ function Hints.show(line: string)
 	})
 	slip.Parent = Root.hud
 	current = slip
+	task.spawn(function()
+		while current == slip do
+			task.wait(0.25)
+			if current == slip and Hints.giveWay() then
+				hide()
+			end
+		end
+	end)
 	slip.Activated:Connect(function()
 		if current == slip then
 			hide()

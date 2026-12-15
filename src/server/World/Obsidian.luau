@@ -15,8 +15,10 @@ local FLOOR = Layout.FLOOR
 
 local Obsidian = {}
 
-local STONE = { color = Color3.fromRGB(10, 10, 12), material = Enum.Material.Marble, reflectance = 0.12 }
-local GLOSS = { color = Color3.fromRGB(8, 8, 10), material = Enum.Material.Slate, reflectance = 0.18 }
+-- (Build 148) Charcoal marble and a grey stone floor, not black on black: dark stone still shows
+-- its stone.
+local STONE = { color = Color3.fromRGB(48, 46, 50), material = Enum.Material.Marble, reflectance = 0.12 }
+local GLOSS = { color = Color3.fromRGB(76, 74, 76), material = Enum.Material.Slate, reflectance = 0.14 }
 
 local function plinths(m: Model)
 	-- Black stone plinths along the far wall, each with a single gilded object under a pin light.
@@ -40,10 +42,12 @@ function Obsidian.build(parent: Instance): Model
 		doorZ = Layout.RoomDoors.obsidian.centre.Z,
 		wall = STONE,
 		floor = GLOSS,
-		ceiling = { color = Color3.fromRGB(6, 6, 8), material = Enum.Material.Plaster },
+		ceiling = { color = Color3.fromRGB(196, 190, 178), material = Enum.Material.Plaster },
 		wainscot = nil,
 		rail = L.darkBrass,
 		sharedSouth = true, -- the Midnight Room's north wall
+		-- (Build 148) The stone laid in panels, a shade lighter at their edges, as cut stone is.
+		panels = { color = Color3.fromRGB(70, 67, 72), material = Enum.Material.Marble, reflectance = 0.1 },
 	})
 	plinths(root)
 	return root
