@@ -153,6 +153,54 @@ end
 
 local Furniture = module("ReplicatedStorage", "Shared", "Furniture")
 
+-- (Build 147) `shots <dir>`: the Shot Kit's staged shots (client/UI/ShotKit.SHOTS), to check
+-- their framing against the built house before anyone opens Studio. For each shot N it writes
+-- <dir>/cast-N.json (its brainrots, placed and facing the camera, in the world format),
+-- <dir>/shot-N.json (its camera, for shoot.js) and <dir>/guest-N.json (the avatar's mark, for
+-- hero.py's stand-in). Merge each cast into a house export (tests/smoke.luau EXPORT=...).
+if process.args[1] == "shots" then
+	local BrainrotFigure = module("ReplicatedStorage", "Shared", "BrainrotFigure")
+	local ShotKit = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "ShotKit")
+	local dir = process.args[2] or "."
+	for n, shot in ShotKit.SHOTS do
+		for _, c in workspace:GetChildren() do
+			if c.Name == "Cast" then
+				c:Destroy()
+			end
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "Cast"
+		folder.Parent = workspace
+		for _, c in shot.cast do
+			local fig = BrainrotFigure.build(c.id, c.height, nil, c.tint)
+			if fig then
+				fig.Parent = folder
+				BrainrotFigure.place(fig, CFrame.lookAt(c.at, Vector3.new(shot.from.X, c.at.Y, shot.from.Z)))
+			end
+		end
+		lighting.ClockTime = shot.light.clock
+		lighting.Brightness = shot.light.brightness
+		lighting.ExposureCompensation = shot.light.exposure
+		lighting.Ambient = rgb(80, 78, 86)
+		lighting.OutdoorAmbient = rgb(110, 108, 118)
+		exportWorld(workspace, lighting, string.format("%s/cast-%d.json", dir, n))
+		local d = shot.from - shot.at
+		fs.writeFile(string.format("%s/shot-%d.json", dir, n), serde.encode("json", {
+			{ name = string.format("%d-%s", n, string.lower((shot.name:gsub("%W+", "-")))), pos = { shot.from.X, shot.from.Y, shot.from.Z }, look = { shot.at.X, shot.at.Y, shot.at.Z }, fov = shot.fov, lights = 8 },
+		}))
+		local a = shot.avatar
+		local guests = {}
+		if a then
+			local toward = Vector3.new(shot.from.X, a.at.Y, shot.from.Z) - a.at
+			-- (hero.py: yaw 0 faces -Z.)
+			table.insert(guests, { at = { a.at.X, a.at.Y, a.at.Z }, yaw = math.deg(math.atan2(-toward.X, -toward.Z)), pose = a.pose })
+		end
+		fs.writeFile(string.format("%s/guest-%d.json", dir, n), serde.encode("json", guests))
+		print(string.format("shot %d: %s (%d in the cast, camera %.0f studs back)", n, shot.name, #shot.cast, d.Magnitude))
+	end
+	process.exit(0)
+end
+
 -- `brainrots <world.json> <shots.json> [id ...]`: every brainrot figure (shared/BrainrotFigure) on
 -- a studio floor, each in its own bay at the height it stands in the house, with a shot per bay.
 if process.args[1] == "brainrots" then

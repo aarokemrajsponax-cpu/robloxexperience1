@@ -1786,6 +1786,9 @@ do
 	bindEmote()
 end
 
+-- (Build 147) The thumbnail studio: staged shots for the game's page, in Studio only (F7).
+require(script.Parent.UI.ShotKit).init()
+
 -- Photo mode (from Settings): the character stands still while the camera roams.
 local PhotoMode = require(script.Parent.UI.PhotoMode)
 PhotoMode.canEnter = function()

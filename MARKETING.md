@@ -54,6 +54,55 @@ and after every update.
 All are 1920 × 1080 (Roblox's preferred 16:9 size), under 3 MB each, in the order to upload.
 Roblox allows up to ten images or videos on the page.
 
+### Build 147: retire these, take new ones in Studio (the Shot Kit)
+
+A guest who played said the thumbnails look AI-made, and they're right about why.
+- The sets above (and `marketing/thumbnails-94/`) were drawn outside the game: one poster guest
+  copied three times, dark rooms, big gold words.
+- Not one brainrot is in them, and the game is now about brainrots. The 2024 set still says
+  "Maison Noir · sort, collect, duel".
+- Don't upload them again.
+
+The new ones are the game itself, posed and lit in Studio with your own avatar and the real
+brainrots (`client/UI/ShotKit.luau`):
+
+1. In Studio: **Test → Device**, add a **1920 × 1080** screen and pick it. Then **Play**.
+2. Press **F7**. The game's interface goes, the camera, light and cast for shot 1 are set, and your
+   avatar stands on its mark, posed. **[** and **]** step through the shots.
+3. To make a shot better: **W A S D Q E** move the camera (hold **Shift** for slow), the
+   **arrows** turn it, **Z / X** zoom.
+   - **P** prints the camera to Output; paste it over that shot's `from`/`at`/`fov` in
+     `ShotKit.SHOTS`.
+   - **R** goes back to the shot's own camera.
+4. Press **H** to hide the guides (the gold 16:9 frame and its thirds), then take the screenshot.
+5. Press **F7** again and everything goes back as it was: the interface, the light, the camera
+   and your avatar.
+
+It works only in Studio, never in a live server. It changes nothing that's saved.
+
+| # | Shot | What it sells | Notes |
+| --- | --- | --- | --- |
+| 1 | Become the richest guest | The whole game: you, rich, with real brainrots round you, in a mansion | **The cover.** Golden light in the Foyer, arms up. Tralalero, Bombardiro, Ballerina and La Vaca around you. |
+| 2 | Collect real brainrots | The collection: names players know, in a row, theirs to own | Bright. Six brainrots in front of the Grand Stair, you pointing at them. |
+| 3 | They earn while you're away | Your own suite, your brainrots in it | Golden light, hands on hips. |
+| 4 | The Terrace at night | Evenings at the house, together | Night light, dancing, Ballerina, Bombardiro, Chimpanzini and Tralalero round you. Best with friends in the shot: ask two or three to stand in the frame (Team Test). In the preview Tralalero stands partly behind an armchair: nudge the camera, or his spot in `SHOTS`. (The Grand Ballroom is a separate place, so the kit can't stage it.) |
+| 5 | The house at night | Come in | The lit front door, brainrots on the steps, waving. |
+
+What makes a thumbnail get clicked (Roblox's own guidance and the DevForum's, sources below):
+- **One idea per picture**, with a clear subject in the middle. Characters' faces are big and
+  readable even at the size of a phone's tile.
+- **Bright and saturated** beats dark and moody at small sizes. The kit's light is set for that;
+  don't grade it darker.
+- **Real gameplay**, not a drawing. The page must show what the game is.
+- **Few or no words** on the image. If you add any, use two to four big words in the middle 80%
+  (edges get cropped on some screens). Never put prices, "FREE", or anything the game doesn't
+  have.
+- **Test before you settle.** Upload two or three versions of the cover and use Creator Hub's
+  thumbnail testing / personalization. Keep the one with the higher play-through rate (Creator
+  Hub → Analytics → Acquisition).
+- Remake them after any big update, and when the brainrots change (`Roster.REAL = false` removes
+  the real ones from the game; retake every shot if you flip it).
+
 ---
 
 ## 3. Launch week, day by day
@@ -238,5 +287,7 @@ what brings players who stay, and drop what doesn't.
 - Roblox Creator Hub, Experience Guidelines (questionnaire, paid item trading): https://create.roblox.com/docs/production/promotion/experience-guidelines
 - Roblox Creator Hub, Experience Thumbnails: https://create.roblox.com/docs/production/promotion/thumbnails
 - Roblox Creator Hub, Game icons: https://create.roblox.com/docs/production/promotion/game-icons
+- DevForum, 5 tips from Roblox staff on thumbnail personalization: https://devforum.roblox.com/t/5-tips-from-roblox-staff-to-get-the-most-out-of-thumbnail-personalization/3471689
+- DevForum, "Is my thumbnail good enough to have a good CTR?" (feedback thread): https://devforum.roblox.com/t/is-my-thumbnail-good-enough-to-have-a-good-ctr/3901355
 - Roblox Creator Hub, Ads Manager: https://create.roblox.com/docs/production/promotion/ads-manager
 - Roblox Newsroom, Optimizing discovery (June 2026): https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox

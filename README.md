@@ -3117,6 +3117,64 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 147 — the Shot Kit: thumbnails taken in the game, not drawn
+
+The guest said the thumbnails "look too AI-generated". They were right about why. The old ones
+(`marketing/thumbnails`, `marketing/thumbnails-94`) were rendered outside Roblox:
+- dark, empty rooms;
+- a stand-in avatar copied into every picture;
+- big gold words;
+- no brainrots at all.
+
+Players click pictures of the real game. This build doesn't draw new ones: it gives the owner a
+kit to take them in Studio, from the game itself.
+
+- **The Shot Kit** (`client/UI/ShotKit.luau`). It works in Studio only (`RunService:IsStudio()`),
+  never in a live server, and changes nothing that's saved.
+  - Start a Play test and press **F7**. The interface goes. The camera, the light and a cast of
+    real brainrots are set for shot 1, and your avatar stands on its mark, posed.
+  - **[** and **]** step through five shots:
+
+    | # | Shot | Where | Light | Avatar | Cast |
+    | --- | --- | --- | --- | --- | --- |
+    | 1 | Become the richest guest | the Foyer | golden | arms up | Tralalero, Bombardiro, Ballerina, La Vaca |
+    | 2 | Collect real brainrots | before the Grand Stair | bright | pointing | six in a row |
+    | 3 | They earn while you're away | your Suite | golden | hands on hips | three |
+    | 4 | The Terrace at night | the Terrace | night | dancing | four |
+    | 5 | The house at night | the front door | night | waving | four on the steps |
+
+  - **WASD QE** move the camera (**Shift** for slow), the **arrows** turn it, and **Z / X** zoom.
+  - **P** prints the camera so it can be pasted into `SHOTS`; **R** goes back to the shot's own
+    camera.
+  - **H** hides the gold 16:9 frame and its thirds before the screenshot.
+  - **F7** again puts back the interface, the light, the camera and the avatar. A panel that opens
+    while the kit is up is hidden too.
+  - Poses are joint turns on the avatar's own R15 rig. No animation or emote IDs are used, so
+    there are none to own or lose.
+- **Why these shots.** Roblox's guidance and the DevForum's (in `MARKETING.md`, with sources):
+  - one idea per picture, with a clear subject in the middle;
+  - bright beats dark at phone size;
+  - real gameplay, not a drawing;
+  - few or no words.
+  `MARKETING.md` now has the steps, the shot list and the click guidance, and says which old
+  pictures to retire.
+- **A preview, not a thumbnail.** `lune run tools/view/showroom.luau shots <dir>` writes each shot's
+  camera, cast and light, which the 3D viewer renders. Those renders use the stand-in avatar and
+  untextured parts, so they check the framing only. The real pictures come from Studio.
+- **Honest limits.**
+  - Poses, light and framing were checked in rendered previews, not in Studio. Look at each shot
+    before taking it.
+  - In shot 4's preview, Tralalero stands partly behind an armchair: nudge the camera.
+  - The Grand Ballroom and the attractions are separate places, so the kit can't stage them.
+    Shot 4 is the Terrace, the main house's evening scene.
+- **Tests.** `tests/client.luau` adds 19 checks for the kit:
+  - it stays shut until F7 (and a key typed into a text box is ignored);
+  - the interface hides, and a late panel is hidden too;
+  - the cast is real brainrots, and every pose is known;
+  - the camera, the light, the avatar's mark and its pose are set;
+  - **[ ]** wrap round, **H** toggles the guides, **P** prints;
+  - F7 restores everything.
+
 ## Build 146 — real brainrots, every figure redrawn, and a how-it-works before the gift
 
 A guest played the game and told us four things. (1) The brainrots had brainrot-like names but

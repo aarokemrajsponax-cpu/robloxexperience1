@@ -538,7 +538,9 @@ Voice.RoomTitles = {
 Voice.WhatsNew = {
 	-- (Build 146) Some of a returning guest's brainrots have new names: said first, so nobody
 	-- thinks one was swapped.
-	build = 146,
+	-- (Build 147 changed only the owner's Studio tools, so the news is still Build 146's. The number
+	-- moves with the build so a guest who missed 146 still hears about the new names.)
+	build = 147,
 	lines = {
 		-- (One short line each: read at a glance.)
 		"Thirteen brainrots now go by their real names: Tralalero Tralala and friends.",

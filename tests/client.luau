@@ -13452,6 +13452,110 @@ advance(1)
 check("a respawn gives the follow camera back", camera.CameraType == roblox.Enum.CameraType.Custom)
 check("and the controls", controls.enabled == true)
 
+;(function()
+	-- (Build 147) The thumbnail studio (UI/ShotKit): staged shots for the game's page, in Studio
+	-- only, on F7; everything put back as it was when it closes.
+	local Kit = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "ShotKit")
+	local Lighting = game:GetService("Lighting")
+	local K = roblox.Enum.KeyCode
+	local function key(code, processed)
+		UserInputService.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = K[code] }, processed == true)
+	end
+	Root.close()
+	advance(1)
+	local before = {}
+	for _, g in playerGui:GetChildren() do
+		if g:IsA("ScreenGui") then
+			before[g] = g.Enabled
+		end
+	end
+	local clock, bright = Lighting.ClockTime, Lighting.Brightness
+	local camera = workspace.CurrentCamera
+	local camType, camCf = camera.CameraType, camera.CFrame
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local rootCf, rootAnchored = hrp and hrp.CFrame, hrp and hrp.Anchored
+	local shoulder = char and char:FindFirstChild("RightShoulder", true)
+	local shoulderC0 = shoulder and shoulder.C0
+	local function stage()
+		return workspace:FindFirstChild("MaisonShotKit")
+	end
+	local function near(a, b)
+		return (a - b).Magnitude < 0.05
+	end
+	check("Build 147: the thumbnail studio, in Studio, shut until F7", Kit.allowed() and not Kit.active() and stage() == nil)
+	key("F7", true)
+	check("...a key the game already took doesn't open it", not Kit.active())
+	key("F7")
+	advance(0.2)
+	local S = Kit.SHOTS
+	local shot = S[1]
+	local others = true
+	for g in before do
+		if g.Enabled then
+			others = false
+		end
+	end
+	local kitGui = playerGui:FindFirstChild("MaisonShotKit")
+	check("F7: the game's interface gone, the studio's guides up", Kit.active() and others and kitGui ~= nil and kitGui.Enabled)
+	check("...shot 1: " .. shot.name .. ", its real brainrots on the floor", stage() ~= nil and #stage():GetChildren() == #shot.cast and #shot.cast >= 3, stage() and #stage():GetChildren())
+	check("...its camera, held", camera.CameraType == roblox.Enum.CameraType.Scriptable and near(camera.CFrame.Position, shot.from) and math.abs(camera.FieldOfView - shot.fov) < 0.01, camera.CFrame.Position)
+	check("...its light, with the bloom, the grade and the focus", math.abs(Lighting.ClockTime - shot.light.clock) < 0.01 and Lighting:FindFirstChild("MaisonShotBloom") ~= nil and Lighting:FindFirstChild("MaisonShotGrade") ~= nil and Lighting:FindFirstChild("MaisonShotFocus") ~= nil)
+	-- (Read from its CFrame: the harness has no physics to move Position with it.)
+	check("...the avatar on its mark, held still", hrp ~= nil and hrp.Anchored and math.abs(hrp.CFrame.Position.X - shot.avatar.at.X) < 0.1 and math.abs(hrp.CFrame.Position.Z - shot.avatar.at.Z) < 0.1, hrp and hrp.CFrame.Position)
+	check("...and posed (its joints turned, no animation asset)", shoulder == nil or shoulder.C0 ~= shoulderC0)
+	check("...and the words: which shot, what it sells, the keys", textOnScreen("SHOT 1 OF " .. #S) ~= nil and textOnScreen(shot.sells) ~= nil and textOnScreen("F7  close") ~= nil)
+	do
+		-- Every brainrot in every shot is one the house has, and real (shared/Roster).
+		local CuriosM = module("ReplicatedStorage", "Shared", "Curios")
+		local bad = {}
+		for i, sh in S do
+			for _, c in sh.cast do
+				local cu = CuriosM.byId[c.id]
+				if not cu or not cu.real then
+					table.insert(bad, i .. ":" .. c.id)
+				end
+			end
+			if sh.avatar and not Kit.POSES[sh.avatar.pose] then
+				table.insert(bad, i .. ": pose " .. sh.avatar.pose)
+			end
+		end
+		check("...every shot's cast real brainrots, every pose one the studio knows", #bad == 0, table.concat(bad, ", "))
+	end
+	snapshot("shot-kit")
+	key("RightBracket")
+	advance(0.1)
+	check("]: the next shot, its own cast and camera", Kit.index() == 2 and #stage():GetChildren() == #S[2].cast and near(camera.CFrame.Position, S[2].from) and textOnScreen("SHOT 2 OF " .. #S) ~= nil)
+	key("LeftBracket")
+	key("LeftBracket")
+	advance(0.1)
+	check("[: back, round to the last", Kit.index() == #S and near(camera.CFrame.Position, S[#S].from))
+	key("H")
+	local guides = kitGui:FindFirstChild("Guides")
+	check("H: the guides hidden for the capture", guides ~= nil and guides.Visible == false)
+	key("H")
+	check("...and back", guides.Visible == true)
+	check("P: the camera as a line to paste into the list", string.find(Kit.describe(), "from = Vector3.new(", 1, true) ~= nil)
+	local late = Instance.new("ScreenGui")
+	late.Name = "LateCard"
+	late.Parent = playerGui
+	if late.Enabled then
+		signalOf(playerGui, "ChildAdded"):Fire(late)
+	end
+	check("...a card that turns up meanwhile is kept out of the picture too", late.Enabled == false)
+	key("F7")
+	advance(0.2)
+	local restored = true
+	for g, was in before do
+		if g.Parent and g.Enabled ~= was then
+			restored = false
+		end
+	end
+	check("F7 again: closed, the interface as it was", not Kit.active() and restored and playerGui:FindFirstChild("MaisonShotKit") == nil and late.Enabled)
+	check("...the brainrots gone, the light and the camera put back", stage() == nil and Lighting:FindFirstChild("MaisonShotBloom") == nil and Lighting:FindFirstChild("MaisonShotFocus") == nil and math.abs(Lighting.ClockTime - clock) < 0.01 and math.abs(Lighting.Brightness - bright) < 0.01 and camera.CameraType == camType and near(camera.CFrame.Position, camCf.Position))
+	check("...and the avatar where it was, free to walk, its joints as they were", hrp == nil or (near(hrp.CFrame.Position, rootCf.Position) and hrp.Anchored == rootAnchored and (shoulder == nil or shoulder.C0 == shoulderC0)))
+	late:Destroy()
+end)()
 advance(10)
 check("no errors at all", #errors == 0, #errors)
 ;(function()

@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 146,
-	label = "Build 146 · 13 Dec · real brainrots (13, by name) beside the house originals, every figure redrawn; a how-it-works before the welcome gift",
+	number = 147,
+	label = "Build 147 · 13 Dec · the Shot Kit (Studio only, F7): five thumbnail shots staged with real brainrots, posed, in thumbnail light",
 }
