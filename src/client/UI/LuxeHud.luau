@@ -32,11 +32,16 @@ local Toast = require(script.Parent.Toast)
 local MischiefKey = require(script.Parent.MischiefKey)
 local stopMischief: (() -> ())? = nil
 local Moment = require(script.Parent.Moment)
+local Attractions = require(ReplicatedStorage.Shared.Attractions)
+local Voice = require(ReplicatedStorage.Shared.Voice)
+local Waypoint = require(script.Parent.Parent.World.Waypoint)
 
 local LuxeHud = {}
 
 -- Set by Main: open the upgrades board.
 LuxeHud.openBoard = function() end
+-- Set by Main (Build 149): a haul was banked (the first steps hear of a first haul).
+LuxeHud.onBanked = function(_m: { [string]: any }) end
 
 local C = Brand.Colours
 local GOLD = Color3.fromRGB(255, 204, 90)
@@ -59,6 +64,8 @@ LuxeHud.RARITY = RARITY
 
 type View = { [string]: any }
 
+
+
 local function fresh(): View
 	return { bag = {}, capacity = 3, worth = 0, bonus = 0, wing = "The courtyard", wingId = 0, watched = 0, chased = false, speed = 1, grace = false, alarm = 0, goals = {}, mass = 0, hands = 1 }
 end
@@ -71,6 +78,23 @@ local beat: RBXScriptConnection? = nil
 local topConn: RBXScriptConnection? = nil
 local lastAlarm = 0
 local backIns: { [BasePart]: BillboardGui } = {}
+
+-- (Build 149) The trip's one objective, from what the server last said: a first heist is "Lift 3
+-- treasures", then "Bank them at the getaway car"; any other trip fills the bag, and a full bag
+-- banks. Returns the line, its progress ("1 of 3", or nil once it's time to bank), and whether
+-- it's time to bank.
+function LuxeHud.objective(v: { [string]: any }?): (string, string?, boolean)
+	local w = v or view
+	local H = Voice.HeistRun
+	local capacity = math.max(1, math.floor(tonumber(w.capacity) or 3))
+	local n = if type(w.bag) == "table" then #w.bag else 0
+	local first = (tonumber(w.hauls) or 0) == 0
+	local need = if first then math.min(3, capacity) else capacity
+	if n >= need then
+		return if first then H.bank else H.bankAny, nil, true
+	end
+	return string.format(if first then H.firstLift else H.lift, need), string.format(H.progress, n, need), false
+end
 
 local function label(parent: Instance, name: string, text: string, size: number, font: Font, colour: Color3, order: number?): TextLabel
 	local l = Instance.new("TextLabel")
@@ -348,11 +372,19 @@ function LuxeHud.draw()
 		parts.alarmText.Text = "Alert: the guards are looking for you"
 		parts.alarmText.TextColor3 = AMBER
 	end
+	-- (Build 149) The objective, under the heading: the one thing to do now.
+	local goalLine, goalProgress, banking = LuxeHud.objective()
+	parts.goal.Text = goalLine
+	parts.goal.TextColor3 = if banking then GREEN else Color3.new(1, 1, 1)
+	parts.goalProgress.Text = goalProgress or ""
+	parts.goalProgress.Visible = goalProgress ~= nil
 	-- Laid out top to bottom (the card grows upward from its foot).
 	local y = 0
 	parts.head.Position = UDim2.fromOffset(0, y)
 	parts.headRule.Position = UDim2.fromOffset(0, y + 25)
 	y += if Root.phone() then 28 else 32
+	parts.goalRow.Position = UDim2.fromOffset(0, y)
+	y += 26
 	if alarm > 0 then
 		banner.Position = UDim2.fromOffset(0, y)
 		y += 30
@@ -465,6 +497,74 @@ local function holds()
 				end
 			end
 		end
+	end
+end
+
+-- (Build 149) The gold marker inside the residence (World/Waypoint): on a first heist, over the
+-- nearest piece until the bag has its three, then over the getaway car; on any trip, over the car
+-- once the bag is full. Moved only when its target moves, so it never flickers.
+local marked: Vector3? = nil
+local markedName = ""
+function LuxeHud.unguide()
+	if marked then
+		Waypoint.clear()
+	end
+	marked = nil
+	markedName = ""
+end
+
+function LuxeHud.carAt(): Vector3
+	return Attractions.origin("luxe") + Plan.Car.Position
+end
+
+-- The nearest piece still on its plinth, from `at` (nil: none on this screen).
+function LuxeHud.nearestPiece(at: Vector3): Vector3?
+	local res = Workspace:FindFirstChild("Attractions")
+	local luxe = res and res:FindFirstChild("StealALuxe")
+	local pieces = luxe and luxe:FindFirstChild("Pieces")
+	if not pieces then
+		return nil
+	end
+	local best: Vector3?, bestD = nil, math.huge
+	for _, d in pieces:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Name == "Take" and d.Enabled then
+			local part = d.Parent
+			if part and part:IsA("BasePart") then
+				local dist = (part.Position - at).Magnitude
+				if dist < bestD then
+					best, bestD = part.Position, dist
+				end
+			end
+		end
+	end
+	return best
+end
+
+function LuxeHud.guide()
+	local H = Voice.HeistRun
+	local char = Players.LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not card or not hrp or not hrp:IsA("BasePart") then
+		LuxeHud.unguide()
+		return
+	end
+	local _, _, banking = LuxeHud.objective()
+	local first = (tonumber(view.hauls) or 0) == 0
+	local n = if type(view.bag) == "table" then #view.bag else 0
+	local capacity = math.max(1, math.floor(tonumber(view.capacity) or 3))
+	local target: Vector3?, name = nil, ""
+	if banking or n >= capacity then
+		target, name = LuxeHud.carAt(), H.carMarker
+	elseif first then
+		target, name = LuxeHud.nearestPiece(hrp.Position), H.pieceMarker
+	end
+	if not target then
+		LuxeHud.unguide()
+		return
+	end
+	if marked == nil or name ~= markedName or (marked - target).Magnitude > 1.5 then
+		marked, markedName = target, name
+		Waypoint.show(target, name)
 	end
 end
 
@@ -585,6 +685,29 @@ function LuxeHud.mount()
 	parts.wing.TextXAlignment = Enum.TextXAlignment.Center
 	parts.badge = badge
 	parts.head = head
+	-- (Build 149) The trip's objective: a gold diamond, the line, and its progress on the right.
+	local goalRow = row(c, "Objective", 22, 2)
+	local diamond = Instance.new("Frame")
+	diamond.Name = "Diamond"
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = UDim2.new(0, 6, 0.5, 0)
+	diamond.Size = UDim2.fromOffset(8, 8)
+	diamond.Rotation = 45
+	diamond.BorderSizePixel = 0
+	diamond.BackgroundColor3 = GOLD
+	diamond.Parent = goalRow
+	local goal = label(goalRow, "Goal", "", 13, Brand.Fonts.bodyBold, Color3.new(1, 1, 1))
+	goal.Position = UDim2.fromOffset(18, 0)
+	goal.Size = UDim2.new(1, -78, 1, 0)
+	goal.TextTruncate = Enum.TextTruncate.AtEnd
+	local progress = label(goalRow, "GoalProgress", "", 13, Brand.Fonts.figures, GOLD)
+	progress.AnchorPoint = Vector2.new(1, 0)
+	progress.Position = UDim2.new(1, 0, 0, 0)
+	progress.Size = UDim2.fromOffset(60, 22)
+	progress.TextXAlignment = Enum.TextXAlignment.Right
+	parts.goalRow = goalRow
+	parts.goal = goal
+	parts.goalProgress = progress
 	-- The wing's alarm, when there is one.
 	local banner = row(c, "Alarm", 24, 2)
 	banner.BackgroundTransparency = 0
@@ -794,6 +917,7 @@ function LuxeHud.mount()
 			pcall(holds)
 			pcall(countdowns)
 			pcall(LuxeHud.featuredLine)
+			pcall(LuxeHud.guide)
 			place()
 		end
 	end)
@@ -801,6 +925,11 @@ end
 
 function LuxeHud.unmount()
 	LuxeLift.unmount()
+	pcall(LuxeHud.unguide)
+	-- (Build 149) Out of the residence: its results put away (still the moment, claimed).
+	pcall(function()
+		require(script.Parent.HaulResults).close()
+	end)
 	if stopMischief then
 		stopMischief()
 		stopMischief = nil
@@ -872,50 +1001,21 @@ function LuxeHud.on(m: { [string]: any })
 		})
 	elseif op == "banked" then
 		Sound.play("kaching", 0.8)
-		-- (Build 102) The exact Gilt credited, and the getaway's own bonus when it had one.
-		local line = string.format("+%s Gilt to your balance", Rules.format(tonumber(m.gilt) or 0))
-		if (tonumber(m.giltBonus) or 0) > 0 then
-			line ..= string.format("  ·  includes a +%s Gilt getaway bonus", Rules.format(tonumber(m.giltBonus) or 0))
-		end
-		if type(m.brainrots) == "table" and #m.brainrots > 0 then
-			line ..= "  ·  a brainrot for your collection"
-		end
-		if type(m.routeName) == "string" and m.route ~= "car" then
-			line ..= "  ·  away in " .. m.routeName
-		end
-		if type(m.finds) == "table" and #m.finds > 0 then
-			line ..= "  ·  a first find: " .. table.concat(m.finds, ", ")
-		end
-		local fresh = tonumber(m.fresh) or 0
-		if fresh > 0 and tonumber(m.total) then
-			line ..= string.format("  ·  %d new for your collection (%d of %d)", fresh, tonumber(m.collected) or 0, tonumber(m.total) or 0)
-		end
-		-- (Build 96) A first haul, a new best, or one far above the usual: celebrated big, and the
-		-- notice with its details after it, not under it.
+		pcall(LuxeHud.onBanked, m)
+		-- (Build 149) The haul's results: CLAIM YOUR FORTUNE (UI/HaulResults), after the big
+		-- celebration of a first haul, a new best or one far above the usual (Build 96). It replaces
+		-- the banner and the toasts that used to say all this in passing.
 		local Celebrate = require(script.Parent.Celebrate)
+		local HaulResults = require(script.Parent.HaulResults)
 		local okC, kind = pcall(Celebrate.haul, m)
-		local title = if m.record then "A record haul: +" .. Rules.format(tonumber(m.gilt) or 0) .. " Gilt" else "Banked: +" .. Rules.format(tonumber(m.gilt) or 0) .. " Gilt"
-		-- (Build 103) The haul banked: a moment of its own, in gold.
-		local spec = { kicker = "Steal a Luxe  ·  banked", title = title, line = line, tone = GOLD, seconds = 4.5 }
 		if okC and type(kind) == "string" then
-			task.delay(Celebrate.haulSeconds(kind) + 0.4, Moment.show, spec)
+			task.delay(Celebrate.haulSeconds(kind) + 0.3, HaulResults.show, m)
 		else
-			Moment.show(spec)
+			HaulResults.show(m)
 		end
-		-- (Build 82) A wing's set made whole, or a new rank: said after, each on its own.
-		task.delay(2.5, function()
-			for _, set in (if type(m.sets) == "table" then m.sets else {}) :: { any } do
-				Sound.play("crystal", 0.7)
-				Toast.show("A set complete: " .. tostring(set.name), string.format("Every piece of the wing banked  ·  +%s Gilt", Rules.format(tonumber(set.gilt) or 0)), 4)
-			end
-			if type(m.rankUp) == "string" then
-				Sound.play("notify", 0.7)
-				Toast.show("A new rank: " .. m.rankUp, "For everything you've ever banked in Steal a Luxe.", 4)
-			end
-		end)
 	elseif op == "caught" then
-		local n = tonumber(m.n) or 0
-		Toast.show("Caught", if n > 0 then string.format("The guards took back %d %s. You're shown out to the courtyard.", n, if n == 1 then "piece" else "pieces") else "You're shown out to the courtyard.", 5)
+		-- (Build 149) A short card: what was lost, what the side jobs kept, one tip (UI/HaulResults).
+		require(script.Parent.HaulResults).caught(m)
 		if m.secondWind == true then
 			-- (Build 133) A run of bad luck: said once, plainly, with what it does.
 			task.delay(1.2, function()

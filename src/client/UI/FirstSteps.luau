@@ -1,4 +1,16 @@
 --!strict
+-- (Build 149) HEIST FIRST. A brand-new guest's first minutes are now:
+--   1. the WELCOME banner and the Concierge's one line ("Your first heist is ready");
+--   2. YOUR FIRST HEIST: the goal card's Take me there (and the gold marker over the Luxe Lounge's
+--      door, World/HeistGuide) into Steal a Luxe, where its screen says "Lift 3 treasures", then
+--      "Bank them at the getaway car" (UI/LuxeHud);
+--   3. the haul's results (UI/HaulResults): CLAIM YOUR FORTUNE;
+--   4. then the house's welcome gift, as a reward for that first haul (choose your first brainrot:
+--      it earns while you're away), and its jar's Collect, as before.
+-- The house HUD stays calm until the first haul is claimed (UI/Root.calm). Builds 123 to 148 put
+-- the gift (and from 146 three cards of how the house works) before any play; the brief that
+-- followed a playtest asked for the game to teach by letting them play.
+--
 -- (Build 123) A brand-new guest's first minute, one thing at a time. New players were given
 -- everything at once (a welcome banner, the gift, a hand on House Tour, the calendar, a Don't miss
 -- card) and nothing said what to do after the gift. Now:
@@ -38,8 +50,16 @@ FirstSteps.keyTarget = function(): (GuiObject?, string?)
 end
 
 -- How long the first steps may hold the rest back, at most (from the moment Play is pressed).
--- (Build 146: 75 seconds to 100, for the introduction's three cards before the gift.)
-FirstSteps.HOLD_SECONDS = 100
+-- (Build 146: 75 seconds to 100, for the introduction's three cards before the gift. Build 149:
+-- five minutes, for a first heist and its results; a guest who never goes in isn't held for ever.)
+FirstSteps.HOLD_SECONDS = 300
+-- (Build 149) After Play, how long before the first heist's card may come up: the WELCOME banner
+-- comes up a moment after Play, and the card waits for it (one thing at a time).
+FirstSteps.WELCOME_GAP = 1.2
+-- Set by Main (Build 149): into Steal a Luxe (Tour.tryNow "luxe": to the Lounge and straight in).
+FirstSteps.go = function() end
+-- Set by Main (Build 149): told when the first heist's haul is in (the house HUD unfolds).
+FirstSteps.heistChanged = function() end
 
 local began: number? = nil -- when Play was pressed, for a new guest
 local offered = false -- the server offered the welcome gift
@@ -48,6 +68,8 @@ local claimed = false -- chosen
 local collected = false -- the first Gilt collected (or nothing to collect)
 local collecting = false
 local pointed = false -- the gold hand has been shown on the first goal
+local heisted = false -- (Build 149) a first haul banked this visit
+local rewarded = false -- (Build 149) its results claimed (the gift may come now)
 
 local function new(): boolean
 	return State.guest ~= nil and State.isFirstVisit()
@@ -58,6 +80,30 @@ function FirstSteps.isNew(): boolean
 	return new()
 end
 
+-- (Build 149) Whether this guest has banked a haul in Steal a Luxe: this visit, or ever (the
+-- server's count on arrival).
+function FirstSteps.heistDone(): boolean
+	if heisted then
+		return true
+	end
+	local guest = State.guest
+	local luxe = if guest then guest.luxe else nil
+	return type(luxe) == "table" and (tonumber(luxe.hauls) or 0) >= 1
+end
+
+-- (Build 149) Whether the house HUD should stay calm: a brand-new guest before their first haul is
+-- claimed (and at most HOLD_SECONDS from Play).
+function FirstSteps.calm(): boolean
+	if not new() or rewarded then
+		return false
+	end
+	if FirstSteps.heistDone() and not heisted then
+		return false -- (banked on an earlier visit today: nothing to wait for)
+	end
+	local b = began
+	return not (b and os.clock() - b > FirstSteps.HOLD_SECONDS)
+end
+
 -- Play was pressed (Main): the clock for the first steps starts.
 function FirstSteps.begin()
 	if began == nil then
@@ -65,6 +111,14 @@ function FirstSteps.begin()
 		-- (Build 125) What waits on the first steps hears when the wait runs out by the clock.
 		task.delay(8.2, function()
 			FirstSteps.refresh()
+		end)
+		-- (Build 149) ...and the first seconds, a few times, so the heist's card follows the WELCOME
+		-- banner in and out.
+		task.spawn(function()
+			for _ = 1, 24 do
+				task.wait(0.5)
+				FirstSteps.refresh()
+			end
 		end)
 		task.delay(FirstSteps.HOLD_SECONDS + 0.2, function()
 			FirstSteps.refresh()
@@ -88,6 +142,7 @@ function FirstSteps.declined()
 end
 
 -- Whether the first steps are done with (or never were): the rest of the welcome may come up.
+-- (Build 149: not before the first heist's results are claimed, and then the gift as before.)
 function FirstSteps.settled(): boolean
 	if not new() then
 		return true
@@ -99,9 +154,12 @@ function FirstSteps.settled(): boolean
 	if b and os.clock() - b > FirstSteps.HOLD_SECONDS then
 		return true
 	end
+	if not rewarded and not (FirstSteps.heistDone() and not heisted) then
+		return false
+	end
 	-- (No gift at all, or put off: nothing to wait for.)
 	if not offered or declined then
-		return b ~= nil and os.clock() - b > 8
+		return true
 	end
 	return false
 end
@@ -112,6 +170,9 @@ local function reopenGift()
 			return Remotes.func("WelcomeGiftAsk"):InvokeServer({ op = "state" })
 		end)
 		if ok and type(r) == "table" and r.ok and r.eligible and type(r.choices) == "table" then
+			-- (Build 149: also the first haul's reward, offered here for the first time.)
+			offered = true
+			declined = false
 			require(script.Parent.WelcomeGiftPanel).offer({ choices = r.choices })
 		else
 			declined = false
@@ -119,6 +180,36 @@ local function reopenGift()
 			FirstSteps.refresh()
 		end
 	end)
+end
+
+-- (Build 149) The first haul is banked (UI/LuxeHud's "banked", first = true).
+function FirstSteps.banked()
+	if heisted or not new() then
+		return
+	end
+	heisted = true
+	local guest = State.guest
+	if guest then
+		if type(guest.luxe) ~= "table" then
+			guest.luxe = { hauls = 0, upgraded = false }
+		end
+		guest.luxe.hauls = math.max(1, tonumber(guest.luxe.hauls) or 0)
+	end
+	FirstSteps.refresh()
+end
+
+-- (Build 149) Its results claimed: the house HUD unfolds, and the welcome gift comes as the first
+-- haul's reward (the server decides whether this guest may have it; nothing if not).
+function FirstSteps.rewardClaimed()
+	if rewarded then
+		return
+	end
+	rewarded = true
+	pcall(FirstSteps.heistChanged)
+	if new() then
+		task.delay(0.8, reopenGift)
+	end
+	FirstSteps.refresh()
 end
 
 -- After the first Gilt: the gold hand on the next goal's key (Steal a Luxe), once.
@@ -198,6 +289,18 @@ function FirstSteps.goal(): any
 	pcall(function()
 		busy = FirstSteps.isBusy()
 	end)
+	-- (Build 149) Before anything else, the first heist: one goal, one key, straight in (after the
+	-- WELCOME banner: one thing at a time; it comes up a moment after Play, so the card waits that
+	-- moment too).
+	if not FirstSteps.heistDone() then
+		local b = began
+		if busy or b == nil or os.clock() - b < FirstSteps.WELCOME_GAP then
+			return nil
+		end
+		return { key = "first:heist", title = V.heistTitle, line = V.heist, how = V.heistHow, keyText = V.heistKey, act = function()
+			FirstSteps.go()
+		end }
+	end
 	if offered and declined and not claimed then
 		return { key = "first:gift", title = V.giftTitle, line = V.gift, how = V.giftHow, keyText = V.giftKey, act = reopenGift }
 	end
@@ -218,12 +321,14 @@ end
 
 -- What the tests read.
 function FirstSteps.state(): { [string]: any }
-	return { offered = offered, declined = declined, claimed = claimed, collected = collected, pointed = pointed, began = began ~= nil }
+	return { offered = offered, declined = declined, claimed = claimed, collected = collected, pointed = pointed, began = began ~= nil, heisted = heisted, rewarded = rewarded }
 end
 
--- (Tests) back to a brand-new guest's first minute.
-function FirstSteps.reset()
+-- (Tests) back to a brand-new guest's first minute. `heistDone`: with their first heist already
+-- banked and claimed (the gift's own steps, which follow it).
+function FirstSteps.reset(heistDone: boolean?)
 	began, offered, declined, claimed, collected, collecting, pointed = nil, false, false, false, false, false, false
+	heisted, rewarded = heistDone == true, heistDone == true
 end
 
 return FirstSteps

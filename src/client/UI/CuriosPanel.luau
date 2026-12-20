@@ -137,6 +137,10 @@ function CuriosPanel.rarityCounts(): { { rarity: string, have: number, total: nu
 end
 
 function CuriosPanel.open(start: string?)
+	-- (Build 149) The heist funnel's last step: the Collection or the Suite opened (once a visit).
+	pcall(function()
+		require(script.Parent.Parent.State).funnel(5)
+	end)
 	if Root.isOpen(NAME) then
 		return
 	end

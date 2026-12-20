@@ -27,6 +27,7 @@ local Flourish = require(script.Parent.Flourish)
 local Icons = require(script.Parent.Icons)
 local Root = require(script.Parent.Root)
 local Theme = require(script.Parent.Theme)
+local State = require(script.Parent.Parent.State)
 
 local Title = {}
 
@@ -38,6 +39,7 @@ local GRAPHITE = Color3.fromRGB(16, 17, 21)
 local current: Frame? = nil
 local tourId = 0
 local connections: { RBXScriptConnection } = {}
+local welcomedConn: RBXScriptConnection? = nil
 
 -- (Build 123) Set by Main: whether the opening cutscene is still over the screen. While it is, the
 -- Home Screen's words wait (its camera walk runs beneath the cutscene, so the house is already
@@ -281,7 +283,7 @@ local function playKey(parent: Instance, w: number, h: number, small: boolean, o
 	b.Size = UDim2.fromOffset(w, h)
 	b.BackgroundColor3 = Color3.new(1, 1, 1)
 	b.ClipsDescendants = true
-	b.Text = "PLAY"
+	b.Text = Voice.Home.play -- (Build 149: PLAY NOW)
 	b.FontFace = Brand.Fonts.heavy
 	b.TextSize = Theme.textSize(if small then 22 else 28, "display")
 	b.TextColor3 = Color3.fromRGB(26, 16, 4)
@@ -585,6 +587,14 @@ local function ticker(parent: Instance, small: boolean, height: number, isCurren
 	return band
 end
 
+-- (Build 149) Whether the Home Screen is for a brand-new guest: one promise and PLAY NOW, nothing
+-- else. Until the house has said who they are, it assumes so (most guests on the Home Screen for the
+-- first time are), and lays itself out again if they turn out to be returning.
+local function newGuest(): boolean
+	return State.guest == nil or State.guest.firstVisit == true
+end
+Title.refresh = function() end
+
 function Title.show(choices: Choices)
 	if current then
 		return
@@ -618,6 +628,7 @@ function Title.show(choices: Choices)
 	local nowName, nowLine = "", ""
 	local play: TextButton? = nil
 	local builtFor = Vector2.zero
+	local builtNew = true
 
 	local function build(fadeIn: boolean)
 		local old = frame:FindFirstChild("Layout")
@@ -699,20 +710,25 @@ function Title.show(choices: Choices)
 		edgeFade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) })
 		edgeFade.Parent = edge
 
-		-- WELCOME TO, in a small neon tag.
+		-- (Build 149) The promise, in a gold tag over the name: YOUR FIRST FORTUNE STARTS HERE for a
+		-- new guest, YOUR FORTUNE IS WAITING for anyone else. (It said WELCOME TO.)
+		local fresh = newGuest()
+		builtNew = fresh
+		local promise = if fresh then Voice.Home.promiseNew else Voice.Home.promise
+		local tagText = if small then 11 else 13
 		local tag = Instance.new("Frame")
 		tag.Name = "WelcomeTag"
 		tag.LayoutOrder = 1
 		tag.BackgroundColor3 = GRAPHITE
 		tag.BackgroundTransparency = 0.1
-		tag.Size = UDim2.fromOffset(if small then 176 else 212, if small then 22 else 26)
+		tag.Size = UDim2.fromOffset(math.ceil(Theme.measureAs(promise, tagText, "caps").X) + 34, if small then 24 else 30)
 		tag.Parent = column
-		corner(tag, 13)
-		stroke(tag, NEON, 1.2, 0.2)
-		local welcome = Theme.text(tag, "WELCOME TO", if small then 11 else 12, "caps", {
+		corner(tag, 15)
+		stroke(tag, C.lightGold, 1.4, 0.15)
+		local welcome = Theme.text(tag, promise, tagText, "caps", {
 			AutomaticSize = Enum.AutomaticSize.None,
 			Size = UDim2.fromScale(1, 1),
-			TextColor3 = ICE,
+			TextColor3 = C.lightGold,
 			TextWrapped = false,
 		})
 		welcome.Name = "Welcome"
@@ -766,28 +782,30 @@ function Title.show(choices: Choices)
 		local underlineColour = Instance.new("UIGradient")
 		underlineColour.Color = ColorSequence.new(NEON, ICE)
 		underlineColour.Parent = underline
-		Theme.text(column, Brand.Tagline, if small then 14 else 18, "italic", { LayoutOrder = 4, TextColor3 = C.bone, TextXAlignment = Enum.TextXAlignment.Left })
+		-- (Build 149) The one supporting line: what the game is, in a sentence.
+		Theme.text(column, Voice.Home.line, if small then 14 else 18, "italic", { LayoutOrder = 4, TextColor3 = C.bone, TextXAlignment = Enum.TextXAlignment.Left })
 
 		-- The guest's own Gilt, Gems and level, live.
+		-- (Build 149: a returning guest's Gilt and level only; Gems are for the shop, and a new guest
+		-- has nothing to show yet.)
 		local chips = Instance.new("Frame")
 		chips.Name = "Purse"
 		chips.BackgroundTransparency = 1
 		chips.LayoutOrder = 5
 		chips.Size = UDim2.new(1, 0, 0, if small then 30 else 38)
+		chips.Visible = not fresh
 		chips.Parent = column
 		Theme.list(chips, 8, true).HorizontalAlignment = Enum.HorizontalAlignment.Left
 		local h = if small then 30 else 38
 		local gilt = chip(chips, "Gilt", "gilt", C.lightGold, if small then 122 else 156, h, 1)
-		local gems = chip(chips, "Gems", "gems", ICE, if small then 96 else 118, h, 2)
 		local level = chip(chips, "Level", "crown", NEON, if small then 84 else 102, h, 3)
 		local function refresh()
-			local gv, ev, lv = player:GetAttribute("Gilt"), player:GetAttribute("Gems"), player:GetAttribute("Level")
+			local gv, lv = player:GetAttribute("Gilt"), player:GetAttribute("Level")
 			gilt.Text = if type(gv) == "number" then Fortune.format(gv) else "—"
-			gems.Text = if type(ev) == "number" then Fortune.format(ev) else "—"
 			level.Text = if type(lv) == "number" then "LV " .. tostring(math.floor(lv)) else "LV —"
 		end
 		refresh()
-		for _, attribute in { "Gilt", "Gems", "Level" } do
+		for _, attribute in { "Gilt", "Level" } do
 			table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(refresh))
 		end
 
@@ -806,6 +824,7 @@ function Title.show(choices: Choices)
 		local row = Instance.new("Frame")
 		row.Name = "More"
 		row.BackgroundTransparency = 1
+		row.Visible = not fresh -- (Build 149: PLAY NOW alone for a new guest)
 		row.LayoutOrder = 2
 		row.Size = UDim2.new(0, rowW, 0, if small then 40 else 48)
 		row.Parent = keys
@@ -856,7 +875,8 @@ function Title.show(choices: Choices)
 		caption.Position = UDim2.new(1, -18, 1, -(tickerH + 14))
 		caption.Size = UDim2.fromOffset(if small then 300 else 400, if small then 58 else 72)
 		-- (Only where it can't sit over the column.)
-		caption.Visible = size.X >= left + width + 24 + (if small then 300 else 400)
+		-- (Build 149: never for a new guest: the house behind, not a list of its features.)
+		caption.Visible = not fresh and size.X >= left + width + 24 + (if small then 300 else 400)
 		caption.ZIndex = 2
 		caption.Parent = layout
 		corner(caption, 10)
@@ -913,7 +933,9 @@ function Title.show(choices: Choices)
 			Theme.text(mark, "© " .. Brand.year(), 11, "body", { LayoutOrder = 3, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim })
 		end
 
-		ticker(layout, small, tickerH, isCurrent).ZIndex = 2
+		local band = ticker(layout, small, tickerH, isCurrent)
+		band.ZIndex = 2
+		band.Visible = not fresh -- (Build 149: what's on tonight is for guests who know the house)
 
 		-- (Build 123) Held under the opening cutscene: everything waits, invisible, and comes up as
 		-- it ends: the column slides in from the left as it fades up, PLAY lands with a bounce.
@@ -963,6 +985,21 @@ function Title.show(choices: Choices)
 		end)
 	end
 	build(true)
+	-- (Build 149) Laid out again once the house says who the guest is (new or returning).
+	Title.refresh = function()
+		if isCurrent() then
+			build(false)
+		end
+	end
+	-- (Its own connection: a rebuild clears `connections`, and this one must outlive rebuilds.)
+	if welcomedConn then
+		welcomedConn:Disconnect()
+	end
+	welcomedConn = State.Welcomed:Connect(function()
+		if isCurrent() and newGuest() ~= builtNew then
+			build(false)
+		end
+	end)
 
 	-- Laid out again when the screen's real size arrives, or changes.
 	task.spawn(function()
@@ -1029,6 +1066,11 @@ function Title.hide()
 		c:Disconnect()
 	end
 	table.clear(connections)
+	if welcomedConn then
+		welcomedConn:Disconnect()
+		welcomedConn = nil
+	end
+	Title.refresh = function() end
 	pcall(function()
 		game:GetService("GuiService").SelectedObject = nil
 	end)

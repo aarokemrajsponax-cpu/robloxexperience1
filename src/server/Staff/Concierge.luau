@@ -205,6 +205,8 @@ Concierge.teach = function(_player: Player): boolean
 	return false
 end
 Concierge.GIFT_WAIT = 30 -- seconds the first tour waits for the gift to be chosen, at most
+-- Set by Main (Build 149): a brand-new guest has been greeted (the heist funnel's step 4).
+Concierge.greeted = function(_player: Player) end
 
 function Concierge.tour(player: Player)
 	Concierge.markNews(player)
@@ -525,26 +527,19 @@ function Concierge.greet(player: Player, firstVisit: boolean, nightlyPending: bo
 		end)
 		return
 	end
-	-- (Build 146) A brand-new guest is shown how the house works first, and the gift comes at the
-	-- end of it (UI/Tutorial), so they know what it's for. Anyone else who may still have the
-	-- welcome gift (Build 93) is offered it as they come in.
-	local okTeach, taught = false, false
-	if firstVisit then
-		okTeach, taught = pcall(Concierge.teach, player)
-	end
-	local okOffer, offered = false, false
-	if not (okTeach and taught == true) then
-		okOffer, offered = pcall(Concierge.offerGift, player)
-	end
-	-- (Build 102: nobody is offered a tour on arrival; the HOUSE TOUR key is there for anyone who
-	-- wants one. A first visit gets a short welcome that says so.)
+	-- (Build 149) A brand-new guest: one short line, and their first heist is the next thing they
+	-- see. No lesson first and no gift on arrival: the house teaches by letting them play, and the
+	-- welcome gift comes with their first haul (UI/FirstSteps), as a reward. (Builds 146-148
+	-- showed three cards and the gift first; the Tutorial and the gift themselves are unchanged.)
 	if firstVisit then
 		Concierge.markNews(player)
-		-- (Build 123) One thing at a time: with the gift on the screen, he speaks of the gift alone
-		-- (House Tour is pointed out once the first Gilt is in).
-		local line = if okTeach and taught == true then V.tutorialWelcome elseif okOffer and offered == true then V.giftWelcome else V.firstWelcome
-		Dialogue.say(player, V.speaker, (line:gsub("{name}", Names.of(player))), nil, nil, 5)
-	elseif not Concierge.newsSeen(player) then
+		Dialogue.say(player, V.speaker, (V.firstHeist:gsub("{name}", Names.of(player))), nil, nil, 5)
+		pcall(Concierge.greeted, player)
+		return
+	end
+	-- Anyone else who may still have the welcome gift (Build 93) is offered it as they come in.
+	pcall(Concierge.offerGift, player)
+	if not Concierge.newsSeen(player) then
 		-- (Build 101: a returning guest is never offered a tour, not even of what's new. What's new
 		-- is on the Welcome back card; he just says hello.)
 		Concierge.markNews(player)

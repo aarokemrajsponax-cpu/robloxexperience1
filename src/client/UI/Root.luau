@@ -515,4 +515,135 @@ ContextActionService:BindActionAtPriority("MaisonClosePanel", function(_, inputS
 	return Enum.ContextActionResult.Pass
 end, false, 3000, Enum.KeyCode.ButtonB)
 
+---------------------------------------------------------------------------------------------------
+-- (Build 149) The calm house HUD. A brand-new guest, before their first heist is claimed, sees what
+-- the brief asks for and nothing more: their Gilt, their rank, the one goal card and the top keys
+-- (Play and Menu). Everything else (the dock, House Tour, the gift timer, the hunt, the Hot Spot,
+-- Friend Boost, the events strip, perks, surges, the Shop key...) waits in a hidden holder that
+-- covers the HUD exactly, so each piece keeps its own place and its own module keeps running it,
+-- and comes back where it was. Attractions' own screens are never held (not on this list).
+---------------------------------------------------------------------------------------------------
+Root.CALM = {
+	QuickDock = true,
+	DockEvents = true,
+	DockFold = true,
+	HouseTourKey = true,
+	SatchelKey = true,
+	HotSpotPill = true,
+	PlayGiftChip = true,
+	TodayChip = true,
+	FriendBooster = true,
+	HouseEvents = true,
+	PerkChips = true,
+	Surges = true,
+	HeistPill = true,
+	HolidayMeter = true,
+	WheelChip = true,
+	ShopKey = true,
+} :: { [string]: boolean }
+
+local calmOn = false
+local calmHold: Frame? = nil
+local calmFrom: { [Instance]: Instance } = {} -- each held piece -> where it came from
+local calmConns: { RBXScriptConnection } = {}
+
+local function hold(): Frame
+	local h = calmHold
+	if h and h.Parent == Root.hud then
+		return h
+	end
+	local f = Instance.new("Frame")
+	f.Name = "CalmHold"
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Size = UDim2.fromScale(1, 1)
+	f.Visible = false
+	f.Parent = Root.hud
+	calmHold = f
+	return f
+end
+
+local function park(child: Instance)
+	if not calmOn or calmFrom[child] or not Root.CALM[child.Name] or not child:IsA("GuiObject") then
+		return
+	end
+	local from = child.Parent
+	if not from then
+		return
+	end
+	calmFrom[child] = from
+	child.Parent = hold()
+end
+
+local function watch(parent: Instance)
+	table.insert(calmConns, parent.ChildAdded:Connect(function(child: Instance)
+		task.defer(park, child)
+	end))
+end
+
+-- Whether the house HUD is calm now.
+function Root.calm(): boolean
+	return calmOn
+end
+
+-- While calm: parks anything on the list that turned up since (a key named just after it was made,
+-- after its ChildAdded had passed). Main calls it every half second while the calm holds.
+function Root.sweepCalm()
+	if not calmOn then
+		return
+	end
+	local parents: { Instance } = { Root.hud }
+	local top = Root.hud:FindFirstChild("TopRight")
+	if top then
+		table.insert(parents, top)
+	end
+	for _, parent in parents do
+		for _, child in parent:GetChildren() do
+			park(child)
+		end
+	end
+end
+
+-- Calm on (the held pieces go into the holder, and any that turn up later too) or off (each goes
+-- back to where it came from, if that's still there).
+function Root.setCalm(on: boolean)
+	if on == calmOn then
+		return
+	end
+	calmOn = on
+	for _, c in calmConns do
+		c:Disconnect()
+	end
+	table.clear(calmConns)
+	if on then
+		local parents: { Instance } = { Root.hud }
+		local top = Root.hud:FindFirstChild("TopRight")
+		if top then
+			table.insert(parents, top)
+		end
+		for _, parent in parents do
+			for _, child in parent:GetChildren() do
+				park(child)
+			end
+			watch(parent)
+		end
+		-- (The top keys' row can be made after the calm began.)
+		table.insert(calmConns, Root.hud.ChildAdded:Connect(function(child: Instance)
+			if child.Name == "TopRight" then
+				for _, k in child:GetChildren() do
+					task.defer(park, k)
+				end
+				watch(child)
+			end
+		end))
+		return
+	end
+	for child, from in calmFrom do
+		if child.Parent == calmHold and from.Parent ~= nil then
+			child.Parent = from
+		end
+	end
+	table.clear(calmFrom)
+end
+
 return Root

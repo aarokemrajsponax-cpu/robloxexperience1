@@ -396,9 +396,9 @@ local function trackZones()
 				end
 				if zone ~= visit.zone then
 					visit.zone = zone
-					-- (Build 141) The funnel's last step: a room past the Foyer.
-					if zone ~= nil and zone ~= "foyer" then
-						Analytics.reach(player, 8)
+					-- (Build 149) The heist funnel: the Luxe Lounge, where the first heist's marker leads.
+					if zone == "velvet" then
+						Analytics.reach(player, 5)
 					end
 					if zone == "foyer" then
 						if not visit.greeted then

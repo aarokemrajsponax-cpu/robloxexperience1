@@ -217,6 +217,18 @@ local function note(player: Player, name: string, props: { [string]: any }?)
 		pcall(Analytics.custom, player, name, 1, props)
 	end
 end
+-- (Build 149) The heist funnel's steps decided here (Analytics.Onboarding: 7 the first lift, 8 the
+-- first haul banked, 10 a lift after it), and a "Heist completed" event for every trip's end.
+local function funnel(player: Player, step: number)
+	if Analytics and Analytics.reach then
+		pcall(Analytics.reach, player, step)
+	end
+end
+local function heistEnded(player: Player, ended: string, gilt: number, pieces: number, first: boolean)
+	if Analytics and Analytics.heist then
+		pcall(Analytics.heist, player, ended, gilt, pieces, first)
+	end
+end
 
 local function cfg(ctx: Types.Ctx): { [string]: any }
 	return ctx.cfg(ID)
@@ -512,6 +524,9 @@ local function summary(ctx: Types.Ctx, player: Player, run: Run): { [string]: an
 		grace = run.grace > now,
 		awake = run.awake == true,
 		hands = if p then (c.hands or { 1 })[p.hands] or 1 else 1, -- (each screen times its prompts' holds with it)
+		-- (Build 149) What the heist's objective line needs: a first heist says "Lift 3 treasures".
+		hauls = if p then p.hauls else 0,
+		best = if p then p.best else 0,
 	}
 end
 
@@ -853,6 +868,10 @@ function Luxe.take(ctx: Types.Ctx, player: Player, spotId: number): { [string]: 
 	clearSpot(s, c.respawn)
 	resetSpeed(ctx, player, run)
 	ctx.send(player, { op = "took", piece = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = gilt, at = top, mass = piece.mass or 0, featured = piece.featured })
+	funnel(player, 7)
+	if p.hauls >= 1 then
+		funnel(player, 10)
+	end
 	ctx.tally(player, "luxeTaken", 1)
 	note(player, "Luxe taken", { piece = piece.id, rarity = piece.rarity, wing = s.spot.wing })
 	local wing = s.spot.wing
@@ -936,7 +955,16 @@ local function caught(ctx: Types.Ctx, player: Player, run: Run)
 	end
 	resetSpeed(ctx, player, run)
 	ctx.teleport(player, Plan.Arrival + origin)
-	ctx.send(player, { op = "caught", lost = lost, n = n, secondWind = Luxe.windOf(ctx, run) > 1 })
+	-- (Build 149) What the trip kept: the side jobs already done this visit were paid as they came.
+	local kept = 0
+	for _, g in run.goals do
+		local o = Plan.objectiveOf[g.id]
+		if g.done and o then
+			kept += Fortune.scaled(o.gilt)
+		end
+	end
+	ctx.send(player, { op = "caught", lost = lost, n = n, secondWind = Luxe.windOf(ctx, run) > 1, kept = kept })
+	heistEnded(player, "caught", 0, n, data ~= nil and page(ctx, data).hauls == 0)
 	ctx.tally(player, "luxeCaught", 1)
 	push(ctx, player, run, true)
 end
@@ -1047,10 +1075,13 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 	elseif not first and average and worth >= average * 2 then
 		size = "big"
 	end
+	local bestBefore = p.best
 	p.hauls += 1
 	p.banked += worth
 	p.best = math.max(p.best, worth)
 	resetSpeed(ctx, player, run)
+	funnel(player, 8)
+	heistEnded(player, route.id, gilt, count, first)
 	local rankNow = Plan.rankOf(p.banked)
 	local have, total = 0, 0
 	for w in Plan.Wings do
@@ -1061,7 +1092,26 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 			end
 		end
 	end
-	ctx.send(player, { op = "banked", worth = worth, base = base, bonus = bonus, gilt = gilt, giltPieces = lockedGilt, giltBonus = routeGilt, pieces = pieces, brainrots = brainrots, record = record, route = route.id, routeName = route.name, finds = finds, fresh = fresh, collected = have, total = total, sets = sets, rankUp = if rankNow > rankBefore then Plan.Ranks[rankNow].name else nil, first = first, size = size })
+	-- (Build 149) For the results screen: this visit's side jobs, the best haul it beat, the rank
+	-- the guest is climbing, and one next goal worth saving for (the next bag, else the next rank).
+	local jobs = {}
+	for _, g in run.goals do
+		local o = Plan.objectiveOf[g.id]
+		if o then
+			table.insert(jobs, { line = o.line, gilt = Fortune.scaled(o.gilt), done = g.done })
+		end
+	end
+	local nextGoal: { [string]: any }? = nil
+	if p.bag < #c.bag then
+		local prices = Fortune.raiseAll(c.bagPrice)
+		nextGoal = { kind = "bag", pieces = c.bag[p.bag + 1], price = prices[p.bag + 1] }
+	else
+		local _, toNext = Plan.rankOf(p.banked)
+		if toNext and Plan.Ranks[rankNow + 1] then
+			nextGoal = { kind = "rank", name = Plan.Ranks[rankNow + 1].name, banked = Plan.Ranks[rankNow + 1].banked, have = p.banked }
+		end
+	end
+	ctx.send(player, { op = "banked", worth = worth, base = base, bonus = bonus, gilt = gilt, giltPieces = lockedGilt, giltBonus = routeGilt, pieces = pieces, brainrots = brainrots, record = record, route = route.id, routeName = route.name, finds = finds, fresh = fresh, collected = have, total = total, sets = sets, rankUp = if rankNow > rankBefore then Plan.Ranks[rankNow].name else nil, first = first, size = size, rank = Plan.Ranks[rankNow].name, bestBefore = bestBefore, jobs = jobs, nextGoal = nextGoal })
 	note(player, "Luxe banked", { route = route.id, worth = worth, pieces = count })
 	if route.id == "van" then
 		complete(ctx, player, run, "van")

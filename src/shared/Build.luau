@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 148,
-	label = "Build 148 · 15 Dec · the house in real finishes (ivory plaster, walnut, a stone front), joinery, lounges in the two great halls; one message at a time on a phone",
+	number = 149,
+	label = "Build 149 · 20 Dec · heist first: PLAY NOW, a one-line greeting, the first heist marked, its objective on screen, CLAIM YOUR FORTUNE, the gift after the first haul, the heist funnel",
 }

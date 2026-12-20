@@ -215,15 +215,17 @@ alarm state; Leave and Upgrades keys. Nothing else (the house HUD already hides 
 
 | Phase | Build | Contents | Done when |
 | --- | --- | --- | --- |
-| 1 Clarity | 149 | Home promise and PLAY NOW; one-line greeting; YOUR FIRST HEIST marker; trimmed new-guest HUD; heist-first order, gift after the first haul; the heist funnel | a new guest is in the residence within ~40 s in the automated walk-through, on all 3 devices |
-| 2 First heist | 150 | objective + progress + way-out marker; CLAIM YOUR FORTUNE results; caught-run consolation; next goal | the first run reads start to finish without a word of tutorial |
+| 1 Clarity | 149 (built) | Home promise and PLAY NOW; one-line greeting; YOUR FIRST HEIST marker; trimmed new-guest HUD; heist-first order, gift after the first haul; the heist funnel | a new guest is in the residence within ~40 s in the automated walk-through, on all 3 devices |
+| 2 First heist | 149 (built) | objective + progress + way-out marker; CLAIM YOUR FORTUNE results; the caught card (what the side jobs kept); next goal | the first run reads start to finish without a word of tutorial |
 | 3 Variety | 151 | contracts (3 on the board), objectives, themes, modifiers, bonus, anti-repeat | no two consecutive runs alike; rewards ∝ stars |
 | 4 Progression | 152 | results → Suite / Vault goals; collection milestones with cosmetic rewards; rank explained | each horizon has a visible goal on screen |
 | 5 Social | 153 | Suite visits from the board; crew contracts (friends enter together, shared bonus) | a friend can join a heist in two taps |
 | 6 Live ops + store | 154+ | event contracts, monthly Suite collections, subscription, fair-store changes (§11) | measured against retention, not only revenue |
 
 A phase starts when the one before it passes its tests and, from Phase 2 on, has been watched with
-at least a handful of real new players.
+at least a handful of real new players. Phases 1 and 2 were built together in Build 149, because a
+heist-first start needs the heist's objective and results to make sense. Neither has been watched
+with real players yet: that's the next step, before Phase 3.
 
 ---
 

@@ -492,7 +492,12 @@ function Attractions.go(player: Player, id: string): { [string]: any }
 		return { ok = false, why = "Not just now." }
 	end
 	Analytics.custom(player, "Attraction entered", 1, { attraction = id })
-	Analytics.reach(player, 8) -- (Build 141) a new area: the funnel's last step
+	-- (Build 149) The heist funnel: into Steal a Luxe (and its marker reached, if Take me there
+	-- carried them past the Lounge faster than the zone check saw).
+	if id == "luxe" then
+		Analytics.reach(player, 5)
+		Analytics.reach(player, 6)
+	end
 	-- (Build 82) The tuned attractions: held still on arrival while the place is made ready (their
 	-- root anchored here, so nobody walks off a floor that isn't there yet on their screen).
 	local hold: number? = nil

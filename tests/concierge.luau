@@ -102,7 +102,7 @@ run(function()
 	Concierge.greet(ada, true)
 end)
 local said = lastLine(ada)
-check("1. Build 102: a first visit: welcomed at once, told about House Tour, never pushed into a tour (no keys)", said ~= nil and string.find(said.line, "House Tour", 1, true) ~= nil and next(choiceIds(said)) == nil)
+check("1. Build 149: a first visit: welcomed at once by name, in one line, pointed at the first heist, never pushed into a tour (no keys)", said ~= nil and string.find(said.line, "Ada", 1, true) ~= nil and string.find(said.line, "first heist", 1, true) ~= nil and next(choiceIds(said)) == nil, said and said.line)
 check("...and no tour starts by itself", Concierge.autoTour(ada) == false and not Concierge.isTouring(ada))
 check("...a new guest's tour covers what's new (they won't be offered it again)", profiles[ada].Data.flags.news72 == true)
 
@@ -547,7 +547,8 @@ do
 			Concierge.greet(sol, true)
 		end)
 		local line = lastLine(sol)
-		check("Build 123: a first visit with the gift offered: the Concierge speaks of the gift alone (no House Tour over the picker)", count(sol, "welcomeGift") == 1 and line ~= nil and string.find(line.line, "gift", 1, true) ~= nil and string.find(line.line, "Sol", 1, true) ~= nil and string.find(line.line, "House Tour", 1, true) == nil, line and line.line)
+		check("Build 149: a first visit: no gift on arrival (it comes with the first haul), the first heist instead", count(sol, "welcomeGift") == 0 and line ~= nil and string.find(line.line, "first heist", 1, true) ~= nil and string.find(line.line, "Sol", 1, true) ~= nil, line and line.line)
+		check("...still theirs to have: the house's gift waits for the screen to ask after the first haul", WelcomeGift.eligible(profiles[sol].Data))
 	end
 	do
 		-- (Build 145) The safety net under the first Gilt: 45 seconds after the gift, a first visit
@@ -604,23 +605,18 @@ do
 		WelcomeGift.waitingForGilt = savedWaiting
 	end
 	do
-		-- (Build 146) A brand-new guest is shown how the house works first (UI/Tutorial), and the
-		-- gift comes at the end of it: the server sends the introduction with the gift's three.
+		-- (Build 149) Heist first: a brand-new guest is shown neither the introduction (UI/Tutorial)
+		-- nor the gift on arrival; the screen asks for the gift after their first haul's results.
 		Concierge.teach = WelcomeGift.teach
 		local yan = H.guest("Yan", 8161)
 		run(function()
 			Concierge.greet(yan, true)
 		end)
-		local intro = last(yan, "tutorial")
-		check("Build 146: a first visit: the introduction is sent, with the gift's three for its last card", intro ~= nil and type(intro.choices) == "table" and #intro.choices == 3)
-		local ids = {}
-		for _, o in (intro and intro.choices or {}) do
-			table.insert(ids, o.id)
-		end
-		check("...the three are the real brainrots at the door (Lirilì Larilà, Bombombini Gusini, Chimpanzini Bananini)", table.concat(ids, ",") == table.concat(WelcomeGift.CHOICES, ",") and intro ~= nil and intro.choices[1].name == "Lirilì Larilà" and intro.choices[2].name == "Bombombini Gusini" and intro.choices[3].name == "Chimpanzini Bananini", table.concat(ids, ","))
-		check("...and the gift is not thrown at them before it: no gift card of its own", count(yan, "welcomeGift") == 0)
+		check("Build 149: a first visit: no introduction and no gift on arrival", count(yan, "tutorial") == 0 and count(yan, "welcomeGift") == 0)
+		local view = WelcomeGift.view()
+		check("...the gift's three are the real brainrots at the door (Lirilì Larilà, Bombombini Gusini, Chimpanzini Bananini)", #view == 3 and view[1].name == "Lirilì Larilà" and view[2].name == "Bombombini Gusini" and view[3].name == "Chimpanzini Bananini")
 		local line = lastLine(yan)
-		check("...the Concierge says a minute of how the house works comes first, then a gift, by name", line ~= nil and string.find(line.line, "Yan", 1, true) ~= nil and string.find(line.line, "how the house works", 1, true) ~= nil and string.find(line.line, "gift", 1, true) ~= nil and string.find(line.line, "House Tour", 1, true) == nil, line and line.line)
+		check("...the Concierge's one line, by name, about the first heist (no lesson promised)", line ~= nil and string.find(line.line, "Yan", 1, true) ~= nil and string.find(line.line, "first heist", 1, true) ~= nil and string.find(line.line, "how the house works", 1, true) == nil, line and line.line)
 		local yd = profiles[yan].Data
 		local got = ask(yan, { op = "claim", id = "bananino" })
 		check("...the gift is claimed from the server, as always: theirs, in their squad", got.ok == true and CuriosS.bag(yd).items.bananino == 1 and table.find(Brainrots.squadOf(yd).ids, "bananino") ~= nil)
@@ -628,7 +624,7 @@ do
 		run(function()
 			Concierge.greet(yan, false)
 		end)
-		check("...and neither the introduction nor the gift again", count(yan, "tutorial") == 1 and count(yan, "welcomeGift") == 0)
+		check("...and neither the introduction nor the gift again", count(yan, "tutorial") == 0 and count(yan, "welcomeGift") == 0)
 		local zed = H.guest("Zed", 8162)
 		run(function()
 			Concierge.greet(zed, false)
@@ -640,7 +636,7 @@ do
 			Concierge.greet(abe, true)
 		end)
 		local al = lastLine(abe)
-		check("a first visit with a brainrot already: no introduction to a gift that isn't theirs, the plain welcome", count(abe, "tutorial") == 0 and count(abe, "welcomeGift") == 0 and al ~= nil and string.find(al.line, "House Tour", 1, true) ~= nil, al and al.line)
+		check("a first visit with a brainrot already: no introduction, no gift, the same one line", count(abe, "tutorial") == 0 and count(abe, "welcomeGift") == 0 and al ~= nil and string.find(al.line, "first heist", 1, true) ~= nil, al and al.line)
 		Concierge.teach = function()
 			return false
 		end

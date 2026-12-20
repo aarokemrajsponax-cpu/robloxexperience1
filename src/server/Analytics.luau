@@ -10,10 +10,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Analytics = {}
 
--- (Build 141) The onboarding funnel: the eight first things a new guest does, in order. Roblox
--- reads these as funnel steps (Creator Hub → Analytics → Funnels), so the names never change once
--- live. (Builds 93 to 140 logged a ten-step "first evening" with other names; the house hadn't
--- opened to the public then, so its counts don't carry over.)
+-- The onboarding funnel: the first things a new guest does, in order. Roblox reads these as funnel
+-- steps (Creator Hub → Analytics → Funnels). (Builds 141 to 148 logged an eight-step gift-first
+-- funnel; Build 149's heist funnel is a new record version, so the two never mix.)
 --
 -- Each step is decided here, on the server, from what the server itself saw happen; a screen can
 -- only say the introduction ended (and only once a visit, only after joining). Each is logged
@@ -21,20 +20,29 @@ local Analytics = {}
 -- in order: a step reached early (an area found before the first upgrade) waits, kept, until the
 -- steps before it are logged, so the funnel reads the same however a guest plays. Guests who were
 -- here before the funnel began never enter it (nothing is made up for them).
+-- (Build 149) The heist funnel: the first session as the house now plays it, heist first. Each step
+-- is where a new guest can stop, so the funnel says exactly where they do. A new record version
+-- (v 3): guests already in the old gift-first funnel (v 2) stay out of this one, nothing made up.
 Analytics.Onboarding = {
 	"Player joined", -- 1  Guests: a first visit (the profile's own record)
-	"Introduction completed", -- 2  the screen hands over control after the intro (Funnel remote)
-	"First brainrot collected", -- 3  Curios.give of a brainrot (the welcome gift, a find, a box)
-	"First Gilt earned", -- 4  any Gilt the server pays (Analytics.source)
-	"First brainrot placed or used", -- 5  squad add, walk, collect its jar, boost (Brainrots)
-	"First upgrade purchased", -- 6  a Gilt upgrade: Steal a Luxe's kit, the Suite's toolkit, a squad place, Ascension
-	"First challenge completed", -- 7  a Commission or the day's hunt done (Collection.done, LivingHouse)
-	"First new area discovered", -- 8  a room past the Foyer, or an attraction (Guests, Attractions.go)
+	"Play Now pressed", -- 2  the Home Screen's PLAY NOW (the screen says so: Funnel remote)
+	"Spawned in the lobby", -- 3  control given in the Foyer after the intro (the screen)
+	"Greeted by the Concierge", -- 4  his one-line welcome (Staff/Concierge, through Main)
+	"First heist marker reached", -- 5  the Luxe Lounge, where the heist's arch is (Guests' zones)
+	"First heist entered", -- 6  into Steal a Luxe's residence (Attractions)
+	"First treasure lifted", -- 7  a piece in the bag (Attractions/Luxe)
+	"First heist completed", -- 8  a haul banked (Attractions/Luxe)
+	"First reward claimed", -- 9  CLAIM on the results screen (the screen)
+	"Second heist started", -- 10 a piece lifted after the first haul was banked (Attractions/Luxe)
+	"Collection or Suite opened", -- 11 the Collection, the Vault's register or the Suite (the screen)
 }
+Analytics.FUNNEL_VERSION = 3
 Analytics.FirstEvening = Analytics.Onboarding -- (the older name, kept for anything reading it)
 
--- Gilt sinks that are an upgrade (step 6), by the start of their sink name.
-Analytics.UpgradeSinks = { "luxe_", "executive_", "Squad place", "Ascension" }
+-- (Build 149) Each heist a guest finishes, as a custom event (Creator Hub → Analytics → Custom
+-- events): its value is the Gilt it paid; its fields say how it ended, how many pieces, and
+-- whether it was the guest's first. With the funnel, it gives the repeat-heist rate.
+Analytics.HeistCompleted = "Heist completed"
 
 -- Whether a guest is new enough to enter the funnel (set by Main: in their first week).
 Analytics.isNew = function(_player: Player): boolean
@@ -45,10 +53,12 @@ Analytics.data = function(_player: Player): any
 	return nil
 end
 
--- What a screen may say, by number: the intro shown, Play pressed, control given (the last is the
--- funnel's step 2). The first two are timed only (Analytics.stamp), never funnel steps.
-Analytics.ClientSteps = { [1] = true, [2] = true, [3] = true }
-Analytics.ClientNames = { "Intro shown", "Play pressed", "Control given" }
+-- What a screen may say, by number, and the funnel step each is (nil: timed only). The intro shown is
+-- timed only; Play pressed, control given, the reward claimed and the Collection or Suite opened are
+-- the funnel's steps 2, 3, 9 and 11.
+Analytics.ClientSteps = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }
+Analytics.ClientNames = { "Intro shown", "Play pressed", "Control given", "Reward claimed", "Collection opened" }
+Analytics.ClientFunnel = { [2] = 2, [3] = 3, [4] = 9, [5] = 11 } :: { [number]: number }
 
 local stamps: { [Player]: { [string]: number } } = {}
 local pending: { [Player]: { [number]: boolean } } = {}
@@ -100,7 +110,7 @@ local function funnelOf(player: Player): Funnel?
 		return nil
 	end
 	local f = data.funnel
-	if type(f) ~= "table" or f.v ~= 2 then
+	if type(f) ~= "table" or f.v ~= Analytics.FUNNEL_VERSION then
 		return nil
 	end
 	if f.skip == true then
@@ -127,9 +137,10 @@ function Analytics.begin(player: Player, firstVisit: boolean)
 	if not ok or type(data) ~= "table" then
 		return
 	end
-	if type(data.funnel) ~= "table" or data.funnel.v ~= 2 then
+	if type(data.funnel) ~= "table" or data.funnel.v ~= Analytics.FUNNEL_VERSION then
 		local okNew, isNew = pcall(Analytics.isNew, player)
-		data.funnel = if firstVisit and okNew and isNew == true then { v = 2, logged = 0, reached = {} } else { v = 2, skip = true }
+		local v = Analytics.FUNNEL_VERSION
+		data.funnel = if firstVisit and okNew and isNew == true then { v = v, logged = 0, reached = {} } else { v = v, skip = true }
 	end
 	local f = funnelOf(player)
 	local early = pending[player]
@@ -144,7 +155,7 @@ function Analytics.begin(player: Player, firstVisit: boolean)
 		end
 	end
 	if firstVisit then
-		visits[player] = { joined = os.clock(), gilt = f.reached["4"] == true, furthest = f.logged }
+		visits[player] = { joined = os.clock(), gilt = false, furthest = f.logged }
 	end
 	flush(player, f)
 end
@@ -204,16 +215,22 @@ function Analytics.reach(player: Player, step: number)
 end
 Analytics.step = Analytics.reach
 
--- What a screen said (Analytics.ClientSteps): timed, and "control given" is the intro completed.
+-- What a screen said (Analytics.ClientSteps): timed, and the funnel's step where it is one.
 function Analytics.client(player: Player, step: number)
 	local name = Analytics.ClientNames[step]
 	if not name then
 		return
 	end
 	note(player, name)
-	if step == 3 then
-		Analytics.reach(player, 2)
+	local funnelStep = Analytics.ClientFunnel[step]
+	if funnelStep then
+		Analytics.reach(player, funnelStep)
 	end
+end
+
+-- (Build 149) A heist finished: banked ("car", "van", "heli") or caught. `gilt`: what it paid.
+function Analytics.heist(player: Player, ended: string, gilt: number, pieces: number, first: boolean)
+	Analytics.custom(player, Analytics.HeistCompleted, math.max(0, math.floor(gilt)), { ended, string.format("%d pieces", pieces), if first then "first" else "repeat" })
 end
 
 -- When a funnel step or a screen's moment was first seen this session (os.clock), if it was.
@@ -278,7 +295,6 @@ end
 function Analytics.source(player: Player, currency: string, amount: number, balance: number, sku: string)
 	if currency == "Gilt" and amount > 0 then
 		firstGilt(player, sku)
-		Analytics.reach(player, 4)
 	end
 	if not enabled() or amount <= 0 then
 		return
@@ -289,14 +305,6 @@ function Analytics.source(player: Player, currency: string, amount: number, bala
 end
 
 function Analytics.sink(player: Player, currency: string, amount: number, balance: number, sku: string)
-	if currency == "Gilt" and amount > 0 and type(sku) == "string" then
-		for _, prefix in Analytics.UpgradeSinks do
-			if string.sub(sku, 1, #prefix) == prefix then
-				Analytics.reach(player, 6)
-				break
-			end
-		end
-	end
 	if not enabled() or amount <= 0 then
 		return
 	end

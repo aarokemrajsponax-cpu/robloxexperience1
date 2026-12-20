@@ -350,7 +350,7 @@ end
 
 -- How long a haul's moment stays up (the notice with its details waits until it's gone).
 function Celebrate.haulSeconds(kind: string): number
-	return if kind == "first" then 7 else 3.6
+	return if kind == "first" then 4.5 else 3.6 -- (Build 149: 7 to 4.5, with nothing on it to read now)
 end
 
 local HAUL_WORDS = {
@@ -435,35 +435,9 @@ function Celebrate.haul(m: { [string]: any }): string?
 	-- (Build 102) The big number is the exact Gilt credited; no Estate sums to work out.
 	line.Text = words.line
 	line.Parent = box
-	if kind == "first" then
-		local key = Instance.new("TextButton")
-		key.Name = "Boutique"
-		key.AnchorPoint = Vector2.new(0.5, 0)
-		key.Position = UDim2.new(0.5, 0, 0, 186)
-		key.Size = UDim2.fromOffset(300, 44)
-		key.BackgroundColor3 = rgb(255, 206, 90)
-		key.FontFace = HEAVY
-		key.TextSize = 17
-		key.TextColor3 = rgb(36, 22, 4)
-		key.Text = "Spend it in the Boutique ›"
-		key.Parent = box
-		corner(key, 22)
-		key.Activated:Connect(function()
-			box:Destroy()
-			Celebrate.openBoutique()
-		end)
-		local hint = Instance.new("TextLabel")
-		hint.Name = "Hint"
-		hint.BackgroundTransparency = 1
-		hint.Position = UDim2.fromOffset(0, 236)
-		hint.Size = UDim2.new(1, 0, 0, 22)
-		hint.FontFace = BODY
-		hint.TextScaled = true
-		hint.TextColor3 = rgb(230, 220, 200)
-		hint.TextStrokeTransparency = 0.5
-		hint.Text = "Boosters, brainrots and nameplates. Or keep stealing: bigger bags, bigger hauls."
-		hint.Parent = box
-	end
+	-- (Build 149) No key to the Boutique on a first haul any more: its results come next
+	-- (UI/HaulResults) and say what's worth saving for, the next bag; a shop key here pulled a brand-new
+	-- guest away from them.
 	TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = finalScale }):Play()
 	sound(if big then "regalFanfare" else "kaching", 0.9)
 	task.delay(0.2, sound, "shimmerFall", 0.8)

@@ -1031,6 +1031,42 @@ local function startHud()
 		FirstSteps.refresh = function()
 			task.defer(Objective.refresh)
 		end
+		-- (Build 149) Heist first: the goal's key goes straight into Steal a Luxe; the calm HUD lifts
+		-- once the first haul is claimed; the heist's screen says when a haul is banked, and its
+		-- results say when they're claimed (the funnel's "reward claimed").
+		FirstSteps.go = function()
+			Tour.tryNow("luxe")
+		end
+		FirstSteps.heistChanged = function()
+			Root.setCalm(FirstSteps.calm())
+		end
+		local LuxeHudM = require(script.Parent.UI.LuxeHud)
+		LuxeHudM.onBanked = function(m: { [string]: any })
+			if m.first == true then
+				FirstSteps.banked()
+			end
+			-- (The goal card knows a haul is in: the first-upgrade goal comes next.)
+			local guest = State.guest
+			if guest then
+				if type(guest.luxe) ~= "table" then
+					guest.luxe = { hauls = 0, upgraded = false }
+				end
+				local had = tonumber(guest.luxe.hauls) or 0
+				guest.luxe.hauls = math.max(1, if m.first == true then had else had + 1)
+			end
+		end
+		local HaulResultsM = require(script.Parent.UI.HaulResults)
+		HaulResultsM.claimed = function(first: boolean)
+			pcall(State.funnel, 4)
+			if first then
+				FirstSteps.rewardClaimed()
+			end
+			task.defer(Objective.refresh)
+		end
+		HaulResultsM.purse = function(): number
+			local g = player:GetAttribute("Gilt")
+			return if type(g) == "number" then g else 0
+		end
 		FirstSteps.keyTarget = Objective.keyTarget
 		FirstSteps.isBusy = function(): boolean
 			return CurioReveal.showing() or Welcome.showing() or Root.isOpen("WelcomeGift") or Root.isOpen("Tutorial")
@@ -1123,9 +1159,41 @@ end
 ConciergeGuide.isBusy = function(): boolean
 	return TableClient.isSeated() or Tour.active()
 end
+-- (Build 149) A brand-new guest's first heist: the calm house HUD (UI/Root.setCalm: their Gilt, their
+-- rank, the one goal and the top keys) and the gold marker to Steal a Luxe (World/HeistGuide). Both
+-- go once the first haul's results are claimed, or by the clock (FirstSteps.HOLD_SECONDS).
+local firstHeistStarted = false
+local function firstHeist()
+	local FirstSteps = require(script.Parent.UI.FirstSteps)
+	if firstHeistStarted or not FirstSteps.isNew() or FirstSteps.heistDone() then
+		return
+	end
+	firstHeistStarted = true
+	if FirstSteps.calm() then
+		Root.setCalm(true)
+	end
+	local HeistGuide = require(script.Parent.World.HeistGuide)
+	HeistGuide.isBusy = function(): boolean
+		return Tour.active() or TableClient.isSeated() or Title.isShowing()
+	end
+	HeistGuide.isDone = FirstSteps.heistDone
+	HeistGuide.start()
+	task.spawn(function()
+		while Root.calm() do
+			task.wait(0.5)
+			if not FirstSteps.calm() then
+				Root.setCalm(false)
+			else
+				Root.sweepCalm()
+			end
+		end
+	end)
+end
+
 local function welcome()
 	local guest = State.waitForWelcome(10)
 	local first = guest ~= nil and State.isFirstVisit()
+	pcall(firstHeist) -- (Build 149: in case the house said who they are only after Play)
 	-- (Build 98: new means a first visit only. Start here, the arrow to the Concierge and the
 	-- calendar's long wait are for brand-new guests; everyone else gets tonight's present at once.)
 	local new = first
@@ -1266,6 +1334,7 @@ local function onPlay(fromTitle: boolean?)
 	pcall(function()
 		require(script.Parent.UI.FirstSteps).begin()
 	end)
+	pcall(firstHeist)
 	-- (Each step on its own: one that fails is named in the Output and the rest still happen, so
 	-- a guest is never left without their keys, their Gilt or their camera.)
 	start("Hiding the title", Title.hide)

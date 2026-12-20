@@ -1014,6 +1014,10 @@ end
 local WelcomeGift = require(script.Parent.WelcomeGift)
 Concierge.offerGift = WelcomeGift.offer
 Concierge.teach = WelcomeGift.teach
+-- (Build 149) The heist funnel's step 4: a brand-new guest greeted.
+Concierge.greeted = function(player: Player)
+	Analytics.reach(player, 4)
+end
 -- (Build 121) The house tour's gift, once, for finishing it.
 Concierge.tourFinished = require(script.Parent.TourGift).finished
 Concierge.giftSettled = WelcomeGift.settled
@@ -1280,7 +1284,7 @@ boot("The living house", function()
 	end
 	LivingS.ruleActive = AdminService.active
 	LivingS.challenge = function(player)
-		Analytics.reach(player, 7) -- (Build 141) the funnel: a first challenge done
+		Analytics.custom(player, "Challenge completed", 1) -- (Build 149: no longer a funnel step)
 	end
 	LivingS.trusted = Integrity.trusted
 	LivingS.circle = function(player, source)

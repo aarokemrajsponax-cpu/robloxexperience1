@@ -588,7 +588,7 @@ local project = serde.decode("json", fs.readFile("default.project.json"))
 check("Rojo tells Studio not to spawn anyone by itself", project.tree.Players and project.tree.Players["$properties"] and project.tree.Players["$properties"].CharacterAutoLoads == false)
 
 ---------------------------------------------------------------------------------------------------
--- 5. (Build 141) The onboarding funnel: eight steps, decided on the server, each logged once per
+-- 5. (Build 149) The heist funnel: eleven steps, decided on the server, each logged once per
 -- guest ever (kept in their saved data), in order, and only for guests new to the house
 ---------------------------------------------------------------------------------------------------
 do
@@ -623,7 +623,14 @@ do
 	end
 	local A = load()
 	local names = A.Onboarding
-	check("Build 141: the funnel's eight steps, by the names the Creator Hub shows", #names == 8 and names[1] == "Player joined" and names[2] == "Introduction completed" and names[3] == "First brainrot collected" and names[4] == "First Gilt earned" and names[5] == "First brainrot placed or used" and names[6] == "First upgrade purchased" and names[7] == "First challenge completed" and names[8] == "First new area discovered")
+	local want = { "Player joined", "Play Now pressed", "Spawned in the lobby", "Greeted by the Concierge", "First heist marker reached", "First heist entered", "First treasure lifted", "First heist completed", "First reward claimed", "Second heist started", "Collection or Suite opened" }
+	local same = #names == #want
+	for i, n in want do
+		if names[i] ~= n then
+			same = false
+		end
+	end
+	check("Build 149: the heist funnel's eleven steps, by the names the Creator Hub shows (a new record version)", same and A.FUNNEL_VERSION == 3, table.concat(names, " | "))
 	local saved = {}
 	A.data = function(p)
 		return saved[p]
@@ -642,7 +649,7 @@ do
 		return out
 	end
 	-- Something happens before the guest's data is in: kept, not lost, not logged yet.
-	A.reach(newcomer, 3)
+	A.reach(newcomer, 4)
 	check("a step before the guest's data is in: kept, nothing logged yet", #steps(newcomer) == 0)
 	saved[newcomer] = {}
 	saved[veteran] = {}
@@ -651,33 +658,32 @@ do
 	check("a first visit enters the funnel: 'Player joined'", table.concat(steps(newcomer), ",") == "1" and logged[1].name == "Player joined")
 	check("...a returning guest never does (nothing is made up for them)", #steps(veteran) == 0 and saved[veteran].funnel.skip == true)
 	A.client(newcomer, 1)
+	check("the intro shown is timed, never a funnel step", #steps(newcomer) == 1 and A.stamp(newcomer, "Intro shown") ~= nil)
 	A.client(newcomer, 2)
-	check("the screen's first two moments are timed, never funnel steps", #steps(newcomer) == 1 and A.stamp(newcomer, "Play pressed") ~= nil)
 	A.client(newcomer, 3)
-	check("control handed over after the intro: 'Introduction completed', then the brainrot kept from before", table.concat(steps(newcomer), ",") == "1,2,3")
-	A.source(newcomer, "Gems", 5, 5, "a pack")
-	check("Gems aren't Gilt", #steps(newcomer) == 3)
+	check("PLAY NOW, then spawned in the lobby (the screen says so), then the greeting kept from before", table.concat(steps(newcomer), ",") == "1,2,3,4")
 	A.source(newcomer, "Gilt", 200, 200, "Brainrot jar")
-	A.source(newcomer, "Gilt", 200, 400, "Brainrot jar")
-	check("the first Gilt the server pays: 'First Gilt earned', once", table.concat(steps(newcomer), ",") == "1,2,3,4")
-	-- Out of order: an area found before using a brainrot, an upgrade, a challenge.
-	A.reach(newcomer, 8)
-	check("a step reached early waits for the ones before it (the funnel reads the same however a guest plays)", #steps(newcomer) == 4 and saved[newcomer].funnel.reached["8"] == true)
-	A.reach(newcomer, 5)
-	A.sink(newcomer, "Gilt", 500, 0, "boosterGold")
-	A.sink(newcomer, "Gems", 9, 0, "luxe_golden")
-	check("...a booster or a Gem buy isn't an upgrade", table.concat(steps(newcomer), ",") == "1,2,3,4,5")
 	A.sink(newcomer, "Gilt", 500, 0, "luxe_bag")
+	check("Gilt earned or spent is no longer a step (the heist is)", #steps(newcomer) == 4)
+	-- Out of order: into the heist before the marker was seen (Take me there is quick).
+	A.reach(newcomer, 6)
+	check("a step reached early waits for the ones before it", #steps(newcomer) == 4 and saved[newcomer].funnel.reached["6"] == true)
+	A.reach(newcomer, 5)
+	check("...the marker reached, then the heist entered, in turn", table.concat(steps(newcomer), ",") == "1,2,3,4,5,6")
 	A.reach(newcomer, 7)
-	check("...an upgrade, a challenge, and the waiting area then logged in turn", table.concat(steps(newcomer), ",") == "1,2,3,4,5,6,7,8")
-	for k = 1, 8 do
+	A.reach(newcomer, 8)
+	A.client(newcomer, 4)
+	A.reach(newcomer, 10)
+	A.client(newcomer, 5)
+	check("...a treasure, the heist completed, the reward claimed (the screen), a second heist, the Collection opened (the screen)", table.concat(steps(newcomer), ",") == "1,2,3,4,5,6,7,8,9,10,11")
+	for k = 1, 11 do
 		A.reach(newcomer, k)
 	end
-	A.reach(newcomer, 9)
+	A.reach(newcomer, 12)
 	A.reach(newcomer, 0.5)
-	check("...each once; a step that isn't one is ignored", #steps(newcomer) == 8)
-	A.reach(veteran, 3)
-	A.sink(veteran, "Gilt", 100, 0, "Squad place 2")
+	check("...each once; a step that isn't one is ignored", #steps(newcomer) == 11)
+	A.reach(veteran, 7)
+	A.client(veteran, 2)
 	check("a guest outside the funnel logs nothing", #steps(veteran) == 0)
 	-- Another server (a fresh copy of the module, the same saved data): never again.
 	local before = #logged
@@ -687,7 +693,7 @@ do
 	end
 	B.isNew = A.isNew
 	B.begin(newcomer, false)
-	for k = 1, 8 do
+	for k = 1, 11 do
 		B.reach(newcomer, k)
 	end
 	check("in another server, another day: nothing logged twice (it's in the guest's saved data)", #logged == before)
@@ -700,17 +706,23 @@ do
 	end
 	B.begin(late, true)
 	check("...and a 'first visit' the house doesn't count as new stays out", saved[late].funnel.skip == true and #logged == before)
+	-- A guest from the old gift-first funnel (version 2) is never folded into the new one.
+	local old = { Name = "Older" }
+	saved[old] = { funnel = { v = 2, logged = 5, reached = { ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true, ["5"] = true } } }
+	B.begin(old, false)
+	B.reach(old, 7)
+	check("...a guest from the old gift-first funnel stays out of the heist funnel (nothing mixed)", saved[old].funnel.v == 3 and saved[old].funnel.skip == true and #logged == before)
 	-- A damaged record is mended, not trusted.
 	local odd = { Name = "Odd" }
-	saved[odd] = { funnel = { v = 2, logged = "lots", reached = "junk" } }
+	saved[odd] = { funnel = { v = 3, logged = "lots", reached = "junk" } }
 	B.reach(odd, 1)
 	check("...a damaged record mended, never a crash", type(saved[odd].funnel.reached) == "table" and saved[odd].funnel.logged == 1)
 	-- Where each step is decided.
 	local function has(path, text)
 		return string.find(fs.readFile(path), text, 1, true) ~= nil
 	end
-	check("...joined and areas in Guests, the intro from the screen (once a visit), a brainrot in Curios, its use in Brainrots, a challenge in Main, an attraction as an area", has("src/server/Guests.luau", "Analytics.begin(player") and has("src/server/Guests.luau", "Analytics.reach(player, 8)") and has("src/server/Guests.luau", "Analytics.client(player, step)") and has("src/server/Curios.luau", "Analytics.reach(player, 3)") and has("src/server/Brainrots.luau", "Analytics.reach(player, 5)") and has("src/server/Main.server.luau", "Analytics.reach(player, 7)") and has("src/server/Attractions/init.luau", "Analytics.reach(player, 8)"))
-	check("...and the old ten-step funnel's calls are gone", not has("src/server/WelcomeGift.luau", "Analytics.step(") and not has("src/server/Attractions/init.luau", "Analytics.step(") and not has("src/server/Main.server.luau", "Analytics.step(") and not has("src/server/TableService.luau", "Analytics.step("))
+	check("...joined in Guests, the marker by the Lounge's zone, the greeting through Main, the heist entered in Attractions, the lifts and hauls in Steal a Luxe, the screen's own moments", has("src/server/Guests.luau", "Analytics.begin(player") and has("src/server/Guests.luau", "Analytics.reach(player, 5)") and has("src/server/Guests.luau", "Analytics.client(player, step)") and has("src/server/Main.server.luau", "Analytics.reach(player, 4)") and has("src/server/Attractions/init.luau", "Analytics.reach(player, 6)") and has("src/server/Attractions/Luxe.luau", "funnel(player, 7)") and has("src/server/Attractions/Luxe.luau", "funnel(player, 8)") and has("src/server/Attractions/Luxe.luau", "funnel(player, 10)") and has("src/client/Main.client.luau", "State.funnel, 4") and has("src/client/UI/CuriosPanel.luau", "funnel(5)"))
+	check("...and the gift-first funnel's calls are gone", not has("src/server/Curios.luau", "Analytics.reach(") and not has("src/server/Brainrots.luau", "Analytics.reach(") and not has("src/server/Main.server.luau", "Analytics.reach(player, 7)") and not has("src/server/WelcomeGift.luau", "Analytics.step("))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -801,27 +813,27 @@ do
 	-- Bo: joins, gets control, chooses the gift (step 3), leaves 95 s in without any Gilt.
 	A.begin(bo, true)
 	clock += 15
+	A.client(bo, 2)
 	A.client(bo, 3)
-	A.reach(bo, 3)
 	clock += 80
 	removing(bo)
 	local left = events(bo, A.LeftBeforeGilt)
-	check("a first visit that ends before its first Gilt: 'Left before first Gilt', how long they stayed, the furthest step", #left == 1 and left[1].value == 95 and field(left[1]) == "3 First brainrot collected" and #events(bo, A.FirstGiltSeconds) == 0, left[1] and left[1].value, field(left[1]))
+	check("a first visit that ends before its first Gilt: 'Left before first Gilt', how long they stayed, the furthest step", #left == 1 and left[1].value == 95 and field(left[1]) == "3 Spawned in the lobby" and #events(bo, A.FirstGiltSeconds) == 0, left[1] and left[1].value, field(left[1]))
 	-- Cy: a returning guest (outside the funnel) is never timed.
-	saved[cy].funnel = { v = 2, skip = true }
+	saved[cy].funnel = { v = 3, skip = true }
 	A.begin(cy, false)
 	A.source(cy, "Gilt", 60, 60, "Brainrots")
 	removing(cy)
 	check("a returning guest is never timed (no first-Gilt events, nothing on leaving)", #events(cy, A.FirstGiltSeconds) == 0 and #events(cy, A.LeftBeforeGilt) == 0 and A.waitingForGilt(cy) == nil)
 	-- Eve: in the funnel from her first visit (no Gilt then), back for a second: not timed again.
 	local eve = { Name = "Eve" }
-	saved[eve] = { funnel = { v = 2, logged = 3, reached = { ["1"] = true, ["2"] = true, ["3"] = true } } }
+	saved[eve] = { funnel = { v = 3, logged = 3, reached = { ["1"] = true, ["2"] = true, ["3"] = true } } }
 	A.begin(eve, false)
 	clock += 30
 	A.source(eve, "Gilt", 60, 60, "Brainrots")
 	A.begin(eve, false)
 	removing(eve)
-	check("...nor a second visit still in the funnel: only the first visit is timed", #events(eve, A.FirstGiltSeconds) == 0 and #events(eve, A.LeftBeforeGilt) == 0 and saved[eve].funnel.logged == 4)
+	check("...nor a second visit still in the funnel: only the first visit is timed", #events(eve, A.FirstGiltSeconds) == 0 and #events(eve, A.LeftBeforeGilt) == 0 and saved[eve].funnel.logged == 3)
 	-- Dee: never got past the screen (no control); her first Gilt, from the house's safety net.
 	A.begin(dee, true)
 	clock += 50

@@ -696,15 +696,10 @@ function Brainrots.start()
 		end
 		return true, nil
 	end
-	-- (Build 141) Putting a brainrot to work, the first time: the funnel's "placed or used".
-	local USED = { squadAdd = true, walk = true, collect = true, boost = true }
+	-- (Build 149: the funnel is the heist's now; putting a brainrot to work is no longer a step.)
 	for _, op in { "squadAdd", "squadRemove", "walk", "collect", "brainrotBuy", "boost", "summon", "placeBuy" } do
 		Curios.ops[op] = function(player: Player, data: Profiles.Data, r: { [string]: any }): { [string]: any }
-			local out = onOp(player, data, r)
-			if USED[op] and type(out) == "table" and out.ok == true then
-				Analytics.reach(player, 5)
-			end
-			return out
+			return onOp(player, data, r)
 		end
 	end
 	Curios.squadState = Brainrots.state

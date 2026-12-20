@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Brand = require(ReplicatedStorage.Shared.Brand)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Voice = require(ReplicatedStorage.Shared.Voice)
 local Sound = require(script.Parent.Parent.Sound)
 local State = require(script.Parent.Parent.State)
 
@@ -340,10 +341,10 @@ function Welcome.show(name: string, first: boolean)
 	nameShadow.Thickness = 1
 	nameShadow.Parent = nameLabel
 
-	-- A first evening: the Concierge shows new guests round.
+	-- A first evening: (Build 149) the first heist is the one thing to do.
 	local line: TextLabel? = nil
 	if first then
-		local l = text(holder, "Line", "A gift from the house is waiting  ·  choose your first brainrot", Brand.Fonts.body, C.smoke)
+		local l = text(holder, "Line", Voice.HeistGuide.welcome, Brand.Fonts.body, C.smoke)
 		l.AnchorPoint = Vector2.new(0.5, 0)
 		l.Position = UDim2.new(0.5, 0, 0, nameY + 22 * u)
 		l.Size = UDim2.new(0, math.min(vp.X - 48, 560 * u), 0, lineH)

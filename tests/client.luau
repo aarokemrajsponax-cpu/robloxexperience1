@@ -1596,7 +1596,7 @@ do
 	advance(0.8)
 	check("...Skip ends it at once, straight into the Home Screen with no black between", not IntroM.playing() and IntroM.skipped == true and (cut == nil or cut.Parent == nil) and cover ~= nil and cover.Visible == false and layout ~= nil and layout.Visible == true)
 	advance(1)
-	check("...whose words come up over the same moving shot", textOnScreen("Welcome to") ~= nil and textOnScreen("BECOME THE") ~= nil and camera.CameraType == roblox.Enum.CameraType.Scriptable)
+	check("...whose words come up over the same moving shot", textOnScreen("YOUR FIRST FORTUNE STARTS HERE") ~= nil and textOnScreen("BECOME THE") ~= nil and camera.CameraType == roblox.Enum.CameraType.Scriptable)
 	snapshot("home-after-cutscene")
 end
 
@@ -1617,7 +1617,7 @@ serverSays("Guest", {
 	nightly = { played = false, score = 0, grade = "" },
 })
 advance(12)
-check("the title shows Play", textOnScreen("Play") ~= nil)
+check("the title shows PLAY NOW", textOnScreen("Play now") ~= nil)
 check("on the title, W/A/S/D count as Play (nobody is left watching)", actions.MaisonWalkToPlay ~= nil)
 check("no errors through the intro and title", #errors == 0, errors[1])
 
@@ -1633,14 +1633,33 @@ do
 		signalOf(LocalPlayer, "attr:" .. a):Fire()
 	end
 	advance(0.3)
-	check("the Home Screen: WELCOME TO, BECOME THE RICHEST GUEST (Build 102: no Maison Noir)", TitleM.isShowing() and textOnScreen("Welcome to") ~= nil and textOnScreen("BECOME THE") ~= nil and textOnScreen("Maison Noir") == nil)
-	check("...the guest's own Gilt, Gems and level, live", textOnScreen("40,350") ~= nil and textOnScreen("120") ~= nil and textOnScreen("LV 24") ~= nil)
+	local VoiceH = module("ReplicatedStorage", "Shared", "Voice").Home
 	local function key(text)
 		return find(playerGui, function(d)
-			return d:IsA("TextButton") and norm(d.Text) == norm(text)
+			return d:IsA("TextButton") and norm(d.Text) == norm(text) and d.Visible ~= false and (d.Parent == nil or not d.Parent:IsA("GuiObject") or (d.Parent :: any).Visible ~= false)
 		end)
 	end
-	check("...Play, the Shop, How to play and the Leaderboard", key("Play") ~= nil and key("Shop") ~= nil and key("How to play") ~= nil and key("Leaderboard") ~= nil)
+	local function shown(name)
+		local title = find(playerGui, function(d)
+			return d.Name == "Title" and d:IsA("Frame") and d:FindFirstChild("Layout") ~= nil
+		end)
+		local f = title and find(title, function(d)
+			return d.Name == name and d:IsA("GuiObject")
+		end)
+		return f ~= nil and f.Visible ~= false
+	end
+	-- (Build 149) A brand-new guest: one promise, the title, one line, PLAY NOW, and nothing else.
+	check("Build 149: the Home Screen's promise for a new guest: YOUR FIRST FORTUNE STARTS HERE, BECOME THE RICHEST GUEST", TitleM.isShowing() and textOnScreen(VoiceH.promiseNew) ~= nil and textOnScreen("BECOME THE") ~= nil and textOnScreen("Maison Noir") == nil)
+	check("...one supporting line: what the game is", textOnScreen(VoiceH.line) ~= nil)
+	check("...PLAY NOW, alone: no purse, no Shop / How to play / Leaderboard, no captions, no ticker", key(VoiceH.play) ~= nil and not shown("Purse") and not shown("More") and not shown("NowShowing") and not shown("Ticker"))
+	snapshot("home-new")
+	-- A returning guest: their Gilt and level (never Gems here), and the other keys.
+	local StateH = module("StarterPlayer", "StarterPlayerScripts", "Client", "State")
+	StateH.guest.firstVisit = false
+	TitleM.refresh()
+	advance(0.3)
+	check("...a returning guest: YOUR FORTUNE IS WAITING, their own Gilt and level, live (Gems belong to the shop)", textOnScreen(VoiceH.promise) ~= nil and textOnScreen("40,350") ~= nil and textOnScreen("LV 24") ~= nil and shown("Purse") and textOnScreen("120") == nil)
+	check("...PLAY NOW, the Shop, How to play and the Leaderboard", key(VoiceH.play) ~= nil and key("Shop") ~= nil and key("How to play") ~= nil and key("Leaderboard") ~= nil)
 	local names = {}
 	for _, shot in TitleM.shots() do
 		names[shot.name] = true
@@ -1685,13 +1704,18 @@ do
 	RootH.close()
 	advance(0.8)
 	check("...and closes back to it", TitleM.isShowing() and not RootH.isOpen())
+	-- (Back to a brand-new guest for the rest of the run: the first visit's flow is what follows.)
+	StateH.guest.firstVisit = true
+	TitleM.refresh()
+	advance(0.3)
+	check("...and a new guest's Home Screen again once the house says so", textOnScreen(VoiceH.promiseNew) ~= nil and not shown("More"))
 end
 
 ---------------------------------------------------------------------------------------------------
 -- 2. Play: the camera hands over and the guest can walk
 ---------------------------------------------------------------------------------------------------
-local pressed = press("Play")
-check("Play can be pressed", pressed)
+local pressed = press("Play now")
+check("PLAY NOW can be pressed", pressed)
 advance(3)
 check("controls are on after Play", controls.enabled == true)
 check("the walking camera is Roblox's own follow camera", camera.CameraType == roblox.Enum.CameraType.Custom, tostring(camera.CameraType))
@@ -1709,7 +1733,7 @@ check("Shift runs", (function()
 end)())
 check("a first visit: no floating key over the screen (Play, top right, opens the attractions)", textOnScreen("Show me the attractions") == nil and textOnScreen("Straight to the table") == nil)
 -- (Build 125) A brand-new guest's first seconds hold the goal card: the gift comes first.
-check("Build 125: just after Play, a new guest's goal card waits (the gift is first)", textOnScreen("Play Steal a Luxe") == nil and textOnScreen("Take a seat at any table in the Salon") == nil)
+check("Build 125: just after Play, a new guest's goal card waits (WELCOME is first)", textOnScreen("Play Steal a Luxe") == nil and textOnScreen("Take a seat at any table in the Salon") == nil)
 check("Build 121: the card stays calm, two lines (no how-to line under it)", textOnScreen("Tap Take me there: it walks you in.") == nil)
 check("no errors after Play", #errors == 0, errors[1])
 
@@ -1777,7 +1801,7 @@ do
 		end
 		return true
 	end)())
-	check("...and on a first evening, one thing to do first: the gift (Build 123: House Tour comes later, by the gold hand)", textOnScreen("A gift from the house is waiting") ~= nil and textOnScreen("Press House Tour for a walk round the house") == nil)
+	check("...and on a first evening, one thing to do first: the first heist (Build 149: the gift comes with the first haul)", textOnScreen("Your first heist is ready") ~= nil and textOnScreen("A gift from the house is waiting") == nil and textOnScreen("Press House Tour for a walk round the house") == nil)
 	check("Build 102: its kicker is the game's name, never Maison Noir", textOnScreen("BECOME THE RICHEST GUEST") ~= nil and textOnScreen("MAISON  NOIR") == nil)
 	check("...drawn on this guest's screen only (their own PlayerGui; the ring of light in their own camera)", welcomeGui and welcomeGui.Parent == playerGui)
 	;(function()
@@ -1789,7 +1813,7 @@ do
 		local boost = find(playerGui, function(d)
 			return d.Name == "FriendBooster" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud" and d.Visible
 		end)
-		check("Build 125: while the gift waits, no goal card and no Friend Boost card beside it", goalCard == nil and boost == nil, goalCard and goalCard:GetFullName(), boost and boost:GetFullName())
+		check("Build 125: while WELCOME is up, no goal card and no Friend Boost card beside it", goalCard == nil and boost == nil, goalCard and goalCard:GetFullName(), boost and boost:GetFullName())
 		local pill = find(playerGui, function(d)
 			return d.Name == "HotSpotPill" and d:IsA("GuiObject") and d.Visible
 		end)
@@ -1834,6 +1858,77 @@ do
 		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
 		local DockM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "QuickDock")
 		local tourKey = DockM.tourTarget()
+		;(function()
+		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
+		local FirstStepsF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FirstSteps")
+		local HeistGuideF = module("StarterPlayer", "StarterPlayerScripts", "Client", "World", "HeistGuide")
+		local LuxeHudF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "LuxeHud")
+		local HaulF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HaulResults")
+		local VoiceF = module("ReplicatedStorage", "Shared", "Voice")
+		-- (Build 149) Heist first: before the first haul, the house HUD is calm, one gold marker
+		-- leads to Steal a Luxe, and the goal card says the same with Take me there.
+		local function held(o: Instance?): boolean
+			return o ~= nil and o.Parent ~= nil and o.Parent.Name == "CalmHold" and (o.Parent :: any).Visible == false
+		end
+		-- (After the WELCOME banner: the goal card waits for it, one thing at a time. Its own line,
+		-- not its title: WELCOME's line names the first heist too.)
+		for _ = 1, 30 do
+			if textOnScreen(VoiceF.FirstSteps.heist) ~= nil then
+				break
+			end
+			advance(0.5)
+		end
+		local shopKey = find(playerGui, function(d)
+			return d.Name == "ShopKey" and d:IsA("TextButton")
+		end)
+		local dockFrame = find(playerGui, function(d)
+			return d.Name == "QuickDock" and d:IsA("Frame")
+		end)
+		check("Build 149: before the first heist, a new guest's house HUD is calm: House Tour held back", RootF.calm() and held(tourKey), tourKey and tourKey.Parent and tourKey.Parent.Name)
+		check("...the dock held back", held(dockFrame), dockFrame and dockFrame.Parent and dockFrame.Parent.Name)
+		check("...the Shop key held back", held(shopKey), shopKey and shopKey.Parent and shopKey.Parent.Name)
+		local gilt = find(playerGui, function(d)
+			return d.Name == "GiltBar" and d:IsA("Frame")
+		end)
+		local objective = find(playerGui, function(d)
+			return d.Name == "Objective" and d:IsA("Frame") and d.Parent ~= nil and d.Parent.Name == "MaisonHud"
+		end)
+		check("...what stays: the Gilt bar, the goal card and the top keys", gilt ~= nil and gilt.Parent ~= nil and gilt.Parent.Name == "MaisonHud" and objective ~= nil and objective.Visible and textOnScreen(VoiceF.FirstSteps.heist) ~= nil and textOnScreen(VoiceF.FirstSteps.heistKey) ~= nil)
+		local marker = find(camera, function(d)
+			return d.Name == "MaisonHeistGuide" and d:IsA("BasePart")
+		end) or find(workspace, function(d)
+			return d.Name == "MaisonHeistGuide" and d:IsA("BasePart")
+		end)
+		local sign = marker and marker:FindFirstChild("Sign")
+		local plate = sign and sign:FindFirstChild("Plate")
+		local signName = plate and plate:FindFirstChild("Name")
+		check("...one gold marker: YOUR FIRST HEIST · STEAL A LUXE, seen through walls, over the Luxe Lounge's door", HeistGuideF.active() and marker ~= nil and sign ~= nil and sign.AlwaysOnTop == true and signName ~= nil and signName.Text == "STEAL A LUXE" and (marker.CFrame.Position - HeistGuideF.targetFor(root.Position)).Magnitude < 0.5, marker and marker:GetFullName())
+		advance(1)
+		snapshot("first-heist")
+		local wentIn = sentOps("Travel", "go")
+		check("...Take me there on the goal card heads straight for Steal a Luxe", press(VoiceF.FirstSteps.heistKey) and (advance(0.3) or true) and sentOps("Travel", "go") == wentIn + 1)
+		-- The first haul banked (the heist's screen hears it), its results claimed.
+		LuxeHudF.on({ op = "banked", worth = 900, base = 900, bonus = 0, gilt = 180, pieces = { { id = "pearls", name = "Pearl Necklace", glyph = "📿", rarity = "Common", worth = 260, gilt = 52 } }, brainrots = {}, record = true, first = true, fresh = 1, collected = 1, total = 40, sets = {}, jobs = {}, nextGoal = { kind = "bag", pieces = 4, price = 15000 } })
+		local waitedR = 0
+		while not HaulF.isOpen() and waitedR < 12 do
+			advance(0.5)
+			waitedR += 0.5
+		end
+		check("Build 149: the first haul: YOUR FIRST FORTUNE, its Gilt and pieces, and what's next", HaulF.isOpen() and textOnScreen(VoiceF.HaulResults.first) ~= nil and textOnScreen("Pearl Necklace") ~= nil and textOnScreen("A bigger bag") ~= nil, waitedR)
+		check("...the marker's job is done, and the calm holds until CLAIM", not HeistGuideF.active() and RootF.calm())
+		advance(1.5)
+		snapshot("first-haul-results")
+		check("...CLAIM", press(VoiceF.HaulResults.claim))
+		advance(1)
+		check("...claimed: the house HUD unfolds, everything back where it was", not RootF.calm() and tourKey ~= nil and tourKey.Parent ~= nil and tourKey.Parent.Name ~= "CalmHold" and FirstStepsF.state().rewarded == true)
+		-- (The rest of this run plays the order of goals as it was: the record the goal card reads
+		-- is put back to no haul. The first steps keep theirs.)
+		if State.guest and type(State.guest.luxe) == "table" then
+			State.guest.luxe.hauls = 0
+		end
+		module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Objective").refresh()
+		advance(0.5)
+		end)()
 		check("Build 102: the HOUSE TOUR key is there for everyone", tourKey ~= nil and tourKey.Name == "HouseTourKey" and textOnScreen("HOUSE TOUR") ~= nil)
 		local waited = 0
 		while not HandM.active() and waited < 40 do
@@ -5259,7 +5354,7 @@ do
 		local ObjectiveM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Objective")
 		local HandM = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "GuideHand")
 		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
-		FirstStepsM.reset()
+		FirstStepsM.reset(true)
 		RootF.close()
 		if HandM.active() then
 			HandM.clear()
@@ -5341,7 +5436,7 @@ do
 		local RootF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "Root")
 		local Plaque = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FortunePlaque")
 		local function fresh()
-			FirstStepsM.reset()
+			FirstStepsM.reset(true)
 			TutorialM.reset()
 			RootF.close()
 			if HandM.active() then
@@ -10098,8 +10193,13 @@ coroutine.wrap(function()
 	advance(0.3)
 	-- (Build 102: on a touch screen the card stays under the Gilt and the Fortune and clear of the
 	-- thumbstick, so the side jobs fold to the next one still to do.)
-	if DEVICE.touch then
-		check("the run's side jobs (folded on a touch screen): how many are done, and the next one with what it pays", textOnScreen("SIDE JOBS") ~= nil and textOnScreen("1 of 3") ~= nil and textOnScreen("Get away in the garage van") ~= nil and textOnScreen("+600") ~= nil)
+	-- (Build 149: the trip's objective now heads the card, so a shorter screen folds the side jobs
+	-- sooner; folded or not is the card's own choice, by its room.)
+	local jobsFolded = card() ~= nil and find(card(), function(d)
+		return d.Name == "Job2"
+	end) == nil
+	if DEVICE.touch or jobsFolded then
+		check("the run's side jobs (folded when the card is short): how many are done, and the next one with what it pays", textOnScreen("SIDE JOBS") ~= nil and textOnScreen("1 of 3") ~= nil and textOnScreen("Get away in the garage van") ~= nil and textOnScreen("+600") ~= nil)
 	else
 		check("the run's side jobs, which are done, and what each pays", textOnScreen("SIDE JOBS") ~= nil and textOnScreen("1 of 3") ~= nil and textOnScreen("Lift something in the Drop Room") ~= nil and textOnScreen("Find the Secret Stash") ~= nil and textOnScreen("+1,500") ~= nil)
 	end
@@ -10199,13 +10299,15 @@ coroutine.wrap(function()
 	advance(4)
 	serverSays("Attraction", { op = "caught", lost = 1960, n = 2 })
 	advance(0.3)
-	check("caught: what was lost, plainly (Build 102: no worth sums)", textOnScreen("The guards took back 2 pieces. You're shown out to the courtyard.") ~= nil)
+	check("caught: CAUGHT, what was lost, plainly (Build 102: no worth sums), and a tip", textOnScreen("CAUGHT") ~= nil and textOnScreen("The guards took back 2 pieces.") ~= nil and textOnScreen("1,960") == nil and textOnScreen("Tip:") ~= nil)
+	press("Try again")
 	advance(6)
 	serverSays("Attraction", { op = "banked", worth = 4820, base = 4382, bonus = 0.1, gilt = 964, giltPieces = 920, giltBonus = 44, pieces = {}, brainrots = { "ladroLussuoso" }, record = true })
 	advance(0.8)
 	check("Build 96: a new best haul is celebrated in the middle of the screen", textOnScreen("NEW BEST HAUL!") ~= nil)
 	advance(4)
-	check("Build 102: banked: the exact Gilt credited, the getaway bonus said, the brainrot (after the celebration, not under it); no Estate sums", textOnScreen("A record haul: +964 Gilt") ~= nil and textOnScreen("+964 Gilt to your balance  ·  includes a +44 Gilt getaway bonus  ·  a brainrot for your collection") ~= nil and textOnScreen("to your Estate") == nil and textOnScreen("NEW BEST HAUL!") == nil)
+	advance(1.5) -- (the Gilt counts up on the card)
+	check("Build 149: banked: A RECORD HAUL, the exact Gilt, the getaway bonus said, the brainrot (after the celebration, not under it); no Estate sums", textOnScreen("A RECORD HAUL") ~= nil and textOnScreen("+964") ~= nil and textOnScreen("Includes a +44 Gilt getaway bonus") ~= nil and textOnScreen("A brainrot for your collection") ~= nil and textOnScreen("to your Estate") == nil and textOnScreen("NEW BEST HAUL!") == nil)
 	advance(6)
 	-- The board.
 	invokeResults.AttractionAsk = {
@@ -10285,9 +10387,12 @@ coroutine.wrap(function()
 	serverSays("Attraction", { op = "left", id = "luxe", why = "home" })
 	advance(0.5)
 	-- (Build 113: the Hot Spot pill at the top may name Steal a Luxe while it's hot: not its screen.)
-	check("out of the residence, its screen is gone at once", card() == nil and find(playerGui, function(d)
-		return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible ~= false and string.find(string.upper(d.Text), "STEAL A LUXE", 1, true) ~= nil and d:FindFirstAncestor("HotSpotPill") == nil
-	end) == nil and textOnScreen("Leave") == nil)
+	local strayLuxe = find(playerGui, function(d)
+		return (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Visible ~= false and string.find(string.upper(d.Text), "STEAL A LUXE", 1, true) ~= nil and d:FindFirstAncestor("HotSpotPill") == nil and d:FindFirstAncestor("Objective") == nil
+	end)
+	-- (Build 149: the goal card may name Steal a Luxe now: straight after a haul it's the first
+	-- upgrade, "in Steal a Luxe's Upgrades". Not its screen.)
+	check("out of the residence, its screen is gone at once", card() == nil and strayLuxe == nil and textOnScreen("Leave") == nil, strayLuxe and strayLuxe:GetFullName(), strayLuxe and strayLuxe.Text)
 	check("Build 95: ...and back in the house, the card of what to do next is back", not nextBefore or nextCard() ~= nil)
 	-- The Lounge: Stride on the treadmills, and the lectern's board.
 	serverSays("Attraction", { op = "stride", level = 2, points = 61, next = 100, from = 40, golden = false })
@@ -12449,15 +12554,18 @@ end)()
 	LuxeHudB.on({ op = "banked", worth = 780, base = 780, bonus = 0, gilt = 156, pieces = {}, brainrots = {}, record = true, first = true })
 	advance(1.5) -- (the worth counts up for about a second)
 	check("a new guest's first haul: YOUR FIRST HAUL! in the middle of the screen, its exact Gilt counted up (Build 102)", textOnScreen("YOUR FIRST HAUL!") ~= nil and textOnScreen("+156 GILT") ~= nil)
-	check("...with a key to the Boutique (a key only: nothing opens by itself)", boutiqueOpened == 0 and textOnScreen("Spend it in the Boutique ›") ~= nil)
+	check("Build 149: ...and no key to the Boutique on it: the haul's results come next", boutiqueOpened == 0 and textOnScreen("Spend it in the Boutique ›") == nil)
 	snapshot("haul-first")
-	press("Spend it in the Boutique ›")
-	check("...which opens the Boutique when pressed", boutiqueOpened == 1 and textOnScreen("YOUR FIRST HAUL!") == nil)
+	advance(4)
+	local HaulB = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "HaulResults")
+	check("...then YOUR FIRST FORTUNE, the celebration gone", HaulB.isOpen() and textOnScreen("YOUR FIRST FORTUNE") ~= nil and textOnScreen("YOUR FIRST HAUL!") == nil)
+	press("Claim")
+	advance(0.5)
 	CelebrateB.openBoutique = was
 	advance(8)
 	LuxeHudB.on({ op = "banked", worth = 900, base = 900, bonus = 0, gilt = 180, pieces = {}, brainrots = {}, record = false })
-	advance(0.8)
-	check("a usual haul: the toast only, no celebration", textOnScreen("Banked: +180 Gilt") ~= nil and find(playerGui, function(d)
+	advance(2) -- (the Gilt counts up on the card)
+	check("a usual haul: its results card only, no celebration", textOnScreen("CLAIM YOUR FORTUNE") ~= nil and textOnScreen("+180") ~= nil and find(playerGui, function(d)
 		return d.Name == "Haul"
 	end) == nil)
 	advance(6)

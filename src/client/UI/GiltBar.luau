@@ -96,9 +96,15 @@ local festW = 0
 local function festRoom(): number
 	return if festW > 0 then festW + 14 else 0
 end
+-- (Build 149) Gems only for a guest who has some: premium currency shows when it matters (the
+-- Shop and the Gem Shop always show it). Until then the slot is 0 wide (not there).
+local gemsShown = false
+local function gemsRoom(): number
+	return if gemsShown then gemsW + 14 else 0
+end
 -- (Build 123) Gilt | Gems | the season's currency, and nothing else: the level is its own chip.
 local function fullWidth(): number
-	return 12 + giltW + 14 + gemsW + 14 + festRoom()
+	return 12 + giltW + 14 + gemsRoom() + festRoom()
 end
 
 -- Where the keys at the top right leave too little room (a small phone, the owner's extra key),
@@ -115,7 +121,7 @@ local function fit()
 	-- (Build 114) Too wide for the keys: the figure goes short from a million.
 	-- (Judged by the room the full figure would need, so going short can't undo itself.)
 	local fullSlot = slotWidth(format(attr("Gilt")), true)
-	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsW + 14 + festRoom()) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
+	local nowTight = keys > 0 and (12 + (12 + fullSlot + 14 + gemsRoom() + festRoom()) + 8 + fkW + 10) * Root.scale + keys > Root.viewport().X
 	if nowTight ~= tight then
 		tight = nowTight
 		pcall(GiltBar.redraw)
@@ -387,6 +393,8 @@ function GiltBar.start()
 		GiltBar.openGilt()
 	end)
 	local gemsKey, gemsValue = part(frame, 2, "gems", rgb(150, 220, 255), "Gems", 96)
+	gemsKey.Visible = false -- (Build 149: until the guest has Gems; drawGems shows it)
+	gemsShown = false
 	-- (Build 114) Each slot as wide as its figure: set whenever a figure's text changes length.
 	local function sizeSlots()
 		local gw = slotWidth(giltValue.Text, true)
@@ -415,7 +423,8 @@ function GiltBar.start()
 		local id = Workspace:GetAttribute("FestSeason")
 		local s = if type(id) == "string" then Fests.byId[id] else nil
 		local new = attr("Fests")
-		if s then
+		-- (Build 149) The season's currency, like Gems, from the first one earned.
+		if s and new > 0 then
 			local icon = festKey:FindFirstChild("Icon")
 			if icon and icon:IsA("TextLabel") then
 				icon.Text = s.glyph
@@ -518,6 +527,12 @@ function GiltBar.start()
 	end
 	local function drawGems()
 		local new = attr("Gems")
+		local show = new > 0
+		if show ~= gemsShown then
+			gemsShown = show
+			gemsKey.Visible = show
+			fit()
+		end
 		if new > targetGems then
 			swell(gemsValue)
 			float(gemsValue, "+" .. format(new - targetGems), rgb(170, 215, 255))

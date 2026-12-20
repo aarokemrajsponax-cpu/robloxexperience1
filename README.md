@@ -3117,6 +3117,86 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 149 — heist first: one promise, one marker, the heist's objective, CLAIM YOUR FORTUNE
+
+The owner's brief ("The Maison Heist Experience", with a commercial section) asked for one
+obvious central activity, Steal a Luxe, taught by playing it. `TRANSFORMATION.md` has the audit, the plan,
+the roadmap and the commercial model written before any code changed. This build is its Phases 1
+and 2: clarity, and the first heist.
+
+- **The Home Screen** (`client/UI/Title.luau`, improved, not replaced):
+  - its promise in a gold tag: **YOUR FIRST FORTUNE STARTS HERE** for a new guest, YOUR FORTUNE IS
+    WAITING for anyone else;
+  - the title, then one line: "Enter the Maison, steal incredible treasures, and build your fortune.";
+  - **PLAY NOW**.
+
+  A new guest sees nothing else: no purse, no secondary keys, no "Now showing" captions, no ticker.
+  A returning guest also gets their Gilt and level (no Gems: they belong to the shop) and the Shop,
+  How to play and Leaderboard keys. It lays itself out again once the house says who the guest is.
+- **The Concierge's greeting**, for a first visit, one line: "Welcome to the Maison, {name}. Your
+  fortune is waiting, and your first heist is ready." No lesson and no gift on arrival
+  (`server/Staff/Concierge.luau`). The brief's exclamation mark was dropped: the house's voice
+  test bans them.
+- **YOUR FIRST HEIST · STEAL A LUXE** (`client/World/HeistGuide.luau`): a gold marker, seen through
+  walls, with an arc of light from the guest's feet. It hangs over the Luxe Lounge's door, then
+  over the heist's portal once in the Lounge, and says "Through this door" up close. The goal card
+  says the same with **Take me there**, which walks the guest straight in. The marker goes for good
+  with the first haul.
+- **A calm house HUD** until the first haul is claimed (`client/UI/Root.luau`, `Root.setCalm`):
+  - shown: Gilt, rank, the one goal and the top keys;
+  - held back: the dock, House Tour, the gift timer, the hunt, the Hot Spot, Friend Boost, the
+    events strip, perks, surges and the Shop key.
+
+  The held pieces wait in a hidden holder the size of the HUD, so each keeps its place and its own
+  module keeps running it. They come back where they were, at the latest five minutes after Play.
+- **Gems and the season's currency** show in the Gilt bar only once the guest has some
+  (`client/UI/GiltBar.luau`), for every guest. The Shop and Gem Shop still show Gems.
+- **Inside Steal a Luxe** (`client/UI/LuxeHud.luau`):
+  - the card's top line is the trip's **objective** with its progress. A first heist reads "Lift 3
+    treasures · 1 of 3", then "Bank them at the getaway car"; any other trip reads "Fill your bag",
+    then "Bank it at a way out".
+  - a gold marker (`World/Waypoint`) stands over the nearest piece on a first heist, and over the
+    getaway car once it's time to bank (on any trip, once the bag is full).
+- **CLAIM YOUR FORTUNE** (`client/UI/HaulResults.luau`), after every haul, from the server's own
+  figures:
+  - YOUR FIRST FORTUNE / A RECORD HAUL / CLAIM YOUR FORTUNE;
+  - the Gilt counting up, and what it added to the Fortune;
+  - each piece in its rarity's colour;
+  - a new best, new finds for the collection, a set completed, a new rank, the visit's side jobs;
+  - **NEXT**: the next bag (said plainly once it's affordable), else the next rank.
+
+  CLAIM sends the coins into the Gilt bar. The Gilt was paid at the car, so claiming moves nothing.
+  A first haul waits for CLAIM; later ones go by themselves after 14 seconds. The server adds the
+  side jobs, the best before and the next goal to the banked message (`server/Attractions/Luxe.luau`).
+- **CAUGHT**: a short card with what the guards took back, the Gilt the side jobs already paid
+  (kept), and one tip. It replaces the toast.
+- **The first haul's celebration** (`client/UI/Celebrate.luau`) no longer has its "Spend it in the
+  Boutique" key, and is shorter (4.5 seconds, from 7). Its results come next and say what's worth
+  saving for; a shop key there pulled a brand-new guest away from them.
+- **The gift after the first haul** (`client/UI/FirstSteps.luau`). Once the first haul is claimed,
+  the house's welcome gift comes as its reward: choose your first brainrot, it earns while you're
+  away. Then its jar's Collect, as before. The gift, its starter jar and its safety net are
+  unchanged, and the server still decides who may have it. A returning guest who never chose it
+  is offered it as they come in, as before. The three-card introduction (`UI/Tutorial`) is no
+  longer sent; the module stays.
+- **The heist funnel** (`server/Analytics.luau`, a new record version, v 3): Player joined → Play
+  Now pressed → Spawned in the lobby → Greeted by the Concierge → First heist marker reached → First
+  heist entered → First treasure lifted → First heist completed → First reward claimed → Second
+  heist started → Collection or Suite opened.
+  - Each step is logged once per guest, in order, by the server, from what it saw (or the screen
+    said).
+  - Guests from the old gift-first funnel stay out of it.
+  - Every trip's end is a "Heist completed" custom event (how it ended, pieces, first or repeat,
+    the Gilt), for the repeat-heist rate.
+- **What's new** for returning guests: the results, the objective on screen, a calmer house, and
+  Build 148's redecoration.
+- **Not changed**: every system, the economy's numbers, the store. The brief's later phases
+  (contracts, Suite and Vault goals, crews, the store's fairness changes) are in
+  `TRANSFORMATION.md`, waiting for this phase to be watched with real new players.
+- **Honest limits.** Checked by the automated suites only. The flow's pacing (how quickly a new
+  guest reaches the door, whether the marker reads well in Roblox's own light) needs a Studio
+  playthrough on a phone, and then five to ten real first-time players watched without help.
+
 ## Build 148 — a real house: ivory, walnut and stone instead of black
 
 The guest said "you can tell they're AI created" about the models, and the owner asked for all of

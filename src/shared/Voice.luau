@@ -156,6 +156,10 @@ Voice.Concierge = {
 	giftWelcome = "Good evening, {name}, and welcome to the Maison. First, a gift from the house: choose your first brainrot.",
 	-- (Build 146) A brand-new guest: the introduction's cards come first, then the gift.
 	tutorialWelcome = "Good evening, {name}, and welcome to the Maison. A minute of how the house works, and then a gift.",
+	-- (Build 149) A brand-new guest's whole greeting: short, and pointing at the first heist.
+	-- (The brief's "Welcome to the Maison! Your fortune is waiting...", in the house's voice: no
+	-- exclamation marks anywhere, a test holds every line to it.)
+	firstHeist = "Welcome to the Maison, {name}. Your fortune is waiting, and your first heist is ready.",
 	firstTour = "Good evening, {name}, and welcome to the Maison. I'm the Concierge. Everyone here is out to become the richest guest; let me show you round first. Follow me and the gold trail. You can end the tour whenever you like.",
 	tourOffer = "Welcome to the Maison, where everyone is here to become the richest guest. Shall I show you round? It's quick.",
 	tourYes = "Show me the house",
@@ -538,16 +542,14 @@ Voice.RoomTitles = {
 Voice.WhatsNew = {
 	-- (Build 146) Some of a returning guest's brainrots have new names: said first, so nobody
 	-- thinks one was swapped.
-	-- (Build 147 changed only the owner's Studio tools. The number moves with the build so a guest who
-	-- missed 146 still hears about the new names.)
-	-- (Build 148) The house redecorated. A returning guest hears it in place of the new guests'
-	-- how-it-works, which was never theirs to see.
-	build = 148,
+	-- (Build 149) Heist first. What a returning guest will notice: every haul's results, the
+	-- objective on the heist's screen, a calmer house; and Build 148's redecoration.
+	build = 149,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Thirteen brainrots now go by their real names: Tralalero Tralala and friends.",
-		"Yours are the same ones, same rarity and earnings, just properly named.",
-		"Every brainrot redrawn: real faces, arms and legs. Originals are marked.",
+		"Every heist ends with CLAIM YOUR FORTUNE: what you got, your best, what's next.",
+		"In Steal a Luxe your objective is always on screen, and a gold marker shows the car.",
+		"A calmer house: one thing on the screen at a time.",
 		"The house is redecorated: ivory and walnut, panelled halls, lounges to sit in.",
 	},
 }
@@ -725,6 +727,11 @@ Voice.Guide = {
 -- (Build 123) A brand-new guest's first steps (client UI/FirstSteps), one at a time, on the
 -- what-to-do-next card: their welcome gift, then their first Gilt, then the first game.
 Voice.FirstSteps = {
+	-- (Build 149) The first goal of all: the first heist.
+	heistTitle = "YOUR FIRST HEIST",
+	heist = "Steal a Luxe: lift 3 treasures and bank them at the getaway car",
+	heistHow = "Take me there walks you straight in. Or follow the gold marker.",
+	heistKey = "Take me there",
 	giftTitle = "A gift from the house",
 	gift = "Choose your first brainrot",
 	giftHow = "Free, and yours to keep: it earns Gilt for you every hour.",
@@ -743,6 +750,68 @@ Voice.FirstSteps = {
 	-- (The gold hand on the next goal's key.)
 	nextTitle = "Your next move",
 	nextLine = "Steal a Luxe: grab treasure and bank it at the car for a big haul of Gilt.",
+}
+
+-- (Build 149) The Home Screen: one promise, one key. A new guest sees nothing else; a returning
+-- guest also sees their Gilt and level and the Shop, How to play and Leaderboard keys.
+Voice.Home = {
+	promiseNew = "YOUR FIRST FORTUNE STARTS HERE",
+	promise = "YOUR FORTUNE IS WAITING",
+	line = "Enter the Maison, steal incredible treasures, and build your fortune.",
+	play = "PLAY NOW",
+}
+
+-- (Build 149) The one point of attention in a new guest's Foyer (World/HeistGuide): a gold marker
+-- over the Luxe Lounge's door, seen through walls, and chevrons on the floor.
+Voice.HeistGuide = {
+	kicker = "YOUR FIRST HEIST",
+	name = "STEAL A LUXE",
+	near = "Through this door",
+	welcome = "Your first heist is ready  ·  follow the gold marker to Steal a Luxe", -- (under WELCOME)
+}
+
+-- (Build 149) Inside Steal a Luxe: the trip's one objective, at the top of its card (UI/LuxeHud),
+-- and the gold marker's words. A first heist: "Lift 3 treasures"; any other: fill the bag.
+Voice.HeistRun = {
+	firstLift = "Lift %d treasures",
+	lift = "Fill your bag: %d treasures",
+	bank = "Bank them at the getaway car",
+	bankAny = "Bank it at a way out: the car, the van or the helicopter",
+	progress = "%d of %d",
+	pieceMarker = "Lift this",
+	carMarker = "Bank here",
+	full = "Bag full",
+}
+
+-- (Build 149) A haul's results (UI/HaulResults): the moment a heist pays.
+Voice.HaulResults = {
+	first = "YOUR FIRST FORTUNE",
+	record = "A RECORD HAUL",
+	title = "CLAIM YOUR FORTUNE",
+	gilt = "GILT EARNED",
+	estate = "+%s to your Fortune",
+	pieces = "WHAT YOU GOT AWAY WITH",
+	jobs = "SIDE JOBS",
+	jobsLine = "%d of %d done this visit",
+	best = "A new best haul (was %s)",
+	bonus = "Includes a +%s Gilt getaway bonus",
+	brainrot = "A brainrot for your collection",
+	newFinds = "%d new for your collection · %d of %d",
+	set = "Set complete: %s · +%s Gilt",
+	rankUp = "New rank: %s",
+	nextTitle = "NEXT",
+	nextBag = "A bigger bag: %d pieces for %s Gilt in Upgrades",
+	nextBagReady = "You can afford a bigger bag: %d pieces for %s Gilt",
+	nextRank = "%s at %s banked (%s to go)",
+	claim = "CLAIM",
+	again = "Go again",
+	-- A trip that ended with the guards.
+	caughtTitle = "CAUGHT",
+	caughtLost = "The guards took back %d %s.", -- (Build 102's rule: no worth sums on the guards' side)
+	caughtKept = "You keep the %s Gilt your side jobs paid.",
+	caughtNone = "Nothing was lost: your bag was empty.",
+	caughtTip = "Tip: guards see what's in front of them. Go round, or wait for them to pass.",
+	tryAgain = "Try again",
 }
 
 -- (Build 146) A new guest's introduction (UI/Tutorial): three cards, then the gift. `point`: what
