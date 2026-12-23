@@ -544,13 +544,14 @@ Voice.WhatsNew = {
 	-- thinks one was swapped.
 	-- (Build 149) Heist first. What a returning guest will notice: every haul's results, the
 	-- objective on the heist's screen, a calmer house; and Build 148's redecoration.
-	build = 149,
+	-- (Build 150) The Luxe Row: Steal a Luxe as the main game.
+	build = 150,
 	lines = {
 		-- (One short line each: read at a glance.)
-		"Every heist ends with CLAIM YOUR FORTUNE: what you got, your best, what's next.",
-		"In Steal a Luxe your objective is always on screen, and a gold marker shows the car.",
-		"A calmer house: one thing on the screen at a time.",
-		"The house is redecorated: ivory and walnut, panelled halls, lounges to sit in.",
+		"Steal a Luxe is the main game now: your own vault on the Luxe Row.",
+		"Buy pieces off the runway. Everything in your vault earns Gilt every second.",
+		"Steal from open vaults, and lock yours on the red plate.",
+		"Your best Residence haul piece goes to your vault too.",
 	},
 }
 
@@ -784,6 +785,44 @@ Voice.HeistRun = {
 }
 
 -- (Build 149) A haul's results (UI/HaulResults): the moment a heist pays.
+-- (Build 150) The Luxe Row: your vault, the runway, stealing and locking (client/UI/RowHud).
+Voice.Row = {
+	title = "YOUR VAULT",
+	rate = "+%s Gilt a second",
+	till = "%s Gilt in the till",
+	tillHint = "Step on your gold pad to collect it",
+	locked = "LOCKED %s",
+	open = "OPEN TO THIEVES",
+	openHint = "Step on the red plate to lock it",
+	shield = "Safe from thieves for %s",
+	plinths = "%d / %d plinths",
+	addPlinths = "+2 plinths · %s",
+	allPlinths = "Every plinth there is",
+	leave = "Back to the Maison",
+	carrying = "CARRYING %s",
+	carryHint = "Get it home to your vault before its owner tags you",
+	stepsTitle = "HOW IT WORKS",
+	steps = {
+		b = "Buy a piece off the red runway",
+		c = "Collect your till on the gold pad",
+		s = "Steal from an open vault, carry it home",
+		l = "Lock your vault on the red plate",
+	},
+	welcome = "Vault %d is yours. Everything on its plinths earns Gilt every second.",
+	welcomeAway = "While you were away it earned %s Gilt. Collect it on your gold pad.",
+	bought = "In your vault: +%s Gilt a second.",
+	stolen = "Yours now, from %s: +%s Gilt a second.",
+	robbing = "%s is stealing your %s. Catch them before they get home.",
+	robbed = "%s got your %s home.",
+	saved = "You caught %s. Your %s is back on its plinth.",
+	tagged = "%s caught you, and it went back to their vault.",
+	lockedFor = "Locked for %d seconds. Nobody gets in.",
+	collected = "+%s Gilt from your till.",
+	sold = "Sold for %s Gilt.",
+	dropped = "You held it too long: it went back to its vault.",
+	done = "You know the Row. Now fill every plinth.",
+}
+
 Voice.HaulResults = {
 	first = "YOUR FIRST FORTUNE",
 	record = "A RECORD HAUL",

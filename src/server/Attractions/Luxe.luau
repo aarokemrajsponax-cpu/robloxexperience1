@@ -79,6 +79,11 @@ end
 
 -- A haul was banked (set by the attractions: a great one brings an invitation to the Executive Suite).
 Luxe.banked = function(_player: Player, _worth: number) end
+-- (Build 150) The finest piece of a banked haul goes to the guest's vault on the Luxe Row, if it has
+-- a free plinth (server/Attractions wires it to Row.receive). True if it went.
+Luxe.toVault = function(_player: Player, _id: string): boolean
+	return false
+end
 
 -- How a guard is made (set by tests; in the game, a dressed rig the house's staff are made like).
 Luxe.makeGuard = function(parent: Instance, name: string, at: CFrame): (Model, BasePart, Humanoid?)
@@ -997,6 +1002,7 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 	local brainrots = {}
 	local finds = {}
 	local bestOrder = 0
+	local bestPiece: Plan.Piece? = nil
 	for _, piece in run.bag do
 		table.insert(pieces, { id = piece.id, name = piece.name, glyph = piece.glyph, rarity = piece.rarity, worth = piece.worth, gilt = (run.giltOf or {})[#pieces + 1] or 0, featured = piece.featured })
 		if piece.id == "crownJewel" then
@@ -1006,6 +1012,9 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 			featuredName = piece.name
 		end
 		local order = if Plan.rarityOf[piece.rarity] then Plan.rarityOf[piece.rarity].order else 0
+		if not bestPiece or order > bestOrder or (order == bestOrder and piece.worth > bestPiece.worth) then
+			bestPiece = piece
+		end
 		bestOrder = math.max(bestOrder, order)
 		-- An Exclusive or a Limited piece, banked for the first time: a discovery, kept for good
 		-- and told to the house.
@@ -1111,7 +1120,15 @@ local function bank(ctx: Types.Ctx, player: Player, run: Run, way: Plan.Bank?)
 			nextGoal = { kind = "rank", name = Plan.Ranks[rankNow + 1].name, banked = Plan.Ranks[rankNow + 1].banked, have = p.banked }
 		end
 	end
-	ctx.send(player, { op = "banked", worth = worth, base = base, bonus = bonus, gilt = gilt, giltPieces = lockedGilt, giltBonus = routeGilt, pieces = pieces, brainrots = brainrots, record = record, route = route.id, routeName = route.name, finds = finds, fresh = fresh, collected = have, total = total, sets = sets, rankUp = if rankNow > rankBefore then Plan.Ranks[rankNow].name else nil, first = first, size = size, rank = Plan.Ranks[rankNow].name, bestBefore = bestBefore, jobs = jobs, nextGoal = nextGoal })
+	-- (Build 150) The haul's finest piece, to the guest's vault on the Luxe Row (if there's room).
+	local vaulted: string? = nil
+	if bestPiece then
+		local okV, went = pcall(Luxe.toVault, player, bestPiece.id)
+		if okV and went == true then
+			vaulted = bestPiece.name
+		end
+	end
+	ctx.send(player, { op = "banked", vaulted = vaulted, worth = worth, base = base, bonus = bonus, gilt = gilt, giltPieces = lockedGilt, giltBonus = routeGilt, pieces = pieces, brainrots = brainrots, record = record, route = route.id, routeName = route.name, finds = finds, fresh = fresh, collected = have, total = total, sets = sets, rankUp = if rankNow > rankBefore then Plan.Ranks[rankNow].name else nil, first = first, size = size, rank = Plan.Ranks[rankNow].name, bestBefore = bestBefore, jobs = jobs, nextGoal = nextGoal })
 	note(player, "Luxe banked", { route = route.id, worth = worth, pieces = count })
 	if route.id == "van" then
 		complete(ctx, player, run, "van")

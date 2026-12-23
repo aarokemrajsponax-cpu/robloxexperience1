@@ -34,6 +34,7 @@ local Basement = require(script.Basement)
 local ExecutiveGame = require(script.Executive)
 local IslandGame = require(script.Island)
 local GalaGame = require(script.Gala)
+local RowGame = require(script.Row)
 
 local Attractions = {}
 
@@ -51,6 +52,7 @@ Attractions.isOwner = function(_player: Player): boolean
 end
 
 local GAMES: { [string]: Types.Game } = {
+	row = RowGame :: any, -- (Build 150) the Luxe Row
 	luxe = Luxe :: any,
 	basement = Basement :: any,
 	executive = ExecutiveGame :: any,
@@ -454,8 +456,9 @@ Attractions.firstLook = firstLook
 -- (For tests: who is held on arrival.)
 Attractions.held = held
 
--- Takes a guest into an attraction. Returns { ok, why }.
-function Attractions.go(player: Player, id: string): { [string]: any }
+-- Takes a guest into an attraction. Returns { ok, why }. (`anywhere`: from wherever they stand, as
+-- the Luxe Row's east arch takes a guest straight into the Residence.)
+function Attractions.go(player: Player, id: string, anywhere: boolean?): { [string]: any }
 	local g = GAMES[id]
 	local def = AttractionList.byId[id]
 	if not g or not def then
@@ -470,7 +473,7 @@ function Attractions.go(player: Player, id: string): { [string]: any }
 	if not Profiles.get(player) then
 		return { ok = false, why = "Your ledger is still being opened." }
 	end
-	if not inLobby(player, id) then
+	if not anywhere and not def.anywhere and not inLobby(player, id) then
 		return { ok = false, why = "Its entrance is in " .. def.roomName .. ", off the Foyer." }
 	end
 	local now = os.clock()
@@ -515,6 +518,35 @@ function Attractions.go(player: Player, id: string): { [string]: any }
 	-- (The first time ever: their screen shows how it works, once.)
 	event:FireClient(player, { op = "entered", id = id, first = firstLook(Profiles.get(player), id), hold = hold })
 	return { ok = true }
+end
+
+-- (Build 150) Straight from the attraction a guest is in to another (the Luxe Row's east arch into
+-- the Residence): let go of the one, and into the other from where they stand.
+function Attractions.transfer(player: Player, to: string): { [string]: any }
+	if not GAMES[to] or not inside[player] or inside[player] == to then
+		return { ok = false, why = "Not just now." }
+	end
+	local now = os.clock()
+	if (lastTravel[player] or -math.huge) + (tonumber((Config.data :: any).Attractions.travelGap) or 2) > now then
+		return { ok = false, why = "One moment." }
+	end
+	release(player, "away")
+	lastTravel[player] = nil
+	local r = Attractions.go(player, to, true)
+	if r.ok ~= true then
+		sendHome(player, to)
+	end
+	return r
+end
+RowGame.toResidence = function(player: Player)
+	local r = Attractions.transfer(player, "luxe")
+	if r.ok ~= true and type(r.why) == "string" then
+		event:FireClient(player, { op = "notice", title = "Not just now", line = r.why })
+	end
+end
+-- (Build 150) The finest piece of a haul banked in the Residence comes home to the guest's vault.
+Luxe.toVault = function(player: Player, id: string): boolean
+	return RowGame.receive(ctx, player, id)
 end
 
 -- Takes a guest home from the attraction they're in (to its room off the Foyer).

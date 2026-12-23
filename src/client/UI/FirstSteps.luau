@@ -198,6 +198,16 @@ function FirstSteps.banked()
 	FirstSteps.refresh()
 end
 
+-- (Build 150) A first win on the Luxe Row (a piece bought off the runway, or one stolen home): as
+-- good as a first haul claimed. The house HUD unfolds and the welcome gift comes.
+function FirstSteps.rowWon()
+	if rewarded or not new() then
+		return
+	end
+	heisted = true
+	FirstSteps.rewardClaimed()
+end
+
 -- (Build 149) Its results claimed: the house HUD unfolds, and the welcome gift comes as the first
 -- haul's reward (the server decides whether this guest may have it; nothing if not).
 function FirstSteps.rewardClaimed()

@@ -993,6 +993,10 @@ local defaults = {
 		-- textures, its sounds), and until their screen says it is ready, or loadInMost at most.
 		loadIn = 6.5,
 		loadInMost = 15,
+		-- (Build 150) The Luxe Row (server/Attractions/Row, shared/LuxeRow has its rules).
+		row = {
+			origin = { 3000, 0, 3000 },
+		},
 		-- Steal a Luxe (server/Attractions/Luxe): the residence, its guards and the getaway car.
 		luxe = {
 			origin = { -3000, 0, -3000 },

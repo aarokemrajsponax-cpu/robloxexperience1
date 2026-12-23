@@ -1163,6 +1163,15 @@ end
 -- rank, the one goal and the top keys) and the gold marker to Steal a Luxe (World/HeistGuide). Both
 -- go once the first haul's results are claimed, or by the clock (FirstSteps.HOLD_SECONDS).
 local firstHeistStarted = false
+-- (Build 150) A new guest's first win on the Luxe Row (a piece bought off the runway, or one stolen
+-- home) counts as their first haul: the house HUD unfolds and the welcome gift comes.
+do
+	local RowHud = require(script.Parent.UI.RowHud)
+	RowHud.firstWin = function(_kind: string)
+		require(script.Parent.UI.FirstSteps).rowWon()
+	end
+end
+
 local function firstHeist()
 	local FirstSteps = require(script.Parent.UI.FirstSteps)
 	if firstHeistStarted or not FirstSteps.isNew() or FirstSteps.heistDone() then
@@ -1392,6 +1401,16 @@ local function onPlay(fromTitle: boolean?)
 	-- screen. Play, top right, and the Concierge both open the attractions.)
 	if launch == "" then
 		task.spawn(welcome)
+		-- (Build 150) Steal a Luxe is the game: Play takes every guest straight to their own vault
+		-- on the Luxe Row (the server gives them one; its screen says what to do there).
+		task.delay(0.8, function()
+			local AttractionList = require(ReplicatedStorage.Shared.Attractions)
+			if Players.LocalPlayer:GetAttribute(AttractionList.ATTRIBUTE) == nil and not TableClient.isSeated() then
+				pcall(function()
+					Remotes.func("AttractionAsk"):InvokeServer({ op = "go", id = "row" })
+				end)
+			end
+		end)
 	end
 end
 

@@ -364,3 +364,44 @@ Payer benchmarks:
 A returning audience that grows week on week, D1 and D7 improving with each phase, players
 finishing and repeating heists, store items bought by people who also come back, and no
 complaints about fairness or surprises at checkout.
+
+---
+
+## 12. The pivot: Steal a Luxe as a "steal" game (Build 150)
+
+The owner's call after Build 149: the house isn't working as it is, so Steal a Luxe becomes the
+main idea of the game, built on how the genre's biggest games work. What was taken from the genre
+is mechanics only. The theme, the pieces, the names and the look are the Maison's own.
+
+**What the genre does** (from public guides, not from playing):
+- Players buy units off a conveyor with in-game cash, put them in their own base, and each unit
+  earns cash per second.
+- Others can walk into an unlocked base and carry a unit away, slowed. Its owner can hit them to
+  send it back.
+- Bases lock for a short time and can be re-locked.
+- Rebirths reset progress for a permanent multiplier.
+- Steal an Egg runs the same loop with eggs that hatch into earners, guarded zones, and fusing.
+
+**What Build 150 built (the Luxe Row):**
+- Twelve vaults round a red-carpet runway.
+- Luxe pieces to buy as they pass, with the odds always on show.
+- Income every second, a till and a collect pad.
+- Stealing with a carry and a tag; a lock plate.
+- Rival collectors in every vault nobody holds, so a quiet server still has something to steal.
+- Plinth upgrades and selling.
+- The guarded Residence as the place to win rarer pieces.
+- Ascension stays as the rebirth.
+
+**Where it deliberately differs, for a young audience:**
+- A vault can only be stolen from while its owner is in the Row to defend it.
+- A first visit's vault is safe for three minutes.
+- Nothing on the Row is sold for Robux. No paid random items, no paid locks, no paid steals.
+
+**What's still to decide or test:**
+- Live feel (carry speed, tag reach, lock length, runway pace).
+- Whether servers need more than twelve vaults.
+- Whether the house's other games should stay or be moved behind the Row.
+- How Ascension should count Row progress.
+
+These need real players. Nothing here is a revenue or retention promise.
+

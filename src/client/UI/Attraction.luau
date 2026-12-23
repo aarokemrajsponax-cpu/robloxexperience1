@@ -30,6 +30,7 @@ local IslandHud = require(script.Parent.IslandHud)
 local IslandPanel = require(script.Parent.IslandPanel)
 local IslandView = require(script.Parent.Parent.World.IslandView)
 local LuxeHud = require(script.Parent.LuxeHud)
+local RowHud = require(script.Parent.RowHud)
 local LuxePanel = require(script.Parent.LuxePanel)
 local LoadIn = require(script.Parent.LoadIn)
 local Root = require(script.Parent.Root)
@@ -152,6 +153,12 @@ end
 
 local function follow()
 	local id = player:GetAttribute(AttractionList.ATTRIBUTE)
+	-- (Build 150) The Luxe Row: your vault's screen.
+	if id == "row" then
+		RowHud.mount()
+	else
+		RowHud.unmount()
+	end
 	if id == "luxe" then
 		LuxeHud.mount()
 	else
@@ -269,6 +276,9 @@ function Attraction.start()
 						end
 					end
 				end)
+			elseif def and def.id == "row" then
+				-- (Build 150) The Row's own screen greets them: their vault, and what it earned.
+				follow()
 			elseif def then
 				local held = tonumber(m.hold) ~= nil
 				local function greet()
@@ -339,6 +349,8 @@ function Attraction.start()
 			if GalaHud.mounted() then
 				GalaHud.on(m)
 			end
+		elseif op == "row" then
+			RowHud.on(m)
 		elseif op == "stride" then
 			strideChip(m)
 		elseif op == "islandStanding" then

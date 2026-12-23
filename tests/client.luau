@@ -13696,6 +13696,135 @@ check("and the controls", controls.enabled == true)
 	check("...and the avatar where it was, free to walk, its joints as they were", hrp == nil or (near(hrp.CFrame.Position, rootCf.Position) and hrp.Anchored == rootAnchored and (shoulder == nil or shoulder.C0 == shoulderC0)))
 	late:Destroy()
 end)()
+;(function()
+	-- (Build 150) The Luxe Row: your vault's screen, its banner, its prompts, and Play taking you there.
+	local RowHudF = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "RowHud")
+	local VR = module("ReplicatedStorage", "Shared", "Voice").Row
+	check("Build 150: Play took the guest straight to their vault (it asked the house for the Luxe Row)", (function()
+		for i = 1, #sent do
+			local msg = sent[i].message
+			local m = if type(msg) == "table" then msg[1] else nil
+			if sent[i].remote == "AttractionAsk" and type(m) == "table" and m.op == "go" and m.id == "row" then
+				return true
+			end
+		end
+		return false
+	end)())
+	-- A piece of the guest's own, and one of a rival's, on the Row's plinths.
+	local attractionsF = workspace:FindFirstChild("Attractions") or Instance.new("Folder")
+	attractionsF.Name = "Attractions"
+	attractionsF.Parent = workspace
+	local rowF = Instance.new("Model")
+	rowF.Name = "LuxeRow"
+	rowF.Parent = attractionsF
+	local piecesF = Instance.new("Folder")
+	piecesF.Name = "Pieces"
+	piecesF.Parent = rowF
+	local function piece(owner)
+		local m = Instance.new("Model")
+		m.Name = "RowPiece"
+		m:SetAttribute("Owner", owner)
+		local root = Instance.new("Part")
+		root.Parent = m
+		for _, name in { "Steal", "Sell" } do
+			local p = Instance.new("ProximityPrompt")
+			p.Name = name
+			p.Parent = root
+		end
+		m.Parent = piecesF
+		return m
+	end
+	local mine = piece(LocalPlayer.UserId)
+	local theirs = piece(0)
+	LocalPlayer:SetAttribute("RowVault", 3)
+	LocalPlayer:SetAttribute("RowTill", 12345)
+	LocalPlayer:SetAttribute("RowRate", 39)
+	LocalPlayer:SetAttribute("RowPlinths", 8)
+	LocalPlayer:SetAttribute("RowFilled", 2)
+	LocalPlayer:SetAttribute("RowLock", "locked")
+	LocalPlayer:SetAttribute("RowLockEnds", workspace:GetServerTimeNow() + 42)
+	LocalPlayer:SetAttribute("RowFirsts", "")
+	LocalPlayer:SetAttribute("Attraction", "row")
+	signalOf(LocalPlayer, "attr:Attraction"):Fire()
+	serverSays("Attraction", { op = "entered", id = "row" })
+	serverSays("Attraction", { op = "row", kind = "welcome", vault = 3, away = 5000 })
+	advance(0.6)
+	check("in the Luxe Row: your vault's screen, YOUR VAULT, its number, what it earns a second", RowHudF.mounted() and textOnScreen(VR.title) ~= nil and textOnScreen("VAULT 3") ~= nil and textOnScreen("+39 Gilt a second") ~= nil)
+	check("...the till, and how to collect it", textOnScreen("12,345 Gilt in the till") ~= nil and textOnScreen(VR.tillHint) ~= nil)
+	check("...locked, counting down", textOnScreen("LOCKED 0:4") ~= nil)
+	check("...its plinths, and two more priced on a key", textOnScreen("2 / 8 plinths") ~= nil and find(playerGui, function(d)
+		return d:IsA("TextButton") and d.Name == "Key_RowPlinths" and string.find(d.Text, "+2 PLINTHS", 1, true) ~= nil
+	end) ~= nil)
+	check("...how it works: the four first steps", textOnScreen(VR.stepsTitle) ~= nil and textOnScreen(VR.steps.b) ~= nil and textOnScreen(VR.steps.c) ~= nil and textOnScreen(VR.steps.s) ~= nil and textOnScreen(VR.steps.l) ~= nil)
+	check("...and what it earned while you were away", textOnScreen("5,000 Gilt") ~= nil)
+	check("...Back to the Maison at the foot", textOnScreen(VR.leave) ~= nil)
+	snapshot("row-vault")
+	local function promptOf(m, name)
+		for _, d in m:GetDescendants() do
+			if d.Name == name then
+				return d
+			end
+		end
+		return nil
+	end
+	check("...Steal hidden on your own piece, Sell shown", promptOf(mine, "Steal").Enabled == false and promptOf(mine, "Sell").Enabled == true)
+	check("...Steal shown on a rival's, Sell hidden", promptOf(theirs, "Steal").Enabled == true and promptOf(theirs, "Sell").Enabled == false)
+	-- Open, two steps done.
+	LocalPlayer:SetAttribute("RowLock", "open")
+	LocalPlayer:SetAttribute("RowLockEnds", nil)
+	LocalPlayer:SetAttribute("RowFirsts", "bc")
+	advance(0.6)
+	check("open: says so, and how to lock it", textOnScreen(VR.open) ~= nil and textOnScreen(VR.openHint) ~= nil)
+	check("steps done are ticked", textOnScreen("✓  " .. VR.steps.b) ~= nil and textOnScreen("○  " .. VR.steps.s) ~= nil)
+	-- Carrying a stolen piece.
+	LocalPlayer:SetAttribute("RowCarry", "Diamond Ring")
+	advance(0.6)
+	check("carrying: a banner says what, and where to take it", textOnScreen("CARRYING DIAMOND RING") ~= nil and textOnScreen(VR.carryHint) ~= nil)
+	snapshot("row-carrying")
+	LocalPlayer:SetAttribute("RowCarry", nil)
+	advance(0.6)
+	check("home with it: the banner goes", RowHudF.banner() ~= nil and RowHudF.banner().Visible == false)
+	-- Someone stealing yours.
+	serverSays("Attraction", { op = "row", kind = "robbing", piece = "Pearl Necklace", thief = "Ben" })
+	advance(0.3)
+	check("someone stealing yours: told at once, with who and what", textOnScreen("THIEF IN YOUR VAULT") ~= nil and textOnScreen("Ben is stealing your Pearl Necklace") ~= nil)
+	advance(7)
+	check("...and the alert goes after a few seconds", RowHudF.banner().Visible == false)
+	-- Two more plinths: the key asks the house (never a price).
+	local plinthKey = find(playerGui, function(d)
+		return d:IsA("TextButton") and d.Name == "Key_RowPlinths"
+	end)
+	local n = #sent
+	signalOf(plinthKey, "Activated"):Fire()
+	advance(0.3)
+	check("+2 plinths asks the house for them by name", #sent > n and sent[#sent].remote == "AttractionAsk" and type(sent[#sent].message) == "table" and sent[#sent].message[1].act == "plinths" and sent[#sent].message[1].price == nil)
+	-- All four done: how it works steps aside.
+	LocalPlayer:SetAttribute("RowFirsts", "bcsl")
+	advance(0.6)
+	check("all four first steps done: how it works steps aside", RowHudF.card() ~= nil and RowHudF.card():FindFirstChild("HowItWorks", true) ~= nil and RowHudF.card():FindFirstChild("HowItWorks", true).Visible == false)
+	-- A first buy, for a new guest: the welcome gift comes (as after a first haul).
+	local FS = module("StarterPlayer", "StarterPlayerScripts", "Client", "UI", "FirstSteps")
+	local won = 0
+	local was = RowHudF.firstWin
+	RowHudF.firstWin = function()
+		won += 1
+	end
+	serverSays("Attraction", { op = "row", kind = "bought", piece = "Gold Bar", rate = 67 })
+	advance(0.3)
+	check("a first piece bought: said, with what it earns, and counted as the first win", won == 1 and textOnScreen("Gold Bar") ~= nil and textOnScreen("+67 Gilt a second") ~= nil)
+	serverSays("Attraction", { op = "row", kind = "bought", piece = "Pearl Necklace", rate = 19 })
+	advance(0.3)
+	check("...once only", won == 1)
+	RowHudF.firstWin = was
+	check("...and the first-steps director knows a Row win", type(FS.rowWon) == "function")
+	-- Leaving: the screen goes.
+	LocalPlayer:SetAttribute("Attraction", nil)
+	signalOf(LocalPlayer, "attr:Attraction"):Fire()
+	serverSays("Attraction", { op = "left", id = "row", why = "home" })
+	advance(0.5)
+	check("left the Row: the vault's screen goes", not RowHudF.mounted() and textOnScreen("12,345 Gilt in the till") == nil)
+	rowF:Destroy()
+end)()
 advance(10)
 check("no errors at all", #errors == 0, #errors)
 ;(function()

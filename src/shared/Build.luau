@@ -4,6 +4,6 @@
 -- see whether Studio has the latest code from GitHub.
 
 return {
-	number = 149,
-	label = "Build 149 · 20 Dec · heist first: PLAY NOW, a one-line greeting, the first heist marked, its objective on screen, CLAIM YOUR FORTUNE, the gift after the first haul, the heist funnel",
+	number = 150,
+	label = "Build 150 · 23 Dec · the Luxe Row: Steal a Luxe as the main game, your own vault, the runway, stealing, locks, income every second",
 }

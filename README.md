@@ -3117,6 +3117,55 @@ The plan for growing the game, put into the game:
 | `src/client` | `Main` boots it; `UI/` every panel; `Table/` the table on your screen; `World/Ambient` (doors, weather, acoustics); `Camera`, `Sound`, `State` |
 | `tests` | `run.luau` (the rules), `smoke.luau` (builds the house, dresses it for every season and walks it), `duel`, `ballroom`, `shop`, `purchases`, `client` (`harness.luau`: the fake Roblox the money tests share) |
 
+## Build 150 — the Luxe Row: Steal a Luxe as the main game
+
+Steal a Luxe becomes the game its name promises, built on the mechanics of the Roblox "steal"
+genre with the Maison's own theme, pieces and names (nothing copied from any one game).
+
+- **Your vault.** Every guest in the server holds one of twelve vaults on the Luxe Row
+  (`server/Attractions/Row`, rules in `shared/LuxeRow`, gallery in `server/Attractions/RowBuild`).
+  Its name is over the front. Everything on its plinths earns Gilt every second into its till,
+  wherever its owner is in the house. Collect it on the vault's gold pad (paid in full, as the
+  brainrots' tip jars are). The vault is saved with the guest. Away from the game it earns a fifth
+  of its rate, for twelve hours at most.
+- **The runway.** A Luxe piece comes down the red carpet every five seconds; buy it as it passes
+  (Gilt only). The odds are on a board by the door and are exactly what's rolled: Common 55%,
+  Uncommon 25%, Rare 12%, Epic 6%, Legendary 1.8%, Exclusive 0.2%. Any piece may come down with a
+  Gold finish (4%): it earns and costs 2.5 times as much. Rarer pieces take longer to pay for
+  themselves: a Common in about a minute, an Exclusive in about twenty.
+- **Stealing.** Hold Steal on a piece in another vault, carry it home (you're slowed), and it's
+  yours. Its owner tags you (gets within reach) and it goes back. Hold it 90 seconds or leave the
+  Row and it goes back too.
+- **Locks.** Step on your vault's red plate: lasers close its front for a minute, and anyone inside
+  is put out. A vault is also locked for 30 seconds each time its owner arrives.
+- **What keeps it fair.**
+  - A vault can only be stolen from while its owner is in the Row to defend it. Away from the Row,
+    it's closed.
+  - A first visit's vault is safe for three minutes.
+  - A piece just placed can't be lifted for eight seconds.
+  - Nothing on the Row is sold for Robux.
+- **Rival collectors.** Vaults no guest holds belong to twelve invented collectors. Their locks open
+  and close on a cycle shown over each vault, and a piece taken from one is replaced 90 seconds
+  later. The Row is worth playing even in a quiet server.
+- **Plinths.** Eight to start; two more at a time for Gilt, up to sixteen. Sell a piece back for
+  half its price.
+- **The Residence.** The guarded house is through the Row's east arch. The finest piece of every
+  haul banked there goes to your vault too, if a plinth is free.
+- **Play goes straight to your vault.** The vault's screen (`client/UI/RowHud`) shows:
+  - what the vault earns a second, the till, and the lock or the shield;
+  - its plinths, and HOW IT WORKS: buy, collect, steal, lock, ticked off as each is done;
+  - a banner for what you're carrying, and an alert in red when someone is stealing yours.
+
+  A new guest's first win on the Row (a piece bought, or one stolen home) brings the welcome gift,
+  as a first haul does.
+- **Tests:** `tests/row.luau` (the odds, the prices, the gallery, buying, collecting, stealing,
+  tagging, locks, the owner-away rule, saving, the time away, rivals, the Residence's haul) and a
+  Row section in the client suite.
+
+Tested automatically only (server suites; the client suite on desktop, phone and tablet). The Row
+hasn't been played in Studio or by real players yet: the feel of the carry speed, the tag reach and
+the lock length needs a live test.
+
 ## Build 149 — heist first: one promise, one marker, the heist's objective, CLAIM YOUR FORTUNE
 
 The owner's brief ("The Maison Heist Experience", with a commercial section) asked for one

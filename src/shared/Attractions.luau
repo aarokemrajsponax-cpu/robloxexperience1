@@ -47,11 +47,25 @@ export type Def = {
 	line: string, -- what it is, in a sentence
 	glyph: string,
 	colour: Color3,
+	anywhere: boolean?, -- (Build 150) gone into from anywhere in the house: no room off the Foyer is its way in
 }
 
 local rgb = Color3.fromRGB
 
 Attractions.List = {
+	{
+		-- (Build 150) Steal a Luxe as the game its name promises: your own vault on the Row, the
+		-- runway's pieces to buy, and everyone else's vaults to steal from (shared/LuxeRow).
+		id = "row",
+		name = "The Luxe Row",
+		room = "foyer", -- (no lobby: a guest's vault is a key away from anywhere in the house)
+		roomName = "the Foyer",
+		tag = "BUY · STEAL · LOCK · EARN",
+		line = "Your own vault on the Row: buy the runway's pieces, steal the finest from everyone else's vaults, lock yours, and collect what it earns every second.",
+		glyph = "🏛️",
+		colour = rgb(232, 182, 72),
+		anywhere = true,
+	},
 	{
 		id = "luxe",
 		name = "Steal a Luxe",
@@ -109,7 +123,9 @@ Attractions.byId = {} :: { [string]: Def }
 Attractions.byRoom = {} :: { [string]: Def }
 for _, a in Attractions.List do
 	Attractions.byId[a.id] = a
-	Attractions.byRoom[a.room] = a
+	if not a.anywhere then
+		Attractions.byRoom[a.room] = a
+	end
 end
 
 local function cfg(): { [string]: any }
@@ -134,6 +150,7 @@ end
 -- How far an attraction's place reaches from its origin: the box it's built in (a guest inside it
 -- is in that attraction; anywhere else, in the Maison).
 Attractions.BOUNDS = {
+	row = { min = Vector3.new(-180, -40, -90), max = Vector3.new(180, 90, 90) }, -- (Build 150: the Luxe Row)
 	luxe = { min = Vector3.new(-260, -140, -260), max = Vector3.new(260, 140, 260) },
 	basement = { min = Vector3.new(-90, -300, -60), max = Vector3.new(90, 80, 3950) }, -- (Build 89: thirty-two stages, twice as long again)
 	executive = { min = Vector3.new(-120, -60, -470), max = Vector3.new(120, 120, 140) }, -- (Build 115: the hourly heist, lobby to lift)
