@@ -1,0 +1,10 @@
+# Built place files
+*.rbxl
+*.rbxlx
+
+# Generated
+sourcemap.json
+__pycache__/
+
+# Editor / OS
+.DS_Store

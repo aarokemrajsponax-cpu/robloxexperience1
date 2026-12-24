@@ -1,0 +1,46 @@
+{
+  "name": "robloxexperience1",
+  "tree": {
+    "$className": "DataModel",
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": true,
+        "RespawnTime": 2
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.45,
+          0.45,
+          0.47
+        ],
+        "OutdoorAmbient": [
+          0.55,
+          0.55,
+          0.58
+        ],
+        "Brightness": 2,
+        "ClockTime": 13,
+        "GlobalShadows": true
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}

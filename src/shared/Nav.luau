@@ -1,0 +1,208 @@
+--!strict
+--!native
+-- Finds a way round the room for the computer players: A* over a grid of the room's own numbers.
+-- They walk up ramps and drop off ledges, but don't jump the low walls (players can, and that's a
+-- small edge people have over them).
+
+local Room = require(script.Parent.Room)
+
+local Nav = {}
+
+local CELL = 4
+local N = Room.SIZE // CELL
+local HALF = Room.SIZE / 2
+local CLIMB = 1.9 -- the most a step may rise
+local BODY = 1.6 -- kept clear of anything solid by this much
+
+local height: { number } = {}
+local blocked: { boolean } = {}
+
+local function index(cx: number, cz: number): number
+	return (cz - 1) * N + cx
+end
+local function middle(c: number): number
+	return -HALF + (c - 0.5) * CELL
+end
+local function cellOf(v: number): number
+	return math.clamp(math.floor((v + HALF) / CELL) + 1, 1, N)
+end
+
+for cz = 1, N do
+	for cx = 1, N do
+		local x, z = middle(cx), middle(cz)
+		local h, shut = Room.ground(x, z)
+		if not shut then
+			for _, o in { { BODY, 0 }, { -BODY, 0 }, { 0, BODY }, { 0, -BODY } } do
+				local _, near = Room.ground(x + o[1], z + o[2])
+				shut = shut or near
+			end
+		end
+		height[index(cx, cz)] = h
+		blocked[index(cx, cz)] = shut
+	end
+end
+
+-- The nearest open cell to a point (at about its height: beside a ledge isn't on it).
+local function openCell(x: number, z: number, y: number?): (number, number)
+	local cx, cz = cellOf(x), cellOf(z)
+	local function open(tx: number, tz: number): boolean
+		local i = index(tx, tz)
+		return not blocked[i] and (y == nil or math.abs(height[i] - y) <= CLIMB)
+	end
+	if open(cx, cz) then
+		return cx, cz
+	end
+	for ring = 1, 6 do
+		local bestX, bestZ, best = nil :: number?, nil :: number?, math.huge
+		for dz = -ring, ring do
+			for dx = -ring, ring do
+				local tx, tz = cx + dx, cz + dz
+				if tx >= 1 and tx <= N and tz >= 1 and tz <= N and open(tx, tz) then
+					local d = (middle(tx) - x) ^ 2 + (middle(tz) - z) ^ 2
+					if d < best then
+						bestX, bestZ, best = tx, tz, d
+					end
+				end
+			end
+		end
+		if bestX and bestZ then
+			return bestX, bestZ
+		end
+	end
+	return cx, cz
+end
+
+-- The nearest point someone can stand on, at floor height.
+function Nav.safe(x: number, z: number): Vector3
+	local h, shut = Room.ground(x, z)
+	if not shut then
+		return Vector3.new(x, h, z)
+	end
+	local cx, cz = openCell(x, z)
+	return Vector3.new(middle(cx), height[index(cx, cz)], middle(cz))
+end
+
+-- Whether two points can be walked between in a straight line.
+function Nav.clear(from: Vector3, to: Vector3): boolean
+	local dx, dz = to.X - from.X, to.Z - from.Z
+	local length = math.sqrt(dx * dx + dz * dz)
+	local steps = math.max(1, math.ceil(length / 1.5))
+	local last = (Room.ground(from.X, from.Z))
+	for k = 1, steps do
+		local x, z = from.X + dx * k / steps, from.Z + dz * k / steps
+		local i = index(cellOf(x), cellOf(z))
+		local h, shut = Room.ground(x, z)
+		if shut or blocked[i] or h - last > CLIMB then
+			return false
+		end
+		last = h
+	end
+	return true
+end
+
+-- The way from one point to another, as points to walk through (the last is the goal).
+function Nav.path(from: Vector3, to: Vector3): { Vector3 }
+	if Nav.clear(from, to) then
+		return { to }
+	end
+	local sx, sz = openCell(from.X, from.Z, from.Y)
+	local gx, gz = openCell(to.X, to.Z, to.Y)
+	local start, goal = index(sx, sz), index(gx, gz)
+	local cost: { [number]: number } = { [start] = 0 }
+	local came: { [number]: number } = {}
+	local done: { [number]: boolean } = {}
+	-- (A binary heap of { score, cell }.)
+	local heap: { { number } } = { { 0, start } }
+	local function push(score: number, cell: number)
+		table.insert(heap, { score, cell })
+		local i = #heap
+		while i > 1 do
+			local up = i // 2
+			if heap[up][1] <= heap[i][1] then
+				break
+			end
+			heap[up], heap[i] = heap[i], heap[up]
+			i = up
+		end
+	end
+	local function pop(): number
+		local first = heap[1][2]
+		local last = table.remove(heap) :: { number }
+		if #heap > 0 then
+			heap[1] = last
+			local i = 1
+			while true do
+				local l, r, least = i * 2, i * 2 + 1, i
+				if heap[l] and heap[l][1] < heap[least][1] then
+					least = l
+				end
+				if heap[r] and heap[r][1] < heap[least][1] then
+					least = r
+				end
+				if least == i then
+					break
+				end
+				heap[least], heap[i] = heap[i], heap[least]
+				i = least
+			end
+		end
+		return first
+	end
+	while #heap > 0 do
+		local cell = pop()
+		if cell == goal then
+			break
+		end
+		if not done[cell] then
+			done[cell] = true
+			local cx, cz = (cell - 1) % N + 1, (cell - 1) // N + 1
+			for dz = -1, 1 do
+				for dx = -1, 1 do
+					local tx, tz = cx + dx, cz + dz
+					if (dx ~= 0 or dz ~= 0) and tx >= 1 and tx <= N and tz >= 1 and tz <= N then
+						local to_ = index(tx, tz)
+						local ok = not blocked[to_] and not done[to_] and height[to_] - height[cell] <= CLIMB
+						-- (No cutting a corner.)
+						if ok and dx ~= 0 and dz ~= 0 then
+							local a, b = index(cx + dx, cz), index(cx, cz + dz)
+							ok = not blocked[a] and not blocked[b] and height[a] - height[cell] <= CLIMB and height[b] - height[cell] <= CLIMB
+						end
+						if ok then
+							local c = cost[cell] + (if dx ~= 0 and dz ~= 0 then 1.414 else 1)
+							if c < (cost[to_] or math.huge) then
+								cost[to_] = c
+								came[to_] = cell
+								local hx, hz = math.abs(tx - gx), math.abs(tz - gz)
+								push(c + math.max(hx, hz) + 0.414 * math.min(hx, hz), to_)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if not came[goal] and start ~= goal then
+		return { to }
+	end
+	local back: { Vector3 } = { to }
+	local at = goal
+	while at ~= start do
+		table.insert(back, 1, Vector3.new(middle((at - 1) % N + 1), height[at], middle((at - 1) // N + 1)))
+		at = came[at]
+	end
+	-- Straightened: go as far as can be seen from each point.
+	local out: { Vector3 } = {}
+	local here, k = from, 1
+	while k <= #back do
+		local far = k
+		while far < #back and Nav.clear(here, back[far + 1]) do
+			far += 1
+		end
+		table.insert(out, back[far])
+		here = back[far]
+		k = far + 1
+	end
+	return out
+end
+
+return Nav

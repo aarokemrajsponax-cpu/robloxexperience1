@@ -1,0 +1,499 @@
+--!strict
+-- Runs rounds, one after another, for as long as anyone is here:
+--   Break    a short wait (shorter still for one player on their own)
+--   Look     everyone is placed round the edge; they can move and see the objects, not grab
+--   Fight    90 seconds. Last holder of each object at zero wins it
+--   Results  who won what
+-- One player is enough: computer players fill every round to six, and one steps aside the moment
+-- another player arrives.
+--
+-- What every screen needs to know is kept in attributes on ReplicatedStorage.Round, on each object
+-- (Workspace.Objects) and on each fighter's character.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Contest = require(ReplicatedStorage.Shared.Contest)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Room = require(ReplicatedStorage.Shared.Room)
+local Match = require(script.Parent.Parent.Match)
+local Motion = require(script.Parent.Parent.Motion)
+local Bodies = require(script.Parent.Bodies)
+local Things = require(script.Parent.Things)
+
+local R = Config.Round
+local BEAT = 0.1
+
+local RoundService = {}
+
+type Phase = "Break" | "Look" | "Fight" | "Results"
+type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3 }
+
+local random = Random.new()
+local phase: Phase = "Break"
+local endsAt = 0
+local number = 0
+local beat = 0
+local match: Match.Match? = nil
+local riders: { [string]: Rider } = {} -- the players in this round
+local bots: { [string]: Bodies.Bot } = {}
+local parts: { [number]: Part } = {}
+local satOut: { [Player]: number } = {} -- how many rounds running they've had to watch
+local presses: { [Player]: { left: number, at: number } } = {}
+
+local state = Instance.new("Folder")
+state.Name = "Round"
+state.Parent = ReplicatedStorage
+
+local botFolder = Instance.new("Folder")
+botFolder.Name = "ComputerPlayers"
+botFolder.Parent = Workspace
+
+local function serverTime(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function enter(new: Phase, now: number, seconds: number)
+	phase = new
+	endsAt = now + seconds
+	state:SetAttribute("Phase", new)
+	state:SetAttribute("EndsAt", serverTime() + seconds)
+	state:SetAttribute("Seconds", seconds)
+end
+
+local function nameOf(id: string): string
+	local m = match
+	local body = m and m.bodies[id]
+	return if body then body.name else ""
+end
+
+-- An object's attributes, from the rules.
+local function show(id: number)
+	local m, part = match, parts[id]
+	local object = m and m.contest.objects[id]
+	if not m or not object or not part then
+		return
+	end
+	part:SetAttribute("State", object.state)
+	part:SetAttribute("Holder", object.holder)
+	part:SetAttribute("HolderName", if object.holder then nameOf(object.holder) else nil)
+	part:SetAttribute("Last", object.last)
+	part:SetAttribute("LastName", if object.last then nameOf(object.last) else nil)
+	part:SetAttribute("Grip", if object.maxGrip > 0 then math.clamp(math.floor(object.grip / object.maxGrip * 100 + 0.5), 0, 100) else 0)
+	-- (How much tighter their grip has grown for holding on, in per cent.)
+	local holder = if object.holder then m.contest.fighters[object.holder] else nil
+	part:SetAttribute("Settled", if holder then math.floor((object.maxGrip / holder.stats.grip - 1) * 100 + 0.5) else 0)
+end
+
+local function markHolding(id: string, object: number?)
+	local model = Bodies.modelOf(id, bots)
+	if model then
+		model:SetAttribute("Holding", object)
+	end
+end
+
+local function onEvent(event: Contest.Event)
+	local m = match
+	if not m then
+		return
+	end
+	if event.kind == "grabbed" and event.who and event.object then
+		local model = Bodies.modelOf(event.who, bots)
+		if model then
+			Things.carry(parts[event.object], model)
+		end
+		markHolding(event.who, event.object)
+	elseif event.kind == "loose" and event.object and event.from then
+		Things.lay(parts[event.object], m.things[event.object].at)
+		markHolding(event.from, nil)
+	end
+	if event.object then
+		show(event.object)
+	end
+	Net.event("Fight"):FireAllClients(event)
+end
+
+-- Up to eight players: whoever has waited longest goes first.
+local function choose(): { Player }
+	local list = Players:GetPlayers()
+	table.sort(list, function(a, b)
+		local wa, wb = satOut[a] or 0, satOut[b] or 0
+		return if wa ~= wb then wa > wb else a.UserId < b.UserId
+	end)
+	local chosen: { Player } = {}
+	for _, player in list do
+		local character = player.Character
+		if #chosen < R.most and character and character:FindFirstChild("HumanoidRootPart") then
+			table.insert(chosen, player)
+			satOut[player] = 0
+		else
+			satOut[player] = (satOut[player] or 0) + 1
+		end
+	end
+	return chosen
+end
+
+local function place(rider: Rider)
+	local character = rider.player.Character
+	if character then
+		character:SetAttribute("Fighter", rider.body.id)
+		character:SetAttribute("Holding", nil)
+		Bodies.place(character, rider.home, -rider.home)
+		Motion.placed(rider.track, rider.home)
+	end
+end
+
+-- Puts a player into the round.
+local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
+	local track = Motion.new()
+	local body = Bodies.ofPlayer(player, function(distance: number)
+		Motion.pushed(track, distance)
+	end)
+	local rider: Rider = { player = player, body = body, track = track, home = home }
+	riders[body.id] = rider
+	m:addFighter(body, Config.TestLevel, k)
+	place(rider)
+end
+
+local function shuffled<T>(list: { T }): { T }
+	local out = table.clone(list)
+	for i = #out, 2, -1 do
+		local j = random:NextInteger(1, i)
+		out[i], out[j] = out[j], out[i]
+	end
+	return out
+end
+
+local function clear()
+	for _, bot in bots do
+		bot.model:Destroy()
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character then
+			character:SetAttribute("Fighter", nil)
+			character:SetAttribute("Holding", nil)
+		end
+	end
+	bots, riders, parts = {}, {}, {}
+	Things.clear()
+	match = nil
+end
+
+local function look(now: number): boolean
+	clear()
+	local chosen = choose()
+	if #chosen == 0 then
+		return false
+	end
+	number += 1
+	local m = Match.new(random, onEvent)
+	match = m
+	local arrivals = shuffled(Room.Arrivals)
+	for k, player in chosen do
+		seat(m, player, arrivals[k], k)
+	end
+	-- Computer players fill the rest, trained the same as the players they meet.
+	for k = 1, math.max(0, R.least - #chosen) do
+		local id = "bot" .. k
+		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder)
+		bots[id] = bot
+		local home = arrivals[#chosen + k]
+		Bodies.place(bot.model, home, -home)
+		m:addFighter(bot.body, Config.TestLevel, k)
+	end
+	local fighters = math.max(#chosen, R.least)
+	local spots = shuffled(Room.Spots)
+	for id = 1, math.floor(fighters * R.objectsPerFighter + 0.5) do
+		local rarity = Things.roll(random)
+		m:addThing({ id = id, rarity = rarity, at = spots[id] })
+		parts[id] = Things.create(id, rarity, spots[id])
+		show(id)
+	end
+	state:SetAttribute("Number", number)
+	state:SetAttribute("Fighters", fighters)
+	state:SetAttribute("Players", #chosen)
+	enter("Look", now, R.lookTime)
+	return true
+end
+
+-- Someone arrived while a round is on: they take the place of a computer player with empty hands,
+-- rather than watching until the next one.
+local function joinIn(player: Player, now: number)
+	local m = match
+	if not m or riders[Bodies.idOf(player)] or not (phase == "Look" or (phase == "Fight" and endsAt - now > R.joinIn)) then
+		return
+	end
+	for id, bot in bots do
+		if not m.contest.fighters[id].holding then
+			m:removeFighter(id, now)
+			bots[id] = nil
+			bot.model:Destroy()
+			-- (Wherever is furthest from everyone.)
+			local home, clearest = Room.Arrivals[1], -1
+			for _, at in Room.Arrivals do
+				local nearest = math.huge
+				for _, body in m.bodies do
+					local feet = body.feet()
+					if feet then
+						nearest = math.min(nearest, (feet - at).Magnitude)
+					end
+				end
+				if nearest > clearest then
+					home, clearest = at, nearest
+				end
+			end
+			seat(m, player, home, 1)
+			local count = 0
+			for _ in riders do
+				count += 1
+			end
+			state:SetAttribute("Players", count)
+			return
+		end
+	end
+end
+
+-- What happened, in Studio's Output: this is what Phase 0 is here to find out.
+local function report(m: Match.Match, players: number)
+	local n, same, grabs, computers = 0, 0, 0, 0
+	for _ in bots do
+		computers += 1
+	end
+	for id in m.things do
+		n += 1
+		grabs += m.report.grabs[id] or 0
+		if m.report.won[id] and m.report.won[id] == m.report.atTen[id] then
+			same += 1
+		end
+	end
+	print(string.format("[Round %d] %d player(s), %d computer player(s). Objects changed hands %d times. %d of %d went to whoever had them with ten seconds left.", number, players, computers, grabs, same, n))
+	for id, body in m.bodies do
+		if not body.bot then
+			local won = "nothing"
+			for object, who in m.report.won do
+				if who == id then
+					won = m.things[object].rarity
+				end
+			end
+			print(string.format("  %s: won %s, held something for %d s, was hit %d times", body.name, won, math.floor(m.report.held[id] + 0.5), m.report.hitsOn[id]))
+		end
+	end
+end
+
+local function finish(now: number)
+	local m = match
+	if not m then
+		return
+	end
+	local won = m:finish()
+	local wins: { { [string]: any } } = {}
+	for id, thing in m.things do
+		local who = won[id]
+		table.insert(wins, { object = id, rarity = thing.rarity, who = who, name = if who then nameOf(who) else nil })
+		local rider = if who then riders[who] else nil
+		if rider then
+			local stats = rider.player:FindFirstChild("leaderstats")
+			local tally = stats and stats:FindFirstChild("Won")
+			if tally and tally:IsA("IntValue") then
+				tally.Value += 1
+			end
+		end
+	end
+	table.sort(wins, function(a, b)
+		return Config.Rarities[a.rarity].order > Config.Rarities[b.rarity].order
+	end)
+	Net.event("Results"):FireAllClients({ number = number, wins = wins })
+	local players = 0
+	for _ in riders do
+		players += 1
+	end
+	report(m, players)
+	enter("Results", now, R.resultsTime)
+end
+
+-- Each player where they should be: caught if they moved faster than anyone can.
+local function watch(m: Match.Match, now: number)
+	for id, rider in riders do
+		local fighter = m.contest.fighters[id]
+		local feet = rider.body.feet()
+		if fighter and feet then
+			local run = fighter.stats.run
+			if not Motion.sample(rider.track, now, feet, run) then
+				local held, good = fighter.holding, rider.track.good
+				if held then
+					m.contest:drop(id, now)
+					m:settle()
+					if good then
+						m.things[held].at = good
+						Things.lay(parts[held], good)
+					end
+				end
+				fighter.pending = nil
+			end
+		end
+	end
+end
+
+function RoundService.press(player: Player, button: unknown, now: number)
+	local m = match
+	local id = Bodies.idOf(player)
+	local rider = riders[id]
+	if phase ~= "Fight" or not m or not rider then
+		return
+	end
+	if button ~= "grab" and button ~= "action" and button ~= "drop" then
+		return
+	end
+	-- (So many a second at most.)
+	local p: { left: number, at: number } = presses[player] or { left = Config.Movement.presses, at = now }
+	p.left = math.min(Config.Movement.presses, p.left + (now - p.at) * Config.Movement.presses)
+	p.at = now
+	presses[player] = p
+	if p.left < 1 then
+		return
+	end
+	p.left -= 1
+	if button == "grab" and now < rider.track.shutUntil then
+		return
+	end
+	m:press(id, button :: string, now)
+end
+
+-- They let go of what they held (they fell, or reset their character).
+local function lost(player: Player)
+	local m = match
+	local id = Bodies.idOf(player)
+	if m and riders[id] and phase == "Fight" then
+		m.contest:drop(id, os.clock())
+		m:settle()
+	end
+end
+
+-- A player has a new body mid-round (they reset it): what they held stays where it fell, and they
+-- come back in at their own arrival point.
+local function onCharacter(player: Player, character: Model)
+	Bodies.noCrowding(character)
+	task.spawn(function()
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Connect(function()
+				lost(player)
+			end)
+		end
+	end)
+	local id = Bodies.idOf(player)
+	if match and (phase == "Look" or phase == "Fight") then
+		character:WaitForChild("HumanoidRootPart", 10)
+		character:WaitForChild("Humanoid", 10)
+		task.wait()
+		local rider, m = riders[id], match
+		if player.Character ~= character or not character.Parent then
+			return
+		elseif not rider then
+			joinIn(player, os.clock())
+		elseif m then
+			place(rider)
+			local fighter = m.contest.fighters[id]
+			if fighter then
+				rider.body.pace(fighter.stats.run)
+			end
+		end
+	end
+end
+
+local function onPlayer(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local won = Instance.new("IntValue")
+	won.Name = "Won"
+	won.Parent = stats
+	stats.Parent = player
+	player.CharacterAdded:Connect(function(character: Model)
+		onCharacter(player, character)
+	end)
+	player.CharacterRemoving:Connect(function()
+		lost(player)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+
+local function onLeave(player: Player)
+	local m = match
+	local id = Bodies.idOf(player)
+	if m and riders[id] then
+		m:removeFighter(id, os.clock())
+	end
+	riders[id] = nil
+	satOut[player] = nil
+	presses[player] = nil
+end
+
+-- A beat of the whole thing.
+function RoundService.step(now: number, dt: number)
+	local m = match
+	if phase == "Break" then
+		if now >= endsAt and not look(now) then
+			enter("Break", now, 1)
+		end
+	elseif phase == "Look" then
+		if next(riders) == nil then
+			clear()
+			enter("Break", now, 1)
+		elseif now >= endsAt and m then
+			m:open()
+			enter("Fight", now, R.fightTime)
+		end
+	elseif phase == "Fight" and m then
+		if next(riders) == nil then
+			-- (Everyone has gone: nobody to finish it for.)
+			clear()
+			enter("Break", now, 1)
+			return
+		end
+		watch(m, now)
+		m:step(now, dt, math.max(0, endsAt - now))
+		for id in parts do
+			show(id)
+		end
+		if now >= endsAt then
+			finish(now)
+		end
+	elseif phase == "Results" then
+		if now >= endsAt then
+			local alone = #Players:GetPlayers() <= 1
+			clear()
+			enter("Break", now, if alone then R.breakTimeAlone else R.breakTime)
+		end
+	end
+end
+
+function RoundService.start()
+	enter("Break", os.clock(), R.breakTimeAlone)
+	Players.PlayerAdded:Connect(onPlayer)
+	Players.PlayerRemoving:Connect(onLeave)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+	Net.event("Press").OnServerEvent:Connect(function(player: Player, button: unknown)
+		RoundService.press(player, button, os.clock())
+	end)
+	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+		beat += dt
+		if beat >= BEAT then
+			local gone = beat
+			beat = 0
+			RoundService.step(os.clock(), gone)
+		end
+	end)
+end
+
+-- (For tests.)
+function RoundService.peek(): { [string]: any }
+	return { phase = phase, match = match, riders = riders, bots = bots, parts = parts, number = number, endsAt = endsAt }
+end
+
+return RoundService
