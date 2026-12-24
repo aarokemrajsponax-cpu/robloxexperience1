@@ -7,6 +7,7 @@ local cases = {
 	{ "eight, all level 0", { 0, 0, 0, 0, 0, 0, 0, 0 } },
 	{ "one new, seven maxed", { 0, 10, 10, 10, 10, 10, 10, 10 } },
 	{ "one maxed, seven new", { 10, 0, 0, 0, 0, 0, 0, 0 } },
+	{ "one new, seven half", { 0, 5, 5, 5, 5, 5, 5, 5 } },
 	{ "one waits for last 15 s", { 0, 0, 0, 0, 0, 0 }, 15 },
 }
 local which = tonumber(process.args[2])
