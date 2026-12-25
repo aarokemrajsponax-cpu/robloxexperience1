@@ -27,7 +27,7 @@ auras are only for looks. All of it is in the menus on the left and at the stall
 **The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
 the money, ride up, train), and can be skipped.
 
-**Next:** a last pass over everything.
+**Next:** playing it with real people, and changing what they trip over.
 
 | | Computer | Phone or tablet | Gamepad |
 | --- | --- | --- | --- |

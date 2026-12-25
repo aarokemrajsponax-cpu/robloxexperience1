@@ -49,6 +49,7 @@ type Self = {
 	things: { [number]: Thing },
 	brains: { [string]: BotBrain.Brain },
 	paths: { [string]: Path },
+	planned: number, -- ways found this beat
 	lastFeet: { [string]: Vector3 }, -- where each was last seen standing
 	paces: { [string]: number }, -- the speed each was last set to
 	padAt: { [string]: number },
@@ -81,6 +82,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		things = {},
 		brains = {},
 		paths = {},
+		planned = 0,
 		lastFeet = {},
 		paces = {},
 		padAt = {},
@@ -436,6 +438,9 @@ function Match.settle(self: Match)
 	end
 end
 
+-- Finding a way is the dearest thing a beat does: this many at most, so they never all land at once.
+local PLANS = 3
+
 local function follow(self: Match, body: Body, wish: BotBrain.Wish, now: number)
 	if body.flying() then
 		return
@@ -451,9 +456,14 @@ local function follow(self: Match, body: Body, wish: BotBrain.Wish, now: number)
 	-- further the goal, the less it matters that it has moved a little.)
 	local far = level(go - feet).Magnitude
 	local path: Path
-	if known and not (((known.to - go).Magnitude > math.max(4, far * 0.3) and now - known.at > 0.25) or now - known.at > 1.5) then
+	if known and (self.planned >= PLANS or not (((known.to - go).Magnitude > math.max(4, far * 0.3) and now - known.at > 0.25) or now - known.at > 1.5)) then
 		path = known
+	elseif self.planned >= PLANS then
+		-- (Their turn comes in the next beat or two.)
+		body.walk(nil, wish.face)
+		return
 	else
+		self.planned += 1
 		path = { to = go, points = Nav.path(feet, go), k = 1, at = now }
 		self.paths[body.id] = path
 	end
@@ -515,6 +525,7 @@ end
 
 -- A beat: pick-ups finishing, grip coming back, and the computer players' turns.
 function Match.step(self: Match, now: number, dt: number, left: number)
+	self.planned = 0
 	self.contest:step(now, dt)
 	if self.contest.open then
 		company(self, now, dt)
