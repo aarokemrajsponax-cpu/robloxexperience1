@@ -187,7 +187,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		local function side(name: string, out: number, y: { number }, z: { number }, colour: Color3, look: Kit.Look)
 			block(name, { math.min(s * 34.9, s * (35 + out)), math.max(s * 34.9, s * (35 + out)) }, y, z, colour, look)
 		end
-		side("Hedge", 1.7, { 0, 2.6 }, { H.back - 1, H.front - 3 }, Palette.Leaf, { shadow = false })
+		side("Hedge", 1.7, { 0, 2.6 }, { H.back - 0.4, H.front - 3 }, Palette.Leaf, { shadow = false })
 		side("Plinth", 0.7, { 0, F + 2 }, { H.back - 1, H.front - 0.6 }, Palette.Slate, { shadow = false })
 		side("Band", 0.8, { top - 1.6, top - 0.4 }, { H.back - 1, H.front - 0.8 }, Palette.Trim, { shadow = false })
 		for n = 0, 3 do
@@ -196,7 +196,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 			if n < 3 then
 				local mid = z - (H.front - 4 - H.back) / 6
 				side("SideWindow", 0.2, { F + 5, top - 5 }, { mid - 3, mid + 3 }, Palette.Warm, dim)
-				side("SideBar", 0.4, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { mid - 3, mid + 3 }, Palette.Trim, { shadow = false })
+				side("SideBar", 0.4, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { mid - 3.1, mid + 3.1 }, Palette.Trim, { shadow = false })
 			end
 		end
 	end
@@ -204,7 +204,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	block("Band", { -35.8, 35.8 }, { top - 1.6, top - 0.4 }, { H.back - 1.8, H.back - 0.9 }, Palette.Trim, { shadow = false })
 	for n = -1, 1 do
 		block("BackWindow", { n * 20 - 4, n * 20 + 4 }, { F + 5, top - 5 }, { H.back - 1.2, H.back - 0.9 }, Palette.Warm, dim)
-		block("BackBar", { n * 20 - 4, n * 20 + 4 }, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { H.back - 1.4, H.back - 0.9 }, Palette.Trim, { shadow = false })
+		block("BackBar", { n * 20 - 4.1, n * 20 + 4.1 }, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { H.back - 1.4, H.back - 0.9 }, Palette.Trim, { shadow = false })
 	end
 	block("Lining", { -34, 34 }, { F, top }, { H.back, H.back + 0.3 }, Palette.Lining, { shadow = false })
 
@@ -219,7 +219,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		front("Header", { 9.5, 35 }, { top - 4, top + 1 }, { -0.8, 0.8 }, WALL, wall)
 		front("Window", { 9.5, 35 }, { F + 2, top - 4 }, { -0.2, 0.2 }, Palette.Violet, pane)
 		front("Pier", { 9.4, 11.9 }, { F + 2, top - 4 }, { -0.7, 1 }, Palette.Slate, { shadow = false })
-		front("Pier", { 33.6, 35.4 }, { 0, top + 1 }, { -0.9, 1.3 }, Palette.Trim, { shadow = false })
+		front("Pier", { 33.7, 35.4 }, { 0, top + 1 }, { -0.9, 1.3 }, Palette.Trim, { shadow = false })
 		front("Mullion", { 22.2, 23 }, { F + 2, top - 4 }, { -0.5, 0.5 }, Palette.Slate, { shadow = false })
 		local lit = if s < 0 then Palette.Violet else Palette.Warm
 		front("WindowGlow", { 12, 33.5 }, { F + 2, F + 2.35 }, { 0.4, 0.9 }, lit, strip)
@@ -252,9 +252,9 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	local ceiling = shade(Palette.Lining, -0.12)
 	local function roof(x: { number }, z: { number })
 		block("Roof", x, { top, top + 1 }, z, Palette.SlateLight, wall)
-		block("Ceiling", x, { top - 0.2, top }, z, ceiling, { shadow = false })
+		block("Ceiling", { math.max(x[1], -34.2), math.min(x[2], 34.2) }, { top - 0.2, top }, { math.max(z[1], H.back - 0.2), z[2] }, ceiling, { shadow = false })
 	end
-	roof({ -35, 35 }, { -36, H.front })
+	roof({ -35, 35 }, { -36, H.front - 0.7 })
 	roof({ -35, 35 }, { -77, -60 })
 	local lawn: Kit.Look = { shadow = false }
 	block("Grass", { -33.4, 33.4 }, { top + 1, top + 1.4 }, { -75.6, -62 }, Palette.GrassLight, lawn)

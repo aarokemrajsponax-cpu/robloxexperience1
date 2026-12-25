@@ -58,9 +58,9 @@ end
 function Scenery.lamp(parent: Instance, at: CFrame, lit: boolean?)
 	Kit.cylinder(parent, "LampFoot", 1.7, 0.9, at * CF(0, 0.45, 0), Palette.SlateLight, { shadow = false })
 	Kit.cylinder(parent, "LampPost", 0.5, 9, at * CF(0, 5, 0), Palette.Slate, { solid = true, shadow = false })
-	Kit.cylinder(parent, "LampCage", 1.5, 0.4, at * CF(0, 9.4, 0), Palette.Slate, { shadow = false })
-	local bulb = Kit.ball(parent, "Bulb", 2, at * CF(0, 10.4, 0), Palette.Warm, { material = Neon, shadow = false })
-	Kit.cylinder(parent, "LampCap", 1.3, 0.4, at * CF(0, 11.4, 0), Palette.Slate, { shadow = false })
+	Kit.cylinder(parent, "LampCage", 1.2, 0.4, at * CF(0, 9.4, 0), Palette.Slate, { shadow = false })
+	local bulb = Kit.ball(parent, "Bulb", 1.9, at * CF(0, 10.4, 0), Palette.Warm, { material = Neon, shadow = false })
+	Kit.cylinder(parent, "LampCap", 1, 0.4, at * CF(0, 11.4, 0), Palette.Slate, { shadow = false })
 	if lit then
 		Kit.light(bulb, Palette.Warm, 1.2, 18)
 	end

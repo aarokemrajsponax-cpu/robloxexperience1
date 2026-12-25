@@ -26,8 +26,8 @@ local function waterfall(parent: Instance, turn: number, random: Random)
 	local c = Plot.around(turn, Plot.ISLAND - 6)
 	Kit.cylinder(parent, "PoolEdge", 24, 0.5, c * CF(0, -0.1, 12), CLIFF[2], { shadow = false })
 	Kit.cylinder(parent, "Pool", 21, 0.5, c * CF(0, 0.02, 12), shade(Palette.Water, 0.25), { shine = 0.12, shadow = false })
-	Kit.block(parent, "Stream", V(15.6, 0.5, 17), c * CF(0, 0, -1), shade(Palette.Water, 0.32), { shine = 0.12, shadow = false })
-	Kit.block(parent, "Foam", V(15.6, 0.3, 1.8), c * CF(0, 0.22, -9), Palette.White, { fade = 0.2, shadow = false })
+	Kit.block(parent, "Stream", V(15.6, 0.5, 17), c * CF(0, -0.05, -1), shade(Palette.Water, 0.32), { shine = 0.12, shadow = false })
+	Kit.block(parent, "Foam", V(15.8, 0.3, 1.8), c * CF(0, 0.22, -9), Palette.White, { fade = 0.2, shadow = false })
 	for f = -1, 1 do
 		local fall = Kit.block(parent, "Fall", V(5.4, 40, 1.4), c * CF(f * 5.2, -19.6, -9.4 - math.abs(f)), shade(Palette.Water, 0.4 + (f + 1) * 0.12), { material = Neon, fade = 0.25, shadow = false })
 		fall:SetAttribute("Fall", f)
@@ -111,7 +111,7 @@ local function paths(parent: Instance)
 		local from, to = Plot.PLAZA - 2, if k == 0 then Plot.ISLAND + 4 else Plot.FRONT
 		local c = Plot.around(k * 40, (from + to) / 2)
 		Kit.block(parent, "Way", V(12, 0.4, to - from), c * CF(0, 0.08, 0), Palette.PathLight, { studs = "T", solid = true, shadow = false })
-		Kit.block(parent, "Kerb", V(13.6, 0.3, to - from), c * CF(0, 0.05, 0), Palette.Trim, { shadow = false })
+		Kit.block(parent, "Kerb", V(13.6, 0.3, to - from - 0.2), c * CF(0, 0.05, 0), Palette.Trim, { shadow = false })
 	end
 end
 
@@ -182,7 +182,7 @@ local function elevator(parent: Instance)
 		for _, s in { -1, 1 } do
 			Kit.block(m, "DoorPost", V(1, 12.8, 1.4), c * CF(s * 5.5, 6.4, 2.7), Palette.Trim, { shadow = false })
 		end
-		Kit.block(m, "DoorTop", V(12, 1, 1.4), c * CF(0, 12.9, 2.7), Palette.Gold, { shadow = false })
+		Kit.block(m, "DoorTop", V(12.4, 1, 1.7), c * CF(0, 12.9, 2.7), Palette.Gold, { shadow = false })
 		Kit.block(m, "DoorLine", V(0.3, 12, 0.8), c * CF(0, 6, 2.45), Palette.White, { shadow = false })
 		for n = 0, 1 do
 			for _, s in { -1, 1 } do
@@ -243,7 +243,7 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 		Kit.block(m, "PostGlow", V(0.4, 9, 0.4), c * CF(x, 6, 5), shade(colour, 0.2), { material = Neon, shadow = false })
 	end
 	Kit.block(m, "Roof", V(23.4, 1.2, 14.6), c * CF(0, 14, -1.4), Palette.Trim, { solid = true })
-	Kit.block(m, "RoofStep", V(20, 1.4, 11), c * CF(0, 15.2, -2.2), body, { shadow = false })
+	Kit.block(m, "RoofStep", V(20, 1.4, 9.8), c * CF(0, 15.2, -2.2), body, { shadow = false })
 	-- (Seen from behind, by anyone walking out of a base: a plinth, panels, a window and some stock.)
 	Kit.block(m, "Plinth", V(22.8, 2, 0.8), c * CF(0, 1.8, -7.8), Palette.Slate, { shadow = false })
 	for _, x in { -10.5, -3.7, 3.7, 10.5 } do
@@ -337,7 +337,7 @@ local function welcome(parent: Instance)
 	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Over", text = "SNATCH A", size = 74, y = 0.04, high = 0.34, colour = Palette.Warm }, { name = "Title", text = "COCOON", size = 142, y = 0.36, high = 0.6 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
 	Scenery.crown(parent, c * CF(0, 31, 0), 8)
 	Kit.block(parent, "Bridge", V(16, 3, 90), c * CF(0, -1.36, -54), Palette.PathLight, { studs = "T", solid = true, shadow = false })
-	Kit.block(parent, "Carpet", V(6, 0.1, 34), c * CF(0, 0.34, -2), Palette.Red, { shadow = false })
+	Kit.block(parent, "Carpet", V(6, 0.1, 34), c * CF(0, 0.38, -2), Palette.Red, { shadow = false })
 	-- (Only for the moment before a player has a base: they appear at home after that.)
 	local spawn_ = Instance.new("SpawnLocation")
 	spawn_.Name = "WelcomeSpawn"
