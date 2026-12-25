@@ -285,6 +285,8 @@ local Config = {
 		crowd = 26, -- each rival already after a cocoon makes it look this many studs further away
 		fleeFrom = 42, -- a holder starts running when a chaser is this close
 		lateJoin = 22, -- the patient kind only goes for held cocoons with this many seconds left
+		easy = 18, -- a cocoon looks this many studs further away while somebody still learning has it...
+		slower = 1.5, -- ...and they're this many times slower to swing again at them
 		names = { "Bot Pip", "Bot Mo", "Bot Zuzu", "Bot Taz", "Bot Fig", "Bot Lulu", "Bot Oz" },
 	},
 

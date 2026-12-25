@@ -1,5 +1,6 @@
 -- Not a test: prints how rounds go, for tuning. lune run tests/tune.luau [rounds]
 local Arena = require("./arena")
+local Room = require("./load").module("src/shared/Room")
 local process = require("@lune/process")
 local N = tonumber(process.args[1]) or 60
 local cases = {
@@ -13,20 +14,52 @@ local cases = {
 	{ "two abilities, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Shield", "Grip" } } },
 	{ "an ability each", { 0, 0, 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Dash" }, { "Repel" }, { "Magnet" }, { "Wind" }, { "Shield" }, { "Decoy" }, { "Grip" }, { "Helper" } } },
 	{ "one waits for last 15 s", { 0, 0, 0, 0, 0, 0 }, 15 },
-	-- What's sold for Robux, in one fighter's hands.
-	{ "one Moonblade, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Moon", "Bat", "Bat", "Bat", "Bat", "Bat" } },
-	{ "one Storm, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Storm", "Bat", "Bat", "Bat", "Bat", "Bat" } },
-	{ "one Pan, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Pan", "Bat", "Bat", "Bat", "Bat", "Bat" } },
-	{ "Freeze and Guard, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Freeze", "Guard" } } },
-	{ "all of it, five kitted out", { 0, 0, 0, 0, 0, 0 }, nil, { "Storm", "Pan", "Slap", "Glove", "Pan", "Slap" }, { { "Freeze", "Guard" }, { "Dash", "Shield" }, { "Repel", "Grip" }, { "Shield", "Grip" }, { "Helper", "Shield" }, { "Grip", "Decoy" } } },
+	-- What's sold for Robux, in one fighter's hands: `one` is what they have, and everyone takes turns at it
+	-- (some computer players win more than others whatever they hold).
+	{ "nobody has anything", { 0, 0, 0, 0, 0, 0 }, one = {} },
+	{ "one Moonblade", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Moon" } },
+	{ "one Storm Hammer", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Storm" } },
+	{ "one Pan", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Pan" } },
+	{ "one Freeze and Guard", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Freeze", "Guard" } } },
+	{ "one Freeze", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Freeze" } } },
+	{ "one Guard", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Guard" } } },
+	{ "one Glitch", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Glitch" } } },
+	{ "one Shield and Grip", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Shield", "Grip" } } },
+	{ "Storm, Freeze and Guard", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Storm", slots = { "Freeze", "Guard" } } },
+	{ "a mix, one Moonblade", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Moon" }, mix = true },
+	{ "a mix, one Storm Hammer", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Storm" }, mix = true },
+	{ "a mix, one Bat", { 0, 0, 0, 0, 0, 0 }, one = {}, mix = true },
+	{ "a mix, one Pan", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Pan" }, mix = true },
+	{ "a mix, one Slap", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Slap" }, mix = true },
+	{ "a mix, one Glove", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Glove" }, mix = true },
+	{ "a mix, one Squeaker", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Squeaker" }, mix = true },
 }
+local MIX = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
 local which = tonumber(process.args[2])
 for c, case in cases do
 	if not which or which == c then
 		local wins, same, total, grabs, nobody, worst, stuck, hitsMin, hitsMax = {}, 0, 0, 0, 0, 0, 0, 0, 0
 		local held, outs = 0, 0
+		local mine, hits, took = 0, 0, 0
 		for s = 1, N do
-			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = case[4], slots = case[5] })
+			local weapons, slots = case[4], case[5]
+			local who = (s - 1) % 6 + 1
+			if case.one then
+				weapons, slots = {}, {}
+				for k = 1, 6 do
+					weapons[k] = if k == who then case.one.weapon or "Bat" elseif case.mix then MIX[(s + k * 2) % 5 + 1] else "Bat"
+					slots[k] = if k == who and case.one.slots then case.one.slots else {}
+				end
+			end
+			Room.use(Room.ORDER[s % 2 + 1])
+			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = weapons, slots = slots })
+			if case.one then
+				for _, id in won do
+					mine += if id == "f" .. who then 1 else 0
+				end
+				hits += match.report.did["f" .. who].hits
+				took += match.report.hitsOn["f" .. who]
+			end
 			worst = math.max(worst, slow)
 			for id in match.things do
 				total += 1
@@ -43,6 +76,10 @@ for c, case in cases do
 				held += match.report.held[b.id]
 				outs += match.report.outs[b.id]
 			end
+		end
+		if case.one then
+			print(string.format("%-26s wins %4.1f%% (give or take %.0f) | the others %.1f%% | lands %.1f hits, takes %.1f | knocked out %.1f a round", case[1], 100 * mine / N, 100 * math.sqrt(mine / N * (1 - mine / N) / N), 100 * (total - nobody - mine) / N / 5, hits / N, took / N, outs / N))
+			continue
 		end
 		local line = {}
 		for k = 1, #case[2] do

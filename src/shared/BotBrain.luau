@@ -7,6 +7,8 @@
 --   collector  goes for whatever is on the floor
 --   chaser     would rather take one off somebody
 --   patient    plays safe, then goes after holders late in the round
+-- ...and a temper of its own: how quick it is, how soon it runs, how often it swings at nothing, and
+-- whether it hits back. The same name always has the same one, so you get to know them.
 
 local Config = require(script.Parent.Config)
 local Contest = require(script.Parent.Contest)
@@ -17,14 +19,23 @@ local B = Config.Bots
 local BotBrain = {}
 
 export type Habit = "collector" | "chaser" | "patient"
+export type Temper = { quick: number, nerve: number, slip: number, cross: number }
 export type Brain = {
 	id: string,
 	habit: Habit,
+	temper: Temper,
 	target: number?, -- the object it is after
 	thinkAt: number,
 	actAt: number, -- it can't act on anything before this
 	fleeTo: Vector3?,
 	fleeUntil: number,
+	home: Vector3?, -- where it came in
+	strollTo: Vector3?, -- nobody about: a walk, and a look round...
+	restUntil: number, -- ...now and then
+	foe: string?, -- who it means to hit back, and until when
+	foeUntil: number,
+	foeAgain: number,
+	by: boolean, -- close enough to whoever it's after
 	random: Random,
 }
 export type View = {
@@ -35,21 +46,41 @@ export type View = {
 	objectAt: (id: number) -> Vector3,
 	worth: (id: number) -> number, -- 1 for the plainest rarity, more for finer
 	after: (id: number) -> number, -- how many others are already after an object
+	cross: (who: string) -> number, -- how many others mean to hit somebody back
 }
 export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | nil
 export type Wish = { go: Vector3?, act: Act, object: number?, face: Vector3? }
 
 local HABITS: { Habit } = { "collector", "chaser", "patient" }
+-- quick: times the usual wait before they act. nerve: times the usual distance they run at. slip: how
+-- often a swing is made too far away. cross: how often they hit back.
+local TEMPERS: { Temper } = {
+	{ quick = 1, nerve = 1.15, slip = 0.16, cross = 0.25 }, -- Pip, jumpy
+	{ quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.7 }, -- Mo, first in and always swinging
+	{ quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15 }, -- Zuzu, careful
+	{ quick = 0.95, nerve = 0.85, slip = 0.14, cross = 0.4 },
+	{ quick = 1.15, nerve = 0.95, slip = 0.18, cross = 0.55 }, -- Fig, slow to start and never lets go
+	{ quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3 },
+	{ quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35 },
+}
 
 function BotBrain.new(id: string, k: number, random: Random): Brain
 	return {
 		id = id,
 		habit = HABITS[(k - 1) % #HABITS + 1],
+		temper = TEMPERS[(k - 1) % #TEMPERS + 1],
 		target = nil,
 		thinkAt = 0,
 		actAt = 0,
 		fleeTo = nil,
 		fleeUntil = 0,
+		home = nil,
+		strollTo = nil,
+		restUntil = 0,
+		foe = nil,
+		foeUntil = 0,
+		foeAgain = 0,
+		by = false,
 		random = random,
 	}
 end
@@ -70,6 +101,9 @@ local function pick(brain: Brain, view: View, here: Vector3): number?
 		if object.state == "held" then
 			local late = view.left <= B.lateJoin
 			score += if brain.habit == "chaser" then -10 elseif brain.habit == "patient" and not late then 60 elseif late then 0 else 25
+			-- (Somebody in their first rounds is left alone a little longer.)
+			local holder = if object.holder then view.contest.fighters[object.holder] else nil
+			score += if holder and holder.fresh then B.easy else 0
 		end
 		score += brain.random:NextNumber(0, 34)
 		if score < bestScore then
@@ -114,6 +148,37 @@ local function flee(brain: Brain, here: Vector3, chasers: { Vector3 }): Vector3
 	return best
 end
 
+-- A point near another that can be stood on, or nothing.
+local function beside(at: Vector3, angle: number, far: number): Vector3?
+	local x = math.clamp(at.X + math.cos(angle) * far, -84, 84)
+	local z = math.clamp(at.Z + math.sin(angle) * far, -84, 84)
+	local h, shut = Room.ground(x, z)
+	return if shut or math.abs(h - at.Y) > 6 then nil else Vector3.new(x, h, z)
+end
+
+-- Before it starts: a few steps this way and that, with an eye on the one it fancies.
+function BotBrain.warm(brain: Brain, view: View): Wish
+	local here = view.where(brain.id)
+	if not here then
+		return {}
+	end
+	local home = brain.home or here
+	brain.home = home
+	local target = brain.target
+	if not target then
+		-- (It takes a moment to look round first.)
+		brain.target = pick(brain, view, here)
+		brain.restUntil = view.now + brain.random:NextNumber(0.5, 1.8)
+		return {}
+	end
+	if view.now >= brain.restUntil then
+		brain.restUntil = view.now + brain.random:NextNumber(0.9, 2.2)
+		brain.strollTo = if brain.random:NextNumber() < 0.7 then beside(home, brain.random:NextNumber(0, math.pi * 2), brain.random:NextNumber(2, 6)) else nil
+	end
+	local to = brain.strollTo
+	return { go = if to and flat(here, to) > 1.5 then to else nil, face = view.objectAt(target) }
+end
+
 -- One look at the round. `go` is where to walk; `act` is a button to press.
 function BotBrain.think(brain: Brain, view: View): Wish
 	local me = view.contest.fighters[brain.id]
@@ -123,11 +188,11 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	end
 	local now = view.now
 	local canBoost = now >= view.contest:boostReady(brain.id) and view.contest.open
-	local function ready(): boolean
+	local function ready(slower: number?): boolean
 		if now < brain.actAt then
 			return false
 		end
-		brain.actAt = now + brain.random:NextNumber(B.react[1], B.react[2])
+		brain.actAt = now + brain.random:NextNumber(B.react[1], B.react[2]) * brain.temper.quick * (slower or 1)
 		return true
 	end
 
@@ -145,15 +210,18 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	end
 
 	if me.holding then
-		brain.target = nil
+		brain.target, brain.foe = nil, nil
 		local chasers: { Vector3 } = {}
-		local nearest = math.huge
+		local nearest, nearAt = math.huge, nil :: Vector3?
+		local far = B.fleeFrom * brain.temper.nerve
 		for id, other in view.contest.fighters do
 			local p = if id ~= brain.id and not other.holding and not other.outUntil then view.where(id) else nil
 			if p then
 				local d = flat(here, p)
-				nearest = math.min(nearest, d)
-				if d < B.fleeFrom then
+				if d < nearest then
+					nearest, nearAt = d, p
+				end
+				if d < far then
 					table.insert(chasers, p)
 				end
 			end
@@ -174,16 +242,74 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			brain.fleeUntil = now + brain.random:NextNumber(0.9, 1.8)
 		elseif #chasers == 0 then
 			brain.fleeTo = nil
+			-- (Nobody near: it wanders off somewhere quieter, stopping to look back at whoever's closest.)
+			local to = brain.strollTo
+			if now >= brain.restUntil then
+				local turn = brain.random:NextNumber(0, math.pi * 2)
+				brain.strollTo = nil
+				for k = 0, 5 do
+					brain.strollTo = brain.strollTo or beside(here, turn + k * 1.05, brain.random:NextNumber(9, 24))
+				end
+				brain.strollTo = brain.strollTo or Room.Spots[brain.random:NextInteger(1, #Room.Spots)]
+				brain.restUntil = now + brain.random:NextNumber(2.4, 5)
+			elseif to and flat(here, to) < 2 then
+				brain.strollTo = nil
+			elseif to then
+				return { go = to }
+			end
+			return { face = nearAt }
 		end
+		brain.strollTo = nil
 		return { go = brain.fleeTo }
 	end
+	brain.strollTo = nil
 
 	-- Empty hands: after an object, wherever it is.
 	brain.fleeTo = nil
 	local target = brain.target
 	local pending = me.pending
 	if pending then
-		return { go = view.objectAt(pending.object), object = pending.object }
+		return { object = pending.object, face = view.objectAt(pending.object) }
+	end
+
+	-- Up to somebody, but not on top of them; then a swing. (Two after the same one spread out round
+	-- them.) Now and then it swings too soon, from too far away, as anyone does.
+	local weapon = Config.Weapons[me.weapon]
+	local function strike(who: string?, at: Vector3): Wish
+		local them = if who then view.contest.fighters[who] else nil
+		local gap = flat(here, at)
+		local stand = math.clamp(weapon.reach * 0.55, 3.6, 6.5)
+		brain.by = gap < (if brain.by then stand + 1.4 else stand)
+		local go: Vector3? = if brain.by then nil else at
+		if brain.by then
+			for id in view.contest.fighters do
+				local p = if id ~= brain.id then view.where(id) else nil
+				if p and flat(p, here) < 2.4 and flat(p, at) > 1 and id < brain.id then
+					go = beside(at, math.atan2(here.Z - at.Z, here.X - at.X) + 0.9, stand)
+				end
+			end
+		end
+		local reach = weapon.reach - 1.5 + (if brain.random:NextNumber() < brain.temper.slip then 4 else 0)
+		if gap < reach and math.abs(here.Y - at.Y) < Config.Contest.height and now - me.hitAt >= weapon.cooldown and view.contest.open and ready(if them and them.fresh then B.slower else 1) then
+			return { go = go, act = "hit", face = at }
+		end
+		return { go = go, face = at }
+	end
+
+	-- Hit by somebody a moment ago, for no good reason: some of them hit back. (One at a time.)
+	local by = me.hurtBy
+	if by and now - me.hurtAt < 0.25 and now >= brain.foeAgain and view.cross(by) == 0 and brain.random:NextNumber() < brain.temper.cross * (if view.contest.fighters[by] and view.contest.fighters[by].fresh then 0.4 else 1) then
+		brain.foe = by
+		brain.foeUntil = now + brain.random:NextNumber(1.4, 2.8)
+		brain.foeAgain = now + 9
+	end
+	local foe = brain.foe
+	if foe then
+		local them, at = view.contest.fighters[foe], view.where(foe)
+		if them and at and not them.outUntil and now < brain.foeUntil and flat(here, at) < 18 then
+			return strike(foe, at)
+		end
+		brain.foe = nil
 	end
 	if now >= brain.thinkAt or not target or not view.contest.objects[target] then
 		target = pick(brain, view, here)
@@ -197,13 +323,12 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local at = view.objectAt(target)
 	local gap = (here - at).Magnitude
 	if object.state == "held" then
-		local weapon = Config.Weapons[me.weapon]
 		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Guard = gap < 18, Freeze = gap < 12, Glitch = gap < 12, Shield = gap < 8 and me.health < 50, Wind = me.health < 50 })
 		if power and ready() then
 			local wish: Wish = { go = at, act = power :: any, face = at }
 			return wish
-		elseif gap < weapon.reach - 1.5 and now - me.hitAt >= weapon.cooldown and ready() then
-			return { go = at, act = "hit", face = at }
+		elseif gap < weapon.reach + 4 then
+			return strike(object.holder, at)
 		elseif gap > 14 and gap < 45 and canBoost and brain.random:NextNumber() < 0.08 then
 			return { go = at, act = "boost" }
 		end
@@ -213,10 +338,21 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			local wish: Wish = { go = at, act = power :: any, face = at }
 			return wish
 		end
-	elseif gap < Config.Contest.grabReach - 2 and (object.lockout[brain.id] or 0) <= now and ready() then
-		return { go = at, act = "grab", object = target }
+	elseif gap < Config.Contest.grabReach - 2 and (object.lockout[brain.id] or 0) <= now then
+		-- (Somebody's already picking it up: a brawler knocks them off it. Nobody who's still learning.)
+		if brain.habit == "chaser" then
+			for id, other in view.contest.fighters do
+				local p = if id ~= brain.id and not other.fresh and other.pending and other.pending.object == target then view.where(id) else nil
+				if p and flat(here, p) < weapon.reach then
+					return strike(id, p)
+				end
+			end
+		end
+		if ready() then
+			return { act = "grab", object = target, face = at }
+		end
 	end
-	return { go = at, face = if gap < 14 then at else nil }
+	return { go = if gap < 4 then nil else at, face = if gap < 14 then at else nil }
 end
 
 return BotBrain
