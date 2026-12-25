@@ -51,7 +51,12 @@ shows it all, and the whole year. The dates are in `src/shared/SeasonList.luau`.
 owner can make more while playing.
 
 **The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
-the money, ride up, train), and can be skipped.
+the money, ride up, train), and can be skipped. Anyone who comes home from one of their first rounds with
+nothing gets a Common cocoon from Orin, so the first pets always come.
+
+**The screen** fits itself to anything from a small window to a TV, and again if the window changes size.
+Roblox's own player list, health bar and backpack are off; its chat sits at the bottom right on a computer
+and starts folded on a phone.
 
 ## Vespera, the Hollow Monarch
 
@@ -168,8 +173,13 @@ and `Config.Extra`. Money and cocoons are never sold, and nothing sold is a matt
 | Put it down | Hold E | Hold the Grab button | Hold X |
 | At home: open, train, use, talk | E | Tap the button that appears | X |
 | Orin's answers | Click, or 1 to 6 | Tap | D-pad, then X; B goes back |
+| Close a menu | E, Backspace or the red X | The red X | B |
 
-After each round, Studio's Output says how it went. Every number (speeds, weapons, timers, rarities)
+A swing or a grab pressed a moment too early still counts, and so does walking up with Grab held down.
+
+**If something goes wrong in Studio,** a small box at the bottom left says what, and so does the Output
+window, in red or orange. (Only in Studio: players never see it.) One part going wrong doesn't stop the
+rest. After each round, the Output says how it went. Every number (speeds, weapons, timers, rarities)
 is in `src/shared/Config.luau`.
 
 ## Connecting to Studio
@@ -182,7 +192,9 @@ Use a new, empty Baseplate place, not the old game's.
    ```powershell
    irm https://raw.githubusercontent.com/aarokemrajsponax-cpu/robloxexperience1/claude/nice-brown-a88p9r/play.ps1 | iex
    ```
-3. In Studio: the **Rojo** button → **Connect** → **Accept**, then **Play**.
+3. In Studio: the **Rojo** button → **Connect** → **Accept**, then **Play**. (Connected already? Disconnect
+   and connect again after an update that changes `default.project.json`: the project's settings, such as
+   the whole map being sent to everyone, come across on connecting.)
 
 Leave that window open. Every change pushed to the branch reaches Studio within seconds.
 
@@ -213,7 +225,7 @@ that's how the game knows whose owner panel to open.
 
 | Where | What |
 | --- | --- |
-| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest) |
+| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
