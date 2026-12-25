@@ -38,6 +38,7 @@ export type Report = {
 	held: { [string]: number }, -- seconds each fighter held something
 	hitsOn: { [string]: number },
 	outs: { [string]: number },
+	did: { [string]: { hits: number, outs: number, grabs: number } }, -- what each fighter did to others
 }
 
 type Helper = { at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
@@ -93,7 +94,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		helpers = {},
 		decoys = {},
 		random = random,
-		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {} },
+		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {}, did = {} },
 		onEvent = onEvent,
 	} :: Self, Match)
 	for _, at in Room.Stations do
@@ -119,6 +120,7 @@ function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: numb
 	self.report.held[body.id] = 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
+	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0 }
 	if body.bot then
 		self.brains[body.id] = BotBrain.new(body.id, k, self.random)
 	end
@@ -424,6 +426,12 @@ function Match.settle(self: Match)
 			end
 		elseif event.kind == "grabbed" and event.object then
 			self.report.grabs[event.object] = (self.report.grabs[event.object] or 0) + 1
+		end
+		local did = if event.who then self.report.did[event.who] else nil
+		if did then
+			did.hits += if event.kind == "hurt" then 1 else 0
+			did.outs += if event.kind == "out" then 1 else 0
+			did.grabs += if event.kind == "grabbed" then 1 else 0
 		end
 		self.onEvent(event)
 		-- Knocked out: wrapped up at the quietest edge of the arena until they're ready.

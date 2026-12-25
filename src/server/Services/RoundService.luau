@@ -44,6 +44,9 @@ local endsAt = 0
 local number = 0
 local beat = 0
 local match: Match.Match? = nil
+local twist: string? = nil -- this round's (Config.Twists)
+local lastTwist: string? = nil
+local lateDone = false
 local riders: { [string]: Rider } = {} -- the players in this round
 local bots: { [string]: Bodies.Bot } = {}
 local parts: { [number]: Part } = {}
@@ -68,6 +71,10 @@ RoundService.mapFor = function(round: number): string
 end
 RoundService.setMap = function(name: string)
 	Room.use(name)
+end
+-- Whether a player is still learning the game: their rounds are plain ones.
+RoundService.learning = function(_player: Player): boolean
+	return false
 end
 RoundService.season = function(): string? -- the season's cocoon, if the next round should have one
 	return nil
@@ -127,7 +134,7 @@ local function show(id: number)
 	part:SetAttribute("Grip", if object.maxGrip > 0 then math.clamp(math.floor(object.grip / object.maxGrip * 100 + 0.5), 0, 100) else 0)
 	-- (How much tighter their grip has grown for holding on, in per cent.)
 	local holder = if object.holder then m.contest.fighters[object.holder] else nil
-	part:SetAttribute("Settled", if holder then math.floor((object.maxGrip / holder.stats.grip - 1) * 100 + 0.5) else 0)
+	part:SetAttribute("Settled", if holder then math.floor((object.maxGrip / m.contest:hold(holder.id) - 1) * 100 + 0.5) else 0)
 end
 
 -- What everyone can see about a fighter, on their character. (Times are the server's clock.)
@@ -154,7 +161,7 @@ local function showFighter(id: string, now: number)
 	set("Out", fighter.outUntil ~= nil)
 	set("Bubble", clock(fighter.bubbleUntil))
 	set("Boost", clock(fighter.boostAt + Config.Boost.time))
-	set("BoostReady", clock(fighter.boostAt + Config.Boost.cooldown))
+	set("BoostReady", clock(m.contest:boostReady(id)))
 	local power: string? = nil
 	for name in Config.Arena.powers do
 		if m.contest:has(id, name, now) then
@@ -388,7 +395,76 @@ local function rest(now: number, seconds: number)
 		RoundService.setMap(map)
 	end
 	state:SetAttribute("Map", map)
+	state:SetAttribute("Twist", nil)
 	enter("Break", now, seconds)
+end
+
+-- What's different about the next round, if anything: rolled by the chances in Config, never the
+-- same thing twice running, and nothing at all while somebody in it is still learning.
+RoundService.roll = function(chosen: { Player }): string?
+	for _, player in chosen do
+		if RoundService.learning(player) then
+			return nil
+		end
+	end
+	local names: { string } = {}
+	for name in Config.Twists do
+		table.insert(names, name)
+	end
+	table.sort(names, function(a, b)
+		return Config.Twists[a].order < Config.Twists[b].order
+	end)
+	local at = random:NextNumber() * 100
+	for _, name in names do
+		at -= Config.Twists[name].chance
+		if at < 0 then
+			return if name ~= lastTwist then name else nil
+		end
+	end
+	return nil
+end
+
+-- One of the round's cocoons: finer, if this is a round for it.
+local function rollThing(): string
+	local best = Things.roll(random)
+	for _ = 2, if twist then Config.Twists[twist].rolls or 1 else 1 do
+		local other = Things.roll(random)
+		if Config.Rarities[other].order > Config.Rarities[best].order then
+			best = other
+		end
+	end
+	return best
+end
+
+-- Half way through, if it's that sort of round: one more cocoon, in the free spot nearest the middle.
+local function bloom(m: Match.Match)
+	local about = if twist then Config.Twists[twist] else nil
+	if not about or not about.at or lateDone or endsAt - os.clock() > about.at then
+		return
+	end
+	lateDone = true
+	local at: Vector3?, best = nil, math.huge
+	for _, spot in Room.Spots do
+		local taken = false
+		for id in m.things do
+			taken = taken or (m:objectAt(id) - spot).Magnitude < 6
+		end
+		local far = Vector3.new(spot.X, 0, spot.Z).Magnitude + random:NextNumber()
+		if not taken and far < best then
+			at, best = spot, far
+		end
+	end
+	if at then
+		local id = 1
+		while m.things[id] do
+			id += 1
+		end
+		local rarity = Things.roll(random, about.least)
+		m:addThing({ id = id, rarity = rarity, at = at })
+		parts[id] = Things.create(id, rarity, at)
+		show(id)
+		onEvent({ kind = "bloom", object = id, at = at, power = rarity })
+	end
 end
 
 local function look(now: number): boolean
@@ -400,6 +476,13 @@ local function look(now: number): boolean
 	number += 1
 	local m = Match.new(random, onEvent)
 	match = m
+	twist = RoundService.roll(chosen)
+	lastTwist, lateDone = twist, false
+	local about = if twist then Config.Twists[twist] else nil
+	if about then
+		m.contest.run, m.contest.grip, m.contest.wait = about.run or 1, about.grip or 1, about.wait or 1
+	end
+	state:SetAttribute("Twist", twist)
 	local arrivals = shuffled(Room.Arrivals)
 	for k, player in chosen do
 		seat(m, player, arrivals[k], k)
@@ -430,8 +513,8 @@ local function look(now: number): boolean
 	local spots = shuffled(Room.Spots)
 	local rarities: { string } = {}
 	local plainest: number
-	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) do
-		rarities[id] = Things.roll(random)
+	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) + (if about then about.extra or 0 else 0) do
+		rarities[id] = rollThing()
 	end
 	-- (The season's takes the place of the plainest; so does one the owner has asked for.)
 	for _, extra in { RoundService.season, RoundService.special } do
@@ -534,7 +617,29 @@ local function finish(now: number)
 	table.sort(wins, function(a, b)
 		return Config.Rarities[a.rarity].order > Config.Rarities[b.rarity].order
 	end)
-	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay })
+	-- What each did, and who was best at each thing. (Being best pays a little.)
+	local did: { [string]: { hits: number, outs: number, held: number } } = {}
+	for id in m.contest.fighters do
+		local d = m.report.did[id]
+		did[id] = { hits = if d then d.hits else 0, outs = if d then d.outs else 0, held = math.floor(m.report.held[id] or 0) }
+	end
+	local best: { { [string]: any } } = {}
+	for _, kind in { "held", "hits", "outs" } do
+		local who: string?, most = nil, 0
+		for id, d in did do
+			local n = (d :: any)[kind] :: number
+			if n > most or (n == most and n > 0 and who and id < who) then
+				who, most = id, n
+			end
+		end
+		if who then
+			table.insert(best, { kind = kind, who = who, name = nameOf(who), n = most })
+			if pay[who] then
+				pay[who] += P.best
+			end
+		end
+	end
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best })
 	local players = 0
 	for _, rider in riders do
 		players += 1
@@ -764,6 +869,7 @@ function RoundService.step(now: number, dt: number)
 			return
 		end
 		watch(m, now)
+		bloom(m)
 		m:step(now, dt, math.max(0, endsAt - now))
 		showHelpers()
 		for id in parts do

@@ -22,6 +22,23 @@ export type Ability = {
 	run: number?,
 }
 
+-- `run`, `grip` and `wait` are times the usual; `rolls` how many times each cocoon is rolled (the best
+-- is kept); `extra` more cocoons; `at` when a late one comes (seconds left) and `least` its order.
+export type Twist = {
+	order: number,
+	chance: number,
+	name: string,
+	line: string,
+	icon: string,
+	run: number?,
+	grip: number?,
+	wait: number?,
+	rolls: number?,
+	extra: number?,
+	at: number?,
+	least: number?,
+}
+
 local SeasonList = require(script.Parent.SeasonList)
 
 local Config = {
@@ -32,7 +49,7 @@ local Config = {
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
-		resultsTime = 6,
+		resultsTime = 7,
 		most = 8, -- fighters in a round
 		least = 6, -- computer players fill the round to this many
 		joinIn = 20, -- someone arriving with more than this left takes a computer player's place at once
@@ -194,6 +211,18 @@ local Config = {
 		} :: { [string]: { time: number, run: number?, hit: number?, line: string } },
 	},
 
+	-- Twists: most rounds have one, rolled by the server and shown to everyone before it starts.
+	-- `chance` is out of a hundred (what's left over is a plain round), and never the same one twice
+	-- running. Whoever is still learning always gets a plain round.
+	Twists = {
+		Quick = { order = 1, chance = 14, name = "Quick Feet", line = "Everyone runs faster", icon = "Boost", run = 1.2 },
+		Slippery = { order = 2, chance = 14, name = "Butterfingers", line = "Every grip is weaker", icon = "Grab", grip = 0.65 },
+		Charged = { order = 3, chance = 14, name = "Full Charge", line = "Boosts and abilities come back twice as fast", icon = "Mighty", wait = 0.5 },
+		Lucky = { order = 4, chance = 10, name = "Lucky Round", line = "Finer cocoons than usual", icon = "Star", rolls = 2 },
+		Nestful = { order = 5, chance = 10, name = "Full Nest", line = "Two more cocoons to go for", icon = "Butterfly", extra = 2 },
+		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
+	} :: { [string]: Twist },
+
 	-- Computer players ------------------------------------------------------------------------
 	Bots = {
 		react = { 0.3, 0.7 }, -- how long they take to act on what they see
@@ -283,7 +312,7 @@ local Config = {
 	Economy = {
 		ride = 50, -- the elevator to the arena
 		freeRides = 1, -- a new player's first
-		pay = { round = 15, second = 1, secondsMost = 45, win = 40 }, -- for playing, holding, winning
+		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10 }, -- for playing, holding, winning, and each thing you were best at
 		training = { 50, 150, 400, 1000, 2600, 6500, 16000, 40000, 100000, 250000 }, -- each level
 		trainTime = 5, -- a workout
 		spaces = 6, -- pets on show to start with

@@ -78,6 +78,60 @@ function Effects.word(text: string, at: Vector3, colour: Color3, size: number?)
 	end)
 end
 
+-- How much a hit did: a small number thrown up and dropped.
+function Effects.number(n: number, at: Vector3, colour: Color3, size: number?)
+	local p = Kit.block(home(), "Number", Vector3.new(0.2, 0.2, 0.2), CFrame.new(at), colour, { fade = 1, shadow = false })
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120, 50)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 110
+	gui.Parent = p
+	local t = Look.text(gui, "Text", size or 26, true, colour)
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = tostring(math.floor(n + 0.5))
+	local edge = Look.outline(t, 2.5)
+	local side = random:NextNumber(24, 46) * (if random:NextNumber() < 0.5 then -1 else 1)
+	run(0.7, function(k)
+		t.Position = UDim2.fromOffset(side * out(k), -70 * k + 86 * k * k)
+		t.TextTransparency = math.clamp((k - 0.6) / 0.4, 0, 1)
+		edge.Transparency = t.TextTransparency
+	end, function()
+		p:Destroy()
+	end)
+end
+
+-- Whoever was hit lights up for a blink, so you can see that it landed.
+function Effects.flash(model: Model, colour: Color3?)
+	if model:FindFirstChild("Blink") then
+		return
+	end
+	local h = Instance.new("Highlight")
+	h.Name = "Blink"
+	h.FillColor = colour or Palette.White
+	h.OutlineTransparency = 1
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.Adornee = model
+	h.Parent = model
+	run(0.18, function(k)
+		h.FillTransparency = 0.25 + 0.75 * k
+	end, function()
+		h:Destroy()
+	end)
+end
+
+-- A tall light where something has just appeared.
+function Effects.column(at: Vector3, colour: Color3, life: number?)
+	local p = Kit.cylinder(home(), "Column", 1, 60, CFrame.new(at + Vector3.new(0, 30, 0)), colour, { material = Enum.Material.Neon, shadow = false })
+	run(life or 1.4, function(k)
+		local w = math.max(0.1, 5 * math.min(1, k * 8) * (1 - k))
+		p.Size = Vector3.new(60, w, w)
+		p.Transparency = 0.35 + 0.65 * k
+	end, function()
+		p:Destroy()
+	end)
+end
+
 -- A ring on the ground (or facing `way`), spreading out.
 function Effects.ring(at: Vector3, colour: Color3, across: number, life: number?, way: CFrame?)
 	local cf = CFrame.new(at) * (way or CFrame.new())
@@ -156,6 +210,18 @@ function Effects.sparkle(at: Vector3, colour: Color3, count: number, speed: numb
 	e.Parent = p
 	e:Emit(if Effects.calm then math.ceil(count / 3) else count)
 	Debris:AddItem(p, (life or 0.8) + 0.3)
+end
+
+-- The view jumps in a touch as a hit lands. (Main puts it on top of the usual field of view.)
+local punch = 0
+function Effects.punch(strength: number)
+	if not Effects.calm then
+		punch = math.min(1, punch + strength)
+	end
+end
+function Effects.punched(dt: number): number
+	punch = math.max(0, punch - dt * 6)
+	return punch * punch * 6
 end
 
 function Effects.shake(strength: number)

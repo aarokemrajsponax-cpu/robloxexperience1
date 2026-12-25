@@ -16,6 +16,8 @@ local Hud = {}
 
 export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean }
 export type Win = { rarity: string, name: string?, mine: boolean }
+export type Best = { kind: string, name: string, mine: boolean, n: number }
+export type Did = { hits: number, outs: number, held: number }
 export type View = {
 	phase: string,
 	left: number, -- seconds until the phase ends
@@ -33,6 +35,11 @@ export type View = {
 	results: { Win }?,
 	pay: number?, -- what the round paid
 	again: string?, -- the button for another round; nil once it's been pressed
+	best: { Best }?, -- who was best at what, this round
+	did: Did?, -- what you did in it
+	twist: string?, -- what's different about this round (Config.Twists)
+	round: number?,
+	place: { title: string, line: string }?, -- the arena it's in
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 }
@@ -43,6 +50,10 @@ local touch, small = false, false
 local lastCount = -1
 local flash, bump, countAge, cardAge = 0, 0, 1, 1
 local healthShown = 1
+local introAge = 0
+local news: { { row: Frame, age: number } } = {}
+local FEED = 4.5 -- seconds a line of news stays
+local screenWide = 1280
 
 -- Set by Main: a button on the screen was pressed or let go.
 Hud.onButton = function(_name: string, _down: boolean) end
@@ -181,6 +192,8 @@ end
 function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch = isTouch
 	small = math.min(screen.X, screen.Y) < 500
+	screenWide = screen.X
+	table.clear(news)
 	local g = Instance.new("ScreenGui")
 	g.Name = "Fight"
 	g.ResetOnSpawn = false
@@ -207,6 +220,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Padding = UDim.new(0, if small then 4 else 7)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
+	parts.topList = list
 	list.Parent = top
 	local face = Look.box(top, "Clock", UDim2.fromOffset(if small then 92 else 128, if small then 34 else 48), nil, Look.WHITE)
 	face.LayoutOrder = 1
@@ -216,6 +230,20 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.clockEdge = Look.edge(face, Look.WHITE, 3)
 	parts.clock = Look.text(face, "Time", if small then 24 else 33, true)
 	parts.clock.Size = UDim2.fromScale(1, 1)
+	-- (What's different about this round stays beside the clock.)
+	local high = if small then 26 else 34
+	local twist = Look.box(face, "Twist", UDim2.fromOffset(if small then 118 else 158, high), UDim2.new(1, if small then 10 else 14, 0.5, 0), Look.INK, 0.12)
+	twist.AnchorPoint = Vector2.new(0, 0.5)
+	twist.Visible = false
+	Look.round(twist, -1)
+	Look.edge(twist, Look.GOLD, 2)
+	local art = Look.box(twist, "Art", UDim2.fromOffset(high + 4, high + 4), UDim2.new(0, 0, 0.5, 0))
+	art.AnchorPoint = Vector2.new(0, 0.5)
+	parts.twistName = Look.text(twist, "Name", if small then 13 else 17, true, Color3.fromRGB(255, 226, 150))
+	parts.twistName.Position = UDim2.fromOffset(high + 6, 0)
+	parts.twistName.Size = UDim2.new(1, -high - 14, 1, 0)
+	parts.twistName.TextXAlignment = Enum.TextXAlignment.Left
+	parts.twist, parts.twistArt = twist, art
 	local row = Look.box(top, "Cocoons", UDim2.new(1, 0, 0, if small then 28 else 36))
 	row.LayoutOrder = 2
 	local across = Instance.new("UIListLayout")
@@ -239,6 +267,45 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	big.Visible = false
 	Look.outline(big, if small then 4 else 6)
 	parts.big = big
+
+	-- As a round begins: which arena, and what's different this time. Gone before the count.
+	local intro = Look.box(g, "Intro", UDim2.fromOffset(if small then 420 else 620, if small then 118 else 176), UDim2.fromScale(0.5, if small then 0.5 else 0.44))
+	intro.AnchorPoint = Vector2.new(0.5, 0.5)
+	intro.Visible = false
+	parts.introScale = Instance.new("UIScale")
+	parts.introScale.Parent = intro
+	parts.introRound = Look.text(intro, "Round", if small then 14 else 19, true, Color3.fromRGB(255, 226, 150))
+	Look.outline(parts.introRound, 2)
+	parts.introPlace = Look.text(intro, "Place", if small then 34 else 56, true)
+	parts.introPlace.Position = UDim2.fromOffset(0, if small then 17 else 23)
+	Look.outline(parts.introPlace, if small then 3 else 4)
+	local rule = Look.box(intro, "Rule", UDim2.fromOffset(0, 3), UDim2.new(0.5, 0, 0, if small then 60 else 90), Look.GOLD)
+	rule.AnchorPoint = Vector2.new(0.5, 0)
+	Look.round(rule, -1)
+	parts.introRule = rule
+	local card_ = Look.box(intro, "Twist", UDim2.fromOffset(if small then 360 else 500, if small then 46 else 66), UDim2.new(0.5, 0, 0, if small then 70 else 106), Look.INK, 0.12)
+	card_.AnchorPoint = Vector2.new(0.5, 0)
+	Look.round(card_, if small then 14 else 18)
+	Look.edge(card_, Look.GOLD, 2.5)
+	parts.introArt = Look.box(card_, "Art", UDim2.fromOffset(if small then 52 else 76, if small then 52 else 76), UDim2.new(0, 4, 0.5, -2))
+	parts.introArt.AnchorPoint = Vector2.new(0, 0.5)
+	local after = if small then 60 else 88
+	parts.introTwist = Look.text(card_, "Name", if small then 19 else 27, true, Color3.fromRGB(255, 226, 150))
+	parts.introTwist.Position = UDim2.fromOffset(after, if small then 2 else 5)
+	parts.introLine = Look.text(card_, "Line", if small then 13 else 17, true)
+	parts.introLine.Position = UDim2.fromOffset(after, if small then 24 else 36)
+	for _, t in { parts.introTwist, parts.introLine } do
+		t.Size = UDim2.new(1, -after - 12, 0, t.TextSize + 6)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	parts.introPlain = Look.text(intro, "Line", if small then 16 else 21, true, Look.SOFT)
+	parts.introPlain.Position = UDim2.fromOffset(0, if small then 70 else 104)
+	Look.outline(parts.introPlain, 2)
+	parts.intro, parts.introCard = intro, card_
+
+	-- What's just happened, down the left: who knocked out whom.
+	local feed = Look.box(g, "Feed", UDim2.fromOffset(if small then 214 else 330, 120), if small then UDim2.fromOffset(12, 96) else UDim2.new(0, 14, 0.44, 0))
+	parts.feed = feed
 
 	-- Health, and grip above it while you hold something: bottom middle.
 	local wide = if small then 210 else 300
@@ -357,6 +424,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.prize.Position = if small then UDim2.fromOffset(140, 22) else UDim2.new(0.5, 0, 0, 24)
 	parts.rows = {}
 	parts.pay = Look.text(card, "Pay", if small then 19 else 25, true, Color3.fromRGB(40, 150, 66))
+	parts.did = Look.text(card, "Did", if small then 13 else 16, false, Look.FADED)
 	local bh, bw = if small then 48 else 54, if small then 276 else 191
 	parts.againButton, parts.againText = Look.button(card, "Again", UDim2.fromOffset(bw, bh), Palette.Lime, "Play again", if small then 17 else 23, function()
 		Hud.onButton("Again", true)
@@ -386,7 +454,48 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	healthShown, lastCount = 1, -1
 end
 
-local function drawResults(wins: { Win }?)
+-- A line of news: `who` did it to `whom` (either of them "You").
+function Hud.news(who: string, whom: string, mine: boolean)
+	local feed = parts.feed
+	if not feed then
+		return
+	end
+	local high = if small then 20 else 27
+	while #news >= (if small then 2 else 4) do
+		news[1].row:Destroy()
+		table.remove(news, 1)
+	end
+	local row = Look.box(feed, "News", UDim2.new(1, 0, 0, high), nil, Look.INK, if mine then 0.25 else 0.5)
+	Look.round(row, if small then 7 else 9)
+	if mine then
+		Look.edge(row, Look.GOLD, 1.5)
+	end
+	local size = if small then 13 else 16
+	local a = Look.text(row, "Who", size, true, if who == "You" then Palette.Yellow else Look.WHITE)
+	a.Size, a.Position, a.TextXAlignment = UDim2.new(0.5, -high * 0.6 - 6, 1, 0), UDim2.fromOffset(6, 0), Enum.TextXAlignment.Right
+	a.Text = who
+	local face = Look.box(row, "Face", UDim2.fromOffset(high + 2, high + 2), UDim2.fromScale(0.5, 0.5))
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon(face, "Skull")
+	local b = Look.text(row, "Whom", size, true, if whom == "You" then Palette.Yellow else Look.SOFT)
+	b.Size, b.Position, b.TextXAlignment = UDim2.new(0.5, -high * 0.6 - 6, 1, 0), UDim2.new(0.5, high * 0.6, 0, 0), Enum.TextXAlignment.Left
+	b.Text = whom
+	table.insert(news, { row = row, age = 0 })
+end
+
+-- What you did, in a few words.
+local function deeds(d: Did): string
+	local bits = {}
+	if d.held > 0 then
+		table.insert(bits, "Held on " .. d.held .. " s")
+	end
+	table.insert(bits, d.hits .. (if d.hits == 1 then " hit" else " hits"))
+	table.insert(bits, d.outs .. (if d.outs == 1 then " knock-out" else " knock-outs"))
+	return table.concat(bits, "   ·   ")
+end
+local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most knock-outs" }
+
+local function drawResults(wins: { Win }?, best: { Best }?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -421,7 +530,7 @@ local function drawResults(wins: { Win }?)
 		parts.sub.Text = "Holding at zero is all that counts."
 		parts.cardEdge.Color = Look.INK
 	end
-	local high = if small then 26 else 32
+	local high = if small then 26 elseif #wins > 5 then 27 else 32
 	local from = if small then 14 else 186
 	for k, w in wins do
 		local f = Look.box(card, "Win" .. k, UDim2.new(1, if small then -308 else -40, 0, high - 4), UDim2.new(0, if small then 292 else 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.INK, if w.mine then 0.72 else 0.93)
@@ -441,10 +550,32 @@ local function drawResults(wins: { Win }?)
 		who.Text = if w.mine then "You" else (w.name or "Nobody")
 		table.insert(parts.rows, f)
 	end
-	local y = if small then math.max(148, from + #wins * high) else from + #wins * high
-	parts.pay.Position = UDim2.fromOffset(0, if small then 118 else y + 2)
+	-- Who was best at what: one small plaque each.
+	local most = if best then #best else 0
+	local listed = from + #wins * high
+	if best and most > 0 then
+		local tall = if small then 34 else 46
+		local x0, across = if small then 292 else 20, if small then 292 else 390
+		local wide = (across - (most - 1) * 6) / most
+		for k, b in best do
+			local f = Look.box(card, "Best" .. k, UDim2.fromOffset(wide, tall), UDim2.fromOffset(x0 + (k - 1) * (wide + 6), listed + 3), if b.mine then Look.GOLD else Look.INK, if b.mine then 0.55 else 0.9)
+			Look.round(f, 10)
+			local what = Look.text(f, "What", if small then 11 else 13, false, if b.mine then Look.INK else Look.FADED)
+			what.Position = UDim2.fromOffset(0, if small then 1 else 4)
+			what.Text = BEST[b.kind] or b.kind
+			local who = Look.text(f, "Who", if small then 13 else 16, true, Look.INK)
+			who.Position, who.Size = UDim2.fromOffset(5, if small then 15 else 20), UDim2.new(1, -10, 0, if small then 18 else 22)
+			who.Text = (if b.mine then "You" else b.name) .. "  " .. b.n .. (if b.kind == "held" then " s" else "")
+			table.insert(parts.rows, f)
+		end
+		listed += tall + 8
+	end
+	local y = if small then math.max(166, listed) else listed + 24
+	parts.pay.Position = UDim2.fromOffset(0, if small then 116 else y - 22)
+	parts.did.Position = UDim2.fromOffset(0, if small then 142 else y + 7)
+	parts.did.Size = UDim2.new(if small then UDim.new(0, 280) else UDim.new(1, 0), UDim.new(0, if small then 18 else 22))
 	parts.pay.Size = UDim2.new(if small then UDim.new(0, 280) else UDim.new(1, 0), UDim.new(0, if small then 26 else 32))
-	card.Size = UDim2.fromOffset(if small then 600 else 430, y + (if small then 70 else 112))
+	card.Size = UDim2.fromOffset(if small then 600 else 430, y + (if small then 70 else 110))
 end
 
 -- The one line that says what to do now.
@@ -486,8 +617,53 @@ function Hud.update(v: View, step: number?)
 	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
 	parts.line.Text = Hud.lineFor(v)
 
-	-- Who has each cocoon.
+	-- What's different about this round.
+	local changed = if v.twist and not court then Config.Twists[v.twist] else nil
+	parts.twist.Visible = changed ~= nil and (v.phase == "Look" or fighting)
+	if changed and parts.twist:GetAttribute("Name") ~= v.twist then
+		parts.twist:SetAttribute("Name", v.twist)
+		parts.twistName.Text, parts.introTwist.Text, parts.introLine.Text = changed.name, changed.name, changed.line
+		for _, box in { parts.twistArt, parts.introArt } do
+			box:ClearAllChildren()
+			icon(box, changed.icon)
+		end
+	end
+	-- The arena's name as it begins: in with a pop, out as the count comes.
+	local opening = v.phase == "Look" and v.playing and v.left > 3 and v.place ~= nil and not v.bare
+	introAge = if opening then introAge + dt else 0
+	parts.intro.Visible = opening
+	if opening and v.place then
+		local arrived = math.clamp(introAge / 0.45, 0, 1)
+		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
+		parts.introRound.Text = "Round " .. (v.round or 1)
+		parts.introPlace.Text = v.place.title
+		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
+		parts.introCard.Visible = changed ~= nil
+		parts.introPlain.Visible = changed == nil
+		parts.introPlain.Text = v.place.line
+	end
+	-- The news: each line fades after a few seconds.
+	parts.feed.Visible = fighting and not court
+	for k = #news, 1, -1 do
+		local n = news[k]
+		n.age += dt
+		if n.age > FEED or not fighting then
+			n.row:Destroy()
+			table.remove(news, k)
+		end
+	end
+	for k, n in news do
+		local x = math.clamp(n.age / 0.2, 0, 1) - 1
+		local out = math.clamp((n.age - FEED + 0.3) / 0.3, 0, 1)
+		n.row.Position = UDim2.fromOffset((x * x - out) * -40, (k - 1) * (if small then 23 else 31))
+	end
+
+	-- Who has each cocoon. (A lot of them: each a little narrower.)
 	parts.row.Visible = v.phase == "Look" or fighting
+	local between = if small then 5 else 9
+	-- (On a phone a long row goes below the button in the corner.)
+	parts.topList.Padding = UDim.new(0, if not small then 7 elseif #v.cocoons > 6 then 19 else 4)
+	local chipWide = math.floor(math.min(if small then 108 else 138, (screenWide - 40) / math.max(1, #v.cocoons) - between))
 	for k = 1, math.max(#v.cocoons, #parts.chips) do
 		local o = v.cocoons[k]
 		local f = parts.chips[k]
@@ -497,6 +673,7 @@ function Hud.update(v: View, step: number?)
 		end
 		if f then
 			f.Visible = o ~= nil
+			f.Size = UDim2.fromOffset(chipWide, if small then 28 else 36)
 			if o then
 				if f:GetAttribute("Rarity") ~= o.rarity then
 					f:SetAttribute("Rarity", o.rarity)
@@ -626,10 +803,11 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results)
+		drawResults(v.results, v.best)
 	end
 	if v.results then
 		parts.pay.Text = if v.pay then "+$" .. v.pay else ""
+		parts.did.Text = if v.did then deeds(v.did) else ""
 		parts.againButton.Visible, parts.homeButton.Visible = v.playing, v.playing
 		parts.againText.Text = v.again or "You're in!"
 	end

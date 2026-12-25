@@ -87,6 +87,10 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		return if save then table.clone(save.slots) else {}
 	end
+	RoundService.learning = function(player: Player): boolean
+		local save = Bases.saveOf(player)
+		return save ~= nil and save.step > 0
+	end
 	RoundService.onPay = Bases.pay
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)

@@ -69,16 +69,19 @@ function Things.clear()
 	folder:ClearAllChildren()
 end
 
--- A rarity, by the chances in Config.
-function Things.roll(random: Random): string
+-- A rarity, by the chances in Config. `least`: nothing plainer than this (by order).
+function Things.roll(random: Random, least: number?): string
+	local from = least or 0
 	local total = 0
 	for _, r in Config.Rarities do
-		total += r.chance
+		total += if r.order >= from then r.chance else 0
 	end
 	local at = random:NextNumber() * total
 	local names: { string } = {}
-	for name in Config.Rarities do
-		table.insert(names, name)
+	for name, r in Config.Rarities do
+		if r.order >= from then
+			table.insert(names, name)
+		end
 	end
 	table.sort(names, function(a, b)
 		return Config.Rarities[a].order < Config.Rarities[b].order

@@ -407,6 +407,25 @@ do
 	end
 	local sent = lastSent("Results")
 	check("at zero there are results, sent to everyone", sent ~= nil and sent.to == "all" and #sent.args[1].wins == 4 and sent.args[1].number == 1)
+	do
+		-- Who was best at what: true to what the match counted, and worth a little.
+		local r, m = sent.args[1], Round.peek().match
+		local fine, mine = #r.best <= 3 and r.did.p501 ~= nil, 0
+		for _, b in r.best do
+			for id, d in r.did do
+				fine = fine and (d[b.kind] <= b.n)
+			end
+			fine = fine and r.did[b.who][b.kind] == b.n and b.name ~= nil
+			mine += if b.who == "p501" then 1 else 0
+		end
+		check("...and who was best at holding, hitting and knocking out", fine)
+		local P = Config.Economy.pay
+		local base = P.round + math.floor(math.min(P.secondsMost, m.report.held.p501 or 0)) * P.second
+		for _, w in r.wins do
+			base += if w.who == "p501" then P.win else 0
+		end
+		check("...which pays a little on top", math.abs(r.pay.p501 - base - mine * P.best) <= 1, r.pay.p501 .. " " .. base .. " " .. mine)
+	end
 	local named, order = true, true
 	local wins = sent.args[1].wins
 	for k, w in wins do
@@ -495,6 +514,85 @@ do
 	quit(ava)
 	tick(1)
 	check("everyone leaves: the arena is empty and nothing runs", phase() == "Idle" and #Workspace.ComputerPlayers:GetChildren() == 0 and #Workspace.Cocoons:GetChildren() == 0)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 3b. Twists: what's different about a round
+---------------------------------------------------------------------------------------------------
+do
+	local gil = join("Gil", 551)
+	tick(0.5)
+	local save = homeOf(gil).save
+	local fair = Round.roll
+	local learning = true
+	for _ = 1, 60 do
+		learning = learning and fair({ gil }) == nil
+	end
+	check("somebody still learning gets plain rounds", save.step > 0 and learning)
+	save.step = 0
+	local seen, plain = {}, 0
+	for _ = 1, 3000 do
+		local t = fair({ gil })
+		if t then
+			seen[t] = (seen[t] or 0) + 1
+		else
+			plain += 1
+		end
+	end
+	local close = true
+	for name, x in Config.Twists do
+		close = close and math.abs((seen[name] or 0) / 30 - x.chance) < 3
+	end
+	check("after that they come as often as the guide says", close and plain > 0)
+	local function round(which)
+		Round.roll = function()
+			return which
+		end
+		save.money = 5000
+		ask(gil, "ride")
+		tick(0.2)
+		untilPhase("Look", 20)
+		return Round.peek().match
+	end
+	local function over()
+		untilPhase("Results", 100)
+		untilPhase("Idle", 20)
+		tick(1)
+	end
+	local m = round("Quick")
+	local usual = m.contest.fighters.p551.stats.run
+	check("Quick Feet: everyone's faster, and the screens are told", math.abs(m.contest:pace("p551", Load.clock) / usual - Config.Twists.Quick.run) < 1e-6 and Storage.Round:GetAttribute("Twist") == "Quick")
+	over()
+	m = round("Nestful")
+	check("Full Nest: two more cocoons, each in a place of its own", #Workspace.Cocoons:GetChildren() == 6)
+	over()
+	check("...and the twist goes with its round", Storage.Round:GetAttribute("Twist") == nil)
+	m = round("Slippery")
+	untilPhase("Fight", 10)
+	local weak = m.contest:hold("p551") / m.contest.fighters.p551.stats.grip
+	check("Butterfingers: every grip is weaker", math.abs(weak - Config.Twists.Slippery.grip) < 1e-6)
+	over()
+	m = round("Late")
+	untilPhase("Fight", 10)
+	tick(40)
+	local before = #Workspace.Cocoons:GetChildren()
+	tick(8)
+	local fine = nil
+	for _, o in Workspace.Cocoons:GetChildren() do
+		if o:GetAttribute("Id") == 5 then
+			fine = Config.Rarities[o:GetAttribute("Rarity")].order
+		end
+	end
+	check("Late Bloomer: one more half way through, and a fine one", before == 4 and #Workspace.Cocoons:GetChildren() == 5 and fine ~= nil and fine >= Config.Twists.Late.least, before .. " " .. tostring(fine))
+	over()
+	m = round("Charged")
+	untilPhase("Fight", 10)
+	m.contest:boost("p551", Load.clock)
+	check("Full Charge: boosts are back in half the time", math.abs(m.contest:boostReady("p551") - Load.clock - Config.Boost.cooldown / 2) < 1e-6)
+	over()
+	Round.roll = fair
+	quit(gil)
+	tick(1)
 end
 
 ---------------------------------------------------------------------------------------------------

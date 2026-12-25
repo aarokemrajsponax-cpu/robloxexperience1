@@ -29,6 +29,7 @@ local function cocoons(mine)
 	return list
 end
 local function view(over)
+	-- (Best and did only come with results.)
 	local v = {
 		phase = "Fight",
 		left = 64.2,
@@ -78,6 +79,13 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": ...and three, two, one, large", at("Big").Visible and text("Big") == "3")
 	Hud.update(view({ left = 89.8 }))
 	check(name .. ": go!", text("Big") == "GO!")
+	local where = { title = "The Observatory", line = "An open middle, and long terraces above it" }
+	show("intro", { phase = "Look", left = 4.6, round = 4, twist = "Charged", place = where, cocoons = cocoons() })
+	check(name .. ": a round begins: which one, where, and what's different", at("Intro").Visible and text("Intro/Round") == "Round 4" and text("Intro/Place") == "The Observatory" and at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Full Charge" and not at("Intro/Line").Visible and not at("Big").Visible)
+	show("intro-plain", { phase = "Look", left = 4.6, round = 5, place = where })
+	check(name .. ": ...or a plain one, with a word about the place", at("Intro/Line").Visible and not at("Intro/Twist").Visible and not at("Top/Clock/Twist").Visible)
+	Hud.update(view({ phase = "Look", left = 2.9, twist = "Charged", place = where }))
+	check(name .. ": ...gone before the count", not at("Intro").Visible and at("Big").Visible)
 	show("fight", { health = 62, weapon = "Slap", cooldowns = { Boost = { left = 7.2, of = 12 } } })
 	check(name .. ": empty hands: grab one, with your health on screen", text("Top/Clock/Time") == "1:05" and text("Top/Line") == "Grab a cocoon!" and not at("You/Holding").Visible and text("You/Health/Number") == "62" and not at("Big").Visible)
 	check(name .. ": the boost shows how long until it's back", button("Boost").Face.Wait.Text == "8" and math.abs(button("Boost").Face.Cover.Size.Y.Scale - 0.6) < 1e-6)
@@ -85,6 +93,28 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": no abilities, no buttons for them", not button("Ability1").Visible and not button("Ability2").Visible)
 	show("abilities", { health = 88, weapon = "Glove", abilities = { { name = "Repel", left = 13.4, of = 22, on = false }, { name = "Shield", left = 25, of = 28, on = true } } })
 	check(name .. ": two abilities: what each is, how long until it's back, lit while it lasts", button("Ability1").Visible and button("Ability1").Does.Text == "Repel" and button("Ability1").Face.Wait.Text == "14" and button("Ability2").Face.Picture:GetAttribute("What") == "Shield" and button("Ability2").UIStroke.Thickness > button("Ability1").UIStroke.Thickness)
+	Hud.news("You", "Bot Zuzu", true)
+	Hud.news("Bot Pip", "Ava", false)
+	local crowd = cocoons()
+	for k = 5, 8 do
+		table.insert(crowd, { id = k, rarity = if k == 5 then "Celestial" else "Uncommon", state = "held", holder = "Bot Lulu", mine = false })
+	end
+	for _ = 1, 12 do
+		Hud.update(view({ twist = "Nestful", cocoons = crowd }), 1 / 30)
+	end
+	if dir then
+		Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-busy.json")
+	end
+	local wide = 0
+	for k = 1, 8 do
+		wide += at("Top/Cocoons/Cocoon" .. k).Size.X.Offset + 9
+	end
+	check(name .. ": the twist stays beside the clock, and eight cocoons still fit across", at("Top/Clock/Twist").Visible and text("Top/Clock/Twist/Name") == "Full Nest" and wide <= w, wide)
+	check(name .. ": who knocked out whom, down the side", #at("Feed"):GetChildren() == 2)
+	for _ = 1, 170 do
+		Hud.update(view({}), 1 / 30)
+	end
+	check(name .. ": ...for a few seconds", #at("Feed"):GetChildren() == 0)
 	show("near", { near = "Common", weapon = "Glove" })
 	check(name .. ": close to one: exactly what to press", text("Top/Line") == (if touch then "Tap Grab!" else "Press E to grab it!"))
 	local all = cocoons()
@@ -104,7 +134,8 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	show("out", { health = 0, out = 1.9 })
 	check(name .. ": knocked out: said plainly, with how long until you're back, and no buttons that do nothing", at("Out").Visible and text("Out/Soon") == "Back in 2" and (if touch then not at("Hit").Visible else not at("Keys").Visible))
 	local wins = { { rarity = "Epic", name = "Ava", mine = true }, { rarity = "Rare", name = "Bot Zuzu", mine = false }, { rarity = "Uncommon", name = "Bot Taz", mine = false }, { rarity = "Common", mine = false } }
-	show("won", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = wins })
+	show("won", { phase = "Results", left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
+	check(name .. ": who was best at what, and what you did", text("Results/Best1/What") == "Longest hold" and text("Results/Best1/Who") == "You  34 s" and text("Results/Best2/Who") == "Bot Zuzu  15" and text("Results/Did") == "Held on 34 s   ·   12 hits   ·   2 knock-outs", text("Results/Did"))
 	check(name .. ": you won, and what everyone else got", at("Results").Visible and text("Results/Title") == "You won a cocoon!" and text("Results/Sub") == "Epic. There's a pet inside." and text("Results/Win1/Who") == "You" and text("Results/Win4/Who") == "Nobody" and not at("Big").Visible)
 	show("won-legendary", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = { { rarity = "Legendary", name = "Ava", mine = true }, wins[2], wins[3], wins[4], wins[4] } })
 	check(name .. ": a rare one is a bigger moment", text("Results/Title") == "A LEGENDARY COCOON!")

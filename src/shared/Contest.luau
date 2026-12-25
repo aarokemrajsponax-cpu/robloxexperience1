@@ -70,13 +70,16 @@ type Self = {
 	events: { Event },
 	open: boolean, -- grabbing and hitting allowed
 	mend: number, -- how fast health comes back, against the usual
+	run: number, -- and how fast everyone runs, how tight every grip is, and how long boosts and
+	grip: number, -- abilities take to come back (a round's twist changes these)
+	wait: number,
 	reach: (who: string, object: number) -> boolean,
 }
 export type Contest = typeof(setmetatable({} :: Self, Contest))
 
 -- `reach(who, object)`: whether that fighter is close enough to pick that cocoon up right now.
 function Contest.new(reach: (who: string, object: number) -> boolean): Contest
-	return setmetatable({ fighters = {}, objects = {}, events = {}, open = false, mend = 1, reach = reach } :: Self, Contest)
+	return setmetatable({ fighters = {}, objects = {}, events = {}, open = false, mend = 1, run = 1, grip = 1, wait = 1, reach = reach } :: Self, Contest)
 end
 
 local function tell(self: Contest, event: Event)
@@ -146,7 +149,7 @@ function Contest.pace(self: Contest, id: string, now: number): number
 	if not fighter then
 		return 16
 	end
-	local speed = fighter.stats.run
+	local speed = fighter.stats.run * self.run
 	local boosting = now - fighter.boostAt < B.time
 	if fighter.holding then
 		speed *= fighter.stats.carry * (if boosting then B.carry else 1)
@@ -160,6 +163,18 @@ function Contest.pace(self: Contest, id: string, now: number): number
 		speed *= 0.7
 	end
 	return speed
+end
+
+-- How tight a fighter's grip is when they've just taken hold.
+function Contest.hold(self: Contest, id: string): number
+	local fighter = self.fighters[id]
+	return if fighter then fighter.stats.grip * self.grip else 1
+end
+
+-- When their boost is ready again (in the past: now).
+function Contest.boostReady(self: Contest, id: string): number
+	local fighter = self.fighters[id]
+	return if fighter then fighter.boostAt + B.cooldown * self.wait else math.huge
 end
 
 local function letGo(self: Contest, object: Object, now: number, keepsClaim: boolean, by: string?)
@@ -235,8 +250,8 @@ local function finishGrab(self: Contest, fighter: Fighter, object: Object, now: 
 	object.state = "held"
 	object.holder = fighter.id
 	object.last = fighter.id
-	object.maxGrip = fighter.stats.grip
-	object.grip = fighter.stats.grip
+	object.maxGrip = self:hold(fighter.id)
+	object.grip = object.maxGrip
 	object.grabbedAt = now
 	object.hurtAt = -math.huge
 	object.grabs += 1
@@ -339,7 +354,7 @@ end
 -- The Boost button.
 function Contest.boost(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	if not fighter or fighter.outUntil or now - fighter.boostAt < B.cooldown then
+	if not fighter or fighter.outUntil or now < self:boostReady(id) then
 		return false
 	end
 	fighter.boostAt = now
@@ -352,7 +367,7 @@ function Contest.readyAt(self: Contest, id: string, slot: number): number
 	local fighter = self.fighters[id]
 	local name = fighter and fighter.slots[slot]
 	local ability = if name then Config.Abilities[name] else nil
-	return if fighter and name and ability then (fighter.usedAt[name] or -math.huge) + ability.cooldown else math.huge
+	return if fighter and name and ability then (fighter.usedAt[name] or -math.huge) + ability.cooldown * self.wait else math.huge
 end
 
 -- An ability's button. Gives back its name if it can be used, and starts its clock; what it does out
@@ -436,7 +451,7 @@ function Contest.step(self: Contest, now: number, dt: number)
 		if holder then
 			-- (Grip tightens the longer they hold on: a reason to have it early.)
 			local settled = math.min(C.settleMost, math.floor((now - object.grabbedAt) / C.settleEvery + 1e-6) * C.settleBy)
-			local most = holder.stats.grip * (1 + settled)
+			local most = self:hold(holder.id) * (1 + settled)
 			if most > object.maxGrip + 1e-6 then
 				object.grip += most - object.maxGrip
 				object.maxGrip = most

@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config")) :: any
 local Net = require(Shared:WaitForChild("Net")) :: any
 local Palette = require(Shared:WaitForChild("Palette")) :: any
 local Pets = require(Shared:WaitForChild("Pets")) :: any
+local Room = require(Shared:WaitForChild("Room")) :: any
 local Push = require(Shared:WaitForChild("Push")) :: any
 local Short = require(Shared:WaitForChild("Short")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
@@ -47,6 +48,10 @@ local shoveAt, hitAt = -math.huge, -math.huge
 local grabDown: number? = nil
 local results: { any }? = nil
 local pay: number? = nil
+local best: { any }? = nil
+local did: any = nil
+local streak, streakAt = 0, -math.huge -- knock-outs this round, and when the last was
+local fov = 70
 local tickAt = -1
 local wasPhase = ""
 
@@ -268,8 +273,18 @@ function ON.hurt(e, at, own)
 				Sounds.play("body")
 			end
 		end
+		local much = tonumber(e.amount) or 0
+		local model = modelOf(e.target)
+		if model and close then
+			Effects.flash(model, if to then Palette.Red else Palette.White)
+			if much >= 1 then
+				Effects.number(much, there + Vector3.new(0, 2.2, 0), if to then Palette.Red else Palette.White, if much >= 15 then 34 else 26)
+			end
+		end
 		if own then
-			Effects.shake(if e.weapon == "Pan" or e.weapon == "Slap" then 0.55 else 0.3)
+			local heavy = e.weapon == "Pan" or e.weapon == "Slap"
+			Effects.shake(if heavy then 0.55 else 0.3)
+			Effects.punch(if heavy then 0.9 else 0.55)
 		elseif to then
 			Effects.shake(0.6)
 			Hud.hurt(0.35 + (tonumber(e.amount) or 0) / 40)
@@ -284,11 +299,29 @@ function ON.safe(e)
 		Sounds.play("shieldEnd", { at = there })
 	end
 end
+local STREAKS = { "KO!", "DOUBLE KO!", "TRIPLE KO!", "UNSTOPPABLE!" }
 function ON.out(e, _, own)
+	-- (`who` struck, `target` fell; nobody struck when it was the arena itself.)
+	local fell, struck = modelOf(e.target), modelOf(e.who)
+	if fell and struck and fell ~= struck and not e.court then
+		Hud.news(if own then "You" else nameOf(struck), if e.target == me then "You" else nameOf(fell), own or e.target == me)
+	end
 	-- (Whoever is out has already been moved to the edge: it's shown where the blow was struck.)
 	local there = where(e.who)
 	if there then
-		Effects.word(if e.target == me then "OOF!" else "KO!", there + Vector3.new(0, 4, 0), Palette.Yellow, 46)
+		local word = if e.target == me then "OOF!" else "KO!"
+		if own then
+			-- (One after another is worth shouting about.)
+			local now = os.clock()
+			streak = if now - streakAt < 12 then streak + 1 else 1
+			streakAt = now
+			word = STREAKS[math.min(streak, #STREAKS)]
+			if streak > 1 then
+				Sounds.play("settle", { pitch = 0.9 + 0.12 * math.min(streak, 5) })
+			end
+			Effects.punch(0.8)
+		end
+		Effects.word(word, there + Vector3.new(0, 4, 0), Palette.Yellow, if own and streak > 1 then 58 else 46)
 		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
 		Effects.sparkle(there, Palette.Yellow, 14, 18, 0.7)
 	end
@@ -365,6 +398,23 @@ function ON.portal(_, at, own)
 		Effects.word(if own then "WHOOSH!" else "PORTAL USED", at + Vector3.new(0, 5, 0), Palette.Sky, 30)
 	end
 	Sounds.play("portal", if own then nil else { at = at })
+end
+-- A late cocoon, half way through.
+function ON.bloom(e)
+	local rarity = tostring(e.power)
+	if typeof(e.at) == "Vector3" then
+		Effects.column(e.at, Look.rarity(rarity), 1.8)
+		Effects.ring(e.at + Vector3.new(0, 0.5, 0), Look.rarity(rarity), 26, 0.8)
+		Effects.sparkle(e.at + Vector3.new(0, 3, 0), Look.rarity(rarity), 34, 22, 1.4)
+	end
+	Herald.show({
+		title = (if string.find(rarity, "^[AEIOU]") then "An " else "A ") .. string.upper(rarity) .. " cocoon has bloomed!",
+		line = "It's out in the arena. First there gets it!",
+		colour = Look.rarity(rarity),
+		cocoon = rarity,
+		sound = "revealBig",
+		life = 3,
+	})
 end
 function ON.station(e, at, own)
 	local colour = ArenaView.POWER[tostring(e.power)] or Palette.Yellow
@@ -501,6 +551,12 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 	end
 	results = list
 	pay = if type(m.pay) == "table" then m.pay[me] else nil
+	did = if type(m.did) == "table" then m.did[me] else nil
+	local top = {}
+	for _, b in if type(m.best) == "table" then m.best else {} do
+		table.insert(top, { kind = b.kind, name = b.name, mine = b.who == me, n = b.n })
+	end
+	best = top
 	if won then
 		Sounds.play("win")
 		Sounds.play("fanfare")
@@ -576,7 +632,8 @@ local function gear(now: number, dt: number, serverNow: number, camera: Camera?)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
 		-- (The view widens with speed.)
 		local want = if boosting then 82 elseif mine("Power") == "Zoom" then 77 else 70
-		camera.FieldOfView += (want - camera.FieldOfView) * math.min(1, dt * 7)
+		fov += (want - fov) * math.min(1, dt * 7)
+		camera.FieldOfView = fov - Effects.punched(dt)
 	end
 	local r = rootOf(player.Character)
 	if boosting and r and math.random() < dt * 26 then
@@ -652,6 +709,9 @@ local function draw(dt: number)
 	end
 	local time = math.max(0, ends - serverNow)
 	if phase ~= wasPhase then
+		if phase == "Look" then
+			streak, streakAt = 0, -math.huge
+		end
 		if phase == "Look" and playing() then
 			rareHere()
 		end
@@ -707,6 +767,9 @@ local function draw(dt: number)
 	view.out = if outSince then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
+	view.best, view.did = best, did
+	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
+	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
 	Hud.update(view, dt)
 end
 

@@ -514,6 +514,43 @@ local function guide(w: Panel.Window)
 	t.Size = UDim2.new(1, 0, 0, foot - 8)
 end
 
+-- What can be different about a round, and how often.
+local function twists(w: Panel.Window)
+	local list = {}
+	local plain = 100
+	for _, x in Config.Twists do
+		table.insert(list, x)
+		plain -= x.chance
+	end
+	table.sort(list, function(a, b)
+		return a.order < b.order
+	end)
+	local gap = 10
+	local foot = if w.small then 28 else 44
+	local cw, ch = (w.wide - gap * 2) / 3, (w.high - foot - gap) / 2
+	for k, x in list do
+		local f = card(w.body, "Twist" .. k, ((k - 1) % 3) * (cw + gap), ((k - 1) // 3) * (ch + gap), cw, ch)
+		local art = if w.small then 46 else 84
+		local box = Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, if w.small then 2 else 4))
+		box.AnchorPoint = Vector2.new(0.5, 0)
+		Hud.icon(box, x.icon)
+		words(f, "Title", x.name, if w.small then 16 else 21, art + 2, true)
+		local t = words(f, "Text", x.line, if w.small then 12 else 15, 0, false, Look.FADED)
+		t.TextWrapped = true
+		t.TextTruncate = Enum.TextTruncate.None
+		t.TextYAlignment = Enum.TextYAlignment.Top
+		t.Position = UDim2.fromOffset(8, art + (if w.small then 22 else 30))
+		t.Size = UDim2.new(1, -16, 0, if w.small then 30 else 38)
+		local odds = words(f, "Odds", x.chance .. "%", if w.small then 13 else 17, 0, true, Palette.shade(Palette.Purple, -0.1))
+		odds.AnchorPoint = Vector2.new(1, 0)
+		odds.Position = UDim2.new(1, -10, 0, if w.small then 5 else 8)
+		odds.Size = UDim2.fromOffset(50, 20)
+		odds.TextXAlignment = Enum.TextXAlignment.Right
+	end
+	local t = words(w.body, "Plain", plain .. "% of rounds are plain. The same twist never comes twice running.", if w.small then 13 else 17, w.high - foot + (if w.small then 5 else 12), true, Look.INK)
+	t.Size = UDim2.new(1, 0, 0, foot - 12)
+end
+
 local function settings(w: Panel.Window)
 	local s = save.settings
 	local high = math.min(if w.small then 74 else 92, (w.high - 30) / 4)
@@ -653,8 +690,15 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		end,
 	},
 	Owner = { title = "Owner", icon = "Crown", colour = Palette.Slate, draw = OwnerPanel.draw, of = OwnerPanel.of },
-	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = guide, of = function()
-		return ""
+	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = function(w)
+		tabs(w, { { "Mine", "The game" }, { "Twists", "Round twists" } }, Palette.shade(Palette.Mint, -0.3))
+		if tab == "Twists" then
+			twists(w)
+		else
+			guide(w)
+		end
+	end, of = function()
+		return tab
 	end },
 	Settings = { title = "Settings", icon = "Cog", colour = Palette.Blue, high = 500, draw = settings, of = function()
 		local s = save.settings

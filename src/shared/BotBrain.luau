@@ -122,7 +122,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		return {}
 	end
 	local now = view.now
-	local canBoost = now - me.boostAt >= Config.Boost.cooldown and view.contest.open
+	local canBoost = now >= view.contest:boostReady(brain.id) and view.contest.open
 	local function ready(): boolean
 		if now < brain.actAt then
 			return false
