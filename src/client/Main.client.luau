@@ -32,6 +32,8 @@ local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
 local Music = require(Fx:WaitForChild("Music")) :: any
 local Sounds = require(Fx:WaitForChild("Sounds")) :: any
+local Blink = require(UI:WaitForChild("Blink")) :: any
+local Doors = require(UI:WaitForChild("Doors")) :: any
 local Herald = require(UI:WaitForChild("Herald")) :: any
 local Hud = require(UI:WaitForChild("Hud")) :: any
 local Look = require(UI:WaitForChild("Look")) :: any
@@ -47,17 +49,26 @@ local DROP_HOLD = 0.5 -- hold the grab button this long to put a cocoon down
 local shoveAt, hitAt = -math.huge, -math.huge
 local grabDown: number? = nil
 local results: { any }? = nil
+local due: { at: number, show: () -> () }? = nil -- the results, once "TIME!" has been read
+local TIME_UP = 0.75
+local landing: { [string]: number } = {} -- by fighter: when the blow on its way to them lands
+local wasAt: Vector3? = nil
 local pay: number? = nil
 local best: { any }? = nil
 local did: any = nil
 local streak, streakAt = 0, -math.huge -- knock-outs this round, and when the last was
 local fov = 70
 local tickAt = -1
+local rareAt: number? = nil -- when to say there's something special in this round
 local wasPhase = ""
 
 Look.sound = function(name: string)
 	Sounds.play(name)
 end
+Look.sounds = function(): number
+	return Sounds.count
+end
+Sounds.prepare()
 
 local function rootOf(model: Instance?): BasePart?
 	local r = model and model:FindFirstChild("HumanoidRootPart")
@@ -263,9 +274,15 @@ function ON.hurt(e, at, own)
 	end
 	local to = e.target == me
 	local close = own or to
-	-- (The swing takes a moment to land: what it does waits for it.)
-	local how = Poses.SWINGS[tostring(e.weapon)]
-	task.delay(if how then how.lands else 0, function()
+	-- (The swing takes a moment to land: what it does waits for it. This player's own began when they
+	-- pressed, not when the server's answer came: it's that much further on.)
+	local about = Config.Weapons[tostring(e.weapon)]
+	local wait = if about then about.lands else 0
+	if own then
+		wait = math.max(0, wait - (os.clock() - hitAt))
+	end
+	landing[tostring(e.target)] = os.clock() + wait
+	task.delay(wait, function()
 		if e.weapon then
 			Effects.hit(e.weapon, there, close)
 			Sounds.play("hit_" .. e.weapon, if close then nil else { at = there })
@@ -300,16 +317,13 @@ function ON.safe(e)
 	end
 end
 local STREAKS = { "KO!", "DOUBLE KO!", "TRIPLE KO!", "UNSTOPPABLE!" }
-function ON.out(e, _, own)
-	-- (`who` struck, `target` fell; nobody struck when it was the arena itself.)
-	local fell, struck = modelOf(e.target), modelOf(e.who)
+local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck: Model?)
+	local close = own or e.target == me
 	if fell and struck and fell ~= struck and not e.court then
-		Hud.news(if own then "You" else nameOf(struck), if e.target == me then "You" else nameOf(fell), own or e.target == me)
+		Hud.news(if own then "You" else nameOf(struck), if e.target == me then "You" else nameOf(fell), close)
 	end
-	-- (Whoever is out has already been moved to the edge: it's shown where the blow was struck.)
-	local there = where(e.who)
 	if there then
-		local word = if e.target == me then "OOF!" else "KO!"
+		local word = if e.target == me then "OOF!" elseif e.court then "DOWN!" else "KO!"
 		if own then
 			-- (One after another is worth shouting about.)
 			local now = os.clock()
@@ -325,8 +339,19 @@ function ON.out(e, _, own)
 		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
 		Effects.sparkle(there, Palette.Yellow, 14, 18, 0.7)
 	end
-	Sounds.play("out", if own or e.target == me then nil else { at = there })
-	Sounds.play("outSlide", if own or e.target == me then nil else { at = there })
+	Sounds.play("out", if close then nil else { at = there })
+	task.delay(0.22, Sounds.play, "outSlide", if close then nil else { at = there })
+end
+function ON.out(e, _, own)
+	-- (`who` struck, `target` fell; nobody struck when it was the arena itself.)
+	local there = where(e.target) or where(e.who)
+	-- (The blow first, then what came of it.)
+	local wait = (landing[tostring(e.target)] or 0) - os.clock()
+	if wait > -0.05 then
+		task.delay(math.max(0, wait) + 0.1, fall, e, there, own, modelOf(e.target), modelOf(e.who))
+	else
+		fall(e, there, own, modelOf(e.target), modelOf(e.who))
+	end
 end
 function ON.back(e, at, own)
 	if at then
@@ -527,10 +552,18 @@ Net.event("Fight").OnClientEvent:Connect(function(e: any)
 		ON[e.kind](e, where(e.who), e.who == me)
 	end
 end)
-Net.event("Push").OnClientEvent:Connect(function(direction: unknown, distance: unknown)
-	local r = rootOf(player.Character)
-	if r and typeof(direction) == "Vector3" and type(distance) == "number" then
-		Push.apply(r, direction, distance)
+Net.event("Push").OnClientEvent:Connect(function(direction: unknown, distance: unknown, after: unknown)
+	local function go()
+		local r = rootOf(player.Character)
+		if r and typeof(direction) == "Vector3" and type(distance) == "number" then
+			Push.apply(r, direction, distance)
+		end
+	end
+	-- (`after`: a blow, on its way.)
+	if type(after) == "number" and after > 0 then
+		task.delay(math.min(after, 0.5), go)
+	else
+		go()
 	end
 end)
 Net.event("Fling").OnClientEvent:Connect(function(velocity: unknown, time: unknown)
@@ -544,30 +577,37 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 		return
 	end
 	local list = {}
-	local won = false
+	local won, grand = false, false
 	for _, w in m.wins do
 		table.insert(list, { rarity = w.rarity, name = w.name, mine = w.who == me })
-		won = won or w.who == me
+		if w.who == me then
+			won, grand = true, grand or Config.Rarities[w.rarity].show >= 2
+		end
 	end
-	results = list
-	pay = if type(m.pay) == "table" then m.pay[me] else nil
-	did = if type(m.did) == "table" then m.did[me] else nil
 	local top = {}
 	for _, b in if type(m.best) == "table" then m.best else {} do
 		table.insert(top, { kind = b.kind, name = b.name, mine = b.who == me, n = b.n })
 	end
-	best = top
-	if won then
-		Sounds.play("win")
-		Sounds.play("fanfare")
-		local at = where(me)
-		if at then
-			Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
-			Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
-		end
-	elseif playing() then
-		Sounds.play("lose")
-	end
+	-- (Time's up; a breath; then who won.)
+	Sounds.play("go", { pitch = 0.8 })
+	due = {
+		at = os.clock() + TIME_UP,
+		show = function()
+			results, best = list, top
+			pay = if type(m.pay) == "table" then m.pay[me] else nil
+			did = if type(m.did) == "table" then m.did[me] else nil
+			if won then
+				Sounds.play(if grand then "fanfare" else "win")
+				local at = where(me)
+				if at then
+					Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
+					Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
+				end
+			elseif playing() then
+				Sounds.play("lose")
+			end
+		end,
+	}
 end)
 
 ---------------------------------------------------------------------------------------------------
@@ -581,6 +621,7 @@ while screen().Y < 50 do -- (the size of the screen isn't known in the first mom
 	task.wait()
 end
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+Blink.mount(player:WaitForChild("PlayerGui"))
 Hud.mount(player:WaitForChild("PlayerGui"), touch, screen())
 Home.start(screen(), touch)
 
@@ -684,6 +725,14 @@ local function draw(dt: number)
 	local ends = state:GetAttribute("EndsAt")
 	Home.step(now, dt, phase)
 	Effects.step(camera, dt)
+	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)
+	local r = rootOf(player.Character)
+	local at = if r then r.CFrame.Position else nil
+	if at and wasAt and (at - wasAt).Magnitude > math.max(14, dt * 160) and not Doors.covered() then
+		Blink.go()
+	end
+	wasAt = at
+	Blink.step(dt)
 	local home = Home.atHome()
 	Hud.show(not home)
 	StyleView.step(now, if camera then camera.CFrame.Position else Vector3.zero)
@@ -693,10 +742,10 @@ local function draw(dt: number)
 	if home then
 		AbilityView.clear()
 		Music.step("base", dt)
-		wasPhase, results = "", nil
+		wasPhase, results, due, rareAt = "", nil, nil, nil
 		return
 	elseif Court.inDomain() then
-		wasPhase, results = "", nil
+		wasPhase, results, due, rareAt = "", nil, nil, nil
 		Orin.away(now, dt, nil, false, false)
 		court(now, dt, serverNow, camera)
 		return
@@ -711,16 +760,27 @@ local function draw(dt: number)
 	if phase ~= wasPhase then
 		if phase == "Look" then
 			streak, streakAt = 0, -math.huge
-		end
-		if phase == "Look" and playing() then
-			rareHere()
+			due = nil
+			table.clear(landing)
+			-- (The arena's name first; then what's in it.)
+			rareAt = if playing() then now + 0.9 else nil
 		end
 		if phase == "Fight" and wasPhase == "Look" then
 			Sounds.play("go")
 		end
 		wasPhase = phase
 	end
-	if phase ~= "Results" then
+	if rareAt and now >= rareAt then
+		rareAt = nil
+		rareHere()
+	end
+	if due and now >= due.at then
+		local show = due.show
+		due = nil
+		show()
+	end
+	-- (They can come a moment before the phase does.)
+	if phase ~= "Results" and phase ~= "Fight" then
 		results = nil
 	end
 	local own = held()
@@ -764,7 +824,9 @@ local function draw(dt: number)
 	view.phase, view.left, view.playing, view.cocoons = phase, time, playing(), slots
 	view.holding = if own then { rarity = own:GetAttribute("Rarity"), grip = own:GetAttribute("Grip") or 100, settled = own:GetAttribute("Settled") or 0 } else nil
 	view.near = if close then close:GetAttribute("Rarity") else nil
-	view.out = if outSince then math.max(0, Config.Health.out - (now - outSince)) else nil
+	-- (The blow is seen before the words for it.)
+	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
+	view.over = due ~= nil
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did = best, did

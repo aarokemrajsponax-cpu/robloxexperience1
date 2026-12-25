@@ -224,7 +224,7 @@ local SHOW: { [string]: (e: any) -> () } = {}
 function SHOW.hatched(e)
 	local y = you
 	if y then
-		Panel.close()
+		Panel.close(true)
 		alert = alert or e.new
 		Reveal.start(e, Plot.frame(y.base))
 	end
@@ -237,7 +237,7 @@ function SHOW.collected(e)
 		end
 		return
 	end
-	Sounds.play("coins")
+	local flying = false
 	if root then
 		local at = root.CFrame.Position
 		Effects.word("+" .. Short.money(e.amount), at + Vector3.new(0, 4.5, 0), Palette.Lime, 40)
@@ -246,10 +246,14 @@ function SHOW.collected(e)
 		if camera and not Effects.calm then
 			local seen, on = camera:WorldToScreenPoint(at)
 			if on then
-				HomeHud.coins(Vector2.new(seen.X, seen.Y), math.clamp(math.floor(e.amount / 20), 3, 10))
+				-- (Heard as they land, when the money starts to climb.)
+				flying = HomeHud.coins(Vector2.new(seen.X, seen.Y), math.clamp(math.floor(e.amount / 20), 3, 10), function()
+					Sounds.play("coins")
+				end)
 			end
 		end
 	end
+	Sounds.play(if flying then "pop" else "coins")
 end
 function SHOW.trained(e)
 	Sounds.play("upgrade")
@@ -281,7 +285,7 @@ end
 function SHOW.goal(e)
 	local about = Config.Goals.list[e.goal]
 	if about then
-		Sounds.play("settle")
+		Sounds.play("coins")
 		Toasts.show(string.format("%s: done! +%s", about.line, Short.money(e.amount)), Palette.Lime, coin, 3.5)
 	end
 end
@@ -294,9 +298,8 @@ function SHOW.fused(e)
 	Menus.pick(e.uid)
 end
 function SHOW.evolved(e)
-	Panel.close()
-	Sounds.play("fanfare")
-	Herald.show({ title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6, long = true })
+	Panel.close(true)
+	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6, long = true })
 	local root = rootOf()
 	if root then
 		local at = root.CFrame.Position
@@ -328,11 +331,10 @@ function SHOW.friend(e)
 	Toasts.show(string.format("%s is here: your pets earn %d%% more!", e.name, math.floor((e.boost - 1) * 100 + 0.5)), Palette.Mint, nil, 5)
 end
 function SHOW.gift(e)
-	Sounds.play("fanfare")
 	if e.cocoon then
-		Herald.show({ title = "A gift from " .. e.from .. "!", line = "A " .. e.cocoon .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, life = 5 })
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = "A " .. e.cocoon .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
 	else
-		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", life = 5 })
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", sound = "fanfare", life = 5 })
 	end
 end
 function SHOW.owner(e)
@@ -376,7 +378,7 @@ function SHOW.away(e)
 	Toasts.show("Your pets earned " .. Short.money(e.amount) .. " while you were away", Palette.Yellow, coin, 6)
 end
 function SHOW.lift(e)
-	Panel.close()
+	Panel.close(true)
 	Sounds.play("doors")
 	Doors.shut(if e.to == "arena" then "GOING UP" elseif e.to == "domain" then "HER GATE OPENS" else "GOING HOME", e.to ~= "home")
 end
@@ -386,6 +388,18 @@ end
 function SHOW.staying()
 	staying = true
 	Sounds.play("press")
+end
+
+-- News that waits while a cocoon is opening: nothing talks over that. One at a time after it.
+local LATER: { [string]: boolean } = { goal = true, goals = true, earned = true, friend = true, gift = true, season = true, away = true }
+local later: { any } = {}
+local laterAt = 0
+local function catchUp(now: number)
+	if #later > 0 and now >= laterAt and not Reveal.running() then
+		local e = table.remove(later, 1) :: any
+		laterAt = now + 0.5
+		SHOW[e.kind](e)
+	end
 end
 
 -- What everyone hears about. In the middle of a fight it's only a line at the top.
@@ -626,6 +640,9 @@ function Home.start(screen: Vector2, touch: boolean)
 	Toasts.mount(parent, screen)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
+	Doors.onOpen = function()
+		Sounds.play("ding")
+	end
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
 	Menus.touch = touch
@@ -636,6 +653,7 @@ function Home.start(screen: Vector2, touch: boolean)
 		HomeView.hide(tostring(e.uid), true)
 	end
 	Reveal.onDone = function(e)
+		laterAt = os.clock() + 0.6
 		HomeView.hide("nest" .. e.nest, false)
 		HomeView.hide(tostring(e.uid), false)
 		Orin.hatched(Pets.title(e.id, e.finish), Pets.show(e.id, e.finish) >= 2)
@@ -643,7 +661,9 @@ function Home.start(screen: Vector2, touch: boolean)
 	Net.event("You").OnClientEvent:Connect(onYou)
 	Net.event("Show").OnClientEvent:Connect(function(e: any)
 		local act = if type(e) == "table" then SHOW[e.kind] else nil
-		if act then
+		if act and LATER[e.kind] and Reveal.running() then
+			table.insert(later, e)
+		elseif act then
 			act(e)
 		end
 	end)
@@ -657,7 +677,6 @@ function Home.start(screen: Vector2, touch: boolean)
 		staying = false
 		if arrived then
 			Doors.open()
-			Sounds.play("ding")
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
@@ -702,7 +721,8 @@ function Home.step(now: number, dt: number, phase: string?)
 	local camera = Workspace.CurrentCamera
 	local serverNow = Workspace:GetServerTimeNow()
 	Doors.step(dt)
-	Toasts.step(dt)
+	catchUp(now)
+	Toasts.step(dt, Herald.foot())
 	Panel.step(dt)
 	CrownTag.step(dt)
 	Flight.step()
@@ -725,7 +745,6 @@ function Home.step(now: number, dt: number, phase: string?)
 	if not arrived and ((y and root and player:GetAttribute("Place") ~= nil and now - began > 1.2) or now - began > 8) then
 		arrived = true
 		Doors.open()
-		Sounds.play("ding")
 	end
 	local running = Seasons.running(serverNow)
 	-- (Her garden has a sky of its own.)
@@ -734,6 +753,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		Court.away(now, dt, serverNow, if root then root.CFrame.Position else nil, home, camera)
 	end
 	if not home or not y then
+		Reveal.stop(camera)
 		HomeHud.show(false)
 		Trail.step(now, nil, {})
 		return

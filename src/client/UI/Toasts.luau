@@ -11,6 +11,7 @@ local list: { Toast } = {}
 local gui: ScreenGui? = nil
 local small = false
 local most = 620 -- as wide as one gets; a longer notice takes two lines
+local down = 0 -- how far below their usual place they are
 
 function Toasts.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
@@ -60,7 +61,8 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 	end
 end
 
-function Toasts.step(dt: number)
+-- `under`: how far down the screen the big notice reaches, when there is one. They go below it.
+function Toasts.step(dt: number, under: number?)
 	for k = #list, 1, -1 do
 		local t = list[k]
 		t.age += dt
@@ -70,6 +72,9 @@ function Toasts.step(dt: number)
 		end
 	end
 	local top = if small then 74 else 96
+	local want = if under then math.max(0, under + 10 - top) else 0
+	down = if #list == 0 then want else down + (want - down) * math.min(1, dt * 14)
+	top += down
 	for _, t in list do
 		local x = math.clamp(t.age / 0.22, 0, 1)
 		local off = math.clamp((t.life - t.age) / 0.2, 0, 1)

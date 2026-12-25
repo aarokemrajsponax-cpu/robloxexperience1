@@ -3,9 +3,11 @@
 -- (Pro Sound Effects and Roblox), so nothing needs uploading. Each was measured: `from` is where it
 -- really starts (many begin with a moment of silence), and `volume` brings it to the level its job
 -- needs, so a quiet recording and a loud one land the same. A name with several takes turns.
+-- `duck`: how far the music steps back for it (0 not at all, 1 to silence). `jingle`: a little tune;
+-- only one of those plays at a time.
 
 export type Take = { id: number, from: number, to: number, volume: number }
-export type Sound = { pitch: number, spread: number, takes: { Take } }
+export type Sound = { pitch: number, spread: number, takes: { Take }, duck: number?, jingle: boolean? }
 
 local SoundBook: { [string]: Sound } = {
 	swing_Bat = { pitch = 1.1, spread = 0.08, takes = { { id = 9113305619, from = 0.10, to = 0.57, volume = 0.21 }, { id = 9113305311, from = 0.01, to = 0.47, volume = 0.54 }, { id = 9113305333, from = 0.01, to = 0.47, volume = 0.54 } } },
@@ -32,9 +34,9 @@ local SoundBook: { [string]: Sound } = {
 	portal = { pitch = 1, spread = 0, takes = { { id = 9116422213, from = 0.00, to = 0.93, volume = 1.31 } } },
 	station = { pitch = 1, spread = 0, takes = { { id = 9117297453, from = 0.30, to = 2.60, volume = 1.19 } } },
 	tick = { pitch = 1, spread = 0, takes = { { id = 16480578434, from = 0.01, to = 0.80, volume = 0.36 } } },
-	go = { pitch = 1, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 1.35, volume = 0.54 } } },
-	win = { pitch = 1, spread = 0, takes = { { id = 9125641284, from = 0.32, to = 2.58, volume = 3.30 } } },
-	lose = { pitch = 1, spread = 0, takes = { { id = 9126267420, from = 0.00, to = 0.62, volume = 0.88 } } },
+	go = { duck = 0.35, pitch = 1, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 1.35, volume = 0.54 } } },
+	win = { duck = 0.6, jingle = true, pitch = 1, spread = 0, takes = { { id = 9125641284, from = 0.32, to = 2.58, volume = 3.30 } } },
+	lose = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 9126267420, from = 0.00, to = 0.62, volume = 0.88 } } },
 	repel = { pitch = 1, spread = 0, takes = { { id = 9116384485, from = 0.10, to = 1.20, volume = 0.39 } } },
 	shield = { pitch = 1, spread = 0, takes = { { id = 9116393976, from = 0.02, to = 1.30, volume = 0.92 } } },
 	shieldEnd = { pitch = 1, spread = 0, takes = { { id = 9117841602, from = 0.00, to = 0.47, volume = 1.00 } } },
@@ -45,9 +47,9 @@ local SoundBook: { [string]: Sound } = {
 	heal = { pitch = 1, spread = 0, takes = { { id = 9116395179, from = 0.00, to = 2.30, volume = 5.00 } } },
 	magnet = { pitch = 1, spread = 0, takes = { { id = 9118159097, from = 0.15, to = 1.84, volume = 1.00 } } },
 	crack = { pitch = 1, spread = 0.08, takes = { { id = 9113959343, from = 0.16, to = 0.99, volume = 1.95 }, { id = 9113959071, from = 0.16, to = 0.93, volume = 3.93 }, { id = 9113958797, from = 0.16, to = 0.82, volume = 3.12 }, { id = 9120490790, from = 0.16, to = 0.65, volume = 3.20 } } },
-	reveal = { pitch = 1, spread = 0, takes = { { id = 9116395085, from = 0.00, to = 3.80, volume = 5.00 } } },
-	revealBig = { pitch = 1, spread = 0, takes = { { id = 9119447936, from = 0.44, to = 3.06, volume = 5.00 } } },
-	fanfare = { pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 6.40, volume = 0.49 } } },
+	reveal = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 9116395085, from = 0.00, to = 3.80, volume = 5.00 } } },
+	revealBig = { duck = 0.6, pitch = 1, spread = 0, takes = { { id = 9119447936, from = 0.44, to = 3.06, volume = 5.00 } } },
+	fanfare = { duck = 0.7, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 6.40, volume = 0.49 } } },
 	coins = { pitch = 1, spread = 0.06, takes = { { id = 127645268874265, from = 0.02, to = 0.65, volume = 0.83 }, { id = 9113704038, from = 0.19, to = 1.41, volume = 1.02 } } },
 	register = { pitch = 1, spread = 0, takes = { { id = 9113728625, from = 0.00, to = 0.48, volume = 0.82 } } },
 	click = { pitch = 1, spread = 0.03, takes = { { id = 15675032796, from = 0.00, to = 0.45, volume = 2.11 } } },
@@ -59,13 +61,13 @@ local SoundBook: { [string]: Sound } = {
 	orin = { pitch = 1.5, spread = 0.14, takes = { { id = 15675055424, from = 0.00, to = 0.16, volume = 0.12 } } }, -- (his voice: one small note)
 	notice = { pitch = 1, spread = 0, takes = { { id = 17208361335, from = 0.00, to = 0.80, volume = 0.36 } } },
 	nope = { pitch = 1, spread = 0, takes = { { id = 17208372272, from = 0.00, to = 1.26, volume = 0.34 } } },
-	upgrade = { pitch = 1, spread = 0, takes = { { id = 9119816241, from = 0.81, to = 2.98, volume = 1.59 } } },
+	upgrade = { duck = 0.3, pitch = 1, spread = 0, takes = { { id = 9119816241, from = 0.81, to = 2.98, volume = 1.59 } } },
 	ding = { pitch = 1, spread = 0, takes = { { id = 9119642644, from = 0.01, to = 2.81, volume = 5.00 } } },
 	doors = { pitch = 1, spread = 0, takes = { { id = 9114305290, from = 0.57, to = 2.83, volume = 1.14 } } },
 	-- Vespera, her gate and her Domain.
 	gateOpen = { pitch = 1, spread = 0, takes = { { id = 9125544480, from = 1.64, to = 6.46, volume = 2.00 } } },
 	gateShut = { pitch = 0.8, spread = 0, takes = { { id = 9116892199, from = 0.32, to = 3.32, volume = 0.73 } } },
-	herEnter = { pitch = 0.9, spread = 0, takes = { { id = 9114630316, from = 0.00, to = 5.00, volume = 1.17 } } },
+	herEnter = { duck = 0.5, pitch = 0.9, spread = 0, takes = { { id = 9114630316, from = 0.00, to = 5.00, volume = 1.17 } } },
 	herSlash = { pitch = 1, spread = 0.05, takes = { { id = 9125647212, from = 1.03, to = 2.40, volume = 4.38 }, { id = 9125646917, from = 1.11, to = 2.29, volume = 2.92 }, { id = 9125646724, from = 1.10, to = 2.70, volume = 3.89 } } },
 	herPetals = { pitch = 1, spread = 0.04, takes = { { id = 9116418035, from = 0.74, to = 2.67, volume = 1.53 } } },
 	herGust = { pitch = 0.9, spread = 0.04, takes = { { id = 9113077334, from = 0.72, to = 2.67, volume = 1.49 } } },
@@ -78,8 +80,8 @@ local SoundBook: { [string]: Sound } = {
 	herStorm = { pitch = 1, spread = 0.05, takes = { { id = 9116274415, from = 0.10, to = 1.70, volume = 0.98 }, { id = 9116277062, from = 0.03, to = 1.63, volume = 0.49 } } },
 	herGuard = { pitch = 1.1, spread = 0, takes = { { id = 9113802228, from = 0.16, to = 4.16, volume = 3.55 } } },
 	herRage = { pitch = 0.75, spread = 0, takes = { { id = 9125544480, from = 1.64, to = 6.46, volume = 2.00 } } },
-	herTurn = { pitch = 1, spread = 0, takes = { { id = 9120286427, from = 0.14, to = 3.45, volume = 1.59 } } },
-	herFall = { pitch = 1, spread = 0, takes = { { id = 9125604611, from = 0.00, to = 8.00, volume = 1.23 } } },
+	herTurn = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 9120286427, from = 0.14, to = 3.45, volume = 1.59 } } },
+	herFall = { duck = 0.7, pitch = 1, spread = 0, takes = { { id = 9125604611, from = 0.00, to = 8.00, volume = 1.23 } } },
 	landSlash = { pitch = 1, spread = 0.06, takes = { { id = 9119746751, from = 0.00, to = 0.51, volume = 0.52 }, { id = 9119746759, from = 0.00, to = 0.23, volume = 0.48 } } },
 	landPetal = { pitch = 1.2, spread = 0.1, takes = { { id = 9114464690, from = 0.01, to = 0.71, volume = 0.72 }, { id = 9114465041, from = 0.01, to = 0.51, volume = 0.47 } } },
 	landBoom = { pitch = 1, spread = 0.05, takes = { { id = 9126009582, from = 0.00, to = 1.37, volume = 2.54 }, { id = 9126009541, from = 0.00, to = 1.46, volume = 1.91 }, { id = 9126009589, from = 0.00, to = 1.63, volume = 2.54 } } },

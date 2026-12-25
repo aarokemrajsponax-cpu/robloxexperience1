@@ -106,10 +106,10 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 				humanoid.WalkSpeed = speed
 			end
 		end,
-		push = function(direction: Vector3, distance: number)
-			-- (A player's own device moves their character, so it does the pushing.)
+		push = function(direction: Vector3, distance: number, after: number?)
+			-- (A player's own device moves their character, so it does the pushing, as the blow lands.)
 			onPush(distance)
-			Net.event("Push"):FireClient(player, direction, distance)
+			Net.event("Push"):FireClient(player, direction, distance, after)
 		end,
 		fling = function(from: Vector3, to: Vector3)
 			flyUntil = os.clock() + FLIGHT
@@ -270,8 +270,13 @@ function Bodies.bot(id: string, name: string, parent: Instance, colour: Color3?)
 		pace = function(speed: number)
 			humanoid.WalkSpeed = speed
 		end,
-		push = function(direction: Vector3, distance: number)
-			Push.apply(root, direction, distance)
+		push = function(direction: Vector3, distance: number, after: number?)
+			-- (A little early: it takes a moment to be seen on everyone's screen.)
+			if after and after > 0.1 then
+				task.delay(after - 0.08, Push.apply, root, direction, distance)
+			else
+				Push.apply(root, direction, distance)
+			end
 		end,
 		fling = function(from: Vector3, to: Vector3)
 			flyUntil = os.clock() + FLIGHT

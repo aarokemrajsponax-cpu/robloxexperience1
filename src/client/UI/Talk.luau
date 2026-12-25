@@ -271,7 +271,8 @@ end
 function Talk.unslip()
 	local b = slip
 	if b and b.open then
-		b.open, b.age = false, 0
+		-- (Out of sight already? Then there's nothing to put away.)
+		b.open, b.age = false, if b.frame.Visible then 0 else 1
 	end
 end
 -- (Out of sight for now, not finished with.)

@@ -73,26 +73,43 @@ Load.sent = {}
 roblox.implementMethod("Instance", "WaitForChild", function(inst, name)
 	return inst:FindFirstChild(name) or error("no " .. name .. " in " .. inst.Name)
 end)
+-- What's sent takes this long to get there, each way (0: none; set it for a poor connection).
+Load.lag = 0
+local function travel(fn, ...)
+	if Load.lag > 0 then
+		table.insert(Load.later, { at = Load.clock + Load.lag, fn = fn, args = { ... }, server = Load.server })
+	else
+		fn(...)
+	end
+end
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
 	table.insert(Load.sent, { to = "all", name = inst.Name, args = { ... } })
-	if Load.hear then -- (set by tests/client.luau: a client listening)
-		Load.hear("all", inst, ...)
+	if Load.hear then -- (set by tests/play.luau: a client listening)
+		travel(Load.hear, "all", inst, ...)
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireClient", function(inst, player, ...)
 	table.insert(Load.sent, { to = player, name = inst.Name, args = { ... } })
 	if Load.hear then
-		Load.hear(player, inst, ...)
+		travel(Load.hear, player, inst, ...)
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
-	Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
+	travel(function(...)
+		Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
+	end, ...)
 end)
 -- What was heard, and how many sparks flew.
 Load.played, Load.emitted = {}, 0
 roblox.implementMethod("Sound", "Play", function(s)
 	assert(string.match(s.SoundId, "^rbxassetid://%d+$"), "a sound with no recording: " .. s.Name)
 	Load.played[s.Name] = (Load.played[s.Name] or 0) + 1
+	if s.Name == "Music" then
+		Load.signalOf(s, "Loaded"):Fire()
+	end
+	if Load.onPlay then
+		Load.onPlay(s)
+	end
 end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(_, n)
 	Load.emitted += n
@@ -101,6 +118,11 @@ end)
 local watched = {}
 roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(inst, name)
 	local s = signalOf(inst, "attribute " .. name)
+	for _, w in watched do
+		if w.signal == s then
+			return s -- (somebody is watching it already)
+		end
+	end
 	table.insert(watched, { inst = inst, name = name, was = inst:GetAttribute(name), signal = s })
 	return s
 end)
@@ -208,12 +230,18 @@ Load.server = true
 Load.players = {}
 Load.later = {} -- what task.delay has put off; Load.catchUp runs what's due
 function Load.catchUp()
-	for i = #Load.later, 1, -1 do
-		local job = Load.later[i]
-		if Load.clock >= job.at then
-			table.remove(Load.later, i)
-			job.fn(table.unpack(job.args))
-		end
+	-- (In the order they fall due, and those due together in the order they were asked for.)
+	local due, rest = {}, {}
+	for k, job in Load.later do
+		job.k = k
+		table.insert(if Load.clock >= job.at then due else rest, job)
+	end
+	Load.later = rest
+	table.sort(due, function(a, b)
+		return a.at < b.at or (a.at == b.at and a.k < b.k)
+	end)
+	for _, job in due do
+		job.fn(table.unpack(job.args))
 	end
 end
 Load.joined, Load.left = Load.signal(), Load.signal()

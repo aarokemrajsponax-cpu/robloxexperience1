@@ -9,13 +9,15 @@ local Look = require(script.Parent.Look)
 
 local Herald = {}
 
--- `pet` (in `finish`), `cocoon` or `icon`: its picture. `long`: the line may take two rows.
-export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, long: boolean? }
+-- `pet` (in `finish`), `cocoon` or `icon`: its picture. `long`: the line may take two rows. `first`:
+-- ahead of any that are waiting.
+export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, long: boolean?, first: boolean? }
 
 local gui: ScreenGui? = nil
 local small, wide = false, 560
 local queue: { Notice } = {}
-local now_: { frame: Frame, scale: UIScale, shine: Frame, age: number, life: number }? = nil
+local now_: { frame: Frame, scale: UIScale, shine: Frame, age: number, life: number, foot: number }? = nil
+local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
@@ -86,7 +88,7 @@ local function draw(n: Notice)
 		Look.outline(line, 1.5)
 	end
 	Look.sound(n.sound or "notice")
-	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4 }
+	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 92 else 128) + high }
 end
 
 function Herald.show(n: Notice)
@@ -94,7 +96,13 @@ function Herald.show(n: Notice)
 	if #queue >= 4 then
 		table.remove(queue, 1)
 	end
-	table.insert(queue, n)
+	table.insert(queue, if n.first then 1 else #queue + 1, n)
+end
+
+-- How far down the screen the one that's up reaches; nil when there's none.
+function Herald.foot(): number?
+	local n = now_
+	return if n and up > 0.5 and n.age < n.life - 0.15 then n.foot else nil
 end
 
 function Herald.clear()
@@ -113,10 +121,20 @@ end
 -- `hold`: something else has the screen; whatever is waiting goes on waiting.
 function Herald.step(dt: number, hold: boolean?)
 	local n = now_
+	-- (Out of the way, and back again, with a small motion of its own.)
+	up = if n then math.clamp(up + (if hold then -dt else dt) / 0.12, 0, 1) elseif hold then 0 else 1
 	if gui then
-		gui.Enabled = not hold
+		gui.Enabled = up > 0
 	end
 	if hold then
+		if n then
+			n.scale.Scale = math.max(0.02, up)
+			-- (Read already? Then it needn't come back.)
+			if up == 0 and n.age > math.max(1.6, n.life * 0.5) then
+				n.frame:Destroy()
+				now_ = nil
+			end
+		end
 		return
 	end
 	if n then
@@ -128,7 +146,7 @@ function Herald.step(dt: number, hold: boolean?)
 		else
 			local x = math.clamp(n.age / 0.3, 0, 1) - 1
 			local off = math.clamp((life - n.age) / 0.18, 0.02, 1)
-			n.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2) * off
+			n.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2) * off * math.max(0.02, up)
 			n.shine.Position = UDim2.fromScale(-0.3 + math.clamp((n.age - 0.3) / 0.9, 0, 1) * 1.6, -0.5)
 		end
 	elseif #queue > 0 then

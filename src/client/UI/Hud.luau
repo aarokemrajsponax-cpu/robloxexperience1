@@ -37,6 +37,7 @@ export type View = {
 	again: string?, -- the button for another round; nil once it's been pressed
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
+	over: boolean?, -- time's up, and the results are a moment away
 	twist: string?, -- what's different about this round (Config.Twists)
 	round: number?,
 	place: { title: string, line: string }?, -- the arena it's in
@@ -699,20 +700,22 @@ function Hud.update(v: View, step: number?)
 	-- Three, two, one, go; and the last ten.
 	countAge += dt
 	local count: string? = nil
-	if v.phase == "Look" and v.left <= 3 and v.left > 0 then
+	if v.over or (final and v.left <= 0) then
+		count = "TIME!"
+	elseif v.phase == "Look" and v.left <= 3 and v.left > 0 then
 		count = tostring(math.ceil(v.left))
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
 	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 then
 		count = "GO!"
 	end
-	parts.big.Visible = count ~= nil and v.playing or (final and count ~= nil)
+	parts.big.Visible = count ~= nil and (v.playing or final or v.over == true)
 	if count then
-		local key = if count == "GO!" then 99 else tonumber(count) or 0
+		local key = if count == "GO!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
 		if key ~= lastCount then
 			lastCount = key
 			countAge = 0
-			parts.big.TextColor3 = if final then (if key <= 3 then Look.BAD else Palette.Yellow) elseif key == 99 then Palette.Lime else Look.WHITE
+			parts.big.TextColor3 = if final then (if key <= 3 then Look.BAD else Palette.Yellow) elseif key == 99 then Palette.Lime elseif key == 98 then Palette.Yellow else Look.WHITE
 		end
 		parts.big.Text = count
 		parts.big.TextSize = (if small then 72 else 116) * math.max(0.05, pop(countAge / 0.28))
@@ -801,7 +804,7 @@ function Hud.update(v: View, step: number?)
 	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55
 	parts.out.Visible = canPlay and v.out ~= nil
 	if v.out then
-		parts.outSoon.Text = string.format("Back in %d", math.max(1, math.ceil(v.out)))
+		parts.outSoon.Text = string.format("Back in %d", math.max(1, math.ceil(v.out - 0.25)))
 	end
 
 	if v.results ~= parts.shown then

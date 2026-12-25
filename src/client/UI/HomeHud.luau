@@ -248,12 +248,18 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 end
 
 -- Coins from a place on the screen into the money, top left. `many`: how many to draw.
+-- The money starts counting up as the first of them lands (and `land` is called), not before.
+local FLIGHT = 0.55
 local flying: { { coin: Frame, from: Vector2, side: number, age: number, wait: number } } = {}
-function HomeHud.coins(from: Vector2, many: number)
+local wait_ = 0
+local landed: (() -> ())? = nil
+local bounce = 0
+function HomeHud.coins(from: Vector2, many: number, land: (() -> ())?): boolean
 	local g = gui
-	if not g or not g.Enabled then
-		return
+	if not g or not g.Enabled or many < 1 or #flying >= 12 then
+		return false
 	end
+	wait_, landed = FLIGHT + 0.045, land
 	for k = 1, math.min(many, 12 - #flying) do
 		local size = if small then 20 else 28
 		local f = Look.box(g, "FlyingCoin", UDim2.fromOffset(size, size), UDim2.fromOffset(from.X, from.Y), Palette.Gold)
@@ -266,16 +272,17 @@ function HomeHud.coins(from: Vector2, many: number)
 		f.Visible = false
 		table.insert(flying, { coin = f, from = from, side = ((k * 37) % 11 - 5) * 14, age = 0, wait = k * 0.045 })
 	end
+	return true
 end
 local function fly(dt: number)
 	for k = #flying, 1, -1 do
 		local c = flying[k]
 		c.age += dt
-		local t = (c.age - c.wait) / 0.55
+		local t = (c.age - c.wait) / FLIGHT
 		if t >= 1 then
 			c.coin:Destroy()
 			table.remove(flying, k)
-			parts.moneyScale.Scale = 1.1
+			bounce = 1
 		elseif t >= 0 then
 			local to = Vector2.new(if small then 30 else 38, if small then 24 else 32)
 			local at = c.from:Lerp(to, t * t * (3 - 2 * t)) + Vector2.new(c.side, -40) * math.sin(t * math.pi)
@@ -315,16 +322,24 @@ function HomeHud.update(v: View, dt: number)
 	end
 	bump += dt
 	-- The money runs up to what it is.
+	fly(dt)
+	wait_ = math.max(0, wait_ - dt)
+	if wait_ == 0 and landed then
+		landed()
+		landed = nil
+	end
 	local gap = v.money - shown
 	if math.abs(gap) < 1 then
 		shown = v.money
+	elseif gap < 0 or wait_ == 0 then
+		shown += gap * math.min(1, dt * 7)
 	else
-		shown += gap * math.min(1, dt * 8)
+		gap = 0
 	end
+	bounce = math.max(0, bounce - dt * 7)
 	parts.money.Text = Short.money(math.floor(shown + 0.5))
-	parts.moneyScale.Scale = 1 + math.clamp(gap / math.max(50, v.money), 0, 1) * 0.12
+	parts.moneyScale.Scale = 1 + math.clamp(gap / math.max(50, v.money), 0, 1) * 0.08 + bounce * 0.07
 	parts.income.Text = "+" .. Short.money(v.income) .. " a second"
-	fly(dt)
 
 	for k = 1, math.max(#v.nests, #parts.eggs) do
 		local n = v.nests[k]

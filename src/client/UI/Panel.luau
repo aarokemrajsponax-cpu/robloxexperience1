@@ -1,6 +1,7 @@
 --!strict
 -- The window every menu opens in: a navy header on a pale sheet, over the game, dimmed. One at a
--- time. It pops in, and closes by its cross or by pressing outside it.
+-- time. It pops in, and out again by its cross or by pressing outside it; from one straight to
+-- another, only what's in it changes.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Palette = require(ReplicatedStorage.Shared.Palette)
@@ -13,7 +14,9 @@ export type Window = { name: string, body: Frame, head: Frame, wide: number, hig
 
 local gui: ScreenGui? = nil
 local screen = Vector2.new(1280, 720)
-local open: { window: Window, scale: UIScale, shade: TextButton, age: number }? = nil
+local open: { window: Window, scale: UIScale, shade: TextButton, age: number, swap: boolean }? = nil
+local GO = 0.13 -- seconds to close
+local going: { shade: TextButton, scale: UIScale, age: number }? = nil
 
 Panel.onClose = function() end
 
@@ -24,19 +27,28 @@ function Panel.mount(parent: Instance, size: Vector2)
 	g.ResetOnSpawn = false
 	g.DisplayOrder = 20
 	g.Parent = parent
-	gui = g
+	gui, going = g, nil
 end
 
 function Panel.current(): string?
 	return if open then open.window.name else nil
 end
 
-function Panel.close()
+-- `quiet`: something bigger is about to be heard.
+function Panel.close(quiet: boolean?)
 	local o = open
 	if o then
 		open = nil
-		o.shade:Destroy()
-		Look.sound("close")
+		if going then
+			going.shade:Destroy()
+		end
+		-- (Out of the way at once for anything looking for a menu; it's only the picture that lingers.)
+		o.shade.Name = "Going"
+		o.shade.Active = false
+		going = { shade = o.shade, scale = o.scale, age = 0 }
+		if quiet ~= true then
+			Look.sound("close")
+		end
 		Panel.onClose()
 	end
 end
@@ -47,11 +59,12 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	if not g then
 		return nil
 	end
+	local swap = open ~= nil
 	if open then
 		open.shade:Destroy()
 		open = nil
 	end
-	Look.sound("open")
+	Look.sound(if swap then "click" else "open")
 	local small = math.min(screen.X, screen.Y) < 500
 	local wide, high = math.min(900, screen.X - 28), math.min(most or 580, screen.Y - 58 - 14)
 	-- (The dimmed game behind it: pressing that closes it too.)
@@ -60,12 +73,16 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	shade.Text = ""
 	shade.AutoButtonColor = false
 	shade.BackgroundColor3 = Look.INK
-	shade.BackgroundTransparency = 0.45
+	shade.BackgroundTransparency = if swap then 0.45 else 1
 	shade.BorderSizePixel = 0
 	shade.Size = UDim2.new(1, 0, 1, 120)
 	shade.Position = UDim2.fromOffset(0, -60)
 	shade.Parent = g
-	shade.Activated:Connect(Panel.close)
+	shade.Activated:Connect(function()
+		if shade.Active then
+			Panel.close()
+		end
+	end)
 	local sheet = Instance.new("TextButton") -- (so a press on the window doesn't go through it)
 	sheet.Name = "Window"
 	sheet.Text = ""
@@ -79,6 +96,7 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	Look.round(sheet, 22)
 	Look.edge(sheet, Look.INK, 4)
 	local scale = Instance.new("UIScale")
+	scale.Scale = if swap then 0.96 else 0.1
 	scale.Parent = sheet
 	local top = if small then 44 else 60
 	local head = Look.box(sheet, "Head", UDim2.new(1, 0, 0, top), nil, colour)
@@ -95,14 +113,16 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	t.Position = UDim2.fromOffset(top + 22, 0)
 	t.Size = UDim2.new(0.5, 0, 1, 0)
 	Look.outline(t, 3)
-	local cross, x = Look.button(head, "Close", UDim2.fromOffset(top - 10, top - 10), Look.BAD, "X", if small then 20 else 28, Panel.close)
+	local cross, x = Look.button(head, "Close", UDim2.fromOffset(top - 10, top - 10), Look.BAD, "X", if small then 20 else 28, function()
+		Panel.close()
+	end)
 	cross.AnchorPoint = Vector2.new(1, 0.5)
 	cross.Position = UDim2.new(1, -8, 0.5, 0)
 	local _ = x
 	local edge = if small then 10 else 16
 	local body = Look.box(sheet, "Body", UDim2.new(1, -edge * 2, 1, -top - edge * 2), UDim2.fromOffset(edge, top + edge))
 	local window: Window = { name = name, body = body, head = head, wide = wide - edge * 2, high = high - top - edge * 2, small = small }
-	open = { window = window, scale = scale, shade = shade, age = 0 }
+	open = { window = window, scale = scale, shade = shade, age = 0, swap = swap }
 	return window
 end
 
@@ -110,9 +130,24 @@ function Panel.step(dt: number)
 	local o = open
 	if o and o.age < 0.3 then
 		o.age += dt
-		local x = math.clamp(o.age / 0.22, 0, 1) - 1
-		o.scale.Scale = math.max(0.1, 1 + 2.4 * x ^ 3 + 1.4 * x ^ 2)
-		o.shade.BackgroundTransparency = 1 - 0.55 * math.clamp(o.age / 0.2, 0, 1)
+		if o.swap then
+			o.scale.Scale = 1 - 0.04 * (1 - math.clamp(o.age / 0.12, 0, 1)) ^ 2
+		else
+			local x = math.clamp(o.age / 0.22, 0, 1) - 1
+			o.scale.Scale = math.max(0.1, 1 + 2.4 * x ^ 3 + 1.4 * x ^ 2)
+			o.shade.BackgroundTransparency = 1 - 0.55 * math.clamp(o.age / 0.2, 0, 1)
+		end
+	end
+	local g = going
+	if g then
+		g.age += dt
+		local x = math.clamp(g.age / GO, 0, 1)
+		g.scale.Scale = math.max(0.02, 1 - x * x)
+		g.shade.BackgroundTransparency = 0.45 + 0.55 * x
+		if x >= 1 then
+			g.shade:Destroy()
+			going = nil
+		end
 	end
 end
 

@@ -31,6 +31,7 @@ use()
 tick(0.2)
 check("...it can't be opened early", #save().pets == 0 and (played.nope or 0) >= 1)
 tick(9)
+camera.CFrame = Load.CFrame.lookAt(ava.Character.HumanoidRootPart.CFrame.Position + Load.Vector3.new(0, 8, 16), ava.Character.HumanoidRootPart.CFrame.Position)
 check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon" and find("Home/Goal/Text").Text == "Open your first cocoon!")
 use()
 tick(0.5)
@@ -38,7 +39,7 @@ check("opening: the camera moves in and everything else clears away", find("Reve
 tick(2.5)
 check("...it cracks and bursts, and there's the pet", (played.crack or 0) >= 3 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible and find("Reveal/New").Visible)
 press("Reveal/Next")
-tick(0.4)
+tick(0.6)
 check("...a press carries on", not find("Reveal").Enabled and find("Home").Enabled and camera.CameraType.Name == "Custom")
 check("the pet is on its stand", (function()
 	for _, m in Workspace.HomeModels:GetChildren() do
@@ -329,16 +330,18 @@ me.health, me.bubbleUntil = 3, -1
 match.contest:harm("bot1", "p501", 20, 200, Load.clock, "Pan")
 match:settle()
 Load.server = false
-tick(0.4)
+tick(0.7)
 local wraps = 0
 for _, m in Workspace:GetChildren() do
 	wraps += if m.Name == "Wrap" then 1 else 0
 end
-check("knocked out: told so, how long for, and wrapped in silk", find("Fight/Out").Visible and find("Fight/Out/Soon").Text == "Back in 3" and wraps >= 1, find("Fight/Out/Soon").Text .. " " .. wraps)
+check("knocked out: told so, how long for, and wrapped in silk", find("Fight/Out").Visible and find("Fight/Out/Soon").Text == "Back in 2" and wraps >= 1, find("Fight/Out/Soon").Text .. " " .. wraps)
 tick(3)
 check("...and back", not find("Fight/Out").Visible)
 check("the round ends", untilPhase("Results", 100))
-tick(0.5)
+tick(0.3)
+check("...time's up, first", find("Fight/Big").Visible and find("Fight/Big").Text == "TIME!" and not find("Fight/Results").Visible, find("Fight/Big").Text)
+tick(0.7)
 check("...with who won what, and what it paid", find("Fight/Results").Visible and find("Fight/Results/Win4") ~= nil and string.sub(find("Fight/Results/Pay").Text, 1, 2) == "+$")
 save().money = 500
 tick(0.2)

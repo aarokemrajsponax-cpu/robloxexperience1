@@ -1,11 +1,14 @@
 --!strict
 -- Plays the sounds in Shared/SoundBook: flat, or from a place in the world. Each name keeps a few
--- players of its own, so the same sound can overlap without piling up.
+-- players of its own, so the same sound can overlap without piling up. The big ones turn the music
+-- down for a moment, and only one jingle plays at a time.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 local SoundBook = require(ReplicatedStorage.Shared.SoundBook)
+local Music = require(script.Parent.Music)
 
 local Sounds = {}
 
@@ -41,7 +44,45 @@ local function place(at: Vector3): BasePart
 	return p
 end
 
+local function make(name: string, take: SoundBook.Take, parent: Instance): Sound
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = "rbxassetid://" .. take.id
+	s.SoundGroup = group
+	-- (Only the part that matters: many recordings start with silence.)
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(take.from, take.to)
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 16
+	s.RollOffMaxDistance = 110
+	s.Parent = parent
+	return s
+end
+
+-- Every sound, fetched ahead of time: the first swing of a bat should be heard as it's swung, not
+-- when it has finished loading.
+function Sounds.prepare()
+	local all: { Instance } = {}
+	for name, book in SoundBook do
+		for k, take in book.takes do
+			local s = make(name, take, SoundService)
+			pools[name .. k] = { sounds = { s }, next = 0 }
+			table.insert(all, s)
+		end
+	end
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(all)
+		end)
+	end)
+end
+
 export type How = { at: Vector3?, pitch: number?, volume: number? }
+
+Sounds.count = 0 -- how many have been played
+local SAME = 0.05 -- the same one twice within this is one sound
+local lately: { [string]: number } = {}
+local jingleTo = -math.huge
 
 function Sounds.play(name: string, how: How?)
 	local book = SoundBook[name]
@@ -49,6 +90,22 @@ function Sounds.play(name: string, how: How?)
 		return
 	end
 	local h: How = how or {}
+	local clock = os.clock()
+	if not h.at then
+		if clock - (lately[name] or -math.huge) < SAME then
+			return
+		end
+		lately[name] = clock
+	end
+	-- (A jingle over the end of another is just noise: the second makes do with a chime.)
+	if book.jingle then
+		if clock < jingleTo then
+			Sounds.play("notice", h)
+			return
+		end
+		jingleTo = clock + (book.takes[1].to - book.takes[1].from) / book.pitch * 0.8
+	end
+	Sounds.count += 1
 	turn[name] = (turn[name] or 0) % #book.takes + 1
 	local take = book.takes[turn[name]]
 	local key = name .. (if h.at then "@" else "") .. turn[name]
@@ -59,18 +116,8 @@ function Sounds.play(name: string, how: How?)
 	end
 	pool.next = pool.next % MOST + 1
 	local old = pool.sounds[pool.next]
-	local s: Sound = if old and old.Parent then old else Instance.new("Sound")
+	local s: Sound = if old and old.Parent then old else make(name, take, if h.at then place(h.at) else SoundService)
 	if s ~= old then
-		s.Name = name
-		s.SoundId = "rbxassetid://" .. take.id
-		s.SoundGroup = group
-		-- (Only the part that matters: many recordings start with silence.)
-		s.PlaybackRegionsEnabled = true
-		s.PlaybackRegion = NumberRange.new(take.from, take.to)
-		s.RollOffMode = Enum.RollOffMode.InverseTapered
-		s.RollOffMinDistance = 16
-		s.RollOffMaxDistance = 110
-		s.Parent = if h.at then place(h.at) else SoundService
 		pool.sounds[pool.next] = s
 	elseif h.at then
 		local p = s.Parent
@@ -81,6 +128,9 @@ function Sounds.play(name: string, how: How?)
 	s.Volume = take.volume * (h.volume or 1)
 	s.PlaybackSpeed = book.pitch * (h.pitch or 1) * (1 + (random:NextNumber() - 0.5) * book.spread * 2)
 	s:Play()
+	if book.duck and not h.at then
+		Music.duck(book.duck, (take.to - take.from) / s.PlaybackSpeed)
+	end
 end
 
 -- The air of Vespera's garden: falling water and crickets, going round and round under everything

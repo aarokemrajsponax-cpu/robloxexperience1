@@ -253,7 +253,7 @@ do
 			if ahead > reach then
 				reach = ahead
 			end
-			if k / 40 * how.time <= how.lands + 0.03 then
+			if k / 40 * how.time <= Config.Weapons[name].lands + 0.03 then
 				landed = ahead
 			end
 			high = math.max(high, tip.Position.Y - mid.Y)

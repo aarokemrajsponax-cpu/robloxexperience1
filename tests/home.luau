@@ -367,7 +367,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": then the pet: its name, how rare, what it earns, the odds", gui.Reveal.Card.Visible and gui.Reveal.Card.Name ~= "" and string.find(gui.Reveal.Card.Income.Text, "a second") ~= nil and string.find(gui.Reveal.Card.Odds.Text, "%%") ~= nil and gui.Reveal.New.Visible)
 	draw("reveal")
 	Reveal.skip()
-	run(3.7)
+	run(4.1)
 	check(name .. ": a press carries on, and the camera is given back", over and not Reveal.running() and camera.CameraType.Name == "Custom")
 	-- ...and skipped from the start.
 	over, t = false, 0

@@ -355,6 +355,8 @@ local function shuffled<T>(list: { T }): { T }
 	return out
 end
 
+local HOMEWARD = 0.65 -- seconds before the results are over that the elevator comes for them
+local sentHome = false
 local function clear()
 	for _, bot in bots do
 		bot.model:Destroy()
@@ -666,6 +668,7 @@ local function finish(now: number)
 	end
 	showHelpers()
 	report(m, players)
+	sentHome = false
 	enter("Results", now, R.resultsTime)
 end
 
@@ -901,21 +904,22 @@ function RoundService.step(now: number, dt: number)
 			finish(now)
 		end
 	elseif phase == "Results" then
-		if now >= endsAt then
-			local going: { Player } = {}
-			for _, rider in riders do
+		-- (Whoever isn't staying: their doors are shut by the time anything here changes.)
+		if not sentHome and now >= endsAt - HOMEWARD then
+			sentHome = true
+			for _, rider in table.clone(riders) do
 				local ticket = aboard[rider.player]
-				if ticket and ticket.again then
-					ticket.again = false
-				elseif ticket then
-					table.insert(going, rider.player)
+				if ticket and not ticket.again then
+					RoundService.onDone(rider.player)
 				end
+			end
+		end
+		if now >= endsAt then
+			for _, ticket in aboard do
+				ticket.again = false
 			end
 			clear()
 			rest(now, R.breakTime)
-			for _, player in going do
-				RoundService.onDone(player)
-			end
 		end
 	end
 end

@@ -1,15 +1,18 @@
 --!strict
 -- Anyone knocked out is wound up in silk until they're back: a wobbling white cocoon with two eyes
--- looking out of it.
+-- looking out of it. Not until the blow has been seen to land.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Effects = require(script.Parent.Parent.Fx.Effects)
 local Rig = require(script.Parent.Rig)
 
 local WrapView = {}
 local wraps: { [Model]: { model: Model, root: BasePart, seed: number } } = {}
+local since: { [Model]: number } = {}
+local BEAT = 0.3
 
 local function build(): (Model, BasePart)
 	local m = Kit.model(nil, "Wrap")
@@ -33,11 +36,22 @@ function WrapView.step(now: number, fighters: { Model })
 			wraps[character] = nil
 		end
 	end
+	for character in since do
+		if not character.Parent or character:GetAttribute("Out") ~= true then
+			since[character] = nil
+		end
+	end
 	for _, character in fighters do
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if character:GetAttribute("Out") == true and root and root:IsA("BasePart") then
 			local w = wraps[character]
+			local from = since[character] or now
+			since[character] = from
 			if not w then
+				if now - from < BEAT then
+					continue
+				end
+				Effects.sparkle(root.CFrame.Position, Palette.White, 18, 14, 0.5)
 				local model, core = build()
 				Rig.bind(model, core, nil)
 				model.Parent = Workspace

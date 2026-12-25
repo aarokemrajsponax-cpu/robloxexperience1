@@ -8,12 +8,15 @@ local Look = require(script.Parent.Look)
 local Doors = {}
 
 local SHUT, OPEN = 0.5, 0.55
+local LEAST = 1.15 -- from starting to shut to starting to open: time to read where you're going
 local gui: ScreenGui? = nil
 local left: Frame, right: Frame, title: TextLabel, arrows: { Frame }
 local at = 0 -- 0 open, 1 shut
 local want = 0
 local since = 0
 local up = true
+local due = false -- there: they open as soon as they've been shut long enough
+Doors.onOpen = function() end -- (set by Home: they've just begun to)
 
 function Doors.mount(parent: Instance)
 	local g = Instance.new("ScreenGui")
@@ -59,7 +62,7 @@ function Doors.mount(parent: Instance)
 end
 
 function Doors.shut(text: string, goingUp: boolean)
-	want, since, up = 1, 0, goingUp
+	want, since, up, due = 1, 0, goingUp, false
 	if title then
 		title.Text = text
 	end
@@ -70,10 +73,14 @@ end
 -- Shut from the first moment, while the game loads.
 function Doors.begin(text: string)
 	Doors.shut(text, true)
-	at, since = 1, -4
+	at, since = 1, -4 -- (more time than usual for whatever is still loading)
 end
 function Doors.open()
-	want = 0
+	due = true
+end
+-- Is there nothing but doors to see?
+function Doors.covered(): boolean
+	return at > 0.97
 end
 function Doors.shutting(): boolean
 	return want == 1
@@ -85,6 +92,10 @@ function Doors.step(dt: number)
 		return
 	end
 	since += dt
+	if due and want == 1 and (since >= LEAST or since < 0) then
+		want, due = 0, false
+		Doors.onOpen()
+	end
 	at = math.clamp(at + (if want == 1 then dt / SHUT else -dt / OPEN), 0, 1)
 	local x = at * at * (3 - 2 * at)
 	left.Position = UDim2.fromScale(-0.5 + x * 0.5, 0)
@@ -103,6 +114,7 @@ function Doors.step(dt: number)
 	-- (Whatever happens, nobody is left behind shut doors.)
 	if want == 1 and since > 6 then
 		want = 0
+		Doors.onOpen()
 	end
 	if at == 0 and want == 0 then
 		g.Enabled = false

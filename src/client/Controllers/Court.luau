@@ -19,6 +19,7 @@ local Short = require(ReplicatedStorage.Shared.Short)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Blink = require(script.Parent.Parent.UI.Blink)
 local BossHud = require(script.Parent.Parent.UI.BossHud)
 local BossWords = require(script.Parent.Parent.UI.BossWords)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
@@ -243,6 +244,7 @@ function ON.act(e)
 	BossHud.call(name, math.min(time, if name == "Guard" or name == "Eclipse" then 7 else 5), #Players:GetPlayers() < 2 or (of("Count") or 1) < 2)
 	if name == "Enter" then
 		film = { at = os.clock(), kind = "Enter", time = ENTER, fov = 60 }
+		Blink.go(0.4)
 		later(3.1, function()
 			BossHud.title("", "VESPERA", "The Hollow Monarch", 3.4)
 		end)
@@ -267,6 +269,7 @@ function ON.act(e)
 		end)
 	elseif name == "Fall" then
 		film = { at = os.clock(), kind = "Fall", time = FALL, fov = 56 }
+		Blink.go(0.4)
 		HazardView.hush()
 		Mood.flash(0.3)
 		Effects.shake(1)
@@ -460,6 +463,7 @@ local function shoot(now: number, camera: Camera)
 	local t = now - f.at
 	if t >= f.time then
 		film = nil
+		Blink.go(0.4)
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
 		return
@@ -605,9 +609,8 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 	if card and now >= card.at then
 		ending, ended = nil, true
 		BossHud.result(card.r)
-		Sounds.play(if card.r.won then "win" else "lose")
+		Sounds.play(if card.r.won then "fanfare" else "lose")
 		if card.r.won then
-			Sounds.play("fanfare")
 			if at then
 				Effects.sparkle(at + V(0, 3, 0), GOLD, 40, 26, 1.4)
 			end
@@ -799,7 +802,7 @@ function Court.remind(now: number, save: any, big: Big)
 	if not E.on or not state then
 		return
 	end
-	arrived = arrived or now
+	arrived = if save.step ~= 0 then now + 20 else arrived or now
 	local day = tonumber(of("Day")) or 0
 	if of("Open") == true and told ~= day and now - (arrived :: number) > 9 and save.step == 0 then
 		told = day

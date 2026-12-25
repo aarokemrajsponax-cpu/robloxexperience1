@@ -101,6 +101,9 @@ end
 -- A toy brick you can press: a bright face on a darker lip. `press` runs when it's let go inside.
 -- The face sinks onto the lip while it's held. Returns the button and its face (for what's on it).
 Look.sound = function(_name: string) end -- (set by Main, so this file needs no sounds)
+Look.sounds = function(): number -- (and this: how many there have been)
+	return 0
+end
 function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3, press: (() -> ())?): (TextButton, Frame)
 	local b = Instance.new("TextButton")
 	b.Name = name
@@ -136,8 +139,12 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 	end)
 	if press then
 		b.Activated:Connect(function()
-			Look.sound("press")
+			-- (A click only when what it does makes no sound of its own: never two at once.)
+			local before = Look.sounds()
 			press()
+			if Look.sounds() == before then
+				Look.sound("press")
+			end
 		end)
 	end
 	return b, face

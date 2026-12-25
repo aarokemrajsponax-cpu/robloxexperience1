@@ -21,7 +21,7 @@ type Rig = {
 -- the right); tip: the wrist turning the weapon over; lean: the body turning with it; reach: the
 -- spring glove's spring; left: the other hand helping.
 export type Key = { t: number, pitch: number, yaw: number, tip: number, lean: number, reach: number?, left: number? }
-export type Swing = { time: number, lands: number, keys: { Key } }
+export type Swing = { time: number, keys: { Key } } -- (when it lands is in Config.Weapons)
 
 local REST: Key = { t = 0, pitch = 0.95, yaw = -0.15, tip = 0.15, lean = 0 }
 
@@ -29,7 +29,6 @@ Poses.SWINGS = {
 	-- A proper baseball swing: round from the shoulder.
 	Bat = {
 		time = 0.34,
-		lands = 0.13,
 		keys = {
 			{ t = 0.24, pitch = 1.75, yaw = -1.35, tip = 0.2, lean = -0.5 },
 			{ t = 0.55, pitch = 1.45, yaw = 0.35, tip = 1.35, lean = 0.45 },
@@ -39,7 +38,6 @@ Poses.SWINGS = {
 	-- Little taps, one after another.
 	Squeaker = {
 		time = 0.22,
-		lands = 0.08,
 		keys = {
 			{ t = 0.28, pitch = 2.5, yaw = -0.1, tip = -0.1, lean = -0.1 },
 			{ t = 0.6, pitch = 1.15, yaw = 0.05, tip = 1.1, lean = 0.15 },
@@ -48,7 +46,6 @@ Poses.SWINGS = {
 	-- The whole arm, the whole body.
 	Slap = {
 		time = 0.46,
-		lands = 0.18,
 		keys = {
 			{ t = 0.28, pitch = 1.55, yaw = -1.75, tip = 1.1, lean = -0.85 },
 			{ t = 0.55, pitch = 1.5, yaw = 0.7, tip = 1.45, lean = 0.75 },
@@ -58,7 +55,6 @@ Poses.SWINGS = {
 	-- The arm stays put. The glove doesn't.
 	Glove = {
 		time = 0.42,
-		lands = 0.12,
 		keys = {
 			{ t = 0.12, pitch = 1.45, yaw = -0.1, tip = 1.5, lean = -0.25, reach = -0.5 },
 			{ t = 0.32, pitch = 1.57, yaw = 0, tip = 1.55, lean = 0.2, reach = 11 },
@@ -69,7 +65,6 @@ Poses.SWINGS = {
 	-- Both hands, right over the top.
 	Pan = {
 		time = 0.52,
-		lands = 0.2,
 		keys = {
 			{ t = 0.3, pitch = 3.1, yaw = 0.1, tip = -0.7, lean = 0, left = 3 },
 			{ t = 0.5, pitch = 1.05, yaw = 0.2, tip = 1.25, lean = 0, left = 1.1 },

@@ -12,6 +12,7 @@ local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 
 local C = Config.Contest
+local FALL = 0.55 -- seconds somebody knocked out stays where it happened
 
 local Match = {}
 Match.__index = Match
@@ -24,7 +25,7 @@ export type Body = {
 	facing: () -> Vector3, -- level, one long
 	walk: (to: Vector3?, face: Vector3?) -> (), -- computer players only
 	pace: (speed: number) -> (),
-	push: (direction: Vector3, distance: number) -> (),
+	push: (direction: Vector3, distance: number, after: number?) -> (), -- `after`: seconds from now
 	fling: (from: Vector3, to: Vector3) -> (), -- off a launch pad
 	flying: () -> boolean,
 	place: (at: Vector3, look: Vector3) -> (), -- put down somewhere else
@@ -53,6 +54,7 @@ type Self = {
 	planned: number, -- ways found this beat
 	lastFeet: { [string]: Vector3 }, -- where each was last seen standing
 	missing: { [string]: number }, -- whose body has gone, and since when
+	falls: { [string]: number }, -- who has just been knocked out: seconds until they're carried off
 	paces: { [string]: number }, -- the speed each was last set to
 	padAt: { [string]: number },
 	portalUsed: boolean,
@@ -87,6 +89,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		planned = 0,
 		lastFeet = {},
 		missing = {},
+		falls = {},
 		paces = {},
 		padAt = {},
 		portalUsed = false,
@@ -143,6 +146,7 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.helpers[id] = nil
 	self.decoys[id] = nil
 	self.missing[id] = nil
+	self.falls[id] = nil
 end
 
 -- Where an object is, at floor height (held: where its holder stands).
@@ -387,7 +391,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 					if result == "hurt" or result == "loose" then
 						-- (A holder is knocked half as far: a hit shouldn't carry them to safety.)
 						local gap = level(at - feet)
-						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), weapon.knock * (if held[target] then 0.5 else 1))
+						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), weapon.knock * (if held[target] then 0.5 else 1), weapon.lands)
 					end
 				end
 			end
@@ -415,6 +419,17 @@ function Match.quietest(self: Match): Vector3
 	return best
 end
 
+-- Whoever has just been knocked out, off to the edge.
+local function carry(self: Match, id: string)
+	if self.falls[id] then
+		self.falls[id] = nil
+		local home = self:quietest()
+		self.bodies[id].place(home, -home)
+		self.bodies[id].still(true)
+		self.lastFeet[id] = home
+	end
+end
+
 -- What the rules decided, carried out: where a loose object lies, and how fast everyone goes.
 function Match.settle(self: Match)
 	for _, event in self.contest:take() do
@@ -434,16 +449,16 @@ function Match.settle(self: Match)
 			did.grabs += if event.kind == "grabbed" then 1 else 0
 		end
 		self.onEvent(event)
-		-- Knocked out: wrapped up at the quietest edge of the arena until they're ready.
+		-- Knocked out: held where they were hit for a moment, so everyone sees it land; then wrapped
+		-- up at the quietest edge of the arena until they're ready.
 		local target = event.target
 		if event.kind == "out" and target and self.bodies[target] then
 			self.report.outs[target] += 1
-			local home = self:quietest()
-			self.bodies[target].place(home, -home)
 			self.bodies[target].still(true)
-			self.lastFeet[target] = home
+			self.falls[target] = FALL
 			self.paths[target] = nil
 		elseif event.kind == "back" and event.who and self.bodies[event.who] then
+			carry(self, event.who)
 			self.bodies[event.who].still(false)
 		end
 	end
@@ -542,6 +557,12 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		company(self, now, dt)
 	end
 	self:settle()
+	for id, left_ in self.falls do
+		self.falls[id] = left_ - dt
+		if left_ <= dt then
+			carry(self, id)
+		end
+	end
 	gadgets(self, now)
 	for id, fighter in self.contest.fighters do
 		if fighter.holding then

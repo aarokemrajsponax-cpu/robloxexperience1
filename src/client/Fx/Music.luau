@@ -37,9 +37,21 @@ group.Volume = 1
 group.Parent = SoundService
 Music.group = group
 
-local playing: { sound: Sound, list: string, full: number, giveUp: number }? = nil
+type Playing = { sound: Sound, list: string, full: number, giveUp: number, up: number, loaded: boolean }
+local playing: Playing? = nil
 local WAIT = 20 -- a track that still hasn't loaded after this long is passed over
-local fading: { Sound } = {}
+local IN, OUT = 1.6, 0.9 -- seconds to come up, and to go
+local fading: { Playing } = {}
+local low, deep, lowTo = 0, 0, -math.huge -- how far it has stepped back; how far to; until when
+
+-- Something big is being heard: the music steps back for it, and comes up again after.
+function Music.duck(much: number, seconds: number)
+	local now = os.clock()
+	deep = if now < lowTo then math.max(deep, much) else much
+	-- (It's on its way up again as the sound dies away.)
+	lowTo = math.max(lowTo, now + seconds * 0.75)
+end
+
 local at: { [string]: number } = {}
 
 local function start(list: string)
@@ -50,17 +62,17 @@ local function start(list: string)
 	s.Name = "Music"
 	s.SoundGroup = group
 	s.Volume = 0
-	s.Parent = SoundService
-	playing = { sound = s, list = list, full = track.volume * LEVEL[list], giveUp = os.clock() + WAIT }
 	s.Loaded:Connect(function()
 		local p = playing
 		if p and p.sound == s then
-			p.giveUp = math.huge
+			p.loaded = true
 			if track.from then
 				s.TimePosition = track.from
 			end
 		end
 	end)
+	s.Parent = SoundService
+	playing = { sound = s, list = list, full = track.volume * LEVEL[list], giveUp = os.clock() + WAIT, up = 0, loaded = false }
 	s.Ended:Connect(function()
 		local p = playing
 		if p and p.sound == s then
@@ -76,11 +88,11 @@ end
 function Music.step(list: string, dt: number, lift: boolean?)
 	local p = playing
 	if p and p.list ~= list then
-		table.insert(fading, p.sound)
+		table.insert(fading, p)
 		playing = nil
 		p = nil
 	end
-	if p and os.clock() > p.giveUp then
+	if p and not p.loaded and os.clock() > p.giveUp then
 		p.sound:Destroy()
 		playing = nil
 		p = nil
@@ -89,16 +101,24 @@ function Music.step(list: string, dt: number, lift: boolean?)
 		start(list)
 		p = playing
 	end
+	local want = if os.clock() < lowTo then deep else 0
+	low = if low < want then math.min(want, low + dt * 6) else math.max(want, low - dt * 0.9)
 	if p then
-		p.sound.Volume = math.min(p.full, p.sound.Volume + dt * p.full / 1.2)
+		-- (It comes up once it's really there, and not on top of the one that's going.)
+		if p.loaded and #fading == 0 then
+			p.up = math.min(1, p.up + dt / IN)
+		end
+		p.sound.Volume = p.full * p.up * (1 - low)
 		p.sound.PlaybackSpeed += ((if lift then 1.08 else 1) - p.sound.PlaybackSpeed) * math.min(1, dt * 3)
 	end
 	for i = #fading, 1, -1 do
-		local s = fading[i]
-		s.Volume -= dt * 0.35
-		if s.Volume <= 0 then
-			s:Destroy()
+		local f = fading[i]
+		f.up -= dt / OUT
+		if f.up <= 0 then
+			f.sound:Destroy()
 			table.remove(fading, i)
+		else
+			f.sound.Volume = f.full * f.up * (1 - low)
 		end
 	end
 end

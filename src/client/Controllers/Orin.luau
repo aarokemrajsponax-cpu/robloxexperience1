@@ -31,7 +31,7 @@ local QUIET = 150 -- seconds at home with nothing said before a tip
 local BETWEEN = 260 -- and between one tip and the next
 
 -- Something he means to say by himself. `sure`: it's a lesson, or her: said even with tips turned off.
-type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }? }
+type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean? } -- `step`: only while they're on it
 -- A conversation: a list of answers, or some lines to go through one by one.
 type Menu = "main" | "help" | "her"
 
@@ -40,6 +40,7 @@ local ask = function(_what: string, _about: any) end
 local queue: { Word } = {}
 local word: Word? = nil -- being said
 local line, held = 0, 0 -- which line of it, and how long it has been up
+local tucked = false -- something else has the screen
 local chat: { menu: Menu, lines: { Book.Line }?, at: number, after: (() -> ())?, does: { () -> () } }? = nil
 local post: string? = nil -- where he's waiting
 local pad = 0 -- waiting to be picked up
@@ -117,7 +118,7 @@ end
 -- Speaking up
 ---------------------------------------------------------------------------------------------------
 -- `wait`: seconds before it's said; `life`: after this long unsaid, it's no use any more.
-type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }? }
+type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }?, step: number? }
 local function say(lines: { Book.Line }, how: How?)
 	local h: How = how or {}
 	local now = os.clock()
@@ -129,8 +130,11 @@ local function say(lines: { Book.Line }, how: How?)
 	if word and word.lines == lines then
 		return
 	end
-	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill })
+	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill, step = h.step })
 end
+
+-- (What's no use once they've done it, and which part of the first minutes it belongs to.)
+local WHILE: { [string]: number } = { hello = 1, ready = 1, pad = 2, lift = 3, train = 4 }
 
 -- A lesson: once, ever. True if it's (still) to be said.
 local function lesson(name: string, as: string?): boolean
@@ -138,7 +142,7 @@ local function lesson(name: string, as: string?): boolean
 		return false
 	end
 	told[name], told[as or name] = true, true
-	say(Book.LESSONS[name], { note = as or name, sure = true, life = 90 })
+	say(Book.LESSONS[name], { note = as or name, sure = true, life = 90, step = WHILE[name] })
 	return true
 end
 
@@ -171,22 +175,44 @@ function Orin.next()
 	end
 end
 function Orin.hush()
-	word = nil
+	word, tucked = nil, false
 	spokeAt = os.clock()
 	Talk.unslip()
 end
 
 -- The next thing waiting to be said, when there's room for it.
-local function speak(dt: number, room: boolean)
+local roomAt = math.huge
+local function speak(dt: number, free: boolean)
 	local now = os.clock()
+	-- (Room for a moment, not just for a frame: a menu closing often has something coming after it.)
+	roomAt = if not free then math.huge else math.min(roomAt, now)
+	local room = now - roomAt >= 0.3
 	local w = word
 	Talk.tuck(w ~= nil and not room)
+	if w and w.step and save and save.step ~= w.step then
+		-- (They're ahead of him.)
+		Orin.hush()
+		return
+	end
 	if w then
-		if room then
-			held += dt
+		if not room then
+			tucked = true
+		else
 			local l = w.lines[line]
 			-- (Long enough to read twice over at an easy pace.)
-			if held > 2.4 + #l.say * 0.062 then
+			local need = 2.4 + #l.say * 0.062
+			if tucked then
+				-- (Interrupted: again from the start, unless it had mostly been read.)
+				tucked = false
+				if held > need * 0.5 or w.again then
+					held = need
+				else
+					w.again = true
+					put()
+				end
+			end
+			held += dt
+			if held > need then
 				if line < #w.lines then
 					line += 1
 					put()
@@ -198,7 +224,8 @@ local function speak(dt: number, room: boolean)
 		return
 	end
 	for k = #queue, 1, -1 do
-		if now > queue[k].till or (not queue[k].sure and save and save.settings.tips == false) then
+		local step = queue[k].step
+		if now > queue[k].till or (step and save and save.step ~= step) or (not queue[k].sure and save and save.settings.tips == false) then
 			table.remove(queue, k)
 		end
 	end

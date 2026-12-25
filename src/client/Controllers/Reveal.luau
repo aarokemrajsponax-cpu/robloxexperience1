@@ -1,6 +1,7 @@
 --!strict
 -- A cocoon opening. The camera comes in close; it rocks, cracks three times with light pouring out,
--- then bursts, and the pet is there. A little over two seconds, and a press skips ahead. For a rare
+-- then bursts, and the pet is there. A little over two seconds, and a press skips ahead; then the
+-- camera goes back to where it came from. For a rare
 -- one the world goes dark and it takes its time; and a golden or starlit pet turns before your eyes.
 
 local Lighting = game:GetService("Lighting")
@@ -32,9 +33,11 @@ local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View? }? = nil
+local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
 local dark: ColorCorrectionEffect? = nil
 local from: CFrame? = nil -- where the camera was
+local BACK = 0.32 -- seconds it takes to go back there
+local back: { from: CFrame, to: CFrame, age: number }? = nil
 
 -- Set by Controllers/Home: one has started, and it's all over.
 Reveal.onStart = function(_e: Hatched) end
@@ -139,6 +142,8 @@ local function begin()
 	running = {
 		e = first.e,
 		turned = false,
+		start = nil,
+		over = false,
 		show = show,
 		cracks = if slow then SLOW.cracks else CRACKS,
 		bursts = if slow then SLOW.burst else BURST,
@@ -150,6 +155,7 @@ local function begin()
 		cocoon = CocoonView.make(first.e.rarity, stage),
 		pet = PetView.make(first.e.id, stage, nil, how),
 	}
+	back = nil
 	if gui then
 		gui.Enabled = true
 	end
@@ -164,7 +170,7 @@ function Reveal.start(e: Hatched, base: CFrame)
 end
 
 function Reveal.running(): boolean
-	return running ~= nil
+	return running ~= nil or back ~= nil
 end
 
 function Reveal.skip()
@@ -177,11 +183,12 @@ function Reveal.skip()
 	elseif r.fine and not r.turned then
 		r.age = math.max(r.age, r.bursts + TURN)
 	elseif r.age > r.bursts + (if r.fine then TURN else 0) + 0.7 then
-		r.age = math.huge
+		r.over = true
 	end
 end
 
-local function finish(camera: Camera?)
+-- Everything of it off the screen and out of the world, at once.
+local function clear()
 	local r = running
 	if not r then
 		return
@@ -195,20 +202,66 @@ local function finish(camera: Camera?)
 	if dark then
 		dark.Enabled = false
 	end
+	parts.flash.BackgroundTransparency = 1
+	parts.new.Visible = false
+	Reveal.onDone(r.e)
+end
+local function finish(camera: Camera?)
+	local r = running
+	if not r then
+		return
+	end
+	-- (The pet goes off to its stand in a puff.)
+	Effects.sparkle((r.frame * CFrame.new(0, 4.4, 0)).Position, PetView.glow(r.e.id, r.e.finish), 22, 16, 0.6)
+	clear()
+	if #queue > 0 then
+		begin()
+	else
+		Sounds.play("close")
+		back = { from = if camera then camera.CFrame else CFrame.new(), to = from or CFrame.new(), age = 0 }
+	end
+end
+
+-- The card away, and the camera back where it was.
+local function leave(dt: number, camera: Camera?)
+	local b = back
+	if not b then
+		return
+	end
+	b.age += dt
+	local x = math.clamp(b.age / BACK, 0, 1)
+	parts.scale.Scale = math.max(0.02, 1 - (x / 0.5) ^ 2)
+	parts.card.Visible = x < 0.5
+	parts.foot.Visible = x < 0.5
+	if camera and from and camera.CameraType == Enum.CameraType.Scriptable then
+		camera.CFrame = b.from:Lerp(b.to, x * x * (3 - 2 * x))
+	end
+	if x >= 1 then
+		Reveal.stop(camera)
+	end
+end
+
+-- It's over, whatever it was in the middle of (they've left home, say).
+function Reveal.stop(camera: Camera?)
+	if not running and not back then
+		return
+	end
+	clear()
+	table.clear(queue)
+	back = nil
 	if gui then
 		gui.Enabled = false
 	end
-	Reveal.onDone(r.e)
-	if #queue > 0 then
-		begin()
-	elseif camera then
+	if camera and from then
+		camera.CFrame = from
 		camera.CameraType = Enum.CameraType.Custom
-		from = nil
 	end
+	from = nil
 end
 
 -- (After the game's own camera has moved for this frame.)
 function Reveal.step(now: number, dt: number, camera: Camera?)
+	leave(dt, camera)
 	local r = running
 	if not r or not gui then
 		return
@@ -229,16 +282,18 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	-- The camera: in from wherever it was, then slowly round.
 	if camera then
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
-			from = camera.CFrame
+			from = from or camera.CFrame
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
+		local start = r.start or camera.CFrame
+		r.start = start
 		local x = math.clamp(t / 0.55, 0, 1)
 		x = x * x * (3 - 2 * x)
 		local round = math.rad(18 - math.min(t, 8) * 3.5)
 		local close = -12.5 + math.min(t, BURST) * (2.34 / BURST) - (if r.show >= 3 then math.clamp((t - BURST) / 0.5, 0, 1) * 2.2 else 0)
 		local eye = (r.frame * CFrame.Angles(0, round, 0) * CFrame.new(close, 7.6, 0)).Position
 		local want = CFrame.lookAt(eye, (r.frame * CFrame.new(0, 3.9, 0)).Position)
-		camera.CFrame = if from and #queue >= 0 and t < 0.55 then from:Lerp(want, x) else want
+		camera.CFrame = if t < 0.55 then start:Lerp(want, x) else want
 	end
 	-- The cocoon: rocking harder and harder, open a little further with each crack.
 	for k, at in r.cracks do
@@ -267,8 +322,10 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	local s = t - BURST
 	if not r.burst then
 		r.burst = true
-		Sounds.play(if grand then "revealBig" else "reveal")
-		if grand then
+		-- (If there's more to come, the big sounds wait for it.)
+		local now_ = grand and not r.fine
+		Sounds.play(if now_ then "revealBig" else "reveal")
+		if now_ then
 			Sounds.play("fanfare")
 		end
 		Effects.ring(egg.Position, colour, 26, 0.6)
@@ -315,7 +372,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
 	parts.new.Visible = e.new and s > 0.7
 	parts.go.TextTransparency = if s > 1.1 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
-	if s >= MOST + (if fine then TURN else 0) then
+	if r.over or s >= MOST + (if fine then TURN else 0) then
 		finish(camera)
 	end
 end
