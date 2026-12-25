@@ -476,7 +476,8 @@ do
 	ask(cat, "open", 1)
 	tick(0.8)
 	local said = lastSent("Show")
-	check("a pet hatches, joins the collection and is told to its owner", #save.pets == 1 and #save.hatching == 0 and said.to == cat and said.args[1].kind == "hatched" and said.args[1].id == save.pets[1].id and said.args[1].new == true and shelf:GetAttribute("Pets") == "1:" .. save.pets[1].id .. ":1")
+	check("a pet hatches, joins the collection and is told to its owner", #save.pets == 1 and #save.hatching == 0 and said.to == cat and said.args[1].kind == "hatched" and said.args[1].id == save.pets[1].id and said.args[1].new == true and shelf:GetAttribute("Pets") == "1:" .. save.pets[1].id .. ":1:" .. (save.pets[1].finish or ""))
+	check("...and walks with them from then on", cat:GetAttribute("Buddy") == save.pets[1].id .. ":" .. (save.pets[1].finish or "") .. ":1")
 	check("...and the arrow moves on", save.step == 2)
 	local income = Economy.income(save.pets, save.spaces)
 	local pad = save.pad
@@ -600,12 +601,46 @@ do
 	Load.saves["504"].weapon = "Banana"
 	Load.saves["504"].slots = { "Laser", "Grip" }
 	Load.saves["504"].trail = "Rainbow"
-	table.insert(Load.saves["504"].pets, { uid = 99, id = "unicorn", level = 3 })
+	table.insert(Load.saves["504"].pets, { uid = 99, id = "mammoth", level = 3 })
 	table.insert(Load.saves["504"].hatching, { nest = 3, rarity = "Cosmic", opens = 0, of = 5 })
+	Load.saves["504"].pets[1].finish = "Rainbow"
+	Load.saves["504"].buddy = "all of them"
 	local dan = join("Dan", 504)
 	tick(1)
 	save = homeOf(dan).save
-	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and save.slots[1] == "" and save.slots[2] == "" and save.trail == "" and #save.pets == #kept.pets and #save.hatching == 2)
+	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and save.slots[1] == "" and save.slots[2] == "" and save.trail == "" and save.pets[1].finish == nil and save.buddy == 0 and #save.pets == #kept.pets and #save.hatching == 2)
+	-- Pets in a finish, who walks with them, and what isn't for sale.
+	table.insert(save.pets, { uid = 201, id = "dragon", level = 1, finish = "Gold" })
+	table.insert(save.pets, { uid = 202, id = "dragon", level = 1 })
+	check("a golden pet earns twice as much", Economy.petIncome(save.pets[#save.pets - 1]) == 2 * Economy.petIncome(save.pets[#save.pets]))
+	ask(dan, "buddy", 202)
+	tick(1)
+	check("the pet you pick walks with you", dan:GetAttribute("Buddy") == "dragon::202")
+	ask(dan, "buddy", 202)
+	tick(1)
+	check("...until you send it home", dan:GetAttribute("Buddy") == nil and save.buddy == -1)
+	ask(dan, "buddy", 987654)
+	ask(dan, "buddy", { 1 })
+	tick(1)
+	check("...and only one you have", save.buddy == -1)
+	save.money = 1e9
+	ask(dan, "style", "Halo")
+	ask(dan, "style", "Champion")
+	tick(1)
+	ask(dan, "style", "Snowfall")
+	check("a trail that's earned can't be bought, or had for nothing", save.styles.Halo == nil and save.styles.Champion == nil and save.styles.Snowfall == nil and save.money == 1e9)
+	save.won = 99
+	Bases.won(dan)
+	tick(0.5)
+	check("a hundred wins earn it", save.styles.Champion == true and save.styles.Halo == nil and lastSent("Show").args[1].kind == "earned")
+	-- Everybody hears about a fine one.
+	table.clear(Load.sent)
+	table.insert(save.hatching, { nest = 4, rarity = "Celestial", opens = 0, of = 5 })
+	stand(dan, Plot.Nests[4] + Vector3.new(-5, 0, 0))
+	tick(1)
+	ask(dan, "open", 4)
+	local heard = lastSent("News")
+	check("a Celestial pet is news for the whole server", heard ~= nil and heard.args[1].kind == "hatched" and heard.args[1].name == "Dan" and Load.module("src/shared/Pets").byId[heard.args[1].id].rarity == "Celestial")
 	quit(dan)
 end
 do

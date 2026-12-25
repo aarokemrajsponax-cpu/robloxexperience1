@@ -10,6 +10,7 @@ local HomeHud = Load.module("src/client/UI/HomeHud")
 local Menus = Load.module("src/client/UI/Menus")
 local Panel = Load.module("src/client/UI/Panel")
 local Toasts = Load.module("src/client/UI/Toasts")
+local Herald = Load.module("src/client/UI/Herald")
 local Doors = Load.module("src/client/UI/Doors")
 local Reveal = Load.module("src/client/Controllers/Reveal")
 local Economy = Load.module("src/shared/Economy")
@@ -25,12 +26,12 @@ end
 local pets, found = {}, {}
 for n, pet in Pets.list do
 	if n % 2 == 1 or n < 5 then
-		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1 })
+		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1, finish = if n == 3 or n == 13 then "Gold" elseif n == 9 then "Starlit" else nil })
 		found[pet.id] = 1
 	end
 end
 local save = {
-	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7,
+	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
 	found = found, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
 }
@@ -43,6 +44,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Panel.mount(gui, size)
 	Toasts.mount(gui, size)
 	Reveal.mount(gui, size)
+	Herald.mount(gui, size)
 	Doors.mount(gui)
 	local function draw(shot)
 		if dir then
@@ -80,6 +82,29 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	end
 	check(name .. ": notices go away again", #gui.Toasts:GetChildren() == 0)
 
+	-- The big notice.
+	local Palette = Load.module("src/shared/Palette")
+	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 330,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
+	Herald.show({ title = "Frostlight cocoon!", line = "Limited: a pet you can only win in season.", colour = Palette.Rarity.Frostlight.main, cocoon = "Frostlight" })
+	Herald.step(1 / 30, true)
+	check(name .. ": a notice waits while something else has the screen", gui.Herald:FindFirstChild("Notice") == nil and not gui.Herald.Enabled)
+	for _ = 1, 14 do
+		Herald.step(1 / 30)
+	end
+	draw("herald")
+	local n = gui.Herald.Notice
+	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
+	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and #n.Title.Text * n.Title.TextSize * 0.56 <= wide + 1 and #n.Line.Text * n.Line.TextSize * 0.5 <= wide + 8, #n.Line.Text * n.Line.TextSize * 0.5 .. " " .. wide)
+	for _ = 1, 80 do
+		Herald.step(1 / 30)
+	end
+	draw("herald2")
+	check(name .. ": ...one at a time", gui.Herald.Notice.Title.Text == "Frostlight cocoon!")
+	for _ = 1, 140 do
+		Herald.step(1 / 30)
+	end
+	check(name .. ": ...and is gone", gui.Herald:FindFirstChild("Notice") == nil)
+
 	-- Menus.
 	Menus.touch = touch
 	Menus.set(save)
@@ -95,14 +120,16 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	end
 	open("Pets", "pets")
 	local best = Economy.sorted(save.pets)[1]
-	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.byId[best.id].name)
+	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.title(best.id, best.finish))
+	Load.signalOf(body().Picked.Walk, "Activated"):Fire()
+	check(name .. ": ...and it can walk with you", body().Picked.Walk.Face.Does.Text == "With you" and asked[#asked][1] == "buddy" and asked[#asked][2] == best.uid)
 	Menus.tab("Book")
 	draw("book")
 	local total = 0
 	for _, o in Economy.odds("Rare") do
 		total += o.chance
 	end
-	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Mythic") ~= nil and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
+	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Celestial") ~= nil and body():FindFirstChild("Frostlight") == nil and body().Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
 	open("Weapons", "weapons")
 	check(name .. ": weapons: in hand, owned, for sale", body().Glove.Get.Face.Does.Text == "In hand" and body().Bat.Get.Face.Does.Text == "Use" and string.sub(body().Pan.Get.Face.Does.Text, 1, 1) == "$")
 	open("Abilities", "abilities")
@@ -114,7 +141,10 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": trails: worn, owned, for sale", body().Skyline.Get.Face.Does.Text == "Take off" and body().Mist.Get.Face.Does.Text == "Wear" and body().Royal.Get.Face.Does.Text == "$90K")
 	Menus.tab("Auras")
 	draw("auras")
-	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil)
+	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil and body().Halo.Get.Face.Does.Text == "Win 9/250")
+	local before = #asked
+	Load.signalOf(body().Halo.Get, "Activated"):Fire()
+	check(name .. ": ...and one that's earned can't be bought", #asked == before)
 	open("Guide", "guide")
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")
@@ -154,6 +184,20 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Reveal.skip()
 	run(1.3)
 	check(name .. ": anyone in a hurry can skip the lot", over)
+	-- ...and one that turns to gold.
+	over, t = false, 0
+	Reveal.start({ nest = 2, rarity = "Mythic", id = "phoenix", uid = 9, new = true, out = true, finish = "Gold" }, Plot.frame(1))
+	run(2.4)
+	check(name .. ": a rare one takes its time", not gui.Reveal.Card.Visible)
+	run(3.8)
+	local plain = gui.Reveal.Card.Name
+	check(name .. ": first the pet...", gui.Reveal.Card:FindFirstChild("Name").Text == "Dawn Phoenix")
+	draw("reveal-plain")
+	run(5.2)
+	check(name .. ": ...then it turns to gold, and says how rare that is", gui.Reveal.Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(gui.Reveal.Card.Rarity.Text, "1 in 38,000", 1, true) ~= nil, gui.Reveal.Card.Rarity.Text)
+	draw("reveal-gold")
+	run(14)
+	check(name .. ": ...and goes by itself", over and plain ~= nil)
 
 	Doors.shut("GOING UP", true)
 	for _ = 1, 30 do

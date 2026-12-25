@@ -23,6 +23,12 @@ function Look.rarity(name: string?): Color3
 	return if r then r.main else Look.WHITE
 end
 
+-- The same colour, light enough to read on a dark card.
+function Look.bright(c: Color3): Color3
+	local light = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+	return c:Lerp(Look.WHITE, math.clamp((0.72 - light) / (1.001 - light), 0.15, 0.75))
+end
+
 -- "show" for anything said out loud: titles, buttons, numbers. The plain one for reading.
 function Look.font(show: boolean?): Font
 	return if show then Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Regular) else Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Bold)

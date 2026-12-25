@@ -27,6 +27,53 @@ function Style.crown(parent: Instance, at: CFrame, across: number): { BasePart }
 	return out
 end
 
+-- What circles somebody in one of these: a flake, a leaf, a flame. About a stud across, at `at`.
+local LIT: Kit.Look = { material = NEON, shadow = false }
+local PLAIN: Kit.Look = { shadow = false, shine = 0.05 }
+Style.pieces = {} :: { [string]: (m: Instance, at: CFrame, a: Color3, b: Color3) -> () }
+local function flake(m: Instance, at: CFrame, a: Color3, _b: Color3)
+	for k = 0, 2 do
+		Kit.block(m, "Arm", V(0.13, 1.05, 0.13), at * A(0, 0, k * math.pi / 3), a, LIT)
+	end
+	Kit.ball(m, "Heart", 0.3, at, Palette.White, LIT)
+end
+Style.pieces.Blizzard, Style.pieces.Snowfall = flake, flake
+function Style.pieces.Lucky(m, at, a, _b)
+	for k = 0, 3 do
+		local turn = math.rad(45 + k * 90)
+		Kit.egg(m, "Leaf", V(0.46, 0.46, 0.16), at * CF(math.cos(turn) * 0.26, math.sin(turn) * 0.26, 0), Color3.fromRGB(62, 172, 84), PLAIN)
+	end
+	Kit.ball(m, "Bead", 0.2, at, a, LIT)
+end
+function Style.pieces.Petalfall(m, at, _a, _b)
+	Kit.egg(m, "Petal", V(0.62, 0.9, 0.14), at, Color3.fromRGB(250, 190, 208), PLAIN)
+	Kit.egg(m, "Petal", V(0.34, 0.5, 0.18), at * CF(0, -0.12, 0), Color3.fromRGB(255, 232, 236), PLAIN)
+end
+function Style.pieces.Windfall(m, at, a, b)
+	Kit.egg(m, "Leaf", V(0.6, 1, 0.13), at, b, PLAIN)
+	Kit.egg(m, "Vein", V(0.08, 1.1, 0.17), at, a, PLAIN)
+end
+function Style.pieces.Sunbeams(m, at, a, _b)
+	Kit.egg(m, "Beam", V(0.2, 1.7, 0.2), at, a, LIT)
+end
+function Style.pieces.Spirits(m, at, a, b)
+	Kit.egg(m, "Wisp", V(0.56, 0.7, 0.56), at, a, { material = NEON, fade = 0.15, shadow = false })
+	Kit.egg(m, "Tail", V(0.36, 0.7, 0.36), at * CF(0.1, -0.44, 0) * A(0, 0, 0.3), b, { material = NEON, fade = 0.45, shadow = false })
+	for _, x in { -0.12, 0.12 } do
+		Kit.ball(m, "Eye", 0.13, at * CF(x, 0.08, -0.25), Palette.Ink, PLAIN)
+	end
+end
+
+-- A ring of light behind the head, with rays: the Halo aura. `at`: the middle of the head.
+function Style.halo(parent: Instance, at: CFrame, a: Color3)
+	local flat = at * CF(0, 0.1, 0.75) * A(math.rad(90), 0, 0)
+	Kit.ring(parent, "Halo", 2.9, 0.12, 0.1, flat, { a }, 22, LIT)
+	for k = 0, 9 do
+		local long = if k % 2 == 0 then 0.7 else 0.4
+		Kit.egg(parent, "Ray", V(0.2, 0.1, long), flat * A(0, k / 10 * math.pi * 2, 0) * CF(0, 0, 1.62), a, LIT)
+	end
+end
+
 local function figure(m: Instance, at: CFrame, running: boolean)
 	local coat, dark = Palette.Lining, Palette.SlateLight
 	local lean = if running then A(-0.2, 0, 0) else CF()
@@ -52,6 +99,14 @@ function Style.build(name: string, parent: Instance): Model
 			local t = k / 11
 			Kit.block(m, "Ribbon", V(0.16, 2.7 * (1 - t * 0.6), 0.6), run * CF(math.sin(t * 5) * 0.3, 0.1 + t * 0.3, 0.9 + k * 0.56), a:Lerp(b, t), { material = NEON, fade = 0.05 + t * 0.7, shadow = false })
 		end
+		if about.price == 0 then
+			-- (The ones that are earned leave sparks as well.)
+			local random = Random.new(#name * 7)
+			for k = 0, 13 do
+				local s = random:NextNumber(0.16, 0.36)
+				Kit.block(m, "Mote", V(s, s, s), run * CF(random:NextNumber(-1.3, 1.3), random:NextNumber(-1.7, 1.9), 1.2 + k * 0.42) * A(0.8, 0.6, 0.7), if k % 3 == 0 then Palette.White else a, LIT)
+			end
+		end
 	else
 		figure(m, CF(0, 0, 0) * A(0, 0.3, 0), false)
 		local random = Random.new(about.order * 31)
@@ -66,8 +121,15 @@ function Style.build(name: string, parent: Instance): Model
 			return m
 		elseif name == "Crowned" then
 			Style.crown(m, CF(0, 2.55, 0) * A(-0.12, 0.3, 0), 1.7)
+		elseif name == "Halo" then
+			Style.halo(m, CF(0, 1.32, 0) * A(0, 0.3, 0), a)
 		end
-		for _ = 1, if name == "Crowned" then 9 else 16 do
+		local piece = Style.pieces[name]
+		for k = 0, if piece then 4 else -1 do
+			local turn = k * math.pi * 2 / 5 + 0.5
+			piece(m, CF(math.sin(turn) * 2.05, 0.2 + math.sin(turn * 2.3) * 1.3, -math.cos(turn) * 1.2) * A(0.2, 0.3, turn), a, b)
+		end
+		for _ = 1, if name == "Crowned" or name == "Halo" or piece then 9 else 16 do
 			local s = random:NextNumber(0.16, 0.4)
 			local at = CF(random:NextNumber(-2.1, 2.1), random:NextNumber(-2, 2.4), random:NextNumber(-1.2, 0.8))
 			Kit.block(m, "Mote", V(s, s, s) * (if name == "Cinders" then 0.8 else 1), at * A(random:NextNumber(0, 3), random:NextNumber(0, 3), 0.8), a:Lerp(b, random:NextNumber()), { material = NEON, fade = random:NextNumber(0, 0.4), shadow = false })

@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Rig = require(script.Parent.Rig)
+local Shaft = require(script.Parent.Shaft)
 
 local CocoonView = {}
 
@@ -18,10 +20,12 @@ export type View = {
 	rarity: string,
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
+	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
 }
 
 -- One cocoon, ready to be moved by CocoonView.pose.
-function CocoonView.make(rarity: string, parent: Instance): View
+-- `shaft`: how tall a pillar of light it has, if it's rare enough for one.
+function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 	local built = Cocoon.build(rarity, CFrame.new(), nil)
 	local joints: { [string]: { base: CFrame, parts: { BasePart } } } = {}
 	for k, h in built.halos do
@@ -44,6 +48,10 @@ function CocoonView.make(rarity: string, parent: Instance): View
 		j.weld.C1 = CFrame.new()
 		table.insert(view.orbit, { weld = j.weld, o = o })
 	end
+	local about = Config.Rarities[rarity]
+	if shaft and about and about.show >= 2 then
+		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, 3 + about.show * 0.5, shaft)
+	end
 	built.model.Parent = parent
 	return view
 end
@@ -51,6 +59,9 @@ end
 -- `lit`: how brightly it glows, 1 as normal. Used by the nests too, where it grows as it's about to open.
 function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	view.rig.root.CFrame = at
+	if view.shaft then
+		Shaft.move(view.shaft, at.Position - Vector3.new(0, 3, 0))
+	end
 	for _, h in view.halos do
 		h.weld.C0 = h.base * CFrame.Angles(0, now * h.h.speed, 0)
 	end
@@ -61,9 +72,9 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
 	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
 	-- (The rarest one smoulders: a slow glow runs round its facets.)
-	if view.rarity == "Mythic" then
+	if view.rarity == "Mythic" or view.rarity == "Celestial" then
 		for k, f in view.built.facets do
-			local colour = f.colour:Lerp(Palette.Rarity.Mythic.glow, 0.5 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
+			local colour = f.colour:Lerp(Palette.Rarity[view.rarity].glow, 0.5 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
 			for _, p in f.parts do
 				p.Color = colour
 			end
@@ -110,7 +121,7 @@ function CocoonView.step(now: number)
 					stage.Name = "CocoonModels"
 					stage.Parent = Workspace
 				end
-				view = CocoonView.make(tostring(part:GetAttribute("Rarity")), stage :: Instance)
+				view = CocoonView.make(tostring(part:GetAttribute("Rarity")), stage :: Instance, 70)
 				views[part] = view
 			end
 			local t = now + view.seed

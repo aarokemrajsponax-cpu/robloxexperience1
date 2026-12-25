@@ -4,13 +4,17 @@
 -- arena by its outline as well as its colour:
 --   Common     plain pearl                         Uncommon  jade, in a cradle of leaves
 --   Rare       sapphire, in a skirt of crystals    Epic      amethyst, with shards circling it
---   Legendary  gold, with a crown and a halo       Mythic    ruby, on black spines, in embers
+--   Legendary  gold, with a crown and halos        Mythic    ruby, on black spines, in embers
+--   Celestial  pearl, with wings, inside two turning rings
+-- A season's own (Shared/SeasonList) wears a gold band, stands in something of the season's and has its
+-- sign on top.
 --
 -- Built standing at `at` (its middle), about four and a half studs tall. `facets` can be pushed
 -- outwards to open it; `orbit` and `halos` are what a screen turns (client/Views/CocoonView).
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
+local Seasons = require(script.Parent.Parent.Seasons)
 
 local Cocoon = {}
 
@@ -33,11 +37,116 @@ local RINGS = { { -1.28, 1.18 }, { -0.05, 1.62 }, { 1.2, 1.14 } } -- { height, r
 local BOTTOM, TOP = -2.15, 2.3
 local GAP = 0.95 -- how much of its place each facet fills: the rest is light
 
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local rgb = Color3.fromRGB
+local LIT: Kit.Look = { material = Neon, shadow = false }
+local METAL: Kit.Look = { shine = 0.18, shadow = false }
+
+-- What a season's cocoon has on top: about a stud and a half across, standing on `at`, seen from any side.
+local SIGNS: { [string]: (m: Instance, at: CFrame, glow: Color3) -> () } = {}
+function SIGNS.star(m, at, glow)
+	for turn = 0, 1 do
+		for k = 0, 4 do
+			Kit.egg(m, "Point", V(0.36, 0.95, 0.24), at * A(0, turn * math.pi / 2, 0) * CF(0, 0.75, 0) * A(0, 0, k * math.pi * 2 / 5) * CF(0, 0.38, 0), glow, LIT)
+		end
+	end
+	Kit.ball(m, "Heart", 0.5, at * CF(0, 0.75, 0), Palette.White, LIT)
+end
+function SIGNS.crystal(m, at, glow)
+	for k = 0, 4 do
+		local cf = at * A(0, k * math.pi * 2 / 5, 0) * A(math.rad(if k == 0 then 0 else 24), 0, 0)
+		local long = if k == 0 then 1.7 else 1.05
+		Kit.block(m, "Ice", V(0.36, long, 0.36), cf * CF(0, long / 2 - 0.1, 0) * A(0, 0.78, 0), if k % 2 == 0 then glow else Palette.shade(glow, -0.12), { material = Glass, fade = 0.1, shine = 0.2, shadow = false })
+	end
+end
+function SIGNS.heart(m, at, glow)
+	local red = rgb(214, 46, 76)
+	for _, x in { -0.32, 0.32 } do
+		Kit.egg(m, "Heart", V(0.78, 0.84, 0.56), at * CF(x, 0.98, 0) * A(0, 0, x * 0.8), red, METAL)
+	end
+	Kit.block(m, "Heart", V(0.74, 0.74, 0.4), at * CF(0, 0.68, 0) * A(0, 0, math.rad(45)), red, METAL)
+	Kit.ball(m, "Glint", 0.18, at * CF(-0.4, 1.16, -0.24), glow, LIT)
+end
+function SIGNS.clover(m, at, glow)
+	for k = 0, 3 do
+		local a = math.rad(45 + k * 90)
+		Kit.egg(m, "Leaf", V(0.74, 0.74, 0.26), at * CF(math.cos(a) * 0.42, 0.86 + math.sin(a) * 0.42, 0), rgb(56, 170, 78), { shadow = false })
+	end
+	Kit.ball(m, "Bead", 0.32, at * CF(0, 0.86, 0), glow, LIT)
+	Kit.block(m, "Stem", V(0.14, 0.6, 0.14), at * CF(0, 0.2, 0), rgb(42, 120, 60), { shadow = false })
+end
+function SIGNS.flower(m, at, glow)
+	for ring = 0, 1 do
+		for k = 0, 5 do
+			local cf = at * CF(0, 0.2 + ring * 0.22, 0) * A(0, (k + ring / 2) * math.pi / 3, 0) * A(math.rad(-62 + ring * 26), 0, 0)
+			Kit.egg(m, "Petal", V(0.62, 1.05 - ring * 0.25, 0.18), cf * CF(0, 0.5, 0), if ring == 0 then rgb(238, 160, 184) else rgb(252, 224, 228), { shadow = false })
+		end
+	end
+	Kit.ball(m, "Heart", 0.42, at * CF(0, 0.62, 0), Palette.shade(Palette.Yellow, 0.2), LIT)
+	local _ = glow
+end
+function SIGNS.bolt(m, at, glow)
+	for _, b in { { 0.18, 1.5, 0.45 }, { 0, 0.98, -0.95 }, { -0.18, 0.46, 0.45 } } do
+		Kit.block(m, "Bolt", V(0.34, 0.86, 0.3), at * CF(b[1], b[2], 0) * A(0, 0, -b[3]), glow, LIT)
+	end
+end
+function SIGNS.shell(m, at, glow)
+	for k = -3, 3 do
+		local turn = at * CF(0, 0.12, 0) * A(0, 0, -k * 0.36)
+		Kit.egg(m, "Rib", V(0.4, 1.4 - math.abs(k) * 0.09, 0.34), turn * CF(0, 0.68, 0), if k % 2 == 0 then rgb(250, 206, 186) else rgb(240, 158, 132), { shadow = false })
+	end
+	Kit.ball(m, "Pearl", 0.42, at * CF(0, 0.34, -0.22), glow, LIT)
+end
+function SIGNS.sun(m, at, glow)
+	Kit.ball(m, "Sun", 0.82, at * CF(0, 0.92, 0), glow, LIT)
+	for k = 0, 7 do
+		Kit.egg(m, "Ray", V(0.24, 0.62, 0.2), at * CF(0, 0.92, 0) * A(0, 0, k * math.pi / 4) * CF(0, 0.72, 0), Palette.Gold, METAL)
+	end
+end
+function SIGNS.comet(m, at, glow)
+	Kit.ball(m, "Comet", 0.72, at * CF(0.3, 1.0, 0), Palette.White, LIT)
+	for k = 1, 4 do
+		Kit.egg(m, "Tail", V(0.62 - k * 0.11, 0.62 - k * 0.11, 0.6), at * CF(0.3 - k * 0.36, 1.0 + k * 0.2, 0) * A(0, math.pi / 2, 0), glow:Lerp(rgb(70, 96, 190), k / 5), { material = Neon, fade = k * 0.12, shadow = false })
+	end
+end
+function SIGNS.acorn(m, at, _glow)
+	Kit.egg(m, "Nut", V(0.86, 1.1, 0.86), at * CF(0, 0.55, 0), rgb(206, 142, 66), METAL)
+	Kit.egg(m, "Cup", V(1.02, 0.56, 1.02), at * CF(0, 1.0, 0), rgb(104, 66, 38), { shadow = false })
+	Kit.egg(m, "Stem", V(0.18, 0.5, 0.18), at * CF(0, 1.36, 0) * A(0, 0, 0.3), rgb(84, 54, 32), { shadow = false })
+end
+function SIGNS.pumpkin(m, at, glow)
+	for k = 0, 7 do
+		Kit.egg(m, "Rib", V(0.72, 1.02, 0.72), at * CF(0, 0.55, 0) * A(0, k * math.pi / 4, 0) * CF(0, 0, 0.4), if k % 2 == 0 then rgb(238, 126, 36) else rgb(212, 100, 24), { shadow = false })
+	end
+	Kit.egg(m, "Stem", V(0.22, 0.62, 0.22), at * CF(0.04, 1.2, 0) * A(0, 0, -0.35), rgb(76, 116, 48), { shadow = false })
+	for _, x in { -0.26, 0.26 } do
+		Kit.block(m, "Eye", V(0.22, 0.22, 0.14), at * CF(x, 0.7, -0.72) * A(0, 0, 0.78), glow, LIT)
+	end
+	Kit.egg(m, "Grin", V(0.62, 0.16, 0.16), at * CF(0, 0.36, -0.73), glow, LIT)
+end
+function SIGNS.leaf(m, at, glow)
+	for k = -2, 2 do
+		Kit.egg(m, "Lobe", V(0.46, 1.25 - math.abs(k) * 0.16, 0.18), at * CF(0, 0.32, 0) * A(0, 0, -k * 0.72) * CF(0, 0.56, 0), if k % 2 == 0 then rgb(222, 92, 36) else rgb(238, 140, 50), { shadow = false })
+	end
+	Kit.egg(m, "Vein", V(0.1, 1.2, 0.24), at * CF(0, 0.7, 0), glow, LIT)
+end
+function SIGNS.lantern(m, at, glow)
+	Kit.cylinder(m, "Foot", 0.66, 0.14, at * CF(0, 0.1, 0), Palette.Gold, METAL)
+	Kit.egg(m, "Flame", V(0.5, 0.78, 0.5), at * CF(0, 0.56, 0), glow, LIT)
+	for k = 0, 3 do
+		Kit.block(m, "Rod", V(0.08, 0.86, 0.08), at * A(0, k * math.pi / 2, 0) * CF(0.3, 0.56, 0), Palette.Gold, METAL)
+	end
+	Kit.cylinder(m, "Lid", 0.74, 0.16, at * CF(0, 1.04, 0), Palette.Gold, METAL)
+	Kit.egg(m, "Cap", V(0.44, 0.4, 0.44), at * CF(0, 1.18, 0), Palette.Gold, METAL)
+	Kit.ball(m, "Ring", 0.2, at * CF(0, 1.44, 0), Palette.Gold, METAL)
+end
+
 function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 	local look = Palette.Rarity[rarity] or Palette.Rarity.Common
 	local m = Kit.model(nil, "Cocoon")
 	local w = look.wraps
-	local finest = rarity == "Mythic" or rarity == "Legendary"
+	local season = Seasons.byCocoon[rarity]
+	local finest = season ~= nil or rarity == "Mythic" or rarity == "Legendary" or rarity == "Celestial"
 
 	local core = Kit.egg(m, "Core", Vector3.new(2.16, 3.3, 2.16), at, look.glow, { material = Neon, shadow = false })
 	m.PrimaryPart = core
@@ -81,6 +190,12 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 		light = Kit.light(core, look.glow, if finest then 2.4 else 1.3, if finest then 18 else 11),
 	}
 
+	-- Things standing up round the foot of it.
+	local function round(count: number, tilt: number, out: number, each: (cf: CFrame, k: number) -> ())
+		for k = 1, count do
+			each(at * CF(0, -2.3, 0) * A(0, k / count * math.pi * 2, 0) * CF(0, 0, -out) * A(math.rad(-tilt), 0, 0), k)
+		end
+	end
 	local function leaf(cf: CFrame, long: number, colour: Color3)
 		Kit.egg(m, "Leaf", Vector3.new(long * 0.48, long, 0.2), cf * CFrame.new(0, long / 2, 0), colour)
 		Kit.egg(m, "Vein", Vector3.new(0.1, long * 0.8, 0.24), cf * CFrame.new(0, long / 2, 0), Palette.shade(colour, 0.35), { shadow = false })
@@ -122,7 +237,76 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 			Kit.ball(m, "Gem", 0.34, cf * CFrame.new(0, 1.5, 0), look.glow, { material = Neon, shadow = false })
 		end
 		halo(4.6, -0.2, { Palette.Gold }, 0.7, math.rad(14), 18)
+		halo(4.1, -0.2, { look.glow }, -1.1, math.rad(-18), 14)
+		for k = 1, 4 do
+			local s = Kit.block(m, "Spark", V(0.26, 0.26, 0.16), at, look.glow, LIT)
+			circle(s, 2.75, math.sin(k * 2.2) * 1.4, k / 4 * math.pi * 2, 0.8, math.rad(8))
+		end
+	elseif rarity == "Celestial" then
+		-- Wings half spread, a star over it, and two rings turning about it like a gyroscope.
+		for _, side in { -1, 1 } do
+			for k = 0, 4 do
+				local turn = at * CF(side * 1.15, 0.35, 0.45) * A(0, side * math.rad(-22), side * math.rad(-24 - k * 23))
+				local long = 3.3 - k * 0.45
+				Kit.egg(m, "Feather", V(0.82, long, 0.2), turn * CF(0, long * 0.52, k * 0.06), if k % 2 == 0 then w[1] else w[3], { shine = 0.1, shadow = false })
+				Kit.egg(m, "Tip", V(0.4, 0.7, 0.24), turn * CF(0, long * 0.92, k * 0.06), look.main, LIT)
+				Kit.egg(m, "Down", V(0.6, long * 0.55, 0.22), turn * CF(0, long * 0.32, k * 0.06 - 0.08), w[2], { shadow = false })
+			end
+		end
+		SIGNS.star(m, at * CF(0, 2.15, 0), look.main)
+		halo(5.4, 0, { look.glow }, 0.9, math.rad(62), 22)
+		halo(5.0, 0, { look.main }, -1.2, math.rad(-58), 22)
+		round(8, 30, 0.8, function(cf, k)
+			local long = if k % 2 == 0 then 1.9 else 1.3
+			Kit.egg(m, "Prong", V(0.4, long, 0.3), cf * CF(0, long / 2, 0), if k % 2 == 0 then Palette.Gold else w[4], METAL)
+		end)
+		for k = 1, 6 do
+			local s = Kit.block(m, "Star", V(0.28, 0.28, 0.16), at, if k % 2 == 0 then look.main else look.glow, LIT)
+			circle(s, 3.1, math.sin(k * 1.9) * 1.8, k / 6 * math.pi * 2, 0.7, math.rad(-12))
+		end
+	elseif season then
+		-- The gold band every season's cocoon wears.
+		Kit.ring(m, "Band", 3.42, 0.22, 0.34, at * CF(0, -0.05, 0), { Palette.Gold }, 18, METAL)
+		for k = 0, 5 do
+			local cf = at * CF(0, -0.05, 0) * A(0, k * math.pi / 3, 0) * CF(0, 0, -1.78)
+			Kit.block(m, "Stud", V(0.4, 0.4, 0.16), cf * A(0, 0, 0.785), look.glow, LIT)
+		end
+		if season.skirt == "leaves" then
+			round(6, 46, 0.6, function(cf, k)
+				leaf(cf, 2.2, if k % 2 == 0 then w[1] else w[3])
+			end)
+		elseif season.skirt == "petals" then
+			round(7, 50, 0.6, function(cf, k)
+				Kit.egg(m, "Petal", V(1.25, 1.9, 0.24), cf * CF(0, 0.9, 0), if k % 2 == 0 then w[3] else Palette.shade(w[3], 0.35), { shadow = false })
+			end)
+		elseif season.skirt == "waves" then
+			round(8, 52, 0.7, function(cf, k)
+				Kit.egg(m, "Wave", V(1.2, 1.7, 0.5), cf * CF(0, 0.75, 0), if k % 2 == 0 then w[1] else w[3], { shadow = false })
+				Kit.ball(m, "Foam", 0.5, cf * CF(0.1, 1.6, -0.1), Palette.White, { shadow = false })
+				Kit.ball(m, "Foam", 0.34, cf * CF(-0.34, 1.4, -0.1), Palette.White, { shadow = false })
+			end)
+		elseif season.skirt == "spines" then
+			round(7, 34, 0.9, function(cf, k)
+				local long = if k % 2 == 0 then 2.3 else 1.6
+				Kit.egg(m, "Spine", V(0.46, long, 0.46), cf * CF(0, long / 2, 0), w[4], METAL)
+				Kit.egg(m, "Tip", V(0.2, 0.46, 0.2), cf * CF(0, long, 0), look.glow, LIT)
+			end)
+		else
+			round(7, 38, 0.85, function(cf, k)
+				local long = if k % 2 == 0 then 2.2 else 1.5
+				Kit.block(m, "Crystal", V(0.48, long, 0.48), cf * CF(0, long / 2, 0) * A(0, 0.785, 0), if k % 2 == 0 then look.glow else w[3], { material = Glass, fade = 0.12, shine = 0.2 })
+			end)
+		end
+		local sign = SIGNS[season.top]
+		if sign then
+			sign(m, at * CF(0, 2.05, 0), look.glow)
+		end
+		for k = 1, 4 do
+			local s = Kit.block(m, "Spark", V(0.26, 0.26, 0.16), at, look.glow, LIT)
+			circle(s, 2.7, math.sin(k * 2.2) * 1.3, k / 4 * math.pi * 2, 0.9, math.rad(10))
+		end
 	elseif rarity == "Mythic" then
+		halo(4.8, -0.6, { look.glow }, 0.8, math.rad(-12), 20)
 		-- Spines sweeping up from under it, and embers going round.
 		for k = 1, 6 do
 			local cf = at * CFrame.Angles(0, (k + 0.5) / 6 * math.pi * 2, 0) * CFrame.new(0, -1.7, -1.15) * CFrame.Angles(math.rad(34), 0, 0)

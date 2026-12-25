@@ -1,9 +1,12 @@
 --!strict
 -- A cocoon opening. The camera comes in close; it rocks, cracks three times with light pouring out,
--- then bursts, and the pet is there. A little over two seconds, and a press skips ahead.
+-- then bursts, and the pet is there. A little over two seconds, and a press skips ahead. For a rare
+-- one the world goes dark and it takes its time; and a golden or starlit pet turns before your eyes.
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
@@ -17,17 +20,20 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 
 local Reveal = {}
 
-export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean }
+export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string? }
 
 local CRACKS = { 0.75, 1.15, 1.5 }
 local BURST = 1.95
-local MOST = 9 -- it closes by itself after this long
+local SLOW = { cracks = { 0.8, 1.4, 1.9, 2.3, 2.6 }, burst = 3.1 } -- for the rare ones
+local TURN = 1.15 -- a golden or starlit pet shows it this long after it's out
+local MOST = 7 -- it closes by itself this long after that
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, cocoon: CocoonView.View, pet: PetView.View }? = nil
+local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View? }? = nil
+local dark: ColorCorrectionEffect? = nil
 local from: CFrame? = nil -- where the camera was
 
 -- Set by Controllers/Home: one has started, and it's all over.
@@ -88,6 +94,35 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = "NEW!"
 	parts.new = new
+	local d = Instance.new("ColorCorrectionEffect")
+	d.Name = "RevealDark"
+	d.Enabled = false
+	d.Parent = Lighting
+	dark = d
+end
+
+-- What the card says: the pet as it came out, then as it turned.
+local function say(e: Hatched, finish: string?)
+	local pet = Pets.byId[e.id]
+	local colour = Look.rarity(pet.rarity)
+	local name = Pets.title(e.id, finish)
+	parts.name.Text = name
+	parts.name.TextSize = math.min(if small then 38 else 62, math.floor((if small then 450 else 690) / (#name * 0.54)))
+	parts.name.TextColor3 = if finish then Palette.shade(PetView.glow(e.id, finish), 0.2) else Look.WHITE
+	local one = Pets.oneIn(e.id, finish)
+	parts.rarity.Text = Pets.tier(pet.rarity) .. (if one then "  ·  1 in " .. Short.count(one) else "")
+	parts.rarity.TextColor3 = Palette.shade(colour, 0.25)
+	parts.income.Text = "Earns " .. Short.money(Economy.petIncome({ uid = 0, id = e.id, level = 1, finish = finish })) .. " a second"
+	local season = Config.Rarities[pet.rarity].season
+	local chance = 0
+	for _, o in Economy.odds(e.rarity) do
+		chance = if o.id == e.id then o.chance else chance
+	end
+	parts.odds.Text = (
+		if finish then string.format("%s%% of pets hatch %s: it earns %d times as much.", tostring(Config.Finishes[finish].chance), string.lower(Config.Finishes[finish].name), Config.Finishes[finish].worth)
+		elseif season then "Only from " .. e.rarity .. " cocoons, only in season."
+		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
+	) .. (if e.out then "" else " It's resting until there's a stand free.")
 end
 
 local function begin()
@@ -96,14 +131,23 @@ local function begin()
 		return
 	end
 	local stage = Workspace:FindFirstChild("HomeModels") or Workspace
+	local e = first.e
+	local show = Pets.show(e.id, nil)
+	local slow = show >= 2
+	local how: PetView.How = { lit = true, shaft = 22 }
 	running = {
 		e = first.e,
+		turned = false,
+		show = show,
+		cracks = if slow then SLOW.cracks else CRACKS,
+		bursts = if slow then SLOW.burst else BURST,
+		fine = if e.finish then PetView.make(e.id, stage, e.finish, how) else nil,
 		frame = first.frame * CFrame.new(Plot.Nests[first.e.nest] or Plot.Nests[1]),
 		age = 0,
 		cracked = 0,
 		burst = false,
 		cocoon = CocoonView.make(first.e.rarity, stage),
-		pet = PetView.make(first.e.id, stage),
+		pet = PetView.make(first.e.id, stage, nil, how),
 	}
 	if gui then
 		gui.Enabled = true
@@ -127,10 +171,12 @@ function Reveal.skip()
 	if not r then
 		return
 	end
-	if r.age < BURST then
-		r.age = BURST
-	elseif r.age > BURST + 0.7 then
-		r.age = MOST
+	if r.age < r.bursts then
+		r.age = r.bursts
+	elseif r.fine and not r.turned then
+		r.age = math.max(r.age, r.bursts + TURN)
+	elseif r.age > r.bursts + (if r.fine then TURN else 0) + 0.7 then
+		r.age = math.huge
 	end
 end
 
@@ -142,6 +188,12 @@ local function finish(camera: Camera?)
 	running = nil
 	r.cocoon.built.model:Destroy()
 	r.pet.model:Destroy()
+	if r.fine then
+		r.fine.model:Destroy()
+	end
+	if dark then
+		dark.Enabled = false
+	end
 	if gui then
 		gui.Enabled = false
 	end
@@ -163,7 +215,15 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	r.age += dt
 	local e, t = r.e, r.age
 	local colour, glow = Look.rarity(e.rarity), Palette.Rarity[e.rarity].glow
-	local grand = e.rarity == "Epic" or e.rarity == "Legendary" or e.rarity == "Mythic"
+	local grand = Config.Rarities[e.rarity].show >= 1
+	local BURST = r.bursts
+	-- (The world goes quiet and dark while a rare one cracks, and comes back with the light.)
+	if dark then
+		dark.Enabled = r.show >= 2 and not Effects.calm
+		local deep = if t < BURST then math.clamp(t / 1.2, 0, 1) else math.clamp(1 - (t - BURST) / 1.6, 0, 1)
+		dark.Brightness = -0.16 * deep
+		dark.Saturation = -0.35 * deep
+	end
 	local egg = r.frame * CFrame.new(0, 5.4, 0)
 	-- The camera: in from wherever it was, then slowly round.
 	if camera then
@@ -174,24 +234,31 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		local x = math.clamp(t / 0.55, 0, 1)
 		x = x * x * (3 - 2 * x)
 		local round = math.rad(18 - math.min(t, 8) * 3.5)
-		local eye = (r.frame * CFrame.Angles(0, round, 0) * CFrame.new(-12.5 + math.min(t, BURST) * 1.2, 7.6, 0)).Position
+		local close = -12.5 + math.min(t, BURST) * (2.34 / BURST) - (if r.show >= 3 then math.clamp((t - BURST) / 0.5, 0, 1) * 2.2 else 0)
+		local eye = (r.frame * CFrame.Angles(0, round, 0) * CFrame.new(close, 7.6, 0)).Position
 		local want = CFrame.lookAt(eye, (r.frame * CFrame.new(0, 3.9, 0)).Position)
 		camera.CFrame = if from and #queue >= 0 and t < 0.55 then from:Lerp(want, x) else want
 	end
 	-- The cocoon: rocking harder and harder, open a little further with each crack.
-	for k, at in CRACKS do
+	for k, at in r.cracks do
 		if t >= at and r.cracked < k and t < BURST then
 			r.cracked = k
 			Sounds.play("crack", { pitch = 0.9 + k * 0.12 })
 			Effects.sparkle(egg.Position, glow, 8 * k, 12 + k * 4, 0.6)
 			Effects.shake(0.15 * k)
+			if r.show >= 2 then
+				Effects.ring(egg.Position - Vector3.new(0, 2.6, 0), glow, 8 + k * 4, 0.5)
+			end
 		end
 	end
 	if t < BURST then
 		local rock = (0.03 + r.cracked * 0.05) * math.sin(now * (24 + r.cracked * 8))
-		CocoonView.crack(r.cocoon, 0.03 + r.cracked * 0.09 + math.sin(now * 20) * 0.015)
+		CocoonView.crack(r.cocoon, 0.03 + r.cracked * (0.27 / #r.cracks) + math.sin(now * 20) * 0.015)
 		CocoonView.pose(r.cocoon, egg * CFrame.Angles(rock, now * 0.5, rock * 0.8), now, 1.5 + r.cracked * 1.6)
 		PetView.pose(r.pet, r.frame * CFrame.new(0, -400, 0), now, 0)
+		if r.fine then
+			PetView.pose(r.fine, r.frame * CFrame.new(0, -400, 0), now, 0)
+		end
 		parts.flash.BackgroundTransparency = 1
 		parts.card.Visible, parts.new.Visible, parts.foot.Visible = false, false, false
 		return
@@ -208,16 +275,24 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		Effects.sparkle(egg.Position, glow, if grand then 60 else 34, 26, 1.3)
 		Effects.bits(egg.Position, { colour, glow, Palette.White }, if grand then 26 else 14, 30, 0.6, 1.2)
 		Effects.shake(if grand then 0.9 else 0.5)
-		local pet = Pets.byId[e.id]
-		parts.name.Text = pet.name
-		parts.rarity.Text = e.rarity
-		parts.rarity.TextColor3 = Palette.shade(colour, 0.25)
-		parts.income.Text = "Earns " .. Short.money(Economy.petIncome({ uid = 0, id = e.id, level = 1 })) .. " a second"
-		local chance = 0
-		for _, o in Economy.odds(e.rarity) do
-			chance = if o.id == e.id then o.chance else chance
+		if r.show >= 3 then
+			Effects.dome(egg.Position, glow, 34, 0.8)
+			Effects.bits(egg.Position, { Palette.Gold, Palette.White, glow }, 30, 40, 0.5, 1.8)
 		end
-		parts.odds.Text = string.format("%d%% of %s cocoons have one.%s", math.floor(chance * 100 + 0.5), e.rarity, if e.out then "" else " It's resting until there's a stand free.")
+		say(e, nil)
+	end
+	-- Something more about this one: it turns to gold, or to a night sky.
+	local fine = r.fine
+	if fine and s >= TURN and not r.turned then
+		r.turned = true
+		local light = PetView.glow(e.id, e.finish)
+		Sounds.play("revealBig")
+		Sounds.play("fanfare")
+		Effects.ring(egg.Position, light, 30, 0.7)
+		Effects.dome(egg.Position, light, 20, 0.6)
+		Effects.sparkle(egg.Position, light, 60, 28, 1.4)
+		Effects.shake(0.8)
+		say(e, e.finish)
 	end
 	-- The shell flies apart; the pet lands, spins once and settles.
 	local fly = math.min(1, s / 0.45)
@@ -226,14 +301,20 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	local hop = math.clamp(s / 0.6, 0, 1)
 	local high = math.sin(hop * math.pi) * 3.2
 	local face = r.frame * CFrame.new(0, 2.9 + high, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
-	PetView.pose(r.pet, face, now, if s < 2 then math.max(0, 1 - s / 2) else 0)
-	parts.flash.BackgroundTransparency = math.clamp(s / 0.35, 0, 1)
+	local away = r.frame * CFrame.new(0, -400, 0)
+	local since = if r.turned then s - TURN else s
+	local joy = if since < 2 then math.max(0, 1 - since / 2) else 0
+	PetView.pose(r.pet, if r.turned then away else face, now, joy)
+	if fine then
+		PetView.pose(fine, if r.turned then face else away, now, joy)
+	end
+	parts.flash.BackgroundTransparency = math.clamp(since / 0.35, 0, 1)
 	local x = math.clamp((s - 0.35) / 0.3, 0, 1) - 1
 	parts.card.Visible, parts.foot.Visible = s > 0.35, s > 0.35
 	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
 	parts.new.Visible = e.new and s > 0.7
 	parts.go.TextTransparency = if s > 1.1 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
-	if t >= MOST then
+	if s >= MOST + (if fine then TURN else 0) then
 		finish(camera)
 	end
 end

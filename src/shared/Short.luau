@@ -20,6 +20,14 @@ function Short.number(n: number): string
 	return if n < 10 and n % 1 > 0.04 then string.format("%.1f", math.floor(n * 10) / 10) else tostring(math.floor(n))
 end
 
+-- "1,250,000": for odds, where every figure counts. Rounded to a few of them.
+function Short.count(n: number): string
+	local step = if n < 1000 then 1 else 10 ^ (math.floor(math.log10(n)) - 1)
+	local text = tostring(math.floor(math.floor(n / step + 0.5) * step + 0.5))
+	local out = string.gsub(string.reverse(text), "(%d%d%d)", "%1,")
+	return (string.gsub(string.reverse(out), "^,", ""))
+end
+
 function Short.money(n: number): string
 	return "$" .. Short.number(n)
 end

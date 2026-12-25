@@ -1,0 +1,133 @@
+--!strict
+-- The big notice: a rare cocoon in this round, somebody's rare pet, a season beginning, a word from
+-- the owner. One at a time, with a picture; the rest wait their turn.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Pet = require(ReplicatedStorage.Shared.Models.Pet)
+local Hud = require(script.Parent.Hud)
+local Look = require(script.Parent.Look)
+
+local Herald = {}
+
+-- `pet` (in `finish`), `cocoon` or `icon`: its picture.
+export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string? }
+
+local gui: ScreenGui? = nil
+local small, wide = false, 560
+local queue: { Notice } = {}
+local now_: { frame: Frame, scale: UIScale, shine: Frame, age: number, life: number }? = nil
+
+function Herald.mount(parent: Instance, screen: Vector2)
+	small = math.min(screen.X, screen.Y) < 500
+	wide = math.min(if small then 380 else 600, screen.X - 40)
+	local g = Instance.new("ScreenGui")
+	g.Name = "Herald"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 28
+	g.Parent = parent
+	gui = g
+end
+
+local function draw(n: Notice)
+	local g = gui
+	if not g then
+		return
+	end
+	local high = if small then 54 else 86
+	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 92 else 128), Look.WHITE)
+	f.AnchorPoint = Vector2.new(0.5, 0)
+	Look.round(f, if small then 14 else 20)
+	Look.shade(f, Look.DEEP, Look.INK)
+	Look.edge(f, n.colour, if small then 3 else 4)
+	local scale = Instance.new("UIScale")
+	scale.Parent = f
+	-- (A light that sweeps across it once.)
+	local clip = Look.box(f, "Clip", UDim2.fromScale(1, 1))
+	clip.ClipsDescendants = true
+	Look.round(clip, if small then 14 else 20)
+	local shine = Look.box(clip, "Shine", UDim2.new(0, high * 0.6, 2, 0), UDim2.fromScale(-0.3, -0.5), n.colour, 0.72)
+	shine.Rotation = 18
+	-- (The picture stands a little proud of the card.)
+	local box = Look.box(f, "Picture", UDim2.fromOffset(high * 1.36, high * 1.36), UDim2.new(0, if small then 2 else 6, 0.5, -high * 0.06))
+	box.AnchorPoint = Vector2.new(0, 0.5)
+	box.ZIndex = 2
+	local pet, cocoon = n.pet, n.cocoon
+	if pet then
+		Look.model(box, "Pet", function(world)
+			Pet.build(pet, CFrame.new(), world, n.finish)
+		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30)
+	elseif cocoon then
+		Hud.eggIcon(box, cocoon)
+	elseif n.icon then
+		Hud.icon(box, n.icon)
+	end
+	local left = if pet or cocoon or n.icon then high * 1.36 + (if small then 6 else 14) else 16
+	local size = if small then 19 else 30
+	-- (A long name shrinks to fit rather than losing its end.)
+	size = math.min(size, math.floor((wide - left - 16) / (math.max(1, #n.title) * 0.56)))
+	local title = Look.text(f, "Title", size, true, Look.bright(n.colour))
+	title.Text = n.title
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Size = UDim2.new(1, -left - 14, 0, if small then 24 else 36)
+	title.Position = if n.line then UDim2.fromOffset(left, if small then 5 else 11) else UDim2.new(0, left, 0.5, if small then -12 else -18)
+	title.ZIndex = 3
+	Look.outline(title, if small then 2 else 3)
+	if n.line then
+		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) / (#n.line * 0.5))), true, Look.WHITE)
+		line.Text = n.line
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.Size = UDim2.new(1, -left - 14, 0, if small then 18 else 24)
+		line.Position = UDim2.fromOffset(left, if small then 29 else 48)
+		line.ZIndex = 3
+		Look.outline(line, 1.5)
+	end
+	Look.sound(n.sound or "notice")
+	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4 }
+end
+
+function Herald.show(n: Notice)
+	-- (Never a long wait: beyond a few, the oldest are dropped.)
+	if #queue >= 4 then
+		table.remove(queue, 1)
+	end
+	table.insert(queue, n)
+end
+
+function Herald.clear()
+	table.clear(queue)
+	local n = now_
+	if n then
+		n.age = math.max(n.age, n.life - 0.2)
+	end
+end
+
+-- `hold`: something else has the screen; whatever is waiting goes on waiting.
+function Herald.step(dt: number, hold: boolean?)
+	local n = now_
+	if gui then
+		gui.Enabled = not hold
+	end
+	if hold then
+		return
+	end
+	if n then
+		n.age += dt
+		local life = if #queue > 0 then math.min(n.life, 2.6) else n.life
+		if n.age >= life then
+			n.frame:Destroy()
+			now_ = nil
+		else
+			local x = math.clamp(n.age / 0.3, 0, 1) - 1
+			local off = math.clamp((life - n.age) / 0.18, 0.02, 1)
+			n.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2) * off
+			n.shine.Position = UDim2.fromScale(-0.3 + math.clamp((n.age - 0.3) / 0.9, 0, 1) * 1.6, -0.5)
+		end
+	elseif #queue > 0 then
+		local next_ = table.remove(queue, 1)
+		if next_ then
+			draw(next_)
+		end
+	end
+end
+
+return Herald

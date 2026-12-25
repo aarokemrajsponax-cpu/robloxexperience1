@@ -94,6 +94,12 @@ local function signs(home: Home)
 	end
 end
 
+-- Something for everyone on the server to see.
+local function news(about: { [string]: any })
+	Net.event("News"):FireAllClients(about)
+end
+Bases.news = news
+
 -- What everyone sees: which pets are out and what's in the nests.
 local function publish(home: Home)
 	local f = shelf:FindFirstChild("Home" .. home.k)
@@ -102,8 +108,10 @@ local function publish(home: Home)
 	end
 	local pets, nests = {}, {}
 	for _, pet in Economy.shown(home.save.pets, home.save.spaces) do
-		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level)
+		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level .. ":" .. (pet.finish or ""))
 	end
+	local buddy = Economy.buddy(home.save.pets, home.save.buddy)
+	home.player:SetAttribute("Buddy", if buddy then buddy.id .. ":" .. (buddy.finish or "") .. ":" .. buddy.uid else nil)
 	for _, h in home.save.hatching do
 		table.insert(nests, h.nest .. ":" .. h.rarity .. ":" .. math.floor(h.opens * 10) / 10 .. ":" .. h.of)
 	end
@@ -245,11 +253,16 @@ local function hatch(home: Home, nest: number)
 			local new = s.found[pet.id] == nil
 			s.found[pet.id] = (s.found[pet.id] or 0) + 1
 			s.opened += 1
-			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1 }
+			local finish = Pets.finish(random:NextNumber(), nil)
+			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1, finish = finish }
 			s.nextPet += 1
 			table.insert(s.pets, owned)
 			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
-			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out })
+			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish })
+			-- (The best ones, the whole server hears about.)
+			if Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
+				news({ kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
+			end
 			fill(home)
 			if s.step == 1 then
 				-- (Something to collect, so the next arrow has something under it.)
@@ -359,6 +372,15 @@ function ASK.sellPet(home, uid)
 		changed(home, true)
 	end
 end
+-- Who walks with them: a pet, or the same one again to send it home.
+function ASK.buddy(home, uid)
+	local pet = petOf(home, uid)
+	if pet then
+		local with = Economy.buddy(home.save.pets, home.save.buddy)
+		home.save.buddy = if with == pet then -1 else pet.uid
+		changed(home, true)
+	end
+end
 function ASK.space(home)
 	local price = Economy.spacePrice(home.save.spaces)
 	if price and spend(home, price) then
@@ -438,7 +460,8 @@ function ASK.style(home, name)
 	local on = if style.kind == "trail" then s.trail else s.aura
 	local new = if on == name then "" else name
 	if not s.styles[name] then
-		if not spend(home, style.price) then
+		-- (Some are never sold: they're earned.)
+		if style.price <= 0 or not spend(home, style.price) then
 			return
 		end
 		s.styles[name] = true
@@ -586,6 +609,7 @@ local function closed(player: Player, save: Data.Save)
 			for _, name in { "Owner", "OwnerName", "Pets", "Nests", "Spaces" } do
 				f:SetAttribute(name, nil)
 			end
+			player:SetAttribute("Buddy", nil)
 		end
 		word(modelOf(home.k), "Owner", "Name", "Free base")
 		word(modelOf(home.k), "Owner", "Money", "")
@@ -673,10 +697,24 @@ function Bases.fare(player: Player): number?
 	return price
 end
 
+-- A trail or an aura that can't be bought: theirs now.
+local function award(home: Home, name: string)
+	if Config.Styles[name] and not home.save.styles[name] then
+		home.save.styles[name] = true
+		show(home.player, "earned", { style = name })
+		changed(home)
+	end
+end
+
 function Bases.won(player: Player)
 	local home = homes[player]
 	if home then
 		home.save.won += 1
+		for name, style in Config.Styles do
+			if style.won and home.save.won >= style.won then
+				award(home, name)
+			end
+		end
 		tally(player, home.save)
 		changed(home)
 	end

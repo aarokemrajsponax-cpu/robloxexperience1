@@ -8,17 +8,23 @@ local Pets = require(script.Parent.Pets)
 local E = Config.Economy
 local Economy = {}
 
-export type Owned = { uid: number, id: string, level: number }
+export type Owned = { uid: number, id: string, level: number, finish: string? }
 export type Hatching = { nest: number, rarity: string, opens: number, of: number }
+
+-- What a pet earns at level 1: a golden one twice as much, a starlit one five times.
+local function plain(pet: Owned): number
+	local f = if pet.finish then Config.Finishes[pet.finish] else nil
+	return Pets.income(pet.id) * (if f then f.worth else 1)
+end
 
 -- Money a second.
 function Economy.petIncome(pet: Owned): number
-	return Pets.income(pet.id) * (1 + E.petStep * (pet.level - 1))
+	return plain(pet) * (1 + E.petStep * (pet.level - 1))
 end
 
 -- The next level, or nil at the top.
 function Economy.petPrice(pet: Owned): number?
-	return if pet.level >= E.petLevels then nil else math.ceil(Pets.income(pet.id) * E.petUpgrade * 2 ^ (pet.level - 1))
+	return if pet.level >= E.petLevels then nil else math.ceil(plain(pet) * E.petUpgrade * 2 ^ (pet.level - 1))
 end
 
 function Economy.petSells(pet: Owned): number
@@ -83,6 +89,19 @@ function Economy.next(save: any): { name: string, price: number, menu: string }?
 		try("another pet stand", space, "Pets")
 	end
 	return best
+end
+
+-- The pet that walks with its owner: the one they chose, or else their finest earner. -1: nobody.
+function Economy.buddy(pets: { Owned }, chosen: number): Owned?
+	if chosen < 0 then
+		return nil
+	end
+	for _, pet in pets do
+		if pet.uid == chosen then
+			return pet
+		end
+	end
+	return Economy.sorted(pets)[1]
 end
 
 -- What it costs to ride: nothing for a new player's first, or for someone who can't pay.

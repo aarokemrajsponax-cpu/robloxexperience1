@@ -17,19 +17,70 @@ function SHOW.floor(w, d)
 	end
 end
 function SHOW.cocoons()
-	SHOW.floor(32, 16)
+	SHOW.floor(48, 16)
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
-	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" } do
-		Cocoon.build(r, CF.new((k - 3.5) * 7, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
+	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial" } do
+		Cocoon.build(r, CF.new((k - 4) * 7.4, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
+	end
+end
+function SHOW.limited()
+	SHOW.floor(48, 32)
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	for k, s in Load.module("src/shared/SeasonList") do
+		local row = (k - 1) // 7
+		Cocoon.build(s.cocoon, CF.new(((k - 1) % 7 - 3 + row * 0.5) * 7.4, 3.6 + row * 4.4, row * 8) * CF.Angles(0, 0.25, 0), W)
 	end
 end
 function SHOW.pets()
-	SHOW.floor(40, 24)
+	SHOW.floor(56, 40)
 	local Pet = Load.module("src/shared/Models/Pet")
 	local Pets = Load.module("src/shared/Pets")
 	for k, p in Pets.list do
-		local row = (k - 1) // 7
-		Pet.build(p.id, CF.new(((k - 1) % 7 - 3) * 6.2, 0.05, row * 9 - 3) * CF.Angles(0, 0.3, 0), W)
+		local row = (k - 1) // 8
+		Pet.build(p.id, CF.new(((k - 1) % 8 - 3.5) * 7.4, if p.look.float then 0.85 else 0.05, row * 10 - 12) * CF.Angles(0, 0.35, 0), W)
+	end
+end
+-- The finer ones, far enough apart to look at one at a time.
+function SHOW.rares()
+	local Pet = Load.module("src/shared/Models/Pet")
+	local Pets = Load.module("src/shared/Pets")
+	local k = 0
+	for _, p in Pets.list do
+		if Pets.show(p.id) >= 1 then
+			Kit.block(W, "Floor", V.new(18, 1, 18), CF.new(k * 20, -0.5, 0), Palette.SlateLight, { studs = "T" })
+			Kit.block(W, "Back", V.new(18, 16, 1), CF.new(k * 20, 7, 9), Palette.Deep)
+			Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
+			k += 1
+		end
+	end
+end
+-- Every trail and aura that's earned.
+function SHOW.styles()
+	local Style = Load.module("src/shared/Models/Style")
+	local Config = Load.module("src/shared/Config")
+	local names = {}
+	for name, x in Config.Styles do
+		if x.price == 0 then table.insert(names, name) end
+	end
+	table.sort(names)
+	SHOW.floor(60, 30)
+	for k, name in names do
+		local m = Style.build(name, nil)
+		local at = CF.new(((k - 1) % 8 - 3.5) * 7, 3.2, (k - 1) // 8 * 11 - 4)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = at * d.CFrame end
+		end
+		m.Parent = W
+	end
+end
+-- The finishes, on a plain pet and a grand one.
+function SHOW.finishes()
+	SHOW.floor(40, 24)
+	local Pet = Load.module("src/shared/Models/Pet")
+	for row, finish in { "none", "Gold", "Starlit" } do
+		for k, id in { "pup", "fox", "panda", "lion", "dragon", "unicorn" } do
+			Pet.build(id, CF.new((k - 3.5) * 7.4, 0.85, row * 9 - 16) * CF.Angles(0, 0.35, 0), W, if finish == "none" then nil else finish)
+		end
 	end
 end
 function SHOW.weapons()
@@ -81,9 +132,16 @@ function SHOW.base()
 	local Plot = Load.module("src/shared/Plot")
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	local Shaft, Palette_ = Load.module("src/client/Views/Shaft"), Load.module("src/shared/Palette")
+	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox" }
 	for k, at in Plot.Spots do
-		if k <= 13 then
-			Pet.build(Pets.list[15 - k].id, CF.new(at) * CF.Angles(0, math.pi, 0), W)
+		local id = best[k]
+		if id and Pets.byId[id] then
+			local finish = if k == 5 then "Gold" elseif k == 7 then "Starlit" else nil
+			Pet.build(id, CF.new(at) * CF.Angles(0, math.pi, 0), W, finish)
+			if Pets.show(id, finish) >= 2 then
+				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, 11), at)
+			end
 		end
 	end
 	for k, at in Plot.Nests do
@@ -156,4 +214,21 @@ function SHOW.extras()
 	end
 end
 SHOW[what]()
+-- (The picture maker knows parts only: a beam is drawn as a stack of thin sheets, seen from the front.)
+for _, b in W:GetDescendants() do
+	if b:IsA("Beam") then
+		local from, high = b.Attachment0.Parent.CFrame.Position, b.Attachment1.Position.Y - b.Attachment0.Position.Y
+		for k = 0, 15 do
+			local t, see = (k + 0.5) / 16, 1
+			local keys = b.Transparency.Keypoints
+			for n = 1, #keys - 1 do
+				local x, y = keys[n], keys[n + 1]
+				if t >= x.Time and t <= y.Time then
+					see = x.Value + (y.Value - x.Value) * (t - x.Time) / (y.Time - x.Time)
+				end
+			end
+			Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, high / 16, 0.01), CF.new(from + V.new(0, t * high, 0)), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
+		end
+	end
+end
 require("../tools/view/export")(W, { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

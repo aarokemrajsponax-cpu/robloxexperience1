@@ -9,10 +9,16 @@ local random = Load.Random.new(7)
 local marks = { 5, 10, 20, 30, 60, 120, 180, 300 }
 local sums, bought = {}, {}
 local function rarityOf()
+	-- (A season's cocoon is in about a third of rounds, one of the four there.)
+	if random:NextNumber() < Config.Season.chance * 0.3 then
+		return "Frostlight"
+	end
 	local r = random:NextNumber() * 100
 	local order = {}
 	for name, x in Config.Rarities do
-		order[x.order] = name
+		if not x.season then
+			order[x.order] = name
+		end
 	end
 	for _, name in order do
 		r -= Config.Rarities[name].chance
@@ -46,7 +52,7 @@ for _ = 1, players do
 		for k = #opening, 1, -1 do
 			if opening[k].at <= t then
 				uid += 1
-				table.insert(s.pets, { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1 })
+				table.insert(s.pets, { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1, finish = Pets.finish(random:NextNumber()) })
 				table.remove(opening, k)
 			end
 		end
@@ -81,7 +87,7 @@ for _ = 1, players do
 				end
 			end
 			for name, a in Config.Styles do
-				if not s.styles[name] and (not style or a.price * 2 < style[1]) then
+				if a.price > 0 and not s.styles[name] and (not style or a.price * 2 < style[1]) then
 					style = { a.price * 2, "style", function() s.styles[name] = true end, a.price }
 				end
 			end

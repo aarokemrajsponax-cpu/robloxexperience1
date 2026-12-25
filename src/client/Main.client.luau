@@ -13,7 +13,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Net = require(Shared:WaitForChild("Net")) :: any
 local Palette = require(Shared:WaitForChild("Palette")) :: any
+local Pets = require(Shared:WaitForChild("Pets")) :: any
 local Push = require(Shared:WaitForChild("Push")) :: any
+local Short = require(Shared:WaitForChild("Short")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Home = require(Controllers:WaitForChild("Home")) :: any
@@ -27,6 +29,7 @@ local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
 local Music = require(Fx:WaitForChild("Music")) :: any
 local Sounds = require(Fx:WaitForChild("Sounds")) :: any
+local Herald = require(UI:WaitForChild("Herald")) :: any
 local Hud = require(UI:WaitForChild("Hud")) :: any
 local Look = require(UI:WaitForChild("Look")) :: any
 
@@ -531,6 +534,29 @@ local function gone(what: string, at: Vector3)
 		Effects.sparkle(at, Palette.Yellow, 14, 12, 0.6)
 	end
 end
+-- A round has just begun: is there something special in it?
+local function rareHere()
+	local best: string? = nil
+	for _, o in cocoons:GetChildren() do
+		local rarity = o:GetAttribute("Rarity")
+		local about = if type(rarity) == "string" then Config.Rarities[rarity] else nil
+		if about and about.show >= 2 and (not best or about.order > Config.Rarities[best].order) then
+			best = rarity
+		end
+	end
+	if best then
+		local season = Config.Rarities[best].season ~= nil
+		Herald.show({
+			title = if season then best .. " cocoon!" else "A " .. string.upper(best) .. " cocoon!",
+			line = if season then "Limited: a pet you can only win in season." else "1 in " .. Short.count(Pets.cocoonIn(best)) .. ". Follow the light!",
+			colour = Look.rarity(best),
+			cocoon = best,
+			sound = "revealBig",
+			life = 3.4,
+		})
+	end
+end
+
 local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
@@ -556,6 +582,9 @@ local function draw(dt: number)
 	end
 	local time = math.max(0, ends - serverNow)
 	if phase ~= wasPhase then
+		if phase == "Look" and playing() then
+			rareHere()
+		end
 		if phase == "Fight" and wasPhase == "Look" then
 			Sounds.play("go")
 		end

@@ -20,6 +20,7 @@ export type Save = {
 	nextPet: number,
 	hatching: { Economy.Hatching },
 	queue: { string }, -- cocoons waiting for a nest
+	buddy: number, -- which pet walks with them (its uid; 0: their finest, -1: none)
 	levels: { speed: number, strength: number, power: number, grip: number },
 	spaces: number,
 	weapons: { [string]: boolean },
@@ -46,6 +47,7 @@ local TEMPLATE: Save = {
 	nextPet = 1,
 	hatching = {},
 	queue = {},
+	buddy = 0,
 	levels = { speed = 0, strength = 0, power = 0, grip = 0 },
 	spaces = Config.Economy.spaces,
 	weapons = { Bat = true },
@@ -117,8 +119,10 @@ local function tidy(save: Save)
 			used[pet.uid] = true
 			last = math.max(last, pet.uid)
 			pet.level = whole(pet.level, 1, E.petLevels, 1)
+			pet.finish = if type(pet.finish) == "string" and Config.Finishes[pet.finish] then pet.finish else nil
 		end
 	end
+	save.buddy = whole(save.buddy, -1, 1e9, 0)
 	save.nextPet = math.max(last + 1, whole(save.nextPet, 1, 1e9, 1))
 	local nests: { [number]: boolean } = {}
 	for k = #save.hatching, 1, -1 do

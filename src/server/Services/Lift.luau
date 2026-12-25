@@ -3,6 +3,7 @@
 -- other end to load, then moves them. Home again works the same way, for nothing.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
@@ -82,6 +83,9 @@ function Lift.start()
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)
 		Bases.give(player, rarity)
+		if Config.Rarities[rarity].show >= 3 then
+			Bases.news({ kind = "won", who = player.UserId, name = player.DisplayName, rarity = rarity })
+		end
 	end
 end
 

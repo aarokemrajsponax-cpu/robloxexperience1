@@ -1,6 +1,6 @@
 --!strict
 -- The pets: plain animals at first, and grander creatures the rarer the cocoon. Only the ones that
--- should fly have wings. Three (or two, or one) to a rarity: `share` is how often it's the one inside, out of a
+-- should fly have wings. Up to three to a rarity: `share` is how often it's the one inside, out of a
 -- hundred, and `worth` what it earns against a plain pet of its rarity.
 
 local Config = require(script.Parent.Config)
@@ -15,15 +15,32 @@ export type Look = {
 	belly: Color3,
 	ears: string, -- cat, bunny, round, flop, fin, none
 	inner: Color3?,
-	snout: string, -- cat, bill, beak, big, none
-	tail: string, -- cat, puff, bush, fin, tuft, dragon, none
-	marks: string, -- spots, stripes, mask, none
+	snout: string, -- cat, bill, beak, toucan, wolf, big, none
+	tail: string, -- cat, puff, bush, fin, tuft, dragon, streamer, fan, squirrel, comet, none
+	marks: string, -- spots, rosettes, stripes, mask, none
 	mark: Color3?,
-	horns: string?, -- antlers, small, crown
+	horns: string?, -- antlers, small, crown, twin, unicorn, ram, lights, leaves, plume
 	mane: { Color3 }?,
 	accent: Color3, -- fins, spines
 	wings: { Color3 }?, -- two tones, for the ones that have them
+	wing: string?, -- feather (unless said), bat
+	-- What the finer ones wear.
+	iris: Color3?, -- lit eyes
+	gem: Color3?, -- on the forehead, set in gold
+	collar: Color3?, -- a gold collar, with a stone of this colour
+	scarf: { Color3 }?,
+	ruff: Color3?, -- thick fur on the chest and cheeks
+	plates: Color3?, -- lit plates down the back
+	bolts: Color3?, -- lit marks on the flanks
+	claws: Color3?,
+	nose: Color3?, -- lit
+	wool: Color3?,
+	shell: { Color3 }?,
+	crest: { Color3 }?, -- a flowing mane down the neck
+	top: string?, -- on the head: clover, flowers, pumpkin
 	glow: boolean?,
+	bright: boolean?, -- the mane itself is lit
+	float: boolean?, -- it never touches the ground
 }
 export type Pet = { id: string, name: string, rarity: string, share: number, worth: number, look: Look }
 
@@ -41,13 +58,32 @@ local LIST: { Pet } = {
 	{ id = "axolotl", name = "Reef Axolotl", rarity = "Rare", share = 32, worth = 1.3, look = { fur = rgb(74, 178, 190), belly = rgb(206, 240, 238), ears = "fin", inner = rgb(240, 120, 84), snout = "none", tail = "fin", marks = "spots", mark = rgb(44, 136, 152), accent = rgb(240, 120, 84) } },
 	{ id = "panda", name = "Bamboo Panda", rarity = "Rare", share = 20, worth = 1.7, look = { fur = rgb(246, 246, 244), belly = Palette.White, ears = "round", inner = Palette.Ink, snout = "big", tail = "puff", marks = "mask", mark = rgb(40, 42, 50), accent = rgb(40, 42, 50) } },
 	-- Epic
-	{ id = "panther", name = "Night Panther", rarity = "Epic", share = 62, worth = 1, look = { fur = rgb(56, 48, 84), belly = rgb(96, 82, 140), ears = "cat", inner = rgb(150, 110, 230), snout = "cat", tail = "cat", marks = "stripes", mark = rgb(150, 96, 246), accent = rgb(150, 96, 246), glow = true } },
-	{ id = "stag", name = "Dusk Stag", rarity = "Epic", share = 38, worth = 1.5, look = { fur = rgb(112, 82, 150), belly = rgb(222, 212, 238), ears = "flop", inner = rgb(200, 180, 226), snout = "big", tail = "puff", marks = "spots", mark = rgb(196, 176, 232), horns = "antlers", accent = rgb(186, 140, 255), glow = true } },
+	{ id = "panther", name = "Night Panther", rarity = "Epic", share = 62, worth = 1, look = { fur = rgb(56, 48, 84), belly = rgb(96, 82, 140), ears = "cat", inner = rgb(150, 110, 230), snout = "cat", tail = "cat", marks = "stripes", mark = rgb(150, 96, 246), accent = rgb(150, 96, 246), glow = true, iris = rgb(206, 160, 255), collar = rgb(186, 130, 255), claws = rgb(206, 190, 240) } },
+	{ id = "stag", name = "Dusk Stag", rarity = "Epic", share = 38, worth = 1.5, look = { fur = rgb(112, 82, 150), belly = rgb(222, 212, 238), ears = "flop", inner = rgb(200, 180, 226), snout = "big", tail = "puff", marks = "spots", mark = rgb(196, 176, 232), horns = "antlers", accent = rgb(186, 140, 255), glow = true, iris = rgb(214, 180, 255), gem = rgb(196, 150, 255), ruff = rgb(222, 212, 238) } },
 	-- Legendary
-	{ id = "griffin", name = "Golden Griffin", rarity = "Legendary", share = 65, worth = 1, look = { fur = rgb(206, 146, 52), belly = rgb(252, 236, 196), ears = "cat", inner = rgb(252, 236, 196), snout = "beak", tail = "tuft", marks = "mask", mark = rgb(252, 240, 214), accent = Palette.Gold, wings = { rgb(158, 102, 36), rgb(250, 206, 100) } } },
-	{ id = "lion", name = "Sun Lion", rarity = "Legendary", share = 35, worth = 1.6, look = { fur = rgb(240, 184, 82), belly = rgb(255, 236, 192), ears = "round", inner = rgb(200, 120, 50), snout = "big", tail = "tuft", marks = "none", horns = "crown", mane = { rgb(196, 92, 28), rgb(224, 122, 36) }, accent = Palette.Gold, glow = true } },
+	{ id = "griffin", name = "Golden Griffin", rarity = "Legendary", share = 65, worth = 1, look = { fur = rgb(206, 146, 52), belly = rgb(252, 236, 196), ears = "cat", inner = rgb(252, 236, 196), snout = "beak", tail = "tuft", marks = "mask", mark = rgb(252, 240, 214), accent = Palette.Gold, wings = { rgb(158, 102, 36), rgb(250, 206, 100) }, iris = rgb(255, 214, 110), gem = rgb(255, 238, 180), ruff = rgb(252, 236, 196), claws = Palette.Gold, collar = rgb(120, 190, 255) } },
+	{ id = "lion", name = "Sun Lion", rarity = "Legendary", share = 35, worth = 1.6, look = { fur = rgb(240, 184, 82), belly = rgb(255, 236, 192), ears = "round", inner = rgb(200, 120, 50), snout = "big", tail = "tuft", marks = "none", horns = "crown", mane = { rgb(196, 92, 28), rgb(224, 122, 36) }, accent = Palette.Gold, glow = true, iris = rgb(255, 200, 90), collar = rgb(255, 120, 60), claws = rgb(255, 236, 192) } },
 	-- Mythic
-	{ id = "dragon", name = "Ember Dragon", rarity = "Mythic", share = 100, worth = 1, look = { fur = rgb(50, 44, 56), belly = rgb(150, 32, 36), ears = "none", snout = "big", tail = "dragon", marks = "none", horns = "small", accent = rgb(232, 66, 40), wings = { rgb(40, 34, 44), rgb(214, 46, 40) }, glow = true } },
+	{ id = "dragon", name = "Ember Dragon", rarity = "Mythic", share = 65, worth = 1, look = { fur = rgb(50, 44, 56), belly = rgb(150, 32, 36), ears = "none", snout = "big", tail = "dragon", marks = "none", horns = "twin", accent = rgb(255, 96, 44), wings = { rgb(40, 34, 44), rgb(186, 38, 36) }, wing = "bat", glow = true, iris = rgb(255, 150, 50), plates = rgb(255, 96, 44), claws = rgb(230, 214, 200), gem = rgb(255, 120, 50) } },
+	{ id = "phoenix", name = "Dawn Phoenix", rarity = "Mythic", share = 35, worth = 1.7, look = { fur = rgb(206, 58, 34), belly = rgb(255, 190, 92), ears = "none", snout = "beak", tail = "streamer", marks = "mask", mark = rgb(255, 176, 74), accent = rgb(255, 208, 96), wings = { rgb(178, 38, 30), rgb(255, 156, 52) }, glow = true, iris = rgb(255, 226, 130), crest = { rgb(255, 150, 50), rgb(255, 214, 110) }, bright = true, gem = rgb(255, 232, 160), ruff = rgb(255, 176, 74), claws = Palette.Gold } },
+	-- Celestial
+	{ id = "unicorn", name = "Moonlit Unicorn", rarity = "Celestial", share = 70, worth = 1, look = { fur = rgb(232, 236, 250), belly = Palette.White, ears = "cat", inner = rgb(176, 190, 236), snout = "big", tail = "streamer", marks = "none", horns = "unicorn", accent = rgb(150, 178, 255), wings = { rgb(206, 216, 246), rgb(250, 252, 255) }, glow = true, iris = rgb(120, 170, 255), crest = { rgb(132, 158, 240), rgb(196, 212, 255) }, gem = rgb(150, 190, 255), collar = rgb(150, 190, 255), claws = Palette.Gold, float = true } },
+	{ id = "eclipse", name = "Eclipse Wolf", rarity = "Celestial", share = 30, worth = 1.8, look = { fur = rgb(24, 26, 46), belly = rgb(66, 68, 106), ears = "cat", inner = rgb(255, 226, 150), snout = "wolf", tail = "comet", marks = "none", accent = rgb(255, 222, 140), mane = { rgb(255, 214, 120), rgb(255, 244, 214) }, bright = true, glow = true, iris = rgb(255, 226, 150), plates = rgb(255, 222, 140), gem = rgb(255, 250, 230), claws = rgb(255, 236, 190), float = true } },
+
+	-- One to a season, from that season's cocoon only (Shared/SeasonList).
+	{ id = "peacock", name = "Midnight Peacock", rarity = "Gala", share = 100, worth = 1, look = { fur = rgb(44, 62, 134), belly = rgb(84, 126, 206), ears = "none", snout = "beak", tail = "fan", marks = "mask", mark = rgb(222, 230, 250), horns = "plume", accent = Palette.Gold, wings = { rgb(34, 48, 108), rgb(92, 132, 214) }, iris = rgb(255, 224, 140), collar = rgb(255, 224, 140), claws = Palette.Gold } },
+	{ id = "leopard", name = "Snow Leopard", rarity = "Glacier", share = 100, worth = 1, look = { fur = rgb(222, 232, 244), belly = Palette.White, ears = "round", inner = rgb(150, 190, 226), snout = "cat", tail = "bush", marks = "rosettes", mark = rgb(84, 118, 164), accent = rgb(150, 220, 255), iris = rgb(110, 214, 255), ruff = Palette.White, plates = rgb(170, 232, 255), claws = rgb(150, 210, 244) } },
+	{ id = "lovebird", name = "Rosy Lovebird", rarity = "Sweetheart", share = 100, worth = 1, look = { fur = rgb(206, 76, 106), belly = rgb(252, 222, 220), ears = "none", snout = "beak", tail = "tuft", marks = "mask", mark = rgb(250, 206, 206), accent = rgb(255, 170, 180), mane = nil, wings = { rgb(162, 46, 80), rgb(244, 164, 176) }, horns = "plume", collar = rgb(255, 130, 150), ruff = rgb(252, 222, 220) } },
+	{ id = "hare", name = "Lucky Hare", rarity = "Clover", share = 100, worth = 1, look = { fur = rgb(88, 154, 84), belly = rgb(238, 246, 214), ears = "bunny", inner = rgb(196, 226, 150), snout = "cat", tail = "puff", marks = "none", accent = Palette.Gold, top = "clover", collar = rgb(150, 236, 120), ruff = rgb(238, 246, 214), iris = rgb(200, 240, 110) } },
+	{ id = "fawn", name = "Blossom Fawn", rarity = "Blossom", share = 100, worth = 1, look = { fur = rgb(208, 158, 120), belly = rgb(252, 240, 226), ears = "flop", inner = rgb(240, 200, 196), snout = "big", tail = "puff", marks = "spots", mark = rgb(252, 240, 226), horns = "antlers", accent = rgb(244, 178, 196), top = "flowers", scarf = { rgb(238, 166, 186), rgb(250, 214, 220) }, ruff = rgb(252, 240, 226) } },
+	{ id = "ram", name = "Thunder Ram", rarity = "Storm", share = 100, worth = 1, look = { fur = rgb(70, 78, 108), belly = rgb(150, 160, 192), ears = "flop", snout = "big", tail = "puff", marks = "none", horns = "ram", accent = rgb(255, 226, 96), wool = rgb(112, 122, 158), bolts = rgb(255, 230, 100), iris = rgb(255, 232, 110), gem = rgb(255, 236, 130) } },
+	{ id = "turtle", name = "Coral Turtle", rarity = "Tidal", share = 100, worth = 1, look = { fur = rgb(94, 186, 162), belly = rgb(236, 240, 208), ears = "none", snout = "none", tail = "none", marks = "spots", mark = rgb(58, 146, 134), accent = rgb(244, 128, 100), shell = { rgb(30, 98, 122), rgb(66, 156, 168) }, iris = rgb(160, 250, 230), collar = rgb(255, 150, 120) } },
+	{ id = "toucan", name = "Sunny Toucan", rarity = "Solar", share = 100, worth = 1, look = { fur = rgb(44, 42, 54), belly = rgb(255, 222, 120), ears = "none", snout = "toucan", tail = "fin", marks = "mask", mark = rgb(255, 238, 190), accent = rgb(240, 134, 44), wings = { rgb(38, 36, 48), rgb(74, 82, 122) }, horns = "plume", iris = rgb(110, 200, 255) } },
+	{ id = "wolf", name = "Comet Wolf", rarity = "Meteor", share = 100, worth = 1, look = { fur = rgb(50, 62, 116), belly = rgb(168, 186, 232), ears = "cat", inner = rgb(140, 180, 250), snout = "wolf", tail = "comet", marks = "none", accent = rgb(150, 216, 255), iris = rgb(150, 224, 255), ruff = rgb(168, 186, 232), bolts = rgb(150, 216, 255), gem = rgb(190, 234, 255), claws = rgb(200, 216, 250) } },
+	{ id = "squirrel", name = "Acorn Squirrel", rarity = "Harvest", share = 100, worth = 1, look = { fur = rgb(172, 94, 44), belly = rgb(250, 230, 200), ears = "cat", inner = rgb(232, 176, 130), snout = "cat", tail = "squirrel", marks = "none", accent = rgb(238, 182, 96), top = "acorn", ruff = rgb(250, 230, 200), scarf = { rgb(168, 60, 40), rgb(226, 170, 80) } } },
+	{ id = "bat", name = "Pumpkin Bat", rarity = "Haunted", share = 100, worth = 1, look = { fur = rgb(66, 50, 88), belly = rgb(112, 88, 142), ears = "cat", inner = rgb(232, 124, 40), snout = "cat", tail = "none", marks = "none", accent = rgb(255, 140, 44), wings = { rgb(48, 36, 66), rgb(222, 112, 34) }, wing = "bat", iris = rgb(255, 160, 60), top = "pumpkin", claws = rgb(240, 220, 200), ruff = rgb(112, 88, 142) } },
+	{ id = "moose", name = "Maple Moose", rarity = "Amber", share = 100, worth = 1, look = { fur = rgb(116, 72, 46), belly = rgb(214, 176, 136), ears = "flop", snout = "big", tail = "puff", marks = "none", horns = "leaves", accent = rgb(230, 110, 40), scarf = { rgb(226, 160, 60), rgb(178, 66, 34) }, ruff = rgb(150, 100, 66) } },
+	{ id = "reindeer", name = "Lantern Reindeer", rarity = "Frostlight", share = 100, worth = 1, look = { fur = rgb(142, 100, 74), belly = rgb(246, 240, 232), ears = "flop", inner = rgb(226, 196, 176), snout = "big", tail = "puff", marks = "spots", mark = rgb(246, 240, 232), horns = "lights", accent = rgb(255, 214, 130), nose = rgb(255, 70, 60), scarf = { rgb(38, 112, 98), rgb(236, 232, 220) }, ruff = rgb(246, 240, 232) } },
 }
 
 Pets.list = LIST
@@ -80,6 +116,69 @@ end
 function Pets.income(id: string): number
 	local pet = Pets.byId[id]
 	return if pet then Config.Rarities[pet.rarity].income * pet.worth else 0
+end
+
+-- The finish a pet hatches in, from a number from 0 to 1: nearly always none. `luck`: times as
+-- likely (an event can double it).
+function Pets.finish(roll: number, luck: number?): string?
+	local at = roll * 100
+	for _, name in { "Starlit", "Gold" } do
+		at -= Config.Finishes[name].chance * (luck or 1)
+		if at < 0 then
+			return name
+		end
+	end
+	return nil
+end
+
+-- "Ember Fox", "Golden Ember Fox".
+function Pets.title(id: string, finish: string?): string
+	local pet = Pets.byId[id]
+	local f = if finish then Config.Finishes[finish] else nil
+	local name = if pet then pet.name else "Pet"
+	-- (Never "Golden Golden Griffin".)
+	return if f then f.name .. " " .. (string.gsub(name, "^Golden ", "")) else name
+end
+
+-- "Legendary", or for a season's own pets "Limited".
+function Pets.tier(rarity: string): string
+	local r = Config.Rarities[rarity]
+	return if r and r.season then "Limited" else rarity
+end
+
+-- One in how many cocoons is of this rarity.
+function Pets.cocoonIn(rarity: string): number
+	local all = 0
+	for _, r in Config.Rarities do
+		all += r.chance
+	end
+	return all / math.max(1e-9, Config.Rarities[rarity].chance)
+end
+
+-- One in how many cocoons that turn up in the arena has this inside, in this finish. (A season's
+-- own cocoon isn't in that draw: nil.)
+function Pets.oneIn(id: string, finish: string?): number?
+	local pet = Pets.byId[id]
+	local r = if pet then Config.Rarities[pet.rarity] else nil
+	if not pet or not r or r.chance <= 0 then
+		return nil
+	end
+	local total, all = 0, 0
+	for _, other in Pets.byRarity[pet.rarity] do
+		total += other.share
+	end
+	for _, other in Config.Rarities do
+		all += other.chance
+	end
+	local f = if finish then Config.Finishes[finish] else nil
+	return 1 / (r.chance / all * pet.share / total * (if f then f.chance / 100 else 1))
+end
+
+-- How much of a fuss is made of it, 0 to 4 (Config.Rarities): a finish counts for something too.
+function Pets.show(id: string, finish: string?): number
+	local pet = Pets.byId[id]
+	local base = if pet then Config.Rarities[pet.rarity].show else 0
+	return math.max(base, if finish == "Starlit" then 3 elseif finish == "Gold" then 1 else 0)
 end
 
 return Pets

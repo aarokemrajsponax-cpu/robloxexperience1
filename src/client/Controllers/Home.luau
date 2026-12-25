@@ -18,13 +18,17 @@ local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Doors = require(script.Parent.Parent.UI.Doors)
+local Herald = require(script.Parent.Parent.UI.Herald)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Menus = require(script.Parent.Parent.UI.Menus)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
+local BuddyView = require(script.Parent.Parent.Views.BuddyView)
+local Look = require(script.Parent.Parent.UI.Look)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
+local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Poses = require(script.Parent.Poses)
@@ -75,6 +79,7 @@ local function apply(s: any)
 	Sounds.group.Volume = s.sounds
 	Effects.calm = s.calm
 	StyleView.calm = s.calm
+	PetView.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -192,6 +197,12 @@ function SHOW.bought(e)
 	local how = if a then (if Menus.touch then " Tap it in the arena." else " Use it in the arena.") else ""
 	Toasts.show(if thing then thing.name .. " is yours!" .. how else "It's yours!", Palette.Lime)
 end
+function SHOW.earned(e)
+	local style = Config.Styles[e.style]
+	if style then
+		Herald.show({ title = style.name .. " is yours!", line = "A new " .. style.kind .. ". Wear it from the Style menu.", colour = style.colour, icon = "Hat", sound = "fanfare", life = 5 })
+	end
+end
 function SHOW.away(e)
 	Toasts.show("Your pets earned " .. Short.money(e.amount) .. " while you were away", Palette.Yellow, coin, 6)
 end
@@ -204,6 +215,28 @@ function SHOW.staying()
 	staying = true
 	Sounds.play("press")
 end
+
+-- What everyone hears about. In the middle of a fight it's only a line at the top.
+local NEWS: { [string]: (e: any) -> () } = {}
+function NEWS.hatched(e)
+	local pet = Pets.byId[e.id]
+	if not pet or e.who == player.UserId then
+		return -- (their own screen is showing it to them)
+	end
+	local title, tier = Pets.title(e.id, e.finish), Pets.tier(pet.rarity)
+	local one = Pets.oneIn(e.id, e.finish)
+	if Home.atHome() then
+		Herald.show({ title = title, line = string.format("%s just hatched one! %s", e.name, if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
+	else
+		Toasts.show(string.format("%s hatched a %s!", e.name, title), Palette.shade(Look.rarity(pet.rarity), 0.3))
+	end
+end
+function NEWS.won(e)
+	if e.who ~= player.UserId and Config.Rarities[e.rarity] and Home.atHome() then
+		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
+	end
+end
+Home.NEWS = NEWS
 
 local function onYou(y: any)
 	if type(y) ~= "table" then
@@ -357,6 +390,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Panel.mount(parent, screen)
 	Reveal.mount(parent, screen)
 	Toasts.mount(parent, screen)
+	Herald.mount(parent, screen)
 	Doors.mount(parent)
 	Menus.touch = touch
 	-- (Shut while the base loads; they open on it.)
@@ -372,6 +406,12 @@ function Home.start(screen: Vector2, touch: boolean)
 	Net.event("You").OnClientEvent:Connect(onYou)
 	Net.event("Show").OnClientEvent:Connect(function(e: any)
 		local act = if type(e) == "table" then SHOW[e.kind] else nil
+		if act then
+			act(e)
+		end
+	end)
+	Net.event("News").OnClientEvent:Connect(function(e: any)
+		local act = if type(e) == "table" then NEWS[e.kind] else nil
 		if act then
 			act(e)
 		end
@@ -407,6 +447,8 @@ function Home.step(now: number, dt: number, phase: string?)
 	Doors.step(dt)
 	Toasts.step(dt)
 	Panel.step(dt)
+	Herald.step(dt, Reveal.running() or Panel.current() ~= nil)
+	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then
 		staying = false
 	end

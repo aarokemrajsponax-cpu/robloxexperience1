@@ -405,9 +405,9 @@ local function drawResults(wins: { Win }?)
 	end
 	if mine then
 		eggIcon(parts.prize, mine)
-		parts.title.Text = if mine == "Legendary" or mine == "Mythic" then "A " .. string.upper(mine) .. " COCOON!" else "You won a cocoon!"
+		parts.title.Text = if Config.Rarities[mine].season then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then "A " .. string.upper(mine) .. " COCOON!" else "You won a cocoon!"
 		parts.title.TextColor3 = Palette.shade(Look.rarity(mine), -0.12)
-		parts.sub.Text = mine .. ". There's a pet inside."
+		parts.sub.Text = (if Config.Rarities[mine].season then "Limited" else mine) .. ". There's a pet inside."
 		parts.cardEdge.Color = Look.rarity(mine)
 	else
 		icon(parts.prize, "Grab")

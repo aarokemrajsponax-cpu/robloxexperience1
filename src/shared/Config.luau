@@ -22,6 +22,8 @@ export type Ability = {
 	run: number?,
 }
 
+local SeasonList = require(script.Parent.SeasonList)
+
 local Config = {
 	-- The round -----------------------------------------------------------------------------
 	Round = {
@@ -203,15 +205,32 @@ local Config = {
 	},
 
 	-- Rarities: what a cocoon is worth. `open` is how long it takes to hatch, `income` what a plain
-	-- pet from it earns a second.
+	-- pet from it earns a second, `show` how much of a fuss is made of it (0 none, 4 the most).
+	-- (Each season's own cocoon is added at the end of this file.)
 	Rarities = {
-		Common = { order = 1, chance = 60, open = 20, income = 1 },
-		Uncommon = { order = 2, chance = 27, open = 45, income = 2.5 },
-		Rare = { order = 3, chance = 10, open = 120, income = 6 },
-		Epic = { order = 4, chance = 2.6, open = 300, income = 15 },
-		Legendary = { order = 5, chance = 0.38, open = 600, income = 40 },
-		Mythic = { order = 6, chance = 0.02, open = 1200, income = 100 },
-	} :: { [string]: { order: number, chance: number, open: number, income: number } },
+		Common = { order = 1, chance = 58.83, open = 20, income = 1, show = 0 },
+		Uncommon = { order = 2, chance = 27, open = 45, income = 2.5, show = 0 },
+		Rare = { order = 3, chance = 10, open = 120, income = 6, show = 0 },
+		Epic = { order = 4, chance = 3, open = 300, income = 15, show = 1 },
+		Legendary = { order = 5, chance = 1, open = 600, income = 36, show = 2 },
+		Mythic = { order = 6, chance = 0.15, open = 1200, income = 90, show = 3 },
+		Celestial = { order = 7, chance = 0.02, open = 1800, income = 250, show = 4 },
+	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string? } },
+
+	-- Finishes: now and then a pet hatches in one. `chance` is out of a hundred, for every cocoon;
+	-- `worth` is times what the pet would earn.
+	Finishes = {
+		Gold = { order = 1, chance = 5, worth = 2, name = "Golden" },
+		Starlit = { order = 2, chance = 0.5, worth = 5, name = "Starlit" },
+	} :: { [string]: { order: number, chance: number, worth: number, name: string } },
+
+	-- The season's own cocoon, and what winning cocoons while it's on earns
+	Season = {
+		chance = 0.35, -- of a round having the season's cocoon in it (twice that at the weekend)
+		open = 180,
+		income = 12,
+		goals = { 3, 10, 25 }, -- cocoons won: a season cocoon, its trail or aura, its pet in gold
+	},
 
 	-- Trails and auras: only for show, bought with money from the game, kept for good. (Drawn by
 	-- client/Views/StyleView.)
@@ -226,7 +245,10 @@ local Config = {
 		Cinders = { order = 3, kind = "aura", name = "Cinders", price = 16000, colour = Color3.fromRGB(255, 178, 84), to = Color3.fromRGB(214, 62, 40) },
 		Orbit = { order = 4, kind = "aura", name = "Orbit", price = 50000, colour = Color3.fromRGB(186, 146, 255), to = Color3.fromRGB(110, 72, 220) },
 		Crowned = { order = 5, kind = "aura", name = "Crowned", price = 180000, colour = Color3.fromRGB(255, 214, 96), to = Color3.fromRGB(220, 150, 30) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3 } },
+		-- Never sold: earned by winning.
+		Champion = { order = 6, kind = "trail", name = "Champion", price = 0, won = 100, colour = Color3.fromRGB(255, 246, 214), to = Color3.fromRGB(196, 40, 52) },
+		Halo = { order = 6, kind = "aura", name = "Halo", price = 0, won = 250, colour = Color3.fromRGB(255, 250, 232), to = Color3.fromRGB(150, 176, 255) },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string? } },
 
 	-- Bases and money --------------------------------------------------------------------------
 	Economy = {
@@ -267,5 +289,10 @@ local Config = {
 		presses = 14, -- button presses a second the server listens to
 	},
 }
+
+for _, s in SeasonList do
+	Config.Rarities[s.cocoon] = { order = 4.5, chance = 0, open = Config.Season.open, income = Config.Season.income, show = 2, season = s.id }
+	Config.Styles[s.style] = { order = 0, kind = s.kind, name = s.style, price = 0, colour = s.glow, to = s.colour, season = s.id }
+end
 
 return Config

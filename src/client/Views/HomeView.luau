@@ -73,12 +73,13 @@ local function fill(k: number, data: Instance): Home
 		for n, text in list do
 			local bits = string.split(text, ":")
 			local uid, id, level = bits[1], bits[2], tonumber(bits[3]) or 1
+			local finish = if bits[4] and bits[4] ~= "" then bits[4] else nil
 			local shown = spare[uid]
 			spare[uid] = nil :: any
 			if not shown then
-				shown = { view = PetView.make(id, folder()), uid = uid, key = id, income = 0 }
+				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = 11 }), uid = uid, key = id, income = 0 }
 			end
-			shown.income = Economy.petIncome({ uid = 0, id = id, level = level })
+			shown.income = Economy.petIncome({ uid = 0, id = id, level = level, finish = finish })
 			home.pets[n] = shown
 		end
 		for _, p in spare do
@@ -98,7 +99,7 @@ local function fill(k: number, data: Instance): Home
 				was = nil :: any
 			end
 			if not was then
-				home.nests[n] = { view = CocoonView.make(rarity, folder()), rarity = rarity, opens = opens, of = of }
+				home.nests[n] = { view = CocoonView.make(rarity, folder(), 24), rarity = rarity, opens = opens, of = of }
 			end
 		end
 		for n, was in home.nests do
