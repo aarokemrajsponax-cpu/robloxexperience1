@@ -1712,6 +1712,20 @@ do
 	tick(2)
 	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
 
+	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
+	for _, new in { true, false } do
+		untilPhase("Idle", 40)
+		local s = homeOf(lee).save
+		s.won, s.rides, s.step, s.money = 0, if new then 0 else 6, if new then 2 else 0, 5000
+		table.clear(s.hatching)
+		table.clear(s.queue)
+		ask(lee, "ride")
+		untilPhase("Fight", 60)
+		ask(lee, "home")
+		tick(2)
+		check(if new then "somebody new never comes home to nothing" else "...only somebody new", #s.hatching == (if new then 1 else 0), #s.hatching)
+	end
+
 	-- HOME, pressed just as a round begins: home it is, with the fare back.
 	untilPhase("Idle", 40)
 	local held = homeOf(kim).save

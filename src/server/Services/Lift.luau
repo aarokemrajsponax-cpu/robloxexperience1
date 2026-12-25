@@ -44,8 +44,12 @@ local function goHome(player: Player)
 		return
 	end
 	take(player, "home", function()
-		Bases.refund(player, RoundService.leave(player))
+		local back = RoundService.leave(player)
+		Bases.refund(player, back)
 		Bases.arrive(player)
+		if back == 0 then -- (they were in a round, not just waiting for one)
+			Bases.console(player)
+		end
 	end)
 end
 

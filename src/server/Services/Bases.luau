@@ -260,6 +260,17 @@ function Bases.give(player: Player, rarity: string, sure: boolean?)
 	changed(home, true)
 end
 
+-- Somebody new comes home from a round with nothing at all: Orin has one for them, so there's always
+-- something to open. (Only until they've won one, and only in their first few rounds.)
+function Bases.console(player: Player)
+	local home = homes[player]
+	local s = home and home.save
+	if s and s.won == 0 and s.rides <= E.learning and #s.hatching == 0 and #s.queue == 0 then
+		Bases.give(player, "Common")
+		show(player, "gift", { from = "Orin", cocoon = "Common" })
+	end
+end
+
 local function step(home: Home, done: number)
 	-- (The first few minutes: each thing done once moves the arrow on to the next.)
 	if home.save.step == done then
