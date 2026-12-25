@@ -78,16 +78,18 @@ local function tagFor(part: BasePart, rarity: string): Tag
 	return t
 end
 
+-- Everyone fighting where this player is: in the arena, or in Vespera's Domain.
 function Plates.fighters(): { Model }
 	local out: { Model } = {}
+	local here = Players.LocalPlayer:GetAttribute("Place")
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
-		if c and c:GetAttribute("Fighter") then
+		if c and c:GetAttribute("Fighter") and p:GetAttribute("Place") == here then
 			table.insert(out, c)
 		end
 	end
 	local bots = Workspace:FindFirstChild("ComputerPlayers")
-	for _, m in if bots then bots:GetChildren() else {} do
+	for _, m in if bots and here ~= "domain" then bots:GetChildren() else {} do
 		if m:IsA("Model") then
 			table.insert(out, m)
 		end

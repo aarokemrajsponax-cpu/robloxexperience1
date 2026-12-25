@@ -18,6 +18,7 @@ local Push = require(Shared:WaitForChild("Push")) :: any
 local Short = require(Shared:WaitForChild("Short")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
 local Controllers = script.Parent:WaitForChild("Controllers")
+local Court = require(Controllers:WaitForChild("Court")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
@@ -62,6 +63,13 @@ local function mine(name: string): any
 end
 local function playing(): boolean
 	return mine("Fighter") == me
+end
+-- Whether hitting and abilities do anything just now: a round in the arena, or Vespera's battle.
+local function fighting(): boolean
+	if Court.inDomain() then
+		return Court.fighting()
+	end
+	return state:GetAttribute("Phase") == "Fight"
 end
 local function modelOf(id: unknown): Model?
 	for _, m in Plates.fighters() do
@@ -125,7 +133,7 @@ local function weapon(): any
 	return Config.Weapons[mine("Weapon") or "Bat"] or Config.Weapons.Bat
 end
 local function action()
-	if state:GetAttribute("Phase") ~= "Fight" or not playing() or mine("Out") then
+	if not fighting() or not playing() or mine("Out") then
 		return
 	end
 	local now = os.clock()
@@ -158,7 +166,7 @@ local function boost()
 end
 
 local function ability(slot: number)
-	if state:GetAttribute("Phase") ~= "Fight" or not playing() or mine("Out") then
+	if not fighting() or not playing() or mine("Out") then
 		return
 	end
 	local name = mine("Slot" .. slot)
@@ -168,9 +176,9 @@ local function ability(slot: number)
 	-- (The one that needs something to work on says so, rather than nothing happening.)
 	if name == "Magnet" then
 		local r = rootOf(player.Character)
-		local any = false
+		local any = r ~= nil and Court.inDomain() and Court.nectar(r.CFrame.Position, Config.Abilities.Magnet.reach)
 		for _, o in cocoons:GetChildren() do
-			if r and o:IsA("BasePart") and o:GetAttribute("State") ~= "held" then
+			if r and o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and not Court.inDomain() then
 				local gap = o.CFrame.Position - r.CFrame.Position
 				any = any or Vector3.new(gap.X, 0, gap.Z).Magnitude <= Config.Abilities.Magnet.reach
 			end
@@ -213,7 +221,11 @@ Hud.onButton = function(name: string, down: boolean)
 	if name == "Again" then
 		Home.again()
 	elseif name == "Home" then
-		Home.leave()
+		if Court.inDomain() then
+			Court.ask("vespera", "leave")
+		else
+			Home.leave()
+		end
 	elseif name == "Grab" then
 		grab(down)
 	elseif down and name == "Boost" then
@@ -459,8 +471,8 @@ function ON.bonk(e, _, own)
 end
 
 Net.event("Fight").OnClientEvent:Connect(function(e: any)
-	-- (Nobody at home needs to hear the fight.)
-	if not Home.atHome() and type(e) == "table" and ON[e.kind] then
+	-- (Nobody at home needs to hear the fight, and Vespera's is another one altogether.)
+	if not Home.atHome() and type(e) == "table" and ON[e.kind] and (e.court == true) == Court.inDomain() then
 		ON[e.kind](e, where(e.who), e.who == me)
 	end
 end)
@@ -477,7 +489,7 @@ Net.event("Fling").OnClientEvent:Connect(function(velocity: unknown, time: unkno
 	end
 end)
 Net.event("Results").OnClientEvent:Connect(function(m: any)
-	if Home.atHome() then
+	if Home.atHome() or Court.inDomain() then
 		return
 	end
 	local list = {}
@@ -557,6 +569,55 @@ local function rareHere()
 	end
 end
 
+-- This player's own health and buttons, wherever they're fighting.
+local function gear(now: number, dt: number, serverNow: number, camera: Camera?): { [string]: any }
+	local boosting = left("Boost", serverNow) > 0
+	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
+		-- (The view widens with speed.)
+		local want = if boosting then 82 elseif mine("Power") == "Zoom" then 77 else 70
+		camera.FieldOfView += (want - camera.FieldOfView) * math.min(1, dt * 7)
+	end
+	local r = rootOf(player.Character)
+	if boosting and r and math.random() < dt * 26 then
+		Effects.bits(r.CFrame.Position - Vector3.new(0, 2, 0), { Palette.Yellow, Palette.Orange }, 1, 6, 0.4, 0.35)
+	end
+	local health = mine("Health")
+	local kit = {}
+	for k = 1, Config.Slots do
+		local name = mine("Slot" .. k)
+		local about = if type(name) == "string" then Config.Abilities[name] else nil
+		kit[k] = {
+			name = if about then name else "",
+			left = left("Slot" .. k .. "Ready", serverNow),
+			of = if about then about.cooldown else 1,
+			on = about ~= nil and about.time ~= nil and left(tostring(name), serverNow) > 0,
+		}
+	end
+	return {
+		weapon = tostring(mine("Weapon") or "Bat"),
+		health = if type(health) == "number" then health else 100,
+		cooldowns = {
+			Shove = { left = math.max(0, C.shoveCooldown - (now - shoveAt)), of = C.shoveCooldown },
+			Boost = { left = left("BoostReady", serverNow), of = Config.Boost.cooldown },
+		},
+		boosting = boosting,
+		abilities = kit,
+		cocoons = {},
+	}
+end
+
+-- A frame in Vespera's Domain.
+local function court(now: number, dt: number, serverNow: number, camera: Camera?)
+	local how = Court.step(now, dt, serverNow, camera)
+	AbilityView.step(now, dt, serverNow, me, Plates.fighters(), false, carriedBy, gone)
+	Plates.update(me, nil, false, nameOf, CocoonView.modelOf)
+	local view = gear(now, dt, serverNow, camera)
+	view.court, view.bare = true, how.bare
+	view.phase = if Court.fighting() and not how.down then "Fight" else ""
+	view.left, view.playing = 0, playing()
+	Hud.update(view, dt)
+end
+
 local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
@@ -572,6 +633,10 @@ local function draw(dt: number)
 		AbilityView.clear()
 		Music.step("base", dt)
 		wasPhase, results = "", nil
+		return
+	elseif Court.inDomain() then
+		wasPhase, results = "", nil
+		court(now, dt, serverNow, camera)
 		return
 	end
 	CocoonView.step(now)
@@ -625,54 +690,17 @@ local function draw(dt: number)
 	Plates.update(me, close, final, nameOf, CocoonView.modelOf)
 	Music.step("arena", dt, final)
 
-	local boosting = left("Boost", serverNow) > 0
-	if camera then
-		-- (The view widens with speed.)
-		local want = if boosting then 82 elseif mine("Power") == "Zoom" then 77 else 70
-		camera.FieldOfView += (want - camera.FieldOfView) * math.min(1, dt * 7)
-	end
-	local r = rootOf(player.Character)
-	if boosting and r and math.random() < dt * 26 then
-		Effects.bits(r.CFrame.Position - Vector3.new(0, 2, 0), { Palette.Yellow, Palette.Orange }, 1, 6, 0.4, 0.35)
-	end
 	local out = mine("Out") == true
 	outSince = if out then outSince or now else nil
-	local health = mine("Health")
-	health = if type(health) == "number" then health else 100
-	local boostLeft = left("BoostReady", serverNow)
 	local power = mine("Power")
-	local kit = {}
-	for k = 1, Config.Slots do
-		local name = mine("Slot" .. k)
-		local about = if type(name) == "string" then Config.Abilities[name] else nil
-		kit[k] = {
-			name = if about then name else "",
-			left = left("Slot" .. k .. "Ready", serverNow),
-			of = if about then about.cooldown else 1,
-			on = about ~= nil and about.time ~= nil and left(tostring(name), serverNow) > 0,
-		}
-	end
-	Hud.update({
-		phase = phase,
-		left = time,
-		playing = playing(),
-		cocoons = slots,
-		holding = if own then { rarity = own:GetAttribute("Rarity"), grip = own:GetAttribute("Grip") or 100, settled = own:GetAttribute("Settled") or 0 } else nil,
-		near = if close then close:GetAttribute("Rarity") else nil,
-		weapon = tostring(mine("Weapon") or "Bat"),
-		health = health,
-		out = if outSince then math.max(0, Config.Health.out - (now - outSince)) else nil,
-		cooldowns = {
-			Shove = { left = math.max(0, C.shoveCooldown - (now - shoveAt)), of = C.shoveCooldown },
-			Boost = { left = boostLeft, of = Config.Boost.cooldown },
-		},
-		boosting = boosting,
-		abilities = kit,
-		power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil,
-		results = results,
-		pay = pay,
-		again = Home.againText(),
-	}, dt)
+	local view = gear(now, dt, serverNow, camera)
+	view.phase, view.left, view.playing, view.cocoons = phase, time, playing(), slots
+	view.holding = if own then { rarity = own:GetAttribute("Rarity"), grip = own:GetAttribute("Grip") or 100, settled = own:GetAttribute("Settled") or 0 } else nil
+	view.near = if close then close:GetAttribute("Rarity") else nil
+	view.out = if outSince then math.max(0, Config.Health.out - (now - outSince)) else nil
+	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
+	view.results, view.pay, view.again = results, pay, Home.againText()
+	Hud.update(view, dt)
 end
 
 -- (After the camera has moved for this frame.)

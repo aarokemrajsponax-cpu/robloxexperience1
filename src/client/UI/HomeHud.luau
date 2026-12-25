@@ -27,6 +27,7 @@ export type View = {
 	friends: number?, -- how many are here (nil: too soon to say anything)
 	boost: number?, -- what they're worth: 1.2 is a fifth more
 	season: { name: string, line: string, cocoon: string, colour: Color3 }?, -- what's on
+	event: { name: string, line: string }?, -- Vespera's gate is open, and today's reward still to be won
 }
 
 local gui: ScreenGui? = nil
@@ -35,7 +36,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Owner", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -166,6 +167,25 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Look.outline(t, 2)
 	end
 	parts.friends = friends
+
+	-- Vespera, under them, on the days she's still to be beaten.
+	local event = Look.brick(g, "Vespera", UDim2.fromOffset(play.Size.X.Offset, fh), Color3.fromRGB(92, 62, 164), push("Vespera"))
+	event.AnchorPoint = Vector2.new(1, 0)
+	event.Position = UDim2.new(1, play.Position.X.Offset, 0.5, friends.Position.Y.Offset + fh + (if small then 8 else 14))
+	event.Visible = false
+	local wing = event:FindFirstChild("Face") :: Frame
+	local fly = Look.box(wing, "IconBox", UDim2.fromOffset(fh - 2, fh - 2), UDim2.new(0, 3, 0.5, -2))
+	fly.AnchorPoint = Vector2.new(0, 0.5)
+	Hud.icon(fly, "Butterfly")
+	parts.eventName = Look.text(wing, "Name", if small then 13 else 18, true)
+	parts.eventLine = Look.text(wing, "Line", if small then 11 else 14, true, Color3.fromRGB(255, 214, 130))
+	for k, t in { parts.eventName, parts.eventLine } do
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
+		t.Size = UDim2.new(1, -fh - 8, 0, if small then 17 else 22)
+		Look.outline(t, 2)
+	end
+	parts.event = event
 
 	-- What's next, top middle.
 	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
@@ -321,6 +341,12 @@ function HomeHud.update(v: View, dt: number)
 		local more = "+" .. math.floor(((v.boost or 1) - 1) * 100 + 0.5) .. "% money"
 		parts.friendsName.Text = if n == 0 then "Invite friends" elseif n == 1 then "1 friend here" else n .. " friends here"
 		parts.friendsLine.Text = if n == 0 then "Earn 20% more" else more
+	end
+
+	local event = v.event
+	parts.event.Visible = event ~= nil
+	if event then
+		parts.eventName.Text, parts.eventLine.Text = event.name, event.line
 	end
 
 	local p = v.prompt

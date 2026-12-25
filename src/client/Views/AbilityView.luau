@@ -230,16 +230,25 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 	end
 
 	-- The helpers: the server moves a marker ten times a second; the robot glides after it.
-	local markers = Workspace:FindFirstChild("Helpers")
+	-- (In Vespera's Domain its marker is among hers.)
+	local markers = {}
+	for _, name in { "Helpers", "Court" } do
+		local folder = Workspace:FindFirstChild(name)
+		for _, marker in if folder then folder:GetChildren() else {} do
+			if marker:IsA("BasePart") and (name == "Helpers" or string.sub(marker.Name, 1, 6) == "Helper") then
+				table.insert(markers, marker)
+			end
+		end
+	end
 	for marker, b in bots do
-		if marker.Parent ~= markers then
+		if not table.find(markers, marker) then
 			popped("Helper", b.at)
 			b.model:Destroy()
 			bots[marker] = nil
 		end
 	end
-	for _, marker in if markers then markers:GetChildren() else {} do
-		if marker:IsA("BasePart") then
+	for _, marker in markers do
+		do
 			local b = bots[marker]
 			local to = marker.CFrame.Position + Vector3.new(0, 2.6, 0)
 			if not b then

@@ -10,6 +10,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
+local BossHud = require(script.Parent.BossHud)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
@@ -21,6 +22,9 @@ OwnerPanel.ask = function(_about: { [string]: any }) end
 OwnerPanel.redraw = function() end
 
 local PAGES = { "Events", "People", "Powers", "Speak", "Codes", "Seasons" }
+if Config.Vespera.on then
+	table.insert(PAGES, 2, "Vespera")
+end
 local page = "Events"
 local state: any = nil -- what the server last said
 local version = 0
@@ -31,6 +35,7 @@ local all, long, rarity = false, 15, "Rare"
 local person: number? = nil
 local sure: string? = nil -- a button that wants pressing twice
 local word = ""
+local gateLong = 60
 local code = { name = "", cash = "", days = 7, most = 0, cocoon = false }
 
 local GREY = Color3.fromRGB(120, 128, 152)
@@ -200,6 +205,95 @@ function DRAW.Events(f, w, h, small)
 	end)
 	careful(f, "Everyone", half + gap, at + eh + gap, half, row, Palette.Blue, if all then "One each, everywhere" else "One each for all here", function()
 		ask({ act = "everyone", rarity = rarity, all = all })
+	end)
+end
+
+-- Vespera's event: her gate by hand, what the next battle is like, and a word about it. (The clock
+-- takes over again by itself.)
+function DRAW.Vespera(f, w, h, small)
+	local at: any = ReplicatedStorage:FindFirstChild("Vespera")
+	if not at then
+		return
+	end
+	local gap = if small then 7 else 14
+	local row = if small then 32 else 44
+	local now = Workspace:GetServerTimeNow()
+	local open, stage, count = at:GetAttribute("Open") == true, at:GetAttribute("Stage"), at:GetAttribute("Count") or 0
+	local half = (w - gap) / 2
+	-- What's going on.
+	local status = card(f, "Status", 0, 0, half, row, if open then Palette.Lime else Palette.Purple)
+	local what = if stage == "Fight" then count .. (if count == 1 then " player" else " players") .. " in battle"
+		elseif stage == "Gather" or stage == "Ready" then count .. " waiting to start"
+		elseif open then "Open, nobody inside"
+		else "Sealed"
+	local until_ = if open then at:GetAttribute("Closes") else at:GetAttribute("Opens")
+	local t = words(status, "What", what .. (if until_ then " - " .. (if open then "shuts in " else "opens in ") .. Short.time(math.max(0, until_ - now)) else ""), if small then 12 else 17, 12, 0, half - 20, true)
+	t.Size = UDim2.new(1, -20, 1, 0)
+	choose(f, "Where", half + gap, 0, half, row, HERE, all, function(v)
+		all = v
+	end)
+	-- Three cards: the gate, the next battle, and a word about it.
+	local top = row + gap
+	local ch = h - top
+	local cw = (w - gap * 2) / 3
+	local bh = if small then 30 else 46
+	local pad = if small then 6 else 12
+	local head, line = if small then 14 else 21, if small then 11 else 14
+	local step = bh + (if small then 5 else 9)
+	local function plate(name: string, k: number, title: string, note: string, picture: string, keys: number): Frame
+		local c = card(f, name, (k - 1) * (cw + gap), top, cw, ch)
+		words(c, "Name", title, head, pad, if small then 3 else 10, cw - pad * 2, true, Palette.Purple)
+		local n = words(c, "Note", note, line, pad, (if small then 6 else 16) + head + 4, cw - pad * 2, false, Look.FADED)
+		n.TextWrapped = true
+		n.TextYAlignment = Enum.TextYAlignment.Top
+		n.Size = UDim2.fromOffset(cw - pad * 2, line * 2 + 8)
+		local from = 24 + head + line * 2 + 8
+		local room = ch - from - keys * step - 6
+		if room > 50 and not small then
+			local size = math.min(room, cw - pad * 2, 130)
+			local box = Look.box(c, "Picture", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, from + room / 2))
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
+			BossHud.picture(box, picture)
+		end
+		return c
+	end
+	local inner = cw - pad * 2
+	local forced = at:GetAttribute("Forced") == true
+	local g = plate("Gate", 1, "The gate", if forced then "By hand just now. It goes back to 3 AM by itself." else "Opens by itself every day at 3 AM ET.", "MonarchWings", 3)
+	choose(g, "Long", pad, ch - step * 3, inner, bh, { { "30 min", 30 }, { "1 hour", 60 }, { "3 hours", 180 } } :: { { any } }, gateLong, function(v)
+		gateLong = v
+	end)
+	key(g, "Open", pad, ch - step * 2, inner, bh, Palette.Lime, "Open it now", function()
+		ask({ act = "vespera", what = "open", minutes = gateLong, all = all })
+	end)
+	local pair = (inner - 6) / 2
+	careful(g, "Shut", pad, ch - step, pair, bh, Look.BAD, "Close", function()
+		ask({ act = "vespera", what = "shut", all = all })
+	end)
+	key(g, "Clock", pad + pair + 6, ch - step, pair, bh, Palette.Blue, "Daily", function()
+		ask({ act = "vespera", what = "clock", all = all })
+	end)
+	local level, double = at:GetAttribute("Next") or "Normal", at:GetAttribute("Double") == true
+	local b = plate("Next", 2, "The next battle", if level ~= "Normal" or double then "A special one! Normal again after it." else "How strong she is, and what it pays.", "VesperaCrown", 2)
+	local levels: { { any } } = {}
+	for name in Config.Vespera.levels do
+		table.insert(levels, { name, name })
+	end
+	table.sort(levels, function(a, c)
+		return Config.Vespera.levels[a[1]].order < Config.Vespera.levels[c[1]].order
+	end)
+	choose(b, "Level", pad, ch - step * 2, inner, bh, levels, level, function(v)
+		ask({ act = "vespera", what = "next", level = v, double = double, all = all })
+	end)
+	choose(b, "Pay", pad, ch - step, inner, bh, { { "1x rewards", false }, { "2x rewards", true } } :: { { any } }, double, function(v)
+		ask({ act = "vespera", what = "next", level = level, double = v, all = all })
+	end)
+	local a = plate("Word", 3, "Tell everyone", if open then "A big notice: Vespera is open." else "A big notice: when she's back.", "Bloom", 2)
+	key(a, "Tell", pad, ch - step * 2, inner, bh, Palette.Gold, "Announce it", function()
+		ask({ act = "vespera", what = "tell", all = all })
+	end)
+	careful(a, "Stop", pad, ch - step, inner, bh, Look.BAD, "Stop the battle", function()
+		ask({ act = "vespera", what = "stop" })
 	end)
 end
 
@@ -474,6 +568,12 @@ function OwnerPanel.of(): string
 	local _, luck = Party.running("luck", now)
 	-- (Never under somebody's fingers while they type.)
 	local live = page == "Events" and (math.ceil(math.max(0, money - now) / 60) .. "/" .. math.ceil(math.max(0, luck - now) / 60)) or ""
+	if page == "Vespera" then
+		local at: any = ReplicatedStorage:FindFirstChild("Vespera")
+		if at then
+			live = table.concat({ tostring(at:GetAttribute("Open")), tostring(at:GetAttribute("Stage")), tostring(at:GetAttribute("Count")), tostring(at:GetAttribute("Forced")), tostring(at:GetAttribute("Next")), tostring(at:GetAttribute("Double")), tostring(math.ceil(now / 60)) }, "/")
+		end
+	end
 	return page .. version .. live .. (if page == "People" then seen else "")
 end
 

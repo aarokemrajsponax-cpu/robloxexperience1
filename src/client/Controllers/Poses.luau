@@ -212,6 +212,12 @@ function Poses.step(model: Model, dt: number)
 		turn(rig, "left", aim(-walk, 0), true)
 	end
 	if out then
+		-- (In Vespera's Domain they stay where they fell, until somebody gets them up.)
+		if model:GetAttribute("Lives") ~= nil then
+			turn(rig, "root", CFrame.new(0, -2.2, 0) * CFrame.Angles(math.rad(86), 0, 0), true)
+			turn(rig, "right", aim(0.35 + math.sin(now * 2.2) * 0.06, -0.5), true)
+			turn(rig, "left", aim(0.2, 0.6), true)
+		end
 		return
 	end
 	if rig.raise > 0 then

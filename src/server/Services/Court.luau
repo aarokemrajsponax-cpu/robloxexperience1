@@ -31,7 +31,7 @@ local RoundService = require(script.Parent.RoundService)
 
 local E = Config.Vespera
 local BEAT = 0.1
-local HOLD = 5.5 -- held still for this much of her coming in
+local HOLD = 6 -- held still for this much of her coming in
 local GIRTH = 4 -- how thick she is, for a weapon's reach
 
 local Court = {}
@@ -296,6 +296,12 @@ local function strip(player: Player)
 	player:SetAttribute("Ready", nil)
 end
 
+-- Their entry again, and told so.
+local function back(player: Player, amount: number)
+	Bases.refund(player, amount)
+	Bases.show(player, "vespera", { what = "refund", amount = amount })
+end
+
 -- Out of the battle, whatever is happening. Their entry comes back if it never began.
 local function drop(g: Guest)
 	guests[g.id] = nil
@@ -308,9 +314,9 @@ local function drop(g: Guest)
 	end
 	local save = Bases.saveOf(g.player)
 	if save and save.vespera.paid > 0 then
-		local back = save.vespera.paid
+		local paid = save.vespera.paid
 		save.vespera.paid = 0
-		Bases.refund(g.player, back)
+		back(g.player, paid)
 		Bases.touch(g.player)
 	end
 end
@@ -1064,7 +1070,7 @@ function Court.stop(): boolean
 	end
 	for _, g in table.clone(guests) do
 		if stage == "Fight" and g.fighting then
-			Bases.refund(g.player, E.cost)
+			back(g.player, E.cost)
 		end
 		Court.leave(g.player)
 	end

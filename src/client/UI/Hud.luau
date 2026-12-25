@@ -33,6 +33,8 @@ export type View = {
 	results: { Win }?,
 	pay: number?, -- what the round paid
 	again: string?, -- the button for another round; nil once it's been pressed
+	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
+	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 }
 
 local gui: ScreenGui? = nil
@@ -197,8 +199,10 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	end
 
 	-- The clock, the line and the cocoons, top middle.
+	-- (Kept in `parts`: there's no clock where Vespera is.)
 	local top = Look.box(g, "Top", UDim2.new(1, -20, 0, 140), UDim2.new(0.5, 0, 0, if small then 2 else 8))
 	top.AnchorPoint = Vector2.new(0.5, 0)
+	parts.top = top
 	local list = Instance.new("UIListLayout")
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Padding = UDim.new(0, if small then 4 else 7)
@@ -472,8 +476,10 @@ function Hud.update(v: View, step: number?)
 		return
 	end
 	local dt = step or 1 / 60
+	local court = v.court == true
 	local fighting = v.phase == "Fight"
-	local final = fighting and v.left <= Config.Round.finalTime
+	parts.top.Visible = not court
+	local final = fighting and not court and v.left <= Config.Round.finalTime
 	parts.clock.Text = clock(v.left)
 	parts.clockFace.Visible = not (small and v.phase == "Results") -- (the prize stands there)
 	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
@@ -517,7 +523,7 @@ function Hud.update(v: View, step: number?)
 		count = tostring(math.ceil(v.left))
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
-	elseif fighting and v.left > Config.Round.fightTime - 0.9 then
+	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 then
 		count = "GO!"
 	end
 	parts.big.Visible = count ~= nil and v.playing or (final and count ~= nil)
@@ -535,8 +541,8 @@ function Hud.update(v: View, step: number?)
 	end
 
 	-- You: health, grip, any power.
-	local canPlay = fighting and v.playing
-	parts.you.Visible = v.playing and (fighting or v.phase == "Look")
+	local canPlay = fighting and v.playing and not v.bare
+	parts.you.Visible = v.playing and not v.bare and (fighting or v.phase == "Look")
 	local h = math.clamp(v.health / 100, 0, 1)
 	healthShown += (h - healthShown) * math.min(1, dt * 5)
 	parts.healthFill.Size = UDim2.fromScale(h, 1)
@@ -573,6 +579,7 @@ function Hud.update(v: View, step: number?)
 		parts.keys.Visible = ready
 	end
 	local bs = parts.buttons
+	bs.Grab.Visible = not court and (ready or not touch) -- (nothing to pick up there)
 	bs.Grab.Does.Text = if hold then (if touch then "Hold: drop" else "Hold: drop") else "Grab"
 	picture(bs.Grab, "Grab", function(p)
 		icon(p, "Grab")
@@ -626,7 +633,7 @@ function Hud.update(v: View, step: number?)
 		parts.againButton.Visible, parts.homeButton.Visible = v.playing, v.playing
 		parts.againText.Text = v.again or "You're in!"
 	end
-	parts.leave.Visible = v.results == nil
+	parts.leave.Visible = v.results == nil and not v.bare
 	parts.leaveText.Text = if parts.leaveSure() then "Sure?" else "Leave"
 	cardAge += dt
 	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35))

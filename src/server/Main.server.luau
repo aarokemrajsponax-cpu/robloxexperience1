@@ -7,7 +7,9 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Arena = require(script.Parent.World.Arena)
 local Festival = require(script.Parent.World.Festival)
+local Gate = require(script.Parent.World.Gate)
 local Lobby = require(script.Parent.World.Lobby)
+local Realm = require(script.Parent.World.Realm)
 local Sky = require(script.Parent.World.Sky)
 local Bases = require(script.Parent.Services.Bases)
 local Leaders = require(script.Parent.Services.Leaders)
@@ -39,6 +41,10 @@ Season.start()
 Lift.start()
 RoundService.start()
 if Config.Vespera.on then
+	-- Vespera: her gate on the island, her Domain a long way off, and the battle itself.
+	Gate.build(lobby)
+	Realm.build(Workspace)
+	Court.onFloor = Realm.reach
 	Court.start()
 end
 Codes.start()

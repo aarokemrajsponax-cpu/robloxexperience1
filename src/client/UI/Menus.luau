@@ -14,6 +14,7 @@ local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Calendar = require(script.Parent.Calendar)
+local GateMenu = require(script.Parent.GateMenu)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local OwnerPanel = require(script.Parent.OwnerPanel)
@@ -27,6 +28,8 @@ Menus.ask = function(_what: string, _about: any) end
 -- Set by Controllers/Home: a setting was changed (it takes effect at once).
 Menus.onSetting = function(_settings: any) end
 Menus.touch = false -- no keyboard
+-- Draws the open menu again if what it shows has changed (or `anyway`). (Filled in below.)
+Menus.draw = function(_anyway: boolean?) end
 
 local save: any = nil
 local window: Panel.Window? = nil
@@ -634,6 +637,19 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 			return table.concat(bits, " ")
 		end,
 	},
+	Vespera = {
+		title = "The Monarch's Domain",
+		icon = "Butterfly",
+		colour = Color3.fromRGB(92, 62, 164),
+		high = 560,
+		draw = function(w)
+			tabs(w, { { "Mine", "Battle" }, { "Dust", "Moondust" } })
+			GateMenu.draw(w, tab, save, ReplicatedStorage.Vespera)
+		end,
+		of = function()
+			return GateMenu.of(tab, save, ReplicatedStorage.Vespera)
+		end,
+	},
 	Owner = { title = "Owner", icon = "Crown", colour = Palette.Slate, draw = OwnerPanel.draw, of = OwnerPanel.of },
 	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = guide, of = function()
 		return ""
@@ -644,8 +660,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	end },
 }
 
--- Draws the open menu again if what it shows has changed (or `anyway`).
-function Menus.draw(anyway: boolean?)
+Menus.draw = function(anyway: boolean?)
 	local w = window
 	local menu = w and MENUS[w.name]
 	if not w or not menu or not save or Panel.current() ~= w.name then

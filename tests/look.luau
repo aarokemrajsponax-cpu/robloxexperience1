@@ -158,6 +158,98 @@ function SHOW.vespera()
 	put(Monarch.moth(nil), CF.new(1, 3, -6) * CF.Angles(0, 0.4, 0))
 	Kit.block(W, "Player", V.new(2, 5, 1), CF.new(1, 2.5, -2), Palette.Blue)
 end
+-- Where welds have put everything (nothing moves by itself here).
+local function settle(model)
+	for _ = 1, 2 do
+		for _, w in model:GetDescendants() do
+			if w:IsA("Weld") then
+				w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+			end
+		end
+	end
+end
+-- Everything Vespera does, each at the moment that matters.
+function SHOW.poses()
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local list = {
+		{ nil, 0 }, { "Enter", 0.68 }, { "Slash", 0.85 }, { "Slash", 1 }, { "Petals", 0.6 }, { "Gust", 0.88 }, { "Gust", 1 }, { "Ring", 0.85 },
+		{ "Ring", 1 }, { "Brood", 0.35 }, { "Beams", 0.5 }, { "Mark", 1 }, { "Thorns", 0.9 }, { "Dive", 1 }, { "Storm", 0.1 }, { "Guard", 1 },
+		{ "Eclipse", 1 }, { "Rage", 0.6 }, { "Rage", 0.7 }, { "Fall", 0.35 }, { "Fall", 1 }, { "Triumph", 0.6 }, { "Tired", 1 }, { "Stunned", 1 },
+	}
+	for k, p in list do
+		local x, y = ((k - 1) % 8 - 3.5) * 26, (2 - (k - 1) // 8) * 24
+		local b = Monarch.build(nil)
+		if k % 8 == 0 or p[1] == "Eclipse" then Monarch.rise(b) end
+		MonarchView.still(b, p[1], p[2], CF.new(x, y, 0) * CF.Angles(0, 0.25, 0))
+		b.root.CFrame = CF.new(x, y + b.root.CFrame.Position.Y - y - (if p[1] == "Triumph" then 6 else 0), 0) * b.root.CFrame.Rotation
+		settle(b.model)
+		b.model.Parent = W
+		Kit.block(W, "Shelf", V.new(24, 0.6, 10), CF.new(x, y - 0.3, 0), rgb(74, 66, 112))
+	end
+	Kit.block(W, "Back", V.new(300, 140, 1), CF.new(0, 20, 30), rgb(96, 88, 140), { shadow = false })
+end
+-- Every warning on the floor at once, part way through; and her among them.
+function SHOW.hazards()
+	local Realm, Domain = Load.module("src/server/World/Realm"), Load.module("src/shared/Domain")
+	local folder = Realm.build(W)
+	local HazardView = Load.module("src/client/Views/HazardView")
+	local late = tonumber(process.env.LOOK_T or "0.7")
+	local function add(id, h)
+		h.id, h.from, h.lands = id, 0, 1
+		h.ends = h.ends or 1.5
+		h.damage, h.look = 10, h.look or V.new(0, 0, 1)
+		h.wide = h.wide or 0
+		HazardView.add(h)
+	end
+	add(1, { kind = "Petals", shape = "circle", at = V.new(-30, 0, 30), reach = 6.5 })
+	add(2, { kind = "Petals", shape = "circle", at = V.new(-18, 0, 40), reach = 6.5 })
+	add(3, { kind = "Slash", shape = "circle", at = V.new(0, 0, -16), reach = 14 })
+	add(4, { kind = "Mark", shape = "circle", at = V.new(22, 0, 34), reach = 9, share = true })
+	add(5, { kind = "Gust", shape = "cone", at = V.new(-46, 0, -10), look = V.new(0.2, 0, 0.98), reach = 40, wide = 36 })
+	add(6, { kind = "Dive", shape = "line", at = V.new(50, 0, -50), look = V.new(-0.2, 0, 0.98), reach = 70, wide = 12 })
+	add(7, { kind = "Ring", shape = "ring", at = V.new(0, 0, -16), reach = 100, speed = 30, ends = 5 })
+	for k = 1, 5 do
+		add(10 + k, { kind = "Storm", shape = "circle", at = V.new(-60 + k * 3, 0, -20 - k * 10), reach = 5.6 })
+	end
+	if late > 1 then
+		add(8, { kind = "Thorns", shape = "sector", at = V.new(0, 0, 0), look = V.new(-1, 0, 0), reach = 84, wide = 40, ends = 9 })
+		add(9, { kind = "Beams", shape = "line", at = V.new(0, 0, 0), look = V.new(0.7, 0, 0.7), reach = 84, wide = 4, turn = 0.5, ends = 9 })
+	end
+	HazardView.step(late, function() return nil end)
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local b = Monarch.build(nil)
+	MonarchView.still(b, "Slash", 0.8, CF.new(Domain.CENTRE + V.new(0, 0, -16)) * CF.Angles(0, math.pi, 0))
+	settle(b.model)
+	b.model.Parent = W
+	for k = 1, 3 do
+		Kit.block(W, "Player", V.new(2, 5, 1), CF.new(Domain.CENTRE + V.new(k * 9 - 6, 2.5, 26)), Palette.Blue)
+	end
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+end
+-- The Domain in the middle of the blooms: one asleep, one being lit, one lit.
+function SHOW.blooms()
+	local Realm, Domain = Load.module("src/server/World/Realm"), Load.module("src/shared/Domain")
+	Realm.build(W)
+	local DomainView, HazardView = Load.module("src/client/Views/DomainView"), Load.module("src/client/Views/HazardView")
+	DomainView.still({ [1] = 55, [3] = 100, [2] = 0 })
+	settle(W.DomainView)
+	W.DomainView.PalaceWings.Core.CFrame = CF.new(Domain.CENTRE + V.new(0, 66, -166))
+	settle(W.DomainView)
+	HazardView.add({ id = 1, kind = "Petals", shape = "circle", at = V.new(4, 0, 12), look = V.new(0, 0, 1), reach = 6.5, wide = 0, from = 0, lands = 1, ends = 1.5, damage = 1 })
+	HazardView.step(0.6, function() return nil end)
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local b = Monarch.build(nil)
+	Monarch.rise(b)
+	MonarchView.still(b, "Eclipse", 0.8, CF.new(Domain.CENTRE + V.new(0, 13, 0)) * CF.Angles(0, math.pi, 0))
+	settle(b.model)
+	b.model.Parent = W
+	Kit.block(W, "Player", V.new(2, 5, 1), CF.new(Domain.CENTRE + Domain.Blooms[1] + V.new(2, 2.5, 2)), Palette.Blue)
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+end
 function SHOW.worn()
 	SHOW.floor(32, 16)
 	local Style = Load.module("src/shared/Models/Style")
@@ -166,6 +258,33 @@ function SHOW.worn()
 		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then d.CFrame = CF.new((k - 1.5) * 9, 3.4, 0) * d.CFrame end
 		end
+	end
+end
+function SHOW.domain()
+	local Realm = Load.module("src/server/World/Realm")
+	local Domain = Load.module("src/shared/Domain")
+	local folder = Realm.build(W)
+	local n = 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then n += 1; d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+	print("parts", n)
+	local Wings = Load.module("src/shared/Models/Wings")
+	for _, side in { -1, 1 } do
+		Wings.side(W, CF.new(side * 8, 66, -166) * CF.Angles(0, side * 0.2, 0), side, 92, Wings.Vespera, 3)
+	end
+end
+-- LOOK_OPEN: how far open it is, 0 to 1.
+function SHOW.gate()
+	local Lobby, Gate = Load.module("src/server/World/Lobby"), Load.module("src/server/World/Gate")
+	local Plot, GateView = Load.module("src/shared/Plot"), Load.module("src/client/Views/GateView")
+	local folder = Lobby.build(W)
+	Gate.build(folder)
+	GateView.still(tonumber(process.env.LOOK_OPEN or "1"))
+	W.GateView.GateWings.Core.CFrame = GateView.FRAME
+	settle(W.GateView)
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Plot.CENTRE end
 	end
 end
 function SHOW.base()

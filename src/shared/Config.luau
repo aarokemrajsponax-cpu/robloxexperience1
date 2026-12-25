@@ -306,7 +306,7 @@ local Config = {
 
 	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------
 	Vespera = {
-		on = false, -- (false: no gate, no boss, nothing about her anywhere)
+		on = true, -- (false: no gate, no boss, nothing about her anywhere)
 		-- When. Every day at `opens` o'clock in New York, for `hours`. (Shared/Eastern keeps the clock.)
 		opens = 3,
 		hours = 20,
@@ -373,7 +373,8 @@ local Config = {
 			{ dust = 90, style = "VesperaCrown" },
 			{ dust = 120, pet = "monarch" },
 		} :: { { dust: number, style: string?, pet: string? } },
-		-- What the owner can start a battle with.
+		-- The owner's: the longest the gate can be held open by hand (minutes), and what a battle can be.
+		forcedMost = 360,
 		levels = {
 			Gentle = { order = 1, health = 0.6, damage = 0.6 },
 			Normal = { order = 2, health = 1, damage = 1 },

@@ -83,4 +83,36 @@ function Sounds.play(name: string, how: How?)
 	s:Play()
 end
 
+-- The air of Vespera's garden: falling water and crickets, going round and round under everything
+-- else. `much` is how loud, 0 to 1; it gets there gently, and stops altogether at nothing.
+local BED = { { id = 9120557693, volume = 0.34 }, { id = 9112764573, volume = 1.5 } }
+local bed: { Sound } = {}
+local air = 0
+function Sounds.air(much: number, dt: number)
+	if air == much then
+		return
+	end
+	air = if air < much then math.min(much, air + dt * 0.5) else math.max(much, air - dt * 0.8)
+	for k, b in BED do
+		if not bed[k] then
+			local new = Instance.new("Sound")
+			new.Name = "Air"
+			new.SoundId = "rbxassetid://" .. b.id
+			new.SoundGroup = group
+			new.Looped = true
+			new.Volume = 0
+			new.Parent = SoundService
+			new:Play()
+			bed[k] = new
+		end
+		bed[k].Volume = b.volume * air
+	end
+	if air == 0 then
+		for _, s in bed do
+			s:Destroy()
+		end
+		table.clear(bed)
+	end
+end
+
 return Sounds

@@ -15,6 +15,7 @@ local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
 local Codes = require(script.Parent.Codes)
+local Court = require(script.Parent.Court)
 local Party = require(script.Parent.Party)
 local Risk = require(script.Parent.Risk)
 local Season = require(script.Parent.Season)
@@ -81,6 +82,43 @@ function HEAR.say(m)
 end
 function HEAR.codes()
 	Codes.refresh()
+end
+-- Vespera's event. (Each checked here, so another server's word is checked as well as the owner's.)
+local GATE: { [string]: (m: any) -> boolean } = {}
+function GATE.open(m)
+	local long = Guard.number(m.minutes, 1, Config.Vespera.forcedMost)
+	if long then
+		Court.open(long)
+	end
+	return long ~= nil
+end
+function GATE.shut()
+	Court.shut()
+	return true
+end
+function GATE.clock()
+	Court.reset()
+	return true
+end
+function GATE.next(m)
+	if type(m.level) ~= "string" or not Config.Vespera.levels[m.level] or type(m.double) ~= "boolean" then
+		return false
+	end
+	Court.next(m.level, m.double)
+	return true
+end
+function GATE.tell()
+	Court.announce()
+	return true
+end
+function GATE.stop()
+	return Court.stop()
+end
+function HEAR.vespera(m)
+	local do_ = if Config.Vespera.on and type(m.what) == "string" then GATE[m.what] else nil
+	if do_ then
+		do_(m)
+	end
 end
 
 local function spread(m: { [string]: any }): boolean
@@ -204,6 +242,33 @@ function ACT.drop(_player, about)
 	end
 	local ok, why = act({ act = "drop", rarity = about.rarity }, about.all == true)
 	return ok, if ok then "It'll be in the next round." else why
+end
+
+local SAID = {
+	open = "The gate is open!",
+	shut = "Shut until it's next due.",
+	clock = "Back to normal: every day at 3 AM.",
+	next = "That's the next battle.",
+	tell = "Everyone's been told.",
+	stop = "Stopped. Everyone's on their way home.",
+}
+function ACT.vespera(_player, about)
+	local what = about.what
+	if not Config.Vespera.on then
+		return false, "The event is switched off."
+	elseif type(what) ~= "string" or not GATE[what] then
+		return false, "That can't be done."
+	end
+	-- (Here first, to hear if it couldn't be done. Stopping a battle is only ever this server's.)
+	if not GATE[what](about) then
+		return false, if what == "stop" then "No battle is on." else "That can't be done."
+	end
+	if about.all == true and what ~= "stop" then
+		if not spread({ act = "vespera", what = what, minutes = about.minutes, level = about.level, double = about.double }) then
+			return false, "Done here, but Roblox didn't pass it on to the other servers."
+		end
+	end
+	return true, (SAID :: any)[what]
 end
 
 function ACT.everyone(_player, about)

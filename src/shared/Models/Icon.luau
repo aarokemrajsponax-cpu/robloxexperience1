@@ -5,6 +5,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 local Style = require(script.Parent.Style)
+local Wings = require(script.Parent.Wings)
 
 local Icon = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -206,6 +207,34 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 			end
 		end
 		Kit.egg(m, "Mouth", V(0.5, 0.36, 0.2), CF(0, -0.42, -0.84), P.Ink)
+	end,
+	-- Vespera's: a butterfly, a crescent of moondust, and a moonbloom.
+	Butterfly = function(m)
+		for _, s in { -1, 1 } do
+			Wings.side(m, CF(s * 0.1, -0.05, 0), s, 1.5, Wings.Vespera, 1)
+		end
+		Kit.egg(m, "Body", V(0.24, 1.3, 0.3), CF(0, 0, -0.06), P.Ink, S)
+		for _, s in { -1, 1 } do
+			Kit.block(m, "Feeler", V(0.06, 0.5, 0.06), CF(s * 0.16, 0.8, -0.06) * A(0, 0, -s * 0.5), P.Ink, S)
+		end
+	end,
+	Dust = function(m)
+		for k = 0, 10 do
+			local a = math.rad(48 + k * 26.4)
+			local thick = 0.12 + math.sin(k / 10 * math.pi) * 0.62
+			local far = 0.95 - thick / 2
+			Kit.egg(m, "Moon", V(thick, 0.6, 0.4), CF(math.cos(a) * far, math.sin(a) * far, 0) * A(0, 0, a), Color3.fromRGB(122, 232, 236), S)
+		end
+		for _, at in { V(0.5, 0.2, 0), V(0.9, -0.12, 0), V(0.42, -0.34, 0) } do
+			Kit.block(m, "Spark", V(0.26, 0.26, 0.26), CF(at) * A(0, 0, math.rad(45)), Color3.fromRGB(255, 226, 150), S)
+		end
+	end,
+	Bloom = function(m)
+		Kit.block(m, "Stem", V(0.18, 1.1, 0.18), CF(0, -0.65, 0), Color3.fromRGB(44, 128, 128), S)
+		for k = -2, 2 do
+			Kit.egg(m, "Petal", V(0.5, 1.25, 0.32), CF(k * 0.26, 0.3 - math.abs(k) * 0.08, math.abs(k) * 0.1) * A(0, 0, -k * 0.42), if k % 2 == 0 then Color3.fromRGB(200, 164, 255) else Color3.fromRGB(168, 122, 244), S)
+		end
+		Kit.ball(m, "Heart", 0.46, CF(0, 0.36, -0.3), Color3.fromRGB(255, 222, 130), S)
 	end,
 }
 

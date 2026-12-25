@@ -228,7 +228,7 @@ local function welcome(parent: Instance)
 		for _, s in { -1, 1 } do
 			Scenery.crown(parent, c * CF(x * 1.75, 9.6, s * 0.4) * A(0, if s > 0 then math.pi else 0, 0), 2.8)
 		end
-		Kit.block(parent, "BridgeWall", V(1.6, 3, 90), c * CF(x * 0.55, 1.4, -54), Palette.Trim, { solid = true, shadow = false })
+		Kit.block(parent, "BridgeWall", V(1.6, 3, 54), c * CF(x * 0.55, 1.4, -36), Palette.Trim, { solid = true, shadow = false })
 		Scenery.lamp(parent, c * CF(x * 0.72, 0, -12))
 	end
 	Kit.block(parent, "ArchTop", V(34, 5, 6), c * CF(0, 24, 0), Palette.Slate, { solid = true })

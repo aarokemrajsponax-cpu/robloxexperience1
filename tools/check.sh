@@ -11,9 +11,10 @@ if [ -n "$types" ]; then echo "$types"; bad=1; else echo "types: clean"; fi
 place=$(mktemp -d)
 "$TOOLS/rojo" build default.project.json -o "$place/place.rbxl" >/dev/null && echo "place: builds" || bad=1
 pids=()
-for t in rules boss court server attack screen home client; do "$TOOLS/lune" run "tests/$t.luau" > "$place/$t.txt" 2>&1 & pids+=($!); done
+for t in rules boss court server attack screen home vespera client gate; do "$TOOLS/lune" run "tests/$t.luau" > "$place/$t.txt" 2>&1 & pids+=($!); done
 "$TOOLS/lune" run tests/client.luau touch > "$place/touch.txt" 2>&1 & pids+=($!)
+"$TOOLS/lune" run tests/gate.luau touch > "$place/gate-touch.txt" 2>&1 & pids+=($!)
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
-for t in rules boss court server attack screen home client touch; do echo "$t: $(tail -n 1 "$place/$t.txt")"; grep '^FAIL' "$place/$t.txt"; done
+for t in rules boss court server attack screen home vespera client touch gate gate-touch; do echo "$t: $(tail -n 1 "$place/$t.txt")"; grep '^FAIL' "$place/$t.txt"; done
 rm -rf "$place"
 [ $bad -eq 0 ] && echo "check: ok" || { echo "check: FAILED"; exit 1; }

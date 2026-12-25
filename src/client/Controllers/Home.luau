@@ -24,6 +24,7 @@ local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
+local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Menus = require(script.Parent.Parent.UI.Menus)
@@ -31,7 +32,9 @@ local OwnerPanel = require(script.Parent.Parent.UI.OwnerPanel)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
+local Butterflies = require(script.Parent.Parent.Views.Butterflies)
 local CrownTag = require(script.Parent.Parent.Views.CrownTag)
+local DomainView = require(script.Parent.Parent.Views.DomainView)
 local Look = require(script.Parent.Parent.UI.Look)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
@@ -39,6 +42,7 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
+local Court = require(script.Parent.Court)
 local Flight = require(script.Parent.Flight)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
@@ -62,9 +66,12 @@ local function ask(what: string, about: any?)
 	Net.event("Ask"):FireServer(what, about)
 end
 Menus.ask = ask
+GateMenu.ask = ask
+Court.ask = ask
 
 function Home.atHome(): boolean
-	return player:GetAttribute("Place") ~= "arena"
+	local place = player:GetAttribute("Place")
+	return place ~= "arena" and place ~= "domain"
 end
 function Home.you(): You?
 	return you
@@ -91,6 +98,8 @@ local function apply(s: any)
 	StyleView.calm = s.calm
 	PetView.calm = s.calm
 	Weather.calm = s.calm
+	DomainView.calm = s.calm
+	Butterflies.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -120,6 +129,7 @@ local function invite()
 		end
 	end)
 end
+Court.invite = invite
 
 -- What something costs this player, from Roblox (asked once).
 local prices: { [number]: number } = {}
@@ -328,7 +338,10 @@ end
 function SHOW.lift(e)
 	Panel.close()
 	Sounds.play("doors")
-	Doors.shut(if e.to == "arena" then "GOING UP" else "GOING HOME", e.to == "arena")
+	Doors.shut(if e.to == "arena" then "GOING UP" elseif e.to == "domain" then "HER GATE OPENS" else "GOING HOME", e.to ~= "home")
+end
+function SHOW.vespera(e)
+	Court.show(e)
 end
 function SHOW.staying()
 	staying = true
@@ -382,6 +395,9 @@ function NEWS.here(e)
 	if e.who ~= player.UserId then
 		big(e.name .. " is here!", "The owner just joined your server.", Palette.Gold, { icon = "Crown" }, e.name .. ", the owner, is here!")
 	end
+end
+function NEWS.vespera(e)
+	Court.news(e, big)
 end
 Home.NEWS = NEWS
 
@@ -464,6 +480,17 @@ local function look(y: You, at: Vector3, serverNow: number)
 			end
 		end
 	end
+	local gate = Court.prompt(at, s)
+	if gate then
+		here = {
+			title = gate.title,
+			note = gate.note,
+			ready = gate.ready,
+			act = function()
+				Menus.open("Vespera")
+			end,
+		}
+	end
 	local lift = flat(at, Plot.CENTRE)
 	if lift < 26 then
 		local fare = Economy.ride(s.rides, s.money)
@@ -539,6 +566,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Toasts.mount(parent, screen)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
+	Court.start(screen, touch)
 	Menus.touch = touch
 	-- (Shut while the base loads; they open on it.)
 	Doors.begin("WELCOME")
@@ -627,7 +655,11 @@ function Home.step(now: number, dt: number, phase: string?)
 		Sounds.play("ding")
 	end
 	local running = Seasons.running(serverNow)
-	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, running.season)
+	-- (Her garden has a sky of its own.)
+	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() then nil else running.season)
+	if not Court.inDomain() then
+		Court.away(now, dt, serverNow, if root then root.CFrame.Position else nil, home, camera)
+	end
 	if not home or not y then
 		HomeHud.show(false)
 		Trail.step(now, nil, {})
@@ -643,6 +675,9 @@ function Home.step(now: number, dt: number, phase: string?)
 	if showing then
 		Trail.step(now, nil, {})
 		return
+	end
+	if not Panel.current() then
+		Court.remind(now, y.save, big)
 	end
 	if at and not training() then
 		look(y, at, serverNow)
@@ -680,6 +715,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		alert = alert,
 		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,
 		boost = y.boost,
+		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,
 		owner = player:GetAttribute("Owner") ~= nil,
 		party = party(serverNow),
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,

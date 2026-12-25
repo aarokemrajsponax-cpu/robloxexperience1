@@ -39,6 +39,29 @@ owner can make more while playing.
 **The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
 the money, ride up, train), and can be skipped.
 
+## Vespera, the Hollow Monarch
+
+A boss battle for one to eight players, open every day from **3 AM to 11 PM Eastern** (New York's own
+clock, summer time included, worked out on the server). Her gate stands at the end of the bridge past
+the welcome arch: sealed, with a countdown, then open, with its wings spread and the light turned to
+dusk. Everyone's told five minutes before and when it opens.
+
+- **Going in** costs $500 of the game's money, shown first and taken by the server. Leave before she
+  wakes and it comes back; lose and part of it does. A group gathers for up to 30 seconds, or less once
+  everyone's ready, and friends can still join in the first phase.
+- **The battle** is in the Monarch's Domain, a garden and palace a long way from the island. Three phases:
+  the Awakening, the Monarch's Challenge and the Final Showdown, where the outside of the floor falls
+  away. Every attack is drawn on the floor before it lands. Moonblooms have to be lit to break her guard,
+  and a friend who's down can be helped up. Her health grows with the group.
+- **The first win each day** always gives a Dusk cocoon, 10 moondust and money, with a 6% chance of the
+  Monarch Wings and 3% of the Crown of Vespera. A Dusk cocoon has an 8% chance of the Monarch Butterfly.
+  All three can also be bought with moondust (60, 90 and 120), so nobody has to be lucky. Every chance is
+  shown at the gate. None of it is sold for Robux.
+
+All the numbers are in `Config.Vespera`; `on = false` there takes the whole event out. The rules are in
+`src/shared/Vespera.luau`, the server's side in `src/server/Services/Court.luau`, and the screen's in
+`src/client/Controllers/Court.luau`.
+
 ## The owner's panel
 
 Tyler (UserId 11988396018, in `Config.Owner`), and whoever owns the experience, see a crown at the top
@@ -46,6 +69,9 @@ right. It opens:
 
 - **Events:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
   one for everybody. On this server or on all of them.
+- **Vespera:** open her gate now or close it, make the next battle gentler, harder or worth twice as
+  much, tell everyone about it, or stop a battle and send everyone home with their entry back. The daily
+  times carry on by themselves afterwards.
 - **People:** go to them, bring them, freeze them, give them something, kick, ban (Roblox's own ban, with
   an undo for bans made on this server). A name goes orange when the server has seen moves that can't be
   done by playing, or a country that keeps changing.
@@ -117,7 +143,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on, and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop"; at home, the name of what it wants

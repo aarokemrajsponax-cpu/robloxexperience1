@@ -56,7 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
-			friends = 2, boost = 1.3, owner = true,
+			friends = 2, boost = 1.3, owner = true, event = { name = "Vespera", line = "Group gathering!" },
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
@@ -184,6 +184,39 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Menus.tab("Year")
 	draw("year")
 	check(name .. ": the whole year, with dates, starting from now", #body():GetChildren() == 13 and body().winter.When.Text == "Dec 1 to Dec 31" and body().winter.Now.Text == "On now!" and body().gala.When.Text == "Jan 1 to Jan 15" and body().gala.Now.Text == "Next: in 6 days", body().gala.Now.Text)
+	-- Her gate.
+	local state = Load.dm:GetService("ReplicatedStorage"):FindFirstChild("Vespera") or Instance.new("Folder")
+	state.Name, state.Parent = "Vespera", Load.dm:GetService("ReplicatedStorage")
+	local GateMenu = Load.module("src/client/UI/GateMenu")
+	GateMenu.ask = Menus.ask
+	local serverNow = Load.clock + 5000
+	for k, v in { Open = false, Stage = "Idle", Count = 0, Day = 20300, Opens = serverNow + 11529, Closes = serverNow + 70000 } do
+		state:SetAttribute(k, v)
+	end
+	open("Vespera", "gateshut")
+	GateMenu.tick(state, serverNow)
+	draw("gateshut")
+	check(name .. ": her gate, sealed: until when", body().Status.State.Text == "The gate is sealed" and string.match(body().Status.Left.Text, "^Opens in 3:1%d:%d%d$") ~= nil and string.find(body().Enter.Face.Does.Text, "Sealed until 3 AM", 1, true) ~= nil, body().Status.Left.Text)
+	local before_ = #asked
+	Load.signalOf(body().Enter, "Activated"):Fire()
+	check(name .. ": ...and no way in", #asked == before_)
+	state:SetAttribute("Open", true)
+	state:SetAttribute("Stage", "Gather")
+	state:SetAttribute("Count", 3)
+	Menus.draw()
+	GateMenu.tick(state, serverNow)
+	draw("gateopen")
+	check(name .. ": open: what it costs, and what it's worth with every chance", body().Status.State.Text == "A group is gathering!" and string.find(body().Enter.Face.Does.Text, "$500", 1, true) ~= nil and body().Gift1.Chance.Text == "Always" and body().Gift4.Chance.Text == "6%" and string.find(body().Gift3.Chance.Text, "%", 1, true) ~= nil)
+	save.vespera.dust, save.styles.VesperaCrown = 74, true
+	Menus.tab("Dust")
+	draw("treasury")
+	check(name .. ": her treasury: what's theirs, what they can have, what they can't yet", body().Item1.Buy.Face.Does.Text == "60 moondust" and body().Item2.Buy.Face.Does.Text == "Yours" and body().Item3.Does.Text ~= "")
+	Load.signalOf(body().Item1.Buy, "Activated"):Fire()
+	check(name .. ": ...a press asks for it", asked[#asked][1] == "vespera" and asked[#asked][2].buy == 1)
+	local many = #asked
+	Load.signalOf(body().Item3.Buy, "Activated"):Fire()
+	check(name .. ": ...and not for what's too dear", #asked == many)
+	save.vespera.dust, save.styles.VesperaCrown = 0, nil
 	-- The owner's panel.
 	local OwnerPanel = Load.module("src/client/UI/OwnerPanel")
 	local wants = {}
@@ -229,6 +262,22 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	draw("owner-person")
 	press(body().Page.Who.Ban7)
 	check(name .. ": ...somebody banned for a week, after a second press", wants[#wants].act == "ban" and wants[#wants].days == 7 and wants[#wants].id == 104)
+	for k, v in { Open = true, Stage = "Fight", Count = 5, Forced = true, Next = "Normal", Double = false } do
+		state:SetAttribute(k, v)
+	end
+	press(body().PageVespera)
+	press(body().Page.Gate.Long3)
+	press(body().Page.Gate.Open)
+	check(name .. ": owner: her gate, open for three hours", wants[#wants].what == "open" and wants[#wants].minutes == 180 and wants[#wants].all == false and string.find(body().Page.Status.What.Text, "5 players in battle", 1, true) ~= nil, body().Page.Status.What.Text)
+	press(body().Page.Next.Level3)
+	check(name .. ": ...the next battle a hard one", wants[#wants].what == "next" and wants[#wants].level == "Hard" and wants[#wants].double == false)
+	press(body().Page.Next.Pay2)
+	check(name .. ": ...or for twice as much", wants[#wants].what == "next" and wants[#wants].double == true)
+	press(body().Page.Word.Stop)
+	check(name .. ": ...stopping a battle asks twice", wants[#wants].what == "next" and body().Page.Word.Stop.Face.Does.Text == "Sure?")
+	press(body().Page.Word.Stop)
+	check(name .. ": ......then does", wants[#wants].what == "stop")
+	draw("owner-vespera")
 	press(body().PagePowers)
 	draw("owner-powers")
 	press(body().Page.size.Pick4)

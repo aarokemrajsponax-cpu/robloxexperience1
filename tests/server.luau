@@ -985,6 +985,9 @@ do
 		{ act = "kick", id = 702 },
 		{ act = "ban", id = 702, days = -1 },
 		{ act = "unban", id = 702 },
+		{ act = "vespera", what = "open", minutes = 60 },
+		{ act = "vespera", what = "next", level = "Gentle", double = true },
+		{ act = "vespera", what = "stop" },
 	}
 	local before, fakes = e.save.money, homeOf(fake).save.money
 	local none = true
@@ -993,6 +996,27 @@ do
 	end
 	check("nobody else can use one thing on it, or even look", none and Bases.times == 1 and not Season.isForced() and fake:GetAttribute("Fly") == nil and not e.frozen and homeOf(fake).save.money - fakes < 1000 and e.save.money - before < 1000)
 	check("...and the owner can see that somebody tried", Guard.notes(fake).owner == #all, Guard.notes(fake).owner)
+
+	-- Vespera's gate.
+	local gate = Storage.Vespera
+	check("...her gate least of all", gate:GetAttribute("Next") == "Normal" and gate:GetAttribute("Double") == false and gate:GetAttribute("Forced") == false)
+	local function hers(about)
+		about.act = "vespera"
+		return want(about).ok
+	end
+	check("the owner opens her gate, whatever the clock says", hers({ what = "open", minutes = 30 }) and gate:GetAttribute("Open") == true and gate:GetAttribute("Forced") == true and math.abs(gate:GetAttribute("Closes") - (Load.clock + 5000) - 1800) < 130, gate:GetAttribute("Closes"))
+	check("...and shuts it", hers({ what = "shut" }) and gate:GetAttribute("Open") == false)
+	check("...a special battle, for twice as much", hers({ what = "next", level = "Hard", double = true }) and gate:GetAttribute("Next") == "Hard" and gate:GetAttribute("Double") == true)
+	check("...and nothing that makes no sense", not hers({ what = "open", minutes = -5 }) and not hers({ what = "open", minutes = 1e9 }) and not hers({ what = "open", minutes = 0 / 0 }) and not hers({ what = "next", level = "God", double = true }) and not hers({ what = "next", level = "Hard", double = 7 }) and not hers({ what = "rich" }) and not hers({}) and not hers({ what = "stop" }) and gate:GetAttribute("Next") == "Hard")
+	hers({ what = "tell" })
+	local told = 0
+	for _, n in Load.sent do
+		if n.name == "News" and n.args[1].kind == "vespera" then
+			told += 1
+		end
+	end
+	check("...a word to everyone about it", told >= 1, told)
+	check("...then back to the clock, and nothing special", hers({ what = "clock" }) and gate:GetAttribute("Forced") == false and gate:GetAttribute("Next") == "Normal" and gate:GetAttribute("Double") == false)
 
 	-- Events.
 	local s = want({ act = "look" })

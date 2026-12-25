@@ -1,12 +1,13 @@
 --!strict
--- The music: one list for the arena, one for home, faded from one to the other. Licensed tracks from
--- Roblox's own library (APM). To use your own, change the ids.
+-- The music: one list for the arena, one for home, and one for each part of Vespera's battle, faded
+-- from one to the other. Licensed tracks from Roblox's own library (APM). To use your own, change
+-- the ids.
 
 local SoundService = game:GetService("SoundService")
 
 local Music = {}
 
-type Track = { id: number, volume: number }
+type Track = { id: number, volume: number, from: number? } -- `from`: seconds in, where it starts
 local LISTS: { [string]: { Track } } = {
 	arena = {
 		{ id = 1837088784, volume = 0.72 }, -- Digital Dawn
@@ -20,8 +21,15 @@ local LISTS: { [string]: { Track } } = {
 		{ id = 1836105293, volume = 0.46 }, -- Tender Tropical House
 		{ id = 1836042433, volume = 0.47 }, -- Beach Rave
 	},
+	-- The Monarch's Domain: waiting, her three phases, and how it ends.
+	garden = { { id = 1837211641, volume = 1.1 } }, -- The Enchanted Forest
+	waltz = { { id = 1835713365, volume = 0.83 } }, -- Dark Waltz
+	storm = { { id = 137108836673204, volume = 0.95, from = 24 } }, -- Dance of the Sugar Plum Fairy (Trailerized)
+	fury = { { id = 1841708244, volume = 0.68, from = 68 } }, -- The Final Battle
+	dawn = { { id = 134473226821955, volume = 1.4 } }, -- Victorious Journey
+	dust = { { id = 1836980150, volume = 1.5 } }, -- Into Dust
 }
-local LEVEL: { [string]: number } = { arena = 0.34, base = 0.26 }
+local LEVEL: { [string]: number } = { arena = 0.34, base = 0.26, garden = 0.3, waltz = 0.38, storm = 0.4, fury = 0.42, dawn = 0.4, dust = 0.34 }
 
 local group = Instance.new("SoundGroup")
 group.Name = "Music"
@@ -48,6 +56,9 @@ local function start(list: string)
 		local p = playing
 		if p and p.sound == s then
 			p.giveUp = math.huge
+			if track.from then
+				s.TimePosition = track.from
+			end
 		end
 	end)
 	s.Ended:Connect(function()
@@ -61,7 +72,7 @@ local function start(list: string)
 	s:Play()
 end
 
--- `list`: "arena" or "base". Called every frame; `lift` speeds the last ten seconds up a touch.
+-- `list`: one of LISTS. Called every frame; `lift` speeds the last ten seconds up a touch.
 function Music.step(list: string, dt: number, lift: boolean?)
 	local p = playing
 	if p and p.list ~= list then
