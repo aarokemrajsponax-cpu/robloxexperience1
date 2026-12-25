@@ -1,10 +1,11 @@
 --!strict
--- Small pictures of each trail and aura for the shop: a little figure running with the trail behind
--- it, or standing in the aura. (On a real character they're drawn by client/Views/StyleView.)
+-- Small pictures of what there is to wear, for the shop: a little figure running with a trail behind
+-- it, standing in an aura, or with wings on its back. (On a real character they're drawn by client/Views/StyleView.)
 
 local Config = require(script.Parent.Parent.Config)
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
+local Wings = require(script.Parent.Wings)
 
 local Style = {}
 
@@ -71,6 +72,31 @@ function Style.pieces.Spirits(m, at, a, b)
 	end
 end
 
+-- The Crown of Vespera: tall gold points, hung with lights, a small wing at each side.
+function Style.monarch(parent: Instance, at: CFrame, across: number): { BasePart }
+	local out: { BasePart } = {}
+	local u = across / 2
+	local gold: Kit.Look = { shine = 0.2, shadow = false }
+	local pale, teal, violet = Color3.fromRGB(226, 190, 104), Color3.fromRGB(120, 240, 236), Color3.fromRGB(190, 130, 255)
+	for _, p in Kit.ring(parent, "Band", across, 0.14 * u, 0.26 * u, at, { pale }, 12, gold) do
+		table.insert(out, p)
+	end
+	for k = -4, 4 do
+		local turn = at * A(0, k * 0.56, 0) * CF(0, 0, -across / 2)
+		local tall = (1.7 - math.abs(k) * 0.24) * u
+		table.insert(out, Kit.egg(parent, "Point", V(0.2 * u, tall, 0.15 * u), turn * CF(0, tall / 2, 0), pale, gold))
+		table.insert(out, Kit.egg(parent, "Light", V(0.22 * u, 0.28 * u, 0.22 * u), turn * CF(0, tall, 0), if k % 2 == 0 then teal else violet, LIT))
+	end
+	table.insert(out, Kit.egg(parent, "Jewel", V(0.36 * u, 0.46 * u, 0.2 * u), at * CF(0, 0.02, -across / 2 - 0.05 * u), teal, LIT))
+	for _, x in { -1, 1 } do
+		for k = 0, 1 do
+			local turn = at * CF(x * u * 1.02, 0.1 * u, 0) * A(0, x * 0.5, x * (-0.7 - k * 0.75))
+			table.insert(out, Kit.egg(parent, "Wing", V(0.4 * u, (1.05 - k * 0.3) * u, 0.1 * u), turn * CF(0, 0.5 * u, 0), if k == 0 then violet else Wings.Vespera.far, { shine = 0.1, shadow = false }))
+		end
+	end
+	return out
+end
+
 -- A ring of light behind the head, with rays: the Halo aura. `at`: the middle of the head.
 function Style.halo(parent: Instance, at: CFrame, a: Color3)
 	local flat = at * CF(0, 0.1, 0.75) * A(math.rad(90), 0, 0)
@@ -98,7 +124,18 @@ function Style.build(name: string, parent: Instance): Model
 	local about = Config.Styles[name]
 	local m = Kit.model(nil, "Style")
 	local a, b = about.colour, about.to
-	if about.kind == "trail" then
+	if about.kind == "wings" then
+		figure(m, CF(0, 0, 0) * A(0, 0.35, 0), false)
+		for _, x in { -1, 1 } do
+			Wings.side(m, CF(0, 0.45, 0) * A(0, 0.35, 0) * CF(x * 0.2, 0, 0.55) * A(0, x * -0.3, 0), x, 3.3, Wings.Vespera, 2)
+		end
+	elseif about.kind == "crown" then
+		-- (The head and shoulders, close to.)
+		local at = CF(0, -1.5, 0) * A(0, 0.35, 0)
+		Kit.block(m, "Torso", V(3, 1.6, 1.6), at * CF(0, -0.9, 0), Palette.Lining, { shadow = false })
+		Kit.block(m, "Head", V(2, 1.9, 1.9), at * CF(0, 1.05, 0), Palette.Trim, { shadow = false })
+		Style.monarch(m, at * CF(0, 2.2, 0) * A(-0.08, 0, 0), 2.1)
+	elseif about.kind == "trail" then
 		-- (Coming towards you, with the ribbon falling away behind.)
 		local run = CF(0, 0, -1.6)
 		figure(m, run, true)

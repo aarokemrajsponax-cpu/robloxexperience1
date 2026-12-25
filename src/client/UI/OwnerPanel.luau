@@ -99,7 +99,11 @@ end
 local function eggs(parent: Instance, x: number, y: number, w: number, h: number)
 	local names = {}
 	for name, r in Config.Rarities do
-		if not r.season or r.season == Seasons.running(Workspace:GetServerTimeNow()).season.id then
+		if r.event then
+			if Config.Vespera.on then
+				table.insert(names, name)
+			end
+		elseif not r.season or r.season == Seasons.running(Workspace:GetServerTimeNow()).season.id then
 			table.insert(names, name)
 		end
 	end

@@ -6,6 +6,7 @@
 --   Rare       sapphire, in a skirt of crystals    Epic      amethyst, with shards circling it
 --   Legendary  gold, with a crown and halos        Mythic    ruby, on black spines, in embers
 --   Celestial  pearl, with wings, inside two turning rings
+--   Dusk       Vespera's: dusk violet, folded in a butterfly's wings
 -- A season's own (Shared/SeasonList) wears a gold band, stands in something of the season's and has its
 -- sign on top.
 --
@@ -15,6 +16,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 local Seasons = require(script.Parent.Parent.Seasons)
+local Wings = require(script.Parent.Wings)
 
 local Cocoon = {}
 
@@ -154,7 +156,7 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 	local m = Kit.model(nil, "Cocoon")
 	local w = look.wraps
 	local season = Seasons.byCocoon[rarity]
-	local finest = season ~= nil or rarity == "Mythic" or rarity == "Legendary" or rarity == "Celestial"
+	local finest = season ~= nil or rarity == "Dusk" or rarity == "Mythic" or rarity == "Legendary" or rarity == "Celestial"
 
 	local core = Kit.egg(m, "Core", Vector3.new(2.16, 3.3, 2.16), at, look.glow, { material = Neon, shadow = false })
 	m.PrimaryPart = core
@@ -271,6 +273,21 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 		for k = 1, 6 do
 			local s = Kit.block(m, "Star", V(0.28, 0.28, 0.16), at, if k % 2 == 0 then look.main else look.glow, LIT)
 			circle(s, 3.1, math.sin(k * 1.9) * 1.8, k / 6 * math.pi * 2, 0.7, math.rad(-12))
+		end
+	elseif rarity == "Dusk" then
+		-- Wings folded round it, half open, and a crown of petals under it.
+		for _, side in { -1, 1 } do
+			Wings.side(m, at * CF(side * 0.95, -0.1, 0.75) * A(0, side * math.rad(-26), 0), side, 3.3, Wings.Vespera, 2)
+		end
+		Kit.ring(m, "Band", 3.42, 0.2, 0.3, at * CF(0, -0.05, 0), { Palette.Gold }, 18, METAL)
+		round(8, 44, 0.7, function(cf, k)
+			local long = if k % 2 == 0 then 2 else 1.45
+			Kit.egg(m, "Petal", V(1, long, 0.24), cf * CF(0, long / 2, 0), if k % 2 == 0 then w[3] else w[1], { shadow = false })
+			Kit.egg(m, "Tip", V(0.3, 0.42, 0.26), cf * CF(0, long * 0.94, 0), look.glow, LIT)
+		end)
+		for k = 1, 5 do
+			local s = Kit.block(m, "Spark", V(0.26, 0.26, 0.16), at, if k % 2 == 0 then Palette.Gold else look.glow, LIT)
+			circle(s, 2.9, math.sin(k * 2.2) * 1.5, k / 5 * math.pi * 2, 0.8, math.rad(10))
 		end
 	elseif season then
 		-- The gold band every season's cocoon wears.

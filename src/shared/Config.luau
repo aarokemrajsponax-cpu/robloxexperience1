@@ -206,7 +206,7 @@ local Config = {
 
 	-- Rarities: what a cocoon is worth. `open` is how long it takes to hatch, `income` what a plain
 	-- pet from it earns a second, `show` how much of a fuss is made of it (0 none, 4 the most).
-	-- (Each season's own cocoon is added at the end of this file.)
+	-- (Each season's own cocoon, and Vespera's, are added at the end of this file.)
 	Rarities = {
 		Common = { order = 1, chance = 58.83, open = 20, income = 1, show = 0 },
 		Uncommon = { order = 2, chance = 27, open = 45, income = 2.5, show = 0 },
@@ -215,7 +215,7 @@ local Config = {
 		Legendary = { order = 5, chance = 1, open = 600, income = 36, show = 2 },
 		Mythic = { order = 6, chance = 0.15, open = 1200, income = 90, show = 3 },
 		Celestial = { order = 7, chance = 0.02, open = 1800, income = 250, show = 4 },
-	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string? } },
+	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string?, event: string? } },
 
 	-- Finishes: now and then a pet hatches in one. `chance` is out of a hundred, for every cocoon;
 	-- `worth` is times what the pet would earn.
@@ -262,9 +262,12 @@ local Config = {
 		-- For Robux, and only for show. To put one on sale: make a developer product for it on
 		-- create.roblox.com (your experience > Monetization), and put its number here as `product`.
 		-- Roblox decides what each player pays and shows it; at 0, nobody sees it at all.
+		-- Vespera's own: from beating her, or her treasury (Vespera, below).
+		MonarchWings = { order = 1, kind = "wings", name = "Monarch Wings", price = 0, event = "Vespera", colour = Color3.fromRGB(150, 92, 232), to = Color3.fromRGB(46, 196, 208) },
+		VesperaCrown = { order = 1, kind = "crown", name = "Crown of Vespera", price = 0, event = "Vespera", colour = Color3.fromRGB(226, 190, 104), to = Color3.fromRGB(176, 124, 255) },
 		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, product = 0, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
 		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, product = 0, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string?, product: number? } },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string?, product: number?, event: string? } },
 
 	-- Robux prices follow where a player is (Roblox sees to that). An account that seems to jump
 	-- between countries for a better one can't start a new purchase for a while (Services/Risk).
@@ -353,6 +356,8 @@ local Config = {
 		-- What it's worth. Once a day (her day, from one opening to the next) for certain:
 		reward = {
 			cocoon = "Dusk", -- her own cocoon: the Monarch Butterfly comes from it
+			open = 240, -- it takes this long to hatch
+			income = 25, -- and a plain pet from it earns this much a second
 			dust = 10, -- moondust, for her treasury
 			money = { least = 1500, minutes = 8 }, -- this many minutes of what your pets earn, or the least
 		},
@@ -360,6 +365,7 @@ local Config = {
 		bonus = { MonarchWings = 6, VesperaCrown = 3 } :: { [string]: number },
 		again = { dust = 1, most = 5, share = 0.25 }, -- each win after that, the same day
 		tried = { 0.2, 0.5, 0.8 }, -- a battle lost: this share of the entry back, by how far you got
+		lift = 0.1, -- a Monarch Butterfly on show: every pet earns this much more (once, however many)
 		part = 0.2, -- of a fair share: do at least this much of the work, or there's no reward
 		-- What moondust buys, so nobody has to be lucky.
 		treasury = {
@@ -390,6 +396,7 @@ local Config = {
 	},
 }
 
+Config.Rarities.Dusk = { order = 4.6, chance = 0, open = Config.Vespera.reward.open, income = Config.Vespera.reward.income, show = 2, event = "Vespera" }
 for _, s in SeasonList do
 	Config.Rarities[s.cocoon] = { order = 4.5, chance = 0, open = Config.Season.open, income = Config.Season.income, show = 2, season = s.id }
 	Config.Styles[s.style] = { order = 0, kind = s.kind, name = s.style, price = 0, colour = s.glow, to = s.colour, season = s.id }

@@ -23,7 +23,7 @@ export type Look = {
 	mane: { Color3 }?,
 	accent: Color3, -- fins, spines
 	wings: { Color3 }?, -- two tones, for the ones that have them
-	wing: string?, -- feather (unless said), bat
+	wing: string?, -- feather (unless said), bat, butterfly
 	-- What the finer ones wear.
 	iris: Color3?, -- lit eyes
 	gem: Color3?, -- on the forehead, set in gold
@@ -69,6 +69,11 @@ local LIST: { Pet } = {
 	-- Celestial
 	{ id = "unicorn", name = "Moonlit Unicorn", rarity = "Celestial", share = 70, worth = 1, look = { fur = rgb(232, 236, 250), belly = Palette.White, ears = "cat", inner = rgb(176, 190, 236), snout = "big", tail = "streamer", marks = "none", horns = "unicorn", accent = rgb(150, 178, 255), wings = { rgb(206, 216, 246), rgb(250, 252, 255) }, glow = true, iris = rgb(120, 170, 255), crest = { rgb(132, 158, 240), rgb(196, 212, 255) }, gem = rgb(150, 190, 255), collar = rgb(150, 190, 255), claws = Palette.Gold, float = true } },
 	{ id = "eclipse", name = "Eclipse Wolf", rarity = "Celestial", share = 30, worth = 1.8, look = { fur = rgb(24, 26, 46), belly = rgb(66, 68, 106), ears = "cat", inner = rgb(255, 226, 150), snout = "wolf", tail = "comet", marks = "none", accent = rgb(255, 222, 140), mane = { rgb(255, 214, 120), rgb(255, 244, 214) }, bright = true, glow = true, iris = rgb(255, 226, 150), plates = rgb(255, 222, 140), gem = rgb(255, 250, 230), claws = rgb(255, 236, 190), float = true } },
+
+	-- Vespera's: from her cocoon only, for beating her (Config.Vespera).
+	{ id = "duskmoth", name = "Dusk Moth", rarity = "Dusk", share = 62, worth = 1, look = { fur = rgb(92, 78, 128), belly = rgb(206, 196, 226), ears = "none", snout = "none", tail = "none", marks = "none", horns = "feelers", accent = rgb(214, 176, 106), wings = { rgb(70, 58, 104), rgb(150, 132, 190) }, wing = "butterfly", ruff = rgb(206, 196, 226), iris = rgb(230, 200, 140), float = true } },
+	{ id = "lunamoth", name = "Luna Moth", rarity = "Dusk", share = 30, worth = 1.6, look = { fur = rgb(122, 196, 186), belly = rgb(236, 248, 240), ears = "none", snout = "none", tail = "none", marks = "none", horns = "feelers", accent = rgb(110, 226, 214), wings = { rgb(74, 158, 156), rgb(176, 236, 216) }, wing = "butterfly", ruff = rgb(236, 248, 240), iris = rgb(150, 250, 236), gem = rgb(170, 250, 236), glow = true, float = true } },
+	{ id = "monarch", name = "Monarch Butterfly", rarity = "Dusk", share = 8, worth = 6, look = { fur = rgb(52, 34, 92), belly = rgb(150, 108, 220), ears = "none", snout = "none", tail = "streamer", marks = "none", horns = "feelers", accent = rgb(74, 214, 224), wings = { rgb(146, 66, 206), rgb(64, 194, 216) }, wing = "butterfly", ruff = rgb(176, 140, 240), iris = rgb(120, 240, 244), gem = rgb(236, 204, 116), collar = rgb(74, 214, 224), glow = true, bright = true, float = true } },
 
 	-- One to a season, from that season's cocoon only (Shared/SeasonList).
 	{ id = "peacock", name = "Midnight Peacock", rarity = "Gala", share = 100, worth = 1, look = { fur = rgb(44, 62, 134), belly = rgb(84, 126, 206), ears = "none", snout = "beak", tail = "fan", marks = "mask", mark = rgb(222, 230, 250), horns = "plume", accent = Palette.Gold, wings = { rgb(34, 48, 108), rgb(92, 132, 214) }, iris = rgb(255, 224, 140), collar = rgb(255, 224, 140), claws = Palette.Gold } },
@@ -140,10 +145,10 @@ function Pets.title(id: string, finish: string?): string
 	return if f then f.name .. " " .. (string.gsub(name, "^Golden ", "")) else name
 end
 
--- "Legendary", or for a season's own pets "Limited".
+-- "Legendary", for a season's own pets "Limited", for Vespera's "Event".
 function Pets.tier(rarity: string): string
 	local r = Config.Rarities[rarity]
-	return if r and r.season then "Limited" else rarity
+	return if r and r.season then "Limited" elseif r and r.event then "Event" else rarity
 end
 
 -- One in how many cocoons is of this rarity.

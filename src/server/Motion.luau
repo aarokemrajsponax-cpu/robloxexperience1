@@ -46,18 +46,32 @@ function Motion.again(track: Track, now: number): boolean
 	return #track.caught >= M.strikes
 end
 
+-- Where there's something to stand on. (The arena, unless told otherwise.)
+export type Ground = { footing: (x: number, z: number) -> number, outside: (at: Vector3) -> boolean, within: (at: Vector3) -> Vector3 }
+local ARENA: Ground = {
+	footing = Room.footing,
+	outside = function(at: Vector3): boolean
+		local half = Room.SIZE / 2
+		return math.abs(at.X) > half + 1 or math.abs(at.Z) > half + 1 or at.Y < -5
+	end,
+	within = function(at: Vector3): Vector3
+		local half = Room.SIZE / 2
+		return Vector3.new(math.clamp(at.X, 2 - half, half - 2), at.Y, math.clamp(at.Z, 2 - half, half - 2))
+	end,
+}
+
 -- In the arena: false if they've been in the air too long, or are under the floor or outside the
 -- walls. `flying`: a launch pad has thrown them.
-function Motion.grounded(track: Track, now: number, at: Vector3, flying: boolean): boolean
+function Motion.grounded(track: Track, now: number, at: Vector3, flying: boolean, ground: Ground?): boolean
 	if now < track.quiet then
 		return true
 	end
-	local half = Room.SIZE / 2
-	local footing = Room.footing(at.X, at.Z)
-	local outside = math.abs(at.X) > half + 1 or math.abs(at.Z) > half + 1 or at.Y < -5
+	local where = ground or ARENA
+	local footing = where.footing(at.X, at.Z)
+	local outside = where.outside(at)
 	if at.Y - footing <= 3 and not outside then
 		track.upSince = nil
-		track.floor = Vector3.new(math.clamp(at.X, 2 - half, half - 2), at.Y, math.clamp(at.Z, 2 - half, half - 2))
+		track.floor = where.within(at)
 		return true
 	elseif flying then
 		track.upSince = now

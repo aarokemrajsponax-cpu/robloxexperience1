@@ -70,6 +70,8 @@ Palette.Rarity = {
 	Legendary = { main = rgb(250, 176, 32), glow = rgb(255, 232, 150), wraps = { rgb(244, 178, 44), rgb(212, 134, 24), rgb(255, 206, 92), rgb(184, 108, 20) } },
 	Mythic = { main = rgb(228, 44, 52), glow = rgb(255, 120, 50), wraps = { rgb(48, 40, 50), rgb(122, 20, 30), rgb(34, 30, 40), rgb(160, 26, 34) } },
 	Celestial = { main = rgb(116, 140, 236), glow = rgb(244, 248, 255), wraps = { rgb(232, 236, 252), rgb(196, 206, 244), rgb(250, 250, 255), rgb(168, 182, 234) } },
+	-- Vespera's own: dusk violet, lit teal.
+	Dusk = { main = rgb(116, 74, 196), glow = rgb(132, 236, 236), wraps = { rgb(74, 44, 138), rgb(48, 30, 98), rgb(104, 70, 176), rgb(38, 86, 128) } },
 } :: { [string]: { main: Color3, glow: Color3, wraps: { Color3 } } }
 for _, s in require(script.Parent.SeasonList) do
 	Palette.Rarity[s.cocoon] = { main = s.colour, glow = s.glow, wraps = s.wraps }

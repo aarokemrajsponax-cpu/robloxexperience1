@@ -36,6 +36,9 @@ export type Save = {
 	codes: { [string]: number }, -- codes used, and when
 	receipts: { string }, -- Robux purchases already handed over
 	risk: { places: { { code: string, at: number } }, bought: { number }, pausedTo: number }, -- (Services/Risk)
+	wings: string, -- worn on the back, and on the head ("" for none)
+	crown: string,
+	vespera: { paid: number, dust: number, wins: number, best: number, day: number, extra: number }, -- (Services/Court)
 	won: number,
 	opened: number,
 	rides: number,
@@ -67,6 +70,12 @@ local TEMPLATE: Save = {
 	codes = {},
 	receipts = {},
 	risk = { places = {}, bought = {}, pausedTo = 0 },
+	wings = "",
+	crown = "",
+	-- `paid`: for a battle that hasn't begun, theirs again if it never does. `dust`: moondust. `best`:
+	-- their quickest win, in seconds. `day`: the last of her days they were rewarded for, and how many
+	-- more times they've won that same day.
+	vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 },
 	won = 0,
 	opened = 0,
 	rides = 0,
@@ -220,8 +229,19 @@ local function tidy(save: Save)
 		end
 	end
 	risk.pausedTo = sound(risk.pausedTo, 0, 1e12, 0)
-	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""
-	save.aura = if Config.Styles[save.aura] and save.styles[save.aura] then save.aura else ""
+	for _, kind in { "trail", "aura", "wings", "crown" } do
+		local name = (save :: any)[kind]
+		local style = Config.Styles[name]
+		if not style or style.kind ~= kind or not save.styles[name] then
+			(save :: any)[kind] = ""
+		end
+	end
+	local hers = save.vespera
+	hers.paid = sound(hers.paid, 0, 1e7, 0)
+	hers.best = sound(hers.best, 0, 1e5, 0)
+	for _, name in { "dust", "wins", "day", "extra" } do
+		(hers :: any)[name] = whole((hers :: any)[name], 0, 1e9, 0)
+	end
 	save.weapons.Bat = true
 	if not Config.Weapons[save.weapon] or not save.weapons[save.weapon] then
 		save.weapon = "Bat"

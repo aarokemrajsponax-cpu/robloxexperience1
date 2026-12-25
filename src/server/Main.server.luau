@@ -1,8 +1,10 @@
 --!strict
 -- Everything on the server starts here.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Arena = require(script.Parent.World.Arena)
 local Festival = require(script.Parent.World.Festival)
 local Lobby = require(script.Parent.World.Lobby)
@@ -10,6 +12,7 @@ local Sky = require(script.Parent.World.Sky)
 local Bases = require(script.Parent.Services.Bases)
 local Leaders = require(script.Parent.Services.Leaders)
 local Codes = require(script.Parent.Services.Codes)
+local Court = require(script.Parent.Services.Court)
 local Friends = require(script.Parent.Services.Friends)
 local Lift = require(script.Parent.Services.Lift)
 local Owner = require(script.Parent.Services.Owner)
@@ -35,6 +38,9 @@ end
 Season.start()
 Lift.start()
 RoundService.start()
+if Config.Vespera.on then
+	Court.start()
+end
 Codes.start()
 Party.start()
 Owner.start()

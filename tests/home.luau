@@ -26,7 +26,7 @@ end
 Load.clock = 1798171200 + 9 * 3600 -- (the 25th of December 2026)
 local pets, found = {}, {}
 for n, pet in Pets.list do
-	if n % 2 == 1 or n < 5 then
+	if pet.id ~= "peacock" and (n % 2 == 1 or n < 5) then
 		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1, finish = if n == 3 or n == 13 then "Gold" elseif n == 9 then "Starlit" else nil })
 		found[pet.id] = 1
 	end
@@ -34,7 +34,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do

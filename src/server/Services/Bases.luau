@@ -426,12 +426,14 @@ function ASK.weapon(home, name)
 	home.save.weapon = name
 	changed(home)
 end
--- Trails and auras are worn on the character, for everyone to see.
+-- Trails, auras, wings and crowns are worn on the character, for everyone to see.
 local function dress(home: Home)
 	local character = home.player.Character
 	if character then
 		character:SetAttribute("Trail", if home.save.trail ~= "" then home.save.trail else nil)
 		character:SetAttribute("Aura", if home.save.aura ~= "" then home.save.aura else nil)
+		character:SetAttribute("Wings", if home.save.wings ~= "" then home.save.wings else nil)
+		character:SetAttribute("Crown", if home.save.crown ~= "" then home.save.crown else nil)
 	end
 end
 
@@ -472,14 +474,15 @@ function ASK.ability(home, about)
 	changed(home)
 end
 
--- Buys a trail or an aura and puts it on, or puts it on or takes it off.
+-- Buys a trail or an aura and puts it on, or puts on or takes off anything they have to wear.
 function ASK.style(home, name)
 	local style = if type(name) == "string" then Config.Styles[name] else nil
 	if not style then
 		return
 	end
 	local s = home.save
-	local on = if style.kind == "trail" then s.trail else s.aura
+	local worn: any = s -- (kept in the save under its kind)
+	local on = worn[style.kind]
 	local new = if on == name then "" else name
 	if not s.styles[name] then
 		-- (Some are never sold: they're earned.)
@@ -490,11 +493,7 @@ function ASK.style(home, name)
 		show(home.player, "bought", { style = name })
 		new = name
 	end
-	if style.kind == "trail" then
-		s.trail = new
-	else
-		s.aura = new
-	end
+	worn[style.kind] = new
 	dress(home)
 	changed(home)
 end
@@ -627,6 +626,12 @@ local function opened(player: Player, save: Data.Save)
 		end
 	end
 	save.seen = now
+	-- (Paid to face Vespera, and the server went before the battle began: theirs again.)
+	if save.vespera.paid > 0 then
+		save.money = math.min(E.moneyMost, save.money + save.vespera.paid)
+		show(player, "vespera", { what = "refund", amount = save.vespera.paid })
+		save.vespera.paid = 0
+	end
 	fill(home)
 	Bases.arrive(player)
 	publish(home)
@@ -733,19 +738,39 @@ function Bases.fare(player: Player): number?
 	return price
 end
 
--- A trail or an aura that can't be bought: theirs now.
-local function award(home: Home, name: string)
+-- Something to wear that can't be bought: theirs now. `quiet`: whoever asks will say so themselves.
+local function award(home: Home, name: string, quiet: boolean?)
 	if Config.Styles[name] and not home.save.styles[name] then
 		home.save.styles[name] = true
-		show(home.player, "earned", { style = name })
+		if not quiet then
+			show(home.player, "earned", { style = name })
+		end
 		changed(home)
 	end
 end
 
-function Bases.award(player: Player, name: string)
+function Bases.award(player: Player, name: string, quiet: boolean?)
 	local home = homes[player]
 	if home then
-		award(home, name)
+		award(home, name, quiet)
+	end
+end
+
+-- Takes a price, for something that isn't sold here. False (and they're told) if they can't pay it.
+function Bases.charge(player: Player, price: number): boolean
+	local home = homes[player]
+	return home ~= nil and spend(home, price)
+end
+-- What their pets earn a second.
+function Bases.earns(player: Player): number
+	local home = homes[player]
+	return if home then earns(home) else 0
+end
+-- What they wear, put on the body they have now.
+function Bases.dress(player: Player)
+	local home = homes[player]
+	if home then
+		dress(home)
 	end
 end
 
@@ -848,7 +873,7 @@ function Bases.start(lobby: Instance)
 		end
 	end)
 	-- (A new body appears at the welcome arch: it belongs at home. RoundService moves it on if they
-	-- were in a round.)
+	-- were in a round, and Court if they were facing Vespera.)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			local home = homes[player]
@@ -860,7 +885,7 @@ function Bases.start(lobby: Instance)
 			task.wait()
 			if player.Character ~= character then
 				return
-			elseif player:GetAttribute("Place") ~= "arena" then
+			elseif player:GetAttribute("Place") ~= "arena" and player:GetAttribute("Place") ~= "domain" then
 				Bases.arrive(player)
 			elseif home then
 				dress(home)

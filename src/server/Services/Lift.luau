@@ -14,12 +14,12 @@ local Lift = {}
 local CLOSING = 0.75 -- the doors take this long to shut
 local moving: { [Player]: boolean } = {}
 
-local function take(player: Player, to: string, arrive: () -> ())
+local function take(player: Player, to: string, arrive: () -> (), at: Vector3?)
 	moving[player] = true
 	Bases.show(player, "lift", { to = to })
 	task.spawn(function()
 		pcall(function()
-			local there = if to == "arena" then Vector3.new(0, 4, 0) else Plot.frame((player:GetAttribute("Base") :: any) or 1) * Plot.Arrive
+			local there = if at then at elseif to == "arena" then Vector3.new(0, 4, 0) else Plot.frame((player:GetAttribute("Base") :: any) or 1) * Plot.Arrive
 			local p: any = player
 			p:RequestStreamAroundAsync(there, 4)
 		end)
@@ -30,6 +30,12 @@ local function take(player: Player, to: string, arrive: () -> ())
 			arrive()
 		end
 	end)
+end
+
+-- (Services/Court travels the same way.)
+Lift.take = take
+function Lift.moving(player: Player): boolean
+	return moving[player] == true
 end
 
 local function goHome(player: Player)

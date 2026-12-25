@@ -8,6 +8,7 @@
 --   You      server to one player: everything saved about them, whenever it changes
 --   Ask      client to server: an action by name ("ride", "open", "train"...) and what it's about
 --   News     server to everyone: something worth telling the whole server (a rare pet hatched)
+--   Boss     server to whoever is in the Monarch's Domain: what Vespera does (Shared/Vespera events)
 --   Show     server to one player: something to celebrate or explain (a pet hatched, not enough money)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +16,7 @@ local RunService = game:GetService("RunService")
 
 local Net = {}
 
-local NAMES = { "Press", "Fight", "Push", "Fling", "Results", "You", "Ask", "News", "Show" }
+local NAMES = { "Press", "Fight", "Push", "Fling", "Results", "You", "Ask", "News", "Show", "Boss" }
 
 if RunService:IsServer() then
 	local folder = Instance.new("Folder")

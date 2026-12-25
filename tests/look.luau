@@ -126,6 +126,48 @@ function SHOW.arena()
 		end
 	end
 end
+function SHOW.dusk()
+	SHOW.floor(32, 16)
+	local Pet, Cocoon, Wings = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Wings")
+	for k, id in { "duskmoth", "lunamoth", "monarch" } do
+		Pet.build(id, CF.new((k - 2) * 9.5, 0.85, 0) * CF.Angles(0, 0.3, 0), W)
+	end
+	Cocoon.build("Dusk", CF.new(20, 3.8, 0) * CF.Angles(0, 0.25, 0), W)
+	for _, side in { -1, 1 } do
+		Wings.side(W, CF.new(-26 + side * 0.4, 5.5, 0), side, 6, Wings.Vespera, 3)
+	end
+end
+function SHOW.vespera()
+	for x = -40, 40, 8 do
+		for z = -24, 24, 8 do
+			Kit.block(W, "Floor", V.new(8, 1, 8), CF.new(x, -0.5, z), if (x + z) / 8 % 2 == 0 then rgb(74, 66, 112) else rgb(84, 76, 124), { solid = true })
+		end
+	end
+	Kit.block(W, "Back", V.new(120, 60, 1), CF.new(0, 20, 26), rgb(52, 44, 88))
+	local Monarch = Load.module("src/shared/Models/Monarch")
+	local function put(b, at)
+		for _, d in b.model:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = at * d.CFrame end
+		end
+		b.model.Parent = W
+	end
+	put(Monarch.build(nil), CF.new(-12, 0.9, 0))
+	local risen = Monarch.build(nil)
+	Monarch.rise(risen)
+	put(risen, CF.new(14, 0.9, 0))
+	put(Monarch.moth(nil), CF.new(1, 3, -6) * CF.Angles(0, 0.4, 0))
+	Kit.block(W, "Player", V.new(2, 5, 1), CF.new(1, 2.5, -2), Palette.Blue)
+end
+function SHOW.worn()
+	SHOW.floor(32, 16)
+	local Style = Load.module("src/shared/Models/Style")
+	for k, name in { "MonarchWings", "VesperaCrown" } do
+		local m = Style.build(name, W)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = CF.new((k - 1.5) * 9, 3.4, 0) * d.CFrame end
+		end
+	end
+end
 function SHOW.base()
 	Load.module("src/server/World/Base").build(W, CF.new(), 1)
 	Kit.block(W, "Grass", V.new(200, 1, 200), CF.new(0, -0.55, -20), Palette.Grass, { studs = "T" })

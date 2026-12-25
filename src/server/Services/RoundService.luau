@@ -68,6 +68,8 @@ end
 RoundService.special = function(): string? -- one the owner has asked for
 	return nil
 end
+-- Somebody who isn't in the arena has pressed a button (Services/Court).
+RoundService.elsewhere = function(_player: Player, _button: unknown, _now: number) end
 RoundService.onWin = function(_player: Player, _rarity: string) end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
@@ -342,7 +344,8 @@ local function clear()
 	end
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
-		if character and character:GetAttribute("Fighter") then
+		-- (Not those fighting Vespera: they've marks of their own.)
+		if character and character:GetAttribute("Fighter") and player:GetAttribute("Place") ~= "domain" then
 			for _, name in MARKS do
 				character:SetAttribute(name, nil)
 			end
@@ -780,7 +783,11 @@ function RoundService.start()
 	end
 	Net.event("Press").OnServerEvent:Connect(function(player: Player, button: unknown)
 		local now = os.clock()
-		if Guard.allow(player, now) then
+		if not Guard.allow(player, now) then
+			return
+		elseif player:GetAttribute("Place") == "domain" then
+			RoundService.elsewhere(player, button, now)
+		else
 			RoundService.press(player, button, now)
 		end
 	end)

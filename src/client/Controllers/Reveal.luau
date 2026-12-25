@@ -121,6 +121,7 @@ local function say(e: Hatched, finish: string?)
 	parts.odds.Text = (
 		if finish then string.format("%s%% of pets hatch %s: it earns %d times as much.", tostring(Config.Finishes[finish].chance), string.lower(Config.Finishes[finish].name), Config.Finishes[finish].worth)
 		elseif season then "Only from " .. e.rarity .. " cocoons, only in season."
+		elseif Config.Rarities[pet.rarity].event then string.format("Only from Vespera. %d%% of her cocoons have one.", math.floor(chance * 100 + 0.5))
 		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
 	) .. (if e.out then "" else " It's resting until there's a stand free.")
 end

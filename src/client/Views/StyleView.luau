@@ -1,12 +1,13 @@
 --!strict
--- Trails and auras, put on whoever is wearing one (the character says which: Trail, Aura). Only on
--- characters near enough to see, and thinner with the calm setting on.
+-- Trails, auras, wings and crowns, put on whoever is wearing one (the character says which: Trail,
+-- Aura, Wings, Crown). Only on characters near enough to see, and thinner with the calm setting on.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
+local Wings = require(ReplicatedStorage.Shared.Models.Wings)
 local Rig = require(script.Parent.Rig)
 
 local StyleView = {}
@@ -14,6 +15,8 @@ local StyleView = {}
 type Worn = {
 	trail: string,
 	aura: string,
+	wings: string,
+	hat: string,
 	root: BasePart,
 	made: { Instance },
 	emitter: ParticleEmitter?,
@@ -23,6 +26,10 @@ type Worn = {
 	trailing: ParticleEmitter?, -- the sparks an earned trail leaves
 	shards: { BasePart },
 	pieces: { BasePart }, -- what circles them (Models/Style)
+	back: Rig.Rig?, -- their wings
+	dust: ParticleEmitter?, -- what falls from them
+	flock: { Rig.Rig }, -- and the butterflies that go with them
+	head: BasePart?, -- their crown
 }
 
 local FAR = 130
@@ -56,8 +63,67 @@ local function strip(model: Model)
 	end
 end
 
-local function put(model: Model, root: BasePart, trail: string, aura: string): Worn
-	local w: Worn = { trail = trail, aura = aura, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, trailing = nil, shards = {}, pieces = {} }
+-- Wings on the back: two halves a side, a ribbon of light from each tip, dust falling, and two small
+-- butterflies that never go far.
+local SPAN = 3.4
+local function wing(w: Worn, model: Model, name: string)
+	local style = Config.Styles[name]
+	local m = Kit.model(model, "StyleWings")
+	local core = Kit.block(m, "Core", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), style.colour, { fade = 1, shadow = false })
+	local joints: { [string]: { base: CFrame, parts: { BasePart } } } = {}
+	for _, side in { -1, 1 } do
+		local at = CFrame.new(side * 0.2, 0, 0)
+		local up, low = Wings.side(m, at, side, SPAN, Wings.Vespera, if StyleView.calm then 1 else 2)
+		local letter = if side < 0 then "L" else "R"
+		joints["up" .. letter] = { base = at, parts = up.parts }
+		joints["low" .. letter] = { base = at, parts = low.parts }
+		local tip = up.parts[#up.parts]
+		local ends: { Attachment } = {}
+		for k, y in { 0.98, 0.5 } do
+			local a = Instance.new("Attachment")
+			a.Name = "WingEnd" .. k
+			a.CFrame = tip.CFrame:Inverse() * CFrame.new(side * (0.2 + SPAN * 0.98), y * SPAN, 0)
+			a.Parent = tip
+			table.insert(ends, a)
+		end
+		local ribbon = Instance.new("Trail")
+		ribbon.Name = "WingTrail"
+		ribbon.Attachment0, ribbon.Attachment1 = ends[1], ends[2]
+		ribbon.Color = ColorSequence.new(style.colour, style.to)
+		ribbon.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		ribbon.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		ribbon.Lifetime = 0.45
+		ribbon.LightEmission = 0.5
+		ribbon.LightInfluence = 0
+		ribbon.MinLength = 0.2
+		ribbon.Parent = tip
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "WingDust"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(style.to, style.colour)
+	e.LightEmission = 0.8
+	e.Lifetime = NumberRange.new(0.9, 1.6)
+	e.Speed = NumberRange.new(0.2, 0.9)
+	e.Acceleration = Vector3.new(0, -1.6, 0)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	e.Rate = 0
+	local box = Kit.block(m, "Dust", Vector3.new(SPAN * 1.8, SPAN * 1.4, 0.4), CFrame.new(0, 0.4, 0.3), style.colour, { fade = 1, shadow = false })
+	e.Parent = box
+	w.dust = e
+	w.back = Rig.bind(m, core, joints)
+	table.insert(w.made, m)
+	for k = 1, if StyleView.calm then 0 else 2 do
+		local f = Kit.model(model, "StyleFlock")
+		local s = Wings.small(f, 0.9, if k == 1 then style.colour else style.to, if k == 1 then style.to else style.colour)
+		table.insert(w.flock, Rig.bind(f, s.root, { left = { base = CFrame.new(), parts = s.left }, right = { base = CFrame.new(), parts = s.right } }))
+		table.insert(w.made, f)
+	end
+end
+
+local function put(model: Model, root: BasePart, trail: string, aura: string, wings: string, crown: string): Worn
+	local w: Worn = { trail = trail, aura = aura, wings = wings, hat = crown, back = nil, dust = nil, flock = {}, head = nil, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, trailing = nil, shards = {}, pieces = {} }
 	local t = Config.Styles[trail]
 	if t then
 		local ends: { Attachment } = {}
@@ -152,6 +218,17 @@ local function put(model: Model, root: BasePart, trail: string, aura: string): W
 		w.halo = core
 		table.insert(w.made, m)
 	end
+	if Config.Styles[wings] then
+		wing(w, model, wings)
+	end
+	if crown == "VesperaCrown" then
+		local m = Kit.model(model, "StyleHat")
+		local core = Kit.block(m, "Core", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), Color3.new(1, 1, 1), { fade = 1, shadow = false })
+		Style.monarch(m, CFrame.new(), 1.3)
+		Rig.bind(m, core, nil)
+		w.head = core
+		table.insert(w.made, m)
+	end
 	worn[model] = w
 	return w
 end
@@ -169,11 +246,13 @@ function StyleView.step(now: number, eye: Vector3)
 			continue
 		end
 		local trail, aura = model:GetAttribute("Trail"), model:GetAttribute("Aura")
+		local wings, hat = model:GetAttribute("Wings"), model:GetAttribute("Crown")
 		local at = root.CFrame.Position
 		local near = (at - eye).Magnitude < FAR and player:GetAttribute("Hidden") ~= true
 		local t: string, a: string = if near and type(trail) == "string" then trail else "", if near and type(aura) == "string" then aura else ""
+		local b: string, h: string = if near and type(wings) == "string" then wings else "", if near and type(hat) == "string" then hat else ""
 		local had: Worn? = worn[model]
-		if had and (had.trail ~= t or had.aura ~= a) then
+		if had and (had.trail ~= t or had.aura ~= a or had.wings ~= b or had.hat ~= h) then
 			strip(model)
 			had = nil
 		end
@@ -181,10 +260,10 @@ function StyleView.step(now: number, eye: Vector3)
 		if had then
 			w = had
 		else
-			if t == "" and a == "" then
+			if t == "" and a == "" and b == "" and h == "" then
 				continue
 			end
-			w = put(model, root, t, a)
+			w = put(model, root, t, a, b, h)
 		end
 		-- (Carrying a cocoon, there's no room over their head; hidden by a decoy, nothing gives them away.)
 		local hidden = model:GetAttribute("Decoy") ~= nil or model:GetAttribute("Out") == true
@@ -200,6 +279,35 @@ function StyleView.step(now: number, eye: Vector3)
 			local high = math.sin(now * 1.3 + k * 1.9) * 1.5
 			local here_ = at + Vector3.new(math.cos(turn) * 2.7, if hidden then -60 else high, math.sin(turn) * 2.7)
 			p.CFrame = CFrame.new(here_) * CFrame.Angles(0, -turn + math.pi / 2, math.sin(now * 1.7 + k) * 0.5)
+		end
+		if w.back then
+			-- (Folded back and slow while they stand; wide and quick when they run.)
+			local chest = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+			local on = if chest and chest:IsA("BasePart") then chest.CFrame else root.CFrame
+			local fast = math.clamp(Vector3.new(v.X, 0, v.Z).Magnitude / 16, 0, 1)
+			local beat = math.sin(now * (2.2 + fast * 9)) * (0.16 + fast * 0.2)
+			w.back.root.CFrame = if hidden then on * CFrame.new(0, -60, 0) else on * CFrame.new(0, 0.35, 0.62)
+			for _, letter in { "L", "R" } do
+				local side = if letter == "L" then 1 else -1
+				Rig.turn(w.back, "up" .. letter, CFrame.Angles(0, side * (0.5 - fast * 0.2 + beat), 0))
+				Rig.turn(w.back, "low" .. letter, CFrame.Angles(0, side * (0.42 - fast * 0.2 + math.sin(now * (2.2 + fast * 9) - 0.6) * (0.13 + fast * 0.16)), 0))
+			end
+			if w.dust then
+				w.dust.Rate = if hidden then 0 elseif StyleView.calm then 3 else 9
+			end
+			for k, f in w.flock do
+				local turn = now * (0.9 + k * 0.23) + k * math.pi
+				local off = Vector3.new(math.cos(turn) * 2.9, 1.3 + math.sin(now * 1.7 + k * 2) * 0.8, math.sin(turn) * 2.9)
+				f.root.CFrame = CFrame.new(at + (if hidden then Vector3.new(0, -60, 0) else off)) * CFrame.Angles(0.35, -turn + math.pi, 0)
+				local flap = math.sin(now * 15 + k) * 0.8 + 0.35
+				Rig.turn(f, "left", CFrame.Angles(0, 0, -flap))
+				Rig.turn(f, "right", CFrame.Angles(0, 0, flap))
+			end
+		end
+		if w.head then
+			local head = model:FindFirstChild("Head")
+			local on = if head and head:IsA("BasePart") then head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.05, 0) else root.CFrame * CFrame.new(0, 2.1, 0)
+			w.head.CFrame = on * (if hidden then CFrame.new(0, -60, 0) else CFrame.Angles(-0.08, 0, 0))
 		end
 		if w.halo then
 			w.halo.CFrame = root.CFrame * CFrame.new(0, if hidden then -60 else 1.55, 0)

@@ -545,7 +545,7 @@ local function rareHere()
 		end
 	end
 	if best then
-		local season = Config.Rarities[best].season ~= nil
+		local season = Config.Rarities[best].season ~= nil or Config.Rarities[best].event ~= nil
 		Herald.show({
 			title = if season then best .. " cocoon!" else "A " .. string.upper(best) .. " cocoon!",
 			line = if season then "Limited: a pet you can only win in season." else "1 in " .. Short.count(Pets.cocoonIn(best)) .. ". Follow the light!",

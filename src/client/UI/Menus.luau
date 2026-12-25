@@ -228,7 +228,7 @@ local function book(w: Panel.Window)
 	-- One column to a rarity: how often it turns up, how long it takes, and what's inside.
 	local order = {}
 	for name, r in Config.Rarities do
-		if not r.season then
+		if not r.season and not r.event then
 			order[r.order] = name
 		end
 	end
@@ -400,7 +400,8 @@ local function styleList(kind: string): { string }
 	local season = Seasons.at(Workspace:GetServerTimeNow()).season
 	local list: { string } = {}
 	for name, x in Config.Styles do
-		if x.kind == kind and (not x.season or save.styles[name] or x.season == season.id) and (not x.product or x.product > 0 or save.styles[name]) then
+		local fits = x.kind == kind or (kind == "wings" and x.kind == "crown")
+		if fits and (not x.season or save.styles[name] or x.season == season.id) and (not x.product or x.product > 0 or save.styles[name]) then
 			table.insert(list, name)
 		end
 	end
@@ -424,8 +425,12 @@ end
 
 local function styles(w: Panel.Window)
 	local gap = if w.small then 8 else 10
-	local kind = if tab == "Auras" then "aura" else "trail"
-	tabs(w, { { "Mine", "Trails" }, { "Auras", "Auras" } })
+	local kind = if tab == "Auras" then "aura" elseif tab == "Wings" then "wings" else "trail"
+	local names = { { "Mine", "Trails" }, { "Auras", "Auras" } }
+	if Config.Vespera.on or save.styles.MonarchWings or save.styles.VesperaCrown then
+		table.insert(names, { "Wings", "Wings" })
+	end
+	tabs(w, names)
 	local list = styleList(kind)
 	local per = if #list > 6 and #list <= 8 then #list else 6 -- (one or two over: narrower, rather than a page of their own)
 	local pages = math.max(1, math.ceil(#list / per))
@@ -433,12 +438,12 @@ local function styles(w: Panel.Window)
 	-- (Room for the arrows only when there's another page.)
 	local side = if pages > 1 then (if w.small then 38 else 50) else 0
 	local cw = (w.wide - side * 2 - gap * (per - 1)) / per
-	local on = if kind == "trail" then save.trail else save.aura
 	for n = 1, per do
 		local name = list[(page - 1) * per + n]
 		local x = if name then Config.Styles[name] else nil
 		if name and x then
 			local own = save.styles[name] == true
+			local on = save[x.kind] or ""
 			local f = card(w.body, name, side + (n - 1) * (cw + gap), 0, cw, w.high, if on == name then Palette.Lime else Palette.shade(x.to, 0.2), if on == name then 4 else nil)
 			Look.shade(f, Palette.shade(x.to, -0.45), Palette.shade(x.to, -0.72))
 			local bh = if w.small then 38 else 52
@@ -450,7 +455,7 @@ local function styles(w: Panel.Window)
 			local t = words(f, "Name", x.name, if w.small then 16 else 22, high + (if w.small then 8 else 10), true, Look.WHITE)
 			Look.outline(t, 2)
 			-- (Not for sale: what it takes instead.)
-			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.season then "In season" elseif x.product then robux(x.product) else Short.money(x.price)
+			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.season then "In season" elseif x.event then "Beat Vespera" elseif x.product then robux(x.product) else Short.money(x.price)
 			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.product or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 elseif per > 6 then 16 else 19, function()
 				if own or x.price > 0 then
 					Menus.ask("style", name)
@@ -616,13 +621,13 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		end,
 	},
 	Style = {
-		title = "Trails and auras",
+		title = "Style",
 		icon = "Hat",
 		colour = Palette.Gold,
 		high = 420,
 		draw = styles,
 		of = function()
-			local bits = { tab, page, save.trail, save.aura, save.won } :: { any }
+			local bits = { tab, page, save.trail, save.aura, save.wings, save.crown, save.won } :: { any }
 			for name, x in Config.Styles do
 				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price) .. (if x.product and x.product > 0 then robux(x.product) else ""))
 			end

@@ -47,11 +47,13 @@ function Economy.shown(pets: { Owned }, spaces: number): { Owned }
 end
 
 function Economy.income(pets: { Owned }, spaces: number): number
-	local total = 0
+	local total, lift = 0, 0
 	for _, pet in Economy.shown(pets, spaces) do
 		total += Economy.petIncome(pet)
+		-- (A Monarch Butterfly lifts all of them, once.)
+		lift = if pet.id == "monarch" then Config.Vespera.lift else lift
 	end
-	return total
+	return total * (1 + lift)
 end
 
 function Economy.trainPrice(level: number): number?

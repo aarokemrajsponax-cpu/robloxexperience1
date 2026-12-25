@@ -69,13 +69,14 @@ type Self = {
 	objects: { [number]: Object },
 	events: { Event },
 	open: boolean, -- grabbing and hitting allowed
+	mend: number, -- how fast health comes back, against the usual
 	reach: (who: string, object: number) -> boolean,
 }
 export type Contest = typeof(setmetatable({} :: Self, Contest))
 
 -- `reach(who, object)`: whether that fighter is close enough to pick that cocoon up right now.
 function Contest.new(reach: (who: string, object: number) -> boolean): Contest
-	return setmetatable({ fighters = {}, objects = {}, events = {}, open = false, reach = reach } :: Self, Contest)
+	return setmetatable({ fighters = {}, objects = {}, events = {}, open = false, mend = 1, reach = reach } :: Self, Contest)
 end
 
 local function tell(self: Contest, event: Event)
@@ -403,7 +404,7 @@ function Contest.step(self: Contest, now: number, dt: number)
 				tell(self, { kind = "back", who = id })
 			end
 		elseif fighter.health < H.full and now - fighter.hurtAt >= H.regenWait then
-			fighter.health = math.min(H.full, fighter.health + H.regen * dt)
+			fighter.health = math.min(H.full, fighter.health + H.regen * self.mend * dt)
 		end
 		local pending = fighter.pending
 		if pending then

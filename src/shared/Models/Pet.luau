@@ -9,6 +9,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 local Pets = require(script.Parent.Parent.Pets)
+local Wings = require(script.Parent.Wings)
 
 local Pet = {}
 
@@ -269,6 +270,21 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 					bone("Bone", elbow, tip, 0.2, wings[1])
 				end
 				egg("Hook", elbow.X, elbow.Y + 0.2, elbow.Z, 0.2, 0.5, 0.2, L.accent, LIT)
+			elseif L.wing == "butterfly" then
+				-- (Swept back a little, so they frame the head from the front.)
+				local grand = pet.id == "monarch"
+				local up, low = Wings.side(m, at * current.base * CFrame.new(side * -0.1, 0.2, 0.1) * CFrame.Angles(0, side * math.rad(-20), 0), side, if grand then 3.9 else 3.2, {
+					edge = Palette.shade(wings[1], -0.55),
+					near = wings[1],
+					far = wings[2],
+					spot = L.accent,
+					eye = L.gem or L.accent,
+				}, if grand then 2 else 1)
+				for _, h in { up, low } do
+					for _, p in h.parts do
+						add(p)
+					end
+				end
 			else
 				local count = if fine then 5 else 3
 				for k = 0, count do
@@ -484,6 +500,18 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 					end
 				end
 			end
+		end
+	elseif L.horns == "feelers" then
+		-- (Up and out from the brow, curling over, lit at the ends.)
+		for _, side in { -1, 1 } do
+			local last = Vector3.new(side * 0.3, -0.25, -0.35)
+			for k = 1, 5 do
+				local t = k / 5
+				local to = Vector3.new(side * (0.3 + t * 0.95), -0.25 + math.sin(t * 2) * 1.35, -0.35 - t * 0.35)
+				bone("Feeler", last, to, 0.15 - t * 0.04, Palette.shade(L.fur, -0.3))
+				last = to
+			end
+			egg("Bead", last.X, last.Y, last.Z, 0.34, 0.34, 0.34, L.accent, LIT)
 		end
 	elseif L.horns == "plume" then
 		for k = -1, 1 do
