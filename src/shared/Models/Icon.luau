@@ -164,6 +164,14 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		end
 		Kit.ball(m, "Middle", 0.95, CF(), P.shade(P.Yellow, 0.3), S)
 	end,
+	Target = function(m)
+		-- Three rings and a dart in the middle.
+		for k, r in { { 2.2, P.Red }, { 1.6, P.White }, { 1, P.Red }, { 0.42, P.White } } :: { { any } } do
+			Kit.cylinder(m, "Ring", r[1], 0.3 + k * 0.06, CF() * flat, r[2], S)
+		end
+		Kit.cylinder(m, "Shaft", 0.16, 1.1, CF(0.34, 0.34, -0.5) * A(math.rad(60), 0, 0) * A(0, 0, math.rad(-32)), P.Gold, S)
+		Kit.block(m, "Flight", V(0.5, 0.36, 0.1), CF(0.62, 0.66, -0.9) * A(0, 0, math.rad(-32)), P.Sky, S)
+	end,
 	Hat = function(m)
 		Kit.cylinder(m, "Brim", 2.1, 0.24, CF(0, -0.6, 0) * A(0.25, 0, 0), P.Ink, S)
 		Kit.cylinder(m, "Top", 1.3, 1.3, CF(0, 0.1, 0) * A(0.25, 0, 0), P.Purple, S)

@@ -264,6 +264,38 @@ local Config = {
 		most = 0.5,
 	},
 
+	-- Three goals a day, the same for a player all day (the day turns at midnight, UTC): one from each
+	-- group. Each pays a few minutes of what their pets earn, and all three a cocoon. Nothing's lost
+	-- by missing a day.
+	Goals = {
+		pay = 180, -- seconds of their income
+		least = 100, -- but never less than this
+		gift = "Rare",
+		list = {
+			Play = { group = 1, most = 3, line = "Play 3 rounds", icon = "Lift" },
+			Grab = { group = 1, most = 6, line = "Grab 6 cocoons", icon = "Grab" },
+			Open = { group = 1, most = 2, line = "Open 2 cocoons", icon = "Gift" },
+			Hits = { group = 2, most = 25, line = "Land 25 hits", icon = "Shove" },
+			Outs = { group = 2, most = 4, line = "Knock out 4 fighters", icon = "Skull" },
+			Hold = { group = 2, most = 60, line = "Hold cocoons for 60 seconds", icon = "Grip" },
+			Win = { group = 3, most = 2, line = "Win 2 cocoons", icon = "Crown" },
+			Best = { group = 3, most = 2, line = "Be the best at something twice", icon = "Star" },
+		} :: { [string]: { group: number, most: number, line: string, icon: string } },
+	},
+
+	-- Three of the same pet, in the same finish, become one in the next.
+	Fuse = 3,
+
+	-- Stars: with all four kinds of training at the top, a player can evolve. It costs money and sets
+	-- their training back to nothing, and everything their pets earn goes up for good.
+	Stars = {
+		most = 10,
+		price = 500000, -- the first...
+		times = 2.5, -- ...and each after that costs this many times more
+		lift = 0.25, -- how much more pets earn for each star
+		gift = "Legendary", -- a cocoon with every one
+	},
+
 	-- The season's own cocoon, and what winning cocoons while it's on earns
 	Season = {
 		chance = 0.35, -- of a round having the season's cocoon in it (twice that at the weekend, and all of them on its big day)
@@ -288,6 +320,9 @@ local Config = {
 		-- Never sold: earned by winning.
 		Champion = { order = 6, kind = "trail", name = "Champion", price = 0, won = 100, colour = Color3.fromRGB(255, 246, 214), to = Color3.fromRGB(196, 40, 52) },
 		Halo = { order = 6, kind = "aura", name = "Halo", price = 0, won = 250, colour = Color3.fromRGB(255, 250, 232), to = Color3.fromRGB(150, 176, 255) },
+		-- Never sold either: for evolving (Stars, above).
+		Zenith = { order = 6.5, kind = "trail", name = "Zenith", price = 0, stars = 1, colour = Color3.fromRGB(255, 240, 200), to = Color3.fromRGB(92, 128, 214) },
+		Nova = { order = 6.5, kind = "aura", name = "Nova", price = 0, stars = 3, colour = Color3.fromRGB(255, 232, 170), to = Color3.fromRGB(222, 142, 60) },
 		-- For Robux, and only for show. To put one on sale: make a developer product for it on
 		-- create.roblox.com (your experience > Monetization), and put its number here as `product`.
 		-- Roblox decides what each player pays and shows it; at 0, nobody sees it at all.
@@ -296,7 +331,7 @@ local Config = {
 		VesperaCrown = { order = 1, kind = "crown", name = "Crown of Vespera", price = 0, event = "Vespera", colour = Color3.fromRGB(226, 190, 104), to = Color3.fromRGB(176, 124, 255) },
 		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, product = 0, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
 		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, product = 0, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string?, product: number?, event: string? } },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, stars: number?, season: string?, product: number?, event: string? } },
 
 	-- Robux prices follow where a player is (Roblox sees to that). An account that seems to jump
 	-- between countries for a better one can't start a new purchase for a while (Services/Risk).

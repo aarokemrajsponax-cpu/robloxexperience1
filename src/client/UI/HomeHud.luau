@@ -22,6 +22,7 @@ export type View = {
 	canSkip: boolean,
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
+	goals: { done: number, of: number }?, -- the day's goals
 	owner: boolean?, -- theirs is the game: a way into the owner's panel
 	party: { name: string, line: string, luck: boolean }?, -- the owner has something on: it takes the season's place
 	friends: number?, -- how many are here (nil: too soon to say anything)
@@ -36,7 +37,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -82,11 +83,11 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- The menus, down the left.
 	local size = if small then 50 else 62
-	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 2 + 8 else size, 420), UDim2.fromOffset(10, high + 14))
-	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
+	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 3 + 16 else size, 420), UDim2.fromOffset(10, high + 14))
+	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Goals", "Target", Palette.Cream }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
 		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
 		local n = k - 1
-		b.Position = if small then UDim2.fromOffset((n % 2) * (size + 8), (n // 2) * (size + 8)) else UDim2.fromOffset(0, n * (size + 9))
+		b.Position = if small then UDim2.fromOffset((n % 3) * (size + 8), (n // 3) * (size + 8)) else UDim2.fromOffset(0, n * (size + 9))
 		local box = Look.box(face, "IconBox", UDim2.fromScale(0.66, 0.66), UDim2.new(0.5, 0, 0, if small then 0 else 2))
 		box.AnchorPoint = Vector2.new(0.5, 0)
 		Hud.icon(box, m[2])
@@ -103,6 +104,14 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.edge(dot, Look.WHITE, 2)
 	dot.ZIndex = 4
 	parts.dot = dot
+	-- (How many of the day's goals are done.)
+	local tally = Look.box(parts.Goals, "Tally", UDim2.fromOffset(if small then 30 else 36, if small then 18 else 21), UDim2.new(1, if small then -18 else -24, 0, -7), Look.INK)
+	Look.round(tally, -1)
+	Look.edge(tally, Look.WHITE, 2)
+	tally.ZIndex = 4
+	parts.tally = tally
+	parts.tallyText = Look.text(tally, "Count", if small then 12 else 14, true)
+	parts.tallyText.Size = UDim2.fromScale(1, 1)
 
 	-- PLAY.
 	local play = Look.brick(g, "Play", UDim2.fromOffset(if small then 150 else 216, if small then 62 else 92), Palette.Lime, push("Play"))
@@ -306,6 +315,12 @@ function HomeHud.update(v: View, dt: number)
 	end
 
 	parts.dot.Visible = v.alert
+	local goals = v.goals
+	parts.tally.Visible = goals ~= nil
+	if goals then
+		parts.tallyText.Text = goals.done .. "/" .. goals.of
+		parts.tally.BackgroundColor3 = if goals.done >= goals.of then Color3.fromRGB(40, 140, 60) else Look.INK
+	end
 	parts.fare.Text = if v.fare == 0 then "Free ride" else Short.money(v.fare)
 	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
 	parts.goal.Visible = v.goal ~= nil

@@ -25,6 +25,7 @@ local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
+local Goals = require(ReplicatedStorage.Shared.Goals)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Menus = require(script.Parent.Parent.UI.Menus)
@@ -270,6 +271,34 @@ function SHOW.full(e)
 	Sounds.play("nope")
 	Toasts.show(string.format("%d pets is the most you can keep. Sell one first.", e.most), Palette.Red)
 end
+function SHOW.goal(e)
+	local about = Config.Goals.list[e.goal]
+	if about then
+		Sounds.play("settle")
+		Toasts.show(string.format("%s: done! +%s", about.line, Short.money(e.amount)), Palette.Lime, coin, 3.5)
+	end
+end
+function SHOW.goals(e)
+	Herald.show({ title = "All three goals done!", line = "A " .. e.cocoon .. " cocoon for you. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
+end
+function SHOW.fused(e)
+	Sounds.play("revealBig")
+	Toasts.show(string.format("Three became one %s!", Pets.title(e.id, e.finish)), Palette.Yellow, nil, 4)
+	Menus.pick(e.uid)
+end
+function SHOW.evolved(e)
+	Panel.close()
+	Sounds.play("fanfare")
+	Herald.show({ title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6, long = true })
+	local root = rootOf()
+	if root then
+		local at = root.CFrame.Position
+		Effects.column(at - Vector3.new(0, 3, 0), Palette.Yellow, 2.4)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Gold, 40, 1)
+		Effects.sparkle(at, Palette.Yellow, 60, 28, 2)
+		Effects.shake(0.6)
+	end
+end
 function SHOW.space(e)
 	Sounds.play("upgrade")
 	Toasts.show(string.format("Room for %d pets now!", e.spaces), Palette.Lime)
@@ -367,17 +396,28 @@ function NEWS.hatched(e)
 		Toasts.show(string.format("%s hatched a %s!", e.name, title), Palette.shade(Look.rarity(pet.rarity), 0.3))
 	end
 end
-function NEWS.won(e)
-	if e.who ~= player.UserId and Config.Rarities[e.rarity] and Home.atHome() then
-		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
-	end
-end
 -- What the owner has put on, or said.
 local function big(title: string, line: string, colour: Color3, more: { icon: string?, cocoon: string? }, short: string)
 	if Home.atHome() then
 		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6, long = true })
 	else
 		Toasts.show(short, Palette.shade(colour, 0.3), nil, 6)
+	end
+end
+function NEWS.fused(e)
+	local pet = Pets.byId[e.id]
+	if pet and e.who ~= player.UserId then
+		Toasts.show(string.format("%s fused a %s!", e.name, Pets.title(e.id, e.finish)), Palette.shade(Look.rarity(pet.rarity), 0.3))
+	end
+end
+function NEWS.evolved(e)
+	if e.who ~= player.UserId then
+		big(e.name .. " evolved!", "Star " .. e.stars .. ". Say well done!", Palette.Gold, { icon = "Star" }, e.name .. " evolved to Star " .. e.stars .. "!")
+	end
+end
+function NEWS.won(e)
+	if e.who ~= player.UserId and Config.Rarities[e.rarity] and Home.atHome() then
+		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
 	end
 end
 function NEWS.party(e)
@@ -427,6 +467,7 @@ local function onYou(y: any)
 	if first then
 		apply(y.save.settings)
 	end
+	Menus.me, Menus.income = player.UserId, y.income
 	Menus.set(y.save)
 end
 
@@ -631,6 +672,15 @@ function Home.start(screen: Vector2, touch: boolean)
 	end)
 end
 
+local function goalsDone(save: any, now: number): { done: number, of: number }
+	local list = Goals.list(save.goals, player.UserId, now)
+	local done = 0
+	for _, g in list do
+		done += if g.paid then 1 else 0
+	end
+	return { done = done, of = #list }
+end
+
 -- What the owner has on, for the chip over PLAY: money first, then luck, turn about if it's both.
 local function party(now: number): { name: string, line: string, luck: boolean }?
 	local money, moneyTo = Party.running("money", now)
@@ -741,6 +791,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		canSkip = y.save.step ~= 0,
 		prompt = p,
 		alert = alert,
+		goals = goalsDone(y.save, serverNow),
 		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,
 		boost = y.boost,
 		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,

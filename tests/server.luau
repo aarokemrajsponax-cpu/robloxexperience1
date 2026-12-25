@@ -596,6 +596,110 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- 3c. The day's goals, fusing and stars
+---------------------------------------------------------------------------------------------------
+do
+	local Goals = Load.module("src/shared/Goals")
+	local Daily = Load.module("src/server/Services/Daily")
+	-- The picks.
+	local varied, groups = true, true
+	for id = 1, 40 do
+		for day = 20000, 20020 do
+			local a, b = Goals.picks(id, day), Goals.picks(id, day + 1)
+			for k = 1, 3 do
+				varied = varied and a[k] ~= b[k]
+				groups = groups and Config.Goals.list[a[k]].group == k
+			end
+		end
+	end
+	check("three goals a day, one of each sort, and never yesterday's again", varied and groups)
+	local fay = join("Fay", 561)
+	tick(0.5)
+	local save = homeOf(fay).save
+	save.step = 0
+	local now = Load.clock + 5000
+	local picks = Goals.picks(561, Goals.day(now))
+	local before = save.money
+	Daily.count(fay, picks[1], 1)
+	check("they're counted by the server...", save.goals.did[picks[1]] == 1 and save.money == before and save.goals.day == Goals.day(now))
+	Daily.count(fay, picks[1], 1000)
+	check("...and paid the moment they're done, once", save.money == before + Config.Goals.least and save.goals.paid[picks[1]] == true)
+	Daily.count(fay, picks[1], 1000)
+	local eggs = #save.hatching + #save.queue
+	check("...never twice", save.money == before + Config.Goals.least and eggs == 1)
+	for name in Config.Goals.list do
+		if not table.find(picks, name) then
+			Daily.count(fay, name, 1000)
+		end
+	end
+	check("...and only for the day's own three", save.money == before + Config.Goals.least)
+	Daily.count(fay, picks[2], 1000)
+	Daily.count(fay, picks[3], 1000)
+	check("all three: a cocoon as well", #save.hatching + #save.queue == eggs + 1 and save.hatching[#save.hatching].rarity == Config.Goals.gift and save.goals.gift)
+	save.goals.day -= 1
+	Daily.count(fay, picks[1], 1)
+	check("a new day starts from nothing", save.goals.did[picks[1]] == 1 and not save.goals.paid[picks[1]] and not save.goals.gift)
+	-- Fusing.
+	save.pets = {}
+	for k = 1, 5 do
+		table.insert(save.pets, { uid = 700 + k, id = "pup", level = if k == 2 then 4 else 1 })
+	end
+	table.insert(save.pets, { uid = 706, id = "pup", level = 1, finish = "Gold" })
+	save.buddy = 705
+	ask(fay, "fuse", 701)
+	tick(1)
+	local function find(uid)
+		for _, p in save.pets do
+			if p.uid == uid then
+				return p
+			end
+		end
+		return nil
+	end
+	check("three alike become one golden one", #save.pets == 4 and find(701).finish == "Gold")
+	check("...the least trained of the others are used, and whoever walked with them still does", find(702) ~= nil and find(702).level == 4 and find(705) == nil and save.buddy == 701)
+	ask(fay, "fuse", 702)
+	tick(1)
+	check("two aren't enough", #save.pets == 4 and find(702).finish == nil)
+	ask(fay, "fuse", 999)
+	ask(fay, "fuse", "pup")
+	ask(fay, "fuse")
+	check("...nor is a pet they don't have", #save.pets == 4)
+	tick(2)
+	table.insert(save.pets, { uid = 707, id = "pup", level = 1, finish = "Gold" })
+	ask(fay, "fuse", 706)
+	tick(1)
+	check("three golden ones make a starlit one", find(706).finish == "Starlit" and #save.pets == 3)
+	for k = 1, 2 do
+		table.insert(save.pets, { uid = 710 + k, id = "pup", level = 1, finish = "Starlit" })
+	end
+	ask(fay, "fuse", 706)
+	tick(1)
+	check("...and there it ends", #save.pets == 5)
+	-- Stars.
+	save.money = 1e9
+	ask(fay, "evolve")
+	tick(0.5)
+	check("no star until everything's trained", save.stars == 0 and save.money > 9e8)
+	save.levels = { speed = 10, strength = 10, power = 10, grip = 10 }
+	save.money = Config.Stars.price - 1
+	ask(fay, "evolve")
+	tick(0.5)
+	check("...or without the money", save.stars == 0 and save.levels.speed == 10)
+	save.money = Config.Stars.price + 5
+	local kept, income = #save.pets, Bases.earns(fay)
+	local cocoons = #save.hatching + #save.queue
+	ask(fay, "evolve")
+	tick(1)
+	check("a star: paid for, training back to nothing, everything else kept", save.stars == 1 and save.money < 1000 and save.levels.speed == 0 and save.levels.grip == 0 and #save.pets == kept)
+	check("...pets earn more for good, with a cocoon and a trail to show for it", math.abs(Bases.earns(fay) / income - 1.25) < 1e-6 and #save.hatching + #save.queue == cocoons + 1 and save.styles.Zenith == true)
+	check("...and everyone can see it", fay:GetAttribute("Stars") == 1)
+	check("each one costs more, and there's an end to them", Economy.starPrice(1) == 1250000 and Economy.starPrice(Config.Stars.most) == nil)
+	quit(fay)
+	tick(1)
+end
+
+---------------------------------------------------------------------------------------------------
 -- 4. A base
 ---------------------------------------------------------------------------------------------------
 do

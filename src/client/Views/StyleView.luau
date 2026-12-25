@@ -43,6 +43,7 @@ local SPARKS: { [string]: { rate: number, speed: number, lift: number, life: num
 	Cinders = { rate = 15, speed = 1.6, lift = 7, life = 0.9, size = 0.36, glow = 1 },
 	Crowned = { rate = 6, speed = 0.8, lift = 1, life = 1.4, size = 0.45, glow = 1 },
 	Halo = { rate = 9, speed = 0.7, lift = 1.6, life = 1.6, size = 0.4, glow = 1 },
+	Nova = { rate = 12, speed = 2.4, lift = 0.4, life = 1.1, size = 0.5, glow = 1 },
 	-- The seasons' own.
 	Blizzard = { rate = 12, speed = 1.4, lift = -2, life = 1.4, size = 0.34, glow = 0.8 },
 	Lucky = { rate = 6, speed = 0.7, lift = 1.4, life = 1.6, size = 0.32, glow = 0.8 },

@@ -54,7 +54,8 @@ tick(0.6)
 check("the pad pays out, with a sound", save().money >= 60 and (played.coins or 0) >= 1 and find("Home/Money/Amount").Text ~= "$0", save().money)
 check("next: PLAY", string.find(find("Home/Goal/Text").Text, "PLAY") ~= nil and find("Home/Play/Face/Fare").Text == "Free ride")
 -- Every menu, and pressing things in them.
-for _, name in { "Pets", "Weapons", "Guide", "Settings" } do
+local config_ = Load.module("src/shared/Config")
+for _, name in { "Pets", "Goals", "Weapons", "Guide", "Settings" } do
 	press("Home/Menus/" .. name)
 	tick(0.4)
 	check("the " .. name .. " menu opens", find("Panel/Shade/Window/Body") ~= nil and #find("Panel/Shade/Window/Body"):GetChildren() > 0)
@@ -85,6 +86,46 @@ press("Panel/Shade/Window/Body/Orbit/Get")
 tick(0.5)
 check("...and an aura, going round them", save().aura == "Orbit" and ava.Character:FindFirstChild("StyleShard") ~= nil)
 press("Panel/Shade/Window/Head/Close")
+-- A goal finished, three alike fused, and a star: from the button to the server and back again.
+do
+	local Goals = Load.module("src/shared/Goals")
+	local Daily = Load.module("src/server/Services/Daily")
+	local picks = Goals.picks(ava.UserId, Goals.day(Load.clock + 5000))
+	for _, kind in picks do
+		Daily.count(ava, kind, 1000)
+	end
+	tick(1)
+	check("goals done: counted on the button, with all three's cocoon announced", find("Home/Menus/Goals/Tally/Count").Text == "3/3" and find("Herald/Notice/Title") ~= nil and find("Herald/Notice/Title").Text == "All three goals done!")
+	local pets = table.clone(save().pets)
+	for k = 1, 2 do
+		table.insert(save().pets, { uid = 800 + k, id = pets[1].id, level = 1 })
+	end
+	pets[1].finish = nil
+	Load.module("src/server/Services/Bases").touch(ava)
+	tick(1)
+	press("Home/Menus/Pets")
+	tick(0.3)
+	press("Panel/Shade/Window/Body/Picked/Fuse")
+	press("Panel/Shade/Window/Body/Picked/Fuse")
+	tick(1)
+	check("three pets fused into a golden one, and there it is", #save().pets == #pets and save().pets[1].finish == "Gold" and string.find(find("Panel/Shade/Window/Body/Picked/Name").Text, "^Golden") ~= nil, find("Panel/Shade/Window/Body/Picked/Name").Text)
+	press("Panel/Shade/Window/Head/Close")
+	local levels, rich = save().levels, save().money
+	save().levels, save().money = { speed = 10, strength = 10, power = 10, grip = 10 }, config_.Stars.price
+	Load.module("src/server/Services/Bases").touch(ava)
+	tick(1)
+	press("Home/Menus/Goals")
+	tick(0.3)
+	press("Panel/Shade/Window/Head/TabStars")
+	tick(0.3)
+	press("Panel/Shade/Window/Body/Evolve")
+	press("Panel/Shade/Window/Body/Evolve")
+	tick(4)
+	check("evolved: the menu shuts, and it's said out loud", save().stars == 1 and find("Panel/Shade") == nil and ava:GetAttribute("Stars") == 1)
+	save().levels, save().money = levels, rich
+	table.clear(save().queue)
+	tick(6)
+end
 stand(Plot.Arrive)
 tick(6) -- (until the notices have gone)
 save().money = 0

@@ -61,6 +61,7 @@ Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
+Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
 -- What else can be asked for (Services/Codes, Owner, Shop add to it). The same limits as the rest.
@@ -95,7 +96,7 @@ end
 local function signs(home: Home)
 	local base = modelOf(home.k)
 	word(base, "Owner", "Name", home.player.DisplayName .. "'s Base")
-	word(base, "Owner", "Money", Short.money(home.save.money))
+	word(base, "Owner", "Money", Short.money(home.save.money) .. (if home.save.stars > 0 then "   Star " .. home.save.stars else ""))
 	for n, s in Plot.Stations do
 		local station = base and base:FindFirstChild("Station" .. n)
 		word(station, "Board", "Level", "Level " .. (home.save.levels :: any)[s.kind])
@@ -133,7 +134,7 @@ end
 
 -- What their pets earn a second, just now.
 local function earns(home: Home): number
-	return Economy.income(home.save.pets, home.save.spaces) * home.boost * Bases.times
+	return Economy.income(home.save.pets, home.save.spaces, home.save.stars) * home.boost * Bases.times
 end
 
 -- (Money changes many times a minute: then only the money is sent, not everything they own.)
@@ -178,6 +179,7 @@ local function tally(player: Player, save: Data.Save)
 	if won and won:IsA("IntValue") then
 		won.Value = save.won
 	end
+	player:SetAttribute("Stars", if save.stars > 0 then save.stars else nil)
 end
 
 local function give(home: Home, amount: number)
@@ -293,6 +295,7 @@ local function hatch(home: Home, nest: number)
 			end
 			step(home, 1)
 			changed(home, true)
+			Bases.onHatch(home.player)
 			return
 		end
 	end
@@ -394,6 +397,61 @@ function ASK.sellPet(home, uid)
 		show(home.player, "sold", { id = pet.id, amount = for_ })
 		changed(home, true)
 	end
+end
+-- Three alike become one in the next finish. It keeps the most any of them had learnt.
+function ASK.fuse(home, uid)
+	local pet = petOf(home, uid)
+	local finish = pet and Economy.finer(pet.finish)
+	if not pet or not finish then
+		return
+	end
+	local s = home.save
+	local twins = Economy.twins(s.pets, pet)
+	if #twins < Config.Fuse - 1 then
+		return
+	end
+	for k = 1, Config.Fuse - 1 do
+		local other = twins[k]
+		pet.level = math.max(pet.level, other.level)
+		if s.buddy == other.uid then
+			s.buddy = pet.uid
+		end
+		table.remove(s.pets, table.find(s.pets, other) :: number)
+	end
+	pet.finish = finish
+	show(home.player, "fused", { id = pet.id, uid = pet.uid, finish = finish })
+	if Pets.show(pet.id, finish) >= 3 then
+		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
+	end
+	changed(home, true)
+end
+-- A star: all of their training, and a good deal of money, for more from every pet for good.
+function ASK.evolve(home)
+	local s = home.save
+	local all, most = Economy.trained(s.levels :: any)
+	local price = Economy.starPrice(s.stars)
+	if all < most or not price or not settled(home) or not spend(home, price) then
+		return
+	end
+	s.stars += 1
+	for name in s.levels :: any do
+		(s.levels :: any)[name] = 0
+	end
+	local character = home.player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = Bases.pace(home.player)
+	end
+	for name, style in Config.Styles do
+		if style.stars and s.stars >= style.stars then
+			Bases.award(home.player, name)
+		end
+	end
+	tally(home.player, s)
+	show(home.player, "evolved", { stars = s.stars })
+	news({ kind = "evolved", who = home.player.UserId, name = home.player.DisplayName, stars = s.stars })
+	Bases.give(home.player, Config.Stars.gift)
+	changed(home, true)
 end
 -- Who walks with them: a pet, or the same one again to send it home.
 function ASK.buddy(home, uid)
@@ -629,7 +687,7 @@ local function opened(player: Player, save: Data.Save)
 		table.insert(save.hatching, { nest = 1, rarity = E.starter.rarity, opens = now + E.starter.open, of = E.starter.open })
 	else
 		local away = math.clamp(now - save.seen, 0, E.awayHours * 3600)
-		local made = Economy.income(save.pets, save.spaces) * away * E.awayShare
+		local made = Economy.income(save.pets, save.spaces, save.stars) * away * E.awayShare
 		if away > 120 and made >= 1 then
 			save.pad += made
 			show(player, "away", { seconds = now - save.seen, amount = made })

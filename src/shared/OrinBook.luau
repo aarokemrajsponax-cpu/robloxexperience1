@@ -114,9 +114,12 @@ Book.TOPICS = {
 		{ say = "Treadmill: you run faster. Pull-up bar: you carry faster and shove further.", mood = "Calm" },
 		{ say = "Punching bag: your weapon hits harder. Grip trainer: it's harder to knock a cocoon loose.", mood = "Calm" },
 		{ say = "Each goes up to level 10, and the first ones are cheap. Start there!", mood = "Wink" },
+		{ say = "All four at the top? Then you can evolve, and get your first star. Look under Goals.", mood = "Curious", act = "Think" },
 	} },
 	{ id = "elevator", ask = "The elevator", lines = {
 		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },
+		{ say = "There are two arenas up there, and they take turns. The Observatory is my favourite.", mood = "Happy" },
+		{ say = "Most rounds have a twist, too. Read it before the start!", mood = "Curious" },
 		{ say = "You get paid for every round, even the ones you lose. So go up often!", mood = "Wink" },
 	} },
 	{ id = "cocoons", ask = "Cocoons", lines = {
@@ -128,6 +131,7 @@ Book.TOPICS = {
 		{ say = "Every pet on show earns money, even a little while you're away.", mood = "Happy" },
 		{ say = "Rarer cocoons hatch better pets. Now and then one comes out golden, or even starlit!", mood = "Wink" },
 		{ say = "You can level them up in the Pets menu, and pick one to walk with you.", mood = "Happy" },
+		{ say = "Three of the same? Fuse them. Three plain make a golden one, three golden a starlit one!", mood = "Wink", act = "Nod" },
 	} },
 	{ id = "abilities", ask = "Abilities", lines = {
 		{ say = "You can carry two. After you use one, it needs a rest before it works again.", mood = "Calm" },
@@ -260,6 +264,9 @@ Book.PROUD = {
 	{ id = "level10", need = Config.TopLevel, have = function(s)
 		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
 	end, line = { say = "The top level! There's nothing left that machine can teach you.", mood = "Happy", act = "Cheer" } },
+	{ id = "star1", need = 1, have = function(s)
+		return s.stars or 0
+	end, line = { say = "You evolved! I've only seen a handful of people do that. Look at you shine!", mood = "Happy", act = "Cheer" } },
 } :: { { id: string, need: number, have: (save: any) -> number, line: Line } }
 
 ---------------------------------------------------------------------------------------------------
@@ -276,6 +283,18 @@ Book.TIPS = {
 	{ id = "room", when = function(s)
 		return #s.pets > s.spaces and (Economy.spacePrice(s.spaces) or math.huge) <= s.money
 	end, line = { say = "Only pets on show earn money. You could buy room for one more!", mood = "Curious", act = "Think" } },
+	{ id = "fuse", when = function(s)
+		for _, p in s.pets do
+			if Economy.finer(p.finish) and #Economy.twins(s.pets, p) >= Config.Fuse - 1 then
+				return true
+			end
+		end
+		return false
+	end, line = { say = "You've got three pets the same! Fuse them in the Pets menu for a finer one.", mood = "Happy", act = "Point" } },
+	{ id = "star", when = function(s)
+		local all, most = Economy.trained(s.levels)
+		return all >= most and Economy.starPrice(s.stars or 0) ~= nil
+	end, line = { say = "Your training's at the very top. You could evolve! It's under Goals.", mood = "Curious", act = "Think" } },
 	{ id = "cheap", when = function(s)
 		return (Economy.trainPrice(lowest(s)) or math.huge) <= s.money
 	end, line = { say = "You can afford some training. The low levels are the best value.", mood = "Wink", act = "Think" } },
@@ -301,6 +320,8 @@ Book.TIPS = {
 	{ id = "boost", line = { say = "Save your Boost for right after you grab. It's back in 12 seconds.", mood = "Wink", act = "Nod" } },
 	{ id = "late", line = { say = "The last ten seconds are the wildest. Keep an ability ready for them.", mood = "Curious", act = "Think" } },
 	{ id = "friends", line = { say = "Bring a friend. Your pets earn 20% more while they're here!", mood = "Happy", act = "Cheer" } },
+	{ id = "goals", line = { say = "There are three new goals every day. Do all three and you get a cocoon!", mood = "Happy", act = "Point" } },
+	{ id = "twist", line = { say = "Check the twist beside the clock. It changes what's worth doing!", mood = "Curious", act = "Think" } },
 	{ id = "away", line = { say = "Your pets keep earning a little while you're gone, for up to 8 hours.", mood = "Happy", act = "Nod" } },
 	{ id = "season", line = { say = "Every season has its own cocoon, and its own pet. Then it's gone until next year.", mood = "Curious", act = "Think" } },
 	{ id = "portal", line = { say = "There's a portal up in the arena. It only works once a round, so be quick!", mood = "Wink", act = "Point" } },

@@ -72,6 +72,9 @@ end
 RoundService.setMap = function(name: string)
 	Room.use(name)
 end
+-- What a player did in a round, as it ends (for the day's goals).
+export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number }
+RoundService.onReport = function(_player: Player, _report: Report) end
 -- Whether a player is still learning the game: their rounds are plain ones.
 RoundService.learning = function(_player: Player): boolean
 	return false
@@ -644,6 +647,22 @@ local function finish(now: number)
 	for _, rider in riders do
 		players += 1
 		RoundService.onPay(rider.player, pay[rider.body.id])
+		local id = rider.body.id
+		local d, w, b = m.report.did[id], 0, 0
+		for _, x in wins do
+			w += if x.who == id then 1 else 0
+		end
+		for _, x in best do
+			b += if x.who == id then 1 else 0
+		end
+		RoundService.onReport(rider.player, {
+			hits = if d then d.hits else 0,
+			outs = if d then d.outs else 0,
+			grabs = if d then d.grabs else 0,
+			held = m.report.held[id] or 0,
+			won = w,
+			best = b,
+		})
 	end
 	showHelpers()
 	report(m, players)

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Goals = require(ReplicatedStorage.Shared.Goals)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
 
@@ -42,6 +43,8 @@ export type Save = {
 	won: number,
 	opened: number,
 	rides: number,
+	stars: number, -- how many times they've evolved
+	goals: Goals.Kept, -- the day's three goals
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
 	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
@@ -80,6 +83,8 @@ local TEMPLATE: Save = {
 	won = 0,
 	opened = 0,
 	rides = 0,
+	stars = 0,
+	goals = { day = 0, did = {}, paid = {}, gift = false },
 	step = 1,
 	orin = {},
 	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
@@ -158,6 +163,22 @@ local function tidy(save: Save)
 	end
 	for _, name in { "music", "sounds" } do
 		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])
+	end
+	save.stars = whole(save.stars, 0, Config.Stars.most, 0)
+	local goals = save.goals
+	goals.day, goals.gift = whole(goals.day, 0, 1e6, 0), goals.gift == true
+	for name in goals.did do
+		local about = Config.Goals.list[name]
+		if about then
+			goals.did[name] = sound(goals.did[name], 0, about.most, 0)
+		else
+			goals.did[name] = nil
+		end
+	end
+	for name in goals.paid do
+		if not Config.Goals.list[name] or goals.paid[name] ~= true then
+			goals.paid[name] = nil
+		end
 	end
 	save.settings.calm = save.settings.calm == true
 	save.settings.tips = save.settings.tips ~= false

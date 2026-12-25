@@ -34,7 +34,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
@@ -56,7 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
-			friends = 2, boost = 1.3, owner = true, event = { name = "Vespera", line = "Group gathering!" },
+			friends = 2, boost = 1.3, goals = { done = 1, of = 3 }, owner = true, event = { name = "Vespera", line = "Group gathering!" },
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
@@ -154,6 +154,9 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Styles.Emerald.product = 5
 	Menus.tab("Mine")
 	Menus.tab("Auras")
+	if not body():FindFirstChild("Emerald") then
+		Load.signalOf(body().Next, "Activated"):Fire() -- (it's on the next page)
+	end
 	draw("robux")
 	local sale = body():FindFirstChild("Emerald")
 	check(name .. ": ...then it is, at the price Roblox gives", sale ~= nil and sale.Get.Face.Does.Text == "149 Robux")
@@ -292,6 +295,45 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": ...another season tried on", wants[#wants].act == "season" and wants[#wants].id == "haunted")
 	shelf:SetAttribute("money", 1)
 	OwnerPanel.page("Events")
+	Menus.me, Menus.income = 0, 38
+	open("Goals", "goals")
+	local Goals = Load.module("src/shared/Goals")
+	local list = Goals.list(save.goals, 0, Load.clock + 5000)
+	check(name .. ": the day's three goals: what, how far along, and what each pays", #list == 3 and body().Goal1.Line.Text == list[1].line and body().Goal1.Count.Text == list[1].did .. "/" .. list[1].most and string.find(body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text, "+$6.84K", 1, true) ~= nil, body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text)
+	check(name .. ": ...what all three bring, and when they change, with no threat in it", string.find(body().Gift.Line1.Text, "Rare cocoon") ~= nil and string.find(body().Gift.Line2.Text, "Missing a day costs nothing") ~= nil)
+	Menus.tab("Stars")
+	Menus.draw(true)
+	draw("stars")
+	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Title.Text == "Evolve to Star 2" and body().Evolve.Face.Does.Text == "Training: 6 of 40 levels" and body().Now.Star.Text == "Star 1 of 10" and body().Now.Lift.Text == "Pets earn +25%")
+	press(body().Evolve)
+	check(name .. ": ...and pressing it then does nothing", asked[#asked][1] ~= "evolve")
+	local was, had = save.levels, save.money
+	save.levels, save.money = { speed = 10, strength = 10, power = 10, grip = 10 }, 2000000
+	Menus.draw(true)
+	draw("stars-ready")
+	press(body().Evolve)
+	check(name .. ": with everything trained it asks twice, and says what it costs you", asked[#asked][1] ~= "evolve" and string.find(body().Evolve.Face.Does.Text, "back to 0") ~= nil)
+	press(body().Evolve)
+	check(name .. ": ...then asks the server", asked[#asked][1] == "evolve")
+	save.levels, save.money = was, had
+	-- Three alike.
+	local extra = {}
+	for k = 1, 2 do
+		table.insert(save.pets, { uid = 900 + k, id = save.pets[1].id, level = k, finish = save.pets[1].finish })
+		table.insert(extra, save.pets[#save.pets])
+	end
+	open("Pets", "pets-alike")
+	Menus.pick(save.pets[1].uid)
+	draw("fuse")
+	press(body().Picked.Fuse)
+	check(name .. ": three alike: a button to fuse them, that says what comes out before it does it", asked[#asked][1] ~= "fuse" and string.find(body().Picked.Income.Text, "^3 become 1 Golden") ~= nil, body().Picked.Income.Text)
+	draw("fuse-sure")
+	press(body().Picked.Fuse)
+	check(name .. ": ...pressed again: done", asked[#asked][1] == "fuse" and asked[#asked][2] == save.pets[1].uid)
+	Menus.pick(0)
+	for _, p in extra do
+		table.remove(save.pets, table.find(save.pets, p))
+	end
 	open("Guide", "guide")
 	Menus.tab("Twists")
 	Menus.draw(true)

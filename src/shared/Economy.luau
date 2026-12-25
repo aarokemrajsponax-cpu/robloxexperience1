@@ -46,14 +46,57 @@ function Economy.shown(pets: { Owned }, spaces: number): { Owned }
 	return table.move(list, 1, math.min(spaces, #list), 1, {})
 end
 
-function Economy.income(pets: { Owned }, spaces: number): number
+-- `stars`: how many times they've evolved, each worth a little more for good.
+function Economy.income(pets: { Owned }, spaces: number, stars: number?): number
 	local total, lift = 0, 0
 	for _, pet in Economy.shown(pets, spaces) do
 		total += Economy.petIncome(pet)
 		-- (A Monarch Butterfly lifts all of them, once.)
 		lift = if pet.id == "monarch" then Config.Vespera.lift else lift
 	end
-	return total * (1 + lift)
+	return total * (1 + lift) * Economy.starLift(stars or 0)
+end
+
+function Economy.starLift(stars: number): number
+	return 1 + Config.Stars.lift * stars
+end
+
+-- The next star's price, or nil with all of them; and whether their training is ready for it.
+function Economy.starPrice(stars: number): number?
+	local S = Config.Stars
+	return if stars >= S.most then nil else math.floor(S.price * S.times ^ stars)
+end
+function Economy.trained(levels: { [string]: number }): (number, number)
+	local all, most = 0, 0
+	for _, level in levels do
+		all += level
+		most += Config.TopLevel
+	end
+	return all, most
+end
+
+-- The finish after this one: plain, golden, starlit, and then no more.
+function Economy.finer(finish: string?): string?
+	local order = if finish then Config.Finishes[finish].order else 0
+	for name, f in Config.Finishes do
+		if f.order == order + 1 then
+			return name
+		end
+	end
+	return nil
+end
+-- The others that would go into fusing this pet: the least trained of the ones just like it.
+function Economy.twins(pets: { Owned }, pet: Owned): { Owned }
+	local list: { Owned } = {}
+	for _, p in pets do
+		if p ~= pet and p.id == pet.id and p.finish == pet.finish then
+			table.insert(list, p)
+		end
+	end
+	table.sort(list, function(a, b)
+		return if a.level ~= b.level then a.level < b.level else a.uid > b.uid
+	end)
+	return list
 end
 
 function Economy.trainPrice(level: number): number?
@@ -89,6 +132,12 @@ function Economy.next(save: any): { name: string, price: number, menu: string }?
 	local space = Economy.spacePrice(save.spaces)
 	if space and #save.pets >= save.spaces then
 		try("another pet stand", space, "Pets")
+	end
+	-- (Everything trained to the top: a star is what's next.)
+	local all, most = Economy.trained(save.levels)
+	local star = Economy.starPrice(save.stars or 0)
+	if all >= most and star then
+		try("Star " .. (save.stars or 0) + 1, star, "Goals")
 	end
 	return best
 end

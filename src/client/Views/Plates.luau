@@ -10,7 +10,7 @@ local Look = require(script.Parent.Parent.UI.Look)
 
 local Plates = {}
 
-type Plate = { gui: BillboardGui, name: TextLabel, health: Frame, grip: Frame, gripBack: Frame, shown: number }
+type Plate = { gui: BillboardGui, name: TextLabel, star: Frame, count: TextLabel, health: Frame, grip: Frame, gripBack: Frame, shown: number }
 type Tag = { gui: BillboardGui, name: TextLabel, glow: Highlight }
 local plates: { [Model]: Plate } = {}
 local tags: { [BasePart]: Tag } = {}
@@ -40,9 +40,17 @@ local function plateFor(model: Model, root: BasePart): Plate
 	gui.Parent = root
 	local name = Look.text(gui, "Name", 16, true)
 	Look.outline(name, 2)
+	-- (How many stars they have, in a gold coin beside it.)
+	local star = Look.box(gui, "Star", UDim2.fromOffset(20, 20), nil, Look.GOLD)
+	star.AnchorPoint = Vector2.new(1, 0)
+	star.Visible = false
+	Look.round(star, -1)
+	Look.edge(star, Look.INK, 2)
+	local count = Look.text(star, "Count", 14, true, Look.INK)
+	count.Size = UDim2.fromScale(1, 1)
 	local _, health = bar(gui, "Health", 22, 8)
 	local gripBack, grip = bar(gui, "Grip", 33, 6)
-	local p: Plate = { gui = gui, name = name, health = health, grip = grip, gripBack = gripBack, shown = 1 }
+	local p: Plate = { gui = gui, name = name, star = star, count = count, health = health, grip = grip, gripBack = gripBack, shown = 1 }
 	plates[model] = p
 	return p
 end
@@ -138,6 +146,13 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			local hidden = model:GetAttribute("Decoy") ~= nil and not final
 			plate.gui.Enabled = not mine and not out and not hidden
 			plate.name.Text = names(model)
+			local owner = Players:GetPlayerFromCharacter(model)
+			local stars = if owner then owner:GetAttribute("Stars") else nil
+			plate.star.Visible = type(stars) == "number"
+			if type(stars) == "number" then
+				plate.count.Text = tostring(stars)
+				plate.star.Position = UDim2.new(0.5, -math.min(75, #plate.name.Text * 4.4) - 4, 0, 1)
+			end
 			local health = model:GetAttribute("Health")
 			local h = if type(health) == "number" then math.clamp(health / 100, 0, 1) else 1
 			plate.shown += (h - plate.shown) * 0.3
