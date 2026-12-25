@@ -656,16 +656,19 @@ end
 function ON.loose(e, _, own)
 	local there = where(e.from)
 	local lost = e.from == me
+	local put = lost and e.who == nil and not mine("Out") -- (they put it down themselves)
 	local close = own or lost
 	if lost then
 		-- (It can't be picked straight up again by whoever has just lost it.)
 		slippery[tonumber(e.object) or 0] = os.clock() + C.lockout
-		Effects.shake(0.7)
+		if not put then
+			Effects.shake(0.7)
+		end
 	elseif own then
 		Effects.punch(0.8)
 	end
 	if there then
-		Effects.word(if lost then "DROPPED!" elseif own then "LOOSE! GRAB IT!" else "LOOSE!", there + Vector3.new(0, 5.5, 0), if lost then Palette.Red elseif own then Palette.Yellow else Palette.White, if close then 38 else 24)
+		Effects.word(if put then "PUT DOWN" elseif lost then "DROPPED!" elseif own then "LOOSE! GRAB IT!" else "LOOSE!", there + Vector3.new(0, 5.5, 0), if lost and not put then Palette.Red elseif own then Palette.Yellow else Palette.White, if close then 38 else 24)
 		Effects.bits(there + Vector3.new(0, 4, 0), { Palette.Cream, Palette.White, Palette.Lilac }, 8, 16, 0.35)
 	end
 	Sounds.play("loose", if close then nil else { at = there })
@@ -1184,7 +1187,7 @@ local function draw(dt: number)
 	-- (Held down long enough: put it down.)
 	local since = grabDown
 	if since and own and now - since >= DROP_HOLD then
-		grabDown = nil
+		grabDown, grabbing = nil, false
 		press:FireServer("drop")
 	end
 	local slots = chips()

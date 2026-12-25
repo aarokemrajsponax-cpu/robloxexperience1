@@ -648,7 +648,7 @@ function Hud.lineFor(v: View): string
 	elseif v.phase == "Fight" and not v.out then
 		if v.holding then
 			if v.holding.grip <= 45 then
-				return if touch then "It's slipping! Tap to shove them off!" else "It's slipping! Click to shove them off!"
+				return if touch then "Slipping! Tap to shove them off!" else "Slipping! Click to shove them off!"
 			end
 			return "Hold on until zero!"
 		elseif v.near then
