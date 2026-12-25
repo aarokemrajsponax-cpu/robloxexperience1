@@ -10,7 +10,10 @@ local saidAt: { [string]: number } = {}
 
 -- True if it ran to the end.
 function Steady.run(name: string, act: (...any) -> ...any, ...: any): boolean
-	local ok, why = xpcall(act :: any, debug.traceback, ...)
+	-- (Written down as text there and then: not everything that can be thrown is.)
+	local ok, why = xpcall(act :: any, function(e: any)
+		return debug.traceback(tostring(e), 2)
+	end, ...)
 	if not ok then
 		Steady.trouble += 1
 		local now = os.clock()

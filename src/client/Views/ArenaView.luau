@@ -76,6 +76,7 @@ local function find(arena: Instance)
 				table.insert(frames, frame)
 			elseif orb then
 				local gui = Instance.new("BillboardGui")
+				gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 				gui.Size = UDim2.fromOffset(150, 46)
 				gui.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
 				gui.LightInfluence = 0

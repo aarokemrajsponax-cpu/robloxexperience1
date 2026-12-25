@@ -18,6 +18,7 @@ local Room = require(Shared:WaitForChild("Room")) :: any
 local Push = require(Shared:WaitForChild("Push")) :: any
 local Short = require(Shared:WaitForChild("Short")) :: any
 local Swing = require(Shared:WaitForChild("Swing")) :: any
+local Steady = require(Shared:WaitForChild("Steady")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Court = require(Controllers:WaitForChild("Court")) :: any
@@ -1117,18 +1118,19 @@ local function chips(): { any }
 	return slots
 end
 
+-- (Each part on its own: whatever goes wrong in one, the rest of the screen carries on.)
 local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
 	local camera = Workspace.CurrentCamera
 	local phase = state:GetAttribute("Phase")
 	local ends = state:GetAttribute("EndsAt")
-	refit(now)
-	Home.step(now, dt, phase)
+	Steady.run("Fitting the screen", refit, now)
+	Steady.run("Home", Home.step, now, dt, phase)
 	if not touch then
 		Around.quiet(Home.reading())
 	end
-	Effects.step(camera, dt)
+	Steady.run("The effects", Effects.step, camera, dt)
 	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)
 	local r = rootOf(player.Character)
 	local at = if r then r.CFrame.Position else nil
@@ -1136,10 +1138,10 @@ local function draw(dt: number)
 		Blink.go()
 	end
 	wasAt = at
-	Blink.step(dt)
+	Steady.run("The blink", Blink.step, dt)
 	local home = Home.atHome()
 	Hud.show(not home)
-	StyleView.step(now, if camera then camera.CFrame.Position else Vector3.zero)
+	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
 		ArenaView.away()
 	end
@@ -1147,19 +1149,19 @@ local function draw(dt: number)
 		AbilityView.clear()
 		Effects.finale(0)
 		fov = if camera then camera.FieldOfView else 70
-		Music.step("base", dt)
+		Steady.run("The music", Music.step, "base", dt)
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		return
 	elseif Court.inDomain() then
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		Effects.finale(0)
-		Orin.away(now, dt, nil, false, false)
-		court(now, dt, serverNow, camera)
+		Steady.run("Orin", Orin.away, now, dt, nil, false, false)
+		Steady.run("The battle", court, now, dt, serverNow, camera)
 		return
 	end
-	CocoonView.step(now)
-	ArenaView.step(now, state, dt, Effects.calm)
-	WrapView.step(now, Plates.fighters())
+	Steady.run("The cocoons", CocoonView.step, now)
+	Steady.run("The arena", ArenaView.step, now, state, dt, Effects.calm)
+	Steady.run("The wraps", WrapView.step, now, Plates.fighters())
 	if type(phase) ~= "string" or type(ends) ~= "number" then
 		return
 	end
@@ -1199,7 +1201,7 @@ local function draw(dt: number)
 	end
 	local own = held()
 	local you = Home.you()
-	Orin.away(now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
+	Steady.run("Orin", Orin.away, now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
 	-- (What was pressed a moment too soon, or on the way there.)
 	if reaching and (own or phase ~= "Fight" or mine("Out") or now > reaching + 1) then
@@ -1231,11 +1233,11 @@ local function draw(dt: number)
 		Sounds.play("tick", { pitch = if final and time <= 3 then 1.25 else 1 })
 	end
 	tickAt = math.ceil(time)
-	AbilityView.step(now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
-	Plates.update(me, close, final, nameOf, CocoonView.modelOf)
+	Steady.run("The abilities", AbilityView.step, now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
+	Steady.run("The name plates", Plates.update, me, close, final, nameOf, CocoonView.modelOf)
 	-- (Ten seconds that build: the music winds up, the light deepens.)
 	local build = if final then 1 - time / Config.Round.finalTime else 0
-	Music.step("arena", dt, if final then 0.35 + 0.65 * build else 0)
+	Steady.run("The music", Music.step, "arena", dt, if final then 0.35 + 0.65 * build else 0)
 	Effects.finale(build)
 
 	local out = mine("Out") == true
@@ -1258,7 +1260,7 @@ local function draw(dt: number)
 	view.staying = if results then staying() else nil
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
-	Hud.update(view, dt)
+	Steady.run("The screen", Hud.update, view, dt)
 end
 
 -- A hard knock never trips this player over: getting up again takes a second or two of their round.
@@ -1280,14 +1282,14 @@ RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 -- (After every character's own animation, before anything moves.)
 RunService.Stepped:Connect(function(_: number, dt: number)
 	if Home.atHome() then
-		Home.poses(os.clock())
+		Steady.run("The poses", Home.poses, os.clock())
 	else
 		local serverNow = Workspace:GetServerTimeNow()
 		local done = state:GetAttribute("Phase") == "Results" and not Court.inDomain()
 		for _, model in Plates.fighters() do
 			-- (In ice, whatever they were doing stops where it was.)
 			local iced = model:GetAttribute("Freeze")
-			Poses.step(model, if type(iced) == "number" and iced > serverNow then 0 else dt)
+			Steady.run("The poses", Poses.step, model, if type(iced) == "number" and iced > serverNow then 0 else dt)
 			if done and model:GetAttribute("Holding") ~= nil then
 				Poses.cheer(model, os.clock())
 			end

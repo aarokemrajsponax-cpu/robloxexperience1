@@ -57,6 +57,7 @@ Effects.out = out
 function Effects.word(text: string, at: Vector3, colour: Color3, size: number?)
 	local p = Kit.block(home(), "Word", Vector3.new(0.2, 0.2, 0.2), CFrame.new(at), colour, { fade = 1, shadow = false })
 	local gui = Instance.new("BillboardGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Size = UDim2.fromOffset(220, 60)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
@@ -83,6 +84,7 @@ end
 function Effects.number(n: number, at: Vector3, colour: Color3, size: number?)
 	local p = Kit.block(home(), "Number", Vector3.new(0.2, 0.2, 0.2), CFrame.new(at), colour, { fade = 1, shadow = false })
 	local gui = Instance.new("BillboardGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Size = UDim2.fromOffset(120, 50)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0

@@ -229,6 +229,35 @@ check("hit from the right: the right of the screen says so", right < left - 0.15
 check("...and an arrow on the floor points that way", arrow)
 
 ---------------------------------------------------------------------------------------------------
+-- One part of the screen going wrong
+---------------------------------------------------------------------------------------------------
+do
+	local Steady = Load.module("src/shared/Steady")
+	local Cocoons = Load.module("src/client/Views/CocoonView")
+	local Poses = Load.module("src/client/Controllers/Poses")
+	local was, before = Cocoons.step, Steady.trouble
+	Cocoons.step = function()
+		error("a mistake made on purpose")
+	end
+	local time = find("Fight/Top/Clock/Time").Text
+	tick(2.2)
+	Cocoons.step = was
+	Load.expected += Steady.trouble - before
+	check("a mistake in one part of the screen leaves the rest going", Steady.trouble > before and find("Fight/Top/Clock/Time").Text ~= time, time .. " -> " .. find("Fight/Top/Clock/Time").Text)
+
+	-- (A part can be called what a joint is: it's the joint that turns.)
+	local model = Load.Instance.new("Model")
+	local decoy = Load.Instance.new("Part")
+	decoy.Name = "RightShoulder"
+	decoy.Parent = model
+	local joint = Load.Instance.new("Motor6D")
+	joint.Name = "RightShoulder"
+	joint.Parent = decoy
+	local rig = Poses.watch(model)
+	check("a joint is found by what it is, not only by its name", rig ~= nil and rig.joints.right.joint == joint)
+end
+
+---------------------------------------------------------------------------------------------------
 -- The end
 ---------------------------------------------------------------------------------------------------
 Load.lag = 0

@@ -131,6 +131,7 @@ function Scenery.sign(parent: Instance, name: string, size: Vector3, at: CFrame,
 	local sides: { Enum.NormalId } = if both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }
 	for _, side in sides do
 		local gui = Instance.new("SurfaceGui")
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		gui.Name = "Words"
 		gui.Face = side
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud

@@ -114,16 +114,19 @@ local rigs: { [Model]: Rig } = {}
 local swings: { [string]: { at: number, kind: string, stopAt: number, stop: number } } = {}
 local knocks: { [string]: { at: number, way: Vector3, much: number } } = {}
 
--- (A character's joints: Motor6Ds, or the newer AnimationConstraints. Both turn by .Transform.)
-local function find(model: Model, name: string): { joint: Joint, frame: CFrame }?
-	local d = model:FindFirstChild(name, true)
-	if d and d:IsA("Motor6D") then
-		return { joint = d, frame = d.C0.Rotation }
-	elseif d and d.ClassName == "AnimationConstraint" then
-		local a = (d :: any).Attachment0
-		return { joint = d :: any, frame = if a then a.CFrame.Rotation else CFrame.new() }
+-- (A character's joints: Motor6Ds, or the newer AnimationConstraints. Both turn by .Transform. Found by
+-- kind as well as by name: something else may be called the same.)
+local function find(model: Model): { [string]: { joint: Joint, frame: CFrame } }
+	local out = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Motor6D") then
+			out[d.Name] = { joint = d, frame = d.C0.Rotation }
+		elseif d.ClassName == "AnimationConstraint" and not out[d.Name] then
+			local a = (d :: any).Attachment0
+			out[d.Name] = { joint = d :: any, frame = if a then a.CFrame.Rotation else CFrame.new() }
+		end
 	end
-	return nil
+	return out
 end
 
 function Poses.watch(model: Model): Rig?
@@ -133,16 +136,17 @@ function Poses.watch(model: Model): Rig?
 		return known
 	end
 	local classic = model:FindFirstChild("Torso") ~= nil
+	local all = find(model)
 	local rig: Rig = {
 		model = model,
 		computer = model:GetAttribute("Computer") == true,
 		joints = {
-			right = find(model, if classic then "Right Shoulder" else "RightShoulder"),
-			left = find(model, if classic then "Left Shoulder" else "LeftShoulder"),
-			rightHip = find(model, if classic then "Right Hip" else "RightHip"),
-			leftHip = find(model, if classic then "Left Hip" else "LeftHip"),
-			waist = find(model, if classic then "RootJoint" else "Waist"),
-			root = find(model, if classic then "RootJoint" else "Root"),
+			right = all[if classic then "Right Shoulder" else "RightShoulder"],
+			left = all[if classic then "Left Shoulder" else "LeftShoulder"],
+			rightHip = all[if classic then "Right Hip" else "RightHip"],
+			leftHip = all[if classic then "Left Hip" else "LeftHip"],
+			waist = all[if classic then "RootJoint" else "Waist"],
+			root = all[if classic then "RootJoint" else "Root"],
 		},
 		raise = 0,
 		step = 0,

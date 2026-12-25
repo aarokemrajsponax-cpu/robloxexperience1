@@ -24,6 +24,7 @@ function CrownTag.step(dt: number)
 			local on = player:GetAttribute("Owner") ~= nil and player:GetAttribute("Hidden") ~= true and player:GetAttribute("Place") == "home"
 			if on and not tag then
 				local g = Instance.new("BillboardGui")
+				g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 				g.Name = "CrownTag"
 				g.Size = UDim2.fromScale(4.4, 2.6)
 				g.StudsOffsetWorldSpace = Vector3.new(0, 3.3, 0)

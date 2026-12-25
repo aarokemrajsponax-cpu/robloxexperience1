@@ -148,6 +148,7 @@ local function pad(own: number?, waiting: number?)
 		p.CFrame = Plot.frame(own) * CFrame.new(Plot.Pad + Vector3.new(0, 5.5, 0))
 		p.Parent = folder()
 		local gui = Instance.new("BillboardGui")
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		gui.Name = "Pad"
 		gui.Size = UDim2.fromOffset(180, 60)
 		gui.LightInfluence = 0

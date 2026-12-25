@@ -68,6 +68,7 @@ function Trouble.client(parent: Instance)
 		end
 		if not label then
 			local g = Instance.new("ScreenGui")
+			g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 			g.Name = "Trouble"
 			g.ResetOnSpawn = false
 			g.DisplayOrder = 100

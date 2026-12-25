@@ -148,6 +148,7 @@ local function reachBar(view: View, id: unknown, free: boolean, part: BasePart, 
 	end
 	if not bar then
 		local gui = Instance.new("BillboardGui")
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		gui.Name = "Reach"
 		gui.Size = UDim2.fromOffset(104, 16)
 		gui.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)

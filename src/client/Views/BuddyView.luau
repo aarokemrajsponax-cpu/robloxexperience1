@@ -46,6 +46,7 @@ local function tag(view: PetView.View)
 	end
 	local rarity = Pets.byId[id].rarity
 	local gui = Instance.new("BillboardGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "Tag"
 	gui.Size = UDim2.fromOffset(220, 36)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.9 * SIZE + 0.7, 0)
