@@ -139,9 +139,12 @@ end
 function Kit.ring(parent: Instance, name: string, across: number, thick: number, high: number, cf: CFrame, colours: { Color3 }, bars: number, look: Look?): { Part }
 	local out = {}
 	local long = math.pi * across / bars * 1.12
+	-- (Bars overlap at their ends: in more than one colour, every other one stands a hair proud, or
+	-- the two would flicker through each other there.)
+	local proud = if #colours > 1 then math.min(0.04, high * 0.1) else 0
 	for k = 1, bars do
 		local a = (k - 1) / bars * math.pi * 2
-		table.insert(out, Kit.block(parent, name, Vector3.new(long, high, thick), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, across / 2), colours[(k - 1) % #colours + 1], look))
+		table.insert(out, Kit.block(parent, name, Vector3.new(long, high, thick), cf * CFrame.Angles(0, a, 0) * CFrame.new(0, (k % 2) * proud, across / 2), colours[(k - 1) % #colours + 1], look))
 	end
 	return out
 end

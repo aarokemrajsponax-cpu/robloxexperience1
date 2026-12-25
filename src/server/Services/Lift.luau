@@ -75,6 +75,7 @@ function Lift.start()
 		end
 	end
 	RoundService.onDone = goHome
+	RoundService.doors = CLOSING
 	RoundService.levels = function(player: Player)
 		local save = Bases.saveOf(player)
 		return if save then table.clone(save.levels) else { speed = 0, strength = 0, power = 0, grip = 0 }

@@ -193,7 +193,7 @@ end
 local function screen(parent: Instance, b: Room.Block)
 	Kit.block(parent, "Screen", V(b.w, b.h, b.d - 1.4), CF(b.x, b.h / 2, b.z), Palette.Deep, { solid = true })
 	Kit.block(parent, "ScreenFoot", V(b.w + 0.4, 1.2, b.d), CF(b.x, 0.6, b.z), PALE, { solid = true, shadow = false })
-	Kit.block(parent, "ScreenCap", V(b.w + 0.8, 0.9, b.d), CF(b.x, b.h - 0.3, b.z), GOLD, { solid = true, shadow = false })
+	Kit.block(parent, "ScreenCap", V(b.w + 1, 0.9, b.d), CF(b.x, b.h - 0.3, b.z), GOLD, { solid = true, shadow = false })
 	for _, s in { -1, 1 } do
 		Kit.block(parent, "ScreenPost", V(2, b.h + 1.4, b.d + 0.4), CF(b.x + s * (b.w / 2 - 0.6), (b.h + 1.4) / 2, b.z), PALE, { solid = true, shadow = false })
 		Kit.ball(parent, "ScreenLamp", 2, CF(b.x + s * (b.w / 2 - 0.6), b.h + 2.2, b.z), Palette.Warm, { material = Neon, shadow = false })

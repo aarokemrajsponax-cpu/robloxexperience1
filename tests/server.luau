@@ -46,6 +46,12 @@ Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
 local Config = Load.module("src/shared/Config")
+-- (Every round here is a plain one, whatever the dice say, until the twists have their turn.)
+local roll = Round.roll
+local function plainly()
+	return nil
+end
+Round.roll = plainly
 
 ---------------------------------------------------------------------------------------------------
 -- 1. The room
@@ -509,7 +515,19 @@ do
 	feet = Round.peek().match.bodies.p501.feet()
 	check("a player who resets comes back in at the edge of the room, still in the round", ava.Character:GetAttribute("Fighter") == "p501" and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and feet.Y < 1)
 	untilPhase("Results", 100)
-	tick(8)
+	Load.sent = {}
+	local shut, seen = nil, nil
+	tick(8, function()
+		for _, s in Load.sent do
+			if s.name == "Show" and s.args[1].kind == "lift" then
+				shut = shut or Load.clock
+			end
+		end
+		if phase() ~= "Results" then
+			seen = seen or Load.clock
+		end
+	end)
+	check("the elevator's doors have shut on her before the arena is changed for the next round", shut ~= nil and seen ~= nil and seen - shut >= 0.5, tostring(shut) .. " " .. tostring(seen))
 	check("when it's over, whoever isn't staying is taken home, with their pay", ava:GetAttribute("Place") == "home" and phase() == "Idle" and save.money > before - E.ride)
 	quit(ava)
 	tick(1)
@@ -523,16 +541,15 @@ do
 	local gil = join("Gil", 551)
 	tick(0.5)
 	local save = homeOf(gil).save
-	local fair = Round.roll
 	local learning = true
 	for _ = 1, 60 do
-		learning = learning and fair({ gil }) == nil
+		learning = learning and roll({ gil }) == nil
 	end
 	check("somebody still learning gets plain rounds", save.step > 0 and learning)
 	save.step = 0
 	local seen, plain = {}, 0
 	for _ = 1, 3000 do
-		local t = fair({ gil })
+		local t = roll({ gil })
 		if t then
 			seen[t] = (seen[t] or 0) + 1
 		else
@@ -563,6 +580,16 @@ do
 	local usual = m.contest.fighters.p551.stats.run
 	check("Quick Feet: everyone's faster, and the screens are told", math.abs(m.contest:pace("p551", Load.clock) / usual - Config.Twists.Quick.run) < 1e-6 and Storage.Round:GetAttribute("Twist") == "Quick")
 	over()
+	local sum, none, again = 0, 0, 0
+	for _, x in Config.Twists do
+		sum += x.chance
+	end
+	for _ = 1, 3000 do
+		local t = roll({ gil })
+		none += if t == nil then 1 else 0
+		again += if t == "Quick" then 1 else 0
+	end
+	check("the same one never comes twice running, and that makes no more plain rounds than the guide says", again == 0 and math.abs(none / 30 - (100 - sum)) < 4, none / 30)
 	m = round("Nestful")
 	check("Full Nest: two more cocoons, each in a place of its own", #Workspace.Cocoons:GetChildren() == 6)
 	over()
@@ -589,8 +616,19 @@ do
 	untilPhase("Fight", 10)
 	m.contest:boost("p551", Load.clock)
 	check("Full Charge: boosts are back in half the time", math.abs(m.contest:boostReady("p551") - Load.clock - Config.Boost.cooldown / 2) < 1e-6)
+	-- Knocked out with a second to go.
+	tick(Round.peek().endsAt - Load.clock - 1)
+	local f = m.contest.fighters.p551
+	f.health, f.bubbleUntil, f.effects = 1, -1, {}
+	m.contest:harm("bot1", "p551", 50, 0, Load.clock, "Pan")
+	m:settle()
+	tick(0.1)
+	local out = gil.Character:GetAttribute("Out") == true and rootOf(gil.Character).Anchored
+	untilPhase("Results", 5)
+	check("out cold when the clock runs out: they're up and about for the results", out and gil.Character:GetAttribute("Out") == false and not rootOf(gil.Character).Anchored and gil.Character:GetAttribute("Health") == 100)
+	check("...and everyone's back to their own pace", math.abs(gil.Character:FindFirstChildOfClass("Humanoid").WalkSpeed - f.stats.run) < 1e-6)
 	over()
-	Round.roll = fair
+	Round.roll = plainly
 	quit(gil)
 	tick(1)
 end
@@ -639,6 +677,15 @@ do
 	save.goals.day -= 1
 	Daily.count(fay, picks[1], 1)
 	check("a new day starts from nothing", save.goals.did[picks[1]] == 1 and not save.goals.paid[picks[1]] and not save.goals.gift)
+	local line = save.queue
+	save.queue = table.create(Config.Economy.waiting, "Common")
+	Bases.give(fay, "Common")
+	local full = #save.queue
+	for _, name in picks do
+		Daily.count(fay, name, 1000)
+	end
+	check("...and the cocoon for all three comes however long the line at home is", full == Config.Economy.waiting and save.queue[#save.queue] == Config.Goals.gift)
+	save.queue = line
 	-- Fusing.
 	save.pets = {}
 	for k = 1, 5 do
@@ -914,6 +961,7 @@ do
 	tick(0.2)
 	check("a ninth is told there's no room", kicked and homeOf(extra) == nil)
 	quit(extra)
+	check("...and is still somebody new when they find a server with some", Load.profiles["609"].Data.seen == 0)
 	for _, p in crowd do
 		ask(p, "ride")
 	end

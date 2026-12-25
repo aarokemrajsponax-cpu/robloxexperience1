@@ -249,7 +249,8 @@ function StyleView.step(now: number, eye: Vector3)
 		local trail, aura = model:GetAttribute("Trail"), model:GetAttribute("Aura")
 		local wings, hat = model:GetAttribute("Wings"), model:GetAttribute("Crown")
 		local at = root.CFrame.Position
-		local near = (at - eye).Magnitude < FAR and player:GetAttribute("Hidden") ~= true
+		-- (Kept a little further than it's put on, or somebody right at the edge would be dressed over and over.)
+		local near = (at - eye).Magnitude < (if worn[model] then FAR + 15 else FAR) and player:GetAttribute("Hidden") ~= true
 		local t: string, a: string = if near and type(trail) == "string" then trail else "", if near and type(aura) == "string" then aura else ""
 		local b: string, h: string = if near and type(wings) == "string" then wings else "", if near and type(hat) == "string" then hat else ""
 		local had: Worn? = worn[model]

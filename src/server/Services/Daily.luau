@@ -42,7 +42,7 @@ function Daily.count(player: Player, kind: string, much: number)
 		Bases.show(player, "goal", { goal = kind, amount = pay, done = done, of = #picks })
 		if done == #picks and not kept.gift then
 			kept.gift = true
-			Bases.give(player, Config.Goals.gift)
+			Bases.give(player, Config.Goals.gift, true)
 			Bases.show(player, "goals", { cocoon = Config.Goals.gift })
 		end
 	end
