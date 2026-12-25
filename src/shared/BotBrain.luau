@@ -323,7 +323,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local at = view.objectAt(target)
 	local gap = (here - at).Magnitude
 	if object.state == "held" then
-		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Guard = gap < 18, Freeze = gap < 12, Glitch = gap < 12, Shield = gap < 8 and me.health < 50, Wind = me.health < 50 })
+		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Guard = gap < 18, Freeze = gap < 20, Glitch = gap < 20, Shield = gap < 8 and me.health < 50, Wind = me.health < 50 })
 		if power and ready() then
 			local wish: Wish = { go = at, act = power :: any, face = at }
 			return wish

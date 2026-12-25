@@ -33,7 +33,12 @@ local cases = {
 	{ "a mix, one Slap", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Slap" }, mix = true },
 	{ "a mix, one Glove", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Glove" }, mix = true },
 	{ "a mix, one Squeaker", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Squeaker" }, mix = true },
+	-- (And against rivals who've two abilities each already, bought with the game's own money.)
+	{ "two each, one plain", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Shield", "Grip" } }, both = true },
+	{ "two each, one Freeze Guard", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Freeze", "Guard" } }, both = true },
+	{ "two each, one Glitch Shield", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Glitch", "Shield" } }, both = true },
 }
+local PAIRS = { { "Dash", "Shield" }, { "Repel", "Grip" }, { "Magnet", "Wind" }, { "Decoy", "Dash" }, { "Helper", "Shield" }, { "Grip", "Decoy" } }
 local MIX = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
 local which = tonumber(process.args[2])
 for c, case in cases do
@@ -41,6 +46,7 @@ for c, case in cases do
 		local wins, same, total, grabs, nobody, worst, stuck, hitsMin, hitsMax = {}, 0, 0, 0, 0, 0, 0, 0, 0
 		local held, outs = 0, 0
 		local mine, hits, took = 0, 0, 0
+		local freed, gained, lost = 0, 0, 0 -- cocoons they knocked loose; picked up; had knocked out of their hands
 		for s = 1, N do
 			local weapons, slots = case[4], case[5]
 			local who = (s - 1) % 6 + 1
@@ -48,11 +54,16 @@ for c, case in cases do
 				weapons, slots = {}, {}
 				for k = 1, 6 do
 					weapons[k] = if k == who then case.one.weapon or "Bat" elseif case.mix then MIX[(s + k * 2) % 5 + 1] else "Bat"
-					slots[k] = if k == who and case.one.slots then case.one.slots else {}
+					slots[k] = if k == who and case.one.slots then case.one.slots elseif case.both then PAIRS[(s + k) % #PAIRS + 1] else {}
 				end
 			end
 			Room.use(Room.ORDER[s % 2 + 1])
-			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = weapons, slots = slots })
+			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = weapons, slots = slots, onEvent = case.one and function(e)
+				local f = "f" .. who
+				freed += if e.kind == "loose" and e.who == f then 1 else 0
+				gained += if e.kind == "grabbed" and e.who == f then 1 else 0
+				lost += if e.kind == "loose" and e.from == f then 1 else 0
+			end or nil })
 			if case.one then
 				for _, id in won do
 					mine += if id == "f" .. who then 1 else 0
@@ -78,7 +89,7 @@ for c, case in cases do
 			end
 		end
 		if case.one then
-			print(string.format("%-26s wins %4.1f%% (give or take %.0f) | the others %.1f%% | lands %.1f hits, takes %.1f | knocked out %.1f a round", case[1], 100 * mine / N, 100 * math.sqrt(mine / N * (1 - mine / N) / N), 100 * (total - nobody - mine) / N / 5, hits / N, took / N, outs / N))
+			print(string.format("%-26s wins %4.1f%% (give or take %.0f) | the others %.1f%% | lands %.1f hits, takes %.1f | knocks %.1f loose, picks %.1f up, loses %.1f | knocked out %.1f a round", case[1], 100 * mine / N, 100 * math.sqrt(mine / N * (1 - mine / N) / N), 100 * (total - nobody - mine) / N / 5, hits / N, took / N, freed / N, gained / N, lost / N, outs / N))
 			continue
 		end
 		local line = {}

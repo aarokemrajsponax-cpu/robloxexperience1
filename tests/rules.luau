@@ -549,13 +549,13 @@ end
 do
 	-- A person's swing, on a real connection.
 	local Match = Load.module("src/server/Match")
-	local reach = Config.Weapons.Bat.reach
+	local reach = Config.Weapons.Bat.reach -- (all of it on a clear stretch of floor)
 	local function pair(late)
 		local events = {}
 		local m = Match.new(Load.Random.new(5), function(e)
 			table.insert(events, e)
 		end)
-		local a, b = Arena.body("a", false, Vector3.new(0, 0, 0)), Arena.body("b", false, Vector3.new(0, 0, -5))
+		local a, b = Arena.body("a", false, Vector3.new(30, 0, 0)), Arena.body("b", false, Vector3.new(30, 0, -5))
 		a.late = late and function()
 			return late
 		end
@@ -563,7 +563,7 @@ do
 			m:addFighter(body, Stats.level(0), k)
 			m.contest.fighters[body.id].bubbleUntil = -1
 		end
-		m:addThing({ id = 1, rarity = "Common", at = Vector3.new(0, 0, 4) })
+		m:addThing({ id = 1, rarity = "Common", at = Vector3.new(30, 0, 4) })
 		m:open()
 		return m, a, b, events
 	end
@@ -577,11 +577,11 @@ do
 	local m, a, b, events = pair()
 	m:step(100, 0.1, 80)
 	m:press("a", "action", 100)
-	b.at = Vector3.new(0, 0, -5)
+	b.at = Vector3.new(30, 0, -5)
 	m:press("a", "action", 100.45)
 	check("a swing that arrives a moment too soon isn't thrown away...", count(events, "hurt") == 1)
 	for k = 1, 5 do
-		b.at = Vector3.new(0, 0, -5)
+		b.at = Vector3.new(30, 0, -5)
 		m:step(100.45 + k / 10, 0.1, 80)
 	end
 	check("...it's made as soon as it can be, once", count(events, "hurt") == 2 and m.contest.fighters.a.hitAt > 100.6, m.contest.fighters.a.hitAt)
@@ -589,7 +589,7 @@ do
 	local function runaway(late, speed)
 		local n, _, them, said = pair(late)
 		for k = 0, 6 do
-			them.at = Vector3.new(0, 0, -(reach + 0.6 + (k - 6) * speed / 10))
+			them.at = Vector3.new(30, 0, -(reach + 0.6 + (k - 6) * speed / 10))
 			n:step(100 + k / 10, 0.1, 80)
 		end
 		n:press("a", "action", 100.65)
@@ -597,14 +597,31 @@ do
 	end
 	check("hitting somebody who's running away counts where you saw them", runaway(0.25, 16) and not runaway(nil, 16))
 	check("...but nobody gets longer than four tenths of a second of that", not runaway(5, 1))
+	-- A Storm Hammer throws people, but never carries a cocoon out of its own reach.
+	local function thrown(holding)
+		local n, _, them = pair()
+		n.contest.fighters.a.weapon = "Storm"
+		n:step(300, 0.1, 80)
+		if holding then
+			them.at = Vector3.new(30, 0, 3)
+			n:press("b", "grab", 300)
+			for k = 1, 10 do
+				n:step(300 + k / 10, 0.1, 80)
+			end
+			them.at = Vector3.new(30, 0, -5)
+		end
+		n:press("a", "action", 302)
+		return if holding and not n.contest.fighters.b.holding then 0 else -5 - them.at.Z
+	end
+	check("a big hit throws somebody empty-handed right back, and a holder only a step", thrown(false) > 8 and thrown(true) > 1 and thrown(true) < 4, thrown(false) .. " and " .. thrown(true))
 	-- Picking up, and why it didn't work.
 	m, a, b, events = pair()
-	a.at = Vector3.new(0, 0, 0)
+	a.at = Vector3.new(30, 0, 0)
 	m:step(200, 0.1, 80)
 	m:press("a", "grab", 200)
 	m.contest:harm("b", "a", 5, 5, 200.2, "Bat")
 	m:press("a", "grab", 200.3)
-	a.at = Vector3.new(0, 0, -30)
+	a.at = Vector3.new(30, 0, -30)
 	for k = 1, 10 do
 		m:step(200.3 + k / 10, 0.1, 80)
 	end

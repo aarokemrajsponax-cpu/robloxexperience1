@@ -424,7 +424,7 @@ local function weapons(w: Panel.Window)
 		line.Size = UDim2.new(1, -12, 0, if w.small then 26 else 36)
 		line.Position += UDim2.fromOffset(6, 0)
 		local y = art + (if w.small then 52 else 76)
-		for n, s in { { "Damage", x.damage / 20 }, { "Loosens", x.grip / 36 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
+		for n, s in { { "Damage", x.damage / 20 }, { "Loosens", x.grip / 39 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
 			local high = if w.small then 17 else 26
 			local t = words(f, s[1], s[1], if w.small then 11 else 14, y + (n - 1) * high, true)
 			t.TextXAlignment = Enum.TextXAlignment.Left
