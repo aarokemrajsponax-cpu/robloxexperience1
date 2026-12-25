@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -40,7 +41,7 @@ local Reveal = require(script.Parent.Reveal)
 local player = Players.LocalPlayer
 local Home = {}
 
-type You = { base: number, at: number, income: number, padMost: number, save: any }
+type You = { base: number, at: number, income: number, padMost: number, boost: number?, save: any }
 local you: You? = nil
 local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean }? = nil
 local alert = false
@@ -94,6 +95,26 @@ local function play()
 	end
 end
 
+Calendar.onCode = function(code: string)
+	ask("code", code)
+end
+
+-- Roblox's own invite screen (it's not there for everyone: some accounts can't send them).
+local function invite()
+	task.spawn(function()
+		local ok, can = pcall(function()
+			return (SocialService :: any):CanSendGameInviteAsync(player)
+		end)
+		if ok and can then
+			pcall(function()
+				SocialService:PromptGameInvite(player)
+			end)
+		else
+			Toasts.show("Friends who join you make you both 20% more money", Palette.Mint)
+		end
+	end)
+end
+
 HomeHud.onButton = function(name: string)
 	if name == "Play" then
 		play()
@@ -101,6 +122,8 @@ HomeHud.onButton = function(name: string)
 		ask("skip")
 	elseif name == "Use" then
 		Home.use()
+	elseif name == "Friends" then
+		invite()
 	else
 		if name == "Pets" then
 			alert = false
@@ -206,6 +229,15 @@ function SHOW.earned(e)
 	if style then
 		Herald.show({ title = style.name .. " is yours!", line = "A new " .. style.kind .. ". Wear it from the Style menu.", colour = style.colour, icon = "Hat", sound = "fanfare", life = 5 })
 	end
+end
+function SHOW.friend(e)
+	Sounds.play("upgrade")
+	Toasts.show(string.format("%s is here: your pets earn %d%% more!", e.name, math.floor((e.boost - 1) * 100 + 0.5)), Palette.Mint, nil, 5)
+end
+function SHOW.code(e)
+	Sounds.play(if e.ok then "fanfare" else "nope")
+	Calendar.say(e)
+	Menus.draw()
 end
 function SHOW.season(e)
 	local s = Seasons.byId[e.id]
@@ -532,6 +564,8 @@ function Home.step(now: number, dt: number, phase: string?)
 		canSkip = y.save.step ~= 0,
 		prompt = p,
 		alert = alert,
+		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,
+		boost = y.boost,
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then

@@ -57,6 +57,7 @@ for class, names in
 		Player = { "CharacterAdded", "CharacterRemoving" },
 		Sound = { "Ended", "Loaded" },
 		RemoteEvent = { "OnServerEvent", "OnClientEvent" },
+		TextBox = { "FocusLost", "Focused" },
 		TextButton = { "InputBegan", "InputEnded", "Activated", "MouseEnter", "MouseLeave" },
 	}
 do
@@ -102,6 +103,10 @@ roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(inst, n
 	local s = signalOf(inst, "attribute " .. name)
 	table.insert(watched, { inst = inst, name = name, was = inst:GetAttribute(name), signal = s })
 	return s
+end)
+-- (What was typed is noticed the same way: Load.signalOf(box, "property Text"):Fire().)
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(inst, name)
+	return signalOf(inst, "property " .. name)
 end)
 function Load.attributes()
 	for _, w in watched do
@@ -206,6 +211,9 @@ end
 Load.joined, Load.left = Load.signal(), Load.signal()
 Load.services = {
 	RunService = {
+		IsStudio = function()
+			return false
+		end,
 		IsServer = function()
 			return Load.server
 		end,

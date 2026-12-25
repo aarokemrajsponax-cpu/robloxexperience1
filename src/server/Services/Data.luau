@@ -33,6 +33,7 @@ export type Save = {
 	aura: string,
 	found: { [string]: number }, -- how many of each pet have hatched
 	seasons: { [string]: { won: number, got: number, day: boolean, told: boolean } }, -- by season and year
+	codes: { [string]: number }, -- codes used, and when
 	won: number,
 	opened: number,
 	rides: number,
@@ -61,6 +62,7 @@ local TEMPLATE: Save = {
 	aura = "",
 	found = {},
 	seasons = {},
+	codes = {},
 	won = 0,
 	opened = 0,
 	rides = 0,
@@ -68,6 +70,8 @@ local TEMPLATE: Save = {
 	settings = { music = 0.6, sounds = 1, calm = false },
 }
 Data.TEMPLATE = TEMPLATE
+-- Never sent to a screen, not even its owner's.
+Data.PRIVATE = { "codes" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
@@ -157,6 +161,11 @@ local function tidy(save: Save)
 		else
 			r.won, r.got = whole(r.won, 0, 1e9, 0), whole(r.got, 0, #Config.Season.goals, 0)
 			r.day, r.told = r.day == true, r.told == true
+		end
+	end
+	for code, at in save.codes do
+		if type(code) ~= "string" or type(at) ~= "number" then
+			save.codes[code] = nil
 		end
 	end
 	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""

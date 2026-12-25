@@ -224,6 +224,13 @@ local Config = {
 		Starlit = { order = 2, chance = 0.5, worth = 5, name = "Starlit" },
 	} :: { [string]: { order: number, chance: number, worth: number, name: string } },
 
+	-- Friends on Roblox, on the same server: each one's pets earn this much more.
+	Friends = {
+		first = 0.2,
+		each = 0.1, -- for each one after that
+		most = 0.5,
+	},
+
 	-- The season's own cocoon, and what winning cocoons while it's on earns
 	Season = {
 		chance = 0.35, -- of a round having the season's cocoon in it (twice that at the weekend, and all of them on its big day)

@@ -559,12 +559,15 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		colour = Palette.Blue,
 		high = 560,
 		draw = function(w)
-			tabs(w, { { "Mine", "Now" }, { "Year", "All year" } }, Palette.Blue)
+			tabs(w, { { "Mine", "Now" }, { "Year", "All year" }, { "Codes", "Codes" } }, Palette.Blue)
 			Calendar.draw(w, tab, save, Workspace:GetServerTimeNow())
 		end,
 		of = function()
 			local running, chance = Seasons.running(Workspace:GetServerTimeNow())
 			local r = save.seasons[running.key]
+			if tab == "Codes" then
+				return "codes" .. Calendar.answers() -- (nothing else redraws it: somebody may be typing)
+			end
 			return tab .. running.key .. chance .. (if r then r.won .. "/" .. r.got else "")
 		end,
 	},

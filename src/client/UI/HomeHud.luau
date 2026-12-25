@@ -22,6 +22,8 @@ export type View = {
 	canSkip: boolean,
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
+	friends: number?, -- how many are here (nil: too soon to say anything)
+	boost: number?, -- what they're worth: 1.2 is a fifth more
 	season: { name: string, line: string, cocoon: string, colour: Color3 }?, -- what's on
 }
 
@@ -31,7 +33,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -134,6 +136,25 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Look.outline(t, 2)
 	end
 	parts.season = season
+
+	-- Friends, under it.
+	local fh = if small then 38 else 52
+	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Palette.Mint, push("Friends"))
+	friends.AnchorPoint = Vector2.new(1, 0)
+	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 8 else 14))
+	local side = friends:FindFirstChild("Face") :: Frame
+	local pic = Look.box(side, "IconBox", UDim2.fromOffset(fh - 2, fh - 2), UDim2.new(0, 3, 0.5, -2))
+	pic.AnchorPoint = Vector2.new(0, 0.5)
+	Hud.icon(pic, "Friends")
+	parts.friendsName = Look.text(side, "Name", if small then 13 else 18, true)
+	parts.friendsLine = Look.text(side, "Line", if small then 11 else 14, true, Palette.Cream)
+	for k, t in { parts.friendsName, parts.friendsLine } do
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
+		t.Size = UDim2.new(1, -fh - 8, 0, if small then 17 else 22)
+		Look.outline(t, 2)
+	end
+	parts.friends = friends
 
 	-- What's next, top middle.
 	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
@@ -271,6 +292,14 @@ function HomeHud.update(v: View, dt: number)
 			parts.seasonName.Text = s.name
 		end
 		parts.seasonLine.Text = s.line
+	end
+
+	local n = v.friends
+	parts.friends.Visible = n ~= nil
+	if n then
+		local more = "+" .. math.floor(((v.boost or 1) - 1) * 100 + 0.5) .. "% money"
+		parts.friendsName.Text = if n == 0 then "Invite friends" elseif n == 1 then "1 friend here" else n .. " friends here"
+		parts.friendsLine.Text = if n == 0 then "Earn 20% more" else more
 	end
 
 	local p = v.prompt

@@ -122,4 +122,10 @@ function Economy.odds(rarity: string): { { id: string, chance: number } }
 	return out
 end
 
+-- How much more pets earn with `n` friends here: 1.2 times with one.
+function Economy.friendBoost(n: number): number
+	local f = Config.Friends
+	return if n <= 0 then 1 else 1 + math.min(f.most, f.first + f.each * (n - 1))
+end
+
 return Economy

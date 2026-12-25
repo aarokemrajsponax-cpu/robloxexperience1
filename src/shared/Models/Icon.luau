@@ -142,6 +142,16 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		end
 		Kit.ball(m, "Knot", 0.36, CF(0, 0.52, 0), P.shade(P.Yellow, 0.3), S)
 	end,
+	Friends = function(m)
+		for k, x in { { 0.52, 0.18, 0.3, P.Purple }, { -0.42, -0.06, -0.2, P.Mint } } :: { { any } } do
+			local _ = k
+			Kit.ball(m, "Head", 0.92, CF(x[1], x[2] + 0.5, x[3]), P.Cream, S)
+			Kit.egg(m, "Body", V(1.28, 1.1, 0.9), CF(x[1], x[2] - 0.5, x[3]), x[4], S)
+			for _, s in { -0.17, 0.17 } do
+				Kit.ball(m, "Eye", 0.14, CF(x[1] + s, x[2] + 0.55, x[3] - 0.44), P.Ink)
+			end
+		end
+	end,
 	Star = function(m)
 		for k = 0, 4 do
 			local a = k / 5 * math.pi * 2

@@ -8,12 +8,30 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
+local Short = require(ReplicatedStorage.Shared.Short)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
 
 local Calendar = {}
+
+-- Set by Controllers/Home: sends a code to be tried.
+Calendar.onCode = function(_code: string) end
+-- What came of the last one (drawn on the Codes page).
+local answer: { ok: boolean, text: string, money: number?, cocoon: string? }? = nil
+local typed = ""
+local answered = 0
+function Calendar.say(e: any)
+	answer = { ok = e.ok == true, text = tostring(e.text), money = e.money, cocoon = e.cocoon }
+	answered += 1
+	if e.ok then
+		typed = ""
+	end
+end
+function Calendar.answers(): number
+	return answered
+end
 
 local function words(parent: Instance, name: string, text: string, size: number, x: number, y: number, wide: number, show: boolean?, colour: Color3?): TextLabel
 	local t = Look.text(parent, name, size, show, colour or Look.INK)
@@ -174,8 +192,79 @@ local function year(w: Panel.Window, save: any, now: number)
 	end
 end
 
+local function codes(w: Panel.Window)
+	local high = if w.small then 46 else 64
+	local wide = math.min(w.wide, if w.small then 520 else 620)
+	local x = (w.wide - wide) / 2
+	local y = if w.small then 34 else 74
+	local title = Look.text(w.body, "Title", if w.small then 20 else 30, true, Look.INK)
+	title.Text = "Got a code?"
+	title.Position = UDim2.fromOffset(0, y - (if w.small then 34 else 54))
+	local key = if w.small then 120 else 160
+	local plate = card(w.body, "Plate", x, y, wide - key - 12, high, Palette.Blue, 3)
+	local box = Instance.new("TextBox")
+	box.Name = "Box"
+	box.BackgroundTransparency = 1
+	box.Size = UDim2.new(1, -28, 1, 0)
+	box.Position = UDim2.fromOffset(14, 0)
+	box.FontFace = Look.font(true)
+	box.TextSize = if w.small then 20 else 28
+	box.TextColor3 = Look.INK
+	box.PlaceholderText = "Type it here"
+	box.PlaceholderColor3 = Color3.fromRGB(150, 156, 178)
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.ClearTextOnFocus = false
+	box.Text = typed
+	box.Parent = plate
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if #box.Text > 24 then
+			box.Text = string.sub(box.Text, 1, 24)
+		end
+		typed = box.Text
+	end)
+	local function send()
+		if string.find(typed, "%w") then
+			Calendar.onCode(typed)
+		end
+	end
+	box.FocusLost:Connect(function(enter: boolean)
+		if enter then
+			send()
+		end
+	end)
+	local go = Look.button(w.body, "Redeem", UDim2.fromOffset(key, high), Palette.Lime, "Use it", if w.small then 18 else 26, send)
+	go.Position = UDim2.fromOffset(x + wide - key, y)
+
+	-- What came of it.
+	local top = y + high + (if w.small then 12 else 24)
+	local a = answer
+	if a then
+		local f = card(w.body, "Answer", x, top, wide, if w.small then 84 else 150, if a.ok then Palette.Lime else Look.BAD, 3)
+		Look.shade(f, Look.WHITE, if a.ok then Palette.shade(Palette.Lime, 0.75) else Palette.shade(Look.BAD, 0.8))
+		local art = if w.small then 80 else 140
+		if a.cocoon then
+			Hud.eggIcon(Look.box(f, "Egg", UDim2.fromOffset(art, art), UDim2.fromOffset(6, 2)), a.cocoon)
+		elseif a.money then
+			Hud.icon(Look.box(f, "Coin", UDim2.fromOffset(art * 0.8, art * 0.8), UDim2.fromOffset(12, art * 0.1)), "Coin")
+		end
+		local pays = a.cocoon ~= nil or a.money ~= nil
+		local tx = if pays then art + 14 else 20
+		words(f, "Text", a.text, if w.small then 19 else 28, tx, if pays then (if w.small then 16 else 38) else (if w.small then 28 else 56), wide - tx - 10, true)
+		if pays then
+			local got = if a.cocoon and a.money then a.cocoon .. " cocoon and " .. Short.money(a.money) elseif a.cocoon then "A" .. (if string.find(a.cocoon, "^[AEIOU]") then "n " else " ") .. a.cocoon .. " cocoon. It's at home." else Short.money(a.money or 0) .. " for you."
+			words(f, "Got", got, if w.small then 14 else 20, tx, if w.small then 44 else 78, wide - tx - 10, false, Look.FADED)
+		end
+	end
+	local foot = Look.text(w.body, "Foot", if w.small then 13 else 18, false, Look.FADED)
+	foot.Text = "Each code works once. There's a new one every season."
+	foot.AnchorPoint = Vector2.new(0, 1)
+	foot.Position = UDim2.new(0, 0, 1, -2)
+end
+
 function Calendar.draw(w: Panel.Window, tab: string, save: any, now: number)
-	if tab == "Year" then
+	if tab == "Codes" then
+		codes(w)
+	elseif tab == "Year" then
 		year(w, save, now)
 	else
 		current(w, save, now)

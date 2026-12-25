@@ -11,6 +11,36 @@ base.Name = "Baseplate"
 base.Parent = Workspace
 
 Load.clock = 20705 * 86400 + 3600 -- (a plain Wednesday, the 9th of September 2026)
+-- A data store that remembers, for the owner's codes.
+local kept = {}
+local broken = false
+Load.services.DataStoreService = {
+	GetDataStore = function(_, name)
+		kept[name] = kept[name] or {}
+		local s = kept[name]
+		return {
+			GetAsync = function(_, key)
+				assert(not broken, "busy")
+				return s[key]
+			end,
+			SetAsync = function(_, key, value)
+				assert(not broken, "busy")
+				s[key] = value
+			end,
+			UpdateAsync = function(_, key, change)
+				assert(not broken, "busy")
+				local new = change(s[key])
+				if new ~= nil then
+					s[key] = new
+				end
+				return s[key]
+			end,
+		}
+	end,
+	GetOrderedDataStore = function()
+		error("not here")
+	end,
+}
 Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
@@ -814,5 +844,96 @@ do
 	save = homeOf(fay).save
 	check("a save with nonsense for a season is put right", save.seasons.harvest2026.won == 0 and save.seasons.harvest2026.got == 3 and save.seasons.harvest2026.day == false and save.seasons.nonsense2026 == nil and save.seasons.winter == nil)
 	quit(fay)
+end
+---------------------------------------------------------------------------------------------------
+-- 6. Friends, and codes
+---------------------------------------------------------------------------------------------------
+do
+	local Friends, Codes = Load.module("src/server/Services/Friends"), Load.module("src/server/Services/Codes")
+	local pals = { ["601:602"] = true, ["601:603"] = true }
+	local asked, busy_ = 0, true
+	Friends.ask = function(a, b)
+		asked += 1
+		if busy_ then
+			return nil
+		end
+		return pals[math.min(a.UserId, b.UserId) .. ":" .. math.max(a.UserId, b.UserId)] == true
+	end
+	local gus, hal = join("Gus", 601), join("Hal", 602)
+	tick(4)
+	local g, h = homeOf(gus), homeOf(hal)
+	table.insert(g.save.pets, { uid = 50, id = "dragon", level = 1 })
+	check("Roblox can't say who's friends just now: nobody's paid for it", gus:GetAttribute("Friends") == 0 and g.boost == 1)
+	busy_ = false
+	Load.sent = {}
+	tick(4)
+	local said = lastSent("Show")
+	check("two friends here: both earn a fifth more, and hear why", gus:GetAttribute("Friends") == 1 and hal:GetAttribute("Friends") == 1 and g.boost == 1.2 and said.args[1].kind == "friend" and said.args[1].boost == 1.2)
+	tick(1)
+	local pad = g.save.pad
+	tick(20)
+	local fair = Economy.income(g.save.pets, g.save.spaces) * 1.2
+	check("...the pad fills that much faster", math.abs((g.save.pad - pad) / 20 / fair - 1) < 0.03, (g.save.pad - pad) / 20 .. " " .. fair)
+	local ivy, jon = join("Ivy", 603), join("Jon", 604)
+	tick(4)
+	check("a second friend: a tenth more again, and nothing for a stranger", math.abs(g.boost - 1.3) < 1e-9 and jon:GetAttribute("Friends") == 0 and ivy:GetAttribute("Friends") == 1)
+	local before = asked
+	tick(10)
+	check("Roblox is asked once a pair", asked == before)
+	check("never past half as much again", Economy.friendBoost(40) == 1.5 and Economy.friendBoost(0) == 1)
+	quit(hal)
+	quit(ivy)
+	tick(4)
+	check("they leave, and it's back to normal", gus:GetAttribute("Friends") == 0 and g.boost == 1)
+
+	-- Codes.
+	local save = g.save
+	local function try(code, who)
+		Load.sent = {}
+		ask(who or gus, "code", code)
+		tick(8)
+		local s = lastSent("Show")
+		return if s and s.args[1].kind == "code" then s.args[1] else {}
+	end
+	save.hatching, save.queue = {}, {}
+	check("a code works, however it's typed", try(" ha-tch ").ok == true and save.hatching[1].rarity == "Rare")
+	check("...once", try("HATCH").ok == false and #save.hatching == 1)
+	local money = save.money
+	check("one that pays money", try("tyler7").money == 777 and save.money >= money + 777)
+	local bad = true
+	for _, x in { "BANANA", "", "x", string.rep("A", 50), 7, { "HATCH" }, "HATCH\0", "<b>HATCH</b>" } do
+		bad = bad and try(x).ok == false
+	end
+	check("nothing else does", bad)
+	tick(60)
+	for _ = 1, 8 do
+		ask(gus, "code", "NOPE")
+		tick(1)
+	end
+	check("guessing is stopped after eight in a minute", string.find(try("NOPE").text, "Too many", 1, true) ~= nil)
+	tick(60)
+	local Seasons = Load.module("src/shared/Seasons")
+	Load.clock = Seasons.utc(2026, 12, 25) + 7200 - 5000
+	tick(3)
+	save.hatching, save.queue = {}, {}
+	check("the season's own code, while it lasts", try("winter26").cocoon == "Frostlight" and not try("AUTUMN26").ok and not try("WINTER27").ok)
+	-- The owner's own, some of them limited.
+	local ok, why = Codes.set("party time", { money = 500, most = 1 })
+	check("the owner can make one, for every server", ok and kept.Codes1.list.PARTYTIME.money == 500, why)
+	check("...but not one that gives nothing, or is taken, or isn't a word", not Codes.set("ZERO", {}) and not Codes.set("HATCH", { money = 5 }) and not Codes.set("WINTER26", { money = 5 }) and not Codes.set("a!", { money = 5 }))
+	tick(60)
+	broken = true
+	check("the count can't be reached: nothing's given, and it can be tried again", string.find(try("PARTYTIME").text, "Try again", 1, true) ~= nil and save.codes.PARTYTIME == nil)
+	broken = false
+	check("the first one gets it", try("PARTYTIME").ok == true)
+	check("...and then they've all gone", string.find(try("PARTYTIME", jon).text, "gone", 1, true) ~= nil and homeOf(jon).save.codes.PARTYTIME == nil)
+	check("the owner can end it", Codes.set("PARTYTIME", nil) and kept.Codes1.list.PARTYTIME == nil)
+	Load.sent = {}
+	ask(gus, "all")
+	tick(1)
+	local you = lastSent("You")
+	check("a screen is never sent which codes were used", you.args[1].save.pets ~= nil and you.args[1].save.codes == nil and save.codes.HATCH ~= nil)
+	quit(gus)
+	quit(jon)
 end
 Load.done()

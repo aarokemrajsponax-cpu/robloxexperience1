@@ -36,6 +36,7 @@ type Home = {
 	saidAt: number,
 	padAt: number, -- the pad can pay out again
 	paidAt: number, -- when it last did
+	boost: number, -- how much more their pets earn, for friends being here
 	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
 
@@ -57,6 +58,9 @@ shelf.Parent = ReplicatedStorage
 Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
+Bases.times = 1 -- the owner can have every pet earn more for a while
+-- What else can be asked for (Services/Codes, Owner, Shop add to it). The same limits as the rest.
+Bases.more = {} :: { [string]: (player: Player, about: unknown) -> () }
 Bases.leaving = function(_player: Player): boolean -- the elevator doors are shutting on them
 	return false
 end
@@ -123,18 +127,32 @@ local function publish(home: Home)
 	signs(home)
 end
 
+-- What their pets earn a second, just now.
+local function earns(home: Home): number
+	return Economy.income(home.save.pets, home.save.spaces) * home.boost * Bases.times
+end
+
 -- (Money changes many times a minute: then only the money is sent, not everything they own.)
 local function tell(home: Home)
 	local s = home.save
-	local income = Economy.income(s.pets, s.spaces)
+	local income = earns(home)
 	local part = home.only
 	home.only = true
+	local all: any = nil
+	if not part then
+		-- (All of their own save but what's between the game and itself.)
+		all = table.clone(s)
+		for _, name in Data.PRIVATE do
+			all[name] = nil
+		end
+	end
 	Net.event("You"):FireClient(home.player, {
 		base = home.k,
 		at = clock(),
 		income = income,
 		padMost = Economy.padMost(income),
-		save = if part then { money = s.money, earned = s.earned, pad = s.pad } else s,
+		save = if part then { money = s.money, earned = s.earned, pad = s.pad } else all,
+		boost = home.boost,
 		part = part,
 	})
 end
@@ -504,7 +522,8 @@ end
 function Bases.ask(player: Player, what: unknown, about: unknown)
 	local home = homes[player]
 	local act = if type(what) == "string" then ASK[what] else nil
-	if not home or not act then
+	local more = if type(what) == "string" then Bases.more[what] else nil
+	if not home or not (act or more) then
 		return
 	end
 	-- (A few a second at most, and nothing to do with a base from inside the arena.)
@@ -513,7 +532,11 @@ function Bases.ask(player: Player, what: unknown, about: unknown)
 	a.at = now
 	if a.left >= 1 then
 		a.left -= 1
-		act(home, about)
+		if act then
+			act(home, about)
+		elseif more then
+			more(player, about)
+		end
 	end
 end
 
@@ -575,6 +598,7 @@ local function opened(player: Player, save: Data.Save)
 		saidAt = 0,
 		padAt = 0,
 		paidAt = -math.huge,
+		boost = 1,
 		free = false,
 	}
 	homes[player] = home
@@ -627,7 +651,7 @@ function Bases.step(now: number, dt: number)
 	wait_ = 0
 	for player, home in homes do
 		local s = home.save
-		local income = Economy.income(s.pets, s.spaces)
+		local income = earns(home)
 		local most = Economy.padMost(income)
 		if s.pad < most then
 			s.pad = math.min(most, s.pad + income * passed)
@@ -730,6 +754,15 @@ end
 function Bases.touch(player: Player)
 	local home = homes[player]
 	if home then
+		changed(home)
+	end
+end
+
+-- How much more somebody's pets earn, for their friends being here.
+function Bases.boost(player: Player, times: number)
+	local home = homes[player]
+	if home and home.boost ~= times then
+		home.boost = times
 		changed(home)
 	end
 end

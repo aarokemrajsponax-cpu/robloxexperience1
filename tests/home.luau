@@ -56,6 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
+			friends = 2, boost = 1.3,
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
@@ -150,6 +151,19 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	open("Calendar", "calendar")
 	local on = body()
 	check(name .. ": what's on: the pet, how long is left, what winning earns", on.Hero.Name ~= "" and on.Left.Text.Text == "6 days left" and on.Title.Text == "Winter Lights" and on.Goal1.Bar.Text.Text == "Yours!" and on.Goal2.Bar.Text.Text == "9 / 15 wins" and on.Goal3.Bar.Text.Text == "9 / 40 wins", on.Left.Text.Text .. " " .. on.Goal2.Bar.Text.Text)
+	Menus.tab("Codes")
+	local Calendar = Load.module("src/client/UI/Calendar")
+	local sent = nil
+	Calendar.onCode = function(code)
+		sent = code
+	end
+	body().Plate.Box.Text = "hatch"
+	Load.signalOf(body().Plate.Box, "property Text"):Fire()
+	Load.signalOf(body().Redeem, "Activated"):Fire()
+	Calendar.say({ ok = true, text = "It worked!", cocoon = "Rare" })
+	Menus.draw()
+	draw("codes")
+	check(name .. ": a code goes to the server as it was typed, and the answer comes back", sent == "hatch" and body().Answer.Got.Text == "A Rare cocoon. It's at home." and body().Plate.Box.Text == "")
 	Menus.tab("Year")
 	draw("year")
 	check(name .. ": the whole year, with dates, starting from now", #body():GetChildren() == 13 and body().winter.When.Text == "Dec 1 to Dec 31" and body().winter.Now.Text == "On now!" and body().gala.When.Text == "Jan 1 to Jan 15" and body().gala.Now.Text == "Next: in 6 days", body().gala.Now.Text)
