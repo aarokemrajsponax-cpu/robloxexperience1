@@ -61,13 +61,10 @@ Book.LESSONS = {
 		{ say = "And you got paid for playing. Let's spend it on getting stronger!", mood = "Wink", act = "Point" },
 	},
 	train = {
-		{ say = "These four machines make you better in the arena.", mood = "Happy", act = "Point" },
-		{ say = "Treadmill: speed. Bar: carrying and shoving. Bag: harder hits. Grip trainer: holding on.", mood = "Calm" },
-		{ say = "Pick whichever you like. There's no wrong one!", mood = "Wink", act = "Nod" },
+		{ say = "Pick any machine! Treadmill: speed. Bar: carrying. Bag: hitting. Grip trainer: holding on.", mood = "Happy", act = "Point" },
 	},
 	done = {
-		{ say = "Feel that? You're stronger already!", mood = "Happy", act = "Cheer" },
-		{ say = "Win cocoons, hatch pets, train, go again. That's all of it!", mood = "Happy", act = "Nod" },
+		{ say = "Feel that? You're stronger already! Press PLAY and go win another one.", mood = "Happy", act = "Cheer" },
 		{ say = "I'm always close by. Come and say hi whenever you're stuck.", mood = "Wink", act = "Wave" },
 	},
 	skipped = {

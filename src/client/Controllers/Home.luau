@@ -658,6 +658,9 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		end
 	elseif ready then
 		return "Your " .. ready.rarity .. " cocoon is ready!", {}
+	elseif s.rides < 2 then
+		-- (Trained, and only been up the once: round again, before there's anything to save for.)
+		return "Press PLAY to win another cocoon!", {}
 	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)
 	local next_ = if s.step == 0 then Economy.next(s) else nil
@@ -835,6 +838,9 @@ function Home.step(now: number, dt: number, phase: string?)
 		here = nil
 	end
 	local line, stops = goal(y, at, serverNow)
+	if Doors.shutting() then
+		line, stops = nil, {} -- (on their way: the next thing to do is said when they're there)
+	end
 	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops)
 	-- (A cocoon that finishes while you're elsewhere says so, once.)
 	local nests: { { rarity: string, left: number } } = {}

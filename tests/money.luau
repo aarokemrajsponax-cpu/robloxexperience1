@@ -8,6 +8,16 @@ local hours, players = tonumber(process.args[1]) or 3, tonumber(process.args[2])
 local random = Load.Random.new(7)
 local marks = { 5, 10, 20, 30, 60, 120, 180, 300 }
 local sums, bought = {}, {}
+-- (What's sold for money, cheapest first.)
+local weapons = {}
+for _, w in Config.Weapons do
+	if not w.premium then
+		table.insert(weapons, w.price)
+	end
+end
+table.sort(weapons)
+-- What there is to want after each trip, from the tenth minute to the sixtieth.
+local want = { trips = 0, bought = 0, near = 0, far = 0, longest = 0 }
 local function rarityOf()
 	-- (A season's cocoon is in about a third of rounds, one of the four there.)
 	if random:NextNumber() < Config.Season.chance * 0.3 then
@@ -31,7 +41,7 @@ end
 for _ = 1, players do
 	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {} }
 	local t, uid, opening = 60, 1, {}
-	local at = 1
+	local at, dry = 1, 0
 	local function first(name)
 		bought[name] = bought[name] or {}
 		table.insert(bought[name], t)
@@ -39,6 +49,7 @@ for _ = 1, players do
 	while t < hours * 3600 do
 		-- One trip: up, a round, back, and a look round the base.
 		local trip = 105 + 45
+		local got, left = 0, {}
 		s.money -= Economy.ride(s.rides, s.money)
 		s.rides += 1
 		local won = random:NextNumber() < 0.62
@@ -75,7 +86,7 @@ for _ = 1, players do
 					table.insert(options, { price, "training", function() s.levels[k] += 1 end })
 				end
 			end
-			local w = ({ 0, 600, 2500, 8000, 20000 })[s.weapons + 1]
+			local w = weapons[s.weapons + 1]
 			if w then
 				table.insert(options, { w, "weapon", function() s.weapons += 1 end })
 			end
@@ -101,6 +112,7 @@ for _ = 1, players do
 				return a[1] < b[1]
 			end)
 			local o = options[1]
+			left = options
 			local price = o and (o[4] or o[1])
 			if not o or s.money < price + E.ride then
 				break
@@ -108,6 +120,40 @@ for _ = 1, players do
 			s.money -= price
 			o[3]()
 			first(o[2])
+			got += 1
+		end
+		if t >= 600 and t <= 3600 then
+			-- (Near: within two more trips like this one. Worth saving for: within three to fifteen.)
+			local earned = math.max(1, Economy.income(s.pets, s.spaces) * trip)
+			local near, far = 0, 0
+			for _, o in left do
+				local trips = ((o[4] or o[1]) - s.money) / earned
+				near += if trips <= 2 then 1 else 0
+			end
+			-- (Anything in the shops counts for that, not only the cheapest.)
+			local function save(price)
+				local trips = (price - s.money) / earned
+				far += if trips > 2 and trips <= 15 then 1 else 0
+			end
+			for k = s.weapons + 1, #weapons do
+				save(weapons[k])
+			end
+			for name, a in Config.Abilities do
+				if not a.premium and not s.abilities[name] then
+					save(a.price)
+				end
+			end
+			for name, a in Config.Styles do
+				if a.price > 0 and not s.styles[name] then
+					save(a.price)
+				end
+			end
+			dry = if got > 0 then 0 else dry + 1
+			want.trips += 1
+			want.bought += if got > 0 then 1 else 0
+			want.near += if near > 0 then 1 else 0
+			want.far += if far > 0 then 1 else 0
+			want.longest = math.max(want.longest, dry)
 		end
 		while marks[at] and t >= marks[at] * 60 do
 			sums[at] = sums[at] or { income = {}, bought = 0, top = 0, n = 0 }
@@ -132,6 +178,7 @@ for k, m in sums do
 	table.sort(m.income)
 	print(string.format("%3d min: income $%.1f/s typical ($%.1f to $%.1f), %.1f pets, %.1f stands, training level %.1f, %.1f weapons, %.1f abilities, %.1f styles", marks[k], m.income[#m.income // 2 + 1], m.income[#m.income // 10 + 1], m.income[#m.income * 9 // 10 + 1], m.pets / m.n, m.spaces / m.n, m.top / m.n, m.weapons / m.n, (m.abilities or 0) / m.n, (m.styles or 0) / m.n))
 end
+print(string.format("minutes 10 to 60: something bought after %d%% of trips (longest without: %d trips), something within two trips after %d%%, something to save for (three to fifteen) after %d%%", 100 * want.bought / want.trips, want.longest, 100 * want.near / want.trips, 100 * want.far / want.trips))
 for name, list in bought do
 	table.sort(list)
 	print(string.format("%s: %.1f bought each", name, #list / players))
