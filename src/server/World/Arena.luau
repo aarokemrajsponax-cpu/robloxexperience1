@@ -31,7 +31,7 @@ local home: Instance? = nil
 local function stand(parent: Instance)
 	local s = Room.Stand
 	local c = CF(s.x, s.y, s.z)
-	Kit.block(parent, "Stand", V(s.w, 4, s.d), c * CF(0, -2, 0), Palette.SlateLight, { solid = true })
+	Kit.block(parent, "Stand", V(s.w - 0.1, 4, s.d - 0.1), c * CF(0, -2, 0), Palette.SlateLight, { solid = true })
 	Kit.block(parent, "StandBand", V(s.w + 0.8, 0.8, s.d + 0.8), c * CF(0, -0.8, 0), Palette.Gold, { shadow = false })
 	Kit.block(parent, "StandUnder", V(s.w - 10, 5, s.d - 8), c * CF(0, -6, 0), Palette.Slate, { shadow = false })
 	Kit.block(parent, "StandUnder", V(s.w - 30, 5, s.d - 16), c * CF(0, -10.6, 0), Palette.Deep, { shadow = false })

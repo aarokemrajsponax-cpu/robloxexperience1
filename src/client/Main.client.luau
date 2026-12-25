@@ -657,7 +657,7 @@ local function rareHere()
 	if best then
 		local season = Config.Rarities[best].season ~= nil or Config.Rarities[best].event ~= nil
 		Herald.show({
-			title = if season then best .. " cocoon!" else "A " .. string.upper(best) .. " cocoon!",
+			title = if season then best .. " cocoon!" else Short.one(string.upper(best), true) .. " cocoon!",
 			line = if season then "Limited: a pet you can only win in season." else "1 in " .. Short.count(Pets.cocoonIn(best)) .. ". Follow the light!",
 			colour = Look.rarity(best),
 			cocoon = best,
@@ -682,13 +682,16 @@ local function gear(now: number, dt: number, serverNow: number, camera: Camera?)
 	end
 	local health = mine("Health")
 	local kit = {}
+	-- (In a Full Charge round they come back sooner, so the covers start from less.)
+	local twist = Config.Twists[tostring(state:GetAttribute("Twist"))]
+	local share = if twist and twist.wait then twist.wait else 1
 	for k = 1, Config.Slots do
 		local name = mine("Slot" .. k)
 		local about = if type(name) == "string" then Config.Abilities[name] else nil
 		kit[k] = {
 			name = if about then name else "",
 			left = left("Slot" .. k .. "Ready", serverNow),
-			of = if about then about.cooldown else 1,
+			of = if about then about.cooldown * share else 1,
 			on = about ~= nil and about.time ~= nil and left(tostring(name), serverNow) > 0,
 		}
 	end
@@ -697,7 +700,7 @@ local function gear(now: number, dt: number, serverNow: number, camera: Camera?)
 		health = if type(health) == "number" then health else 100,
 		cooldowns = {
 			Shove = { left = math.max(0, C.shoveCooldown - (now - shoveAt)), of = C.shoveCooldown },
-			Boost = { left = left("BoostReady", serverNow), of = Config.Boost.cooldown },
+			Boost = { left = left("BoostReady", serverNow), of = Config.Boost.cooldown * share },
 		},
 		boosting = boosting,
 		abilities = kit,

@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Icon = require(ReplicatedStorage.Shared.Models.Icon)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Short = require(ReplicatedStorage.Shared.Short)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Look = require(script.Parent.Look)
 
@@ -520,7 +521,7 @@ local function drawResults(wins: { Win }?, best: { Best }?)
 	end
 	if mine then
 		eggIcon(parts.prize, mine)
-		parts.title.Text = if Config.Rarities[mine].season or Config.Rarities[mine].event then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then "A " .. string.upper(mine) .. " COCOON!" else "You won a cocoon!"
+		parts.title.Text = if Config.Rarities[mine].season or Config.Rarities[mine].event then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then Short.one(string.upper(mine), true) .. " COCOON!" else "You won a cocoon!"
 		parts.title.TextColor3 = Palette.shade(Look.rarity(mine), -0.12)
 		parts.sub.Text = Pets.tier(mine) .. ". There's a pet inside."
 		parts.cardEdge.Color = Look.rarity(mine)

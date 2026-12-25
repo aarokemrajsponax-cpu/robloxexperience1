@@ -290,7 +290,7 @@ function SHOW.goal(e)
 	end
 end
 function SHOW.goals(e)
-	Herald.show({ title = "All three goals done!", line = "A " .. e.cocoon .. " cocoon for you. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
+	Herald.show({ title = "All three goals done!", line = Short.one(e.cocoon, true) .. " cocoon for you. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
 end
 function SHOW.fused(e)
 	Sounds.play("revealBig")
@@ -332,7 +332,7 @@ function SHOW.friend(e)
 end
 function SHOW.gift(e)
 	if e.cocoon then
-		Herald.show({ title = "A gift from " .. e.from .. "!", line = "A " .. e.cocoon .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.one(e.cocoon, true) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
 	else
 		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", sound = "fanfare", life = 5 })
 	end
@@ -367,9 +367,9 @@ function SHOW.season(e)
 	if e.what == "begin" then
 		Herald.show({ title = s.name .. " is on!", line = "Win " .. s.cocoon .. " cocoons" .. (if running.to > 0 then " until " .. Seasons.short(running.to - 86400) .. "." else " today."), colour = s.colour, cocoon = s.cocoon })
 	elseif e.what == "day" then
-		Herald.show({ title = s.dayName .. " gift!", line = "A " .. s.cocoon .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ title = s.dayName .. " gift!", line = Short.one(s.cocoon, true) .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
 	elseif e.what == "cocoon" then
-		Herald.show({ title = e.won .. " wins this season!", line = "A " .. s.cocoon .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ title = e.won .. " wins this season!", line = Short.one(s.cocoon, true) .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
 	elseif e.what == "pet" then
 		Herald.show({ title = Pets.title(s.pet, "Gold") .. "!", line = e.won .. " wins this season. It's yours!", colour = Palette.Gold, pet = s.pet, finish = "Gold", sound = "fanfare", life = 6 })
 	end
@@ -414,7 +414,7 @@ function NEWS.hatched(e)
 	if Home.atHome() then
 		Herald.show({ title = title, line = string.format("%s just hatched one! %s", e.name, if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
 	else
-		Toasts.show(string.format("%s hatched a %s!", e.name, title), Palette.shade(Look.rarity(pet.rarity), 0.3))
+		Toasts.show(string.format("%s hatched %s!", e.name, Short.one(title)), Palette.shade(Look.rarity(pet.rarity), 0.3))
 	end
 end
 -- What the owner has put on, or said.
@@ -428,7 +428,7 @@ end
 function NEWS.fused(e)
 	local pet = Pets.byId[e.id]
 	if pet and e.who ~= player.UserId then
-		Toasts.show(string.format("%s fused a %s!", e.name, Pets.title(e.id, e.finish)), Palette.shade(Look.rarity(pet.rarity), 0.3))
+		Toasts.show(string.format("%s fused %s!", e.name, Short.one(Pets.title(e.id, e.finish))), Palette.shade(Look.rarity(pet.rarity), 0.3))
 	end
 end
 function NEWS.evolved(e)

@@ -57,6 +57,9 @@ end
 shelf.Parent = ReplicatedStorage
 
 -- Set by Main: what the elevator does.
+Bases.onClosed = function(_player: Player): number -- they're leaving the game: what they're owed
+	return 0
+end
 Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
@@ -237,15 +240,16 @@ local function fill(home: Home)
 	end
 end
 
--- A cocoon won: straight into a free nest, or next in line for one.
-function Bases.give(player: Player, rarity: string)
+-- A cocoon won: straight into a free nest, or next in line for one. `sure`: they've been told it's
+-- theirs, so it's kept however long the line is.
+function Bases.give(player: Player, rarity: string, sure: boolean?)
 	local home = homes[player]
 	if not home then
 		return
 	end
 	local s = home.save
 	-- (A full line turns away the ordinary ones, for money. A rare one is always kept.)
-	if #s.queue >= E.waiting and Config.Rarities[rarity].show < 2 then
+	if #s.queue >= E.waiting and Config.Rarities[rarity].show < 2 and not sure then
 		Bases.pay(player, math.ceil(Config.Rarities[rarity].income * E.petSell))
 		return
 	end
@@ -709,8 +713,11 @@ end
 
 local function closed(player: Player, save: Data.Save)
 	local home = homes[player]
-	save.seen = clock()
+	-- (Without a base, because there was none free, they were never really here: someone new is still
+	-- new next time, and what's been earned meanwhile is still to come.)
 	if home then
+		Bases.refund(player, Bases.onClosed(player))
+		save.seen = clock()
 		homes[player] = nil
 		places[home.k] = nil
 		local f = shelf:FindFirstChild("Home" .. home.k)

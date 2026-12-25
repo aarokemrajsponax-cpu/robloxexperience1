@@ -27,6 +27,19 @@ local orbs: { { piece: Piece, gui: BillboardGui, name: TextLabel, sub: TextLabel
 ArenaView.POWER = { Zoom = Palette.Sky, Mighty = Palette.Red, Heal = Palette.Lime } :: { [string]: Color3 }
 local NAMES: { [string]: string } = { Zoom = "ZOOM", Mighty = "MIGHTY", Heal = "HEAL" }
 
+-- How a part was built. (An arena goes away and comes back with whatever this screen last did to it,
+-- so that's written down the first time it's seen, or it would creep a little further every round.)
+local function asBuilt(p: BasePart): (CFrame, Vector3, Color3)
+	local cf, size, colour = p:GetAttribute("BuiltAt"), p:GetAttribute("BuiltSize"), p:GetAttribute("BuiltColour")
+	if typeof(cf) == "CFrame" and typeof(size) == "Vector3" and typeof(colour) == "Color3" then
+		return cf, size, colour
+	end
+	p:SetAttribute("BuiltAt", p.CFrame)
+	p:SetAttribute("BuiltSize", p.Size)
+	p:SetAttribute("BuiltColour", p.Color)
+	return p.CFrame, p.Size, p.Color
+end
+
 local function find(arena: Instance)
 	found = arena
 	for _, o in orbs do
@@ -41,12 +54,16 @@ local function find(arena: Instance)
 		if p:IsA("BasePart") then
 			local function piece(name: string): Piece?
 				local k = p:GetAttribute(name)
-				return if type(k) == "number" then { part = p, size = p.Size, cf = p.CFrame, colour = p.Color, k = k, order = 0 } else nil
+				if type(k) ~= "number" then
+					return nil
+				end
+				local cf, size, colour = asBuilt(p)
+				return { part = p, size = size, cf = cf, colour = colour, k = k, order = 0 }
 			end
 			local spin, about = p:GetAttribute("Spin"), p:GetAttribute("Pivot")
 			if type(spin) == "number" and typeof(about) == "Vector3" then
 				table.insert(spinParts, p)
-				table.insert(spinFrom, { cf = p.CFrame - about, about = about, speed = spin })
+				table.insert(spinFrom, { cf = asBuilt(p) - about, about = about, speed = spin })
 			end
 			local pad, swirl, frame, orb = piece("Pad"), piece("Portal"), piece("PortalFrame"), piece("Station")
 			if pad then

@@ -650,13 +650,13 @@ local function stars(w: Panel.Window)
 	title.Position, title.Size, title.TextXAlignment = UDim2.fromOffset(x0, 0), UDim2.fromOffset(across, title.TextSize + 6), Enum.TextXAlignment.Left
 	local rows: { { any } } = {
 		{ "Everything your pets earn goes up, for good: +" .. math.floor(Config.Stars.lift * 100 + 0.5) .. "%.", Color3.fromRGB(40, 130, 60) },
-		{ "A " .. Config.Stars.gift .. " cocoon, straight away.", Color3.fromRGB(40, 130, 60) },
+		{ Short.one(Config.Stars.gift, true) .. " cocoon, straight away.", Color3.fromRGB(40, 130, 60) },
 		{ "Your training starts again from 0.", Palette.shade(Palette.Red, -0.25) },
 		{ "You keep every pet, weapon, ability and style.", Look.FADED },
 	}
 	for _, s in Config.Styles do
 		if s.stars == have + 1 then
-			rows[2][1] = "A " .. Config.Stars.gift .. " cocoon, and the " .. s.name .. " " .. s.kind .. "."
+			rows[2][1] = Short.one(Config.Stars.gift, true) .. " cocoon, and the " .. s.name .. " " .. s.kind .. "."
 		end
 	end
 	local size = if w.small then 14 else 18

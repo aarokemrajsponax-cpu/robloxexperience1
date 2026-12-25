@@ -78,7 +78,9 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 		if model and root and root:IsA("BasePart") and type(key) == "string" and player:GetAttribute("Hidden") ~= true and not (hidden and player == Players.LocalPlayer) then
 			-- (Nothing gives away somebody who has faded from sight; and it sits out while they do.)
 			local away = model:GetAttribute("Decoy") ~= nil or model:GetAttribute("Out") == true
-			local far = (root.CFrame.Position - eye).Magnitude
+			-- (One that's out already counts as a little nearer, so two at the edge don't keep swapping:
+			-- a pet is a lot of parts to make again.)
+			local far = (root.CFrame.Position - eye).Magnitude - (if buddies[player] then 12 else 0)
 			if far < FAR and not away then
 				table.insert(near, { player = player, root = root, far = far })
 			end

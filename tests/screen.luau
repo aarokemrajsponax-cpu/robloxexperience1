@@ -266,4 +266,49 @@ do
 	check("each swing is its own: the bat and the slap sweep wide, the pan and hammer come over the top, the glove shoots out", moves.Slap.side > 3 and moves.Bat.side > 2.5 and moves.Pan.high > 4 and moves.Squeaker.high > 3 and moves.Glove.reach > 9, string.format("slap %.1f bat %.1f wide; pan %.1f hammer %.1f high; glove %.1f out", moves.Slap.side, moves.Bat.side, moves.Pan.high, moves.Squeaker.high, moves.Glove.reach))
 end
 
+---------------------------------------------------------------------------------------------------
+-- The arenas take turns, and this screen moves their parts about: each comes back as it was built.
+---------------------------------------------------------------------------------------------------
+do
+	local Workspace = Load.dm:GetService("Workspace")
+	local Arena = Load.module("src/server/World/Arena")
+	local ArenaView = Load.module("src/client/Views/ArenaView")
+	local Room = Load.module("src/shared/Room")
+	Load.module("src/server/World/Sky").set()
+	Arena.build(Workspace)
+	local state = Instance.new("Folder")
+	local built, looked = {}, 0
+	for _, map in Room.ORDER do
+		Arena.show(map)
+		for _, p in Workspace.Arena:GetDescendants() do
+			if p:IsA("BasePart") then
+				for _, name in { "Pad", "Portal", "PortalFrame", "Station", "Spin" } do
+					if p:GetAttribute(name) then
+						built[p] = { at = p.CFrame.Position, size = p.Size, colour = p.Color, turns = name == "Spin" }
+						looked += 1
+					end
+				end
+			end
+		end
+	end
+	for k = 1, 40 do
+		Arena.show(Room.ORDER[k % #Room.ORDER + 1])
+		state:SetAttribute("PortalUsed", k > 38)
+		for n = 1, 7 do
+			ArenaView.step(k * 13.7 + n * 0.31, state, 0.03, false)
+		end
+	end
+	local worst, grown, tinted = 0, 0, 0
+	for p, was in built do
+		if not was.turns then
+			worst = math.max(worst, (p.CFrame.Position - was.at).Magnitude)
+		end
+		grown = math.max(grown, math.abs(p.Size.Y / was.size.Y - 1))
+		if p:GetAttribute("PortalFrame") then
+			tinted += if p.Color == was.colour then 0 else 1
+		end
+	end
+	check("after forty rounds nothing in an arena has crept off, grown or changed colour", looked > 20 and worst < 0.5 and grown < 0.13 and tinted == 0, string.format("%d parts, %.2f off, %.2f bigger, %d tinted", looked, worst, grown, tinted))
+end
+
 Load.done()

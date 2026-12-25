@@ -152,7 +152,7 @@ local function secret(parent: Instance, x: number)
 		Kit.block(parent, "Secret", V(0.8, 14, 8), CF(x + s * 5.6, 7, 0), shade(LEAF, 0.05), { studs = "LR", shadow = false })
 	end
 	Kit.block(parent, "SecretTop", V(13, 1.6, 9), CF(x, 14.4, 0), shade(LEAF, 0.12), { studs = "T", solid = true, shadow = false })
-	Kit.block(parent, "SecretRoof", V(12, 5, 8), CF(x, 11.5, 0), LEAF, { solid = true, shadow = false })
+	Kit.block(parent, "SecretRoof", V(10.4, 5, 8), CF(x, 11.5, 0), LEAF, { solid = true, shadow = false })
 	-- (The hint: a few fallen petals at either end, and a lantern inside.)
 	for _, s in { -1, 1 } do
 		for k = -1, 1 do

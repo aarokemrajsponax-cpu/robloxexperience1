@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
@@ -95,7 +96,7 @@ function Gadgets.portal(parent: Instance, k: number, at: Vector3, look: Vector3,
 		disc:SetAttribute("Portal", k)
 	end
 	for _, s in { -1, 1 } do
-		Kit.block(parent, "PortalPost", V(1.8, 9, 1.8), face * CF(s * 6.9, 4.5, 0), theme.base, { solid = true })
+		Kit.block(parent, "PortalPost", V(1.8, 9, 1.96), face * CF(s * 6.9, 4.5, 0), theme.base, { solid = true })
 		Kit.block(parent, "PortalPostCap", V(2.4, 0.6, 2.4), face * CF(s * 6.9, 9.2, 0), Palette.Gold, { shadow = false })
 		Kit.ball(parent, "PortalLamp", 1.6, face * CF(s * 6.9, 10.4, 0), Palette.Sky, { material = Neon, shadow = false })
 	end
@@ -172,6 +173,10 @@ function Gadgets.mover(parent: Instance, m: Room.Mover, theme: Theme): () -> ()
 	pcall(own)
 	local drop = V(0, size.Y / 2, 0)
 	RunService.Heartbeat:Connect(function()
+		-- (Not while its arena is put away: every screen would be told where it's going all the same.)
+		if not p:IsDescendantOf(Workspace) then
+			return
+		end
 		-- (Eases in and out at each end, with a moment's wait for whoever is running for it.)
 		local t = (os.clock() / m.time) % 2
 		local way = if t < 1 then t else 2 - t

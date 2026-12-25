@@ -19,7 +19,7 @@ local F = Plot.FLOOR
 local H = Plot.HALL
 
 Base.COLOUR = { speed = Palette.Glow, strength = Palette.Yellow, power = Palette.Red, grip = Palette.Lime } :: { [string]: Color3 }
-Base.TITLE = { speed = "Speed", strength = "Strength", power = "Attack", grip = "Grip" } :: { [string]: string }
+Base.TITLE = { speed = "Speed", strength = "Strength", power = "Power", grip = "Grip" } :: { [string]: string }
 
 -- What you train on, standing at `c` and facing +X (into the room).
 local EQUIPMENT: { [string]: (m: Instance, c: CFrame) -> () } = {}
@@ -142,7 +142,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	end
 
 	-- The floor and the hall's walls.
-	block("Under", { -35, 35 }, { 0, F - 0.5 }, { -77, -19 }, Palette.Slate, wall)
+	block("Under", { -35, 35 }, { 0, F - 0.54 }, { -77, -19 }, Palette.Slate, wall)
 	for i = -2, 1 do
 		for n = 0, 3 do
 			block("Floor", { i * 17, i * 17 + 17 }, { F - 0.5, F }, { -76 + n * 14, -62 + n * 14 }, if (i + n) % 2 == 0 then Palette.Floor else Palette.FloorLight, { studs = "T", solid = true, shadow = false })
@@ -194,7 +194,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	for _, s in { -1, 1 } do
 		local near, far = s * 9.5, s * 35
 		local lo, hi = math.min(near, far), math.max(near, far)
-		block("Sill", { lo, hi }, { 0, F + 2 }, { H.front - 0.6, H.front + 0.6 }, Palette.Slate, { studs = "K", solid = true, shadow = false })
+		block("Sill", { lo - 0.06, hi + 0.06 }, { 0, F + 2 }, { H.front - 0.6, H.front + 0.6 }, Palette.Slate, { studs = "K", solid = true, shadow = false })
 		block("Header", { lo, hi }, { top - 4, top + 1 }, { H.front - 0.8, H.front + 0.8 }, Palette.Slate, wall)
 		block("Window", { lo, hi }, { F + 2, top - 4 }, { H.front - 0.2, H.front + 0.2 }, Palette.Violet, pane)
 		for n = 0, 2 do

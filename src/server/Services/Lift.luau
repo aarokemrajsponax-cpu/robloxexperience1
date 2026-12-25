@@ -75,6 +75,12 @@ function Lift.start()
 		end
 	end
 	RoundService.onDone = goHome
+	RoundService.doors = CLOSING
+	-- (They get the fare back however they leave, and whichever of these hears of it first.)
+	RoundService.onQuit = Bases.refund
+	Bases.onClosed = function(player: Player): number
+		return RoundService.leave(player)
+	end
 	RoundService.levels = function(player: Player)
 		local save = Bases.saveOf(player)
 		return if save then table.clone(save.levels) else { speed = 0, strength = 0, power = 0, grip = 0 }

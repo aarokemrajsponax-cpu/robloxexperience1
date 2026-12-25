@@ -47,6 +47,7 @@ local match: Match.Match? = nil
 local twist: string? = nil -- this round's (Config.Twists)
 local lastTwist: string? = nil
 local lateDone = false
+local seenOff = false -- whoever isn't staying has been told to go
 local riders: { [string]: Rider } = {} -- the players in this round
 local bots: { [string]: Bodies.Bot } = {}
 local parts: { [number]: Part } = {}
@@ -90,6 +91,8 @@ RoundService.elsewhere = function(_player: Player, _button: unknown, _now: numbe
 RoundService.onWin = function(_player: Player, _rarity: string) end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
+RoundService.onQuit = function(_player: Player, _paid: number) end -- left the game, having paid for a round they never played
+RoundService.doors = 0 -- how long the elevator takes to shut its doors on them
 
 local state = Instance.new("Folder")
 state.Name = "Round"
@@ -355,8 +358,6 @@ local function shuffled<T>(list: { T }): { T }
 	return out
 end
 
-local HOMEWARD = 0.65 -- seconds before the results are over that the elevator comes for them
-local sentHome = false
 local function clear()
 	for _, bot in bots do
 		bot.model:Destroy()
@@ -412,18 +413,27 @@ RoundService.roll = function(chosen: { Player }): string?
 			return nil
 		end
 	end
-	local names: { string } = {}
-	for name in Config.Twists do
-		table.insert(names, name)
+	local names: { string }, plain, left = {}, 100, 0
+	for name, x in Config.Twists do
+		plain -= x.chance
+		if name ~= lastTwist then
+			table.insert(names, name)
+			left += x.chance
+		end
 	end
 	table.sort(names, function(a, b)
 		return Config.Twists[a].order < Config.Twists[b].order
 	end)
-	local at = random:NextNumber() * 100
+	-- (Plain or not first, so last time's twist being out of it doesn't make for more plain rounds than
+	-- the guide says.)
+	if random:NextNumber() * 100 < plain then
+		return nil
+	end
+	local at = random:NextNumber() * left
 	for _, name in names do
 		at -= Config.Twists[name].chance
 		if at < 0 then
-			return if name ~= lastTwist then name else nil
+			return name
 		end
 	end
 	return nil
@@ -666,9 +676,19 @@ local function finish(now: number)
 			best = b,
 		})
 	end
+	-- (Nobody sits the results out wound up in silk, or slow from what they were carrying.)
+	for id, body in m.bodies do
+		local fighter = m.contest.fighters[id]
+		if fighter.outUntil then
+			fighter.outUntil, fighter.health = nil, Config.Health.full
+			body.still(false)
+		end
+		body.pace(fighter.stats.run)
+		showFighter(id, now)
+	end
 	showHelpers()
 	report(m, players)
-	sentHome = false
+	seenOff = false
 	enter("Results", now, R.resultsTime)
 end
 
@@ -801,7 +821,8 @@ function RoundService.isAboard(player: Player): boolean
 end
 function RoundService.canStay(player: Player): boolean
 	local ticket = aboard[player]
-	return ticket ~= nil and not ticket.again and phase == "Results"
+	-- (Not somebody who has only watched: they've paid for the next one already.)
+	return ticket ~= nil and not ticket.again and phase == "Results" and riders[Bodies.idOf(player)] ~= nil
 end
 
 -- Going home, whatever's happening. Returns what they paid for a round they never played.
@@ -850,8 +871,12 @@ local function onLeave(player: Player)
 	if m and riders[id] then
 		m:removeFighter(id, os.clock())
 	end
+	local ticket = aboard[player]
 	riders[id] = nil
 	aboard[player] = nil
+	if ticket and ticket.paid > 0 then
+		RoundService.onQuit(player, ticket.paid)
+	end
 	satOut[player] = nil
 	presses[player] = nil
 	Guard.forget(player)
@@ -904,10 +929,11 @@ function RoundService.step(now: number, dt: number)
 			finish(now)
 		end
 	elseif phase == "Results" then
-		-- (Whoever isn't staying: their doors are shut by the time anything here changes.)
-		if not sentHome and now >= endsAt - HOMEWARD then
-			sentHome = true
-			for _, rider in table.clone(riders) do
+		-- (The doors shut on whoever is going home before the arena is changed for the next round: they
+		-- never see it go, or themselves on the stand.)
+		if not seenOff and now >= endsAt - RoundService.doors then
+			seenOff = true
+			for _, rider in riders do
 				local ticket = aboard[rider.player]
 				if ticket and not ticket.again then
 					RoundService.onDone(rider.player)

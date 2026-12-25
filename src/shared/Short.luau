@@ -40,4 +40,10 @@ function Short.time(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+-- "a Biscuit Pup", "an Ember Dragon"; at the start of a line, "An Ember Dragon".
+function Short.one(name: string, first: boolean?): string
+	local an = string.find(name, "^[AEIOUaeiou]") ~= nil
+	return (if first then (if an then "An " else "A ") else (if an then "an " else "a ")) .. name
+end
+
 return Short
