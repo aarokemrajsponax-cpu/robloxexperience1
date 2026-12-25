@@ -21,6 +21,7 @@ export type View = {
 	orbit: { { weld: Weld, o: any } },
 	halos: { { weld: Weld, base: CFrame, h: any } },
 	rarity: string,
+	id: unknown, -- the number the server knows it by, as last drawn
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
@@ -142,8 +143,9 @@ function CocoonView.fumble(id: number, who: string)
 end
 -- A blow has landed on whoever has it.
 function CocoonView.jolt(id: number)
-	for part, view in views do
-		if part:GetAttribute("Id") == id then
+	-- (Not asked of the cocoon itself: it may have gone since it was last drawn.)
+	for _, view in views do
+		if view.id == id then
 			view.jolt = 1
 		end
 	end
@@ -225,7 +227,8 @@ function CocoonView.step(now: number)
 			local t = now + view.seed
 			local at = part.CFrame
 			local held = part:GetAttribute("State") == "held"
-			reachBar(view, part:GetAttribute("Id"), not held, part, now)
+			view.id = part:GetAttribute("Id")
+			reachBar(view, view.id, not held, part, now)
 			view.jolt = math.max(0, view.jolt - dt * 3.2)
 			if held then
 				view.at = at.Position

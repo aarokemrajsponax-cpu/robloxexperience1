@@ -2,6 +2,9 @@
 -- Short notices that slide in under the top of the screen and go again: money in, a level gained,
 -- not enough money.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Palette = require(ReplicatedStorage.Shared.Palette)
 local Look = require(script.Parent.Look)
 
 local Toasts = {}
@@ -37,7 +40,7 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 	end
 	local line = if small then 38 else 50
 	local size = if small then 18 else 24
-	local long, room = #text * size * 0.56, if icon then line + 34 else 52
+	local long, room = #text * size * 0.56, if icon then line + 34 else (if small then 56 else 72)
 	local rows = math.clamp(math.ceil(long * 1.06 / (most - room)), 1, 3)
 	local high = line + (rows - 1) * (size + 2)
 	local wide = math.min(long + room, most)
@@ -52,14 +55,31 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 	local t = Look.text(f, "Text", size, true, Look.WHITE)
 	Look.outline(t, 1.5)
 	if not icon then
-		local mark = Look.box(f, "Mark", UDim2.new(0, if small then 6 else 8, 1, if small then -16 else -20), UDim2.new(0, if small then 13 else 15, 0.5, 0), colour or Look.WHITE)
+		-- What kind of news it is: done (a tick), not now (a !), or just news (a spark).
+		local across = if small then 22 else 28
+		local mark = Look.box(f, "Mark", UDim2.fromOffset(across, across), UDim2.new(0, if small then 9 else 12, 0.5, 0), colour or Look.WHITE)
 		mark.AnchorPoint = Vector2.new(0, 0.5)
 		Look.round(mark, -1)
+		local function stroke(name: string, w: number, h: number, x: number, y: number, turn: number)
+			local s = Look.box(mark, name, UDim2.fromScale(w, h), UDim2.fromScale(x, y), if colour == Palette.Red then Look.WHITE else Look.INK)
+			s.AnchorPoint = Vector2.new(0.5, 0.5)
+			s.Rotation = turn
+			Look.round(s, if h > 0.3 and w > 0.3 then 3 else -1)
+		end
+		if colour == Palette.Red then
+			stroke("Top", 0.17, 0.4, 0.5, 0.4, 0)
+			stroke("Dot", 0.18, 0.18, 0.5, 0.75, 0)
+		elseif colour == Palette.Lime then
+			stroke("Short", 0.32, 0.16, 0.35, 0.58, 45)
+			stroke("Long", 0.56, 0.16, 0.57, 0.5, -48)
+		else
+			stroke("Spark", 0.4, 0.4, 0.5, 0.5, 45)
+		end
 	end
 	t.Text = text
 	t.TextWrapped = high > line
-	t.Size = UDim2.new(1, if icon then -line - 20 else -44, 1, 0)
-	t.Position = UDim2.fromOffset(if icon then line + 4 else 28, 0)
+	t.Size = UDim2.new(1, if icon then -line - 20 else (if small then -48 else -62), 1, 0)
+	t.Position = UDim2.fromOffset(if icon then line + 4 else (if small then 34 else 46), 0)
 	if icon then
 		icon(Look.box(f, "IconBox", UDim2.fromOffset(line, line), UDim2.new(0, 4, 0.5, -line / 2)))
 	end

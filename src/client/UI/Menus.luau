@@ -41,12 +41,52 @@ local window: Panel.Window? = nil
 local drawn = "" -- what the open menu was last drawn from
 local tab, page, chosen = "Mine", 1, 0
 
--- (The finest ones, with their wings and rings, are seen from a little further off.)
+-- Where to look at each from: the usual place, or as far back as it takes for its wings and antlers to be in
+-- the picture. Worked out once for each.
+local LENS = 27
+local views: { [string]: { at: Vector3, back: number } } = {}
+local function view(key: string, world: Instance): { at: Vector3, back: number }
+	local known = views[key]
+	if known then
+		return known
+	end
+	local at, from = Vector3.new(0, 1.85, 0), Vector3.new(-2.6, 0.85, -9.4)
+	local frame = CFrame.lookAt(at + from, at)
+	local wide = math.tan(math.rad(LENS / 2)) * 0.95
+	local spots = {}
+	for _, p in world:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			local half = p.Size / 2
+			for k = 0, 7 do
+				table.insert(spots, frame:PointToObjectSpace(p.CFrame * Vector3.new(if k % 2 == 0 then half.X else -half.X, if k // 2 % 2 == 0 then half.Y else -half.Y, if k // 4 == 0 then half.Z else -half.Z)))
+			end
+		end
+	end
+	local v = { at = at, back = 1 }
+	local far = from.Magnitude
+	local left, right, low, high, over = math.huge, -math.huge, math.huge, -math.huge, 0
+	for _, s in spots do
+		left, right, low, high = math.min(left, s.X), math.max(right, s.X), math.min(low, s.Y), math.max(high, s.Y)
+		over = math.max(over, math.abs(s.X) / wide + s.Z, math.abs(s.Y) / wide + s.Z)
+	end
+	if over > 0 then
+		-- (Too big for it: from the middle of it, and further off.)
+		local x, y, need = (left + right) / 2, (low + high) / 2, 0
+		for _, s in spots do
+			need = math.max(need, math.abs(s.X - x) / wide + s.Z + far, math.abs(s.Y - y) / wide + s.Z + far)
+		end
+		v = { at = at + frame.RightVector * x + frame.UpVector * y, back = math.max(0.9, need / far) }
+	end
+	views[key] = v
+	return v
+end
 local function pet(parent: Instance, id: string, dark: boolean?, finish: string?): ViewportFrame
-	local back = if Pets.show(id, finish) >= 2 then 1.2 else 1
 	local v = Look.model(parent, "Pet", function(world)
 		Pet.build(id, CFrame.new(), world, finish)
-	end, Vector3.new(-2.6 * back, 2.7, -9.4 * back), Vector3.new(0, 1.85, 0), 27)
+	end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), LENS)
+	local from = view(id .. (finish or ""), v)
+	local camera = v:FindFirstChildOfClass("Camera") :: Camera
+	camera.CFrame = CFrame.lookAt(from.at + Vector3.new(-2.6, 0.85, -9.4) * from.back, from.at)
 	if dark then
 		v.ImageColor3 = Color3.new(0, 0, 0)
 		v.ImageTransparency = 0.45
@@ -355,7 +395,7 @@ local function special(w: Panel.Window)
 		if r.season then
 			local s = Seasons.byId[r.season]
 			local from, to = Seasons.when(r.season, now)
-			table.insert(list, { pet = p, from = s.name, when = Seasons.short(from) .. " - " .. Seasons.short(to - 86400), at = from, colour = s.colour, on = r.season == running })
+			table.insert(list, { pet = p, from = s.name, when = Seasons.short(from) .. " -\n" .. Seasons.short(to - 86400), at = from, colour = s.colour, on = r.season == running })
 		elseif r.event and Config.Vespera.on then
 			table.insert(list, { pet = p, from = "Beat Vespera", when = p.share .. "% chance", at = math.huge, colour = Palette.Purple, on = false })
 		end
@@ -371,7 +411,7 @@ local function special(w: Panel.Window)
 		local known = save.found[x.pet.id] ~= nil
 		local f = card(w.body, "Special" .. n, ((n - 1) % cols) * (cw + gap), ((n - 1) // cols) * (ch + gap), cw, ch, if x.on then Palette.Yellow else x.colour, if x.on then 4 else 2)
 		Look.shade(f, Palette.shade(x.colour, 0.6), Look.WHITE)
-		local foot = if w.small then 60 else 111
+		local foot = if w.small then 63 else 111
 		-- (No taller than it's wide, so that no wing is cut off.)
 		local tall = math.min(ch - foot - 2, cw * 1.05)
 		pet(Look.box(f, "Art", UDim2.new(1, 0, 0, tall), UDim2.fromOffset(0, 2 + (ch - foot - 2 - tall) / 2)), x.pet.id, not known)
@@ -524,12 +564,12 @@ end
 type Thing = { name: string, title: string, note: string, line: string, picture: (Instance) -> (), back: Color3, lit: boolean, presses: { Press } }
 local function thing(w: Panel.Window, o: Thing, x: number, y: number, cw: number, ch: number)
 	local f = card(w.body, o.name, x, y, cw, ch, if o.lit then Palette.Lime else nil, if o.lit then 4 else nil)
-	local art = if w.small then 32 else 78
+	local art = if w.small then 28 else 78
 	local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), o.back)
 	Look.round(box, 14)
 	o.picture(box)
 	local left = art + (if w.small then 10 else 18)
-	local n = words(f, "Name", o.title, if w.small then 15 else 20, if w.small then 1 else 12, true)
+	local n = words(f, "Name", o.title, if w.small then 15 else 20, if w.small then -1 else 12, true)
 	n.TextXAlignment = Enum.TextXAlignment.Left
 	n.Position = UDim2.fromOffset(left, n.Position.Y.Offset)
 	n.Size = UDim2.new(1, -left - 4, 0, if w.small then 20 else 48)
@@ -537,19 +577,19 @@ local function thing(w: Panel.Window, o: Thing, x: number, y: number, cw: number
 		wrap(n)
 		n.TextYAlignment = Enum.TextYAlignment.Top
 	end
-	local wait_ = words(f, "Wait", o.note, if w.small then 13 else 16, if w.small then 18 else 58, true, Palette.shade(Palette.Purple, -0.1))
+	local wait_ = words(f, "Wait", o.note, if w.small then 13 else 16, if w.small then 15 else 58, true, Palette.shade(Palette.Purple, -0.1))
 	wait_.TextXAlignment = Enum.TextXAlignment.Left
 	wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
 	wait_.Size = UDim2.new(1, -left - 4, 0, 18)
 	local bh = if w.small then 44 else 46
 	local line = words(f, "Line", o.line, if w.small then 13 else 17, 0, false, Look.FADED)
 	wrap(line)
-	line.Position = UDim2.fromOffset(6, art + (if w.small then 3 else 14))
-	line.Size = UDim2.new(1, -12, 1, -art - bh - (if w.small then 10 else 26))
+	line.Position = UDim2.fromOffset(6, art + (if w.small then 2 else 14))
+	line.Size = UDim2.new(1, -12, 1, -art - bh - (if w.small then 8 else 26))
 	local each = #o.presses
 	for k, d in o.presses do
 		local b = Look.button(f, d.name, UDim2.new(1 / each, if each > 1 then -11 else -14, 0, bh), d.colour, d.text, if each > 1 then (if w.small then 13 else 17) else (if w.small then 16 else 21), d.press)
-		b.Position = UDim2.new((k - 1) / each, if k == 1 then 7 else 4, 1, -bh - (if w.small then 5 else 7))
+		b.Position = UDim2.new((k - 1) / each, if k == 1 then 7 else 4, 1, -bh - (if w.small then 3 else 7))
 	end
 end
 -- Which of the two buttons an ability is on: press to put it there, or to take it off.
@@ -908,7 +948,16 @@ local function boosts(w: Panel.Window)
 			end,
 			back = Palette.Slate,
 			lit = false,
-			presses = { press },
+			-- (What's in a cocoon is up to chance, so what each can hold is a press away before anyone pays.)
+			presses = { press, {
+				name = "Odds",
+				text = "See the odds",
+				colour = Palette.Slate,
+				press = function()
+					Menus.open("Pets")
+					Menus.tab("Book")
+				end,
+			} },
 		})
 	end
 	local gap = if w.small then 8 else 12
@@ -993,7 +1042,7 @@ local function guide(w: Panel.Window)
 	local cw = (w.wide - gap * 3) / 4
 	local foot = if w.small then 34 else 50
 	for k, s in {
-		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena.", Palette.Sky },
+		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena. Bots get as good as you!", Palette.Sky },
 		{ "Grab", "Grab a cocoon", "Be the last to hold it when the clock hits zero.", Palette.Lime },
 		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
 		{ "Coin", "Grow", "Pets earn money for training, weapons and abilities.", Palette.Gold },

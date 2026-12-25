@@ -282,6 +282,24 @@ local Config = {
 		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
 	} :: { [string]: Twist },
 
+	-- How good each player is, read from their rounds; the computer players are matched to it.
+	Skill = {
+		start = 0.15, -- somebody new
+		aim = 0.69, -- how well a round should go for them (Skill.score)
+		step = 0.2, -- how fast the number moves
+		least = 1, -- swings and grabs: fewer and they weren't playing at all
+		long = 45, -- seconds of holding on that count as all of it
+		mercy = 0.12, -- each time they're knocked out, the computer players ease off this much till the end
+		weigh = { won = 0.55, held = 0.25, aim = 0.08, trade = 0.12, out = 0.05 },
+		rungs = {
+			{ from = 0, name = "Easygoing", pay = 0 },
+			{ from = 0.3, name = "Lively", pay = 0.1 },
+			{ from = 0.42, name = "Sharp", pay = 0.2 },
+			{ from = 0.56, name = "Fierce", pay = 0.35 },
+			{ from = 0.74, name = "Relentless", pay = 0.5 },
+		},
+	},
+
 	-- Computer players ------------------------------------------------------------------------
 	Bots = {
 		react = { 0.3, 0.7 }, -- how long they take to act on what they see
@@ -291,6 +309,19 @@ local Config = {
 		lateJoin = 22, -- the patient kind only goes for held cocoons with this many seconds left
 		easy = 18, -- a cocoon looks this many studs further away while somebody still learning has it...
 		slower = 1.5, -- ...and they're this many times slower to swing again at them
+		-- What being good at it changes (Shared/Skill): at the worst, in the middle, and at the best.
+		wait = { 2.1, 1, 0.4 }, -- times how long they take to act
+		slip = { 2.4, 1, 0.25 }, -- times how often a swing is made too far away
+		nerve = { 0.55, 1, 1.15 }, -- times how far off they start running
+		muddle = { 42, 12, 3 }, -- how much luck there is in where they run to
+		use = { 0.03, 0.12, 0.3 }, -- how ready they are with an ability
+		shy = { 30, 0, -16 }, -- a cocoon somebody that good is holding looks this many studs further away
+		apart = { 44, 26, 15 }, -- `crowd`, for a cocoon somebody that good is holding
+		spite = { 0.35, 1, 1.4 }, -- times how often they hit back
+		-- Somebody that good, holding one with nobody about for this many seconds: it starts to look nearer...
+		calm = { 12, 4, 2 },
+		lonely = { 20, 160 }, -- ...by this many studs a second, up to this many
+		about = 28, -- how near is "about"
 		names = { "Bot Pip", "Bot Mo", "Bot Zuzu", "Bot Taz", "Bot Fig", "Bot Lulu", "Bot Oz" },
 	},
 

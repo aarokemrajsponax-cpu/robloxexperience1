@@ -1261,6 +1261,7 @@ local function draw(dt: number)
 	view.best, view.did = best, did
 	view.staying = if results then staying() else nil
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
+	view.rivals = tonumber(state:GetAttribute("Rivals"))
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
 	Steady.run("The screen", Hud.update, view, dt)
 end

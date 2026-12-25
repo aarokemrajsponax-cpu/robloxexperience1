@@ -20,6 +20,16 @@ Boost button, high places, secret ways through, launch pads, moving platforms, p
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
 moment somebody else joins. Cocoons you win are in your nests when you get home.
 
+**Bots as good as you.** After each round the server reads how you played: won or not, how long you held
+one, how many swings landed, hits given against taken, knock-outs. That moves a number between 0 and 1
+(saved, and never sent to a screen: all anyone sees is the name of the round's step, such as "Sharp"),
+and against you the computer players react, aim, run, team up and
+use abilities about that well, so that most people win around two rounds in three. They never get more
+health, speed or grip than you. Knocked out, they ease off you for the rest of the round; left alone
+with a cocoon, somebody soon comes for it. Good ones pay up to half as much again, and the round's title
+says so. It's `src/shared/Skill.luau` and `Config.Skill`; rounds with only people in them count for
+nothing. `tests/fair.luau` and `tests/crowd.luau` print how that works out for players of every sort.
+
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
 one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
@@ -216,9 +226,19 @@ The whole game is built from this code, so any empty Baseplate becomes it once c
 need Rojo: publishing saves the code into the place. Publish again after an update you want them to have.
 
 1. Connect as above, press **Play** once to see it working, then stop.
-2. **File** → **Publish to Roblox As...** → **Create new experience**. It starts private.
-3. Set the two **Game Settings** above, then add a name, description, icon and thumbnails.
-4. Fill in the maturity and compliance questionnaire, play the private copy, and only then make it public.
+2. **File** → **Publish**: name, description, icon and thumbnails. Only you can play it so far.
+3. Set the two **Game Settings** above, and play that copy on a computer and on a phone.
+4. Make the developer products in *this* experience and put their numbers in `src/shared/Products.luau`.
+5. Release it (**File** → **Publish** again). Roblox's rules at the end of 2026: the owner's account has
+   passed an age check; without the full Content Ratings Questionnaire it's for ages 16 and over only. For
+   everybody it also takes a verified account, 2-Step Verification, the questionnaire (as it is: people
+   hit each other with cartoon weapons, often, and nobody bleeds; cocoons are random, never sold, and the
+   paid Hatch Now only shortens their wait), Plus or Premium for two months or a refundable fee, and 100
+   plays by engaged players over 16. The current rules:
+   https://create.roblox.com/docs/production/publishing/kids-and-select
+6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
+   new players get (the onboarding funnel: first cocoon, first round, first win...) and how many rounds are
+   won against each sort of rival (`RoundWon`). It only counts in the published game, never in Studio.
 
 These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and
 products. Everything sold for Robux stays hidden until its line in `src/shared/Products.luau` has a
@@ -231,9 +251,9 @@ that's how the game knows whose owner panel to open.
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop"; at home, the name of what it wants

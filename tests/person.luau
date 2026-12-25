@@ -1,5 +1,6 @@
 -- A stand-in for somebody at the keyboard, to see how a round goes for them against the computer
--- players. `skill`: 0.2 a child in their first round, 0.5 has played a few, 0.85 good at it. They act on
+-- players. `skill`: 0.2 a child in their first round, 0.5 has played a few, 0.85 good at it, 1 as good as
+-- anybody gets. They act on
 -- what they saw a moment ago, dawdle, press buttons late, swing out of reach and face the wrong way:
 -- less and less as they get better. It plays only through the buttons a real player has.
 local Load = require("./load")
@@ -82,6 +83,26 @@ function Person.new(id, skill, seed)
 					local a = math.atan2(away.X, away.Z) + r:NextNumber(-1.4, 1.4) * (0.4 + miss)
 					local to = Vector3.new(math.clamp(here.X + math.sin(a) * 30, -80, 80), 0, math.clamp(here.Z + math.cos(a) * 30, -80, 80))
 					p.fleeTo = Nav.safe(to.X, to.Z)
+					-- (The better they are, the more ways out they think of, and they know a corner when they see one.)
+					local bestWay = -math.huge
+					for try = 0, math.floor(math.max(0, skill - 0.4) * 16) do
+						local b = r:NextNumber(0, math.pi * 2)
+						local way = if try == 0 then p.fleeTo else Nav.safe(math.clamp(here.X + math.sin(b) * 32, -78, 78), math.clamp(here.Z + math.cos(b) * 32, -78, 78))
+						local clear, go_ = math.huge, flat(here, way)
+						for other, there in match.bodies do
+							local them = match.contest.fighters[other]
+							if other ~= id and not them.holding and not them.outUntil then
+								local toThem = flat(here, there.feet())
+								clear = math.min(clear, flat(way, there.feet()).Magnitude)
+								if toThem.Magnitude < 25 and go_.Magnitude > 1 and toThem.Magnitude > 0.1 then
+									clear -= math.max(0, toThem.Unit:Dot(go_.Unit)) * (25 - toThem.Magnitude)
+								end
+							end
+						end
+						if clear > bestWay then
+							bestWay, p.fleeTo = clear, way
+						end
+					end
 				end
 			end
 			go(body, p.fleeTo)
@@ -89,6 +110,11 @@ function Person.new(id, skill, seed)
 				match:press(id, "action", now)
 			elseif far < 14 and r:NextNumber() < 0.01 + 0.08 * skill then
 				match:press(id, "boost", now)
+			end
+			for k, name in me.slots do
+				if name ~= "" and name ~= "Magnet" and far < 10 and r:NextNumber() < 0.01 + 0.05 * skill then
+					match:press(id, "ability" .. k, now)
+				end
 			end
 			return
 		end
@@ -102,6 +128,10 @@ function Person.new(id, skill, seed)
 			local best, bestFar = nil, math.huge
 			for object, o in match.contest.objects do
 				local far = flat(here, match:objectAt(object)).Magnitude + (if o.state == "held" then 45 else 0) + r:NextNumber(0, 40) * miss
+				if o.state == "held" and skill > 0.6 then
+					-- (Somebody good goes for whoever's already losing theirs.)
+					far -= (1 - o.grip / math.max(1, o.maxGrip)) * 40 * skill
+				end
 				if far < bestFar then
 					best, bestFar = object, far
 				end

@@ -50,6 +50,8 @@ export type Save = {
 	won: number,
 	opened: number,
 	rides: number,
+	skill: number, -- how good they are at rounds, from 0 to 1 (Shared/Skill)
+	reached: number, -- how much of the first visit has been counted (Services/Track)
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
 	step: number, -- how far through the first few minutes (0: done)
@@ -93,6 +95,8 @@ local TEMPLATE: Save = {
 	won = 0,
 	opened = 0,
 	rides = 0,
+	skill = Config.Skill.start,
+	reached = 0,
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
 	step = 1,
@@ -101,7 +105,7 @@ local TEMPLATE: Save = {
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
-Data.PRIVATE = { "codes", "receipts", "risk", "wanted" }
+Data.PRIVATE = { "codes", "receipts", "risk", "wanted", "skill", "reached" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
@@ -167,6 +171,8 @@ local function tidy(save: Save)
 	save.seen = sound(save.seen, 0, 1e12, 0)
 	save.won, save.opened, save.rides = whole(save.won, 0, 1e9, 0), whole(save.opened, 0, 1e9, 0), whole(save.rides, 0, 1e9, 0)
 	save.step = whole(save.step, 0, 4, 0)
+	save.skill = sound(save.skill, 0, 1, Config.Skill.start)
+	save.reached = whole(save.reached, 0, 100, 0)
 	save.spaces = whole(save.spaces, E.spaces, E.spaces + #E.spacePrices, E.spaces)
 	for name in TEMPLATE.levels do
 		(save.levels :: any)[name] = whole((save.levels :: any)[name], 0, Config.TopLevel, 0)

@@ -38,6 +38,8 @@ export type Fighter = {
 	usedAt: { [string]: number },
 	soaks: number, -- hits their shield will still take
 	ice: number, -- hits the ice round them will still take
+	skill: number?, -- how good they are (Shared/Skill): people only
+	calm: number?, -- people only: seconds they've been holding one with nobody about
 	fresh: boolean?, -- still learning the game: the hacker powers leave them alone
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up

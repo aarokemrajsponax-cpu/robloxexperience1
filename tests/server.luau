@@ -42,6 +42,17 @@ Load.services.DataStoreService = {
 		error("not here")
 	end,
 }
+-- What's counted on Roblox's Analytics pages.
+local counted = {}
+Load.services.AnalyticsService = {
+	LogOnboardingFunnelStepEvent = function(_, who, k, name)
+		table.insert(counted, { who = who.Name, k = k, name = name })
+	end,
+	LogCustomEvent = function(_, who, name, value, fields)
+		table.insert(counted, { who = who.Name, name = name, value = value, field = fields.CustomField01 })
+		error("Roblox is busy")
+	end,
+}
 Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
@@ -1037,6 +1048,91 @@ do
 	end
 	check("...and the player list shows it", p.leaderstats.Won.Value == save.won)
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
+	check("a round with nobody but people in it says nothing about how good anyone is", save.skill == Config.Skill.start and Storage.Round:GetAttribute("Rivals") == nil)
+	for _, q in crowd do
+		quit(q)
+	end
+end
+do
+	-- Computer players as good as whoever they meet.
+	local uma = join("Uma", 651)
+	tick(0.5)
+	local save = homeOf(uma).save
+	save.skill, save.rides, save.money = 0.6, 20, 500
+	Load.sent = {}
+	ask(uma, "ride")
+	untilPhase("Look", 12)
+	local m = Round.peek().match
+	check("a good player meets good computer players, and it says so", Config.Skill.rungs[Storage.Round:GetAttribute("Rivals")].name == "Fierce" and m.contest.fighters.p651.skill == 0.6 and m.contest.fighters.bot1.skill == nil)
+	untilPhase("Fight", 10)
+	local vic = join("Vic", 652)
+	tick(0.5)
+	homeOf(vic).save.rides = 20
+	ask(vic, "ride")
+	tick(1)
+	check("...somebody arriving part-way is matched as well", m.contest.fighters.p652 ~= nil and m.contest.fighters.p652.skill == Config.Skill.start)
+	m.contest.fighters.p651.safe = 0
+	m.contest.fighters.p651.health = 1
+	for _ = 1, 600 do
+		if m.report.outs.p651 > 0 then
+			break
+		end
+		m.contest.fighters.p651.health = math.min(1, m.contest.fighters.p651.health)
+		-- (Bots go for whoever has a cocoon.)
+		if not m.contest.fighters.p651.holding and m.contest.objects[1].holder == nil then
+			local thing = m.contest.objects[1]
+			thing.state, thing.holder, thing.grip, thing.maxGrip = "held", "p651", 1e6, 1e6
+			m.contest.fighters.p651.holding = 1
+		end
+		tick(0.1)
+	end
+	check("knocked out, and they go easier on her till the round's over", m.report.outs.p651 >= 1 and math.abs(m.contest.fighters.p651.skill - (0.6 - Config.Skill.mercy * m.report.outs.p651)) < 1e-6, m.report.outs.p651 .. " " .. tostring(m.contest.fighters.p651.skill))
+	m.report.did.p651.swings += 4
+	untilPhase("Results", 140)
+	tick(0.3)
+	local P = Config.Economy.pay
+	local r = lastSent("Results").args[1]
+	local base = P.round + math.floor(math.min(P.secondsMost, m.report.held.p651 or 0)) * P.second
+	for _, w in r.wins do
+		base += if w.who == "p651" then P.win else 0
+	end
+	for _, b in r.best do
+		base += if b.who == "p651" then P.best else 0
+	end
+	base = Economy.roundPay(base, Bases.earns(uma))
+	check("...tougher rivals pay more", math.abs(r.pay.p651 - base * 1.35) <= 1, r.pay.p651 .. " " .. base)
+	check("the round's been read: her next rivals are a little different, and she isn't told a number", save.skill ~= 0.6 and math.abs(save.skill - 0.6) < 0.15)
+	do
+		-- (Uma has ridden twenty times and won none: she's counted as far as the ride.)
+		local steps, rounds = {}, {}
+		for _, c in counted do
+			if c.who == "Uma" then
+				table.insert(if c.k then steps else rounds, c)
+			end
+		end
+		local s = homeOf(uma).save
+		local far = if s.opened == 0 then 1 elseif s.won == 0 then 3 else 4
+		local right = #steps == far and s.reached == far
+		for k, c in steps do
+			right = right and c.k == k
+		end
+		check("how far she's got is counted for the owner, a step at a time, once each", right, #steps .. " " .. far)
+		check("...and her round, by how good her rivals were, whatever Roblox says to it", #rounds == 1 and rounds[1].name == "RoundWon" and rounds[1].field == "Rivals - Fierce" and (rounds[1].value == 1) == (s.won > 0), #rounds)
+		s.opened, s.won = 2, 1
+		tick(2.5)
+		check("...several at once, if that's how it goes", s.reached == 7 and counted[#counted].name == "Fifteen rounds")
+	end
+	check("...somebody who came part-way isn't judged by it", homeOf(vic).save.skill == Config.Skill.start)
+	local told = false
+	for _, s in Load.sent do
+		if s.name == "You" and s.args[1].save then
+			told = told or s.args[1].save.skill ~= nil
+		end
+	end
+	check("...or sent it", not told)
+	quit(vic)
+	quit(uma)
+	check("it's saved with everything else", Load.profiles["651"].Data.skill == save.skill)
 end
 
 ---------------------------------------------------------------------------------------------------

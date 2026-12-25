@@ -46,6 +46,7 @@ export type View = {
 	over: boolean?, -- time's up, and the results are a moment away
 	twist: string?, -- what's different about this round (Config.Twists)
 	round: number?,
+	rivals: number?, -- how good the computer players are: a step of Config.Skill.rungs
 	place: { title: string, line: string }?, -- the arena it's in
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
@@ -138,7 +139,7 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	local face = Look.box(b, "Face", UDim2.new(1, 0, 1, -5), nil, Look.WHITE)
 	Look.round(face, corner)
 	Look.shade(face, Palette.shade(colour, 0.25), colour)
-	local picture = Look.box(face, "Picture", UDim2.fromScale(0.74, 0.74), UDim2.fromScale(0.13, if key then 0.06 else 0.05))
+	local picture = Look.box(face, "Picture", UDim2.fromScale(0.86, 0.86), UDim2.fromScale(0.07, if key then 0.03 else -0.01))
 	local _ = picture
 	local cover = Look.box(face, "Cover", UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), Look.INK, 0.4)
 	cover.AnchorPoint = Vector2.new(0, 1)
@@ -153,8 +154,7 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	does.TextTruncate = Enum.TextTruncate.None
 	Look.outline(does, 3)
 	if key then
-		local cap = Look.box(b, "Key", UDim2.fromOffset(math.max(24, 11 + #key * 9), 22), UDim2.new(0.5, 0, 0, -13), Look.WHITE)
-		cap.AnchorPoint = Vector2.new(0.5, 0)
+		local cap = Look.box(b, "Key", UDim2.fromOffset(math.max(24, 11 + #key * 9), 22), UDim2.fromOffset(-7, if #key > 1 then -18 else -14), Look.WHITE)
 		Look.round(cap, 7)
 		Look.edge(cap, Look.INK, 2)
 		local letter = Look.text(cap, "Letter", 14, true, Look.INK)
@@ -725,7 +725,9 @@ function Hud.update(v: View, step: number?)
 	if opening and v.place then
 		local arrived = math.clamp(introAge / 0.45, 0, 1)
 		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
-		parts.introRound.Text = "Round " .. (v.round or 1)
+		local rung = Config.Skill.rungs[v.rivals or 0]
+		-- (Nobody's told theirs are the easy ones.)
+		parts.introRound.Text = "Round " .. (v.round or 1) .. (if rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
 		parts.introPlace.Text = v.place.title
 		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil
@@ -914,7 +916,9 @@ function Hud.update(v: View, step: number?)
 		if v.pay and cardAge > 0.4 then
 			paid = math.min(v.pay, paid + math.max(1, v.pay) * dt / 0.7)
 		end
-		parts.pay.Text = if v.pay then "+" .. Short.money(math.floor(paid + 0.5)) else ""
+		-- (Tougher rivals pay more, and it says so once it's counted up.)
+		local rung = Config.Skill.rungs[v.rivals or 0]
+		parts.pay.Text = if v.pay then "+" .. Short.money(math.floor(paid + 0.5)) .. (if rung and rung.pay > 0 and paid >= v.pay then string.format("   (rivals +%d%%)", rung.pay * 100 + 0.5) else "") else ""
 		-- (Somebody's staying: worth knowing before you choose.)
 		if v.staying and cardAge > 1.6 then
 			parts.sub.Text, parts.sub.TextColor3 = v.staying, STAYING

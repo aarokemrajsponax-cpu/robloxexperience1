@@ -110,7 +110,7 @@ for _, device in Draw.devices do
 	Load.signalOf(home.Rush, "Activated"):Fire()
 	check(name .. ": away from it there is, and by a cocoon with a wait, a way to end it at Roblox's price", home.Menus.Base.Visible and home.Rush.Face.Does.Text == "Hatch now: 59 Robux" and pressed_[1] == "Base" and pressed_[2] == "Rush")
 	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true, away = true })
-	Toasts.show("Speed is now level 3!", Load.roblox.Color3.fromRGB(120, 220, 90))
+	Toasts.show("Speed is now level 3!", Load.module("src/shared/Palette").Lime)
 	for _ = 1, 12 do
 		Toasts.step(1 / 30)
 	end
@@ -171,7 +171,7 @@ for _, device in Draw.devices do
 	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Celestial") ~= nil and body():FindFirstChild("Frostlight") == nil and body().Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
 	Menus.tab("Special")
 	draw("special")
-	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " - ", 1, true) ~= nil)
+	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " -\n", 1, true) ~= nil)
 	open("Weapons", "weapons")
 	check(name .. ": weapons: in hand, owned, for sale", body().Glove.Get.Face.Does.Text == "In hand" and body().Bat.Get.Face.Does.Text == "Use" and string.sub(body().Pan.Get.Face.Does.Text, 1, 1) == "$")
 	open("Abilities", "abilities")

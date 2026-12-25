@@ -4,10 +4,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Skill = require(ReplicatedStorage.Shared.Skill)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
 local Season = require(script.Parent.Season)
+local Track = require(script.Parent.Track)
 
 local Lift = {}
 
@@ -107,6 +109,17 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		-- (Their first few rounds, however slowly they take the first steps.)
 		return save ~= nil and save.step > 0 and save.rides <= Config.Economy.learning
+	end
+	RoundService.skill = function(player: Player): number
+		local save = Bases.saveOf(player)
+		return if save then save.skill else Config.Skill.start
+	end
+	RoundService.onPlayed = function(player: Player, did: Skill.Did, share: number, rivals: string?)
+		local save, score = Bases.saveOf(player), Skill.score(did)
+		if save and score and share > 0 then
+			save.skill = Skill.after(save.skill, score, share)
+		end
+		Track.round(player, did.won, rivals)
 	end
 	RoundService.onPay = Bases.pay
 	RoundService.income = Bases.earns

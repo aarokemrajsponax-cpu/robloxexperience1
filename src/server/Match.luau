@@ -45,7 +45,7 @@ export type Report = {
 	held: { [string]: number }, -- seconds each fighter held something
 	hitsOn: { [string]: number },
 	outs: { [string]: number },
-	did: { [string]: { hits: number, outs: number, grabs: number } }, -- what each fighter did to others
+	did: { [string]: { hits: number, outs: number, grabs: number, swings: number } }, -- what each fighter did to others
 }
 
 type Helper = { owner: string?, kind: string?, at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
@@ -128,17 +128,19 @@ function Match.nextPower(self: Match): string
 	return names[self.random:NextInteger(1, #names)]
 end
 
-function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: number, weapon: string?, slots: { string }?)
+function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: number, weapon: string?, slots: { string }?, level: number?)
 	local stats = Stats.of(levels)
 	self.bodies[body.id] = body
 	self.contest:addFighter(body.id, stats, weapon, slots)
 	self.report.held[body.id] = 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
-	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0 }
+	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0 }
 	if body.bot then
-		self.brains[body.id] = BotBrain.new(body.id, k, self.random)
+		self.brains[body.id] = BotBrain.new(body.id, k, self.random, level)
 	end
+	-- (A person's number is what the computer players go by when they deal with them.)
+	self.contest.fighters[body.id].skill = if body.bot then nil else level
 	self.paces[body.id] = stats.run
 	body.pace(stats.run)
 end
@@ -427,6 +429,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 		elseif self.contest:canHit(id, now) then
 			local weapon = Config.Weapons[fighter.weapon]
 			local targets = self:inFront(id)
+			self.report.did[id].swings += 1
 			local held: { [string]: boolean } = {}
 			for _, target in targets do
 				held[target] = self.contest.fighters[target].holding ~= nil
@@ -512,6 +515,9 @@ function Match.settle(self: Match)
 		local target = event.target
 		if event.kind == "out" and target and self.bodies[target] then
 			self.report.outs[target] += 1
+			-- (A hard round: the computer players ease off them till the end of it.)
+			local them = self.contest.fighters[target]
+			them.skill = if them.skill then math.max(0, them.skill - Config.Skill.mercy) else nil
 			self.bodies[target].still(true)
 			self.falls[target] = FALL
 			self.paths[target] = nil
@@ -674,10 +680,22 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		end
 	end
 	for id, fighter in self.contest.fighters do
+		local feet = self.bodies[id].feet()
 		if fighter.holding then
 			self.report.held[id] += dt
 		end
-		local feet = self.bodies[id].feet()
+		-- (How long somebody's had one with nobody about.)
+		if fighter.skill and fighter.holding and feet then
+			local near = math.huge
+			for other, body in self.bodies do
+				local them = self.contest.fighters[other]
+				local at = if other ~= id and not them.holding and not them.outUntil then body.feet() else nil
+				near = if at then math.min(near, level(at - feet).Magnitude) else near
+			end
+			fighter.calm = if near < Config.Bots.about then 0 else (fighter.calm or 0) + dt
+		else
+			fighter.calm = nil
+		end
 		self.lastFeet[id] = feet or self.lastFeet[id]
 		if feet then
 			local was = self.seen[id] or {}

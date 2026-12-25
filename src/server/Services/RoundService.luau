@@ -27,6 +27,7 @@ local Match = require(script.Parent.Parent.Match)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
+local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 
@@ -39,7 +40,7 @@ local RoundService = {}
 local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
-type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3 }
+type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean } -- `whole`: in it from the start
 
 local random = Random.new()
 local phase: Phase = "Idle"
@@ -83,6 +84,12 @@ RoundService.onReport = function(_player: Player, _report: Report) end
 RoundService.learning = function(_player: Player): boolean
 	return false
 end
+-- How good somebody is at this, from 0 to 1, and what they did in a round they played all of (`share`:
+-- how many of the others were computer players). The computer players are matched to it (Shared/Skill).
+RoundService.skill = function(_player: Player): number
+	return Config.Skill.start
+end
+RoundService.onPlayed = function(_player: Player, _did: Skill.Did, _share: number, _rivals: string?) end
 -- Whether the elevator's doors are shutting on somebody: they're on their way home, not into a round.
 RoundService.going = function(_player: Player): boolean
 	return false
@@ -350,16 +357,16 @@ local function arm(m: Match.Match, id: string)
 end
 
 -- Puts a player into the round.
-local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
+local function seat(m: Match.Match, player: Player, home: Vector3, k: number, whole: boolean)
 	local track = Motion.new()
 	local body = Bodies.ofPlayer(player, function(distance: number)
 		Motion.pushed(track, distance)
 	end, function(at: Vector3)
 		Motion.placed(track, at)
 	end)
-	local rider: Rider = { player = player, body = body, track = track, home = home }
+	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
-	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player))
+	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player), RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	local ticket = aboard[player]
 	if ticket then
@@ -520,12 +527,13 @@ local function look(now: number): boolean
 	state:SetAttribute("Twist", twist)
 	local arrivals = shuffled(Room.Arrivals)
 	for k, player in chosen do
-		seat(m, player, arrivals[k], k)
+		seat(m, player, arrivals[k], k, true)
 	end
 	-- Computer players fill the rest, trained the same as the players they meet.
 	local levels: Stats.Levels = { speed = 0, strength = 0, power = 0, grip = 0 }
-	local brought = 0
+	local brought, level = 0, 0
 	for _, player in chosen do
+		level += RoundService.skill(player) / #chosen
 		for _, name in RoundService.slots(player) do
 			brought += if name ~= "" then 1 / #chosen else 0
 		end
@@ -535,13 +543,16 @@ local function look(now: number): boolean
 		levels.power += theirs.power / #chosen
 		levels.grip += theirs.grip / #chosen
 	end
+	-- (And about as good. Against each player they're as good as that player; this is for each other.)
+	local rung = if #chosen < R.least then Skill.rung(level) else nil
+	state:SetAttribute("Rivals", rung)
 	for k = 1, math.max(0, R.least - #chosen) do
 		local id = "bot" .. k
 		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Team[(number + k) % #Palette.Team + 1])
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, levels, k, anyWeapon(), anySlots(math.floor(brought + 0.5)))
+		m:addFighter(bot.body, levels, k, anyWeapon(), anySlots(math.floor(brought + 0.5)), level)
 		arm(m, id)
 	end
 	local fighters = math.max(#chosen, R.least)
@@ -589,7 +600,7 @@ local function joinIn(player: Player, now: number): boolean
 			m:removeFighter(id, now)
 			bots[id] = nil
 			bot.model:Destroy()
-			seat(m, player, m:quietest(), 1)
+			seat(m, player, m:quietest(), 1, phase == "Look")
 			local count = 0
 			for _ in riders do
 				count += 1
@@ -674,11 +685,18 @@ local function finish(now: number)
 			end
 		end
 	end
+	-- (Good rivals pay better: getting good is never a bad idea.)
+	local rung = Config.Skill.rungs[tonumber(state:GetAttribute("Rivals")) or 0]
+	local better = 1 + (if rung then rung.pay else 0)
 	for id, rider in riders do
-		pay[id] = Economy.roundPay(pay[id], RoundService.income(rider.player))
+		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
 	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best })
-	local players = 0
+	local players, computers, others = 0, 0, -1
+	for _, body in m.bodies do
+		others += 1
+		computers += if body.bot then 1 else 0
+	end
 	for _, rider in riders do
 		players += 1
 		Steady.run("Pay", RoundService.onPay, rider.player, pay[rider.body.id])
@@ -698,6 +716,17 @@ local function finish(now: number)
 			won = w,
 			best = b,
 		})
+		if d and rider.whole then
+			Steady.run("Skill", RoundService.onPlayed, rider.player, {
+				won = w,
+				held = m.report.held[id] or 0,
+				swings = d.swings,
+				hits = d.hits,
+				took = m.report.hitsOn[id] or 0,
+				outs = m.report.outs[id] or 0,
+				grabs = d.grabs,
+			}, computers / math.max(1, others), if rung then rung.name else nil)
+		end
 	end
 	-- (Nobody sits the results out wound up in silk, or slow from what they were carrying.)
 	for id, body in m.bodies do

@@ -106,7 +106,7 @@ function Arena.round(opts)
 		local at = Room.Arrivals[(k + opts.seed) % #Room.Arrivals + 1]
 		local b = Arena.body("f" .. k, not (opts.people and k <= opts.people), at)
 		bodies[k] = b
-		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil)
+		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil, if type(opts.level) == "table" then opts.level[k] else opts.level)
 		if opts.fresh and k == 1 then
 			match.contest.fighters.f1.fresh = true
 		end

@@ -699,6 +699,47 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Computer players as good as whoever they meet
+---------------------------------------------------------------------------------------------------
+do
+	local Skill = Load.module("src/shared/Skill")
+	local S = Config.Skill
+	local great = { won = 1, held = 60, swings = 10, hits = 9, took = 4, outs = 0, grabs = 2 }
+	local poor = { won = 0, held = 4, swings = 20, hits = 6, took = 16, outs = 2, grabs = 1 }
+	local a, b = Skill.score(great), Skill.score(poor)
+	check("a round's read from what they did in it: a good one scores high, a bad one low", a and b and a > 0.85 and b < 0.25, tostring(a) .. " " .. tostring(b))
+	check("...winning without having to swing is a good one too", Skill.score({ won = 1, held = 80, swings = 0, hits = 0, took = 0, outs = 0, grabs = 1 }) > 0.8)
+	check("...and somebody who never touched a button isn't read at all", Skill.score({ won = 0, held = 0, swings = 0, hits = 0, took = 9, outs = 2, grabs = 0 }) == nil)
+	check("after a good round they're a little better, after a bad one a little worse", Skill.after(0.5, a, 1) > 0.5 and Skill.after(0.5, b, 1) < 0.5 and Skill.after(0.5, a, 1) - 0.5 < 0.08)
+	check("...rounds against friends hardly count, and with only friends not at all", Skill.after(0.5, a, 0) == 0.5 and Skill.after(0.5, a, 0.2) < Skill.after(0.5, a, 1))
+	check("...and it never leaves 0 to 1, whatever happens", Skill.after(1, 1, 1) == 1 and Skill.after(0, 0, 1) == 0)
+	local rungs, up = S.rungs, true
+	for k, r in rungs do
+		up = up and Skill.rung(r.from) == k and (k == 1 or (r.from > rungs[k - 1].from and r.pay > rungs[k - 1].pay))
+	end
+	check("tougher rivals always pay more", up and Skill.rung(0) == 1 and Skill.rung(1) == #rungs)
+	-- The same middling person, against the easiest and the hardest there are.
+	local Person = require("./person")
+	local function play(level)
+		local won, took = 0, 0
+		for s = 1, 24 do
+			local p = Person.new("f1", 0.6, s)
+			Room.use(Room.ORDER[s % 2 + 1])
+			local wins, match = Arena.round({ seed = 400 + s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, drive = p.drive, level = level })
+			for _, who in wins do
+				won += if who == "f1" then 1 else 0
+			end
+			took += match.report.hitsOn.f1
+		end
+		return won, took
+	end
+	local easy, soft = play(0)
+	local hard, sore = play(1)
+	Room.use("Garden")
+	check("the best computer players are a good deal harder to beat than the worst", easy >= hard + 4 and sore > soft * 1.3, easy .. " and " .. hard .. " of 24; hit " .. soft .. " and " .. sore)
+end
+
+---------------------------------------------------------------------------------------------------
 -- The seasons
 ---------------------------------------------------------------------------------------------------
 do

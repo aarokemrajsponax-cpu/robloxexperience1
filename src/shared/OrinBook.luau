@@ -123,6 +123,7 @@ Book.TOPICS = {
 		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },
 		{ say = "There are two arenas up there, and they take turns. The Observatory is my favourite.", mood = "Happy" },
 		{ say = "Most rounds have a twist, too. Read it before the start!", mood = "Curious" },
+		{ say = "The bots learn from you! The better you get, the better they get. Tougher ones pay more.", mood = "Wink" },
 		{ say = "You get paid for every round, even the ones you lose. So go up often!", mood = "Wink" },
 	} },
 	{ id = "cocoons", ask = "Cocoons", lines = {
