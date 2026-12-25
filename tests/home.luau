@@ -23,6 +23,7 @@ Menus.ask = function(what, about)
 	table.insert(asked, { what, about })
 end
 
+Load.clock = 1798171200 + 9 * 3600 -- (the 25th of December 2026)
 local pets, found = {}, {}
 for n, pet in Pets.list do
 	if n % 2 == 1 or n < 5 then
@@ -33,7 +34,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
@@ -55,6 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
+			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
 		for k, x in over do
@@ -145,6 +147,12 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local before = #asked
 	Load.signalOf(body().Halo.Get, "Activated"):Fire()
 	check(name .. ": ...and one that's earned can't be bought", #asked == before)
+	open("Calendar", "calendar")
+	local on = body()
+	check(name .. ": what's on: the pet, how long is left, what winning earns", on.Hero.Name ~= "" and on.Left.Text.Text == "6 days left" and on.Title.Text == "Winter Lights" and on.Goal1.Bar.Text.Text == "Yours!" and on.Goal2.Bar.Text.Text == "9 / 15 wins" and on.Goal3.Bar.Text.Text == "9 / 40 wins", on.Left.Text.Text .. " " .. on.Goal2.Bar.Text.Text)
+	Menus.tab("Year")
+	draw("year")
+	check(name .. ": the whole year, with dates, starting from now", #body():GetChildren() == 13 and body().winter.When.Text == "Dec 1 to Dec 31" and body().winter.Now.Text == "On now!" and body().gala.When.Text == "Jan 1 to Jan 15" and body().gala.Now.Text == "Next: in 6 days", body().gala.Now.Text)
 	open("Guide", "guide")
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")

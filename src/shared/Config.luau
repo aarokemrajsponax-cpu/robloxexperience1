@@ -226,10 +226,10 @@ local Config = {
 
 	-- The season's own cocoon, and what winning cocoons while it's on earns
 	Season = {
-		chance = 0.35, -- of a round having the season's cocoon in it (twice that at the weekend)
+		chance = 0.35, -- of a round having the season's cocoon in it (twice that at the weekend, and all of them on its big day)
 		open = 180,
 		income = 12,
-		goals = { 3, 10, 25 }, -- cocoons won: a season cocoon, its trail or aura, its pet in gold
+		goals = { 3, 15, 40 }, -- cocoons won: a season cocoon, its trail or aura, its pet in gold
 	},
 
 	-- Trails and auras: only for show, bought with money from the game, kept for good. (Drawn by

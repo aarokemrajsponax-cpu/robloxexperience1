@@ -13,10 +13,12 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
@@ -31,6 +33,7 @@ local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
+local Weather = require(script.Parent.Parent.Views.Weather)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
 
@@ -80,6 +83,7 @@ local function apply(s: any)
 	Effects.calm = s.calm
 	StyleView.calm = s.calm
 	PetView.calm = s.calm
+	Weather.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -201,6 +205,22 @@ function SHOW.earned(e)
 	local style = Config.Styles[e.style]
 	if style then
 		Herald.show({ title = style.name .. " is yours!", line = "A new " .. style.kind .. ". Wear it from the Style menu.", colour = style.colour, icon = "Hat", sound = "fanfare", life = 5 })
+	end
+end
+function SHOW.season(e)
+	local s = Seasons.byId[e.id]
+	if not s then
+		return
+	end
+	local running = Seasons.running(Workspace:GetServerTimeNow())
+	if e.what == "begin" then
+		Herald.show({ title = s.name .. " is on!", line = "Win " .. s.cocoon .. " cocoons" .. (if running.to > 0 then " until " .. Seasons.short(running.to - 86400) .. "." else " today."), colour = s.colour, cocoon = s.cocoon })
+	elseif e.what == "day" then
+		Herald.show({ title = s.dayName .. " gift!", line = "A " .. s.cocoon .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
+	elseif e.what == "cocoon" then
+		Herald.show({ title = e.won .. " wins this season!", line = "A " .. s.cocoon .. " cocoon for you. It's at home.", colour = s.colour, cocoon = s.cocoon, sound = "fanfare", life = 5 })
+	elseif e.what == "pet" then
+		Herald.show({ title = Pets.title(s.pet, "Gold") .. "!", line = e.won .. " wins this season. It's yours!", colour = Palette.Gold, pet = s.pet, finish = "Gold", sound = "fanfare", life = 6 })
 	end
 end
 function SHOW.away(e)
@@ -460,6 +480,8 @@ function Home.step(now: number, dt: number, phase: string?)
 		Doors.open()
 		Sounds.play("ding")
 	end
+	local running = Seasons.running(serverNow)
+	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, running.season)
 	if not home or not y then
 		HomeHud.show(false)
 		Trail.step(now, nil, {})
@@ -510,6 +532,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		canSkip = y.save.step ~= 0,
 		prompt = p,
 		alert = alert,
+		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.FieldOfView += (70 - camera.FieldOfView) * math.min(1, dt * 7)

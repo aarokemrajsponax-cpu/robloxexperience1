@@ -2,6 +2,7 @@
 -- Which season it is. All of it from the date in UTC, the same for everyone, so a countdown on a
 -- screen is to a real end that nobody can move.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local List = require(script.Parent.SeasonList)
 
 local Seasons = {}
@@ -62,6 +63,19 @@ function Seasons.at(now: number): Now
 	local to = if after then Seasons.utc(year, after.from[1], after.from[2]) else Seasons.utc(year + 1, List[1].from[1], List[1].from[2])
 	local began = Seasons.date(from)
 	return { season = best, year = began, key = best.id .. began, from = from, to = to }
+end
+
+-- For a screen: the one the server says is on (its owner can put on another), how likely a round is to
+-- have its cocoon, and if today's its big day. `to` is 0 when no end is set.
+function Seasons.running(now: number): (Now, number, boolean)
+	local f = ReplicatedStorage:FindFirstChild("Season")
+	local id = f and f:GetAttribute("Id")
+	local s = if type(id) == "string" then Seasons.byId[id] else nil
+	if not f or not s then
+		return Seasons.at(now), 0, false
+	end
+	local a = f:GetAttributes() :: any
+	return { season = s, year = 0, key = a.Key, from = a.From, to = a.To }, a.Chance, a.Day == true
 end
 
 -- When a season next begins (or began, if it's on now), and when it ends.

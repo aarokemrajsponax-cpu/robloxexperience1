@@ -22,6 +22,7 @@ export type View = {
 	canSkip: boolean,
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
+	season: { name: string, line: string, cocoon: string, colour: Color3 }?, -- what's on
 }
 
 local gui: ScreenGui? = nil
@@ -30,7 +31,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -114,6 +115,25 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.outline(parts.fare, 2)
 	parts.playScale = Instance.new("UIScale")
 	parts.playScale.Parent = play
+
+	-- The season, over PLAY.
+	local low = play.Position.Y.Offset - play.Size.Y.Offset / 2 - (if small then 12 else 18)
+	local sh = if small then 42 else 58
+	local season = Look.brick(g, "Season", UDim2.fromOffset(play.Size.X.Offset, sh), Palette.Blue, push("Calendar"))
+	season.AnchorPoint = Vector2.new(1, 1)
+	season.Position = UDim2.new(1, play.Position.X.Offset, 0.5, low)
+	local plate = season:FindFirstChild("Face") :: Frame
+	parts.seasonEgg = Look.box(plate, "EggBox", UDim2.fromOffset(sh, sh), UDim2.new(0, 0, 0.5, -2))
+	parts.seasonEgg.AnchorPoint = Vector2.new(0, 0.5)
+	parts.seasonName = Look.text(plate, "Name", if small then 14 else 20, true)
+	parts.seasonLine = Look.text(plate, "Line", if small then 12 else 15, true, Palette.Cream)
+	for k, t in { parts.seasonName, parts.seasonLine } do
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position = UDim2.fromOffset(sh - 2, if k == 1 then (if small then 3 else 6) else (if small then 19 else 29))
+		t.Size = UDim2.new(1, -sh - 2, 0, if small then 18 else 24)
+		Look.outline(t, 2)
+	end
+	parts.season = season
 
 	-- What's next, top middle.
 	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
@@ -239,6 +259,19 @@ function HomeHud.update(v: View, dt: number)
 	parts.goal.Visible = v.goal ~= nil
 	parts.goalText.Text = v.goal or ""
 	parts.skip.Visible = v.canSkip
+
+	local s = v.season
+	parts.season.Visible = s ~= nil
+	if s then
+		if parts.season:GetAttribute("Cocoon") ~= s.cocoon then
+			parts.season:SetAttribute("Cocoon", s.cocoon)
+			parts.seasonEgg:ClearAllChildren()
+			Hud.eggIcon(parts.seasonEgg, s.cocoon)
+			Look.paint(parts.season, s.colour)
+			parts.seasonName.Text = s.name
+		end
+		parts.seasonLine.Text = s.line
+	end
 
 	local p = v.prompt
 	parts.use.Visible = p ~= nil

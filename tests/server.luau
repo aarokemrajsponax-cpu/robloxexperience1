@@ -10,6 +10,7 @@ local base = Instance.new("Part")
 base.Name = "Baseplate"
 base.Parent = Workspace
 
+Load.clock = 20705 * 86400 + 3600 -- (a plain Wednesday, the 9th of September 2026)
 Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
@@ -714,4 +715,104 @@ do
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 end
 
+---------------------------------------------------------------------------------------------------
+-- 5. The season
+---------------------------------------------------------------------------------------------------
+do
+	local Seasons = Load.module("src/shared/Seasons")
+	local Season = Load.module("src/server/Services/Season")
+	local S = Config.Season
+	local on = Storage.Season
+	check("the season comes from the date", on:GetAttribute("Id") == "harvest" and on:GetAttribute("Chance") == S.chance and on:GetAttribute("Day") == false and on:GetAttribute("To") == Seasons.utc(2026, 10, 1))
+	local lobby = Workspace.Lobby
+	check("...and the island is dressed for it", lobby.Festival.ShopEvent:FindFirstChild("Giant") ~= nil and #lobby.Festival:GetChildren() > 20)
+	local rolls = 0
+	for _ = 1, 4000 do
+		rolls += if Season.roll() == "Harvest" then 1 else 0
+	end
+	check("its cocoon is in about a third of rounds", math.abs(rolls / 4000 - S.chance) < 0.03, rolls / 4000)
+
+	for _, p in table.clone(Load.players) do
+		quit(p)
+	end
+	tick(1)
+	local eve = join("Eve", 505)
+	tick(3)
+	local save = homeOf(eve).save
+	check("someone in their first minutes hears nothing about it yet", save.seasons.harvest2026 == nil and lastSent("Show") ~= nil)
+	save.step = 0
+	Load.sent = {}
+	tick(3)
+	local said = lastSent("Show")
+	check("then they're told what's on, once", said.args[1].kind == "season" and said.args[1].what == "begin" and save.seasons.harvest2026.told)
+	Load.sent = {}
+	tick(5)
+	check("...only once", lastSent("Show") == nil)
+
+	-- Winning, up to every goal.
+	save.hatching, save.queue = {}, {}
+	for _ = 1, S.goals[1] do
+		Season.won(eve)
+	end
+	check("three wins: one of its cocoons", #save.hatching == 1 and save.hatching[1].rarity == "Harvest")
+	for _ = S.goals[1] + 1, S.goals[2] do
+		Season.won(eve)
+	end
+	check("fifteen: its aura, theirs to wear", save.styles.Windfall == true)
+	ask(eve, "style", "Windfall")
+	tick(1)
+	check("...", save.aura == "Windfall" and eve.Character:GetAttribute("Aura") == "Windfall")
+	local pets = #save.pets
+	for _ = S.goals[2] + 1, S.goals[3] + 5 do
+		Season.won(eve)
+	end
+	local last = save.pets[#save.pets]
+	check("forty: its pet, golden, and only the one", #save.pets == pets + 1 and last.id == "squirrel" and last.finish == "Gold" and save.seasons.harvest2026.won == S.goals[3] + 5 and #save.hatching == 1)
+
+	-- A full line of cocoons never loses a rare one.
+	save.hatching, save.queue = {}, {}
+	for _ = 1, E.nests + E.waiting do
+		Bases.give(eve, "Common")
+	end
+	local money = save.money
+	Bases.give(eve, "Common")
+	check("one cocoon too many is paid for", #save.queue == E.waiting and save.money > money)
+	Bases.give(eve, "Harvest")
+	check("...but a rare one is kept", #save.queue == E.waiting + 1 and save.queue[#save.queue] == "Harvest")
+	save.hatching, save.queue = {}, {}
+
+	-- Its big day.
+	Load.clock = Seasons.utc(2026, 9, 22) + 3600 - 5000
+	Load.sent = {}
+	tick(3)
+	check("on its big day everyone's given one", #save.hatching == 1 and save.hatching[1].rarity == "Harvest" and lastSent("Show").args[1].what == "day" and on:GetAttribute("Day") == true and on:GetAttribute("Chance") == 1)
+	Load.sent = {}
+	quit(eve)
+	tick(1)
+	eve = join("Eve", 505)
+	tick(6)
+	save = homeOf(eve).save
+	check("...once, however often they come and go", #save.hatching == 1 and #save.queue == 0)
+
+	-- The next season.
+	Load.clock = Seasons.utc(2026, 10, 1) + 60 - 5000
+	tick(3)
+	check("the next season starts by itself, counting from nothing", on:GetAttribute("Id") == "haunted" and save.seasons.haunted2026.won == 0 and save.seasons.harvest2026.won == S.goals[3] + 5)
+	local bush = lobby:FindFirstChild("Bush", true)
+	local spooky = bush.Color
+	Season.force("lucky")
+	check("the owner can put on another, with its cocoon in every round", on:GetAttribute("Id") == "lucky" and on:GetAttribute("To") == 0 and Season.roll() == "Clover" and bush.Color ~= spooky and bush.Color == bush:GetAttribute("Plain"))
+	check("...only a real one", not Season.force("banana") and on:GetAttribute("Id") == "lucky")
+	Season.force(nil)
+	check("...and put things back", on:GetAttribute("Id") == "haunted" and bush.Color == spooky)
+	quit(eve)
+	-- A save somebody has been at.
+	Load.saves["506"] = Load.copy(Load.saves["505"])
+	Load.saves["506"].seasons = { harvest2026 = { won = -5, got = 99, day = "yes" }, nonsense2026 = { won = 3 }, winter = 4, [7] = {} }
+	local fay = join("Fay", 506)
+	tick(1)
+	save = homeOf(fay).save
+	check("a save with nonsense for a season is put right", save.seasons.harvest2026.won == 0 and save.seasons.harvest2026.got == 3 and save.seasons.harvest2026.day == false and save.seasons.nonsense2026 == nil and save.seasons.winter == nil)
+	quit(fay)
+end
 Load.done()

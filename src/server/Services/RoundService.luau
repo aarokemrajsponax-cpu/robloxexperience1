@@ -62,6 +62,9 @@ end
 RoundService.slots = function(_player: Player): { string }
 	return {}
 end
+RoundService.season = function(): string? -- the season's cocoon, if the next round should have one
+	return nil
+end
 RoundService.onWin = function(_player: Player, _rarity: string) end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
@@ -389,8 +392,17 @@ local function look(now: number): boolean
 	end
 	local fighters = math.max(#chosen, R.least)
 	local spots = shuffled(Room.Spots)
+	local rarities: { string } = {}
+	local plainest = 1
 	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) do
-		local rarity = Things.roll(random)
+		rarities[id] = Things.roll(random)
+		if Config.Rarities[rarities[id]].order < Config.Rarities[rarities[plainest]].order then
+			plainest = id
+		end
+	end
+	-- (The season's takes the place of the plainest.)
+	rarities[plainest] = RoundService.season() or rarities[plainest]
+	for id, rarity in rarities do
 		m:addThing({ id = id, rarity = rarity, at = spots[id] })
 		parts[id] = Things.create(id, rarity, spots[id])
 		show(id)

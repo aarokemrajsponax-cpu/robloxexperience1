@@ -156,33 +156,14 @@ local function goods(parent: Instance, c: CFrame, shopName: string)
 		else
 			Icon.build(name, m)
 		end
-		-- (Built round the middle of nowhere, facing -Z: sized to fit, then stood on the counter.)
-		local low, high = V(math.huge, math.huge, math.huge), V(-math.huge, -math.huge, -math.huge)
-		local parts: { BasePart } = {}
-		for _, p in m:GetDescendants() do
-			if p:IsA("BasePart") then
-				table.insert(parts, p)
-				local r = p.Size.Magnitude * 0.3
-				low = V(math.min(low.X, p.CFrame.X - r), math.min(low.Y, p.CFrame.Y - r), math.min(low.Z, p.CFrame.Z - r))
-				high = V(math.max(high.X, p.CFrame.X + r), math.max(high.Y, p.CFrame.Y + r), math.max(high.Z, p.CFrame.Z + r))
-			end
-		end
-		local size, mid = high - low, (low + high) / 2
-		local k = 3.9 / math.max(size.X, size.Y, 0.1)
-		local at = c * CF(-11.2 + n * 5.6, 4.75 + size.Y * k / 2, 3) * A(0, math.pi, 0)
-		for _, p in parts do
-			p.Size *= k
-			p.CFrame = at * CF((p.CFrame.Position - mid) * k) * p.CFrame.Rotation
-			p.CanCollide = false
-		end
+		Scenery.fit(m, c * CF(-11.2 + n * 5.6, 4.75, 3) * A(0, math.pi, 0), 3.9)
 	end
 end
 
 -- A shop: a slate box with a lit counter, a striped awning and its name on the roof.
-local function shop(parent: Instance, s: typeof(Plot.Shops[1]))
+function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: string): Model
 	local c = Plot.around(s.turn, s.far)
 	local m = Kit.model(parent, "Shop" .. s.name)
-	local colour = ROOF[s.name]
 	Kit.block(m, "Slab", V(26, 0.8, 20), c * CF(0, 0.4, 0), Palette.Path, { studs = "T", solid = true, shadow = false })
 	Kit.block(m, "Back", V(22, 13, 1.4), c * CF(0, 7, -7), Palette.Slate, { solid = true })
 	for _, x in { -10.3, 10.3 } do
@@ -215,10 +196,11 @@ local function shop(parent: Instance, s: typeof(Plot.Shops[1]))
 		end
 		Scenery.sign(m, "Board", V(16, 11, 0.5), c * CF(0, 7.4, 0) * A(0, math.pi, 0), words, Palette.Gold)
 	end
-	Scenery.sign(m, "Name", V(20, 5, 0.8), c * CF(0, 17.8, 3.4) * A(0, math.pi, 0) * A(math.rad(8), 0, 0), { { name = "Title", text = s.title, size = 76, y = 0, high = 1 } }, shade(colour, 0.3), shade(colour, -0.35))
+	Scenery.sign(m, "Name", V(20, 5, 0.8), c * CF(0, 17.8, 3.4) * A(0, math.pi, 0) * A(math.rad(8), 0, 0), { { name = "Title", text = title, size = 76, y = 0, high = 1 } }, shade(colour, 0.3), shade(colour, -0.35))
 	for _, x in { -14, 14 } do
 		Scenery.bush(m, c * CF(x, 0, -2) * A(0, x, 0), 1.2)
 	end
+	return m
 end
 
 local function fountain(parent: Instance, turn: number)
@@ -306,7 +288,10 @@ function Lobby.build(parent: Instance): Folder
 	paths(folder)
 	elevator(folder)
 	for _, s in Plot.Shops do
-		shop(folder, s)
+		-- (The event stand changes with the season: World/Festival.)
+		if s.name ~= "Event" then
+			Lobby.stand(folder, s, ROOF[s.name], s.title)
+		end
 	end
 	fountain(folder, 20)
 	fountain(folder, -20)

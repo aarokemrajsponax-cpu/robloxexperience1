@@ -72,6 +72,29 @@ function Scenery.crown(parent: Instance, at: CFrame, wide: number, lit: boolean?
 	end
 end
 
+-- Something built round the middle of nowhere, facing -Z: sized to be `size` across at most, and stood
+-- on `at`, facing the way it does.
+function Scenery.fit(m: Instance, at: CFrame, size: number)
+	local low, high = V(math.huge, math.huge, math.huge), V(-math.huge, -math.huge, -math.huge)
+	local parts: { BasePart } = {}
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(parts, p)
+			local r = p.Size.Magnitude * 0.3
+			low = V(math.min(low.X, p.CFrame.X - r), math.min(low.Y, p.CFrame.Y - r), math.min(low.Z, p.CFrame.Z - r))
+			high = V(math.max(high.X, p.CFrame.X + r), math.max(high.Y, p.CFrame.Y + r), math.max(high.Z, p.CFrame.Z + r))
+		end
+	end
+	local across, mid = high - low, (low + high) / 2
+	local k = size / math.max(across.X, across.Y, 0.1)
+	local stood = at * CF(0, across.Y * k / 2, 0)
+	for _, p in parts do
+		p.Size *= k
+		p.CFrame = stood * CF((p.CFrame.Position - mid) * k) * p.CFrame.Rotation
+		p.CanCollide = false
+	end
+end
+
 export type Words = { name: string, text: string, size: number, colour: Color3?, y: number, high: number }
 
 -- A sign: a slate board in a lit frame, with words on its front (-Z) side. Each line of words has a

@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
+local Season = require(script.Parent.Season)
 
 local Lift = {}
 
@@ -83,6 +84,7 @@ function Lift.start()
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)
 		Bases.give(player, rarity)
+		Season.won(player)
 		if Config.Rarities[rarity].show >= 3 then
 			Bases.news({ kind = "won", who = player.UserId, name = player.DisplayName, rarity = rarity })
 		end

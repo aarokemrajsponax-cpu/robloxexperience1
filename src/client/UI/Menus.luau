@@ -12,6 +12,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
+local Calendar = require(script.Parent.Calendar)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
@@ -59,10 +60,10 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Pets
 ---------------------------------------------------------------------------------------------------
-local function tabs(w: Panel.Window, names: { { string } })
+local function tabs(w: Panel.Window, names: { { string } }, colour: Color3?)
 	local high = if w.small then 30 else 40
 	for k, n in names do
-		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(if w.small then 104 else 140, high), if tab == n[1] then Palette.Yellow else Palette.shade(Palette.Purple, -0.25), n[2], if w.small then 15 else 20, function()
+		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(if w.small then 104 else 140, high), if tab == n[1] then Palette.Yellow else Palette.shade(colour or Palette.Purple, -0.25), n[2], if w.small then 15 else 20, function()
 			tab, page = n[1], 1
 			Menus.draw(true)
 		end)
@@ -550,6 +551,21 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 				table.insert(bits, p.uid .. "/" .. p.level .. "/" .. tostring((Economy.petPrice(p) or 1e99) <= save.money))
 			end
 			return table.concat(bits, " ")
+		end,
+	},
+	Calendar = {
+		title = "What's on",
+		icon = "Gift",
+		colour = Palette.Blue,
+		high = 560,
+		draw = function(w)
+			tabs(w, { { "Mine", "Now" }, { "Year", "All year" } }, Palette.Blue)
+			Calendar.draw(w, tab, save, Workspace:GetServerTimeNow())
+		end,
+		of = function()
+			local running, chance = Seasons.running(Workspace:GetServerTimeNow())
+			local r = save.seasons[running.key]
+			return tab .. running.key .. chance .. (if r then r.won .. "/" .. r.got else "")
 		end,
 	},
 	Weapons = {

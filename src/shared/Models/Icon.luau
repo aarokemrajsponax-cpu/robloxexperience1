@@ -132,6 +132,16 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		end
 		Kit.block(m, "Stud", V(0.45, 0.45, 0.2), CF(0, -0.3, -0.5), P.Yellow, S)
 	end,
+	Gift = function(m)
+		Kit.block(m, "Box", V(1.6, 1.2, 1.6), CF(0, -0.42, 0) * A(0.3, 0.6, 0), P.Red, S)
+		Kit.block(m, "Lid", V(1.8, 0.36, 1.8), CF(0, 0.22, 0) * A(0.3, 0.6, 0), P.shade(P.Red, 0.16), S)
+		Kit.block(m, "Ribbon", V(0.36, 1.62, 1.84), CF(0, -0.2, 0) * A(0.3, 0.6, 0), P.Yellow, S)
+		Kit.block(m, "Ribbon", V(1.84, 1.62, 0.36), CF(0, -0.2, 0) * A(0.3, 0.6, 0), P.Yellow, S)
+		for _, x in { -1, 1 } do
+			Kit.egg(m, "Bow", V(0.86, 0.46, 0.34), CF(x * 0.4, 0.68, 0.1) * A(0, 0, x * 0.5), P.Yellow, S)
+		end
+		Kit.ball(m, "Knot", 0.36, CF(0, 0.52, 0), P.shade(P.Yellow, 0.3), S)
+	end,
 	Star = function(m)
 		for k = 0, 4 do
 			local a = k / 5 * math.pi * 2

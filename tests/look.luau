@@ -196,6 +196,12 @@ end
 function SHOW.lobby()
 	Load.module("src/server/World/Lobby").build(W)
 end
+-- The island in a season: LOOK_SEASON says which.
+function SHOW.festival()
+	SHOW.lobby()
+	local Seasons = Load.module("src/shared/Seasons")
+	Load.module("src/server/World/Festival").set(W.Lobby, Seasons.byId[process.env.LOOK_SEASON or "winter"])
+end
 -- The helper robot, and what's in the style shop.
 function SHOW.extras()
 	SHOW.floor(44, 16)

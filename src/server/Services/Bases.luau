@@ -220,7 +220,8 @@ function Bases.give(player: Player, rarity: string)
 		return
 	end
 	local s = home.save
-	if #s.queue >= E.waiting then
+	-- (A full line turns away the ordinary ones, for money. A rare one is always kept.)
+	if #s.queue >= E.waiting and Config.Rarities[rarity].show < 2 then
 		Bases.pay(player, math.ceil(Config.Rarities[rarity].income * E.petSell))
 		return
 	end
@@ -704,6 +705,41 @@ local function award(home: Home, name: string)
 		show(home.player, "earned", { style = name })
 		changed(home)
 	end
+end
+
+function Bases.award(player: Player, name: string)
+	local home = homes[player]
+	if home then
+		award(home, name)
+	end
+end
+
+-- A pet that didn't come from a cocoon: a season's, for winning enough.
+function Bases.addPet(player: Player, id: string, finish: string?)
+	local home = homes[player]
+	if home and Pets.byId[id] then
+		local s = home.save
+		s.found[id] = (s.found[id] or 0) + 1
+		table.insert(s.pets, { uid = s.nextPet, id = id, level = 1, finish = finish })
+		s.nextPet += 1
+		changed(home, true)
+	end
+end
+
+-- Something in their save has changed: tell them.
+function Bases.touch(player: Player)
+	local home = homes[player]
+	if home then
+		changed(home)
+	end
+end
+
+function Bases.players(): { Player }
+	local list: { Player } = {}
+	for player in homes do
+		table.insert(list, player)
+	end
+	return list
 end
 
 function Bases.won(player: Player)

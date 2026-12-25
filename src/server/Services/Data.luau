@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
 
 local Data = {}
@@ -31,6 +32,7 @@ export type Save = {
 	trail: string,
 	aura: string,
 	found: { [string]: number }, -- how many of each pet have hatched
+	seasons: { [string]: { won: number, got: number, day: boolean, told: boolean } }, -- by season and year
 	won: number,
 	opened: number,
 	rides: number,
@@ -58,6 +60,7 @@ local TEMPLATE: Save = {
 	trail = "",
 	aura = "",
 	found = {},
+	seasons = {},
 	won = 0,
 	opened = 0,
 	rides = 0,
@@ -145,6 +148,15 @@ local function tidy(save: Save)
 		local name = save.slots[k]
 		if not name or not Config.Abilities[name] or not save.abilities[name] then
 			save.slots[k] = ""
+		end
+	end
+	for key, r in save.seasons do
+		local id = if type(key) == "string" then string.match(key, "^(%a+)%d%d%d%d$") else nil
+		if not id or not Seasons.byId[id] or type(r) ~= "table" then
+			save.seasons[key] = nil
+		else
+			r.won, r.got = whole(r.won, 0, 1e9, 0), whole(r.got, 0, #Config.Season.goals, 0)
+			r.day, r.told = r.day == true, r.told == true
 		end
 	end
 	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""

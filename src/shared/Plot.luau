@@ -67,6 +67,21 @@ function Plot.around(turn: number, far: number): CFrame
 	return CFrame.lookAt(at, at + out)
 end
 
+-- Under a base's roof?
+function Plot.indoors(at: Vector3): boolean
+	local gap = at - Plot.CENTRE
+	if math.abs(gap.Y) > 60 or gap.Magnitude > Plot.ISLAND + 40 then
+		return false
+	end
+	local k = math.floor(math.deg(math.atan2(gap.X, gap.Z)) % 360 / 40 + 0.5)
+	if k < 1 or k > Plot.COUNT then
+		return false
+	end
+	local p = Plot.around(k * 40, Plot.FRONT):PointToObjectSpace(at)
+	local h = Plot.HALL
+	return p.X > h.left - 2 and p.X < h.right + 2 and p.Z < h.front and p.Z > h.back - 2 and p.Y < h.high
+end
+
 function Plot.turnOf(k: number): number
 	return k * 40
 end
@@ -83,6 +98,7 @@ Plot.Shops = {
 	{ name = "Style", title = "TRAILS & AURAS", turn = 100, far = 72, menu = "Style", ask = "Trails and auras" },
 	{ name = "Abilities", title = "ABILITIES", turn = 140, far = 72, menu = "Abilities", ask = "Look at abilities" },
 	{ name = "Weapons", title = "WEAPONS", turn = 220, far = 72, menu = "Weapons", ask = "Look at weapons" },
+	{ name = "Event", title = "WHAT'S ON", turn = 300, far = 70, menu = "Calendar", ask = "See what's on" },
 	{ name = "Leaders", title = "TOP PLAYERS", turn = 260, far = 72 },
 } :: { Shop }
 

@@ -496,4 +496,38 @@ do
 	check("waiting for the last 15 seconds loses to playing the whole round", waiter < others * 0.85, waiter / N .. " against " .. others / N)
 end
 
+---------------------------------------------------------------------------------------------------
+-- The seasons
+---------------------------------------------------------------------------------------------------
+do
+	local Seasons = Load.module("src/shared/Seasons")
+	local Pets, Config, Palette = Load.module("src/shared/Pets"), Load.module("src/shared/Config"), Load.module("src/shared/Palette")
+	local y, m, d, w = Seasons.date(Seasons.utc(2026, 12, 25) + 5)
+	check("dates come out right", y == 2026 and m == 12 and d == 25 and w == 6)
+	local fine, days, seen = true, 0, {}
+	for day = Seasons.utc(2026, 1, 1), Seasons.utc(2030, 12, 31), 86400 do
+		local now = day + 43200
+		local s = Seasons.at(now)
+		days += 1
+		seen[s.key] = true
+		fine = fine and s.from <= now and now < s.to and s.to - s.from >= 14 * 86400 and s.to - s.from < 50 * 86400
+		local y2, m2, d2 = Seasons.date(day)
+		fine = fine and Seasons.utc(y2, m2, d2) == day
+	end
+	local count = 0
+	for _ in seen do
+		count += 1
+	end
+	check("there's a season on every day for five years, each a few weeks long", fine and count == 13 * 5, count .. " over " .. days)
+	local whole = true
+	for _, s in Seasons.list do
+		local at = Seasons.utc(2027, s.day[1], s.day[2]) + 3600
+		local pet, style, look = Pets.byId[s.pet], Config.Styles[s.style], Palette.Rarity[s.cocoon]
+		whole = whole and Seasons.at(at).season == s and Seasons.isDay(at) and pet ~= nil and pet.rarity == s.cocoon and style ~= nil and style.kind == s.kind and style.price == 0 and look ~= nil and Config.Rarities[s.cocoon].chance == 0 and Pets.inside(s.cocoon, 0.5) == pet
+	end
+	check("each has its cocoon, its pet, its trail or aura, and its big day in it", whole)
+	local from, to = Seasons.when("gala", Seasons.utc(2026, 12, 25))
+	check("the last season of the year runs into the first of the next", Seasons.at(Seasons.utc(2026, 12, 31) + 86399).season.id == "winter" and Seasons.at(Seasons.utc(2027, 1, 1)).key == "gala2027" and from == Seasons.utc(2027, 1, 1) and to == Seasons.utc(2027, 1, 16))
+	check("how long is left, in words", Seasons.left(6.8 * 86400) == "6 days" and Seasons.left(30 * 3600) == "30 hours" and Seasons.left(119) == "2 minutes" and Seasons.left(20) == "1 minute")
+end
 Load.done()

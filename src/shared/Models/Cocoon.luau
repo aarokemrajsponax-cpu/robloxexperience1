@@ -141,6 +141,14 @@ function SIGNS.lantern(m, at, glow)
 	Kit.ball(m, "Ring", 0.2, at * CF(0, 1.44, 0), Palette.Gold, METAL)
 end
 
+-- A season's sign on its own.
+function Cocoon.sign(kind: string, parent: Instance, at: CFrame, glow: Color3)
+	local make = SIGNS[kind]
+	if make then
+		make(parent, at, glow)
+	end
+end
+
 function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 	local look = Palette.Rarity[rarity] or Palette.Rarity.Common
 	local m = Kit.model(nil, "Cocoon")
