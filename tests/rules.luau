@@ -532,6 +532,15 @@ do
 		caught = caught or not Motion.sample(fast, k / 10, Vector3.new(k * 4, 0, 0), 16)
 	end
 	check("so is running at 40 studs a second", caught)
+	-- A boost with Quick Feet on, that ends as they pick a cocoon up: the ground they covered before was honest.
+	local swift, fine, x = Motion.new(), true, 0
+	for k = 1, 80 do
+		local run = if k <= 25 then 16 * Config.Boost.run * 1.2 else 16 * 0.8
+		-- (Their own legs hear of it a fifth of a second late.)
+		x += (if k <= 27 then 16 * Config.Boost.run * 1.2 else 16 * 0.8) / 10
+		fine = Motion.sample(swift, k / 10, Vector3.new(x, 0, 0), run) and fine
+	end
+	check("a boost that ends as you grab a cocoon isn't cheating", fine)
 end
 
 ---------------------------------------------------------------------------------------------------

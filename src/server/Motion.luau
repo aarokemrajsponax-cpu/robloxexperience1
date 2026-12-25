@@ -11,25 +11,27 @@ local M = Config.Movement
 
 local Motion = {}
 
+type Point = { t: number, at: Vector3, may: number } -- `may`: how far legs could have taken them by then, all told
 export type Track = {
-	points: { { t: number, at: Vector3 } },
+	points: { Point },
 	good: Vector3?, -- where they last honestly were
 	floor: Vector3?, -- where they last had something under their feet
 	upSince: number?, -- in the air since then
 	extra: number,
+	run: number, -- their speed when last looked at
 	quiet: number, -- just put somewhere by the game: their device may not know it until then
 	shutUntil: number,
 	caught: { number }, -- when they were caught, lately
 }
 
 function Motion.new(): Track
-	return { points = {}, good = nil, floor = nil, upSince = nil, extra = 0, quiet = -math.huge, shutUntil = -math.huge, caught = {} }
+	return { points = {}, good = nil, floor = nil, upSince = nil, extra = 0, run = 0, quiet = -math.huge, shutUntil = -math.huge, caught = {} }
 end
 
 -- The game moved them itself: start afresh, from there.
 function Motion.placed(track: Track, at: Vector3)
 	local now = os.clock()
-	track.points = { { t = now, at = at } }
+	track.points = { { t = now, at = at, may = 0 } }
 	track.quiet = now + M.quiet
 	track.good = at
 	track.floor = at
@@ -97,14 +99,18 @@ function Motion.sample(track: Track, now: number, at: Vector3, run: number): boo
 		return true
 	end
 	local points = track.points
-	table.insert(points, { t = now, at = at })
+	-- (Added up as it goes: a boost that's just run out still explains the ground it covered.)
+	local before = points[#points]
+	local may = if before then before.may + math.max(run, track.run) * (now - before.t) else 0
+	track.run = run
+	table.insert(points, { t = now, at = at, may = may })
 	while #points > 2 and now - points[1].t > M.window do
 		table.remove(points, 1)
 		track.extra = math.max(0, track.extra - 1)
 	end
-	local function tooFar(from: { t: number, at: Vector3 }): boolean
+	local function tooFar(from: Point): boolean
 		local gap = Vector3.new(at.X - from.at.X, 0, at.Z - from.at.Z).Magnitude
-		return gap > run * M.allowance * (now - from.t) + M.slack + track.extra
+		return gap > (may - from.may) * M.allowance + M.slack + track.extra
 	end
 	-- (Since the window began, and since the last place they were seen to stand: if their screen
 	-- froze there a while, they've that long to have walked.)
@@ -113,7 +119,7 @@ function Motion.sample(track: Track, now: number, at: Vector3, run: number): boo
 		last -= 1
 	end
 	if tooFar(points[1]) or tooFar(points[last]) then
-		track.points = { { t = now, at = at } }
+		track.points = { { t = now, at = at, may = 0 } }
 		track.shutUntil = now + M.shut
 		return false
 	end
