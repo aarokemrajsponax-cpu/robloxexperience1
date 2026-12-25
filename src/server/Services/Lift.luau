@@ -50,7 +50,8 @@ end
 
 function Lift.start()
 	Bases.onRide = function(player: Player)
-		if moving[player] or RoundService.isAboard(player) or Bases.busy(player) then
+		-- (Only from the island: not out of the middle of a battle with Vespera.)
+		if moving[player] or RoundService.isAboard(player) or Bases.busy(player) or player:GetAttribute("Place") ~= "home" then
 			return
 		end
 		local paid = Bases.fare(player)

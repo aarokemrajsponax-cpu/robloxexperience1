@@ -171,6 +171,11 @@ check("their health is over their heads", ava.Character:GetAttribute("Health") =
 press(ava, "action")
 tick(6)
 check("then let go", not root(ava).Anchored)
+-- (A cheater's device could ask for the arena from in here.)
+local had = save(ava).money
+ask(ava, "ride")
+tick(1)
+check("no way into the arena out of a battle", not Round.isAboard(ava) and ava:GetAttribute("Place") == "domain" and save(ava).money == had)
 check("she's marked for every screen", Workspace.Court:FindFirstChild("Vespera") ~= nil)
 tick(4)
 local v = Court.peek().fight
