@@ -218,7 +218,7 @@ end
 do
 	local random = Load.Random.new(7)
 	local junk = { nil, true, false, 0, -1, 1.5, 1e300, -1e300, 1 / 0, -1 / 0, 0 / 0, "", "Bat", "__index", string.rep("x", 5000), {}, { name = {} }, { name = "Dash", slot = 0 / 0 }, { name = "Dash", slot = {} }, { music = 1 / 0 }, { [1] = 1, a = 2 }, Vector3.new(0 / 0, 0, 0), CFrame.new(), eve, Enum.Material.Neon }
-	local words = { "ride", "home", "again", "open", "train", "upgradePet", "sellPet", "space", "weapon", "ability", "style", "skip", "setting", "all", "", "money", "__index", "__call", "pet", "code", "owner" }
+	local words = { "ride", "home", "again", "open", "train", "upgradePet", "sellPet", "space", "weapon", "ability", "style", "skip", "setting", "all", "", "money", "__index", "__call", "pet", "code", "owner", "buy" }
 	local home = homeOf(eve)
 	home.save.money, home.save.pets = 500, {}
 	local before = Load.copy(home.save)
@@ -379,6 +379,101 @@ do
 	tick(0.3)
 	check("a full collection: the cocoon waits rather than being lost", #s.pets == E.petsMost and #s.hatching >= 1)
 	quit(ann)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 5. The owner's panel: somebody who isn't the owner, and an owner whose panel sends nonsense
+---------------------------------------------------------------------------------------------------
+do
+	local acts = { "look", "party", "drop", "everyone", "say", "season", "code", "endCode", "power", "goTo", "bring", "freeze", "give", "kick", "ban", "unban" }
+	local fields = { "what", "times", "minutes", "all", "rarity", "text", "id", "name", "money", "cocoon", "most", "days", "value" }
+	local random = Load.Random.new(11)
+	local vic, kim = join("Vic", 910), join("Kim", 911)
+	tick(1)
+	ask(vic, "skip")
+	ask(kim, "skip")
+	local values = { true, false, 0, 1, 2, 5, 7, -1, 1.5, 1e300, -1e300, 1 / 0, -1 / 0, 0 / 0, "", "money", "luck", "fly", "size", "run", "Legendary", "Winter", "winter", "HATCH", "ABC123", "__index", string.rep("x", 5000), "\255\254", {}, { 1 }, 910, 911, Vector3.new(0 / 0, 0, 0), Enum.Material.Neon }
+	-- (Most of what's in each is what belongs there, or it would all be turned away at the door.)
+	local right = {
+		what = { "money", "luck", "fly", "size", "run", "jump", "hidden" }, times = { 1, 2, 3, 5 }, minutes = { 1, 15, 60 }, all = { true, false },
+		rarity = { "Common", "Legendary", "Winter" }, text = { "Hello all" }, id = { 910, 911, "winter" }, name = { "ABC123", "PARTY", "HATCH" },
+		money = { 1, 500, 1e9 }, cocoon = { "Rare" }, most = { 1, 100 }, days = { 1, 7, -1 }, value = { true, false, 1, 2, 4, 0.5 },
+	}
+	local function about(act)
+		local a = { act = act }
+		for _, f in fields do
+			local dice = random:NextNumber()
+			if dice < 0.8 then
+				a[f] = right[f][random:NextInteger(1, #right[f])]
+			elseif dice < 0.95 then
+				a[f] = values[random:NextInteger(1, #values)]
+			end
+		end
+		return a
+	end
+	-- Not the owner. (With the money and cocoons somebody would really ask for, as well.)
+	kicked = {}
+	tick(3)
+	local v, k = homeOf(vic).save, homeOf(kim).save
+	v.pad, k.pad = 0, 0
+	local mine, theirs, waiting = { v.money, #v.hatching, #v.pets }, { k.money, #k.hatching, #k.pets }, Load.module("src/server/Services/Party").waiting()
+	for n = 1, 600 do
+		ask(vic, "owner", about(acts[n % #acts + 1]))
+		if n % 3 == 0 then
+			tick(0.1)
+		end
+	end
+	for _, a in { { act = "give", id = 910, money = 1e9 }, { act = "give", id = 910, rarity = "Legendary" }, { act = "everyone", rarity = "Legendary", all = true }, { act = "drop", rarity = "Legendary" }, { act = "party", what = "luck", times = 5, minutes = 60 }, { act = "kick", id = 911 }, { act = "power", what = "fly", value = true }, { act = "code", name = "FREE", money = 1e6 } } do
+		ask(vic, "owner", a)
+		tick(0.4)
+	end
+	local PartyNow = Load.module("src/shared/Party")
+	check("someone else sending the owner's messages gets nothing", v.money == mine[1] and #v.hatching <= mine[2] and #v.pets == mine[3] and vic:GetAttribute("Fly") == nil)
+	check("...does nothing to anyone", k.money == theirs[1] and #k.hatching <= theirs[2] and #k.pets == theirs[3] and next(kicked) == nil and Load.module("src/server/Services/Party").waiting() == waiting and (PartyNow.running("luck", Load.clock + 5000)) == 1)
+	check("...and is noted", (Guard.notes(vic).owner or 0) > 100, Guard.notes(vic).owner)
+
+	local boss = join("Boss", Config.Owner.userId)
+	tick(2)
+	local wrong, done = 0, {}
+	for n = 1, 900 do
+		Load.sent = {}
+		ask(boss, "owner", about(acts[n % #acts + 1]))
+		for _, e in Load.sent do
+			local body = type(e.args) == "table" and e.args[1]
+			if type(body) == "table" and body.kind == "owner" and body.ok then
+				done[acts[n % #acts + 1]] = true
+			end
+			if type(body) == "table" and body.text == "Something went wrong." then
+				wrong += 1
+			end
+		end
+		tick(0.2)
+	end
+	local never = {}
+	for _, act in acts do
+		if not done[act] then
+			table.insert(never, act)
+		end
+	end
+	check("(the owner's own messages do get through)", #never <= 4, table.concat(never, " "))
+	check("nonsense from the owner's own panel never breaks anything", wrong == 0 and #broke == 0, tostring(wrong) .. " " .. tostring(broke[1]))
+	local bad = nil
+	for _, p in { vic, kim, boss } do
+		local h = homeOf(p)
+		if h then
+			for name, x in { money = h.save.money, earned = h.save.earned, pad = h.save.pad } do
+				if type(x) ~= "number" or x ~= x or x < 0 or x > E.moneyMost then
+					bad = p.Name .. " " .. name .. " " .. tostring(x)
+				end
+			end
+		end
+	end
+	check("...or spoils a save", bad == nil, bad)
+	for _, p in { boss, vic, kim } do
+		if table.find(Load.players, p) then
+			quit(p)
+		end
+	end
 end
 
 check("nothing broke along the way", #broke == 0, broke[1])

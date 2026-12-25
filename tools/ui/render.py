@@ -461,6 +461,13 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
         d = ImageDraw.Draw(layer)
         c = node.get("textColor", [1, 1, 1])
         tcol = tuple(int(255 * v) for v in c) + (int(255 * (1 - node["textT"]) * amul),)
+        # (TIGHT: also says which words don't fit where they're put.)
+        if os.environ.get("TIGHT") and node["textT"] < 0.9 and amul > 0.3:
+            widest = max([f.getlength(line) for line in lines] or [0])
+            if widest > W + 1:
+                print("TIGHT wide", node.get("name"), repr(" / ".join(lines)), "%d in %d" % (widest, W))
+            elif total > H + line_h * 0.12:
+                print("TIGHT tall", node.get("name"), repr(" / ".join(lines)), "%d in %d" % (total, H))
         # TextTruncate AtEnd: a line too long for its box ends in "…" (Roblox's own).
         if node.get("truncate") == "AtEnd" and not node.get("scaled"):
             cut = []

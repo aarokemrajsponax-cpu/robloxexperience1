@@ -329,7 +329,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.out = out
 
 	-- The results, in the middle.
-	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 600 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 6 else 10), Look.WHITE)
+	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 600 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 6 else 36), Look.WHITE) -- (low enough for the prize on top of it to clear the clock)
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Visible = false
 	card.ZIndex = 3

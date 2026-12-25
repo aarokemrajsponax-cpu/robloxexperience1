@@ -154,7 +154,6 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Styles.Emerald.product = 5
 	Menus.tab("Mine")
 	Menus.tab("Auras")
-	Load.signalOf(body().Next, "Activated"):Fire()
 	draw("robux")
 	local sale = body():FindFirstChild("Emerald")
 	check(name .. ": ...then it is, at the price Roblox gives", sale ~= nil and sale.Get.Face.Does.Text == "149 Robux")

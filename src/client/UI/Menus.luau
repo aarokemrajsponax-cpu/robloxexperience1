@@ -275,8 +275,8 @@ local function book(w: Panel.Window)
 			local high = if w.small then 14 else 22
 			local t = words(half, "Line" .. k, line[1], line[2], ch / 2 - high * 1.5 - 6 + (k - 1) * high, true, line[3])
 			t.TextXAlignment = Enum.TextXAlignment.Left
-			t.Position += UDim2.fromOffset(left, 0)
-			t.Size = UDim2.new(1, -left, 0, high)
+			t.Position += UDim2.fromOffset(left, -2)
+			t.Size = UDim2.new(1, -left, 0, high + 4)
 		end
 	end
 end
@@ -346,7 +346,7 @@ local function abilities(w: Panel.Window)
 		local own = save.abilities[name] == true
 		local slot = table.find(save.slots, name)
 		local f = card(w.body, name, ((k - 1) % 4) * (cw + gap), ((k - 1) // 4) * (ch + gap), cw, ch, if slot then Palette.Lime else nil, if slot then 4 else nil)
-		local art = if w.small then 42 else 78
+		local art = if w.small then 36 else 78
 		local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), if own then Palette.Purple else Palette.StoneDark)
 		Look.round(box, 14)
 		Hud.icon(box, x.icon)
@@ -363,11 +363,11 @@ local function abilities(w: Panel.Window)
 		wait_.TextXAlignment = Enum.TextXAlignment.Left
 		wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
 		wait_.Size = UDim2.new(1, -left - 4, 0, 18)
-		local bh = if w.small then 34 else 46
+		local bh = if w.small then 32 else 46
 		local line = words(f, "Line", x.line, if w.small then 11 else 15, 0, false, Look.FADED)
 		wrap(line)
-		line.Position = UDim2.fromOffset(8, art + (if w.small then 5 else 14))
-		line.Size = UDim2.new(1, -16, 1, -art - bh - (if w.small then 12 else 26))
+		line.Position = UDim2.fromOffset(8, art + (if w.small then 7 else 14))
+		line.Size = UDim2.new(1, -16, 1, -art - bh - (if w.small then 14 else 26))
 		if own then
 			-- (Which of the two buttons it's on: press to put it there, or to take it off.)
 			for s = 1, Config.Slots do
@@ -427,7 +427,7 @@ local function styles(w: Panel.Window)
 	local kind = if tab == "Auras" then "aura" else "trail"
 	tabs(w, { { "Mine", "Trails" }, { "Auras", "Auras" } })
 	local list = styleList(kind)
-	local per = 6
+	local per = if #list > 6 and #list <= 8 then #list else 6 -- (one or two over: narrower, rather than a page of their own)
 	local pages = math.max(1, math.ceil(#list / per))
 	page = math.clamp(page, 1, pages)
 	-- (Room for the arrows only when there's another page.)
@@ -451,7 +451,7 @@ local function styles(w: Panel.Window)
 			Look.outline(t, 2)
 			-- (Not for sale: what it takes instead.)
 			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.season then "In season" elseif x.product then robux(x.product) else Short.money(x.price)
-			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.product or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 else 19, function()
+			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.product or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 elseif per > 6 then 16 else 19, function()
 				if own or x.price > 0 then
 					Menus.ask("style", name)
 				elseif x.product then

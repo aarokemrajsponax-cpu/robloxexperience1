@@ -115,7 +115,14 @@ local function current(w: Panel.Window, save: any, now: number)
 	Look.shade(f, Look.WHITE, Palette.shade(s.colour, 0.75))
 	Hud.eggIcon(Look.box(f, "Egg", UDim2.fromOffset(high, high - 8), UDim2.fromOffset(4, 4)), s.cocoon)
 	words(f, "Name", s.cocoon .. " cocoon", if w.small then 17 else 25, high + 12, if w.small then 7 else 14, wide - high - 20, true)
-	words(f, "Often", string.format("Turns up in %s%s", often(chance), if chance < 0.6 then ", twice as often at weekends" elseif day then " today: it's " .. s.dayName .. "!" else " right now"), if w.small then 13 else 18, high + 12, if w.small then 30 else 48, wide - high - 20, false, Look.FADED)
+	local often_ = words(f, "Often", string.format("Turns up in %s%s", often(chance), if chance < 0.6 then ", twice as often at weekends" elseif day then " today: it's " .. s.dayName .. "!" else " right now"), if w.small then 13 else 18, high + 12, if w.small then 30 else 44, wide - high - 20, false, Look.FADED)
+	if not w.small then
+		-- (Room for two rows.)
+		often_.Size = UDim2.fromOffset(wide - high - 20, 48)
+		often_.TextWrapped = true
+		often_.TextTruncate = Enum.TextTruncate.None
+		often_.TextYAlignment = Enum.TextYAlignment.Top
+	end
 
 	-- What winning earns.
 	local top = y + high + (if w.small then 8 else 14)
@@ -183,12 +190,12 @@ local function year(w: Panel.Window, save: any, now: number)
 		Look.outline(t, 2)
 		local d = Look.text(f, "When", if w.small then 11 else 15, true, Look.bright(s.glow))
 		d.Text = Seasons.short(from) .. " to " .. Seasons.short(to - 86400)
-		d.Position = UDim2.new(0, 0, 1, if w.small then -29 else -37)
-		d.Size = UDim2.new(1, 0, 0, if w.small then 12 else 16)
+		d.Position = UDim2.new(0, 0, 1, if w.small then -30 else -38)
+		d.Size = UDim2.new(1, 0, 0, if w.small then 14 else 18)
 		local b = Look.text(f, "Now", if w.small then 11 else 14, true, if on then Palette.Yellow elseif save.found[s.pet] then Palette.shade(Palette.Lime, 0.55) else Look.SOFT)
 		b.Text = if on then "On now!" elseif save.found[s.pet] then "You have its pet" else (if n == 1 then "Next: in " .. Seasons.left(from - now) else "")
-		b.Position = UDim2.new(0, 0, 1, if w.small then -16 else -21)
-		b.Size = UDim2.new(1, 0, 0, if w.small then 12 else 14)
+		b.Position = UDim2.new(0, 0, 1, if w.small then -17 else -23)
+		b.Size = UDim2.new(1, 0, 0, if w.small then 14 else 18)
 	end
 end
 

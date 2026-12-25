@@ -24,8 +24,54 @@ Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each
 look and sound, and computer players get as many as the players in the round have. Five trails and five
 auras are only for looks. All of it is in the menus on the left and at the stalls on the island.
 
+**All year round.** There are thirteen seasons, one after another with no gaps, each with its own cocoon,
+pet, trail or aura, weather and look for the island. Winning in a season earns its rewards (3, 15 and 40
+cocoons), and on its special day the season's cocoon is in every round. The season's button over PLAY
+shows it all, and the whole year. The dates are in `src/shared/SeasonList.luau`.
+
+**Friends.** Each friend on your server makes your pets earn more (20% for the first, 10% for each after,
+50% at most), and there's a button to invite them.
+
+**Codes.** Typed in under the season's button. `HATCH` and `TYLER7` are in `src/server/CodeList.luau`
+(which never reaches a player's device), every season has its own (`WINTER26`, then `GALA27`...), and the
+owner can make more while playing.
+
 **The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
 the money, ride up, train), and can be skipped.
+
+## The owner's panel
+
+Tyler (UserId 11988396018, in `Config.Owner`), and whoever owns the experience, see a crown at the top
+right. It opens:
+
+- **Events:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
+  one for everybody. On this server or on all of them.
+- **People:** go to them, bring them, freeze them, give them something, kick, ban (Roblox's own ban, with
+  an undo for bans made on this server). A name goes orange when the server has seen moves that can't be
+  done by playing, or a country that keeps changing.
+- **Powers:** fly, speed, jump, size, invisible. On the island only: rounds stay fair.
+- **Speak:** a message across everyone's screen, after Roblox's text filter.
+- **Codes** and **Seasons:** make or end a code; try any season on this server.
+
+The server checks who's asking every time. In Studio, whoever presses Play sees the panel, to test it.
+
+## Selling things for Robux
+
+Nothing is on sale yet. Two things are ready, both only for show: the **Velvet** trail and the
+**Emerald** aura. To put one on sale, make a developer product for it on create.roblox.com (your
+experience → Monetization), then put its number in `src/shared/Config.luau`, as `product` on that line.
+Until then nobody sees it. Money and cocoons are never sold.
+
+- **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
+  product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.
+- **A second look.** On joining, the server notes the country Roblox gives for each player. Three different
+  ones in a day (or eight purchases in ten minutes) pauses new purchases on that account for a day; two
+  within two hours only shows in the owner's panel. Only the last few countries are kept, and never sent to
+  any screen. The numbers are in `Config.Risk`.
+- **Receipts.** A purchase counts only when Roblox's receipt says so, is handed over once however often the
+  receipt comes, and always arrives, paused or not.
+
+## Playing
 
 **Next:** playing it with real people, and changing what they trip over.
 
@@ -59,6 +105,7 @@ Two settings in Studio's **Game Settings** (publish the place first):
 - **Places** → Max Players: **8** (there are eight bases; a ninth player is asked to join another server).
 - **Security** → **Enable Studio Access to API Services**, if you want saves and the leaderboard to
   work while testing in Studio. Without it the game runs, but forgets everything when you stop.
+  (Codes with a limit, the owner's own codes and messages to every server need it too.)
 
 To test with more people on one computer: **Test** tab → **Clients and Servers** → 2 players → **Start**.
 
@@ -68,9 +115,9 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders` |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, the real client run against the real server from first join on, and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on, and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop"; at home, the name of what it wants

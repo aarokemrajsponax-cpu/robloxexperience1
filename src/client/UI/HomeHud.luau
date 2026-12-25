@@ -110,8 +110,8 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	local face = play:FindFirstChild("Face") :: Frame
 	parts.playWord = Look.text(face, "Does", if small then 32 else 48, true)
 	parts.playWord.Text = "PLAY"
-	parts.playWord.Position = UDim2.fromOffset(0, if small then 1 else 4)
-	parts.playWord.Size = UDim2.new(1, 0, 0, if small then 34 else 50)
+	parts.playWord.Position = UDim2.fromOffset(0, if small then -2 else -1)
+	parts.playWord.Size = UDim2.new(1, 0, 0, if small then 40 else 60)
 	Look.outline(parts.playWord, if small then 3 else 4)
 	parts.fare = Look.text(face, "Fare", if small then 14 else 19, true, Palette.Cream)
 	parts.fare.AnchorPoint = Vector2.new(0, 1)
