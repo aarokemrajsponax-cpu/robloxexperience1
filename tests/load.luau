@@ -225,6 +225,14 @@ Load.services = {
 		GetPlayers = function()
 			return table.clone(Load.players)
 		end,
+		GetPlayerByUserId = function(_, id)
+			for _, p in Load.players do
+				if p.UserId == id then
+					return p
+				end
+			end
+			return nil
+		end,
 		PlayerAdded = Load.joined,
 		PlayerRemoving = Load.left,
 	},
@@ -235,6 +243,33 @@ Load.services = {
 		end,
 	},
 }
+-- Roblox's text filter, and word passed between servers.
+Load.filter = function(text)
+	return text
+end
+Load.services.TextService = {
+	FilterStringAsync = function(_, text)
+		local safe = Load.filter(text)
+		return {
+			GetNonChatStringForBroadcastAsync = function()
+				return safe
+			end,
+		}
+	end,
+}
+local topics = {}
+Load.passed = {}
+Load.services.MessagingService = {
+	PublishAsync = function(_, topic, message)
+		table.insert(Load.passed, { topic = topic, message = message })
+	end,
+	SubscribeAsync = function(_, topic, fn)
+		topics[topic] = fn
+	end,
+}
+function Load.passOn(topic, message)
+	topics[topic]({ Data = message })
+end
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return Load.clock + 5000
 end)

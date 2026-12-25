@@ -170,7 +170,7 @@ function StyleView.step(now: number, eye: Vector3)
 		end
 		local trail, aura = model:GetAttribute("Trail"), model:GetAttribute("Aura")
 		local at = root.CFrame.Position
-		local near = (at - eye).Magnitude < FAR
+		local near = (at - eye).Magnitude < FAR and player:GetAttribute("Hidden") ~= true
 		local t: string, a: string = if near and type(trail) == "string" then trail else "", if near and type(aura) == "string" then aura else ""
 		local had: Worn? = worn[model]
 		if had and (had.trail ~= t or had.aura ~= a) then

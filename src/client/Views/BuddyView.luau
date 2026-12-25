@@ -75,7 +75,7 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 		local model = player.Character
 		local root = model and model:FindFirstChild("HumanoidRootPart")
 		local key = player:GetAttribute("Buddy")
-		if model and root and root:IsA("BasePart") and type(key) == "string" and not (hidden and player == Players.LocalPlayer) then
+		if model and root and root:IsA("BasePart") and type(key) == "string" and player:GetAttribute("Hidden") ~= true and not (hidden and player == Players.LocalPlayer) then
 			-- (Nothing gives away somebody who has faded from sight; and it sits out while they do.)
 			local away = model:GetAttribute("Decoy") ~= nil or model:GetAttribute("Out") == true
 			local far = (root.CFrame.Position - eye).Magnitude

@@ -37,6 +37,7 @@ type Home = {
 	padAt: number, -- the pad can pay out again
 	paidAt: number, -- when it last did
 	boost: number, -- how much more their pets earn, for friends being here
+	frozen: boolean, -- held still by the owner
 	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
 
@@ -59,6 +60,7 @@ Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.times = 1 -- the owner can have every pet earn more for a while
+Bases.luck = 1 -- ...or golden and starlit ones turn up more
 -- What else can be asked for (Services/Codes, Owner, Shop add to it). The same limits as the rest.
 Bases.more = {} :: { [string]: (player: Player, about: unknown) -> () }
 Bases.leaving = function(_player: Player): boolean -- the elevator doors are shutting on them
@@ -272,7 +274,7 @@ local function hatch(home: Home, nest: number)
 			local new = s.found[pet.id] == nil
 			s.found[pet.id] = (s.found[pet.id] or 0) + 1
 			s.opened += 1
-			local finish = Pets.finish(random:NextNumber(), nil)
+			local finish = Pets.finish(random:NextNumber(), Bases.luck)
 			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1, finish = finish }
 			s.nextPet += 1
 			table.insert(s.pets, owned)
@@ -323,7 +325,7 @@ end
 
 -- At home, on their feet, and not just seen moving faster than legs go.
 local function settled(home: Home): boolean
-	return home.player:GetAttribute("Place") == "home" and home.training == nil and not Bases.leaving(home.player) and os.clock() >= home.track.shutUntil
+	return home.player:GetAttribute("Place") == "home" and home.training == nil and not home.frozen and not Bases.leaving(home.player) and os.clock() >= home.track.shutUntil
 end
 
 local ASK: { [string]: (home: Home, about: any) -> () } = {}
@@ -543,6 +545,13 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Coming and going
 ---------------------------------------------------------------------------------------------------
+-- How fast they walk on the island: a little faster the more they've trained.
+function Bases.pace(player: Player): number
+	local home = homes[player]
+	local level = if home then math.clamp(home.save.levels.speed, 0, Config.TopLevel) else 0
+	return E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * level / Config.TopLevel
+end
+
 -- Puts a player in their base, looking in at their pets.
 function Bases.arrive(player: Player)
 	local home, character = homes[player], player.Character
@@ -562,13 +571,12 @@ function Bases.arrive(player: Player)
 			p:RequestStreamAroundAsync(at, 3)
 		end)
 	end)
-	root.Anchored = false
+	root.Anchored = home.frozen
 	Bodies.place(character, at, home.frame.LookVector)
 	Motion.placed(home.track, at)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		local top = Config.TopLevel
-		humanoid.WalkSpeed = E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * math.clamp(home.save.levels.speed, 0, top) / top
+		humanoid.WalkSpeed = Bases.pace(player)
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	end
@@ -599,6 +607,7 @@ local function opened(player: Player, save: Data.Save)
 		padAt = 0,
 		paidAt = -math.huge,
 		boost = 1,
+		frozen = false,
 		free = false,
 	}
 	homes[player] = home
@@ -682,7 +691,7 @@ function Bases.step(now: number, dt: number)
 				character:SetAttribute("Training", nil)
 				local humanoid = character:FindFirstChildOfClass("Humanoid")
 				if humanoid and t.kind == "speed" then
-					humanoid.WalkSpeed = E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * math.clamp(s.levels.speed, 0, Config.TopLevel) / Config.TopLevel
+					humanoid.WalkSpeed = Bases.pace(player)
 				end
 			end
 			show(player, "trained", { stat = t.kind, level = (s.levels :: any)[t.kind] })
@@ -703,7 +712,7 @@ end
 -- Ready to be put to work: in a workout, or not at home at all?
 function Bases.busy(player: Player): boolean
 	local home = homes[player]
-	return home == nil or home.training ~= nil
+	return home == nil or home.training ~= nil or home.frozen
 end
 
 -- The elevator's fare: what was paid, or nil if they can't ride.
@@ -766,6 +775,44 @@ function Bases.boost(player: Player, times: number)
 		changed(home)
 	end
 end
+
+-- The owner's (Services/Owner). Moves somebody on the island: not out of a round, or a workout.
+function Bases.put(player: Player, at: Vector3): boolean
+	local home, character = homes[player], player.Character
+	if not home or not character or player:GetAttribute("Place") ~= "home" or home.training or Bases.leaving(player) then
+		return false
+	end
+	Bodies.place(character, at, Vector3.new(-1, 0, 0))
+	Motion.placed(home.track, at)
+	return true
+end
+-- Holds somebody still, or lets them go.
+function Bases.freeze(player: Player, on: boolean): boolean
+	local home, character = homes[player], player.Character
+	local root = character and Bodies.rootOf(character)
+	if not home or not root or player:GetAttribute("Place") ~= "home" or home.training or Bases.leaving(player) then
+		return false
+	end
+	home.frozen = on
+	root.Anchored = on
+	return true
+end
+function Bases.frozen(player: Player): boolean
+	local home = homes[player]
+	return home ~= nil and home.frozen
+end
+-- Lets the owner move as they like, or not.
+function Bases.free(player: Player, on: boolean)
+	local home = homes[player]
+	if home and home.free ~= on then
+		home.free = on
+		local at = feet(player)
+		if at then
+			Motion.placed(home.track, at)
+		end
+	end
+end
+Bases.feet = feet
 
 function Bases.players(): { Player }
 	local list: { Player } = {}

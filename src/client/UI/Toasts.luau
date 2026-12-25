@@ -37,7 +37,8 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 	local line = if small then 32 else 42
 	local size = if small then 16 else 21
 	local long, room = #text * size * 0.56, if icon then line + 30 else 34
-	local high = if long + room > most then line + size + 2 else line
+	local rows = math.clamp(math.ceil(long * 1.06 / (most - room)), 1, 3)
+	local high = line + (rows - 1) * (size + 2)
 	local wide = math.min(long + room, most)
 	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.INK, 0.08)
 	f.AnchorPoint = Vector2.new(0.5, 0)

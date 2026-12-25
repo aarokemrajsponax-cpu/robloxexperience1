@@ -22,6 +22,8 @@ export type View = {
 	canSkip: boolean,
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
+	owner: boolean?, -- theirs is the game: a way into the owner's panel
+	party: { name: string, line: string, luck: boolean }?, -- the owner has something on: it takes the season's place
 	friends: number?, -- how many are here (nil: too soon to say anything)
 	boost: number?, -- what they're worth: 1.2 is a fifth more
 	season: { name: string, line: string, cocoon: string, colour: Color3 }?, -- what's on
@@ -33,7 +35,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Owner", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -136,6 +138,15 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Look.outline(t, 2)
 	end
 	parts.season = season
+
+	-- The owner's own way in, in the corner.
+	local os_ = if small then 40 else 54
+	local crown, front = Look.brick(g, "Owner", UDim2.fromOffset(os_, os_), Palette.Purple, push("Owner"))
+	crown.AnchorPoint = Vector2.new(1, 0)
+	crown.Position = UDim2.new(1, if small then -14 else -22, 0, if small then 0 else 14)
+	crown.Visible = false
+	Hud.icon(Look.box(front, "IconBox", UDim2.fromScale(1, 1)), "Crown")
+	parts.owner = crown
 
 	-- Friends, under it.
 	local fh = if small then 38 else 52
@@ -281,9 +292,19 @@ function HomeHud.update(v: View, dt: number)
 	parts.goalText.Text = v.goal or ""
 	parts.skip.Visible = v.canSkip
 
-	local s = v.season
-	parts.season.Visible = s ~= nil
-	if s then
+	parts.owner.Visible = v.owner == true
+	local s, party = v.season, v.party
+	parts.season.Visible = s ~= nil or party ~= nil
+	if party then
+		if parts.season:GetAttribute("Cocoon") ~= party.name then
+			parts.season:SetAttribute("Cocoon", party.name)
+			parts.seasonEgg:ClearAllChildren()
+			Hud.icon(parts.seasonEgg, if party.luck then "Star" else "Coin")
+			Look.paint(parts.season, if party.luck then Palette.Purple else Palette.Gold)
+			parts.seasonName.Text = party.name
+		end
+		parts.seasonLine.Text = party.line
+	elseif s then
 		if parts.season:GetAttribute("Cocoon") ~= s.cocoon then
 			parts.season:SetAttribute("Cocoon", s.cocoon)
 			parts.seasonEgg:ClearAllChildren()

@@ -13,6 +13,7 @@ base.Parent = Workspace
 Load.clock = 20705 * 86400 + 3600 -- (a plain Wednesday, the 9th of September 2026)
 -- A data store that remembers, for the owner's codes.
 local kept = {}
+Load.kicked = {}
 local broken = false
 Load.services.DataStoreService = {
 	GetDataStore = function(_, name)
@@ -689,8 +690,9 @@ do
 	end
 	check("eight players: a base each", taken == 8)
 	local kicked = false
-	Load.roblox.implementMethod("Player", "Kick", function()
+	Load.roblox.implementMethod("Player", "Kick", function(p)
 		kicked = true
+		table.insert(Load.kicked, p.Name)
 	end)
 	local extra = join("P9", 609)
 	tick(0.2)
@@ -935,5 +937,172 @@ do
 	check("a screen is never sent which codes were used", you.args[1].save.pets ~= nil and you.args[1].save.codes == nil and save.codes.HATCH ~= nil)
 	quit(gus)
 	quit(jon)
+end
+---------------------------------------------------------------------------------------------------
+-- 7. The owner's panel
+---------------------------------------------------------------------------------------------------
+do
+	local Owner = Load.module("src/server/Services/Owner")
+	local Codes = Load.module("src/server/Services/Codes")
+	local Season = Load.module("src/server/Services/Season")
+	local Guard = Load.module("src/server/Guard")
+	local tyler, eve = join("Tyler7", Config.Owner.userId), join("Eve2", 702)
+	tick(3)
+	local fake = join("TylerJefferyEvander", 703) -- (somebody who took the name)
+	fake.DisplayName = "Tyler7"
+	tick(3)
+	local h, e = homeOf(tyler), homeOf(eve)
+	h.save.step, e.save.step = 0, 0
+	check("the owner is known by their UserId, not a name", tyler:GetAttribute("Owner") == "Tyler" and fake:GetAttribute("Owner") == nil and not Owner.is(fake))
+
+	local function want(about, who)
+		Load.sent = {}
+		tick(0.5)
+		ask(who or tyler, "owner", about)
+		tick(0.2)
+		for _, s in Load.sent do
+			if s.name == "Show" and s.args[1].kind == "owner" then
+				return s.args[1]
+			end
+		end
+		return nil
+	end
+	-- Everything there is, asked for by somebody else.
+	local all = {
+		{ act = "look" },
+		{ act = "party", what = "money", times = 3, minutes = 60 },
+		{ act = "drop", rarity = "Celestial" },
+		{ act = "everyone", rarity = "Celestial" },
+		{ act = "say", text = "hello" },
+		{ act = "season", id = "haunted" },
+		{ act = "code", name = "MINE", money = 1000 },
+		{ act = "endCode", name = "MINE" },
+		{ act = "power", what = "fly", value = true },
+		{ act = "goTo", id = 702 },
+		{ act = "bring", id = 702 },
+		{ act = "freeze", id = 702 },
+		{ act = "give", id = 703, money = 1e9 },
+		{ act = "kick", id = 702 },
+		{ act = "ban", id = 702, days = -1 },
+		{ act = "unban", id = 702 },
+	}
+	local before, fakes = e.save.money, homeOf(fake).save.money
+	local none = true
+	for _, about in all do
+		none = none and want(about, fake) == nil
+	end
+	check("nobody else can use one thing on it, or even look", none and Bases.times == 1 and not Season.isForced() and fake:GetAttribute("Fly") == nil and not e.frozen and homeOf(fake).save.money - fakes < 1000 and e.save.money - before < 1000)
+	check("...and the owner can see that somebody tried", Guard.notes(fake).owner == #all, Guard.notes(fake).owner)
+
+	-- Events.
+	local s = want({ act = "look" })
+	check("the owner sees who's here", #s.state.people == 3 and s.state.people[1].id == 702 and #s.state.codes >= 3)
+	check("twice the money, for a while", want({ act = "party", what = "money", times = 2, minutes = 5 }).ok and Bases.times == 2)
+	check("...silly numbers aren't listened to", not want({ act = "party", what = "money", times = 1000, minutes = 5 }).ok and not want({ act = "party", what = "money", times = 2, minutes = 1e9 }).ok and not want({ act = "party", what = "money", times = 2, minutes = 0 / 0 }).ok and not want({ act = "party", what = "gems", times = 2, minutes = 5 }).ok and Bases.times == 2)
+	tick(302)
+	check("...and then it's over by itself", Bases.times == 1)
+	want({ act = "party", what = "luck", times = 5, minutes = 5 })
+	check("luck", Bases.luck == 5)
+	want({ act = "party", what = "luck", times = 1 })
+	check("...stopped early", Bases.luck == 1)
+	-- A cocoon for everyone, and one for the next round.
+	e.save.hatching, e.save.queue, h.save.hatching, h.save.queue = {}, {}, {}, {}
+	local got = want({ act = "everyone", rarity = "Epic" })
+	check("a cocoon for everybody here", got.ok and e.save.hatching[1].rarity == "Epic" and h.save.hatching[1].rarity == "Epic")
+	check("...a made-up one isn't given", not want({ act = "everyone", rarity = "Best" }).ok and not want({ act = "drop", rarity = 5 }).ok)
+	want({ act = "drop", rarity = "Celestial" })
+	ask(eve, "ride")
+	local seen = false
+	for _ = 1, 400 do
+		tick(0.25)
+		for _, c in Workspace.Cocoons:GetChildren() do
+			seen = seen or c:GetAttribute("Rarity") == "Celestial"
+		end
+		if seen then
+			break
+		end
+	end
+	check("a Celestial in the next round, as promised", seen and want({ act = "look" }).state.drops == 0)
+
+	-- People. Eve is in a round now.
+	check("somebody in a round can't be fetched out of it, or frozen", not want({ act = "bring", id = 702 }).ok and not want({ act = "goTo", id = 702 }).ok and not want({ act = "freeze", id = 702 }).ok and eve:GetAttribute("Place") == "arena")
+	tick(1)
+	ask(eve, "home")
+	tick(3)
+	check("back home, they can be fetched", eve:GetAttribute("Place") == "home" and want({ act = "bring", id = 702 }).ok and (rootOf(eve.Character).CFrame.Position - rootOf(tyler.Character).CFrame.Position).Magnitude < 6)
+	check("...and held still", want({ act = "freeze", id = 702 }).ok and rootOf(eve.Character).Anchored and e.frozen)
+	tick(1)
+	ask(eve, "ride")
+	tick(3)
+	check("...nor can they slip away up the elevator", eve:GetAttribute("Place") == "home")
+	want({ act = "freeze", id = 702 })
+	check("...until they're let go", not e.frozen and not rootOf(eve.Character).Anchored)
+	e.save.hatching, e.save.queue = {}, {}
+	local had = e.save.money
+	check("a present for one person", want({ act = "give", id = 702, rarity = "Mythic" }).ok and e.save.hatching[1].rarity == "Mythic" and want({ act = "give", id = 702, money = 10000 }).ok and e.save.money >= had + 10000)
+	check("...never nonsense", not want({ act = "give", id = 702, money = 0 / 0 }).ok and not want({ act = "give", id = 702, money = -5 }).ok and not want({ act = "give", id = 999, money = 5 }).ok)
+
+	-- Powers.
+	check("flying, fast and four times the size", want({ act = "power", what = "fly", value = true }).ok and want({ act = "power", what = "run", value = 4 }).ok and tyler:GetAttribute("Fly") == true and h.free)
+	check("...only what's on the list", not want({ act = "power", what = "run", value = 400 }).ok and not want({ act = "power", what = "power", value = true }).ok)
+	tick(1)
+	ask(tyler, "ride")
+	tick(3)
+	Load.attributes()
+	check("they switch off on the way up: a round is fair", tyler:GetAttribute("Place") == "arena" and tyler:GetAttribute("Fly") == nil and not h.free)
+	check("...and don't come on up there", not want({ act = "power", what = "fly", value = true }).ok)
+	tick(1)
+	ask(tyler, "home")
+	tick(3)
+
+	-- A word to everyone.
+	local filter = Load.filter
+	Load.filter = function(text)
+		return (string.gsub(text, "rude", "####"))
+	end
+	Load.sent = {}
+	ask(tyler, "owner", { act = "say", text = " a rude word " })
+	tick(0.3)
+	local news = lastSent("News")
+	check("what the owner says goes through the filter", news ~= nil and news.args[1].kind == "say" and news.args[1].text == "a #### word" and news.args[1].name == "Tyler")
+	Load.filter = function()
+		error("busy")
+	end
+	Load.sent = {}
+	tick(0.5)
+	ask(tyler, "owner", { act = "say", text = "hello" })
+	tick(0.3)
+	check("...and if it can't be checked, it isn't shown", lastSent("News") == nil)
+	Load.filter = filter
+	check("nothing too long, or empty, or not words", not want({ act = "say", text = string.rep("a", 91) }).ok and not want({ act = "say", text = "  " }).ok and not want({ act = "say", text = { 1 } }).ok)
+
+	-- Seasons and codes.
+	check("another season, here", want({ act = "season", id = "haunted" }).ok and Season.current().season.id == "haunted" and not want({ act = "season", id = "nope" }).ok)
+	check("...and back", want({ act = "season" }).ok and Season.current().season.id == "winter")
+	check("a new code", want({ act = "code", name = "tyler rocks", money = 5000, days = 7, most = 100 }).ok and kept.Codes1.list.TYLERROCKS.most == 100)
+	check("...for sensible things", not want({ act = "code", name = "FREE", money = 0 / 0 }).ok and not want({ act = "code", name = "FREE", cocoon = "Best" }).ok and not want({ act = "code", name = { "x" }, money = 5 }).ok)
+	check("...and ended", want({ act = "endCode", name = "TYLERROCKS" }).ok and kept.Codes1.list.TYLERROCKS == nil)
+
+	-- Out.
+	table.clear(Load.kicked)
+	local kicked, bans = Load.kicked, {}
+	Load.services.Players.BanAsync = function(_, about)
+		table.insert(bans, about)
+	end
+	Load.services.Players.UnbanAsync = function(_, about)
+		table.insert(bans, about)
+	end
+	check("kicked, but never the owner", want({ act = "kick", id = 702 }).ok and not want({ act = "kick", id = Config.Owner.userId }).ok and #kicked == 1 and kicked[1] == "Eve2")
+	check("banned by Roblox itself, everywhere, other accounts too", want({ act = "ban", id = 703, days = 7 }).ok and bans[1].UserIds[1] == 703 and bans[1].Duration == 604800 and bans[1].ApplyToUniverse == true and bans[1].ExcludeAltAccounts ~= true and not want({ act = "ban", id = 703, days = 0.001 }).ok)
+	check("...and let back", want({ act = "unban", id = 703 }).ok and #bans == 2)
+	-- What another server passes on is checked like anything else.
+	check("nothing odd from another server breaks this one", pcall(function()
+		for _, m in { 5, {}, { act = "party", what = "money", times = 1e9, to = 1 / 0 }, { act = "gift", rarity = {} }, { act = "say", text = 5 }, { act = "kick" } } :: { any } do
+			Load.passOn("Owner1", m)
+		end
+	end) and Bases.times == 1)
+	quit(tyler)
+	quit(eve)
+	quit(fake)
 end
 Load.done()

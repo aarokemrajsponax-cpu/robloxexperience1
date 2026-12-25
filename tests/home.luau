@@ -56,7 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
-			friends = 2, boost = 1.3,
+			friends = 2, boost = 1.3, owner = true,
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
@@ -167,6 +167,65 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Menus.tab("Year")
 	draw("year")
 	check(name .. ": the whole year, with dates, starting from now", #body():GetChildren() == 13 and body().winter.When.Text == "Dec 1 to Dec 31" and body().winter.Now.Text == "On now!" and body().gala.When.Text == "Jan 1 to Jan 15" and body().gala.Now.Text == "Next: in 6 days", body().gala.Now.Text)
+	-- The owner's panel.
+	local OwnerPanel = Load.module("src/client/UI/OwnerPanel")
+	local wants = {}
+	OwnerPanel.ask = function(about)
+		table.insert(wants, about)
+	end
+	OwnerPanel.redraw = function()
+		Menus.draw()
+	end
+	local people = {}
+	for k, n in { "Tyler7", "MiloTheGreat", "SunnyAlex", "xX_Dragon_Xx", "Bea", "TheCocoonKing123", "Robin", "Kit" } do
+		people[k] = { id = 100 + k, name = n, user = n, money = 12500 * k * k, won = k * 7, place = if k % 3 == 0 then "arena" else "home", frozen = k == 5, odd = if k == 4 then 12 else 0, owner = k == 1, me = k == 1 }
+	end
+	OwnerPanel.set({
+		people = people,
+		codes = { { code = "HATCH", cocoon = "Rare", own = false }, { code = "TYLER7", money = 777, own = false }, { code = "WINTER26", cocoon = "Frostlight", own = false }, { code = "PARTYTIME", money = 5000, cocoon = "Epic", left = 86400 * 6.5, own = true } },
+		powers = { fly = true, run = 2, jump = 1, size = 1, hidden = false },
+		forced = true,
+		drops = 0,
+		banned = { { id = 9, name = "Somebody" } },
+	}, false)
+	local shelf = Load.dm:GetService("ReplicatedStorage"):FindFirstChild("Party") or Instance.new("Folder")
+	shelf.Name = "Party"
+	shelf.Parent = Load.dm:GetService("ReplicatedStorage")
+	shelf:SetAttribute("money", 2)
+	shelf:SetAttribute("moneyTo", Load.clock + 5000 + 725)
+	open("Owner", "owner")
+	local function press(b)
+		Load.signalOf(b, "Activated"):Fire()
+	end
+	check(name .. ": owner: what's on says how long, and stops", string.match(body().Page.Party1.Line.Text, "^1%d:%d%d left$") ~= nil and body().Page.Party1.Go.Face.Does.Text == "Stop" and body().Page.Party2.Go.Face.Does.Text == "Start", body().Page.Party1.Line.Text)
+	press(body().Page.EggMythic)
+	press(body().Page.Drop)
+	check(name .. ": ...a Mythic in the next round", wants[#wants].act == "drop" and wants[#wants].rarity == "Mythic" and wants[#wants].all == false)
+	press(body().Page.Everyone)
+	check(name .. ": ...one for everybody wants pressing twice", wants[#wants].act == "drop" and body().Page.Everyone.Face.Does.Text == "Sure?")
+	press(body().Page.Everyone)
+	check(name .. ": ......and then it's asked for", wants[#wants].act == "everyone")
+	press(body().PagePeople)
+	draw("owner-people")
+	press(body().Page.Person4)
+	press(body().Page.Who.Ban7)
+	draw("owner-person")
+	press(body().Page.Who.Ban7)
+	check(name .. ": ...somebody banned for a week, after a second press", wants[#wants].act == "ban" and wants[#wants].days == 7 and wants[#wants].id == 104)
+	press(body().PagePowers)
+	draw("owner-powers")
+	press(body().Page.size.Pick4)
+	check(name .. ": ...four times the size", wants[#wants].act == "power" and wants[#wants].what == "size" and wants[#wants].value == 4)
+	press(body().PageSpeak)
+	draw("owner-speak")
+	press(body().PageCodes)
+	draw("owner-codes")
+	press(body().PageSeasons)
+	draw("owner-seasons")
+	press(body().Page.haunted)
+	check(name .. ": ...another season tried on", wants[#wants].act == "season" and wants[#wants].id == "haunted")
+	shelf:SetAttribute("money", 1)
+	OwnerPanel.page("Events")
 	open("Guide", "guide")
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")

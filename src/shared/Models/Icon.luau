@@ -4,6 +4,7 @@
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
+local Style = require(script.Parent.Style)
 
 local Icon = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -141,6 +142,9 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 			Kit.egg(m, "Bow", V(0.86, 0.46, 0.34), CF(x * 0.4, 0.68, 0.1) * A(0, 0, x * 0.5), P.Yellow, S)
 		end
 		Kit.ball(m, "Knot", 0.36, CF(0, 0.52, 0), P.shade(P.Yellow, 0.3), S)
+	end,
+	Crown = function(m)
+		Style.crown(m, CF(0, -0.35, 0) * A(-0.16, 0.3, 0), 1.9)
 	end,
 	Friends = function(m)
 		for k, x in { { 0.52, 0.18, 0.3, P.Purple }, { -0.42, -0.06, -0.2, P.Mint } } :: { { any } } do

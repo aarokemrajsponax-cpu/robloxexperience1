@@ -12,6 +12,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Party = require(ReplicatedStorage.Shared.Party)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
@@ -25,9 +26,11 @@ local Herald = require(script.Parent.Parent.UI.Herald)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Menus = require(script.Parent.Parent.UI.Menus)
+local OwnerPanel = require(script.Parent.Parent.UI.OwnerPanel)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
+local CrownTag = require(script.Parent.Parent.Views.CrownTag)
 local Look = require(script.Parent.Parent.UI.Look)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
@@ -35,6 +38,7 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
+local Flight = require(script.Parent.Flight)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
 
@@ -48,6 +52,7 @@ local alert = false
 local staying = false -- in for another round
 local began = os.clock()
 local arrived = false
+local looked = 0
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
 
 Home.TRAINS = { speed = "speed", strength = "strength", power = "hitting power", grip = "grip" } :: { [string]: string }
@@ -115,6 +120,15 @@ local function invite()
 	end)
 end
 
+local pressed: string? = nil
+OwnerPanel.ask = function(about: { [string]: any })
+	pressed = if about.act ~= "look" then about.act else pressed
+	ask("owner", about)
+end
+OwnerPanel.redraw = function()
+	Menus.draw()
+end
+
 HomeHud.onButton = function(name: string)
 	if name == "Play" then
 		play()
@@ -124,6 +138,11 @@ HomeHud.onButton = function(name: string)
 		Home.use()
 	elseif name == "Friends" then
 		invite()
+	elseif name == "Owner" then
+		if player:GetAttribute("Owner") ~= nil then
+			ask("owner", { act = "look" })
+			Menus.open("Owner")
+		end
 	else
 		if name == "Pets" then
 			alert = false
@@ -234,6 +253,26 @@ function SHOW.friend(e)
 	Sounds.play("upgrade")
 	Toasts.show(string.format("%s is here: your pets earn %d%% more!", e.name, math.floor((e.boost - 1) * 100 + 0.5)), Palette.Mint, nil, 5)
 end
+function SHOW.gift(e)
+	Sounds.play("fanfare")
+	if e.cocoon then
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = "A " .. e.cocoon .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, life = 5 })
+	else
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", life = 5 })
+	end
+end
+function SHOW.owner(e)
+	local own = pressed ~= nil
+	if own and e.text ~= "" then
+		Sounds.play(if e.ok then "notice" else "nope")
+		Toasts.show(e.text, if e.ok then Palette.Lime else Palette.Red)
+	end
+	if own and e.ok then
+		OwnerPanel.done(pressed :: string)
+	end
+	pressed = nil
+	OwnerPanel.set(e.state, own)
+end
 function SHOW.code(e)
 	Sounds.play(if e.ok then "fanfare" else "nope")
 	Calendar.say(e)
@@ -286,6 +325,34 @@ end
 function NEWS.won(e)
 	if e.who ~= player.UserId and Config.Rarities[e.rarity] and Home.atHome() then
 		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
+	end
+end
+-- What the owner has put on, or said.
+local function big(title: string, line: string, colour: Color3, more: { icon: string?, cocoon: string? }, short: string)
+	if Home.atHome() then
+		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6, long = true })
+	else
+		Toasts.show(short, Palette.shade(colour, 0.3), nil, 6)
+	end
+end
+function NEWS.party(e)
+	local money = e.what == "money"
+	local for_ = "For " .. Short.time(math.max(0, e.to - Workspace:GetServerTimeNow())) .. "."
+	local title = e.times .. (if money then "x money!" else "x luck!")
+	big(title, (if money then "Every pet earns more. " else "Golden and Starlit pets turn up more. ") .. for_, if money then Palette.Gold else Palette.Purple, { icon = if money then "Coin" else "Star" }, title .. " " .. for_)
+end
+function NEWS.drop(e)
+	if Config.Rarities[e.rarity] then
+		local title = "Next round: " .. (if string.find(e.rarity, "^[AEIOU]") then "an " else "a ") .. e.rarity .. " cocoon!"
+		big(title, "One is in the arena for whoever can hold on to it.", Look.rarity(e.rarity), { cocoon = e.rarity }, title)
+	end
+end
+function NEWS.say(e)
+	big(e.name, e.text, Palette.Gold, { icon = "Crown" }, e.name .. ": " .. e.text)
+end
+function NEWS.here(e)
+	if e.who ~= player.UserId then
+		big(e.name .. " is here!", "The owner just joined your server.", Palette.Gold, { icon = "Crown" }, e.name .. ", the owner, is here!")
 	end
 end
 Home.NEWS = NEWS
@@ -492,6 +559,15 @@ function Home.start(screen: Vector2, touch: boolean)
 	end)
 end
 
+-- What the owner has on, for the chip over PLAY: money first, then luck, turn about if it's both.
+local function party(now: number): { name: string, line: string, luck: boolean }?
+	local money, moneyTo = Party.running("money", now)
+	local luck, luckTo = Party.running("luck", now)
+	local lucky = luck > 1 and (money <= 1 or math.floor(now / 5) % 2 == 1)
+	local times, to = if lucky then luck else money, if lucky then luckTo else moneyTo
+	return if times > 1 then { name = times .. (if lucky then "x luck" else "x money"), line = Short.time(to - now) .. " left", luck = lucky } else nil
+end
+
 -- `phase`: the round's, so that being in for another is forgotten when it starts.
 function Home.step(now: number, dt: number, phase: string?)
 	local camera = Workspace.CurrentCamera
@@ -499,6 +575,16 @@ function Home.step(now: number, dt: number, phase: string?)
 	Doors.step(dt)
 	Toasts.step(dt)
 	Panel.step(dt)
+	CrownTag.step(dt)
+	Flight.step()
+	if Panel.current() == "Owner" then
+		Menus.draw()
+		looked += dt
+		if looked > 4 then
+			looked = 0
+			ask("owner", { act = "look" })
+		end
+	end
 	Herald.step(dt, Reveal.running() or Panel.current() ~= nil)
 	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then
@@ -566,6 +652,8 @@ function Home.step(now: number, dt: number, phase: string?)
 		alert = alert,
 		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,
 		boost = y.boost,
+		owner = player:GetAttribute("Owner") ~= nil,
+		party = party(serverNow),
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then

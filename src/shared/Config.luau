@@ -224,6 +224,10 @@ local Config = {
 		Starlit = { order = 2, chance = 0.5, worth = 5, name = "Starlit" },
 	} :: { [string]: { order: number, chance: number, worth: number, name: string } },
 
+	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever
+	-- owns the experience on Roblox.) It goes by the UserId: a name can be taken by someone else.
+	Owner = { userId = 11988396018, name = "Tyler" },
+
 	-- Friends on Roblox, on the same server: each one's pets earn this much more.
 	Friends = {
 		first = 0.2,

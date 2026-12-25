@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Party = require(ReplicatedStorage.Shared.Party)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
@@ -15,6 +16,7 @@ local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Calendar = require(script.Parent.Calendar)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local OwnerPanel = require(script.Parent.OwnerPanel)
 local Panel = require(script.Parent.Panel)
 
 local E = Config.Economy
@@ -262,13 +264,14 @@ local function book(w: Panel.Window)
 	local f = Look.box(w.body, "Finishes", UDim2.fromOffset(cw * 4 + gap * 3 - 12, ch - 8), UDim2.fromOffset((cw + gap) * 3 + 6, top + ch * 2 + 2), Look.WHITE)
 	Look.round(f, 12)
 	Look.shade(f, Look.DEEP, Look.INK)
+	local luck = Party.running("luck", Workspace:GetServerTimeNow())
 	for n, name in { "Gold", "Starlit" } do
 		local x = Config.Finishes[name]
 		local half = Look.box(f, name, UDim2.fromScale(0.5, 1), UDim2.fromScale((n - 1) * 0.5, 0))
 		local size = ch - 10
 		pet(Look.box(half, "Art", UDim2.fromOffset(size, size), UDim2.fromOffset(if w.small then 2 else 8, 0)), "fox", false, name)
 		local left = size + (if w.small then 6 else 16)
-		for k, line in { { x.name, if w.small then 14 else 20, PetTone[name] }, { "Any pet: " .. tostring(x.chance) .. "%", if w.small then 11 else 15, Look.WHITE }, { "Earns x" .. x.worth, if w.small then 11 else 15, Palette.Lime } } :: { { any } } do
+		for k, line in { { x.name, if w.small then 14 else 20, PetTone[name] }, { "Any pet: " .. tostring(x.chance * luck) .. "%", if w.small then 11 else 15, Look.WHITE }, { "Earns x" .. x.worth, if w.small then 11 else 15, Palette.Lime } } :: { { any } } do
 			local high = if w.small then 14 else 22
 			local t = words(half, "Line" .. k, line[1], line[2], ch / 2 - high * 1.5 - 6 + (k - 1) * high, true, line[3])
 			t.TextXAlignment = Enum.TextXAlignment.Left
@@ -547,6 +550,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		of = function()
 			local bits = { tab, page, chosen, save.spaces, tostring((Economy.spacePrice(save.spaces) or 1e99) <= save.money) } :: { any }
 			table.insert(bits, save.buddy or 0)
+			table.insert(bits, (Party.running("luck", Workspace:GetServerTimeNow())))
 			for _, p in save.pets do
 				table.insert(bits, p.uid .. "/" .. p.level .. "/" .. tostring((Economy.petPrice(p) or 1e99) <= save.money))
 			end
@@ -613,6 +617,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 			return table.concat(bits, " ")
 		end,
 	},
+	Owner = { title = "Owner", icon = "Crown", colour = Palette.Slate, draw = OwnerPanel.draw, of = OwnerPanel.of },
 	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = guide, of = function()
 		return ""
 	end },

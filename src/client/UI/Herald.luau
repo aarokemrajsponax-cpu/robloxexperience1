@@ -9,8 +9,8 @@ local Look = require(script.Parent.Look)
 
 local Herald = {}
 
--- `pet` (in `finish`), `cocoon` or `icon`: its picture.
-export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string? }
+-- `pet` (in `finish`), `cocoon` or `icon`: its picture. `long`: the line may take two rows.
+export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, long: boolean? }
 
 local gui: ScreenGui? = nil
 local small, wide = false, 560
@@ -33,7 +33,8 @@ local function draw(n: Notice)
 	if not g then
 		return
 	end
-	local high = if small then 54 else 86
+	local rows = if n.long and n.line and #n.line > (if small then 40 else 50) then 2 else 1
+	local high = (if small then 54 else 86) + (rows - 1) * (if small then 16 else 22)
 	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 92 else 128), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
@@ -48,7 +49,8 @@ local function draw(n: Notice)
 	local shine = Look.box(clip, "Shine", UDim2.new(0, high * 0.6, 2, 0), UDim2.fromScale(-0.3, -0.5), n.colour, 0.72)
 	shine.Rotation = 18
 	-- (The picture stands a little proud of the card.)
-	local box = Look.box(f, "Picture", UDim2.fromOffset(high * 1.36, high * 1.36), UDim2.new(0, if small then 2 else 6, 0.5, -high * 0.06))
+	local across = (if small then 54 else 86) * 1.36
+	local box = Look.box(f, "Picture", UDim2.fromOffset(across, across), UDim2.new(0, if small then 2 else 6, 0.5, -high * 0.06))
 	box.AnchorPoint = Vector2.new(0, 0.5)
 	box.ZIndex = 2
 	local pet, cocoon = n.pet, n.cocoon
@@ -61,7 +63,7 @@ local function draw(n: Notice)
 	elseif n.icon then
 		Hud.icon(box, n.icon)
 	end
-	local left = if pet or cocoon or n.icon then high * 1.36 + (if small then 6 else 14) else 16
+	local left = if pet or cocoon or n.icon then across + (if small then 6 else 14) else 16
 	local size = if small then 19 else 30
 	-- (A long name shrinks to fit rather than losing its end.)
 	size = math.min(size, math.floor((wide - left - 16) / (math.max(1, #n.title) * 0.56)))
@@ -73,10 +75,12 @@ local function draw(n: Notice)
 	title.ZIndex = 3
 	Look.outline(title, if small then 2 else 3)
 	if n.line then
-		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) / (#n.line * 0.5))), true, Look.WHITE)
+		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) * rows / (#n.line * 0.5 * (if rows > 1 then 1.12 else 1)))), true, Look.WHITE)
 		line.Text = n.line
 		line.TextXAlignment = Enum.TextXAlignment.Left
-		line.Size = UDim2.new(1, -left - 14, 0, if small then 18 else 24)
+		line.Size = UDim2.new(1, -left - 14, 0, (if small then 18 else 24) * rows)
+		line.TextWrapped = rows > 1
+		line.TextYAlignment = if rows > 1 then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center
 		line.Position = UDim2.fromOffset(left, if small then 29 else 48)
 		line.ZIndex = 3
 		Look.outline(line, 1.5)

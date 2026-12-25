@@ -54,6 +54,8 @@ local function character()
 	local h = Instance.new("Humanoid")
 	h.RigType = roblox.Enum.HumanoidRigType.R6
 	h.Health = 100
+	h.MoveDirection = Vector3.new(0, 0, -1)
+	h.Jump = false
 	h.Parent = m
 	m.PrimaryPart = root
 	m.Parent = Workspace
@@ -77,7 +79,7 @@ local frame
 Load.services.RunService.BindToRenderStep = function(_, _, _, fn)
 	frame = fn
 end
-Load.services.UserInputService = { TouchEnabled = touch, MouseEnabled = not touch, InputBegan = Load.signal(), InputEnded = Load.signal() }
+Load.services.UserInputService = { TouchEnabled = touch, MouseEnabled = not touch, InputBegan = Load.signal(), InputEnded = Load.signal(), IsKeyDown = function() return false end }
 local Input = Load.services.UserInputService
 Load.services.Players.LocalPlayer = ava
 Load.services.Players.GetPlayerFromCharacter = function(_, m)
@@ -291,6 +293,39 @@ press("Panel/Shade/Window/Body/Pan/Get")
 tick(0.4)
 check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $20K more" and not save().weapons.Pan)
 press("Panel/Shade/Window/Head/Close")
+
+-- The owner's panel: not for a player, then for the owner.
+check("a player has no way into the owner's panel", not find("Home/Owner").Visible)
+local config = Load.module("src/shared/Config")
+local tylers = config.Owner.userId
+config.Owner.userId = ava.UserId
+ava:SetAttribute("Owner", "Tyler")
+tick(1)
+check("the owner does, and a crown over their head", find("Home/Owner").Visible and ava.Character.Head:FindFirstChild("CrownTag") ~= nil)
+press("Home/Owner")
+tick(0.5)
+press("Panel/Shade/Window/Body/PagePowers")
+tick(0.5)
+press("Panel/Shade/Window/Body/Page/fly/Pick2")
+tick(0.6)
+check("...flying, from the button to the server and back", ava:GetAttribute("Fly") == true and ava.Character.HumanoidRootPart:FindFirstChild("Flight") ~= nil)
+press("Panel/Shade/Window/Body/Page/fly/Pick1")
+tick(0.6)
+check("...and down again", ava:GetAttribute("Fly") == nil and ava.Character.HumanoidRootPart:FindFirstChild("Flight") == nil)
+press("Panel/Shade/Window/Body/PageEvents")
+tick(0.3)
+press("Panel/Shade/Window/Body/Page/Party1/Go")
+tick(0.6)
+check("...twice the money: said, and shown over PLAY", find("Home/Season/Face/Name").Text == "2x money" and string.find(find("Home/Season/Face/Line").Text, "left") ~= nil, find("Home/Season/Face/Name").Text)
+press("Panel/Shade/Window/Body/Page/Party1/Go")
+tick(0.6)
+press("Panel/Shade/Window/Head/Close")
+tick(0.3)
+check("...and off", not find("Home/Season").Visible or find("Home/Season/Face/Name").Text ~= "2x money")
+config.Owner.userId = tylers
+ava:SetAttribute("Owner", nil)
+stand(Plot.Arrive)
+tick(8)
 
 ---------------------------------------------------------------------------------------------------
 -- Up in the elevator, and a round
