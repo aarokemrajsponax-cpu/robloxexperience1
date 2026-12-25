@@ -298,6 +298,7 @@ Load.passed = {}
 -- Purchases.
 Load.prompts = {}
 Load.services.MarketplaceService = {
+	PromptProductPurchaseFinished = Load.signal(),
 	PromptProductPurchase = function(_, player, product)
 		table.insert(Load.prompts, { player = player, product = product })
 	end,
@@ -492,7 +493,14 @@ function Load.check(name, ok, detail)
 		print("FAIL  " .. name .. (if detail ~= nil then "  (" .. tostring(detail) .. ")" else ""))
 	end
 end
+-- (An error caught by Shared/Steady so the game could carry on is still an error, unless a test made it
+-- happen on purpose: Load.expected counts those.)
+Load.expected = 0
 function Load.done()
+	local steady = Load.cache["src/shared/Steady.luau"]
+	if steady then
+		Load.check("nothing went wrong behind the scenes", steady.trouble == Load.expected, steady.trouble .. " errors, " .. Load.expected .. " expected")
+	end
 	print(string.format("%d passed, %d failed", passed, failed))
 	if failed > 0 then
 		require("@lune/process").exit(1)

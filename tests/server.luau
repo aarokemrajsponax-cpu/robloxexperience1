@@ -559,6 +559,9 @@ do
 		learning = learning and roll({ gil }) == nil
 	end
 	check("somebody still learning gets plain rounds", save.step > 0 and learning)
+	save.rides = Config.Economy.learning + 1
+	check("...for their first few, not for ever if they never train", Round.learning(gil) == false)
+	save.rides = 0
 	save.step = 0
 	local seen, plain = {}, 0
 	for _ = 1, 3000 do
@@ -966,8 +969,8 @@ do
 	end
 	check("eight players: a base each", taken == 8)
 	local kicked = false
-	Load.roblox.implementMethod("Player", "Kick", function(p)
-		kicked = true
+	Load.roblox.implementMethod("Player", "Kick", function(p, why)
+		kicked, Load.why = true, tostring(why)
 		table.insert(Load.kicked, p.Name)
 	end)
 	local extra = join("P9", 609)
@@ -1453,6 +1456,18 @@ do
 	check("what's theirs isn't sold to them twice", buy(ann, "Velvet") == 0)
 	check("somebody who's left, or a product nobody knows: Roblox keeps the receipt", says(Market.ProcessReceipt({ PlayerId = 9999, ProductId = 555001, PurchaseId = "r-2" })) == "NotProcessedYet" and says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 1, PurchaseId = "r-3" })) == "NotProcessedYet" and says(Market.ProcessReceipt("x")) == "NotProcessedYet" and says(Market.ProcessReceipt({})) == "NotProcessedYet")
 	Products.byId.Emerald.product = 555001
+	check("paid for, and pressed again before the receipt's here: not sold twice", (function()
+		Products.byId.Emerald.product = 555002
+		Market.PromptProductPurchaseFinished:Fire(801, 555002, true)
+		local again = buy(ann, "Emerald")
+		local told = lastSent("Show") ~= nil and lastSent("Show").args[1].kind == "no"
+		Market.PromptProductPurchaseFinished:Fire(802, 555002, false)
+		local changed = buy(bob, "Emerald") -- (closed the window without paying: they can ask again)
+		tick(Shop.HOLD)
+		local later = buy(ann, "Emerald")
+		Products.byId.Emerald.product = 555001
+		return again == 0 and told and changed == 1 and later == 1
+	end)())
 	check("two things with one number: neither, rather than a guess", says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 555001, PurchaseId = "r-4" })) == "NotProcessedYet")
 	Products.byId.Emerald.product = 555002
 	local money = a.money
@@ -1603,5 +1618,150 @@ do
 	Products.byId.Velvet.product, Products.byId.Emerald.product = 0, 0
 	quit(odd)
 	quit(bob)
+end
+---------------------------------------------------------------------------------------------------
+-- 9. When something goes wrong
+---------------------------------------------------------------------------------------------------
+do
+	local Steady = Load.module("src/shared/Steady")
+	local Data = Load.module("src/server/Services/Data")
+	local Store = Load.cache["src/server/Vendor/ProfileStore.luau"]
+	Round.roll = plainly
+	table.clear(Load.kicked)
+	-- (Errors made on purpose here don't count against the game.)
+	local function onPurpose(act)
+		local before = Steady.trouble
+		act()
+		local made = Steady.trouble - before
+		Load.expected += made
+		return made
+	end
+
+	local kim, lee = join("Kim", 901), join("Lee", 902)
+	tick(1)
+	local k, l = homeOf(kim).save, homeOf(lee).save
+	k.money, k.rides, k.step = 5000, 9, 0
+
+	-- The fare, whenever they leave.
+	ask(kim, "ride")
+	tick(0.3)
+	check("the fare's taken as the doors shut", k.money == 5000 - E.ride, k.money)
+	quit(kim)
+	check("...and given back if they leave the game before they get there", Load.saves["901"].money == 5000, Load.saves["901"].money)
+	tick(2)
+	kim = join("Kim", 901)
+	tick(1)
+	k = homeOf(kim).save
+	k.pad = 0
+	k.money = 5000
+
+	-- One bad save doesn't stop everybody else's base.
+	l.pets, l.pad = { { id = "pup", uid = 1, level = 1 } }, 0
+	Bases.earns(lee)
+	local pad = l.pad
+	local real = k.pets
+	local made = onPurpose(function()
+		k.pets = nil
+		tick(5)
+		k.pets = real
+	end)
+	check("one base going wrong doesn't stop the others", made > 0 and l.pad > pad, made .. " " .. l.pad)
+
+	-- A round that breaks as it ends still ends, once, and the next one comes.
+	ask(kim, "ride")
+	untilPhase("Fight", 60)
+	local number, wins, won = Round.peek().number, 0, Round.onWin
+	Round.onWin = function(...)
+		wins += 1
+		return won(...)
+	end
+	local ends = onPurpose(function()
+		Round.peek().match.finish = function()
+			error("on purpose")
+		end
+		untilPhase("Results", 120)
+	end)
+	check("a round that goes wrong as it ends is over all the same", phase() == "Results" and ends == 1 and wins == 0, phase() .. " " .. ends)
+	Round.onWin = won
+	untilPhase("Idle", 40)
+	tick(2)
+	check("...and they're home", kim:GetAttribute("Place") == "home" and phase() == "Idle")
+	ask(kim, "ride")
+	untilPhase("Fight", 60)
+	check("...with another to go to", phase() == "Fight" and Round.peek().number == number + 1)
+
+	-- What another player did to them doesn't follow them home.
+	kim.Character:SetAttribute("Freeze", Load.clock + 9000)
+	ask(kim, "home")
+	-- (They've no body at the moment they get there.)
+	local body = kim.Character
+	local root = rootOf(body)
+	root.Name = "Gone"
+	tick(2)
+	check("home without a body: home is still where they are", kim:GetAttribute("Place") == "home")
+	root.Name = "HumanoidRootPart"
+	Load.signalOf(kim, "CharacterAdded"):Fire(body)
+	tick(1)
+	check("...and where their next one appears", (rootOf(body).CFrame.Position - homeOf(kim).frame.Position).Magnitude < 80)
+	ask(kim, "ride")
+	untilPhase("Fight", 60)
+	body:SetAttribute("Freeze", Load.clock + 9000)
+	body:SetAttribute("Glitch", Load.clock + 9000)
+	ask(kim, "home")
+	tick(2)
+	check("nothing anybody did to them up there follows them home", body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+
+	-- A new body appears a long way from the old one: that's not cheating.
+	do
+		local function seen(pause)
+			local track, now = Motion.new(), Load.clock
+			local ok = true
+			for t = 1, 20 do
+				ok = Motion.sample(track, now + t * 0.1, Vector3.new(0, 0, 0), 20) and ok
+			end
+			Load.clock = now + 2
+			if pause then
+				Motion.pause(track)
+			end
+			for t = 21, 60 do
+				-- (Where Roblox drops it, then the base it's brought to.)
+				ok = Motion.sample(track, now + t * 0.1, if t < 23 then Vector3.new(0, 30, 400) else Vector3.new(50, 0, 0), 20) and ok
+			end
+			Load.clock = now
+			return ok
+		end
+		check("a new body isn't taken for cheating, and jumping about without one still is", seen(true) and not seen(false))
+	end
+
+	-- Saves that won't open.
+	local new, open = Store, nil
+	local profiles = Load.profiles
+	quit(kim)
+	tick(1)
+	check("another server takes the save: they're told, and the base is free", (function()
+		local p = profiles["902"]
+		p.OnSessionEnd:Fire()
+		return homeOf(lee) == nil and #Load.kicked == 1 and string.find(Load.why, "another server", 1, true) ~= nil
+	end)(), Load.why)
+	quit(lee)
+	table.clear(Load.kicked)
+	lee = join("Lee", 902)
+	tick(1)
+	new.IsClosing = true
+	profiles["902"].OnSessionEnd:Fire()
+	new.IsClosing = nil
+	check("this server closing isn't blamed on another", #Load.kicked == 0 and homeOf(lee) == nil)
+	quit(lee)
+	local broke = onPurpose(function()
+		open = Data.onOpen
+		Data.onOpen = function()
+			error("on purpose")
+		end
+		lee = join("Lee", 902)
+		Data.onOpen = open
+	end)
+	check("a save that can't be used: told so, not left outside for ever", broke == 1 and #Load.kicked == 1 and Data.of(lee) == nil and Load.profiles["902"].live == false, Load.why)
+	quit(lee)
+	tick(1)
 end
 Load.done()

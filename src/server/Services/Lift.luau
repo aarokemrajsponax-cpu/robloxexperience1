@@ -13,6 +13,7 @@ local Lift = {}
 
 local CLOSING = 0.75 -- the doors take this long to shut
 local moving: { [Player]: boolean } = {}
+local owed: { [Player]: number } = {} -- fares taken, and the doors not shut yet
 
 local function take(player: Player, to: string, arrive: () -> (), at: Vector3?)
 	moving[player] = true
@@ -56,7 +57,9 @@ function Lift.start()
 		end
 		local paid = Bases.fare(player)
 		if paid then
+			owed[player] = paid
 			take(player, "arena", function()
+				owed[player] = nil
 				RoundService.board(player, paid, os.clock())
 			end)
 		end
@@ -79,8 +82,11 @@ function Lift.start()
 	-- (They get the fare back however they leave, and whichever of these hears of it first.)
 	RoundService.onQuit = Bases.refund
 	Bases.onClosed = function(player: Player): number
-		return RoundService.leave(player)
+		local back = owed[player] or 0
+		owed[player] = nil
+		return back + RoundService.leave(player)
 	end
+	RoundService.going = Lift.moving
 	RoundService.levels = function(player: Player)
 		local save = Bases.saveOf(player)
 		return if save then table.clone(save.levels) else { speed = 0, strength = 0, power = 0, grip = 0 }
@@ -95,7 +101,8 @@ function Lift.start()
 	end
 	RoundService.learning = function(player: Player): boolean
 		local save = Bases.saveOf(player)
-		return save ~= nil and save.step > 0
+		-- (Their first few rounds, however slowly they take the first steps.)
+		return save ~= nil and save.step > 0 and save.rides <= Config.Economy.learning
 	end
 	RoundService.onPay = Bases.pay
 	RoundService.income = Bases.earns
