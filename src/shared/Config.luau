@@ -199,10 +199,10 @@ local Config = {
 			price = 0,
 			premium = true,
 			damage = 20,
-			grip = 34,
+			grip = 39,
 			cooldown = 1.0,
 			lands = 0.2,
-			reach = 11,
+			reach = 13,
 			cone = 0,
 			knock = 14,
 			targets = 4,
@@ -241,7 +241,7 @@ local Config = {
 		-- somebody just back in stops both. Neither works on the same fighter again for `rest` seconds after
 		-- it ends, or ever on anybody who's still learning the game. Ice breaks after `hits` hits.
 		Guard = { order = 9, name = "Bodyguard", line = "A knight fights beside you for 30 seconds.", price = 0, premium = true, cooldown = 55, time = 30, reach = 24, damage = 6, grip = 9, every = 1.2, run = 21, icon = "Guard" },
-		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you, stops their powers.", price = 0, premium = true, cooldown = 40, time = 4, reach = 24, run = 0.7, rest = 8, blow = 40, icon = "Glitch" },
+		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you, stops their powers.", price = 0, premium = true, cooldown = 36, time = 5, reach = 24, run = 0.55, rest = 8, blow = 40, icon = "Glitch" },
 		Freeze = { order = 11, name = "Freeze", line = "Rivals near you turn to ice. Two hits break it.", price = 0, premium = true, cooldown = 45, time = 2.5, reach = 24, hits = 2, rest = 8, blow = 50, icon = "Freeze" },
 	} :: { [string]: Ability },
 
@@ -285,6 +285,8 @@ local Config = {
 		crowd = 26, -- each rival already after a cocoon makes it look this many studs further away
 		fleeFrom = 42, -- a holder starts running when a chaser is this close
 		lateJoin = 22, -- the patient kind only goes for held cocoons with this many seconds left
+		easy = 18, -- a cocoon looks this many studs further away while somebody still learning has it...
+		slower = 1.5, -- ...and they're this many times slower to swing again at them
 		names = { "Bot Pip", "Bot Mo", "Bot Zuzu", "Bot Taz", "Bot Fig", "Bot Lulu", "Bot Oz" },
 	},
 

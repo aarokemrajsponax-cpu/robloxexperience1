@@ -1,0 +1,92 @@
+-- Not a test: how a person's rounds go against five computer players, and how those carry themselves.
+-- lune run tests/first.luau [rounds] [skill] [Garden|Observatory] [their weapon] [an ability, or two with a +]
+local Load = require("./load")
+local Arena = require("./arena")
+local Person = require("./person")
+local Vector3 = Load.Vector3
+local Room = Load.module("src/shared/Room")
+local process = require("@lune/process")
+local N = tonumber(process.args[1]) or 40
+local WEAPONS = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
+local slots = if process.args[5] then string.split(process.args[5], "+") else nil
+for _, map in Room.ORDER do
+	if process.args[3] and process.args[3] ~= map then
+		continue
+	end
+	Room.use(map)
+	for _, skill in { 0.2, 0.5, 0.85 } do
+		if process.args[2] and tonumber(process.args[2]) ~= skill then
+			continue
+		end
+		local won, grabbed, held, hits, onMe, outs, most, crowd, heldT, ganged, bots = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+		local still, moving, turns, close, frozen, longest, empty = 0, 0, 0, 0, 0, 0, 0
+		for s = 1, N do
+			local p = Person.new("f1", skill, s)
+			local weapons = { process.args[4] or "Bat" }
+			for k = 2, 6 do
+				weapons[k] = WEAPONS[(s * 3 + k * 7) % 5 + 1]
+			end
+			local last = {}
+			local wins, match = Arena.round({
+				seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, fresh = skill < 0.3, weapons = weapons, slots = { slots }, drive = p.drive,
+				onEvent = function(e)
+					if e.kind == "hurt" and e.target == "f1" and not e.object then
+						empty += 1
+					end
+				end,
+				watch = function(m, all, now)
+					for k = 2, 6 do
+						local b = all[k]
+						local l = last[b.id] or { at = b.at, for_ = 0 }
+						last[b.id] = l
+						if m.contest.fighters[b.id].outUntil or b.held or b.landAt then
+							l.way, l.for_ = nil, 0
+							continue
+						end
+						-- (Which way it means to walk: turning right round, twice in under a second, is dithering.)
+						local gap = if b.to then Vector3.new(b.to.X - b.at.X, 0, b.to.Z - b.at.Z) else nil
+						if gap and gap.Magnitude > 1 then
+							if l.way and gap.Unit:Dot(l.way) < -0.5 then
+								turns += if l.turnAt and now - l.turnAt < 0.9 then 1 else 0
+								l.turnAt = now
+							end
+							l.way = gap.Unit
+						end
+						if (b.at - l.at).Magnitude > 0.2 then
+							moving += 1
+							l.for_ = 0
+						else
+							still += 1
+							l.for_ += 0.05
+							longest = math.max(longest, l.for_)
+							frozen += if l.for_ > 4 then 0.05 else 0
+						end
+						for j = k + 1, 6 do
+							close += if (all[j].at - b.at).Magnitude < 2 then 0.05 else 0
+						end
+						l.at = b.at
+					end
+				end,
+			})
+			for id in match.things do
+				if wins[id] == "f1" then
+					won += 1
+				elseif wins[id] then
+					bots += 1
+				end
+			end
+			local d = match.report.did.f1
+			grabbed += d.grabs
+			hits += d.hits
+			held += match.report.held.f1
+			onMe += match.report.hitsOn.f1
+			outs += match.report.outs.f1
+			most = math.max(most, p.crowdMost)
+			crowd += p.crowd
+			heldT += p.held
+			ganged += p.ganged
+		end
+		print(string.format("%-12s skill %.2f: wins %d%% (a bot %d%%); grabs %.1f, holds %.0f s, lands %.1f, takes %.1f (%.1f with empty hands), out %.2f", map, skill, won / N * 100, bots / N / 5 * 100, grabbed / N, held / N, hits / N, onMe / N, empty / N, outs / N))
+		print(string.format("    after them while they hold: %.1f, %d at most, 3 or more %d%% of the time. The bots: %.1f about-turns, standing %d%% (over 4 s at a time: %.0f s a round, longest %.0f), inside each other %.1f s", crowd / math.max(1, heldT), most, ganged / math.max(1, heldT) * 100, turns / N, still / (still + moving) * 100, frozen / N, longest, close / N))
+	end
+end

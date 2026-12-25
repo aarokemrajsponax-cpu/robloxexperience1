@@ -3,6 +3,7 @@
 -- the camera. All of it is this screen's own, short, and thrown away when it's done.
 
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -230,6 +231,78 @@ function Effects.shake(strength: number)
 	end
 end
 
+-- The camera knocked a little one way, and straight back: along your swing as it lands, or away from
+-- whoever just hit you.
+local kick = Vector3.zero
+function Effects.kick(way: Vector3, strength: number)
+	if not Effects.calm then
+		kick += way * strength
+		if kick.Magnitude > 0.9 then
+			kick = kick.Unit * 0.9
+		end
+	end
+end
+
+-- Hit: a red arrow on the ground round you, pointing at where it came from.
+function Effects.from(root: BasePart, from: Vector3)
+	local way = Vector3.new(from.X - root.CFrame.Position.X, 0, from.Z - root.CFrame.Position.Z)
+	if way.Magnitude < 0.5 then
+		return
+	end
+	way = way.Unit
+	local arms = {}
+	for _ = 1, 2 do
+		table.insert(arms, Kit.block(home(), "From", Vector3.new(0.55, 0.14, 2.3), CFrame.new(), Palette.Red, { material = Enum.Material.Neon, shadow = false }))
+	end
+	run(0.75, function(k)
+		local at = root.CFrame.Position + way * (3.6 + 0.8 * out(k)) - Vector3.new(0, 2.7, 0)
+		for n, p in arms do
+			local s = n * 2 - 3
+			p.CFrame = CFrame.lookAt(at, at + way) * CFrame.new(s * 0.68, 0, 0) * CFrame.Angles(0, s * math.rad(42), 0)
+			p.Transparency = 0.05 + 0.95 * k * k
+		end
+	end, function()
+		for _, p in arms do
+			p:Destroy()
+		end
+	end)
+end
+
+-- The last seconds: the light grows warmer and deeper, 0 to 1; and at zero, a flash.
+local final: ColorCorrectionEffect? = nil
+local grown, glare = 0, 0
+function Effects.finale(much: number)
+	grown = much
+end
+function Effects.flare()
+	glare = if Effects.calm then 0 else 1
+end
+local WARM = Color3.fromRGB(255, 232, 204)
+local function light(dt: number)
+	glare = math.max(0, glare - dt * 2.4)
+	local e = final
+	if grown <= 0 and glare <= 0 then
+		if e and e.Enabled then
+			e.Enabled = false
+		end
+		return
+	end
+	if not e then
+		local new = Instance.new("ColorCorrectionEffect")
+		new.Name = "FinalLight" -- (Views/Mood looks past it)
+		new.Parent = Lighting
+		final = new
+		e = new
+	end
+	if e then
+		e.Enabled = true
+		e.Contrast = grown * 0.14
+		e.Saturation = grown * 0.16
+		e.TintColor = Palette.White:Lerp(WARM, grown)
+		e.Brightness = glare * glare * 0.22
+	end
+end
+
 -- What a hit from each weapon looks like.
 local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number } } = {
 	Bat = { words = { "BONK!", "THWACK!", "WHAM!" }, colour = Palette.Orange, across = 7, size = 30 },
@@ -265,6 +338,11 @@ function Effects.step(camera: Camera?, dt: number)
 		camera.CFrame *= CFrame.new(random:NextNumber(-s, s), random:NextNumber(-s, s), 0) * CFrame.Angles(0, 0, random:NextNumber(-s, s) * 0.03)
 	end
 	shake = math.max(0, shake - dt * 4)
+	if camera and kick.Magnitude > 0.01 then
+		camera.CFrame += kick
+	end
+	kick *= math.exp(-dt * 13)
+	light(dt)
 end
 
 return Effects

@@ -292,7 +292,16 @@ do
 	-- Ava goes for the nearest cocoon to her, and picks it up.
 	tick(7.5)
 	check("then the fight opens, with 90 seconds on the clock", phase() == "Fight" and Storage.Round:GetAttribute("Seconds") == 90)
+	-- (The computer players are held where they are: this is about her buttons, not who gets there first.)
 	local r = Round.peek()
+	local function hush(on)
+		for id, body in r.match.bodies do
+			if id ~= "p501" then
+				body.still(on)
+			end
+		end
+	end
+	hush(true)
 	local got = false
 	for _ = 1, 400 do
 		local feet = r.match.bodies.p501.feet()
@@ -317,6 +326,7 @@ do
 		end
 	end
 	check("a player walks up, presses grab, and has it", got)
+	hush(false)
 	local id = r.match.contest.fighters.p501.holding
 	local part = Workspace.Cocoons:FindFirstChild("Cocoon" .. tostring(id))
 	check("it rides over her head, and the screens can read whose it is", part ~= nil and part:FindFirstChild("Carry") ~= nil and part.Anchored == false and part:GetAttribute("Holder") == "p501" and part:GetAttribute("HolderName") == "Ava" and ava.Character:GetAttribute("Holding") == id)

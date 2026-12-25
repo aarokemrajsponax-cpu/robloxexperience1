@@ -10,9 +10,14 @@ local Nav = require(ReplicatedStorage.Shared.Nav)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
+local Swing = require(ReplicatedStorage.Shared.Swing)
 
 local C = Config.Contest
 local FALL = 0.55 -- seconds somebody knocked out stays where it happened
+local STEP = 0.1 -- seconds between beats
+local SEEN = 4 -- beats back that a swing can still count from (Body.late)
+local HELD = 3.5 -- studs: the most a hit moves somebody who's holding
+local WAITS = 0.3 -- a swing pressed this much too soon is made as soon as it can be
 
 local Match = {}
 Match.__index = Match
@@ -30,6 +35,7 @@ export type Body = {
 	flying: () -> boolean,
 	place: (at: Vector3, look: Vector3) -> (), -- put down somewhere else
 	still: (on: boolean) -> (), -- held where they are (knocked out)
+	late: (() -> number)?, -- how long ago what's on their screen was true, in seconds (people only)
 }
 export type Thing = { id: number, rarity: string, at: Vector3 }
 export type Report = {
@@ -53,6 +59,8 @@ type Self = {
 	paths: { [string]: Path },
 	planned: number, -- ways found this beat
 	lastFeet: { [string]: Vector3 }, -- where each was last seen standing
+	seen: { [string]: { Vector3 } }, -- ...and in the last few beats, newest first
+	early: { [string]: number }, -- swings pressed a touch too soon, and when each can be made
 	missing: { [string]: number }, -- whose body has gone, and since when
 	falls: { [string]: number }, -- who has just been knocked out: seconds until they're carried off
 	paces: { [string]: number }, -- the speed each was last set to
@@ -89,6 +97,8 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		paths = {},
 		planned = 0,
 		lastFeet = {},
+		seen = {},
+		early = {},
 		missing = {},
 		falls = {},
 		paces = {},
@@ -154,6 +164,8 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.decoys[id] = nil
 	self.missing[id] = nil
 	self.falls[id] = nil
+	self.seen[id] = nil
+	self.early[id] = nil
 end
 
 -- Where an object is, at floor height (held: where its holder stands).
@@ -176,18 +188,22 @@ function Match.inFront(self: Match, id: string): { string }
 	if not body or not fighter or not feet then
 		return {}
 	end
-	local weapon = Config.Weapons[fighter.weapon]
 	local look = body.facing()
+	-- (A person swings at what's on their screen, which was true a moment ago: where someone was then
+	-- counts too, or anybody running away on a slow connection could never be hit.)
+	local back = if body.late then math.clamp(math.ceil(body.late() / STEP - 0.3), 0, SEEN) else 0
 	local found: { { id: string, score: number } } = {}
 	for other, there in self.bodies do
 		local at = if other ~= id then there.feet() else nil
 		local them = self.contest.fighters[other]
 		if at and them and not them.outUntil then
-			local gap = level(at - feet)
-			local far = gap.Magnitude
-			local ahead = far < 3 or gap.Unit:Dot(look) >= weapon.cone
-			if far <= weapon.reach and math.abs(at.Y - feet.Y) <= C.height and ahead and Room.sees(feet, at) then
-				table.insert(found, { id = other, score = far + (if them.holding then 0 else 100) })
+			local met = Swing.meets(fighter.weapon, feet, look, at)
+			local was = self.seen[other]
+			for k = 1, if was then math.min(back, #was) else 0 do
+				met = met or Swing.meets(fighter.weapon, feet, look, was[k])
+			end
+			if met then
+				table.insert(found, { id = other, score = level(at - feet).Magnitude + (if them.holding then 0 else 100) })
 			end
 		end
 	end
@@ -422,13 +438,20 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 				if there and at and result ~= "miss" then
 					self.report.hitsOn[target] += 1
 					if result == "hurt" or result == "loose" then
-						-- (A holder is knocked half as far: a hit shouldn't carry them to safety.)
+						-- (A holder is knocked half as far, and never very far: a hit shouldn't carry them to safety.)
 						local gap = level(at - feet)
-						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), weapon.knock * (if held[target] then 0.5 else 1), weapon.lands)
+						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), if held[target] then math.min(weapon.knock / 2, HELD) else weapon.knock, weapon.lands)
 					end
 				end
 			end
 			self:chill(now)
+		elseif not body.bot then
+			-- (Messages bunch up on a poor connection: two swings made in good time can arrive too close
+			-- together. The second waits for its moment, rather than being swung on their screen only.)
+			local ready = fighter.hitAt + Config.Weapons[fighter.weapon].cooldown - C.early
+			if ready > now and ready - now <= WAITS then
+				self.early[id] = ready
+			end
 		end
 	end
 	self:settle()
@@ -461,6 +484,7 @@ local function carry(self: Match, id: string)
 		self.bodies[id].place(home, -home)
 		self.bodies[id].still(true)
 		self.lastFeet[id] = home
+		self.seen[id] = nil
 	end
 end
 
@@ -560,6 +584,7 @@ local function gadgets(self: Match, now: number)
 						local other = Room.Portals[3 - k]
 						self.portalUsed = true
 						body.place(other.at + other.look * 7, other.look)
+						self.seen[id] = nil
 						self.onEvent({ kind = "portal", who = id, object = k })
 						break
 					end
@@ -583,6 +608,47 @@ local function gadgets(self: Match, now: number)
 	end
 end
 
+-- What a computer player can see.
+local function view(self: Match, id: string, brain: BotBrain.Brain, now: number, left: number): BotBrain.View
+	return {
+		now = now,
+		left = left,
+		contest = self.contest,
+		where = function(who: string): Vector3?
+			return if who == id then self.bodies[id].feet() else seems(self, who)
+		end,
+		objectAt = function(object: number): Vector3
+			local holder = self.contest.objects[object].holder
+			return if holder and self.decoys[holder] then self.decoys[holder].at else self:objectAt(object)
+		end,
+		worth = function(object: number): number
+			return Config.Rarities[self.things[object].rarity].order
+		end,
+		after = function(object: number): number
+			local n = 0
+			for _, other in self.brains do
+				n += if other ~= brain and other.target == object then 1 else 0
+			end
+			return n
+		end,
+		cross = function(who: string): number
+			local n = 0
+			for _, other in self.brains do
+				n += if other ~= brain and other.foe == who then 1 else 0
+			end
+			return n
+		end,
+	}
+end
+
+-- Before the round is open: the computer players shift about where they came in.
+function Match.warm(self: Match, now: number)
+	self.planned = 0
+	for id, brain in self.brains do
+		follow(self, self.bodies[id], BotBrain.warm(brain, view(self, id, brain, now, Config.Round.fightTime)), now)
+	end
+end
+
 -- A beat: pick-ups finishing, grip coming back, and the computer players' turns.
 function Match.step(self: Match, now: number, dt: number, left: number)
 	self.planned = 0
@@ -599,12 +665,26 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		end
 	end
 	gadgets(self, now)
+	for id, at in self.early do
+		if now >= at then
+			self.early[id] = nil
+			if not self.contest.fighters[id].holding then
+				self:press(id, "action", now)
+			end
+		end
+	end
 	for id, fighter in self.contest.fighters do
 		if fighter.holding then
 			self.report.held[id] += dt
 		end
 		local feet = self.bodies[id].feet()
 		self.lastFeet[id] = feet or self.lastFeet[id]
+		if feet then
+			local was = self.seen[id] or {}
+			self.seen[id] = was
+			table.insert(was, 1, feet)
+			was[SEEN + 1] = nil
+		end
 		-- (Nobody can hold on without a body to do it with: there'd be nothing to hit.)
 		local since = if feet then now else self.missing[id] or now
 		self.missing[id] = since
@@ -618,33 +698,9 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 			self.bodies[id].pace(pace)
 		end
 	end
-	local after: { [number]: number } = {}
-	for _, brain in self.brains do
-		if brain.target then
-			after[brain.target] = (after[brain.target] or 0) + 1
-		end
-	end
 	for id, brain in self.brains do
 		local body = self.bodies[id]
-		local mine = brain.target
-		local wish = BotBrain.think(brain, {
-			now = now,
-			left = left,
-			contest = self.contest,
-			where = function(who: string): Vector3?
-				return if who == id then body.feet() else seems(self, who)
-			end,
-			objectAt = function(object: number): Vector3
-				local holder = self.contest.objects[object].holder
-				return if holder and self.decoys[holder] then self.decoys[holder].at else self:objectAt(object)
-			end,
-			worth = function(object: number): number
-				return Config.Rarities[self.things[object].rarity].order
-			end,
-			after = function(object: number): number
-				return (after[object] or 0) - (if mine == object then 1 else 0)
-			end,
-		})
+		local wish = BotBrain.think(brain, view(self, id, brain, now, left))
 		follow(self, body, wish, now)
 		if wish.act and self.contest.open and not body.flying() then
 			self:press(id, if wish.act == "hit" or wish.act == "shove" then "action" else wish.act, now, wish.object)

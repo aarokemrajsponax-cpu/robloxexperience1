@@ -15,6 +15,8 @@ type Rig = {
 	raise: number, -- 0 arms down, 1 up
 	step: number,
 	hold: number, -- 0 empty-handed, 1 weapon up
+	laid: { [string]: { under: CFrame, left: CFrame, beat: number } }, -- joints turned on top of what the character was doing
+	beat: number,
 }
 
 -- A swing, moment by moment. pitch: the arm forward and up; yaw: across the body (minus is out to
@@ -104,10 +106,13 @@ Poses.CASTS = {
 	Guard = { time = 0.6, pitch = 2.9, yaw = 0.25, lean = 0.1 },
 	Freeze = { time = 0.6, pitch = 1.55, yaw = 1.2, lean = -0.15 },
 	Glitch = { time = 0.5, pitch = 1.6, yaw = 0.35, lean = 0.2 },
+	-- (Not an ability: both hands out for a cocoon.)
+	Reach = { time = 0.75, pitch = 1.3, yaw = -0.2, lean = -0.22 },
 } :: { [string]: { time: number, pitch: number, yaw: number, lean: number } }
 
 local rigs: { [Model]: Rig } = {}
-local swings: { [string]: { at: number, kind: string } } = {}
+local swings: { [string]: { at: number, kind: string, stopAt: number, stop: number } } = {}
+local knocks: { [string]: { at: number, way: Vector3, much: number } } = {}
 
 -- (A character's joints: Motor6Ds, or the newer AnimationConstraints. Both turn by .Transform.)
 local function find(model: Model, name: string): { joint: Joint, frame: CFrame }?
@@ -142,6 +147,8 @@ function Poses.watch(model: Model): Rig?
 		raise = 0,
 		step = 0,
 		hold = 0,
+		laid = {},
+		beat = 0,
 	}
 	if not rig.joints.right then
 		return nil
@@ -159,9 +166,35 @@ local function turn(rig: Rig, name: string, by: CFrame, over: boolean, much: num
 	end
 	local cf = j.frame:Inverse() * by * j.frame
 	if not over then
-		cf = j.joint.Transform * cf
+		local was = j.joint.Transform
+		-- (Their own animations set most joints afresh every frame, but not every joint in every one. A
+		-- joint still where this left it a frame ago gets what was under that, or it would wind up.)
+		local laid = rig.laid[name]
+		local under = if laid and laid.beat ~= rig.beat and laid.left == was then laid.under else was
+		cf = under * cf
+		j.joint.Transform = if much and much < 1 then under:Lerp(cf, much) else cf
+		if laid then
+			laid.under = if laid.beat == rig.beat then laid.under else under
+			laid.left, laid.beat = j.joint.Transform, rig.beat
+		else
+			rig.laid[name] = { under = under, left = j.joint.Transform, beat = rig.beat }
+		end
+		return
 	end
 	j.joint.Transform = if much and much < 1 then j.joint.Transform:Lerp(cf, much) else cf
+end
+
+-- Joints this has finished with go back to what was under them.
+local function settle(rig: Rig)
+	for name, laid in rig.laid do
+		if laid.beat ~= rig.beat then
+			local j = rig.joints[name]
+			if j and j.joint.Transform == laid.left then
+				j.joint.Transform = laid.under
+			end
+			rig.laid[name] = nil
+		end
+	end
 end
 
 local function aim(pitch: number, yaw: number): CFrame
@@ -169,8 +202,20 @@ local function aim(pitch: number, yaw: number): CFrame
 end
 
 function Poses.swing(fighter: string, kind: string)
-	swings[fighter] = { at = os.clock(), kind = kind }
+	swings[fighter] = { at = os.clock(), kind = kind, stopAt = math.huge, stop = 0 }
 end
+-- A blow meets something: whoever swung it sticks there for a blink...
+function Poses.stop(fighter: string, seconds: number)
+	local s = swings[fighter]
+	if s and s.kind == "hit" then
+		s.stopAt, s.stop = os.clock(), seconds
+	end
+end
+-- ...and whoever it met is rocked back. `way`: which way it sends them, level; `much`: 1 for a hard one.
+function Poses.knock(fighter: string, way: Vector3, much: number)
+	knocks[fighter] = { at = os.clock(), way = way, much = much }
+end
+local ROCK = 0.32 -- seconds of that
 
 local function mix(a: number, b: number, t: number): number
 	return a + (b - a) * t
@@ -201,11 +246,7 @@ function Poses.keyAt(swing: Swing, t: number): Key
 	}
 end
 
-function Poses.step(model: Model, dt: number)
-	local rig = Poses.watch(model)
-	if not rig then
-		return
-	end
+local function pose(model: Model, rig: Rig, dt: number)
 	local fighter = model:GetAttribute("Fighter")
 	local holding = model:GetAttribute("Holding") ~= nil
 	local out = model:GetAttribute("Out") == true
@@ -214,6 +255,8 @@ function Poses.step(model: Model, dt: number)
 	rig.hold = math.clamp(rig.hold + (if held then dt else -dt) * 6, 0, 1)
 	local swing = if type(fighter) == "string" then swings[fighter] else nil
 	local now = os.clock()
+	-- (How long it's been going, not counting the blink it stuck for.)
+	local since = if swing then now - swing.at - math.clamp(now - swing.stopAt, 0, swing.stop) else 0
 	local walk = 0
 	if rig.computer then
 		local root = model:FindFirstChild("HumanoidRootPart")
@@ -238,7 +281,7 @@ function Poses.step(model: Model, dt: number)
 	end
 	if rig.raise > 0 then
 		local up = 2.85
-		local t = if swing and swing.kind ~= "hit" then (now - swing.at) / 0.3 else 1
+		local t = if swing and swing.kind ~= "hit" and swing.kind ~= "Reach" then since / 0.3 else 1
 		if t < 1 then
 			up -= math.sin(t * math.pi) * 1.4
 			turn(rig, "waist", CFrame.Angles(-math.sin(t * math.pi) * 0.3, 0, 0), rig.computer)
@@ -249,7 +292,7 @@ function Poses.step(model: Model, dt: number)
 	end
 	if held then
 		local how = Poses.SWINGS[held.kind] or Poses.SWINGS.Bat
-		local t = if swing and swing.kind == "hit" then (now - swing.at) / how.time else 1
+		local t = if swing and swing.kind == "hit" then since / how.time else 1
 		if t < 1 then
 			local key = Poses.keyAt(how, t)
 			turn(rig, "right", aim(key.pitch, key.yaw), true)
@@ -257,7 +300,7 @@ function Poses.step(model: Model, dt: number)
 			if key.left then
 				turn(rig, "left", aim(key.left, -0.35), true)
 			end
-			WeaponView.pose(model, held, key.tip, key.reach or 0)
+			WeaponView.pose(model, held, key.tip, key.reach or 0, t > how.keys[1].t * 0.8 and t < 0.8)
 		else
 			turn(rig, "right", aim(REST.pitch + walk * 0.12, REST.yaw), true, rig.hold)
 			WeaponView.pose(model, held, REST.tip, 0)
@@ -265,12 +308,45 @@ function Poses.step(model: Model, dt: number)
 	end
 	-- An ability: arms flung wide, thrown forward, or up over the head, and back again.
 	local cast = if swing then Poses.CASTS[swing.kind] else nil
-	local t = if cast and swing then (now - swing.at) / cast.time else 1
+	local t = if cast and swing then since / cast.time else 1
 	if cast and t < 1 then
 		local much = math.sin(math.min(1, t * 1.25 + 0.2) * math.pi) ^ 0.6
 		turn(rig, "right", aim(cast.pitch, -cast.yaw), true, much)
 		turn(rig, "left", aim(cast.pitch, cast.yaw), true, much)
 		turn(rig, "waist", CFrame.Angles(cast.lean * much, 0, 0), rig.computer)
+	end
+end
+
+function Poses.step(model: Model, dt: number)
+	local rig = Poses.watch(model)
+	if not rig then
+		return
+	end
+	rig.beat += 1
+	pose(model, rig, dt)
+	-- Rocked by a blow: the whole upper body goes the way it was sent, and comes back.
+	local fighter = model:GetAttribute("Fighter")
+	local knock = if type(fighter) == "string" then knocks[fighter] else nil
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local t = if knock then (os.clock() - knock.at) / ROCK else 1
+	if knock and t < 1 and root and root:IsA("BasePart") and model:GetAttribute("Out") ~= true then
+		local way = root.CFrame:VectorToObjectSpace(knock.way)
+		local axis = Vector3.new(way.Z, 0, -way.X)
+		if axis.Magnitude > 0.1 then
+			turn(rig, "waist", CFrame.fromAxisAngle(axis.Unit, knock.much * 0.62 * math.min(1, t * 6) * (1 - t) ^ 1.5), false)
+		end
+	end
+	settle(rig)
+end
+
+-- They've won one: a hop for joy, over and over. (Computer players: a person does their own.)
+function Poses.cheer(model: Model, now: number)
+	local rig = Poses.watch(model)
+	if rig and rig.computer then
+		local up = math.abs(math.sin(now * 6.5 + #model.Name))
+		turn(rig, "root", CFrame.new(0, up * 1.1, 0), true)
+		turn(rig, "rightHip", aim(up * 0.5, 0), true)
+		turn(rig, "leftHip", aim(-up * 0.35, 0), true)
 	end
 end
 

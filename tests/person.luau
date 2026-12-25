@@ -1,0 +1,151 @@
+-- A stand-in for somebody at the keyboard, to see how a round goes for them against the computer
+-- players. `skill`: 0.2 a child in their first round, 0.5 has played a few, 0.85 good at it. They act on
+-- what they saw a moment ago, dawdle, press buttons late, swing out of reach and face the wrong way:
+-- less and less as they get better. It plays only through the buttons a real player has.
+local Load = require("./load")
+local Vector3 = Load.Vector3
+local Config = Load.module("src/shared/Config")
+local Nav = Load.module("src/shared/Nav")
+local Room = Load.module("src/shared/Room")
+
+local Person = {}
+
+local function flat(a, b)
+	return Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+end
+
+-- What plays body `id` in Arena.round({ people = 1, drive = Person.new(...).drive }).
+function Person.new(id, skill, seed)
+	local r = Load.Random.new(seed * 131 + 7)
+	local miss = 1 - skill
+	local p = {
+		planAt = 0, target = nil, path = nil, k = 1, idleTo = 0, swingAt = 0, grabAt = nil, fleeTo = nil, boostAt = 0,
+		swings = 0, crowd = 0, crowdMost = 0, heldFor = 0, near3 = 0, started = nil, ganged = 0, held = 0,
+	}
+	local function go(body, to)
+		if not to then
+			p.path = nil
+			body.walk(nil, nil)
+			return
+		end
+		if not p.path or (p.to - to).Magnitude > 4 then
+			p.path, p.to, p.k = Nav.path(body.feet(), to), to, 1
+		end
+		while p.k < #p.path and flat(body.feet(), p.path[p.k]).Magnitude < 2.4 do
+			p.k += 1
+		end
+		body.walk(p.path[p.k], nil)
+	end
+	function p.drive(match, bodies, now, left)
+		local body = match.bodies[id]
+		local me = match.contest.fighters[id]
+		local here = body.feet()
+		p.started = p.started or now + r:NextNumber(0.4, 1) + miss * r:NextNumber(0, 3.5)
+		if me.outUntil or now < p.started or body.flying() then
+			body.walk(nil, nil)
+			return
+		end
+		-- (How many are after them: for the numbers, not for them.)
+		if me.holding then
+			local n = 0
+			for _, brain in match.brains do
+				n += if brain.target == me.holding then 1 else 0
+			end
+			p.held += 1
+			p.crowd += n
+			p.crowdMost = math.max(p.crowdMost, n)
+			p.ganged += if n >= 3 then 1 else 0
+		end
+		if now < p.idleTo then
+			body.walk(nil, nil)
+			return
+		end
+		if me.holding then
+			p.target, p.grabAt = nil, nil
+			local near, far = nil, math.huge
+			for other, there in match.bodies do
+				local them = match.contest.fighters[other]
+				local d = if other ~= id and not them.holding and not them.outUntil then flat(here, there.feet()).Magnitude else math.huge
+				if d < far then
+					near, far = there.feet(), d
+				end
+			end
+			if now >= p.planAt then
+				p.planAt = now + 0.5 + miss * r:NextNumber(0.3, 1.4)
+				if r:NextNumber() < miss * 0.3 then
+					p.idleTo = now + r:NextNumber(0.3, 1.1)
+				end
+				p.fleeTo = nil
+				if near and far < 24 + 20 * skill then
+					-- Away, more or less.
+					local away = -flat(here, near)
+					local a = math.atan2(away.X, away.Z) + r:NextNumber(-1.4, 1.4) * (0.4 + miss)
+					local to = Vector3.new(math.clamp(here.X + math.sin(a) * 30, -80, 80), 0, math.clamp(here.Z + math.cos(a) * 30, -80, 80))
+					p.fleeTo = Nav.safe(to.X, to.Z)
+				end
+			end
+			go(body, p.fleeTo)
+			if far < 8 and now - me.shoveAt > Config.Contest.shoveCooldown and r:NextNumber() < 0.02 + 0.12 * skill then
+				match:press(id, "action", now)
+			elseif far < 14 and r:NextNumber() < 0.01 + 0.08 * skill then
+				match:press(id, "boost", now)
+			end
+			return
+		end
+		p.fleeTo = nil
+		if now >= p.planAt or not p.target then
+			p.planAt = now + 0.6 + miss * r:NextNumber(0.4, 1.8)
+			if r:NextNumber() < miss * 0.22 then
+				p.idleTo = now + r:NextNumber(0.4, 1.4)
+			end
+			-- One on the floor if there is one; else whoever has the nearest.
+			local best, bestFar = nil, math.huge
+			for object, o in match.contest.objects do
+				local far = flat(here, match:objectAt(object)).Magnitude + (if o.state == "held" then 45 else 0) + r:NextNumber(0, 40) * miss
+				if far < bestFar then
+					best, bestFar = object, far
+				end
+			end
+			if best ~= p.target then
+				p.grabAt = nil
+			end
+			p.target = best
+		end
+		local o = match.contest.objects[p.target]
+		local at = match:objectAt(p.target)
+		local gap = flat(here, at)
+		if o.state ~= "held" then
+			go(body, at)
+			if match:nearest(id, now) then
+				p.grabAt = p.grabAt or now + 0.15 + miss * r:NextNumber(0.1, 0.8)
+				if now >= p.grabAt and not me.pending then
+					match:press(id, "grab", now)
+					p.grabAt = now + 0.4 + miss * 0.8
+				end
+			end
+		else
+			p.grabAt = nil
+			local weapon = Config.Weapons[me.weapon]
+			go(body, if gap.Magnitude > 3 then at else nil)
+			if gap.Magnitude > 20 and gap.Magnitude < 45 and r:NextNumber() < 0.01 + 0.04 * skill then
+				match:press(id, "boost", now)
+			end
+			for k, name in me.slots do
+				if name ~= "" and gap.Magnitude < 12 and r:NextNumber() < 0.02 + 0.05 * skill then
+					match:press(id, "ability" .. k, now)
+				end
+			end
+			if gap.Magnitude < weapon.reach + 5 * miss and now >= p.swingAt then
+				p.swingAt = now + weapon.cooldown + miss * r:NextNumber(0, 0.6)
+				p.swings += 1
+				local off = r:NextNumber(-1, 1) * miss * 1.5
+				local a = math.atan2(gap.X, gap.Z) + off
+				body.look = Vector3.new(math.sin(a), 0, math.cos(a))
+				match:press(id, "action", now)
+			end
+		end
+	end
+	return p
+end
+
+return Person

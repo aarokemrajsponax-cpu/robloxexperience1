@@ -965,6 +965,7 @@ function RoundService.step(now: number, dt: number)
 			rest(now, 1)
 		elseif m and now < endsAt then
 			watch(m, now) -- (or someone could be standing at the best cocoon when it starts)
+			m:warm(now)
 		elseif m then
 			m:open()
 			enter("Fight", now, R.fightTime)

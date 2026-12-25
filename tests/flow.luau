@@ -394,8 +394,8 @@ end
 local LANDS = Config.Weapons.Bat.lands
 for _, slow in { false, true } do
 	local list = after(if slow then "the same, on a slow connection (a tenth of a second each way)" else "you hit somebody, and knock them out")
-	order(if slow then "a slow connection: the hit is felt the moment the answer comes, not later still" else "a swing, then the hit as it lands, then the knock-out", list,
-		{ "sound", "^swing_Bat$" }, { "sound", "^hit_Bat$", if slow then 0.15 else LANDS - 0.06, if slow then 0.31 else LANDS + 0.06 }, { "sound", "^out$", 0.04, 0.25 }, { "sound", "^outSlide$", 0.1, 0.4 })
+	order(if slow then "a slow connection: the hit is still felt as the swing lands, not when the answer comes" else "a swing, then the hit as it lands, then the knock-out", list,
+		{ "sound", "^swing_Bat$" }, { "sound", "^hit_Bat$", LANDS - 0.06, LANDS + 0.06 }, { "sound", "^out$", 0.04, 0.25 }, { "sound", "^outSlide$", 0.1, 0.4 })
 	local word_ = first(list, "word", "KO!")
 	check("...with the words for it", math.abs(word_ - first(list, "sound", "^out$")) < 0.03, word_)
 end

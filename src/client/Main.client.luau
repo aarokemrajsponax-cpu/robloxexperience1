@@ -17,6 +17,7 @@ local Pets = require(Shared:WaitForChild("Pets")) :: any
 local Room = require(Shared:WaitForChild("Room")) :: any
 local Push = require(Shared:WaitForChild("Push")) :: any
 local Short = require(Shared:WaitForChild("Short")) :: any
+local Swing = require(Shared:WaitForChild("Swing")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Court = require(Controllers:WaitForChild("Court")) :: any
@@ -47,7 +48,17 @@ local cocoons = Workspace:WaitForChild("Cocoons")
 local press = Net.event("Press") :: RemoteEvent
 
 local DROP_HOLD = 0.5 -- hold the grab button this long to put a cocoon down
+local EARLY = 0.3 -- a swing pressed this much too soon is made as soon as it can be
+local KEEN = 0.7 -- and a grab goes on being wanted for this long: press on the way there
 local shoveAt, hitAt = -math.huge, -math.huge
+local wantHit, wantGrab, askedAt = -math.huge, -math.huge, -math.huge -- pressed, and not done yet
+local grabbing = false -- the grab button is down
+local settling = -math.huge -- just picked one up: a click meant for the swing before isn't a shove
+local reaching: number? = nil -- picking one up, until about then
+local slippery: { [number]: number } = {} -- cocoons just lost, by id: when this player can have them again
+local felt: { [string]: number } = {} -- who this screen has already shown being hit, and when
+local shown: { [string]: number } = {} -- buttons whose sound and pose have already gone off
+local beatAt = -math.huge
 local grabDown: number? = nil
 local results: { any }? = nil
 local due: { at: number, show: () -> () }? = nil -- the results, once "TIME!" has been read
@@ -126,17 +137,23 @@ local function held(): BasePart?
 	end
 	return nil
 end
-local function near(): BasePart?
+-- How far a cocoon is, measured as the server does. (Its carrier stands this much higher than that.)
+local LOW = Vector3.new(0, 1.7, 0)
+local function farFrom(r: BasePart, o: BasePart): number
+	return (o.CFrame.Position - LOW - r.CFrame.Position).Magnitude
+end
+-- The nearest one that could be picked up from here. (`also`: one that was only just lost.)
+local function near(also: boolean?): BasePart?
 	local r = rootOf(player.Character)
 	if not r then
 		return nil
 	end
-	local best: BasePart?, bestFar = nil, C.grabReach
+	local now = os.clock()
+	local best: BasePart?, bestFar = nil, C.grabReach - 0.3
 	for _, o in cocoons:GetChildren() do
-		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" then
-			local gap = o.CFrame.Position - r.CFrame.Position
-			local far = Vector3.new(gap.X, 0, gap.Z).Magnitude
-			if far <= bestFar and math.abs(gap.Y) < 6 then
+		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and (also or (slippery[o:GetAttribute("Id")] or -math.huge) <= now) then
+			local far = farFrom(r, o)
+			if far <= bestFar then
 				best, bestFar = o, far
 			end
 		end
@@ -185,11 +202,68 @@ local function refuse(word: string)
 	end
 end
 
+-- What this screen does about each thing the server says has happened (below).
+local ON: { [string]: (e: any, at: Vector3?, own: boolean) -> () } = {}
+local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper", Guard = "guard", Freeze = "freeze", Glitch = "glitch" }
+
 ---------------------------------------------------------------------------------------------------
 -- Buttons
 ---------------------------------------------------------------------------------------------------
 local function weapon(): any
 	return Config.Weapons[mine("Weapon") or "Bat"] or Config.Weapons.Bat
+end
+local HEAVY = { Pan = true, Slap = true, Storm = true }
+local function flat(v: Vector3): Vector3?
+	local l = Vector3.new(v.X, 0, v.Z)
+	return if l.Magnitude > 0.05 then l.Unit else nil
+end
+-- A blow of this player's, meeting somebody: everything about it but the number.
+local function feel(kind: string, id: string, there: Vector3)
+	felt[id] = os.clock()
+	local heavy = HEAVY[kind] == true
+	local here = where(me)
+	local way = if here then flat(there - here) else nil
+	Effects.hit(kind, there, true)
+	Sounds.play("hit_" .. kind)
+	Sounds.play("body", { pitch = if heavy then 0.85 else 1 })
+	Effects.shake(if heavy then 0.55 else 0.3)
+	Effects.punch(if heavy then 0.9 else 0.55)
+	Poses.stop(me, if heavy then 0.1 else 0.05)
+	if way then
+		Effects.kick(way, if heavy then 0.42 else 0.22)
+		Poses.knock(id, way, if heavy then 1 else 0.7)
+	end
+	local model = modelOf(id)
+	if model then
+		Effects.flash(model, Palette.White)
+	end
+end
+-- Who a swing begun now is sure to meet: the server asks the same of the same places, so this screen
+-- can show it as it lands, however slow the connection. (Anyone doubtful waits for the answer.)
+local function meets(kind: string): { string }
+	local r = rootOf(player.Character)
+	local look = if r then flat(r.CFrame.LookVector) else nil
+	if not r or not look or Court.inDomain() then
+		return {}
+	end
+	local clock = Workspace:GetServerTimeNow()
+	local list: { { id: string, score: number } } = {}
+	for _, model in Plates.fighters() do
+		local id, other = model:GetAttribute("Fighter"), rootOf(model)
+		local bubble, shield = model:GetAttribute("Bubble"), model:GetAttribute("Shield")
+		local safe = (type(bubble) == "number" and bubble > clock) or (type(shield) == "number" and shield > clock)
+		if other and type(id) == "string" and id ~= me and not safe and model:GetAttribute("Out") ~= true and Swing.meets(kind, r.CFrame.Position, look, other.CFrame.Position, -1) then
+			table.insert(list, { id = id, score = (other.CFrame.Position - r.CFrame.Position).Magnitude + (if model:GetAttribute("Holding") ~= nil then 0 else 100) })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.score < b.score
+	end)
+	local out = {}
+	for k = 1, math.min(#list, Config.Weapons[kind].targets) do
+		out[k] = list[k].id
+	end
+	return out
 end
 local function action()
 	if not fighting() or not playing() or mine("Out") then
@@ -200,16 +274,30 @@ local function action()
 		return
 	end
 	if held() then
-		if now - shoveAt >= C.shoveCooldown then
+		if now - shoveAt >= C.shoveCooldown and now >= settling then
 			shoveAt = now
 			Poses.swing(me, "shove")
 			press:FireServer("action")
 		end
+	elseif reaching then
+		-- (Both hands are busy: a swing now would only drop it. If it comes to nothing, then.)
+		wantHit = now
 	elseif now - hitAt >= weapon().cooldown then
-		hitAt = now
+		hitAt, wantHit = now, -math.huge
+		local kind = tostring(mine("Weapon") or "Bat")
 		Poses.swing(me, "hit")
-		Sounds.play("swing_" .. tostring(mine("Weapon") or "Bat"))
+		Sounds.play("swing_" .. kind)
 		press:FireServer("action")
+		for _, id in meets(kind) do
+			task.delay(weapon().lands, function()
+				local there = where(id)
+				if there and (felt[id] or -math.huge) < now then
+					feel(kind, id, there)
+				end
+			end)
+		end
+	elseif weapon().cooldown - (now - hitAt) <= EARLY then
+		wantHit = now
 	end
 end
 -- How long until the swing they've just begun lands.
@@ -217,13 +305,54 @@ local function toLand(): number
 	return math.max(0, weapon().lands - (os.clock() - hitAt))
 end
 Court.landing = toLand
+-- Asks for the cocoon beside them, if there is one. True once it has.
+local function reach(now: number): boolean
+	if reaching or now - askedAt < 0.3 or not near() then
+		return false
+	end
+	askedAt = now
+	Poses.swing(me, "Reach")
+	press:FireServer("grab")
+	return true
+end
 local function grab(down: boolean)
+	grabbing = down
 	if not down then
 		grabDown = nil
-	elseif held() then
-		grabDown = os.clock()
-	else
-		press:FireServer("grab")
+		return
+	end
+	local now = os.clock()
+	if held() then
+		grabDown = now
+		return
+	elseif not fighting() or not playing() or mine("Out") or Court.inDomain() then
+		return
+	end
+	wantGrab = now
+	if reach(now) or reaching then
+		return
+	end
+	-- (Nothing to pick up: say why.)
+	local r = rootOf(player.Character)
+	if near(true) then
+		refuse("STILL SLIPPERY!")
+		return
+	end
+	local free, taken = math.huge, math.huge
+	for _, o in cocoons:GetChildren() do
+		if r and o:IsA("BasePart") then
+			if o:GetAttribute("State") == "held" then
+				taken = math.min(taken, (o.CFrame.Position - Vector3.new(0, 7, 0) - r.CFrame.Position).Magnitude)
+			else
+				free = math.min(free, farFrom(r, o))
+			end
+		end
+	end
+	if taken < C.grabReach + 3 and free > taken then
+		refuse("HIT THEM TO SHAKE IT LOOSE!")
+		wantGrab = -math.huge
+	elseif free > C.grabReach + 12 then
+		refuse("GET CLOSER!")
 	end
 end
 local function boost()
@@ -232,6 +361,12 @@ local function boost()
 		if by then
 			refuse(if by == "Freeze" then "FROZEN" else "GLITCHED")
 			return
+		end
+		-- (Felt at once; the legs follow when the server says so.)
+		local r = rootOf(player.Character)
+		if r and os.clock() - (shown.boost or -math.huge) > 1 then
+			shown.boost = os.clock()
+			ON.boost(nil, r.CFrame.Position, true)
 		end
 		press:FireServer("boost")
 	end
@@ -264,6 +399,11 @@ local function ability(slot: number)
 			refuse(if held() then "HANDS FULL" else "NOTHING NEAR")
 			return
 		end
+	end
+	if os.clock() - (shown[name] or -math.huge) > 1 then
+		shown[name] = os.clock()
+		Poses.swing(me, name)
+		Sounds.play(CASTS[name])
 	end
 	press:FireServer("ability" .. slot)
 end
@@ -320,8 +460,6 @@ end
 ---------------------------------------------------------------------------------------------------
 -- What the server says
 ---------------------------------------------------------------------------------------------------
-local ON: { [string]: (e: any, at: Vector3?, own: boolean) -> () } = {}
-
 function ON.swing(e, at, own)
 	if not own then
 		Poses.swing(e.who, "hit")
@@ -335,35 +473,64 @@ function ON.hurt(e, at, own)
 	end
 	local to = e.target == me
 	local close = own or to
+	local id = tostring(e.target)
+	local by = if e.who then where(e.who) else nil
+	local way = if by then flat(there - by) else nil
 	-- (The swing takes a moment to land: what it does waits for it. This player's own began when they
 	-- pressed, not when the server's answer came: it's that much further on.)
-	local about = Config.Weapons[tostring(e.weapon)]
+	local kind = tostring(e.weapon)
+	local about = Config.Weapons[kind]
 	local wait = if own then toLand() elseif about then about.lands else 0
-	landing[tostring(e.target)] = os.clock() + wait
+	local swung = hitAt
+	landing[id] = os.clock() + wait
 	task.delay(wait, function()
-		if e.weapon then
-			Effects.hit(e.weapon, there, close)
-			Sounds.play("hit_" .. e.weapon, if close then nil else { at = there })
-			if close then
+		local much = tonumber(e.amount) or 0
+		local model = modelOf(id)
+		if about and own then
+			-- (Most have been felt already, as they landed.)
+			if (felt[id] or -math.huge) < swung then
+				feel(kind, id, there)
+			end
+			if e.power == "firm" and os.clock() - (shown.firm or -math.huge) > 1.2 then
+				-- (They've only just picked it up: nothing loosens it yet.)
+				shown.firm = os.clock()
+				Effects.word("FIRM GRIP!", there + Vector3.new(0, 6.4, 0), Palette.White, 24)
+			end
+		elseif about then
+			local heavy = HEAVY[kind] == true
+			Effects.hit(kind, there, close)
+			Sounds.play("hit_" .. kind, if close then nil else { at = there })
+			Poses.stop(tostring(e.who), if heavy then 0.1 else 0.05)
+			if to then
 				Sounds.play("body")
 			end
 		end
-		local much = tonumber(e.amount) or 0
-		local model = modelOf(e.target)
+		if way and not (about and own) then
+			Poses.knock(id, way, math.clamp(much / 16, 0.45, 1))
+		end
+		if type(e.object) == "number" and e.power ~= "firm" then
+			CocoonView.jolt(e.object)
+		end
 		if model and close then
-			Effects.flash(model, if to then Palette.Red else Palette.White)
+			if not (about and own) then
+				Effects.flash(model, if to then Palette.Red else Palette.White)
+			end
 			if much >= 1 then
 				Effects.number(much, there + Vector3.new(0, 2.2, 0), if to then Palette.Red else Palette.White, if much >= 15 then 34 else 26)
 			end
 		end
-		if own then
-			local heavy = e.weapon == "Pan" or e.weapon == "Slap" or e.weapon == "Storm"
-			Effects.shake(if heavy then 0.55 else 0.3)
-			Effects.punch(if heavy then 0.9 else 0.55)
-		elseif to then
-			Effects.shake(0.6)
-			Hud.hurt(0.35 + (tonumber(e.amount) or 0) / 40)
+		if to then
+			-- (Which side it came from: on the screen, on the ground, and in the camera.)
+			local camera, r = Workspace.CurrentCamera, rootOf(player.Character)
+			Effects.shake(0.45)
+			Hud.hurt(0.35 + much / 40, if camera and way then -camera.CFrame.RightVector:Dot(way) else 0)
 			Sounds.play("hurt")
+			if way then
+				Effects.kick(way, 0.4)
+			end
+			if r and by then
+				Effects.from(r, by)
+			end
 		end
 	end)
 end
@@ -430,6 +597,30 @@ function ON.shove(e, at, own)
 		Sounds.play("shove", if own then nil else { at = at })
 	end
 end
+-- Somebody has begun to pick one up; or was, and isn't.
+function ON.reaching(e, _, own)
+	local seconds = tonumber(e.amount) or 0.6
+	CocoonView.reach(tonumber(e.object) or 0, tostring(e.who), own, seconds)
+	if own then
+		reaching = os.clock() + seconds
+		Sounds.play("press", { volume = 0.8 })
+	else
+		Poses.swing(e.who, "Reach")
+	end
+end
+local FUMBLES: { [string]: string } = { hit = "BUMPED!", far = "TOO FAR!", beaten = "TOO SLOW!" }
+function ON.fumbled(e, at, own)
+	CocoonView.fumble(tonumber(e.object) or 0, tostring(e.who))
+	if own then
+		reaching = nil
+		if at then
+			Effects.word(FUMBLES[tostring(e.power)] or "MISSED!", at + Vector3.new(0, 5, 0), Palette.White, 28)
+		end
+		if e.power ~= "hit" then
+			Sounds.play("nope", { volume = 0.7 })
+		end
+	end
+end
 function ON.grabbed(e, at, own)
 	local rarity = nil
 	for _, o in cocoons:GetChildren() do
@@ -441,9 +632,21 @@ function ON.grabbed(e, at, own)
 		Effects.sparkle(at + Vector3.new(0, 4, 0), Look.rarity(rarity), if own then 18 else 8, 14)
 		Sounds.play("grab", if own then nil else { at = at })
 	end
+	local up = (at or Vector3.zero) + Vector3.new(0, 7, 0)
 	if own then
-		grabDown = nil
-		Effects.word("GOT IT!", (at or Vector3.zero) + Vector3.new(0, 7, 0), Look.rarity(rarity), 34)
+		-- (Somebody else's, until now: that's the best thing you can do here.)
+		local stolen = e.from ~= nil
+		grabDown, reaching, wantGrab, wantHit = nil, nil, -math.huge, -math.huge
+		settling = os.clock() + 0.25
+		Effects.word(if stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 46 else 36)
+		Effects.punch(if stolen then 0.8 else 0.5)
+		if stolen and at then
+			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
+			Sounds.play("settle", { pitch = 1.15 })
+		end
+	elseif e.from == me and at then
+		Effects.word("TOOK YOURS!", up, Palette.Red, 34)
+		Sounds.play("nope")
 	end
 end
 function ON.settled(_, _, own)
@@ -453,15 +656,27 @@ function ON.settled(_, _, own)
 end
 function ON.loose(e, _, own)
 	local there = where(e.from)
-	local close = own or e.from == me
+	local lost = e.from == me
+	local put = lost and e.who == nil and not mine("Out") -- (they put it down themselves)
+	local close = own or lost
+	if lost then
+		-- (It can't be picked straight up again by whoever has just lost it.)
+		slippery[tonumber(e.object) or 0] = os.clock() + C.lockout
+		if not put then
+			Effects.shake(0.7)
+		end
+	elseif own then
+		Effects.punch(0.8)
+	end
 	if there then
-		Effects.word("LOOSE!", there + Vector3.new(0, 5.5, 0), Palette.White, if close then 34 else 24)
+		Effects.word(if put then "PUT DOWN" elseif lost then "DROPPED!" elseif own then "LOOSE! GRAB IT!" else "LOOSE!", there + Vector3.new(0, 5.5, 0), if lost and not put then Palette.Red elseif own then Palette.Yellow else Palette.White, if close then 38 else 24)
 		Effects.bits(there + Vector3.new(0, 4, 0), { Palette.Cream, Palette.White, Palette.Lilac }, 8, 16, 0.35)
 	end
 	Sounds.play("loose", if close then nil else { at = there })
 end
-function ON.boost(_, at, own)
-	if at then
+function ON.boost(e, at, own)
+	-- (This player's went off as they pressed.)
+	if at and not (own and e and os.clock() - (shown.boost or -math.huge) < 1) then
 		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Yellow, 12, 0.35)
 		Effects.bits(at - Vector3.new(0, 1.5, 0), { Palette.Yellow, Palette.Orange, Palette.White }, 7, 15, 0.4, 0.5)
 		Sounds.play("boost", if own then nil else { at = at })
@@ -582,7 +797,6 @@ local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
 		end
 	end,
 }
-local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper", Guard = "guard", Freeze = "freeze", Glitch = "glitch" }
 -- Somebody was near enough to one.
 function ON.hacked(e, _, own)
 	local there = where(e.target)
@@ -618,9 +832,11 @@ function ON.ability(e, at, own)
 	if not here then
 		return
 	end
-	Poses.swing(e.who, e.power)
+	if not (own and os.clock() - (shown[e.power] or -math.huge) < 1) then
+		Poses.swing(e.who, e.power)
+		Sounds.play(CASTS[e.power], if own then nil else { at = here })
+	end
 	CAST[e.power](e, here, own)
-	Sounds.play(CASTS[e.power], if own then nil else { at = here })
 	if own then
 		Effects.word(string.upper(about.name) .. "!", here + Vector3.new(0, 5.5, 0), Palette.shade(Palette.Purple, 0.45), 30)
 	end
@@ -703,8 +919,17 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 	for _, b in if type(m.best) == "table" then m.best else {} do
 		table.insert(top, { kind = b.kind, name = b.name, mine = b.who == me, n = b.n })
 	end
-	-- (Time's up; a breath; then who won.)
+	-- (Time's up; a light over everyone who's still holding one; a breath; then who won.)
 	Sounds.play("timeUp")
+	Effects.flare()
+	Effects.punch(1)
+	for _, w in m.wins do
+		local at = if w.who then where(w.who) else nil
+		if at then
+			Effects.column(at - Vector3.new(0, 3, 0), Look.rarity(w.rarity), 1.7)
+			Effects.ring(at - Vector3.new(0, 2.5, 0), Look.rarity(w.rarity), 18, 0.7)
+		end
+	end
 	due = {
 		at = os.clock() + TIME_UP,
 		show = function()
@@ -868,6 +1093,30 @@ local function court(now: number, dt: number, serverNow: number, camera: Camera?
 	Hud.update(view, dt)
 end
 
+local function byId(a: any, b: any): boolean
+	return a.id < b.id
+end
+-- Who has each cocoon, for the row along the top. (The same tables every frame, not new ones.)
+local slots: { any } = {}
+local function chips(): { any }
+	local n = 0
+	for _, o in cocoons:GetChildren() do
+		if o:IsA("BasePart") then
+			n += 1
+			local s = slots[n] or {}
+			slots[n] = s
+			s.id, s.rarity, s.state = o:GetAttribute("Id"), o:GetAttribute("Rarity"), o:GetAttribute("State")
+			s.holder, s.mine = o:GetAttribute("HolderName"), o:GetAttribute("Holder") == me
+			s.last, s.lastMine = o:GetAttribute("LastName"), o:GetAttribute("Last") == me
+		end
+	end
+	for k = #slots, n + 1, -1 do
+		slots[k] = nil
+	end
+	table.sort(slots, byId)
+	return slots
+end
+
 local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
@@ -896,11 +1145,14 @@ local function draw(dt: number)
 	end
 	if home then
 		AbilityView.clear()
+		Effects.finale(0)
+		fov = if camera then camera.FieldOfView else 70
 		Music.step("base", dt)
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		return
 	elseif Court.inDomain() then
 		wasPhase, results, due, rareAt = "", nil, nil, nil
+		Effects.finale(0)
 		Orin.away(now, dt, nil, false, false)
 		court(now, dt, serverNow, camera)
 		return
@@ -917,6 +1169,9 @@ local function draw(dt: number)
 			streak, streakAt = 0, -math.huge
 			due = nil
 			table.clear(landing)
+			table.clear(felt)
+			table.clear(slippery)
+			reaching, wantHit, wantGrab = nil, -math.huge, -math.huge
 			-- (The arena's name first; then what's in it.)
 			rareAt = if playing() then now + 0.9 else nil
 		end
@@ -946,29 +1201,31 @@ local function draw(dt: number)
 	local you = Home.you()
 	Orin.away(now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
+	-- (What was pressed a moment too soon, or on the way there.)
+	if reaching and (own or phase ~= "Fight" or mine("Out") or now > reaching + 1) then
+		reaching = nil
+	end
+	if phase == "Fight" and not own then
+		if grabbing or now - wantGrab < KEEN then
+			reach(now)
+		end
+		if now - wantHit < EARLY and not reaching and now - hitAt >= weapon().cooldown then
+			action()
+		end
+	end
+	-- (Nearly out of their hands: a heart going, faster the nearer it is.)
+	local grip = if own then own:GetAttribute("Grip") else nil
+	if type(grip) == "number" and grip <= 45 and phase == "Fight" and now >= beatAt then
+		beatAt = now + 0.45 + grip / 45 * 0.5
+		Sounds.play("beat", { pitch = 1.25 })
+	end
 	-- (Held down long enough: put it down.)
 	local since = grabDown
 	if since and own and now - since >= DROP_HOLD then
-		grabDown = nil
+		grabDown, grabbing = nil, false
 		press:FireServer("drop")
 	end
-	local slots = {}
-	for _, o in cocoons:GetChildren() do
-		if o:IsA("BasePart") then
-			table.insert(slots, {
-				id = o:GetAttribute("Id"),
-				rarity = o:GetAttribute("Rarity"),
-				state = o:GetAttribute("State"),
-				holder = o:GetAttribute("HolderName"),
-				mine = o:GetAttribute("Holder") == me,
-				last = o:GetAttribute("LastName"),
-				lastMine = o:GetAttribute("Last") == me,
-			})
-		end
-	end
-	table.sort(slots, function(a, b)
-		return a.id < b.id
-	end)
+	local slots = chips()
 	local final = phase == "Fight" and time <= Config.Round.finalTime
 	if (final or (phase == "Look" and time <= 3 and playing())) and math.ceil(time) ~= tickAt and time > 0 then
 		Sounds.play("tick", { pitch = if final and time <= 3 then 1.25 else 1 })
@@ -976,7 +1233,10 @@ local function draw(dt: number)
 	tickAt = math.ceil(time)
 	AbilityView.step(now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
 	Plates.update(me, close, final, nameOf, CocoonView.modelOf)
-	Music.step("arena", dt, final)
+	-- (Ten seconds that build: the music winds up, the light deepens.)
+	local build = if final then 1 - time / Config.Round.finalTime else 0
+	Music.step("arena", dt, if final then 0.35 + 0.65 * build else 0)
+	Effects.finale(build)
 
 	local out = mine("Out") == true
 	outSince = if out then outSince or now else nil
@@ -1001,6 +1261,20 @@ local function draw(dt: number)
 	Hud.update(view, dt)
 end
 
+-- A hard knock never trips this player over: getting up again takes a second or two of their round.
+-- (Only their own device can say so.)
+local function sturdy(character: Model?)
+	local humanoid = if character then character:WaitForChild("Humanoid", 10) else nil
+	if humanoid and humanoid:IsA("Humanoid") then
+		pcall(function()
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		end)
+	end
+end
+player.CharacterAdded:Connect(sturdy)
+task.spawn(sturdy, player.Character)
+
 -- (After the camera has moved for this frame.)
 RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 -- (After every character's own animation, before anything moves.)
@@ -1009,10 +1283,14 @@ RunService.Stepped:Connect(function(_: number, dt: number)
 		Home.poses(os.clock())
 	else
 		local serverNow = Workspace:GetServerTimeNow()
+		local done = state:GetAttribute("Phase") == "Results" and not Court.inDomain()
 		for _, model in Plates.fighters() do
 			-- (In ice, whatever they were doing stops where it was.)
 			local iced = model:GetAttribute("Freeze")
 			Poses.step(model, if type(iced) == "number" and iced > serverNow then 0 else dt)
+			if done and model:GetAttribute("Holding") ~= nil then
+				Poses.cheer(model, os.clock())
+			end
 		end
 		for _, c in AbilityView.copies do
 			Poses.stride(c.model, os.clock())
