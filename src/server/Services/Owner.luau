@@ -16,6 +16,7 @@ local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
 local Codes = require(script.Parent.Codes)
 local Party = require(script.Parent.Party)
+local Risk = require(script.Parent.Risk)
 local Season = require(script.Parent.Season)
 
 local Owner = {}
@@ -401,6 +402,7 @@ local function state(player: Player): { [string]: any }
 				place = p:GetAttribute("Place"),
 				frozen = Bases.frozen(p),
 				odd = odd,
+				buying = Risk.level(save, Workspace:GetServerTimeNow()), -- (never which countries: only that it looks odd)
 				owner = Owner.is(p),
 				me = p == player,
 			})

@@ -38,6 +38,13 @@ local function flake(m: Instance, at: CFrame, a: Color3, _b: Color3)
 	Kit.ball(m, "Heart", 0.3, at, Palette.White, LIT)
 end
 Style.pieces.Blizzard, Style.pieces.Snowfall = flake, flake
+-- A cut stone, held in gold.
+function Style.pieces.Emerald(m, at, a, b)
+	Kit.block(m, "Stone", V(0.5, 0.5, 0.34), at * A(0, 0, math.rad(45)), b, { shine = 0.35, shadow = false })
+	Kit.block(m, "Stone", V(0.34, 0.34, 0.4), at * A(0, 0, math.rad(45)), a, LIT)
+	Kit.block(m, "Claw", V(0.2, 0.12, 0.44), at * CF(0, 0.36, 0), Palette.Gold, { shine = 0.12, shadow = false })
+	Kit.block(m, "Claw", V(0.2, 0.12, 0.44), at * CF(0, -0.36, 0), Palette.Gold, { shine = 0.12, shadow = false })
+end
 function Style.pieces.Lucky(m, at, a, _b)
 	for k = 0, 3 do
 		local turn = math.rad(45 + k * 90)

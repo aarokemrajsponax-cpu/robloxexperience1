@@ -1105,4 +1105,93 @@ do
 	quit(eve)
 	quit(fake)
 end
+---------------------------------------------------------------------------------------------------
+-- 8. Robux
+---------------------------------------------------------------------------------------------------
+do
+	local Shop, Risk = Load.module("src/server/Services/Shop"), Load.module("src/server/Services/Risk")
+	local Market = Load.services.MarketplaceService
+	local function says(decision)
+		return decision.Name
+	end
+	local where = { [801] = "GB", [802] = "GB" }
+	Load.country = function(player)
+		return where[player.UserId]
+	end
+	local ann, bob = join("Ann", 801), join("Bob", 802)
+	tick(3)
+	local a, b = homeOf(ann).save, homeOf(bob).save
+	check("each player's country comes from Roblox's servers", #a.risk.places == 1 and a.risk.places[1].code == "GB")
+	local function buy(p, name)
+		Load.prompts, Load.sent = {}, {}
+		ask(p, "buy", name)
+		tick(2.5)
+		return #Load.prompts
+	end
+	check("nothing's on sale until it has a product number", buy(ann, "Velvet") == 0)
+	Config.Styles.Velvet.product, Config.Styles.Emerald.product = 555001, 555002
+	check("then Roblox's own window opens for it", buy(ann, "Velvet") == 1 and Load.prompts[1].product == 555001)
+	check("nothing else can be bought that way", buy(ann, "Royal") + buy(ann, "Halo") + buy(ann, "money") + buy(ann, 5) + buy(ann, { "Velvet" }) == 0)
+	tick(1)
+	ask(ann, "style", "Velvet")
+	tick(1)
+	check("...or worn, or had for nothing", a.styles.Velvet == nil and a.trail == "")
+
+	local paid = { PlayerId = 801, ProductId = 555001, PurchaseId = "r-1", CurrencySpent = 79 }
+	Load.landing = false
+	check("paid, but the save hasn't landed: Roblox is told to ask again", says(Market.ProcessReceipt(paid)) == "NotProcessedYet" and a.styles.Velvet == true)
+	Load.landing = true
+	Load.sent = {}
+	check("...it lands, and only then is it done", says(Market.ProcessReceipt(paid)) == "PurchaseGranted" and #a.receipts == 1 and #a.risk.bought == 1 and lastSent("Show") == nil)
+	check("the same receipt again changes nothing", says(Market.ProcessReceipt(paid)) == "PurchaseGranted" and #a.receipts == 1)
+	check("what's theirs isn't sold to them twice", buy(ann, "Velvet") == 0)
+	check("somebody who's left, or a product nobody knows: Roblox keeps the receipt", says(Market.ProcessReceipt({ PlayerId = 9999, ProductId = 555001, PurchaseId = "r-2" })) == "NotProcessedYet" and says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 1, PurchaseId = "r-3" })) == "NotProcessedYet" and says(Market.ProcessReceipt("x")) == "NotProcessedYet" and says(Market.ProcessReceipt({})) == "NotProcessedYet")
+	Config.Styles.Emerald.product = 555001
+	check("two things with one number: neither, rather than a guess", says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 555001, PurchaseId = "r-4" })) == "NotProcessedYet")
+	Config.Styles.Emerald.product = 555002
+	local money = a.money
+	check("Robux never buy money", a.money - money == 0 and (function()
+		for _, s in Config.Styles do
+			if s.product and s.price ~= 0 then
+				return false
+			end
+		end
+		return true
+	end)())
+
+	-- Hopping from country to country.
+	local function rejoin(p, country)
+		local id, name = p.UserId, p.Name
+		where[id] = country
+		quit(p)
+		tick(2)
+		local new = join(name, id)
+		tick(3)
+		return new
+	end
+	bob = rejoin(bob, "BR")
+	b = homeOf(bob).save
+	check("two countries inside an hour: the owner's told, and that's all", Risk.of(bob) == 1 and #b.risk.places == 2 and buy(bob, "Emerald") == 1)
+	bob = rejoin(bob, "TR")
+	b = homeOf(bob).save
+	check("a third: new purchases wait a day", Risk.of(bob) == 2 and buy(bob, "Emerald") == 0 and lastSent("Show").args[1].kind == "paused")
+	check("...but what's been paid for always arrives", says(Market.ProcessReceipt({ PlayerId = 802, ProductId = 555002, PurchaseId = "r-9" })) == "PurchaseGranted" and b.styles.Emerald == true)
+	check("a screen is never told any of it", (function()
+		Load.sent = {}
+		tick(1)
+		ask(bob, "all")
+		tick(1)
+		local you = lastSent("You").args[1].save
+		return you.risk == nil and you.receipts == nil and you.codes == nil and you.styles.Emerald == true
+	end)())
+	b.styles.Emerald = nil
+	Load.clock += 25 * 3600
+	tick(3)
+	check("a day later it's all forgotten", Risk.of(bob) == 0 and buy(bob, "Emerald") == 1)
+	local odd = rejoin(ann, "??")
+	check("a country that makes no sense isn't kept", #homeOf(odd).save.risk.places <= 1 and Risk.of(odd) == 0)
+	Config.Styles.Velvet.product, Config.Styles.Emerald.product = 0, 0
+	quit(odd)
+	quit(bob)
+end
 Load.done()

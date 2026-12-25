@@ -259,6 +259,24 @@ Load.services.TextService = {
 }
 local topics = {}
 Load.passed = {}
+-- Purchases.
+Load.prompts = {}
+Load.services.MarketplaceService = {
+	PromptProductPurchase = function(_, player, product)
+		table.insert(Load.prompts, { player = player, product = product })
+	end,
+	GetProductInfoAsync = function(_, product)
+		return { PriceInRobux = if product == 555001 then 79 else 149 }
+	end,
+}
+Load.country = function()
+	return "GB"
+end
+Load.services.LocalizationService = {
+	GetCountryRegionForPlayerAsync = function(_, player)
+		return Load.country(player)
+	end,
+}
 Load.services.MessagingService = {
 	PublishAsync = function(_, topic, message)
 		table.insert(Load.passed, { topic = topic, message = message })
@@ -376,7 +394,9 @@ local function copy(v)
 	return out
 end
 Load.saves, Load.copy, Load.profiles = {}, copy, {}
+Load.landing = true -- (whether what's saved really gets written down)
 Load.cache["src/server/Vendor/ProfileStore.luau"] = {
+	DataStoreState = "Access",
 	New = function(_, template)
 		return {
 			StartSessionAsync = function(_, key)
@@ -386,6 +406,11 @@ Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 					return profile.live
 				end
 				function profile.AddUserId() end
+				function profile.Save()
+					if Load.landing then
+						profile.LastSavedData = copy(profile.Data)
+					end
+				end
 				function profile.Reconcile()
 					for k, v in template do
 						if profile.Data[k] == nil then

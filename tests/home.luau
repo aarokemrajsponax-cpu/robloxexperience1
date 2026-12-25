@@ -145,6 +145,24 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Menus.tab("Auras")
 	draw("auras")
 	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil and body().Halo.Get.Face.Does.Text == "Win 9/250")
+	-- (For Robux: nowhere to be seen until it's on sale, then at whatever price Roblox says.)
+	check(name .. ": nothing's for sale for Robux until it's set up", body():FindFirstChild("Emerald") == nil)
+	Menus.robux = function(product)
+		return if product == 5 then 149 else nil
+	end
+	local Styles = Load.module("src/shared/Config").Styles
+	Styles.Emerald.product = 5
+	Menus.tab("Mine")
+	Menus.tab("Auras")
+	Load.signalOf(body().Next, "Activated"):Fire()
+	draw("robux")
+	local sale = body():FindFirstChild("Emerald")
+	check(name .. ": ...then it is, at the price Roblox gives", sale ~= nil and sale.Get.Face.Does.Text == "149 Robux")
+	Load.signalOf(sale.Get, "Activated"):Fire()
+	check(name .. ": ...and a press asks the server", asked[#asked][1] == "buy" and asked[#asked][2] == "Emerald")
+	Styles.Emerald.product = 0
+	Menus.tab("Mine")
+	Menus.tab("Auras")
 	local before = #asked
 	Load.signalOf(body().Halo.Get, "Activated"):Fire()
 	check(name .. ": ...and one that's earned can't be bought", #asked == before)

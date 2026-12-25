@@ -34,6 +34,8 @@ export type Save = {
 	found: { [string]: number }, -- how many of each pet have hatched
 	seasons: { [string]: { won: number, got: number, day: boolean, told: boolean } }, -- by season and year
 	codes: { [string]: number }, -- codes used, and when
+	receipts: { string }, -- Robux purchases already handed over
+	risk: { places: { { code: string, at: number } }, bought: { number }, pausedTo: number }, -- (Services/Risk)
 	won: number,
 	opened: number,
 	rides: number,
@@ -63,6 +65,8 @@ local TEMPLATE: Save = {
 	found = {},
 	seasons = {},
 	codes = {},
+	receipts = {},
+	risk = { places = {}, bought = {}, pausedTo = 0 },
 	won = 0,
 	opened = 0,
 	rides = 0,
@@ -71,7 +75,7 @@ local TEMPLATE: Save = {
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
-Data.PRIVATE = { "codes" }
+Data.PRIVATE = { "codes", "receipts", "risk" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
@@ -83,6 +87,36 @@ Data.onClose = function(_player: Player, _save: Save) end
 function Data.of(player: Player): Save?
 	local profile = active[player]
 	return if profile and profile:IsActive() then profile.Data else nil
+end
+
+-- Waits until a purchase's number is in what has really been written down, not just in memory: true
+-- once it is. (In Studio without access to saving, nothing's ever written down, so there's no wait.)
+function Data.landed(player: Player, receipt: string, seconds: number): boolean
+	local profile = active[player]
+	if not profile then
+		return false
+	elseif ProfileStore.DataStoreState ~= "Access" then
+		return game:GetService("RunService"):IsStudio()
+	end
+	local function there(): boolean
+		local last = profile.LastSavedData
+		return type(last) == "table" and type(last.receipts) == "table" and table.find(last.receipts, receipt) ~= nil
+	end
+	if there() then
+		return true
+	end
+	if profile:IsActive() then
+		profile:Save()
+	end
+	local waited = 0
+	while waited < seconds do
+		task.wait(0.2)
+		waited += 0.2
+		if there() then
+			return true
+		end
+	end
+	return false
 end
 
 local function here(player: Player): boolean
@@ -168,6 +202,24 @@ local function tidy(save: Save)
 			save.codes[code] = nil
 		end
 	end
+	for k = #save.receipts, 1, -1 do
+		if type(save.receipts[k]) ~= "string" then
+			table.remove(save.receipts, k)
+		end
+	end
+	local risk = save.risk
+	for k = #risk.places, 1, -1 do
+		local p = risk.places[k]
+		if type(p) ~= "table" or type(p.code) ~= "string" or type(p.at) ~= "number" then
+			table.remove(risk.places, k)
+		end
+	end
+	for k = #risk.bought, 1, -1 do
+		if type(risk.bought[k]) ~= "number" then
+			table.remove(risk.bought, k)
+		end
+	end
+	risk.pausedTo = sound(risk.pausedTo, 0, 1e12, 0)
 	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""
 	save.aura = if Config.Styles[save.aura] and save.styles[save.aura] then save.aura else ""
 	save.weapons.Bat = true

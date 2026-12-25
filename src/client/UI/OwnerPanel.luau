@@ -222,8 +222,8 @@ function DRAW.People(f, w, h, small)
 		local name = words(face, "Name", (if p.me then "You" else p.name), size, 10, 0, lw * 0.5, true, Look.WHITE)
 		name.Size = UDim2.new(0.52, -10, 1, 0)
 		Look.outline(name, 2)
-		local note = if p.frozen then "Frozen" elseif p.odd > 0 then p.odd .. " odd moves" elseif p.place == "home" then "On the island" else "In a round"
-		local n = words(face, "Note", note, if small then 11 else 14, 0, 0, 10, true, if p.odd > 0 then Color3.fromRGB(255, 196, 92) else Palette.Cream)
+		local note = if p.frozen then "Frozen" elseif p.buying == 2 then "Buying paused" elseif p.buying == 1 then "Changed country" elseif p.odd > 0 then p.odd .. " odd moves" elseif p.place == "home" then "On the island" else "In a round"
+		local n = words(face, "Note", note, if small then 11 else 14, 0, 0, 10, true, if p.odd > 0 or (p.buying or 0) > 0 then Color3.fromRGB(255, 196, 92) else Palette.Cream)
 		n.TextXAlignment = Enum.TextXAlignment.Right
 		n.Position = UDim2.new(0.52, 0, 0, 0)
 		n.Size = UDim2.new(0.48, -10, 1, 0)
@@ -478,7 +478,7 @@ function OwnerPanel.set(new: any, own: boolean)
 	state = new
 	local bits = {}
 	for _, p in new.people do
-		table.insert(bits, table.concat({ p.id, tostring(p.place), tostring(p.frozen), p.odd, p.won } :: { any }, ":"))
+		table.insert(bits, table.concat({ p.id, tostring(p.place), tostring(p.frozen), p.odd, p.won, p.buying or 0 } :: { any }, ":"))
 	end
 	seen = table.concat(bits, " ")
 	if own then

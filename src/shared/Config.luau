@@ -259,7 +259,22 @@ local Config = {
 		-- Never sold: earned by winning.
 		Champion = { order = 6, kind = "trail", name = "Champion", price = 0, won = 100, colour = Color3.fromRGB(255, 246, 214), to = Color3.fromRGB(196, 40, 52) },
 		Halo = { order = 6, kind = "aura", name = "Halo", price = 0, won = 250, colour = Color3.fromRGB(255, 250, 232), to = Color3.fromRGB(150, 176, 255) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string? } },
+		-- For Robux, and only for show. To put one on sale: make a developer product for it on
+		-- create.roblox.com (your experience > Monetization), and put its number here as `product`.
+		-- Roblox decides what each player pays and shows it; at 0, nobody sees it at all.
+		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, product = 0, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
+		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, product = 0, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, season: string?, product: number? } },
+
+	-- Robux prices follow where a player is (Roblox sees to that). An account that seems to jump
+	-- between countries for a better one can't start a new purchase for a while (Services/Risk).
+	Risk = {
+		window = 24, -- hours looked back over
+		countries = 3, -- this many different ones in that time: paused
+		hop = 2, -- two different ones within this many hours: the owner's told, no more
+		quick = 8, -- this many purchases in ten minutes: paused
+		pause = 24, -- for this many hours
+	},
 
 	-- Bases and money --------------------------------------------------------------------------
 	Economy = {

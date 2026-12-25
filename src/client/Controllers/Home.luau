@@ -2,6 +2,7 @@
 -- The player's side of home: what the server last said about them, what they're standing next to,
 -- the menus, a cocoon opening, the elevator doors, and the arrow that shows a new player round.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
@@ -118,6 +119,29 @@ local function invite()
 			Toasts.show("Friends who join you make you both 20% more money", Palette.Mint)
 		end
 	end)
+end
+
+-- What something costs this player, from Roblox (asked once).
+local prices: { [number]: number } = {}
+local wanted: { [number]: boolean } = {}
+Menus.robux = function(product: number): number?
+	if not prices[product] and not wanted[product] then
+		wanted[product] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return (MarketplaceService :: any):GetProductInfoAsync(product, Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				prices[product] = info.PriceInRobux
+			else
+				task.delay(10, function()
+					wanted[product] = nil
+				end)
+			end
+			Menus.draw()
+		end)
+	end
+	return prices[product]
 end
 
 local pressed: string? = nil
@@ -277,6 +301,10 @@ function SHOW.code(e)
 	Sounds.play(if e.ok then "fanfare" else "nope")
 	Calendar.say(e)
 	Menus.draw()
+end
+function SHOW.paused()
+	Sounds.play("nope")
+	Toasts.show("Buying is paused on this account for a day. What you already have is safe.", Palette.Gold, nil, 5)
 end
 function SHOW.season(e)
 	local s = Seasons.byId[e.id]

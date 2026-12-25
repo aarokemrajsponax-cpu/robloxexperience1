@@ -59,6 +59,7 @@ shelf.Parent = ReplicatedStorage
 Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
+Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
 -- What else can be asked for (Services/Codes, Owner, Shop add to it). The same limits as the rest.
@@ -630,6 +631,7 @@ local function opened(player: Player, save: Data.Save)
 	Bases.arrive(player)
 	publish(home)
 	tell(home)
+	Bases.onOpened(player)
 end
 
 local function closed(player: Player, save: Data.Save)

@@ -400,7 +400,7 @@ local function styleList(kind: string): { string }
 	local season = Seasons.at(Workspace:GetServerTimeNow()).season
 	local list: { string } = {}
 	for name, x in Config.Styles do
-		if x.kind == kind and (not x.season or save.styles[name] or x.season == season.id) then
+		if x.kind == kind and (not x.season or save.styles[name] or x.season == season.id) and (not x.product or x.product > 0 or save.styles[name]) then
 			table.insert(list, name)
 		end
 	end
@@ -410,6 +410,16 @@ local function styleList(kind: string): { string }
 		return if i ~= j then i < j else a < b
 	end)
 	return list
+end
+
+-- What Roblox asks this player for something, in Robux: asked of Roblox, because it isn't the same
+-- everywhere. (Set by Controllers/Home.)
+Menus.robux = function(_product: number): number?
+	return nil
+end
+local function robux(product: number): string
+	local price = Menus.robux(product)
+	return if price then Short.count(price) .. " Robux" else "Robux"
 end
 
 local function styles(w: Panel.Window)
@@ -440,10 +450,12 @@ local function styles(w: Panel.Window)
 			local t = words(f, "Name", x.name, if w.small then 16 else 22, high + (if w.small then 8 else 10), true, Look.WHITE)
 			Look.outline(t, 2)
 			-- (Not for sale: what it takes instead.)
-			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.season then "In season" else Short.money(x.price)
-			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.price > 0 and save.money >= x.price then Palette.Lime else Palette.StoneDark, how, if w.small then 14 else 19, function()
+			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.season then "In season" elseif x.product then robux(x.product) else Short.money(x.price)
+			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.product or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 else 19, function()
 				if own or x.price > 0 then
 					Menus.ask("style", name)
+				elseif x.product then
+					Menus.ask("buy", name)
 				else
 					Look.sound("nope")
 				end
@@ -612,7 +624,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		of = function()
 			local bits = { tab, page, save.trail, save.aura, save.won } :: { any }
 			for name, x in Config.Styles do
-				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price))
+				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price) .. (if x.product and x.product > 0 then robux(x.product) else ""))
 			end
 			return table.concat(bits, " ")
 		end,
