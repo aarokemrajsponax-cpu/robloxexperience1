@@ -56,6 +56,7 @@ local parts: { [string]: any } = {}
 local touch, small = false, false
 local lastCount = -1
 local flash, bump, countAge, cardAge = 0, 0, 1, 1
+local flashSide = 0 -- which side it came from: -1 left, 1 right
 local healthShown = 1
 local introAge = 0
 local news: { { row: Frame, age: number } } = {}
@@ -862,8 +863,8 @@ function Hud.update(v: View, step: number?)
 	bs.Grab.Size = UDim2.fromOffset(grown, grown)
 
 	flash = math.max(0, flash - dt * 2.6)
-	parts.FlashLeft.BackgroundTransparency = 1 - flash * 0.55
-	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55
+	parts.FlashLeft.BackgroundTransparency = 1 - flash * 0.55 * math.clamp(1 - flashSide, 0.15, 1)
+	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55 * math.clamp(1 + flashSide, 0.15, 1)
 	parts.out.Visible = canPlay and v.out ~= nil
 	local by = if canPlay and not v.out then v.caught else nil
 	parts.caught.Visible = by ~= nil
@@ -904,8 +905,10 @@ function Hud.show(on: boolean)
 	end
 end
 
-function Hud.hurt(strength: number?)
+-- `side`: where it came from, -1 (left) to 1 (right); nothing for all round.
+function Hud.hurt(strength: number?, side: number?)
 	flash = math.min(1, flash + (strength or 0.6))
+	flashSide = side or 0
 end
 
 function Hud.unmount()

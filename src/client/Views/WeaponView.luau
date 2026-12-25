@@ -7,7 +7,7 @@ local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 
 local WeaponView = {}
 
-export type Held = { model: Model, kind: string, wrist: Weld, stretch: { { weld: Weld, base: CFrame, share: number } } }
+export type Held = { model: Model, kind: string, wrist: Weld, stretch: { { weld: Weld, base: CFrame, share: number } }, sweep: Trail }
 
 local held: { [Model]: Held } = {}
 
@@ -25,6 +25,33 @@ function WeaponView.gripOf(character: Model): (BasePart?, CFrame)
 	return nil, CFrame.new()
 end
 
+-- The streak a weapon leaves through the air: pale and short, but for the two that are something special.
+local PLAIN = { colour = Color3.fromRGB(240, 244, 255), life = 0.12, fade = 0.62, lit = 0.2 }
+local SWEEPS: { [string]: typeof(PLAIN) } = {
+	Moon = { colour = Color3.fromRGB(176, 196, 255), life = 0.22, fade = 0.2, lit = 0.8 },
+	Storm = { colour = Color3.fromRGB(150, 206, 255), life = 0.2, fade = 0.25, lit = 0.8 },
+}
+local function sweep(kind: string, grip: BasePart, tip: BasePart, high: number): Trail
+	local about = SWEEPS[kind] or PLAIN
+	local low, top = Instance.new("Attachment"), Instance.new("Attachment")
+	low.Position = Vector3.new(0, 1.2, 0)
+	low.Parent = grip
+	top.Position = Vector3.new(0, high, 0)
+	top.Parent = tip
+	local t = Instance.new("Trail")
+	t.Name = "Sweep"
+	t.Attachment0, t.Attachment1 = low, top
+	t.Color = ColorSequence.new(about.colour)
+	t.Transparency = NumberSequence.new(about.fade, 1)
+	t.LightEmission = about.lit
+	t.LightInfluence = 0
+	t.Lifetime = about.life
+	t.MinLength = 0.05
+	t.Enabled = false
+	t.Parent = grip
+	return t
+end
+
 local STRETCH = { Coil = true, Cuff = true, Fist = true, Knuckles = true, Thumb = true }
 
 local function arm(character: Model, kind: string): Held?
@@ -34,7 +61,8 @@ local function arm(character: Model, kind: string): Held?
 	end
 	local model = Weapon.build(kind, CFrame.new(), nil)
 	local grip = model.PrimaryPart :: BasePart
-	local h: Held = { model = model, kind = kind, wrist = Instance.new("Weld"), stretch = {} }
+	local wrist, stretch = Instance.new("Weld"), {} :: { { weld: Weld, base: CFrame, share: number } }
+	local tip, high = grip, 1.6
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p ~= grip then
 			local w = Instance.new("Weld")
@@ -43,20 +71,27 @@ local function arm(character: Model, kind: string): Held?
 			w.Parent = p
 			p.Massless = true
 			p.Anchored = false
+			-- (Its far end: the glove's is on the glove, which leaves the rest behind.)
+			if kind == "Glove" then
+				tip, high = if p.Name == "Fist" then p else tip, 0.8
+			else
+				high = math.max(high, p.CFrame.Position.Y + 0.3)
+			end
 			if kind == "Glove" and STRETCH[p.Name] then
 				local y = p.CFrame.Position.Y
-				table.insert(h.stretch, { weld = w, base = p.CFrame, share = if p.Name == "Coil" then math.clamp((y - 1.4) / 1.4, 0.1, 0.9) else 1 })
+				table.insert(stretch, { weld = w, base = p.CFrame, share = if p.Name == "Coil" then math.clamp((y - 1.4) / 1.4, 0.1, 0.9) else 1 })
 			end
 		end
 	end
 	grip.Massless = true
 	grip.Anchored = false
-	h.wrist.Name = "Wrist"
-	h.wrist.Part0, h.wrist.Part1 = hand, grip
-	h.wrist.C0 = at * HOLD
-	h.wrist.Parent = grip
+	wrist.Name = "Wrist"
+	wrist.Part0, wrist.Part1 = hand, grip
+	wrist.C0 = at * HOLD
+	wrist.Parent = grip
+	local streak = sweep(kind, grip, tip, high)
 	model.Parent = character
-	return h
+	return { model = model, kind = kind, wrist = wrist, stretch = stretch, sweep = streak }
 end
 
 -- The weapon this character should have in hand, made or taken away as needed.
@@ -79,8 +114,12 @@ function WeaponView.watch(character: Model): Held?
 	return h
 end
 
--- `tip`: how far the wrist has turned the weapon over (radians); `reach`: how far the spring is out.
-function WeaponView.pose(character: Model, h: Held, tip: number, reach: number)
+-- `tip`: how far the wrist has turned the weapon over (radians); `reach`: how far the spring is out;
+-- `live`: it's on its way through the air.
+function WeaponView.pose(character: Model, h: Held, tip: number, reach: number, live: boolean?)
+	if h.sweep.Enabled ~= (live == true) then
+		h.sweep.Enabled = live == true
+	end
 	local _, at = WeaponView.gripOf(character)
 	h.wrist.C0 = at * CFrame.Angles(math.rad(-90) - tip, 0, 0)
 	for _, s in h.stretch do

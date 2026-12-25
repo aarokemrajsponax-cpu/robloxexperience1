@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Look = require(script.Parent.Parent.UI.Look)
 local Rig = require(script.Parent.Rig)
 local Shaft = require(script.Parent.Shaft)
 
@@ -21,7 +22,13 @@ export type View = {
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
+	strain: number, -- how near it is to slipping out of somebody's hands, 0 to 1, as drawn
+	jolt: number, -- just been hit: 1, dying away
+	bar: { gui: BillboardGui, fill: Frame }?, -- somebody picking it up, and how far they've got
 }
+-- Who's picking what up: by the cocoon's id, then by who.
+type Reach = { from: number, to: number, mine: boolean }
+local reaches: { [number]: { [string]: Reach } } = {}
 
 -- One cocoon, ready to be moved by CocoonView.pose.
 -- `shaft`: how tall a pillar of light it has, if it's rare enough for one.
@@ -38,7 +45,7 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		joints["facet" .. k] = { base = CFrame.new(), parts = f.parts }
 	end
 	local rig = Rig.bind(built.model, built.core, joints)
-	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10 }
+	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0 }
 	for k, h in built.halos do
 		local j = rig.joints["halo" .. k]
 		table.insert(view.halos, { weld = j.weld, base = j.base, h = h })
@@ -98,6 +105,72 @@ function CocoonView.modelOf(part: Instance): Model?
 	return if view then view.built.model else nil
 end
 
+-- Somebody has begun to pick one up (it takes this long), or isn't any more.
+function CocoonView.reach(id: number, who: string, mine: boolean, seconds: number)
+	local list = reaches[id] or {}
+	reaches[id] = list
+	list[who] = { from = os.clock(), to = os.clock() + seconds, mine = mine }
+end
+function CocoonView.fumble(id: number, who: string)
+	if reaches[id] then
+		reaches[id][who] = nil
+	end
+end
+-- A blow has landed on whoever has it.
+function CocoonView.jolt(id: number)
+	for part, view in views do
+		if part:GetAttribute("Id") == id then
+			view.jolt = 1
+		end
+	end
+end
+
+-- The bar over a cocoon that's being picked up: in its own colour if it's you, in red if it's
+-- somebody else (whoever's nearest to having it, and you before anyone).
+local function reachBar(view: View, id: unknown, free: boolean, part: BasePart, now: number)
+	local list = if type(id) == "number" then reaches[id] else nil
+	local best: Reach? = nil
+	if list then
+		for who, r in list do
+			if not free or now > r.to + 0.3 then
+				list[who] = nil
+			elseif not best or (r.mine and not best.mine) or (r.mine == best.mine and r.to < best.to) then
+				best = r
+			end
+		end
+	end
+	local bar = view.bar
+	if not best then
+		if bar then
+			bar.gui.Enabled = false
+		end
+		return
+	end
+	if not bar then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "Reach"
+		gui.Size = UDim2.fromOffset(104, 16)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0)
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		gui.MaxDistance = 90
+		gui.Adornee = part
+		local back = Look.box(gui, "Back", UDim2.new(1, -8, 1, -6), UDim2.fromOffset(4, 3), Look.INK, 0.1)
+		Look.round(back, -1)
+		Look.edge(back, Look.INK, 2.5)
+		local fill = Look.box(back, "Fill", UDim2.fromScale(0, 1), nil, Look.WHITE)
+		Look.round(fill, -1)
+		gui.Parent = view.built.model
+		bar = { gui = gui, fill = fill }
+		view.bar = bar
+	end
+	if bar then
+		bar.gui.Enabled = true
+		bar.fill.Size = UDim2.fromScale(math.clamp((now - best.from) / math.max(0.05, best.to - best.from), 0.06, 1), 1)
+		bar.fill.BackgroundColor3 = if best.mine then Look.rarity(view.rarity) else Look.BAD
+	end
+end
+
 function CocoonView.step(now: number)
 	local folder = Workspace:FindFirstChild("Cocoons")
 	if not folder then
@@ -126,10 +199,19 @@ function CocoonView.step(now: number)
 			end
 			local t = now + view.seed
 			local at = part.CFrame
-			if part:GetAttribute("State") == "held" then
+			local held = part:GetAttribute("State") == "held"
+			reachBar(view, part:GetAttribute("Id"), not held, part, now)
+			view.jolt = math.max(0, view.jolt - dt * 3.2)
+			if held then
 				view.at = at.Position
-				at *= CFrame.Angles(math.sin(t * 5) * 0.05, 0, math.sin(t * 4) * 0.08)
+				-- (The looser it's held the more it struggles: you can see across the arena whose is about to go.)
+				local grip = part:GetAttribute("Grip")
+				local strain = if type(grip) == "number" then 1 - math.clamp(grip / 100, 0, 1) else 0
+				view.strain += (strain - view.strain) * math.min(1, dt * 8)
+				local wild = view.strain * 0.2 + view.jolt * 0.28
+				at *= CFrame.new(0, -view.jolt * 0.5, 0) * CFrame.Angles(math.sin(t * 5) * 0.05 + math.sin(t * 23) * wild * 0.7, 0, math.sin(t * 4) * 0.08 + math.sin(t * 19) * wild)
 			else
+				view.strain = 0
 				-- (Dropped, or pulled by a magnet: it glides there.)
 				local was = view.at or at.Position
 				local new = was:Lerp(at.Position, math.min(1, dt * 11))

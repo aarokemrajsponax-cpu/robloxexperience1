@@ -49,10 +49,10 @@ local own: Light? = nil -- the island's
 local now_: Light? = nil -- as it is; nil when it's the island's
 local flash = 0
 
--- (The game's own: opening a cocoon puts one of its own over the top.)
+-- (The game's own: opening a cocoon, and a round's last seconds, put one of their own over the top.)
 local function find(class: string): any
 	for _, e in Lighting:GetChildren() do
-		if e.ClassName == class and e.Name ~= "RevealDark" then
+		if e.ClassName == class and e.Name ~= "RevealDark" and e.Name ~= "FinalLight" then
 			return e
 		end
 	end

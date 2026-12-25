@@ -84,8 +84,8 @@ local function start(list: string)
 	s:Play()
 end
 
--- `list`: one of LISTS. Called every frame; `lift` speeds the last ten seconds up a touch.
-function Music.step(list: string, dt: number, lift: boolean?)
+-- `list`: one of LISTS. Called every frame; `lift`, 0 to 1, winds it up through the last seconds.
+function Music.step(list: string, dt: number, lift: number?)
 	local p = playing
 	if p and p.list ~= list then
 		table.insert(fading, p)
@@ -109,7 +109,7 @@ function Music.step(list: string, dt: number, lift: boolean?)
 			p.up = math.min(1, p.up + dt / IN)
 		end
 		p.sound.Volume = p.full * p.up * (1 - low)
-		p.sound.PlaybackSpeed += ((if lift then 1.08 else 1) - p.sound.PlaybackSpeed) * math.min(1, dt * 3)
+		p.sound.PlaybackSpeed += (1 + 0.12 * (lift or 0) - p.sound.PlaybackSpeed) * math.min(1, dt * 3)
 	end
 	for i = #fading, 1, -1 do
 		local f = fading[i]
