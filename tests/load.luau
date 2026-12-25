@@ -432,13 +432,21 @@ local function run(m)
 		print = function(...)
 			table.insert(Load.printed, table.concat({ ... }, " "))
 		end,
+		-- (A part of the game that broke is caught in play, by Shared/Safe. In a test it's a failure.)
+		warn = function(text)
+			if string.find(text, "Something went wrong", 1, true) then
+				table.insert(Load.wrong, text)
+			else
+				warn(text)
+			end
+		end,
 	}
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
 	end
 	return luau.load(source(path), { debugName = path, environment = env })()
 end
-Load.printed = {}
+Load.printed, Load.wrong = {}, {}
 
 -- Saving: a pretend store that keeps what it's given (Load.saves, by key).
 local function copy(v)
@@ -510,6 +518,10 @@ function Load.check(name, ok, detail)
 	end
 end
 function Load.done()
+	for _, text in Load.wrong do
+		failed += 1
+		print("FAIL  " .. text)
+	end
 	print(string.format("%d passed, %d failed", passed, failed))
 	if failed > 0 then
 		require("@lune/process").exit(1)
