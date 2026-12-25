@@ -130,4 +130,19 @@ do
 	Load.attributes()
 	check("it never fills the screen", #said() < 2600, #said())
 end
+-- Connecting Studio to this. Rojo can't write some settings (it marks them in red, on the owner's
+-- screen), and it always finds one of those in a Workspace: so the project says nothing about it, and the
+-- whole map reaches everyone because each place in it says so itself.
+do
+	local fs, serde = require("@lune/fs"), require("@lune/serde")
+	local tree = serde.decode("json", fs.readFile("default.project.json")).tree
+	check("nothing in the project that Rojo can't put into Studio", tree.Workspace == nil and tree.ServerScriptService ~= nil)
+	local loose = {}
+	for _, d in Workspace:GetChildren() do
+		if not d:IsA("Model") or d.ModelStreamingMode ~= Load.roblox.Enum.ModelStreamingMode.Persistent then
+			table.insert(loose, d.Name .. " (" .. d.ClassName .. ")")
+		end
+	end
+	check("the whole map reaches everyone, whatever the place is set to", #loose == 0 and Workspace:FindFirstChild("Lobby") ~= nil, table.concat(loose, ", "))
+end
 Load.done()

@@ -192,9 +192,8 @@ Use a new, empty Baseplate place, not the old game's.
    ```powershell
    irm https://raw.githubusercontent.com/aarokemrajsponax-cpu/robloxexperience1/claude/nice-brown-a88p9r/play.ps1 | iex
    ```
-3. In Studio: the **Rojo** button → **Connect** → **Accept**, then **Play**. (Connected already? Disconnect
-   and connect again after an update that changes `default.project.json`: the project's settings, such as
-   the whole map being sent to everyone, come across on connecting.)
+3. In Studio: the **Rojo** button → **Connect** → **Accept**, then **Play**. (Red marks in Rojo's list of
+   changes after an update? Disconnect, and connect again.)
 
 Leave that window open. Every change pushed to the branch reaches Studio within seconds.
 
