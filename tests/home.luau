@@ -327,6 +327,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	draw("fuse")
 	press(body().Picked.Fuse)
 	check(name .. ": three alike: a button to fuse them, that says what comes out before it does it", asked[#asked][1] ~= "fuse" and string.find(body().Picked.Income.Text, "^3 become 1 Golden") ~= nil, body().Picked.Income.Text)
+	check(name .. ": ...and what three earn against what the one will", string.find(body().Picked.Rarity.Text, "^3 earn %$[%d%.]+%w*/s, it earns %$[%d%.]+%w*/s$") ~= nil, body().Picked.Rarity.Text)
 	draw("fuse-sure")
 	press(body().Picked.Fuse)
 	check(name .. ": ...pressed again: done", asked[#asked][1] == "fuse" and asked[#asked][2] == save.pets[1].uid)

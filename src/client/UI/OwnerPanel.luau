@@ -317,7 +317,8 @@ function DRAW.People(f, w, h, small)
 		end)
 		b.Position = UDim2.fromOffset(0, (k - 1) * (rh + 4))
 		local size = if small then 13 else 17
-		local name = words(face, "Name", (if p.me then "You" else p.name), size, 10, 0, lw * 0.5, true, Look.WHITE)
+		local called = if p.me then "You" else p.name
+		local name = words(face, "Name", called, math.min(size, math.floor((lw * 0.52 - 12) / (#called * 0.56))), 10, 0, lw * 0.5, true, Look.WHITE)
 		name.Size = UDim2.new(0.52, -10, 1, 0)
 		Look.outline(name, 2)
 		local note = if p.frozen then "Frozen" elseif p.buying == 2 then "Buying paused" elseif p.buying == 1 then "Changed country" elseif p.odd > 0 then p.odd .. " odd moves" elseif p.place == "home" then "On the island" else "In a round"

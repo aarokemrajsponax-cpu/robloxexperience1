@@ -222,6 +222,18 @@ local function mine(w: Panel.Window)
 				line.Text = Config.Fuse .. " become 1 " .. Pets.title(current.id, finer)
 				line.TextSize = math.min(line.TextSize, math.floor((side - 12) / (#line.Text * 0.54)))
 				line.TextColor3 = Palette.shade(Palette.Gold, -0.4)
+				-- (Said before it's done: one fine pet can earn less than three plain ones, if there's room for all three.)
+				local level, before = current.level, Economy.petIncome(current)
+				for k, other in Economy.twins(save.pets, current) do
+					if k < Config.Fuse then
+						level = math.max(level, other.level)
+						before += Economy.petIncome(other)
+					end
+				end
+				local after = Economy.petIncome({ uid = current.uid, id = current.id, level = level, finish = finer } :: any)
+				local sums = (d :: any).Rarity
+				sums.Text = Config.Fuse .. " earn " .. Short.money(before) .. "/s, it earns " .. Short.money(after) .. "/s"
+				sums.TextSize = math.min(sums.TextSize, math.floor((side - 12) / (#sums.Text * 0.52)))
 			end
 		end)
 		fuse.AnchorPoint = Vector2.new(1, 0)

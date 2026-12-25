@@ -687,6 +687,9 @@ function Hud.update(v: View, step: number?)
 					f.UIStroke.Color = Look.rarity(o.rarity)
 				end
 				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") else o.rarity
+				-- (A long name is made smaller to fit.)
+				local wide = f.Size.X.Offset - (if small then 36 else 48)
+				f.Who.TextSize = math.clamp(math.floor(wide / (math.max(1, #f.Who.Text) * 0.56)), 9, if small then 13 else 15)
 				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif o.state == "held" then Look.WHITE else Look.rarity(o.rarity)
 				f.BackgroundTransparency = if o.mine then 0 else 0.2
 			end
