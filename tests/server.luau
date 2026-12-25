@@ -1690,8 +1690,6 @@ do
 	untilPhase("Fight", 60)
 	check("...with another to go to", phase() == "Fight" and Round.peek().number == number + 1)
 
-	-- What another player did to them doesn't follow them home.
-	kim.Character:SetAttribute("Freeze", Load.clock + 9000)
 	ask(kim, "home")
 	-- (They've no body at the moment they get there.)
 	local body = kim.Character
@@ -1705,11 +1703,50 @@ do
 	check("...and where their next one appears", (rootOf(body).CFrame.Position - homeOf(kim).frame.Position).Magnitude < 80)
 	ask(kim, "ride")
 	untilPhase("Fight", 60)
-	body:SetAttribute("Freeze", Load.clock + 9000)
-	body:SetAttribute("Glitch", Load.clock + 9000)
+	for _, name in { "Freeze", "Glitch" } do
+		Round.peek().match.contest:give("p901", name, Load.clock + 30)
+	end
+	tick(0.3)
+	local caught = body:GetAttribute("Freeze") ~= nil and body:GetAttribute("Glitch") ~= nil
 	ask(kim, "home")
 	tick(2)
-	check("nothing anybody did to them up there follows them home", body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+
+	-- HOME, pressed just as a round begins: home it is, with the fare back.
+	untilPhase("Idle", 40)
+	local held = homeOf(kim).save
+	held.pad, held.money = 0, 5000
+	ask(kim, "ride")
+	untilPhase("Break", 10)
+	for _ = 1, 200 do
+		if Round.peek().endsAt - Load.clock <= 0.4 then
+			break
+		end
+		tick(0.1)
+	end
+	ask(kim, "home")
+	tick(3)
+	check("HOME as a round begins: not seated in it, and the fare's back", kim:GetAttribute("Place") == "home" and held.money == 5000 and Round.peek().riders.p901 == nil, held.money)
+
+	-- Between bodies as a round begins: they join it as soon as they have one.
+	ask(kim, "ride")
+	untilPhase("Break", 10)
+	tick(1.5)
+	local mia = join("Mia", 903)
+	tick(1)
+	ask(mia, "ride")
+	tick(1)
+	rootOf(body).Name = "Gone"
+	untilPhase("Look", 40)
+	local without = Round.peek().riders.p901
+	body:FindFirstChild("Gone").Name = "HumanoidRootPart"
+	Load.signalOf(kim, "CharacterAdded"):Fire(body)
+	tick(0.2)
+	check("no body as a round begins: in it as soon as there's one, not left to watch", without == nil and Round.peek().riders.p903 ~= nil and Round.peek().riders.p901 ~= nil)
+	ask(kim, "home")
+	ask(mia, "home")
+	tick(2)
+	quit(mia)
 
 	-- A new body appears a long way from the old one: that's not cheating.
 	do
