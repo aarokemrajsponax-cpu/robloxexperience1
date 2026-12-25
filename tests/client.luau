@@ -398,4 +398,9 @@ check("effects clean up after themselves", left < 90, left)
 check("nothing broke, on any frame", next(Play.broken) == nil)
 local average, worst = Play.times()
 check("a frame of scripts is quick, even here", average < 0.012, string.format("%.1f ms on average, %.1f at worst", average * 1000, worst * 1000))
+-- Roblox's own chat fits under the buttons on the right, on any computer.
+do
+	local Around = Load.module("src/client/UI/Around")
+	check("the chat keeps clear of PLAY", 360 + 214 + Around.high(720, 275) * 275 + 64 <= 724 and Around.high(1440, 275) == 1 and Around.high(500, 275) == 0.3)
+end
 Load.done()

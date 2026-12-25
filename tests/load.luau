@@ -87,8 +87,8 @@ end
 
 -- Methods a running Roblox has.
 Load.sent = {}
-roblox.implementMethod("Instance", "WaitForChild", function(inst, name)
-	return inst:FindFirstChild(name) or error("no " .. name .. " in " .. inst.Name)
+roblox.implementMethod("Instance", "WaitForChild", function(inst, name, longest)
+	return inst:FindFirstChild(name) or if longest then nil else error("no " .. name .. " in " .. inst.Name)
 end)
 -- What's sent takes this long to get there, each way (0: none; set it for a poor connection).
 Load.lag = 0

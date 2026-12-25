@@ -32,6 +32,7 @@ local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
 local Music = require(Fx:WaitForChild("Music")) :: any
 local Sounds = require(Fx:WaitForChild("Sounds")) :: any
+local Around = require(UI:WaitForChild("Around")) :: any
 local Blink = require(UI:WaitForChild("Blink")) :: any
 local Doors = require(UI:WaitForChild("Doors")) :: any
 local Herald = require(UI:WaitForChild("Herald")) :: any
@@ -735,6 +736,7 @@ while screen().Y < 50 do -- (the size of the screen isn't known in the first mom
 	task.wait()
 end
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+Around.start(touch)
 Blink.mount(player:WaitForChild("PlayerGui"))
 Hud.mount(player:WaitForChild("PlayerGui"), touch, screen())
 Home.start(screen(), touch)
