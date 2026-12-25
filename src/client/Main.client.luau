@@ -165,6 +165,25 @@ local function staying(): string?
 	return if n == 0 or not one then nil elseif n == 1 then one .. " is staying!" else n .. " others are staying!"
 end
 
+-- Caught by somebody's power: "Freeze" (they can do nothing) or "Glitch" (no boost and no abilities).
+local function caught(): string?
+	for _, name in { "Freeze", "Glitch" } do
+		local to = mine(name)
+		if type(to) == "number" and to > Workspace:GetServerTimeNow() then
+			return name
+		end
+	end
+	return nil
+end
+-- A button that does nothing just now, and why.
+local function refuse(word: string)
+	local r = rootOf(player.Character)
+	Sounds.play("nope")
+	if r then
+		Effects.word(word, r.CFrame.Position + Vector3.new(0, 4.5, 0), Palette.White, 24)
+	end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Buttons
 ---------------------------------------------------------------------------------------------------
@@ -176,6 +195,9 @@ local function action()
 		return
 	end
 	local now = os.clock()
+	if caught() == "Freeze" then
+		return
+	end
 	if held() then
 		if now - shoveAt >= C.shoveCooldown then
 			shoveAt = now
@@ -205,6 +227,11 @@ local function grab(down: boolean)
 end
 local function boost()
 	if playing() and not mine("Out") and not mine("BoostReady") then
+		local by = caught()
+		if by then
+			refuse(if by == "Freeze" then "FROZEN" else "GLITCHED")
+			return
+		end
 		press:FireServer("boost")
 	end
 end
@@ -215,6 +242,11 @@ local function ability(slot: number)
 	end
 	local name = mine("Slot" .. slot)
 	if type(name) ~= "string" or mine("Slot" .. slot .. "Ready") then
+		return
+	end
+	local by = caught()
+	if by then
+		refuse(if by == "Freeze" then "FROZEN" else "GLITCHED")
 		return
 	end
 	-- (The one that needs something to work on says so, rather than nothing happening.)
@@ -228,10 +260,7 @@ local function ability(slot: number)
 			end
 		end
 		if held() or not any then
-			Sounds.play("nope")
-			if r then
-				Effects.word(if held() then "HANDS FULL" else "NOTHING NEAR", r.CFrame.Position + Vector3.new(0, 4.5, 0), Palette.White, 24)
-			end
+			refuse(if held() then "HANDS FULL" else "NOTHING NEAR")
 			return
 		end
 	end
@@ -251,6 +280,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		ability(1)
 	elseif key == Enum.KeyCode.Two or key == Enum.KeyCode.ButtonR1 then
 		ability(2)
+	elseif key == Enum.KeyCode.T then
+		Hud.extra()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonR2 then
 		action()
 	end
@@ -270,6 +301,8 @@ Hud.onButton = function(name: string, down: boolean)
 		else
 			Home.leave()
 		end
+	elseif name == "Extra" then
+		Home.extra()
 	elseif name == "Grab" then
 		grab(down)
 	elseif down and name == "Boost" then
@@ -323,7 +356,7 @@ function ON.hurt(e, at, own)
 			end
 		end
 		if own then
-			local heavy = e.weapon == "Pan" or e.weapon == "Slap"
+			local heavy = e.weapon == "Pan" or e.weapon == "Slap" or e.weapon == "Storm"
 			Effects.shake(if heavy then 0.55 else 0.3)
 			Effects.punch(if heavy then 0.9 else 0.55)
 		elseif to then
@@ -478,6 +511,7 @@ function ON.station(e, at, own)
 end
 
 -- An ability, used by anyone: how it looks and sounds the moment it goes off.
+local ICE, TEAL = Color3.fromRGB(150, 214, 255), Color3.fromRGB(110, 236, 226)
 local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
 	Dash = function(e, at)
 		local reach = Config.Abilities.Dash.reach
@@ -522,8 +556,58 @@ local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
 	Helper = function(_, at)
 		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Yellow, 11, 0.4)
 	end,
+	Guard = function(_, at)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Gold, 13, 0.45)
+		Effects.sparkle(at, Palette.Violet, 16, 12, 0.7)
+	end,
+	-- (How far it reached is drawn on the ground, so everyone can see who was near enough.)
+	Freeze = function(_, at, own)
+		local across = (Config.Abilities.Freeze.reach or 0) * 2
+		Effects.dome(at, ICE, across, 0.45)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), ICE, across, 0.5)
+		Effects.ring(at - Vector3.new(0, 2, 0), Palette.White, across * 0.7, 0.4)
+		Effects.sparkle(at, Palette.White, 34, 40, 0.8)
+		if own then
+			Effects.shake(0.4)
+		end
+	end,
+	Glitch = function(_, at, own)
+		local across = (Config.Abilities.Glitch.reach or 0) * 2
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Violet, across, 0.3)
+		Effects.ring(at - Vector3.new(0, 1.4, 0), TEAL, across * 0.8, 0.4)
+		Effects.bits(at, { Palette.Violet, TEAL, Palette.White }, 18, 46, 0.45, 0.5)
+		if own then
+			Effects.shake(0.4)
+		end
+	end,
 }
-local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper" }
+local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper", Guard = "guard", Freeze = "freeze", Glitch = "glitch" }
+-- Somebody was near enough to one.
+function ON.hacked(e, _, own)
+	local there = where(e.target)
+	local cold = e.power == "Freeze"
+	local colour = if cold then ICE else Palette.Violet
+	local close = own or e.target == me
+	if there then
+		Effects.word(if cold then "FROZEN!" else "GLITCHED!", there + Vector3.new(0, 4.6, 0), Palette.shade(colour, 0.3), if close then 32 else 22)
+		Effects.sparkle(there, colour, 14, 12, 0.6)
+	end
+	if e.target == me then
+		Hud.hurt(0.3)
+		Effects.shake(0.5)
+	end
+end
+-- Somebody has given the round more time.
+function ON.extra(e, _, own)
+	local by = modelOf(e.who)
+	Herald.show({
+		title = "+" .. (tonumber(e.amount) or 0) .. " seconds!",
+		line = if own then "You gave everyone more time." else (if by then nameOf(by) else "Somebody") .. " used an Extra Time.",
+		colour = Palette.Gold,
+		sound = "station",
+		life = 2.6,
+	})
+end
 function ON.ability(e, at, own)
 	local about = Config.Abilities[e.power]
 	if not about then
@@ -560,9 +644,15 @@ function ON.pulled(e)
 	end
 end
 function ON.bonk(e, _, own)
-	AbilityView.bonk(tostring(e.who))
+	local knight = e.power == "Guard"
+	AbilityView.bonk(tostring(e.who), if knight then "Guard" else "Helper")
 	local there = where(e.target)
-	if there then
+	if there and knight then
+		local close = own or e.target == me
+		Effects.ring(there, Palette.Violet, 7, 0.25, CFrame.Angles(math.rad(70), 0.4, 0))
+		Effects.word("CLASH!", there + Vector3.new(0, 2.8, 0), Palette.Gold, if close then 30 else 20)
+		Sounds.play("hit_Moon", if close then { volume = 0.8 } else { at = there, volume = 0.8 })
+	elseif there then
 		local close = own or e.target == me
 		Effects.ring(there, Palette.Yellow, 5, 0.25, CFrame.Angles(math.rad(90), 0, 0))
 		Effects.word("BOP!", there + Vector3.new(0, 2.8, 0), Palette.Yellow, if close then 26 else 18)
@@ -664,8 +754,12 @@ local function gone(what: string, at: Vector3)
 	elseif what == "Decoy" then
 		Effects.bits(at, { Palette.Purple, Palette.White }, 8, 14, 0.5, 0.5)
 		Effects.sparkle(at, Palette.Purple, 12, 12, 0.6)
-	elseif what == "Helper" then
-		Effects.sparkle(at, Palette.Yellow, 14, 12, 0.6)
+	elseif what == "Helper" or what == "Guard" then
+		Effects.sparkle(at, if what == "Guard" then Palette.Violet else Palette.Yellow, 14, 12, 0.6)
+	elseif what == "Freeze" then
+		Effects.bits(at, { ICE, Palette.White }, 14, 24, 0.6, 0.7)
+		Effects.sparkle(at, Palette.White, 12, 14, 0.6)
+		Sounds.play("thaw", { at = at })
 	end
 end
 -- A round has just begun: is there something special in it?
@@ -716,10 +810,13 @@ local function gear(now: number, dt: number, serverNow: number, camera: Camera?)
 			name = if about then name else "",
 			left = left("Slot" .. k .. "Ready", serverNow),
 			of = if about then about.cooldown * share else 1,
-			on = about ~= nil and about.time ~= nil and left(tostring(name), serverNow) > 0,
+			-- (The hacker powers' own names are what they do to others: those aren't lit.)
+			on = about ~= nil and about.time ~= nil and about.rest == nil and left(tostring(name), serverNow) > 0,
 		}
 	end
+	local by = caught()
 	return {
+		caught = if by then { name = by, left = left(by, serverNow) } else nil,
 		weapon = tostring(mine("Weapon") or "Bat"),
 		health = if type(health) == "number" then health else 100,
 		cooldowns = {
@@ -857,6 +954,9 @@ local function draw(dt: number)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
 	view.teach = hitAt == -math.huge and phase == "Fight" and you ~= nil and you.save.step ~= 0 and foe(12)
+	local extra = state:GetAttribute("Extra")
+	view.extended = extra ~= nil
+	view.extra = if you and phase == "Fight" and playing() and extra == nil and time >= Config.Extra.least then you.save.extra else nil
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did = best, did
@@ -873,8 +973,11 @@ RunService.Stepped:Connect(function(_: number, dt: number)
 	if Home.atHome() then
 		Home.poses(os.clock())
 	else
+		local serverNow = Workspace:GetServerTimeNow()
 		for _, model in Plates.fighters() do
-			Poses.step(model, dt)
+			-- (In ice, whatever they were doing stops where it was.)
+			local iced = model:GetAttribute("Freeze")
+			Poses.step(model, if type(iced) == "number" and iced > serverNow then 0 else dt)
 		end
 		for _, c in AbilityView.copies do
 			Poses.stride(c.model, os.clock())

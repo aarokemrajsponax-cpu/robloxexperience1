@@ -83,6 +83,54 @@ function BUILD.Pan(m: Model, at: CFrame)
 	Kit.egg(m, "Syrup", Vector3.new(1.1, 0.16, 0.8), pan * CFrame.new(-0.2, 0.6, -0.2), Color3.fromRGB(190, 92, 40), { shine = 0.15, shadow = false })
 end
 
+-- The Moonblade: a crescent of moonlight on a slate grip, with gold where they meet.
+function BUILD.Moon(m: Model, at: CFrame)
+	local steel, glow = Color3.fromRGB(206, 214, 240), Color3.fromRGB(170, 190, 255)
+	Kit.cylinder(m, "Handle", 0.4, 1.5, at, Palette.Slate)
+	for k = -1, 1 do
+		Kit.cylinder(m, "Wrap", 0.46, 0.14, at * CFrame.new(0, k * 0.4, 0), Palette.Ink, { shadow = false })
+	end
+	Kit.ball(m, "Knob", 0.62, at * CFrame.new(0, -0.9, 0), Palette.Gold, { shine = 0.15 })
+	Kit.egg(m, "Guard", Vector3.new(0.5, 0.42, 1.7), at * CFrame.new(0, 0.95, 0), Palette.Gold, { shine = 0.15 })
+	Kit.ball(m, "Stone", 0.5, at * CFrame.new(0, 0.95, 0), glow, { material = Enum.Material.Neon, shadow = false })
+	-- (The curve bends back at the tip, away from what it hits: the edge is the lit side.)
+	local n = 11
+	for k = 0, n - 1 do
+		local t = k / (n - 1)
+		local wide = 0.95 * (1 - t * t * 0.86)
+		local c = at * CFrame.new(0, 1.3 + t * 3.6 - t * t * 0.35, t * t * 1.15 - 0.1) * CFrame.Angles(math.atan2(2.3 * t, 3.6 - 0.7 * t), 0, 0)
+		Kit.block(m, "Blade", Vector3.new(0.2 - (k % 2) * 0.01, 0.52, wide), c, steel, { shine = 0.25 })
+		Kit.block(m, "Edge", Vector3.new(0.1, 0.5, 0.12), c * CFrame.new(0, 0, -wide / 2 - 0.02), glow, { material = Enum.Material.Neon, shadow = false })
+	end
+	Kit.egg(m, "Tip", Vector3.new(0.14, 0.62, 0.22), at * CFrame.new(0, 4.66, 1.18) * CFrame.Angles(0.72, 0, 0), glow, { material = Enum.Material.Neon, shadow = false })
+end
+
+-- The Storm Hammer: a great slate head banded in gold, with the storm shut up inside it.
+function BUILD.Storm(m: Model, at: CFrame)
+	local bolt = Color3.fromRGB(150, 200, 255)
+	Kit.cylinder(m, "Handle", 0.44, 3.1, at * CFrame.new(0, 0.7, 0), Palette.WoodDark)
+	for k = 0, 2 do
+		Kit.cylinder(m, "Wrap", 0.52, 0.2, at * CFrame.new(0, -0.45 + k * 0.45, 0), Palette.Ink, { shadow = false })
+	end
+	Kit.cylinder(m, "Cap", 0.66, 0.3, at * CFrame.new(0, -0.95, 0), Palette.Gold, { shine = 0.15 })
+	Kit.cylinder(m, "Collar", 0.8, 0.4, at * CFrame.new(0, 2.05, 0), Palette.Gold, { shine = 0.15 })
+	local head = at * CFrame.new(0, 3, 0)
+	Kit.block(m, "Head", Vector3.new(1.5, 1.5, 2.1), head, Palette.Slate, { shine = 0.06 })
+	Kit.block(m, "Core", Vector3.new(1.58, 0.42, 1.5), head, bolt, { material = Enum.Material.Neon, shadow = false })
+	Kit.block(m, "Rib", Vector3.new(1.66, 1.62, 0.3), head, Palette.Gold, { shine = 0.15 })
+	for _, s in { -1, 1 } do
+		Kit.block(m, "Band", Vector3.new(1.72, 1.72, 0.26), head * CFrame.new(0, 0, s * 0.88), Palette.Gold, { shine = 0.15 })
+		Kit.block(m, "Face", Vector3.new(1.86, 1.86, 0.5), head * CFrame.new(0, 0, s * 1.24), Palette.SlateLight, { shine = 0.08 })
+		Kit.block(m, "Plate", Vector3.new(1.3, 1.3, 0.1), head * CFrame.new(0, 0, s * 1.5), Palette.Deep, { shadow = false })
+		-- A bolt cut into each side.
+		local side = head * CFrame.new(s * 0.86, 0, 0)
+		for k, p in { { 0.3, 0.12, 0.5 }, { 0, 0, -0.9 }, { -0.3, -0.12, 0.5 } } do
+			Kit.block(m, "Bolt", Vector3.new(0.12, if k == 2 then 0.5 else 0.46, 0.15), side * CFrame.new(0, p[1], p[2]) * CFrame.Angles(p[3], 0, 0), Palette.White, { material = Enum.Material.Neon, shadow = false })
+		end
+	end
+	Kit.block(m, "Spike", Vector3.new(0.5, 0.5, 0.5), head * CFrame.new(0, 0.86, 0) * CFrame.Angles(math.rad(45), 0, math.rad(35)), Palette.Gold, { shine = 0.15 })
+end
+
 function Weapon.build(kind: string, at: CFrame, parent: Instance?): Model
 	local m = Kit.model(nil, "Weapon")
 	m:SetAttribute("Kind", kind)

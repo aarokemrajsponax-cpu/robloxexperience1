@@ -13,6 +13,12 @@ local cases = {
 	{ "two abilities, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Shield", "Grip" } } },
 	{ "an ability each", { 0, 0, 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Dash" }, { "Repel" }, { "Magnet" }, { "Wind" }, { "Shield" }, { "Decoy" }, { "Grip" }, { "Helper" } } },
 	{ "one waits for last 15 s", { 0, 0, 0, 0, 0, 0 }, 15 },
+	-- What's sold for Robux, in one fighter's hands.
+	{ "one Moonblade, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Moon", "Bat", "Bat", "Bat", "Bat", "Bat" } },
+	{ "one Storm, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Storm", "Bat", "Bat", "Bat", "Bat", "Bat" } },
+	{ "one Pan, five bats", { 0, 0, 0, 0, 0, 0 }, nil, { "Pan", "Bat", "Bat", "Bat", "Bat", "Bat" } },
+	{ "Freeze and Guard, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Freeze", "Guard" } } },
+	{ "all of it, five kitted out", { 0, 0, 0, 0, 0, 0 }, nil, { "Storm", "Pan", "Slap", "Glove", "Pan", "Slap" }, { { "Freeze", "Guard" }, { "Dash", "Shield" }, { "Repel", "Grip" }, { "Shield", "Grip" }, { "Helper", "Shield" }, { "Grip", "Decoy" } } },
 }
 local which = tonumber(process.args[2])
 for c, case in cases do

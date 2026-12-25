@@ -36,6 +36,8 @@ export type Fighter = {
 	slots: { string }, -- the abilities they brought ("" for none)
 	usedAt: { [string]: number },
 	soaks: number, -- hits their shield will still take
+	ice: number, -- hits the ice round them will still take
+	fresh: boolean?, -- still learning the game: the hacker powers leave them alone
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
@@ -110,6 +112,7 @@ function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapo
 		slots = slots or {},
 		usedAt = {},
 		soaks = 0,
+		ice = 0,
 		effects = {},
 		pending = nil,
 	}
@@ -143,6 +146,11 @@ function Contest.give(self: Contest, id: string, effect: string, untilTime: numb
 	end
 end
 
+-- Whether a hacker power has taken their boost and abilities away for now.
+function Contest.stopped(self: Contest, id: string, now: number): boolean
+	return self:has(id, "Freeze", now) or self:has(id, "Glitch", now)
+end
+
 -- How fast a fighter goes right now.
 function Contest.pace(self: Contest, id: string, now: number): number
 	local fighter = self.fighters[id]
@@ -162,7 +170,10 @@ function Contest.pace(self: Contest, id: string, now: number): number
 	if self:has(id, "Slow", now) then
 		speed *= 0.7
 	end
-	return speed
+	if self:has(id, "Glitch", now) then
+		speed *= Config.Abilities.Glitch.run or 1
+	end
+	return if self:has(id, "Freeze", now) then 0 else speed
 end
 
 -- How tight a fighter's grip is when they've just taken hold.
@@ -219,6 +230,8 @@ function Contest.grab(self: Contest, id: string, objectId: number, now: number):
 		return false, "Not yet"
 	elseif not fighter or not object or fighter.outUntil then
 		return false, "Nothing there"
+	elseif self:has(id, "Freeze", now) then
+		return false, "Frozen"
 	elseif fighter.holding then
 		return false, "Hands full"
 	elseif object.state == "held" then
@@ -261,7 +274,47 @@ end
 -- Whether a fighter could swing right now.
 function Contest.canHit(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	return self.open and fighter ~= nil and not fighter.outUntil and not fighter.holding and now - fighter.hitAt >= Config.Weapons[fighter.weapon].cooldown - C.early
+	return self.open and fighter ~= nil and not fighter.outUntil and not fighter.holding and not self:has(id, "Freeze", now) and now - fighter.hitAt >= Config.Weapons[fighter.weapon].cooldown - C.early
+end
+
+-- Something a bubble or a shield stops: true if one did. (A shield wears out; a bubble only pops.)
+local function safe(self: Contest, by: string?, target: string, now: number, weapon: string?): boolean
+	local other = self.fighters[target]
+	if other.bubbleUntil <= now and not self:has(target, "Shield", now) then
+		return false
+	end
+	if other.bubbleUntil <= now then
+		other.soaks -= 1
+		if other.soaks <= 0 then
+			other.effects.Shield = -math.huge
+		end
+	end
+	tell(self, { kind = "safe", who = by, target = target, weapon = weapon })
+	return true
+end
+
+-- The hacker powers, on one fighter: "Freeze" or "Glitch". Says if it took.
+function Contest.hack(self: Contest, by: string, target: string, name: string, now: number): boolean
+	local other, about = self.fighters[target], Config.Abilities[name]
+	if not other or other.outUntil or other.fresh or not self.open or self:has(target, "No" .. name, now) then
+		return false
+	end
+	-- (A glitch goes through a shield, and takes it away. Nothing goes through a bubble.)
+	if (name == "Freeze" or other.bubbleUntil > now) and safe(self, by, target, now) then
+		return false
+	end
+	other.effects[name] = now + (about.time or 0)
+	other.effects["No" .. name] = now + (about.time or 0) + (about.rest or 0)
+	other.pending = nil
+	if name == "Freeze" then
+		other.ice = about.hits or 1
+	else
+		for _, what in { "Shield", "Grip", "Decoy" } do
+			other.effects[what] = -math.huge
+		end
+	end
+	tell(self, { kind = "hacked", who = by, target = target, power = name })
+	return true
 end
 
 -- Takes some health (and grip, if they're holding). Says what it did:
@@ -273,15 +326,15 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 		return "miss"
 	end
 	other.pending = nil -- (being hit interrupts picking something up)
-	if other.bubbleUntil > now or self:has(target, "Shield", now) then
-		if other.bubbleUntil <= now then
-			other.soaks -= 1
-			if other.soaks <= 0 then
-				other.effects.Shield = -math.huge
-			end
-		end
-		tell(self, { kind = "safe", who = by, target = target, weapon = weapon })
+	if safe(self, by, target, now, weapon) then
 		return "safe"
+	end
+	-- (Ice cracks, then breaks: a frozen fighter can't be hit to pieces.)
+	if self:has(target, "Freeze", now) then
+		other.ice -= 1
+		if other.ice <= 0 then
+			other.effects.Freeze = -math.huge
+		end
 	end
 	other.health -= damage
 	other.hurtAt = now
@@ -343,7 +396,7 @@ end
 -- A shove, only while holding. The caller pushes whoever is close.
 function Contest.shove(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	if not self.open or not fighter or fighter.outUntil or not fighter.holding or now - fighter.shoveAt < C.shoveCooldown - C.early then
+	if not self.open or not fighter or fighter.outUntil or not fighter.holding or self:has(id, "Freeze", now) or now - fighter.shoveAt < C.shoveCooldown - C.early then
 		return false
 	end
 	fighter.shoveAt = now
@@ -354,7 +407,7 @@ end
 -- The Boost button.
 function Contest.boost(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	if not fighter or fighter.outUntil or now < self:boostReady(id) then
+	if not fighter or fighter.outUntil or self:stopped(id, now) or now < self:boostReady(id) then
 		return false
 	end
 	fighter.boostAt = now
@@ -374,7 +427,7 @@ end
 -- in the arena is the caller's part, and what it does to a fighter is done here.
 function Contest.use(self: Contest, id: string, slot: number, now: number, at: Vector3?, look: Vector3?): string?
 	local fighter = self.fighters[id]
-	if not self.open or not fighter or fighter.outUntil or now < self:readyAt(id, slot) - C.early then
+	if not self.open or not fighter or fighter.outUntil or self:stopped(id, now) or now < self:readyAt(id, slot) - C.early then
 		return nil
 	end
 	local name = fighter.slots[slot]

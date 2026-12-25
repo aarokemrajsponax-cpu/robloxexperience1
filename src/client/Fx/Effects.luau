@@ -236,6 +236,8 @@ local HITS: { [string]: { words: { string }, colour: Color3, across: number, siz
 	Squeaker = { words = { "SQUEAK!", "SQUIK!", "EEK!" }, colour = Palette.White, across = 4.5, size = 24 },
 	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Yellow, across = 11, size = 38 },
 	Glove = { words = { "POW!", "BIFF!", "BOING!" }, colour = Palette.Sky, across = 7, size = 32 },
+	Moon = { words = { "SLASH!", "SWISH!", "SHING!" }, colour = Color3.fromRGB(176, 196, 255), across = 9, size = 36 },
+	Storm = { words = { "KRAK!", "BOOM!", "THOOM!" }, colour = Color3.fromRGB(150, 206, 255), across = 13, size = 42 },
 	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40 },
 }
 Effects.hits = HITS

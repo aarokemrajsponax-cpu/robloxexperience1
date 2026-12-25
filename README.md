@@ -1,4 +1,4 @@
-# The cocoon game (no name yet)
+# Snatch a Cocoon
 
 Fight over glowing cocoons in 90-second rounds. Whoever held a cocoon last when the clock hits zero
 wins it, and there's a pet inside.
@@ -70,7 +70,7 @@ dusk. Everyone's told five minutes before and when it opens.
 - **The first win each day** always gives a Dusk cocoon, 10 moondust and money, with a 6% chance of the
   Monarch Wings and 3% of the Crown of Vespera. A Dusk cocoon has an 8% chance of the Monarch Butterfly.
   All three can also be bought with moondust (60, 90 and 120), so nobody has to be lucky. Every chance is
-  shown at the gate. None of it is sold for Robux.
+  shown at the gate. None of these three is sold for Robux.
 
 All the numbers are in `Config.Vespera`; `on = false` there takes the whole event out. The rules are in
 `src/shared/Vespera.luau`, the server's side in `src/server/Services/Court.luau`, and the screen's in
@@ -119,15 +119,37 @@ The server checks who's asking every time. In Studio, whoever presses Play sees 
 
 ## Selling things for Robux
 
-Nothing is on sale yet. Two things are ready, both only for show: the **Velvet** trail and the
-**Emerald** aura. To put one on sale, make a developer product for it on create.roblox.com (your
-experience → Monetization), then put its number in `src/shared/Config.luau`, as `product` on that line.
-Until then nobody sees it. Money and cocoons are never sold.
+Everything below is built, and nothing is on sale yet. To put one on sale:
+
+1. On create.roblox.com: your experience → **Monetization** → **Developer Products** → make one, with a
+   name, a picture and the price you want.
+2. Put its number in **`src/shared/Products.luau`**, as `product` on that line, and publish again.
+
+| Line | What it is | Price to start from |
+| --- | --- | --- |
+| `Moon` | **Moonblade**: fast, long, hits two at once | 599 |
+| `Storm` | **Storm Hammer**: slow, huge, hits four at once | 799 |
+| `Guard` | **Bodyguard**: a knight that fights beside you for 30 seconds | 699 |
+| `Glitch` | **Glitch**: rivals near you slow down, and lose their shields, boost and abilities | 999 |
+| `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
+| `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
+| `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
+| `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
+
+Until a line has its number, players never see it. You do: the **Robux shop** (the purple gem, at home)
+is there for the owner, and in Studio, with "Try it free" on everything that isn't on sale yet.
+
+**These make the game partly pay-to-win**: the weapons and powers really are better. What keeps rounds
+playable for everyone else: the powers take up the same two buttons as any ability; ice breaks after two
+hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or while they're still
+learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
+never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
+and `Config.Extra`. Money and cocoons are never sold, and nothing sold is a matter of luck.
 
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.
 - **A second look.** On joining, the server notes the country Roblox gives for each player. Three different
-  ones in a day (or eight purchases in ten minutes) pauses new purchases on that account for a day; two
+  ones in a day (or twelve purchases in ten minutes) pauses new purchases on that account for a day; two
   within two hours only shows in the owner's panel. Only the last few countries are kept, and never sent to
   any screen. The numbers are in `Config.Risk`.
 - **Receipts.** A purchase counts only when Roblox's receipt says so, is handed over once however often the
@@ -183,8 +205,8 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
 4. Fill in the maturity and compliance questionnaire, play the private copy, and only then make it public.
 
 These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and
-products. The two styles sold for Robux (Velvet and Emerald, `Config.Styles`) stay hidden until each has
-a developer product's number from the *new* experience. Publish from the owner's own account or group:
+products. Everything sold for Robux stays hidden until its line in `src/shared/Products.luau` has a
+developer product's number from the *new* experience. Publish from the owner's own account or group:
 that's how the game knows whose owner panel to open.
 
 ## How it's put together

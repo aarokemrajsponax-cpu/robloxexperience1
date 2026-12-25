@@ -10,6 +10,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
@@ -29,6 +30,7 @@ Menus.ask = function(_what: string, _about: any) end
 -- Set by Controllers/Home: a setting was changed (it takes effect at once).
 Menus.onSetting = function(_settings: any) end
 Menus.touch = false -- no keyboard
+Menus.owner = false -- theirs is the game: what isn't on sale yet is shown to them (set by Controllers/Home)
 Menus.me = 0 -- this player's UserId, and what their pets earn a second (set by Controllers/Home)
 Menus.income = 0
 -- Draws the open menu again if what it shows has changed (or `anyway`). (Filled in below.)
@@ -373,13 +375,40 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Weapons
 ---------------------------------------------------------------------------------------------------
+-- What they have of the ones that are sold for Robux, in order.
+local function premium(list: { [string]: any }, kept: { [string]: boolean }): { string }
+	local out: { string } = {}
+	for name, x in list do
+		if x.premium and kept[name] then
+			table.insert(out, name)
+		end
+	end
+	table.sort(out, function(a, b)
+		return list[a].order < list[b].order
+	end)
+	return out
+end
+
 local function weapons(w: Panel.Window)
-	local order = {}
+	local order: { string } = {}
+	local bought = premium(Config.Weapons, save.weapons)
+	if #bought > 0 then
+		tabs(w, { { "Mine", "Weapons" }, { "Premium", "Premium" } }, Palette.shade(Palette.Red, -0.1))
+	end
+	local five = 0
 	for name, x in Config.Weapons do
-		order[x.order] = name
+		if not x.premium then
+			five += 1
+			if tab ~= "Premium" then
+				order[x.order] = name
+			end
+		end
+	end
+	if tab == "Premium" then
+		order = bought
 	end
 	local gap = 10
-	local cw = (w.wide - gap * (#order - 1)) / #order
+	local cw = (w.wide - gap * (five - 1)) / five
 	for k, name in order do
 		local x = Config.Weapons[name]
 		local own, using = save.weapons[name] == true, save.weapon == name
@@ -395,7 +424,7 @@ local function weapons(w: Panel.Window)
 		line.Size = UDim2.new(1, -12, 0, if w.small then 26 else 36)
 		line.Position += UDim2.fromOffset(6, 0)
 		local y = art + (if w.small then 52 else 76)
-		for n, s in { { "Damage", x.damage / 18 }, { "Loosens", x.grip / 35 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
+		for n, s in { { "Damage", x.damage / 20 }, { "Loosens", x.grip / 36 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
 			local high = if w.small then 17 else 26
 			local t = words(f, s[1], s[1], if w.small then 11 else 14, y + (n - 1) * high, true)
 			t.TextXAlignment = Enum.TextXAlignment.Left
@@ -422,10 +451,69 @@ local function wrap(t: TextLabel)
 	t.TextTruncate = Enum.TextTruncate.None
 end
 
+-- One thing to have: its picture, its name, how often, what it does, and a button or two.
+type Press = { text: string, colour: Color3, press: () -> (), name: string }
+type Thing = { name: string, title: string, note: string, line: string, picture: (Instance) -> (), back: Color3, lit: boolean, presses: { Press } }
+local function thing(w: Panel.Window, o: Thing, x: number, y: number, cw: number, ch: number)
+	local f = card(w.body, o.name, x, y, cw, ch, if o.lit then Palette.Lime else nil, if o.lit then 4 else nil)
+	local art = if w.small then 36 else 78
+	local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), o.back)
+	Look.round(box, 14)
+	o.picture(box)
+	local left = art + (if w.small then 10 else 18)
+	local n = words(f, "Name", o.title, if w.small then 14 else 18, if w.small then 6 else 14, true)
+	n.TextXAlignment = Enum.TextXAlignment.Left
+	n.Position = UDim2.fromOffset(left, n.Position.Y.Offset)
+	n.Size = UDim2.new(1, -left - 4, 0, if w.small then 20 else 48)
+	if not w.small then
+		wrap(n)
+		n.TextYAlignment = Enum.TextYAlignment.Top
+	end
+	local wait_ = words(f, "Wait", o.note, if w.small then 11 else 14, if w.small then 25 else 58, true, Palette.shade(Palette.Purple, -0.1))
+	wait_.TextXAlignment = Enum.TextXAlignment.Left
+	wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
+	wait_.Size = UDim2.new(1, -left - 4, 0, 18)
+	local bh = if w.small then 32 else 46
+	local line = words(f, "Line", o.line, if w.small then 11 else 15, 0, false, Look.FADED)
+	wrap(line)
+	line.Position = UDim2.fromOffset(8, art + (if w.small then 7 else 14))
+	line.Size = UDim2.new(1, -16, 1, -art - bh - (if w.small then 14 else 26))
+	local each = #o.presses
+	for k, d in o.presses do
+		local b = Look.button(f, d.name, UDim2.new(1 / each, if each > 1 then -11 else -14, 0, bh), d.colour, d.text, if each > 1 then (if w.small then 13 else 17) else (if w.small then 16 else 21), d.press)
+		b.Position = UDim2.new((k - 1) / each, if k == 1 then 7 else 4, 1, -bh - 7)
+	end
+end
+-- Which of the two buttons an ability is on: press to put it there, or to take it off.
+local function slots(name: string): { Press }
+	local out: { Press } = {}
+	for s = 1, Config.Slots do
+		table.insert(out, {
+			name = "Slot" .. s,
+			text = "Slot " .. s,
+			colour = if save.slots[s] == name then Palette.Lime else Palette.Blue,
+			press = function()
+				Menus.ask("ability", { name = name, slot = s })
+			end,
+		})
+	end
+	return out
+end
+
 local function abilities(w: Panel.Window)
-	local order = {}
-	for name, x in Config.Abilities do
-		order[x.order] = name
+	local order: { string } = {}
+	local bought = premium(Config.Abilities, save.abilities)
+	if #bought > 0 then
+		tabs(w, { { "Mine", "Abilities" }, { "Premium", "Premium" } }, Palette.Slate)
+	end
+	if tab == "Premium" then
+		order = bought
+	else
+		for name, x in Config.Abilities do
+			if not x.premium then
+				order[x.order] = name
+			end
+		end
 	end
 	local gap = if w.small then 8 else 10
 	local foot = if w.small then 0 else 34 -- (a phone has no room under the cards: it goes in the header)
@@ -433,64 +521,85 @@ local function abilities(w: Panel.Window)
 	for k, name in order do
 		local x = Config.Abilities[name]
 		local own = save.abilities[name] == true
-		local slot = table.find(save.slots, name)
-		local f = card(w.body, name, ((k - 1) % 4) * (cw + gap), ((k - 1) // 4) * (ch + gap), cw, ch, if slot then Palette.Lime else nil, if slot then 4 else nil)
-		local art = if w.small then 36 else 78
-		local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), if own then Palette.Purple else Palette.StoneDark)
-		Look.round(box, 14)
-		Hud.icon(box, x.icon)
-		local left = art + (if w.small then 10 else 18)
-		local n = words(f, "Name", x.name, if w.small then 14 else 18, if w.small then 6 else 14, true)
-		n.TextXAlignment = Enum.TextXAlignment.Left
-		n.Position = UDim2.fromOffset(left, n.Position.Y.Offset)
-		n.Size = UDim2.new(1, -left - 4, 0, if w.small then 20 else 48)
-		if not w.small then
-			wrap(n)
-			n.TextYAlignment = Enum.TextYAlignment.Top
-		end
-		local wait_ = words(f, "Wait", "Every " .. x.cooldown .. " s", if w.small then 11 else 14, if w.small then 25 else 58, true, Palette.shade(Palette.Purple, -0.1))
-		wait_.TextXAlignment = Enum.TextXAlignment.Left
-		wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
-		wait_.Size = UDim2.new(1, -left - 4, 0, 18)
-		local bh = if w.small then 32 else 46
-		local line = words(f, "Line", x.line, if w.small then 11 else 15, 0, false, Look.FADED)
-		wrap(line)
-		line.Position = UDim2.fromOffset(8, art + (if w.small then 7 else 14))
-		line.Size = UDim2.new(1, -16, 1, -art - bh - (if w.small then 14 else 26))
-		if own then
-			-- (Which of the two buttons it's on: press to put it there, or to take it off.)
-			for s = 1, Config.Slots do
-				local b = Look.button(f, "Slot" .. s, UDim2.new(0.5, -11, 0, bh), if slot == s then Palette.Lime else Palette.Blue, "Slot " .. s, if w.small then 14 else 18, function()
-					Menus.ask("ability", { name = name, slot = s })
-				end)
-				b.Position = UDim2.new((s - 1) * 0.5, if s == 1 then 7 else 4, 1, -bh - 7)
-			end
-		else
-			local b = Look.button(f, "Get", UDim2.new(1, -14, 0, bh), if save.money >= x.price then Palette.Lime else Palette.StoneDark, Short.money(x.price), if w.small then 16 else 21, function()
-				Menus.ask("ability", { name = name })
-			end)
-			b.Position = UDim2.new(0, 7, 1, -bh - 7)
-		end
+		thing(w, {
+			name = name,
+			title = x.name,
+			note = "Every " .. x.cooldown .. " s",
+			line = x.line,
+			picture = function(box)
+				Hud.icon(box, x.icon)
+			end,
+			back = if own then Palette.Purple else Palette.StoneDark,
+			lit = table.find(save.slots, name) ~= nil,
+			presses = if own
+				then slots(name)
+				else {
+					{
+						name = "Get",
+						text = Short.money(x.price),
+						colour = if save.money >= x.price then Palette.Lime else Palette.StoneDark,
+						press = function()
+							Menus.ask("ability", { name = name })
+						end,
+					},
+				},
+		}, ((k - 1) % 4) * (cw + gap), ((k - 1) // 4) * (ch + gap), cw, ch)
 	end
 	local say = if Menus.touch then "Take two into the arena. Each gets a purple button." else "Take two into the arena: press 1 and 2 to use them."
-	if w.small then
+	if not w.small then
+		local t = words(w.body, "Keys", say, 18, w.high - foot + 6, true)
+		t.Size = UDim2.new(1, 0, 0, foot - 4)
+	elseif #bought == 0 then
 		local t = words(w.head, "TabNote", say, 14, 0, true, Look.WHITE)
 		t.Size = UDim2.new(1, -230, 1, 0)
 		t.Position = UDim2.fromOffset(180, 0)
-	else
-		local t = words(w.body, "Keys", say, 18, w.high - foot + 6, true)
-		t.Size = UDim2.new(1, 0, 0, foot - 4)
 	end
+end
+
+-- What Roblox asks this player for something, in Robux: asked of Roblox, because it isn't the same
+-- everywhere. (Set by Controllers/Home.)
+Menus.robux = function(_product: number): number?
+	return nil
+end
+-- What sells a premium style.
+local function seller(name: string): Products.Item?
+	return if Config.Styles[name].season then Products.byId.Season else Products.selling("style", name)
+end
+-- On sale; or not yet, but the owner's looking (they can try it for nothing: Services/Shop).
+local function offered(item: Products.Item?): boolean
+	return item ~= nil and (item.product > 0 or Menus.owner)
+end
+-- (To the last one: a price is never rounded.)
+local function exact(n: number): string
+	local s = tostring(math.floor(n))
+	return if #s > 3 then string.sub(s, 1, -4) .. "," .. string.sub(s, -3) else s
+end
+local function cost(item: Products.Item): string
+	if item.product <= 0 then
+		return "Try it free"
+	end
+	local price = Menus.robux(item.product)
+	return if price then exact(price) .. " Robux" else "Robux"
+end
+local function get(item: Products.Item, text: string?): Press
+	return {
+		name = "Get" .. item.id,
+		text = text or cost(item),
+		colour = Palette.Lime,
+		press = function()
+			Menus.ask("buy", item.id)
+		end,
+	}
 end
 
 -- The ones for sale, dearest last, then the ones that are earned: by winning, and in season (only
 -- this season's, and any you have).
 local function styleList(kind: string): { string }
-	local season = Seasons.at(Workspace:GetServerTimeNow()).season
+	local season = Seasons.running(Workspace:GetServerTimeNow()).season
 	local list: { string } = {}
 	for name, x in Config.Styles do
 		local fits = x.kind == kind or (kind == "wings" and x.kind == "crown")
-		if fits and (not x.season or save.styles[name] or x.season == season.id) and (not x.product or x.product > 0 or save.styles[name]) then
+		if fits and (not x.season or save.styles[name] or x.season == season.id) and (not x.premium or save.styles[name] or offered(seller(name))) then
 			table.insert(list, name)
 		end
 	end
@@ -502,14 +611,12 @@ local function styleList(kind: string): { string }
 	return list
 end
 
--- What Roblox asks this player for something, in Robux: asked of Roblox, because it isn't the same
--- everywhere. (Set by Controllers/Home.)
-Menus.robux = function(_product: number): number?
-	return nil
-end
-local function robux(product: number): string
-	local price = Menus.robux(product)
-	return if price then Short.count(price) .. " Robux" else "Robux"
+-- One of them, drawn as it looks on somebody.
+local function worn(parent: Instance, name: string)
+	local trail = Config.Styles[name].kind == "trail"
+	Look.model(parent, "Picture", function(world)
+		Style.build(name, world)
+	end, if trail then Vector3.new(-5, 8.4, -9) else Vector3.new(0, 0.8, -11), if trail then Vector3.new(0.1, 0.5, 0.9) else Vector3.new(0, 0.3, 0), 26)
 end
 
 local function styles(w: Panel.Window)
@@ -538,18 +645,17 @@ local function styles(w: Panel.Window)
 			local bh = if w.small then 38 else 52
 			local high = w.high - bh - (if w.small then 44 else 62)
 			local box = Look.box(f, "Art", UDim2.fromOffset(cw, high), UDim2.fromOffset(0, 6))
-			Look.model(box, "Picture", function(world)
-				Style.build(name, world)
-			end, if kind == "trail" then Vector3.new(-5, 8.4, -9) else Vector3.new(0, 0.8, -11), if kind == "trail" then Vector3.new(0.1, 0.5, 0.9) else Vector3.new(0, 0.3, 0), 26)
+			worn(box, name)
+			local item = if x.premium then seller(name) else nil
 			local t = words(f, "Name", x.name, if w.small then 16 else 22, high + (if w.small then 8 else 10), true, Look.WHITE)
 			Look.outline(t, 2)
 			-- (Not for sale: what it takes instead.)
-			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.stars then "Star " .. x.stars elseif x.season then "In season" elseif x.event then "Beat Vespera" elseif x.product then robux(x.product) else Short.money(x.price)
-			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif x.product or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 elseif per > 6 then 16 else 19, function()
+			local how = if on == name then "Take off" elseif own then "Wear" elseif x.won then string.format("Win %d/%d", math.min(save.won, x.won), x.won) elseif x.stars then "Star " .. x.stars elseif item then cost(item) elseif x.season then "In season" elseif x.event then "Beat Vespera" else Short.money(x.price)
+			local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif item or (x.price > 0 and save.money >= x.price) then Palette.Lime else Palette.StoneDark, how, if w.small then 14 elseif per > 6 then 16 else 19, function()
 				if own or x.price > 0 then
 					Menus.ask("style", name)
-				elseif x.product then
-					Menus.ask("buy", name)
+				elseif item then
+					Menus.ask("buy", item.id)
 				else
 					Look.sound("nope")
 				end
@@ -567,6 +673,161 @@ local function styles(w: Panel.Window)
 			b.Position = UDim2.fromScale(if step < 0 then 0 else 1, 0.5)
 		end
 	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- The shop for Robux
+---------------------------------------------------------------------------------------------------
+-- Everything they'll get is said before they press; Roblox's own window says the price again and asks.
+local function powers(w: Panel.Window, foot: number)
+	local list: { Thing } = {}
+	for _, item in Products.list do
+		local name = item.gives or ""
+		if item.kind == "weapon" then
+			local x = Config.Weapons[name]
+			local own = save.weapons[name] == true
+			if own or offered(item) then
+				local using = save.weapon == name
+				table.insert(list, {
+					name = item.id,
+					title = x.name,
+					note = x.damage .. " damage to " .. x.targets .. " at once",
+					line = x.line,
+					picture = function(box)
+						Hud.weaponIcon(box, name)
+					end,
+					back = Palette.Slate,
+					lit = using,
+					presses = if own
+						then {
+							{
+								name = "Use",
+								text = if using then "In hand" else "Use",
+								colour = if using then Palette.StoneDark else Palette.Blue,
+								press = function()
+									if not using then
+										Menus.ask("weapon", name)
+									end
+								end,
+							},
+						}
+						else { get(item) },
+				})
+			end
+		elseif item.kind == "ability" then
+			local x = Config.Abilities[name]
+			local own = save.abilities[name] == true
+			if own or offered(item) then
+				table.insert(list, {
+					name = item.id,
+					title = x.name,
+					note = "Every " .. x.cooldown .. " s",
+					line = x.line,
+					picture = function(box)
+						Hud.icon(box, x.icon)
+					end,
+					back = Palette.Purple,
+					lit = table.find(save.slots, name) ~= nil,
+					presses = if own then slots(name) else { get(item) },
+				})
+			end
+		end
+	end
+	local more: { Press } = {}
+	for _, item in Products.list do
+		if item.kind == "time" and offered(item) and save.extra + (item.count or 1) <= Config.Extra.most then
+			-- (On a phone there's no room to say Robux on both: the line over them does.)
+			table.insert(more, get(item, (item.count or 1) .. (if item.product <= 0 then ": free" elseif w.small then " for " .. (if Menus.robux(item.product) then exact(Menus.robux(item.product) :: number) else "...") else ": " .. cost(item))))
+		end
+	end
+	if #more > 0 then
+		table.insert(list, {
+			name = "Time",
+			title = "Extra Time",
+			note = if save.extra > 0 then "You have " .. save.extra elseif w.small then "In Robux" else "Used up, one a round",
+			line = "+" .. Config.Extra.seconds .. " seconds for everyone. Once a round" .. (if w.small then "." else ", from the button by the clock."),
+			picture = function(box)
+				Hud.icon(box, "Time")
+			end,
+			back = Palette.Slate,
+			lit = false,
+			presses = more,
+		})
+	end
+	local gap = if w.small then 8 else 10
+	local cw, ch = (w.wide - gap * 2) / 3, (w.high - foot - gap) / 2
+	for k, o in list do
+		thing(w, o, ((k - 1) % 3) * (cw + gap), ((k - 1) // 3) * (ch + gap), cw, ch)
+	end
+end
+
+local function looks(w: Panel.Window, foot: number)
+	local now = Workspace:GetServerTimeNow()
+	local running = Seasons.running(now)
+	local list: { { name: string, item: Products.Item, say: string, wide: number } } = {}
+	for _, item in Products.list do
+		if item.kind == "season" or item.kind == "style" then
+			local name = if item.kind == "season" then running.season.extra else item.gives or ""
+			local x = Config.Styles[name]
+			if x and (save.styles[name] or offered(item)) then
+				local kind = if x.kind == "trail" then "Trail" else "Aura"
+				-- (The real last day it's sold: the season's own.)
+				table.insert(list, {
+					name = name,
+					item = item,
+					say = if item.kind ~= "season" then kind elseif running.to > now then kind .. ". Only sold until " .. Seasons.short(running.to - 86400) else kind .. ". Only sold this season",
+					wide = if item.kind == "season" then 1.5 else 1,
+				})
+			end
+		end
+	end
+	local gap = if w.small then 8 else 12
+	local each = (w.wide - gap * 2) / 3.5
+	local x = 0
+	for _, o in list do
+		local s = Config.Styles[o.name]
+		local own, on = save.styles[o.name] == true, save[s.kind] == o.name
+		local cw, high = each * o.wide, w.high - foot
+		local f = card(w.body, o.name, x, 0, cw, high, if on then Palette.Lime elseif o.wide > 1 then Palette.Gold else Palette.shade(s.to, 0.2), if on or o.wide > 1 then 4 else nil)
+		x += cw + gap
+		Look.shade(f, Palette.shade(s.to, -0.45), Palette.shade(s.to, -0.72))
+		local bh = if w.small then 36 else 52
+		local under = bh + (if w.small then 54 else 74)
+		worn(Look.box(f, "Art", UDim2.fromOffset(cw, high - under), UDim2.fromOffset(0, 6)), o.name)
+		if o.wide > 1 then
+			local tag = Look.box(f, "Tag", UDim2.fromOffset(if w.small then 84 else 112, if w.small then 20 else 28), UDim2.fromOffset(10, 10), Palette.Gold)
+			Look.round(tag, -1)
+			local t = Look.text(tag, "Word", if w.small then 12 else 16, true, Look.INK)
+			t.Text, t.Size = "In season", UDim2.fromScale(1, 1)
+		end
+		Look.outline(words(f, "Name", s.name, if w.small then 17 else 24, high - under + (if w.small then 4 else 6), true, Look.WHITE), 2)
+		words(f, "Say", o.say, if w.small then 11 else 15, high - under + (if w.small then 25 else 36), true, Palette.shade(s.colour, 0.35))
+		local b = Look.button(f, "Get", UDim2.new(1, -12, 0, bh), if on then Palette.StoneDark elseif own then Palette.Blue else Palette.Lime, if on then "Take off" elseif own then "Wear" else cost(o.item), if w.small then 15 else 21, function()
+			if own then
+				Menus.ask("style", o.name)
+			else
+				Menus.ask("buy", o.item.id)
+			end
+		end)
+		b.Position = UDim2.new(0, 6, 1, -bh - 8)
+	end
+end
+
+-- Whether there's a shop to show this player: something on sale, or bought already.
+function Menus.selling(): boolean
+	return Menus.owner or Products.any() or (save ~= nil and (save.extra > 0 or #premium(Config.Weapons, save.weapons) + #premium(Config.Abilities, save.abilities) > 0))
+end
+local function shop(w: Panel.Window)
+	tabs(w, { { "Mine", "Powers" }, { "Looks", "Looks" } })
+	local foot = if w.small then 20 else 32
+	if tab == "Looks" then
+		looks(w, foot)
+	else
+		powers(w, foot)
+	end
+	local say = if tab == "Looks" then "Only for show. Yours for good. Ask a parent before you buy." elseif w.small then "Yours for good, except Extra Time. Ask a parent before you buy." else "Yours for good, except Extra Time. Money and cocoons are never sold. Ask a parent before you buy."
+	local t = words(w.body, "Note", say, if w.small then 12 else 16, w.high - foot + (if w.small then 4 else 8), true, Look.FADED)
+	t.Size = UDim2.new(1, 0, 0, foot - 4)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -869,12 +1130,36 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		colour = Palette.Red,
 		draw = weapons,
 		of = function()
-			local bits = { save.weapon }
+			local bits = { save.weapon, tab }
 			for name, x in Config.Weapons do
 				table.insert(bits, name .. tostring(save.weapons[name]) .. tostring(save.money >= x.price))
 			end
 			table.sort(bits)
 			return table.concat(bits, " ")
+		end,
+	},
+	Shop = {
+		title = "Robux shop",
+		icon = "Gem",
+		colour = Palette.Purple,
+		high = 580,
+		draw = shop,
+		of = function()
+			local bits = { tab, save.weapon, save.slots[1], save.slots[2], save.trail, save.aura, save.extra, Seasons.running(Workspace:GetServerTimeNow()).key, tostring(Menus.owner) } :: { any }
+			for _, item in Products.list do
+				table.insert(bits, cost(item))
+				local name = item.gives or ""
+				table.insert(bits, tostring(save.weapons[name] or save.abilities[name] or save.styles[name]))
+			end
+			for name, x in Config.Styles do
+				if x.premium and x.season and save.styles[name] then
+					table.insert(bits, name)
+				end
+			end
+			table.sort(bits, function(a, b)
+				return tostring(a) < tostring(b)
+			end)
+			return tab .. table.concat(bits, " ") .. save.slots[1] .. save.trail .. save.weapon
 		end,
 	},
 	Abilities = {
@@ -884,7 +1169,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		high = 560,
 		draw = abilities,
 		of = function()
-			local bits = { save.slots[1], save.slots[2] }
+			local bits = { save.slots[1], save.slots[2], tab }
 			for name, x in Config.Abilities do
 				table.insert(bits, name .. tostring(save.abilities[name]) .. tostring(save.money >= x.price))
 			end
@@ -900,7 +1185,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		of = function()
 			local bits = { tab, page, save.trail, save.aura, save.wings, save.crown, save.won } :: { any }
 			for name, x in Config.Styles do
-				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price) .. (if x.product and x.product > 0 then robux(x.product) else ""))
+				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price) .. (if x.premium then cost(seller(name) :: Products.Item) else ""))
 			end
 			return table.concat(bits, " ")
 		end,

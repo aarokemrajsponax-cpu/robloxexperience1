@@ -150,6 +150,27 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": somebody to hit, and never swung: told how", string.find(text("Top/Line"), "swing") ~= nil)
 	show("dropped", { cocoons = { { id = 1, rarity = "Rare", state = "loose", mine = false, last = "Bot Zuzu" }, { id = 2, rarity = "Common", state = "loose", mine = false, last = "Ava", lastMine = true } } })
 	check(name .. ": dropped: it says who'd win it", text("Top/Cocoons/Cocoon1/Who") == "Last: Bot Zuzu" and text("Top/Cocoons/Cocoon2/Who") == "Last: you")
+	show("frozen", { caught = { name = "Freeze", left = 1.6 }, extra = 2, twist = "Rush" })
+	check(name .. ": frozen: it says so, and for how long", at("Caught").Visible and text("Caught") == "Frozen 2")
+	show("glitched", { caught = { name = "Glitch", left = 3.2 } })
+	check(name .. ": glitched, too; and with no Extra Time, no button for it", text("Caught") == "Glitched 4" and not at("Top/Clock/Extra").Visible)
+	do
+		local pressed = {}
+		local was = Hud.onButton
+		Hud.onButton = function(what)
+			table.insert(pressed, what)
+		end
+		show("extra", { extra = 2 })
+		local first = text("Top/Clock/Extra/Pill/Name")
+		Load.signalOf(at("Top/Clock/Extra"), "Activated"):Fire()
+		show("extraSure", { extra = 2 })
+		check(name .. ": Extra Time: how many, and it asks before one is used", first == "+30 s  x2" and text("Top/Clock/Extra/Pill/Name") == "Use one?" and #pressed == 0, first)
+		Load.signalOf(at("Top/Clock/Extra"), "Activated"):Fire()
+		check(name .. ": ...then uses it", #pressed == 1 and pressed[1] == "Extra")
+		Hud.onButton = was
+		show("extended", { left = 115, extended = true })
+		check(name .. ": more time, early on: it doesn't say GO again", not at("Big").Visible and text("Top/Clock/Time") == "1:55")
+	end
 	show("watching", { playing = false, left = 41 })
 	check(name .. ": watching: told you're in the next one, with no buttons that do nothing", text("Top/Line") == "You're in the next round" and not at("Results").Visible and not at("You").Visible and (if touch then not at("Grab").Visible else not at("Keys").Visible))
 	Hud.hurt(1)

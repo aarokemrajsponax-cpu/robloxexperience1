@@ -33,6 +33,9 @@ export type View = {
 	boosting: boolean,
 	abilities: { { name: string, left: number, of: number, on: boolean } }?, -- the two slots ("" for none)
 	power: { name: string, left: number }?,
+	caught: { name: string, left: number }?, -- somebody's Freeze or Glitch has you
+	extra: number?, -- Extra Times you have, while one can be used
+	extended: boolean?, -- one has been, this round
 	teach: boolean?, -- somebody to hit, and they've never swung at anyone: say how
 	results: { Win }?,
 	pay: number?, -- what the round paid
@@ -63,7 +66,9 @@ local screenWide = 1280
 Hud.onButton = function(_name: string, _down: boolean) end
 
 -- What an ability's button says under it.
-local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper" }
+local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch" }
+-- And what the big one does.
+local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash" }
 
 local function clock(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
@@ -248,6 +253,30 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.twistName.Size = UDim2.new(1, -high - 14, 1, 0)
 	parts.twistName.TextXAlignment = Enum.TextXAlignment.Left
 	parts.twist, parts.twistArt = twist, art
+	-- An Extra Time, if they have one: the other side of it. (Pressed twice: they paid for it.)
+	local pill = if small then 96 else 124
+	local extra = Instance.new("TextButton")
+	extra.Name = "Extra"
+	extra.Text = ""
+	extra.AutoButtonColor = false
+	extra.AnchorPoint = Vector2.new(1, 0.5)
+	extra.Position = UDim2.new(0, if small then -10 else -14, 0.5, 0)
+	extra.Size = UDim2.fromOffset(pill, 48) -- (as tall as a thumb: the pill in it is what's seen)
+	extra.BackgroundTransparency = 1
+	extra.Visible = false
+	extra.Parent = face
+	local shell = Look.box(extra, "Pill", UDim2.new(1, 0, 0, high + 2), UDim2.fromScale(0, 0.5), Palette.shade(Palette.Purple, -0.1))
+	shell.AnchorPoint = Vector2.new(0, 0.5)
+	Look.round(shell, -1)
+	Look.edge(shell, Look.WHITE, 2)
+	local watch = Look.box(shell, "Art", UDim2.fromOffset(high, high), UDim2.new(0, 2, 0.5, 0))
+	watch.AnchorPoint = Vector2.new(0, 0.5)
+	icon(watch, "Time")
+	parts.extraText = Look.text(shell, "Name", if small then 13 else 17, true)
+	parts.extraText.Position = UDim2.fromOffset(high + 4, 0)
+	parts.extraText.Size = UDim2.new(1, -high - 12, 1, 0)
+	parts.extra, parts.extraAt = extra, -math.huge
+	extra.Activated:Connect(Hud.extra)
 	local row = Look.box(top, "Cocoons", UDim2.new(1, 0, 0, if small then 28 else 36))
 	row.LayoutOrder = 2
 	local across = Instance.new("UIListLayout")
@@ -403,6 +432,13 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.outSoon.Position = UDim2.new(0.5, 0, 0.4, if small then 86 else 122)
 	Look.outline(parts.outSoon, 3)
 	parts.out = out
+	-- Caught in ice, or glitched: what, and for how long.
+	parts.caught = Look.text(g, "Caught", if small then 26 else 40, true)
+	parts.caught.AnchorPoint = Vector2.new(0.5, 0.5)
+	parts.caught.Position = UDim2.fromScale(0.5, if small then 0.6 else 0.64)
+	parts.caught.Size = UDim2.fromOffset(400, if small then 34 else 50)
+	parts.caught.Visible = false
+	Look.outline(parts.caught, 3)
 
 	-- The results, in the middle.
 	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 600 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 6 else 36), Look.WHITE) -- (low enough for the prize on top of it to clear the clock)
@@ -459,6 +495,20 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 end
 
 -- A line of news: `who` did it to `whom` (either of them "You").
+-- The Extra Time button (or T): asks first, then does it.
+function Hud.extra()
+	if not parts.extra or not parts.extra.Visible then
+		return
+	end
+	if os.clock() - parts.extraAt < 3 then
+		parts.extraAt = -math.huge
+		Hud.onButton("Extra", true)
+	else
+		parts.extraAt = os.clock()
+		Look.sound("press")
+	end
+end
+
 function Hud.news(who: string, whom: string, mine: boolean)
 	local feed = parts.feed
 	if not feed then
@@ -718,7 +768,7 @@ function Hud.update(v: View, step: number?)
 		count = tostring(math.ceil(v.left))
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
-	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 then
+	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 and not v.extended then
 		count = "GO!"
 	end
 	parts.big.Visible = count ~= nil and (v.playing or final or v.over == true)
@@ -779,7 +829,7 @@ function Hud.update(v: View, step: number?)
 	picture(bs.Grab, "Grab", function(p)
 		icon(p, "Grab")
 	end)
-	bs.Hit.Does.Text = if hold then "Shove" else (if v.weapon == "Slap" then "Slap" elseif v.weapon == "Glove" then "Punch" elseif v.weapon == "Bat" then "Swing" else "Bonk")
+	bs.Hit.Does.Text = if hold then "Shove" else (DOES[v.weapon] or "Bonk")
 	picture(bs.Hit, if hold then "Shove" else v.weapon, function(p)
 		if hold then
 			icon(p, "Shove")
@@ -815,6 +865,15 @@ function Hud.update(v: View, step: number?)
 	parts.FlashLeft.BackgroundTransparency = 1 - flash * 0.55
 	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55
 	parts.out.Visible = canPlay and v.out ~= nil
+	local by = if canPlay and not v.out then v.caught else nil
+	parts.caught.Visible = by ~= nil
+	if by then
+		parts.caught.Text = (if by.name == "Freeze" then "Frozen " else "Glitched ") .. math.max(1, math.ceil(by.left))
+		parts.caught.TextColor3 = if by.name == "Freeze" then Color3.fromRGB(186, 230, 255) else Color3.fromRGB(206, 170, 255)
+	end
+	local spare = v.extra or 0
+	parts.extra.Visible = spare > 0 and not v.bare and not court
+	parts.extraText.Text = if os.clock() - parts.extraAt < 3 then "Use one?" else "+" .. Config.Extra.seconds .. " s  x" .. spare
 	if v.out then
 		parts.outSoon.Text = string.format("Back in %d", math.max(1, math.ceil(v.out - 0.25)))
 	end

@@ -82,7 +82,7 @@ for _ = 1, players do
 			-- (The cheapest ability, or trail or aura, they don't have: worth it to look at, not for pay.)
 			local ability, style = nil, nil
 			for name, a in Config.Abilities do
-				if not s.abilities[name] and (not ability or a.price < ability[1]) then
+				if not a.premium and not s.abilities[name] and (not ability or a.price < ability[1]) then
 					ability = { a.price, "ability", function() s.abilities[name] = true end }
 				end
 			end

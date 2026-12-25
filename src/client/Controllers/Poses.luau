@@ -71,6 +71,24 @@ Poses.SWINGS = {
 			{ t = 0.68, pitch = 0.9, yaw = 0.2, tip = 1.3, lean = 0, left = 0.95 },
 		},
 	},
+	-- One long cut across, and through.
+	Moon = {
+		time = 0.32,
+		keys = {
+			{ t = 0.2, pitch = 1.9, yaw = -1.5, tip = 0.5, lean = -0.55 },
+			{ t = 0.5, pitch = 1.45, yaw = 0.45, tip = 1.45, lean = 0.5 },
+			{ t = 0.75, pitch = 1.1, yaw = 1.25, tip = 1.3, lean = 0.7 },
+		},
+	},
+	-- Up behind the head with both hands, then down like weather.
+	Storm = {
+		time = 0.5,
+		keys = {
+			{ t = 0.28, pitch = 3.2, yaw = -0.2, tip = -0.8, lean = -0.35, left = 3.1 },
+			{ t = 0.5, pitch = 1.1, yaw = 0.3, tip = 1.3, lean = 0.3, left = 1.15 },
+			{ t = 0.7, pitch = 0.8, yaw = 0.35, tip = 1.35, lean = 0.4, left = 0.9 },
+		},
+	},
 } :: { [string]: Swing }
 
 -- What an ability looks like on whoever used it.
@@ -83,6 +101,9 @@ Poses.CASTS = {
 	Decoy = { time = 0.4, pitch = 0.6, yaw = 0.9, lean = 0 },
 	Grip = { time = 0.5, pitch = 2.2, yaw = -0.5, lean = -0.1 },
 	Helper = { time = 0.6, pitch = 2.9, yaw = 0.25, lean = 0.1 },
+	Guard = { time = 0.6, pitch = 2.9, yaw = 0.25, lean = 0.1 },
+	Freeze = { time = 0.6, pitch = 1.55, yaw = 1.2, lean = -0.15 },
+	Glitch = { time = 0.5, pitch = 1.6, yaw = 0.35, lean = 0.2 },
 } :: { [string]: { time: number, pitch: number, yaw: number, lean: number } }
 
 local rigs: { [Model]: Rig } = {}

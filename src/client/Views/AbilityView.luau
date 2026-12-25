@@ -1,10 +1,12 @@
 --!strict
 -- What abilities look like while they last: a bubble round whoever is shielded, bands of light round
--- an iron grip, a faded fighter and the copy that runs on without them, and the helper robots.
+-- an iron grip, a faded fighter and the copy that runs on without them, the helper robots and
+-- bodyguards; and the ice or the glitching round whoever a hacker power has caught.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Guard = require(ReplicatedStorage.Shared.Models.Guard)
 local Helper = require(ReplicatedStorage.Shared.Models.Helper)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
@@ -13,14 +15,20 @@ local Rig = require(script.Parent.Rig)
 
 local AbilityView = {}
 
-type Bot = { model: Model, rig: Rig.Rig, at: Vector3, look: Vector3, seen: number, bonk: number, born: number }
+type Bot = { kind: string, owner: string, model: Model, rig: Rig.Rig, at: Vector3, look: Vector3, seen: number, bonk: number, born: number }
 type Copy = { model: Model, root: BasePart, at: Vector3, look: Vector3, ends: number, high: number, cocoon: Model? }
 
 local bubbles: { [Model]: { model: Model, root: BasePart, born: number } } = {}
 local bands: { [Model]: { model: Model, root: BasePart } } = {}
+local ices: { [Model]: { model: Model, root: BasePart, born: number } } = {}
+local glitches: { [Model]: { bits: { BasePart }, at: number } } = {}
 local bots: { [Instance]: Bot } = {}
 local faded: { [Instance]: number } = {}
 AbilityView.copies = {} :: { Copy }
+
+local random = Random.new()
+-- Where the robot's propeller and mitts turn. (The knight's are in its own file.)
+local HELPER = { spin = CFrame.new(0, 1.7, 0), left = CFrame.new(-1, -0.35, 0), right = CFrame.new(1, -0.35, 0) }
 
 local folder: Folder? = nil
 local function stage(): Folder
@@ -57,6 +65,21 @@ local function gripBands(): (Model, BasePart)
 	for k, y in { -1.1, 1.1 } do
 		Kit.ring(m, "Band", 5.2, 0.24, 0.4, CFrame.new(0, y, 0) * CFrame.Angles(0, k, 0), { Palette.Orange, Palette.Yellow }, 12, { material = Enum.Material.Neon, fade = 0.15, shadow = false })
 	end
+	return m, core
+end
+
+-- A block of ice, frozen where it grew: clear in the middle, with spikes round its foot.
+local ICE, PALE = Color3.fromRGB(150, 214, 255), Color3.fromRGB(226, 246, 255)
+function AbilityView.ice(at: CFrame): (Model, BasePart)
+	local m = Kit.model(nil, "Ice")
+	local core = Kit.block(m, "Block", Vector3.new(4.2, 6.2, 3.6), at * CFrame.Angles(0, 0.2, 0.03), ICE, { material = Enum.Material.Glass, fade = 0.45, shine = 0.12, shadow = false })
+	Kit.block(m, "Block", Vector3.new(3.6, 5.4, 4.3), at * CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0.9, -0.05), PALE, { material = Enum.Material.Glass, fade = 0.6, shine = 0.12, shadow = false })
+	for k = 0, 6 do
+		local turn = k / 7 * math.pi * 2
+		local tall = 1.6 + (k * 5 % 4) * 0.5
+		Kit.egg(m, "Spike", Vector3.new(0.8, tall * 1.7, 0.8), at * CFrame.new(math.sin(turn) * 2.3, -3 + tall * 0.3, math.cos(turn) * 2.1) * CFrame.Angles(math.cos(turn) * 0.5, 0, -math.sin(turn) * 0.5), if k % 2 == 0 then PALE else ICE, { material = Enum.Material.Glass, fade = 0.2, shine = 0.15, shadow = false })
+	end
+	Kit.egg(m, "Glint", Vector3.new(0.3, 2.2, 0.2), at * CFrame.new(-1.2, 1.1, -1.95) * CFrame.Angles(0, 0.2, 0.2), Palette.White, { fade = 0.2, shadow = false })
 	return m, core
 end
 
@@ -125,16 +148,16 @@ function AbilityView.copy(model: Model, cocoon: Model?, at: Vector3, look: Vecto
 end
 
 -- A helper has hit somebody.
-function AbilityView.bonk(owner: string)
-	for marker, b in bots do
-		if marker.Name == owner then
+function AbilityView.bonk(owner: string, kind: string?)
+	for _, b in bots do
+		if b.owner == owner and b.kind == (kind or "Helper") then
 			b.bonk = 1
 		end
 	end
 end
 function AbilityView.helperOf(owner: string): Vector3?
-	for marker, b in bots do
-		if marker.Name == owner then
+	for _, b in bots do
+		if b.owner == owner then
 			return b.at
 		end
 	end
@@ -162,10 +185,59 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			bands[m] = nil
 		end
 	end
+	for m, i in ices do
+		if not here[m] or not on(m, "Freeze", serverNow) then
+			local at = i.root.CFrame.Position
+			i.model:Destroy()
+			ices[m] = nil
+			popped("Freeze", at)
+		end
+	end
+	for m, g in glitches do
+		if not here[m] or not on(m, "Glitch", serverNow) then
+			for _, p in g.bits do
+				p:Destroy()
+			end
+			glitches[m] = nil
+		end
+	end
 	for _, m in fighters do
 		local root = rootOf(m)
 		if not root then
 			continue
+		end
+		if on(m, "Freeze", serverNow) then
+			local i = ices[m]
+			if not i then
+				local model, core = AbilityView.ice(CFrame.new())
+				Rig.bind(model, core, nil)
+				model.Parent = stage()
+				i = { model = model, root = core, born = now }
+				ices[m] = i
+			end
+			-- (It shakes, a moment before it gives.)
+			local left = (m:GetAttribute("Freeze") :: number) - serverNow
+			local shiver = if left < 0.6 then math.sin(now * 60) * 0.05 else 0
+			i.root.CFrame = CFrame.new(root.CFrame.Position + Vector3.new(shiver, 0.3, 0)) * CFrame.Angles(0, 0.2, 0.03 + shiver)
+		end
+		if on(m, "Glitch", serverNow) then
+			-- (Squares of light that are never where they were.)
+			local g = glitches[m]
+			if not g then
+				local new = { bits = {} :: { BasePart }, at = -1 }
+				g = new
+				for k = 1, 8 do
+					table.insert(new.bits, Kit.block(stage(), "Glitch", Vector3.new(1, 0.3, 0.3), root.CFrame, if k % 3 == 0 then Palette.White elseif k % 3 == 1 then Palette.Violet else Color3.fromRGB(110, 236, 226), { material = Enum.Material.Neon, fade = 0.15, shadow = false }))
+				end
+				glitches[m] = new
+			end
+			if now >= g.at then
+				g.at = now + 0.07
+				for _, p in g.bits do
+					p.Size = Vector3.new(random:NextNumber(0.5, 2.6), random:NextNumber(0.14, 0.42), 0.2)
+					p.CFrame = CFrame.new(root.CFrame.Position + Vector3.new(random:NextNumber(-1.8, 1.8), random:NextNumber(-2.6, 2.6), random:NextNumber(-1.4, 1.4))) * CFrame.Angles(0, random:NextNumber(0, 3), 0)
+				end
+			end
 		end
 		if on(m, "Shield", serverNow) then
 			local b = bubbles[m]
@@ -242,7 +314,7 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 	end
 	for marker, b in bots do
 		if not table.find(markers, marker) then
-			popped("Helper", b.at)
+			popped(b.kind, b.at)
 			b.model:Destroy()
 			bots[marker] = nil
 		end
@@ -252,16 +324,19 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			local b = bots[marker]
 			local to = marker.CFrame.Position + Vector3.new(0, 2.6, 0)
 			if not b then
-				local built = Helper.build(CFrame.new(), nil)
+				local kind = if marker:GetAttribute("Kind") == "Guard" then "Guard" else "Helper"
+				local owner = marker:GetAttribute("Owner")
+				local built = if kind == "Guard" then Guard.build(CFrame.new(), nil) else Helper.build(CFrame.new(), nil)
+				local J = if kind == "Guard" then Guard.JOINTS else HELPER
 				local rig = Rig.bind(built.model, built.core, {
-					spin = { base = CFrame.new(0, 1.7, 0), parts = built.spin },
-					left = { base = CFrame.new(-1, -0.35, 0), parts = built.left },
-					right = { base = CFrame.new(1, -0.35, 0), parts = built.right },
+					spin = { base = J.spin, parts = built.spin },
+					left = { base = J.left, parts = built.left },
+					right = { base = J.right, parts = built.right },
 				})
 				built.model.Parent = stage()
-				b = { model = built.model, rig = rig, at = to, look = marker.CFrame.LookVector, seen = now, bonk = 0, born = now }
+				b = { kind = kind, owner = if type(owner) == "string" then owner else marker.Name, model = built.model, rig = rig, at = to, look = marker.CFrame.LookVector, seen = now, bonk = 0, born = now }
 				bots[marker] = b
-				popped("Helper", to)
+				popped(kind, to)
 			end
 			b.at = b.at:Lerp(to, math.min(1, dt * 9))
 			b.look = b.look:Lerp(marker.CFrame.LookVector, math.min(1, dt * 9))
@@ -271,16 +346,30 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			if b.look.Magnitude > 0.05 then
 				b.rig.root.CFrame = CFrame.lookAt(at, at + b.look) * CFrame.Angles(-0.12 - punch * 0.4, 0, math.sin(now * 3) * 0.06)
 			end
-			Rig.turn(b.rig, "spin", CFrame.Angles(0, now * 26, 0))
-			Rig.turn(b.rig, "right", CFrame.new(0, 0, -punch * 1.6))
-			Rig.turn(b.rig, "left", CFrame.new(0, 0, punch * 0.5))
+			if b.kind == "Guard" then
+				-- (Up, and down hard; the shield comes across.)
+				local cut = if b.bonk > 0.6 then (1 - b.bonk) / 0.4 * 1.5 elseif b.bonk > 0 then 1.5 - (0.6 - b.bonk) / 0.6 * 1.5 - punch * 1.7 else 0
+				Rig.turn(b.rig, "spin", CFrame.Angles(0, now * 2.4, 0))
+				Rig.turn(b.rig, "right", CFrame.Angles(cut + math.sin(now * 2) * 0.05, 0, 0))
+				Rig.turn(b.rig, "left", CFrame.Angles(math.sin(now * 2 + 1) * 0.05 + punch * 0.4, -punch * 0.3, 0))
+			else
+				Rig.turn(b.rig, "spin", CFrame.Angles(0, now * 26, 0))
+				Rig.turn(b.rig, "right", CFrame.new(0, 0, -punch * 1.6))
+				Rig.turn(b.rig, "left", CFrame.new(0, 0, punch * 0.5))
+			end
 		end
 	end
 end
 
 -- Everything put away (home again, or a round over).
 function AbilityView.clear()
-	for _, set in { bubbles, bands } :: { any } do
+	for m, g in glitches do
+		for _, p in g.bits do
+			p:Destroy()
+		end
+		glitches[m] = nil
+	end
+	for _, set in { bubbles, bands, ices } :: { any } do
 		for m, b in set do
 			b.model:Destroy()
 			set[m] = nil

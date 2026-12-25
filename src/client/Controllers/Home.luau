@@ -15,6 +15,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
@@ -199,6 +200,10 @@ function Home.use()
 end
 
 -- What the fight screen's "Again" and "Home" do.
+-- Uses one of the Extra Times they have.
+function Home.extra()
+	ask("extra")
+end
 function Home.again()
 	if not staying then
 		ask("again")
@@ -319,6 +324,39 @@ function SHOW.bought(e)
 	local thing = w or a or s
 	local how = if a then (if Menus.touch then " Tap it in the arena." else " Use it in the arena.") else ""
 	Toasts.show(if thing then thing.name .. " is yours!" .. how else "It's yours!", Palette.Lime)
+end
+-- Whether there's a Robux shop to show. (The owner sees it before anything is on sale.)
+local function shopping(): boolean
+	Menus.owner = player:GetAttribute("Owner") ~= nil
+	return Menus.selling()
+end
+-- Paid for with Robux.
+function SHOW.paid(e)
+	local item = Products.byId[e.item]
+	if not item then
+		return
+	end
+	local w, a, s = Config.Weapons[e.name], Config.Abilities[e.name], Config.Styles[e.name]
+	local title, line, icon, colour = "Thank you!", "", "Gem", Palette.Violet
+	if item.kind == "weapon" and w then
+		title, line = w.name .. " is yours!", "It's in your hand."
+	elseif item.kind == "ability" and a then
+		title, icon = a.name .. " is yours!", a.icon
+		line = if table.find(you and you.save.slots or {}, e.name) then "It's on one of your two buttons." else "Give it a button from the Robux shop."
+	elseif item.kind == "time" then
+		local n = item.count or 1
+		title, icon = (if n == 1 then "An Extra Time" else n .. " Extra Times") .. "!", "Time"
+		line = "In a round, press the button by the clock."
+	elseif s then
+		title, line, icon, colour = s.name .. " is yours!", "You're wearing it.", "Hat", s.colour
+	end
+	Herald.show({ first = true, title = title, line = line, colour = colour, icon = icon, sound = "fanfare", life = 4 })
+	Menus.draw(true)
+end
+-- (Something they asked for that can't be, and why.)
+function SHOW.no(e)
+	Sounds.play("nope")
+	Toasts.show(tostring(e.why) .. ".", Palette.Red)
 end
 function SHOW.earned(e)
 	local style = Config.Styles[e.style]
@@ -647,7 +685,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Orin.start(parent, touch, screen, ask)
 	Menus.touch = touch
 	-- (Shut while the base loads; they open on it.)
-	Doors.begin("WELCOME")
+	Doors.begin("SNATCH A COCOON")
 	Reveal.onStart = function(e)
 		HomeView.hide("nest" .. e.nest, true)
 		HomeView.hide(tostring(e.uid), true)
@@ -824,6 +862,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		boost = y.boost,
 		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,
 		owner = player:GetAttribute("Owner") ~= nil,
+		shop = shopping(),
 		party = party(serverNow),
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)

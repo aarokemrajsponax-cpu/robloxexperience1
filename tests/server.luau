@@ -1414,6 +1414,8 @@ end
 ---------------------------------------------------------------------------------------------------
 do
 	local Shop, Risk = Load.module("src/server/Services/Shop"), Load.module("src/server/Services/Risk")
+	local Products = Load.module("src/shared/Products")
+	local Seasons = Load.module("src/shared/Seasons")
 	local Market = Load.services.MarketplaceService
 	local function says(decision)
 		return decision.Name
@@ -1433,7 +1435,7 @@ do
 		return #Load.prompts
 	end
 	check("nothing's on sale until it has a product number", buy(ann, "Velvet") == 0)
-	Config.Styles.Velvet.product, Config.Styles.Emerald.product = 555001, 555002
+	Products.byId.Velvet.product, Products.byId.Emerald.product = 555001, 555002
 	check("then Roblox's own window opens for it", buy(ann, "Velvet") == 1 and Load.prompts[1].product == 555001)
 	check("nothing else can be bought that way", buy(ann, "Royal") + buy(ann, "Halo") + buy(ann, "money") + buy(ann, 5) + buy(ann, { "Velvet" }) == 0)
 	tick(1)
@@ -1450,18 +1452,122 @@ do
 	check("the same receipt again changes nothing", says(Market.ProcessReceipt(paid)) == "PurchaseGranted" and #a.receipts == 1)
 	check("what's theirs isn't sold to them twice", buy(ann, "Velvet") == 0)
 	check("somebody who's left, or a product nobody knows: Roblox keeps the receipt", says(Market.ProcessReceipt({ PlayerId = 9999, ProductId = 555001, PurchaseId = "r-2" })) == "NotProcessedYet" and says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 1, PurchaseId = "r-3" })) == "NotProcessedYet" and says(Market.ProcessReceipt("x")) == "NotProcessedYet" and says(Market.ProcessReceipt({})) == "NotProcessedYet")
-	Config.Styles.Emerald.product = 555001
+	Products.byId.Emerald.product = 555001
 	check("two things with one number: neither, rather than a guess", says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 555001, PurchaseId = "r-4" })) == "NotProcessedYet")
-	Config.Styles.Emerald.product = 555002
+	Products.byId.Emerald.product = 555002
 	local money = a.money
 	check("Robux never buy money", a.money - money == 0 and (function()
 		for _, s in Config.Styles do
-			if s.product and s.price ~= 0 then
+			if s.premium and s.price ~= 0 then
+				return false
+			end
+		end
+		for _, item in Products.list do
+			if not table.find({ "weapon", "ability", "time", "season", "style" }, item.kind) then
 				return false
 			end
 		end
 		return true
 	end)())
+
+	-- Weapons and powers.
+	local receipts = 100
+	local function pay(p, id, product)
+		receipts += 1
+		return says(Market.ProcessReceipt({ PlayerId = p.UserId, ProductId = product or Products.byId[id].product, PurchaseId = "q-" .. receipts }))
+	end
+	a.money = 1e9
+	Load.sent = {}
+	ask(ann, "weapon", "Moon")
+	ask(ann, "weapon", "Storm")
+	tick(1.5)
+	ask(ann, "ability", { name = "Freeze", slot = 1 })
+	ask(ann, "ability", { name = "Guard" })
+	ask(ann, "style", Seasons.running(Load.clock + 5000).season.extra)
+	tick(1.5)
+	local extra = Seasons.running(Load.clock + 5000).season.extra
+	check("what's sold for Robux can't be had for money, or for nothing", not a.weapons.Moon and not a.weapons.Storm and a.weapon == "Bat" and next(a.abilities) == nil and a.slots[1] == "" and not a.styles[extra] and a.money == 1e9)
+	check("...or bought before it's on sale", buy(ann, "Moon") + buy(ann, "Freeze") + buy(ann, "Time1") + buy(ann, "Season") == 0 and not a.weapons.Moon and a.extra == 0)
+	for k, item in Products.list do
+		item.product = 700000 + k
+	end
+	check("a weapon: paid for, theirs, and in hand", buy(ann, "Moon") == 1 and Load.prompts[1].product == Products.byId.Moon.product and pay(ann, "Moon") == "PurchaseGranted" and a.weapons.Moon and a.weapon == "Moon" and lastSent("Show").args[1].kind == "paid")
+	check("a power: theirs, and on a free button", pay(ann, "Freeze") == "PurchaseGranted" and a.abilities.Freeze and a.slots[1] == "Freeze" and pay(ann, "Guard") == "PurchaseGranted" and a.slots[2] == "Guard" and pay(ann, "Glitch") == "PurchaseGranted" and a.abilities.Glitch and a.slots[1] == "Freeze" and a.slots[2] == "Guard")
+	tick(1.5)
+	ask(ann, "ability", { name = "Glitch", slot = 2 })
+	tick(1.5)
+	check("...and can be moved about like any other", a.slots[2] == "Glitch")
+	check("Extra Time adds up", pay(ann, "Time1") == "PurchaseGranted" and pay(ann, "Time5") == "PurchaseGranted" and a.extra == 6)
+	a.extra = Config.Extra.most - 2
+	check("...up to a point: five more aren't sold to somebody with no room for them", buy(ann, "Time5") == 0 and buy(ann, "Time1") == 1)
+	a.extra = 2
+	check("the season's own: the one they were shown, even if the season turns before it's paid for", (function()
+		local opened = buy(ann, "Season") == 1 and a.wanted == extra
+		local f = Storage.Season
+		local id = f:GetAttribute("Id")
+		f:SetAttribute("Id", if id == "tide" then "storm" else "tide")
+		local new = Seasons.running(Load.clock + 5000).season.extra
+		local ok = opened and new ~= extra and pay(ann, "Season") == "PurchaseGranted" and a.styles[extra] == true and not a.styles[new] and a.wanted == "" and a[Config.Styles[extra].kind] == extra
+		-- (And the new one can be bought as well.)
+		ok = ok and buy(ann, "Season") == 1 and pay(ann, "Season") == "PurchaseGranted" and a.styles[new] == true and buy(ann, "Season") == 0
+		f:SetAttribute("Id", id)
+		return ok
+	end)())
+	check("leaving and coming back: it's all still there", (function()
+		quit(ann)
+		tick(2)
+		ann = join("Ann", 801)
+		tick(3)
+		a = homeOf(ann).save
+		return a.weapons.Moon and a.weapon == "Moon" and a.abilities.Freeze and a.slots[2] == "Glitch" and a.extra == 2 and a.styles[extra] == true
+	end)())
+
+	-- Extra Time, in a round.
+	ask(ann, "extra")
+	tick(0.5)
+	check("Extra Time: nothing to add it to at home, so it isn't used up", a.extra == 2 and lastSent("Show").args[1].kind == "no")
+	ask(ann, "ride")
+	untilPhase("Fight", 60)
+	tick(2)
+	local ends = Storage.Round:GetAttribute("EndsAt")
+	Load.sent = {}
+	ask(ann, "extra")
+	tick(0.3)
+	check("...in the arena, everybody gets thirty more seconds", a.extra == 1 and math.abs(Storage.Round:GetAttribute("EndsAt") - ends - 30) < 0.2 and Storage.Round:GetAttribute("Extra") == "Ann" and lastSent("Fight") ~= nil and phase() == "Fight", Storage.Round:GetAttribute("EndsAt") - ends)
+	ask(ann, "extra")
+	tick(0.3)
+	check("...once a round", a.extra == 1 and math.abs(Storage.Round:GetAttribute("EndsAt") - ends - 30) < 0.2)
+	local before = Load.clock
+	untilPhase("Results", 140)
+	check("...and the round really is that much longer", phase() == "Results" and Load.clock - before > 100, Load.clock - before)
+	ask(ann, "again")
+	for _ = 1, 300 do
+		tick(0.1)
+		if phase() == "Look" then
+			break
+		end
+	end
+	local clean = Storage.Round:GetAttribute("Extra") == nil
+	untilPhase("Fight", 30)
+	tick(82)
+	ask(ann, "extra")
+	tick(0.3)
+	check("a new round, a new one: but not in the last twelve seconds", clean and phase() == "Fight" and a.extra == 1 and lastSent("Show").args[1].kind == "no")
+	ask(ann, "home")
+	tick(2)
+	for _, item in Products.list do
+		item.product = 0
+	end
+
+	-- The owner tries things before they're on sale.
+	local tyler = join("Tyler", Config.Owner.userId)
+	tick(3)
+	local ts = homeOf(tyler).save
+	check("the owner can try what isn't on sale yet, for nothing", buy(tyler, "Storm") == 0 and ts.weapons.Storm == true and ts.weapon == "Storm" and buy(tyler, "Time5") == 0 and ts.extra == 5)
+	check("...and nobody else can", buy(bob, "Storm") == 0 and not b.weapons.Storm)
+	quit(tyler)
+	tick(1)
+	Products.byId.Velvet.product, Products.byId.Emerald.product = 555001, 555002
 
 	-- Hopping from country to country.
 	local function rejoin(p, country)
@@ -1494,7 +1600,7 @@ do
 	check("a day later it's all forgotten", Risk.of(bob) == 0 and buy(bob, "Emerald") == 1)
 	local odd = rejoin(ann, "??")
 	check("a country that makes no sense isn't kept", #homeOf(odd).save.risk.places <= 1 and Risk.of(odd) == 0)
-	Config.Styles.Velvet.product, Config.Styles.Emerald.product = 0, 0
+	Products.byId.Velvet.product, Products.byId.Emerald.product = 0, 0
 	quit(odd)
 	quit(bob)
 end

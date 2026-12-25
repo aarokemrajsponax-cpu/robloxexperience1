@@ -54,13 +54,47 @@ function SHOW.rares()
 		end
 	end
 end
+-- What's sold for Robux: the two weapons, held; the bodyguard; and somebody in ice.
+function SHOW.premium()
+	SHOW.floor(40, 16)
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local Weapon = Load.module("src/shared/Models/Weapon")
+	for k, w in { "Moon", "Storm" } do
+		Weapon.build(w, CF.new((k - 1) * 5 - 15, 1.8, 0) * CF.Angles(0, 0.5, 0), W)
+		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Team[k])
+		Bodies.place(b.model, V.new((k - 1) * 6 - 4, 0, 0), V.new(0.4, 0, -1))
+		Weapon.build(w, b.model:FindFirstChild("Right Arm").CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+	end
+	Load.module("src/shared/Models/Guard").build(CF.new(8.5, 3.6, 0) * CF.Angles(0, 0.35, 0), W)
+	local b = Bodies.bot("cold", "Bot", W, Palette.Team[4])
+	Bodies.place(b.model, V.new(15, 0, 0), V.new(0.2, 0, -1))
+	Load.server = false
+	Load.module("src/client/Views/AbilityView").ice(CF.new(15, 3.3, 0) * CF.Angles(0, 0.2, 0.03)).Parent = W
+end
+-- Each season's own for Robux, and the two that stay.
+function SHOW.sold()
+	local Style = Load.module("src/shared/Models/Style")
+	SHOW.floor(64, 34)
+	local names = { "Velvet", "Emerald" }
+	for _, s in Load.module("src/shared/SeasonList") do
+		table.insert(names, s.extra)
+	end
+	for k, name in names do
+		local m = Style.build(name, nil)
+		local at = CF.new(((k - 1) % 8 - 3.5) * 7.4, 3.2, (k - 1) // 8 * 12 - 4)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = at * d.CFrame end
+		end
+		m.Parent = W
+	end
+end
 -- Every trail and aura that's earned.
 function SHOW.styles()
 	local Style = Load.module("src/shared/Models/Style")
 	local Config = Load.module("src/shared/Config")
 	local names = {}
 	for name, x in Config.Styles do
-		if x.price == 0 then table.insert(names, name) end
+		if x.price == 0 and not x.premium then table.insert(names, name) end
 	end
 	table.sort(names)
 	SHOW.floor(60, 30)

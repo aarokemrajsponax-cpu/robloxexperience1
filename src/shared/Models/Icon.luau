@@ -216,6 +216,57 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		end
 		Kit.egg(m, "Mouth", V(0.5, 0.36, 0.2), CF(0, -0.42, -0.84), P.Ink)
 	end,
+	-- For the Robux shop: ice, a glitch, a knight, more time, and a gem for the shop itself.
+	Freeze = function(m)
+		local ice = Color3.fromRGB(150, 220, 255)
+		for k = 0, 2 do
+			local turn = A(0, 0, k * math.pi / 3)
+			Kit.block(m, "Arm", V(0.26, 2.1, 0.3), CF() * turn, ice, S)
+			for _, s in { -1, 1 } do
+				for _, x in { -1, 1 } do
+					Kit.block(m, "Twig", V(0.18, 0.56, 0.24), CF() * turn * CF(x * 0.2, s * 0.68, 0) * A(0, 0, -x * s * math.rad(48)), P.shade(ice, 0.4), S)
+				end
+			end
+		end
+		Kit.ball(m, "Heart", 0.5, CF(), P.White, { material = Enum.Material.Neon })
+	end,
+	Glitch = function(m)
+		-- (A bolt, cut into slices that have slipped sideways.)
+		local violet, teal = P.Violet, Color3.fromRGB(110, 236, 226)
+		for k, b in { { 0.34, 0.78, 1.0 }, { 0.02, 0.44, 0.86 }, { 0.12, 0.06, 1.42 }, { -0.12, -0.34, 0.8 }, { 0.02, -0.72, 0.52 } } do
+			Kit.block(m, "Slice", V(b[3], 0.3, 0.4), CF(b[1], b[2], 0), P.White, S)
+			Kit.block(m, "Slip", V(b[3] * 0.5, 0.3, 0.32), CF(b[1] + (if k % 2 == 0 then -0.62 else 0.62) * b[3], b[2], 0.06), if k % 2 == 0 then teal else violet, S)
+		end
+		Kit.block(m, "Bit", V(0.24, 0.24, 0.3), CF(-0.8, 0.72, 0), violet, S)
+		Kit.block(m, "Bit", V(0.24, 0.24, 0.3), CF(0.84, -0.62, 0), teal, S)
+	end,
+	Guard = function(m)
+		Kit.egg(m, "Helm", V(1.7, 1.9, 1.5), CF(0, -0.1, 0), P.SlateLight, S)
+		Kit.block(m, "Slit", V(1.24, 0.26, 0.4), CF(0, 0, -0.62), Color3.fromRGB(190, 170, 255), { material = Enum.Material.Neon })
+		Kit.block(m, "Brow", V(1.5, 0.24, 0.5), CF(0, 0.3, -0.54), P.Gold, S)
+		Kit.block(m, "Nose", V(0.24, 0.9, 0.4), CF(0, -0.18, -0.7), P.Gold, S)
+		Kit.egg(m, "Plume", V(0.4, 1, 0.8), CF(0, 1.02, 0.1) * A(0.4, 0, 0), P.Purple, S)
+		Kit.egg(m, "Chin", V(1.1, 0.5, 0.8), CF(0, -0.9, -0.24), P.Slate, S)
+	end,
+	Time = function(m)
+		Kit.cylinder(m, "Rim", 2.1, 0.4, CF(0, -0.1, 0) * flat, P.Gold, S)
+		Kit.cylinder(m, "Face", 1.7, 0.5, CF(0, -0.1, 0) * flat, P.White, S)
+		Kit.block(m, "Hand", V(0.18, 0.66, 0.2), CF(0, 0.16, -0.24), P.Ink)
+		Kit.block(m, "Hand", V(0.18, 0.52, 0.2), CF(0.18, -0.24, -0.24) * A(0, 0, math.rad(62)), P.Red)
+		Kit.cylinder(m, "Button", 0.4, 0.34, CF(0, 1.1, 0), P.Gold, S)
+		Kit.block(m, "Ear", V(0.3, 0.3, 0.3), CF(0.86, 0.7, 0) * A(0, 0, math.rad(-45)), P.Gold, S)
+	end,
+	Gem = function(m)
+		-- A cut stone: a flat top, a wide middle, a point.
+		local c = P.Purple
+		for k = -1, 1 do
+			Kit.block(m, "Top", V(0.62, 0.5, 0.5), CF(k * 0.6, 0.5, 0) * A(0, 0, -k * 0.32), P.shade(c, if k == 0 then 0.5 else 0.3 - k * 0.1), S)
+		end
+		for _, s in { -1, 1 } do
+			Kit.wedge(m, "Point", V(0.5, 1.2, 1.02), CF(s * 0.51, -0.36, 0) * A(math.pi, 0, 0) * A(0, s * math.rad(-90), 0), if s < 0 then P.shade(c, 0.16) else P.shade(c, -0.1), S)
+		end
+		Kit.egg(m, "Glint", V(0.4, 0.16, 0.2), CF(-0.4, 0.58, -0.26) * A(0, 0, 0.3), P.White, S)
+	end,
 	-- Vespera's: a butterfly, a crescent of moondust, and a moonbloom.
 	Butterfly = function(m)
 		for _, s in { -1, 1 } do

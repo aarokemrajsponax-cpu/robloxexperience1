@@ -274,6 +274,8 @@ Load.server = true
 for _, who in { "p501", "bot1" } do
 	for _, e in {
 		{ kind = "swing", who = who, weapon = "Slap" },
+		{ kind = "swing", who = who, weapon = "Moon" },
+		{ kind = "hurt", who = who, target = "bot2", weapon = "Storm", amount = 20 },
 		{ kind = "hurt", who = "bot2", target = who, weapon = "Glove", amount = 9 },
 		{ kind = "hurt", who = who, target = "bot2", weapon = "Pan", amount = 18 },
 		{ kind = "hurt", target = who, amount = 5 },
@@ -291,6 +293,11 @@ for _, who in { "p501", "bot1" } do
 		{ kind = "hurt", who = "gone", target = "gone", weapon = "Bat", amount = 1 },
 		{ kind = "pulled", who = who, object = 1 },
 		{ kind = "bonk", who = who, target = "bot2" },
+		{ kind = "bonk", who = who, target = "bot2", power = "Guard" },
+		{ kind = "hacked", who = who, target = "bot2", power = "Freeze" },
+		{ kind = "hacked", who = "bot2", target = who, power = "Glitch" },
+		{ kind = "hacked", who = who, target = "gone", power = "Freeze" },
+		{ kind = "extra", who = who, amount = 30 },
 		{ kind = "ability", who = who, power = "Laser" },
 		{ kind = "ability", who = "gone", power = "Dash" },
 		{ kind = "something new", who = who },
@@ -303,6 +310,7 @@ for _, who in { "p501", "bot1" } do
 	for name in Config.Abilities do
 		safely(name, Storage.Remotes.Fight.FireAllClients, Storage.Remotes.Fight, { kind = "ability", who = who, power = name, at = Vector3.new(0, 0, 0), look = Vector3.new(1, 0, 0) })
 	end
+	match.helpers[who .. "!"] = { owner = who, kind = "Guard", at = Vector3.new(-10, 0, 10), look = Vector3.new(0, 0, 1), hitAt = 0, untilTime = Load.clock + 1.5 }
 	match.helpers[who] = { at = Vector3.new(10, 0, 10), look = Vector3.new(0, 0, 1), hitAt = 0, untilTime = Load.clock + 1.5 }
 end
 Load.server = false
@@ -310,16 +318,16 @@ tick(0.4)
 check("helper robots are drawn where the server has them", (function()
 	local n = 0
 	for _, m in Workspace.AbilityModels:GetChildren() do
-		n += if m.Name == "HelperBot" then 1 else 0
+		n += if m.Name == "HelperBot" or m.Name == "GuardBot" then 1 else 0
 	end
-	return n >= 2 and n == #Workspace.Helpers:GetChildren()
+	return n >= 4 and n == #Workspace.Helpers:GetChildren() and Workspace.AbilityModels:FindFirstChild("GuardBot") ~= nil
 end)())
 safely("push", Storage.Remotes.Push.FireClient, Storage.Remotes.Push, ava, Vector3.new(1, 0, 0), 6)
 safely("fling", Storage.Remotes.Fling.FireClient, Storage.Remotes.Fling, ava, Vector3.new(1, 90, 0), 1)
 tick(1)
 check("a sound for every one of them", (function()
 	local missing = ""
-	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick", "dash", "repel", "magnet", "heal", "grip", "decoy", "helper" } do
+	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick", "dash", "repel", "magnet", "heal", "grip", "decoy", "helper", "guard", "freeze", "glitch", "swing_Moon", "hit_Storm" } do
 		missing ..= if played[name] then "" else " " .. name
 	end
 	return missing == ""

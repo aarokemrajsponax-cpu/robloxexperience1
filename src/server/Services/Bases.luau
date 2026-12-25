@@ -14,6 +14,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
@@ -480,7 +481,8 @@ function ASK.weapon(home, name)
 		return
 	end
 	if not home.save.weapons[name] then
-		if not spend(home, w.price) then
+		-- (Some are sold for Robux: Services/Shop.)
+		if w.premium or not spend(home, w.price) then
 			return
 		end
 		home.save.weapons[name] = true
@@ -509,7 +511,7 @@ function ASK.ability(home, about)
 	end
 	local s = home.save
 	if not s.abilities[name] then
-		if not spend(home, ability.price) then
+		if ability.premium or not spend(home, ability.price) then
 			return
 		end
 		s.abilities[name] = true
@@ -831,6 +833,37 @@ function Bases.award(player: Player, name: string, quiet: boolean?)
 	end
 end
 
+-- Something paid for with Robux (Services/Shop): theirs, and put straight to use if there's room.
+function Bases.grant(player: Player, item: Products.Item, name: string?)
+	local home = homes[player]
+	if not home then
+		return
+	end
+	local s = home.save
+	if item.kind == "weapon" and name then
+		s.weapons[name] = true
+		s.weapon = name
+	elseif item.kind == "ability" and name then
+		s.abilities[name] = true
+		if not table.find(s.slots, name) then
+			for k = 1, Config.Slots do
+				if s.slots[k] == "" then
+					s.slots[k] = name
+					break
+				end
+			end
+		end
+	elseif item.kind == "time" then
+		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 1))
+	elseif name and Config.Styles[name] then
+		s.styles[name] = true
+		local worn: any = s
+		worn[Config.Styles[name].kind] = name
+		dress(home)
+	end
+	show(player, "paid", { item = item.id, name = name })
+	changed(home)
+end
 -- Takes a price, for something that isn't sold here. False (and they're told) if they can't pay it.
 function Bases.charge(player: Player, price: number): boolean
 	local home = homes[player]

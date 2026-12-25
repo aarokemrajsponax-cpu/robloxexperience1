@@ -24,6 +24,7 @@ export type View = {
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
 	goals: { done: number, of: number }?, -- the day's goals
+	shop: boolean?, -- there's something to buy for Robux
 	owner: boolean?, -- theirs is the game: a way into the owner's panel
 	party: { name: string, line: string, luck: boolean }?, -- the owner has something on: it takes the season's place
 	friends: number?, -- how many are here (nil: too soon to say anything)
@@ -41,7 +42,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -88,7 +89,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	-- The menus, down the left.
 	local size = if small then 50 else 62
 	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 3 + 16 else size, 420), UDim2.fromOffset(10, high + 14))
-	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Goals", "Target", Palette.Cream }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
+	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Goals", "Target", Palette.Cream }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue }, { "Shop", "Gem", Palette.Purple } } :: { { any } } do
 		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
 		local n = k - 1
 		local function spot(at: number): UDim2
@@ -395,6 +396,7 @@ function HomeHud.update(v: View, dt: number)
 	end
 
 	parts.owner.Visible = v.owner == true
+	parts.Shop.Visible = v.shop == true and not v.simple
 	local s, party = v.season, v.party
 	parts.season.Visible = s ~= nil or party ~= nil
 	if party then

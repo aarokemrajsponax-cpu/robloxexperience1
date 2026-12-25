@@ -126,12 +126,12 @@ function Economy.next(save: any): { name: string, price: number, menu: string }?
 		end
 	end
 	for name, a in Config.Abilities do
-		if not save.abilities[name] then
+		if not save.abilities[name] and not a.premium then
 			try(a.name, a.price, "Abilities")
 		end
 	end
 	for name, w in Config.Weapons do
-		if not save.weapons[name] then
+		if not save.weapons[name] and not w.premium then
 			try("the " .. w.name, w.price, "Weapons")
 		end
 	end

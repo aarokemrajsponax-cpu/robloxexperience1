@@ -42,7 +42,7 @@ export type Report = {
 	did: { [string]: { hits: number, outs: number, grabs: number } }, -- what each fighter did to others
 }
 
-type Helper = { at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
+type Helper = { owner: string?, kind: string?, at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
 type Decoy = { at: Vector3, look: Vector3, untilTime: number }
 type Path = { to: Vector3, points: { Vector3 }, k: number, at: number }
 type Self = {
@@ -59,7 +59,8 @@ type Self = {
 	padAt: { [string]: number },
 	portalUsed: boolean,
 	stations: { { at: Vector3, readyAt: number, power: string } },
-	helpers: { [string]: Helper }, -- by whose they are
+	helpers: { [string]: Helper }, -- by whose they are (a bodyguard: with a "!" after it)
+	iced: { [string]: boolean }, -- held still by a rival's Freeze
 	decoys: { [string]: Decoy },
 	random: Random,
 	report: Report,
@@ -95,6 +96,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		portalUsed = false,
 		stations = {},
 		helpers = {},
+		iced = {},
 		decoys = {},
 		random = random,
 		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {}, did = {} },
@@ -139,11 +141,16 @@ end
 function Match.removeFighter(self: Match, id: string, now: number)
 	self.contest:removeFighter(id, now)
 	self:settle()
+	if self.iced[id] then
+		self.bodies[id].still(false)
+	end
 	self.bodies[id] = nil
 	self.brains[id] = nil
 	self.paths[id] = nil
 	self.paces[id] = nil
 	self.helpers[id] = nil
+	self.helpers[id .. "!"] = nil
+	self.iced[id] = nil
 	self.decoys[id] = nil
 	self.missing[id] = nil
 	self.falls[id] = nil
@@ -279,19 +286,45 @@ function Match.ability(self: Match, id: string, slot: number, now: number)
 		self.contest:grab(id, pulled, now)
 	elseif name == "Decoy" then
 		self.decoys[id] = { at = feet, look = look, untilTime = now + (about.time or 0) }
-	elseif name == "Helper" then
-		self.helpers[id] = { at = feet - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (about.time or 0) }
+	elseif name == "Helper" or name == "Guard" then
+		self.helpers[if name == "Guard" then id .. "!" else id] = { owner = id, kind = name, at = feet - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (about.time or 0) }
+	elseif name == "Freeze" or name == "Glitch" then
+		-- (Everyone near enough, with nothing tall in between.)
+		for other, there in self.bodies do
+			local at = if other ~= id then there.feet() else nil
+			if at and level(at - feet).Magnitude <= (about.reach or 0) and math.abs(at.Y - feet.Y) <= C.height * 1.5 and Room.sees(feet, at) and name and self.contest:hack(id, other, name, now) then
+				self.paths[other] = nil
+				if name == "Glitch" then
+					self.helpers[other], self.decoys[other] = nil, nil
+				end
+			end
+		end
+		self:chill(now)
+	end
+end
+
+-- Ice holds a fighter where they are; it lets go when it breaks or melts.
+function Match.chill(self: Match, now: number)
+	for id, fighter in self.contest.fighters do
+		local iced = fighter.outUntil == nil and self.contest:has(id, "Freeze", now) == true
+		if iced ~= (self.iced[id] == true) then
+			self.iced[id] = (if iced then true else nil) :: any
+			-- (Knocked out in it: they're held still for that already.)
+			if not fighter.outUntil then
+				self.bodies[id].still(iced)
+			end
+		end
 	end
 end
 
 -- Helpers chase whoever is nearest their owner (someone carrying first); copies run straight on.
 local function company(self: Match, now: number, dt: number)
-	local about = Config.Abilities.Helper
-	for id, h in self.helpers do
+	for key, h in self.helpers do
+		local about, id = Config.Abilities[h.kind or "Helper"], h.owner or key
 		local owner = self.contest.fighters[id]
-		local home = self.bodies[id].feet()
+		local home = if self.bodies[id] then self.bodies[id].feet() else nil
 		if now >= h.untilTime or not owner or owner.outUntil then
-			self.helpers[id] = nil
+			self.helpers[key] = nil
 			continue
 		end
 		if not home then
@@ -327,7 +360,7 @@ local function company(self: Match, now: number, dt: number)
 		end
 		if target and to and now >= h.hitAt and level(to - h.at).Magnitude < 5 and math.abs(to.Y - h.at.Y) < C.height then
 			h.hitAt = now + (about.every or 1)
-			self.contest:tell({ kind = "bonk", who = id, target = target })
+			self.contest:tell({ kind = "bonk", who = id, target = target, power = h.kind })
 			self.contest:harm(id, target, about.damage or 0, about.grip or 0, now, nil)
 		end
 	end
@@ -395,6 +428,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 					end
 				end
 			end
+			self:chill(now)
 		end
 	end
 	self:settle()
@@ -557,6 +591,7 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		company(self, now, dt)
 	end
 	self:settle()
+	self:chill(now)
 	for id, left_ in self.falls do
 		self.falls[id] = left_ - dt
 		if left_ <= dt then
@@ -626,6 +661,10 @@ function Match.finish(self: Match): { [number]: string }
 	local won = self.contest:finish()
 	table.clear(self.helpers)
 	table.clear(self.decoys)
+	for id in self.iced do
+		self.contest:give(id, "Freeze", -math.huge)
+	end
+	self:chill(math.huge)
 	self:settle()
 	self.report.won = won
 	return won

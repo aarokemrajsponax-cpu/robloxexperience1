@@ -207,6 +207,41 @@ tick(1)
 press(ava, "action")
 tick(0.1)
 check("facing away doesn't", math.abs(before - v.health - 22) < 0.01)
+-- What's sold for Robux works in here as well.
+do
+	local f = Court.peek().contest.fighters.p501
+	local slots = { f.slots[1], f.slots[2] }
+	f.slots[1], f.slots[2] = "Freeze", "Guard"
+	local was = v.health
+	v.ids += 1
+	local moth = v.ids
+	v.moths[moth] = { id = moth, at = Vector3.new(6, 0, 9), look = Vector3.new(1, 0, 0), health = 500, biteAt = 0, near = 0 }
+	press(ava, "ability1")
+	tick(0.1)
+	check("Freeze: she feels it, and her moths stop", was - v.health > 10 and v.moths[moth].health < 500 and v.moths[moth].biteAt > Load.clock + 1, was - v.health)
+	local after = v.health
+	press(ava, "ability1")
+	tick(0.1)
+	check("and not twice", v.health == after)
+	press(ava, "ability2")
+	local bitten = v.moths[moth].health
+	tick(3)
+	check("a Bodyguard goes for whatever's nearest by itself", v.moths[moth].health < bitten, bitten - v.moths[moth].health)
+	v.moths[moth] = nil
+	tick(3)
+	check("and for her when there's nothing else", v.health < after, after - v.health)
+	check("and it's there for everyone to see", (function()
+		for _, x in Workspace.Court:GetChildren() do
+			if x:GetAttribute("Kind") == "Guard" and x.Name == "Helperp501!" then return true end
+		end
+		return false
+	end)())
+	Court.peek().helpers["p501!"].untilTime = 0
+	tick(0.2)
+	check("gone when its time's up", Workspace.Court:FindFirstChild("Helperp501!") == nil)
+	f.slots[1], f.slots[2] = slots[1], slots[2]
+	calm()
+end
 -- Hurt, down, helped up.
 local V = Load.module("src/shared/Vespera")
 stand(ben, Vector3.new(0, 0, 40))

@@ -50,7 +50,7 @@ type Guest = {
 	pressAt: number,
 	pace: number,
 }
-type Helper = { at: Vector3, look: Vector3, untilTime: number, hitAt: number }
+type Helper = { owner: string?, kind: string?, at: Vector3, look: Vector3, untilTime: number, hitAt: number }
 type Decoy = { at: Vector3, look: Vector3, untilTime: number }
 
 local random = Random.new()
@@ -97,11 +97,12 @@ local function world(at: Vector3): Vector3
 	return Domain.CENTRE + at
 end
 
-local function marker(name: string, at: CFrame)
+local function marker(name: string, at: CFrame, kind: string?)
 	local p = markers:FindFirstChild(name)
 	if not p then
 		local new = Instance.new("Part")
 		new.Name = name
+		new:SetAttribute("Kind", kind)
 		new.Size = Vector3.new(1, 1, 1)
 		new.Transparency = 1
 		new.Anchored = true
@@ -305,7 +306,7 @@ end
 -- Out of the battle, whatever is happening. Their entry comes back if it never began.
 local function drop(g: Guest)
 	guests[g.id] = nil
-	helpers[g.id], decoys[g.id] = nil, nil
+	helpers[g.id], helpers[g.id .. "!"], decoys[g.id] = nil, nil, nil
 	if fight then
 		fight:leave(g.id)
 	end
@@ -539,7 +540,7 @@ local function fell(g: Guest)
 		fighter.health = 0
 		fighter.outUntil = math.huge
 		table.clear(fighter.effects)
-		helpers[g.id], decoys[g.id] = nil, nil
+		helpers[g.id], helpers[g.id .. "!"], decoys[g.id] = nil, nil, nil
 		g.body.still(true)
 	end
 end
@@ -737,6 +738,30 @@ end
 function USE.Helper(g, at, look, now)
 	helpers[g.id] = { at = at - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (Config.Abilities.Helper.time or 0) }
 end
+function USE.Guard(g, at, look, now)
+	helpers[g.id .. "!"] = { owner = g.id, kind = "Guard", at = at - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (Config.Abilities.Guard.time or 0) }
+end
+-- (There are no rivals here: her moths are stopped in the air, and she feels it herself.)
+local function hack(name: string)
+	local about = Config.Abilities[name]
+	USE[name] = function(g, at, _look, now)
+		local v = fight
+		if not v then
+			return
+		end
+		for id, m in table.clone(v.moths) do
+			if Vector3.new(m.at.X - at.X, 0, m.at.Z - at.Z).Magnitude <= (about.reach or 0) then
+				m.biteAt = now + (about.time or 0) + 1
+				v:swat(g.id, id, about.blow or 0, now)
+			end
+		end
+		if v.up < 5 and Vector3.new(v.at.X - at.X, 0, v.at.Z - at.Z).Magnitude <= (about.reach or 0) + GIRTH then
+			land(g.id, 0, about.blow or 0, now)
+		end
+	end
+end
+hack("Freeze")
+hack("Glitch")
 
 local function press(player: Player, button: unknown, now: number)
 	local g = guests[Bodies.idOf(player)]
@@ -783,15 +808,15 @@ end
 
 local function company(now: number, dt: number)
 	local v = fight
-	local about = Config.Abilities.Helper
 	if not v then
 		return
 	end
-	for id, h in helpers do
+	for key, h in helpers do
+		local about, id = Config.Abilities[h.kind or "Helper"], h.owner or key
 		local g = guests[id]
 		if now >= h.untilTime or not g or not alive(id) then
-			helpers[id] = nil
-			local p = markers:FindFirstChild("Helper" .. id)
+			helpers[key] = nil
+			local p = markers:FindFirstChild("Helper" .. key)
 			if p then
 				p:Destroy()
 			end
@@ -817,7 +842,7 @@ local function company(now: number, dt: number)
 			h.hitAt = now + (about.every or 1)
 			land(id, target, about.damage or 0, now)
 		end
-		marker("Helper" .. id, CFrame.lookAt(world(h.at), world(h.at + h.look)))
+		marker("Helper" .. key, CFrame.lookAt(world(h.at), world(h.at + h.look)), h.kind)
 	end
 	for id, d in decoys do
 		if now >= d.untilTime or not alive(id) then

@@ -118,6 +118,9 @@ end
 local function enter(new: Phase, now: number, seconds: number)
 	phase = new
 	endsAt = now + seconds
+	if new ~= "Fight" and new ~= "Results" then
+		state:SetAttribute("Extra", nil) -- (who has used an Extra Time this round)
+	end
 	state:SetAttribute("Phase", new)
 	state:SetAttribute("EndsAt", serverTime() + seconds)
 	state:SetAttribute("Seconds", seconds)
@@ -180,7 +183,7 @@ local function showFighter(id: string, now: number)
 	end
 	set("Power", power)
 	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
-	for _, name in { "Shield", "Grip", "Decoy" } do
+	for _, name in { "Shield", "Grip", "Decoy", "Freeze", "Glitch" } do
 		set(name, clock(fighter.effects[name]))
 	end
 	for k = 1, Config.Slots do
@@ -205,6 +208,8 @@ local function showHelpers()
 		local p = helperFolder:FindFirstChild(id)
 		if not p then
 			local new = Instance.new("Part")
+			new:SetAttribute("Owner", h.owner or id)
+			new:SetAttribute("Kind", h.kind or "Helper")
 			new.Name = id
 			new.Size = Vector3.new(1, 1, 1)
 			new.Transparency = 1
@@ -306,8 +311,10 @@ end
 -- (Computer players: as many abilities as the players they meet, but any of them.)
 local function anySlots(count: number): { string }
 	local names = {}
-	for name in Config.Abilities do
-		table.insert(names, name)
+	for name, a in Config.Abilities do
+		if not a.premium then
+			table.insert(names, name)
+		end
 	end
 	table.sort(names)
 	local out: { string } = {}
@@ -320,8 +327,10 @@ end
 -- (Computer players: a different weapon every round.)
 local function anyWeapon(): string
 	local names = {}
-	for name in Config.Weapons do
-		table.insert(names, name)
+	for name, w in Config.Weapons do
+		if not w.premium then
+			table.insert(names, name)
+		end
 	end
 	table.sort(names)
 	return names[random:NextInteger(1, #names)]
@@ -345,6 +354,7 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
 	local rider: Rider = { player = player, body = body, track = track, home = home }
 	riders[body.id] = rider
 	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player))
+	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	local ticket = aboard[player]
 	if ticket then
 		ticket.paid = 0
@@ -711,6 +721,11 @@ local function watch(m: Match.Match, now: number)
 			if Room.riding(feet) then
 				Motion.pushed(rider.track, 2)
 			end
+			-- (In ice, the server holds them still itself, in mid-air if that's where they were.)
+			if m.iced[id] then
+				Motion.placed(rider.track, feet)
+				continue
+			end
 			local fast = not fighter.outUntil and not Motion.sample(rider.track, now, feet, run)
 			local lost_ = not fighter.outUntil and not Motion.grounded(rider.track, now, feet, rider.body.flying())
 			if fast or lost_ then
@@ -757,6 +772,23 @@ function RoundService.press(player: Player, button: unknown, now: number)
 		return
 	end
 	m:press(id, button, now)
+end
+
+-- More time for everyone, because somebody has used an Extra Time. Says why not, if it can't be now.
+function RoundService.extend(player: Player, now: number): string?
+	local X = Config.Extra
+	if phase ~= "Fight" or not match or not riders[Bodies.idOf(player)] then
+		return "Only in a round"
+	elseif state:GetAttribute("Extra") ~= nil then
+		return "Once a round: it's been used"
+	elseif endsAt - now < X.least then
+		return "Too close to the end"
+	end
+	endsAt += X.seconds
+	state:SetAttribute("Extra", player.DisplayName)
+	state:SetAttribute("EndsAt", serverTime() + endsAt - now)
+	Net.event("Fight"):FireAllClients({ kind = "extra", who = Bodies.idOf(player), amount = X.seconds })
+	return nil
 end
 
 -- They let go of what they held (they fell, or reset their character).

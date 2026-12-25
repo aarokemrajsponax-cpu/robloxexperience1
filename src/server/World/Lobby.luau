@@ -250,7 +250,7 @@ local function welcome(parent: Instance)
 	end
 	Kit.block(parent, "ArchTop", V(34.4, 5, 6.4), c * CF(0, 24, 0), Palette.Slate, { solid = true })
 	Kit.block(parent, "ArchCap", V(37, 1.2, 7.4), c * CF(0, 27, 0), Palette.Trim, { shadow = false })
-	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Title", text = "WELCOME", size = 130, y = 0, high = 1 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
+	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Over", text = "SNATCH A", size = 74, y = 0.04, high = 0.34, colour = Palette.Warm }, { name = "Title", text = "COCOON", size = 142, y = 0.36, high = 0.6 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
 	Scenery.crown(parent, c * CF(0, 31, 0), 8)
 	Kit.block(parent, "Bridge", V(16, 3, 90), c * CF(0, -1.36, -54), Palette.PathLight, { studs = "T", solid = true, shadow = false })
 	Kit.block(parent, "Carpet", V(6, 0.1, 34), c * CF(0, 0.34, -2), Palette.Red, { shadow = false })

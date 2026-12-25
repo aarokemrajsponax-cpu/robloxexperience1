@@ -207,8 +207,17 @@ do
 end
 do
 	-- Every weapon, against the same new player.
+	-- (The two that are sold for Robux are better, and only so much better.)
 	local loosen, knock = {}, {}
+	for _, name in { "Moon", "Storm" } do
+		local w, n = Config.Weapons[name], Stats.of(Stats.level(0))
+		local hold, down = (Stats.hitsToBreak(n, n, name) - 1) * w.cooldown, (math.ceil(100 / w.damage) - 1) * w.cooldown
+		check(w.name .. ": still two seconds of hits to loosen a new grip, and four to knock someone out", w.premium == true and hold >= 2 and hold < 2.6 and down >= 4 and down < 6, hold .. " " .. down)
+	end
 	for name, w in Config.Weapons do
+		if w.premium then
+			continue
+		end
 		local n = Stats.of(Stats.level(0))
 		loosen[name] = (Stats.hitsToBreak(n, n, name) - 1) * w.cooldown
 		knock[name] = (math.ceil(100 / w.damage) - 1) * w.cooldown
@@ -330,9 +339,62 @@ do
 	check("...then goes", m.helpers.f1 == nil)
 	local ok = true
 	for name, a in A do
-		ok = ok and a.price > 0 and a.cooldown >= 12 and a.line ~= "" and #a.line <= 44
+		ok = ok and (a.price > 0) ~= (a.premium == true) and a.cooldown >= 12 and a.line ~= "" and #a.line <= (if a.premium then 70 else 44)
 	end
-	check("every ability has a price, a wait of its own and a line saying what it does", ok)
+	check("every ability has a price (or is sold for Robux), a wait of its own and a line saying what it does", ok)
+
+	-- The hacker powers, and what stops them.
+	m, b = stage({ { "Freeze", "Glitch" }, { "Shield", "Dash" }, { "Dash" } }, { at(4), at(9), at(60) }, { at(10) })
+	c = m.contest
+	m:press("f2", "grab", 9)
+	m:step(9.7, 0.1, 60)
+	m:press("f1", "ability1", 10)
+	m:press("f2", "ability2", 10.1)
+	check("Freeze: whoever's near is held where they are, and nobody far off", b[2].held == true and c:pace("f2", 10.1) == 0 and not b[3].held and not b[1].held and c:pace("f3", 10.1) > 0)
+	check("...and can do nothing", c:readyAt("f2", 2) <= 10 and not c:canHit("f2", 10.1) and not c:boost("f2", 10.1) and (b[2].at - at(9)).Magnitude < 1.5)
+	check("...but keeps what they were holding", c.objects[1].holder == "f2")
+	c:harm("f1", "f2", 10, 5, 10.2)
+	m:step(10.3, 0.1, 60)
+	local cracked = b[2].held
+	c:harm("f1", "f2", 10, 5, 10.4)
+	m:step(10.5, 0.1, 60)
+	check("two hits break the ice", cracked == true and b[2].held == false and c:pace("f2", 10.5) > 0 and c.fighters.f2.health == 80)
+	c.fighters.f1.ready = {}
+	c:hack("f1", "f2", "Freeze", 12)
+	check("...and for eight seconds nobody can freeze them again", c:pace("f2", 12.1) > 0 and c:hack("f1", "f2", "Freeze", 10 + A.Freeze.time + A.Freeze.rest + 0.1) == true)
+	m:step(21, 0.1, 60)
+	local cold = b[2].held
+	m:step(20.6 + A.Freeze.time + 0.1, 0.1, 60)
+	check("it melts by itself", cold == true and b[2].held == false)
+	m:press("f2", "ability1", 30)
+	check("a shield stops a Freeze", c:hack("f1", "f2", "Freeze", 31) == false and c:pace("f2", 31) > 0)
+	m:press("f1", "ability2", 31.5)
+	check("a Glitch goes through it, and slows them", not c:has("f2", "Shield", 31.6) and c:pace("f2", 31.6) > 0 and c:pace("f2", 31.6) < c:pace("f2", 31.5 + A.Glitch.time + 0.1) and not c:boost("f2", 31.6) and b[2].held ~= true)
+	c.fighters.f3.fresh = true
+	check("nobody still learning can be frozen or glitched", c:hack("f1", "f3", "Freeze", 40) == false and c:hack("f1", "f3", "Glitch", 40) == false)
+	c:hack("f1", "f2", "Freeze", 45)
+	m:step(45.1, 0.1, 60)
+	c:harm("f1", "f2", 200, 0, 45.2)
+	m:step(45.3, 0.1, 60)
+	check("knocked out in the ice: out, like anyone", c.fighters.f2.outUntil ~= nil)
+
+	-- The bodyguard, with a helper beside it.
+	m, b = stage({ { "Guard", "Helper" } }, { at(4), at(9) })
+	c = m.contest
+	m:press("f1", "ability1", 10)
+	m:press("f1", "ability2", 10)
+	local both = m.helpers["f1!"] ~= nil and m.helpers["f1!"].kind == "Guard" and m.helpers.f1 ~= nil
+	m.helpers.f1 = nil
+	local lowest = 100
+	for k = 1, 280 do
+		m:step(10 + k * 0.1, 0.1, 60)
+		lowest = math.min(lowest, c.fighters.f2.health)
+	end
+	check("the Bodyguard fights beside you, with a Helper Bot too if you like, and never hits you", both and lowest < 70 and c.fighters.f1.health == 100, lowest)
+	for k = 281, 310 do
+		m:step(10 + k * 0.1, 0.1, 60)
+	end
+	check("...for thirty seconds", m.helpers["f1!"] == nil)
 end
 
 ---------------------------------------------------------------------------------------------------

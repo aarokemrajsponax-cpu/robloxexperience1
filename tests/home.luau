@@ -34,7 +34,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
@@ -56,7 +56,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
-			friends = 2, boost = 1.3, goals = { done = 1, of = 3 }, owner = true, event = { name = "Vespera", line = "Group gathering!" },
+			friends = 2, boost = 1.3, goals = { done = 1, of = 3 }, owner = true, shop = true, event = { name = "Vespera", line = "Group gathering!" },
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
@@ -154,8 +154,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Menus.robux = function(product)
 		return if product == 5 then 149 else nil
 	end
-	local Styles = Load.module("src/shared/Config").Styles
-	Styles.Emerald.product = 5
+	Load.module("src/shared/Products").byId.Emerald.product = 5
 	Menus.tab("Mine")
 	Menus.tab("Auras")
 	if not body():FindFirstChild("Emerald") then
@@ -166,7 +165,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": ...then it is, at the price Roblox gives", sale ~= nil and sale.Get.Face.Does.Text == "149 Robux")
 	Load.signalOf(sale.Get, "Activated"):Fire()
 	check(name .. ": ...and a press asks the server", asked[#asked][1] == "buy" and asked[#asked][2] == "Emerald")
-	Styles.Emerald.product = 0
+	Load.module("src/shared/Products").byId.Emerald.product = 0
 	Menus.tab("Mine")
 	Menus.tab("Auras")
 	local before = #asked
@@ -344,6 +343,49 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Menus.draw(true)
 	draw("twists")
 	check(name .. ": every round twist, in plain words, with how often it comes", body():FindFirstChild("Twist6") ~= nil and body().Twist1.Title.Text == "Quick Feet" and body().Twist1.Odds.Text == "14%" and string.find(body().Plain.Text, "^30%% of rounds are plain") ~= nil, body():FindFirstChild("Plain") and body().Plain.Text)
+	-- The Robux shop: not there until something's on sale, or it's the owner looking.
+	local Products = Load.module("src/shared/Products")
+	save.extra = 0
+	check(name .. ": no Robux shop with nothing in it", not Menus.selling())
+	Menus.owner = true
+	open("Shop", "shopOwner")
+	check(name .. ": the owner sees it before that, and can try things", Menus.selling() and body().Moon.GetMoon.Face.Does.Text == "Try it free" and body().Time.GetTime5.Face.Does.Text == "5: free" and body().Freeze:FindFirstChild("GetFreeze") ~= nil)
+	Menus.owner = false
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 249, 99, 149 }
+	for k, item in Products.list do
+		item.product = 900 + k
+	end
+	Menus.robux = function(product)
+		return price[product - 900]
+	end
+	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
+	Menus.draw(true)
+	draw("shop")
+	check(name .. ": on sale: at the price Roblox gives, and what's yours is ready to use", Menus.selling() and body().Storm.GetStorm.Face.Does.Text == "799 Robux" and body().Freeze.GetFreeze.Face.Does.Text == "1,499 Robux" and body().Moon.Use.Face.Does.Text == "Use" and body().Guard.Slot2.Face.Does.Text == "Slot 2" and body().Time.Wait.Text == "You have 3", body().Freeze.GetFreeze.Face.Does.Text)
+	Load.signalOf(body().Storm.GetStorm, "Activated"):Fire()
+	Load.signalOf(body().Time.GetTime5, "Activated"):Fire()
+	check(name .. ": ...a press asks the server", asked[#asked - 1][1] == "buy" and asked[#asked - 1][2] == "Storm" and asked[#asked][2] == "Time5")
+	check(name .. ": ...and it says to ask a parent", string.find(body().Note.Text, "Ask a parent", 1, true) ~= nil)
+	Menus.tab("Looks")
+	draw("shopLooks")
+	local Seasons, now = Load.module("src/shared/Seasons"), Load.clock + 5000
+	local season = Seasons.running(now).season
+	check(name .. ": looks: the season's own, with its real last day, and two that stay", body()[season.extra].Get.Face.Does.Text == "249 Robux" and string.find(body()[season.extra].Say.Text, "Only sold until " .. Seasons.short(Seasons.running(now).to - 86400), 1, true) ~= nil and body().Velvet.Get.Face.Does.Text == "99 Robux", body()[season.extra].Say.Text)
+	Load.signalOf(body()[season.extra].Get, "Activated"):Fire()
+	check(name .. ": ...by what it is, not by a name the screen chose", asked[#asked][2] == "Season")
+	open("Weapons", "weaponsPremium")
+	Menus.tab("Premium")
+	draw("weaponsPremium")
+	check(name .. ": bought ones have a page of their own", body():FindFirstChild("Moon") ~= nil and body():FindFirstChild("Bat") == nil and body():FindFirstChild("Storm") == nil)
+	open("Abilities", "abilitiesPremium")
+	check(name .. ": ...powers too, and the others are where they were", body():FindFirstChild("Dash") ~= nil and body():FindFirstChild("Guard") == nil)
+	Menus.tab("Premium")
+	draw("abilitiesPremium")
+	check(name .. ": ...", body():FindFirstChild("Guard") ~= nil and body():FindFirstChild("Freeze") == nil)
+	for _, item in Products.list do
+		item.product = 0
+	end
+	save.extra, save.weapons.Moon, save.abilities.Guard = 0, nil, nil
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")
 	Panel.close()

@@ -25,6 +25,7 @@ type Worn = {
 	halo: BasePart?,
 	trailing: ParticleEmitter?, -- the sparks an earned trail leaves
 	shards: { BasePart },
+	floor: BasePart?, -- the ring of light they stand in
 	pieces: { BasePart }, -- what circles them (Models/Style)
 	back: Rig.Rig?, -- their wings
 	dust: ParticleEmitter?, -- what falls from them
@@ -52,6 +53,14 @@ local SPARKS: { [string]: { rate: number, speed: number, lift: number, life: num
 	Windfall = { rate = 6, speed = 1.2, lift = -1.6, life = 1.6, size = 0.3, glow = 0.3 },
 	Spirits = { rate = 8, speed = 0.6, lift = 2.6, life = 1.5, size = 0.4, glow = 1 },
 	Snowfall = { rate = 14, speed = 0.9, lift = -2.6, life = 1.6, size = 0.3, glow = 0.7 },
+	-- For Robux.
+	Emerald = { rate = 8, speed = 0.7, lift = 1.2, life = 1.6, size = 0.34, glow = 0.8 },
+	Starburst = { rate = 14, speed = 2.2, lift = -0.6, life = 1.2, size = 0.44, glow = 1 },
+	Heartbeat = { rate = 9, speed = 0.8, lift = 1.8, life = 1.6, size = 0.36, glow = 0.7 },
+	Tempest = { rate = 14, speed = 2, lift = 0.4, life = 0.8, size = 0.4, glow = 1 },
+	Lagoon = { rate = 11, speed = 0.9, lift = 1.6, life = 1.6, size = 0.34, glow = 0.7 },
+	Stardust = { rate = 12, speed = 0.7, lift = 0.5, life = 1.9, size = 0.4, glow = 1 },
+	Bonfire = { rate = 15, speed = 1.4, lift = 6, life = 1, size = 0.38, glow = 1 },
 }
 
 local function strip(model: Model)
@@ -124,7 +133,7 @@ local function wing(w: Worn, model: Model, name: string)
 end
 
 local function put(model: Model, root: BasePart, trail: string, aura: string, wings: string, crown: string): Worn
-	local w: Worn = { trail = trail, aura = aura, wings = wings, hat = crown, back = nil, dust = nil, flock = {}, head = nil, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, trailing = nil, shards = {}, pieces = {} }
+	local w: Worn = { trail = trail, aura = aura, wings = wings, hat = crown, back = nil, dust = nil, flock = {}, head = nil, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, floor = nil, trailing = nil, shards = {}, pieces = {} }
 	local t = Config.Styles[trail]
 	if t then
 		local ends: { Attachment } = {}
@@ -148,6 +157,25 @@ local function put(model: Model, root: BasePart, trail: string, aura: string, wi
 		ribbon.MinLength = 0.2
 		ribbon.Parent = root
 		table.insert(w.made, ribbon)
+		if Style.grand(trail) then
+			-- (A second, lying flat through the first.)
+			local sides: { Attachment } = {}
+			for k, x in { -1.25, 1.25 } do
+				local s = Instance.new("Attachment")
+				s.Name = "StyleSide" .. k
+				s.CFrame = CFrame.new(x, -0.3, 0.6)
+				s.Parent = root
+				table.insert(sides, s)
+				table.insert(w.made, s)
+			end
+			local second = ribbon:Clone()
+			second.Name = "StyleSecond"
+			second.Attachment0, second.Attachment1 = sides[1], sides[2]
+			second.Color = ColorSequence.new(t.colour:Lerp(Color3.new(1, 1, 1), 0.35), t.colour)
+			second.Lifetime = 0.95
+			second.Parent = root
+			table.insert(w.made, second)
+		end
 		if t.price == 0 then
 			-- (The ones that are earned leave sparks hanging in the air behind them.)
 			local e = Instance.new("ParticleEmitter")
@@ -200,6 +228,14 @@ local function put(model: Model, root: BasePart, trail: string, aura: string, wi
 		Rig.bind(hat, core, nil)
 		w.crown = core
 		table.insert(w.made, hat)
+	end
+	if a and Style.grand(aura) then
+		local m = Kit.model(model, "StyleFloor")
+		local core = Kit.block(m, "Core", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), a.colour, { fade = 1, shadow = false })
+		Style.floor(m, CFrame.new(), a.colour, a.to)
+		Rig.bind(m, core, nil)
+		w.floor = core
+		table.insert(w.made, m)
 	end
 	local piece = Style.pieces[aura]
 	if a and piece then
@@ -310,6 +346,11 @@ function StyleView.step(now: number, eye: Vector3)
 			local head = model:FindFirstChild("Head")
 			local on = if head and head:IsA("BasePart") then head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.05, 0) else root.CFrame * CFrame.new(0, 2.1, 0)
 			w.head.CFrame = on * (if hidden then CFrame.new(0, -60, 0) else CFrame.Angles(-0.08, 0, 0))
+		end
+		if w.floor then
+			-- (At their feet, and turning.)
+			local tall = if model:FindFirstChildOfClass("Humanoid") then (model:FindFirstChildOfClass("Humanoid") :: Humanoid).HipHeight + root.Size.Y / 2 else 3
+			w.floor.CFrame = CFrame.new(at - Vector3.new(0, if hidden then 60 else math.max(2, tall) - 0.12, 0)) * CFrame.Angles(0, now * 0.7, 0)
 		end
 		if w.halo then
 			w.halo.CFrame = root.CFrame * CFrame.new(0, if hidden then -60 else 1.55, 0)

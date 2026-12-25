@@ -72,6 +72,55 @@ function Style.pieces.Spirits(m, at, a, b)
 	end
 end
 
+-- The seasons' premium auras.
+function Style.pieces.Starburst(m, at, a, b)
+	for k = 0, 3 do
+		Kit.egg(m, "Ray", V(0.14, if k % 2 == 0 then 1.35 else 0.85, 0.14), at * A(0, 0, k * math.pi / 4), if k % 2 == 0 then a else b, LIT)
+	end
+	Kit.ball(m, "Heart", 0.34, at, Palette.White, LIT)
+end
+function Style.pieces.Heartbeat(m, at, a, b)
+	for _, s in { -1, 1 } do
+		Kit.egg(m, "Lobe", V(0.52, 0.86, 0.3), at * CF(s * 0.17, 0.04, 0) * A(0, 0, s * 0.62), b, PLAIN)
+	end
+	Kit.egg(m, "Glint", V(0.14, 0.26, 0.12), at * CF(-0.22, 0.2, -0.13) * A(0, 0, -0.6), a, LIT)
+end
+function Style.pieces.Tempest(m, at, a, b)
+	for k, p in { { 0.16, 0.42, -0.5 }, { 0, 0, 1.0 }, { -0.16, -0.42, -0.5 } } do
+		Kit.block(m, "Bolt", V(0.2, if k == 2 then 0.5 else 0.62, 0.16), at * CF(p[1], p[2], 0) * A(0, 0, p[3]), if k == 2 then Palette.White else a, LIT)
+	end
+	Kit.egg(m, "Cloud", V(0.9, 0.42, 0.5), at * CF(0.1, 0.78, 0), Palette.shade(b, -0.1), PLAIN)
+end
+function Style.pieces.Lagoon(m, at, a, b)
+	-- (A drop, with a light in it.)
+	Kit.ball(m, "Drop", 0.62, at * CF(0, -0.14, 0), b, { shine = 0.3, shadow = false })
+	Kit.egg(m, "Tip", V(0.34, 0.8, 0.34), at * CF(0, 0.24, 0), b, { shine = 0.3, shadow = false })
+	Kit.egg(m, "Glint", V(0.16, 0.26, 0.12), at * CF(-0.14, 0, -0.27), a, LIT)
+end
+function Style.pieces.Stardust(m, at, a, b)
+	-- (A small world with a ring.)
+	Kit.ball(m, "World", 0.66, at, b, { shine = 0.1, shadow = false })
+	Kit.ring(m, "Ring", 1.2, 0.12, 0.05, at * A(0.5, 0, 0.35), { a }, 12, LIT)
+end
+function Style.pieces.Bonfire(m, at, a, b)
+	Kit.egg(m, "Flame", V(0.6, 1.05, 0.5), at, b, LIT)
+	Kit.egg(m, "Heart", V(0.36, 0.66, 0.56), at * CF(0, -0.14, 0), a, LIT)
+	Kit.egg(m, "Lick", V(0.2, 0.5, 0.2), at * CF(0.2, 0.46, 0) * A(0, 0, -0.3), b, LIT)
+end
+-- And the ring of light each of those stands in. `at`: on the ground.
+function Style.floor(parent: Instance, at: CFrame, a: Color3, b: Color3)
+	Kit.ring(parent, "Floor", 5.6, 0.16, 0.06, at, { b }, 26, LIT)
+	Kit.ring(parent, "Floor", 4.5, 0.08, 0.06, at, { a }, 22, LIT)
+	for k = 0, 5 do
+		Kit.egg(parent, "Mark", V(0.26, 0.06, 0.8), at * A(0, k * math.pi / 3, 0) * CF(0, 0, 2.52), a, LIT)
+	end
+end
+-- Whether a style is one of the seasons' premium ones: they have more to them.
+function Style.grand(name: string): boolean
+	local x = Config.Styles[name]
+	return x ~= nil and x.premium == true and x.season ~= nil
+end
+
 -- The Crown of Vespera: tall gold points, hung with lights, a small wing at each side.
 function Style.monarch(parent: Instance, at: CFrame, across: number): { BasePart }
 	local out: { BasePart } = {}
@@ -143,6 +192,13 @@ function Style.build(name: string, parent: Instance): Model
 			local t = k / 11
 			Kit.block(m, "Ribbon", V(0.16, 2.7 * (1 - t * 0.6), 0.6), run * CF(math.sin(t * 5) * 0.3, 0.1 + t * 0.3, 0.9 + k * 0.56), a:Lerp(b, t), { material = NEON, fade = 0.05 + t * 0.7, shadow = false })
 		end
+		if Style.grand(name) then
+			-- (A second ribbon, lying flat through the first.)
+			for k = 0, 11 do
+				local t = k / 11
+				Kit.block(m, "Ribbon", V(2.5 * (1 - t * 0.5), 0.12, 0.6), run * CF(math.sin(t * 5) * 0.3, -0.1 + t * 0.3, 0.9 + k * 0.56), Palette.shade(a, 0.35):Lerp(a, t), { material = NEON, fade = 0.15 + t * 0.7, shadow = false })
+			end
+		end
 		if about.price == 0 then
 			-- (The ones that are earned leave sparks as well.)
 			local random = Random.new(#name * 7)
@@ -167,6 +223,9 @@ function Style.build(name: string, parent: Instance): Model
 			Style.crown(m, CF(0, 2.55, 0) * A(-0.12, 0.3, 0), 1.7)
 		elseif name == "Halo" then
 			Style.halo(m, CF(0, 1.32, 0) * A(0, 0.3, 0), a)
+		end
+		if Style.grand(name) then
+			Style.floor(m, CF(0, -2.3, 0), a, b)
 		end
 		local piece = Style.pieces[name]
 		for k = 0, if piece then 4 else -1 do

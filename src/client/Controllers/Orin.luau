@@ -588,7 +588,9 @@ local function notice(at: Vector3, ready: boolean)
 	if next(s.abilities) == nil then
 		local least = math.huge
 		for _, a in Config.Abilities do
-			least = math.min(least, a.price)
+			if not a.premium then
+				least = math.min(least, a.price)
+			end
 		end
 		-- (In a while: not on top of everything else.)
 		if s.money >= least and heard("done") and not word and now - spokeAt > 20 then

@@ -29,6 +29,8 @@ export type Save = {
 	weapon: string,
 	abilities: { [string]: boolean },
 	slots: { string }, -- the two abilities in use ("" for none)
+	extra: number, -- Extra Times they have
+	wanted: string, -- the season's style they were last shown the price of ("" for none)
 	styles: { [string]: boolean },
 	trail: string,
 	aura: string,
@@ -66,6 +68,8 @@ local TEMPLATE: Save = {
 	weapon = "Bat",
 	abilities = {},
 	slots = { "", "" },
+	extra = 0,
+	wanted = "",
 	styles = {},
 	trail = "",
 	aura = "",
@@ -91,7 +95,7 @@ local TEMPLATE: Save = {
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
-Data.PRIVATE = { "codes", "receipts", "risk" }
+Data.PRIVATE = { "codes", "receipts", "risk", "wanted" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
@@ -164,6 +168,9 @@ local function tidy(save: Save)
 	for _, name in { "music", "sounds" } do
 		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])
 	end
+	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
+	local wanted = Config.Styles[save.wanted]
+	save.wanted = if wanted and wanted.premium and wanted.season then save.wanted else ""
 	save.stars = whole(save.stars, 0, Config.Stars.most, 0)
 	local goals = save.goals
 	goals.day, goals.gift = whole(goals.day, 0, 1e6, 0), goals.gift == true

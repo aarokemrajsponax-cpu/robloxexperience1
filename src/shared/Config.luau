@@ -20,6 +20,9 @@ export type Ability = {
 	every: number?,
 	hits: number?,
 	run: number?,
+	rest: number?, -- whoever it has just been used on is safe from it for this long after
+	blow: number?, -- what it does to Vespera and her moths instead
+	premium: boolean?, -- sold for Robux (Shared/Products), never for money
 }
 
 -- `run`, `grip` and `wait` are times the usual; `rolls` how many times each cocoon is rolled (the best
@@ -172,6 +175,38 @@ local Config = {
 			knock = 8,
 			targets = 1,
 		},
+		-- For Robux (Shared/Products): better than the rest on every count. Even so, it takes
+		-- two seconds of hits in a row to loosen anybody's hold.
+		Moon = {
+			order = 6,
+			name = "Moonblade",
+			line = "Fast, with a very long reach.",
+			price = 0,
+			premium = true,
+			damage = 12,
+			grip = 24,
+			cooldown = 0.55,
+			lands = 0.11,
+			reach = 13,
+			cone = 0.1,
+			knock = 6,
+			targets = 2,
+		},
+		Storm = {
+			order = 7,
+			name = "Storm Hammer",
+			line = "Hits everyone in front of you, hard.",
+			price = 0,
+			premium = true,
+			damage = 20,
+			grip = 34,
+			cooldown = 1.0,
+			lands = 0.2,
+			reach = 11,
+			cone = 0,
+			knock = 14,
+			targets = 4,
+		},
 	} :: {
 		[string]: {
 			order: number,
@@ -186,6 +221,7 @@ local Config = {
 			cone: number,
 			knock: number,
 			targets: number,
+			premium: boolean?,
 		},
 	},
 
@@ -201,7 +237,20 @@ local Config = {
 		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 32000, cooldown = 26, time = 3, icon = "Decoy" },
 		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 75000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
 		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 160000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+		-- For Robux (Shared/Products). A shield stops a Freeze (a Glitch goes through it), and the bubble of
+		-- somebody just back in stops both. Neither works on the same fighter again for `rest` seconds after
+		-- it ends, or ever on anybody who's still learning the game. Ice breaks after `hits` hits.
+		Guard = { order = 9, name = "Bodyguard", line = "A knight fights beside you for 30 seconds.", price = 0, premium = true, cooldown = 55, time = 30, reach = 24, damage = 6, grip = 9, every = 1.2, run = 21, icon = "Guard" },
+		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you and stops their powers.", price = 0, premium = true, cooldown = 40, time = 4, reach = 24, run = 0.7, rest = 8, blow = 40, icon = "Glitch" },
+		Freeze = { order = 11, name = "Freeze", line = "Rivals near you turn to ice. Two hits break it.", price = 0, premium = true, cooldown = 45, time = 2.5, reach = 24, hits = 2, rest = 8, blow = 50, icon = "Freeze" },
 	} :: { [string]: Ability },
+
+	-- Extra Time, for Robux (Shared/Products): once a round, for everyone in it.
+	Extra = {
+		seconds = 30,
+		least = 12, -- not with less than this left: whoever is holding on has earned the end
+		most = 99, -- of them, kept
+	},
 
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
@@ -329,15 +378,13 @@ local Config = {
 		-- Never sold either: for evolving (Stars, above).
 		Zenith = { order = 6.5, kind = "trail", name = "Zenith", price = 0, stars = 1, colour = Color3.fromRGB(255, 240, 200), to = Color3.fromRGB(92, 128, 214) },
 		Nova = { order = 6.5, kind = "aura", name = "Nova", price = 0, stars = 3, colour = Color3.fromRGB(255, 232, 170), to = Color3.fromRGB(222, 142, 60) },
-		-- For Robux, and only for show. To put one on sale: make a developer product for it on
-		-- create.roblox.com (your experience > Monetization), and put its number here as `product`.
-		-- Roblox decides what each player pays and shows it; at 0, nobody sees it at all.
 		-- Vespera's own: from beating her, or her treasury (Vespera, below).
 		MonarchWings = { order = 1, kind = "wings", name = "Monarch Wings", price = 0, event = "Vespera", colour = Color3.fromRGB(150, 92, 232), to = Color3.fromRGB(46, 196, 208) },
 		VesperaCrown = { order = 1, kind = "crown", name = "Crown of Vespera", price = 0, event = "Vespera", colour = Color3.fromRGB(226, 190, 104), to = Color3.fromRGB(176, 124, 255) },
-		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, product = 0, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
-		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, product = 0, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, stars: number?, season: string?, product: number?, event: string? } },
+		-- For Robux, and only for show (Shared/Products). Each season has one too (Shared/SeasonList).
+		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, premium = true, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
+		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, premium = true, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, stars: number?, season: string?, premium: boolean?, event: string? } },
 
 	-- Robux prices follow where a player is (Roblox sees to that). An account that seems to jump
 	-- between countries for a better one can't start a new purchase for a while (Services/Risk).
@@ -345,7 +392,7 @@ local Config = {
 		window = 24, -- hours looked back over
 		countries = 3, -- this many different ones in that time: paused
 		hop = 2, -- two different ones within this many hours: the owner's told, no more
-		quick = 8, -- this many purchases in ten minutes: paused
+		quick = 12, -- this many purchases in ten minutes: paused
 		pause = 24, -- for this many hours
 	},
 
@@ -471,6 +518,8 @@ Config.Rarities.Dusk = { order = 4.6, chance = 0, open = Config.Vespera.reward.o
 for _, s in SeasonList do
 	Config.Rarities[s.cocoon] = { order = 4.5, chance = 0, open = Config.Season.open, income = Config.Season.income, show = 2, season = s.id }
 	Config.Styles[s.style] = { order = 0, kind = s.kind, name = s.style, price = 0, colour = s.glow, to = s.colour, season = s.id }
+	-- (And its own for Robux: whichever of the two the earned one isn't.)
+	Config.Styles[s.extra] = { order = 8, kind = if s.kind == "trail" then "aura" else "trail", name = s.extra, price = 0, colour = s.glow, to = s.colour, season = s.id, premium = true }
 end
 
 return Config
