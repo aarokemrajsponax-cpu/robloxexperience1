@@ -336,9 +336,14 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
--- 5. The arena
+-- 5. The arenas
 ---------------------------------------------------------------------------------------------------
-do
+for _, map in Room.ORDER do
+	Room.use(map)
+	local plain = check
+	local function check(what: string, ok: boolean, extra: any?)
+		plain(map .. ": " .. what, ok, extra)
+	end
 	local clear, reach, apart, worst, stuck = true, true, true, 0, ""
 	for i, a in Room.Arrivals do
 		local h, shut = Room.ground(a.X, a.Z)
@@ -384,10 +389,12 @@ do
 	check("every cocoon spot can be reached from every arrival", reach, stuck)
 	check("the furthest is under 18 seconds away", worst < 18, worst)
 	check("eight arrivals for eight fighters, and spots to spare", #Room.Arrivals >= Config.Round.most and #Room.Spots >= 8)
-	local safe = Nav.safe(50, 16)
+	local wall = if map == "Garden" then Vector3.new(50, 0, 16) else Vector3.new(0, 0, 40)
+	local safe = Nav.safe(wall.X, wall.Z)
 	local _, inWall = Room.ground(safe.X, safe.Z)
-	check("a cocoon that ends up inside a wall goes to the nearest clear floor", not inWall and (safe - Vector3.new(50, 0, 16)).Magnitude < 14)
-	check("the hedge hides people, but not through the secret gap, and fences don't", not Room.sees(Vector3.new(40, 0, 16), Vector3.new(62, 0, 16)) and Room.sees(Vector3.new(40, 0, 0), Vector3.new(62, 0, 0)) and Room.sees(Vector3.new(16, 0, -64), Vector3.new(16, 0, -52)))
+	check("a cocoon that ends up inside a wall goes to the nearest clear floor", not inWall and (safe - wall).Magnitude < 14)
+	check("the tall walls hide people, and the low ones don't", map == "Garden" or (not Room.sees(Vector3.new(0, 0, 32), Vector3.new(0, 0, 46)) and Room.sees(Vector3.new(34, 0, 2), Vector3.new(44, 0, 2)) and not Room.sees(Vector3.new(-6, 4, 0), Vector3.new(6, 4, 0))))
+	check("the hedge hides people, but not through the secret gap, and fences don't", map ~= "Garden" or not Room.sees(Vector3.new(40, 0, 16), Vector3.new(62, 0, 16)) and Room.sees(Vector3.new(40, 0, 0), Vector3.new(62, 0, 0)) and Room.sees(Vector3.new(16, 0, -64), Vector3.new(16, 0, -52)))
 	local lands = true
 	for _, pad in Room.Pads do
 		local h, shut = Room.ground(pad.to.X, pad.to.Z)
@@ -403,8 +410,41 @@ do
 	for _, s in Room.Spots do
 		even = even and select(1, Room.ground(-s.X, -s.Z)) == s.Y
 	end
+	for _, b in Room.Blocks do
+		local h, shut = Room.ground(b.x, b.z)
+		local h2, shut2 = Room.ground(-b.x, -b.z)
+		even = even and h == h2 and shut == shut2
+	end
 	check("turned half way round it's the same arena: no arrival is better than another", even)
+	local lines = true
+	for _, list in { Room.Blocks :: any, Room.Ramps } do
+		for _, b in list do
+			for _, e in { b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2 } do
+				if e % 4 ~= 0 then
+					lines = false
+					stuck ..= string.format(" %s %d,%d", b.look or "ramp", b.x, b.z)
+				end
+			end
+		end
+	end
+	check("every edge is on the path-finding grid's lines", lines, stuck)
+	local over = true
+	for _, m in Room.Movers do
+		for k = 0, 20 do
+			local at = m.from:Lerp(m.to, k / 20)
+			for _, o in { { 4.9, 4.9 }, { -4.9, 4.9 }, { 4.9, -4.9 }, { -4.9, -4.9 } } do
+				over = over and (Room.ground(at.X + o[1], at.Z + o[2])) < at.Y - 1.4
+			end
+		end
+	end
+	check("the moving platforms touch nothing on their way", over)
+	for _, p in Room.Portals do
+		local out = p.at + p.look * 7
+		local h, shut = Room.ground(out.X, out.Z)
+		check("a portal lets you out onto clear floor", h == 0 and not shut)
+	end
 end
+Room.use("Garden")
 
 ---------------------------------------------------------------------------------------------------
 -- 6. Catching impossible movement

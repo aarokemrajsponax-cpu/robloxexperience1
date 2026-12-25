@@ -1,33 +1,52 @@
 --!strict
 -- The arena's moving parts, on this screen: launch pads that pulse, the portal's swirl (and its going
--- out once somebody has used it), and what each power station is holding.
+-- out once somebody has used it), what each power station is holding, whatever turns, and the light
+-- that arena is seen in. It also keeps this screen's numbers (Shared/Room) to the arena that's out.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Room = require(ReplicatedStorage.Shared.Room)
+local Mood = require(script.Parent.Mood)
 local Look = require(script.Parent.Parent.UI.Look)
 
 local ArenaView = {}
 
 type Piece = { part: BasePart, size: Vector3, cf: CFrame, colour: Color3, k: number, order: number }
 local found: Instance? = nil
+local fresh: number? = nil -- parts of it have only just arrived (or come back): look again then
+local watching: RBXScriptConnection? = nil
+local spinParts: { BasePart } = {}
+local spinFrom: { { cf: CFrame, about: Vector3, speed: number } } = {}
 local pads: { Piece } = {}
 local swirls: { Piece } = {}
 local frames: { Piece } = {}
-local orbs: { { piece: Piece, name: TextLabel, sub: TextLabel } } = {}
+local orbs: { { piece: Piece, gui: BillboardGui, name: TextLabel, sub: TextLabel } } = {}
 
 ArenaView.POWER = { Zoom = Palette.Sky, Mighty = Palette.Red, Heal = Palette.Lime } :: { [string]: Color3 }
 local NAMES: { [string]: string } = { Zoom = "ZOOM", Mighty = "MIGHTY", Heal = "HEAL" }
 
 local function find(arena: Instance)
 	found = arena
-	pads, swirls, frames, orbs = {}, {}, {}, {}
+	for _, o in orbs do
+		o.gui:Destroy()
+	end
+	pads, swirls, frames, orbs, spinParts, spinFrom = {}, {}, {}, {}, {}, {}
+	local map = arena:GetAttribute("Map")
+	if type(map) == "string" then
+		Room.use(map)
+	end
 	for _, p in arena:GetDescendants() do
 		if p:IsA("BasePart") then
 			local function piece(name: string): Piece?
 				local k = p:GetAttribute(name)
 				return if type(k) == "number" then { part = p, size = p.Size, cf = p.CFrame, colour = p.Color, k = k, order = 0 } else nil
+			end
+			local spin, about = p:GetAttribute("Spin"), p:GetAttribute("Pivot")
+			if type(spin) == "number" and typeof(about) == "Vector3" then
+				table.insert(spinParts, p)
+				table.insert(spinFrom, { cf = p.CFrame - about, about = about, speed = spin })
 			end
 			local pad, swirl, frame, orb = piece("Pad"), piece("Portal"), piece("PortalFrame"), piece("Station")
 			if pad then
@@ -50,18 +69,45 @@ local function find(arena: Instance)
 				local sub = Look.text(gui, "Sub", 14, false)
 				sub.Position = UDim2.fromOffset(0, 24)
 				Look.outline(sub, 2)
-				table.insert(orbs, { piece = orb, name = name, sub = sub })
+				table.insert(orbs, { piece = orb, gui = gui, name = name, sub = sub })
 			end
 		end
 	end
 end
 
-function ArenaView.step(now: number, state: Instance)
+-- This player isn't up here: the light goes back to what it was.
+function ArenaView.away()
+	Mood.arena(nil, 0)
+end
+
+-- `calm`: nothing moves that doesn't have to.
+function ArenaView.step(now: number, state: Instance, dt: number, calm: boolean)
 	local arena = Workspace:FindFirstChild("Arena")
 	if not arena then
 		return
-	elseif arena ~= found then
+	end
+	Mood.arena(tostring(arena:GetAttribute("Map")), dt)
+	if arena ~= found then
+		if watching then
+			watching:Disconnect()
+		end
+		watching = arena.DescendantAdded:Connect(function(d: Instance)
+			if d:IsA("BasePart") then
+				fresh = os.clock() + 0.3
+			end
+		end)
+		fresh = nil
 		find(arena)
+	elseif fresh and os.clock() >= fresh then
+		fresh = nil
+		find(arena)
+	end
+	if #spinParts > 0 and not calm then
+		local to = table.create(#spinParts)
+		for k, s in spinFrom do
+			to[k] = CFrame.new(s.about) * CFrame.Angles(0, now * s.speed, 0) * s.cf
+		end
+		Workspace:BulkMoveTo(spinParts, to, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	for _, p in pads do
 		local beat = (now * 1.1 + p.k * 0.25) % 1

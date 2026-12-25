@@ -630,6 +630,9 @@ local function draw(dt: number)
 	local home = Home.atHome()
 	Hud.show(not home)
 	StyleView.step(now, if camera then camera.CFrame.Position else Vector3.zero)
+	if home or Court.inDomain() then
+		ArenaView.away()
+	end
 	if home then
 		AbilityView.clear()
 		Music.step("base", dt)
@@ -642,7 +645,7 @@ local function draw(dt: number)
 		return
 	end
 	CocoonView.step(now)
-	ArenaView.step(now, state)
+	ArenaView.step(now, state, dt, Effects.calm)
 	WrapView.step(now, Plates.fighters())
 	if type(phase) ~= "string" or type(ends) ~= "number" then
 		return

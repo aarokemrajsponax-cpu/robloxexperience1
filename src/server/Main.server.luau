@@ -34,6 +34,7 @@ end
 Sky.set()
 Arena.build(Workspace)
 local lobby = Lobby.build(Workspace)
+RoundService.setMap = Arena.show
 Season.onChange = function(season)
 	Festival.set(lobby, season)
 end

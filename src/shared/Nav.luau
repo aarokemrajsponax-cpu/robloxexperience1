@@ -12,13 +12,28 @@ local Nav = {}
 local CELL = 4
 local N = Room.SIZE // CELL
 local HALF = Room.SIZE / 2
-local CLIMB = 1.9 -- the most a step may rise
+local CLIMB = 1.9 -- the most one square may be above the next
+local LEDGE = 1.1 -- the most the ground may rise at once: a ramp from the front, never from its side
 local DROP = 2.6 -- a fall of more than this is a ledge...
 local SIDE = 1.7 -- ...and a straight line keeps this far from one
 local BODY = 1.6 -- kept clear of anything solid by this much
 
+type Flight = { cell: number, at: Vector3, to: Vector3 }
+type Grid = {
+	height: { number },
+	blocked: { boolean },
+	flights: { [number]: Flight },
+	east: { boolean }, -- whether you can walk from a square to the next one along x...
+	west: { boolean }, -- ...and back
+	north: { boolean }, -- (the same along z)
+	south: { boolean },
+}
+local grids: { [string]: Grid } = {} -- one for each arena, worked out the first time it's used
+local known = ""
 local height: { number } = {}
 local blocked: { boolean } = {}
+local flights: { [number]: Flight } = {} -- the launch pads, by the cell each one is in
+local east: { boolean }, west: { boolean }, north: { boolean }, south: { boolean } = {}, {}, {}, {}
 
 local function index(cx: number, cz: number): number
 	return (cz - 1) * N + cx
@@ -30,26 +45,70 @@ local function cellOf(v: number): number
 	return math.clamp(math.floor((v + HALF) / CELL) + 1, 1, N)
 end
 
-for cz = 1, N do
-	for cx = 1, N do
-		local x, z = middle(cx), middle(cz)
-		local h, shut = Room.ground(x, z)
-		if not shut then
-			for _, o in { { BODY, 0 }, { -BODY, 0 }, { 0, BODY }, { 0, -BODY } } do
-				local _, near = Room.ground(x + o[1], z + o[2])
-				shut = shut or near
+local function survey(): Grid
+	local grid: Grid = { height = {}, blocked = {}, flights = {}, east = {}, west = {}, north = {}, south = {} }
+	for cz = 1, N do
+		for cx = 1, N do
+			local x, z = middle(cx), middle(cz)
+			local h, shut = Room.ground(x, z)
+			if not shut then
+				for _, o in { { BODY, 0 }, { -BODY, 0 }, { 0, BODY }, { 0, -BODY } } do
+					local _, near = Room.ground(x + o[1], z + o[2])
+					shut = shut or near
+				end
+			end
+			grid.height[index(cx, cz)] = h
+			grid.blocked[index(cx, cz)] = shut
+		end
+	end
+	-- (Stud by stud between the middles of two squares: whether anything rises like a step.)
+	local function between(x: number, z: number, dx: number, dz: number): (boolean, boolean)
+		local up, down = true, true
+		local last = (Room.ground(x, z))
+		for k = 1, CELL do
+			local h = (Room.ground(x + dx * k, z + dz * k))
+			up = up and h - last <= LEDGE
+			down = down and last - h <= LEDGE
+			last = h
+		end
+		return up, down
+	end
+	for cz = 1, N do
+		for cx = 1, N do
+			local i = index(cx, cz)
+			if not grid.blocked[i] then
+				if cx < N then
+					grid.east[i], grid.west[index(cx + 1, cz)] = between(middle(cx), middle(cz), 1, 0)
+				end
+				if cz < N then
+					grid.north[i], grid.south[index(cx, cz + 1)] = between(middle(cx), middle(cz), 0, 1)
+				end
 			end
 		end
-		height[index(cx, cz)] = h
-		blocked[index(cx, cz)] = shut
 	end
+	for _, pad in Room.Pads do
+		grid.flights[index(cellOf(pad.at.X), cellOf(pad.at.Z))] = { cell = index(cellOf(pad.to.X), cellOf(pad.to.Z)), at = pad.at, to = pad.to }
+	end
+	return grid
 end
 
--- The launch pads, by the cell each one is in.
-local flights: { [number]: { cell: number, at: Vector3, to: Vector3 } } = {}
-for _, pad in Room.Pads do
-	flights[index(cellOf(pad.at.X), cellOf(pad.at.Z))] = { cell = index(cellOf(pad.to.X), cellOf(pad.to.Z)), at = pad.at, to = pad.to }
+-- Finds its way round whichever arena is being used now.
+function Nav.sync()
+	if known == Room.map then
+		return
+	end
+	known = Room.map
+	local grid = grids[known] or survey()
+	grids[known] = grid
+	height, blocked, flights = grid.height, grid.blocked, grid.flights
+	east, west, north, south = grid.east, grid.west, grid.north, grid.south
 end
+
+-- Whether the ground lets you walk from a square to the one beside it.
+local function walks(cell: number, dx: number, dz: number): boolean
+	return if dx > 0 then east[cell] == true elseif dx < 0 then west[cell] == true elseif dz > 0 then north[cell] == true else south[cell] == true
+end
+
 local FLIGHT = 5 -- what a flight costs, in cells walked
 
 -- The nearest open cell to a point (at about its height: beside a ledge isn't on it).
@@ -84,6 +143,7 @@ end
 
 -- The nearest point someone can stand on, at floor height.
 function Nav.safe(x: number, z: number): Vector3
+	Nav.sync()
 	local h, shut = Room.ground(x, z)
 	if not shut then
 		return Vector3.new(x, h, z)
@@ -94,6 +154,7 @@ end
 
 -- Whether two points can be walked between in a straight line.
 function Nav.clear(from: Vector3, to: Vector3): boolean
+	Nav.sync()
 	local dx, dz = to.X - from.X, to.Z - from.Z
 	local length = math.sqrt(dx * dx + dz * dz)
 	local steps = math.max(1, math.ceil(length / 1.5))
@@ -104,7 +165,7 @@ function Nav.clear(from: Vector3, to: Vector3): boolean
 		local x, z = from.X + dx * k / steps, from.Z + dz * k / steps
 		local i = index(cellOf(x), cellOf(z))
 		local h, shut = Room.ground(x, z)
-		if shut or blocked[i] or h - last > CLIMB then
+		if shut or blocked[i] or h - last > LEDGE then
 			return false
 		end
 		for s = -1, 1, 2 do
@@ -120,6 +181,7 @@ end
 
 -- The way from one point to another, as points to walk through (the last is the goal).
 function Nav.path(from: Vector3, to: Vector3): { Vector3 }
+	Nav.sync()
 	if Nav.clear(from, to) then
 		return { to }
 	end
@@ -191,9 +253,12 @@ function Nav.path(from: Vector3, to: Vector3): { Vector3 }
 						local to_ = index(tx, tz)
 						local ok = not blocked[to_] and not done[to_] and height[to_] - height[cell] <= CLIMB
 						-- (No cutting a corner.)
-						if ok and dx ~= 0 and dz ~= 0 then
+						if ok and (dx == 0 or dz == 0) then
+							ok = walks(cell, dx, dz)
+						elseif ok then
 							local a, b = index(cx + dx, cz), index(cx, cz + dz)
-							ok = not blocked[a] and not blocked[b] and height[a] - height[cell] <= CLIMB and height[b] - height[cell] <= CLIMB and height[cell] - math.min(height[a], height[b]) <= DROP
+							ok = walks(cell, dx, 0) and walks(cell, 0, dz) and walks(a, 0, dz) and walks(b, dx, 0)
+							ok = ok and not blocked[a] and not blocked[b] and height[a] - height[cell] <= CLIMB and height[b] - height[cell] <= CLIMB and height[cell] - math.min(height[a], height[b]) <= DROP
 						end
 						if ok then
 							local c = cost[cell] + (if dx ~= 0 and dz ~= 0 then 1.414 else 1)

@@ -50,9 +50,21 @@ local Config = Load.module("src/shared/Config")
 ---------------------------------------------------------------------------------------------------
 -- 1. The room
 ---------------------------------------------------------------------------------------------------
-do
+check("a new place's baseplate is out of the way", Workspace:FindFirstChild("Baseplate") == nil)
+local Arena = Load.module("src/server/World/Arena")
+local first = Room.map
+for _, map in Room.ORDER do
+	local plain = check
+	local function check(what, ok, extra)
+		plain(map .. ": " .. what, ok, extra)
+	end
+	Arena.show(map)
 	local arena = Workspace:FindFirstChild("Arena")
-	check("the arena is built, and a new place's baseplate is out of the way", arena ~= nil and Workspace:FindFirstChild("Baseplate") == nil)
+	local out = 0
+	for _, f in Workspace:GetChildren() do
+		out += if f.Name == "Arena" then 1 else 0
+	end
+	check("the arena is out, and it's the only one", arena ~= nil and arena:GetAttribute("Map") == map and Room.map == map and out == 1)
 	-- The built blocks match the numbers everything else goes by.
 	local solid = {}
 	for _, p in arena:GetDescendants() do
@@ -108,6 +120,7 @@ do
 	check("four launch pads, a portal with two ends and two power stations are marked for the screens", count.Pad == 4 and count.Portal >= 2 and count.Station == 2, count.Pad .. " " .. count.Portal .. " " .. count.Station)
 	check("light enough for a phone: under 2,000 parts", parts < 2000, parts)
 end
+Arena.show(first)
 
 ---------------------------------------------------------------------------------------------------
 -- Players
@@ -445,7 +458,8 @@ do
 			break
 		end
 	end
-	check("the next round comes by itself, and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
+	check("the next round comes by itself, in the other arena", Round.peek().number == 2 and Room.map == "Observatory" and Storage.Round:GetAttribute("Map") == "Observatory" and Workspace.Arena:GetAttribute("Map") == "Observatory")
+	check("...and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
 	tick(14)
 	local ben = join("Ben", 502)
 	tick(0.5)

@@ -1,6 +1,7 @@
 --!strict
 -- The light everything is seen in, when it isn't the island's afternoon: the night over the Domain,
--- which changes as the battle does, and the dusk by the gate when it stands open. The island's own
+-- which changes as the battle does, the dusk by the gate when it stands open, and each arena's hour of
+-- the day. The island's own
 -- light (server/World/Sky) is remembered the first time, and always put back exactly.
 
 local Lighting = game:GetService("Lighting")
@@ -37,8 +38,13 @@ Mood.LIGHTS = {
 	Dawn = { time = 6.35, bright = 2.3, ambient = rgb(144, 124, 142), outdoor = rgb(166, 140, 152), top = rgb(255, 226, 190), exposure = 0.16, air = 0.28, haze = 1.6, airColour = rgb(244, 190, 178), airFade = rgb(176, 120, 170), tint = rgb(255, 250, 244), contrast = 0.09, bloom = 0.4 },
 	-- By the open gate, on the island.
 	Gate = { time = 17.75, bright = 2.0, ambient = rgb(108, 98, 140), outdoor = rgb(124, 112, 156), top = rgb(230, 200, 250), exposure = 0.1, air = 0.27, haze = 1.4, airColour = rgb(178, 150, 220), airFade = rgb(150, 116, 190), tint = rgb(252, 248, 255), contrast = 0.09, bloom = 0.36 },
+	-- The arenas: the Garden late in the afternoon, and the Observatory under the stars (lit well
+	-- enough that nobody has to look for a cocoon in the dark).
+	Garden = { time = 15.6, bright = 2.7, ambient = rgb(120, 118, 128), outdoor = rgb(142, 138, 146), top = rgb(255, 236, 204), exposure = 0.12, air = 0.24, haze = 1.1, airColour = rgb(214, 218, 238), airFade = rgb(240, 226, 216), tint = rgb(255, 252, 246), contrast = 0.09, bloom = 0.3 },
+	Observatory = { time = 0.4, bright = 2.1, ambient = rgb(122, 124, 176), outdoor = rgb(134, 138, 194), top = rgb(206, 214, 255), exposure = 0.24, air = 0.22, haze = 0.9, airColour = rgb(112, 120, 190), airFade = rgb(70, 74, 140), tint = rgb(250, 250, 255), contrast = 0.1, bloom = 0.42 },
 } :: { [string]: Light }
 
+local held = false -- an arena's light is up: the gate's keeps out of its way
 local own: Light? = nil -- the island's
 local now_: Light? = nil -- as it is; nil when it's the island's
 local flash = 0
@@ -116,6 +122,9 @@ end
 
 -- The island's light, with `much` (0 to 1) of another in it.
 function Mood.blend(name: string, much: number)
+	if held then
+		return
+	end
 	if much <= 0.004 then
 		if now_ then
 			Mood.back()
@@ -126,6 +135,17 @@ function Mood.blend(name: string, much: number)
 	own = mine
 	now_ = mix(mine, Mood.LIGHTS[name], much)
 	write(now_ :: Light, 0)
+end
+
+-- An arena's light for as long as this player is up there; nil when they aren't.
+function Mood.arena(name: string?, dt: number)
+	if name and Mood.LIGHTS[name] then
+		Mood.to(name, dt, if held then 1.2 else nil)
+		held = true
+	elseif held then
+		held = false
+		Mood.back()
+	end
 end
 
 -- A flash of light over everything. (`much`: 0.2 is plenty.)

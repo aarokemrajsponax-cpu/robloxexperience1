@@ -126,6 +126,11 @@ function SHOW.arena()
 		end
 	end
 end
+function SHOW.observatory()
+	local Room = Load.module("src/shared/Room")
+	Room.use("Observatory")
+	SHOW.arena()
+end
 function SHOW.dusk()
 	SHOW.floor(32, 16)
 	local Pet, Cocoon, Wings = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Wings")
@@ -477,4 +482,5 @@ for _, b in W:GetDescendants() do
 		end
 	end
 end
-require("../tools/view/export")(W, { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)
+local night = what == "observatory"
+require("../tools/view/export")(W, if night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

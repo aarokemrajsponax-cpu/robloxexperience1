@@ -62,6 +62,13 @@ end
 RoundService.slots = function(_player: Player): { string }
 	return {}
 end
+-- Which arena a round is in, by its number: they take turns. And putting it out (World/Arena).
+RoundService.mapFor = function(round: number): string
+	return Room.ORDER[(round - 1) % #Room.ORDER + 1]
+end
+RoundService.setMap = function(name: string)
+	Room.use(name)
+end
 RoundService.season = function(): string? -- the season's cocoon, if the next round should have one
 	return nil
 end
@@ -361,6 +368,29 @@ local function clear()
 	showHelpers()
 end
 
+-- Somewhere to watch from.
+local function toStand(player: Player)
+	local character = player.Character
+	if character then
+		local s = Room.Stand
+		Bodies.place(character, Vector3.new(s.x + random:NextNumber(-8, 8), s.y, s.z), Vector3.new(0, 0, -1))
+	end
+end
+
+-- The wait before a round. The arena it will be in comes out now (nobody is on its floor: whoever is
+-- staying on goes to the stand, where the whole of it can be seen).
+local function rest(now: number, seconds: number)
+	local map = RoundService.mapFor(number + 1)
+	if map ~= Room.map then
+		for player in aboard do
+			toStand(player)
+		end
+		RoundService.setMap(map)
+	end
+	state:SetAttribute("Map", map)
+	enter("Break", now, seconds)
+end
+
 local function look(now: number): boolean
 	clear()
 	local chosen = choose()
@@ -453,15 +483,6 @@ local function joinIn(player: Player, now: number): boolean
 	return false
 end
 
--- Somewhere to watch from.
-local function toStand(player: Player)
-	local character = player.Character
-	if character then
-		local s = Room.Stand
-		Bodies.place(character, Vector3.new(s.x + random:NextNumber(-8, 8), s.y, s.z), Vector3.new(0, 0, -1))
-	end
-end
-
 -- What happened, in Studio's Output, for tuning.
 local function report(m: Match.Match, players: number)
 	local n, same, grabs, computers = 0, 0, 0, 0
@@ -533,7 +554,7 @@ local function watch(m: Match.Match, now: number)
 		if fighter and feet then
 			local run = math.max(fighter.stats.run, m.contest:pace(id, now))
 			-- (Riding a moving platform.)
-			if feet.Y > 6.9 and feet.Y < 9.6 and (Room.ground(feet.X, feet.Z)) < 6.5 then
+			if Room.riding(feet) then
 				Motion.pushed(rider.track, 2)
 			end
 			local fast = not fighter.outUntil and not Motion.sample(rider.track, now, feet, run)
@@ -632,7 +653,7 @@ function RoundService.board(player: Player, paid: number, now: number)
 	aboard[player] = { paid = paid, again = false }
 	player:SetAttribute("Place", "arena")
 	if phase == "Idle" then
-		enter("Break", now, R.breakTime)
+		rest(now, R.breakTime)
 	end
 	if not joinIn(player, now) then
 		toStand(player)
@@ -728,7 +749,7 @@ function RoundService.step(now: number, dt: number)
 	elseif phase == "Look" then
 		if next(riders) == nil then
 			clear()
-			enter("Break", now, 1)
+			rest(now, 1)
 		elseif m and now < endsAt then
 			watch(m, now) -- (or someone could be standing at the best cocoon when it starts)
 		elseif m then
@@ -739,7 +760,7 @@ function RoundService.step(now: number, dt: number)
 		if next(riders) == nil then
 			-- (Everyone has gone: nobody to finish it for.)
 			clear()
-			enter("Break", now, 1)
+			rest(now, 1)
 			return
 		end
 		watch(m, now)
@@ -766,7 +787,7 @@ function RoundService.step(now: number, dt: number)
 				end
 			end
 			clear()
-			enter("Break", now, R.breakTime)
+			rest(now, R.breakTime)
 			for _, player in going do
 				RoundService.onDone(player)
 			end
@@ -775,6 +796,8 @@ function RoundService.step(now: number, dt: number)
 end
 
 function RoundService.start()
+	RoundService.setMap(RoundService.mapFor(1))
+	state:SetAttribute("Map", Room.map)
 	enter("Idle", os.clock(), 0)
 	Players.PlayerAdded:Connect(onPlayer)
 	Players.PlayerRemoving:Connect(onLeave)
