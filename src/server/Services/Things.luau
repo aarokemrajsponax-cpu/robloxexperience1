@@ -6,12 +6,12 @@
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 
 local Things = {}
 local HIGH = 5 -- a cocoon's height
 
-local folder = Instance.new("Folder")
-folder.Name = "Cocoons"
+local folder = Kit.place("Cocoons")
 folder.Parent = Workspace
 
 function Things.create(id: number, rarity: string, at: Vector3): Part

@@ -328,9 +328,8 @@ local function planting(parent: Instance)
 	end
 end
 
-function Lobby.build(parent: Instance): Folder
-	local folder = Instance.new("Folder")
-	folder.Name = "Lobby"
+function Lobby.build(parent: Instance): Model
+	local folder = Kit.place("Lobby")
 	island(folder)
 	paths(folder)
 	elevator(folder)

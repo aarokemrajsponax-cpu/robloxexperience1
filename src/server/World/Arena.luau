@@ -24,7 +24,7 @@ local LOOKS: { [string]: Look } = { Garden = Garden, Observatory = Observatory }
 local store = Instance.new("Folder")
 store.Name = "Arenas"
 store.Parent = ReplicatedStorage
-local built: { [string]: { folder: Folder, wake: { () -> () } } } = {}
+local built: { [string]: { folder: Model, wake: { () -> () } } } = {}
 local home: Instance? = nil
 
 -- Where everyone waits and watches: over the wall at one end, and the same for every arena.
@@ -55,12 +55,11 @@ local function stand(parent: Instance)
 	Scenery.cloud(parent, V(s.x, s.y - 28, s.z), 40, shade(Palette.Cloud, 0.3))
 end
 
-local function make(name: string): { folder: Folder, wake: { () -> () } }
+local function make(name: string): { folder: Model, wake: { () -> () } }
 	local was = Room.map
 	Room.use(name)
 	local look = LOOKS[name]
-	local folder = Instance.new("Folder")
-	folder.Name = "Arena"
+	local folder = Kit.place("Arena")
 	folder:SetAttribute("Map", name)
 	look.build(folder)
 	for _, r in Room.Ramps do
@@ -109,10 +108,9 @@ function Arena.show(name: string)
 	end
 end
 
-function Arena.build(parent: Instance): Folder
+function Arena.build(parent: Instance): Model
 	home = parent
-	local seats = Instance.new("Folder")
-	seats.Name = "ArenaStand"
+	local seats = Kit.place("ArenaStand")
 	stand(seats)
 	seats.Parent = parent
 	for _, name in Room.ORDER do

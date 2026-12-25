@@ -349,9 +349,8 @@ local function round(parent: Instance)
 	end
 end
 
-function Realm.build(parent: Instance): Folder
-	local folder = Instance.new("Folder")
-	folder.Name = "Domain"
+function Realm.build(parent: Instance): Model
+	local folder = Kit.place("Domain")
 	floor(folder)
 	terrace(folder)
 	palace(folder)

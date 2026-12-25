@@ -2,6 +2,11 @@
   "name": "robloxexperience1",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
     "Players": {
       "$properties": {
         "CharacterAutoLoads": true,

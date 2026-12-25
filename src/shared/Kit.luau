@@ -29,6 +29,16 @@ local FACES: { [string]: Enum.NormalId } = {
 	R = Enum.NormalId.Right,
 }
 
+-- Something to keep a whole place in. (Persistent: if Roblox is only sending each player the part of the
+-- world they're near, they still have all of this from the start. Otherwise the arena's floor might not
+-- be there yet when the elevator lands.)
+function Kit.place(name: string): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	return m
+end
+
 local function dress(p: BasePart, name: string, size: Vector3, cf: CFrame, colour: Color3, look: Look?)
 	local l: Look = look or {}
 	p.Name = name

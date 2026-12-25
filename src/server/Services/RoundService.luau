@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
@@ -102,13 +103,11 @@ local state = Instance.new("Folder")
 state.Name = "Round"
 state.Parent = ReplicatedStorage
 
-local botFolder = Instance.new("Folder")
-botFolder.Name = "ComputerPlayers"
+local botFolder = Kit.place("ComputerPlayers")
 botFolder.Parent = Workspace
 
 -- (Helpers: an unseen marker each, moved a beat at a time. Each screen draws the robot on it.)
-local helperFolder = Instance.new("Folder")
-helperFolder.Name = "Helpers"
+local helperFolder = Kit.place("Helpers")
 helperFolder.Parent = Workspace
 
 local function serverTime(): number

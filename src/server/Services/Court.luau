@@ -19,6 +19,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Eastern = require(ReplicatedStorage.Shared.Eastern)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Vespera = require(ReplicatedStorage.Shared.Vespera)
@@ -81,8 +82,7 @@ local state = Instance.new("Folder")
 state.Name = "Vespera"
 state.Parent = ReplicatedStorage
 
-local markers = Instance.new("Folder")
-markers.Name = "Court"
+local markers = Kit.place("Court")
 markers.Parent = Workspace
 
 local function clock(): number
