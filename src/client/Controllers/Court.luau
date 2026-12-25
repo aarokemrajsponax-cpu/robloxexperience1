@@ -53,6 +53,7 @@ Court.invite = function() end
 local state: Instance? = nil
 local inside = false
 local film: { at: number, kind: string, time: number, fov: number }? = nil
+local facing: number? = nil -- just come in: the camera's to be turned to her (until when to try)
 local jobs: { { at: number, act: () -> () } } = {}
 local ending: { at: number, r: BossHud.Result }? = nil
 local ended = false -- the card is up
@@ -223,7 +224,7 @@ HazardView.onLand = function(h)
 		if l.shake > 0 then
 			local much = near(world(h.at), if own then 70 else 26)
 			if much > 0 then
-				Effects.shake(l.shake * much)
+				Effects.shake(l.shake * much * 0.7)
 			end
 		end
 	end
@@ -254,7 +255,7 @@ function ON.act(e)
 		end)
 		later(time * 0.53, function()
 			Mood.flash(0.18)
-			Effects.shake(0.5)
+			Effects.shake(0.4)
 			Butterflies.burst(heart(), 22, 2.2, 4)
 			Effects.ring(heart(), VIOLET, 60, 0.9)
 		end)
@@ -262,7 +263,7 @@ function ON.act(e)
 		later(time * 0.64, function()
 			local at = heart()
 			Mood.flash(0.24)
-			Effects.shake(0.9)
+			Effects.shake(0.6)
 			Effects.ring(at - V(0, 6, 0), if name == "Transform" then ROSE else TEAL, 110, 1)
 			Effects.sparkle(at, if name == "Transform" then ROSE else TEAL, 50, 44, 1.4)
 			Butterflies.burst(at, 18, 2.4, 4)
@@ -276,7 +277,7 @@ function ON.act(e)
 		Blink.go(0.4)
 		HazardView.hush()
 		Mood.flash(0.3)
-		Effects.shake(1)
+		Effects.shake(0.6)
 		-- (She comes apart into everything she was made of.)
 		later(4.3, function()
 			local at = heart()
@@ -320,7 +321,7 @@ end
 function ON.collapse()
 	Sounds.play("crumble")
 	Sounds.play("landBoom", { pitch = 0.8 })
-	Effects.shake(1)
+	Effects.shake(0.6)
 end
 function ON.open(e)
 	MonarchView.act(tostring(e.name), tonumber(e.time) or 3)
@@ -347,7 +348,7 @@ function ON.bloomsDone(e)
 end
 function ON.night()
 	Sounds.play("landBoom", { pitch = 0.7 })
-	Effects.shake(0.9)
+	Effects.shake(0.6)
 	Effects.ring(heart(), VIOLET, 160, 1.1)
 end
 function ON.shared(e)
@@ -482,6 +483,31 @@ local SHOTS: { [string]: { { at: number, from: Vector3, to: Vector3, fov: number
 	},
 }
 
+-- Gives the camera back: behind the player's shoulder, facing her, looking a little down. (Roblox's own
+-- camera goes on from whichever way this one was left pointing: a film shot from the floor would leave
+-- it lying there, looking up, for the whole fight.)
+local DOWN = math.tan(math.rad(15))
+local function hand(camera: Camera, toward: Vector3?)
+	camera.CameraType = Enum.CameraType.Custom
+	camera.FieldOfView = 70
+	local root = rootOf(player.Character)
+	local head = if root then root.CFrame.Position + V(0, 1.5, 0) else camera.CFrame.Position
+	local to = if toward then toward - head else camera.CFrame.LookVector
+	local flat = V(to.X, 0, to.Z)
+	if flat.Magnitude < 1 and toward or flat.Magnitude < 0.05 then
+		flat = if root then root.CFrame.LookVector else V(0, 0, 1)
+		flat = V(flat.X, 0, flat.Z)
+	end
+	flat = if flat.Magnitude > 0.05 then flat.Unit else V(0, 0, 1)
+	local look = (flat - V(0, DOWN, 0)).Unit
+	camera.CFrame = CFrame.lookAt(head - look * 13, head)
+end
+-- Where she is, or will be.
+local function throne(): Vector3
+	local base = MonarchView.at()
+	return if base then base.Position else world(V(0, 0, -16))
+end
+
 local function shoot(now: number, camera: Camera)
 	local f = film
 	if not f then
@@ -491,8 +517,7 @@ local function shoot(now: number, camera: Camera)
 	if t >= f.time then
 		film = nil
 		Blink.go(0.4)
-		camera.CameraType = Enum.CameraType.Custom
-		camera.FieldOfView = 70
+		hand(camera, throne())
 		return
 	end
 	local list = SHOTS[f.kind]
@@ -570,6 +595,7 @@ local function come()
 	inside = true
 	table.clear(jobs)
 	ending, ended, film = nil, false, nil
+	facing = os.clock() + 3
 	Mood.blend("Gate", 0)
 	BossHud.show(true)
 end
@@ -578,10 +604,9 @@ local function go(camera: Camera?)
 	inside = false
 	table.clear(jobs)
 	if film and camera then
-		camera.CameraType = Enum.CameraType.Custom
-		camera.FieldOfView = 70
+		hand(camera, nil)
 	end
-	film, ending, ended = nil, nil, false
+	film, ending, ended, facing = nil, nil, false, nil
 	for id in drops do
 		clearDrop(id)
 	end
@@ -628,6 +653,15 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 	Music.step(if stage == "Won" then "dawn" elseif stage == "Lost" then "dust" elseif stage == "Fight" then MUSIC[math.clamp(phase, 1, 3)] else "garden", dt)
 	Sounds.air(if stage == "Fight" then 0.4 else 1, dt)
 	if camera then
+		-- (Stepping in: turned to face her, as soon as the player's really there.)
+		if facing and at and (at - Domain.CENTRE).Magnitude < 400 then
+			facing = nil
+			if not film then
+				hand(camera, throne())
+			end
+		elseif facing and now > facing then
+			facing = nil
+		end
 		shoot(now, camera)
 	end
 	local ends = of("EndsAt")

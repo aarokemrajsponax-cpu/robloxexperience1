@@ -10,6 +10,7 @@ local check, played = Load.check, Load.played
 local Vector3, CFrame, Instance = Load.Vector3, Load.CFrame, Load.Instance
 local Workspace = Load.dm:GetService("Workspace")
 local Storage = Load.dm:GetService("ReplicatedStorage")
+local Effects = Load.module("src/client/Fx/Effects")
 local Config = Load.module("src/shared/Config")
 local Domain = Load.module("src/shared/Domain")
 local Court = Load.module("src/server/Services/Court")
@@ -99,6 +100,24 @@ check("in: the doors shut", find("Doors").Enabled and find("Panel/Shade") == nil
 tick(1.6)
 local money = save().money
 check("...and open on her garden", ava:GetAttribute("Place") == "domain" and find("Boss").Enabled and not find("Home").Enabled and not find("Doors").Enabled and money < 4700, money)
+-- Which way the camera looks: how far down (degrees), how far off level, and how squarely at her.
+local function view()
+	local cf = camera.CFrame
+	local look = cf.LookVector
+	local to = Domain.CENTRE + Vector3.new(0, 0, -16) - ava.Character.HumanoidRootPart.CFrame.Position
+	local flat, way = Vector3.new(look.X, 0, look.Z).Unit, Vector3.new(to.X, 0, to.Z).Unit
+	return math.deg(math.asin(-look.Y)), math.abs(cf.RightVector.Y), flat:Dot(way)
+end
+local tilted = 0
+local wasStep = Effects.step
+Effects.step = function(...)
+	wasStep(...)
+	tilted = math.max(tilted, math.abs(camera.CFrame.RightVector.Y))
+end
+do
+	local down, level, facing = view()
+	check("stepping in: the view's behind you, level, a little down, facing her throne", down > 8 and down < 25 and level < 0.001 and facing > 0.95, string.format("%.1f %.3f %.2f", down, level, facing))
+end
 check("...water and crickets in the air", Load.dm:GetService("SoundService"):FindFirstChild("Air") ~= nil)
 check("the group: one of eight, and what leaving does", find("Boss/Gather").Visible and string.find(text("Boss/Gather/Soon"), "1 of 8 here", 1, true) ~= nil and text("Boss/Gather/Seats/Seat1/Who") == "Ava")
 check("no arena clock, no cocoons", not find("Fight/Top").Visible and (touch or not find("Fight/Buttons") or true))
@@ -139,6 +158,12 @@ tick(4)
 check("...with her name", find("BossFilm/Title").Visible and find("BossFilm/Title/Main").Text == "VESPERA")
 tick(2.2)
 check("then it's theirs again: her health, theirs, and the buttons", camera.CameraType.Name == "Custom" and find("Fight/You").Visible and find("Boss/Her").Visible and find("Boss/Group/Friend1").Visible and text("Boss/Group/Friend1/Who") == "Ben")
+
+do
+	local down, level = view()
+	local eye = camera.CFrame.Position - ava.Character.HumanoidRootPart.CFrame.Position
+	check("...and the view: not left on the floor looking up, as the film had it", down > 8 and down < 25 and level < 0.001 and eye.Y > 3 and eye.Magnitude < 20, string.format("%.1f %.3f %s", down, level, tostring(eye)))
+end
 
 local rules = Court.peek().fight
 local function hold(seconds, each)
@@ -319,6 +344,10 @@ hold(0.5)
 check("she falls: the film again", state:GetAttribute("Stage") == "Won" and camera.CameraType.Name == "Scriptable" and (played.herFall or 0) == 1 and find("Boss/Ending") == nil)
 hold(6.4)
 check("...then what everyone did, and what it's worth", camera.CameraType.Name == "Custom" and text("Boss/Ending/Head") == "VICTORY!" and (played.fanfare or 0) >= 1)
+do
+	local down, level = view()
+	check("...with the view behind you again, and never once tilted in the whole fight", down > 8 and down < 25 and level < 0.001 and tilted < 0.001, string.format("%.1f %.3f %.3f", down, level, tilted))
+end
 hold(3)
 check("...a cocoon, moondust and money, for certain", save().vespera.dust >= Config.Vespera.reward.dust and save().vespera.wins == 1 and #save().hatching + #save().queue >= 1 and find("Boss/Ending/Got1") ~= nil)
 press("Boss/Ending/Home")

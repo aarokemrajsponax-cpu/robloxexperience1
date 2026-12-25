@@ -336,8 +336,9 @@ function Effects.step(camera: Camera?, dt: number)
 		end
 	end
 	if camera and shake > 0.01 then
-		local s = shake * shake * 0.6
-		camera.CFrame *= CFrame.new(random:NextNumber(-s, s), random:NextNumber(-s, s), 0) * CFrame.Angles(0, 0, random:NextNumber(-s, s) * 0.03)
+		-- (A quick smooth sway, side to side and up and down: never a roll, so the ground stays level.)
+		local s = shake * shake * 0.7
+		camera.CFrame *= CFrame.new(math.noise(now * 17, 3.7) * s, math.noise(9.1, now * 19) * s, 0)
 	end
 	shake = math.max(0, shake - dt * 4)
 	if camera and kick.Magnitude > 0.01 then

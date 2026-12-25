@@ -174,7 +174,7 @@ local function floor(now: number, serverNow: number, reach: number)
 	local down = reach < Domain.RADIUS
 	if down and not fellAt then
 		fellAt = now
-		Effects.shake(1)
+		Effects.shake(0.6)
 	elseif not down and fellAt then
 		fellAt = nil
 		for _, s in slabs do
