@@ -647,6 +647,9 @@ function Hud.lineFor(v: View): string
 		return "Pick a cocoon to go for!"
 	elseif v.phase == "Fight" and not v.out then
 		if v.holding then
+			if v.holding.grip <= 45 then
+				return if touch then "It's slipping! Tap to shove them off!" else "It's slipping! Click to shove them off!"
+			end
 			return "Hold on until zero!"
 		elseif v.near then
 			return if touch then "Tap Grab!" else "Press E to grab it!"

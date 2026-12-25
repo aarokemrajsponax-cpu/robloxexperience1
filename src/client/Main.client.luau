@@ -1223,6 +1223,20 @@ local function draw(dt: number)
 	Hud.update(view, dt)
 end
 
+-- A hard knock never trips this player over: getting up again takes a second or two of their round.
+-- (Only their own device can say so.)
+local function sturdy(character: Model?)
+	local humanoid = if character then character:WaitForChild("Humanoid", 10) else nil
+	if humanoid and humanoid:IsA("Humanoid") then
+		pcall(function()
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		end)
+	end
+end
+player.CharacterAdded:Connect(sturdy)
+task.spawn(sturdy, player.Character)
+
 -- (After the camera has moved for this frame.)
 RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 -- (After every character's own animation, before anything moves.)
