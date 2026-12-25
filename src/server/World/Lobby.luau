@@ -168,10 +168,27 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 	Kit.block(m, "Back", V(22, 13, 1.4), c * CF(0, 7, -7), Palette.Slate, { solid = true })
 	for _, x in { -10.3, 10.3 } do
 		Kit.block(m, "Side", V(1.4, 13, 11), c * CF(x, 7, -2), Palette.SlateLight, { solid = true, shadow = false })
+		local out = if x > 0 then 1 else -1
+		Kit.block(m, "Plinth", V(0.7, 2, 11.6), c * CF(x + out * 0.9, 1.8, -2.2), Palette.SlateLight, { shadow = false })
+		Kit.block(m, "SideRim", V(0.4, 7.4, 6.4), c * CF(x + out * 0.8, 7.6, -2), Palette.Trim, { shadow = false })
+		Kit.block(m, "SidePanel", V(0.4, 6.4, 5.4), c * CF(x + out * 0.95, 7.6, -2), shade(colour, -0.1), { shadow = false })
 		Kit.block(m, "Post", V(1.8, 13, 1.8), c * CF(x, 7, 4), Palette.Trim, { solid = true, shadow = false })
 		Kit.block(m, "PostGlow", V(0.4, 9, 0.4), c * CF(x, 6, 5), shade(colour, 0.2), { material = Neon, shadow = false })
 	end
 	Kit.block(m, "Roof", V(23.4, 1.2, 14.6), c * CF(0, 14, -1.4), Palette.Trim, { solid = true })
+	-- (Seen from behind, by anyone walking out of a base: a plinth, panels, a window and some stock.)
+	Kit.block(m, "Plinth", V(22.8, 2, 0.8), c * CF(0, 1.8, -7.8), Palette.SlateLight, { shadow = false })
+	for _, x in { -10.4, -3.7, 3.7, 10.4 } do
+		Kit.block(m, "Rib", V(1.2, 10.6, 0.7), c * CF(x, 8, -7.8), Palette.SlateLight, { shadow = false })
+	end
+	Kit.block(m, "Cornice", V(23.4, 0.9, 1.2), c * CF(0, 12.9, -7.9), Palette.Trim, { shadow = false })
+	Kit.block(m, "RearGlow", V(22.4, 0.3, 0.3), c * CF(0, 12.3, -8.2), shade(colour, 0.2), { material = Neon, shadow = false })
+	Kit.block(m, "RearWindow", V(5.8, 5.4, 0.3), c * CF(0, 7.6, -7.8), shade(colour, 0.3), { material = Neon, fade = 0.15, shadow = false })
+	Kit.block(m, "RearBar", V(5.8, 0.4, 0.5), c * CF(0, 7.6, -7.9), Palette.Trim, { shadow = false })
+	for _, b in { { -7.2, 0, 3.2, 0.1 }, { -6.6, 3.2, 2.2, 0.5 }, { 7, 0, 2.8, -0.2 } } do
+		Kit.block(m, "Crate", V(b[3], b[3], b[3]), c * CF(b[1], 0.8 + b[2] + b[3] / 2, -9.8) * A(0, b[4], 0), Palette.Wood, { shadow = false })
+		Kit.block(m, "CrateBand", V(b[3] + 0.16, 0.4, b[3] + 0.16), c * CF(b[1], 0.8 + b[2] + b[3] / 2, -9.8) * A(0, b[4], 0), Palette.WoodDark, { shadow = false })
+	end
 	Kit.block(m, "Glow", V(19, 8, 0.4), c * CF(0, 7.6, -6.1), shade(colour, 0.35), { material = Neon, fade = 0.2, shadow = false })
 	local open = s.name ~= "Leaders"
 	goods(m, c, s.name)
@@ -210,9 +227,11 @@ local function fountain(parent: Instance, turn: number)
 	Kit.cylinder(parent, "Water", 19.6, 0.3, c * CF(0, 2.7, 0), shade(Palette.Water, 0.25), { material = Neon, fade = 0.15, shadow = false })
 	Kit.cylinder(parent, "Bowl", 9, 1, c * CF(0, 5, 0), Palette.Trim, { shadow = false })
 	Kit.cylinder(parent, "Stem", 3, 5, c * CF(0, 3, 0), Palette.SlateLight, { shadow = false })
-	Kit.egg(parent, "Jet", V(2.6, 9, 2.6), c * CF(0, 9, 0), shade(Palette.Water, 0.5), { material = Neon, fade = 0.2, shadow = false })
+	local jet = Kit.egg(parent, "Jet", V(2.6, 9, 2.6), c * CF(0, 9, 0), shade(Palette.Water, 0.5), { material = Neon, fade = 0.2, shadow = false })
+	jet:SetAttribute("Jet", 0)
 	for n = 1, 6 do
-		Kit.egg(parent, "Drop", V(1.2, 4, 1.2), c * A(0, n / 6 * math.pi * 2, 0) * CF(0, 5.4, 3.6) * A(math.rad(24), 0, 0), shade(Palette.Water, 0.5), { material = Neon, fade = 0.3, shadow = false })
+		local drop = Kit.egg(parent, "Drop", V(1.2, 4, 1.2), c * A(0, n / 6 * math.pi * 2, 0) * CF(0, 5.4, 3.6) * A(math.rad(24), 0, 0), shade(Palette.Water, 0.5), { material = Neon, fade = 0.3, shadow = false })
+		drop:SetAttribute("Jet", n)
 	end
 end
 
@@ -250,7 +269,25 @@ local function welcome(parent: Instance)
 	spawn_.Parent = parent
 end
 
+-- A flower bed: a low stone kerb, turned earth and two kinds of flower in rows.
+local function bed(parent: Instance, at: CFrame, wide: number, colour: Color3)
+	Kit.block(parent, "Kerb", V(wide, 0.9, 4.6), at * CF(0, 0.45, 0), Palette.SlateLight, { shadow = false })
+	Kit.block(parent, "Soil", V(wide - 0.8, 0.3, 3.8), at * CF(0, 0.92, 0), Palette.Earth, { shadow = false })
+	local n = math.floor(wide / 2.4)
+	for k = 1, n do
+		local x = (k - (n + 1) / 2) * 2.3
+		Kit.block(parent, "Leaf", V(2, 1.1, 3.2), at * CF(x, 1.4, 0) * A(0, k * 0.9, 0), shade(Palette.Leaf, (k % 3) * 0.07), { shadow = false })
+		for _, z in { -0.9, 0.9 } do
+			Kit.ball(parent, "Flower", 1.05, at * CF(x + z * 0.5, 2.3 + (k % 2) * 0.35, z), if (k + (if z > 0 then 1 else 0)) % 2 == 0 then colour else Palette.White, { shadow = false })
+		end
+	end
+end
+
 local function planting(parent: Instance)
+	-- Flowers round the plaza, between one path and the next. (The fountains have two of the gaps.)
+	for k = 1, Plot.COUNT - 1 do
+		bed(parent, Plot.around(k * 40 + 20, 59.5), 14, if k % 2 == 0 then Palette.Gold else Palette.Blossom)
+	end
 	-- Lamps down every path, benches and trees between them.
 	for k = 0, Plot.COUNT do
 		for n, far in { 52, 90 } do

@@ -14,14 +14,27 @@ on. Everything is saved, and pets go on earning a little while you're away (a qu
 eight hours).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
-free, and so is any ride you can't afford). Five weapons, health and knock-outs, a Boost button, two
-high gardens, a secret way through each hedge, launch pads, moving platforms, power stations and a
+free, and so is any ride you can't afford). There are two arenas, taking turns: the **Garden** by day
+(white stone, hedges and gold) and the **Observatory** by night. Five weapons, health and knock-outs, a
+Boost button, high places, secret ways through, launch pads, moving platforms, power stations and a
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
 moment somebody else joins. Cocoons you win are in your nests when you get home.
 
+**Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
+faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
+one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
+longest, hit most and knocked out most (a little extra money for each).
+
+**Goals, fusing and stars.** Three goals a day, paid the moment they're
+done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
+finish) can be fused into one in the next finish: plain, golden, starlit. With all four kinds of training
+at the top a player can evolve, up to ten times: training starts again from 0, everything their pets earn
+goes up by a quarter for good, and a gold star shows beside their name. The numbers are in `Config.Goals`,
+`Config.Fuse` and `Config.Stars`; the server's side is in `Services/Daily` and `Services/Bases`.
+
 **Abilities.** Eight of them, bought with the game's money and two carried at a time: Dash, Repel Burst,
 Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each has its own cooldown,
-look and sound, and computer players get as many as the players in the round have. Five trails and five
+look and sound, and computer players get as many as the players in the round have. The trails and
 auras are only for looks. All of it is in the menus on the left and at the stalls on the island.
 
 **All year round.** There are thirteen seasons, one after another with no gaps, each with its own cocoon,
@@ -164,7 +177,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), eight people playing at random (`soak.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 

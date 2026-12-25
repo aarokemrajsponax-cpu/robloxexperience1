@@ -50,7 +50,17 @@ check("the pet is on its stand", (function()
 end)())
 check("next: collect what it earned", string.find(find("Home/Goal/Text").Text, "pad") ~= nil)
 stand(Plot.Pad)
-tick(0.6)
+do
+	local seen = false
+	local at = ava.Character.HumanoidRootPart.CFrame.Position
+	camera.CFrame = Load.CFrame.lookAt(at + Load.Vector3.new(0, 8, 16), at)
+	for _ = 1, 12 do
+		tick(0.05)
+		seen = seen or find("Home/FlyingCoin") ~= nil
+	end
+	tick(1.4)
+	check("coins fly from the pad into the money, and are gone when they get there", seen and find("Home/FlyingCoin") == nil)
+end
 check("the pad pays out, with a sound", save().money >= 60 and (played.coins or 0) >= 1 and find("Home/Money/Amount").Text ~= "$0", save().money)
 check("next: PLAY", string.find(find("Home/Goal/Text").Text, "PLAY") ~= nil and find("Home/Play/Face/Fare").Text == "Free ride")
 -- Every menu, and pressing things in them.

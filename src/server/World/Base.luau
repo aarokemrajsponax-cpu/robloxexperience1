@@ -164,6 +164,30 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		Scenery.plant(m, at(s * 31.5, F + 15, -30), 0.8)
 	end
 	block("Wall", { -35, 35 }, { F, top }, { H.back - 1, H.back }, Palette.Slate, wall)
+	-- Outside: a plinth, a pale band under the roof, and tall lit windows between ribs.
+	local dim: Kit.Look = { material = Neon, fade = 0.35, shadow = false }
+	for _, s in { -1, 1 } do
+		local function side(name: string, out: number, y: { number }, z: { number }, colour: Color3, look: Kit.Look)
+			block(name, { math.min(s * 34.9, s * (35 + out)), math.max(s * 34.9, s * (35 + out)) }, y, z, colour, look)
+		end
+		side("Plinth", 0.7, { 0, F + 2 }, { H.back - 1, H.front - 0.6 }, Palette.SlateLight, { shadow = false })
+		side("Band", 0.8, { top - 1.6, top - 0.4 }, { H.back - 1, H.front - 0.8 }, Palette.Trim, { shadow = false })
+		for n = 0, 3 do
+			local z = H.front - 3 - n * (H.front - 4 - H.back) / 3
+			side("Rib", 0.6, { F + 2, top - 1.6 }, { z - 0.7, z + 0.7 }, Palette.SlateLight, { shadow = false })
+			if n < 3 then
+				local mid = z - (H.front - 4 - H.back) / 6
+				side("SideWindow", 0.2, { F + 5, top - 5 }, { mid - 3, mid + 3 }, Palette.Warm, dim)
+				side("SideBar", 0.4, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { mid - 3, mid + 3 }, Palette.Trim, { shadow = false })
+			end
+		end
+	end
+	block("Plinth", { -35.7, 35.7 }, { 0, F + 2 }, { H.back - 1.7, H.back - 0.9 }, Palette.SlateLight, { shadow = false })
+	block("Band", { -35.8, 35.8 }, { top - 1.6, top - 0.4 }, { H.back - 1.8, H.back - 0.9 }, Palette.Trim, { shadow = false })
+	for n = -1, 1 do
+		block("BackWindow", { n * 20 - 4, n * 20 + 4 }, { F + 5, top - 5 }, { H.back - 1.2, H.back - 0.9 }, Palette.Warm, dim)
+		block("BackBar", { n * 20 - 4, n * 20 + 4 }, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { H.back - 1.4, H.back - 0.9 }, Palette.Trim, { shadow = false })
+	end
 	block("Lining", { -34, 34 }, { F, top }, { H.back, H.back + 0.3 }, Palette.Lining, { shadow = false })
 
 	-- The front: a lit gateway, tall windows to the left of it and a wide one to the right.

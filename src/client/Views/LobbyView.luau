@@ -1,5 +1,6 @@
 --!strict
--- Keeps the island moving: water falling off its edge, the arrows on the elevator running upward.
+-- Keeps the island moving: water falling off its edge, the fountains, the arrows on the elevator
+-- running upward.
 
 local Workspace = game:GetService("Workspace")
 
@@ -15,7 +16,7 @@ local function gather(lobby: Instance): { Mover }
 	local list: { Mover } = {}
 	for _, d in lobby:GetDescendants() do
 		if d:IsA("BasePart") then
-			for _, kind in { "Fall", "Rise" } do
+			for _, kind in { "Fall", "Rise", "Jet" } do
 				local n = d:GetAttribute(kind)
 				if type(n) == "number" then
 					local base = d:GetAttribute("Base")
@@ -46,6 +47,10 @@ function LobbyView.step(now: number)
 			local t = (now * 0.7 + m.n * 0.5) % 1
 			m.part.Transparency = 0.75 - 0.75 * math.sin(t * math.pi)
 			m.part.CFrame = m.base + Vector3.new(0, t * 1.6 - 0.8, 0)
+		elseif m.kind == "Jet" then
+			if (count + k) % 2 == 0 then
+				m.part.CFrame = m.base * CFrame.new(0, math.sin(now * 5 + m.n * 1.1) * 0.45, math.sin(now * 3.2 + m.n * 2) * 0.12)
+			end
 		elseif (count + k) % 3 == 0 then
 			m.part.CFrame = m.base * CFrame.new(math.sin(now * 2.2 + m.n * 2) * 0.35, 0, math.sin(now * 3.1 + m.n) * 0.25)
 			m.part.Transparency = 0.25 + math.sin(now * 4 + m.n * 3) * 0.08

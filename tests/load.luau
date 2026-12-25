@@ -117,6 +117,14 @@ function Load.attributes()
 		end
 	end
 end
+-- Where a point in the world is on the screen, and whether it's in front of the camera at all.
+roblox.implementMethod("Camera", "WorldToScreenPoint", function(c, at)
+	local p, size = c.CFrame:PointToObjectSpace(at), c.ViewportSize
+	local tall = math.tan(math.rad(c.FieldOfView / 2)) * math.max(0.01, -p.Z)
+	local x, y = (p.X / (tall * size.X / size.Y) + 1) / 2 * size.X, (1 - p.Y / tall) / 2 * size.Y
+	return roblox.Vector3.new(x, y, -p.Z), p.Z < 0 and x >= 0 and y >= 0 and x <= size.X and y <= size.Y
+end)
+
 roblox.implementMethod("BasePart", "SetNetworkOwner", function() end)
 Load.walks = {}
 roblox.implementMethod("Humanoid", "MoveTo", function(h, to)

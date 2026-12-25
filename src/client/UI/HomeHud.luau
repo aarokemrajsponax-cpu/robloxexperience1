@@ -247,6 +247,44 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.useScale.Parent = use
 end
 
+-- Coins from a place on the screen into the money, top left. `many`: how many to draw.
+local flying: { { coin: Frame, from: Vector2, side: number, age: number, wait: number } } = {}
+function HomeHud.coins(from: Vector2, many: number)
+	local g = gui
+	if not g or not g.Enabled then
+		return
+	end
+	for k = 1, math.min(many, 12 - #flying) do
+		local size = if small then 20 else 28
+		local f = Look.box(g, "FlyingCoin", UDim2.fromOffset(size, size), UDim2.fromOffset(from.X, from.Y), Palette.Gold)
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.ZIndex = 20
+		Look.round(f, -1)
+		Look.edge(f, Palette.shade(Palette.Gold, -0.4), 2)
+		local mark = Look.box(f, "Mark", UDim2.fromScale(0.4, 0.4), UDim2.fromScale(0.3, 0.3), Palette.Yellow)
+		mark.ZIndex = 21
+		f.Visible = false
+		table.insert(flying, { coin = f, from = from, side = ((k * 37) % 11 - 5) * 14, age = 0, wait = k * 0.045 })
+	end
+end
+local function fly(dt: number)
+	for k = #flying, 1, -1 do
+		local c = flying[k]
+		c.age += dt
+		local t = (c.age - c.wait) / 0.55
+		if t >= 1 then
+			c.coin:Destroy()
+			table.remove(flying, k)
+			parts.moneyScale.Scale = 1.1
+		elseif t >= 0 then
+			local to = Vector2.new(if small then 30 else 38, if small then 24 else 32)
+			local at = c.from:Lerp(to, t * t * (3 - 2 * t)) + Vector2.new(c.side, -40) * math.sin(t * math.pi)
+			c.coin.Visible = true
+			c.coin.Position = UDim2.fromOffset(at.X, at.Y)
+		end
+	end
+end
+
 function HomeHud.show(on: boolean)
 	if gui then
 		gui.Enabled = on
@@ -286,6 +324,7 @@ function HomeHud.update(v: View, dt: number)
 	parts.money.Text = Short.money(math.floor(shown + 0.5))
 	parts.moneyScale.Scale = 1 + math.clamp(gap / math.max(50, v.money), 0, 1) * 0.12
 	parts.income.Text = "+" .. Short.money(v.income) .. " a second"
+	fly(dt)
 
 	for k = 1, math.max(#v.nests, #parts.eggs) do
 		local n = v.nests[k]
@@ -382,6 +421,7 @@ function HomeHud.update(v: View, dt: number)
 end
 
 function HomeHud.unmount()
+	table.clear(flying)
 	if gui then
 		gui:Destroy()
 		gui = nil

@@ -242,6 +242,13 @@ function SHOW.collected(e)
 		local at = root.CFrame.Position
 		Effects.word("+" .. Short.money(e.amount), at + Vector3.new(0, 4.5, 0), Palette.Lime, 40)
 		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.Gold, Palette.Yellow }, if Effects.calm then 4 else math.clamp(math.floor(e.amount / 12), 5, 16), 20, 0.5, 0.8)
+		local camera = Workspace.CurrentCamera
+		if camera and not Effects.calm then
+			local seen, on = camera:WorldToScreenPoint(at)
+			if on then
+				HomeHud.coins(Vector2.new(seen.X, seen.Y), math.clamp(math.floor(e.amount / 20), 3, 10))
+			end
+		end
 	end
 end
 function SHOW.trained(e)
