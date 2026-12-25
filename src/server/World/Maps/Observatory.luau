@@ -24,8 +24,7 @@ local STAR = rgb(224, 236, 255)
 Observatory.theme = {
 	base = Palette.SlateLight,
 	trim = PALE,
-	stairs = { TOP, TOP2 },
-	runner = Palette.Deep,
+	stairs = { rgb(150, 152, 200), rgb(166, 168, 214) },
 	under = Palette.Slate,
 	mark = STAR,
 } :: Gadgets.Theme
@@ -57,13 +56,49 @@ local function floor(parent: Instance)
 			Kit.block(parent, "Tile", V(T, 1, T), CF(-S / 2 + T / 2 + i * T, -0.5, -S / 2 + T / 2 + k * T), if (i + k) % 2 == 0 then FLOOR else FLOOR2, { studs = "T", solid = true, shadow = false })
 		end
 	end
+	-- A great round of polished stone about the middle, with a star of eight points cut in it. (Flat
+	-- things on the floor lie each in its own layer.)
+	Kit.cylinder(parent, "Round", 84, 0.2, CF(0, -0.05, 0), rgb(110, 113, 166), { shine = 0.05, shadow = false })
+	Kit.cylinder(parent, "Round", 50, 0.2, CF(0, -0.01, 0), rgb(70, 72, 120), { shine = 0.05, shadow = false })
+	for k = 0, 7 do
+		local long, wide = if k % 2 == 1 then 39 else 31, if k % 2 == 1 then 6 else 4.4
+		local c = A(0, k * math.pi / 4, 0)
+		local tip, left, right = (c * CF(0, 0.07, -long)).Position, (c * CF(-wide, 0.07, -18)).Position, (c * CF(wide, 0.07, -18)).Position
+		local foot = (c * CF(0, 0.07, -18)).Position
+		-- (Pale on one side and gold on the other, like a compass.)
+		Kit.triangle(parent, "Point", tip, left, foot, 0.12, PALE, { shadow = false })
+		Kit.triangle(parent, "Point", tip, right, foot, 0.12, GOLD, { shadow = false })
+	end
+	local function paving(x: number, z: number, w: number, d: number)
+		Kit.block(parent, "Kerb", V(w + 1.4, 0.16, d + 1.4), CF(x, 0, z), PALE, { shadow = false })
+		Kit.block(parent, "Paving", V(w, 0.28, d), CF(x, 0, z), TOP, { studs = "T", shadow = false })
+	end
+	for _, s in { -1, 1 } do
+		-- Paved ways from stair to stair, and a round wherever a cocoon waits on the floor.
+		paving(s * 48, s * 67, 23, 8)
+		paving(s * 67, s * 67.5, 13, 7)
+		for _, at in { { 20, -46 }, { 28, 46 }, { 84, -10 } } do
+			Kit.cylinder(parent, "Round", if at[1] > 80 then 8 else 13, 0.2, CF(s * at[1], 0.02, s * at[2]), PALE, { shadow = false })
+			Kit.cylinder(parent, "Round", if at[1] > 80 then 7.4 else 11.8, 0.28, CF(s * at[1], 0.02, s * at[2]), TOP, { shadow = false })
+		end
+		-- Beds of night flowers along the two ends.
+		local z = s * (S / 2 - 1.6)
+		for _, t in { -1, 1 } do
+			Kit.block(parent, "Bed", V(44, 1, 3), CF(t * 40, 0.5, z), rgb(52, 92, 104), { shadow = false })
+			Kit.block(parent, "BedEdge", V(44.6, 0.7, 0.5), CF(t * 40, 0.35, z - s * 1.7), PALE, { shadow = false })
+			for k = 0, 6 do
+				local c = CF(t * (21 + k * 6.3), 1, z + ((k % 2) - 0.5) * 0.8)
+				Kit.block(parent, "Bloom", V(2.6, 1.5, 1.6), c * CF(0, 0.5, 0) * A(0, k * 0.8, 0), if k % 3 == 0 then rgb(150, 112, 226) elseif k % 3 == 1 then rgb(196, 176, 244) else rgb(104, 120, 214), { shadow = false })
+			end
+		end
+	end
 	-- The paths of the planets, in gold, each with its planet on it.
-	for _, o in { { wide = 50, bars = 32, turn = 5, colour = Palette.Sky }, { wide = 84, bars = 44, turn = 2.2, colour = Palette.Orange }, { wide = 124, bars = 56, turn = 3.9, colour = Palette.Mint } } do
-		Kit.ring(parent, "Orbit", o.wide, 0.5, 0.12, CF(0, 0.03, 0), { GOLD }, o.bars, { shine = 0.1, shadow = false })
+	for _, o in { { wide = 50, bars = 28, turn = 5, colour = Palette.Sky }, { wide = 84, bars = 40, turn = 1.75, colour = Palette.Orange }, { wide = 124, bars = 52, turn = 3.9, colour = Palette.Mint } } do
+		Kit.ring(parent, "Orbit", o.wide, 0.6, 0.16, CF(0, 0.09, 0), { GOLD }, o.bars, { shine = 0.1, shadow = false })
 		for _, half in { 0, math.pi } do
 			local at = CF(0, 0, 0) * A(0, o.turn + half, 0) * CF(0, 0, o.wide / 2)
-			Kit.cylinder(parent, "PlanetRim", 5, 0.14, at * CF(0, 0.05, 0), GOLD, { shadow = false })
-			Kit.cylinder(parent, "Planet", 4, 0.18, at * CF(0, 0.07, 0), o.colour, { shadow = false })
+			Kit.cylinder(parent, "PlanetRim", 5, 0.3, at * CF(0, 0.05, 0), GOLD, { shadow = false })
+			Kit.cylinder(parent, "Planet", 4, 0.4, at * CF(0, 0.05, 0), o.colour, { shadow = false })
 		end
 	end
 	for _, half in { 0, math.pi } do
@@ -131,8 +166,8 @@ local function deck(parent: Instance, b: Room.Block, windows: boolean)
 		end
 	end
 	for _, s in { -1, 1 } do
-		Kit.block(parent, "Lip", V(b.w + 0.6, 0.8, 1.2), CF(b.x, b.h - 0.35, b.z + s * (b.d / 2 - 0.4)), GOLD, { solid = true, shadow = false })
-		Kit.block(parent, "Lip", V(1.2, 0.8, b.d + 0.6), CF(b.x + s * (b.w / 2 - 0.4), b.h - 0.35, b.z), GOLD, { solid = true, shadow = false })
+		Kit.block(parent, "Lip", V(b.w + 0.6, 0.8, 1.2), CF(b.x, b.h - 0.33, b.z + s * (b.d / 2 - 0.4)), GOLD, { solid = true, shadow = false })
+		Kit.block(parent, "Lip", V(1.2, 0.8, b.d + 0.6), CF(b.x + s * (b.w / 2 - 0.4), b.h - 0.33, b.z), GOLD, { solid = true, shadow = false })
 	end
 	for turn = 0, 3 do
 		local c = CF(b.x, 0, b.z) * A(0, turn * math.pi / 2, 0)
@@ -238,17 +273,28 @@ local function sky(parent: Instance)
 		local out = (CFrame.lookAt(moon.Position, V(0, 0, 0)) * V(c[1], c[2], -40)) - moon.Position
 		Kit.ball(parent, "Crater", c[3], CF(moon.Position + out.Unit * 42), rgb(206, 208, 234), { material = Neon, shadow = false })
 	end
+	-- (A ringed world on the other side of the sky from the moon: between them you always know which
+	-- way you're facing.)
+	local world = CF(330, 130, 40) * A(math.rad(24), 0, math.rad(16))
+	Kit.ball(parent, "World", 84, world, rgb(176, 132, 196), { shadow = false })
+	Kit.cylinder(parent, "WorldBand", 84.6, 9, world * CF(0, 7, 0), rgb(206, 168, 206), { shadow = false })
+	Kit.cylinder(parent, "WorldRing", 176, 0.6, world, rgb(226, 200, 158), { fade = 0.25, shadow = false })
+	Kit.cylinder(parent, "WorldRing", 142, 1, world, rgb(150, 124, 172), { fade = 0.1, shadow = false })
+	Kit.ball(parent, "WorldMoon", 14, world * CF(-70, 34, -60), rgb(196, 206, 240), { shadow = false })
 	for k = 1, 5 do
 		local a = k / 5 * math.pi * 2 + 0.2
 		local far = 205 + (k % 3) * 36
 		local c = CF(math.cos(a) * far, 2 + (k * 17) % 36, math.sin(a) * far) * A(0, a, 0)
-		Kit.octagon(parent, "Isle", 34, 4, c, Palette.SlateLight, { shadow = false })
-		Kit.octagon(parent, "IsleUnder", 25, 8, c * CF(0, -6, 0), Palette.Slate, { shadow = false })
-		Kit.octagon(parent, "IsleUnder", 13, 9, c * CF(0, -14, 0), Palette.Deep, { shadow = false })
-		Kit.octagon(parent, "Keep", 17, 14, c * CF(0, 9, 0), BODY, { shadow = false })
-		Kit.ball(parent, "KeepDome", 17, c * CF(0, 16.4, 0), Palette.Slate, { shadow = false })
-		Kit.octagon(parent, "KeepBand", 18, 1, c * CF(0, 15.8, 0), GOLD, { shadow = false })
-		Kit.block(parent, "Window", V(0.8, 6, 3), c * CF(-8.6, 9, 0), Palette.Warm, { material = Neon, shadow = false })
+		Kit.cylinder(parent, "Isle", 38, 4, c, Palette.SlateLight, { shadow = false })
+		Kit.cylinder(parent, "IsleUnder", 27, 8, c * CF(0, -6, 0), Palette.Slate, { shadow = false })
+		Kit.cylinder(parent, "IsleUnder", 14, 9, c * CF(2, -14, 0), Palette.Deep, { shadow = false })
+		Kit.cylinder(parent, "Keep", 18, 14, c * CF(0, 9, 0), BODY, { shadow = false })
+		Kit.ball(parent, "KeepDome", 18, c * CF(0, 16.4, 0), Palette.Slate, { shadow = false })
+		Kit.cylinder(parent, "KeepBand", 19.4, 1, c * CF(0, 15.8, 0), GOLD, { shadow = false })
+		for n = -1, 1 do
+			Kit.block(parent, "Window", V(0.8, 6, 2.6), c * A(0, n * 0.7, 0) * CF(-9, 9, 0), Palette.Warm, { material = Neon, shadow = false })
+		end
+		Scenery.pine(parent, c * CF(-12, 1, 10), 1.5)
 	end
 end
 
