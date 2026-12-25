@@ -28,6 +28,24 @@ Festival.set(W.Lobby, Seasons.byId.winter)
 count("  and a season  ", W.Lobby)
 Load.module("src/server/World/Gate").build(W.Lobby)
 count("  and the gate  ", W.Lobby)
+-- What's left once a screen has put away what's too far off to see (client/Views/Near).
+local function seen(name, eye)
+	local n = 0
+	for _, d in W.Lobby:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+		elseif d:GetAttribute("Near") and (d:GetAttribute("At") - eye).Magnitude > d:GetAttribute("Near") then
+			for _, p in d:GetDescendants() do
+				n -= if p:IsA("BasePart") then 1 else 0
+			end
+		end
+	end
+	print(name .. "  parts " .. n)
+end
+local Plot = Load.module("src/shared/Plot")
+seen("  from the middle", Plot.CENTRE + Load.Vector3.new(0, 8, 30))
+seen("  from indoors   ", Plot.frame(3) * Load.Vector3.new(0, 8, -40))
+seen("  from the arena ", Load.Vector3.new(0, 10, 0))
 for _, name in Room.ORDER do
 	Room.use(name)
 	if not W:FindFirstChild("Arena") then

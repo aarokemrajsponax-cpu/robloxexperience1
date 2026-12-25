@@ -198,6 +198,25 @@ function SHOW.products()
 		Kit.ring(W, "Ring", c[1], 0.14, 0.08, at(10) * CF.new(0, c[2], 0), { c[3] }, 36, { material = NEON })
 	end
 end
+-- What the world is furnished with, in a row.
+function SHOW.scenery()
+	SHOW.floor(40, 24)
+	local Scenery = Load.module("src/server/World/Scenery")
+	Scenery.tree(W, CF.new(-24, 0, 6), 1.1)
+	Scenery.tree(W, CF.new(-10, 0, 8), 1.1, Palette.Blossom)
+	Scenery.pine(W, CF.new(3, 0, 8), 1.3)
+	Scenery.sapling(W, CF.new(13, 0, 6), 1.1)
+	Scenery.lamp(W, CF.new(20, 0, 2), true)
+	Scenery.bush(W, CF.new(-17, 0, -5), 1.3)
+	Scenery.bench(W, CF.new(-8, 0, -4))
+	Scenery.plant(W, CF.new(1, 0, -5), 1.3)
+	Scenery.boulder(W, CF.new(8, 0, -4), 1.2)
+	Scenery.hedge(W, CF.new(26, 0, -6), 14, 2.6, 2.4, Palette.Blossom)
+	for k = 1, 5 do
+		Scenery.flower(W, CF.new(11 + k * 1.8, 0.7, -8) * CF.Angles(-0.5, k, 0), 1.4, if k % 2 == 0 then Palette.Blossom else Palette.White)
+	end
+	Scenery.crown(W, CF.new(30, 6, 6), 6)
+end
 -- Coming open.
 function SHOW.cracked()
 	local Cocoon = Load.module("src/shared/Models/Cocoon")

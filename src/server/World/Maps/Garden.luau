@@ -16,6 +16,8 @@ local shade = Palette.shade
 local Neon = Enum.Material.Neon
 local LEAF = shade(Palette.Leaf, 0.05)
 local STONE, PALE = Palette.Lilac, Palette.Trim
+local GILT: Kit.Look = { shine = 0.12, shadow = false }
+local SOFT: Kit.Look = { shadow = false }
 
 Garden.theme = {
 	base = STONE,
@@ -69,6 +71,8 @@ local function floor(parent: Instance)
 	local function round(x: number, z: number, across: number)
 		Kit.cylinder(parent, "Round", across, 0.2, CF(x, 0.02, z), PALE, { shadow = false })
 		Kit.cylinder(parent, "Round", across - 1.4, 0.26, CF(x, 0.04, z), Palette.Path, { shadow = false })
+		Kit.cylinder(parent, "RoundLine", across - 3, 0.26, CF(x, 0.06, z), Palette.Gold, { shadow = false })
+		Kit.cylinder(parent, "Round", across - 3.6, 0.26, CF(x, 0.08, z), Palette.PathLight, { shadow = false })
 	end
 	for _, s in { -1, 1 } do
 		strip(s * 40, 0, 1, 80)
@@ -99,10 +103,17 @@ local function floor(parent: Instance)
 			-- (Open in the middle, where the portals are and the path comes in.)
 			local long = S / 2 - 12
 			local x = s * (12 + long / 2)
-			Kit.block(parent, "Border", V(long, 0.9, 3), turn * CF(x, 0.45, z), shade(LEAF, 0.05), { shadow = false })
+			Kit.block(parent, "BorderKerb", V(long + 0.4, 0.5, 3.5), turn * CF(x, 0.25, z), PALE, SOFT)
+			Kit.block(parent, "Border", V(long, 0.9, 3), turn * CF(x, 0.45, z), shade(LEAF, 0.05), SOFT)
+			local small = Scenery.small(parent, (turn * CF(x, 1, z)).Position, 100)
 			for k = 0, 8 do
-				local m = (k * 5 + side) % 4
-				Kit.block(parent, "Bloom", V(2.4, 0.8, 1.5), turn * CF(s * (16 + k * 8), 1.1, z + ((k % 2) - 0.5) * 0.7) * A(0, k * 0.8, 0), if m == 0 then Palette.Violet elseif m == 2 then Palette.Yellow elseif m == 1 then Palette.Blossom else Palette.White, { shadow = false })
+				local at = turn * CF(s * (16 + k * 7.9), 0.9, z + ((k % 2) - 0.5) * 0.6)
+				if k % 2 == 0 then
+					local m = (k / 2 * 5 + side) % 4
+					Scenery.flower(small, at * CF(0, 0.6, 0) * A(0.35, k, 0), 2.1, if m == 0 then Palette.Violet elseif m == 2 then Palette.Gold elseif m == 1 then Palette.Blossom else Palette.White, if m == 2 then Palette.Orange else nil)
+				else
+					Kit.egg(small, "Leaves", V(5.4, 2.2, 2.8), at, shade(LEAF, 0.1 + (k % 4) * 0.04), SOFT)
+				end
 			end
 		end
 	end
@@ -115,20 +126,35 @@ local function walls(parent: Instance)
 	for side = 0, 3 do
 		local turn = A(0, side * math.pi / 2, 0)
 		local z = -S / 2 - 1.5
-		Kit.block(parent, "Wall", V(S + 6, 5.4, 3), turn * CF(0, 2.7, z), STONE, { studs = "FK", solid = true })
+		Kit.block(parent, "Wall", V(S + 6, 5.4, 3), turn * CF(0, 2.7, z), STONE, { solid = true })
 		Kit.block(parent, "Foot", V(S + 6, 1.2, 3.6), turn * CF(0, 0.5, z), Palette.StoneDark, { shadow = false })
 		Kit.block(parent, "Cap", V(S + 6, 0.8, 4), turn * CF(0, 5.8, z), PALE, { solid = true, shadow = false })
-		Kit.block(parent, "Hedge", V(S + 10, 9, 4), turn * CF(0, 4.6, z - 3.6), LEAF, { studs = "K", shadow = false })
-		Kit.block(parent, "HedgeTop", V(S + 11, 1.2, 5), turn * CF(0, 9.4, z - 3.6), shade(LEAF, 0.12), { studs = "T", shadow = false })
+		Kit.block(parent, "CapLine", V(S + 6, 0.35, 3.5), turn * CF(0, 5.2, z), Palette.Gold, GILT)
+		Kit.block(parent, "Hedge", V(S + 10, 8, 4), turn * CF(0, 4.1, z - 3.6), LEAF, SOFT)
+		Kit.cylinder(parent, "HedgeTop", 4.8, S + 10, turn * CF(0, 8.2, z - 3.6) * A(0, 0, math.rad(90)), shade(LEAF, 0.1), SOFT)
+		local halves = {}
+		for _, h in { -1, 1 } do
+			halves[h] = Scenery.small(parent, (turn * CF(h * S / 4, 5, z)).Position, 110)
+		end
 		for k = 0, 5 do
 			local x = -S / 2 + 8 + k * 32
-			Kit.block(parent, "Pier", V(3.4, 7.4, 4.2), turn * CF(x, 3.7, z), PALE, { shadow = false })
-			Kit.block(parent, "PierCap", V(4.2, 0.7, 5), turn * CF(x, 7.6, z), Palette.Slate, { shadow = false })
-			Kit.block(parent, "Lantern", V(1.6, 2, 1.6), turn * CF(x, 9, z), Palette.Warm, { material = Neon, shadow = false })
-			Kit.block(parent, "LanternCap", V(2.2, 0.5, 2.2), turn * CF(x, 10.2, z), Palette.Slate, { shadow = false })
-			-- (Flowers in the hedge, between the piers.)
-			for m = 1, if k < 5 then 4 else 0 do
-				Kit.block(parent, "Flower", V(1.3, 1.3, 0.5), turn * CF(x + m * 6.4, 7.7 + ((k + m) % 2) * 0.8, z - 1.5) * A(0, 0, m + k), if (k + m) % 3 == 0 then Palette.Blossom else Palette.Cream, { shadow = false })
+			local small = halves[if k < 3 then -1 else 1]
+			Kit.block(parent, "Pier", V(3.4, 7.4, 4.2), turn * CF(x, 3.7, z), PALE, SOFT)
+			Kit.block(small, "PierBand", V(3.7, 0.4, 4.5), turn * CF(x, 6.4, z), Palette.Gold, GILT)
+			Kit.block(parent, "PierCap", V(4.2, 0.7, 5), turn * CF(x, 7.6, z), Palette.Slate, SOFT)
+			Kit.block(parent, "Lantern", V(1.5, 1.9, 1.5), turn * CF(x, 8.9, z), Palette.Warm, { material = Neon, shadow = false })
+			Kit.block(parent, "LanternCap", V(2.4, 0.4, 2.4), turn * CF(x, 10, z), Palette.Slate, SOFT)
+			Kit.block(parent, "LanternCap", V(1.4, 0.5, 1.4), turn * CF(x, 10.4, z), Palette.Slate, SOFT)
+			Kit.ball(small, "LanternTip", 0.8, turn * CF(x, 10.9, z), Palette.Gold, GILT)
+			if k < 5 then
+				-- Between the piers: a sunk panel in the wall, and heads of leaves and flowers along the hedge.
+				Kit.block(small, "WallPanel", V(22, 2.6, 0.4), turn * CF(x + 16, 3, z + 1.45), shade(STONE, -0.12), SOFT)
+				for m = 1, 4 do
+					if m % 2 == 1 then
+						Kit.egg(parent, "HedgeTop", V(9, 4.6, 5.4), turn * CF(x + m * 6.4 - 1, 9, z - 3.4), shade(LEAF, 0.06 + ((k + m) % 3) * 0.05), SOFT)
+					end
+					Kit.ball(small, "Flower", 1.3, turn * CF(x + m * 6.4, 7.9 + ((k + m) % 2) * 0.9, z - 1.4), if (k + m) % 3 == 0 then Palette.Blossom else Palette.White, SOFT)
+				end
 			end
 		end
 		local air = Kit.block(parent, "Air", V(S + 6, Room.WALL, 3), turn * CF(0, Room.WALL / 2, z), Palette.White, { fade = 1, solid = true, shadow = false })
@@ -145,9 +171,15 @@ local function walls(parent: Instance)
 		end
 		Kit.cylinder(parent, "Pole", 0.4, 7, corner * CF(0, 31, 0), Palette.Gold, { shadow = false })
 		Kit.block(parent, "Flag", V(6, 3, 0.25), corner * CF(3.2, 32.4, 0), flag, { shadow = false })
-		Kit.block(parent, "Banner", V(3.4, 8, 0.3), corner * A(0, math.rad(-135), 0) * CF(0, 11.6, -5.5), flag, { shadow = false })
+		Kit.ball(parent, "PoleTip", 1.2, corner * CF(0, 34.8, 0), Palette.Gold, GILT)
+		local cloth = corner * A(0, math.rad(-135), 0) * CF(0, 11.6, -5.5)
+		Kit.block(parent, "BannerRod", V(4.8, 0.4, 0.5), cloth * CF(0, 4, 0), Palette.Gold, GILT)
+		Kit.block(parent, "Banner", V(3.4, 7, 0.3), cloth * CF(0, 0.5, 0), flag, SOFT)
+		for _, e in { -1, 1 } do
+			Kit.wedge(parent, "Banner", V(0.3, 1.6, 1.7), cloth * CF(e * 0.85, -3.8, 0) * A(0, math.rad(e * 90), math.rad(180)), flag, SOFT)
+		end
 		for _, t in { 0, math.pi / 2 } do
-			Kit.block(parent, "TowerWindow", V(2, 4.4, 0.6), corner * A(0, t + math.pi, 0) * CF(0, 12, -5), Palette.Warm, { material = Neon, shadow = false })
+			Scenery.window(parent, corner * A(0, t + math.pi, 0) * CF(0, 9.4, -5), 2.4, 5.4)
 		end
 	end
 end
@@ -155,6 +187,7 @@ end
 -- A raised floor: a stone body with piers and sunk panels, a lip round the top, and what it's topped with.
 local function deck(parent: Instance, b: Room.Block, top: Color3, side: Color3, lip: Color3, base: number?, panel: Color3?, pier: Color3?)
 	local from = base or 0
+	local small = Scenery.small(parent, V(b.x, b.h / 2, b.z), 110)
 	local high = b.h - from
 	Kit.block(parent, "Deck", V(b.w, high, b.d), CF(b.x, (b.h + from) / 2, b.z), side, { solid = true })
 	Kit.block(parent, "Top", V(b.w - 2, 0.3, b.d - 2), CF(b.x, b.h - 0.1, b.z), top, { studs = "T", solid = true, shadow = false })
@@ -173,34 +206,60 @@ local function deck(parent: Instance, b: Room.Block, top: Color3, side: Color3, 
 		Kit.block(parent, "Foot", V(wide + 0.8, 0.9, 1), c * CF(0, 0.45, -deep / 2 - 0.1), Palette.StoneDark, { shadow = false })
 		if panel then
 			for k = 1, n do
-				Kit.block(parent, "Panel", V((wide - 1.4) / n - 2.6, high * 0.42, 0.3), c * CF(-wide / 2 + 0.7 + (k - 0.5) * (wide - 1.4) / n, high * 0.48, -deep / 2 - 0.1), panel, { shadow = false })
+				local at = c * CF(-wide / 2 + 0.7 + (k - 0.5) * (wide - 1.4) / n, high * 0.48, -deep / 2 - 0.1)
+				local w = (wide - 1.4) / n - 2.2
+				Kit.block(parent, "Panel", V(w, high * 0.46, 0.3), at, panel, SOFT)
+				Kit.block(small, "Panel", V(w - 1, high * 0.46 - 1, 0.4), at, shade(panel, 0.14), SOFT)
 			end
 		end
 	end
 end
 
-local function hedge(parent: Instance, b: Room.Block)
-	Kit.block(parent, "HedgeFoot", V(b.w + 0.8, 1.6, b.d + 0.8), CF(b.x, 0.8, b.z), PALE, { shadow = false })
-	Kit.block(parent, "Hedge", V(b.w, b.h, b.d), CF(b.x, b.h / 2, b.z), LEAF, { studs = "FKLR", solid = true })
-	Kit.block(parent, "HedgeTop", V(b.w + 1.2, 1.4, b.d + 1.2), CF(b.x, b.h + 0.3, b.z), shade(LEAF, 0.12), { studs = "T", solid = true, shadow = false })
-	for k = 0, 4 do
-		local z = b.z - b.d / 2 + 2.4 + k * (b.d - 4.8) / 4
-		Kit.ball(parent, "Topiary", if k % 2 == 0 then 5.4 else 3.8, CF(b.x, b.h + 2, z), shade(LEAF, if k % 2 == 0 then 0.1 else 0.04), { shadow = false })
+-- A row of leaves standing out from the face of a hedge, close enough to run into each other, and set
+-- half a step along from the row below.
+local function leafy(parent: Instance, at: CFrame, long: number, n: number, row: number)
+	local step = long / n
+	for k = 1, n do
+		local x = (k - (n + 1) / 2) * step + (if row % 2 == 0 then -0.1 else 0.1) * step
+		Kit.egg(parent, "Leaves", V(step * 1.3, 5.4 + (k + row) % 2 * 0.5, 2.4), at * CF(x, ((k * 3 + row) % 3 - 1) * 0.3, 0), shade(LEAF, ((k * 3 + row * 2) % 5) * 0.03), SOFT)
 	end
+end
+
+local function hedge(parent: Instance, b: Room.Block)
+	local small = Scenery.small(parent, V(b.x, b.h / 2, b.z), 110)
+	Kit.block(parent, "HedgeFoot", V(b.w + 0.8, 1.6, b.d + 0.8), CF(b.x, 0.8, b.z), PALE, SOFT)
+	Kit.block(parent, "HedgeLine", V(b.w + 1, 0.3, b.d + 1), CF(b.x, 1.5, b.z), Palette.Gold, GILT)
+	Kit.block(parent, "Hedge", V(b.w, b.h, b.d), CF(b.x, b.h / 2, b.z), LEAF, { solid = true })
+	Kit.block(parent, "HedgeTop", V(b.w, 1.4, b.d), CF(b.x, b.h + 0.3, b.z), shade(LEAF, 0.12), { solid = true, shadow = false })
+	-- (Its top edge is rounded, and all down its sides the leaves stand out in heads.)
 	for _, s in { -1, 1 } do
+		Kit.cylinder(parent, "HedgeTop", 2.2, b.d + 1, CF(b.x + s * b.w / 2, b.h, b.z) * A(math.rad(90), 0, 0), shade(LEAF, 0.14), SOFT)
+		Kit.cylinder(parent, "HedgeTop", 2.2, b.w + 1, CF(b.x, b.h, b.z + s * b.d / 2) * A(0, 0, math.rad(90)), shade(LEAF, 0.14), SOFT)
+		for row = 0, 2 do
+			local y = 3.9 + row * 3.9
+			leafy(parent, CF(b.x + s * b.w / 2, y, b.z) * A(0, math.rad(90), 0), b.d, 4, row)
+			leafy(parent, CF(b.x, y, b.z + s * b.d / 2), b.w, 2, row)
+		end
 		for k = 0, 4 do
 			local z = b.z - b.d / 2 + 1.8 + k * (b.d - 3.6) / 4
-			Kit.block(parent, "Flower", V(0.4, 1.2, 1.2), CF(b.x + s * (b.w / 2 + 0.1), 3.4 + (k * 5) % 9, z) * A(k, 0, 0), if k % 3 == 0 then Palette.Blossom else Palette.Cream, { shadow = false })
+			Kit.ball(small, "Flower", 1.2 + (k % 2) * 0.3, CF(b.x + s * (b.w / 2 + 1.1), 3.4 + (k * 5) % 9, z), if k % 3 == 0 then Palette.Blossom else Palette.White, SOFT)
 		end
+	end
+	for k = 0, 4 do
+		local z = b.z - b.d / 2 + 2.4 + k * (b.d - 4.8) / 4
+		Kit.ball(parent, "Topiary", if k % 2 == 0 then 5.4 else 3.8, CF(b.x, b.h + 2, z), shade(LEAF, if k % 2 == 0 then 0.18 else 0.08), SOFT)
 	end
 end
 
 -- The secret way through: it looks like more hedge, and you can walk right in.
 local function secret(parent: Instance, x: number)
 	for _, s in { -1, 1 } do
-		Kit.block(parent, "Secret", V(0.8, 14, 8), CF(x + s * 5.6, 7, 0), shade(LEAF, 0.05), { studs = "LR", shadow = false })
+		Kit.block(parent, "Secret", V(0.8, 14, 8), CF(x + s * 5.6, 7, 0), shade(LEAF, 0.05), SOFT)
+		for row = 0, 2 do
+			leafy(parent, CF(x + s * 5.8, 3.9 + row * 3.9, 0) * A(0, math.rad(90), 0), 8, 1, row)
+		end
 	end
-	Kit.block(parent, "SecretTop", V(13, 1.6, 9), CF(x, 14.4, 0), shade(LEAF, 0.12), { studs = "T", solid = true, shadow = false })
+	Kit.block(parent, "SecretTop", V(13, 1.6, 9), CF(x, 14.4, 0), shade(LEAF, 0.12), { solid = true, shadow = false })
 	Kit.block(parent, "SecretRoof", V(10.4, 5, 8), CF(x, 11.5, 0), LEAF, { solid = true, shadow = false })
 	-- (The hint: a few fallen petals at either end, and a lantern inside.)
 	for _, s in { -1, 1 } do
@@ -214,16 +273,25 @@ end
 -- A blossom tree with a round stone seat about its foot.
 local function tree(parent: Instance, at: CFrame, size: number, colour: Color3)
 	Kit.cylinder(parent, "TreeSeat", 5.6 * size, 1.4, at * CF(0, 0.7, 0), PALE, { shadow = false })
-	Kit.cylinder(parent, "TreeSoil", 4.4 * size, 1.5, at * CF(0, 0.75, 0), Palette.Earth, { shadow = false })
+	Kit.cylinder(parent, "TreeSeat", 5.9 * size, 0.3, at * CF(0, 1.3, 0), Palette.Slate, SOFT)
+	Kit.cylinder(parent, "TreeSoil", 4.4 * size, 1.5, at * CF(0, 0.75, 0), shade(LEAF, 0.08), SOFT)
+	local small = Scenery.small(parent, at.Position, 90)
+	for k = 1, 4 do
+		local a = k * 1.7 + at.Position.X
+		Kit.ball(small, "Flower", 0.9, at * CF(math.sin(a) * 1.75 * size, 1.7, math.cos(a) * 1.75 * size), if k % 2 == 0 then Palette.White elseif colour.R > colour.G then Palette.Violet else Palette.Blossom, SOFT)
+	end
 	Scenery.tree(parent, at, size, colour)
 end
 
 local function flowerbed(parent: Instance, at: Vector3, colour: Color3, turn: number)
 	local c = CF(at) * A(0, turn, 0)
-	Kit.block(parent, "Bed", V(7, 0.5, 2.6), c * CF(0, 0.2, 0), Palette.Earth, { shadow = false })
-	Kit.block(parent, "Leaves", V(6.2, 0.9, 1.8), c * CF(0, 0.7, 0), shade(LEAF, 0.06), { studs = "T", shadow = false })
+	local small = Scenery.small(parent, at, 100)
+	Kit.block(parent, "Bed", V(7.4, 0.6, 3), c * CF(0, 0.2, 0), PALE, SOFT)
+	for k = -1, 1 do
+		Kit.egg(parent, "Leaves", V(3, 1.8, 2.7), c * CF(k * 2.1, 0.6, 0), shade(LEAF, 0.08 + (k % 2) * 0.06), SOFT)
+	end
 	for k = 0, 3 do
-		Kit.block(parent, "Bloom", V(1, 0.6, 1), c * CF(-2.4 + k * 1.6, 1.3, (k % 2) * 0.7 - 0.35) * A(0, k * 2, 0), if k % 2 == 0 then colour else Palette.White, { shadow = false })
+		Scenery.flower(small, c * CF(-2.5 + k * 1.66, 1.6, (k % 2) * 0.9 - 0.45) * A((k % 2 - 0.5) * 0.6, k * 2, 0), 1.5, if k % 2 == 0 then colour else Palette.White, if colour == Palette.Yellow then Palette.Orange else nil)
 	end
 end
 
@@ -235,13 +303,14 @@ local function crown(parent: Instance)
 		p:SetAttribute("Pivot", middle)
 	end
 	for n, y in { -1.6, 1 } do
-		for _, p in Kit.ring(parent, "GreatCrown", 13, 0.9, if n == 1 then 1.6 else 0.5, CF(middle + V(0, y, 0)), { Palette.Gold }, 12, { shine = 0.12, shadow = false }) do
+		for _, p in Kit.ring(parent, "GreatCrown", 13, 0.9, if n == 1 then 1.6 else 0.5, CF(middle + V(0, y, 0)), { if n == 1 then Palette.Gold else shade(Palette.Gold, 0.25) }, 18, GILT) do
 			turns(p)
 		end
 	end
 	for k = 0, 5 do
 		local c = CF(middle) * A(0, k * math.pi / 3, 0) * CF(0, 0, 6.5)
 		turns(Kit.block(parent, "GreatCrown", V(2.9, 2.9, 0.8), c * CF(0, 1.2, 0) * A(0, 0, math.rad(45)), Palette.Gold, { shine = 0.12, shadow = false }))
+		turns(Kit.ball(parent, "CrownGem", 1.2, c * CF(0, -1.6, 0.5), if k % 2 == 0 then Palette.Violet else Palette.Glow, { material = Neon, shadow = false }))
 		turns(Kit.ball(parent, "CrownGem", 1.5, c * CF(0, 4, 0), Palette.Warm, { material = Neon, shadow = false }))
 	end
 end
@@ -302,7 +371,7 @@ local function sky(parent: Instance)
 	for k = 1, 18 do
 		local a = k / 18 * math.pi * 2
 		local far = random:NextNumber(170, 330)
-		Scenery.cloud(parent, V(math.cos(a) * far, random:NextNumber(-46, -8), math.sin(a) * far), random:NextNumber(34, 62), shade(Palette.Cloud, random:NextNumber(0, 0.6)))
+		Scenery.cloud(parent, V(math.cos(a) * far, random:NextNumber(-46, -8), math.sin(a) * far), random:NextNumber(32, 56), shade(Palette.Cloud, 0.7))
 	end
 	for k = 1, 6 do
 		if k == 4 then
@@ -337,9 +406,11 @@ function Garden.build(folder: Instance)
 			-- (A lantern on each corner.)
 			for _, x in { -1, 1 } do
 				for _, z in { -1, 1 } do
-					Kit.block(folder, "Post", V(1.4, 3.4, 1.4), CF(x * (b.w / 2 - 0.7), b.h + 1.7, z * (b.d / 2 - 0.7)), PALE, { shadow = false })
-					Kit.block(folder, "PostLamp", V(1.6, 1.8, 1.6), CF(x * (b.w / 2 - 0.7), b.h + 4.3, z * (b.d / 2 - 0.7)), Palette.Warm, { material = Neon, shadow = false })
-					Kit.block(folder, "PostCap", V(2.2, 0.5, 2.2), CF(x * (b.w / 2 - 0.7), b.h + 5.4, z * (b.d / 2 - 0.7)), Palette.Slate, { shadow = false })
+					local post = CF(x * (b.w / 2 - 0.7), b.h, z * (b.d / 2 - 0.7))
+					Kit.block(folder, "Post", V(1.4, 3.4, 1.4), post * CF(0, 1.7, 0), PALE, SOFT)
+					Kit.block(folder, "PostBand", V(1.6, 0.4, 1.6), post * CF(0, 2.7, 0), Palette.Gold, GILT)
+					Scenery.lantern(folder, post * CF(0, 3.4, 0), 1.15)
+					Scenery.ivy(folder, CF(x * (b.w / 2 - 5.6), b.h - 0.1, z * (b.d / 2 + 0.2)), 8, 0.9)
 				end
 			end
 		elseif b.look == "crown" then
@@ -352,6 +423,9 @@ function Garden.build(folder: Instance)
 			deck(folder, b, Palette.GrassLight, STONE, PALE, 0, shade(STONE, -0.16))
 			local out = V(math.sign(b.x), 0, math.sign(b.z))
 			tree(folder, CF(b.x + out.X * 12.6, b.h - 0.6, b.z + out.Z * 12.6), 1.05, Palette.Blossom)
+			-- (Green spilling down the two open faces of it.)
+			Scenery.ivy(folder, CF(b.x - out.X * 9, b.h, b.z - out.Z * (b.d / 2 + 0.2)), 11, 1.15)
+			Scenery.ivy(folder, CF(b.x - out.X * (b.w / 2 + 0.2), b.h, b.z + out.Z * 9) * A(0, math.rad(90), 0), 11, 1.15)
 			for k, f in { { -1, 1 }, { 1, -1 } } do
 				flowerbed(folder, V(b.x + f[1] * out.X * 11, b.h, b.z + f[2] * out.Z * 13.2), if k == 1 then Palette.Blossom else Palette.Yellow, 0)
 			end
@@ -369,11 +443,19 @@ function Garden.build(folder: Instance)
 			-- A low wall with flowers along the top.
 			Kit.block(folder, "Fence", V(b.w, b.h - 0.6, b.d), CF(b.x, (b.h - 0.6) / 2, b.z), STONE, { solid = true })
 			Kit.block(folder, "FenceCap", V(b.w + 0.6, 0.6, b.d + 0.6), CF(b.x, b.h - 0.3, b.z), PALE, { solid = true, shadow = false })
-			Kit.block(folder, "FenceSoil", V(b.w - 1.4, 0.5, b.d - 1.4), CF(b.x, b.h, b.z), LEAF, { shadow = false })
+			Kit.block(folder, "FenceLine", V(b.w + 0.2, 0.35, b.d + 0.2), CF(b.x, b.h - 0.8, b.z), Palette.Gold, GILT)
 			local long, n = math.max(b.w, b.d), 5
+			local row = CF(b.x, b.h, b.z) * A(0, if b.w >= b.d then 0 else math.rad(90), 0)
+			local small = Scenery.small(folder, row.Position, 100)
+			for _, side in { -1, 1 } do
+				for k = 0, 1 do
+					Kit.block(small, "FencePanel", V(long / 2 - 1.6, 1.5, 0.3), row * CF((k - 0.5) * long / 2, -2, side * (math.min(b.w, b.d) / 2 + 0.02)), shade(STONE, -0.14), SOFT)
+				end
+			end
 			for k = 0, n - 1 do
-				local along = -long / 2 + 1.6 + k * (long - 3.2) / (n - 1)
-				Kit.block(folder, "Bloom", V(1, 0.7, 1), CF(b.x + (if b.w >= b.d then along else 0), b.h + 0.5, b.z + (if b.w >= b.d then 0 else along)) * A(0, k, 0), if k % 2 == 0 then Palette.Blossom else Palette.Cream, { shadow = false })
+				local at = row * CF(-long / 2 + 1.6 + k * (long - 3.2) / (n - 1), 0, 0)
+				Kit.egg(folder, "Leaves", V(long / n + 0.8, 1.5, 2.8), at, shade(LEAF, 0.04 + (k % 3) * 0.06), SOFT)
+				Scenery.flower(small, at * CF(0, 0.75, (k % 2 - 0.5) * 0.8) * A(0.2, k * 1.4, 0), 1.35, if k % 2 == 0 then Palette.Blossom else Palette.White)
 			end
 		end
 	end

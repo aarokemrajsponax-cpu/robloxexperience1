@@ -159,6 +159,15 @@ function Kit.ring(parent: Instance, name: string, across: number, thick: number,
 	return out
 end
 
+-- Half a ring, standing up: an arch over the X axis of `cf`, `across` between the middles of its feet.
+function Kit.arch(parent: Instance, name: string, across: number, thick: number, deep: number, cf: CFrame, colour: Color3, bars: number, look: Look?)
+	local r = across / 2
+	local long = 2 * (r + thick / 2) * math.tan(math.pi / bars / 2)
+	for k = 1, bars do
+		Kit.block(parent, name, Vector3.new(thick, long, deep), cf * CFrame.Angles(0, 0, (k - 0.5) / bars * math.pi) * CFrame.new(r, 0, 0), colour, look)
+	end
+end
+
 -- Turns a figure's loose parts into one model that moves by its first part.
 function Kit.model(parent: Instance?, name: string): Model
 	local m = Instance.new("Model")
@@ -167,6 +176,38 @@ function Kit.model(parent: Instance?, name: string): Model
 		m.Parent = parent
 	end
 	return m
+end
+
+-- A group of small things only worth drawing from close by: each screen puts it away while its player is
+-- further than `near` from `at` (client/Views/Near). Nothing a script looks for belongs in one.
+function Kit.group(parent: Instance, name: string, at: Vector3, near: number): Model
+	local m = Kit.model(parent, name)
+	m:SetAttribute("At", at)
+	m:SetAttribute("Near", near)
+	return m
+end
+
+-- Puts every small loose part straight inside `place` into one such group. The island and the arena are so
+-- far apart that from one, anything this small in the other is a dot. (Floors, walls and big shapes stay
+-- where they are, and so does anything with a marker, a light or a sign on it.)
+Kit.SMALL = 14
+function Kit.tidy(place: Instance, at: Vector3, near: number): Model
+	local far = Kit.group(place, "Far", at, near)
+	for _, p in place:GetChildren() do
+		if p:IsA("BasePart") and not p.CanCollide and p.Anchored and math.max(p.Size.X, p.Size.Y, p.Size.Z) < Kit.SMALL then
+			local plain = true
+			for name in p:GetAttributes() do
+				plain = plain and name == "Tree"
+			end
+			for _, d in p:GetChildren() do
+				plain = plain and (d:IsA("DataModelMesh") or d:IsA("Texture"))
+			end
+			if plain then
+				p.Parent = far
+			end
+		end
+	end
+	return far
 end
 
 function Kit.light(parent: Instance, colour: Color3, bright: number, range: number): PointLight

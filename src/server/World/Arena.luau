@@ -38,7 +38,28 @@ local function stand(parent: Instance)
 	for k = 0, 8 do
 		Kit.block(parent, "StandTop", V(s.w / 9, 0.3, s.d), c * CF(-s.w / 2 + (k + 0.5) * s.w / 9, 0, 0), if k % 2 == 0 then Palette.Floor else Palette.FloorLight, { studs = "T", solid = true, shadow = false })
 	end
-	Kit.block(parent, "StandRunner", V(s.w - 8, 0.34, 6), c * CF(0, 0.02, 2), Palette.Slate, { shadow = false })
+	Kit.block(parent, "StandRunnerEdge", V(s.w - 7.2, 0.34, 7), c * CF(0, 0.01, 2), Palette.Gold, { shadow = false })
+	Kit.block(parent, "StandRunner", V(s.w - 8, 0.34, 6.2), c * CF(0, 0.03, 2), shade(Palette.Violet, -0.5), { shadow = false })
+	Kit.cylinder(parent, "StandRound", 11.6, 0.34, c * CF(0, 0.05, 2), Palette.Gold, { shadow = false })
+	Kit.cylinder(parent, "StandRound", 10.8, 0.34, c * CF(0, 0.07, 2), shade(Palette.Violet, -0.6), { shadow = false })
+	Scenery.emblem(parent, c * CF(0, 0.23, 2), 5.6)
+	-- Boxes of flowers hung on the outside of the front rail, low enough to see over.
+	for k = -3, 3 do
+		local box = c * CF(k * 9.6, 0.6, -s.d / 2 - 1.2)
+		Kit.block(parent, "Box", V(7.6, 1.2, 1.6), box, Palette.Trim, { shadow = false })
+		Kit.block(parent, "BoxLine", V(7.8, 0.3, 1.8), box * CF(0, 0.5, 0), Palette.Gold, { shine = 0.12, shadow = false })
+		for n = -1, 1 do
+			Kit.egg(parent, "Bush", V(3, 1.6, 1.9), box * CF(n * 2.4, 0.8, 0), shade(Palette.Leaf, 0.08 + (n % 2) * 0.08), { shadow = false })
+			Kit.ball(parent, "Flower", 0.9, box * CF(n * 2.4 + 0.6, 1.5, 0.1), if (n + k) % 2 == 0 then Palette.Blossom else Palette.White, { shadow = false })
+		end
+	end
+	for k = 0, 4 do
+		for _, z in { -1, 1 } do
+			local post = c * CF((k - 2) * s.w / 4, 0, z * s.d / 2)
+			Kit.block(parent, "RailPost", V(1.2, 3.6, 1.2), post * CF(0, 1.8, 0), Palette.Trim, { shadow = false })
+			Kit.ball(parent, "RailBall", 1.1, post * CF(0, 4, 0), Palette.Gold, { shine = 0.12, shadow = false })
+		end
+	end
 	for _, e in { { 0, -s.d / 2, s.w, 0.6 }, { 0, s.d / 2, s.w, 0.6 }, { -s.w / 2, 0, 0.6, s.d }, { s.w / 2, 0, 0.6, s.d } } do
 		Kit.block(parent, "Rail", V(e[3], 3, e[4]), c * CF(e[1], 1.6, e[2]), Palette.White, { material = Enum.Material.Glass, fade = 0.6, shadow = false })
 		Kit.block(parent, "RailTop", V(e[3] + 0.4, 0.5, e[4] + 0.4), c * CF(e[1], 3.2, e[2]), Palette.Trim, { shadow = false })
@@ -84,6 +105,7 @@ local function make(name: string): { folder: Model, wake: { () -> () } }
 	for _, at in Room.Arrivals do
 		Gadgets.arrival(folder, at, look.theme)
 	end
+	Kit.tidy(folder, Vector3.zero, 700)
 	Room.use(was)
 	return { folder = folder, wake = wake }
 end

@@ -10,8 +10,10 @@ type Mover = { part: BasePart, base: CFrame, kind: string, n: number }
 local movers: { Mover }? = nil
 local count = 0
 local lookAt = 0
+local looks = 0
 
--- (Parts come and go as they load, so the list is made again now and then.)
+-- (Parts come in as the place loads, so the list is made again soon after, and then only now and then:
+-- there are thousands to look through.)
 local function gather(lobby: Instance): { Mover }
 	local list: { Mover } = {}
 	for _, d in lobby:GetDescendants() do
@@ -38,7 +40,8 @@ function LobbyView.step(now: number)
 		return
 	end
 	if not movers or now >= lookAt then
-		lookAt = now + 4
+		looks += 1
+		lookAt = now + (if looks < 5 then 4 else 30)
 		movers = gather(lobby)
 	end
 	count += 1

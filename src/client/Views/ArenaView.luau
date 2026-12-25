@@ -110,7 +110,9 @@ function ArenaView.step(now: number, state: Instance, dt: number, calm: boolean)
 			watching:Disconnect()
 		end
 		watching = arena.DescendantAdded:Connect(function(d: Instance)
-			if d:IsA("BasePart") then
+			-- (Not for the little things Near brings back as you come up to them: nothing in those moves.)
+			local group = d.Parent
+			if d:IsA("BasePart") and not (group and group:GetAttribute("Near")) then
 				fresh = os.clock() + 0.3
 			end
 		end)

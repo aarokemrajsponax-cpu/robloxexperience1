@@ -57,9 +57,11 @@ local function walk(top)
 	return n
 end
 
+-- (Everything there is. What a phone really draws is less, since each screen puts away the little things
+-- it's too far off to see: that's checked further down.)
 local most = {
-	Lobby = { parts = 8000, shadows = 700, solid = 1500, lights = 24, signs = 220 },
-	Arena = { parts = 3000, shadows = 260, solid = 420, lights = 24, signs = 60 },
+	Lobby = { parts = 15000, shadows = 700, solid = 1500, lights = 24, signs = 220 },
+	Arena = { parts = 3400, shadows = 260, solid = 420, lights = 24, signs = 60 },
 	Domain = { parts = 2600, shadows = 260, solid = 420, lights = 24, signs = 60 },
 }
 for _, top in Workspace:GetChildren() do
@@ -144,5 +146,72 @@ do
 		end
 	end
 	check("the whole map reaches everyone, whatever the place is set to", #loose == 0 and Workspace:FindFirstChild("Lobby") ~= nil, table.concat(loose, ", "))
+end
+
+-- What a screen draws, once it's put away the little things that are too far off to see.
+do
+	local V = Load.roblox.Vector3.new
+	local Near, Plot = Load.module("src/client/Views/Near"), Load.module("src/shared/Plot")
+	local Arena, Room = Load.module("src/server/World/Arena"), Load.module("src/shared/Room")
+	local odd, groups = {}, 0
+	local function sound(top)
+		for _, d in top:GetDescendants() do
+			if d:GetAttribute("Near") then
+				groups += 1
+				for _, p in d:GetDescendants() do
+					for name in p:GetAttributes() do
+						if name ~= "Tree" then
+							table.insert(odd, p.Name .. " has " .. name)
+						end
+					end
+				end
+			end
+		end
+	end
+	sound(Workspace)
+	sound(Load.dm:GetService("ReplicatedStorage"))
+	check("nothing a script moves is among the little things", #odd == 0 and groups > 100, groups .. ": " .. table.concat(odd, ", ", 1, math.min(5, #odd)))
+	local function parts(...)
+		local n = 0
+		for _, name in { ... } do
+			for _, d in Workspace[name]:GetDescendants() do
+				n += if d:IsA("BasePart") then 1 else 0
+			end
+		end
+		return n
+	end
+	local clock = 1000
+	local function look(eye)
+		for _ = 1, 200 do
+			clock += 1 / 60
+			Near.step(clock, eye)
+		end
+	end
+	local all, field = parts("Lobby"), parts("Arena")
+	look(Plot.CENTRE + V(0, 8, 30))
+	check("from the island, the arena is hardly there", parts("Arena") <= field * 0.4, parts("Arena") .. " of " .. field)
+	check("from the plaza, a third of the island's pieces are put away", parts("Lobby") <= all * 0.75 and parts("Lobby") <= 10800, parts("Lobby") .. " of " .. all)
+	local house = Workspace.Lobby.Bases.Base3
+	check("...and what's inside a house down the road", house:FindFirstChild("Inside") == nil)
+	look(Plot.frame(3) * V(0, 8, -40))
+	check("walk in, and it's all there", house:FindFirstChild("Inside") ~= nil and #house.Inside:GetChildren() > 50)
+	check("...without the rest of the street", parts("Lobby") <= 11800, parts("Lobby"))
+	for _, name in Room.ORDER do
+		Arena.show(name)
+		clock += 6
+		look(V(0, 24, 128))
+		look(V(0, 10, 0))
+		local middle = parts("Arena")
+		look(V(0, 24, 128))
+		check(name .. ": from the stand, the far side's little things are put away, and most of the island", parts("Arena") < middle and parts("Lobby") <= 5600, parts("Arena") .. " and " .. parts("Lobby"))
+		look(V(0, 10, 0))
+		check("...and come back", parts("Arena") == middle)
+		check("...with less on the screen in all than before there was so much to see (9,400)", parts("Arena") + parts("Lobby") <= 9000, parts("Arena") + parts("Lobby"))
+	end
+	look(Plot.CENTRE + V(0, 8, 30))
+	Arena.show(Room.ORDER[1])
+	clock += 6
+	look(V(80, 8, 80))
+	check("an arena that was put away comes back with its little things", #Workspace.Arena.Small:GetChildren() > 8, #Workspace.Arena.Small:GetChildren())
 end
 Load.done()

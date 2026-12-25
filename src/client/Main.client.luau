@@ -25,6 +25,7 @@ local Court = require(Controllers:WaitForChild("Court")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
+local Near = require(Views:WaitForChild("Near")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
 local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
@@ -1142,6 +1143,7 @@ local function draw(dt: number)
 	local home = Home.atHome()
 	Hud.show(not home)
 	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
+	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
 		ArenaView.away()
 	end

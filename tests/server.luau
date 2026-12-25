@@ -124,7 +124,8 @@ for _, map in Room.ORDER do
 	end
 	check("nobody appears in the arena: they ride up to it", spawns == 0)
 	check("four launch pads, a portal with two ends and two power stations are marked for the screens", count.Pad == 4 and count.Portal >= 2 and count.Station == 2, count.Pad .. " " .. count.Portal .. " " .. count.Station)
-	check("light enough for a phone: under 2,000 parts", parts < 2000, parts)
+	-- (What a screen has to draw at once, from here and from the island, is checked in limits.)
+	check("light enough for a phone: under 3,400 parts", parts < 3400, parts)
 end
 Arena.show(first)
 

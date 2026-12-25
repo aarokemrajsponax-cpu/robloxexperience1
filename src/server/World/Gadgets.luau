@@ -49,12 +49,15 @@ function Gadgets.ramp(parent: Instance, r: Room.Ramp, theme: Theme)
 	end
 	for _, s in { -1, 1 } do
 		Kit.block(parent, "RampEdge", V(1, 1.7, length + 0.4), CFrame.fromMatrix((foot + top) / 2 - up * 0.2 + side * (s * (wide / 2 - 0.4)), side, up, -slope), theme.trim, { shadow = s > 0 })
+		Kit.block(parent, "RampLine", V(0.3, 0.3, length), CFrame.fromMatrix((foot + top) / 2 - up * 0.85 + side * (s * (wide / 2 + 0.02)), side, up, -slope), Palette.Gold, { shine = 0.12, shadow = false })
 		local at = CF(foot + side * (s * (wide / 2 + 0.4)) - way * 0.6)
 		-- (No lamp where a planter already stands.)
 		if r.base == 0 and Room.ground(at.X, at.Z) < 0.5 then
 			Kit.block(parent, "StairPost", V(1.8, 3, 1.8), at * CF(0, 1.5, 0), theme.trim, { shadow = false })
 			Kit.block(parent, "StairPostCap", V(2.3, 0.5, 2.3), at * CF(0, 3.1, 0), theme.under, { shadow = false })
+			Kit.block(parent, "StairPostBand", V(2, 0.35, 2), at * CF(0, 2.4, 0), Palette.Gold, { shine = 0.12, shadow = false })
 			Kit.ball(parent, "StairLamp", 1.6, at * CF(0, 4, 0), Palette.Warm, { material = Neon, shadow = false })
+			Kit.cylinder(parent, "StairLampCap", 1.4, 0.3, at * CF(0, 4.8, 0), theme.under, { shadow = false })
 		end
 	end
 	-- (Filled in underneath.)
@@ -72,7 +75,9 @@ end
 function Gadgets.pad(parent: Instance, k: number, p: Room.Pad, theme: Theme)
 	local colour = Palette.Orange
 	local at = CF(p.at)
+	Kit.cylinder(parent, "PadBase", 10.8, 0.24, at * CF(0, 0.12, 0), theme.under, { shadow = false })
 	Kit.cylinder(parent, "PadBase", 10, 0.4, at * CF(0, 0.2, 0), theme.trim, { shadow = false })
+	Kit.cylinder(parent, "PadLine", 9, 0.44, at * CF(0, 0.22, 0), Palette.Gold, { shine = 0.12, shadow = false })
 	Kit.cylinder(parent, "PadRing", 8.4, 0.6, at * CF(0, 0.3, 0), colour, { material = Neon, shadow = false })
 	local plate = Kit.cylinder(parent, "PadPlate", 7.2, 0.7, at * CF(0, 0.4, 0), Palette.Deep, { shadow = false })
 	plate:SetAttribute("Pad", k)
@@ -108,6 +113,15 @@ function Gadgets.portal(parent: Instance, k: number, at: Vector3, look: Vector3,
 		Kit.block(parent, "PortalPostCap", V(2.4, 0.6, 2.4), face * CF(s * 6.9, 9.2, 0), Palette.Gold, { shadow = false })
 		Kit.ball(parent, "PortalLamp", 1.6, face * CF(s * 6.9, 10.4, 0), Palette.Sky, { material = Neon, shadow = false })
 	end
+	-- (Gold set round the ring, and a line of it round the posts.)
+	for n = 0, 5 do
+		local a = math.rad(30 + n * 60)
+		Kit.ball(parent, "PortalStud", 1.1, face * CF(math.sin(a) * 5.5, 6.3 + math.cos(a) * 5.5, -0.8), Palette.Gold, { shine = 0.12, shadow = false })
+	end
+	for _, s in { -1, 1 } do
+		Kit.block(parent, "PortalPostFoot", V(2.4, 1, 2.6), face * CF(s * 6.9, 0.8, 0), theme.under, { shadow = false })
+		Kit.block(parent, "PortalPostBand", V(2, 0.4, 2.2), face * CF(s * 6.9, 7.8, 0), Palette.Gold, { shine = 0.12, shadow = false })
+	end
 	Kit.block(parent, "Keystone", V(2.2, 2.2, 2.2), face * CF(0, 12.6, 0) * CFrame.Angles(0, 0, math.rad(45)), Palette.Gold, { shadow = false })
 end
 
@@ -118,8 +132,11 @@ function Gadgets.station(parent: Instance, k: number, at: Vector3, theme: Theme)
 	Kit.ring(parent, "StationRing", 10, 0.6, 0.5, cf * CF(0, 0.35, 0), { Palette.Yellow }, 16, { material = Neon, shadow = false })
 	for n = 1, 3 do
 		local a = n / 3 * math.pi * 2
-		Kit.block(parent, "Claw", V(0.6, 3, 0.6), cf * CFrame.Angles(0, a, 0) * CF(0, 1.4, -3.4) * CFrame.Angles(math.rad(-26), 0, 0), Palette.Gold, { shadow = false })
+		Kit.block(parent, "Claw", V(0.6, 3, 0.6), cf * CFrame.Angles(0, a, 0) * CF(0, 1.4, -3.4) * CFrame.Angles(math.rad(-26), 0, 0), Palette.Gold, { shine = 0.12, shadow = false })
+		Kit.ball(parent, "ClawTip", 0.9, cf * CFrame.Angles(0, a, 0) * CF(0, 2.8, -2.7), Palette.Gold, { shine = 0.12, shadow = false })
 	end
+	Kit.cylinder(parent, "StationDish", 3.4, 0.4, cf * CF(0, 0.7, 0), theme.trim, { shadow = false })
+	Kit.cylinder(parent, "StationDish", 2.4, 0.5, cf * CF(0, 0.74, 0), Palette.Gold, { shine = 0.12, shadow = false })
 	local orb = Kit.ball(parent, "Orb", 2.6, cf * CF(0, 4, 0), Palette.Yellow, { material = Neon, shadow = false })
 	orb:SetAttribute("Station", k)
 	Kit.light(orb, Palette.Yellow, 2, 16)

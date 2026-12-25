@@ -78,10 +78,13 @@ local function paint(lobby: Instance, id: string)
 			elseif not list then
 				p.Color = was
 			elseif kind == "leaves" then
-				-- (One tree, one colour: its slabs stand close together.)
+				-- (One tree, one colour. A hedge goes by where it stands.)
 				local spot = p.CFrame.Position
-				local tree = math.floor(spot.X / 12 + 0.5) * 7 + math.floor(spot.Z / 12 + 0.5) * 3
-				p.Color = was:Lerp(list[tree % #list + 1], (d :: Dress).most)
+				local tree = p:GetAttribute("Tree")
+				if type(tree) ~= "number" then
+					tree = math.floor(spot.X / 12 + 0.5) * 7 + math.floor(spot.Z / 12 + 0.5) * 3
+				end
+				p.Color = was:Lerp(list[(tree :: number) % #list + 1], (d :: Dress).most)
 			else
 				-- (Light stays light and dark stays dark: the stripes and the paving keep their pattern.)
 				p.Color = list[if was == Palette.GrassLight or was == Palette.PathLight then 2 else 1]
