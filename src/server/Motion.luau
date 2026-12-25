@@ -37,6 +37,13 @@ function Motion.placed(track: Track, at: Vector3)
 	track.extra = 0
 end
 
+-- Their old body has gone and a new one is on its way: where it first appears says nothing about them.
+function Motion.pause(track: Track)
+	track.points = {}
+	track.quiet = os.clock() + M.fresh
+	track.upSince = nil
+end
+
 -- Caught. True if it keeps happening: then it isn't their connection.
 function Motion.again(track: Track, now: number): boolean
 	table.insert(track.caught, now)

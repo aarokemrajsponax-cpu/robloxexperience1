@@ -418,6 +418,7 @@ local Config = {
 		petsMost = 300, -- in a collection
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
+		learning = 3, -- a new player's first rounds, plain ones, until they've done their first training
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
 
@@ -506,6 +507,7 @@ local Config = {
 		slack = 16, -- and this many studs, for lag and falls
 		shut = 1.5, -- someone caught moving too fast can't grab for this long
 		quiet = 0.6, -- after the game moves someone, before it looks where they are
+		fresh = 2, -- and after they get a new body
 		airMost = 2.2, -- longer than any jump or fall lasts
 		strikes = 3, -- caught this many times...
 		memory = 15, -- ...in this long: they're put back where they really were

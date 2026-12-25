@@ -9,9 +9,13 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
 
 local Data = {}
+-- How long to go on trying to open a save before saying so. (Another server that crashed with it open
+-- lets go of it after about fifty seconds.)
+Data.WAIT = 100
 
 export type Save = {
 	money: number,
@@ -285,12 +289,25 @@ local function tidy(save: Save)
 	end
 end
 
+local function close(player: Player)
+	local profile = active[player]
+	if profile then
+		active[player] = nil
+		Steady.run("Leaving", Data.onClose, player, profile.Data)
+		profile:EndSession()
+	end
+end
+
 local function open(player: Player)
-	local profile = store:StartSessionAsync(tostring(player.UserId), {
-		Cancel = function()
-			return not here(player)
-		end,
-	} :: any)
+	local began = os.clock()
+	local profile: any = nil
+	Steady.run("Save", function()
+		profile = store:StartSessionAsync(tostring(player.UserId), {
+			Cancel = function()
+				return not here(player) or os.clock() - began > Data.WAIT
+			end,
+		} :: any)
+	end)
 	if profile == nil then
 		player:Kick("Your save couldn't be opened just now, so nothing would have been kept. Please join again.")
 		return
@@ -301,27 +318,27 @@ local function open(player: Player)
 		-- (Lost to another server: their base here is free again.)
 		if active[player] == profile then
 			active[player] = nil
-			Data.onClose(player, profile.Data)
+			Steady.run("Leaving", Data.onClose, player, profile.Data)
 		end
-		if here(player) then
+		-- (Not when it's this server closing: Roblox tells them that itself.)
+		if here(player) and not ProfileStore.IsClosing then
 			player:Kick("Your save was opened on another server. Please join again.")
 		end
 	end)
-	if here(player) then
+	if not here(player) then
+		profile:EndSession()
+		return
+	end
+	local fine = Steady.run("Save", function()
 		tidy(profile.Data)
 		active[player] = profile
 		Data.onOpen(player, profile.Data)
-	else
-		profile:EndSession()
-	end
-end
-
-local function close(player: Player)
-	local profile = active[player]
-	if profile then
-		active[player] = nil
-		Data.onClose(player, profile.Data)
-		profile:EndSession()
+	end)
+	if not fine then
+		-- (Better told than left standing outside for ever.)
+		active[player] = profile
+		close(player)
+		player:Kick("Something went wrong opening your save. Please join again.")
 	end
 end
 

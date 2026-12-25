@@ -22,6 +22,7 @@ local Eastern = require(ReplicatedStorage.Shared.Eastern)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 local Vespera = require(ReplicatedStorage.Shared.Vespera)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
@@ -1165,6 +1166,7 @@ function Court.start()
 			if not guests[id] or not guests[id].arrived then
 				return
 			end
+			Motion.pause(guests[id].track)
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
 			task.wait()
@@ -1186,12 +1188,18 @@ function Court.start()
 			drop(g)
 		end
 	end)
+	local failed = 0
 	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
 		beat += dt
 		if beat >= BEAT then
 			local gone = beat
 			beat = 0
-			Court.step(os.clock(), gone)
+			failed = if Steady.run("Vespera", Court.step, os.clock(), gone) then 0 else failed + 1
+			if failed >= 20 then
+				-- (Two seconds of nothing but errors: everyone's brought home, rather than left there.)
+				failed = 0
+				Steady.run("Vespera's guests", Court.stop)
+			end
 		end
 	end)
 end

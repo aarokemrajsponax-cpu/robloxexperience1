@@ -898,7 +898,11 @@ local function draw(dt: number)
 	end
 	if rareAt and now >= rareAt then
 		rareAt = nil
-		rareHere()
+		-- (Not in anybody's first rounds: Orin's telling them how it works. The light's there to see.)
+		local you = Home.you()
+		if you and you.save.step == 0 then
+			rareHere()
+		end
 	end
 	if due and now >= due.at then
 		local show = due.show

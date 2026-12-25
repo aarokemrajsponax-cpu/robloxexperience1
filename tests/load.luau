@@ -356,6 +356,7 @@ Load.passed = {}
 -- Purchases.
 Load.prompts = {}
 Load.services.MarketplaceService = {
+	PromptProductPurchaseFinished = Load.signal(),
 	PromptProductPurchase = function(_, player, product)
 		table.insert(Load.prompts, { player = player, product = product })
 	end,
@@ -473,21 +474,13 @@ local function run(m)
 		print = function(...)
 			table.insert(Load.printed, table.concat({ ... }, " "))
 		end,
-		-- (A part of the game that broke is caught in play, by Shared/Safe. In a test it's a failure.)
-		warn = function(text)
-			if string.find(text, "Something went wrong", 1, true) then
-				table.insert(Load.wrong, text)
-			else
-				warn(text)
-			end
-		end,
 	}
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
 	end
 	return luau.load(source(path), { debugName = path, environment = env })()
 end
-Load.printed, Load.wrong = {}, {}
+Load.printed = {}
 
 -- Saving: a pretend store that keeps what it's given (Load.saves, by key).
 local function copy(v)
@@ -560,10 +553,13 @@ function Load.check(name, ok, detail)
 		print("FAIL  " .. name .. (if detail ~= nil then "  (" .. tostring(detail) .. ")" else ""))
 	end
 end
+-- (An error caught by Shared/Steady so the game could carry on is still an error, unless a test made it
+-- happen on purpose: Load.expected counts those.)
+Load.expected = 0
 function Load.done()
-	for _, text in Load.wrong do
-		failed += 1
-		print("FAIL  " .. text)
+	local steady = Load.cache["src/shared/Steady.luau"]
+	if steady then
+		Load.check("nothing went wrong behind the scenes", steady.trouble == Load.expected, steady.trouble .. " errors, " .. Load.expected .. " expected")
 	end
 	print(string.format("%d passed, %d failed", passed, failed))
 	if failed > 0 then

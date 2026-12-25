@@ -61,6 +61,7 @@ local alert = false
 local staying = false -- in for another round
 local began = os.clock()
 local arrived = false
+local SLOWEST = 110 -- seconds a save can take to open; the server has said so by then if it won't
 local looked = 0
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
 
@@ -657,6 +658,9 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		end
 	elseif ready then
 		return "Your " .. ready.rarity .. " cocoon is ready!", {}
+	elseif s.rides < 2 then
+		-- (Trained, and only been up the once: round again, before there's anything to save for.)
+		return "Press PLAY to win another cocoon!", {}
 	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)
 	local next_ = if s.step == 0 then Economy.next(s) else nil
@@ -681,11 +685,11 @@ function Home.start(screen: Vector2, touch: boolean)
 	Doors.onOpen = function()
 		Sounds.play("ding")
 	end
+	-- (Shut while the base loads, before anything that waits for the world; they open on it.)
+	Doors.begin("SNATCH A COCOON")
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
 	Menus.touch = touch
-	-- (Shut while the base loads; they open on it.)
-	Doors.begin("SNATCH A COCOON")
 	Reveal.onStart = function(e)
 		HomeView.hide("nest" .. e.nest, true)
 		HomeView.hide(tostring(e.uid), true)
@@ -780,9 +784,15 @@ function Home.step(now: number, dt: number, phase: string?)
 	local home = Home.atHome()
 	local y = you
 	local root = rootOf()
-	if not arrived and ((y and root and player:GetAttribute("Place") ~= nil and now - began > 1.2) or now - began > 8) then
-		arrived = true
-		Doors.open()
+	if not arrived then
+		local gone = now - began
+		if (y and root and player:GetAttribute("Place") ~= nil and gone > 1.2) or gone > (if y then 8 else SLOWEST) then
+			arrived = true
+			Doors.open()
+		elseif not y and gone > 4 then
+			-- (They've just left another server, and it's still putting their things away.)
+			Doors.wait("OPENING YOUR BASE")
+		end
 	end
 	local running = Seasons.running(serverNow)
 	-- (Her garden has a sky of its own.)
@@ -828,6 +838,9 @@ function Home.step(now: number, dt: number, phase: string?)
 		here = nil
 	end
 	local line, stops = goal(y, at, serverNow)
+	if Doors.shutting() then
+		line, stops = nil, {} -- (on their way: the next thing to do is said when they're there)
+	end
 	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops)
 	-- (A cocoon that finishes while you're elsewhere says so, once.)
 	local nests: { { rarity: string, left: number } } = {}

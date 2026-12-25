@@ -53,6 +53,9 @@ local function meet(a: Player, b: Player)
 		if yes == nil then
 			return -- (asked again in a while)
 		end
+		if Players:GetPlayerByUserId(a.UserId) ~= a or Players:GetPlayerByUserId(b.UserId) ~= b then
+			return -- (one of them has gone meanwhile)
+		end
 		known[key] = yes
 		if yes and Bases.saveOf(a) and Bases.saveOf(b) then
 			count(a)

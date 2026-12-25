@@ -51,6 +51,8 @@ local function owned(item: Products.Item, save: Data.Save, name: string?): boole
 end
 
 local asked: { [Player]: number } = {}
+local paying: { [Player]: { [number]: number } } = {} -- by product number: paid for, its receipt still to come
+Shop.HOLD = 60 -- seconds before something just paid for can be asked for again, if its receipt is slow
 
 -- They'd like to buy something: Roblox's own window opens, if it's all right.
 function Shop.buy(player: Player, about: unknown)
@@ -69,6 +71,12 @@ function Shop.buy(player: Player, about: unknown)
 		return
 	end
 	asked[player] = now
+	local paid = paying[player]
+	if item.kind ~= "time" and paid and now - (paid[item.product] or -math.huge) < Shop.HOLD then
+		-- (Asked again before the receipt came: they'd be paying twice for one thing.)
+		Bases.show(player, "no", { why = "It's on its way. One moment" })
+		return
+	end
 	if item.product <= 0 then
 		-- (Not on sale yet. The owner has it for nothing, to try; nobody else is even shown it.)
 		if Owner.is(player) then
@@ -161,8 +169,16 @@ function Shop.start()
 	Bases.onOpened = function(player: Player)
 		task.spawn(Risk.arrived, player)
 	end
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(id: number, product: number, bought: boolean)
+		local player = Players:GetPlayerByUserId(id)
+		if player and bought then
+			local list = paying[player] or {}
+			list[product] = os.clock()
+			paying[player] = list
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		asked[player] = nil
+		asked[player], paying[player] = nil, nil
 	end)
 end
 

@@ -28,6 +28,7 @@ local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 
 local R = Config.Round
 local BEAT = 0.1
@@ -35,7 +36,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3 }
@@ -80,6 +81,10 @@ export type Report = { hits: number, outs: number, grabs: number, held: number, 
 RoundService.onReport = function(_player: Player, _report: Report) end
 -- Whether a player is still learning the game: their rounds are plain ones.
 RoundService.learning = function(_player: Player): boolean
+	return false
+end
+-- Whether the elevator's doors are shutting on somebody: they're on their way home, not into a round.
+RoundService.going = function(_player: Player): boolean
 	return false
 end
 RoundService.season = function(): string? -- the season's cocoon, if the next round should have one
@@ -282,7 +287,9 @@ local function choose(): { Player }
 	local chosen: { Player } = {}
 	for _, player in list do
 		local character = player.Character
-		if #chosen < R.most and character and character:FindFirstChild("HumanoidRootPart") then
+		if RoundService.going(player) then
+			continue
+		elseif #chosen < R.most and character and character:FindFirstChild("HumanoidRootPart") then
 			table.insert(chosen, player)
 			satOut[player] = 0
 		else
@@ -639,7 +646,7 @@ local function finish(now: number)
 		local rider = if who then riders[who] else nil
 		if rider then
 			pay[rider.body.id] += P.win
-			RoundService.onWin(rider.player, thing.rarity)
+			Steady.run("Win", RoundService.onWin, rider.player, thing.rarity)
 		end
 	end
 	table.sort(wins, function(a, b)
@@ -674,7 +681,7 @@ local function finish(now: number)
 	local players = 0
 	for _, rider in riders do
 		players += 1
-		RoundService.onPay(rider.player, pay[rider.body.id])
+		Steady.run("Pay", RoundService.onPay, rider.player, pay[rider.body.id])
 		local id = rider.body.id
 		local d, w, b = m.report.did[id], 0, 0
 		for _, x in wins do
@@ -683,7 +690,7 @@ local function finish(now: number)
 		for _, x in best do
 			b += if x.who == id then 1 else 0
 		end
-		RoundService.onReport(rider.player, {
+		Steady.run("Goals", RoundService.onReport, rider.player, {
 			hits = if d then d.hits else 0,
 			outs = if d then d.outs else 0,
 			grabs = if d then d.grabs else 0,
@@ -804,6 +811,10 @@ end
 -- come back in at their own arrival point.
 local function onCharacter(player: Player, character: Model)
 	Bodies.noCrowding(character)
+	local was = riders[Bodies.idOf(player)]
+	if was then
+		Motion.pause(was.track)
+	end
 	task.spawn(function()
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
@@ -824,7 +835,7 @@ local function onCharacter(player: Player, character: Model)
 			place(rider)
 			arm(m, id)
 			m.paces[id] = nil
-		else
+		elseif not joinIn(player, os.clock()) then
 			toStand(player)
 		end
 	end
@@ -922,6 +933,16 @@ local function onLeave(player: Player)
 	Guard.forget(player)
 end
 
+local function showAll(m: Match.Match, now: number)
+	showHelpers()
+	for id in parts do
+		show(id)
+	end
+	for id in m.contest.fighters do
+		showFighter(id, now)
+	end
+end
+
 -- A beat of the whole thing.
 function RoundService.step(now: number, dt: number)
 	local m = match
@@ -955,18 +976,18 @@ function RoundService.step(now: number, dt: number)
 			rest(now, 1)
 			return
 		end
-		watch(m, now)
-		bloom(m)
-		m:step(now, dt, math.max(0, endsAt - now))
-		showHelpers()
-		for id in parts do
-			show(id)
-		end
-		for id in m.contest.fighters do
-			showFighter(id, now)
-		end
+		-- (Each on its own: whatever goes wrong in one, the clock still runs out and somebody wins.)
+		Steady.run("Watch", watch, m, now)
+		Steady.run("Bloom", bloom, m)
+		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))
+		Steady.run("Screens", showAll, m, now)
 		if now >= endsAt then
-			finish(now)
+			Steady.run("Finish", finish, now)
+			if phase == "Fight" then
+				-- (It broke half way: once is enough, or cocoons would be won all over again.)
+				seenOff = false
+				enter("Results", now, R.resultsTime)
+			end
 		end
 	elseif phase == "Results" then
 		-- (The doors shut on whoever is going home before the arena is changed for the next round: they
@@ -1010,12 +1031,20 @@ function RoundService.start()
 			RoundService.press(player, button, now)
 		end
 	end)
+	local failed = 0
 	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
 		beat += dt
 		if beat >= BEAT then
 			local gone = beat
 			beat = 0
-			RoundService.step(os.clock(), gone)
+			failed = if Steady.run("Round", RoundService.step, os.clock(), gone) then 0 else failed + 1
+			if failed >= 20 then
+				-- (Two seconds of nothing but errors: this round is lost. Clear it away and start another.)
+				failed = 0
+				number += 1
+				Steady.run("Round again", clear)
+				Steady.run("Round again", rest, os.clock(), R.breakTimeAlone)
+			end
 		end
 	end)
 end

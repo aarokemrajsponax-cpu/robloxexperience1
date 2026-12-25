@@ -16,6 +16,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
@@ -629,11 +630,13 @@ end
 -- Puts a player in their base, looking in at their pets.
 function Bases.arrive(player: Player)
 	local home, character = homes[player], player.Character
-	if not home or not character then
+	if not home then
 		return
 	end
 	local root = Bodies.rootOf(character)
-	if not root then
+	if not character or not root then
+		-- (No body just now: the next one they get belongs here.)
+		player:SetAttribute("Place", "home")
 		return
 	end
 	dress(home)
@@ -734,6 +737,57 @@ local function closed(player: Player, save: Data.Save)
 	end
 end
 
+-- One base's share of a beat.
+local function keep(player: Player, home: Home, now: number, passed: number)
+	local s = home.save
+	local income = earns(home)
+	local most = Economy.padMost(income)
+	if s.pad < most then
+		s.pad = math.min(most, s.pad + income * passed)
+	end
+	s.seen = clock()
+	local at = if player:GetAttribute("Place") == "home" and not home.training then feet(player) else nil
+	if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
+		Guard.note(player, "island", now)
+	end
+	-- Standing on the pad picks up what's there, once a second.
+	if s.pad >= 1 and now >= home.padAt and settled(home) and near(home, Plot.Pad, 5.5) then
+		home.padAt = now + 1
+		local amount = math.floor(s.pad)
+		s.pad -= amount
+		Bases.pay(player, amount)
+		-- (Still standing there: the money ticks up quietly.)
+		show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
+		home.paidAt = now
+		step(home, 2)
+	end
+	local t = home.training
+	if t and now >= t.ends then
+		home.training = nil
+		local character = player.Character
+		local root = character and Bodies.rootOf(character)
+		if character and root then
+			root.Anchored = false
+			character:SetAttribute("Training", nil)
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if humanoid and t.kind == "speed" then
+				humanoid.WalkSpeed = Bases.pace(player)
+			end
+		end
+		show(player, "trained", { stat = t.kind, level = (s.levels :: any)[t.kind] })
+		changed(home, true)
+	end
+	if home.seen and now - home.saidAt >= 0.5 then
+		home.seen = false
+		home.saidAt = now
+		publish(home)
+	end
+	if home.dirty then
+		home.dirty = false
+		tell(home)
+	end
+end
+
 local wait_ = 0
 function Bases.step(now: number, dt: number)
 	wait_ += dt
@@ -743,53 +797,7 @@ function Bases.step(now: number, dt: number)
 	local passed = wait_
 	wait_ = 0
 	for player, home in homes do
-		local s = home.save
-		local income = earns(home)
-		local most = Economy.padMost(income)
-		if s.pad < most then
-			s.pad = math.min(most, s.pad + income * passed)
-		end
-		s.seen = clock()
-		local at = if player:GetAttribute("Place") == "home" and not home.training then feet(player) else nil
-		if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
-			Guard.note(player, "island", now)
-		end
-		-- Standing on the pad picks up what's there, once a second.
-		if s.pad >= 1 and now >= home.padAt and settled(home) and near(home, Plot.Pad, 5.5) then
-			home.padAt = now + 1
-			local amount = math.floor(s.pad)
-			s.pad -= amount
-			Bases.pay(player, amount)
-			-- (Still standing there: the money ticks up quietly.)
-			show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
-			home.paidAt = now
-			step(home, 2)
-		end
-		local t = home.training
-		if t and now >= t.ends then
-			home.training = nil
-			local character = player.Character
-			local root = character and Bodies.rootOf(character)
-			if character and root then
-				root.Anchored = false
-				character:SetAttribute("Training", nil)
-				local humanoid = character:FindFirstChildOfClass("Humanoid")
-				if humanoid and t.kind == "speed" then
-					humanoid.WalkSpeed = Bases.pace(player)
-				end
-			end
-			show(player, "trained", { stat = t.kind, level = (s.levels :: any)[t.kind] })
-			changed(home, true)
-		end
-		if home.seen and now - home.saidAt >= 0.5 then
-			home.seen = false
-			home.saidAt = now
-			publish(home)
-		end
-		if home.dirty then
-			home.dirty = false
-			tell(home)
-		end
+		Steady.run("Base", keep, player, home, now, passed)
 	end
 end
 
@@ -987,6 +995,8 @@ function Bases.start(lobby: Instance)
 			local home = homes[player]
 			if home then
 				home.training = nil
+				-- (It appears a long way from the last one: that isn't running.)
+				Motion.pause(home.track)
 			end
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
