@@ -11,13 +11,13 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local shade = Palette.shade
 local Neon = Enum.Material.Neon
 
--- A blocky tree: stacked slabs of leaves, each a little turned.
+-- A blocky tree: a heavy middle with lobes round it and a paler top, each a little turned. (The top
+-- has a name of its own: in winter it's where the snow lies.)
 function Scenery.tree(parent: Instance, at: CFrame, size: number, colour: Color3?, solid: boolean?)
 	local leaf = colour or Palette.Leaf
-	Kit.block(parent, "Trunk", V(1.8, 9, 1.8) * size, at * CF(0, 4.5 * size, 0), Palette.WoodDark, { solid = solid ~= false })
-	Kit.block(parent, "Branch", V(0.9, 4, 0.9) * size, at * CF(1.6 * size, 7.6 * size, 0) * A(0, 0, math.rad(-42)), Palette.WoodDark, { shadow = false })
-	for k, b in { { 0, 9.4, 0, 7.6, 2.6 }, { 0.3, 11.6, -0.2, 6.2, 2.2 }, { -0.2, 13.4, 0.2, 4, 1.8 }, { 3.4, 8.8, 0.8, 4, 2.2 }, { -3.2, 10, -1, 3.8, 2.2 } } do
-		Kit.block(parent, "Leaves", V(b[4], b[5], b[4] * 0.94) * size, at * CF(V(b[1], b[2], b[3]) * size) * A(0, k * 0.3, 0), shade(leaf, 0.02 + (k % 3) * 0.06), { shadow = k <= 2 })
+	Kit.block(parent, "Trunk", V(1.7, 9, 1.7) * size, at * CF(0, 4.5 * size, 0), Palette.WoodDark, { solid = solid ~= false })
+	for k, b in { { 0, 10.4, 0, 6.4, 4.2, 0.03 }, { 0.5, 13.3, -0.3, 4.6, 2.6, 0.16 }, { 3.1, 9.7, 1.3, 4, 3, 0.09 }, { -3.1, 10.3, -1.1, 4, 3.2, 0.06 }, { -0.7, 9.1, 3, 3.8, 2.6, 0.11 } } do
+		Kit.block(parent, "Leaves", V(b[4], b[5], b[4]) * size, at * CF(V(b[1], b[2], b[3]) * size) * A(0, k * 0.34, 0), shade(leaf, b[6]), { shadow = k <= 2 }).Name = if k == 2 then "LeavesTop" else "Leaves"
 	end
 end
 
@@ -26,7 +26,15 @@ function Scenery.sapling(parent: Instance, at: CFrame, size: number, colour: Col
 	local leaf = colour or Palette.Leaf
 	Kit.block(parent, "Trunk", V(1.6, 7, 1.6) * size, at * CF(0, 3.5 * size, 0), Palette.WoodDark, { shadow = false })
 	for k, b in { { 0, 8, 0, 7.4, 2.8 }, { 0.6, 10.4, -0.3, 5.6, 2.2 }, { -2.2, 9.4, 1.4, 4, 2.2 } } do
-		Kit.block(parent, "Leaves", V(b[4], b[5], b[4] * 0.94) * size, at * CF(V(b[1], b[2], b[3]) * size) * A(0, k * 0.35, 0), shade(leaf, 0.02 + (k % 3) * 0.06), { shadow = k == 1 })
+		Kit.block(parent, "Leaves", V(b[4], b[5], b[4] * 0.94) * size, at * CF(V(b[1], b[2], b[3]) * size) * A(0, k * 0.35, 0), shade(leaf, 0.02 + (k % 3) * 0.06), { shadow = k == 1 }).Name = if k == 2 then "LeavesTop" else "Leaves"
+	end
+end
+
+-- A fir: three skirts of green, each a turn from the last.
+function Scenery.pine(parent: Instance, at: CFrame, size: number)
+	Kit.block(parent, "Trunk", V(1.5, 4, 1.5) * size, at * CF(0, 2 * size, 0), Palette.WoodDark, { solid = true, shadow = false })
+	for k, b in { { 4.4, 7, 3 }, { 7.2, 5.2, 2.8 }, { 9.8, 3.2, 2.8 } } do
+		Kit.block(parent, "Leaves", V(b[2], b[3], b[2]) * size, at * CF(0, b[1] * size, 0) * A(0, k * 0.55, 0), shade(Palette.Leaf, k * 0.07 - 0.1), { shadow = k == 1 }).Name = if k == 3 then "LeavesTop" else "Leaves"
 	end
 end
 
@@ -48,11 +56,11 @@ function Scenery.plant(parent: Instance, at: CFrame, size: number)
 end
 
 function Scenery.lamp(parent: Instance, at: CFrame, lit: boolean?)
-	Kit.block(parent, "LampFoot", V(1.6, 1, 1.6), at * CF(0, 0.5, 0), Palette.SlateLight, { shadow = false })
-	Kit.block(parent, "LampPost", V(0.6, 9, 0.6), at * CF(0, 5, 0), Palette.Slate, { solid = true })
-	Kit.block(parent, "LampCage", V(1.9, 0.4, 1.9), at * CF(0, 9.4, 0), Palette.Slate, { shadow = false })
-	local bulb = Kit.block(parent, "Bulb", V(1.4, 1.6, 1.4), at * CF(0, 10.4, 0), Palette.Warm, { material = Neon, shadow = false })
-	Kit.block(parent, "LampCap", V(2, 0.4, 2), at * CF(0, 11.4, 0), Palette.Slate, { shadow = false })
+	Kit.cylinder(parent, "LampFoot", 1.7, 0.9, at * CF(0, 0.45, 0), Palette.SlateLight, { shadow = false })
+	Kit.cylinder(parent, "LampPost", 0.5, 9, at * CF(0, 5, 0), Palette.Slate, { solid = true, shadow = false })
+	Kit.cylinder(parent, "LampCage", 1.5, 0.4, at * CF(0, 9.4, 0), Palette.Slate, { shadow = false })
+	local bulb = Kit.ball(parent, "Bulb", 2, at * CF(0, 10.4, 0), Palette.Warm, { material = Neon, shadow = false })
+	Kit.cylinder(parent, "LampCap", 1.3, 0.4, at * CF(0, 11.4, 0), Palette.Slate, { shadow = false })
 	if lit then
 		Kit.light(bulb, Palette.Warm, 1.2, 18)
 	end

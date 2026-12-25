@@ -173,7 +173,9 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		block("GalleryGlow", { inner - 0.15, inner + 0.15 }, { F + 13.8, F + 14.1 }, { H.back, H.front - 1 }, if s < 0 then Palette.Glow else Palette.Violet, strip)
 		block("GalleryRail", { inner - 0.15, inner + 0.15 }, { F + 17, F + 17.4 }, { H.back, H.front - 1 }, Palette.Ink, { shadow = false })
 		for n = 0, 4 do
-			block("RailPost", { inner - 0.2, inner + 0.2 }, { F + 15, F + 17 }, { H.back + 4 + n * 12, H.back + 4.4 + n * 12 }, Palette.Ink, { shadow = false })
+			if n < 4 then
+				block("RailPost", { inner - 0.2, inner + 0.2 }, { F + 15, F + 17 }, { H.back + 6 + n * 14, H.back + 6.4 + n * 14 }, Palette.Ink, { shadow = false })
+			end
 			block("Column", { s * 33.4 - 0.5, s * 33.4 + 0.5 }, { F + 1, F + 13 }, { -26.4 - n * 10, -25.6 - n * 10 }, Palette.Warm, strip)
 		end
 		Scenery.plant(m, at(s * 31.5, F + 15, -30), 0.8)
@@ -214,7 +216,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 			block(name, { math.min(s * x[1], s * x[2]), math.max(s * x[1], s * x[2]) }, y, { H.front + z[1], H.front + z[2] }, colour, look)
 		end
 		front("Sill", { 9.5, 35 }, { 0, F + 2 }, { -0.6, 0.6 }, Palette.Slate, wall)
-		front("Header", { 9.5, 35 }, { top - 4, top + 1 }, { -0.8, 0.8 }, Palette.Slate, wall)
+		front("Header", { 9.5, 35 }, { top - 4, top + 1 }, { -0.8, 0.8 }, WALL, wall)
 		front("Window", { 9.5, 35 }, { F + 2, top - 4 }, { -0.2, 0.2 }, Palette.Violet, pane)
 		front("Pier", { 9.4, 11.9 }, { F + 2, top - 4 }, { -0.7, 1 }, Palette.Slate, { shadow = false })
 		front("Pier", { 33.6, 35.4 }, { 0, top + 1 }, { -0.9, 1.3 }, Palette.Trim, { shadow = false })
@@ -229,14 +231,14 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		-- A trough of flowers under the window.
 		front("Trough", { 13, 33 }, { 0, 2.3 }, { 0.6, 2.6 }, Palette.Trim, wall)
 		front("Hedge", { 13.3, 32.7 }, { 2.3, 3.5 }, { 0.8, 2.4 }, Palette.Leaf, { shadow = false })
-		for n = 0, 4 do
-			Kit.ball(m, "Flower", 1.1, at(s * (15 + n * 4), 3.6 + (n % 2) * 0.2, H.front + 1.7), if n % 2 == 0 then Palette.Blossom else Palette.White, { shadow = false })
+		for n = 0, 3 do
+			Kit.ball(m, "Flower", 1.2, at(s * (15.2 + n * 5.2), 3.6 + (n % 2) * 0.2, H.front + 1.7), if n % 2 == 0 then Palette.Blossom else Palette.White, { shadow = false })
 		end
 		-- The gateway's sides: a white frame, a violet line inside it, a warm lamp outside.
 		front("Gate", { 7.5, 9.5 }, { F, F + 12.9 }, { -1.4, 1.8 }, Palette.Trim, wall)
 		front("GateGlow", { 7.1, 7.5 }, { F, F + 12.2 }, { -0.4, 0.6 }, Palette.Violet, strip)
 		front("GateLamp", { 10.2, 11 }, { F + 2.6, F + 11.6 }, { 1, 1.5 }, Palette.Warm, strip)
-		front("Header", { 7, 9.5 }, { F + 12.9, F + 14.6 }, { -0.7, 0.7 }, Palette.Slate, { shadow = false })
+		front("Header", { 7, 9.5 }, { F + 12.9, F + 14.6 }, { -0.7, 0.7 }, WALL, { shadow = false })
 		Kit.block(m, "GateCorner", V(5.1, 2, 3.14), at(s * 7, F + 14, H.front + 0.2) * A(0, 0, -s * math.rad(45)), Palette.Trim, { shadow = false })
 		Kit.block(m, "GateGlow", V(3.2, 0.4, 0.96), at(s * 6.23, F + 13.23, H.front + 0.1) * A(0, 0, -s * math.rad(45)), Palette.Violet, strip)
 	end
@@ -244,7 +246,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	block("GateGlow", { -5.1, 5.1 }, { F + 14.1, F + 14.5 }, { H.front - 0.4, H.front + 0.6 }, Palette.Violet, strip)
 	block("GateBar", { -5, 5 }, { F + 17.5, F + 18.9 }, { H.front + 0.8, H.front + 1.6 }, Palette.Warm, strip)
 	block("GateHood", { -6.4, 6.4 }, { F + 19.4, F + 20 }, { H.front + 0.8, H.front + 2.4 }, Palette.Trim, { shadow = false })
-	block("Header", { -9.5, 9.5 }, { F + 14.6, top + 1 }, { H.front - 0.8, H.front + 0.8 }, Palette.Slate, wall)
+	block("Header", { -9.5, 9.5 }, { F + 14.6, top + 1 }, { H.front - 0.8, H.front + 0.8 }, WALL, wall)
 
 	-- The roof: gardens round a glass middle, and a storey over the door with the crown on it.
 	local ceiling = shade(Palette.Lining, -0.12)
