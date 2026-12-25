@@ -494,7 +494,7 @@ for _, device in Draw.devices do
 		Doors.wait("OPENING YOUR BASE")
 		Doors.step(1 / 30)
 	end
-	check(name .. ": they wait for a slow save, and say so", gui.Doors.Enabled and math.abs(gui.Doors.Left.Position.X.Scale) < 0.01 and gui.Doors.Title.Text == "OPENING YOUR BASE")
+	check(name .. ": they wait for a slow save, and say so", gui.Doors.Enabled and math.abs(gui.Doors:FindFirstChild("Left", true).Position.X.Scale) < 0.01 and gui.Doors:FindFirstChild("Title", true).Text == "OPENING YOUR BASE")
 	Doors.open()
 	for _ = 1, 40 do
 		Doors.step(1 / 30)
