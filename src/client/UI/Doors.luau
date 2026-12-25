@@ -16,6 +16,7 @@ local want = 0
 local since = 0
 local up = true
 local due = false -- there: they open as soon as they've been shut long enough
+local patient = false -- something's slow, and they've been told what
 Doors.onOpen = function() end -- (set by Home: they've just begun to)
 
 function Doors.mount(parent: Instance)
@@ -62,7 +63,7 @@ function Doors.mount(parent: Instance)
 end
 
 function Doors.shut(text: string, goingUp: boolean)
-	want, since, up, due = 1, 0, goingUp, false
+	want, since, up, due, patient = 1, 0, goingUp, false, false
 	if title then
 		title.Text = text
 	end
@@ -75,8 +76,15 @@ function Doors.begin(text: string)
 	Doors.shut(text, true)
 	at, since = 1, -4 -- (more time than usual for whatever is still loading)
 end
+-- Still shut, and this is why.
+function Doors.wait(text: string)
+	if want == 1 and not patient then
+		patient = true
+		title.Text = text
+	end
+end
 function Doors.open()
-	due = true
+	due, patient = true, false
 end
 -- Is there nothing but doors to see?
 function Doors.covered(): boolean
@@ -112,7 +120,7 @@ function Doors.step(dt: number)
 		end
 	end
 	-- (Whatever happens, nobody is left behind shut doors.)
-	if want == 1 and since > 6 then
+	if want == 1 and since > 6 and not patient then
 		want = 0
 		Doors.onOpen()
 	end
