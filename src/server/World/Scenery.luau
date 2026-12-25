@@ -21,6 +21,15 @@ function Scenery.tree(parent: Instance, at: CFrame, size: number, colour: Color3
 	end
 end
 
+-- A small tree, for roofs and for far off: half the parts.
+function Scenery.sapling(parent: Instance, at: CFrame, size: number, colour: Color3?)
+	local leaf = colour or Palette.Leaf
+	Kit.block(parent, "Trunk", V(1.6, 7, 1.6) * size, at * CF(0, 3.5 * size, 0), Palette.WoodDark, { shadow = false })
+	for k, b in { { 0, 8, 0, 7.4, 2.8 }, { 0.6, 10.4, -0.3, 5.6, 2.2 }, { -2.2, 9.4, 1.4, 4, 2.2 } } do
+		Kit.block(parent, "Leaves", V(b[4], b[5], b[4] * 0.94) * size, at * CF(V(b[1], b[2], b[3]) * size) * A(0, k * 0.35, 0), shade(leaf, 0.02 + (k % 3) * 0.06), { shadow = k == 1 })
+	end
+end
+
 function Scenery.bush(parent: Instance, at: CFrame, size: number, colour: Color3?)
 	local leaf = colour or Palette.Leaf
 	for k, b in { { 0, 1.2, 0, 3 }, { 1.7, 0.9, 0.5, 2.1 }, { -1.5, 0.8, -0.4, 2 } } do
