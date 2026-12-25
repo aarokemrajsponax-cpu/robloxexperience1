@@ -1,0 +1,458 @@
+--!strict
+-- The player's side of home: what the server last said about them, what they're standing next to,
+-- the menus, a cocoon opening, the elevator doors, and the arrow that shows a new player round.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Plot = require(ReplicatedStorage.Shared.Plot)
+local Short = require(ReplicatedStorage.Shared.Short)
+local Effects = require(script.Parent.Parent.Fx.Effects)
+local Music = require(script.Parent.Parent.Fx.Music)
+local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Doors = require(script.Parent.Parent.UI.Doors)
+local HomeHud = require(script.Parent.Parent.UI.HomeHud)
+local Hud = require(script.Parent.Parent.UI.Hud)
+local Menus = require(script.Parent.Parent.UI.Menus)
+local Panel = require(script.Parent.Parent.UI.Panel)
+local Toasts = require(script.Parent.Parent.UI.Toasts)
+local HomeView = require(script.Parent.Parent.Views.HomeView)
+local LobbyView = require(script.Parent.Parent.Views.LobbyView)
+local Trail = require(script.Parent.Parent.Views.Trail)
+local Poses = require(script.Parent.Poses)
+local Reveal = require(script.Parent.Reveal)
+
+local player = Players.LocalPlayer
+local Home = {}
+
+type You = { base: number, at: number, income: number, padMost: number, save: any }
+local you: You? = nil
+local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean }? = nil
+local alert = false
+local staying = false -- in for another round
+local began = os.clock()
+local arrived = false
+local rang: { [string]: boolean } = {} -- cocoons already announced as ready
+
+Home.TRAINS = { speed = "speed", strength = "strength", power = "hitting power", grip = "grip" } :: { [string]: string }
+
+local function ask(what: string, about: any?)
+	Net.event("Ask"):FireServer(what, about)
+end
+Menus.ask = ask
+
+function Home.atHome(): boolean
+	return player:GetAttribute("Place") ~= "arena"
+end
+function Home.you(): You?
+	return you
+end
+
+local function rootOf(): BasePart?
+	local character = player.Character
+	local r = character and character:FindFirstChild("HumanoidRootPart")
+	return if r and r:IsA("BasePart") then r else nil
+end
+local function training(): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute("Training") ~= nil
+end
+
+local function coin(parent: Instance)
+	Hud.icon(parent, "Coin")
+end
+
+local function apply(s: any)
+	Music.group.Volume = s.music
+	Sounds.group.Volume = s.sounds
+	Effects.calm = s.calm
+end
+Menus.onSetting = apply
+
+local function play()
+	if you and not training() and not Doors.shutting() then
+		Panel.close()
+		ask("ride")
+	end
+end
+
+HomeHud.onButton = function(name: string)
+	if name == "Play" then
+		play()
+	elseif name == "Skip" then
+		ask("skip")
+	elseif name == "Use" then
+		Home.use()
+	else
+		if name == "Pets" then
+			alert = false
+		end
+		Menus.open(name)
+	end
+end
+
+function Home.use()
+	if here and here.ready and not Panel.current() and not Reveal.running() and Home.atHome() then
+		here.act()
+	elseif here and not here.ready then
+		Sounds.play("nope")
+	end
+end
+
+-- What the fight screen's "Again" and "Home" do.
+function Home.again()
+	if not staying then
+		ask("again")
+	end
+end
+function Home.leave()
+	ask("home")
+end
+function Home.againText(): string?
+	local y = you
+	if staying or not y then
+		return nil
+	end
+	local fare = Economy.ride(y.save.rides, y.save.money)
+	return if fare == 0 then "Play again, free" else "Play again " .. Short.money(fare)
+end
+
+---------------------------------------------------------------------------------------------------
+-- What the server says
+---------------------------------------------------------------------------------------------------
+local SHOW: { [string]: (e: any) -> () } = {}
+
+function SHOW.hatched(e)
+	local y = you
+	if y then
+		Panel.close()
+		alert = alert or e.new
+		Reveal.start(e, Plot.frame(y.base))
+	end
+end
+function SHOW.collected(e)
+	Sounds.play("coins")
+	local root = rootOf()
+	if root then
+		local at = root.CFrame.Position
+		Effects.word("+" .. Short.money(e.amount), at + Vector3.new(0, 4.5, 0), Palette.Lime, 40)
+		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.Gold, Palette.Yellow }, if Effects.calm then 4 else math.clamp(math.floor(e.amount / 12), 5, 16), 20, 0.5, 0.8)
+	end
+end
+function SHOW.trained(e)
+	Sounds.play("upgrade")
+	local name = Home.TRAINS[e.stat] or "strength"
+	Toasts.show(string.format("%s is now level %d!", string.upper(string.sub(name, 1, 1)) .. string.sub(name, 2), e.level), Palette.Lime)
+	local root = rootOf()
+	if root then
+		Effects.ring(root.CFrame.Position - Vector3.new(0, 2.4, 0), Palette.Lime, 14, 0.5)
+		Effects.sparkle(root.CFrame.Position, Palette.Lime, 26, 18, 1)
+	end
+end
+function SHOW.poor(e)
+	Sounds.play("nope")
+	Toasts.show("You need " .. Short.money(math.ceil(e.short)) .. " more", Palette.Red, coin)
+end
+function SHOW.petUp(e)
+	Sounds.play("upgrade")
+	local pet = Pets.byId[e.id]
+	Toasts.show(string.format("%s is now level %d!", if pet then pet.name else "Your pet", e.level), Palette.Lime)
+end
+function SHOW.sold(e)
+	Sounds.play("register")
+	Toasts.show("+" .. Short.money(e.amount), Palette.Yellow, coin)
+end
+function SHOW.space(e)
+	Sounds.play("upgrade")
+	Toasts.show(string.format("Room for %d pets now!", e.spaces), Palette.Lime)
+end
+function SHOW.bought(e)
+	Sounds.play("register")
+	local w = Config.Weapons[e.weapon]
+	Toasts.show(if w then w.name .. " is yours!" else "It's yours!", Palette.Lime)
+end
+function SHOW.away(e)
+	Toasts.show("Your pets earned " .. Short.money(e.amount) .. " while you were away", Palette.Yellow, coin, 6)
+end
+function SHOW.lift(e)
+	Panel.close()
+	Sounds.play("doors")
+	Doors.shut(if e.to == "arena" then "GOING UP" else "GOING HOME", e.to == "arena")
+end
+function SHOW.staying()
+	staying = true
+	Sounds.play("press")
+end
+
+local function onYou(y: any)
+	if type(y) ~= "table" then
+		return
+	end
+	local first = you == nil
+	you = y
+	if first then
+		apply(y.save.settings)
+	end
+	Menus.set(y.save)
+end
+
+---------------------------------------------------------------------------------------------------
+-- What's nearby
+---------------------------------------------------------------------------------------------------
+local function flat(a: Vector3, b: Vector3): number
+	return if math.abs(a.Y - b.Y) > 14 then math.huge else Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function look(y: You, at: Vector3, serverNow: number)
+	here = nil
+	local best = 9.5
+	local frame = Plot.frame(y.base)
+	local s = y.save
+	for _, h in s.hatching do
+		local far = flat(at, frame * Plot.Nests[h.nest])
+		if far < best then
+			best = far
+			local ready = h.opens <= serverNow
+			here = {
+				title = if ready then "Open " .. h.rarity .. " cocoon" else h.rarity .. " cocoon",
+				note = if ready then "" else Short.time(h.opens - serverNow),
+				ready = ready,
+				act = function()
+					ask("open", h.nest)
+				end,
+			}
+		end
+	end
+	for _, station in Plot.Stations do
+		local far = flat(at, frame * station.at)
+		if far < best then
+			best = far
+			local price = Economy.trainPrice(s.levels[station.kind])
+			here = {
+				title = if price then "Train " .. Home.TRAINS[station.kind] else "Top level",
+				price = price,
+				ready = price ~= nil,
+				act = function()
+					ask("train", station.kind)
+				end,
+			}
+		end
+	end
+	for _, shop in Plot.Shops do
+		if shop.menu then
+			local far = flat(at, Plot.around(shop.turn, shop.far) * Vector3.new(0, 0, 5))
+			if far < best + 3 then
+				best = far
+				here = {
+					title = shop.ask or shop.title,
+					ready = true,
+					act = function()
+						Menus.open(shop.menu :: string)
+					end,
+				}
+			end
+		end
+	end
+	local lift = flat(at, Plot.CENTRE)
+	if lift < 26 then
+		local fare = Economy.ride(s.rides, s.money)
+		here = { title = "Ride to the arena", price = if fare > 0 then fare else nil, note = if fare > 0 then nil else "Free", ready = true, act = play }
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- What's next
+---------------------------------------------------------------------------------------------------
+-- The way from here to somewhere: out through the front door, or in by it.
+local function way(frame: CFrame, at: Vector3, to: Vector3): { Vector3 }
+	local a, b = frame:PointToObjectSpace(at), frame:PointToObjectSpace(to)
+	local inside = a.Z < Plot.HALL.front and a.Z > Plot.HALL.back and math.abs(a.X) < Plot.HALL.right + 4
+	local going = b.Z < Plot.HALL.front and b.Z > Plot.HALL.back and math.abs(b.X) < Plot.HALL.right + 4
+	local door, step = frame * Vector3.new(0, Plot.FLOOR, Plot.HALL.front - 3), frame * Vector3.new(0, 0, Plot.HALL.front + 9)
+	if inside and not going then
+		return { door, step, to }
+	elseif going and not inside then
+		return { step, door, to }
+	end
+	return { to }
+end
+
+local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector3 })
+	local frame, s = Plot.frame(y.base), y.save
+	local ready = nil
+	for _, h in s.hatching do
+		if h.opens <= serverNow and not ready then
+			ready = h
+		end
+	end
+	local function to(spot: Vector3): { Vector3 }
+		return if at then way(frame, at, frame * spot) else {}
+	end
+	if s.step == 1 then
+		local first = ready or s.hatching[1]
+		if first then
+			return if ready then "Open your first cocoon!" else "Your first cocoon opens in " .. Short.time(first.opens - serverNow), to(Plot.Nests[first.nest])
+		end
+	elseif s.step == 2 then
+		return "Your pet makes money. Step on the pad!", to(Plot.Pad)
+	elseif s.step == 3 then
+		if at and flat(at, Plot.CENTRE) < 26 then
+			return "Ride up and win another cocoon!", {}
+		end
+		return "Press PLAY to win another cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
+	elseif s.step == 4 then
+		local price = Economy.trainPrice(0) or 0
+		if s.money >= price then
+			return "Get stronger: use a training machine!", to(Plot.Stations[1].at + Vector3.new(4, 0, 0))
+		end
+	elseif ready then
+		return "Your " .. ready.rarity .. " cocoon is ready!", {}
+	end
+	return nil, {}
+end
+
+---------------------------------------------------------------------------------------------------
+-- Every frame
+---------------------------------------------------------------------------------------------------
+function Home.start(screen: Vector2, touch: boolean)
+	local parent = player:WaitForChild("PlayerGui")
+	HomeHud.mount(parent, touch, screen)
+	Panel.mount(parent, screen)
+	Reveal.mount(parent, screen)
+	Toasts.mount(parent, screen)
+	Doors.mount(parent)
+	Menus.touch = touch
+	-- (Shut while the base loads; they open on it.)
+	Doors.begin("WELCOME")
+	Reveal.onStart = function(e)
+		HomeView.hide("nest" .. e.nest, true)
+		HomeView.hide(tostring(e.uid), true)
+	end
+	Reveal.onDone = function(e)
+		HomeView.hide("nest" .. e.nest, false)
+		HomeView.hide(tostring(e.uid), false)
+	end
+	Net.event("You").OnClientEvent:Connect(onYou)
+	Net.event("Show").OnClientEvent:Connect(function(e: any)
+		local act = if type(e) == "table" then SHOW[e.kind] else nil
+		if act then
+			act(e)
+		end
+	end)
+	player:GetAttributeChangedSignal("Place"):Connect(function()
+		staying = false
+		if arrived then
+			Doors.open()
+			Sounds.play("ding")
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
+		if taken or not Home.atHome() then
+			return
+		end
+		local key = input.KeyCode
+		if Reveal.running() then
+			if key == Enum.KeyCode.E or key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonA then
+				Reveal.skip()
+			end
+		elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
+			Home.use()
+		elseif key == Enum.KeyCode.ButtonB then
+			Panel.close()
+		end
+	end)
+end
+
+-- `phase`: the round's, so that being in for another is forgotten when it starts.
+function Home.step(now: number, dt: number, phase: string?)
+	local camera = Workspace.CurrentCamera
+	local serverNow = Workspace:GetServerTimeNow()
+	Doors.step(dt)
+	Toasts.step(dt)
+	Panel.step(dt)
+	if phase == "Fight" then
+		staying = false
+	end
+	local home = Home.atHome()
+	local y = you
+	local root = rootOf()
+	if not arrived and ((y and root and player:GetAttribute("Place") ~= nil and now - began > 1.2) or now - began > 8) then
+		arrived = true
+		Doors.open()
+		Sounds.play("ding")
+	end
+	if not home or not y then
+		HomeHud.show(false)
+		Trail.step(now, nil, {})
+		return
+	end
+	local at = if root then root.CFrame.Position else nil
+	LobbyView.step(now)
+	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
+	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting))
+	Reveal.step(now, dt, camera)
+	local showing = Reveal.running()
+	HomeHud.show(not showing)
+	if showing then
+		Trail.step(now, nil, {})
+		return
+	end
+	if at and not training() then
+		look(y, at, serverNow)
+	else
+		here = nil
+	end
+	local line, stops = goal(y, at, serverNow)
+	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops)
+	-- (A cocoon that finishes while you're elsewhere says so, once.)
+	local nests: { { rarity: string, left: number } } = {}
+	for _, h in y.save.hatching do
+		local key = h.nest .. ":" .. h.opens
+		if h.opens <= serverNow and not rang[key] then
+			rang[key] = true
+			if y.save.step ~= 1 then
+				Sounds.play("notice")
+			end
+		end
+		table.insert(nests, { rarity = h.rarity :: string, left = h.opens - serverNow :: number })
+	end
+	-- (Soonest first.)
+	table.sort(nests, function(a, b)
+		return a.left < b.left
+	end)
+	local p = if Panel.current() then nil else here
+	HomeHud.update({
+		money = math.floor(y.save.money),
+		income = y.income,
+		fare = Economy.ride(y.save.rides, y.save.money),
+		nests = nests,
+		waiting = #y.save.queue,
+		goal = line,
+		canSkip = y.save.step ~= 0,
+		prompt = p,
+		alert = alert,
+	}, dt)
+	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
+		camera.FieldOfView += (70 - camera.FieldOfView) * math.min(1, dt * 7)
+	end
+end
+
+-- Workouts, for everyone near enough to be drawn.
+function Home.poses(now: number)
+	for _, p in Players:GetPlayers() do
+		local character = p.Character
+		local kind = character and character:GetAttribute("Training")
+		if character and type(kind) == "string" then
+			Poses.train(character, kind, now)
+		end
+	end
+end
+
+return Home

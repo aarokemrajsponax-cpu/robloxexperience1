@@ -72,7 +72,7 @@ do
 			count[name] += if p:GetAttribute(name) then 1 else 0
 		end
 	end
-	check("one place to appear, on the stand", spawns == 1)
+	check("nobody appears in the arena: they ride up to it", spawns == 0)
 	check("four launch pads, a portal with two ends and two power stations are marked for the screens", count.Pad == 4 and count.Portal >= 2 and count.Station == 2, count.Pad .. " " .. count.Portal .. " " .. count.Station)
 	check("light enough for a phone: under 2,000 parts", parts < 2000, parts)
 end
@@ -162,6 +162,7 @@ local function tick(seconds, each)
 			each()
 		end
 		Load.heartbeat:Fire(0.1)
+		Load.catchUp()
 	end
 end
 local function walkTo(p, to, speed)
@@ -176,6 +177,9 @@ local function walkTo(p, to, speed)
 end
 local press = function(p, button)
 	Load.signalOf(Storage.Remotes.Press, "OnServerEvent"):Fire(p, button)
+end
+local ask = function(p, what, about)
+	Load.signalOf(Storage.Remotes.Ask, "OnServerEvent"):Fire(p, what, about)
 end
 local function lastSent(name)
 	for i = #Load.sent, 1, -1 do
@@ -193,9 +197,11 @@ end
 -- 2. Nobody here, then one player
 ---------------------------------------------------------------------------------------------------
 tick(12)
-check("with nobody here, nothing starts", phase() == "Break" and Round.peek().number == 0)
+check("with nobody here, nothing starts", phase() == "Idle" and Round.peek().number == 0)
 local ava = join("Ava", 501)
-tick(6)
+ask(ava, "skip")
+ask(ava, "ride")
+tick(4.5)
 do
 	local r = Round.peek()
 	check("one player is enough: a round starts within seconds", phase() == "Look" and r.number == 1)
@@ -360,7 +366,35 @@ end
 ---------------------------------------------------------------------------------------------------
 -- 3. Rounds keep coming, and players take the computer players' places
 ---------------------------------------------------------------------------------------------------
+local function untilPhase(want, most)
+	for _ = 1, most * 10 do
+		if phase() == want then
+			return true
+		end
+		tick(0.1)
+	end
+	return false
+end
+local Bases = Load.module("src/server/Services/Bases")
+local Economy = Load.module("src/shared/Economy")
+local Plot = Load.module("src/shared/Plot")
+local E = Config.Economy
+local function homeOf(p)
+	return Bases.peek().homes[p]
+end
+local function label(base, board, name)
+	return base:FindFirstChild(board).Words:FindFirstChild(name).Text
+end
+local function stand(p, spot)
+	p.Character:PivotTo(CFrame.new(homeOf(p).frame * spot + Vector3.new(0, 3, 0)))
+end
 do
+	local save = homeOf(ava).save
+	save.money = 500
+	local before = save.money
+	ask(ava, "again")
+	tick(0.3)
+	check("staying for another round costs the fare again", save.money == before - E.ride, save.money .. " " .. before)
 	for _ = 1, 400 do
 		tick(0.1)
 		if phase() == "Look" and Round.peek().number == 2 then
@@ -370,6 +404,10 @@ do
 	check("the next round comes by itself, and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
 	tick(14)
 	local ben = join("Ben", 502)
+	tick(0.5)
+	check("a friend who arrives appears in a base of their own, not in the fight", ben:GetAttribute("Place") == "home" and Round.peek().match.contest.fighters.p502 == nil and (rootOf(ben.Character).CFrame.Position - Plot.CENTRE).Magnitude < Plot.ISLAND)
+	ask(ben, "ride")
+	tick(1)
 	local r = Round.peek()
 	local bots, fighters = 0, 0
 	for _, b in r.match.bodies do
@@ -377,12 +415,14 @@ do
 		bots += if b.bot then 1 else 0
 	end
 	local feet = r.match.bodies.p502 and r.match.bodies.p502.feet()
-	check("a friend who arrives mid-round takes a computer player's place at once", phase() == "Fight" and fighters == 6 and bots == 4 and feet ~= nil and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and #Workspace.ComputerPlayers:GetChildren() == 4)
+	check("...rides up mid-round, and takes a computer player's place at once", phase() == "Fight" and fighters == 6 and bots == 4 and feet ~= nil and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and #Workspace.ComputerPlayers:GetChildren() == 4)
 	check("...with everything a fighter has", ben.Character:GetAttribute("Fighter") == "p502" and Storage.Round:GetAttribute("Players") == 2 and r.match.contest.fighters.p502 ~= nil)
 	tick(3)
+	ask(ben, "home")
+	tick(1.5)
+	check("they can go home whenever they like: the round carries on without them", phase() == "Fight" and Round.peek().match.contest.fighters.p502 == nil and Round.peek().riders.p502 == nil and ben:GetAttribute("Place") == "home" and ben.Character:GetAttribute("Fighter") == nil)
 	quit(ben)
 	tick(1)
-	check("someone leaves mid-round: it carries on without them", phase() == "Fight" and Round.peek().match.contest.fighters.p502 == nil and Round.peek().riders.p502 == nil)
 	-- Ava resets her character.
 	local old = ava.Character
 	Load.signalOf(ava, "CharacterRemoving"):Fire(old)
@@ -391,43 +431,215 @@ do
 	Load.signalOf(ava, "CharacterAdded"):Fire(ava.Character)
 	feet = Round.peek().match.bodies.p501.feet()
 	check("a player who resets comes back in at the edge of the room, still in the round", ava.Character:GetAttribute("Fighter") == "p501" and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and feet.Y < 1)
+	untilPhase("Results", 100)
+	tick(8)
+	check("when it's over, whoever isn't staying is taken home, with their pay", ava:GetAttribute("Place") == "home" and phase() == "Idle" and save.money > before - E.ride)
 	quit(ava)
 	tick(1)
-	check("everyone leaves: the round stops and the room is cleared", phase() == "Break" and #Workspace.ComputerPlayers:GetChildren() == 0 and #Workspace.Cocoons:GetChildren() == 0)
-	tick(5)
-	check("...and nothing runs for an empty server", phase() == "Break")
+	check("everyone leaves: the arena is empty and nothing runs", phase() == "Idle" and #Workspace.ComputerPlayers:GetChildren() == 0 and #Workspace.Cocoons:GetChildren() == 0)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 4. A base
+---------------------------------------------------------------------------------------------------
+do
+	local cat = join("Cat", 503)
+	tick(0.5)
+	local home = homeOf(cat)
+	local save = home.save
+	local shelf = Storage.Homes["Home" .. home.k]
+	local at = rootOf(cat.Character).CFrame.Position
+	check("someone new appears inside their own base, facing in", (Vector3.new(at.X, 0, at.Z) - Vector3.new((home.frame * Plot.Arrive).X, 0, (home.frame * Plot.Arrive).Z)).Magnitude < 1 and rootOf(cat.Character).CFrame.LookVector:Dot(home.frame.LookVector) > 0.9)
+	check("...with a cocoon already opening, almost ready", #save.hatching == 1 and save.hatching[1].of == E.starter.open and string.find(shelf:GetAttribute("Nests"), "1:Common:", 1, true) == 1)
+	local base = Workspace.Lobby.Bases["Base" .. home.k]
+	check("...and their name over the door", label(base, "Owner", "Name") == "Cat's Base" and label(base, "Owner", "Money") == "$0")
+	stand(cat, Plot.Nests[1] + Vector3.new(-5, 0, 0))
+	ask(cat, "open", 1)
+	check("a cocoon can't be opened early", #save.pets == 0)
+	tick(E.starter.open)
+	stand(cat, Plot.Nests[1] + Vector3.new(-60, 0, 40))
+	ask(cat, "open", 1)
+	check("...or from the other side of the island", #save.pets == 0)
+	stand(cat, Plot.Nests[1] + Vector3.new(-5, 0, 0))
+	ask(cat, "open", 1)
+	tick(0.8)
+	local said = lastSent("Show")
+	check("a pet hatches, joins the collection and is told to its owner", #save.pets == 1 and #save.hatching == 0 and said.to == cat and said.args[1].kind == "hatched" and said.args[1].id == save.pets[1].id and said.args[1].new == true and shelf:GetAttribute("Pets") == "1:" .. save.pets[1].id .. ":1")
+	check("...and the arrow moves on", save.step == 2)
+	local income = Economy.income(save.pets, save.spaces)
+	local pad = save.pad
+	tick(10)
+	check("it earns while you play", math.abs(save.pad - pad - income * 10) < income * 0.6 + 0.01, save.pad - pad)
+	stand(cat, Plot.Pad)
+	tick(0.5)
+	check("standing on the pad collects it", save.money >= E.starter.pad and save.pad < income and save.step == 3)
+	-- Training.
+	stand(cat, Plot.Stations[1].at + Vector3.new(4, 0, 0))
+	local money, run = save.money, cat.Character:FindFirstChildOfClass("Humanoid").WalkSpeed
+	ask(cat, "train", "speed")
+	tick(0.3)
+	check("training takes the price and starts a workout on the machine", save.money == money - E.training[1] and save.levels.speed == 1 and cat.Character:GetAttribute("Training") == "speed" and rootOf(cat.Character).Anchored)
+	ask(cat, "ride")
+	ask(cat, "train", "grip")
+	tick(1)
+	check("...nothing else until it's done", save.levels.grip == 0 and cat:GetAttribute("Place") == "home")
+	tick(E.trainTime)
+	check("then they're faster, and the sign over the treadmill says so", cat.Character:GetAttribute("Training") == nil and not rootOf(cat.Character).Anchored and cat.Character:FindFirstChildOfClass("Humanoid").WalkSpeed > run and base.Station1.Board.Words.Level.Text == "Level 1")
+	save.money = 0
+	stand(cat, Plot.Stations[4].at + Vector3.new(4, 0, 0))
+	ask(cat, "train", "grip")
+	check("no money, no training: told what's missing", save.levels.grip == 0 and lastSent("Show").args[1].kind == "poor")
+	-- More cocoons than nests.
+	for _ = 1, 6 do
+		Bases.give(cat, "Rare")
+	end
+	tick(0.6)
+	check("four cocoons open side by side, the rest wait their turn", #save.hatching == 4 and #save.queue == 2)
+	tick(Config.Rarities.Rare.open)
+	stand(cat, Plot.Nests[2] + Vector3.new(-5, 0, 0))
+	for n = 1, 4 do
+		tick(0.5)
+		ask(cat, "open", n)
+	end
+	tick(0.6)
+	check("...and move up as nests come free", #save.pets == 5 and #save.hatching == 2 and #save.queue == 0)
+	-- Pets.
+	save.money = 1e6
+	local pet = save.pets[2]
+	local plain = Economy.petIncome(pet)
+	ask(cat, "upgradePet", pet.uid)
+	check("a pet can be levelled up, and earns more", pet.level == 2 and Economy.petIncome(pet) > plain and save.money == 1e6 - math.ceil(plain * E.petUpgrade))
+	for _ = 1, 8 do
+		tick(0.5)
+		ask(cat, "upgradePet", pet.uid)
+	end
+	check("...to level five at most", pet.level == E.petLevels)
+	tick(1)
+	money = save.money
+	ask(cat, "sellPet", save.pets[3].uid)
+	check("a pet can be sold", #save.pets == 4 and save.money > money)
+	for _ = 1, 6 do
+		tick(0.5)
+		ask(cat, "sellPet", save.pets[1].uid)
+	end
+	check("...but never the last one", #save.pets == 1)
+	tick(1)
+	ask(cat, "space")
+	check("the pet stand can grow", save.spaces == E.spaces + 1)
+	-- Weapons.
+	tick(1)
+	money = save.money
+	ask(cat, "weapon", "Glove")
+	check("a weapon is bought once, and in hand", save.weapons.Glove and save.weapon == "Glove" and save.money == money - Config.Weapons.Glove.price)
+	ask(cat, "weapon", "Bat")
+	ask(cat, "weapon", "Glove")
+	check("...then changing is free", save.weapon == "Glove" and save.money == money - Config.Weapons.Glove.price)
+	-- Nonsense.
+	local was = Load.copy(save)
+	tick(2)
+	for _, about in { "nothing", 0 / 0, -1, 1e9 } do
+		for _, what in { "open", "train", "upgradePet", "sellPet", "weapon", "setting", "give me money" } do
+			ask(cat, what, about)
+			tick(0.2)
+		end
+	end
+	ask(cat, "setting", { music = 0 / 0, sounds = "loud", calm = 3 })
+	ask(cat, "setting", { music = 9 })
+	check("nonsense from a client changes nothing", save.money == was.money and #save.pets == #was.pets and save.weapon == was.weapon and save.settings.music == 1 and save.settings.sounds == 1 and save.settings.calm == false)
+	-- Going away and coming back.
+	quit(cat)
+	check("the base is free again", shelf:GetAttribute("Owner") == nil and label(base, "Owner", "Name") == "Free base" and Bases.peek().places[home.k] == nil)
+	local kept = Load.saves["503"]
+	check("everything is saved", kept.money == save.money and #kept.pets == #save.pets and kept.weapons.Glove == true and kept.levels.speed == 1)
+	local hour = 3600
+	Load.clock += 20 * hour
+	cat = join("Cat", 503)
+	tick(0.3)
+	save = homeOf(cat).save
+	income = Economy.income(save.pets, save.spaces)
+	local made = income * E.awayShare * E.awayHours * hour
+	check("back after a day: pets earned a quarter, for eight hours at most", math.abs(save.pad - kept.pad - made) < income * 2, save.pad .. " " .. made)
+	check("...and the cocoons are ready", #save.hatching == 2 and save.hatching[1].opens < Workspace:GetServerTimeNow())
+	quit(cat)
+	-- A save with something in it the game no longer has.
+	Load.saves["504"] = Load.copy(kept)
+	Load.saves["504"].weapon = "Banana"
+	table.insert(Load.saves["504"].pets, { uid = 99, id = "unicorn", level = 3 })
+	table.insert(Load.saves["504"].hatching, { nest = 3, rarity = "Cosmic", opens = 0, of = 5 })
+	local dan = join("Dan", 504)
+	tick(1)
+	save = homeOf(dan).save
+	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and #save.pets == #kept.pets and #save.hatching == 2)
+	quit(dan)
 end
 do
-	-- Ten players: eight play, and the two who sat out go first next time.
+	-- A full server: eight bases, eight fighters.
 	local crowd = {}
-	for k = 1, 10 do
+	for k = 1, 8 do
 		table.insert(crowd, join("P" .. k, 600 + k))
 	end
-	for _ = 1, 100 do
-		tick(0.1)
-		if phase() == "Look" then
-			break
-		end
+	tick(0.5)
+	local taken, seen = 0, {}
+	for _, p in crowd do
+		local k = p:GetAttribute("Base")
+		taken += if k and not seen[k] then 1 else 0
+		seen[k] = true
 	end
-	local r = Round.peek()
-	local first, bots, things = {}, 0, 0
-	for id, b in r.match.bodies do
-		first[id] = true
+	check("eight players: a base each", taken == 8)
+	local kicked = false
+	Load.roblox.implementMethod("Player", "Kick", function()
+		kicked = true
+	end)
+	local extra = join("P9", 609)
+	tick(0.2)
+	check("a ninth is told there's no room", kicked and homeOf(extra) == nil)
+	quit(extra)
+	for _, p in crowd do
+		ask(p, "ride")
+	end
+	untilPhase("Look", 12)
+	local bots, things = 0, 0
+	for _, b in Round.peek().match.bodies do
 		bots += if b.bot then 1 else 0
 	end
-	for _ in r.match.things do
+	for _ in Round.peek().match.things do
 		things += 1
 	end
-	check("ten players: eight fight over five cocoons, no computer players", bots == 0 and things == 5 and not first.p609 and not first.p610)
-	local was = r.number
-	for _ = 1, 1300 do
-		tick(0.1)
-		if phase() == "Look" and Round.peek().number == was + 1 then
-			break
+	check("they ride up together: eight fight over five cocoons, no computer players", bots == 0 and things == 5)
+	-- One wins.
+	untilPhase("Fight", 10)
+	local match = Round.peek().match
+	local p = crowd[3]
+	local save = homeOf(p).save
+	tick(88)
+	-- (One of them has one in hand at the end.)
+	local thing = match.contest.objects[1]
+	local id = "p" .. p.UserId
+	for _, o in match.contest.objects do
+		if o.holder == id then
+			thing = o
 		end
 	end
-	local again = Round.peek().match.bodies
-	check("...and whoever sat out is in the next one", again.p609 ~= nil and again.p610 ~= nil)
+	if thing.holder ~= id then
+		if thing.holder then
+			match.contest:drop(thing.holder, Load.clock)
+			match:settle()
+		end
+		thing.state, thing.holder, thing.grip, thing.maxGrip = "held", id, 1e6, 1e6
+		match.contest.fighters[id].holding = 1
+	end
+	local rarity = match.things[1].rarity
+	local before, cocoons = save.money, #save.hatching
+	untilPhase("Results", 5)
+	tick(0.3)
+	local pay = lastSent("Results").args[1].pay[id]
+	check("whoever is holding one at zero wins it: it's in their incubator at once, and they're paid", save.won >= 1 and #save.hatching == cocoons + 1 and save.hatching[#save.hatching].rarity == rarity and save.money == before + pay and pay >= Config.Economy.pay.round + Config.Economy.pay.win, save.won .. " " .. #save.hatching .. " " .. tostring(pay))
+	tick(8)
+	local home = 0
+	for _, q in crowd do
+		home += if q:GetAttribute("Place") == "home" then 1 else 0
+	end
+	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 end
 
 Load.done()

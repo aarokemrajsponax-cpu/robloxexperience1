@@ -1,6 +1,7 @@
 --!strict
--- Runs rounds, one after another, for as long as anyone is here:
---   Break    a short wait (shorter still for one player on their own)
+-- Runs rounds, one after another, for as long as anyone has ridden the elevator up:
+--   Idle     nobody here
+--   Break    a short wait for others (shorter once everyone on the server is here)
 --   Look     everyone is placed round the edge; they can move and see the cocoons, not grab
 --   Fight    90 seconds. The last holder of each cocoon at zero wins it
 --   Results  who won what
@@ -30,11 +31,11 @@ local BEAT = 0.1
 
 local RoundService = {}
 
-type Phase = "Break" | "Look" | "Fight" | "Results"
+type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3 }
 
 local random = Random.new()
-local phase: Phase = "Break"
+local phase: Phase = "Idle"
 local endsAt = 0
 local number = 0
 local beat = 0
@@ -44,6 +45,19 @@ local bots: { [string]: Bodies.Bot } = {}
 local parts: { [number]: Part } = {}
 local satOut: { [Player]: number } = {} -- how many rounds running they've had to watch
 local presses: { [Player]: { left: number, at: number } } = {}
+-- Who has ridden up: what they paid if they haven't played for it yet, and if they've asked to stay on.
+local aboard: { [Player]: { paid: number, again: boolean } } = {}
+
+-- What the rest of the game does for a round. (Main joins them up.)
+RoundService.levels = function(_player: Player): Stats.Levels
+	return Stats.level(0)
+end
+RoundService.weapon = function(_player: Player): string
+	return "Bat"
+end
+RoundService.onWin = function(_player: Player, _rarity: string) end
+RoundService.onPay = function(_player: Player, _amount: number) end
+RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
 
 local state = Instance.new("Folder")
 state.Name = "Round"
@@ -170,7 +184,10 @@ end
 
 -- Up to eight players: whoever has waited longest goes first.
 local function choose(): { Player }
-	local list = Players:GetPlayers()
+	local list: { Player } = {}
+	for player in aboard do
+		table.insert(list, player)
+	end
 	table.sort(list, function(a, b)
 		local wa, wb = satOut[a] or 0, satOut[b] or 0
 		return if wa ~= wb then wa > wb else a.UserId < b.UserId
@@ -203,8 +220,8 @@ local function place(rider: Rider)
 	end
 end
 
--- (Until there's a shop to choose from: a different weapon every round.)
-local function weaponFor(_: string): string
+-- (Computer players: a different weapon every round.)
+local function anyWeapon(): string
 	local names = {}
 	for name in Config.Weapons do
 		table.insert(names, name)
@@ -230,7 +247,11 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home }
 	riders[body.id] = rider
-	m:addFighter(body, Stats.level(Config.TestLevel), k, weaponFor(body.id))
+	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player))
+	local ticket = aboard[player]
+	if ticket then
+		ticket.paid = 0
+	end
 	place(rider)
 	arm(m, body.id)
 end
@@ -279,13 +300,21 @@ local function look(now: number): boolean
 		seat(m, player, arrivals[k], k)
 	end
 	-- Computer players fill the rest, trained the same as the players they meet.
+	local levels: Stats.Levels = { speed = 0, strength = 0, power = 0, grip = 0 }
+	for _, player in chosen do
+		local theirs = RoundService.levels(player)
+		levels.speed += theirs.speed / #chosen
+		levels.strength += theirs.strength / #chosen
+		levels.power += theirs.power / #chosen
+		levels.grip += theirs.grip / #chosen
+	end
 	for k = 1, math.max(0, R.least - #chosen) do
 		local id = "bot" .. k
 		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Team[(number + k) % #Palette.Team + 1])
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, Stats.level(Config.TestLevel), k, weaponFor(id))
+		m:addFighter(bot.body, levels, k, anyWeapon())
 		arm(m, id)
 	end
 	local fighters = math.max(#chosen, R.least)
@@ -309,10 +338,10 @@ end
 
 -- Someone arrived while a round is on: they take the place of a computer player with empty hands,
 -- rather than watching until the next one.
-local function joinIn(player: Player, now: number)
+local function joinIn(player: Player, now: number): boolean
 	local m = match
 	if not m or riders[Bodies.idOf(player)] or not (phase == "Look" or (phase == "Fight" and endsAt - now > R.joinIn)) then
-		return
+		return false
 	end
 	for id, bot in bots do
 		if not m.contest.fighters[id].holding then
@@ -325,8 +354,18 @@ local function joinIn(player: Player, now: number)
 				count += 1
 			end
 			state:SetAttribute("Players", count)
-			return
+			return true
 		end
+	end
+	return false
+end
+
+-- Somewhere to watch from.
+local function toStand(player: Player)
+	local character = player.Character
+	if character then
+		local s = Room.Stand
+		Bodies.place(character, Vector3.new(s.x + random:NextNumber(-8, 8), s.y, s.z), Vector3.new(0, 0, -1))
 	end
 end
 
@@ -364,6 +403,11 @@ local function finish(now: number)
 	end
 	local won = m:finish()
 	local wins: { { [string]: any } } = {}
+	local pay: { [string]: number } = {}
+	local P = Config.Economy.pay
+	for id in riders do
+		pay[id] = P.round + math.min(P.secondsMost, math.floor(m.report.held[id] or 0)) * P.second
+	end
 	for id, thing in m.things do
 		local who = won[id]
 		table.insert(wins, { object = id, rarity = thing.rarity, who = who, name = if who then nameOf(who) else nil })
@@ -374,15 +418,18 @@ local function finish(now: number)
 			if tally and tally:IsA("IntValue") then
 				tally.Value += 1
 			end
+			pay[rider.body.id] += P.win
+			RoundService.onWin(rider.player, thing.rarity)
 		end
 	end
 	table.sort(wins, function(a, b)
 		return Config.Rarities[a.rarity].order > Config.Rarities[b.rarity].order
 	end)
-	Net.event("Results"):FireAllClients({ number = number, wins = wins })
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay })
 	local players = 0
-	for _ in riders do
+	for _, rider in riders do
 		players += 1
+		RoundService.onPay(rider.player, pay[rider.body.id])
 	end
 	report(m, players)
 	enter("Results", now, R.resultsTime)
@@ -463,21 +510,75 @@ local function onCharacter(player: Player, character: Model)
 		end
 	end)
 	local id = Bodies.idOf(player)
-	if match and (phase == "Look" or phase == "Fight") then
+	if aboard[player] then
 		character:WaitForChild("HumanoidRootPart", 10)
 		character:WaitForChild("Humanoid", 10)
 		task.wait()
 		local rider, m = riders[id], match
 		if player.Character ~= character or not character.Parent then
 			return
-		elseif not rider then
-			joinIn(player, os.clock())
-		elseif m then
+		elseif rider and m then
 			place(rider)
 			arm(m, id)
 			m.paces[id] = nil
+		else
+			toStand(player)
 		end
 	end
+end
+
+-- The elevator has brought someone up. `paid`: what they get back if they leave before playing.
+function RoundService.board(player: Player, paid: number, now: number)
+	if aboard[player] then
+		return
+	end
+	aboard[player] = { paid = paid, again = false }
+	player:SetAttribute("Place", "arena")
+	if phase == "Idle" then
+		enter("Break", now, R.breakTime)
+	end
+	if not joinIn(player, now) then
+		toStand(player)
+	end
+end
+
+-- Staying for another round.
+function RoundService.again(player: Player, paid: number)
+	local ticket = aboard[player]
+	if ticket then
+		ticket.again = true
+		ticket.paid = paid
+	end
+end
+
+function RoundService.isAboard(player: Player): boolean
+	return aboard[player] ~= nil
+end
+function RoundService.canStay(player: Player): boolean
+	local ticket = aboard[player]
+	return ticket ~= nil and not ticket.again and phase == "Results"
+end
+
+-- Going home, whatever's happening. Returns what they paid for a round they never played.
+function RoundService.leave(player: Player): number
+	local ticket = aboard[player]
+	local id = Bodies.idOf(player)
+	if match and riders[id] then
+		match:removeFighter(id, os.clock())
+		riders[id] = nil
+	end
+	local character = player.Character
+	if character then
+		for _, name in { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds" } do
+			character:SetAttribute(name, nil)
+		end
+		local root = Bodies.rootOf(character)
+		if root then
+			root.Anchored = false
+		end
+	end
+	aboard[player] = nil
+	return if ticket then ticket.paid else 0
 end
 
 local function onPlayer(player: Player)
@@ -505,6 +606,7 @@ local function onLeave(player: Player)
 		m:removeFighter(id, os.clock())
 	end
 	riders[id] = nil
+	aboard[player] = nil
 	satOut[player] = nil
 	presses[player] = nil
 end
@@ -513,7 +615,16 @@ end
 function RoundService.step(now: number, dt: number)
 	local m = match
 	if phase == "Break" then
-		if now >= endsAt and not look(now) then
+		local here = 0
+		for _ in aboard do
+			here += 1
+		end
+		if here == 0 then
+			enter("Idle", now, 0)
+		elseif here >= #Players:GetPlayers() and endsAt - now > R.breakTimeAlone then
+			-- (Nobody left to wait for.)
+			enter("Break", now, R.breakTimeAlone)
+		elseif now >= endsAt and not look(now) then
 			enter("Break", now, 1)
 		end
 	elseif phase == "Look" then
@@ -544,15 +655,26 @@ function RoundService.step(now: number, dt: number)
 		end
 	elseif phase == "Results" then
 		if now >= endsAt then
-			local alone = #Players:GetPlayers() <= 1
+			local going: { Player } = {}
+			for _, rider in riders do
+				local ticket = aboard[rider.player]
+				if ticket and ticket.again then
+					ticket.again = false
+				elseif ticket then
+					table.insert(going, rider.player)
+				end
+			end
 			clear()
-			enter("Break", now, if alone then R.breakTimeAlone else R.breakTime)
+			enter("Break", now, R.breakTime)
+			for _, player in going do
+				RoundService.onDone(player)
+			end
 		end
 	end
 end
 
 function RoundService.start()
-	enter("Break", os.clock(), R.breakTimeAlone)
+	enter("Idle", os.clock(), 0)
 	Players.PlayerAdded:Connect(onPlayer)
 	Players.PlayerRemoving:Connect(onLeave)
 	for _, player in Players:GetPlayers() do

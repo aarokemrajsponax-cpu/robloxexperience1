@@ -93,7 +93,7 @@ end
 
 -- Bits flying out: small bricks, tumbling and falling.
 function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: number, size: number?, life: number?)
-	for k = 1, count do
+	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
 		local s = (size or 0.5) * random:NextNumber(0.7, 1.3)
 		local p = Kit.block(home(), "Bit", Vector3.new(s, s, s), CFrame.new(at), colours[(k - 1) % #colours + 1], { shadow = false, shine = 0.05 })
 		local a, up = random:NextNumber(0, math.pi * 2), random:NextNumber(0.35, 1.1)
@@ -125,7 +125,7 @@ function Effects.sparkle(at: Vector3, colour: Color3, count: number, speed: numb
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
 	e.Rate = 0
 	e.Parent = p
-	e:Emit(count)
+	e:Emit(if Effects.calm then math.ceil(count / 3) else count)
 	Debris:AddItem(p, (life or 0.8) + 0.3)
 end
 

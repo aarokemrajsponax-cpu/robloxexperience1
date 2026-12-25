@@ -1,0 +1,582 @@
+--!strict
+-- Each player's base and everything that happens there: pets earning, cocoons opening, training,
+-- shopping. The server does every sum; a screen only asks.
+--
+-- What everyone can see of a base is kept in attributes on ReplicatedStorage.Homes.Home1 to 8 (who
+-- owns it, which pets are out, what's in the nests); its owner is sent the rest (Net "You").
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Plot = require(ReplicatedStorage.Shared.Plot)
+local Short = require(ReplicatedStorage.Shared.Short)
+local Bodies = require(script.Parent.Bodies)
+local Data = require(script.Parent.Data)
+
+local E = Config.Economy
+local Bases = {}
+
+type Home = {
+	player: Player,
+	k: number,
+	frame: CFrame,
+	save: Data.Save,
+	dirty: boolean, -- something its owner should be told
+	seen: boolean, -- something everyone can see has changed
+	training: { kind: string, ends: number }?,
+	asks: { left: number, at: number },
+	saidAt: number,
+}
+
+local homes: { [Player]: Home } = {}
+local places: { [number]: Player } = {} -- whose base each one is
+local random = Random.new()
+local models: Instance? = nil
+
+local shelf = Instance.new("Folder")
+shelf.Name = "Homes"
+for k = 1, Plot.COUNT do
+	local f = Instance.new("Folder")
+	f.Name = "Home" .. k
+	f.Parent = shelf
+end
+shelf.Parent = ReplicatedStorage
+
+-- Set by Main: what the elevator does.
+Bases.onRide = function(_player: Player) end
+Bases.onHome = function(_player: Player) end
+Bases.onAgain = function(_player: Player) end
+
+local function clock(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function show(player: Player, kind: string, about: { [string]: any }?)
+	local e: { [string]: any } = if about then about else {}
+	e.kind = kind
+	Net.event("Show"):FireClient(player, e)
+end
+Bases.show = show
+
+local function word(base: Instance?, board: string, name: string, text: string)
+	local part = base and base:FindFirstChild(board, true)
+	local label = part and part:FindFirstChild(name, true)
+	if label and label:IsA("TextLabel") and label.Text ~= text then
+		label.Text = text
+	end
+end
+
+local function modelOf(k: number): Instance?
+	return models and models:FindFirstChild("Base" .. k)
+end
+
+local function signs(home: Home)
+	local base = modelOf(home.k)
+	word(base, "Owner", "Name", home.player.DisplayName .. "'s Base")
+	word(base, "Owner", "Money", Short.money(home.save.money))
+	for n, s in Plot.Stations do
+		local station = base and base:FindFirstChild("Station" .. n)
+		word(station, "Board", "Level", "Level " .. (home.save.levels :: any)[s.kind])
+	end
+end
+
+-- What everyone sees: which pets are out and what's in the nests.
+local function publish(home: Home)
+	local f = shelf:FindFirstChild("Home" .. home.k)
+	if not f then
+		return
+	end
+	local pets, nests = {}, {}
+	for _, pet in Economy.shown(home.save.pets, home.save.spaces) do
+		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level)
+	end
+	for _, h in home.save.hatching do
+		table.insert(nests, h.nest .. ":" .. h.rarity .. ":" .. math.floor(h.opens * 10) / 10 .. ":" .. h.of)
+	end
+	f:SetAttribute("Owner", home.player.UserId)
+	f:SetAttribute("OwnerName", home.player.DisplayName)
+	f:SetAttribute("Pets", table.concat(pets, ","))
+	f:SetAttribute("Nests", table.concat(nests, ","))
+	f:SetAttribute("Spaces", home.save.spaces)
+	signs(home)
+end
+
+local function tell(home: Home)
+	local s = home.save
+	local income = Economy.income(s.pets, s.spaces)
+	Net.event("You"):FireClient(home.player, {
+		base = home.k,
+		at = clock(),
+		income = income,
+		padMost = Economy.padMost(income),
+		save = s,
+	})
+end
+
+local function changed(home: Home, seen: boolean?)
+	home.dirty = true
+	home.seen = home.seen or seen == true
+end
+
+function Bases.saveOf(player: Player): Data.Save?
+	local home = homes[player]
+	return if home then home.save else nil
+end
+
+function Bases.pay(player: Player, amount: number)
+	local home = homes[player]
+	if home and amount > 0 then
+		home.save.money += amount
+		home.save.earned += amount
+		changed(home, true)
+	end
+end
+
+-- Takes the money, or says there isn't enough.
+local function spend(home: Home, price: number): boolean
+	if home.save.money < price then
+		show(home.player, "poor", { price = price, short = price - home.save.money })
+		return false
+	end
+	home.save.money -= price
+	changed(home, true)
+	return true
+end
+
+---------------------------------------------------------------------------------------------------
+-- Cocoons and pets
+---------------------------------------------------------------------------------------------------
+local function fill(home: Home)
+	local s = home.save
+	while #s.queue > 0 and #s.hatching < E.nests do
+		local used: { [number]: boolean } = {}
+		for _, h in s.hatching do
+			used[h.nest] = true
+		end
+		local rarity = table.remove(s.queue, 1) :: string
+		for n = 1, E.nests do
+			if not used[n] then
+				local of = Config.Rarities[rarity].open
+				table.insert(s.hatching, { nest = n, rarity = rarity, opens = clock() + of, of = of })
+				break
+			end
+		end
+		changed(home, true)
+	end
+end
+
+-- A cocoon won: straight into a free nest, or next in line for one.
+function Bases.give(player: Player, rarity: string)
+	local home = homes[player]
+	if not home then
+		return
+	end
+	local s = home.save
+	if #s.queue >= E.waiting then
+		Bases.pay(player, math.ceil(Config.Rarities[rarity].income * E.petSell))
+		return
+	end
+	table.insert(s.queue, rarity)
+	fill(home)
+	changed(home, true)
+end
+
+local function step(home: Home, done: number)
+	-- (The first few minutes: each thing done once moves the arrow on to the next.)
+	if home.save.step == done then
+		home.save.step = if done >= 4 then 0 else done + 1
+		changed(home)
+	end
+end
+
+local function hatch(home: Home, nest: number)
+	local s = home.save
+	for k, h in s.hatching do
+		if h.nest == nest then
+			if clock() < h.opens - 0.5 then
+				return
+			end
+			table.remove(s.hatching, k)
+			local pet = Pets.inside(h.rarity, random:NextNumber())
+			local new = s.found[pet.id] == nil
+			s.found[pet.id] = (s.found[pet.id] or 0) + 1
+			s.opened += 1
+			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1 }
+			s.nextPet += 1
+			table.insert(s.pets, owned)
+			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
+			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out })
+			fill(home)
+			if s.step == 1 then
+				-- (Something to collect, so the next arrow has something under it.)
+				s.pad = math.max(s.pad, E.starter.pad)
+			end
+			step(home, 1)
+			changed(home, true)
+			return
+		end
+	end
+end
+
+local function petOf(home: Home, uid: unknown): (Economy.Owned?, number)
+	for k, pet in home.save.pets do
+		if pet.uid == uid then
+			return pet, k
+		end
+	end
+	return nil, 0
+end
+
+---------------------------------------------------------------------------------------------------
+-- What a player can ask for
+---------------------------------------------------------------------------------------------------
+local function feet(player: Player): Vector3?
+	local character = player.Character
+	local root = character and Bodies.rootOf(character)
+	return if root then root.CFrame.Position else nil
+end
+
+local function near(home: Home, spot: Vector3, within: number): boolean
+	local at = feet(home.player)
+	if not at then
+		return false
+	end
+	local gap = at - home.frame * spot
+	return Vector3.new(gap.X, 0, gap.Z).Magnitude <= within and math.abs(gap.Y) < 12
+end
+
+local ASK: { [string]: (home: Home, about: any) -> () } = {}
+
+function ASK.ride(home)
+	Bases.onRide(home.player)
+end
+function ASK.home(home)
+	Bases.onHome(home.player)
+end
+function ASK.again(home)
+	Bases.onAgain(home.player)
+end
+function ASK.open(home, nest)
+	local spot = if type(nest) == "number" then Plot.Nests[nest] else nil
+	if spot and near(home, spot, 26) then
+		hatch(home, nest)
+	end
+end
+function ASK.train(home, kind)
+	local levels = home.save.levels :: any
+	local level = if type(kind) == "string" then levels[kind] else nil
+	if type(level) ~= "number" or home.training then
+		return
+	end
+	local spot: Vector3? = nil
+	for _, s in Plot.Stations do
+		if s.kind == kind then
+			spot = s.at
+		end
+	end
+	local price = Economy.trainPrice(level)
+	local character = home.player.Character
+	local root = character and Bodies.rootOf(character)
+	if not spot or not price or not character or not root or not near(home, spot, 14) or not spend(home, price) then
+		return
+	end
+	-- The level is theirs from the moment it's paid for; the workout is for the fun of it.
+	levels[kind] = level + 1
+	home.training = { kind = kind, ends = os.clock() + E.trainTime }
+	local at, into = Plot.stand(kind)
+	Bodies.place(character, home.frame * at, home.frame:VectorToWorldSpace(into))
+	root.Anchored = true
+	character:SetAttribute("Training", kind)
+	step(home, 4)
+	changed(home)
+end
+function ASK.upgradePet(home, uid)
+	local pet = petOf(home, uid)
+	local price = pet and Economy.petPrice(pet)
+	if pet and price and spend(home, price) then
+		pet.level += 1
+		show(home.player, "petUp", { id = pet.id, level = pet.level })
+		changed(home, true)
+	end
+end
+function ASK.sellPet(home, uid)
+	local pet, k = petOf(home, uid)
+	if pet and #home.save.pets > 1 then
+		table.remove(home.save.pets, k)
+		local for_ = Economy.petSells(pet)
+		Bases.pay(home.player, for_)
+		show(home.player, "sold", { id = pet.id, amount = for_ })
+		changed(home, true)
+	end
+end
+function ASK.space(home)
+	local price = Economy.spacePrice(home.save.spaces)
+	if price and spend(home, price) then
+		home.save.spaces += 1
+		show(home.player, "space", { spaces = home.save.spaces })
+		changed(home, true)
+	end
+end
+function ASK.weapon(home, name)
+	local w = if type(name) == "string" then Config.Weapons[name] else nil
+	if not w then
+		return
+	end
+	if not home.save.weapons[name] then
+		if not spend(home, w.price) then
+			return
+		end
+		home.save.weapons[name] = true
+		show(home.player, "bought", { weapon = name })
+	end
+	home.save.weapon = name
+	changed(home)
+end
+function ASK.skip(home)
+	home.save.step = 0
+	changed(home)
+end
+function ASK.setting(home, about)
+	if type(about) ~= "table" then
+		return
+	end
+	local s = home.save.settings
+	for _, name in { "music", "sounds" } do
+		local v = about[name]
+		if type(v) == "number" and v == v then
+			(s :: any)[name] = math.clamp(v, 0, 1)
+		end
+	end
+	if type(about.calm) == "boolean" then
+		s.calm = about.calm
+	end
+end
+
+function Bases.ask(player: Player, what: unknown, about: unknown)
+	local home = homes[player]
+	local act = if type(what) == "string" then ASK[what] else nil
+	if not home or not act then
+		return
+	end
+	-- (A few a second at most.)
+	local now, a = os.clock(), home.asks
+	a.left = math.min(8, a.left + (now - a.at) * 6)
+	a.at = now
+	if a.left >= 1 then
+		a.left -= 1
+		act(home, about)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Coming and going
+---------------------------------------------------------------------------------------------------
+-- Puts a player in their base, looking in at their pets.
+function Bases.arrive(player: Player)
+	local home, character = homes[player], player.Character
+	if not home or not character then
+		return
+	end
+	local root = Bodies.rootOf(character)
+	if not root then
+		return
+	end
+	local at = home.frame * Plot.Arrive
+	-- (Ask for the ground there first: on a phone it may not have loaded yet.)
+	task.spawn(function()
+		pcall(function()
+			local p: any = player
+			p:RequestStreamAroundAsync(at, 3)
+		end)
+	end)
+	root.Anchored = false
+	Bodies.place(character, at, home.frame.LookVector)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		local top = Config.TopLevel
+		humanoid.WalkSpeed = E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * math.clamp(home.save.levels.speed, 0, top) / top
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	end
+	player:SetAttribute("Place", "home")
+end
+
+local function opened(player: Player, save: Data.Save)
+	local k = 1
+	while places[k] do
+		k += 1
+	end
+	if k > Plot.COUNT then
+		player:Kick("Every base here is taken. Please join again to find a server with room.")
+		return
+	end
+	places[k] = player
+	local home: Home = {
+		player = player,
+		k = k,
+		frame = Plot.frame(k),
+		save = save,
+		dirty = true,
+		seen = true,
+		asks = { left = 8, at = os.clock() },
+		saidAt = 0,
+	}
+	homes[player] = home
+	player:SetAttribute("Base", k)
+	local now = clock()
+	if save.seen == 0 then
+		-- Someone new: a cocoon already opening, and almost ready.
+		table.insert(save.hatching, { nest = 1, rarity = E.starter.rarity, opens = now + E.starter.open, of = E.starter.open })
+	else
+		local away = math.clamp(now - save.seen, 0, E.awayHours * 3600)
+		local made = Economy.income(save.pets, save.spaces) * away * E.awayShare
+		if away > 120 and made >= 1 then
+			save.pad += made
+			show(player, "away", { seconds = now - save.seen, amount = made })
+		end
+	end
+	save.seen = now
+	fill(home)
+	Bases.arrive(player)
+	publish(home)
+	tell(home)
+end
+
+local function closed(player: Player, save: Data.Save)
+	local home = homes[player]
+	save.seen = clock()
+	if home then
+		homes[player] = nil
+		places[home.k] = nil
+		local f = shelf:FindFirstChild("Home" .. home.k)
+		if f then
+			for _, name in { "Owner", "OwnerName", "Pets", "Nests", "Spaces" } do
+				f:SetAttribute(name, nil)
+			end
+		end
+		word(modelOf(home.k), "Owner", "Name", "Free base")
+		word(modelOf(home.k), "Owner", "Money", "")
+	end
+end
+
+local wait_ = 0
+function Bases.step(now: number, dt: number)
+	wait_ += dt
+	if wait_ < 0.25 then
+		return
+	end
+	local passed = wait_
+	wait_ = 0
+	for player, home in homes do
+		local s = home.save
+		local income = Economy.income(s.pets, s.spaces)
+		local most = Economy.padMost(income)
+		if s.pad < most then
+			s.pad = math.min(most, s.pad + income * passed)
+		end
+		s.seen = clock()
+		-- Standing on the pad picks up what's there.
+		if s.pad >= 1 and player:GetAttribute("Place") == "home" and near(home, Plot.Pad, 5.5) then
+			local amount = math.floor(s.pad)
+			s.pad -= amount
+			Bases.pay(player, amount)
+			show(player, "collected", { amount = amount })
+			step(home, 2)
+		end
+		local t = home.training
+		if t and now >= t.ends then
+			home.training = nil
+			local character = player.Character
+			local root = character and Bodies.rootOf(character)
+			if character and root then
+				root.Anchored = false
+				character:SetAttribute("Training", nil)
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				if humanoid and t.kind == "speed" then
+					humanoid.WalkSpeed = E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * math.clamp(s.levels.speed, 0, Config.TopLevel) / Config.TopLevel
+				end
+			end
+			show(player, "trained", { stat = t.kind, level = (s.levels :: any)[t.kind] })
+			changed(home, true)
+		end
+		if home.seen and now - home.saidAt >= 0.5 then
+			home.seen = false
+			home.saidAt = now
+			publish(home)
+		end
+		if home.dirty then
+			home.dirty = false
+			tell(home)
+		end
+	end
+end
+
+-- Ready to be put to work: in a workout, or not at home at all?
+function Bases.busy(player: Player): boolean
+	local home = homes[player]
+	return home == nil or home.training ~= nil
+end
+
+-- The elevator's fare: what was paid, or nil if they can't ride.
+function Bases.fare(player: Player): number?
+	local home = homes[player]
+	if not home then
+		return nil
+	end
+	local price = Economy.ride(home.save.rides, home.save.money)
+	if price > 0 and not spend(home, price) then
+		return nil
+	end
+	home.save.rides += 1
+	step(home, 3)
+	changed(home)
+	return price
+end
+
+function Bases.won(player: Player)
+	local home = homes[player]
+	if home then
+		home.save.won += 1
+		changed(home)
+	end
+end
+
+function Bases.start(lobby: Instance)
+	models = lobby:FindFirstChild("Bases")
+	Data.onOpen = opened
+	Data.onClose = closed
+	Net.event("Ask").OnServerEvent:Connect(function(player: Player, what: unknown, about: unknown)
+		Bases.ask(player, what, about)
+	end)
+	-- (A new body appears at the welcome arch: it belongs at home. RoundService moves it on if they
+	-- were in a round.)
+	local function watch(player: Player)
+		player.CharacterAdded:Connect(function(character: Model)
+			local home = homes[player]
+			if home then
+				home.training = nil
+			end
+			character:WaitForChild("HumanoidRootPart", 10)
+			character:WaitForChild("Humanoid", 10)
+			task.wait()
+			if player.Character == character and player:GetAttribute("Place") ~= "arena" then
+				Bases.arrive(player)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Data.start()
+end
+
+function Bases.peek()
+	return { homes = homes, places = places }
+end
+
+return Bases

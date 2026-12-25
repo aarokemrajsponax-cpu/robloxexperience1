@@ -82,7 +82,7 @@ local function dump(inst)
 	elseif inst:IsA("ScreenGui") then
 		n.order = inst.DisplayOrder
 		n.enabled = inst.Enabled
-		n.ignoreInset = inst.IgnoreGuiInset
+		n.ignoreInset = get(inst, "IgnoreGuiInset") == true
 	elseif inst:IsA("UICorner") then
 		n.radius = { inst.CornerRadius.Scale, inst.CornerRadius.Offset }
 	elseif inst:IsA("UIGradient") then

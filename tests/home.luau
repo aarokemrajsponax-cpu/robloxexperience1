@@ -1,0 +1,165 @@
+-- The screens at home, on a computer, a phone and a tablet: money, cocoons, menus, a cocoon opening,
+-- the elevator doors. lune run tests/home.luau [folder] also writes each screen for drawing.
+local Load = require("./load")
+local process = require("@lune/process")
+local Draw = require("./draw")
+local check = Load.check
+local Instance, CFrame = Load.Instance, Load.CFrame
+local Vector2 = Load.roblox.Vector2
+local HomeHud = Load.module("src/client/UI/HomeHud")
+local Menus = Load.module("src/client/UI/Menus")
+local Panel = Load.module("src/client/UI/Panel")
+local Toasts = Load.module("src/client/UI/Toasts")
+local Doors = Load.module("src/client/UI/Doors")
+local Reveal = Load.module("src/client/Controllers/Reveal")
+local Economy = Load.module("src/shared/Economy")
+local Pets = Load.module("src/shared/Pets")
+local Plot = Load.module("src/shared/Plot")
+local dir = process.args[1]
+
+local asked = {}
+Menus.ask = function(what, about)
+	table.insert(asked, { what, about })
+end
+
+local pets, found = {}, {}
+for n, pet in Pets.list do
+	if n % 2 == 1 or n < 5 then
+		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1 })
+		found[pet.id] = 1
+	end
+end
+local save = {
+	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7,
+	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
+	found = found, won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
+}
+
+for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local gui = Instance.new("PlayerGui")
+	local size = Vector2.new(w, h)
+	HomeHud.mount(gui, touch, size)
+	Panel.mount(gui, size)
+	Toasts.mount(gui, size)
+	Reveal.mount(gui, size)
+	Doors.mount(gui)
+	local function draw(shot)
+		if dir then
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
+		end
+	end
+	local home = gui:FindFirstChild("Home")
+	local function view(over)
+		local v = {
+			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
+			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
+		}
+		for k, x in over do
+			v[k] = x
+		end
+		for _ = 1, 60 do
+			HomeHud.update(v, 1 / 30)
+		end
+	end
+	view({ nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, goal = "Your first cocoon opens in 0:07", canSkip = true, prompt = { title = "Common cocoon", note = "0:07", ready = false } })
+	check(name .. ": a new player: no money, a free ride, one thing to do", home.Money.Amount.Text == "$0" and home.Play.Face.Fare.Text == "Free ride" and home.Goal.Visible and home.Goal.Skip.Visible)
+	check(name .. ": the cocoon beside them says how long", home.Use.Visible and home.Use.Face.Title.Text == "Common cocoon" and home.Use.Face.Price.Text == "0:07")
+	draw("first")
+	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true })
+	check(name .. ": money, income, cocoons and their time", home.Money.Amount.Text == "$12.4K" and home.Money.Income.Text == "+$38 a second" and home.Nests.Egg1.Time.Text == "Open!" and home.Nests.Egg3.Time.Text == "8:32")
+	check(name .. ": ...what a machine costs, and no line when there's nothing to say", home.Use.Face.Price.Text == "$150" and not home.Goal.Visible and home.Menus.Pets.Dot.Visible)
+	Toasts.show("Speed is now level 3!", Load.roblox.Color3.fromRGB(120, 220, 90))
+	for _ = 1, 12 do
+		Toasts.step(1 / 30)
+	end
+	draw("home")
+	check(name .. ": buttons big enough for a thumb", not touch or home.Menus.Pets.Size.X.Offset >= 44 and home.Play.Size.Y.Offset >= 60 and home.Use.Size.Y.Offset >= 44)
+	for _ = 1, 120 do
+		Toasts.step(1 / 30)
+	end
+	check(name .. ": notices go away again", #gui.Toasts:GetChildren() == 0)
+
+	-- Menus.
+	Menus.touch = touch
+	Menus.set(save)
+	local function open(menu, shot)
+		Menus.open(menu)
+		for _ = 1, 20 do
+			Panel.step(1 / 30)
+		end
+		draw(shot)
+	end
+	local function body()
+		return gui.Panel.Shade.Window.Body
+	end
+	open("Pets", "pets")
+	local best = Economy.sorted(save.pets)[1]
+	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.byId[best.id].name)
+	Menus.tab("Book")
+	draw("book")
+	local total = 0
+	for _, o in Economy.odds("Rare") do
+		total += o.chance
+	end
+	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Mythic") ~= nil and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
+	open("Weapons", "weapons")
+	check(name .. ": weapons: in hand, owned, for sale", body().Glove.Get.Face.Does.Text == "In hand" and body().Bat.Get.Face.Does.Text == "Use" and string.sub(body().Pan.Get.Face.Does.Text, 1, 1) == "$")
+	open("Guide", "guide")
+	open("Settings", "settings")
+	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")
+	Panel.close()
+	check(name .. ": closed again", gui.Panel:FindFirstChild("Shade") == nil and Panel.current() == nil)
+
+	-- A cocoon opening.
+	HomeHud.show(false)
+	local camera = Instance.new("Camera")
+	camera.CFrame = CFrame.new(0, 10, 0)
+	local over = false
+	Reveal.onDone = function()
+		over = true
+	end
+	Reveal.start({ nest = 1, rarity = "Epic", id = Economy.odds("Epic")[1].id, uid = 7, new = true, out = true }, Plot.frame(1))
+	local t = 0
+	local function run(to)
+		while t < to do
+			t += 1 / 30
+			Reveal.step(t, 1 / 30, camera)
+		end
+	end
+	run(1.4)
+	check(name .. ": the cocoon first, with the words held back", not gui.Reveal.Card.Visible and Reveal.running())
+	run(3.6)
+	check(name .. ": then the pet: its name, how rare, what it earns, the odds", gui.Reveal.Card.Visible and gui.Reveal.Card.Name ~= "" and string.find(gui.Reveal.Card.Income.Text, "a second") ~= nil and string.find(gui.Reveal.Card.Odds.Text, "%%") ~= nil and gui.Reveal.New.Visible)
+	draw("reveal")
+	Reveal.skip()
+	run(3.7)
+	check(name .. ": a press carries on, and the camera is given back", over and not Reveal.running() and camera.CameraType.Name == "Custom")
+	-- ...and skipped from the start.
+	over, t = false, 0
+	Reveal.start({ nest = 2, rarity = "Common", id = "pup", uid = 8, new = false, out = true }, Plot.frame(1))
+	run(0.2)
+	Reveal.skip()
+	run(1.2)
+	Reveal.skip()
+	run(1.3)
+	check(name .. ": anyone in a hurry can skip the lot", over)
+
+	Doors.shut("GOING UP", true)
+	for _ = 1, 30 do
+		Doors.step(1 / 30)
+	end
+	draw("doors")
+	check(name .. ": the doors shut", gui.Doors.Enabled and math.abs(gui.Doors.Left.Position.X.Scale) < 0.01)
+	Doors.open()
+	for _ = 1, 30 do
+		Doors.step(1 / 30)
+	end
+	check(name .. ": ...and open", not gui.Doors.Enabled)
+	HomeHud.unmount()
+	gui:Destroy()
+end
+if dir then
+	Draw.pictures(dir)
+end
+Load.done()

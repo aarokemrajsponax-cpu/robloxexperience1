@@ -1,25 +1,24 @@
 --!strict
--- A cocoon: silk wound in chunky bands round a glowing core, with a warm seam down the front where
--- it will one day open. Every rarity is wound in its own colours and wears something of its own, so
--- it can be told across the arena by its outline as well as its colour:
---   Common     a hank of raw silk and two leaves   Uncommon  a cradle of leaves
---   Rare       a skirt of ice crystals             Epic      dark horns, and crystals circling it
---   Legendary  a crown of gold and a halo          Mythic    black spines over an ember glow
+-- A cocoon: a cut crystal egg over a glowing core, so light shows through every join between its
+-- facets. Each rarity is its own stone, and wears something of its own, so it can be told across the
+-- arena by its outline as well as its colour:
+--   Common     plain pearl                         Uncommon  jade, in a cradle of leaves
+--   Rare       sapphire, in a skirt of crystals    Epic      amethyst, with shards circling it
+--   Legendary  gold, with a crown and a halo       Mythic    ruby, on black spines, in embers
 --
--- Built standing at `at` (its middle), about four and a half studs tall. `moving` is what a screen
--- turns, bobs or recolours each frame (client/Views/CocoonView).
+-- Built standing at `at` (its middle), about four and a half studs tall. `facets` can be pushed
+-- outwards to open it; `orbit` and `halos` are what a screen turns (client/Views/CocoonView).
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 
 local Cocoon = {}
 
+export type Facet = { parts: { BasePart }, out: Vector3, colour: Color3 }
 export type Built = {
 	model: Model,
 	core: Part,
-	seam: Part,
-	bands: { Part },
-	colours: { Color3 },
+	facets: { Facet },
 	orbit: { { part: BasePart, radius: number, high: number, turn: number, speed: number, tilt: number } },
 	halos: { { parts: { Part }, offsets: { CFrame }, speed: number, tilt: number } },
 	light: PointLight,
@@ -28,49 +27,55 @@ export type Built = {
 local Neon = Enum.Material.Neon
 local Glass = Enum.Material.Glass
 
+-- The cut: three rings of six points between two tips, each ring turned half a step from the last.
+local SIDES = 6
+local RINGS = { { -1.28, 1.18 }, { -0.05, 1.62 }, { 1.2, 1.14 } } -- { height, radius }
+local BOTTOM, TOP = -2.15, 2.3
+local GAP = 0.95 -- how much of its place each facet fills: the rest is light
+
 function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 	local look = Palette.Rarity[rarity] or Palette.Rarity.Common
 	local m = Kit.model(nil, "Cocoon")
 	local w = look.wraps
 	local finest = rarity == "Mythic" or rarity == "Legendary"
 
-	-- The core: what shines out between the bands.
-	local core = Kit.egg(m, "Core", Vector3.new(2.62, 4.2, 2.62), at, look.glow:Lerp(look.main, 0.35), { material = Neon, shadow = false })
+	local core = Kit.egg(m, "Core", Vector3.new(2.16, 3.3, 2.16), at, look.glow, { material = Neon, shadow = false })
 	m.PrimaryPart = core
 
-	-- Silk, wound one way and then the other, fattest just below the middle and drawn in to a point
-	-- at each end. The bands overlap, and the core shows where they cross.
-	local bands: { Part } = {}
-	local rows = { { -1.72, 0.92 }, { -1.18, 1.36 }, { -0.55, 1.62 }, { 0.1, 1.64 }, { 0.72, 1.44 }, { 1.26, 1.12 }, { 1.72, 0.78 } }
-	for k, row in rows do
-		local y, r = row[1], row[2]
-		local slant = math.rad(if k % 2 == 0 then 15 else -11)
-		local band = Kit.egg(m, "Band", Vector3.new(r * 2, 1.34, r * 2), at * CFrame.new(0, y, 0) * CFrame.Angles(0, k * 0.55, slant), w[(k - 1) % #w + 1], {
-			material = if rarity == "Rare" then Glass else Enum.Material.SmoothPlastic,
-			fade = if rarity == "Rare" then 0.1 else 0,
-			shine = if finest then 0.1 else 0.03,
-		})
-		table.insert(bands, band)
+	local points: { { Vector3 } } = {}
+	for k, ring in RINGS do
+		points[k] = {}
+		for n = 0, SIDES - 1 do
+			local a = (n + k / 2) / SIDES * math.pi * 2
+			points[k][n + 1] = Vector3.new(math.sin(a) * ring[2], ring[1], math.cos(a) * ring[2])
+		end
 	end
-	-- One fine bright thread, wound over the top of it all.
-	for k, t in { { -0.86, 1.56, -13 }, { 0.42, 1.6, 12 }, { 1.0, 1.34, -12 } } do
-		local _ = k
-		Kit.cylinder(m, "Thread", t[2] * 2, 0.09, at * CFrame.new(0, t[1], 0) * CFrame.Angles(0, t[1], math.rad(t[3])), Palette.shade(look.glow, 0.3), { material = Neon, shadow = false })
+	local facets: { Facet } = {}
+	local function facet(a: Vector3, b: Vector3, c: Vector3)
+		local middle = (a + b + c) / 3
+		local n = #facets + 1
+		-- (Neighbours catch the light differently, as cut stone does.)
+		local colour = Palette.shade(w[(n * 5) % #w + 1], ((n * 7) % 5) * 0.05 - 0.06)
+		local function drawn(p: Vector3): Vector3
+			return at * (middle + (p - middle) * GAP)
+		end
+		local parts = Kit.triangle(m, "Facet", drawn(a), drawn(b), drawn(c), 0.16, colour, { shine = if finest then 0.12 else 0.06, shadow = false })
+		table.insert(facets, { parts = parts :: { any }, out = Vector3.new(middle.X, middle.Y * 0.45, middle.Z).Unit, colour = colour })
 	end
-
-	-- Its two ends, drawn in, and a curl to hang it by.
-	Kit.egg(m, "Tip", Vector3.new(0.9, 1.7, 0.9), at * CFrame.new(0, 2.2, 0), w[2], { shine = 0.03 })
-	Kit.egg(m, "Tip", Vector3.new(0.95, 1.5, 0.95), at * CFrame.new(0, -2.15, 0), w[1], { shine = 0.03 })
-
-	-- The seam: a lick of light down the front.
-	local seam = Kit.egg(m, "Seam", Vector3.new(0.3, 2.0, 0.5), at * CFrame.new(0, 0, -1.5) * CFrame.Angles(math.rad(3), 0, math.rad(6)), look.glow, { material = Neon, shadow = false })
+	for n = 1, SIDES do
+		local after = n % SIDES + 1
+		facet(Vector3.new(0, BOTTOM, 0), points[1][n], points[1][after])
+		for k = 1, #RINGS - 1 do
+			facet(points[k][n], points[k][after], points[k + 1][n])
+			facet(points[k + 1][n], points[k + 1][after], points[k][after])
+		end
+		facet(Vector3.new(0, TOP, 0), points[#RINGS][n], points[#RINGS][after])
+	end
 
 	local built: Built = {
 		model = m,
 		core = core,
-		seam = seam,
-		bands = bands,
-		colours = w,
+		facets = facets,
 		orbit = {},
 		halos = {},
 		light = Kit.light(core, look.glow, if finest then 2.4 else 1.3, if finest then 18 else 11),
@@ -94,18 +99,9 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 		table.insert(built.orbit, { part = part, radius = radius, high = high, turn = turn, speed = speed, tilt = tilt })
 	end
 
-	if rarity == "Common" then
-		for _, p in { { 0, 2.75, 0, 0.85 }, { 0.42, 2.55, 0.1, 0.6 }, { -0.4, 2.55, -0.1, 0.62 } } do
-			Kit.ball(m, "Tuft", p[4], at * CFrame.new(p[1], p[2], p[3]), w[3])
-		end
-		leaf(at * CFrame.new(0.2, 2.25, 0) * CFrame.Angles(0, 0.4, math.rad(-72)), 1.2, Palette.Lime)
-		leaf(at * CFrame.new(-0.2, 2.25, 0) * CFrame.Angles(0, -0.4, math.rad(72)), 1.2, Palette.Leaf)
-	elseif rarity == "Uncommon" then
+	if rarity == "Uncommon" then
 		for k = 1, 5 do
-			leaf(at * CFrame.new(0, -2.35, 0) * CFrame.Angles(0, k / 5 * math.pi * 2, 0) * CFrame.new(0, 0, -0.5) * CFrame.Angles(math.rad(-34), 0, 0), 2.5, if k % 2 == 0 then Palette.Leaf else Color3.fromRGB(86, 166, 74))
-		end
-		for k = 1, 3 do
-			leaf(at * CFrame.new(0, 2.5, 0) * CFrame.Angles(0, k / 3 * math.pi * 2, 0) * CFrame.Angles(math.rad(-48), 0, 0), 1.3, Color3.fromRGB(86, 166, 74))
+			leaf(at * CFrame.new(0, -2.35, 0) * CFrame.Angles(0, k / 5 * math.pi * 2, 0) * CFrame.new(0, 0, -0.6) * CFrame.Angles(math.rad(-46), 0, 0), 2.2, if k % 2 == 0 then Palette.Leaf else Color3.fromRGB(86, 166, 74))
 		end
 	elseif rarity == "Rare" then
 		for k = 1, 7 do
@@ -114,24 +110,14 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 			Kit.block(m, "Crystal", Vector3.new(0.5, long, 0.5), cf * CFrame.new(0, long / 2, 0) * CFrame.Angles(0, math.rad(45), 0), if k % 2 == 0 then Color3.fromRGB(176, 240, 255) else Color3.fromRGB(110, 190, 255), { material = Glass, fade = 0.15, shine = 0.2 })
 			Kit.block(m, "Tip", Vector3.new(0.35, 0.35, 0.35), cf * CFrame.new(0, long, 0) * CFrame.Angles(math.rad(45), math.rad(45), 0), Palette.White, { material = Neon, shadow = false })
 		end
-		for k, c in { { 0, 1.7, 0 }, { 0.42, 1.1, -24 }, { -0.42, 1.2, 24 } } do
-			Kit.block(m, "Crystal", Vector3.new(0.44, c[2], 0.44), at * CFrame.new(c[1], 2.6 + c[2] * 0.2, 0) * CFrame.Angles(0, 0, math.rad(c[3])) * CFrame.Angles(0, math.rad(45), 0), if k == 1 then Color3.fromRGB(190, 244, 255) else Color3.fromRGB(110, 190, 255), { shine = 0.2 })
-		end
 	elseif rarity == "Epic" then
-		for _, side in { -1, 1 } do
-			for k = 0, 4 do
-				local a = k / 4
-				local cf = at * CFrame.new(side * (0.55 + math.sin(a * 2.2) * 0.95), 2.15 + a * 1.6, 0) * CFrame.Angles(0, 0, side * (-0.9 + a * 1.7))
-				Kit.egg(m, "Horn", Vector3.new(0.62 - a * 0.36, 0.78, 0.62 - a * 0.36), cf, Palette.shade(w[4], a * 0.3), { shine = 0.08 })
-			end
-		end
 		for k = 1, 4 do
-			local s = Kit.block(m, "Star", Vector3.new(0.42, 0.42, 0.42), at, look.glow, { material = Neon, shadow = false })
+			local s = Kit.block(m, "Shard", Vector3.new(0.36, 0.95, 0.36), at, look.glow, { material = Neon, shadow = false })
 			circle(s, 2.55, (k % 2 - 0.5) * 1.1, k / 4 * math.pi * 2, 1.1, math.rad(14))
 		end
 	elseif rarity == "Legendary" then
 		for k = 1, 6 do
-			local cf = at * CFrame.new(0, 1.95, 0) * CFrame.Angles(0, k / 6 * math.pi * 2, 0) * CFrame.new(0, 0, -0.62) * CFrame.Angles(math.rad(-20), 0, 0)
+			local cf = at * CFrame.new(0, 1.75, 0) * CFrame.Angles(0, k / 6 * math.pi * 2, 0) * CFrame.new(0, 0, -0.72) * CFrame.Angles(math.rad(-20), 0, 0)
 			Kit.egg(m, "Spike", Vector3.new(0.42, 1.7, 0.42), cf * CFrame.new(0, 0.6, 0), Palette.Gold, { shine = 0.2 })
 			Kit.ball(m, "Gem", 0.34, cf * CFrame.new(0, 1.5, 0), look.glow, { material = Neon, shadow = false })
 		end
@@ -143,10 +129,6 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 			for n = 0, 3 do
 				Kit.egg(m, "Spine", Vector3.new(0.6 - n * 0.13, 1.15, 0.6 - n * 0.13), cf * CFrame.Angles(math.rad(-n * 17), 0, 0) * CFrame.new(0, 0.3 + n * 0.72, 0), if n == 3 then look.glow else w[3], { shine = 0.06, material = if n == 3 then Neon else nil })
 			end
-		end
-		for k = 1, 5 do
-			local cf = at * CFrame.new(0, 2.1, 0) * CFrame.Angles(0, k / 5 * math.pi * 2, 0) * CFrame.new(0, 0, -0.42) * CFrame.Angles(math.rad(-16), 0, 0)
-			Kit.egg(m, "Horn", Vector3.new(0.34, 1.5, 0.34), cf * CFrame.new(0, 0.5, 0), w[1], { shine = 0.06 })
 		end
 		for k = 1, 5 do
 			local s = Kit.block(m, "Ember", Vector3.new(0.24, 0.24, 0.24), at, look.glow, { material = Neon, shadow = false })

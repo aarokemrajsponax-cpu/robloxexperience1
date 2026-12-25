@@ -1,0 +1,81 @@
+--!strict
+-- What things cost and what pets earn: the same sums on the server, which decides, and on the
+-- screens, which show it.
+
+local Config = require(script.Parent.Config)
+local Pets = require(script.Parent.Pets)
+
+local E = Config.Economy
+local Economy = {}
+
+export type Owned = { uid: number, id: string, level: number }
+export type Hatching = { nest: number, rarity: string, opens: number, of: number }
+
+-- Money a second.
+function Economy.petIncome(pet: Owned): number
+	return Pets.income(pet.id) * (1 + E.petStep * (pet.level - 1))
+end
+
+-- The next level, or nil at the top.
+function Economy.petPrice(pet: Owned): number?
+	return if pet.level >= E.petLevels then nil else math.ceil(Pets.income(pet.id) * E.petUpgrade * 2 ^ (pet.level - 1))
+end
+
+function Economy.petSells(pet: Owned): number
+	return math.ceil(Economy.petIncome(pet) * E.petSell)
+end
+
+-- The best earners first; the ones that fit are on show, and only they earn.
+function Economy.sorted(pets: { Owned }): { Owned }
+	local list = table.clone(pets)
+	table.sort(list, function(a, b)
+		local ia, ib = Economy.petIncome(a), Economy.petIncome(b)
+		return if ia ~= ib then ia > ib else a.uid < b.uid
+	end)
+	return list
+end
+
+function Economy.shown(pets: { Owned }, spaces: number): { Owned }
+	local list = Economy.sorted(pets)
+	return table.move(list, 1, math.min(spaces, #list), 1, {})
+end
+
+function Economy.income(pets: { Owned }, spaces: number): number
+	local total = 0
+	for _, pet in Economy.shown(pets, spaces) do
+		total += Economy.petIncome(pet)
+	end
+	return total
+end
+
+function Economy.trainPrice(level: number): number?
+	return E.training[level + 1]
+end
+
+function Economy.spacePrice(spaces: number): number?
+	return E.spacePrices[spaces - E.spaces + 1]
+end
+
+function Economy.padMost(income: number): number
+	return math.max(E.padLeast, income * E.padMinutes * 60)
+end
+
+-- What it costs to ride: nothing for a new player's first, or for someone who can't pay.
+function Economy.ride(rides: number, money: number): number
+	return if rides < E.freeRides or money < E.ride then 0 else E.ride
+end
+
+-- What's inside a cocoon, and how likely: shown wherever one can be opened.
+function Economy.odds(rarity: string): { { id: string, chance: number } }
+	local out, total = {}, 0
+	local list = Pets.byRarity[rarity] or Pets.byRarity.Common
+	for _, pet in list do
+		total += pet.share
+	end
+	for _, pet in list do
+		table.insert(out, { id = pet.id, chance = pet.share / total })
+	end
+	return out
+end
+
+return Economy

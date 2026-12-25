@@ -1,0 +1,438 @@
+--!strict
+-- The menus: your pets (and the book of every pet, with the odds), the weapon rack, how to play, and
+-- settings. Each is drawn from what the server last said about you, and redrawn when that changes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Pet = require(ReplicatedStorage.Shared.Models.Pet)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Short = require(ReplicatedStorage.Shared.Short)
+local Hud = require(script.Parent.Hud)
+local Look = require(script.Parent.Look)
+local Panel = require(script.Parent.Panel)
+
+local E = Config.Economy
+local Menus = {}
+
+-- Set by Controllers/Home: asks the server for something.
+Menus.ask = function(_what: string, _about: any) end
+-- Set by Controllers/Home: a setting was changed (it takes effect at once).
+Menus.onSetting = function(_settings: any) end
+Menus.touch = false -- no keyboard
+
+local save: any = nil
+local window: Panel.Window? = nil
+local drawn = "" -- what the open menu was last drawn from
+local tab, page, chosen = "Mine", 1, 0
+
+local function pet(parent: Instance, id: string, dark: boolean?): ViewportFrame
+	local v = Look.model(parent, "Pet", function(world)
+		Pet.build(id, CFrame.new(), world)
+	end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), 27)
+	if dark then
+		v.ImageColor3 = Color3.new(0, 0, 0)
+		v.ImageTransparency = 0.45
+	end
+	return v
+end
+Menus.pet = pet
+
+local function card(parent: Instance, name: string, x: number, y: number, w: number, h: number, edge: Color3?, thick: number?): (Frame, UIStroke)
+	local f = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Look.WHITE)
+	Look.round(f, 14)
+	return f, Look.edge(f, edge or Color3.fromRGB(190, 196, 214), thick or 2.5)
+end
+local function words(parent: Instance, name: string, text: string, size: number, y: number, show: boolean?, colour: Color3?): TextLabel
+	local t = Look.text(parent, name, size, show, colour or Look.INK)
+	t.Text = text
+	t.Position = UDim2.fromOffset(0, y)
+	return t
+end
+
+---------------------------------------------------------------------------------------------------
+-- Pets
+---------------------------------------------------------------------------------------------------
+local function tabs(w: Panel.Window, names: { { string } })
+	local high = if w.small then 30 else 40
+	for k, n in names do
+		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(if w.small then 104 else 140, high), if tab == n[1] then Palette.Yellow else Palette.shade(Palette.Purple, -0.25), n[2], if w.small then 15 else 20, function()
+			tab, page = n[1], 1
+			Menus.draw(true)
+		end)
+		b.AnchorPoint = Vector2.new(1, 0.5)
+		b.Position = UDim2.new(1, -(if w.small then 54 else 72) - (#names - k) * (if w.small then 112 else 150), 0.5, 0)
+	end
+end
+
+local function mine(w: Panel.Window)
+	local list = Economy.sorted(save.pets)
+	local side = if w.small then 226 else 280
+	local cols, rows = 4, if w.small then 2 else 3
+	local foot = if w.small then 36 else 48
+	local gap = 8
+	local cw = (w.wide - side - gap * (cols + 1)) / cols
+	local ch = (w.high - foot - gap * (rows - 1)) / rows
+	local per = cols * rows
+	local pages = math.max(1, math.ceil(#list / per))
+	page = math.clamp(page, 1, pages)
+	local picked: Economy.Owned? = nil
+	for _, p in list do
+		if p.uid == chosen then
+			picked = p
+		end
+	end
+	local current = picked or list[1]
+	for n = 1, per do
+		local at = (page - 1) * per + n
+		local p = list[at]
+		local x, y = ((n - 1) % cols) * (cw + gap), ((n - 1) // cols) * (ch + gap)
+		if p then
+			local b = Instance.new("TextButton")
+			b.Name = "Pet" .. n
+			b.Text = ""
+			b.AutoButtonColor = false
+			b.BorderSizePixel = 0
+			b.BackgroundColor3 = Look.WHITE
+			b.Size = UDim2.fromOffset(cw, ch)
+			b.Position = UDim2.fromOffset(x, y)
+			b.Parent = w.body
+			Look.round(b, 14)
+			local rarity = Look.rarity(Pets.byId[p.id].rarity)
+			Look.shade(b, Look.WHITE, Palette.shade(rarity, 0.62))
+			Look.edge(b, if current and p.uid == current.uid then Look.INK else rarity, if current and p.uid == current.uid then 4 else 2.5)
+			pet(Look.box(b, "Art", UDim2.new(1, 0, 1, if w.small then -10 else -14), nil), p.id)
+			local t = words(b, "Earns", Short.money(Economy.petIncome(p)) .. "/s", if w.small then 14 else 17, 0, true, Look.WHITE)
+			t.AnchorPoint = Vector2.new(0, 1)
+			t.Position = UDim2.new(0, 0, 1, -3)
+			Look.outline(t, 2)
+			if p.level > 1 then
+				local l = words(b, "Level", "Lv " .. p.level, if w.small then 12 else 14, 2, true, Palette.Yellow)
+				l.Size = UDim2.fromOffset(40, 18)
+				Look.outline(l, 2)
+			end
+			if at > save.spaces then
+				-- (In the collection, but there's no stand free for it.)
+				local r = words(b, "Resting", "Resting", if w.small then 11 else 13, 2, true, Look.SOFT)
+				r.TextXAlignment = Enum.TextXAlignment.Right
+				r.Position = UDim2.fromOffset(-6, 2)
+				Look.outline(r, 2)
+			end
+			b.Activated:Connect(function()
+				Look.sound("click")
+				chosen = p.uid
+				Menus.draw(true)
+			end)
+		else
+			local e = card(w.body, "Free" .. n, x, y, cw, ch)
+			e.BackgroundTransparency = 0.6
+			if at <= save.spaces then
+				local t = words(e, "Free", "Win a cocoon", if w.small then 12 else 14, 0, true, Look.FADED)
+				t.Size = UDim2.fromScale(1, 1)
+			end
+		end
+	end
+	-- Under the grid: room on the stand, and pages.
+	local y = w.high - foot + 6
+	local room = words(w.body, "Room", string.format("%d of %d on show", math.min(#list, save.spaces), save.spaces), if w.small then 14 else 18, y, true, Look.INK)
+	room.TextXAlignment = Enum.TextXAlignment.Left
+	room.Size = UDim2.fromOffset(150, foot - 10)
+	local price = Economy.spacePrice(save.spaces)
+	if price then
+		local b = Look.button(w.body, "Space", UDim2.fromOffset(if w.small then 168 else 200, foot - 8), if save.money >= price then Palette.Lime else Palette.StoneDark, "+1 stand  " .. Short.money(price), if w.small then 15 else 18, function()
+			Menus.ask("space")
+		end)
+		b.Position = UDim2.fromOffset(if w.small then 142 else 164, y)
+	end
+	if pages > 1 then
+		for k, step in { -1, 1 } do
+			local b = Look.button(w.body, if step < 0 then "Back" else "Next", UDim2.fromOffset(foot, foot - 8), Palette.Blue, if step < 0 then "<" else ">", 20, function()
+				page = math.clamp(page + step, 1, pages)
+				Menus.draw(true)
+			end)
+			b.Position = UDim2.fromOffset(w.wide - side - gap - foot * (3 - k) - (2 - k) * 6, y)
+		end
+	end
+	-- The one you've picked.
+	local d, rim = card(w.body, "Picked", w.wide - side, 0, side, w.high)
+	if not current then
+		pet(Look.box(d, "Art", UDim2.new(1, 0, 0, w.high * 0.55), UDim2.fromOffset(0, 10)), "pup", true)
+		local t = words(d, "None", "Your first pet is in the cocoon in your base.", if w.small then 14 else 17, w.high * 0.6, false, Look.FADED)
+		t.TextWrapped = true
+		t.TextTruncate = Enum.TextTruncate.None
+		t.Size = UDim2.new(1, -20, 0, 60)
+		t.Position = UDim2.fromOffset(10, w.high * 0.6)
+		return
+	end
+	local about = Pets.byId[current.id]
+	local colour = Look.rarity(about.rarity)
+	rim.Color = colour
+	Look.shade(d, Palette.shade(colour, 0.6), Look.WHITE)
+	local artHigh = w.high - (if w.small then 158 else 226)
+	pet(Look.box(d, "Art", UDim2.fromOffset(side, artHigh), UDim2.fromOffset(0, 4)), current.id)
+	words(d, "Name", about.name, if w.small then 18 else 24, artHigh, true)
+	words(d, "Rarity", about.rarity .. "  ·  Level " .. current.level .. " of " .. E.petLevels, if w.small then 13 else 16, artHigh + (if w.small then 21 else 29), true, Palette.shade(colour, -0.3))
+	words(d, "Income", Short.money(Economy.petIncome(current)) .. " a second", if w.small then 16 else 20, artHigh + (if w.small then 38 else 52), true, Color3.fromRGB(40, 140, 60))
+	local bh = if w.small then 38 else 52
+	local up = Economy.petPrice(current)
+	local b1 = Look.button(d, "Upgrade", UDim2.new(1, -20, 0, bh), if up == nil then Palette.StoneDark elseif save.money >= up then Palette.Lime else Palette.StoneDark, if up then "Level up  " .. Short.money(up) else "Top level", if w.small then 17 else 21, function()
+		Menus.ask("upgradePet", current.uid)
+	end)
+	b1.Position = UDim2.new(0, 10, 1, -(bh + 8) * 2)
+	local uid = current.uid
+	local b2, does = nil :: any, nil :: any
+	local sure = false
+	b2, does = Look.button(d, "Sell", UDim2.new(1, -20, 0, bh), Palette.Red, "Sell for " .. Short.money(Economy.petSells(current)), if w.small then 15 else 18, function()
+		if #save.pets <= 1 then
+			does.Text = "It's your only pet!"
+		elseif not sure then
+			sure = true
+			does.Text = "Sure? Press again"
+		else
+			Menus.ask("sellPet", uid)
+		end
+	end)
+	b2.Position = UDim2.new(0, 10, 1, -(bh + 8))
+end
+
+local function book(w: Panel.Window)
+	-- One column to a rarity: how often it turns up, how long it takes, and what's inside.
+	local order = {}
+	for name, r in Config.Rarities do
+		order[r.order] = name
+	end
+	local gap = 8
+	local cw = (w.wide - gap * 5) / 6
+	local top = if w.small then 90 else 144
+	for k, rarity in order do
+		local r = Config.Rarities[rarity]
+		local colour = Look.rarity(rarity)
+		local f = card(w.body, rarity, (k - 1) * (cw + gap), 0, cw, w.high, colour)
+		Look.shade(f, Palette.shade(colour, 0.55), Look.WHITE)
+		local egg = Look.box(f, "EggBox", UDim2.fromOffset(if w.small then 44 else 78, if w.small then 44 else 78), UDim2.new(0.5, 0, 0, if w.small then 0 else 2))
+		egg.AnchorPoint = Vector2.new(0.5, 0)
+		Hud.eggIcon(egg, rarity)
+		words(f, "Rarity", rarity, if w.small then 14 else 19, if w.small then 42 else 80, true, Palette.shade(colour, -0.42))
+		words(f, "Chance", string.format("%s%% of cocoons", tostring(r.chance)), if w.small then 11 else 14, if w.small then 58 else 102, false, Look.INK)
+		words(f, "Time", "opens in " .. Short.time(r.open), if w.small then 11 else 14, if w.small then 72 else 119, false, Look.FADED)
+		local ch = (w.high - top - 6) / 3
+		for n, o in Economy.odds(rarity) do
+			local known = save.found[o.id] ~= nil
+			local row = Look.box(f, "Pet" .. n, UDim2.fromOffset(cw - 10, ch - 4), UDim2.fromOffset(5, top + (n - 1) * ch), Palette.shade(colour, 0.75))
+			Look.round(row, 10)
+			pet(Look.box(row, "Art", UDim2.new(1, 0, 1, if w.small then -10 else -30)), o.id, not known)
+			if not w.small then
+				words(row, "Name", if known then Pets.byId[o.id].name else "???", 13, ch - 38, true)
+			end
+			local t = words(row, "Odds", string.format("%d%% inside", math.floor(o.chance * 100 + 0.5)), if w.small then 11 else 13, ch - (if w.small then 20 else 22), true, Palette.shade(colour, -0.3))
+			t.Name = "Odds"
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Weapons
+---------------------------------------------------------------------------------------------------
+local function weapons(w: Panel.Window)
+	local order = {}
+	for name, x in Config.Weapons do
+		order[x.order] = name
+	end
+	local gap = 10
+	local cw = (w.wide - gap * (#order - 1)) / #order
+	for k, name in order do
+		local x = Config.Weapons[name]
+		local own, using = save.weapons[name] == true, save.weapon == name
+		local f = card(w.body, name, (k - 1) * (cw + gap), 0, cw, w.high, if using then Palette.Lime else nil, if using then 4 else nil)
+		local bh = if w.small then 36 else 50
+		local art = w.high - bh - (if w.small then 138 else 196)
+		local box = Look.box(f, "Art", UDim2.fromOffset(cw, art), UDim2.fromOffset(0, 4))
+		Hud.weaponIcon(box, name)
+		words(f, "Name", x.name, if w.small then 15 else 20, art + 4, true)
+		local line = words(f, "Line", x.line, if w.small then 11 else 14, art + (if w.small then 23 else 32), false, Look.FADED)
+		line.TextWrapped = true
+		line.TextTruncate = Enum.TextTruncate.None
+		line.Size = UDim2.new(1, -12, 0, if w.small then 26 else 36)
+		line.Position += UDim2.fromOffset(6, 0)
+		local y = art + (if w.small then 52 else 76)
+		for n, s in { { "Hurt", x.damage / 18 }, { "Grip", x.grip / 35 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
+			local high = if w.small then 17 else 26
+			local t = words(f, s[1], s[1], if w.small then 11 else 14, y + (n - 1) * high, true)
+			t.TextXAlignment = Enum.TextXAlignment.Left
+			t.Position = UDim2.fromOffset(8, y + (n - 1) * high)
+			local bar = Look.box(f, s[1] .. "Bar", UDim2.new(1, if w.small then -56 else -68, 0, if w.small then 7 else 10), UDim2.fromOffset(if w.small then 46 else 58, y + (n - 1) * high + (if w.small then 5 else 6)), Color3.fromRGB(206, 210, 224))
+			Look.round(bar, -1)
+			local fill = Look.box(bar, "Fill", UDim2.fromScale(math.clamp(s[2], 0.08, 1), 1), nil, ({ Palette.Red, Palette.Orange, Palette.Yellow, Palette.Sky })[n])
+			Look.round(fill, -1)
+		end
+		local b = Look.button(f, "Get", UDim2.new(1, -16, 0, bh), if using then Palette.StoneDark elseif own then Palette.Blue elseif save.money >= x.price then Palette.Lime else Palette.StoneDark, if using then "In hand" elseif own then "Use" else Short.money(x.price), if w.small then 16 else 22, function()
+			if not using then
+				Menus.ask("weapon", name)
+			end
+		end)
+		b.Position = UDim2.new(0, 8, 1, -bh - 8)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- How to play, settings
+---------------------------------------------------------------------------------------------------
+local function guide(w: Panel.Window)
+	local gap = 10
+	local cw = (w.wide - gap * 3) / 4
+	local foot = if w.small then 34 else 50
+	for k, s in {
+		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena.", Palette.Sky },
+		{ "Grab", "Grab a cocoon", "Hold it when the clock hits zero and it's yours.", Palette.Lime },
+		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
+		{ "Coin", "Grow", "Pets earn money. Train, buy weapons, win rarer cocoons.", Palette.Gold },
+	} :: { { any } } do
+		local f = card(w.body, "Step" .. k, (k - 1) * (cw + gap), 0, cw, w.high - foot, s[4], 3)
+		Look.shade(f, Palette.shade(s[4], 0.6), Look.WHITE)
+		local art = (w.high - foot) * 0.5
+		local box = Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, 6))
+		box.AnchorPoint = Vector2.new(0.5, 0)
+		Hud.icon(box, s[1])
+		words(f, "Title", k .. ". " .. s[2], if w.small then 17 else 23, art + 8, true)
+		local t = words(f, "Text", s[3], if w.small then 13 else 18, 0, false, Look.FADED)
+		t.TextWrapped = true
+		t.TextTruncate = Enum.TextTruncate.None
+		t.TextYAlignment = Enum.TextYAlignment.Top
+		t.Position = UDim2.fromOffset(10, art + (if w.small then 32 else 42))
+		t.Size = UDim2.new(1, -20, 1, -art - (if w.small then 36 else 48))
+	end
+	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt makes you fast. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Let go: hold E", if w.small then 14 else 19, w.high - foot + 8, true, Look.INK)
+	t.Size = UDim2.new(1, 0, 0, foot - 8)
+end
+
+local function settings(w: Panel.Window)
+	local s = save.settings
+	local high = math.min(if w.small then 74 else 100, (w.high - 20) / 3)
+	local function row(k: number, name: string, about: string): Frame
+		local f = card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high)
+		local t = words(f, "Name", name, if w.small then 19 else 25, high / 2 - (if w.small then 22 else 30), true)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position += UDim2.fromOffset(16, 0)
+		local a = words(f, "About", about, if w.small then 13 else 16, high / 2 + 2, false, Look.FADED)
+		a.TextXAlignment = Enum.TextXAlignment.Left
+		a.Position += UDim2.fromOffset(16, 0)
+		return f
+	end
+	local size = if w.small then 34 else 44
+	for k, n in { { "Music", "music", "Lively in the arena, easy at home" }, { "Sounds", "sounds", "Hits, buttons, cocoons opening" } } do
+		local f = row(k, n[1], n[3])
+		-- (Six steps: off, then five bars.)
+		for step = 0, 5 do
+			local value = step / 5
+			local on = s[n[2]] >= value - 0.05 and (step > 0 or s[n[2]] < 0.05)
+			local b = Look.button(f, "Step" .. step, UDim2.fromOffset(size, size), if step == 0 then (if on then Palette.Red else Palette.StoneDark) elseif on then Palette.Lime else Color3.fromRGB(196, 200, 214), if step == 0 then "Off" else "", if w.small then 12 else 15, function()
+				s[n[2]] = value
+				Menus.onSetting(s)
+				Menus.ask("setting", { [n[2]] = value })
+				Menus.draw(true)
+			end)
+			b.Position = UDim2.new(1, -16 - (6 - step) * (size + 6) + 6, 0.5, -size / 2)
+		end
+	end
+	local f = row(3, "Calm effects", "No screen shake, fewer sparks")
+	local b = Look.button(f, "Calm", UDim2.fromOffset(size * 3, size), if s.calm then Palette.Lime else Palette.StoneDark, if s.calm then "On" else "Off", if w.small then 17 else 22, function()
+		s.calm = not s.calm
+		Menus.onSetting(s)
+		Menus.ask("setting", { calm = s.calm })
+		Menus.draw(true)
+	end)
+	b.Position = UDim2.new(1, -16 - size * 3, 0.5, -size / 2)
+end
+
+---------------------------------------------------------------------------------------------------
+local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: number?, draw: (w: Panel.Window) -> (), of: () -> string } } = {
+	Pets = {
+		title = "Pets",
+		icon = "Paw",
+		colour = Palette.Purple,
+		draw = function(w)
+			tabs(w, { { "Mine", "My pets" }, { "Book", "Pet book" } })
+			if tab == "Book" then
+				book(w)
+			else
+				mine(w)
+			end
+		end,
+		of = function()
+			local bits = { tab, page, chosen, save.spaces, tostring((Economy.spacePrice(save.spaces) or 1e99) <= save.money) } :: { any }
+			for _, p in save.pets do
+				table.insert(bits, p.uid .. "/" .. p.level .. "/" .. tostring((Economy.petPrice(p) or 1e99) <= save.money))
+			end
+			return table.concat(bits, " ")
+		end,
+	},
+	Weapons = {
+		title = "Weapons",
+		icon = "Bag",
+		colour = Palette.Red,
+		draw = weapons,
+		of = function()
+			local bits = { save.weapon }
+			for name, x in Config.Weapons do
+				table.insert(bits, name .. tostring(save.weapons[name]) .. tostring(save.money >= x.price))
+			end
+			table.sort(bits)
+			return table.concat(bits, " ")
+		end,
+	},
+	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = guide, of = function()
+		return ""
+	end },
+	Settings = { title = "Settings", icon = "Cog", colour = Palette.Blue, high = 432, draw = settings, of = function()
+		local s = save.settings
+		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm)
+	end },
+}
+
+-- Draws the open menu again if what it shows has changed (or `anyway`).
+function Menus.draw(anyway: boolean?)
+	local w = window
+	local menu = w and MENUS[w.name]
+	if not w or not menu or not save or Panel.current() ~= w.name then
+		return
+	end
+	local now = menu.of()
+	if now == drawn and not anyway then
+		return
+	end
+	drawn = now
+	w.body:ClearAllChildren()
+	for _, c in w.head:GetChildren() do
+		if string.sub(c.Name, 1, 3) == "Tab" then
+			c:Destroy()
+		end
+	end
+	menu.draw(w)
+end
+
+function Menus.open(name: string)
+	local menu = MENUS[name]
+	if not menu or not save then
+		return
+	end
+	if Panel.current() == name then
+		Panel.close()
+		return
+	end
+	tab, page = "Mine", 1
+	window = Panel.show(name, menu.title, menu.icon, menu.colour, menu.high)
+	Menus.draw(true)
+end
+
+function Menus.tab(name: string)
+	tab = name
+	Menus.draw(true)
+end
+
+function Menus.set(new: any)
+	save = new
+	Menus.draw()
+end
+
+return Menus

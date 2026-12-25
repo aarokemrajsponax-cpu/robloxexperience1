@@ -1,0 +1,269 @@
+--!strict
+-- The screen at home and round the island: your money and what your pets earn, your cocoons' time
+-- left, the menus, one line saying what's next, what you're standing by, and a big PLAY. It draws
+-- only what it's given, like Hud.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Short = require(ReplicatedStorage.Shared.Short)
+local Hud = require(script.Parent.Hud)
+local Look = require(script.Parent.Look)
+
+local HomeHud = {}
+
+export type Prompt = { title: string, price: number?, note: string?, ready: boolean }
+export type View = {
+	money: number,
+	income: number,
+	fare: number, -- 0: the ride is free
+	nests: { { rarity: string, left: number } },
+	waiting: number, -- cocoons in line for a nest
+	goal: string?,
+	canSkip: boolean,
+	prompt: Prompt?,
+	alert: boolean, -- something new in the pets menu
+}
+
+local gui: ScreenGui? = nil
+local parts: { [string]: any } = {}
+local touch, small = false, false
+local shown = 0 -- the money as drawn, catching up with the real thing
+local bump, promptAge, promptWas = 0, 1, ""
+
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Guide", "Settings", "Skip", "Use".
+HomeHud.onButton = function(_name: string) end
+
+local function push(name: string): () -> ()
+	return function()
+		HomeHud.onButton(name)
+	end
+end
+
+function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
+	touch = isTouch
+	small = math.min(screen.X, screen.Y) < 500
+	local g = Instance.new("ScreenGui")
+	g.Name = "Home"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 6
+	g.Parent = parent
+	gui = g
+
+	-- Money, top left.
+	local high = if small then 40 else 56
+	local wide = if small then 158 else 220
+	local pill = Look.box(g, "Money", UDim2.fromOffset(wide, high), UDim2.fromOffset(10, 4), Look.WHITE)
+	Look.round(pill, if small then 14 else 18)
+	Look.shade(pill, Look.DEEP, Look.INK)
+	Look.edge(pill, Palette.Gold, 2.5)
+	local coin = Look.box(pill, "CoinBox", UDim2.fromOffset(high - 4, high - 4), UDim2.fromOffset(4, 2))
+	Hud.icon(coin, "Coin")
+	parts.money = Look.text(pill, "Amount", if small then 20 else 28, true, Palette.Yellow)
+	parts.money.TextXAlignment = Enum.TextXAlignment.Left
+	parts.money.Position = UDim2.fromOffset(high + 4, if small then 2 else 3)
+	parts.money.Size = UDim2.new(1, -high - 8, 0, if small then 22 else 30)
+	parts.income = Look.text(pill, "Income", if small then 12 else 15, true, Palette.Lime)
+	parts.income.TextXAlignment = Enum.TextXAlignment.Left
+	parts.income.Position = UDim2.fromOffset(high + 4, if small then 21 else 32)
+	parts.moneyScale = Instance.new("UIScale")
+	parts.moneyScale.Parent = pill
+
+	-- Cocoons opening, beside it.
+	local nests = Look.box(g, "Nests", UDim2.fromOffset(if small then 300 else 420, high), UDim2.fromOffset(wide + 20, 4))
+	Look.line(nests, 6, false, Enum.HorizontalAlignment.Left)
+	parts.nests = nests
+	parts.eggs = {}
+
+	-- The menus, down the left.
+	local size = if small then 50 else 66
+	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 2 + 8 else size, 300), UDim2.fromOffset(10, high + 14))
+	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Weapons", "Bag", Palette.Red }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
+		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
+		local n = k - 1
+		b.Position = if small then UDim2.fromOffset((n % 2) * (size + 8), (n // 2) * (size + 8)) else UDim2.fromOffset(0, n * (size + 10))
+		local box = Look.box(face, "IconBox", UDim2.fromScale(0.66, 0.66), UDim2.new(0.5, 0, 0, if small then 0 else 2))
+		box.AnchorPoint = Vector2.new(0.5, 0)
+		Hud.icon(box, m[2])
+		local t = Look.text(face, "Does", if small then 11 else 14, true)
+		t.AnchorPoint = Vector2.new(0, 1)
+		t.Position = UDim2.new(0, 0, 1, if small then 0 else -2)
+		t.TextTruncate = Enum.TextTruncate.None
+		t.Text = m[1]
+		Look.outline(t, 2)
+		parts[m[1]] = b
+	end
+	local dot = Look.box(parts.Pets, "Dot", UDim2.fromOffset(16, 16), UDim2.new(1, -8, 0, -6), Look.BAD)
+	Look.round(dot, -1)
+	Look.edge(dot, Look.WHITE, 2)
+	dot.ZIndex = 4
+	parts.dot = dot
+
+	-- PLAY.
+	local play = Look.brick(g, "Play", UDim2.fromOffset(if small then 150 else 216, if small then 62 else 92), Palette.Lime, push("Play"))
+	play.AnchorPoint = Vector2.new(1, 0.5)
+	play.Position = UDim2.new(1, if small then -14 else -22, 0.5, if small then -34 elseif touch then -90 else 0)
+	local face = play:FindFirstChild("Face") :: Frame
+	parts.playWord = Look.text(face, "Does", if small then 32 else 48, true)
+	parts.playWord.Text = "PLAY"
+	parts.playWord.Position = UDim2.fromOffset(0, if small then 1 else 4)
+	parts.playWord.Size = UDim2.new(1, 0, 0, if small then 34 else 50)
+	Look.outline(parts.playWord, if small then 3 else 4)
+	parts.fare = Look.text(face, "Fare", if small then 14 else 19, true, Palette.Cream)
+	parts.fare.AnchorPoint = Vector2.new(0, 1)
+	parts.fare.Position = UDim2.new(0, 0, 1, if small then -2 else -6)
+	Look.outline(parts.fare, 2)
+	parts.playScale = Instance.new("UIScale")
+	parts.playScale.Parent = play
+
+	-- What's next, top middle.
+	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
+	goal.AnchorPoint = Vector2.new(0.5, 0)
+	Look.round(goal, -1)
+	Look.edge(goal, Palette.Yellow, 2.5)
+	parts.goal = goal
+	parts.goalText = Look.text(goal, "Text", if small then 16 else 22, true, Palette.Yellow)
+	parts.goalText.Size = UDim2.new(1, if small then -58 else -76, 1, 0)
+	parts.goalText.Position = UDim2.fromOffset(12, 0)
+	local skip = Instance.new("TextButton")
+	skip.Name = "Skip"
+	skip.BackgroundTransparency = 1
+	skip.FontFace = Look.font(true)
+	skip.TextSize = if small then 13 else 15
+	skip.TextColor3 = Look.SOFT
+	skip.Text = "Skip"
+	skip.Size = UDim2.new(0, if small then 46 else 60, 1, 0)
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Position = UDim2.new(1, -4, 0, 0)
+	skip.Parent = goal
+	skip.Activated:Connect(push("Skip"))
+	parts.skip = skip
+
+	-- What you're standing by, bottom middle.
+	local use = Look.brick(g, "Use", UDim2.fromOffset(if small then 300 else 400, if small then 50 else 66), Palette.Blue, push("Use"))
+	use.AnchorPoint = Vector2.new(0.5, 1)
+	use.Position = UDim2.new(0.5, 0, 1, if small then -10 elseif touch then -40 else -34)
+	local on = use:FindFirstChild("Face") :: Frame
+	local key = Look.box(on, "Key", UDim2.fromOffset(if small then 34 else 42, if small then 34 else 42), UDim2.new(0, 10, 0.5, 0), Look.WHITE)
+	key.AnchorPoint = Vector2.new(0, 0.5)
+	Look.round(key, 10)
+	Look.edge(key, Look.INK, 2.5)
+	local letter = Look.text(key, "Letter", if small then 20 else 25, true, Look.INK)
+	letter.Size = UDim2.fromScale(1, 1)
+	letter.Text = if touch then "!" else "E"
+	parts.useText = Look.text(on, "Title", if small then 18 else 24, true)
+	parts.useText.TextXAlignment = Enum.TextXAlignment.Left
+	parts.useText.Position = UDim2.fromOffset(if small then 54 else 64, 0)
+	parts.useText.Size = UDim2.new(1, if small then -128 else -170, 1, 0)
+	Look.outline(parts.useText, 2.5)
+	parts.usePrice = Look.text(on, "Price", if small then 17 else 22, true, Palette.Yellow)
+	parts.usePrice.TextXAlignment = Enum.TextXAlignment.Right
+	parts.usePrice.AnchorPoint = Vector2.new(1, 0)
+	parts.usePrice.Position = UDim2.new(1, -14, 0, 0)
+	parts.usePrice.Size = UDim2.new(0, if small then 68 else 100, 1, 0)
+	Look.outline(parts.usePrice, 2.5)
+	parts.use = use
+	parts.useScale = Instance.new("UIScale")
+	parts.useScale.Parent = use
+end
+
+function HomeHud.show(on: boolean)
+	if gui then
+		gui.Enabled = on
+	end
+end
+
+local function pop(t: number): number
+	local x = math.clamp(t, 0, 1) - 1
+	return 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2
+end
+
+local function egg(k: number): Frame
+	local high = if small then 32 else 44
+	local f = Look.box(parts.nests, "Egg" .. k, UDim2.fromOffset(if small then 66 else 96, high), nil, Look.INK, 0.15)
+	f.LayoutOrder = k
+	Look.round(f, -1)
+	Look.edge(f, Look.WHITE, 2)
+	local t = Look.text(f, "Time", if small then 13 else 17, true)
+	t.Size = UDim2.new(1, if small then -30 else -42, 1, 0)
+	t.Position = UDim2.fromOffset(if small then 28 else 38, 0)
+	parts.eggs[k] = f
+	return f
+end
+
+function HomeHud.update(v: View, dt: number)
+	if not gui then
+		return
+	end
+	bump += dt
+	-- The money runs up to what it is.
+	local gap = v.money - shown
+	if math.abs(gap) < 1 then
+		shown = v.money
+	else
+		shown += gap * math.min(1, dt * 8)
+	end
+	parts.money.Text = Short.money(math.floor(shown + 0.5))
+	parts.moneyScale.Scale = 1 + math.clamp(gap / math.max(50, v.money), 0, 1) * 0.12
+	parts.income.Text = "+" .. Short.money(v.income) .. " a second"
+
+	for k = 1, math.max(#v.nests, #parts.eggs) do
+		local n = v.nests[k]
+		local f = parts.eggs[k]
+		if n and not f then
+			f = egg(k)
+		end
+		if f then
+			f.Visible = n ~= nil
+			if n then
+				if f:GetAttribute("Rarity") ~= n.rarity then
+					f:SetAttribute("Rarity", n.rarity)
+					local old = f:FindFirstChild("EggBox")
+					if old then
+						old:Destroy()
+					end
+					local high = if small then 34 else 48
+					local box = Look.box(f, "EggBox", UDim2.fromOffset(high, high), UDim2.new(0, -5, 0.5, 0))
+					box.AnchorPoint = Vector2.new(0, 0.5)
+					Hud.eggIcon(box, n.rarity)
+					f.UIStroke.Color = Look.rarity(n.rarity)
+				end
+				f.Time.Text = if n.left <= 0 then "Open!" else Short.time(n.left)
+				f.Time.TextColor3 = if n.left <= 0 then Palette.Lime else Look.WHITE
+			end
+		end
+	end
+
+	parts.dot.Visible = v.alert
+	parts.fare.Text = if v.fare == 0 then "Free ride" else Short.money(v.fare)
+	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
+	parts.goal.Visible = v.goal ~= nil
+	parts.goalText.Text = v.goal or ""
+	parts.skip.Visible = v.canSkip
+
+	local p = v.prompt
+	parts.use.Visible = p ~= nil
+	promptAge += dt
+	if p then
+		if p.title ~= promptWas then
+			promptWas, promptAge = p.title, 0
+			Look.paint(parts.use, if p.ready then Palette.Blue else Palette.StoneDark)
+		end
+		parts.useText.Text = p.title
+		parts.usePrice.Text = p.note or (if p.price then Short.money(p.price) else "")
+		parts.usePrice.TextColor3 = if p.price and p.price > v.money then Palette.Red else Palette.Yellow
+	else
+		promptWas = ""
+	end
+	parts.useScale.Scale = math.max(0.1, pop(promptAge / 0.22))
+end
+
+function HomeHud.unmount()
+	if gui then
+		gui:Destroy()
+		gui = nil
+	end
+	table.clear(parts)
+	shown = 0
+end
+
+return HomeHud

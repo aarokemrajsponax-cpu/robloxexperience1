@@ -1,9 +1,14 @@
 --!strict
 -- Everything on the server starts here.
 
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Arena = require(script.Parent.World.Arena)
+local Lobby = require(script.Parent.World.Lobby)
 local Sky = require(script.Parent.World.Sky)
+local Bases = require(script.Parent.Services.Bases)
+local Leaders = require(script.Parent.Services.Leaders)
+local Lift = require(script.Parent.Services.Lift)
 local RoundService = require(script.Parent.Services.RoundService)
 
 -- (A new Studio place comes with a baseplate and a spawn of its own: out of the way.)
@@ -16,5 +21,12 @@ end
 
 Sky.set()
 Arena.build(Workspace)
+local lobby = Lobby.build(Workspace)
+Lift.start()
 RoundService.start()
-print("The arena is ready. One player is enough: computer players fill every round to six.")
+Bases.start(lobby)
+Leaders.start(lobby)
+RunService.Heartbeat:Connect(function(dt: number)
+	Bases.step(os.clock(), dt)
+end)
+print("Ready. You appear in your own base: PLAY, or the elevator in the middle of the island, takes you to the arena.")

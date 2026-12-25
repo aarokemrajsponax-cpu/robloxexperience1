@@ -6,7 +6,7 @@ local Config = {
 	-- The round -----------------------------------------------------------------------------
 	Round = {
 		breakTime = 8,
-		breakTimeAlone = 5, -- one player on their own waits less
+		breakTimeAlone = 3, -- nobody left to wait for
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
@@ -59,7 +59,6 @@ local Config = {
 		grip = { grip = { 100, 125 }, grab = { 0.6, 0.45 } },
 	},
 
-	TestLevel = 2, -- (what everyone fights at until there are bases to train in)
 
 	-- Weapons: each a different way to fight, none simply better. `grip` is what a hit takes off a
 	-- holder's grip, `damage` what it takes off their health.
@@ -81,7 +80,7 @@ local Config = {
 			order = 2,
 			name = "Squeaky Hammer",
 			line = "Tiny hits, very fast.",
-			price = 1500,
+			price = 600,
 			damage = 6,
 			grip = 12,
 			cooldown = 0.42,
@@ -94,7 +93,7 @@ local Config = {
 			order = 3,
 			name = "Mega Slap",
 			line = "Slow. Sends a whole crowd flying.",
-			price = 4000,
+			price = 2500,
 			damage = 9,
 			grip = 21,
 			cooldown = 1.05,
@@ -107,7 +106,7 @@ local Config = {
 			order = 4,
 			name = "Spring Glove",
 			line = "Punches from far away.",
-			price = 9000,
+			price = 8000,
 			damage = 9,
 			grip = 21,
 			cooldown = 0.95,
@@ -179,6 +178,29 @@ local Config = {
 		Legendary = { order = 5, chance = 0.38, open = 600, income = 40 },
 		Mythic = { order = 6, chance = 0.02, open = 1200, income = 100 },
 	} :: { [string]: { order: number, chance: number, open: number, income: number } },
+
+	-- Bases and money --------------------------------------------------------------------------
+	Economy = {
+		ride = 50, -- the elevator to the arena
+		freeRides = 1, -- a new player's first
+		pay = { round = 15, second = 1, secondsMost = 45, win = 40 }, -- for playing, holding, winning
+		training = { 50, 150, 400, 1000, 2600, 6500, 16000, 40000, 100000, 250000 }, -- each level
+		trainTime = 5, -- a workout
+		spaces = 6, -- pets on show to start with
+		spacePrices = { 500, 1500, 4000, 10000, 25000, 60000, 150000, 350000, 800000, 2000000 },
+		petLevels = 5,
+		petStep = 0.25, -- each level adds this share of a pet's plain income
+		petUpgrade = 240, -- the first level costs this many seconds of its income, then twice as much each time
+		petSell = 120, -- sold for this many seconds of its income
+		padMinutes = 60, -- the pad holds this much income while you're here...
+		padLeast = 100,
+		awayShare = 0.25, -- ...and pets earn this share while you're away,
+		awayHours = 8, -- for up to this long
+		nests = 4, -- cocoons opening at once
+		waiting = 30, -- cocoons that can queue for a nest
+		starter = { rarity = "Common", open = 10, pad = 60 }, -- what a new player's base begins with
+		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
+	},
 
 	-- Server checks on how fast a player can really move ----------------------------------------
 	Movement = {

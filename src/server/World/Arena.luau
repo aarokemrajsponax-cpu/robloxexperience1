@@ -9,9 +9,11 @@ local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
 
+local Scenery = require(script.Parent.Scenery)
+
 local Arena = {}
 
-local V, CF = Vector3.new, CFrame.new
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local shade = Palette.shade
 local Neon = Enum.Material.Neon
 local GRASS, LEAF = Palette.GrassLight, Palette.Leaf
@@ -63,13 +65,6 @@ local function flower(parent: Instance, at: Vector3, colour: Color3, size: numbe
 		Kit.egg(parent, "Petals", V(1.7, 0.36, 0.62) * size, CF(at) * CF(0, 1.5 * size, 0) * CFrame.Angles(0.15, k / 3 * math.pi, 0), colour, { shadow = false })
 	end
 	Kit.ball(parent, "Heart", 0.6 * size, CF(at) * CF(0, 1.62 * size, 0), Palette.Yellow, { shadow = false })
-end
-
-local function tree(parent: Instance, x: number, z: number, colour: Color3)
-	Kit.cylinder(parent, "Trunk", 3, 10, CF(x, 5, z), Palette.WoodDark, { solid = true })
-	for k, b in { { 0, 14, 0, 9 }, { 3, 12, 1.5, 6 }, { -2.6, 12.4, -2, 6.4 }, { 0.8, 12, -3.2, 5.6 }, { -1.6, 12.2, 3, 5.6 } } do
-		Kit.ball(parent, "Crown", b[4], CF(x + b[1], b[2], z + b[3]), shade(colour, if k % 2 == 0 then 0.1 else 0), { shadow = k <= 2 })
-	end
 end
 
 -- A deck: a studded top with a lip round its edge.
@@ -270,16 +265,6 @@ local function stand(parent: Instance)
 		stop.CanQuery = false
 	end
 	cloud(parent, V(s.x, s.y - 24, s.z), 40, Palette.White)
-	local spawn_ = Instance.new("SpawnLocation")
-	spawn_.Name = "StandSpawn"
-	spawn_.Anchored = true
-	spawn_.Neutral = true
-	spawn_.Size = V(s.w - 24, 0.2, 10)
-	spawn_.CFrame = c * CF(0, 0.2, 2)
-	spawn_.Transparency = 1
-	spawn_.CanCollide = false
-	spawn_.Duration = 0
-	spawn_.Parent = parent
 end
 
 function Arena.build(parent: Instance): Folder
@@ -299,7 +284,7 @@ function Arena.build(parent: Instance): Folder
 		elseif b.look == "hedge" then
 			hedge(folder, b)
 		elseif b.look == "tree" then
-			tree(folder, b.x, b.z, shade(LEAF, ((math.abs(b.x) + math.abs(b.z)) % 3) * 0.07))
+			Scenery.tree(folder, CF(b.x, 0, b.z) * A(0, b.x + b.z, 0), 1.35, shade(LEAF, ((math.abs(b.x) + math.abs(b.z)) % 3) * 0.05))
 		elseif b.look == "hop" then
 			Kit.block(folder, "Hop", V(b.w, b.h, b.d), CF(b.x, b.h / 2, b.z), Palette.Wood, { studs = "TFKLR", solid = true })
 		else

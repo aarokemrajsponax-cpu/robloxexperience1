@@ -75,5 +75,68 @@ function SHOW.arena()
 		end
 	end
 end
+function SHOW.base()
+	Load.module("src/server/World/Base").build(W, CF.new(), 1)
+	Kit.block(W, "Grass", V.new(200, 1, 200), CF.new(0, -0.55, -20), Palette.Grass, { studs = "T" })
+	local Plot = Load.module("src/shared/Plot")
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	for k, at in Plot.Spots do
+		if k <= 13 then
+			Pet.build(Pets.list[15 - k].id, CF.new(at) * CF.Angles(0, math.pi, 0), W)
+		end
+	end
+	for k, at in Plot.Nests do
+		Cocoon.build(({ "Epic", "Mythic", "Rare", "Legendary" })[k], CF.new(at + V.new(0, 5.4, 0)) * CF.Angles(0, math.pi / 2, 0), W)
+	end
+end
+-- The same, a moment after the first nest's cocoon has burst.
+function SHOW.reveal()
+	SHOW.base()
+	local Plot, Pet = Load.module("src/shared/Plot"), Load.module("src/shared/Models/Pet")
+	for _, m in W:GetChildren() do
+		if m.Name == "Cocoon" and (m.PrimaryPart.CFrame.Position - Plot.Nests[1]).Magnitude < 8 then
+			m:Destroy()
+		end
+	end
+	Pet.build("lion", CF.new(Plot.Nests[1] + V.new(0, 2.9, 0)) * CF.Angles(0, math.pi / 2, 0), W)
+end
+-- A workout on each machine, as Poses moves it.
+function SHOW.train()
+	SHOW.base()
+	local Plot = Load.module("src/shared/Plot")
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local Poses = Load.module("src/client/Controllers/Poses")
+	for k, s in Plot.Stations do
+		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Team[k])
+		local at, into = Plot.stand(s.kind)
+		Bodies.place(b.model, at, into)
+		local list = {}
+		for _, d in b.model:GetDescendants() do
+			if d:IsA("Motor6D") then
+				d.Transform = CF.new()
+				table.insert(list, d)
+			end
+		end
+		Poses.train(b.model, s.kind, ({ 0.1, 0.45, 0.17, 0.4 })[k])
+		-- (The trunk first, then what hangs from it.)
+		table.sort(list, function(x, y)
+			return x.Part0.Name == "HumanoidRootPart" and y.Part0.Name ~= "HumanoidRootPart"
+		end)
+		for _, j in list do
+			local new = j.Part0.CFrame * j.C0 * j.Transform * j.C1:Inverse()
+			local from = j.Part1.CFrame
+			for _, d in b.model:GetDescendants() do
+				if d:IsA("BasePart") and d ~= j.Part1 and d:FindFirstChildOfClass("Weld") and d:FindFirstChildOfClass("Weld").Part0 == j.Part1 then
+					d.CFrame = new * from:Inverse() * d.CFrame
+				end
+			end
+			j.Part1.CFrame = new
+		end
+	end
+end
+function SHOW.lobby()
+	Load.module("src/server/World/Lobby").build(W)
+end
 SHOW[what]()
 require("../tools/view/export")(W, { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

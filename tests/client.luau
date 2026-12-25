@@ -13,21 +13,7 @@ local touch = process.args[1] == "touch"
 ---------------------------------------------------------------------------------------------------
 -- Stand-ins for what only a running client has
 ---------------------------------------------------------------------------------------------------
-local played, emitted = {}, 0
-roblox.implementMethod("Sound", "Play", function(s)
-	assert(string.match(s.SoundId, "^rbxassetid://%d+$"), "a sound with no recording: " .. s.Name)
-	played[s.Name] = (played[s.Name] or 0) + 1
-end)
-roblox.implementMethod("ParticleEmitter", "Emit", function(_, n)
-	emitted += n
-end)
-for class, names in { Sound = { "Ended" }, GuiButton = { "Activated" } } do
-	for _, name in names do
-		roblox.implementProperty(class, name, function(inst)
-			return Load.signalOf(inst, name)
-		end)
-	end
-end
+local played = Load.played
 -- (What the server sends reaches this client.)
 local ava
 function Load.hear(to, inst, ...)
@@ -35,14 +21,13 @@ function Load.hear(to, inst, ...)
 		Load.signalOf(inst, "OnClientEvent"):Fire(...)
 	end
 end
-roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
-	Load.signalOf(inst, "OnServerEvent"):Fire(ava, ...)
-end)
 
 Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
 local Config = Load.module("src/shared/Config")
+local Plot = Load.module("src/shared/Plot")
+local Bases = Load.module("src/server/Services/Bases")
 
 local function character()
 	local m = Instance.new("Model")
@@ -52,7 +37,7 @@ local function character()
 		local p = Instance.new("Part")
 		p.Name = spec[1]
 		p.Size = Vector3.new(1, 2, 1)
-		p.CFrame = CFrame.new(spec[3] or 0, Room.Stand.y + 3 + spec[2], Room.Stand.z)
+		p.CFrame = CFrame.new(spec[3] or 0, 8 + spec[2], 1460)
 		p.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
 		p.Parent = m
 		root = root or p
@@ -76,6 +61,7 @@ local function character()
 end
 ava = Instance.new("Player")
 ava.Name, ava.DisplayName, ava.UserId = "Ava", "Ava", 501
+Load.me = ava
 ava.Character = character()
 local gui = Instance.new("PlayerGui")
 gui.Parent = ava
@@ -106,6 +92,7 @@ roblox.implementProperty("BasePart", "Position", function(p)
 	return p.CFrame.Position
 end, function() end)
 
+Load.catchUp() -- (their save opens)
 Load.server = false
 local ok, err = pcall(Load.module, "src/client/Main")
 check("the client starts", ok, err)
@@ -152,6 +139,7 @@ local function tick(seconds, each)
 		safely("server", Load.heartbeat.Fire, nil, 0.05)
 		Load.server = false
 		safely("later", Load.catchUp)
+		safely("attributes", Load.attributes)
 		local from = os.clock()
 		safely("frame", frame, 0.05)
 		safely("poses", Load.stepped.Fire, nil, 0, 0.05)
@@ -201,9 +189,94 @@ local function walkTo(to, speed)
 	end
 end
 
+local function press(path)
+	local b = find(path)
+	assert(b, "no button at " .. path)
+	Load.signalOf(b, "Activated"):Fire()
+end
+local function use()
+	if touch then
+		press("Home/Use")
+	else
+		Input.InputBegan:Fire({ KeyCode = roblox.Enum.KeyCode.E, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+	end
+end
+local base = ava:GetAttribute("Base")
+local plot = Plot.frame(base)
+local function stand(spot)
+	ava.Character:PivotTo(CFrame.new(plot * (spot + Vector3.new(0, 3, 0))))
+end
+local function save()
+	return Bases.saveOf(ava)
+end
+
 ---------------------------------------------------------------------------------------------------
--- A round
+-- The first minutes, at home
 ---------------------------------------------------------------------------------------------------
+check("a new player starts in their own base, behind shut doors", base == 1 and ava:GetAttribute("Place") == "home" and find("Doors").Enabled)
+tick(2.5)
+check("...the doors open on it", not find("Doors").Enabled and (played.ding or 0) == 1)
+check("the home screen is up and the fight screen isn't", find("Home").Enabled and not find("Fight").Enabled)
+check("told what's happening: a cocoon is about to open", string.find(find("Home/Goal/Text").Text, "opens in 0:") ~= nil and find("Home/Nests/Egg1") ~= nil, find("Home/Goal/Text").Text)
+check("...and it's there, in its nest, with the arrow pointing at it", #Workspace.HomeModels:GetChildren() >= 1 and Workspace:FindFirstChild("Guide") ~= nil)
+check("no round runs with nobody in it", phase() == "Idle")
+stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
+tick(0.3)
+check("standing by it: how long is left", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "Common cocoon")
+use()
+tick(0.2)
+check("...it can't be opened early", #save().pets == 0 and (played.nope or 0) >= 1)
+tick(9)
+check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon" and find("Home/Goal/Text").Text == "Open your first cocoon!")
+use()
+tick(0.5)
+check("opening: the camera moves in and everything else clears away", find("Reveal").Enabled and not find("Home").Enabled and camera.CameraType.Name == "Scriptable" and #save().pets == 1)
+tick(2.5)
+check("...it cracks and bursts, and there's the pet", (played.crack or 0) >= 3 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible and find("Reveal/New").Visible)
+press("Reveal/Next")
+tick(0.4)
+check("...a press carries on", not find("Reveal").Enabled and find("Home").Enabled and camera.CameraType.Name == "Custom")
+check("the pet is on its stand", (function()
+	for _, m in Workspace.HomeModels:GetChildren() do
+		if m:GetAttribute("Pet") == save().pets[1].id then
+			return true
+		end
+	end
+	return false
+end)())
+check("next: collect what it earned", string.find(find("Home/Goal/Text").Text, "pad") ~= nil)
+stand(Plot.Pad)
+tick(0.6)
+check("the pad pays out, with a sound", save().money >= 60 and (played.coins or 0) >= 1 and find("Home/Money/Amount").Text ~= "$0", save().money)
+check("next: PLAY", string.find(find("Home/Goal/Text").Text, "PLAY") ~= nil and find("Home/Play/Face/Fare").Text == "Free ride")
+-- Every menu, and pressing things in them.
+for _, name in { "Pets", "Weapons", "Guide", "Settings" } do
+	press("Home/Menus/" .. name)
+	tick(0.4)
+	check("the " .. name .. " menu opens", find("Panel/Shade/Window/Body") ~= nil and #find("Panel/Shade/Window/Body"):GetChildren() > 0)
+end
+press("Panel/Shade/Window/Body/Music/Step0")
+tick(0.3)
+check("...music off, at once and on the server", save().settings.music == 0 and Load.dm:GetService("SoundService").Music.Volume == 0)
+press("Panel/Shade/Window/Head/Close")
+tick(0.2)
+check("...and closes", find("Panel/Shade") == nil)
+save().money = 0
+press("Home/Menus/Weapons")
+tick(0.3)
+press("Panel/Shade/Window/Body/Pan/Get")
+tick(0.4)
+check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $20K more" and not save().weapons.Pan)
+press("Panel/Shade/Window/Head/Close")
+
+---------------------------------------------------------------------------------------------------
+-- Up in the elevator, and a round
+---------------------------------------------------------------------------------------------------
+press("Home/Play")
+tick(0.6)
+check("PLAY: the elevator doors shut", find("Doors").Enabled and (played.doors or 0) == 1 and math.abs(find("Doors/Left").Position.X.Scale) < 0.01)
+tick(1.2)
+check("...and open in the arena, with the fight screen up", ava:GetAttribute("Place") == "arena" and not find("Doors").Enabled and find("Fight").Enabled and not find("Home").Enabled)
 check("a round starts for one player", untilPhase("Look", 20))
 tick(0.5)
 local hud = find("Fight")
@@ -322,7 +395,13 @@ tick(3)
 check("...and back", not find("Fight/Out").Visible)
 check("the round ends", untilPhase("Results", 100))
 tick(0.5)
-check("...with who won what", find("Fight/Results").Visible and find("Fight/Results/Win4") ~= nil)
+check("...with who won what, and what it paid", find("Fight/Results").Visible and find("Fight/Results/Win4") ~= nil and string.sub(find("Fight/Results/Pay").Text, 1, 2) == "+$")
+save().money = 500
+tick(0.2)
+check("...and another go, with the price", string.find(find("Fight/Results/Again/Face/Does").Text, "Play again") ~= nil, find("Fight/Results/Again/Face/Does").Text)
+press("Fight/Results/Again")
+tick(0.3)
+check("...pressed: in for the next one", find("Fight/Results/Again/Face/Does").Text == "You're in!" and save().money == 450, find("Fight/Results/Again/Face/Does").Text .. " " .. save().money)
 check("the next round comes, with the last one cleared away", untilPhase("Look", 20) and (function()
 	tick(0.2)
 	return #Workspace.CocoonModels:GetChildren() == 4 and not find("Fight/Results").Visible and Round.peek().number == 2
@@ -340,6 +419,22 @@ Load.server = false
 tick(2)
 check("resetting mid-round: the new character has its weapon", ava.Character:FindFirstChild("Weapon") ~= nil and ava.Character:GetAttribute("Fighter") == "p501")
 tick(20)
+-- Home again.
+press("Fight/Leave")
+tick(0.3)
+check("leaving asks twice", find("Fight/Leave/Face/Does").Text == "Sure?" and ava:GetAttribute("Place") == "arena")
+press("Fight/Leave")
+tick(2)
+check("...then takes you home", ava:GetAttribute("Place") == "home" and find("Home").Enabled and not find("Fight").Enabled)
+stand(Plot.Stations[1].at + Vector3.new(3, 0, 0))
+save().money = 500
+tick(0.6)
+check("a training machine, and what it costs", find("Home/Use/Face/Title").Text == "Train speed" and find("Home/Use/Face/Price").Text == "$50")
+use()
+tick(1)
+check("a workout: on the machine, moving, and it can't be walked away from", ava.Character:GetAttribute("Training") == "speed" and ava.Character.HumanoidRootPart.Anchored and not find("Home/Use").Visible)
+tick(5)
+check("...stronger for it", save().levels.speed == 1 and not ava.Character.HumanoidRootPart.Anchored and (played.upgrade or 0) >= 1)
 local left = 0
 for _, d in Workspace.Effects:GetChildren() do
 	left += 1

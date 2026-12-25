@@ -37,6 +37,21 @@ local Palette = {
 	Sand = rgb(214, 196, 158),
 	SandLight = rgb(222, 206, 170),
 	Earth = rgb(134, 98, 70),
+	Water = rgb(46, 150, 236),
+	Path = rgb(172, 172, 200), -- lavender-grey paving
+	PathLight = rgb(184, 184, 212),
+	Blossom = rgb(244, 150, 190), -- (cherry trees only)
+
+	-- Bases and buildings: slate and white, lit violet and blue, with warm lamps.
+	Slate = rgb(72, 72, 108),
+	SlateLight = rgb(98, 98, 140),
+	Trim = rgb(226, 226, 242),
+	Lining = rgb(150, 146, 190), -- walls, inside
+	Floor = rgb(160, 158, 194),
+	FloorLight = rgb(172, 170, 206),
+	Violet = rgb(172, 108, 255),
+	Glow = rgb(84, 160, 255),
+	Warm = rgb(255, 208, 120),
 }
 
 -- Computer players, told apart by colour.
@@ -48,7 +63,7 @@ Palette.Confetti = { Palette.Gold, Palette.White, Palette.Sky }
 -- Each rarity is one colour, in four strengths: `main` is what names it everywhere, `wraps` the
 -- bands round its cocoon, `glow` its light.
 Palette.Rarity = {
-	Common = { main = rgb(168, 176, 188), glow = rgb(255, 236, 200), wraps = { rgb(226, 214, 190), rgb(206, 192, 164), rgb(236, 226, 206), rgb(190, 174, 146) } },
+	Common = { main = rgb(168, 176, 200), glow = rgb(236, 240, 255), wraps = { rgb(206, 212, 230), rgb(180, 188, 212), rgb(226, 230, 244), rgb(160, 168, 198) } },
 	Uncommon = { main = rgb(76, 190, 84), glow = rgb(190, 255, 150), wraps = { rgb(74, 172, 78), rgb(48, 132, 66), rgb(104, 196, 92), rgb(36, 108, 58) } },
 	Rare = { main = rgb(48, 144, 246), glow = rgb(150, 220, 255), wraps = { rgb(52, 136, 232), rgb(32, 92, 190), rgb(92, 172, 248), rgb(26, 70, 156) } },
 	Epic = { main = rgb(150, 82, 236), glow = rgb(216, 170, 255), wraps = { rgb(122, 66, 208), rgb(84, 44, 160), rgb(152, 98, 230), rgb(64, 34, 128) } },

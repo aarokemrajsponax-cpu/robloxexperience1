@@ -55,8 +55,9 @@ for class, names in
 		Instance = { "DescendantAdded" },
 		Humanoid = { "Died" },
 		Player = { "CharacterAdded", "CharacterRemoving" },
+		Sound = { "Ended" },
 		RemoteEvent = { "OnServerEvent", "OnClientEvent" },
-		TextButton = { "InputBegan", "InputEnded" },
+		TextButton = { "InputBegan", "InputEnded", "Activated", "MouseEnter", "MouseLeave" },
 	}
 do
 	for _, name in names do
@@ -83,6 +84,34 @@ roblox.implementMethod("RemoteEvent", "FireClient", function(inst, player, ...)
 		Load.hear(player, inst, ...)
 	end
 end)
+roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
+	Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
+end)
+-- What was heard, and how many sparks flew.
+Load.played, Load.emitted = {}, 0
+roblox.implementMethod("Sound", "Play", function(s)
+	assert(string.match(s.SoundId, "^rbxassetid://%d+$"), "a sound with no recording: " .. s.Name)
+	Load.played[s.Name] = (Load.played[s.Name] or 0) + 1
+end)
+roblox.implementMethod("ParticleEmitter", "Emit", function(_, n)
+	Load.emitted += n
+end)
+-- (Attribute changes are looked for when asked: Load.attributes().)
+local watched = {}
+roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(inst, name)
+	local s = signalOf(inst, "attribute " .. name)
+	table.insert(watched, { inst = inst, name = name, was = inst:GetAttribute(name), signal = s })
+	return s
+end)
+function Load.attributes()
+	for _, w in watched do
+		local now = w.inst:GetAttribute(w.name)
+		if now ~= w.was then
+			w.was = now
+			w.signal:Fire()
+		end
+	end
+end
 roblox.implementMethod("BasePart", "SetNetworkOwner", function() end)
 Load.walks = {}
 roblox.implementMethod("Humanoid", "MoveTo", function(h, to)
@@ -291,6 +320,43 @@ local function run(m)
 	return luau.load(source(path), { debugName = path, environment = env })()
 end
 Load.printed = {}
+
+-- Saving: a pretend store that keeps what it's given (Load.saves, by key).
+local function copy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = copy(x)
+	end
+	return out
+end
+Load.saves, Load.copy = {}, copy
+Load.cache["src/server/Vendor/ProfileStore.luau"] = {
+	New = function(_, template)
+		return {
+			StartSessionAsync = function(_, key)
+				local profile = { live = true, Data = copy(Load.saves[key] or template), OnSessionEnd = Load.signal() }
+				function profile.IsActive()
+					return profile.live
+				end
+				function profile.AddUserId() end
+				function profile.Reconcile()
+					for k, v in template do
+						if profile.Data[k] == nil then
+							profile.Data[k] = copy(v)
+						end
+					end
+				end
+				function profile.EndSession()
+					Load.saves[key], profile.live = copy(profile.Data), false
+				end
+				return profile
+			end,
+		}
+	end,
+}
 
 -- A module, by its file (without the ending) or its ModuleScript.
 function Load.module(target)

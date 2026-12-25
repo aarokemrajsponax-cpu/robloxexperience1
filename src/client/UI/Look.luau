@@ -137,6 +137,28 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 	return b, face
 end
 
+-- A brick with words on it.
+function Look.button(parent: Instance, name: string, size: UDim2, colour: Color3, text: string, high: number, press: (() -> ())?): (TextButton, TextLabel)
+	local b, face = Look.brick(parent, name, size, colour, press)
+	local t = Look.text(face, "Does", high, true)
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = text
+	Look.outline(t, if high > 24 then 3 else 2)
+	return b, t
+end
+
+-- Things side by side, or one under another.
+function Look.line(parent: Instance, gap: number, down: boolean?, across: Enum.HorizontalAlignment?, up: Enum.VerticalAlignment?): UIListLayout
+	local l = Instance.new("UIListLayout")
+	l.FillDirection = if down then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+	l.HorizontalAlignment = across or Enum.HorizontalAlignment.Center
+	l.VerticalAlignment = up or Enum.VerticalAlignment.Center
+	l.Padding = UDim.new(0, gap)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = parent
+	return l
+end
+
 -- Changes a brick's colour.
 function Look.paint(b: TextButton, colour: Color3)
 	b.BackgroundColor3 = Palette.shade(colour, -0.38)

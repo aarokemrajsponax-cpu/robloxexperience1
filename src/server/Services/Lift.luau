@@ -1,0 +1,81 @@
+--!strict
+-- The elevator: takes the fare, shuts the doors on that player's screen, asks for the ground at the
+-- other end to load, then moves them. Home again works the same way, for nothing.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Plot = require(ReplicatedStorage.Shared.Plot)
+local Bases = require(script.Parent.Bases)
+local RoundService = require(script.Parent.RoundService)
+
+local Lift = {}
+
+local CLOSING = 0.75 -- the doors take this long to shut
+local moving: { [Player]: boolean } = {}
+
+local function take(player: Player, to: string, arrive: () -> ())
+	moving[player] = true
+	Bases.show(player, "lift", { to = to })
+	task.spawn(function()
+		pcall(function()
+			local there = if to == "arena" then Vector3.new(0, 4, 0) else Plot.frame((player:GetAttribute("Base") :: any) or 1) * Plot.Arrive
+			local p: any = player
+			p:RequestStreamAroundAsync(there, 4)
+		end)
+	end)
+	task.delay(CLOSING, function()
+		moving[player] = nil
+		if Bases.saveOf(player) then -- (still here)
+			arrive()
+		end
+	end)
+end
+
+local function goHome(player: Player)
+	if moving[player] or not RoundService.isAboard(player) then
+		return
+	end
+	take(player, "home", function()
+		Bases.pay(player, RoundService.leave(player))
+		Bases.arrive(player)
+	end)
+end
+
+function Lift.start()
+	Bases.onRide = function(player: Player)
+		if moving[player] or RoundService.isAboard(player) or Bases.busy(player) then
+			return
+		end
+		local paid = Bases.fare(player)
+		if paid then
+			take(player, "arena", function()
+				RoundService.board(player, paid, os.clock())
+			end)
+		end
+	end
+	Bases.onHome = goHome
+	Bases.onAgain = function(player: Player)
+		if not moving[player] and RoundService.canStay(player) then
+			local paid = Bases.fare(player)
+			if paid then
+				RoundService.again(player, paid)
+				Bases.show(player, "staying")
+			end
+		end
+	end
+	RoundService.onDone = goHome
+	RoundService.levels = function(player: Player)
+		local save = Bases.saveOf(player)
+		return if save then table.clone(save.levels) else { speed = 0, strength = 0, power = 0, grip = 0 }
+	end
+	RoundService.weapon = function(player: Player)
+		local save = Bases.saveOf(player)
+		return if save then save.weapon else "Bat"
+	end
+	RoundService.onPay = Bases.pay
+	RoundService.onWin = function(player: Player, rarity: string)
+		Bases.won(player)
+		Bases.give(player, rarity)
+	end
+end
+
+return Lift

@@ -29,6 +29,9 @@ function CocoonView.make(rarity: string, parent: Instance): View
 	for k, o in built.orbit do
 		joints["orbit" .. k] = { base = CFrame.new(), parts = { o.part } }
 	end
+	for k, f in built.facets do
+		joints["facet" .. k] = { base = CFrame.new(), parts = f.parts }
+	end
 	local rig = Rig.bind(built.model, built.core, joints)
 	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10 }
 	for k, h in built.halos do
@@ -56,12 +59,21 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	end
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
 	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
-	view.built.seam.Transparency = 0.25 * (1 - breath)
-	-- (The rarest one smoulders: a slow glow runs up through its silk.)
+	-- (The rarest one smoulders: a slow glow runs round its facets.)
 	if view.rarity == "Mythic" then
-		for k, band in view.built.bands do
-			band.Color = view.built.colours[(k - 1) % #view.built.colours + 1]:Lerp(Palette.Rarity.Mythic.glow, 0.45 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
+		for k, f in view.built.facets do
+			local colour = f.colour:Lerp(Palette.Rarity.Mythic.glow, 0.5 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
+			for _, p in f.parts do
+				p.Color = colour
+			end
 		end
+	end
+end
+
+-- Pushes its facets apart: 0 is shut, 1 is a stud out, and light pours from the gaps.
+function CocoonView.crack(view: View, by: number)
+	for k, f in view.built.facets do
+		Rig.turn(view.rig, "facet" .. k, CFrame.new(f.out * by))
 	end
 end
 

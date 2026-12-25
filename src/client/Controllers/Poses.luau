@@ -109,6 +109,7 @@ function Poses.watch(model: Model): Rig?
 			rightHip = find(model, if classic then "Right Hip" else "RightHip"),
 			leftHip = find(model, if classic then "Left Hip" else "LeftHip"),
 			waist = find(model, if classic then "RootJoint" else "Waist"),
+			root = find(model, if classic then "RootJoint" else "Root"),
 		},
 		raise = 0,
 		step = 0,
@@ -227,6 +228,39 @@ function Poses.step(model: Model, dt: number)
 			turn(rig, "right", aim(REST.pitch + walk * 0.12, REST.yaw), true, rig.hold)
 			WeaponView.pose(model, held, REST.tip, 0)
 		end
+	end
+end
+
+-- A workout, on the machine each kind is done on.
+function Poses.train(model: Model, kind: string, now: number)
+	local rig = Poses.watch(model)
+	if not rig then
+		return
+	end
+	if kind == "speed" then
+		local s = math.sin(now * 15)
+		turn(rig, "rightHip", aim(s * 1.05, 0), true)
+		turn(rig, "leftHip", aim(-s * 1.05, 0), true)
+		turn(rig, "right", aim(0.35 - s * 1.0, -0.1), true)
+		turn(rig, "left", aim(0.35 + s * 1.0, 0.1), true)
+		turn(rig, "root", CFrame.new(0, math.abs(s) * 0.22, 0) * CFrame.Angles(-0.14, 0, 0), true)
+	elseif kind == "strength" then
+		local up = 0.5 - 0.5 * math.cos(now * 4.2)
+		turn(rig, "root", CFrame.new(0, 0.9 + up * 1.5, 0), true)
+		turn(rig, "right", aim(3.05 - up * 0.55, 0.15 + up * 0.2), true)
+		turn(rig, "left", aim(3.05 - up * 0.55, -0.15 - up * 0.2), true)
+		turn(rig, "rightHip", aim(-0.3 * up, 0), true)
+		turn(rig, "leftHip", aim(0.4 * up, 0), true)
+	elseif kind == "power" then
+		local r, l = math.max(0, math.sin(now * 9)) ^ 2, math.max(0, -math.sin(now * 9)) ^ 2
+		turn(rig, "right", aim(0.9 + r * 0.72, 0.35 - r * 0.3), true)
+		turn(rig, "left", aim(0.9 + l * 0.72, -0.35 + l * 0.3), true)
+		turn(rig, "waist", CFrame.Angles(0, (r - l) * 0.4, 0), true)
+	else
+		local squeeze = 0.5 - 0.5 * math.cos(now * 6)
+		turn(rig, "right", aim(1.35, 0.55 * squeeze - 0.05), true)
+		turn(rig, "left", aim(1.35, -0.55 * squeeze + 0.05), true)
+		turn(rig, "root", CFrame.new(0, -0.12 * squeeze, 0), true)
 	end
 end
 

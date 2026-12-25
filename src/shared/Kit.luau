@@ -106,6 +106,35 @@ function Kit.wedge(parent: Instance, name: string, size: Vector3, cf: CFrame, co
 	return p
 end
 
+-- A flat triangle between three points, made of two wedges.
+function Kit.triangle(parent: Instance, name: string, a: Vector3, b: Vector3, c: Vector3, thick: number, colour: Color3, look: Look?): { WedgePart }
+	local ab, ac, bc = b - a, c - a, c - b
+	local x, y, z = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if x > y and x > z then
+		c, a = a, c
+	elseif y > z and y > x then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local right = ac:Cross(ab).Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local high = math.abs(ab:Dot(up))
+	return {
+		Kit.wedge(parent, name, Vector3.new(thick, high, math.abs(ab:Dot(back))), CFrame.fromMatrix((a + b) / 2, right, up, back), colour, look),
+		Kit.wedge(parent, name, Vector3.new(thick, high, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2, -right, up, -back), colour, look),
+	}
+end
+
+-- An eight-sided block, `wide` from flat side to flat side: four blocks crossed.
+function Kit.octagon(parent: Instance, name: string, wide: number, high: number, cf: CFrame, colour: Color3, look: Look?)
+	local side = wide * math.tan(math.rad(22.5))
+	for k = 0, 3 do
+		-- (Each a hair lower than the last, so their tops never fight.)
+		Kit.block(parent, name, Vector3.new(wide, high - k * 0.02, side), cf * CFrame.Angles(0, k * math.rad(45), 0), colour, look)
+	end
+end
+
 -- A ring of short bars round the Y axis of `cf`. `colours` go round it in turn.
 function Kit.ring(parent: Instance, name: string, across: number, thick: number, high: number, cf: CFrame, colours: { Color3 }, bars: number, look: Look?): { Part }
 	local out = {}

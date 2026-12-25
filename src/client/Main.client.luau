@@ -15,7 +15,9 @@ local Net = require(Shared:WaitForChild("Net")) :: any
 local Palette = require(Shared:WaitForChild("Palette")) :: any
 local Push = require(Shared:WaitForChild("Push")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
-local Poses = require(script.Parent:WaitForChild("Controllers"):WaitForChild("Poses")) :: any
+local Controllers = script.Parent:WaitForChild("Controllers")
+local Home = require(Controllers:WaitForChild("Home")) :: any
+local Poses = require(Controllers:WaitForChild("Poses")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
 local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
 local Plates = require(Views:WaitForChild("Plates")) :: any
@@ -37,6 +39,7 @@ local DROP_HOLD = 0.5 -- hold the grab button this long to put a cocoon down
 local shoveAt, hitAt = -math.huge, -math.huge
 local grabDown: number? = nil
 local results: { any }? = nil
+local pay: number? = nil
 local tickAt = -1
 local wasPhase = ""
 
@@ -137,7 +140,7 @@ local function boost()
 end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
-	if taken then
+	if taken or Home.atHome() then
 		return
 	end
 	local key = input.KeyCode
@@ -156,7 +159,11 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 end)
 Hud.onButton = function(name: string, down: boolean)
-	if name == "Grab" then
+	if name == "Again" then
+		Home.again()
+	elseif name == "Home" then
+		Home.leave()
+	elseif name == "Grab" then
 		grab(down)
 	elseif down and name == "Boost" then
 		boost()
@@ -304,7 +311,8 @@ function ON.station(e, at, own)
 end
 
 Net.event("Fight").OnClientEvent:Connect(function(e: any)
-	if type(e) == "table" and ON[e.kind] then
+	-- (Nobody at home needs to hear the fight.)
+	if not Home.atHome() and type(e) == "table" and ON[e.kind] then
 		ON[e.kind](e, where(e.who), e.who == me)
 	end
 end)
@@ -321,6 +329,9 @@ Net.event("Fling").OnClientEvent:Connect(function(velocity: unknown, time: unkno
 	end
 end)
 Net.event("Results").OnClientEvent:Connect(function(m: any)
+	if Home.atHome() then
+		return
+	end
 	local list = {}
 	local won = false
 	for _, w in m.wins do
@@ -328,6 +339,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 		won = won or w.who == me
 	end
 	results = list
+	pay = if type(m.pay) == "table" then m.pay[me] else nil
 	if won then
 		Sounds.play("win")
 		Sounds.play("fanfare")
@@ -351,7 +363,9 @@ end
 while screen().Y < 50 do -- (the size of the screen isn't known in the first moments)
 	task.wait()
 end
-Hud.mount(player:WaitForChild("PlayerGui"), UserInputService.TouchEnabled and not UserInputService.MouseEnabled, screen())
+local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+Hud.mount(player:WaitForChild("PlayerGui"), touch, screen())
+Home.start(screen(), touch)
 
 local function left(name: string, serverNow: number): number
 	local at = mine(name)
@@ -363,18 +377,26 @@ local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
 	local camera = Workspace.CurrentCamera
+	local phase = state:GetAttribute("Phase")
+	local ends = state:GetAttribute("EndsAt")
+	Home.step(now, dt, phase)
+	Effects.step(camera, dt)
+	local home = Home.atHome()
+	Hud.show(not home)
+	if home then
+		Music.step("base", dt)
+		wasPhase, results = "", nil
+		return
+	end
 	CocoonView.step(now)
 	ArenaView.step(now, state)
 	WrapView.step(now, Plates.fighters())
-	Effects.step(camera, dt)
-	local phase = state:GetAttribute("Phase")
-	local ends = state:GetAttribute("EndsAt")
 	if type(phase) ~= "string" or type(ends) ~= "number" then
 		return
 	end
 	local time = math.max(0, ends - serverNow)
 	if phase ~= wasPhase then
-		if phase == "Fight" then
+		if phase == "Fight" and wasPhase == "Look" then
 			Sounds.play("go")
 		end
 		wasPhase = phase
@@ -446,6 +468,8 @@ local function draw(dt: number)
 		boosting = boosting,
 		power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil,
 		results = results,
+		pay = pay,
+		again = Home.againText(),
 	}, dt)
 end
 
@@ -453,8 +477,12 @@ end
 RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 -- (After every character's own animation, before anything moves.)
 RunService.Stepped:Connect(function(_: number, dt: number)
-	for _, model in Plates.fighters() do
-		Poses.step(model, dt)
+	if Home.atHome() then
+		Home.poses(os.clock())
+	else
+		for _, model in Plates.fighters() do
+			Poses.step(model, dt)
+		end
 	end
 	Poses.tidy()
 end)

@@ -29,6 +29,8 @@ export type View = {
 	boosting: boolean,
 	power: { name: string, left: number }?,
 	results: { Win }?,
+	pay: number?, -- what the round paid
+	again: string?, -- the button for another round; nil once it's been pressed
 }
 
 local gui: ScreenGui? = nil
@@ -321,7 +323,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.out = out
 
 	-- The results, in the middle.
-	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 340 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 16 else 10), Look.WHITE)
+	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 600 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 6 else 10), Look.WHITE)
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Visible = false
 	card.ZIndex = 3
@@ -331,15 +333,45 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.cardScale = Instance.new("UIScale")
 	parts.cardScale.Parent = card
 	parts.card = card
-	parts.title = Look.text(card, "Title", if small then 25 else 34, true, Look.INK)
-	parts.title.Position = UDim2.fromOffset(0, if small then 76 else 112)
-	parts.title.Size = UDim2.new(1, 0, 0, 40)
+	-- (A phone is short and wide: the prize goes on the left there, and the list on the right.)
+	local half = if small then UDim.new(0, 280) else UDim.new(1, 0)
+	parts.title = Look.text(card, "Title", if small then 22 else 34, true, Look.INK)
+	parts.title.Position = UDim2.fromOffset(0, if small then 72 else 112)
+	parts.title.Size = UDim2.new(half, UDim.new(0, if small then 28 else 40))
 	parts.sub = Look.text(card, "Sub", if small then 14 else 17, false, Look.FADED)
-	parts.sub.Position = UDim2.fromOffset(0, if small then 106 else 150)
-	parts.prize = Look.box(card, "Prize", UDim2.fromOffset(if small then 130 else 190, if small then 130 else 190), UDim2.new(0.5, 0, 0, if small then 14 else 18))
+	parts.sub.Position = UDim2.fromOffset(0, if small then 99 else 150)
+	parts.sub.Size = UDim2.new(half, UDim.new(0, if small then 18 else 22))
+	parts.prize = Look.box(card, "Prize", UDim2.fromOffset(if small then 124 else 190, if small then 124 else 190))
 	parts.prize.AnchorPoint = Vector2.new(0.5, 0.5)
-	parts.prize.Position = UDim2.new(0.5, 0, 0, if small then 18 else 24)
+	parts.prize.Position = if small then UDim2.fromOffset(140, 22) else UDim2.new(0.5, 0, 0, 24)
 	parts.rows = {}
+	parts.pay = Look.text(card, "Pay", if small then 19 else 25, true, Color3.fromRGB(40, 150, 66))
+	local bh, bw = if small then 48 else 54, if small then 276 else 191
+	parts.againButton, parts.againText = Look.button(card, "Again", UDim2.fromOffset(bw, bh), Palette.Lime, "Play again", if small then 17 else 23, function()
+		Hud.onButton("Again", true)
+	end)
+	parts.homeButton = Look.button(card, "Home", UDim2.fromOffset(bw, bh), Palette.Blue, "Go home", if small then 17 else 23, function()
+		Hud.onButton("Home", true)
+	end)
+	parts.againButton.Position = UDim2.new(0, 16, 1, -bh - 12)
+	parts.homeButton.Position = UDim2.new(1, -16 - bw, 1, -bh - 12)
+
+	-- Going home early: top left, and it asks twice.
+	local sure = 0
+	local leave, does = nil :: any, nil :: any
+	leave, does = Look.button(g, "Leave", UDim2.fromOffset(if small then 84 else 112, 48), Palette.SlateLight, "Leave", if small then 15 else 19, function()
+		if os.clock() - sure < 3 then
+			sure = 0
+			Hud.onButton("Home", true)
+		else
+			sure = os.clock()
+		end
+	end)
+	leave.Position = UDim2.fromOffset(10, 6)
+	parts.leave, parts.leaveText = leave, does
+	parts.leaveSure = function(): boolean
+		return os.clock() - sure < 3
+	end
 	healthShown, lastCount = 1, -1
 end
 
@@ -378,10 +410,10 @@ local function drawResults(wins: { Win }?)
 		parts.sub.Text = "Holding at zero is all that counts."
 		parts.cardEdge.Color = Look.INK
 	end
-	local high = if small then 24 else 32
-	local from = if small then 134 else 186
+	local high = if small then 26 else 32
+	local from = if small then 14 else 186
 	for k, w in wins do
-		local f = Look.box(card, "Win" .. k, UDim2.new(1, -40, 0, high - 4), UDim2.new(0, 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.INK, if w.mine then 0.72 else 0.93)
+		local f = Look.box(card, "Win" .. k, UDim2.new(1, if small then -308 else -40, 0, high - 4), UDim2.new(0, if small then 292 else 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.INK, if w.mine then 0.72 else 0.93)
 		Look.round(f, 10)
 		local egg = Look.box(f, "EggBox", UDim2.fromOffset(high + 4, high + 4), UDim2.new(0, 4, 0.5, 0))
 		egg.AnchorPoint = Vector2.new(0, 0.5)
@@ -398,7 +430,10 @@ local function drawResults(wins: { Win }?)
 		who.Text = if w.mine then "You" else (w.name or "Nobody")
 		table.insert(parts.rows, f)
 	end
-	card.Size = UDim2.fromOffset(if small then 340 else 430, from + #wins * high + 14)
+	local y = if small then math.max(148, from + #wins * high) else from + #wins * high
+	parts.pay.Position = UDim2.fromOffset(0, if small then 118 else y + 2)
+	parts.pay.Size = UDim2.new(if small then UDim.new(0, 280) else UDim.new(1, 0), UDim.new(0, if small then 26 else 32))
+	card.Size = UDim2.fromOffset(if small then 600 else 430, y + (if small then 70 else 112))
 end
 
 -- The one line that says what to do now.
@@ -564,8 +599,21 @@ function Hud.update(v: View, step: number?)
 		parts.shown = v.results
 		drawResults(v.results)
 	end
+	if v.results then
+		parts.pay.Text = if v.pay then "+$" .. v.pay else ""
+		parts.againButton.Visible, parts.homeButton.Visible = v.playing, v.playing
+		parts.againText.Text = v.again or "You're in!"
+	end
+	parts.leave.Visible = v.results == nil
+	parts.leaveText.Text = if parts.leaveSure() then "Sure?" else "Leave"
 	cardAge += dt
 	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35))
+end
+
+function Hud.show(on: boolean)
+	if gui then
+		gui.Enabled = on
+	end
 end
 
 function Hud.hurt(strength: number?)
