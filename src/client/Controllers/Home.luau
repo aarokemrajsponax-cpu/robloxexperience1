@@ -670,14 +670,34 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Every frame
 ---------------------------------------------------------------------------------------------------
-function Home.start(screen: Vector2, touch: boolean)
+local function mount(screen: Vector2, touch: boolean)
 	local parent = player:WaitForChild("PlayerGui")
+	HomeHud.unmount()
 	HomeHud.mount(parent, touch, screen)
 	Panel.mount(parent, screen)
 	Reveal.mount(parent, screen)
 	Toasts.mount(parent, screen)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
+end
+-- The window has another size: the same screens again, to fit it, with the same menu open.
+function Home.fit(screen: Vector2, touch: boolean)
+	local open = Panel.current()
+	mount(screen, touch)
+	Court.fit(screen, touch)
+	Orin.fit(screen, touch)
+	if open then
+		Menus.again(open)
+	end
+end
+-- Is nothing going on that would be cut off by that?
+function Home.calm(): boolean
+	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Orin.chatting() and not Court.inDomain()
+end
+
+function Home.start(screen: Vector2, touch: boolean)
+	local parent = player:WaitForChild("PlayerGui")
+	mount(screen, touch)
 	Doors.onOpen = function()
 		Sounds.play("ding")
 	end
@@ -729,8 +749,13 @@ function Home.start(screen: Vector2, touch: boolean)
 				Reveal.skip()
 			end
 		elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-			Home.use()
-		elseif key == Enum.KeyCode.ButtonB then
+			-- (The key that opens things closes them too.)
+			if Panel.current() then
+				Panel.close()
+			else
+				Home.use()
+			end
+		elseif key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace then
 			Panel.close()
 		end
 	end)

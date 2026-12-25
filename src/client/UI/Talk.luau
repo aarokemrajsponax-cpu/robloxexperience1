@@ -27,6 +27,7 @@ type Box = {
 	of: number,
 }
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local small, touch = false, false
 local size = Vector2.new(1280, 720)
 local card: Box? = nil
@@ -48,12 +49,7 @@ local M: { [string]: number } = {} -- measurements, for this screen
 function Talk.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch, size = isTouch, screen
 	small = math.min(screen.X, screen.Y) < 500
-	local g = Instance.new("ScreenGui")
-	g.Name = "Talk"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 12
-	g.Parent = parent
-	gui = g
+	gui, stage = Look.gui(parent, "Talk", 12)
 	if small then
 		M = { wide = math.min(476, screen.X - 24), high = 138, face = 128, left = 116, text = 15, rows = 3, button = 40, letter = 14, low = 6, tag = 14 }
 	else
@@ -88,7 +84,7 @@ end
 
 -- (Each is made the first time it's wanted, and kept.)
 local function makeCard(): Box
-	local f = Look.box(gui :: ScreenGui, "Card", UDim2.fromOffset(M.wide, M.high), UDim2.new(0.5, 0, 1, -M.low), Look.WHITE)
+	local f = Look.box(stage :: GuiBase2d, "Card", UDim2.fromOffset(M.wide, M.high), UDim2.new(0.5, 0, 1, -M.low), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 1)
 	f.Active = true
 	Look.round(f, if small then 16 else 22)
@@ -140,7 +136,7 @@ local function makeSlip(): Box
 	b.AutoButtonColor = false
 	b.BorderSizePixel = 0
 	b.BackgroundColor3 = Look.WHITE
-	b.Parent = gui
+	b.Parent = stage
 	Look.round(b, if small then 14 else 18)
 	Look.shade(b, Look.DEEP, Look.INK)
 	Look.edge(b, LILAC, if small then 2 else 3)
@@ -345,7 +341,7 @@ end
 function Talk.unmount()
 	if gui then
 		gui:Destroy()
-		gui = nil
+		gui, stage = nil, nil
 	end
 	card, slip = nil, nil
 	table.clear(boxes)

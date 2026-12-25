@@ -203,13 +203,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	screenWide = screen.X
 	table.clear(news)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Fight"
-	g.ResetOnSpawn = false
-	g.IgnoreGuiInset = false
-	g.DisplayOrder = 5
-	g.Parent = parent
-	gui = g
+	local on, g = Look.gui(parent, "Fight", 5)
+	gui = on
 
 	-- Being hit: the sides flash.
 	for k, name in { "FlashLeft", "FlashRight" } do

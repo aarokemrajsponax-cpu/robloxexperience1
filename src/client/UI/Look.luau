@@ -34,6 +34,51 @@ function Look.font(show: boolean?): Font
 	return if show then Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Regular) else Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Bold)
 end
 
+-- How big everything is drawn: bigger on a big screen, and in a small window laid out the way it is on
+-- a phone, so that it all still fits and can be read. Set by Main, before anything is put up; every
+-- screen is then laid out in the room Look.fit says there is.
+Look.scale = 1
+function Look.fit(room: Vector2, touch: boolean): (number, Vector2)
+	local x, y = room.X, room.Y
+	local k: number
+	local short = false
+	if touch and math.min(x, y) < 500 then
+		k, short = math.clamp(math.min(x / 844, y / 390), 0.92, 1.25), true
+	elseif touch then
+		k = math.clamp(math.min(x / 1080, y / 810), 0.9, 1.5)
+	else
+		local m = math.min(x / 1280, y / 720)
+		short = m < 0.84
+		k = if short then math.max(0.6, math.min(x / 844, y / 390)) elseif m > 1 then 1 + (m - 1) * 0.8 else m
+	end
+	k = if math.abs(k - 1) < 0.02 then 1 else math.floor(k * 100 + 0.5) / 100
+	-- (Under 500 either way is what the screens take for a phone's layout.)
+	return k, Vector2.new(x / k, if short then math.min(y / k, 480) else y / k)
+end
+
+-- A screen of its own, and what to put on it. `whole`: over the very edges too, behind the top bar.
+function Look.gui(parent: Instance, name: string, order: number, whole: boolean?): (ScreenGui, GuiBase2d)
+	local g = Instance.new("ScreenGui")
+	g.Name = name
+	g.ResetOnSpawn = false
+	-- (Made by a script, a ScreenGui starts out as Global: a card's own words would be drawn under it.)
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.DisplayOrder = order
+	if whole then
+		g.IgnoreGuiInset = true
+		g.ScreenInsets = Enum.ScreenInsets.None
+	end
+	g.Parent = parent
+	if Look.scale == 1 then
+		return g, g
+	end
+	local stage = Look.box(g, "Stage", UDim2.fromScale(1 / Look.scale, 1 / Look.scale))
+	local s = Instance.new("UIScale")
+	s.Scale = Look.scale
+	s.Parent = stage
+	return g, stage
+end
+
 function Look.round(parent: Instance, radius: number): UICorner
 	local c = Instance.new("UICorner")
 	c.CornerRadius = if radius < 0 then UDim.new(0.5, 0) else UDim.new(0, radius)

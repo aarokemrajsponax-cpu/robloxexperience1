@@ -34,12 +34,13 @@ export type View = {
 }
 
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local parts: { [string]: any } = {}
 -- (The menus, and where each goes: with all of them there, or only the first few.)
 local menus: { [string]: { full: UDim2, few: UDim2?, button: GuiObject } } = {}
 local FIRST: { [string]: number } = { Pets = 0, Guide = 1, Settings = 2 }
 local touch, small = false, false
-local shown = 0 -- the money as drawn, catching up with the real thing
+local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
 
 -- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
@@ -54,12 +55,8 @@ end
 function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch = isTouch
 	small = math.min(screen.X, screen.Y) < 500
-	local g = Instance.new("ScreenGui")
-	g.Name = "Home"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 6
-	g.Parent = parent
-	gui = g
+	local own, g = Look.gui(parent, "Home", 6)
+	gui, stage = own, g
 
 	-- Money, top left.
 	local high = if small then 40 else 56
@@ -264,11 +261,12 @@ local wait_ = 0
 local landed: (() -> ())? = nil
 local bounce = 0
 function HomeHud.coins(from: Vector2, many: number, land: (() -> ())?): boolean
-	local g = gui
-	if not g or not g.Enabled or many < 1 or #flying >= 12 then
+	local g = stage
+	if not gui or not g or not gui.Enabled or many < 1 or #flying >= 12 then
 		return false
 	end
 	wait_, landed = FLIGHT + 0.045, land
+	from /= Look.scale
 	for k = 1, math.min(many, 12 - #flying) do
 		local size = if small then 20 else 28
 		local f = Look.box(g, "FlyingCoin", UDim2.fromOffset(size, size), UDim2.fromOffset(from.X, from.Y), Palette.Gold)
@@ -454,10 +452,11 @@ function HomeHud.unmount()
 	table.clear(flying)
 	if gui then
 		gui:Destroy()
-		gui = nil
+		gui, stage = nil, nil
 	end
 	table.clear(parts)
-	shown = 0
+	table.clear(menus)
+	promptWas = ""
 end
 
 return HomeHud

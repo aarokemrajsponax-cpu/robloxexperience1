@@ -73,6 +73,7 @@ local camera = Instance.new("Camera")
 camera.CFrame, camera.FieldOfView = CFrame.new(0, 20, 60), 70
 camera.ViewportSize = if touch then roblox.Vector2.new(844, 390) else roblox.Vector2.new(1280, 720)
 camera.Parent = Workspace
+Load.view = camera.ViewportSize
 Workspace.CurrentCamera = camera
 local frame
 Load.services.RunService.BindToRenderStep = function(_, _, _, fn)

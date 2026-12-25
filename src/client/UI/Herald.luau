@@ -14,6 +14,7 @@ local Herald = {}
 export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, long: boolean?, first: boolean? }
 
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local small, wide = false, 560
 local queue: { Notice } = {}
 local now_: { frame: Frame, scale: UIScale, shine: Frame, age: number, life: number, foot: number }? = nil
@@ -22,16 +23,15 @@ local up = 1 -- 0: out of the way of something else
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	wide = math.min(if small then 380 else 600, screen.X - 40)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Herald"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 28
-	g.Parent = parent
-	gui = g
+	if gui then
+		gui:Destroy()
+		now_ = nil
+	end
+	gui, stage = Look.gui(parent, "Herald", 28)
 end
 
 local function draw(n: Notice)
-	local g = gui
+	local g = stage
 	if not g then
 		return
 	end

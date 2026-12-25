@@ -46,14 +46,12 @@ Reveal.onDone = function(_e: Hatched) end
 
 function Reveal.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
-	local g = Instance.new("ScreenGui")
-	g.Name = "Reveal"
-	g.ResetOnSpawn = false
-	g.IgnoreGuiInset = true
-	g.DisplayOrder = 25
-	g.Enabled = false
-	g.Parent = parent
-	gui = g
+	if gui then
+		gui:Destroy()
+	end
+	local on, g = Look.gui(parent, "Reveal", 25, true)
+	on.Enabled = false
+	gui = on
 	local touch = Instance.new("TextButton")
 	touch.Name = "Next"
 	touch.Text = ""
@@ -98,6 +96,9 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = "NEW!"
 	parts.new = new
+	if dark then
+		dark:Destroy()
+	end
 	local d = Instance.new("ColorCorrectionEffect")
 	d.Name = "RevealDark"
 	d.Enabled = false

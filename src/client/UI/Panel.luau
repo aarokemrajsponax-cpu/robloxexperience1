@@ -13,21 +13,22 @@ local Panel = {}
 export type Window = { name: string, body: Frame, head: Frame, wide: number, high: number, small: boolean }
 
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local screen = Vector2.new(1280, 720)
 local open: { window: Window, scale: UIScale, shade: TextButton, age: number, swap: boolean }? = nil
 local GO = 0.13 -- seconds to close
+local HEAD = Color3.fromRGB(70, 62, 112) -- one header for every menu: its picture is what tells them apart
 local going: { shade: TextButton, scale: UIScale, age: number }? = nil
 
 Panel.onClose = function() end
 
 function Panel.mount(parent: Instance, size: Vector2)
+	if gui then
+		gui:Destroy()
+	end
 	screen = size
-	local g = Instance.new("ScreenGui")
-	g.Name = "Panel"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 20
-	g.Parent = parent
-	gui, going = g, nil
+	gui, stage = Look.gui(parent, "Panel", 20)
+	open, going = nil, nil
 end
 
 function Panel.current(): string?
@@ -53,9 +54,14 @@ function Panel.close(quiet: boolean?)
 	end
 end
 
+-- How tall what's pressed in the header is. (44: a thumb.)
+function Panel.key(small: boolean): number
+	return if small then 44 else 46
+end
+
 -- `most`: no taller than this.
-function Panel.show(name: string, title: string, icon: string, colour: Color3, most: number?): Window?
-	local g = gui
+function Panel.show(name: string, title: string, icon: string, most: number?): Window?
+	local g = stage
 	if not g then
 		return nil
 	end
@@ -66,7 +72,7 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	end
 	Look.sound(if swap then "click" else "open")
 	local small = math.min(screen.X, screen.Y) < 500
-	local wide, high = math.min(900, screen.X - 28), math.min(most or 580, screen.Y - 58 - 14)
+	local wide, high = math.min(900, screen.X - 28), math.min(most or 580, screen.Y - 58 - (if small then 10 else 14))
 	-- (The dimmed game behind it: pressing that closes it too.)
 	local shade = Instance.new("TextButton")
 	shade.Name = "Shade"
@@ -98,27 +104,26 @@ function Panel.show(name: string, title: string, icon: string, colour: Color3, m
 	local scale = Instance.new("UIScale")
 	scale.Scale = if swap then 0.96 else 0.1
 	scale.Parent = sheet
-	local top = if small then 44 else 60
-	local head = Look.box(sheet, "Head", UDim2.new(1, 0, 0, top), nil, colour)
+	local top = if small then 52 else 62 -- (room for a thumb on what's in it)
+	local head = Look.box(sheet, "Head", UDim2.new(1, 0, 0, top), nil, HEAD)
 	Look.round(head, 20)
-	local foot = Look.box(head, "Foot", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -22), colour)
+	local foot = Look.box(head, "Foot", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -22), HEAD)
 	foot.ZIndex = 0
-	local line = Look.box(sheet, "Line", UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, top - 4), Palette.shade(colour, -0.28))
+	local line = Look.box(sheet, "Line", UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, top - 4), Palette.shade(HEAD, -0.35))
 	line.ZIndex = 2
-	local box = Look.box(head, "IconBox", UDim2.fromOffset(top + 4, top + 4), UDim2.fromOffset(10, -4))
+	local box = Look.box(head, "IconBox", UDim2.fromOffset(top - 6, top - 6), UDim2.fromOffset(12, 1))
 	Hud.icon(box, icon)
 	local t = Look.text(head, "Title", if small then 22 else 32, true)
 	t.Text = title
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.Position = UDim2.fromOffset(top + 22, 0)
-	t.Size = UDim2.new(0.5, 0, 1, 0)
+	t.Position = UDim2.fromOffset(top + 14, 0)
+	t.Size = UDim2.new(0.5, 0, 1, -4)
 	Look.outline(t, 3)
-	local cross, x = Look.button(head, "Close", UDim2.fromOffset(top - 10, top - 10), Look.BAD, "X", if small then 20 else 28, function()
+	local cross = Look.button(head, "Close", UDim2.fromOffset(Panel.key(small), Panel.key(small)), Look.BAD, "X", if small then 20 else 26, function()
 		Panel.close()
 	end)
 	cross.AnchorPoint = Vector2.new(1, 0.5)
-	cross.Position = UDim2.new(1, -8, 0.5, 0)
-	local _ = x
+	cross.Position = UDim2.new(1, -8, 0.5, -2)
 	local edge = if small then 10 else 16
 	local body = Look.box(sheet, "Body", UDim2.new(1, -edge * 2, 1, -top - edge * 2), UDim2.fromOffset(edge, top + edge))
 	local window: Window = { name = name, body = body, head = head, wide = wide - edge * 2, high = high - top - edge * 2, small = small }

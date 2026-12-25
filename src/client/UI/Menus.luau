@@ -70,16 +70,34 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Pets
 ---------------------------------------------------------------------------------------------------
-local function tabs(w: Panel.Window, names: { { string } }, colour: Color3?)
-	local high = if w.small then 30 else 40
+local QUIET = Color3.fromRGB(104, 94, 152) -- a page of a menu that isn't the one you're on
+local function tabs(w: Panel.Window, names: { { string } })
+	local wide, high = if w.small then 108 else 142, Panel.key(w.small)
 	for k, n in names do
-		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(if w.small then 104 else 140, high), if tab == n[1] then Palette.Yellow else Palette.shade(colour or Palette.Purple, -0.25), n[2], if w.small then 15 else 20, function()
+		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(wide, high), if tab == n[1] then Palette.Yellow else QUIET, n[2], if w.small then 15 else 19, function()
 			tab, page = n[1], 1
 			Menus.draw(true)
 		end)
 		b.AnchorPoint = Vector2.new(1, 0.5)
-		b.Position = UDim2.new(1, -(if w.small then 54 else 72) - (#names - k) * (if w.small then 112 else 150), 0.5, 0)
+		b.Position = UDim2.new(1, -(if w.small then 60 else 66) - (#names - k) * (wide + 8), 0.5, -2)
 	end
+end
+
+-- What they have to spend, beside the pages: the window covers it on the screen behind.
+local function purse(w: Panel.Window)
+	local pages = 0
+	for _, c in w.head:GetChildren() do
+		pages += if c:IsA("TextButton") and string.sub(c.Name, 1, 3) == "Tab" then 1 else 0
+	end
+	local wide, high = if w.small then 98 else 130, if w.small then 32 else 38
+	local f = Look.box(w.head, "TabPurse", UDim2.fromOffset(wide, high), UDim2.new(1, -(if w.small then 62 else 70) - pages * (if w.small then 116 else 150), 0.5, -2), Look.INK, 0.25)
+	f.AnchorPoint = Vector2.new(1, 0.5)
+	Look.round(f, -1)
+	Hud.icon(Look.box(f, "Coin", UDim2.fromOffset(high, high), UDim2.fromOffset(2, 0)), "Coin")
+	local t = Look.text(f, "Amount", if w.small then 16 else 20, true, Palette.Yellow)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Position, t.Size = UDim2.fromOffset(high + 6, 0), UDim2.new(1, -high - 12, 1, 0)
+	t.Text = Short.money(save.money)
 end
 
 local function mine(w: Panel.Window)
@@ -393,7 +411,7 @@ local function weapons(w: Panel.Window)
 	local order: { string } = {}
 	local bought = premium(Config.Weapons, save.weapons)
 	if #bought > 0 then
-		tabs(w, { { "Mine", "Weapons" }, { "Premium", "Premium" } }, Palette.shade(Palette.Red, -0.1))
+		tabs(w, { { "Mine", "Weapons" }, { "Premium", "Premium" } })
 	end
 	local five = 0
 	for name, x in Config.Weapons do
@@ -504,7 +522,7 @@ local function abilities(w: Panel.Window)
 	local order: { string } = {}
 	local bought = premium(Config.Abilities, save.abilities)
 	if #bought > 0 then
-		tabs(w, { { "Mine", "Abilities" }, { "Premium", "Premium" } }, Palette.Slate)
+		tabs(w, { { "Mine", "Abilities" }, { "Premium", "Premium" } })
 	end
 	if tab == "Premium" then
 		order = bought
@@ -1081,11 +1099,11 @@ local function settings(w: Panel.Window)
 end
 
 ---------------------------------------------------------------------------------------------------
-local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: number?, draw: (w: Panel.Window) -> (), of: () -> string } } = {
+local MENUS: { [string]: { title: string, icon: string, high: number?, spends: boolean?, draw: (w: Panel.Window) -> (), of: () -> string } } = {
 	Pets = {
 		title = "Pets",
 		icon = "Paw",
-		colour = Palette.Purple,
+		spends = true,
 		draw = function(w)
 			tabs(w, { { "Mine", "My pets" }, { "Book", "Pet book" }, { "Special", "Special" } })
 			if tab == "Book" then
@@ -1109,10 +1127,9 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Calendar = {
 		title = "What's on",
 		icon = "Gift",
-		colour = Palette.Blue,
 		high = 560,
 		draw = function(w)
-			tabs(w, { { "Mine", "Now" }, { "Year", "All year" }, { "Codes", "Codes" } }, Palette.Blue)
+			tabs(w, { { "Mine", "Now" }, { "Year", "All year" }, { "Codes", "Codes" } })
 			Calendar.draw(w, tab, save, Workspace:GetServerTimeNow())
 		end,
 		of = function()
@@ -1127,7 +1144,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Weapons = {
 		title = "Weapons",
 		icon = "Bag",
-		colour = Palette.Red,
+		spends = true,
 		draw = weapons,
 		of = function()
 			local bits = { save.weapon, tab }
@@ -1141,7 +1158,6 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Shop = {
 		title = "Robux shop",
 		icon = "Gem",
-		colour = Palette.Purple,
 		high = 580,
 		draw = shop,
 		of = function()
@@ -1165,7 +1181,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Abilities = {
 		title = "Abilities",
 		icon = "Boost",
-		colour = Palette.Slate,
+		spends = true,
 		high = 560,
 		draw = abilities,
 		of = function()
@@ -1179,7 +1195,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Style = {
 		title = "Style",
 		icon = "Hat",
-		colour = Palette.Gold,
+		spends = true,
 		high = 420,
 		draw = styles,
 		of = function()
@@ -1193,7 +1209,6 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Vespera = {
 		title = "The Monarch's Domain",
 		icon = "Butterfly",
-		colour = Color3.fromRGB(92, 62, 164),
 		high = 560,
 		draw = function(w)
 			tabs(w, { { "Mine", "Battle" }, { "Dust", "Moondust" } })
@@ -1206,10 +1221,10 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Goals = {
 		title = "Goals",
 		icon = "Target",
-		colour = Palette.SlateLight,
+		spends = true,
 		high = 500,
 		draw = function(w)
-			tabs(w, { { "Mine", "Today" }, { "Stars", "Stars" } }, Palette.SlateLight)
+			tabs(w, { { "Mine", "Today" }, { "Stars", "Stars" } })
 			if tab == "Stars" then
 				stars(w)
 			else
@@ -1228,9 +1243,9 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 			return table.concat(bits, " ")
 		end,
 	},
-	Owner = { title = "Owner", icon = "Crown", colour = Palette.Slate, draw = OwnerPanel.draw, of = OwnerPanel.of },
-	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = function(w)
-		tabs(w, { { "Mine", "The game" }, { "Twists", "Round twists" } }, Palette.shade(Palette.Mint, -0.3))
+	Owner = { title = "Owner", icon = "Crown", draw = OwnerPanel.draw, of = OwnerPanel.of },
+	Guide = { title = "How to play", icon = "Star", high = 470, draw = function(w)
+		tabs(w, { { "Mine", "The game" }, { "Twists", "Round twists" } })
 		if tab == "Twists" then
 			twists(w)
 		else
@@ -1239,7 +1254,7 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	end, of = function()
 		return tab
 	end },
-	Settings = { title = "Settings", icon = "Cog", colour = Palette.Blue, high = 500, draw = settings, of = function()
+	Settings = { title = "Settings", icon = "Cog", high = 500, draw = settings, of = function()
 		local s = save.settings
 		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips)
 	end },
@@ -1263,6 +1278,9 @@ Menus.draw = function(anyway: boolean?)
 		end
 	end
 	menu.draw(w)
+	if menu.spends then
+		purse(w)
+	end
 end
 
 function Menus.open(name: string)
@@ -1275,8 +1293,17 @@ function Menus.open(name: string)
 		return
 	end
 	tab, page = "Mine", 1
-	window = Panel.show(name, menu.title, menu.icon, menu.colour, menu.high)
+	window = Panel.show(name, menu.title, menu.icon, menu.high)
 	Menus.draw(true)
+end
+
+-- The same menu again, on the same page, after the screen has been put up afresh.
+function Menus.again(name: string)
+	local menu = MENUS[name]
+	if menu and save then
+		window = Panel.show(name, menu.title, menu.icon, menu.high)
+		Menus.draw(true)
+	end
 end
 
 -- Shows this pet as the one that's picked.
@@ -1293,6 +1320,10 @@ end
 function Menus.set(new: any)
 	save = new
 	Menus.draw()
+	local bag = window and Panel.current() == window.name and window.head:FindFirstChild("TabPurse")
+	if bag then
+		(bag :: any).Amount.Text = Short.money(new.money)
+	end
 end
 
 return Menus

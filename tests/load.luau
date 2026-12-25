@@ -397,6 +397,18 @@ local function source(path)
 	end))
 end
 
+-- (A screen knows how much room it has, under the top bar.)
+Load.view = roblox.Vector2.new(1280, 720)
+local scripted = {
+	new = function(class, ...)
+		local made = Instance.new(class, ...)
+		if class == "ScreenGui" then
+			made.AbsoluteSize = roblox.Vector2.new(Load.view.X, Load.view.Y - 58)
+		end
+		return made
+	end,
+}
+
 local function run(m)
 	local path = pathOf[m:GetFullName()]
 	local env = {
@@ -406,7 +418,7 @@ local function run(m)
 		require = Load.module,
 		Random = Random,
 		CFrame = Load.CFrame,
-		Instance = Instance,
+		Instance = scripted,
 		Enum = roblox.Enum,
 		PhysicalProperties = roblox.PhysicalProperties,
 		os = setmetatable({

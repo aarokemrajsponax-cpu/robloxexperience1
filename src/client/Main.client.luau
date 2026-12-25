@@ -728,18 +728,43 @@ end)
 ---------------------------------------------------------------------------------------------------
 -- Every frame
 ---------------------------------------------------------------------------------------------------
-local function screen(): Vector2
-	local camera = Workspace.CurrentCamera
-	return if camera then camera.ViewportSize else Vector2.zero
+-- The room there is for buttons: inside a phone's notch and corners. (The top bar's 58 is put back:
+-- every screen leaves that for itself.)
+local clear = Look.gui(player:WaitForChild("PlayerGui"), "Clear", 0)
+local function room(): Vector2
+	local size = clear.AbsoluteSize
+	return Vector2.new(size.X, size.Y + 58)
 end
-while screen().Y < 50 do -- (the size of the screen isn't known in the first moments)
+while clear.AbsoluteSize.Y < 50 do -- (not known in the first moments)
 	task.wait()
 end
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 Around.start(touch)
-Blink.mount(player:WaitForChild("PlayerGui"))
-Hud.mount(player:WaitForChild("PlayerGui"), touch, screen())
-Home.start(screen(), touch)
+local fitted, resized = room(), os.clock()
+local function putUp(first: boolean)
+	local size
+	Look.scale, size = Look.fit(fitted, touch)
+	local parent = player:WaitForChild("PlayerGui")
+	Blink.mount(parent)
+	Hud.unmount()
+	Hud.mount(parent, touch, size)
+	if first then
+		Home.start(size, touch)
+	else
+		Home.fit(size, touch)
+	end
+end
+putUp(true)
+clear:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	resized = os.clock()
+end)
+-- The window has a new size, and has stopped changing: every screen is put up again to fit it.
+local function refit(now: number)
+	if now - resized > 0.3 and (room() - fitted).Magnitude > 4 and room().Y > 120 and Home.calm() then
+		fitted = room()
+		putUp(false)
+	end
+end
 
 local function left(name: string, serverNow: number): number
 	local at = mine(name)
@@ -849,6 +874,7 @@ local function draw(dt: number)
 	local camera = Workspace.CurrentCamera
 	local phase = state:GetAttribute("Phase")
 	local ends = state:GetAttribute("EndsAt")
+	refit(now)
 	Home.step(now, dt, phase)
 	Effects.step(camera, dt)
 	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)

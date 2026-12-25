@@ -50,6 +50,7 @@ export type Result = {
 }
 
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local film: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local touch, small = false, false
@@ -92,13 +93,9 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch = isTouch
 	small = math.min(screen.X, screen.Y) < 500
 	wide = math.min(if small then 340 else 600, screen.X - (if small then 250 else 300))
-	local g = Instance.new("ScreenGui")
-	g.Name = "Boss"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 6
-	g.Enabled = false
-	g.Parent = parent
-	gui = g
+	local on, g = Look.gui(parent, "Boss", 6)
+	on.Enabled = false
+	gui, stage = on, g
 
 	-- Something's about to land here: the edges of the screen say so.
 	parts.danger = {}
@@ -333,14 +330,9 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.big = big
 
 	-- The film: black above and below, and a title.
-	local fg = Instance.new("ScreenGui")
-	fg.Name = "BossFilm"
-	fg.ResetOnSpawn = false
-	fg.IgnoreGuiInset = true
-	fg.DisplayOrder = 7
-	fg.Enabled = false
-	fg.Parent = parent
-	film = fg
+	local reel, fg = Look.gui(parent, "BossFilm", 7, true)
+	reel.Enabled = false
+	film = reel
 	parts.above = Look.box(fg, "Above", UDim2.fromScale(1, 0.12), nil, rgb(6, 4, 14))
 	parts.below = Look.box(fg, "Below", UDim2.fromScale(1, 0.12), UDim2.fromScale(0, 1), rgb(6, 4, 14))
 	parts.below.AnchorPoint = Vector2.new(0, 1)
@@ -423,7 +415,7 @@ function BossHud.picture(parent: Instance, what: string)
 end
 
 function BossHud.result(r: Result?)
-	local g = gui
+	local g = stage
 	if card then
 		card.frame:Destroy()
 		card = nil
@@ -809,7 +801,8 @@ function BossHud.unmount()
 			g:Destroy()
 		end
 	end
-	gui, film, card = nil, nil, nil
+	gui, stage, film, card = nil, nil, nil, nil
+	call, said, title = nil, nil, nil
 	table.clear(parts)
 end
 

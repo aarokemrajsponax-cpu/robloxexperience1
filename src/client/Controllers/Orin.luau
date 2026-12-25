@@ -53,9 +53,11 @@ local skipped = false
 local turns: { [string]: number } = {}
 local lastArena = false
 
+local home_: Instance? = nil
+
 -- `asks`: sends something to the server.
 function Orin.start(parent: Instance, touch: boolean, screen: Vector2, asks: (what: string, about: any) -> ())
-	ask = asks
+	ask, home_ = asks, parent
 	Talk.mount(parent, touch, screen)
 	Talk.onAnswer = function(k)
 		Orin.answer(k)
@@ -156,6 +158,18 @@ local function put()
 		held = 0
 		Talk.slip(words(l.say, w.fill), l.mood)
 		express(l)
+	end
+end
+
+-- (The window has another size: whatever he was saying in passing, he says again.)
+function Orin.fit(screen: Vector2, touch: boolean)
+	local parent = home_
+	if parent then
+		Talk.unmount()
+		Talk.mount(parent, touch, screen)
+		if word then
+			put()
+		end
 	end
 end
 
