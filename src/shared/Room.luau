@@ -17,7 +17,7 @@ export type Ramp = { x: number, z: number, w: number, d: number, h: number, base
 export type Pad = { at: Vector3, to: Vector3 }
 
 Room.SIZE = 176
-Room.WALL = 70 -- (seen as a low rainbow wall; the rest of the height is invisible)
+Room.WALL = 70 -- (seen as a low stone wall; the rest of the height is invisible)
 
 -- Everything twice, turned half way round.
 local function both<T>(list: { T & { x: number, z: number } }): { T }

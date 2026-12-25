@@ -57,10 +57,10 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
 	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
 	view.built.seam.Transparency = 0.25 * (1 - breath)
-	-- (The rarest one never settles on a colour: its silk runs through the rainbow.)
+	-- (The rarest one smoulders: a slow glow runs up through its silk.)
 	if view.rarity == "Mythic" then
 		for k, band in view.built.bands do
-			band.Color = Palette.wheel(now * 0.12 + k * 0.13)
+			band.Color = view.built.colours[(k - 1) % #view.built.colours + 1]:Lerp(Palette.Rarity.Mythic.glow, 0.45 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
 		end
 	end
 end

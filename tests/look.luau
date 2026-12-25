@@ -12,7 +12,7 @@ local SHOW = {}
 function SHOW.floor(w, d)
 	for x = -w, w, 8 do
 		for z = -d, d, 8 do
-			Kit.block(W, "Floor", V.new(8, 1, 8), CF.new(x, -0.5, z), Palette.shade(Palette.wheel((x + z) / 90), 0.5 + ((x + z) / 8 % 2) * 0.08), { studs = "T", solid = true })
+			Kit.block(W, "Floor", V.new(8, 1, 8), CF.new(x, -0.5, z), if (x + z) / 8 % 2 == 0 then Palette.Grass else Palette.GrassLight, { studs = "T", solid = true })
 		end
 	end
 end
@@ -59,7 +59,7 @@ function SHOW.bots()
 	local Bodies = Load.module("src/server/Services/Bodies")
 	local Weapon = Load.module("src/shared/Models/Weapon")
 	for k = 1, 5 do
-		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Rainbow[k * 2 - 1])
+		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Team[k])
 		Bodies.place(b.model, V.new((k - 3) * 6, 0, 0), V.new(0.4, 0, -1))
 		local arm = b.model:FindFirstChild("Right Arm")
 		Weapon.build(({ "Bat", "Squeaker", "Slap", "Glove", "Pan" })[k], arm.CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)

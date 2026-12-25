@@ -1,6 +1,6 @@
 --!strict
 -- How every screen looks: one set of colours, two fonts, and the few shapes everything is made of.
--- Chunky, rounded and bright, with deep-violet outlines and a darker lip under anything you can
+-- Chunky and rounded, with navy outlines and a darker lip under anything you can
 -- press, so buttons look like toy bricks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,8 +12,8 @@ Look.INK = Palette.Ink
 Look.DEEP = Palette.Deep
 Look.WHITE = Palette.White
 Look.CREAM = Palette.Cream
-Look.SOFT = Color3.fromRGB(206, 200, 236)
-Look.FADED = Color3.fromRGB(120, 108, 160) -- quiet text on cream
+Look.SOFT = Color3.fromRGB(198, 208, 224)
+Look.FADED = Color3.fromRGB(92, 104, 126) -- quiet text on cream
 Look.GOOD = Palette.Lime
 Look.BAD = Palette.Red
 Look.GOLD = Palette.Gold
@@ -49,17 +49,6 @@ function Look.shade(parent: Instance, from: Color3, to: Color3, turn: number?): 
 	local g = Instance.new("UIGradient")
 	g.Color = ColorSequence.new(from, to)
 	g.Rotation = turn or 90
-	g.Parent = parent
-	return g
-end
-
-function Look.rainbow(parent: Instance, soft: number?): UIGradient
-	local g = Instance.new("UIGradient")
-	local points = {}
-	for k, c in Palette.Rainbow do
-		table.insert(points, ColorSequenceKeypoint.new((k - 1) / (#Palette.Rainbow - 1), Palette.shade(c, soft or 0)))
-	end
-	g.Color = ColorSequence.new(points)
 	g.Parent = parent
 	return g
 end
@@ -175,7 +164,7 @@ function Look.model(parent: Instance, name: string, build: (world: WorldModel) -
 	v.Name = name
 	v.BackgroundTransparency = 1
 	v.Size = UDim2.fromScale(1, 1)
-	v.Ambient = Color3.fromRGB(176, 170, 200)
+	v.Ambient = Color3.fromRGB(172, 176, 186)
 	v.LightColor = Color3.fromRGB(255, 250, 240)
 	v.LightDirection = Vector3.new(0.5, -1, 0.8)
 	local world = Instance.new("WorldModel")

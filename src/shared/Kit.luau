@@ -8,7 +8,7 @@ local Kit = {}
 -- The studs are a see-through picture laid over a part, so they take whatever colour it is. (From the
 -- Creator Store, "Studs", free to use: four by four to a tile. Swap in your own upload here.)
 Kit.STUDS = "rbxassetid://6927295847"
-local TILE = 8 -- a tile is this wide, so each stud is two across: chunky, like a toy
+local TILE = 4 -- a tile is this wide, so each stud is one across: the classic size
 
 export type Look = {
 	studs: string?, -- which faces have studs: any of T B F K L R (top, bottom, front, back, left, right)

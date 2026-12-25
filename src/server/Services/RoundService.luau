@@ -281,7 +281,7 @@ local function look(now: number): boolean
 	-- Computer players fill the rest, trained the same as the players they meet.
 	for k = 1, math.max(0, R.least - #chosen) do
 		local id = "bot" .. k
-		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Rainbow[(number + k * 2) % #Palette.Rainbow + 1])
+		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Team[(number + k) % #Palette.Team + 1])
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)

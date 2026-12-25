@@ -1,6 +1,6 @@
 --!strict
 -- Builds a pet from its look (Shared/Pets): a big-headed little animal, about three and a half studs
--- tall, facing -Z, with feelers and a butterfly's wings. Its moving parts are handed back by name,
+-- tall, facing -Z. Its moving parts are handed back by name,
 -- so a screen can flap the wings, wag the tail and blink the eyes (client/Views/PetView).
 
 local Kit = require(script.Parent.Parent.Kit)
@@ -74,32 +74,33 @@ function Pet.build(id: string, at: CFrame, parent: Instance?): Built
 		egg("Tail", 0, 0.35, 0.5, 0.85, 1.1, 1.1, if L.mane then L.mane[1] else L.fur, nil, CFrame.Angles(math.rad(-30), 0, 0))
 		egg("Tail", 0, 0.95, 0.85, 0.75, 1.05, 0.85, if L.mane then L.mane[3] else L.belly, { material = if L.glow then Neon else nil }, CFrame.Angles(math.rad(-10), 0, 0))
 	elseif L.tail == "fin" then
-		egg("Tail", 0, 0.2, 0.7, 0.24, 1.0, 1.5, L.wings[2])
-		egg("Tail", 0, 0.25, 1.15, 0.2, 1.4, 0.7, L.wings[1])
+		egg("Tail", 0, 0.2, 0.7, 0.24, 1.0, 1.5, L.accent)
+		egg("Tail", 0, 0.25, 1.15, 0.2, 1.4, 0.7, Palette.shade(L.accent, -0.15))
 	elseif L.tail == "tuft" then
 		egg("Tail", 0, 0.25, 0.35, 0.28, 0.4, 0.9, L.fur, nil, CFrame.Angles(math.rad(-35), 0, 0))
 		egg("Tail", 0, 0.65, 0.8, 0.6, 0.75, 0.6, if L.mane then L.mane[1] else Palette.Orange)
 	elseif L.tail == "dragon" then
 		for k = 0, 3 do
 			egg("Tail", 0, k * 0.1, 0.3 + k * 0.42, 0.8 - k * 0.15, 0.75 - k * 0.14, 0.75, L.fur)
-			egg("Spine", 0, 0.38 + k * 0.06, 0.3 + k * 0.42, 0.18, 0.42, 0.34, L.wings[1])
+			egg("Spine", 0, 0.38 + k * 0.06, 0.3 + k * 0.42, 0.18, 0.42, 0.34, L.accent)
 		end
-		egg("Flame", 0, 0.5, 1.95, 0.5, 0.75, 0.5, Palette.Yellow, { material = Neon, shadow = false })
+		egg("Flame", 0, 0.5, 1.95, 0.5, 0.75, 0.5, Palette.Orange, { material = Neon, shadow = false })
 	end
 
-	-- Wings: two a side, each in rings of colour from the edge in, like stained glass.
-	for _, side in { -1, 1 } do
-		joint(if side < 0 then "wingL" else "wingR", CFrame.new(side * 0.42, 1.45, 0.62))
-		local edge, middle, eye = L.wings[1], L.wings[2], L.wings[3]
-		local lit: Kit.Look = { material = if L.glow then Neon else nil, shadow = false, fade = if L.glow then 0.1 else 0 }
-		local upper = CFrame.Angles(0, 0, side * math.rad(-34))
-		egg("Wing", side * 1.18, 0.78, 0, 1.55, 2.35, 0.16, edge, nil, upper)
-		egg("Wing", side * 1.12, 0.74, 0, 1.2, 1.9, 0.22, middle, lit, upper)
-		egg("Wing", side * 1.24, 0.98, 0, 0.58, 0.86, 0.28, eye, lit, upper)
-		local lower = CFrame.Angles(0, 0, side * math.rad(34))
-		egg("Wing", side * 0.98, -0.5, 0.06, 1.15, 1.6, 0.14, edge, nil, lower)
-		egg("Wing", side * 0.94, -0.46, 0.06, 0.84, 1.22, 0.2, middle, lit, lower)
-		egg("Wing", side * 1.02, -0.62, 0.06, 0.38, 0.5, 0.26, eye, lit, lower)
+	-- Wings, for the ones that have them: a fan of feathers a side, longest at the top.
+	local wings = L.wings
+	if wings then
+		for _, side in { -1, 1 } do
+			joint(if side < 0 then "wingL" else "wingR", CFrame.new(side * 0.5, 1.5, 0.5))
+			for k = 0, 3 do
+				local turn = CFrame.Angles(0, side * math.rad(-14), side * math.rad(-38 - k * 24))
+				local long = 2.5 - k * 0.38
+				local tip = turn * CFrame.new(0, long * 0.5, k * 0.05)
+				egg("Feather", tip.X, tip.Y, tip.Z, 0.74, long, 0.2, if k % 2 == 0 then wings[1] else Palette.shade(wings[1], 0.12), nil, turn)
+				local near = turn * CFrame.new(0, long * 0.3, -0.06 + k * 0.05)
+				egg("Down", near.X, near.Y, near.Z, 0.56, long * 0.62, 0.2, wings[2], { shadow = false }, turn)
+			end
+		end
 	end
 
 	-- Head.
@@ -113,7 +114,7 @@ function Pet.build(id: string, at: CFrame, parent: Instance?): Built
 	end
 	egg("Head", 0, 0, 0, 2.3, 2.0, 2.0, L.fur)
 	if L.marks == "mask" then
-		if pet.id == "pandamoth" then
+		if pet.id == "panda" then
 			for _, x in { -0.52, 0.52 } do
 				egg("Patch", x, 0.02, -0.66, 0.78, 0.86, 0.6, mark, { shadow = false }, CFrame.Angles(0, 0, x * 0.5))
 			end
@@ -148,10 +149,7 @@ function Pet.build(id: string, at: CFrame, parent: Instance?): Built
 		egg("Smile", 0, -0.4, -0.93, 0.5, 0.1, 0.14, Palette.shade(L.fur, -0.4), { shadow = false })
 	end
 
-	-- Cheeks and eyes.
-	for _, x in { -1, 1 } do
-		egg("Cheek", x * 0.78, -0.32, -0.7, 0.36, 0.24, 0.22, Palette.Pink, { shadow = false })
-	end
+	-- Eyes.
 	joint("eyes", CFrame.new(0, 2.24, -1.22))
 	for _, x in { -0.5, 0.5 } do
 		egg("Eye", x, 0, 0.03, 0.46, 0.66, 0.3, Palette.Ink, { shine = 0.1, shadow = false })
@@ -183,11 +181,7 @@ function Pet.build(id: string, at: CFrame, parent: Instance?): Built
 
 	-- Horns, a crown.
 	joint("horns", CFrame.new(0, 3.1, -0.3))
-	if L.horns == "one" then
-		for k = 0, 4 do
-			egg("Horn", 0, 0.1 + k * 0.27, -0.25 - k * 0.09, 0.46 - k * 0.085, 0.36, 0.46 - k * 0.085, Palette.Rainbow[(k * 2) % 9 + 1], { material = Neon, shadow = false })
-		end
-	elseif L.horns == "small" then
+	if L.horns == "small" then
 		for _, x in { -0.42, 0.42 } do
 			egg("Horn", x, 0.1, -0.1, 0.3, 0.66, 0.3, Palette.Gold, { shine = 0.15 }, CFrame.Angles(math.rad(14), 0, -x * 0.5))
 		end
@@ -196,25 +190,17 @@ function Pet.build(id: string, at: CFrame, parent: Instance?): Built
 			egg("Horn", x * 0.5, 0.35, 0, 0.24, 1.2, 0.24, Palette.Gold, { shine = 0.15 }, CFrame.Angles(0, 0, -x * 0.45))
 			egg("Horn", x * 0.98, 0.72, 0, 0.2, 0.75, 0.2, Palette.Gold, { shine = 0.15 }, CFrame.Angles(0, 0, -x * 1.2))
 			egg("Horn", x * 0.62, 1.0, 0, 0.2, 0.7, 0.2, Palette.Gold, { shine = 0.15 }, CFrame.Angles(0, 0, x * 0.35))
-			egg("Bud", x * 0.52, 1.36, 0, 0.3, 0.3, 0.3, Palette.Pink, { material = Neon, shadow = false })
-			egg("Bud", x * 1.32, 0.86, 0, 0.3, 0.3, 0.3, Palette.Yellow, { material = Neon, shadow = false })
+			egg("Bud", x * 0.52, 1.36, 0, 0.26, 0.26, 0.26, L.accent, { material = Neon, shadow = false })
+			egg("Bud", x * 1.32, 0.86, 0, 0.26, 0.26, 0.26, L.accent, { material = Neon, shadow = false })
 		end
 	elseif L.horns == "crown" then
 		for k = 1, 7 do
 			local a = k / 7 * math.pi * 2
 			egg("Crown", math.sin(a) * 0.52, 0.22, math.cos(a) * 0.52 + 0.15, 0.3, 0.72, 0.3, Palette.Gold, { shine = 0.2 })
-			egg("Gem", math.sin(a) * 0.52, 0.62, math.cos(a) * 0.52 + 0.15, 0.24, 0.24, 0.24, Palette.Rainbow[k], { material = Neon, shadow = false })
+			egg("Gem", math.sin(a) * 0.52, 0.62, math.cos(a) * 0.52 + 0.15, 0.24, 0.24, 0.24, Palette.Red, { material = Neon, shadow = false })
 		end
 	end
 
-	-- Feelers: what they all have in common.
-	for _, side in { -1, 1 } do
-		joint(if side < 0 then "feelerL" else "feelerR", CFrame.new(side * 0.26, 3.12, -0.55))
-		for k = 0, 2 do
-			egg("Feeler", side * (0.06 + k * 0.13), 0.12 + k * 0.27, -0.03 - k * 0.09, 0.11, 0.36, 0.11, Palette.Ink, { shadow = false }, CFrame.Angles(math.rad(16), 0, side * math.rad(-20 - k * 6)))
-		end
-		egg("Bulb", side * 0.47, 0.98, -0.3, 0.32, 0.32, 0.32, L.wings[2], { material = Neon, shadow = false })
-	end
 	if parent then
 		m.Parent = parent
 	end

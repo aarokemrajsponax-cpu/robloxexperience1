@@ -214,7 +214,7 @@ function ON.out(e, _, own)
 	local there = where(e.who)
 	if there then
 		Effects.word(if e.target == me then "OOF!" else "KO!", there + Vector3.new(0, 4, 0), Palette.Yellow, 46)
-		Effects.bits(there, Palette.Rainbow, 14, 26, 0.6, 0.9)
+		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
 		Effects.sparkle(there, Palette.Yellow, 14, 18, 0.7)
 	end
 	Sounds.play("out", if own or e.target == me then nil else { at = there })
@@ -235,7 +235,7 @@ function ON.shove(e, at, own)
 	end
 	if at then
 		Effects.ring(at - Vector3.new(0, 1.6, 0), Palette.White, C.shoveReach * 2.2, 0.4)
-		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.Purple, C.shoveReach * 1.6, 0.34)
+		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.Sky, C.shoveReach * 1.6, 0.34)
 		Sounds.play("shove", if own then nil else { at = at })
 	end
 end
@@ -278,16 +278,16 @@ function ON.boost(_, at, own)
 end
 function ON.pad(_, at, own)
 	if at then
-		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Lime, 18, 0.45)
-		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.Lime, Palette.Sky, Palette.White }, 8, 22, 0.4)
+		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Orange, 18, 0.45)
+		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.Orange, Palette.White }, 8, 22, 0.4)
 		Sounds.play("pad", if own then nil else { at = at })
 	end
 end
 function ON.portal(_, at, own)
 	if at then
-		Effects.sparkle(at, Palette.Purple, 26, 20, 1)
-		Effects.ring(at, Palette.Purple, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
-		Effects.word(if own then "WHOOSH!" else "PORTAL USED", at + Vector3.new(0, 5, 0), Palette.Purple, 30)
+		Effects.sparkle(at, Palette.Sky, 26, 20, 1)
+		Effects.ring(at, Palette.Sky, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
+		Effects.word(if own then "WHOOSH!" else "PORTAL USED", at + Vector3.new(0, 5, 0), Palette.Sky, 30)
 	end
 	Sounds.play("portal", if own then nil else { at = at })
 end
@@ -333,7 +333,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 		Sounds.play("fanfare")
 		local at = where(me)
 		if at then
-			Effects.bits(at + Vector3.new(0, 4, 0), Palette.Rainbow, 26, 34, 0.6, 1.4)
+			Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
 			Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
 		end
 	elseif playing() then

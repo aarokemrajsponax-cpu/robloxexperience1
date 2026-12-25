@@ -138,10 +138,10 @@ end
 -- What a hit from each weapon looks like.
 local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number } } = {
 	Bat = { words = { "BONK!", "THWACK!", "WHAM!" }, colour = Palette.Orange, across = 7, size = 30 },
-	Squeaker = { words = { "SQUEAK!", "SQUIK!", "EEK!" }, colour = Palette.Yellow, across = 4.5, size = 24 },
-	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Pink, across = 11, size = 38 },
+	Squeaker = { words = { "SQUEAK!", "SQUIK!", "EEK!" }, colour = Palette.White, across = 4.5, size = 24 },
+	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Yellow, across = 11, size = 38 },
 	Glove = { words = { "POW!", "BIFF!", "BOING!" }, colour = Palette.Sky, across = 7, size = 32 },
-	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Purple, across = 10, size = 40 },
+	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40 },
 }
 Effects.hits = HITS
 function Effects.hit(weapon: string, at: Vector3, close: boolean)

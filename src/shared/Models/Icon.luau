@@ -31,7 +31,7 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 	Shove = function(m)
 		for k = 0, 2 do
 			for _, s in { -1, 1 } do
-				Kit.block(m, "Wave", V(0.32, 1.1 + k * 0.34, 0.4), CF(0.75 - k * 0.7, s * (0.38 + k * 0.11), 0) * A(0, 0, -s * math.rad(34)), P.wheel(0.5 + k * 0.1), S)
+				Kit.block(m, "Wave", V(0.32, 1.1 + k * 0.34, 0.4), CF(0.75 - k * 0.7, s * (0.38 + k * 0.11), 0) * A(0, 0, -s * math.rad(34)), if k == 0 then P.Blue else P.Sky, S)
 			end
 		end
 	end,
@@ -55,7 +55,7 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 	Repel = function(m)
 		for k = 0, 7 do
 			local a = k / 8 * math.pi * 2
-			Kit.egg(m, "Ray", V(0.34, 0.85, 0.34), CF(math.sin(a) * 0.86, math.cos(a) * 0.86, 0) * A(0, 0, -a), P.Rainbow[k + 1], S)
+			Kit.egg(m, "Ray", V(0.34, 0.85, 0.34), CF(math.sin(a) * 0.86, math.cos(a) * 0.86, 0) * A(0, 0, -a), P.Sky, S)
 		end
 		Kit.ball(m, "Middle", 0.85, CF(), P.White, { material = Enum.Material.Neon })
 	end,

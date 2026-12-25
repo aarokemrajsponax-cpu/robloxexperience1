@@ -66,7 +66,7 @@ function ArenaView.step(now: number, state: Instance)
 	for _, p in pads do
 		local beat = (now * 1.1 + p.k * 0.25) % 1
 		p.part.CFrame = p.cf * CFrame.new(0.18 * math.exp(-beat * 5), 0, 0)
-		p.part.Color = p.colour:Lerp(if p.k <= 2 then Palette.Lime else Palette.Sky, 0.6 * math.exp(-beat * 4))
+		p.part.Color = p.colour:Lerp(Palette.Orange, 0.45 * math.exp(-beat * 4))
 	end
 	local used = state:GetAttribute("PortalUsed") == true
 	for _, p in swirls do
@@ -75,7 +75,7 @@ function ArenaView.step(now: number, state: Instance)
 		p.part.Transparency = if used then 1 else 0.2
 	end
 	for _, p in frames do
-		p.part.Color = if used then Palette.Lilac else Palette.wheel(p.order / 18 - now * 0.25)
+		p.part.Color = if used then p.colour else p.colour:Lerp(Palette.Sky, 0.35 + 0.3 * math.sin(now * 3 - p.order * 0.7))
 	end
 	for _, o in orbs do
 		local p = o.piece

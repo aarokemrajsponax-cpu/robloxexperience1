@@ -1,6 +1,6 @@
 --!strict
--- The fighters' bodies, in the shape Match works with: a player's own character, or a little bug
--- person for a computer player.
+-- The fighters' bodies, in the shape Match works with: a player's own character, or a small
+-- robot for a computer player.
 
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
@@ -133,12 +133,12 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 	return body
 end
 
--- A bug person: the classic six parts, rounded off, with feelers, big eyes and a pair of small wings.
--- Built from code; each screen moves its arms and legs (client/Controllers/Poses).
+-- A robot: the classic six blocks, in grey plate with one bright colour of its own, a dark visor and
+-- an aerial. Built from code; each screen moves its arms and legs (client/Controllers/Poses).
 local function figure(name: string, colour: Color3): (Model, BasePart, Humanoid)
 	local model = Instance.new("Model")
 	model.Name = name
-	local deep, pale = Palette.shade(colour, -0.35), Palette.shade(colour, 0.55)
+	local plate, dark = Palette.Lilac, Palette.Deep
 	local function part(partName: string, size: Vector3, at: Vector3, c: Color3): Part
 		local p = Instance.new("Part")
 		p.Name = partName
@@ -154,42 +154,39 @@ local function figure(name: string, colour: Color3): (Model, BasePart, Humanoid)
 	local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), colour)
 	root.Transparency = 1
 	local torso = part("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), colour)
-	local head = part("Head", Vector3.new(1.9, 1.7, 1.8), Vector3.new(0, 4.85, 0), Palette.Cream)
-	local round = Instance.new("SpecialMesh")
-	round.MeshType = Enum.MeshType.Sphere
-	round.Parent = head
-	local rightArm = part("Right Arm", Vector3.new(0.9, 2, 0.9), Vector3.new(1.5, 3, 0), Palette.Cream)
-	local leftArm = part("Left Arm", Vector3.new(0.9, 2, 0.9), Vector3.new(-1.5, 3, 0), Palette.Cream)
-	local rightLeg = part("Right Leg", Vector3.new(0.95, 2, 0.95), Vector3.new(0.5, 1, 0), deep)
-	local leftLeg = part("Left Leg", Vector3.new(0.95, 2, 0.95), Vector3.new(-0.5, 1, 0), deep)
+	local head = part("Head", Vector3.new(1.5, 1.2, 1.3), Vector3.new(0, 4.75, 0), plate)
+	local rightArm = part("Right Arm", Vector3.new(0.9, 2, 0.9), Vector3.new(1.5, 3, 0), plate)
+	local leftArm = part("Left Arm", Vector3.new(0.9, 2, 0.9), Vector3.new(-1.5, 3, 0), plate)
+	local rightLeg = part("Right Leg", Vector3.new(0.95, 2, 0.95), Vector3.new(0.5, 1, 0), plate)
+	local leftLeg = part("Left Leg", Vector3.new(0.95, 2, 0.95), Vector3.new(-0.5, 1, 0), plate)
 	for _, limb in { rightArm, leftArm, rightLeg, leftLeg } do
 		limb.CanCollide = false
 	end
 	-- What they wear is only for show: it hangs on the part it's nearest.
-	local function wear(on: BasePart, p: BasePart)
+	local function wear(on: BasePart, partName: string, size: Vector3, at: Vector3, c: Color3, lit: boolean?)
+		local p = Kit.block(model, partName, size, CFrame.new(at), c, { material = if lit then Enum.Material.Neon else nil, shadow = false })
 		p.Anchored = false
 		p.Massless = true
-		p.CastShadow = false
 		local w = Instance.new("Weld")
 		w.Part0, w.Part1 = on, p
 		w.C0 = on.CFrame:Inverse() * p.CFrame
 		w.Parent = p
 	end
-	wear(torso, Kit.egg(model, "Belly", Vector3.new(1.5, 1.7, 0.5), CFrame.new(0, 2.95, -0.42), pale))
-	for _, y in { 3.45, 2.85, 2.25 } do
-		wear(torso, Kit.block(model, "Band", Vector3.new(2.06, 0.24, 1.06), CFrame.new(0, y, 0.02), deep))
-	end
+	wear(torso, "Chest", Vector3.new(1.3, 0.9, 0.14), Vector3.new(0, 3.3, -0.53), dark)
+	wear(torso, "Light", Vector3.new(0.34, 0.34, 0.1), Vector3.new(0.34, 3.4, -0.6), Palette.Yellow, true)
+	wear(torso, "Belt", Vector3.new(2.06, 0.34, 1.06), Vector3.new(0, 2.16, 0), dark)
+	wear(torso, "Pack", Vector3.new(1.3, 1.3, 0.5), Vector3.new(0, 3.2, 0.72), dark)
+	wear(head, "Neck", Vector3.new(0.8, 0.26, 0.8), Vector3.new(0, 4.08, 0), dark)
+	wear(head, "Visor", Vector3.new(1.24, 0.62, 0.14), Vector3.new(0, 4.82, -0.64), Palette.Ink)
+	wear(head, "Cap", Vector3.new(1.56, 0.2, 1.36), Vector3.new(0, 5.4, 0), colour)
+	wear(head, "Aerial", Vector3.new(0.12, 0.7, 0.12), Vector3.new(0.45, 5.8, 0.2), dark)
+	wear(head, "Tip", Vector3.new(0.26, 0.26, 0.26), Vector3.new(0.45, 6.2, 0.2), colour, true)
 	for _, side in { -1, 1 } do
-		wear(head, Kit.egg(model, "Eye", Vector3.new(0.42, 0.62, 0.24), CFrame.new(side * 0.4, 4.95, -0.82), Palette.Ink))
-		wear(head, Kit.egg(model, "Glint", Vector3.new(0.16, 0.2, 0.12), CFrame.new(side * 0.4 + 0.08, 5.1, -0.93), Palette.White, { material = Enum.Material.Neon }))
-		wear(head, Kit.egg(model, "Cheek", Vector3.new(0.34, 0.22, 0.2), CFrame.new(side * 0.66, 4.62, -0.68), Palette.Pink))
-		wear(head, Kit.egg(model, "Feeler", Vector3.new(0.14, 1.1, 0.14), CFrame.new(side * 0.46, 6.05, -0.1) * CFrame.Angles(0, 0, side * math.rad(-24)), Palette.Ink))
-		wear(head, Kit.ball(model, "Bulb", 0.42, CFrame.new(side * 0.7, 6.6, -0.1), colour, { material = Enum.Material.Neon }))
-		wear(torso, Kit.egg(model, "Wing", Vector3.new(1.2, 1.9, 0.16), CFrame.new(side * 0.95, 3.7, 0.72) * CFrame.Angles(0, side * 0.4, side * math.rad(-30)), pale))
-		wear(torso, Kit.egg(model, "Wing", Vector3.new(0.9, 1.2, 0.14), CFrame.new(side * 0.85, 2.7, 0.72) * CFrame.Angles(0, side * 0.4, side * math.rad(30)), colour))
-	end
-	for k = -2, 2 do -- (a smile, in five small pieces)
-		wear(head, Kit.egg(model, "Smile", Vector3.new(0.17, 0.1, 0.12), CFrame.new(k * 0.1, 4.5 + k * k * 0.026, -0.88 + math.abs(k) * 0.012) * CFrame.Angles(0, 0, k * 0.28), Palette.Ink))
+		wear(head, "Eye", Vector3.new(0.26, 0.32, 0.1), Vector3.new(side * 0.3, 4.82, -0.7), Color3.fromRGB(150, 226, 255), true)
+		wear(head, "Ear", Vector3.new(0.18, 0.5, 0.5), Vector3.new(side * 0.82, 4.75, 0), colour)
+		wear(if side > 0 then rightArm else leftArm, "Shoulder", Vector3.new(1, 0.5, 1), Vector3.new(side * 1.52, 3.8, 0), colour)
+		wear(if side > 0 then rightArm else leftArm, "Hand", Vector3.new(0.96, 0.5, 0.96), Vector3.new(side * 1.5, 2.2, 0), dark)
+		wear(if side > 0 then rightLeg else leftLeg, "Boot", Vector3.new(1, 0.55, 1.15), Vector3.new(side * 0.5, 0.3, -0.05), dark)
 	end
 	local function joint(jointName: string, a: BasePart, b: BasePart, c0: CFrame, c1: CFrame)
 		local m = Instance.new("Motor6D")
@@ -204,7 +201,7 @@ local function figure(name: string, colour: Color3): (Model, BasePart, Humanoid)
 	local right = CFrame.new(0, 0, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0)
 	local left = CFrame.new(0, 0, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0)
 	joint("RootJoint", root, torso, upright, upright)
-	joint("Neck", torso, head, CFrame.new(0, 1, 0) * upright, CFrame.new(0, -0.85, 0) * upright)
+	joint("Neck", torso, head, CFrame.new(0, 1, 0) * upright, CFrame.new(0, -0.75, 0) * upright)
 	joint("Right Shoulder", torso, rightArm, CFrame.new(1, 0.5, 0) * right, CFrame.new(-0.5, 0.5, 0) * right)
 	joint("Left Shoulder", torso, leftArm, CFrame.new(-1, 0.5, 0) * left, CFrame.new(0.5, 0.5, 0) * left)
 	joint("Right Hip", torso, rightLeg, CFrame.new(1, -1, 0) * right, CFrame.new(0.5, 1, 0) * right)

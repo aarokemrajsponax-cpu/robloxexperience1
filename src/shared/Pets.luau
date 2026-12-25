@@ -1,6 +1,6 @@
 --!strict
--- The pets: every one an animal that came out of a cocoon, so every one has feelers and a butterfly's
--- wings. Three (or two, or one) to a rarity: `share` is how often it's the one inside, out of a
+-- The pets: plain animals at first, and grander creatures the rarer the cocoon. Only the ones that
+-- should fly have wings. Three (or two, or one) to a rarity: `share` is how often it's the one inside, out of a
 -- hundred, and `worth` what it earns against a plain pet of its rarity.
 
 local Config = require(script.Parent.Config)
@@ -19,34 +19,35 @@ export type Look = {
 	tail: string, -- cat, puff, bush, fin, tuft, dragon, none
 	marks: string, -- spots, stripes, mask, none
 	mark: Color3?,
-	horns: string?, -- one, antlers, small, crown
+	horns: string?, -- antlers, small, crown
 	mane: { Color3 }?,
-	wings: { Color3 }, -- from the edge in
+	accent: Color3, -- fins, spines
+	wings: { Color3 }?, -- two tones, for the ones that have them
 	glow: boolean?,
 }
 export type Pet = { id: string, name: string, rarity: string, share: number, worth: number, look: Look }
 
 local LIST: { Pet } = {
 	-- Common
-	{ id = "mothkit", name = "Mothkit", rarity = "Common", share = 40, worth = 1, look = { fur = rgb(255, 206, 158), belly = Palette.Cream, ears = "cat", inner = Palette.Pink, snout = "cat", tail = "cat", marks = "stripes", mark = rgb(236, 160, 104), wings = { rgb(236, 190, 140), rgb(255, 232, 190), rgb(214, 140, 96) } } },
-	{ id = "bunnifly", name = "Bunnifly", rarity = "Common", share = 35, worth = 1.2, look = { fur = rgb(244, 240, 255), belly = Palette.White, ears = "bunny", inner = rgb(255, 176, 204), snout = "cat", tail = "puff", marks = "none", wings = { rgb(176, 208, 255), rgb(226, 238, 255), rgb(255, 186, 214) } } },
-	{ id = "ladypug", name = "Ladypug", rarity = "Common", share = 25, worth = 1.5, look = { fur = rgb(255, 104, 104), belly = rgb(255, 226, 206), ears = "flop", inner = Palette.Ink, snout = "big", tail = "cat", marks = "spots", mark = Palette.Ink, wings = { rgb(255, 92, 104), rgb(255, 150, 140), Palette.Ink } } },
+	{ id = "pup", name = "Biscuit Pup", rarity = "Common", share = 40, worth = 1, look = { fur = rgb(206, 154, 98), belly = rgb(244, 226, 196), ears = "flop", snout = "big", tail = "cat", marks = "none", accent = rgb(150, 104, 62) } },
+	{ id = "bunny", name = "Clover Bunny", rarity = "Common", share = 35, worth = 1.2, look = { fur = rgb(190, 184, 176), belly = rgb(246, 243, 236), ears = "bunny", inner = rgb(224, 170, 160), snout = "cat", tail = "puff", marks = "none", accent = Palette.Lilac } },
+	{ id = "tabby", name = "Alley Tabby", rarity = "Common", share = 25, worth = 1.5, look = { fur = rgb(236, 150, 74), belly = rgb(252, 234, 208), ears = "cat", inner = rgb(226, 160, 140), snout = "cat", tail = "cat", marks = "stripes", mark = rgb(190, 102, 42), accent = Palette.Orange } },
 	-- Uncommon
-	{ id = "bumblebear", name = "Bumblebear", rarity = "Uncommon", share = 45, worth = 1, look = { fur = rgb(255, 205, 74), belly = rgb(255, 236, 176), ears = "round", inner = rgb(120, 84, 60), snout = "big", tail = "puff", marks = "stripes", mark = rgb(92, 64, 70), wings = { rgb(196, 236, 255), rgb(236, 250, 255), rgb(255, 224, 130) } } },
-	{ id = "puddlewing", name = "Puddlewing", rarity = "Uncommon", share = 33, worth = 1.25, look = { fur = rgb(255, 232, 110), belly = Palette.Cream, ears = "none", snout = "bill", tail = "tuft", marks = "none", wings = { rgb(74, 206, 214), rgb(150, 240, 224), rgb(255, 170, 80) } } },
-	{ id = "foxglow", name = "Foxglow", rarity = "Uncommon", share = 22, worth = 1.6, look = { fur = rgb(255, 140, 72), belly = Palette.Cream, ears = "cat", inner = Palette.Ink, snout = "cat", tail = "bush", marks = "mask", mark = Palette.Cream, wings = { rgb(255, 120, 90), rgb(255, 208, 110), rgb(196, 255, 120) } } },
+	{ id = "bear", name = "Honey Bear", rarity = "Uncommon", share = 45, worth = 1, look = { fur = rgb(140, 92, 56), belly = rgb(214, 172, 120), ears = "round", inner = rgb(196, 146, 100), snout = "big", tail = "puff", marks = "none", accent = Palette.Yellow } },
+	{ id = "duck", name = "Puddle Duck", rarity = "Uncommon", share = 33, worth = 1.25, look = { fur = rgb(250, 208, 72), belly = rgb(255, 236, 160), ears = "none", snout = "bill", tail = "tuft", marks = "none", accent = Palette.Orange } },
+	{ id = "fox", name = "Ember Fox", rarity = "Uncommon", share = 22, worth = 1.6, look = { fur = rgb(226, 98, 40), belly = rgb(250, 238, 220), ears = "cat", inner = Palette.Ink, snout = "cat", tail = "bush", marks = "mask", mark = rgb(250, 238, 220), accent = Palette.Red } },
 	-- Rare
-	{ id = "crystowl", name = "Crystowl", rarity = "Rare", share = 48, worth = 1, look = { fur = rgb(120, 170, 255), belly = rgb(222, 240, 255), ears = "cat", inner = rgb(200, 230, 255), snout = "beak", tail = "fin", marks = "mask", mark = rgb(226, 242, 255), wings = { rgb(70, 130, 255), rgb(130, 220, 255), rgb(236, 252, 255) } } },
-	{ id = "axoflutter", name = "Axoflutter", rarity = "Rare", share = 32, worth = 1.3, look = { fur = rgb(255, 172, 206), belly = rgb(255, 226, 238), ears = "fin", inner = rgb(255, 96, 160), snout = "none", tail = "fin", marks = "none", wings = { rgb(255, 110, 176), rgb(255, 186, 226), rgb(120, 220, 255) } } },
-	{ id = "pandamoth", name = "Pandamoth", rarity = "Rare", share = 20, worth = 1.7, look = { fur = rgb(250, 250, 255), belly = Palette.White, ears = "round", inner = Palette.Ink, snout = "big", tail = "puff", marks = "mask", mark = rgb(56, 48, 86), wings = { rgb(56, 48, 86), rgb(150, 224, 160), rgb(240, 255, 236) } } },
+	{ id = "owl", name = "Frost Owl", rarity = "Rare", share = 48, worth = 1, look = { fur = rgb(92, 132, 186), belly = rgb(226, 236, 246), ears = "cat", inner = rgb(200, 220, 240), snout = "beak", tail = "fin", marks = "mask", mark = rgb(226, 236, 246), accent = rgb(150, 190, 232), wings = { rgb(66, 100, 150), rgb(206, 224, 242) } } },
+	{ id = "axolotl", name = "Reef Axolotl", rarity = "Rare", share = 32, worth = 1.3, look = { fur = rgb(74, 178, 190), belly = rgb(206, 240, 238), ears = "fin", inner = rgb(240, 120, 84), snout = "none", tail = "fin", marks = "spots", mark = rgb(44, 136, 152), accent = rgb(240, 120, 84) } },
+	{ id = "panda", name = "Bamboo Panda", rarity = "Rare", share = 20, worth = 1.7, look = { fur = rgb(246, 246, 244), belly = Palette.White, ears = "round", inner = Palette.Ink, snout = "big", tail = "puff", marks = "mask", mark = rgb(40, 42, 50), accent = rgb(40, 42, 50) } },
 	-- Epic
-	{ id = "moonmoth", name = "Moonmoth", rarity = "Epic", share = 62, worth = 1, look = { fur = rgb(150, 116, 240), belly = rgb(222, 206, 255), ears = "cat", inner = rgb(255, 170, 236), snout = "cat", tail = "bush", marks = "none", horns = "small", wings = { rgb(120, 84, 230), rgb(180, 240, 214), rgb(255, 240, 160) }, glow = true } },
-	{ id = "stagling", name = "Stagling", rarity = "Epic", share = 38, worth = 1.5, look = { fur = rgb(226, 104, 196), belly = rgb(255, 220, 240), ears = "flop", inner = rgb(255, 190, 220), snout = "big", tail = "puff", marks = "spots", mark = rgb(255, 214, 238), horns = "antlers", wings = { rgb(150, 70, 220), rgb(240, 110, 220), rgb(255, 224, 120) }, glow = true } },
+	{ id = "panther", name = "Night Panther", rarity = "Epic", share = 62, worth = 1, look = { fur = rgb(56, 48, 84), belly = rgb(96, 82, 140), ears = "cat", inner = rgb(150, 110, 230), snout = "cat", tail = "cat", marks = "stripes", mark = rgb(150, 96, 246), accent = rgb(150, 96, 246), glow = true } },
+	{ id = "stag", name = "Dusk Stag", rarity = "Epic", share = 38, worth = 1.5, look = { fur = rgb(112, 82, 150), belly = rgb(222, 212, 238), ears = "flop", inner = rgb(200, 180, 226), snout = "big", tail = "puff", marks = "spots", mark = rgb(196, 176, 232), horns = "antlers", accent = rgb(186, 140, 255), glow = true } },
 	-- Legendary
-	{ id = "dragonfry", name = "Dragonfry", rarity = "Legendary", share = 65, worth = 1, look = { fur = rgb(90, 214, 150), belly = rgb(255, 240, 180), ears = "fin", inner = rgb(255, 170, 60), snout = "big", tail = "dragon", marks = "none", horns = "small", wings = { rgb(255, 140, 50), rgb(255, 206, 80), rgb(255, 92, 104) }, glow = true } },
-	{ id = "prismhorn", name = "Prismhorn", rarity = "Legendary", share = 35, worth = 1.6, look = { fur = rgb(255, 250, 255), belly = Palette.White, ears = "cat", inner = rgb(255, 190, 220), snout = "big", tail = "bush", marks = "none", horns = "one", mane = { Palette.Pink, Palette.Purple, Palette.Sky, Palette.Mint }, wings = { rgb(255, 118, 186), rgb(255, 211, 78), rgb(82, 190, 255) }, glow = true } },
+	{ id = "griffin", name = "Golden Griffin", rarity = "Legendary", share = 65, worth = 1, look = { fur = rgb(206, 146, 52), belly = rgb(252, 236, 196), ears = "cat", inner = rgb(252, 236, 196), snout = "beak", tail = "tuft", marks = "mask", mark = rgb(252, 240, 214), accent = Palette.Gold, wings = { rgb(158, 102, 36), rgb(250, 206, 100) } } },
+	{ id = "lion", name = "Sun Lion", rarity = "Legendary", share = 35, worth = 1.6, look = { fur = rgb(240, 184, 82), belly = rgb(255, 236, 192), ears = "round", inner = rgb(200, 120, 50), snout = "big", tail = "tuft", marks = "none", horns = "crown", mane = { rgb(196, 92, 28), rgb(224, 122, 36) }, accent = Palette.Gold, glow = true } },
 	-- Mythic
-	{ id = "monarch", name = "The Monarch", rarity = "Mythic", share = 100, worth = 1, look = { fur = rgb(255, 190, 80), belly = rgb(255, 240, 200), ears = "round", inner = rgb(255, 120, 90), snout = "big", tail = "tuft", marks = "none", horns = "crown", mane = { Palette.Red, Palette.Orange, Palette.Yellow, Palette.Pink, Palette.Purple }, wings = { rgb(60, 40, 90), rgb(255, 140, 40), rgb(255, 230, 120) }, glow = true } },
+	{ id = "dragon", name = "Ember Dragon", rarity = "Mythic", share = 100, worth = 1, look = { fur = rgb(50, 44, 56), belly = rgb(150, 32, 36), ears = "none", snout = "big", tail = "dragon", marks = "none", horns = "small", accent = rgb(232, 66, 40), wings = { rgb(40, 34, 44), rgb(214, 46, 40) }, glow = true } },
 }
 
 Pets.list = LIST

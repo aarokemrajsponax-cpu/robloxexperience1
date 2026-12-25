@@ -278,8 +278,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 			parts.buttons[name] = b
 		end
 		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, Palette.Cream)
-		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Mint)
-		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Purple)
+		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Lime)
+		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Sky)
 	else
 		local keys = Look.box(g, "Keys", UDim2.new(1, 0, 0, 78), UDim2.new(0.5, 0, 1, -14))
 		keys.AnchorPoint = Vector2.new(0.5, 1)
@@ -291,7 +291,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		along.SortOrder = Enum.SortOrder.LayoutOrder
 		along.Parent = keys
 		parts.keys = keys
-		for k, b in { { "Grab", "E", Palette.Mint }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Purple } } :: { { any } } do
+		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Sky } } :: { { any } } do
 			local made = button(keys, b[1], 72, b[3], b[2])
 			made.LayoutOrder = k
 			parts.buttons[b[1]] = made
@@ -326,7 +326,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	card.Visible = false
 	card.ZIndex = 3
 	Look.round(card, 24)
-	Look.shade(card, Look.CREAM, Color3.fromRGB(236, 226, 255))
+	Look.shade(card, Look.CREAM, Color3.fromRGB(222, 228, 238))
 	parts.cardEdge = Look.edge(card, Look.INK, 5)
 	parts.cardScale = Instance.new("UIScale")
 	parts.cardScale.Parent = card

@@ -1,51 +1,60 @@
 --!strict
--- The game's colours. A rainbow, but a chosen one: eight candy colours of about the same strength,
--- a warm cream, and a deep indigo that every outline and shadow is drawn in (never black), so
--- anything built from these belongs together.
+-- The game's colours. The world is quiet: grass, stone, sand and timber under a blue sky. Strong
+-- colour is kept for what matters (cocoons, launch pads, power, buttons), so it's what you look at.
+-- Never a rainbow: one colour to a thing.
 
 local rgb = Color3.fromRGB
 
 local Palette = {
-	Red = rgb(255, 92, 104),
-	Orange = rgb(255, 150, 66),
-	Yellow = rgb(255, 211, 78),
-	Lime = rgb(150, 224, 96),
-	Mint = rgb(74, 214, 170),
-	Sky = rgb(82, 190, 255),
-	Blue = rgb(104, 124, 255),
-	Purple = rgb(168, 112, 255),
-	Pink = rgb(255, 118, 186),
+	-- Strong colours, for things that matter.
+	Red = rgb(224, 66, 58),
+	Orange = rgb(240, 134, 38),
+	Yellow = rgb(252, 198, 56),
+	Lime = rgb(94, 196, 82), -- (green: go, health, yes)
+	Mint = rgb(38, 166, 140), -- (teal)
+	Sky = rgb(58, 160, 240),
+	Blue = rgb(42, 104, 214),
+	Purple = rgb(124, 78, 214),
+	Pink = rgb(226, 122, 130), -- (noses and ears only)
+	Gold = rgb(246, 184, 44),
 
-	Cream = rgb(255, 246, 230),
-	Cloud = rgb(238, 241, 255),
-	Lilac = rgb(214, 205, 255),
-	Ink = rgb(42, 32, 78),
-	Deep = rgb(66, 50, 118),
+	-- Quiet ones.
 	White = rgb(255, 255, 255),
-	Gold = rgb(255, 198, 60),
+	Cream = rgb(240, 238, 230),
+	Cloud = rgb(236, 241, 248),
+	Lilac = rgb(166, 174, 186), -- (pale stone)
+	Ink = rgb(22, 28, 44), -- outlines and shadows: a deep navy, never black
+	Deep = rgb(38, 50, 78),
+
+	-- The world.
+	Grass = rgb(96, 172, 74),
+	GrassLight = rgb(108, 184, 82),
+	Leaf = rgb(68, 146, 66),
+	Wood = rgb(176, 128, 84),
+	WoodDark = rgb(120, 80, 52),
+	Stone = rgb(134, 142, 154),
+	StoneDark = rgb(92, 100, 114),
+	Sand = rgb(214, 196, 158),
+	SandLight = rgb(222, 206, 170),
+	Earth = rgb(134, 98, 70),
 }
 
--- Round the wheel.
-Palette.Rainbow = { Palette.Red, Palette.Orange, Palette.Yellow, Palette.Lime, Palette.Mint, Palette.Sky, Palette.Blue, Palette.Purple, Palette.Pink }
+-- Computer players, told apart by colour.
+Palette.Team = { Palette.Blue, Palette.Red, Palette.Lime, Palette.Orange, Palette.Mint, Palette.Yellow, Palette.Purple }
 
--- Each rarity's own look: `main` is what names it everywhere, `wraps` the bands round its cocoon,
--- `glow` its light.
+-- For a win.
+Palette.Confetti = { Palette.Gold, Palette.White, Palette.Sky }
+
+-- Each rarity is one colour, in four strengths: `main` is what names it everywhere, `wraps` the
+-- bands round its cocoon, `glow` its light.
 Palette.Rarity = {
-	Common = { main = rgb(176, 190, 214), glow = rgb(255, 240, 214), wraps = { rgb(255, 244, 226), rgb(255, 214, 200), rgb(255, 236, 178), rgb(206, 236, 214) } },
-	Uncommon = { main = rgb(92, 214, 122), glow = rgb(190, 255, 170), wraps = { rgb(122, 226, 118), rgb(60, 196, 150), rgb(196, 240, 110), rgb(40, 168, 140) } },
-	Rare = { main = rgb(70, 168, 255), glow = rgb(170, 232, 255), wraps = { rgb(92, 196, 255), rgb(64, 132, 255), rgb(160, 236, 255), rgb(90, 104, 246) } },
-	Epic = { main = rgb(178, 104, 255), glow = rgb(236, 170, 255), wraps = { rgb(146, 84, 255), rgb(226, 92, 236), rgb(98, 60, 206), rgb(255, 132, 214) } },
-	Legendary = { main = rgb(255, 178, 40), glow = rgb(255, 232, 140), wraps = { rgb(255, 200, 60), rgb(255, 140, 50), rgb(255, 238, 150), rgb(255, 96, 90) } },
-	Mythic = { main = rgb(255, 84, 160), glow = rgb(255, 255, 255), wraps = { rgb(255, 92, 104), rgb(255, 211, 78), rgb(74, 214, 170), rgb(82, 190, 255), rgb(168, 112, 255) } },
+	Common = { main = rgb(168, 176, 188), glow = rgb(255, 236, 200), wraps = { rgb(226, 214, 190), rgb(206, 192, 164), rgb(236, 226, 206), rgb(190, 174, 146) } },
+	Uncommon = { main = rgb(76, 190, 84), glow = rgb(190, 255, 150), wraps = { rgb(74, 172, 78), rgb(48, 132, 66), rgb(104, 196, 92), rgb(36, 108, 58) } },
+	Rare = { main = rgb(48, 144, 246), glow = rgb(150, 220, 255), wraps = { rgb(52, 136, 232), rgb(32, 92, 190), rgb(92, 172, 248), rgb(26, 70, 156) } },
+	Epic = { main = rgb(150, 82, 236), glow = rgb(216, 170, 255), wraps = { rgb(122, 66, 208), rgb(84, 44, 160), rgb(152, 98, 230), rgb(64, 34, 128) } },
+	Legendary = { main = rgb(250, 176, 32), glow = rgb(255, 232, 150), wraps = { rgb(244, 178, 44), rgb(212, 134, 24), rgb(255, 206, 92), rgb(184, 108, 20) } },
+	Mythic = { main = rgb(228, 44, 52), glow = rgb(255, 120, 50), wraps = { rgb(48, 40, 50), rgb(122, 20, 30), rgb(34, 30, 40), rgb(160, 26, 34) } },
 } :: { [string]: { main: Color3, glow: Color3, wraps: { Color3 } } }
-
--- A colour part of the way round the rainbow (t from 0 to 1, and round again).
-function Palette.wheel(t: number): Color3
-	local n = #Palette.Rainbow
-	local at = (t % 1) * n
-	local i = math.floor(at)
-	return Palette.Rainbow[i % n + 1]:Lerp(Palette.Rainbow[(i + 1) % n + 1], at - i)
-end
 
 function Palette.shade(c: Color3, by: number): Color3
 	return if by < 0 then c:Lerp(Palette.Ink, -by) else c:Lerp(Palette.White, by)
