@@ -16,7 +16,7 @@ local FAR = 100 -- drawn when this close...
 local MOST = 6 -- ...and never more than this many at once: the nearest
 local SIZE = 0.72
 
-type Buddy = { key: string, view: PetView.View, at: Vector3, face: number, joy: number }
+type Buddy = { tag: BillboardGui?, key: string, view: PetView.View, at: Vector3, face: number, joy: number }
 local buddies: { [Player]: Buddy } = {}
 
 local function folder(): Folder
@@ -39,10 +39,10 @@ local function drop(player: Player)
 end
 
 -- What it's called, over a fine one.
-local function tag(view: PetView.View)
+local function tag(view: PetView.View): BillboardGui?
 	local id, finish = view.id, view.finish
 	if Pets.show(id, finish) < 1 then
-		return
+		return nil
 	end
 	local rarity = Pets.byId[id].rarity
 	local gui = Instance.new("BillboardGui")
@@ -61,6 +61,7 @@ local function tag(view: PetView.View)
 	tier.Text = Pets.tier(rarity)
 	tier.Position = UDim2.fromOffset(0, 17)
 	Look.outline(tier, 1.5)
+	return gui
 end
 
 function BuddyView.clear()
@@ -117,7 +118,7 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 			end
 			local finish = if bits[2] and bits[2] ~= "" then bits[2] else nil
 			b = { key = key, view = PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE }), at = want, face = math.atan2(-look.X, -look.Z), joy = 0 }
-			tag(b.view)
+			b.tag = tag(b.view)
 			buddies[player] = b
 		end
 		local gap = want - b.at
@@ -137,6 +138,10 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 		local turn = math.atan2(-to.X, -to.Z) - b.face
 		turn = (turn + math.pi) % (math.pi * 2) - math.pi
 		b.face += turn * math.min(1, dt * 8)
+		if b.tag then
+			-- (In a fight with Vespera, no names in the way.)
+			b.tag.Enabled = player:GetAttribute("Place") ~= "domain"
+		end
 		PetView.pose(b.view, CFrame.new(b.at) * CFrame.Angles(0, b.face, 0), now, b.joy)
 	end
 	for player in buddies do

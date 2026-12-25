@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Look = require(script.Parent.Parent.UI.Look)
@@ -12,6 +13,7 @@ local Rig = require(script.Parent.Rig)
 local Shaft = require(script.Parent.Shaft)
 
 local CocoonView = {}
+CocoonView.calm = false -- (Settings: fewer sparks)
 
 export type View = {
 	built: Cocoon.Built,
@@ -22,6 +24,8 @@ export type View = {
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
+	glints: ParticleEmitter?,
+	rate: number, -- of those, a second
 	strain: number, -- how near it is to slipping out of somebody's hands, 0 to 1, as drawn
 	jolt: number, -- just been hit: 1, dying away
 	bar: { gui: BillboardGui, fill: Frame }?, -- somebody picking it up, and how far they've got
@@ -36,16 +40,34 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 	local built = Cocoon.build(rarity, CFrame.new(), nil)
 	local joints: { [string]: { base: CFrame, parts: { BasePart } } } = {}
 	for k, h in built.halos do
-		joints["halo" .. k] = { base = h.parts[1].CFrame * h.offsets[1]:Inverse(), parts = h.parts :: { any } }
+		joints["halo" .. k] = { base = h.base, parts = h.parts }
 	end
 	for k, o in built.orbit do
-		joints["orbit" .. k] = { base = CFrame.new(), parts = { o.part } }
+		joints["orbit" .. k] = { base = CFrame.new(), parts = o.parts }
 	end
 	for k, f in built.facets do
 		joints["facet" .. k] = { base = CFrame.new(), parts = f.parts }
 	end
+	local about = Config.Rarities[rarity]
+	local glints: ParticleEmitter? = nil
+	if about and about.show >= 1 then
+		-- (Glints drifting off it: up from a dragon's like embers, down round the moon's like snow.)
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Glints"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Palette.Rarity[rarity].glow, Palette.White)
+		e.LightEmission = 0.9
+		e.Lifetime = NumberRange.new(1, 2)
+		e.Speed = NumberRange.new(0.2, 0.9)
+		e.Acceleration = Vector3.new(0, if rarity == "Celestial" then -1 elseif rarity == "Mythic" then 2.6 else 1.1, 0)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.32), NumberSequenceKeypoint.new(1, 0) })
+		e.Rate = 2 + about.show * 2
+		e.Parent = Kit.block(built.model, "Glory", Vector3.new(4, 4.8, 4), CFrame.new(), Palette.White, { fade = 1, shadow = false })
+		glints = e
+	end
 	local rig = Rig.bind(built.model, built.core, joints)
-	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0 }
+	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0, glints = glints, rate = 2 + (if about then about.show else 0) * 2 }
 	for k, h in built.halos do
 		local j = rig.joints["halo" .. k]
 		table.insert(view.halos, { weld = j.weld, base = j.base, h = h })
@@ -55,7 +77,6 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		j.weld.C1 = CFrame.new()
 		table.insert(view.orbit, { weld = j.weld, o = o })
 	end
-	local about = Config.Rarities[rarity]
 	if shaft and about and about.show >= 2 then
 		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, 3 + about.show * 0.5, shaft)
 	end
@@ -66,6 +87,9 @@ end
 -- `lit`: how brightly it glows, 1 as normal. Used by the nests too, where it grows as it's about to open.
 function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	view.rig.root.CFrame = at
+	if view.glints then
+		view.glints.Rate = if CocoonView.calm then view.rate / 3 else view.rate
+	end
 	if view.shaft then
 		Shaft.move(view.shaft, at.Position - Vector3.new(0, 3, 0))
 	end
@@ -74,7 +98,7 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	end
 	for _, x in view.orbit do
 		local o = x.o
-		x.weld.C0 = CFrame.Angles(o.tilt, o.turn + now * o.speed, 0) * CFrame.new(0, o.high + math.sin(now * 2 + o.turn) * 0.25, -o.radius) * CFrame.Angles(now * 1.7, now * 2.1, 0)
+		x.weld.C0 = CFrame.Angles(o.tilt, o.turn + now * o.speed, 0) * CFrame.new(0, o.high + math.sin(now * 2 + o.turn) * 0.25, -o.radius) * (if o.tumble then CFrame.Angles(now * 1.7, now * 2.1, 0) else CFrame.Angles(0, now * 1.3, 0))
 	end
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
 	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
@@ -82,7 +106,7 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	if view.rarity == "Mythic" or view.rarity == "Celestial" then
 		for k, f in view.built.facets do
 			local colour = f.colour:Lerp(Palette.Rarity[view.rarity].glow, 0.5 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
-			for _, p in f.parts do
+			for _, p in f.skin do
 				p.Color = colour
 			end
 		end

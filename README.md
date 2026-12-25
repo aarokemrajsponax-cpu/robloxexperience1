@@ -127,7 +127,8 @@ The server checks who's asking every time. In Studio, whoever presses Play sees 
 Everything below is built, and nothing is on sale yet. To put one on sale:
 
 1. On create.roblox.com: your experience → **Monetization** → **Developer Products** → make one, with a
-   name, a picture and the price you want.
+   name, a picture and the price you want. (There's a picture for each in `tools/art/products`, 512 x 512,
+   drawn from the game's own models by `tools/art/products.py`.)
 2. Put its number in **`src/shared/Products.luau`**, as `product` on that line, and publish again.
 
 | Line | What it is | Price to start from |

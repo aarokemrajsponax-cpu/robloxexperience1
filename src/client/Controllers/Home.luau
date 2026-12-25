@@ -34,6 +34,7 @@ local OwnerPanel = require(script.Parent.Parent.UI.OwnerPanel)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
+local CocoonView = require(script.Parent.Parent.Views.CocoonView)
 local Butterflies = require(script.Parent.Parent.Views.Butterflies)
 local CrownTag = require(script.Parent.Parent.Views.CrownTag)
 local DomainView = require(script.Parent.Parent.Views.DomainView)
@@ -102,6 +103,7 @@ local function apply(s: any)
 	Effects.calm = s.calm
 	StyleView.calm = s.calm
 	PetView.calm = s.calm
+	CocoonView.calm = s.calm
 	Weather.calm = s.calm
 	DomainView.calm = s.calm
 	Butterflies.calm = s.calm

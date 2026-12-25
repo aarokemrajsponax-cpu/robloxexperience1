@@ -54,6 +54,163 @@ function SHOW.rares()
 		end
 	end
 end
+-- Every pet, one at a time.
+function SHOW.zoo()
+	local Pet = Load.module("src/shared/Models/Pet")
+	for k, p in Load.module("src/shared/Pets").list do
+		Kit.block(W, "Floor", V.new(18, 1, 18), CF.new(k * 20, -0.5, 0), Palette.SlateLight, { studs = "T" })
+		Kit.block(W, "Back", V.new(18, 20, 1), CF.new(k * 20, 9, 9), Palette.Slate)
+		Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
+	end
+end
+-- Every cocoon, one at a time.
+function SHOW.gems()
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	for _, s in Load.module("src/shared/SeasonList") do
+		table.insert(list, s.cocoon)
+	end
+	for k, r in list do
+		Kit.block(W, "Floor", V.new(18, 1, 18), CF.new(k * 20, -0.5, 0), Palette.SlateLight, { studs = "T" })
+		Kit.block(W, "Back", V.new(18, 20, 1), CF.new(k * 20, 9, 9), Palette.Slate)
+		Cocoon.build(r, CF.new(k * 20, 3.8, 0) * CF.Angles(0, 0.25, 0), W)
+	end
+end
+-- What's sold for Robux, one to a picture (tools/art/products.py puts each on its background).
+function SHOW.products()
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local Weapon, Style = Load.module("src/shared/Models/Weapon"), Load.module("src/shared/Models/Style")
+	local Cocoon, Config = Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Config")
+	local NEON = Load.roblox.Enum.Material.Neon
+	local rad, RGB = math.rad, Load.roblox.Color3.fromRGB
+	local function at(k)
+		return CF.new(k * 60, 0, 0)
+	end
+	local function person(k, colour, look, pose)
+		local b = Bodies.bot("p" .. k, "Bot", W, colour)
+		Bodies.place(b.model, V.new(k * 60, 0, 0), look or V.new(0.35, 0, -1))
+		for name, turn in pose or {} do
+			local p = b.model:FindFirstChild(name)
+			-- (Turned about its top: a shoulder, a hip.)
+			p.CFrame = p.CFrame * CF.new(0, 1, 0) * turn * CF.new(0, -1, 0)
+		end
+		return b.model
+	end
+	-- A path of thin plates through some points: a trail, an arc.
+	local function ribbon(points, wide, thick, colour, look)
+		for i = 1, #points - 1 do
+			local a, b = points[i], points[i + 1]
+			local t = (i - 1) / (#points - 2)
+			Kit.block(W, "Ribbon", V.new(thick, wide(t), (b - a).Magnitude * 1.12), CF.lookAt((a + b) / 2, b), colour(t), look(t))
+		end
+	end
+	-- 1, 2: the weapons.
+	Weapon.build("Moon", at(1) * CF.new(1.0, 1.1, 0) * CF.Angles(0, rad(74), 0) * CF.Angles(rad(-38), 0, 0), W)
+	Weapon.build("Storm", at(2) * CF.new(1.0, 0.7, 0) * CF.Angles(0, rad(52), 0) * CF.Angles(rad(-32), 0, 0), W)
+	-- 3: the bodyguard.
+	Load.module("src/shared/Models/Guard").build(at(3) * CF.new(0, 3.4, 0) * CF.Angles(0, 0.4, 0), W)
+	-- 4: somebody coming apart in squares.
+	person(4, Palette.Team[1], V.new(0.4, 0, -1), { ["Right Arm"] = CF.Angles(rad(100), 0, rad(20)), ["Left Arm"] = CF.Angles(rad(-30), 0, rad(-24)) })
+	for k = 0, 25 do
+		local x, y, z = math.sin(k * 12.9) , math.sin(k * 7.7 + 1), math.sin(k * 4.3 + 2)
+		local c = if k % 3 == 0 then Palette.White elseif k % 3 == 1 then Palette.Violet else RGB(110, 236, 226)
+		Kit.block(W, "Bit", V.new(0.3 + math.abs(z) * 0.9, 0.24, 0.24), at(4) * CF.new(x * 2.6 + (if x > 0 then 0.7 else -0.7), 3 + y * 3, z * 1.2), c, { material = NEON })
+	end
+	-- 5: somebody in a block of ice.
+	person(5, Palette.Team[4], V.new(0.3, 0, -1), { ["Right Arm"] = CF.Angles(rad(150), 0, rad(14)), ["Left Arm"] = CF.Angles(rad(40), 0, rad(-20)) })
+	Load.server = false
+	Load.module("src/client/Views/AbilityView").ice(at(5) * CF.new(0, 3.3, 0) * CF.Angles(0, 0.2, 0.03)).Parent = W
+	Load.server = true
+	-- 6, 7: a stopwatch, and five.
+	local function watch(cf, size)
+		local gold, pale = { shine = 0.18 }, RGB(255, 232, 170)
+		local flat = CF.Angles(rad(90), 0, 0)
+		local function disc(name, across, deep, z, colour, look)
+			Kit.cylinder(W, name, across * size, deep * size, cf * CF.new(0, 0, z * size) * flat, colour, look)
+		end
+		disc("Case", 5.2, 1.0, 0, Palette.Gold, gold)
+		disc("Case", 4.9, 1.16, 0, pale, gold)
+		disc("Face", 4.3, 0.1, -0.6, RGB(250, 248, 242))
+		-- (Half a minute of it, in green.)
+		for i = 0, 29 do
+			local a = rad(i * 6 + 3)
+			Kit.block(W, "Green", V.new(0.2, 1.72, 0.06) * size, cf * CF.Angles(0, 0, a) * CF.new(0, 1.0 * size, -0.66 * size), if i % 2 == 0 then RGB(92, 206, 116) else RGB(80, 194, 104), { shadow = false })
+		end
+		for i = 0, 11 do
+			Kit.block(W, "Tick", V.new(if i % 3 == 0 then 0.22 else 0.12, if i % 3 == 0 then 0.44 else 0.26, 0.08) * size, cf * CF.Angles(0, 0, rad(i * 30)) * CF.new(0, 1.8 * size, -0.7 * size), Palette.Slate, { shadow = false })
+		end
+		Kit.block(W, "Hand", V.new(0.2, 1.75, 0.1) * size, cf * CF.new(0, 0.7 * size, -0.76 * size), Palette.Ink, { shadow = false })
+		Kit.block(W, "Hand", V.new(0.15, 2.05, 0.1) * size, cf * CF.Angles(0, 0, rad(180)) * CF.new(0, 0.75 * size, -0.82 * size), Palette.Red, { shadow = false })
+		disc("Pin", 0.5, 0.2, -0.82, Palette.Gold, gold)
+		Kit.cylinder(W, "Neck", 0.8 * size, 0.7 * size, cf * CF.new(0, 2.8 * size, 0), Palette.Gold, gold)
+		Kit.cylinder(W, "Crown", 1.3 * size, 0.6 * size, cf * CF.new(0, 3.3 * size, 0), pale, gold)
+		for _, s in { -1, 1 } do
+			local side = cf * CF.Angles(0, 0, rad(s * 38))
+			Kit.cylinder(W, "Stud", 0.55 * size, 0.6 * size, side * CF.new(0, 2.85 * size, 0), Palette.Gold, gold)
+			Kit.cylinder(W, "Stud", 0.85 * size, 0.34 * size, side * CF.new(0, 3.2 * size, 0), Palette.Purple, gold)
+		end
+	end
+	watch(at(6) * CF.new(0, 3, 0) * CF.Angles(0, 0.22, 0) * CF.Angles(0, 0, 0.1), 1.08)
+	for i, p in { { -2.3, 4.5, 2.6, 0.3 }, { 2.3, 4.6, 2.6, -0.3 }, { -2.9, 1.6, 1.4, 0.16 }, { 2.9, 1.6, 1.4, -0.16 }, { 0, 2.7, -0.6, 0.06 } } do
+		watch(at(7) * CF.new(p[1], p[2], p[3]) * CF.Angles(0, 0.16, 0) * CF.Angles(0, 0, p[4]), if i == 5 then 0.8 else 0.58)
+	end
+	-- 8: the four seasons round somebody.
+	person(8, Palette.Team[2], V.new(0.25, 0, -1), { ["Right Arm"] = CF.Angles(rad(140), 0, rad(30)), ["Left Arm"] = CF.Angles(rad(140), 0, rad(-30)) })
+	for i, s in { { "crystal", -3.0, 4.5, RGB(170, 226, 255) }, { "flower", 3.0, 4.5, RGB(255, 214, 226) }, { "sun", 3.1, 0.5, RGB(255, 226, 120) }, { "leaf", -3.1, 0.4, RGB(255, 206, 120) } } do
+		Cocoon.sign(s[1], W, at(8) * CF.new(-s[2], s[3], -0.6) * CF.Angles(rad(-8), 0, rad(i % 2 * 12 - 6)) * CF.new(0, 0, 0), s[4])
+	end
+	for _, c in { { 4.6, 0.1, RGB(255, 214, 130) }, { 5.3, 0.07, Palette.White } } do
+		Kit.ring(W, "Ring", c[1], 0.12, 0.08, at(8) * CF.new(0, c[2], 0), { c[3] }, 34, { material = NEON })
+	end
+	-- 9: running, with velvet streaming out behind.
+	local velvet = Config.Styles.Velvet
+	person(9, Palette.Team[3] , V.new(1, 0, -0.55), { ["Right Arm"] = CF.Angles(rad(-55), 0, 0), ["Left Arm"] = CF.Angles(rad(55), 0, 0), ["Right Leg"] = CF.Angles(rad(48), 0, 0), ["Left Leg"] = CF.Angles(rad(-48), 0, 0) })
+	local way = V.new(1, 0, -0.55).Unit
+	local points = {}
+	for i = 0, 44 do
+		local t = i / 44
+		table.insert(points, V.new(9 * 60, 3.0 + math.sin(t * 6.4) * 1.1 * t + t * 1.3, 0) - way * (0.7 + t * 8.4) + V.new(0, 0, math.sin(t * 5) * 0.8 * t))
+	end
+	ribbon(points, function(t) return 3 * (1 - t * t) + 0.1 end, 0.1, function(t) return velvet.colour:Lerp(velvet.to, math.min(1, t * 1.7)) end, function(t) return { shine = 0.05 } end)
+	for _, side in { -1, 1 } do
+		local edge = {}
+		for i, p in points do
+			local t = (i - 1) / 44
+			table.insert(edge, p + V.new(0, side * (1.5 * (1 - t * t) + 0.05), 0))
+		end
+		ribbon(edge, function() return 0.13 end, 0.16, function() return Palette.Gold end, function() return { shine = 0.2 } end)
+	end
+	-- 10: emeralds circling somebody.
+	local green = Config.Styles.Emerald
+	person(10, Palette.Team[2], V.new(0.3, 0, -1), { ["Right Arm"] = CF.Angles(rad(0), 0, rad(16)), ["Left Arm"] = CF.Angles(rad(0), 0, rad(-16)) })
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2 + 0.55
+		local p = Load.Instance.new("Folder")
+		p.Parent = W
+		Style.pieces.Emerald(p, CF.new(), green.colour, green.to)
+		local to = at(10) * CF.new(math.sin(a) * 3.0, 3.1 + math.sin(i * 2.2) * 1.5, -math.cos(a) * 2.6) * CF.Angles(0, math.sin(a) * -0.5, math.sin(i) * 0.3)
+		for _, d in p:GetChildren() do
+			d.Size *= 2.0
+			d.CFrame = to * (d.CFrame + d.CFrame.Position)
+		end
+	end
+	for _, c in { { 6, 0.08, green.colour }, { 5, 0.08, green.to } } do
+		Kit.ring(W, "Ring", c[1], 0.14, 0.08, at(10) * CF.new(0, c[2], 0), { c[3] }, 36, { material = NEON })
+	end
+end
+-- Coming open.
+function SHOW.cracked()
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	for k, r in { "Epic", "Legendary", "Mythic", "Celestial" } do
+		Kit.block(W, "Back", V.new(18, 20, 1), CF.new(k * 20, 9, 9), Palette.Slate)
+		local b = Cocoon.build(r, CF.new(k * 20, 3.8, 0) * CF.Angles(0, 0.25, 0), W)
+		for _, f in b.facets do
+			for _, p in f.parts do
+				p.CFrame += f.out * 0.55
+			end
+		end
+	end
+end
 -- What's sold for Robux: the two weapons, held; the bodyguard; and somebody in ice.
 function SHOW.premium()
 	SHOW.floor(40, 16)

@@ -77,7 +77,7 @@ local function half(m: Instance, at: CFrame, side: number, span: number, c: Colo
 	end
 	for k, s in spots do
 		if detail > 1 or k % 2 == 1 then
-			local size = (if detail == 1 then 0.12 else 0.075) * span
+			local size = (if detail == 1 then 0.08 else 0.06) * span
 			table.insert(parts, Kit.egg(m, "Spot", V(size, size, thin * 3.4), on(s[1], s[2]), c.spot, { material = NEON, shadow = false }))
 		end
 	end

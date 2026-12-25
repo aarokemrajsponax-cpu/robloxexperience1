@@ -73,6 +73,7 @@ function materialFor(color, matName, transparency, reflectance) {
 	const col = srgb(color);
 	if (matName === "Neon") {
 		m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.6) });
+		m.userData.lit = true;
 	} else if (matName === "Glass") {
 		m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.04, metalness: 0, envMapIntensity: 0.6 + reflectance * 2 });
 	} else if (matName === "ForceField") {
@@ -347,7 +348,12 @@ window.shoot = async (shot) => {
 		scene.background = null;
 		scene.fog = null;
 		renderer.setClearColor(0x000000, 0);
+		// (With no bloom to soften it, light can be turned down to its own colour.)
+		const lit = new Set();
+		if (shot.glow) scene.traverse((o) => o.material && o.material.userData.lit && lit.add(o.material));
+		for (const m of lit) m.color.multiplyScalar(shot.glow / 2.6);
 		renderer.render(scene, camera);
+		for (const m of lit) m.color.multiplyScalar(2.6 / shot.glow);
 		scene.background = back;
 		scene.fog = fog;
 		return renderer.domElement.toDataURL("image/png");

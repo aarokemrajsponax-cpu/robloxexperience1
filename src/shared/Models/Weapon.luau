@@ -85,7 +85,7 @@ end
 
 -- The Moonblade: a crescent of moonlight on a slate grip, with gold where they meet.
 function BUILD.Moon(m: Model, at: CFrame)
-	local steel, glow = Color3.fromRGB(206, 214, 240), Color3.fromRGB(170, 190, 255)
+	local steel, glow = Color3.fromRGB(206, 214, 240), Color3.fromRGB(112, 146, 255)
 	Kit.cylinder(m, "Handle", 0.4, 1.5, at, Palette.Slate)
 	for k = -1, 1 do
 		Kit.cylinder(m, "Wrap", 0.46, 0.14, at * CFrame.new(0, k * 0.4, 0), Palette.Ink, { shadow = false })
@@ -93,16 +93,30 @@ function BUILD.Moon(m: Model, at: CFrame)
 	Kit.ball(m, "Knob", 0.62, at * CFrame.new(0, -0.9, 0), Palette.Gold, { shine = 0.15 })
 	Kit.egg(m, "Guard", Vector3.new(0.5, 0.42, 1.7), at * CFrame.new(0, 0.95, 0), Palette.Gold, { shine = 0.15 })
 	Kit.ball(m, "Stone", 0.5, at * CFrame.new(0, 0.95, 0), glow, { material = Enum.Material.Neon, shadow = false })
-	-- (The curve bends back at the tip, away from what it hits: the edge is the lit side.)
+	-- (The curve bends back at the tip, away from what it hits: the edge is the lit side. The edge and
+	-- the back are strips laid along it, so both run smooth from the guard to the point.)
 	local n = 11
-	for k = 0, n - 1 do
-		local t = k / (n - 1)
-		local wide = 0.95 * (1 - t * t * 0.86)
-		local c = at * CFrame.new(0, 1.3 + t * 3.6 - t * t * 0.35, t * t * 1.15 - 0.1) * CFrame.Angles(math.atan2(2.3 * t, 3.6 - 0.7 * t), 0, 0)
-		Kit.block(m, "Blade", Vector3.new(0.2 - (k % 2) * 0.01, 0.52, wide), c, steel, { shine = 0.25 })
-		Kit.block(m, "Edge", Vector3.new(0.1, 0.5, 0.12), c * CFrame.new(0, 0, -wide / 2 - 0.02), glow, { material = Enum.Material.Neon, shadow = false })
+	local function across(t: number): CFrame
+		return at * CFrame.new(0, 1.2 + t * 3.7 - t * t * 0.45, t * t * 1.5 - 0.1) * CFrame.Angles(math.atan2(3 * t, 3.7 - 0.9 * t), 0, 0)
 	end
-	Kit.egg(m, "Tip", Vector3.new(0.14, 0.62, 0.22), at * CFrame.new(0, 4.66, 1.18) * CFrame.Angles(0.72, 0, 0), glow, { material = Enum.Material.Neon, shadow = false })
+	local function wide(t: number): number
+		return 1.2 * math.sqrt(1 - t) * (0.55 + 0.9 * t)
+	end
+	local function strip(name: string, a: Vector3, b: Vector3, thick: number, deep: number, colour: Color3, look: Kit.Look)
+		Kit.block(m, name, Vector3.new(thick, deep, (b - a).Magnitude + 0.06), CFrame.lookAt((a + b) / 2, b, at.LookVector), colour, look)
+	end
+	for k = 0, n - 1 do
+		local t, u = k / n, (k + 1) / n
+		local a, b = across(t), across(u)
+		local mid = math.max(0.1, (wide(t) + wide(u)) / 2 - 0.06)
+		Kit.block(m, "Blade", Vector3.new(0.2 - (k % 2) * 0.01, (b.Position - a.Position).Magnitude + 0.1, mid), across((t + u) / 2), steel, { shine = 0.25 })
+		strip("Edge", a * Vector3.new(0, 0, -wide(t) / 2), b * Vector3.new(0, 0, -wide(u) / 2), 0.12, 0.16, glow, { material = Enum.Material.Neon, shadow = false })
+		strip("Back", a * Vector3.new(0, 0, wide(t) / 2), b * Vector3.new(0, 0, wide(u) / 2), 0.26, 0.14, Color3.fromRGB(104, 116, 190), { shine = 0.25, shadow = false })
+		-- (A line let into the flat of it.)
+		if k > 0 and k < n - 2 then
+			strip("Line", a * Vector3.new(0, 0, wide(t) * 0.12), b * Vector3.new(0, 0, wide(u) * 0.12), 0.24, 0.1, Color3.fromRGB(146, 160, 226), { shadow = false })
+		end
+	end
 end
 
 -- The Storm Hammer: a great slate head banded in gold, with the storm shut up inside it.
