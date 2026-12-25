@@ -144,7 +144,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	-- Four wide steps, their edges lit.
 	for n = 1, 4 do
 		block("Step", { -9 + n * 0.4, 9 - n * 0.4 }, { 0, n * F / 4 }, { H.front, -13 - n * 1.5 }, Palette.Trim, { solid = true, shadow = false })
-		block("StepGlow", { -9 + n * 0.4, 9 - n * 0.4 }, { n * F / 4 - 0.16, n * F / 4 + 0.02 }, { -13.1 - n * 1.5, -12.95 - n * 1.5 }, Palette.Violet, strip)
+		block("StepGlow", { -9 + n * 0.4, 9 - n * 0.4 }, { n * F / 4 - 0.14, n * F / 4 + 0.05 }, { -13.1 - n * 1.5, -12.95 - n * 1.5 }, Palette.Violet, strip)
 	end
 
 	-- (And a stepped wall up either side, with a warm light along it.)
@@ -254,7 +254,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		block("Roof", x, { top, top + 1 }, z, Palette.SlateLight, wall)
 		block("Ceiling", { math.max(x[1], -34.2), math.min(x[2], 34.2) }, { top - 0.2, top }, { math.max(z[1], H.back - 0.2), z[2] }, ceiling, { shadow = false })
 	end
-	roof({ -35, 35 }, { -36, H.front - 0.7 })
+	roof({ -35, 35 }, { -36, H.front - 0.8 })
 	roof({ -35, 35 }, { -77, -60 })
 	local lawn: Kit.Look = { shadow = false }
 	block("Grass", { -33.4, 33.4 }, { top + 1, top + 1.4 }, { -75.6, -62 }, Palette.GrassLight, lawn)
@@ -331,7 +331,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		local z = row.z
 		local wide = (row.count * 6.6 + 3) / 2
 		block("Tier", { -wide, wide }, { F, F + row.high }, { math.max(z - 2.8, H.back), z + 2.8 }, if n % 2 == 1 then Palette.Slate else Palette.SlateLight, { solid = true, shadow = false })
-		block("TierGlow", { -wide, wide }, { F + row.high - 0.35, F + row.high - 0.05 }, { z + 2.7, z + 2.95 }, Palette.Glow, strip)
+		block("TierGlow", { -wide + 0.05, wide - 0.05 }, { F + row.high - 0.35, F + row.high - 0.05 }, { z + 2.7, z + 2.95 }, Palette.Glow, strip)
 	end
 	-- (Lit from behind, in a white frame.)
 	block("Shelves", { -20.6, 20.6 }, { F, F + 14 }, { H.back + 0.3, H.back + 0.6 }, shade(Palette.Violet, -0.35), { shadow = false })
