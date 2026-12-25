@@ -173,7 +173,12 @@ local function turn(rig: Rig, name: string, by: CFrame, over: boolean, much: num
 		local under = if laid and laid.beat ~= rig.beat and laid.left == was then laid.under else was
 		cf = under * cf
 		j.joint.Transform = if much and much < 1 then under:Lerp(cf, much) else cf
-		rig.laid[name] = { under = if laid and laid.beat == rig.beat then laid.under else under, left = j.joint.Transform, beat = rig.beat }
+		if laid then
+			laid.under = if laid.beat == rig.beat then laid.under else under
+			laid.left, laid.beat = j.joint.Transform, rig.beat
+		else
+			rig.laid[name] = { under = under, left = j.joint.Transform, beat = rig.beat }
+		end
 		return
 	end
 	j.joint.Transform = if much and much < 1 then j.joint.Transform:Lerp(cf, much) else cf
