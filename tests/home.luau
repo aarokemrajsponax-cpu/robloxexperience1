@@ -34,7 +34,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do

@@ -62,6 +62,28 @@ All the numbers are in `Config.Vespera`; `on = false` there takes the whole even
 `src/shared/Vespera.luau`, the server's side in `src/server/Services/Court.luau`, and the screen's in
 `src/client/Controllers/Court.luau`.
 
+## Orin
+
+Vespera's cousin, who took the other side: a moth who looks after new players. He's drawn on each
+player's own screen only, so everyone has him to themselves and nobody waits for a turn.
+
+- **The first minutes.** He meets a new player at the door and goes ahead of them to each thing: the
+  first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
+  short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
+  on the floor still do the showing. "Skip" skips all of it.
+- **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
+  what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
+- **His story** comes a part at a time: ask who she is, win 3 cocoons, open 10, beat her once, beat her
+  3 times.
+- **What he notices:** her gate closed, five minutes off, and open (from the server's own clock), a win
+  or a loss against her, a rare pet, cocoons won, milestones. A tip every few minutes at most; Settings
+  turns those off.
+
+What he's already said is saved (`orin` in the save; the server keeps only names it knows, and none of
+them give anything). Every word is in `src/shared/OrinBook.luau`, when he says it in
+`src/client/Controllers/Orin.luau`, the two boxes in `src/client/UI/Talk.luau`, and how he looks and
+moves in `src/shared/Models/Orin.luau` and `src/client/Views/OrinView.luau`.
+
 ## The owner's panel
 
 Tyler (UserId 11988396018, in `Config.Owner`), and whoever owns the experience, see a crown at the top
@@ -108,7 +130,8 @@ Until then nobody sees it. Money and cocoons are never sold.
 | Boost | Q | Boost | L2 |
 | Abilities | 1 and 2 | The two purple buttons | L1 and R1 |
 | Put it down | Hold E | Hold the Grab button | Hold X |
-| At home: open, train, use | E | Tap the button that appears | X |
+| At home: open, train, use, talk | E | Tap the button that appears | X |
+| Orin's answers | Click, or 1 to 6 | Tap | D-pad, then X; B goes back |
 
 After each round, Studio's Output says how it went. Every number (speeds, weapons, timers, rarities)
 is in `src/shared/Config.luau`.
@@ -143,7 +166,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), eight people playing at random (`soak.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), eight people playing at random (`soak.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop"; at home, the name of what it wants

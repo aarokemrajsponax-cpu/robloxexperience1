@@ -105,6 +105,11 @@ function Herald.clear()
 	end
 end
 
+-- Is one up, or on its way?
+function Herald.busy(): boolean
+	return now_ ~= nil or #queue > 0
+end
+
 -- `hold`: something else has the screen; whatever is waiting goes on waiting.
 function Herald.step(dt: number, hold: boolean?)
 	local n = now_

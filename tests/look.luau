@@ -412,6 +412,53 @@ function SHOW.extras()
 		k += 1
 	end
 end
+-- Orin: at rest in the middle to walk round, and everything he does with his hands in a row behind.
+function SHOW.orin()
+	SHOW.floor(56, 56)
+	local OrinView, Orin = Load.module("src/client/Views/OrinView"), Load.module("src/shared/Models/Orin")
+	local list = {
+		{ nil, 0, "Happy" }, { "Wave", 0.75, "Happy" }, { "Cheer", 1.55, "Happy" }, { "Point", 1, "Wink" }, { "Think", 1, "Curious" },
+		{ "Sad", 1, "Worried" }, { "Urgent", 0.6, "Worried" }, { "Fly", 0, "Calm" },
+	}
+	for k, p in list do
+		local b = Orin.build(nil)
+		Orin.mood(b, p[3])
+		OrinView.still(b, p[1], p[2], if k == 1 then CF.new(0, 0, 0) else CF.new((k - 5) * 9, 0, 40) * CF.Angles(0, if p[1] == "Fly" then 0.9 else 0, 0))
+		b.model.Parent = W
+		if k == 1 then
+			local n = 0
+			for _, d in b.model:GetDescendants() do
+				if d:IsA("BasePart") then n += 1 end
+			end
+			require("@lune/stdio").ewrite("Orin: " .. n .. " parts\n")
+		end
+	end
+	Kit.block(W, "Player", V.new(2, 5, 1), CF.new(7, 2.5, 0), Palette.Blue)
+end
+-- Orin where he'll be: in your hall as you arrive, by the first cocoon, and on the way to the elevator.
+function SHOW.orinhome()
+	SHOW.base()
+	local Plot = Load.module("src/shared/Plot")
+	local OrinView, Orin = Load.module("src/client/Views/OrinView"), Load.module("src/shared/Models/Orin")
+	for _, p in { { V.new(9, Plot.FLOOR, -33), Plot.Arrive, "Wave", 0.75 }, { V.new(-8, 0, 30), V.new(0, 0, 8), "Point", 1 } } do
+		local b = Orin.build(nil)
+		Orin.mood(b, "Happy")
+		OrinView.still(b, p[3], p[4], CF.lookAt(p[1], V.new(p[2].X, p[1].Y, p[2].Z)))
+		b.model.Parent = W
+	end
+	Kit.block(W, "Player", V.new(2, 5, 1), CF.new(Plot.Arrive + V.new(0, 2.5, 0)), Palette.Blue)
+end
+-- His five faces, as they are in the corner of a panel.
+function SHOW.orinfaces()
+	local OrinView, Orin = Load.module("src/client/Views/OrinView"), Load.module("src/shared/Models/Orin")
+	for k, mood in { "Happy", "Calm", "Curious", "Wink", "Worried" } do
+		local b = Orin.bust(nil)
+		Orin.mood(b, mood)
+		OrinView.still(b, nil, 0, CF.new((3 - k) * 7, -4.6, 0) * CF.Angles(0, -0.3, 0))
+		b.model.Parent = W
+	end
+	Kit.block(W, "Back", V.new(80, 30, 1), CF.new(0, 0, 8), rgb(58, 44, 104), { shadow = false })
+end
 SHOW[what]()
 -- (The picture maker knows parts only: a beam is drawn as a stack of thin sheets, seen from the front.)
 for _, b in W:GetDescendants() do

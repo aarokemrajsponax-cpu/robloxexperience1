@@ -56,6 +56,7 @@ local SoundBook: { [string]: Sound } = {
 	open = { pitch = 1, spread = 0, takes = { { id = 15675024286, from = 0.09, to = 0.93, volume = 0.35 } } },
 	close = { pitch = 1, spread = 0, takes = { { id = 15675028888, from = 0.06, to = 0.75, volume = 0.36 } } },
 	pop = { pitch = 1, spread = 0.06, takes = { { id = 15675055424, from = 0.00, to = 0.48, volume = 0.36 } } },
+	orin = { pitch = 1.5, spread = 0.14, takes = { { id = 15675055424, from = 0.00, to = 0.16, volume = 0.12 } } }, -- (his voice: one small note)
 	notice = { pitch = 1, spread = 0, takes = { { id = 17208361335, from = 0.00, to = 0.80, volume = 0.36 } } },
 	nope = { pitch = 1, spread = 0, takes = { { id = 17208372272, from = 0.00, to = 1.26, volume = 0.34 } } },
 	upgrade = { pitch = 1, spread = 0, takes = { { id = 9119816241, from = 0.81, to = 2.98, volume = 1.59 } } },

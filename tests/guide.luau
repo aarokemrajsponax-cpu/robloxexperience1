@@ -1,0 +1,368 @@
+-- A brand-new player with Orin, from the doors opening to the end of the first minutes, then his
+-- story, his tips and Vespera's gate: the real client against the real server, frame by frame.
+-- lune run tests/guide.luau [touch]
+local Load = require("./load")
+-- (Eight minutes to three in the morning in New York, on Wednesday the 14th of October 2026. The
+-- clock here is five thousand seconds behind the server's.)
+Load.clock = Load.module("src/shared/Seasons").utc(2026, 10, 14) + 6 * 3600 + 40 * 60 - 5000
+local Play = require("./play")
+local check, played = Load.check, Load.played
+local Vector3, CFrame = Load.Vector3, Load.CFrame
+local Workspace = Load.dm:GetService("Workspace")
+local Storage = Load.dm:GetService("ReplicatedStorage")
+local Bases = Load.module("src/server/Services/Bases")
+local Book = Load.module("src/shared/OrinBook")
+local Config = Load.module("src/shared/Config")
+local Data = Load.module("src/server/Services/Data")
+local Domain = Load.module("src/shared/Domain")
+local Motion = Load.module("src/server/Motion")
+local Orin = Load.module("src/client/Controllers/Orin")
+local OrinView = Load.module("src/client/Views/OrinView")
+local Court = Load.module("src/client/Controllers/Court")
+local Plot = Load.module("src/shared/Plot")
+local Round = Load.module("src/server/Services/RoundService")
+local ava, touch = Play.ava, Play.touch
+local tick, find, press, use, save, stand = Play.tick, Play.find, Play.press, Play.use, Play.save, Play.stand
+local frame = Plot.frame(Play.base)
+local Input = Load.services.UserInputService
+
+local function slip()
+	local s = find("Talk/Slip")
+	return if s and s.Visible and Orin.peek().word then s.Words.Text else ""
+end
+local function card()
+	local c = find("Talk/Card")
+	return if c and c.Visible and Orin.chatting() then c.Words.Text else ""
+end
+-- Everything he says until he stops, or for this long.
+local function listen(seconds)
+	local all = {}
+	for _ = 1, seconds * 4 do
+		tick(0.25)
+		local s = slip()
+		if s ~= "" and all[#all] ~= s then
+			table.insert(all, s)
+		end
+		if #all > 0 and s == "" and #Orin.peek().queue == 0 then
+			break
+		end
+	end
+	return table.concat(all, " | ")
+end
+local function has(text, part)
+	return string.find(text, part, 1, true) ~= nil
+end
+-- (The server's own way of saying a save has changed.)
+local function changed()
+	local home = Bases.peek().homes[ava]
+	home.dirty, home.only, home.seen = true, false, true
+end
+local function island(at)
+	ava.Character:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
+	Motion.placed(Bases.peek().homes[ava].track, at)
+end
+local function gap(at)
+	local his = OrinView.at()
+	return if his then Vector3.new(his.X - at.X, 0, his.Z - at.Z).Magnitude else math.huge
+end
+-- (Straight past anything he has to say.)
+local function past()
+	for _ = 1, 80 do
+		if not Orin.peek().word and #Orin.peek().queue == 0 then
+			return
+		end
+		Orin.hush()
+		tick(1)
+	end
+end
+-- Picks an answer by what it says.
+local function answer(text)
+	for _, a in find("Talk/Card/Answers"):GetChildren() do
+		if a.Face.Does.Text == text then
+			press("Talk/Card/Answers/" .. a.Name)
+			return true
+		end
+	end
+	return false
+end
+local function through(most)
+	local all = {}
+	for _ = 1, most do
+		tick(3)
+		table.insert(all, card())
+		if #find("Talk/Card/Answers"):GetChildren() > 1 then
+			break
+		end
+		press("Talk/Card/Answers/Answer1")
+	end
+	return table.concat(all, " | ")
+end
+
+---------------------------------------------------------------------------------------------------
+-- The first minutes
+---------------------------------------------------------------------------------------------------
+stand(Plot.Arrive)
+check("he says nothing while the doors are shut", slip() == "")
+tick(3.2)
+check("the doors open, and there he is in your hall, close by", OrinView.at() ~= nil and gap(ava.Character.HumanoidRootPart.CFrame.Position) < 14, gap(ava.Character.HumanoidRootPart.CFrame.Position))
+check("...and says hello, in a small slip that covers nothing", has(slip(), "I'm Orin") and find("Home").Enabled and not find("Talk"):FindFirstChild("Card"))
+local said = listen(20)
+check("...then says what to do, and goes to stand by the cocoon", has(said, "let's open it") and gap(frame * Plot.Nests[1]) < 12, said)
+check("the server remembers he's said hello", save().orin.hello == true)
+stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
+said ..= listen(14)
+check("he says when it's ready, once", select(2, string.gsub(said, "It's ready", "")) == 1 and listen(5) == "", said)
+check("standing by the cocoon, the button is still the cocoon's", find("Home/Use/Face/Title").Text == "Open Common cocoon")
+use()
+tick(3)
+check("while it opens he keeps quiet", slip() == "" and find("Reveal").Enabled)
+press("Reveal/Next")
+said = listen(16)
+check("then: what pets are for, and where the money is", has(said, "earn money") and has(said, "glowing pad"), said)
+check("...from beside the pad", gap(frame * Plot.Pad) < 13)
+stand(Plot.Pad)
+tick(1)
+said = listen(18)
+check("then: the elevator, and that the first ride's free", has(said, "elevator") and has(said, "free"), said)
+island(frame * Vector3.new(0, 0, 40))
+tick(4)
+check("he leads the way there", gap(Plot.CENTRE) < 45, gap(Plot.CENTRE))
+press("Home/Play")
+tick(2.2)
+check("up in the arena he isn't in the way", ava:GetAttribute("Place") == "arena" and not find("Home").Enabled)
+Play.untilPhase("Look", 30)
+said = ""
+for _ = 1, 60 do
+	tick(0.25)
+	said ..= " " .. slip()
+end
+check("...he tells you how a round works, from the side of the screen", has(said, "grab it") and has(said, "clock hits zero") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
+local match = Round.peek().match
+check("(a round is on)", match ~= nil)
+Load.server = true
+if match then
+	for id, o in match.contest.objects do
+		if o.state ~= "held" then
+			match.contest:grab("p501", id, Load.clock)
+			break
+		end
+	end
+	if not match.contest.fighters.p501.holding then
+		local _, any = next(match.contest.objects)
+		any.state, any.holder = "held", "p501"
+		match.contest.fighters.p501.holding = any.id
+	end
+	match:settle()
+end
+Load.server = false
+said = ""
+for _ = 1, 40 do
+	tick(0.1)
+	said ..= " " .. slip()
+end
+check("...and cheers the first time you hold one", has(said, "You've got it"), string.sub(said, 1, 200))
+-- (Home again, with one won.)
+save().won += 1
+changed()
+tick(0.5)
+press("Fight/Leave")
+tick(0.3)
+if ava:GetAttribute("Place") ~= "home" then
+	press("Fight/Leave")
+end
+tick(3)
+check("home again", ava:GetAttribute("Place") == "home")
+save().money = 500
+changed()
+said = listen(30)
+check("he's pleased, and says where it went", has(said, "You WON one") and has(said, "Four can open"), said)
+check("...and what the four machines do", has(said, "Treadmill: speed") and has(said, "Grip trainer"), said)
+check("...standing by them", gap(frame * Plot.Stations[1].at) < 12, gap(frame * Plot.Stations[1].at))
+stand(Plot.Stations[4].at + Vector3.new(4, 0, 0))
+tick(0.5)
+use()
+said = listen(30)
+check("a workout done, and that's the lot: he says so, and where he'll be", save().step == 0 and has(said, "stronger already") and has(said, "say hi"), said)
+check("all of it is saved", save().orin.done and save().orin.train and save().orin.arena and save().orin.pad)
+
+---------------------------------------------------------------------------------------------------
+-- Talking to him
+---------------------------------------------------------------------------------------------------
+past()
+stand(Plot.Arrive)
+tick(3)
+local his = OrinView.at()
+island(his - Vector3.new(4, his.Y - Plot.FLOOR, 0))
+tick(0.5)
+check("standing by him: a way to talk", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "Talk to Orin", find("Home/Use/Face/Title").Text)
+use()
+tick(2)
+check("he turns to you, with four things to ask", card() ~= "" and #find("Talk/Card/Answers"):GetChildren() == 4 and not find("Home/Use").Visible)
+answer("How do I play?")
+tick(2)
+check("how to play: six short topics", #find("Talk/Card/Answers"):GetChildren() == 6)
+answer("Cocoons")
+said = through(6)
+check("...cocoons, a line at a time, and back to the topics", has(said, "last one holding it") and has(said, "sent to your base") and #find("Talk/Card/Answers"):GetChildren() == 6, said)
+press("Talk/Card/Back")
+tick(1)
+answer("Got a tip?")
+tick(3)
+check("a tip, when asked", card() ~= "" and #find("Talk/Card/Answers"):GetChildren() == 1, card())
+press("Talk/Card/Answers/Answer1")
+tick(1)
+answer("About Vespera")
+tick(2)
+check("ask about her, and he goes quiet", has(card(), "You want to know about her") and #find("Talk/Card/Answers"):GetChildren() == 2)
+answer("Who's Vespera?")
+tick(2)
+check("...she's his cousin", has(card(), "She's my cousin") and find("Talk/Card/Answers/Answer1").Face.Does.Text == "Your cousin?!")
+said = through(6)
+check("...and that's all he'll say for now", save().orin.who == true and #find("Talk/Card/Answers"):GetChildren() == 3 and find("Talk/Card/Answers/Answer2").Face.Does.Text == "Win 3 cocoons", said)
+press("Talk/Card/Answers/Answer2")
+tick(1)
+check("...a part that's still shut stays shut", #find("Talk/Card/Answers"):GetChildren() == 3 and not save().orin.happened)
+answer("Can we beat her?")
+said = through(8)
+check("...how to beat her, and when she's next awake, from her real clock", has(said, "stronger than she looks") and has(said, "opens at 3 AM Eastern, in ") and not has(said, "{"), said)
+if not touch then
+	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.ButtonB, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
+	tick(0.5)
+	check("a gamepad: B goes back", #find("Talk/Card/Answers"):GetChildren() == 4)
+	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.DPadRight, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
+	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.ButtonX, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
+	tick(1)
+	check("...the pad picks an answer, and X says it", #find("Talk/Card/Answers"):GetChildren() == 6)
+	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.One, UserInputType = Load.roblox.Enum.UserInputType.Keyboard }, false)
+	tick(1)
+	check("...and so do the number keys", has(card(), "This is your home"))
+end
+island(frame * Vector3.new(0, 0, 60))
+tick(1)
+check("walk away, and the talk's over", not Orin.chatting() and not find("Talk/Card").Visible)
+
+---------------------------------------------------------------------------------------------------
+-- Things he notices
+---------------------------------------------------------------------------------------------------
+save().won = 3
+changed()
+stand(Plot.Arrive)
+said = listen(30)
+check("three cocoons won: he's ready to say more", has(said, "you asked me about Vespera"), said)
+past()
+local gate = Plot.around(Domain.GATE.turn, Domain.GATE.far)
+island((gate * CFrame.new(0, 0, 40)).Position)
+said = listen(24)
+check("her gate, the first time: whose it is, and why he stays out here", has(said, "Hollow Monarch") and has(said, "my cousin") and has(said, "Not yet"), said)
+check("...he's there with you, off to the side of it", gap((gate * CFrame.new(0, 0, 30)).Position) < 20 and gap((gate * CFrame.new(0, 0, 12)).Position) > 12)
+past()
+stand(Plot.Arrive)
+-- (On to a little before three.)
+local s = Storage.Vespera
+local function wait_(want, most)
+	local all = {}
+	for _ = 1, most do
+		tick(0.5)
+		local t = slip()
+		if t ~= "" and all[#all] ~= t then
+			table.insert(all, t)
+		end
+		if want(table.concat(all, " | ")) then
+			break
+		end
+	end
+	return table.concat(all, " | ")
+end
+Load.clock += math.max(0, s:GetAttribute("Opens") - (Load.clock + 5000) - Config.Vespera.soon - 4)
+said = wait_(function(t)
+	return has(t, "Do you feel that")
+end, 60)
+check("five minutes before: he feels it coming, with the true time left", string.find(said, "opens in 4:%d%d") ~= nil or string.find(said, "opens in 5 ?m") ~= nil or has(said, "opens in 4m"), said)
+past()
+Load.clock += math.max(0, s:GetAttribute("Opens") - (Load.clock + 5000) - 3)
+said = wait_(function(t)
+	return has(t, "power isn't everything")
+end, 80)
+check("she wakes: he says so in his own way, the first time", s:GetAttribute("Open") == true and has(said, "Her gate's opening") and has(said, "can't run") and has(said, "power isn't everything"), said)
+check("...and it's remembered, so it's shorter next time", save().orin.woke == true)
+past()
+Court.last = { won = false }
+said = wait_(function(t)
+	return #t > 0
+end, 20)
+check("beaten by her: he's kind about it", (function()
+	for _, l in Book.EVENT.lost do
+		if said == l.say then
+			return true
+		end
+	end
+	return false
+end)(), said)
+past()
+Court.last = { won = true }
+save().vespera.wins = 1
+save().vespera.day = s:GetAttribute("Day")
+changed()
+said = listen(20)
+check("she's beaten: he can't believe it, and thanks you", has(said, "You actually did it") and has(said, "Thank you"), said)
+past()
+-- Rare pets, and tips.
+Orin.hatched("Golden Eclipse Wolf", true)
+tick(1.5)
+check("a rare pet makes him shout", has(slip(), "A Golden Eclipse Wolf"), slip())
+past()
+Orin.hatched("Moss Pup", false)
+tick(1.5)
+check("...an ordinary one doesn't", slip() == "")
+save().settings.tips = false
+changed()
+local quiet = true
+-- (Minutes at a time: the clock jumps on between looks. What he says stays up longer than a jump.)
+for _ = 1, 140 do
+	Load.clock += 1.8
+	tick(0.2)
+	quiet = quiet and slip() == ""
+end
+check("with his tips turned off he keeps them to himself", quiet)
+Load.server = true
+Bases.ask(ava, "setting", { tips = true })
+Load.server = false
+tick(0.5)
+local n, last = 0, ""
+for _ = 1, 300 do
+	Load.clock += 1.8
+	tick(0.2)
+	local t = slip()
+	if t ~= "" and t ~= last then
+		n += 1
+	end
+	last = t
+end
+check("...and on, it's one every few minutes, no more", save().settings.tips == true and n >= 1 and n <= 3, n)
+
+---------------------------------------------------------------------------------------------------
+-- What the server lets a screen say
+---------------------------------------------------------------------------------------------------
+local before = save().money
+Load.server = true
+for _, x in { "nonsense", 5, {}, string.rep("a", 5000), "hello" } do
+	Load.clock += 1
+	Bases.ask(ava, "orin", x)
+end
+Load.server = false
+local count = 0
+for name in save().orin do
+	count += if Book.NOTES[name] then 0 else 1
+end
+check("the server only writes down names it knows, and they're worth nothing", count == 0 and save().money - before < 5000)
+check("a new save has none of it", next(Data.TEMPLATE.orin) == nil and Data.TEMPLATE.settings.tips == true)
+check("he has a voice", (played.orin or 0) > 10, played.orin)
+local broken = 0
+for _ in Play.broken do
+	broken += 1
+end
+check("nothing broke, on any frame", broken == 0, broken)
+local mean, worst = Play.times()
+print(string.format("  a frame took %.1f ms on average, %.1f at worst", mean * 1000, worst * 1000))
+check("quick enough to draw", mean < 0.012, mean)
+Load.done()

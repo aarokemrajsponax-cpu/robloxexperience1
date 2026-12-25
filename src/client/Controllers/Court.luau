@@ -79,6 +79,9 @@ local function pick(list: { string }?): string?
 	return if list and #list > 0 then list[math.random(1, #list)] else nil
 end
 
+-- The last battle's end, for Orin, who takes it away once he's heard.
+Court.last = nil :: { won: boolean }?
+
 function Court.inDomain(): boolean
 	return player:GetAttribute("Place") == "domain"
 end
@@ -426,6 +429,7 @@ function ON.joined(e)
 end
 function ON.result(e)
 	e.me = player.UserId
+	Court.last = { won = e.won == true }
 	ending = { at = os.clock() + (if e.won then FALL + 0.3 else LOST), r = e }
 end
 
@@ -681,6 +685,14 @@ function Court.away(now: number, dt: number, serverNow: number, at: Vector3?, ho
 	if Panel.current() == "Vespera" then
 		GateMenu.tick(s, serverNow)
 	end
+end
+
+-- How her day stands: is her gate open, until when, and has this player beaten her today?
+function Court.today(save: any): { open: boolean, closes: number, opens: number, cost: number, beaten: boolean }?
+	if not state or not E.on or of("Open") == nil then
+		return nil
+	end
+	return { open = of("Open") == true, closes = tonumber(of("Closes")) or 0, opens = tonumber(of("Opens")) or 0, cost = tonumber(of("Cost")) or E.cost, beaten = save.vespera.day ~= 0 and save.vespera.day == of("Day") }
 end
 
 -- What standing at the gate offers.

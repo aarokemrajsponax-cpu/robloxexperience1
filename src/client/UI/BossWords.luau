@@ -25,9 +25,9 @@ BossWords.CALLS = {
 BossWords.ALONE = { name = "Shared Sorrow", todo = "Boost out of it, or shield!" } :: Call
 
 BossWords.SAY = {
-	Enter = { "What small lights. Come, dance for me.", "Visitors? In my garden? How brave." },
+	Enter = { "What small lights. Come, dance for me.", "Visitors? In my garden? How brave.", "Orin sent you, didn't he? He always sends others." },
 	Phase2 = { "Still standing? Then let us change the music.", "Charming. Now I'll try." },
-	Phase3 = { "Enough. See what a crown is really made of.", "No more dancing." },
+	Phase3 = { "Enough. See what a crown is really made of.", "No more dancing.", "Go home, and tell my cousin I was right!" },
 	Blooms = { "My garden opens for no one but me.", "You can't touch the moon, little lights." },
 	Last = { "If I fall, the night falls with me!" },
 	Stunned = { "How... how dare you!", "My flowers... they turned to you?" },

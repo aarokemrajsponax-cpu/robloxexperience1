@@ -288,6 +288,11 @@ Load.services.MessagingService = {
 function Load.passOn(topic, message)
 	topics[topic]({ Data = message })
 end
+roblox.implementMethod("Workspace", "BulkMoveTo", function(_, parts, to)
+	for k, p in parts do
+		p.CFrame = to[k]
+	end
+end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return Load.clock + 5000
 end)

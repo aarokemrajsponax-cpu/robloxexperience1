@@ -35,6 +35,7 @@ local BuddyView = require(script.Parent.Parent.Views.BuddyView)
 local Butterflies = require(script.Parent.Parent.Views.Butterflies)
 local CrownTag = require(script.Parent.Parent.Views.CrownTag)
 local DomainView = require(script.Parent.Parent.Views.DomainView)
+local OrinView = require(script.Parent.Parent.Views.OrinView)
 local Look = require(script.Parent.Parent.UI.Look)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
@@ -44,6 +45,7 @@ local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
 local Court = require(script.Parent.Court)
 local Flight = require(script.Parent.Flight)
+local Orin = require(script.Parent.Orin)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
 
@@ -100,6 +102,7 @@ local function apply(s: any)
 	Weather.calm = s.calm
 	DomainView.calm = s.calm
 	Butterflies.calm = s.calm
+	OrinView.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -168,6 +171,7 @@ HomeHud.onButton = function(name: string)
 		play()
 	elseif name == "Skip" then
 		ask("skip")
+		Orin.skip()
 	elseif name == "Use" then
 		Home.use()
 	elseif name == "Friends" then
@@ -398,6 +402,9 @@ function NEWS.here(e)
 end
 function NEWS.vespera(e)
 	Court.news(e, big)
+	if Home.atHome() then
+		Orin.news(e)
+	end
 end
 Home.NEWS = NEWS
 
@@ -491,6 +498,11 @@ local function look(y: You, at: Vector3, serverNow: number)
 			end,
 		}
 	end
+	-- (Orin, unless there's something else right here.)
+	local orin = if here then nil else Orin.prompt(at)
+	if orin then
+		here = { title = orin.title, note = orin.note, ready = true, act = Orin.talk }
+	end
 	local lift = flat(at, Plot.CENTRE)
 	if lift < 26 then
 		local fare = Economy.ride(s.rides, s.money)
@@ -567,6 +579,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
 	Court.start(screen, touch)
+	Orin.start(parent, touch, screen, ask)
 	Menus.touch = touch
 	-- (Shut while the base loads; they open on it.)
 	Doors.begin("WELCOME")
@@ -577,6 +590,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Reveal.onDone = function(e)
 		HomeView.hide("nest" .. e.nest, false)
 		HomeView.hide(tostring(e.uid), false)
+		Orin.hatched(Pets.title(e.id, e.finish), Pets.show(e.id, e.finish) >= 2)
 	end
 	Net.event("You").OnClientEvent:Connect(onYou)
 	Net.event("Show").OnClientEvent:Connect(function(e: any)
@@ -603,7 +617,9 @@ function Home.start(screen: Vector2, touch: boolean)
 			return
 		end
 		local key = input.KeyCode
-		if Reveal.running() then
+		if Orin.key(key) then
+			return
+		elseif Reveal.running() then
 			if key == Enum.KeyCode.E or key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonX or key == Enum.KeyCode.ButtonA then
 				Reveal.skip()
 			end
@@ -671,6 +687,18 @@ function Home.step(now: number, dt: number, phase: string?)
 	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting))
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
+	local first = y.save.hatching[1]
+	Orin.home({
+		now = now,
+		dt = dt,
+		save = y.save,
+		base = y.base,
+		at = at,
+		eye = if camera then camera.CFrame.Position else at or Vector3.zero,
+		pad = waiting,
+		ready = first ~= nil and first.opens <= serverNow,
+		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil,
+	})
 	HomeHud.show(not showing)
 	if showing then
 		Trail.step(now, nil, {})
@@ -702,7 +730,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	table.sort(nests, function(a, b)
 		return a.left < b.left
 	end)
-	local p = if Panel.current() then nil else here
+	local p = if Panel.current() or Orin.chatting() then nil else here
 	HomeHud.update({
 		money = math.floor(y.save.money),
 		income = y.income,

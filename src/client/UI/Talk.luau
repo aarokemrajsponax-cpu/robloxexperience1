@@ -1,0 +1,354 @@
+--!strict
+-- Orin talking, two ways. The card is a conversation: his picture, his words, and what you can answer.
+-- The slip is him saying something in passing: smaller, out of the way, and gone by itself. It draws
+-- only what it's given; Controllers/Orin decides what that is.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local OrinView = require(script.Parent.Parent.Views.OrinView)
+local Look = require(script.Parent.Look)
+
+local Talk = {}
+
+export type Choice = { text: string, colour: Color3?, shut: boolean?, new: boolean? }
+
+local VIOLET = Color3.fromRGB(122, 88, 206)
+local LILAC = Color3.fromRGB(204, 186, 255)
+local SPEED = 58 -- letters a second
+
+type Box = {
+	frame: GuiObject,
+	scale: UIScale,
+	words: TextLabel,
+	face: (mood: string) -> (),
+	age: number,
+	open: boolean,
+	letters: number,
+	of: number,
+}
+local gui: ScreenGui? = nil
+local small, touch = false, false
+local size = Vector2.new(1280, 720)
+local card: Box? = nil
+local slip: Box? = nil
+local boxes: { Box } = {} -- whichever of them have been made
+local answers: { TextButton } = {}
+local picked: number? = nil -- which answer a gamepad is on
+local blip = 0
+
+-- Set by Controllers/Orin. (`k`: which answer; 1 when there's only one.)
+Talk.onAnswer = function(_k: number) end
+Talk.onBack = function() end
+Talk.onClose = function() end
+Talk.onSlip = function() end -- the slip was pressed: on to the next line
+Talk.onHush = function() end -- ...or waved away
+
+local M: { [string]: number } = {} -- measurements, for this screen
+
+function Talk.mount(parent: Instance, isTouch: boolean, screen: Vector2)
+	touch, size = isTouch, screen
+	small = math.min(screen.X, screen.Y) < 500
+	local g = Instance.new("ScreenGui")
+	g.Name = "Talk"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 12
+	g.Parent = parent
+	gui = g
+	if small then
+		M = { wide = math.min(476, screen.X - 24), high = 138, face = 128, left = 116, text = 15, rows = 3, button = 40, letter = 14, low = 6, tag = 14 }
+	else
+		M = { wide = math.min(760, screen.X - 40), high = 196, face = 206, left = 186, text = 22, rows = 3, button = 48, letter = 18, low = if isTouch then 26 else 20, tag = 20 }
+	end
+end
+
+local function letters(t: string): number
+	return utf8.len(t) or #t
+end
+
+local function name(f: Instance, left: number, high: number)
+	local tag = Look.box(f, "Tag", UDim2.fromOffset(high * 3.6, high * 1.5), UDim2.fromOffset(left, -high * 0.8), VIOLET)
+	Look.round(tag, -1)
+	Look.edge(tag, Look.INK, 2.5)
+	tag.ZIndex = 5
+	local t = Look.text(tag, "Name", high, true)
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = "Orin"
+	t.ZIndex = 6
+	Look.outline(t, 2)
+end
+
+local function cross(f: Instance, across: number, press: () -> ()): TextButton
+	local b, t = Look.button(f, "Close", UDim2.fromOffset(across, across), Palette.Red, "X", across * 0.5, press)
+	b.AnchorPoint = Vector2.new(0.5, 0.5)
+	b.Position = UDim2.new(1, -4, 0, 4)
+	b.ZIndex = 6
+	t.ZIndex = 7
+	return b
+end
+
+-- (Each is made the first time it's wanted, and kept.)
+local function makeCard(): Box
+	local f = Look.box(gui :: ScreenGui, "Card", UDim2.fromOffset(M.wide, M.high), UDim2.new(0.5, 0, 1, -M.low), Look.WHITE)
+	f.AnchorPoint = Vector2.new(0.5, 1)
+	f.Active = true
+	Look.round(f, if small then 16 else 22)
+	Look.shade(f, Look.DEEP, Look.INK)
+	Look.edge(f, LILAC, if small then 2.5 else 3.5)
+	local scale = Instance.new("UIScale")
+	scale.Parent = f
+	local box = Look.box(f, "Picture", UDim2.fromOffset(M.face, M.face * 1.3), UDim2.new(0, if small then -8 else -14, 1, 0))
+	box.AnchorPoint = Vector2.new(0, 1)
+	box.ClipsDescendants = true
+	local _, face = OrinView.portrait(box)
+	name(f, M.left, M.tag)
+	local words = Look.text(f, "Words", M.text, true)
+	words.TextXAlignment, words.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
+	words.TextWrapped = true
+	words.TextTruncate = Enum.TextTruncate.None
+	words.Position = UDim2.fromOffset(M.left, if small then 14 else 22)
+	local hall = Look.box(f, "Answers", UDim2.new(1, -M.left - 14, 0, M.button * 2 + 8), UDim2.new(0, M.left, 1, if small then -8 else -14))
+	hall.AnchorPoint = Vector2.new(0, 1)
+	cross(f, if small then 36 elseif touch then 46 else 40, function()
+		Talk.onClose()
+	end)
+	return { frame = f, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
+end
+
+-- At home the slip is low in the middle, above whatever you're standing by. In a fight that's where
+-- you are, so it's up at the side.
+local aside = false
+local function lay(b: GuiObject, across: number)
+	local words = b:FindFirstChild("Words") :: TextLabel
+	if aside then
+		b.AnchorPoint = Vector2.zero
+		b.Size = UDim2.fromOffset(if small then 312 else 440, across / 1.3)
+		b.Position = UDim2.fromOffset(12, if small then 102 else 122) -- (his feelers clear of the Leave button)
+		words.TextSize = if small then 12 else 16
+	else
+		b.AnchorPoint = Vector2.new(0.5, 1)
+		b.Size = UDim2.fromOffset(math.min(if small then 384 else 580, size.X - 24), across / 1.3)
+		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
+		words.TextSize = if small then 14 else 19
+	end
+end
+
+local function makeSlip(): Box
+	local high = if small then 66 else 96
+	local b = Instance.new("TextButton")
+	b.Name = "Slip"
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BorderSizePixel = 0
+	b.BackgroundColor3 = Look.WHITE
+	b.Parent = gui
+	Look.round(b, if small then 14 else 18)
+	Look.shade(b, Look.DEEP, Look.INK)
+	Look.edge(b, LILAC, if small then 2 else 3)
+	b.Activated:Connect(function()
+		Talk.onSlip()
+	end)
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	local across = high * 1.3
+	local box = Look.box(b, "Picture", UDim2.fromOffset(across, across * 1.3), UDim2.new(0, -6, 1, 0))
+	box.AnchorPoint = Vector2.new(0, 1)
+	box.ClipsDescendants = true
+	local _, face = OrinView.portrait(box)
+	local words = Look.text(b, "Words", if small then 14 else 19, true)
+	words.TextXAlignment = Enum.TextXAlignment.Left
+	words.TextWrapped = true
+	words.TextTruncate = Enum.TextTruncate.None
+	words.Position = UDim2.fromOffset(across, 4)
+	words.Size = UDim2.new(1, -across - (if small then 28 else 38), 1, -8)
+	lay(b, across)
+	cross(b, if small then 32 else 36, function()
+		Talk.onHush()
+	end)
+	return { frame = b, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
+end
+
+local function fill(b: Box, say: string, mood: string?)
+	b.words.Text = say
+	b.words.MaxVisibleGraphemes = 0
+	b.letters, b.of = 0, letters(say)
+	b.face(mood or "Happy")
+	if not b.open then
+		b.open, b.age = true, 0
+		b.frame.Visible = true
+	end
+end
+
+-- What he says, and what you can say to it. One answer: it just goes on. `back`: a way back up.
+function Talk.show(say: string, mood: string?, choices: { Choice }, back: boolean?)
+	if not gui then
+		return
+	end
+	local b: Box = card or makeCard()
+	if not card then
+		card = b
+		table.insert(boxes, b)
+	end
+	fill(b, say, mood)
+	local hall = b.frame:FindFirstChild("Answers") :: Frame
+	hall:ClearAllChildren()
+	table.clear(answers)
+	picked = nil
+	local wide = M.wide - M.left - 14
+	local gap = 8
+	local one = #choices == 1
+	local rows = if one then 1 else 2
+	b.words.Size = UDim2.new(1, -M.left - (if small then 26 else 34), 0, M.high - (if small then 22 else 36) - rows * (M.button + gap))
+	local cw = (wide - gap * 2) / 3
+	for k, c in choices do
+		-- (A long answer gets a wide button.)
+		local w = if one then math.clamp(#c.text * M.letter * 0.62 + 40, cw, wide) else cw
+		local n = k - 1
+		local colour = if c.shut then Palette.StoneDark else c.colour or VIOLET
+		local a, t = Look.button(hall, "Answer" .. k, UDim2.fromOffset(w, M.button), colour, c.text, math.min(M.letter, math.floor((w - 12) / (math.max(1, #c.text) * 0.56))), function()
+			Talk.onAnswer(k)
+		end)
+		if one then
+			a.AnchorPoint = Vector2.new(1, 1)
+			a.Position = UDim2.fromScale(1, 1)
+		else
+			a.Position = UDim2.fromOffset((n % 3) * (cw + gap), (n // 3) * (M.button + gap))
+		end
+		if c.shut then
+			t.TextColor3 = Look.SOFT
+		end
+		local lift = Instance.new("UIScale")
+		lift.Name = "Lift"
+		lift.Parent = a
+		if c.new then
+			local dot = Look.box(a, "Dot", UDim2.fromOffset(14, 14), UDim2.new(1, -9, 0, -4), Palette.Gold)
+			Look.round(dot, -1)
+			Look.edge(dot, Look.WHITE, 2)
+			dot.ZIndex = 4
+		end
+		table.insert(answers, a)
+	end
+	local up = b.frame:FindFirstChild("Back")
+	if up then
+		up:Destroy()
+	end
+	if back then
+		local across = if small then 36 elseif touch then 46 else 40
+		local a = Look.button(b.frame, "Back", UDim2.fromOffset(across * 1.9, across), Palette.Slate, "Back", M.letter, function()
+			Talk.onBack()
+		end)
+		a.AnchorPoint = Vector2.new(1, 0.5)
+		a.Position = UDim2.new(1, -across * 0.5 - 10, 0, 4)
+		a.ZIndex = 6
+	end
+end
+
+function Talk.hide()
+	local b = card
+	if b and b.open then
+		b.open, b.age = false, 0
+	end
+end
+
+-- Something in passing.
+function Talk.slip(say: string, mood: string?)
+	if gui then
+		local b: Box = slip or makeSlip()
+		if not slip then
+			slip = b
+			table.insert(boxes, b)
+		end
+		fill(b, say, mood)
+	end
+end
+function Talk.side(on: boolean)
+	if aside ~= on then
+		aside = on
+		if slip then
+			lay(slip.frame, (if small then 66 else 96) * 1.3)
+		end
+	end
+end
+function Talk.unslip()
+	local b = slip
+	if b and b.open then
+		b.open, b.age = false, 0
+	end
+end
+-- (Out of sight for now, not finished with.)
+function Talk.tuck(away: boolean)
+	local b = slip
+	if b then
+		b.frame.Visible = not away and (b.open or b.age < 0.14)
+	end
+end
+
+-- Has it all been said? And say the rest at once.
+function Talk.said(): boolean
+	for _, b in boxes do
+		if b.open then
+			return b.letters >= b.of
+		end
+	end
+	return true
+end
+function Talk.finish()
+	for _, b in boxes do
+		b.letters = b.of
+	end
+end
+
+-- A gamepad moving between the answers; the one it's on is drawn a little bigger.
+function Talk.move(by: number)
+	if #answers > 0 then
+		picked = ((picked or (if by > 0 then 0 else 1)) + by - 1) % #answers + 1
+	end
+end
+function Talk.picked(): number?
+	return picked
+end
+
+function Talk.step(dt: number)
+	blip = math.max(0, blip - dt)
+	for _, b in boxes do
+		b.age += dt
+		if b.open then
+			local x = math.clamp(b.age / 0.26, 0, 1) - 1
+			b.scale.Scale = math.max(0.05, 1 + 2.4 * x ^ 3 + 1.4 * x ^ 2)
+			if b.letters < b.of and b.age > 0.12 and b.frame.Visible then
+				b.letters = math.min(b.of, b.letters + dt * SPEED)
+				if blip == 0 then
+					-- (A small voice: a note every few letters.)
+					blip = if b == card then 0.13 else 0.2
+					Look.sound("orin")
+				end
+			end
+			b.words.MaxVisibleGraphemes = if b.letters >= b.of then -1 else math.floor(b.letters)
+		elseif b.age < 0.14 then
+			b.scale.Scale = math.max(0.05, 1 - b.age / 0.14)
+		else
+			b.frame.Visible = false
+		end
+	end
+	for k, a in answers do
+		local s = a:FindFirstChild("Lift") :: UIScale?
+		if s then
+			s.Scale = if k == picked then 1.07 else 1
+		end
+	end
+end
+
+function Talk.talking(): boolean
+	return not Talk.said()
+end
+
+function Talk.unmount()
+	if gui then
+		gui:Destroy()
+		gui = nil
+	end
+	card, slip = nil, nil
+	table.clear(boxes)
+	table.clear(answers)
+end
+
+return Talk

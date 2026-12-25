@@ -43,7 +43,8 @@ export type Save = {
 	opened: number,
 	rides: number,
 	step: number, -- how far through the first few minutes (0: done)
-	settings: { music: number, sounds: number, calm: boolean },
+	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
+	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
 }
 
 local TEMPLATE: Save = {
@@ -80,7 +81,8 @@ local TEMPLATE: Save = {
 	opened = 0,
 	rides = 0,
 	step = 1,
-	settings = { music = 0.6, sounds = 1, calm = false },
+	orin = {},
+	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
@@ -158,6 +160,13 @@ local function tidy(save: Save)
 		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])
 	end
 	save.settings.calm = save.settings.calm == true
+	save.settings.tips = save.settings.tips ~= false
+	local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
+	for name, heard in save.orin do
+		if not OrinBook.NOTES[name] or heard ~= true then
+			save.orin[name] = nil
+		end
+	end
 	local Pets = require(ReplicatedStorage.Shared.Pets)
 	local used: { [number]: boolean } = {}
 	local last = 0

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Net = require(ReplicatedStorage.Shared.Net)
+local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
@@ -518,6 +519,15 @@ function ASK.setting(home, about)
 	end
 	if type(about.calm) == "boolean" then
 		s.calm = about.calm
+	end
+	if type(about.tips) == "boolean" then
+		s.tips = about.tips
+	end
+end
+-- Orin has told them something he only says once.
+function ASK.orin(home, about)
+	if type(about) == "string" and OrinBook.NOTES[about] then
+		home.save.orin[about] = true
 	end
 end
 

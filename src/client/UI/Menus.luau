@@ -516,7 +516,7 @@ end
 
 local function settings(w: Panel.Window)
 	local s = save.settings
-	local high = math.min(if w.small then 74 else 100, (w.high - 20) / 3)
+	local high = math.min(if w.small then 74 else 92, (w.high - 30) / 4)
 	local function row(k: number, name: string, about: string): Frame
 		local f = card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high)
 		local t = words(f, "Name", name, if w.small then 19 else 25, high / 2 - (if w.small then 22 else 30), true)
@@ -543,14 +543,16 @@ local function settings(w: Panel.Window)
 			b.Position = UDim2.new(1, -16 - (6 - step) * (size + 6) + 6, 0.5, -size / 2)
 		end
 	end
-	local f = row(3, "Calm effects", "No screen shake, fewer sparks")
-	local b = Look.button(f, "Calm", UDim2.fromOffset(size * 3, size), if s.calm then Palette.Lime else Palette.StoneDark, if s.calm then "On" else "Off", if w.small then 17 else 22, function()
-		s.calm = not s.calm
-		Menus.onSetting(s)
-		Menus.ask("setting", { calm = s.calm })
-		Menus.draw(true)
-	end)
-	b.Position = UDim2.new(1, -16 - size * 3, 0.5, -size / 2)
+	for k, n in { { "Calm effects", "calm", "No screen shake, fewer sparks", "Calm" }, { "Orin's tips", "tips", "What he says when you haven't asked", "Tips" } } do
+		local f = row(k + 2, n[1], n[3])
+		local b = Look.button(f, n[4], UDim2.fromOffset(size * 3, size), if s[n[2]] then Palette.Lime else Palette.StoneDark, if s[n[2]] then "On" else "Off", if w.small then 17 else 22, function()
+			s[n[2]] = not s[n[2]]
+			Menus.onSetting(s)
+			Menus.ask("setting", { [n[2]] = s[n[2]] })
+			Menus.draw(true)
+		end)
+		b.Position = UDim2.new(1, -16 - size * 3, 0.5, -size / 2)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -654,9 +656,9 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 	Guide = { title = "How to play", icon = "Star", colour = Palette.Mint, high = 470, draw = guide, of = function()
 		return ""
 	end },
-	Settings = { title = "Settings", icon = "Cog", colour = Palette.Blue, high = 432, draw = settings, of = function()
+	Settings = { title = "Settings", icon = "Cog", colour = Palette.Blue, high = 500, draw = settings, of = function()
 		local s = save.settings
-		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm)
+		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips)
 	end },
 }
 

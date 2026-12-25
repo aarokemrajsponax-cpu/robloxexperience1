@@ -1,0 +1,203 @@
+-- Orin's words and his two screens, on a computer, a phone and a tablet: that everything he says fits
+-- and is true, that his story comes out a part at a time, and what the card and the slip look like.
+-- lune run tests/orin.luau [folder] also writes each screen for drawing.
+local Load = require("./load")
+local process = require("@lune/process")
+local Draw = require("./draw")
+local check = Load.check
+local Instance, Vector2 = Load.Instance, Load.roblox.Vector2
+local Book = Load.module("src/shared/OrinBook")
+local BossWords = Load.module("src/client/UI/BossWords")
+local Config = Load.module("src/shared/Config")
+local Talk = Load.module("src/client/UI/Talk")
+local HomeHud = Load.module("src/client/UI/HomeHud")
+local dir = process.args[1]
+
+---------------------------------------------------------------------------------------------------
+-- The words
+---------------------------------------------------------------------------------------------------
+local MOODS = { Happy = true, Calm = true, Curious = true, Wink = true, Worried = true }
+local ACTS = { Wave = true, Cheer = true, Point = true, Think = true, Sad = true, Urgent = true, Nod = true }
+local lines = {}
+local function gather(t)
+	if type(t) ~= "table" then
+		return
+	elseif type(t.say) == "string" then
+		table.insert(lines, t)
+		return
+	end
+	for _, x in t do
+		gather(x)
+	end
+end
+gather(Book)
+local long, odd, seen = "", "", {}
+for _, l in lines do
+	if #l.say > 92 or (l.reply and #l.reply > 26) then
+		long ..= l.say .. " / "
+	end
+	if not MOODS[l.mood or "Happy"] or (l.act and not ACTS[l.act]) then
+		odd ..= l.say .. " / "
+	end
+	for name in string.gmatch(l.say, "{(%a+)}") do
+		if not table.find({ "opens", "in", "left", "cost", "pet", "pad" }, name) then
+			odd ..= l.say .. " / "
+		end
+	end
+	seen[l.say] = (seen[l.say] or 0) + 1
+end
+local twice = ""
+for text, n in seen do
+	twice ..= if n > 1 then text .. " / " else ""
+end
+check("everything he says is short enough to read at a glance (" .. #lines .. " lines)", long == "" and #lines > 100, long)
+check("...with a face and a gesture that exist, and gaps that get filled in", odd == "", odd)
+check("...and nothing's written twice", twice == "", twice)
+
+-- What he claims about the game, against the game's own numbers.
+local function says(text)
+	for _, l in lines do
+		if string.find(l.say, text, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local E = Config.Economy
+check("what he says about the game is so: pets on show, nests, levels, the fare", says("room for six pets") and E.spaces == 6 and says("Four can open") and E.nests == 4 and says("level 10") and Config.TopLevel == 10 and says("$" .. E.ride .. ",") and says("first ride's free") and E.freeRides == 1)
+check("...grip, boost, friends, being away, two abilities", says("three seconds") and Config.Contest.regenWait == 3 and says("back in 12 seconds") and Config.Boost.cooldown == 12 and says("20% more") and Config.Friends.first == 0.2 and says("up to 8 hours") and E.awayHours == 8 and Config.Slots == 2 and says("last ten seconds") and Config.Round.finalTime == 10)
+
+-- The story.
+local save = { won = 0, opened = 0, vespera = { wins = 0 }, orin = {}, levels = { speed = 0, strength = 0, power = 0, grip = 0 }, pets = {}, abilities = {}, spaces = 6, money = 0, rides = 0 }
+local list = Book.chapters(save)
+check("a new player can only ask who she is", #list == 1 and list[1].open and list[1].chapter.id == "who")
+save.orin.who = true
+list = Book.chapters(save)
+check("...then there's one more part to come, and what it takes", #list == 2 and not list[2].open and list[2].chapter.hint == "Win 3 cocoons")
+save.won, save.opened = 50, 50
+list = Book.chapters(save)
+check("...one at a time, however far they've got", #list == 2 and list[2].open)
+save.orin.happened, save.orin.hollow = true, true
+list = Book.chapters(save)
+check("...and the rest only once they've beaten her", #list == 4 and not list[4].open)
+save.vespera.wins = 1
+check("...which opens it", Book.chapters(save)[4].open)
+save.orin.fallen = true
+check("...and there's more after that", #Book.chapters(save) == 5 and not Book.chapters(save)[5].open)
+local fall = table.concat(BossWords.SAY.Fall, " ")
+check('what she says as she falls is what he remembers ("Until tomorrow")', string.find(fall, "Until tomorrow", 1, true) ~= nil)
+local all = true
+for name in Book.LESSONS do
+	all = all and Book.NOTES[name]
+end
+for _, c in Book.STORY do
+	all = all and Book.NOTES[c.id] and Book.NOTES["call_" .. c.id]
+end
+check("the server knows the name of everything he only says once", all)
+
+---------------------------------------------------------------------------------------------------
+-- The screens
+---------------------------------------------------------------------------------------------------
+local worst = lines[1]
+for _, l in lines do
+	worst = if #l.say > #worst.say then l else worst
+end
+for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local gui = Instance.new("PlayerGui")
+	HomeHud.mount(gui, touch, Vector2.new(w, h))
+	Talk.unmount()
+	Talk.mount(gui, touch, Vector2.new(w, h))
+	local function draw(shot)
+		if dir then
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
+		end
+	end
+	local function hud(prompt, goal)
+		for _ = 1, 30 do
+			HomeHud.update({ money = 12450, income = 38, fare = 50, waiting = 0, canSkip = goal ~= nil, alert = false, friends = if goal then nil else 2, boost = 1.3, owner = false, nests = { { rarity = "Common", left = 7 } }, prompt = prompt, goal = goal }, 1 / 30)
+		end
+	end
+	local function run(seconds)
+		for _ = 1, seconds * 30 do
+			Talk.step(1 / 30)
+		end
+	end
+	local pressed = {}
+	Talk.onAnswer = function(k)
+		table.insert(pressed, k)
+	end
+	hud(nil)
+	Talk.show(Book.GREET[1].say, "Happy", { { text = "How do I play?" }, { text = "Got a tip?" }, { text = "About Vespera", new = true }, { text = "Bye!" } })
+	run(0.2)
+	check(name .. ": his words come out letter by letter", not Talk.said() and gui.Talk.Card.Words.MaxVisibleGraphemes < 10)
+	run(3)
+	draw("greet")
+	local card = gui.Talk.Card
+	check(name .. ": he talks: his name, his picture, his words and your answers", Talk.said() and card.Tag:FindFirstChild("Name").Text == "Orin" and card.Picture:FindFirstChildOfClass("ViewportFrame") ~= nil and #card.Answers:GetChildren() == 4 and card.Answers.Answer3:FindFirstChild("Dot") ~= nil)
+	local fits = true
+	for _, a in card.Answers:GetChildren() do
+		fits = fits and a.Position.X.Offset + a.Size.X.Offset <= card.Size.X.Offset - card.Answers.Position.X.Offset and (not touch or a.Size.Y.Offset >= 40)
+	end
+	check(name .. ": ...the answers are inside the card, and big enough for a thumb", fits)
+	check(name .. ": ...and it leaves most of the screen alone", card.Size.Y.Offset <= h * 0.37 and card.Size.X.Offset <= w * 0.75)
+	Load.signalOf(card.Answers.Answer2, "Activated"):Fire()
+	check(name .. ": pressing one says which", pressed[1] == 2)
+	Talk.move(1)
+	Talk.move(1)
+	Talk.step(1 / 30)
+	check(name .. ": a gamepad can go from one to the next", Talk.picked() == 2 and card.Answers.Answer2.Lift.Scale > 1 and card.Answers.Answer1.Lift.Scale == 1)
+	Talk.show(Book.HELP.say, "Happy", (function()
+		local out = {}
+		for _, t in Book.TOPICS do
+			table.insert(out, { text = t.ask })
+		end
+		return out
+	end)(), true)
+	run(3)
+	draw("help")
+	check(name .. ": six things to ask about, and a way back", #card.Answers:GetChildren() == 6 and card:FindFirstChild("Back") ~= nil)
+	Talk.show(Book.ABOUT_HER.say, "Worried", { { text = "Who's Vespera?" }, { text = "What happened?" }, { text = 'Why "Hollow"?', new = true }, { text = "Beat her 3 times", shut = true }, { text = "Can we beat her?" } }, true)
+	run(3)
+	draw("her")
+	Talk.show(Book.STORY[2].lines[3].say, "Calm", { { text = "And Vespera?" } })
+	run(3)
+	draw("story")
+	Talk.show(worst.say, "Curious", { { text = "What does that mean?" } })
+	run(4)
+	draw("longest")
+	Talk.hide()
+	run(1)
+	check(name .. ": and he's gone when you close it", not card.Visible)
+	-- In passing.
+	hud({ title = "Common cocoon", note = "0:07", ready = false }, "Your first cocoon opens in 0:07")
+	Talk.slip(Book.LESSONS.hello[1].say, "Happy")
+	run(3)
+	draw("slip")
+	local slip = gui.Talk.Slip
+	local low = slip.Position.Y.Offset
+	check(name .. ": in passing he's small, and clear of what you're standing by", slip.Visible and slip.Size.Y.Offset <= 96 and low <= gui.Home.Use.Position.Y.Offset - gui.Home.Use.Size.Y.Offset)
+	Talk.slip(worst.say, "Worried")
+	run(4)
+	draw("sliplong")
+	Talk.tuck(true)
+	check(name .. ": ...out of sight while a menu's up, and back after", not slip.Visible and (function()
+		Talk.tuck(false)
+		return slip.Visible
+	end)())
+	Talk.unslip()
+	run(1)
+	Talk.side(true)
+	Talk.slip(Book.LESSONS.arena[2].say, "Calm")
+	run(4)
+	HomeHud.show(false)
+	draw("arena")
+	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < w * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54)
+	Talk.side(false)
+	HomeHud.unmount()
+end
+
+if dir then
+	Draw.pictures(dir)
+end
+Load.done()

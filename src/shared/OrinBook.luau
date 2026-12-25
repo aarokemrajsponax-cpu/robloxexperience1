@@ -1,0 +1,338 @@
+--!strict
+-- Everything Orin says, and when he may say it. Words only: client/Controllers/Orin decides the
+-- moment, client/UI/Talk shows them, and the server keeps the names in NOTES that a player has heard.
+--
+-- In a line, {like this} is filled in by the screen: {opens} when her gate opens next, {in} how long
+-- until then, {left} how long it stays open, {cost} what going in costs, {pet} a pet, {pad} what's
+-- waiting on the pad.
+
+local Config = require(script.Parent.Config)
+local Economy = require(script.Parent.Economy)
+
+local Book = {}
+
+-- `mood`: his face. `act`: something he does as he says it. `reply`: what the player answers, on the
+-- button that goes on to the next line.
+export type Line = { say: string, mood: string?, act: string?, reply: string? }
+export type Topic = { id: string, ask: string, lines: { Line } }
+-- `have`: how far a player has got; it opens at `need`, and until then `hint` says how.
+export type Chapter = { id: string, ask: string, hint: string, need: number, have: (save: any) -> number, lines: { Line } }
+export type Tip = { id: string, when: ((save: any, c: Now) -> boolean)?, line: Line }
+export type Now = { pad: number, open: boolean, beaten: boolean }
+
+---------------------------------------------------------------------------------------------------
+-- The first minutes: each said once, when it's needed
+---------------------------------------------------------------------------------------------------
+Book.LESSONS = {
+	hello = {
+		{ say = "Hey, you made it! I'm Orin. This base is all yours.", mood = "Happy", act = "Wave" },
+		{ say = "See that cocoon? There's a pet inside. Come on, let's open it!", mood = "Happy", act = "Point" },
+	},
+	ready = {
+		{ say = "It's ready! Go on, open it!", mood = "Happy", act = "Cheer" },
+	},
+	pad = {
+		{ say = "Look at that! Pets live here with you, and they earn money all day.", mood = "Happy", act = "Cheer" },
+		{ say = "It lands on the glowing pad outside. Step on it to pick it up!", mood = "Happy", act = "Point" },
+	},
+	lift = {
+		{ say = "Now for the fun part. The elevator goes up to the arena.", mood = "Happy", act = "Nod" },
+		{ say = "Win a cocoon up there and you get another pet. Your first ride's free!", mood = "Wink", act = "Point" },
+	},
+	arena = {
+		{ say = "It's me, Orin! Run to a cocoon and grab it.", mood = "Happy" },
+		{ say = "Whoever is holding it when the clock hits zero keeps it. Each cocoon is its own fight!", mood = "Calm" },
+	},
+	held = {
+		{ say = "You've got it! Keep moving, and don't let them hit you!", mood = "Happy" },
+	},
+	backWon = {
+		{ say = "You WON one! It's already in your base, opening by itself.", mood = "Happy", act = "Cheer" },
+		{ say = "Four can open at once, and rarer ones take longer. Worth the wait!", mood = "Wink", act = "Nod" },
+	},
+	backLost = {
+		{ say = "Good try! Nearly everyone drops their first one.", mood = "Happy", act = "Nod" },
+		{ say = "You still got paid for playing. Let's use it to get stronger!", mood = "Wink", act = "Point" },
+	},
+	train = {
+		{ say = "These four machines make you better in the arena.", mood = "Happy", act = "Point" },
+		{ say = "Treadmill: speed. Bar: carrying and shoving. Bag: harder hits. Grip trainer: holding on.", mood = "Calm" },
+		{ say = "Pick whichever you like. There's no wrong one!", mood = "Wink", act = "Nod" },
+	},
+	done = {
+		{ say = "Feel that? You're stronger already!", mood = "Happy", act = "Cheer" },
+		{ say = "Win cocoons, hatch pets, train, go again. That's all of it!", mood = "Happy", act = "Nod" },
+		{ say = "I'm always close by. Come and say hi whenever you're stuck.", mood = "Wink", act = "Wave" },
+	},
+	skipped = {
+		{ say = "You know your way around! Come and find me if you get stuck.", mood = "Wink", act = "Wave" },
+	},
+	-- (For somebody who was here before he was.)
+	old = {
+		{ say = "Oh, hi! I'm Orin. I help people round here get stronger.", mood = "Happy", act = "Wave" },
+		{ say = "You're doing great already. If you want a tip, or a story, come and talk to me.", mood = "Wink", act = "Nod" },
+	},
+	ability = {
+		{ say = "You can afford your first ability! They're tricks for the arena.", mood = "Happy", act = "Cheer" },
+		{ say = "You carry two at a time, and each needs a rest after you use it.", mood = "Calm", act = "Nod" },
+	},
+	queue = {
+		{ say = "All four nests are full, so that one's waiting its turn. It'll start by itself.", mood = "Calm", act = "Nod" },
+	},
+	gate = {
+		{ say = "That's her gate. Vespera, the Hollow Monarch.", mood = "Worried", act = "Sad" },
+		{ say = "She's... my cousin. I can't go in there. Not yet.", mood = "Worried" },
+		{ say = "If you're going, train first. And take your friends. Please.", mood = "Calm", act = "Nod" },
+	},
+} :: { [string]: { Line } }
+
+---------------------------------------------------------------------------------------------------
+-- Talking to him
+---------------------------------------------------------------------------------------------------
+Book.GREET = {
+	{ say = "Hey! What do you need?", mood = "Happy", act = "Wave" },
+	{ say = "There you are! What's on your mind?", mood = "Happy", act = "Wave" },
+	{ say = "Oh! You scared me. In a nice way. What's up?", mood = "Wink", act = "Wave" },
+	{ say = "I was just thinking about cocoons. I'm always thinking about cocoons.", mood = "Happy", act = "Think" },
+} :: { Line }
+Book.GREET_OPEN = { say = "Her gate's open right now. Are you thinking of going in?", mood = "Worried", act = "Urgent" } :: Line
+Book.GREET_WON = { say = "You faced her today, and you won. I still can't believe it.", mood = "Happy", act = "Nod" } :: Line
+Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
+Book.ABOUT_HER = { say = "...You want to know about her?", mood = "Worried", act = "Sad" } :: Line
+Book.HELP = { say = "Sure! What do you want to know about?", mood = "Happy", act = "Nod" } :: Line
+Book.BYE = {
+	{ say = "Good luck out there!", mood = "Happy", act = "Wave" },
+	{ say = "Go get 'em. And hold on tight!", mood = "Wink", act = "Wave" },
+} :: { Line }
+
+Book.TOPICS = {
+	{ id = "base", ask = "My base", lines = {
+		{ say = "This is your home. Your pets, your nests and your machines are all in here.", mood = "Happy" },
+		{ say = "You start with room for six pets. More room is in the Pets menu.", mood = "Calm" },
+	} },
+	{ id = "training", ask = "Training", lines = {
+		{ say = "Treadmill: you run faster. Pull-up bar: you carry faster and shove further.", mood = "Calm" },
+		{ say = "Punching bag: your weapon hits harder. Grip trainer: it's harder to knock a cocoon loose.", mood = "Calm" },
+		{ say = "Each goes up to level 10, and the first ones are cheap. Start there!", mood = "Wink" },
+	} },
+	{ id = "elevator", ask = "The elevator", lines = {
+		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },
+		{ say = "You get paid for every round, even the ones you lose. So go up often!", mood = "Wink" },
+	} },
+	{ id = "cocoons", ask = "Cocoons", lines = {
+		{ say = "Grab one and hold on until zero. The last one holding it wins it.", mood = "Happy" },
+		{ say = "Every cocoon is its own fight, so if you lose one, go for another.", mood = "Calm" },
+		{ say = "Whatever you win is sent to your base. Four can open at the same time.", mood = "Happy" },
+	} },
+	{ id = "pets", ask = "Pets", lines = {
+		{ say = "Every pet on show earns money, even a little while you're away.", mood = "Happy" },
+		{ say = "Rarer cocoons hatch better pets. Now and then one comes out golden, or even starlit!", mood = "Wink" },
+		{ say = "You can level them up in the Pets menu, and pick one to walk with you.", mood = "Happy" },
+	} },
+	{ id = "abilities", ask = "Abilities", lines = {
+		{ say = "You can carry two. After you use one, it needs a rest before it works again.", mood = "Calm" },
+		{ say = "Try one that helps you grab and one that helps you hold. That's what I'd do.", mood = "Wink" },
+	} },
+} :: { Topic }
+
+---------------------------------------------------------------------------------------------------
+-- Him and Vespera: told a little at a time, as he gets to know them
+---------------------------------------------------------------------------------------------------
+Book.STORY = {
+	{ id = "who", ask = "Who's Vespera?", hint = "", need = 0, have = function()
+		return 0
+	end, lines = {
+		{ say = "Vespera? ...She's my cousin.", mood = "Worried", act = "Sad", reply = "Your cousin?!" },
+		{ say = "We grew up together. Everybody said we were like two wings.", mood = "Calm", reply = "So what happened?" },
+		{ say = "That's a longer story. Win a few cocoons first, then ask me again.", mood = "Calm", act = "Nod" },
+	} },
+	{ id = "happened", ask = "What happened?", hint = "Win 3 cocoons", need = 3, have = function(save)
+		return save.won
+	end, lines = {
+		{ say = "There's a light in this world. It's in every cocoon. She and I used to guard it.", mood = "Calm", reply = "Guard it from who?" },
+		{ say = "Anyone who'd take it. One night, somebody very nearly did.", mood = "Worried", reply = "What did you do?" },
+		{ say = "I said: let's help everyone get strong. Then nobody can ever take it from them.", mood = "Calm", reply = "And Vespera?" },
+		{ say = "She said people can't be trusted with it. One pair of hands should hold it all. Hers.", mood = "Worried", act = "Sad" },
+	} },
+	{ id = "hollow", ask = 'Why "Hollow"?', hint = "Open 10 cocoons", need = 10, have = function(save)
+		return save.opened
+	end, lines = {
+		{ say = "Because of what she did next. She took the light, and put it where her heart was.", mood = "Worried", act = "Sad", reply = "That's awful." },
+		{ say = "It made her stronger than anyone. But there's nothing left in there except the light.", mood = "Worried", reply = "Did you try to stop her?" },
+		{ say = "I held on to her sleeve and begged. She said I'd picked strangers over my own family.", mood = "Worried", act = "Sad", reply = "So you're enemies now?" },
+		{ say = "...She thinks so. She shut that gate, and she's never forgiven me.", mood = "Worried" },
+	} },
+	{ id = "fallen", ask = "I beat her.", hint = "Beat her once", need = 1, have = function(save)
+		return save.vespera.wins
+	end, lines = {
+		{ say = "I saw the lights go out over there. Is she... is she okay?", mood = "Worried", act = "Urgent", reply = "She'll be back." },
+		{ say = "She always is. Did she say anything, when she fell?", mood = "Worried", reply = '"Until tomorrow."' },
+		{ say = "...That's what she used to say to me. Every night, when we shut the garden.", mood = "Worried", act = "Sad", reply = "Maybe she remembers." },
+		{ say = "Maybe. Don't tell her I asked.", mood = "Calm" },
+	} },
+	{ id = "miss", ask = "Do you miss her?", hint = "Beat her 3 times", need = 3, have = function(save)
+		return save.vespera.wins
+	end, lines = {
+		{ say = "Every day. See the butterfly on my coat? She sewed it on. It's a bit crooked.", mood = "Calm", reply = "It's nice." },
+		{ say = "I used to want to be right. Now I'd just like my cousin back.", mood = "Worried", act = "Sad", reply = "Come in with us!" },
+		{ say = "Not yet. But the last time she fell, the light in her chest flickered. I saw it from here.", mood = "Curious", act = "Think", reply = "What does that mean?" },
+		{ say = "I don't know. But one of these nights, I'm going through that gate with you.", mood = "Calm", act = "Nod" },
+	} },
+} :: { Chapter }
+
+-- (Not part of the story: always there to ask.)
+Book.BEAT = {
+	{ say = "Maybe. But don't underestimate her. She's far stronger than she looks.", mood = "Worried", act = "Think", reply = "What should I do?" },
+	{ say = "Train first, bring two abilities, and bring people. She's hard to face alone.", mood = "Calm", reply = "Anything else?" },
+	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point" },
+} :: { Line }
+Book.BEAT_OPEN = { say = "Her gate's open for another {left}. It costs {cost} to go in.", mood = "Worried", act = "Urgent" } :: Line
+Book.BEAT_SHUT = { say = "Her gate's sealed. It opens at {opens}, in {in}.", mood = "Calm" } :: Line
+
+-- When there's a new part of it to tell.
+Book.CALL = { say = "Hey... you asked me about Vespera. I can tell you a bit more, if you like.", mood = "Calm", act = "Think" } :: Line
+
+---------------------------------------------------------------------------------------------------
+-- What he says by himself
+---------------------------------------------------------------------------------------------------
+Book.EVENT = {
+	soon = { { say = "Do you feel that? Her gate opens in {in}. Get ready!", mood = "Worried", act = "Urgent" } },
+	-- (The first time she wakes with them there.)
+	first = {
+		{ say = "Wait... do you feel that? Her gate's opening.", mood = "Worried", act = "Urgent" },
+		{ say = "Vespera's here. I can't run from what happened forever.", mood = "Worried", act = "Sad" },
+		{ say = "Are you ready? Let's show her that power isn't everything!", mood = "Happy", act = "Cheer" },
+	},
+	open = {
+		{ say = "She's awake! Get everyone together. This is it!", mood = "Worried", act = "Urgent" },
+		{ say = "Her gate's open! Go on, before she shuts it again!", mood = "Worried", act = "Urgent" },
+		{ say = "That's her music. Are you going in? Be careful, okay?", mood = "Worried", act = "Urgent" },
+	},
+	gateShut = { { say = "It's quiet in there. She wakes in {in}.", mood = "Calm" } },
+	gateOpen = { { say = "She's awake. Have you got two abilities on you?", mood = "Worried", act = "Urgent" } },
+	firstBeat = {
+		{ say = "You did it. You actually did it!", mood = "Happy", act = "Cheer" },
+		{ say = "She'll be back tomorrow. But tonight the garden's quiet. Thank you.", mood = "Calm", act = "Nod" },
+	},
+	beat = {
+		{ say = "You beat her again! How do you DO that?", mood = "Happy", act = "Cheer" },
+		{ say = "She fell! Power isn't everything. I keep telling her.", mood = "Happy", act = "Cheer" },
+		{ say = "Everyone saw the lights go out. You're a hero round here!", mood = "Happy", act = "Cheer" },
+	},
+	lost = {
+		{ say = "You walked in there and faced her. Most people don't. I'm proud of you.", mood = "Calm", act = "Nod" },
+		{ say = "She got you this time. Train a bit, bring a friend, and try again.", mood = "Calm", act = "Nod" },
+		{ say = "You're back! Good. Nobody beats her without falling a few times first.", mood = "Happy", act = "Nod" },
+	},
+} :: { [string]: { Line } }
+
+Book.WON = {
+	{ say = "You held on! That one's all yours.", mood = "Happy", act = "Cheer" },
+	{ say = "Did you see their faces? Great holding!", mood = "Wink", act = "Cheer" },
+} :: { Line }
+Book.WON_MANY = { say = "More than one! Leave some for the rest of us!", mood = "Happy", act = "Cheer" } :: Line
+Book.LOST = {
+	{ say = "Tough round. Shake it off, you'll get the next one!", mood = "Happy", act = "Nod" },
+	{ say = "They got away with it this time. This time!", mood = "Wink", act = "Nod" },
+} :: { Line }
+Book.RARE = {
+	{ say = "WOW. {pet}! Do you know how rare that is?!", mood = "Happy", act = "Cheer" },
+	{ say = "{pet}! I've only ever seen drawings of one!", mood = "Curious", act = "Cheer" },
+} :: { Line }
+
+-- Things worth stopping for. (`have` reaches `need` once, ever.)
+Book.PROUD = {
+	{ id = "won10", need = 10, have = function(s)
+		return s.won
+	end, line = { say = "Ten cocoons won! I remember when you couldn't hold one.", mood = "Happy", act = "Cheer" } },
+	{ id = "won50", need = 50, have = function(s)
+		return s.won
+	end, line = { say = "Fifty cocoons! People are starting to talk about you.", mood = "Happy", act = "Cheer" } },
+	{ id = "won200", need = 200, have = function(s)
+		return s.won
+	end, line = { say = "Two hundred. I've run out of things to teach you.", mood = "Wink", act = "Cheer" } },
+	{ id = "pets10", need = 10, have = function(s)
+		return #s.pets
+	end, line = { say = "Ten pets! It's getting loud in here. I love it.", mood = "Happy", act = "Cheer" } },
+	{ id = "level5", need = 5, have = function(s)
+		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
+	end, line = { say = "Level five! That's halfway to the very top.", mood = "Happy", act = "Cheer" } },
+	{ id = "level10", need = Config.TopLevel, have = function(s)
+		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
+	end, line = { say = "The top level! There's nothing left that machine can teach you.", mood = "Happy", act = "Cheer" } },
+} :: { { id: string, need: number, have: (save: any) -> number, line: Line } }
+
+---------------------------------------------------------------------------------------------------
+-- Tips
+---------------------------------------------------------------------------------------------------
+local function lowest(s: any): number
+	return math.min(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
+end
+-- The ones that fit the moment come first; the rest are true any time.
+Book.TIPS = {
+	{ id = "collect", when = function(_, c)
+		return c.pad >= 100
+	end, line = { say = "Your pets have earned {pad}. It's waiting on the pad!", mood = "Happy", act = "Point" } },
+	{ id = "room", when = function(s)
+		return #s.pets > s.spaces and (Economy.spacePrice(s.spaces) or math.huge) <= s.money
+	end, line = { say = "Only pets on show earn money. You could buy room for one more!", mood = "Curious", act = "Think" } },
+	{ id = "cheap", when = function(s)
+		return (Economy.trainPrice(lowest(s)) or math.huge) <= s.money
+	end, line = { say = "You can afford some training. The low levels are the best value.", mood = "Wink", act = "Think" } },
+	{ id = "second", when = function(s)
+		local n = 0
+		for _ in s.abilities do
+			n += 1
+		end
+		return n == 1
+	end, line = { say = "You've got room for a second ability. Two is a lot more than one!", mood = "Curious", act = "Think" } },
+	{ id = "grip", when = function(s)
+		return s.levels.grip == 0 and s.rides >= 3
+	end, line = { say = "Do cocoons keep getting knocked loose? Try the grip trainer.", mood = "Curious", act = "Think" } },
+	{ id = "shut", when = function(_, c)
+		return not c.open
+	end, line = { say = "Vespera's asleep. Her gate opens at {opens}, in {in}.", mood = "Calm", act = "Think" } },
+	{ id = "openNow", when = function(_, c)
+		return c.open and not c.beaten
+	end, line = { say = "Vespera's gate is still open today. She shuts it in {left}.", mood = "Worried", act = "Urgent" } },
+	{ id = "shove", line = { say = "Holding a cocoon? Your weapon button shoves everyone near you away.", mood = "Wink", act = "Point" } },
+	{ id = "breathe", line = { say = "Stay out of reach for three seconds and your grip comes back.", mood = "Calm", act = "Think" } },
+	{ id = "tighter", line = { say = "The longer you hold a cocoon, the tighter your grip gets.", mood = "Happy", act = "Nod" } },
+	{ id = "boost", line = { say = "Save your Boost for right after you grab. It's back in 12 seconds.", mood = "Wink", act = "Nod" } },
+	{ id = "late", line = { say = "The last ten seconds are the wildest. Keep an ability ready for them.", mood = "Curious", act = "Think" } },
+	{ id = "friends", line = { say = "Bring a friend. Your pets earn 20% more while they're here!", mood = "Happy", act = "Cheer" } },
+	{ id = "away", line = { say = "Your pets keep earning a little while you're gone, for up to 8 hours.", mood = "Happy", act = "Nod" } },
+	{ id = "season", line = { say = "Every season has its own cocoon, and its own pet. Then it's gone until next year.", mood = "Curious", act = "Think" } },
+	{ id = "portal", line = { say = "There's a portal up in the arena. It only works once a round, so be quick!", mood = "Wink", act = "Point" } },
+} :: { Tip }
+
+---------------------------------------------------------------------------------------------------
+-- What the server remembers a player has heard: these names and no others.
+---------------------------------------------------------------------------------------------------
+Book.NOTES = { woke = true, beaten = true } :: { [string]: boolean }
+for name in Book.LESSONS do
+	Book.NOTES[name] = true
+end
+for _, c in Book.STORY do
+	Book.NOTES[c.id] = true
+	Book.NOTES["call_" .. c.id] = true
+end
+for _, p in Book.PROUD do
+	Book.NOTES[p.id] = true
+end
+
+-- The story as far as this player has it: what they've heard, then the next part of it, open or not.
+function Book.chapters(save: any): { { chapter: Chapter, heard: boolean, open: boolean } }
+	local out = {}
+	for _, c in Book.STORY do
+		local heard = save.orin[c.id] == true
+		local open = heard or c.have(save) >= c.need
+		table.insert(out, { chapter = c, heard = heard, open = open })
+		if not heard then
+			break
+		end
+	end
+	return out
+end
+
+return Book

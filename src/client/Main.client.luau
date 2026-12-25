@@ -20,6 +20,7 @@ local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChi
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Court = require(Controllers:WaitForChild("Court")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
+local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
@@ -636,6 +637,7 @@ local function draw(dt: number)
 		return
 	elseif Court.inDomain() then
 		wasPhase, results = "", nil
+		Orin.away(now, dt, nil, false, false)
 		court(now, dt, serverNow, camera)
 		return
 	end
@@ -659,6 +661,8 @@ local function draw(dt: number)
 		results = nil
 	end
 	local own = held()
+	local you = Home.you()
+	Orin.away(now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
 	-- (Held down long enough: put it down.)
 	local since = grabDown
