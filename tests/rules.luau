@@ -547,7 +547,72 @@ end
 -- 7. Whole rounds
 ---------------------------------------------------------------------------------------------------
 do
+	-- A person's swing, on a real connection.
+	local Match = Load.module("src/server/Match")
+	local reach = Config.Weapons.Bat.reach
+	local function pair(late)
+		local events = {}
+		local m = Match.new(Load.Random.new(5), function(e)
+			table.insert(events, e)
+		end)
+		local a, b = Arena.body("a", false, Vector3.new(0, 0, 0)), Arena.body("b", false, Vector3.new(0, 0, -5))
+		a.late = late and function()
+			return late
+		end
+		for k, body in { a, b } do
+			m:addFighter(body, Stats.level(0), k)
+			m.contest.fighters[body.id].bubbleUntil = -1
+		end
+		m:addThing({ id = 1, rarity = "Common", at = Vector3.new(0, 0, 4) })
+		m:open()
+		return m, a, b, events
+	end
+	local function count(events, kind, why)
+		local n = 0
+		for _, e in events do
+			n += if e.kind == kind and (not why or e.power == why) then 1 else 0
+		end
+		return n
+	end
+	local m, a, b, events = pair()
+	m:step(100, 0.1, 80)
+	m:press("a", "action", 100)
+	b.at = Vector3.new(0, 0, -5)
+	m:press("a", "action", 100.45)
+	check("a swing that arrives a moment too soon isn't thrown away...", count(events, "hurt") == 1)
+	for k = 1, 5 do
+		b.at = Vector3.new(0, 0, -5)
+		m:step(100.45 + k / 10, 0.1, 80)
+	end
+	check("...it's made as soon as it can be, once", count(events, "hurt") == 2 and m.contest.fighters.a.hitAt > 100.6, m.contest.fighters.a.hitAt)
+	-- Somebody running straight away: in reach on the screen, just out of it by the time the press arrives.
+	local function runaway(late, speed)
+		local n, _, them, said = pair(late)
+		for k = 0, 6 do
+			them.at = Vector3.new(0, 0, -(reach + 0.6 + (k - 6) * speed / 10))
+			n:step(100 + k / 10, 0.1, 80)
+		end
+		n:press("a", "action", 100.65)
+		return count(said, "hurt") == 1
+	end
+	check("hitting somebody who's running away counts where you saw them", runaway(0.25, 16) and not runaway(nil, 16))
+	check("...but nobody gets longer than four tenths of a second of that", not runaway(5, 1))
+	-- Picking up, and why it didn't work.
+	m, a, b, events = pair()
+	a.at = Vector3.new(0, 0, 0)
+	m:step(200, 0.1, 80)
+	m:press("a", "grab", 200)
+	m.contest:harm("b", "a", 5, 5, 200.2, "Bat")
+	m:press("a", "grab", 200.3)
+	a.at = Vector3.new(0, 0, -30)
+	for k = 1, 10 do
+		m:step(200.3 + k / 10, 0.1, 80)
+	end
+	check("a pick-up says when it starts, how long it takes, and why it stopped", count(events, "reaching") == 2 and count(events, "fumbled", "hit") == 1 and count(events, "fumbled", "far") == 1, count(events, "reaching") .. " " .. count(events, "fumbled"))
+end
+do
 	local wins, total, objects, stuck, twice, bad = 0, 0, 0, 0, 0, 0
+	local idle = 0 -- seconds computer players have stood on one spot, after the first four
 	local hits = { 0, 0 }
 	local N = 24
 	for s = 1, N do
@@ -555,7 +620,16 @@ do
 		local won, match, bodies = Arena.round({
 			seed = s,
 			levels = { 0, 0, 0, 0, 0, 0 },
-			watch = function(m)
+			watch = function(m, all)
+				for _, body in all do
+					local was = since[body.id]
+					if not was or (was.at - body.at).Magnitude > 1 then
+						since[body.id] = { at = body.at, for_ = 0 }
+					else
+						was.for_ += 0.05
+						idle += if was.for_ > 4 then 0.05 else 0
+					end
+				end
 				-- The rules hold at every moment.
 				local holders = {}
 				for id, o in m.contest.objects do
@@ -568,7 +642,6 @@ do
 				end
 			end,
 		})
-		local _ = since
 		local seen = {}
 		for id in match.things do
 			objects += 1
@@ -591,6 +664,7 @@ do
 	check("a fighter wins about two rounds in three", wins / N > 0.4 and wins / N < 0.9, wins / N)
 	check("no one fighter is picked on: hits are shared out", hits[1] / N < hits[2] / 5 / N * 1.6, hits[1] / N .. " against " .. hits[2] / 5 / N)
 	check("computer players don't get stuck", stuck / N < 3, stuck / N)
+	check("...or stand about like statues", idle / N < 12, idle / N)
 
 	-- The big one: standing about until the last seconds has to be a bad idea.
 	local waiter, others = 0, 0
