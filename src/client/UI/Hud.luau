@@ -114,8 +114,8 @@ local function chip(parent: Instance, k: number): Frame
 	Look.round(f, -1)
 	Look.edge(f, Look.WHITE, 2)
 	local who = Look.text(f, "Who", if small then 13 else 15, true)
-	who.Position = UDim2.new(0, if small then 30 else 40, 0, 0)
-	who.Size = UDim2.new(1, if small then -36 else -48, 1, 0)
+	who.Position = UDim2.new(0, if small then 29 else 40, 0, 0)
+	who.Size = UDim2.new(1, if small then -33 else -48, 1, 0)
 	who.TextXAlignment = Enum.TextXAlignment.Left
 	return f
 end
@@ -599,6 +599,8 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		parts.sub.Text = if held then "Whoever held it last, at zero, keeps it." else "Grab one, and hold on until zero."
 		parts.cardEdge.Color = Look.INK
 	end
+	-- (Capitals are wide: a long one's made smaller to fit.)
+	parts.title.TextSize = math.min(if small then 22 else 34, math.floor(((if small then 280 else CARD) - 28) / (#parts.title.Text * (if mine and Config.Rarities[mine].show >= 2 then 0.68 else 0.56))))
 	-- (The way on is the loud one: home with what they've won, or straight back in.)
 	Look.paint(parts.homeButton, if mine then Palette.Lime else Palette.Blue)
 	Look.paint(parts.againButton, if mine then Palette.Blue else Palette.Lime)
