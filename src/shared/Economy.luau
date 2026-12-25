@@ -111,7 +111,13 @@ function Economy.padMost(income: number): number
 	return math.max(E.padLeast, income * E.padMinutes * 60)
 end
 
--- Something worth saving for: the cheapest weapon, ability or stand they don't have.
+-- What a round pays: its points, and a little of what their pets earn for each.
+function Economy.roundPay(points: number, income: number): number
+	return points + math.floor(income * E.pay.pets * points / 100)
+end
+
+-- Something worth saving for: the cheapest thing they don't have, or could train.
+local KINDS = { speed = "Speed", strength = "Strength", power = "Hitting power", grip = "Grip" }
 function Economy.next(save: any): { name: string, price: number, menu: string }?
 	local best: { name: string, price: number, menu: string }? = nil
 	local function try(name: string, price: number, menu: string)
@@ -132,6 +138,12 @@ function Economy.next(save: any): { name: string, price: number, menu: string }?
 	local space = Economy.spacePrice(save.spaces)
 	if space and #save.pets >= save.spaces then
 		try("another pet stand", space, "Pets")
+	end
+	for kind, level in save.levels do
+		local price = Economy.trainPrice(level)
+		if price then
+			try((KINDS[kind] or kind) .. " level " .. level + 1, price, "the machines")
+		end
 	end
 	-- (Everything trained to the top: a star is what's next.)
 	local all, most = Economy.trained(save.levels)

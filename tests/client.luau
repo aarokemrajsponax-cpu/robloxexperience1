@@ -144,7 +144,7 @@ press("Home/Menus/Weapons")
 tick(0.3)
 press("Panel/Shade/Window/Body/Pan/Get")
 tick(0.4)
-check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $20K more" and not save().weapons.Pan)
+check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $60K more" and not save().weapons.Pan)
 press("Panel/Shade/Window/Head/Close")
 
 -- The owner's panel: not for a player, then for the owner.

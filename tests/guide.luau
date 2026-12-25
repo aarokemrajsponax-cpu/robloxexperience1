@@ -136,7 +136,7 @@ for _ = 1, 60 do
 	tick(0.25)
 	said ..= " " .. slip()
 end
-check("...he tells you how a round works, from the side of the screen", has(said, "grab it") and has(said, "clock hits zero") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
+check("...he tells you how a round works, from the side of the screen", has(said, "Pick a cocoon") and has(said, "at zero") and has(said, "Swing at them") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
 local match = Round.peek().match
 check("(a round is on)", match ~= nil)
 Load.server = true

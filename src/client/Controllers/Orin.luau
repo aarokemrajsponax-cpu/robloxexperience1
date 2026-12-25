@@ -48,6 +48,7 @@ local spokeAt, tipAt, homeAt = -math.huge, -math.huge, 0
 local told: { [string]: boolean } = {} -- this visit
 local tipped: { [string]: boolean } = {}
 local wonAt: number? = nil -- cocoons won when they left home
+local hadOne = false -- ...and whether they've held one since
 local skipped = false
 local turns: { [string]: number } = {}
 local lastArena = false
@@ -135,6 +136,8 @@ end
 
 -- (What's no use once they've done it, and which part of the first minutes it belongs to.)
 local WHILE: { [string]: number } = { hello = 1, ready = 1, pad = 2, lift = 3, train = 4 }
+-- (And what waits for something to finish: they aren't stronger until the workout's over.)
+local AFTER: { [string]: number } = { done = Config.Economy.trainTime + 1.2 }
 
 -- A lesson: once, ever. True if it's (still) to be said.
 local function lesson(name: string, as: string?): boolean
@@ -142,7 +145,7 @@ local function lesson(name: string, as: string?): boolean
 		return false
 	end
 	told[name], told[as or name] = true, true
-	say(Book.LESSONS[name], { note = as or name, sure = true, life = 90, step = WHILE[name] })
+	say(Book.LESSONS[name], { note = as or name, sure = true, life = 90, wait = AFTER[name], step = WHILE[name] })
 	return true
 end
 
@@ -204,7 +207,7 @@ local function speak(dt: number, free: boolean)
 			if tucked then
 				-- (Interrupted: again from the start, unless it had mostly been read.)
 				tucked = false
-				if held > need * 0.5 or w.again then
+				if held > math.min(2.2, need * 0.5) or w.again then
 					held = need
 				else
 					w.again = true
@@ -536,7 +539,7 @@ local function notice(at: Vector3, ready: boolean)
 		return
 	elseif s.step == 4 then
 		if wonAt then
-			lesson(if s.won > (wonAt :: number) then "backWon" else "backLost", "backWon")
+			lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
 			wonAt = nil
 		end
 		if s.money >= (Economy.trainPrice(0) or 0) then
@@ -685,8 +688,9 @@ function Orin.home(v: View)
 end
 
 -- Anywhere else. In the arena he talks a new player through their first round; otherwise he's quiet.
--- (`round`: this player is in one that's about to start or has; `holding`: a cocoon.)
-function Orin.away(now: number, dt: number, s: any?, round: boolean, holding: boolean)
+-- (`round`: this player is in one that's about to start or has; `holding`: a cocoon; `on`: the fight
+-- is under way, and they've had a moment to run.)
+function Orin.away(now: number, dt: number, s: any?, round: boolean, holding: boolean, on: boolean)
 	save = s or save
 	if not lastArena then
 		lastArena = true
@@ -696,11 +700,15 @@ function Orin.away(now: number, dt: number, s: any?, round: boolean, holding: bo
 		table.clear(queue)
 		told.near = false
 		wonAt = if save and not Court.inDomain() then save.won else nil
+		hadOne = false
 	end
 	if save and round and not Court.inDomain() and save.step ~= 0 then
 		lesson("arena")
+		hadOne = hadOne or holding
 		if holding and heard("arena") and word == nil then
 			lesson("held")
+		elseif on and not holding and heard("arena") and word == nil then
+			lesson("swing")
 		end
 	end
 	speak(dt, true)

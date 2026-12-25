@@ -110,7 +110,7 @@ function SHOW.bots()
 	local Bodies = Load.module("src/server/Services/Bodies")
 	local Weapon = Load.module("src/shared/Models/Weapon")
 	for k = 1, 5 do
-		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Team[k])
+		local b = Bodies.bot("b" .. k, Load.module("src/shared/Config").Bots.names[k], W, Palette.Team[k])
 		Bodies.place(b.model, V.new((k - 3) * 6, 0, 0), V.new(0.4, 0, -1))
 		local arm = b.model:FindFirstChild("Right Arm")
 		Weapon.build(({ "Bat", "Squeaker", "Slap", "Glove", "Pan" })[k], arm.CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)

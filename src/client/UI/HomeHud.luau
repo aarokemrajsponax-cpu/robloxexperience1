@@ -20,6 +20,7 @@ export type View = {
 	waiting: number, -- cocoons in line for a nest
 	goal: string?,
 	canSkip: boolean,
+	simple: boolean?, -- the first few minutes: only the menus that are any use yet
 	prompt: Prompt?,
 	alert: boolean, -- something new in the pets menu
 	goals: { done: number, of: number }?, -- the day's goals
@@ -33,6 +34,9 @@ export type View = {
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
+-- (The menus, and where each goes: with all of them there, or only the first few.)
+local menus: { [string]: { full: UDim2, few: UDim2?, button: GuiObject } } = {}
+local FIRST: { [string]: number } = { Pets = 0, Guide = 1, Settings = 2 }
 local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
@@ -87,7 +91,11 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Goals", "Target", Palette.Cream }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
 		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
 		local n = k - 1
-		b.Position = if small then UDim2.fromOffset((n % 3) * (size + 8), (n // 3) * (size + 8)) else UDim2.fromOffset(0, n * (size + 9))
+		local function spot(at: number): UDim2
+			return if small then UDim2.fromOffset((at % 3) * (size + 8), (at // 3) * (size + 8)) else UDim2.fromOffset(0, at * (size + 9))
+		end
+		b.Position = spot(n)
+		menus[m[1]] = { full = spot(n), few = if FIRST[m[1]] then spot(FIRST[m[1]]) else nil, button = b }
 		local box = Look.box(face, "IconBox", UDim2.fromScale(0.66, 0.66), UDim2.new(0.5, 0, 0, if small then 0 else 2))
 		box.AnchorPoint = Vector2.new(0.5, 0)
 		Hud.icon(box, m[2])
@@ -380,6 +388,11 @@ function HomeHud.update(v: View, dt: number)
 	parts.goal.Visible = v.goal ~= nil
 	parts.goalText.Text = v.goal or ""
 	parts.skip.Visible = v.canSkip
+	local simple = v.simple == true
+	for _, m in menus do
+		m.button.Visible = not simple or m.few ~= nil
+		m.button.Position = if simple and m.few then m.few else m.full
+	end
 
 	parts.owner.Visible = v.owner == true
 	local s, party = v.season, v.party

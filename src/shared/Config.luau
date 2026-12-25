@@ -49,7 +49,7 @@ local Config = {
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
-		resultsTime = 7,
+		resultsTime = 9,
 		most = 8, -- fighters in a round
 		least = 6, -- computer players fill the round to this many
 		joinIn = 20, -- someone arriving with more than this left takes a computer player's place at once
@@ -134,7 +134,7 @@ local Config = {
 			order = 3,
 			name = "Mega Slap",
 			line = "Slow. Sends a whole crowd flying.",
-			price = 2500,
+			price = 4000,
 			damage = 9,
 			grip = 21,
 			cooldown = 1.05,
@@ -148,7 +148,7 @@ local Config = {
 			order = 4,
 			name = "Spring Glove",
 			line = "Punches from far away.",
-			price = 8000,
+			price = 15000,
 			damage = 9,
 			grip = 21,
 			cooldown = 0.95,
@@ -162,7 +162,7 @@ local Config = {
 			order = 5,
 			name = "Pancake Pan",
 			line = "One huge bonk.",
-			price = 20000,
+			price = 60000,
 			damage = 18,
 			grip = 35,
 			cooldown = 1.3,
@@ -195,12 +195,12 @@ local Config = {
 	Abilities = {
 		Dash = { order = 1, name = "Dash", line = "Leap forward. Shorter while you're carrying.", price = 300, cooldown = 12, reach = 20, carry = 11, icon = "Dash" },
 		Repel = { order = 2, name = "Repel Burst", line = "Throws everyone near you back.", price = 900, cooldown = 22, reach = 14, push = 15, damage = 5, grip = 22, icon = "Repel" },
-		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 1800, cooldown = 20, reach = 30, icon = "Magnet" },
-		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 3000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
-		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 5500, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
-		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 9000, cooldown = 26, time = 3, icon = "Decoy" },
-		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 14000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
-		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 25000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 2500, cooldown = 20, reach = 30, icon = "Magnet" },
+		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 6000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
+		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 14000, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
+		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 32000, cooldown = 26, time = 3, icon = "Decoy" },
+		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 75000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
+		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 160000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
 	} :: { [string]: Ability },
 
 	-- Things in the arena -----------------------------------------------------------------------
@@ -224,7 +224,7 @@ local Config = {
 		Quick = { order = 1, chance = 14, name = "Quick Feet", line = "Everyone runs faster", icon = "Boost", run = 1.2 },
 		Slippery = { order = 2, chance = 14, name = "Butterfingers", line = "Every grip is weaker", icon = "Grab", grip = 0.65 },
 		Charged = { order = 3, chance = 14, name = "Full Charge", line = "Boosts and abilities come back twice as fast", icon = "Mighty", wait = 0.5 },
-		Lucky = { order = 4, chance = 10, name = "Lucky Round", line = "Finer cocoons than usual", icon = "Star", rolls = 2 },
+		Lucky = { order = 4, chance = 10, name = "Lucky Round", line = "Each cocoon rolled twice, finer one kept", icon = "Star", rolls = 2 },
 		Nestful = { order = 5, chance = 10, name = "Full Nest", line = "Two more cocoons to go for", icon = "Butterfly", extra = 2 },
 		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
 	} :: { [string]: Twist },
@@ -243,13 +243,13 @@ local Config = {
 	-- pet from it earns a second, `show` how much of a fuss is made of it (0 none, 4 the most).
 	-- (Each season's own cocoon, and Vespera's, are added at the end of this file.)
 	Rarities = {
-		Common = { order = 1, chance = 58.83, open = 20, income = 1, show = 0 },
+		Common = { order = 1, chance = 58.8, open = 20, income = 1, show = 0 },
 		Uncommon = { order = 2, chance = 27, open = 45, income = 2.5, show = 0 },
 		Rare = { order = 3, chance = 10, open = 120, income = 6, show = 0 },
 		Epic = { order = 4, chance = 3, open = 300, income = 15, show = 1 },
 		Legendary = { order = 5, chance = 1, open = 600, income = 36, show = 2 },
 		Mythic = { order = 6, chance = 0.15, open = 1200, income = 90, show = 3 },
-		Celestial = { order = 7, chance = 0.02, open = 1800, income = 250, show = 4 },
+		Celestial = { order = 7, chance = 0.05, open = 1800, income = 250, show = 4 },
 	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string?, event: string? } },
 
 	-- Finishes: now and then a pet hatches in one. `chance` is out of a hundred, for every cocoon;
@@ -297,7 +297,7 @@ local Config = {
 	Stars = {
 		most = 10,
 		price = 500000, -- the first...
-		times = 2.5, -- ...and each after that costs this many times more
+		times = 1.8, -- ...and each after that costs this many times more
 		lift = 0.25, -- how much more pets earn for each star
 		gift = "Legendary", -- a cocoon with every one
 	},
@@ -353,24 +353,24 @@ local Config = {
 	Economy = {
 		ride = 50, -- the elevator to the arena
 		freeRides = 1, -- a new player's first
-		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10 }, -- for playing, holding, winning, and each thing you were best at
+		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10, pets = 30 }, -- for playing, holding, winning, and each thing you were best at (`pets`: and for each hundred of that, this many seconds of what their pets earn, so it never stops being worth it)
 		training = { 50, 150, 400, 1000, 2600, 6500, 16000, 40000, 100000, 250000 }, -- each level
 		trainTime = 5, -- a workout
 		spaces = 6, -- pets on show to start with
-		spacePrices = { 500, 1500, 4000, 10000, 25000, 60000, 150000, 350000, 800000, 2000000 },
+		spacePrices = { 500, 1500, 4000, 10000, 25000, 60000, 140000, 300000, 550000, 900000 },
 		petLevels = 5,
 		petStep = 0.25, -- each level adds this share of a pet's plain income
 		petUpgrade = 240, -- the first level costs this many seconds of its income, then twice as much each time
 		petSell = 120, -- sold for this many seconds of its income
 		padMinutes = 60, -- the pad holds this much income while you're here...
 		padLeast = 100,
-		awayShare = 0.25, -- ...and pets earn this share while you're away,
+		awayShare = 0.1, -- ...and pets earn this share while you're away,
 		awayHours = 8, -- for up to this long
 		nests = 4, -- cocoons opening at once
 		waiting = 30, -- cocoons that can queue for a nest
-		petsMost = 200, -- in a collection
+		petsMost = 300, -- in a collection
 		moneyMost = 1e15,
-		starter = { rarity = "Common", open = 10, pad = 60 }, -- what a new player's base begins with
+		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
 

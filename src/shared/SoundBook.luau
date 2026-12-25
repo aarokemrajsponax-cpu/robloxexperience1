@@ -11,7 +11,7 @@ export type Sound = { pitch: number, spread: number, takes: { Take }, duck: numb
 
 local SoundBook: { [string]: Sound } = {
 	swing_Bat = { pitch = 1.1, spread = 0.08, takes = { { id = 9113305619, from = 0.10, to = 0.57, volume = 0.21 }, { id = 9113305311, from = 0.01, to = 0.47, volume = 0.54 }, { id = 9113305333, from = 0.01, to = 0.47, volume = 0.54 } } },
-	hit_Bat = { pitch = 1, spread = 0.07, takes = { { id = 9125380872, from = 0.43, to = 1.17, volume = 0.92 }, { id = 9113321150, from = 0.00, to = 0.45, volume = 1.99 }, { id = 9113321143, from = 0.00, to = 1.11, volume = 3.12 } } },
+	hit_Bat = { pitch = 1, spread = 0.07, takes = { { id = 9125380872, from = 0.43, to = 0.98, volume = 0.92 }, { id = 9113321150, from = 0.00, to = 0.45, volume = 1.99 }, { id = 9113321143, from = 0.00, to = 0.60, volume = 3.12 } } },
 	body = { pitch = 1, spread = 0.08, takes = { { id = 9113487470, from = 0.00, to = 0.48, volume = 0.81 } } },
 	swing_Slap = { pitch = 0.95, spread = 0.06, takes = { { id = 9120718279, from = 0.40, to = 1.40, volume = 0.28 }, { id = 9126046512, from = 0.03, to = 0.59, volume = 1.06 } } },
 	hit_Slap = { pitch = 0.95, spread = 0.06, takes = { { id = 9114772106, from = 0.00, to = 0.45, volume = 1.27 }, { id = 9114771792, from = 0.00, to = 0.45, volume = 1.31 }, { id = 9120648102, from = 0.00, to = 0.45, volume = 1.47 } } },
@@ -35,6 +35,7 @@ local SoundBook: { [string]: Sound } = {
 	station = { pitch = 1, spread = 0, takes = { { id = 9117297453, from = 0.30, to = 2.60, volume = 1.19 } } },
 	tick = { pitch = 1, spread = 0, takes = { { id = 16480578434, from = 0.01, to = 0.80, volume = 0.36 } } },
 	go = { duck = 0.35, pitch = 1, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 1.35, volume = 0.54 } } },
+	timeUp = { duck = 0.35, pitch = 0.8, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 0.70, volume = 0.54 } } }, -- (the same horn, lower and shorter: the result follows it)
 	win = { duck = 0.6, jingle = true, pitch = 1, spread = 0, takes = { { id = 9125641284, from = 0.32, to = 2.58, volume = 3.30 } } },
 	lose = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 9126267420, from = 0.00, to = 0.62, volume = 0.88 } } },
 	repel = { pitch = 1, spread = 0, takes = { { id = 9116384485, from = 0.10, to = 1.20, volume = 0.39 } } },

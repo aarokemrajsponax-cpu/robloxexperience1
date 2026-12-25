@@ -15,7 +15,7 @@ local Look = require(script.Parent.Look)
 
 local Hud = {}
 
-export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean }
+export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean, last: string?, lastMine: boolean? }
 export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
@@ -33,8 +33,10 @@ export type View = {
 	boosting: boolean,
 	abilities: { { name: string, left: number, of: number, on: boolean } }?, -- the two slots ("" for none)
 	power: { name: string, left: number }?,
+	teach: boolean?, -- somebody to hit, and they've never swung at anyone: say how
 	results: { Win }?,
 	pay: number?, -- what the round paid
+	staying: string?, -- who else is playing again
 	again: string?, -- the button for another round; nil once it's been pressed
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
@@ -495,9 +497,10 @@ local function deeds(d: Did): string
 	table.insert(bits, d.outs .. (if d.outs == 1 then " knock-out" else " knock-outs"))
 	return table.concat(bits, "   ·   ")
 end
+local STAYING = Color3.fromRGB(40, 130, 62)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most knock-outs" }
 
-local function drawResults(wins: { Win }?, best: { Best }?)
+local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -506,6 +509,7 @@ local function drawResults(wins: { Win }?, best: { Best }?)
 	end
 	table.clear(parts.rows)
 	parts.prize:ClearAllChildren()
+	parts.sub.TextColor3 = Look.FADED
 	if not wins then
 		return
 	end
@@ -527,9 +531,11 @@ local function drawResults(wins: { Win }?, best: { Best }?)
 		parts.cardEdge.Color = Look.rarity(mine)
 	else
 		icon(parts.prize, "Grab")
-		parts.title.Text = "So close!"
+		-- (Not "so close" to somebody who never had one.)
+		local held = d ~= nil and d.held > 0
+		parts.title.Text = if held then "So close!" else "Next time!"
 		parts.title.TextColor3 = Look.INK
-		parts.sub.Text = "Holding at zero is all that counts."
+		parts.sub.Text = if held then "Whoever held it last, at zero, keeps it." else "Grab one, and hold on until zero."
 		parts.cardEdge.Color = Look.INK
 	end
 	local high = if small then 26 elseif #wins > 5 then 27 else 32
@@ -593,6 +599,9 @@ function Hud.lineFor(v: View): string
 			return "Hold on until zero!"
 		elseif v.near then
 			return if touch then "Tap Grab!" else "Press E to grab it!"
+		end
+		if v.teach then
+			return if touch then "Tap the big button to swing!" else "Click to swing!"
 		end
 		for _, o in v.cocoons do
 			if o.state ~= "held" then
@@ -688,7 +697,9 @@ function Hud.update(v: View, step: number?)
 					eggIcon(egg, o.rarity)
 					f.UIStroke.Color = Look.rarity(o.rarity)
 				end
-				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") else o.rarity
+				-- (Dropped: whoever held it last still has it, until someone picks it up.)
+				local claim = o.state == "loose" and o.last ~= nil
+				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") elseif claim then "Last: " .. (if o.lastMine then "you" else o.last or "") else o.rarity
 				-- (A long name is made smaller to fit.)
 				local wide = f.Size.X.Offset - (if small then 36 else 48)
 				f.Who.TextSize = math.clamp(math.floor(wide / (math.max(1, #f.Who.Text) * 0.56)), 9, if small then 13 else 15)
@@ -810,10 +821,14 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results, v.best)
+		drawResults(v.results, v.best, v.did)
 	end
 	if v.results then
-		parts.pay.Text = if v.pay then "+$" .. v.pay else ""
+		parts.pay.Text = if v.pay then "+" .. Short.money(v.pay) else ""
+		-- (Somebody's staying: worth knowing before you choose.)
+		if v.staying and cardAge > 1.6 then
+			parts.sub.Text, parts.sub.TextColor3 = v.staying, STAYING
+		end
 		parts.did.Text = if v.did then deeds(v.did) else ""
 		parts.againButton.Visible, parts.homeButton.Visible = v.playing, v.playing
 		parts.againText.Text = v.again or "You're in!"

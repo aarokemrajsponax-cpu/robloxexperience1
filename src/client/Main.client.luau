@@ -142,6 +142,28 @@ local function near(): BasePart?
 	end
 	return best
 end
+-- Is there anybody else this close?
+local function foe(reach: number): boolean
+	local r = rootOf(player.Character)
+	for _, model in if r then Plates.fighters() else {} do
+		local other = rootOf(model)
+		if other and r and model ~= player.Character and (other.CFrame.Position - r.CFrame.Position).Magnitude <= reach then
+			return true
+		end
+	end
+	return false
+end
+-- Who else is staying for another round, in a few words.
+local function staying(): string?
+	local n, one = 0, nil :: string?
+	for _, p in Players:GetPlayers() do
+		if p ~= player and p:GetAttribute("Staying") then
+			n += 1
+			one = p.DisplayName
+		end
+	end
+	return if n == 0 or not one then nil elseif n == 1 then one .. " is staying!" else n .. " others are staying!"
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Buttons
@@ -167,6 +189,11 @@ local function action()
 		press:FireServer("action")
 	end
 end
+-- How long until the swing they've just begun lands.
+local function toLand(): number
+	return math.max(0, weapon().lands - (os.clock() - hitAt))
+end
+Court.landing = toLand
 local function grab(down: boolean)
 	if not down then
 		grabDown = nil
@@ -277,10 +304,7 @@ function ON.hurt(e, at, own)
 	-- (The swing takes a moment to land: what it does waits for it. This player's own began when they
 	-- pressed, not when the server's answer came: it's that much further on.)
 	local about = Config.Weapons[tostring(e.weapon)]
-	local wait = if about then about.lands else 0
-	if own then
-		wait = math.max(0, wait - (os.clock() - hitAt))
-	end
+	local wait = if own then toLand() elseif about then about.lands else 0
 	landing[tostring(e.target)] = os.clock() + wait
 	task.delay(wait, function()
 		if e.weapon then
@@ -589,7 +613,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 		table.insert(top, { kind = b.kind, name = b.name, mine = b.who == me, n = b.n })
 	end
 	-- (Time's up; a breath; then who won.)
-	Sounds.play("go", { pitch = 0.8 })
+	Sounds.play("timeUp")
 	due = {
 		at = os.clock() + TIME_UP,
 		show = function()
@@ -788,7 +812,7 @@ local function draw(dt: number)
 	end
 	local own = held()
 	local you = Home.you()
-	Orin.away(now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil)
+	Orin.away(now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
 	-- (Held down long enough: put it down.)
 	local since = grabDown
@@ -805,6 +829,8 @@ local function draw(dt: number)
 				state = o:GetAttribute("State"),
 				holder = o:GetAttribute("HolderName"),
 				mine = o:GetAttribute("Holder") == me,
+				last = o:GetAttribute("LastName"),
+				lastMine = o:GetAttribute("Last") == me,
 			})
 		end
 	end
@@ -830,9 +856,11 @@ local function draw(dt: number)
 	-- (The blow is seen before the words for it.)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
+	view.teach = hitAt == -math.huge and phase == "Fight" and you ~= nil and you.save.step ~= 0 and foe(12)
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did = best, did
+	view.staying = if results then staying() else nil
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
 	Hud.update(view, dt)

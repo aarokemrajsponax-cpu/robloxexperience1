@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
@@ -90,6 +91,9 @@ end
 RoundService.elsewhere = function(_player: Player, _button: unknown, _now: number) end
 RoundService.onWin = function(_player: Player, _rarity: string) end
 RoundService.onPay = function(_player: Player, _amount: number) end
+RoundService.income = function(_player: Player): number -- what their pets earn a second
+	return 0
+end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
 RoundService.onQuit = function(_player: Player, _paid: number) end -- left the game, having paid for a round they never played
 RoundService.doors = 0 -- how long the elevator takes to shut its doors on them
@@ -654,6 +658,9 @@ local function finish(now: number)
 			end
 		end
 	end
+	for id, rider in riders do
+		pay[id] = Economy.roundPay(pay[id], RoundService.income(rider.player))
+	end
 	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best })
 	local players = 0
 	for _, rider in riders do
@@ -812,6 +819,7 @@ function RoundService.again(player: Player, paid: number)
 	local ticket = aboard[player]
 	if ticket then
 		ticket.again = true
+		player:SetAttribute("Staying", true) -- (their friends' screens say so)
 		ticket.paid = paid
 	end
 end
@@ -844,6 +852,7 @@ function RoundService.leave(player: Player): number
 		end
 	end
 	aboard[player] = nil
+	player:SetAttribute("Staying", nil)
 	return if ticket then ticket.paid else 0
 end
 
@@ -941,8 +950,9 @@ function RoundService.step(now: number, dt: number)
 			end
 		end
 		if now >= endsAt then
-			for _, ticket in aboard do
+			for player, ticket in aboard do
 				ticket.again = false
+				player:SetAttribute("Staying", nil)
 			end
 			clear()
 			rest(now, R.breakTime)

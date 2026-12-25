@@ -42,7 +42,7 @@ for _ = 1, players do
 		s.money -= Economy.ride(s.rides, s.money)
 		s.rides += 1
 		local won = random:NextNumber() < 0.62
-		s.money += E.pay.round + E.pay.second * math.min(E.pay.secondsMost, random:NextNumber(5, 60)) + (if won then E.pay.win else 0)
+		s.money += Economy.roundPay(E.pay.round + E.pay.second * math.min(E.pay.secondsMost, random:NextNumber(5, 60)) + (if won then E.pay.win else 0), Economy.income(s.pets, s.spaces))
 		if won then
 			local rarity = rarityOf()
 			table.insert(opening, { at = t + trip + Config.Rarities[rarity].open, rarity = rarity })

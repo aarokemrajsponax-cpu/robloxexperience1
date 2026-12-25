@@ -188,7 +188,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Talk.unslip()
 	run(1)
 	Talk.side(true)
-	Talk.slip(Book.LESSONS.arena[2].say, "Calm")
+	Talk.slip(Book.LESSONS.arena[1].say, "Happy")
 	run(4)
 	HomeHud.show(false)
 	draw("arena")

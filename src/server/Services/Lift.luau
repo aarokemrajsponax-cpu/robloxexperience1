@@ -98,6 +98,7 @@ function Lift.start()
 		return save ~= nil and save.step > 0
 	end
 	RoundService.onPay = Bases.pay
+	RoundService.income = Bases.earns
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)
 		Bases.give(player, rarity)

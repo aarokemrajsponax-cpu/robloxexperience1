@@ -26,14 +26,15 @@ export type Hatched = { nest: number, rarity: string, id: string, uid: number, n
 local CRACKS = { 0.75, 1.15, 1.5 }
 local BURST = 1.95
 local SLOW = { cracks = { 0.8, 1.4, 1.9, 2.3, 2.6 }, burst = 3.1 } -- for the rare ones
-local TURN = 1.15 -- a golden or starlit pet shows it this long after it's out
+local TURN = 1.6 -- a golden or starlit pet shows it this long after it's out: time to read what it was
+local FANFARE = 0.55 -- the tune comes in as the pet lands, not on top of the burst
 local MOST = 7 -- it closes by itself this long after that
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
+local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, tune: number?, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
 local dark: ColorCorrectionEffect? = nil
 local from: CFrame? = nil -- where the camera was
 local BACK = 0.32 -- seconds it takes to go back there
@@ -325,9 +326,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		-- (If there's more to come, the big sounds wait for it.)
 		local now_ = grand and not r.fine
 		Sounds.play(if now_ then "revealBig" else "reveal")
-		if now_ then
-			Sounds.play("fanfare")
-		end
+		r.tune = if now_ then FANFARE else nil
 		Effects.ring(egg.Position, colour, 26, 0.6)
 		Effects.ring(egg.Position, glow, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
 		Effects.sparkle(egg.Position, glow, if grand then 60 else 34, 26, 1.3)
@@ -339,12 +338,15 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		end
 		say(e, nil)
 	end
+	if r.tune and s >= r.tune then
+		r.tune = nil
+		Sounds.play("fanfare")
+	end
 	-- Something more about this one: it turns to gold, or to a night sky.
 	local fine = r.fine
 	if fine and s >= TURN and not r.turned then
 		r.turned = true
 		local light = PetView.glow(e.id, e.finish)
-		Sounds.play("revealBig")
 		Sounds.play("fanfare")
 		Effects.ring(egg.Position, light, 30, 0.7)
 		Effects.dome(egg.Position, light, 20, 0.6)

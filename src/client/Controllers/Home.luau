@@ -816,6 +816,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		waiting = #y.save.queue,
 		goal = line,
 		canSkip = y.save.step ~= 0,
+		simple = y.save.step ~= 0 and y.save.step ~= 4,
 		prompt = p,
 		alert = alert,
 		goals = goalsDone(y.save, serverNow),

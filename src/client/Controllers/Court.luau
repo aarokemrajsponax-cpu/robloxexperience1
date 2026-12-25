@@ -356,26 +356,42 @@ function ON.shared(e)
 		end
 	end
 end
+-- (This player's own weapon, on its way: what it does waits for it to land.)
+Court.landing = function(): number -- (set by Main: how long that is)
+	return 0
+end
+local function landed(act: () -> ())
+	local wait_ = Court.landing()
+	if wait_ > 0 then
+		task.delay(wait_, act)
+	else
+		act()
+	end
+end
 function ON.struck(e)
-	local at = heart()
-	local character = player.Character
-	local weapon = tostring((character and character:GetAttribute("Weapon")) or "Bat")
-	MonarchView.struck()
-	Effects.hit(weapon, at - V(0, 2, 0), true)
-	Sounds.play("hit_" .. weapon)
-	Effects.word(tostring(e.amount), at + V((math.random() - 0.5) * 7, 1 + math.random() * 3, 0), if e.ok then GOLD else Look.WHITE, if e.ok then 40 else 28)
+	landed(function()
+		local at = heart()
+		local character = player.Character
+		local weapon = tostring((character and character:GetAttribute("Weapon")) or "Bat")
+		MonarchView.struck()
+		Effects.hit(weapon, at - V(0, 2, 0), true)
+		Sounds.play("hit_" .. weapon)
+		Effects.word(tostring(e.amount), at + V((math.random() - 0.5) * 7, 1 + math.random() * 3, 0), if e.ok then GOLD else Look.WHITE, if e.ok then 40 else 28)
+	end)
 end
 function ON.guarded(e)
 	if e.who ~= me then
 		return
 	end
-	local at = heart()
-	Sounds.play("shieldEnd", { volume = 0.8 })
-	Effects.ring(at, TEAL, 12, 0.25, CFrame.Angles(math.rad(90), 0, 0))
-	if os.clock() - guardedAt > 1.4 then
-		guardedAt = os.clock()
-		Effects.word("GUARDED", at + V(0, 4, 0), TEAL, 28)
-	end
+	landed(function()
+		local at = heart()
+		Sounds.play("shieldEnd", { volume = 0.8 })
+		Effects.ring(at, TEAL, 12, 0.25, CFrame.Angles(math.rad(90), 0, 0))
+		if os.clock() - guardedAt > 1.4 then
+			guardedAt = os.clock()
+			Effects.word("GUARDED", at + V(0, 4, 0), TEAL, 28)
+		end
+	end)
 end
 function ON.moth(e)
 	if typeof(e.at) == "Vector3" then
@@ -386,15 +402,22 @@ function ON.bite(e)
 	MonarchView.mothHurt(e.id, true)
 end
 function ON.swatted(e)
-	MonarchView.mothHurt(e.id)
-	if typeof(e.at) == "Vector3" then
-		local at = world(e.at) + V(0, 2.6, 0)
-		local own = e.who == me
-		Effects.bits(at, { VIOLET, TEAL }, if e.ok then 10 else 4, 18, 0.4, 0.6)
-		Sounds.play("landSlash", if own then nil else { at = at })
-		if e.ok then
-			Butterflies.burst(at, 3, 1.2, 1.6)
+	local own = e.who == me
+	local function act()
+		MonarchView.mothHurt(e.id)
+		if typeof(e.at) == "Vector3" then
+			local at = world(e.at) + V(0, 2.6, 0)
+			Effects.bits(at, { VIOLET, TEAL }, if e.ok then 10 else 4, 18, 0.4, 0.6)
+			Sounds.play("landSlash", if own then nil else { at = at })
+			if e.ok then
+				Butterflies.burst(at, 3, 1.2, 1.6)
+			end
 		end
+	end
+	if own then
+		landed(act)
+	else
+		act()
 	end
 end
 function ON.drop(e)

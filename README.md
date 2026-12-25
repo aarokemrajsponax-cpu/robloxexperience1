@@ -1,6 +1,6 @@
 # The cocoon game (no name yet)
 
-Fight over glowing cocoons in 90-second rounds. Whoever is holding a cocoon when the clock hits zero
+Fight over glowing cocoons in 90-second rounds. Whoever held a cocoon last when the clock hits zero
 wins it, and there's a pet inside.
 
 The full plan is the [design and technical blueprint](https://claude.ai/artifact/KQyFs31pUKmwDo61LdFW91).
@@ -10,8 +10,8 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 **Your base.** Everyone gets one of eight round an island. Cocoons open in the nests on the right (each
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
-on. Everything is saved, and pets go on earning a little while you're away (a quarter as much, for up to
-eight hours).
+on. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
+eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
 free, and so is any ride you can't afford). There are two arenas, taking turns: the **Garden** by day
@@ -23,7 +23,8 @@ moment somebody else joins. Cocoons you win are in your nests when you get home.
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
 one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
-longest, hit most and knocked out most (a little extra money for each).
+longest, hit most and knocked out most (a little extra money for each), and who's staying for another.
+A round pays for what you did in it, and more the more your pets earn.
 
 **Goals, fusing and stars.** Three goals a day, paid the moment they're
 done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
@@ -171,6 +172,21 @@ Two settings in Studio's **Game Settings** (publish the place first):
 
 To test with more people on one computer: **Test** tab → **Clients and Servers** → 2 players → **Start**.
 
+## Putting it out as a new game
+
+The whole game is built from this code, so any empty Baseplate becomes it once connected. Players don't
+need Rojo: publishing saves the code into the place. Publish again after an update you want them to have.
+
+1. Connect as above, press **Play** once to see it working, then stop.
+2. **File** → **Publish to Roblox As...** → **Create new experience**. It starts private.
+3. Set the two **Game Settings** above, then add a name, description, icon and thumbnails.
+4. Fill in the maturity and compliance questionnaire, play the private copy, and only then make it public.
+
+These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and
+products. The two styles sold for Robux (Velvet and Emerald, `Config.Styles`) stay hidden until each has
+a developer product's number from the *new* experience. Publish from the owner's own account or group:
+that's how the game knows whose owner panel to open.
+
 ## How it's put together
 
 | Where | What |
@@ -179,7 +195,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux). `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), eight people playing at random (`soak.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), eight people playing at random (`soak.luau`), and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop"; at home, the name of what it wants

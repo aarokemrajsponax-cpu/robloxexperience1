@@ -179,10 +179,42 @@ local function figure(name: string, colour: Color3): (Model, BasePart, Humanoid)
 	wear(head, "Neck", Vector3.new(0.8, 0.26, 0.8), Vector3.new(0, 4.08, 0), dark)
 	wear(head, "Visor", Vector3.new(1.24, 0.62, 0.14), Vector3.new(0, 4.82, -0.64), Palette.Ink)
 	wear(head, "Cap", Vector3.new(1.56, 0.2, 1.36), Vector3.new(0, 5.4, 0), colour)
-	wear(head, "Aerial", Vector3.new(0.12, 0.7, 0.12), Vector3.new(0.45, 5.8, 0.2), dark)
-	wear(head, "Tip", Vector3.new(0.26, 0.26, 0.26), Vector3.new(0.45, 6.2, 0.2), colour, true)
+	-- (Heads differ too, not just colours, so you can tell them apart across the arena.)
+	local kind = (table.find(Config.Bots.names, name) or 1) % 5
+	local glass = Color3.fromRGB(150, 226, 255)
+	if kind == 0 then
+		-- One aerial.
+		wear(head, "Aerial", Vector3.new(0.12, 0.7, 0.12), Vector3.new(0.45, 5.8, 0.2), dark)
+		wear(head, "Tip", Vector3.new(0.26, 0.26, 0.26), Vector3.new(0.45, 6.2, 0.2), colour, true)
+	elseif kind == 1 then
+		-- Long ears.
+		for _, side in { -1, 1 } do
+			wear(head, "LongEar", Vector3.new(0.4, 1.15, 0.24), Vector3.new(side * 0.4, 6.02, 0.1), plate)
+			wear(head, "Inner", Vector3.new(0.2, 0.8, 0.08), Vector3.new(side * 0.4, 6.02, -0.04), colour)
+		end
+	elseif kind == 2 then
+		-- A crest, front to back.
+		for k, high in { 0.4, 0.72, 0.5 } do
+			wear(head, "Crest", Vector3.new(0.26, high, 0.36), Vector3.new(0, 5.5 + high / 2, -0.74 + k * 0.37), colour)
+		end
+	elseif kind == 3 then
+		-- A top hat.
+		wear(head, "Brim", Vector3.new(1.9, 0.12, 1.7), Vector3.new(0, 5.56, 0), dark)
+		wear(head, "Hat", Vector3.new(1.16, 0.86, 1.04), Vector3.new(0, 6.05, 0), dark)
+		wear(head, "Band", Vector3.new(1.2, 0.2, 1.08), Vector3.new(0, 5.78, 0), colour)
+	else
+		-- A lamp.
+		wear(head, "Lamp", Vector3.new(0.66, 0.3, 0.66), Vector3.new(0, 5.65, 0), dark)
+		wear(head, "Bulb", Vector3.new(0.46, 0.44, 0.46), Vector3.new(0, 6.02, 0), Palette.Yellow, true)
+	end
+	if kind == 2 or kind == 4 then
+		-- (One wide eye.)
+		wear(head, "Eye", Vector3.new(0.86, 0.24, 0.1), Vector3.new(0, 4.82, -0.7), glass, true)
+	end
 	for _, side in { -1, 1 } do
-		wear(head, "Eye", Vector3.new(0.26, 0.32, 0.1), Vector3.new(side * 0.3, 4.82, -0.7), Color3.fromRGB(150, 226, 255), true)
+		if kind ~= 2 and kind ~= 4 then
+			wear(head, "Eye", Vector3.new(0.26, 0.32, 0.1), Vector3.new(side * 0.3, 4.82, -0.7), glass, true)
+		end
 		wear(head, "Ear", Vector3.new(0.18, 0.5, 0.5), Vector3.new(side * 0.82, 4.75, 0), colour)
 		wear(if side > 0 then rightArm else leftArm, "Shoulder", Vector3.new(1, 0.5, 1), Vector3.new(side * 1.52, 3.8, 0), colour)
 		wear(if side > 0 then rightArm else leftArm, "Hand", Vector3.new(0.96, 0.5, 0.96), Vector3.new(side * 1.5, 2.2, 0), dark)

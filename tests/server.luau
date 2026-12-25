@@ -476,6 +476,7 @@ do
 	local before = save.money
 	ask(ava, "again")
 	tick(0.3)
+	check("...and everyone else's screen can say they're staying", ava:GetAttribute("Staying") == true)
 	check("staying for another round costs the fare again", save.money == before - E.ride, save.money .. " " .. before)
 	for _ = 1, 400 do
 		tick(0.1)
@@ -753,7 +754,7 @@ do
 	check("a star: paid for, training back to nothing, everything else kept", save.stars == 1 and save.money < 1000 and save.levels.speed == 0 and save.levels.grip == 0 and #save.pets == kept)
 	check("...pets earn more for good, with a cocoon and a trail to show for it", math.abs(Bases.earns(fay) / income - 1.25) < 1e-6 and #save.hatching + #save.queue == cocoons + 1 and save.styles.Zenith == true)
 	check("...and everyone can see it", fay:GetAttribute("Stars") == 1)
-	check("each one costs more, and there's an end to them", Economy.starPrice(1) == 1250000 and Economy.starPrice(Config.Stars.most) == nil)
+	check("each one costs more, and there's an end to them", Economy.starPrice(1) == 900000 and Economy.starPrice(Config.Stars.most) == nil)
 	quit(fay)
 	tick(1)
 end
@@ -1013,8 +1014,9 @@ do
 	untilPhase("Results", 5)
 	tick(0.3)
 	local pay = lastSent("Results").args[1].pay[id]
+	check("a round pays more the more your pets earn, so it's always worth something", Economy.roundPay(100, 0) == 100 and Economy.roundPay(100, 50) == 100 + 50 * Config.Economy.pay.pets and Economy.roundPay(50, 50) * 2 == Economy.roundPay(100, 50))
 	check("whoever is holding one at zero wins it: it's in their incubator at once, and they're paid", save.won >= 1 and #save.hatching == cocoons + 1 and save.hatching[#save.hatching].rarity == rarity and save.money == before + pay and pay >= Config.Economy.pay.round + Config.Economy.pay.win, save.won .. " " .. #save.hatching .. " " .. tostring(pay))
-	tick(8)
+	tick(Config.Round.resultsTime + 1)
 	local home = 0
 	for _, q in crowd do
 		home += if q:GetAttribute("Place") == "home" then 1 else 0
@@ -1050,7 +1052,9 @@ do
 	check("someone in their first minutes hears nothing about it yet", save.seasons.harvest2026 == nil and lastSent("Show") ~= nil)
 	save.step = 0
 	Load.sent = {}
-	tick(3)
+	tick(15)
+	check("...nor on top of their first workout", save.seasons.harvest2026 == nil)
+	tick(16)
 	local said = lastSent("Show")
 	check("then they're told what's on, once", said.args[1].kind == "season" and said.args[1].what == "begin" and save.seasons.harvest2026.told)
 	Load.sent = {}

@@ -82,7 +82,35 @@ export type How = { at: Vector3?, pitch: number?, volume: number? }
 Sounds.count = 0 -- how many have been played
 local SAME = 0.05 -- the same one twice within this is one sound
 local lately: { [string]: number } = {}
+local CROWD = 3 -- of one sound in different places at once: a volley is a few near ones, not twenty
+local crowds: { [string]: { at: number, list: { { part: BasePart, far: number } } } } = {}
 local jingleTo = -math.huge
+
+-- One more of these at the same moment? True if it's taken care of: too many already, so the farthest
+-- of them gives up its place, or this one isn't heard.
+local function crowded(name: string, at: Vector3, clock: number): (boolean, number)
+	local camera = Workspace.CurrentCamera
+	local far = if camera then (camera.CFrame.Position - at).Magnitude else 0
+	local crowd = crowds[name]
+	if not crowd or clock - crowd.at >= SAME then
+		crowds[name] = { at = clock, list = {} }
+		return false, far
+	end
+	if #crowd.list < CROWD then
+		return false, far
+	end
+	local worst = crowd.list[1]
+	for _, one in crowd.list do
+		if one.far > worst.far then
+			worst = one
+		end
+	end
+	if far < worst.far then
+		worst.far = far
+		worst.part.CFrame = CFrame.new(at)
+	end
+	return true, far
+end
 
 function Sounds.play(name: string, how: How?)
 	local book = SoundBook[name]
@@ -91,7 +119,14 @@ function Sounds.play(name: string, how: How?)
 	end
 	local h: How = how or {}
 	local clock = os.clock()
-	if not h.at then
+	local far = 0
+	if h.at then
+		local many
+		many, far = crowded(name, h.at, clock)
+		if many then
+			return
+		end
+	else
 		if clock - (lately[name] or -math.huge) < SAME then
 			return
 		end
@@ -128,6 +163,10 @@ function Sounds.play(name: string, how: How?)
 	s.Volume = take.volume * (h.volume or 1)
 	s.PlaybackSpeed = book.pitch * (h.pitch or 1) * (1 + (random:NextNumber() - 0.5) * book.spread * 2)
 	s:Play()
+	local spot = s.Parent
+	if h.at and spot and spot:IsA("BasePart") then
+		table.insert(crowds[name].list, { part = spot, far = far })
+	end
 	if book.duck and not h.at then
 		Music.duck(book.duck, (take.to - take.from) / s.PlaybackSpeed)
 	end

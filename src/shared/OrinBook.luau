@@ -40,8 +40,10 @@ Book.LESSONS = {
 		{ say = "Win a cocoon up there and you get another pet. Your first ride's free!", mood = "Wink", act = "Point" },
 	},
 	arena = {
-		{ say = "It's me, Orin! Run to a cocoon and grab it.", mood = "Happy" },
-		{ say = "Whoever is holding it when the clock hits zero keeps it. Each cocoon is its own fight!", mood = "Calm" },
+		{ say = "It's me, Orin! Pick a cocoon. Whoever's holding it at zero keeps it!", mood = "Happy" },
+	},
+	swing = {
+		{ say = "Somebody's got one? Swing at them, and they'll drop it!", mood = "Happy" },
 	},
 	held = {
 		{ say = "You've got it! Keep moving, and don't let them hit you!", mood = "Happy" },
@@ -53,6 +55,10 @@ Book.LESSONS = {
 	backLost = {
 		{ say = "Good try! Nearly everyone drops their first one.", mood = "Happy", act = "Nod" },
 		{ say = "You still got paid for playing. Let's use it to get stronger!", mood = "Wink", act = "Point" },
+	},
+	backNone = {
+		{ say = "Good try! Next time, grab one early and run with it.", mood = "Happy", act = "Nod" },
+		{ say = "And you got paid for playing. Let's spend it on getting stronger!", mood = "Wink", act = "Point" },
 	},
 	train = {
 		{ say = "These four machines make you better in the arena.", mood = "Happy", act = "Point" },
@@ -283,7 +289,11 @@ Book.TIPS = {
 	{ id = "room", when = function(s)
 		return #s.pets > s.spaces and (Economy.spacePrice(s.spaces) or math.huge) <= s.money
 	end, line = { say = "Only pets on show earn money. You could buy room for one more!", mood = "Curious", act = "Think" } },
+	-- (Only with some of them resting: fusing three that earn would earn less.)
 	{ id = "fuse", when = function(s)
+		if #s.pets <= s.spaces then
+			return false
+		end
 		for _, p in s.pets do
 			if Economy.finer(p.finish) and #Economy.twins(s.pets, p) >= Config.Fuse - 1 then
 				return true

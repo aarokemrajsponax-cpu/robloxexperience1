@@ -323,6 +323,53 @@ local function book(w: Panel.Window)
 	end
 end
 
+-- The pets that aren't in ordinary cocoons: each season's own, soonest first, then Vespera's. Where
+-- every one of them comes from, and when.
+local function special(w: Panel.Window)
+	local now = Workspace:GetServerTimeNow()
+	local list: { { pet: Pets.Pet, from: string, when: string, at: number, colour: Color3, on: boolean } } = {}
+	local running = Seasons.at(now).season.id
+	for _, p in Pets.list do
+		local r = Config.Rarities[p.rarity]
+		if r.season then
+			local s = Seasons.byId[r.season]
+			local from, to = Seasons.when(r.season, now)
+			table.insert(list, { pet = p, from = s.name, when = Seasons.short(from) .. " - " .. Seasons.short(to - 86400), at = from, colour = s.colour, on = r.season == running })
+		elseif r.event and Config.Vespera.on then
+			table.insert(list, { pet = p, from = "Beat Vespera", when = p.share .. "% of hers", at = math.huge, colour = Palette.Purple, on = false })
+		end
+	end
+	table.sort(list, function(a, b)
+		return if a.at ~= b.at then a.at < b.at else a.pet.share > b.pet.share
+	end)
+	local cols = 8
+	local rows = math.max(1, math.ceil(#list / cols))
+	local gap = if w.small then 5 else 9
+	local cw, ch = (w.wide - gap * (cols - 1)) / cols, (w.high - gap * (rows - 1)) / rows
+	for n, x in list do
+		local known = save.found[x.pet.id] ~= nil
+		local f = card(w.body, "Special" .. n, ((n - 1) % cols) * (cw + gap), ((n - 1) // cols) * (ch + gap), cw, ch, if x.on then Palette.Yellow else x.colour, if x.on then 4 else 2)
+		Look.shade(f, Palette.shade(x.colour, 0.6), Look.WHITE)
+		local foot = if w.small then 56 else 96
+		-- (No taller than it's wide, so that no wing is cut off.)
+		local tall = math.min(ch - foot - 2, cw * 1.05)
+		pet(Look.box(f, "Art", UDim2.new(1, 0, 0, tall), UDim2.fromOffset(0, 2 + (ch - foot - 2 - tall) / 2)), x.pet.id, not known)
+		local function line(name: string, text: string, size: number, y: number, rowsOf: number, show: boolean, colour: Color3?)
+			local t = words(f, name, text, size, ch - foot + y, show, colour)
+			t.TextWrapped, t.TextTruncate = true, Enum.TextTruncate.None
+			t.Position, t.Size = UDim2.fromOffset(4, ch - foot + y), UDim2.new(1, -8, 0, math.ceil(size * 1.12) * rowsOf)
+		end
+		if w.small then
+			line("Name", if known then x.pet.name else x.from, 11, 0, 2, true)
+			line("When", if x.on then "On now!" else x.when, 9, 28, 2, false, if x.on then Palette.shade(Palette.Red, -0.1) else Look.FADED)
+		else
+			line("Name", if known then x.pet.name else "???", 15, 0, 2, true)
+			line("From", x.from, 13, 37, 2, true, Palette.shade(x.colour, -0.35))
+			line("When", if x.on then "On now!" else x.when, 12, 74, 1, false, if x.on then Palette.shade(Palette.Red, -0.1) else Look.FADED)
+		end
+	end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Weapons
 ---------------------------------------------------------------------------------------------------
@@ -348,12 +395,12 @@ local function weapons(w: Panel.Window)
 		line.Size = UDim2.new(1, -12, 0, if w.small then 26 else 36)
 		line.Position += UDim2.fromOffset(6, 0)
 		local y = art + (if w.small then 52 else 76)
-		for n, s in { { "Hurt", x.damage / 18 }, { "Grip", x.grip / 35 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
+		for n, s in { { "Damage", x.damage / 18 }, { "Loosens", x.grip / 35 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
 			local high = if w.small then 17 else 26
 			local t = words(f, s[1], s[1], if w.small then 11 else 14, y + (n - 1) * high, true)
 			t.TextXAlignment = Enum.TextXAlignment.Left
 			t.Position = UDim2.fromOffset(8, y + (n - 1) * high)
-			local bar = Look.box(f, s[1] .. "Bar", UDim2.new(1, if w.small then -56 else -68, 0, if w.small then 7 else 10), UDim2.fromOffset(if w.small then 46 else 58, y + (n - 1) * high + (if w.small then 5 else 6)), Color3.fromRGB(206, 210, 224))
+			local bar = Look.box(f, s[1] .. "Bar", UDim2.new(1, if w.small then -62 else -78, 0, if w.small then 7 else 10), UDim2.fromOffset(if w.small then 54 else 69, y + (n - 1) * high + (if w.small then 5 else 6)), Color3.fromRGB(206, 210, 224))
 			Look.round(bar, -1)
 			local fill = Look.box(bar, "Fill", UDim2.fromScale(math.clamp(s[2], 0.08, 1), 1), nil, ({ Palette.Red, Palette.Orange, Palette.Yellow, Palette.Sky })[n])
 			Look.round(fill, -1)
@@ -531,7 +578,7 @@ local function guide(w: Panel.Window)
 	local foot = if w.small then 34 else 50
 	for k, s in {
 		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena.", Palette.Sky },
-		{ "Grab", "Grab a cocoon", "Hold it when the clock hits zero and it's yours.", Palette.Lime },
+		{ "Grab", "Grab a cocoon", "Be the last to hold it when the clock hits zero.", Palette.Lime },
 		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
 		{ "Coin", "Grow", "Pets earn money for training, weapons and abilities.", Palette.Gold },
 	} :: { { any } } do
@@ -779,9 +826,11 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 		icon = "Paw",
 		colour = Palette.Purple,
 		draw = function(w)
-			tabs(w, { { "Mine", "My pets" }, { "Book", "Pet book" } })
+			tabs(w, { { "Mine", "My pets" }, { "Book", "Pet book" }, { "Special", "Special" } })
 			if tab == "Book" then
 				book(w)
+			elseif tab == "Special" then
+				special(w)
 			else
 				mine(w)
 			end

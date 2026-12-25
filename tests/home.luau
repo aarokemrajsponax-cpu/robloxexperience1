@@ -67,9 +67,10 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 			HomeHud.update(v, 1 / 30)
 		end
 	end
-	view({ nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, goal = "Your first cocoon opens in 0:07", canSkip = true, prompt = { title = "Common cocoon", note = "0:07", ready = false } })
+	view({ nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, goal = "Your first cocoon opens in 0:07", canSkip = true, simple = true, prompt = { title = "Common cocoon", note = "0:07", ready = false } })
 	check(name .. ": a new player: no money, a free ride, one thing to do", home.Money.Amount.Text == "$0" and home.Play.Face.Fare.Text == "Free ride" and home.Goal.Visible and home.Goal.Skip.Visible)
 	check(name .. ": the cocoon beside them says how long", home.Use.Visible and home.Use.Face.Title.Text == "Common cocoon" and home.Use.Face.Price.Text == "0:07")
+	check(name .. ": ...and only the menus that are any use yet", home.Menus.Pets.Visible and home.Menus.Guide.Visible and home.Menus.Settings.Visible and not home.Menus:FindFirstChild("Style").Visible and not home.Menus.Goals.Visible and not home.Menus.Weapons.Visible)
 	draw("first")
 	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true })
 	check(name .. ": money, income, cocoons and their time", home.Money.Amount.Text == "$12.4K" and home.Money.Income.Text == "+$38 a second" and home.Nests.Egg1.Time.Text == "Open!" and home.Nests.Egg3.Time.Text == "8:32")
@@ -133,10 +134,13 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 		total += o.chance
 	end
 	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Celestial") ~= nil and body():FindFirstChild("Frostlight") == nil and body().Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
+	Menus.tab("Special")
+	draw("special")
+	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " - ", 1, true) ~= nil)
 	open("Weapons", "weapons")
 	check(name .. ": weapons: in hand, owned, for sale", body().Glove.Get.Face.Does.Text == "In hand" and body().Bat.Get.Face.Does.Text == "Use" and string.sub(body().Pan.Get.Face.Does.Text, 1, 1) == "$")
 	open("Abilities", "abilities")
-	check(name .. ": abilities: what each does, what it costs, and which slot yours are in", body().Decoy.Get.Face.Does.Text == "$9K" and body().Shield.Slot1.Face.Does.Text == "Slot 1" and body().Repel:FindFirstChild("Get") == nil and body().Helper.Line.Text ~= "")
+	check(name .. ": abilities: what each does, what it costs, and which slot yours are in", body().Decoy.Get.Face.Does.Text == "$32K" and body().Shield.Slot1.Face.Does.Text == "Slot 1" and body().Repel:FindFirstChild("Get") == nil and body().Helper.Line.Text ~= "")
 	Load.signalOf(body().Repel.Slot2, "Activated"):Fire()
 	Load.signalOf(body().Decoy.Get, "Activated"):Fire()
 	check(name .. ": ...a press asks for it", asked[#asked - 1][1] == "ability" and asked[#asked - 1][2].name == "Repel" and asked[#asked - 1][2].slot == 2 and asked[#asked][2].name == "Decoy")
