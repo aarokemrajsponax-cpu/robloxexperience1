@@ -2,6 +2,26 @@
 -- Every number the game runs on, in one place. Change them here; no logic lives in this file.
 -- Studs, seconds and studs a second throughout.
 
+export type Ability = {
+	order: number,
+	name: string,
+	line: string,
+	icon: string,
+	price: number,
+	cooldown: number,
+	time: number?,
+	reach: number?,
+	carry: number?,
+	push: number?,
+	damage: number?,
+	grip: number?,
+	health: number?,
+	share: number?,
+	every: number?,
+	hits: number?,
+	run: number?,
+}
+
 local Config = {
 	-- The round -----------------------------------------------------------------------------
 	Round = {
@@ -144,6 +164,20 @@ local Config = {
 		},
 	},
 
+	-- Abilities: two at a time, each on its own clock. None of them wins a round alone. `time` is how
+	-- long it lasts, `icon` its picture (Shared/Models/Icon).
+	Slots = 2,
+	Abilities = {
+		Dash = { order = 1, name = "Dash", line = "Leap forward. Shorter while you're carrying.", price = 300, cooldown = 12, reach = 20, carry = 11, icon = "Dash" },
+		Repel = { order = 2, name = "Repel Burst", line = "Throws everyone near you back.", price = 900, cooldown = 22, reach = 14, push = 15, damage = 5, grip = 22, icon = "Repel" },
+		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 1800, cooldown = 20, reach = 30, icon = "Magnet" },
+		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 3000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
+		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 5500, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
+		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 9000, cooldown = 26, time = 3, icon = "Decoy" },
+		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 14000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
+		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 25000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+	} :: { [string]: Ability },
+
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
 		padFlight = 1, -- seconds in the air off a launch pad
@@ -178,6 +212,21 @@ local Config = {
 		Legendary = { order = 5, chance = 0.38, open = 600, income = 40 },
 		Mythic = { order = 6, chance = 0.02, open = 1200, income = 100 },
 	} :: { [string]: { order: number, chance: number, open: number, income: number } },
+
+	-- Trails and auras: only for show, bought with money from the game, kept for good. (Drawn by
+	-- client/Views/StyleView.)
+	Styles = {
+		Mist = { order = 1, kind = "trail", name = "Mist", price = 500, colour = Color3.fromRGB(226, 232, 246), to = Color3.fromRGB(170, 184, 214) },
+		Skyline = { order = 2, kind = "trail", name = "Skyline", price = 2000, colour = Color3.fromRGB(120, 196, 255), to = Color3.fromRGB(46, 108, 230) },
+		Ember = { order = 3, kind = "trail", name = "Ember", price = 7500, colour = Color3.fromRGB(255, 190, 92), to = Color3.fromRGB(222, 74, 44) },
+		Amethyst = { order = 4, kind = "trail", name = "Amethyst", price = 25000, colour = Color3.fromRGB(196, 160, 255), to = Color3.fromRGB(104, 62, 214) },
+		Royal = { order = 5, kind = "trail", name = "Royal", price = 90000, colour = Color3.fromRGB(255, 226, 130), to = Color3.fromRGB(214, 146, 28) },
+		Motes = { order = 1, kind = "aura", name = "Motes", price = 1200, colour = Color3.fromRGB(236, 240, 255), to = Color3.fromRGB(176, 190, 226) },
+		Frost = { order = 2, kind = "aura", name = "Frost", price = 5000, colour = Color3.fromRGB(196, 236, 255), to = Color3.fromRGB(92, 172, 246) },
+		Cinders = { order = 3, kind = "aura", name = "Cinders", price = 16000, colour = Color3.fromRGB(255, 178, 84), to = Color3.fromRGB(214, 62, 40) },
+		Orbit = { order = 4, kind = "aura", name = "Orbit", price = 50000, colour = Color3.fromRGB(186, 146, 255), to = Color3.fromRGB(110, 72, 220) },
+		Crowned = { order = 5, kind = "aura", name = "Crowned", price = 180000, colour = Color3.fromRGB(255, 214, 96), to = Color3.fromRGB(220, 150, 30) },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3 } },
 
 	-- Bases and money --------------------------------------------------------------------------
 	Economy = {

@@ -6,6 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Icon = require(ReplicatedStorage.Shared.Models.Icon)
+local Style = require(ReplicatedStorage.Shared.Models.Style)
+local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Base = require(script.Parent.Base)
 local Scenery = require(script.Parent.Scenery)
 
@@ -137,6 +140,44 @@ end
 
 local ROOF: { [string]: Color3 } = { Guide = Palette.Mint, Style = Palette.Purple, Abilities = Palette.Red, Weapons = Palette.Blue, Leaders = Palette.Gold }
 
+-- What stands on each counter: three of the things it's about, from the same models as the menus.
+local GOODS: { [string]: { string } } = { Guide = { "Grab", "Star", "Paw" }, Style = { "Motes", "Crowned", "Orbit" }, Abilities = { "Repel", "Helper", "Magnet" }, Weapons = { "Slap", "Bat", "Glove" } }
+local function goods(parent: Instance, c: CFrame, shopName: string)
+	local list: { string }? = GOODS[shopName]
+	if not list then
+		return
+	end
+	for n, name in list do
+		local m = Kit.model(parent, "Goods" .. name)
+		if shopName == "Weapons" then
+			Weapon.build(name, CF(), m)
+		elseif shopName == "Style" then
+			Style.build(name, m)
+		else
+			Icon.build(name, m)
+		end
+		-- (Built round the middle of nowhere, facing -Z: sized to fit, then stood on the counter.)
+		local low, high = V(math.huge, math.huge, math.huge), V(-math.huge, -math.huge, -math.huge)
+		local parts: { BasePart } = {}
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				table.insert(parts, p)
+				local r = p.Size.Magnitude * 0.3
+				low = V(math.min(low.X, p.CFrame.X - r), math.min(low.Y, p.CFrame.Y - r), math.min(low.Z, p.CFrame.Z - r))
+				high = V(math.max(high.X, p.CFrame.X + r), math.max(high.Y, p.CFrame.Y + r), math.max(high.Z, p.CFrame.Z + r))
+			end
+		end
+		local size, mid = high - low, (low + high) / 2
+		local k = 3.9 / math.max(size.X, size.Y, 0.1)
+		local at = c * CF(-11.2 + n * 5.6, 4.75 + size.Y * k / 2, 3) * A(0, math.pi, 0)
+		for _, p in parts do
+			p.Size *= k
+			p.CFrame = at * CF((p.CFrame.Position - mid) * k) * p.CFrame.Rotation
+			p.CanCollide = false
+		end
+	end
+end
+
 -- A shop: a slate box with a lit counter, a striped awning and its name on the roof.
 local function shop(parent: Instance, s: typeof(Plot.Shops[1]))
 	local c = Plot.around(s.turn, s.far)
@@ -152,6 +193,7 @@ local function shop(parent: Instance, s: typeof(Plot.Shops[1]))
 	Kit.block(m, "Roof", V(23.4, 1.2, 14.6), c * CF(0, 14, -1.4), Palette.Trim, { solid = true })
 	Kit.block(m, "Glow", V(19, 8, 0.4), c * CF(0, 7.6, -6.1), shade(colour, 0.35), { material = Neon, fade = 0.2, shadow = false })
 	local open = s.name ~= "Leaders"
+	goods(m, c, s.name)
 	if open then
 		Kit.block(m, "Counter", V(17, 3.4, 2.4), c * CF(0, 2.5, 3), Palette.Slate, { solid = true, shadow = false })
 		Kit.block(m, "CounterTop", V(18, 0.5, 3.2), c * CF(0, 4.4, 3), Palette.Trim, { solid = true, shadow = false })

@@ -27,6 +27,7 @@ export type View = {
 	out: number?, -- knocked out: seconds until you're back
 	cooldowns: { [string]: { left: number, of: number } }, -- by button: Hit, Shove, Boost
 	boosting: boolean,
+	abilities: { { name: string, left: number, of: number, on: boolean } }?, -- the two slots ("" for none)
 	power: { name: string, left: number }?,
 	results: { Win }?,
 	pay: number?, -- what the round paid
@@ -42,6 +43,9 @@ local healthShown = 1
 
 -- Set by Main: a button on the screen was pressed or let go.
 Hud.onButton = function(_name: string, _down: boolean) end
+
+-- What an ability's button says under it.
+local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper" }
 
 local function clock(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
@@ -282,6 +286,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, Palette.Cream)
 		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Lime)
 		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Sky)
+		at("Ability1", if small then 60 else 76, jump + (if small then 18 else 24), if small then 118 else 222, Palette.Purple)
+		at("Ability2", if small then 60 else 76, jump + (if small then 94 else 116), if small then 106 else 200, Palette.Purple)
 	else
 		local keys = Look.box(g, "Keys", UDim2.new(1, 0, 0, 78), UDim2.new(0.5, 0, 1, -14))
 		keys.AnchorPoint = Vector2.new(0.5, 1)
@@ -293,7 +299,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		along.SortOrder = Enum.SortOrder.LayoutOrder
 		along.Parent = keys
 		parts.keys = keys
-		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Sky } } :: { { any } } do
+		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Sky }, { "Ability1", "1", Palette.Purple }, { "Ability2", "2", Palette.Purple } } :: { { any } } do
 			local made = button(keys, b[1], 72, b[3], b[2])
 			made.LayoutOrder = k
 			parts.buttons[b[1]] = made
@@ -580,6 +586,21 @@ function Hud.update(v: View, step: number?)
 	end)
 	cool(bs.Hit, if hold then v.cooldowns.Shove else nil)
 	cool(bs.Boost, v.cooldowns.Boost)
+	for k = 1, Config.Slots do
+		local b, a = bs["Ability" .. k], if v.abilities then v.abilities[k] else nil
+		local about = if a then Config.Abilities[a.name] else nil
+		b.Visible = about ~= nil and (ready or not touch)
+		if a and about then
+			b.Does.Text = SHORT[a.name] or about.name
+			picture(b, a.name, function(p)
+				icon(p, about.icon)
+			end)
+			cool(b, { left = a.left, of = a.of })
+			-- (Lit while it lasts.)
+			b.UIStroke.Color = if a.on then Palette.Yellow else Look.INK
+			b.UIStroke.Thickness = if a.on then 5 else 3
+		end
+	end
 	-- (The grab button breathes when there's something to grab.)
 	bump += dt
 	local wants = v.near ~= nil and not hold

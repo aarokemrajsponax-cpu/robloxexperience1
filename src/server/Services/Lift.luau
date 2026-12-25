@@ -71,6 +71,10 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		return if save then save.weapon else "Bat"
 	end
+	RoundService.slots = function(player: Player)
+		local save = Bases.saveOf(player)
+		return if save then table.clone(save.slots) else {}
+	end
 	RoundService.onPay = Bases.pay
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)

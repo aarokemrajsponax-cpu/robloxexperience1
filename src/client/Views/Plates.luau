@@ -132,7 +132,9 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			local plate = plateFor(model, root)
 			local mine = model:GetAttribute("Fighter") == me
 			local out = model:GetAttribute("Out") == true
-			plate.gui.Enabled = not mine and not out -- (your own is on your screen already)
+			-- (Your own is on your screen already; and a decoy is no use with your name over your head.)
+			local hidden = model:GetAttribute("Decoy") ~= nil and not final
+			plate.gui.Enabled = not mine and not out and not hidden
 			plate.name.Text = names(model)
 			local health = model:GetAttribute("Health")
 			local h = if type(health) == "number" then math.clamp(health / 100, 0, 1) else 1

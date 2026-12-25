@@ -33,6 +33,9 @@ export type Fighter = {
 	hitAt: number,
 	shoveAt: number,
 	boostAt: number,
+	slots: { string }, -- the abilities they brought ("" for none)
+	usedAt: { [string]: number },
+	soaks: number, -- hits their shield will still take
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
@@ -57,6 +60,8 @@ export type Event = {
 	weapon: string?,
 	amount: number?,
 	power: string?,
+	at: Vector3?,
+	look: Vector3?,
 }
 
 type Self = {
@@ -85,7 +90,7 @@ function Contest.take(self: Contest): { Event }
 	return list
 end
 
-function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapon: string?)
+function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapon: string?, slots: { string }?)
 	self.fighters[id] = {
 		id = id,
 		stats = stats,
@@ -98,6 +103,9 @@ function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapo
 		hitAt = -math.huge,
 		shoveAt = -math.huge,
 		boostAt = -math.huge,
+		slots = slots or {},
+		usedAt = {},
+		soaks = 0,
 		effects = {},
 		pending = nil,
 	}
@@ -250,6 +258,12 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 	end
 	other.pending = nil -- (being hit interrupts picking something up)
 	if other.bubbleUntil > now or self:has(target, "Shield", now) then
+		if other.bubbleUntil <= now then
+			other.soaks -= 1
+			if other.soaks <= 0 then
+				other.effects.Shield = -math.huge
+			end
+		end
 		tell(self, { kind = "safe", who = by, target = target, weapon = weapon })
 		return "safe"
 	end
@@ -262,7 +276,7 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 		local object = self.objects[held]
 		-- (Only just picked up: it hurts, but it doesn't loosen their grip yet.)
 		if now - object.grabbedAt >= C.secure then
-			object.grip -= if self:has(target, "Grip", now) then grip * 0.5 else grip
+			object.grip -= if self:has(target, "Grip", now) then grip * (Config.Abilities.Grip.share or 1) else grip
 			object.hurtAt = now
 			if object.grip <= 1e-6 then
 				letGo(self, object, now, true, by)
@@ -294,7 +308,8 @@ function Contest.hit(self: Contest, id: string, targets: { string }, now: number
 	-- (One that arrives a touch early over a poor connection counts, and the next waits for it.)
 	fighter.hitAt = math.max(now, math.min(now + C.early, fighter.hitAt + weapon.cooldown))
 	fighter.pending = nil
-	fighter.bubbleUntil = -math.huge -- (swinging bursts your own bubble)
+	fighter.bubbleUntil = -math.huge -- (swinging bursts your own bubble, and gives you away)
+	fighter.effects.Decoy = -math.huge
 	tell(self, { kind = "swing", who = id, weapon = fighter.weapon })
 	local power = fighter.stats.hit * (if self:has(id, "Mighty", now) then Config.Arena.powers.Mighty.hit or 1 else 1)
 	local did: { [string]: string } = {}
@@ -329,6 +344,39 @@ function Contest.boost(self: Contest, id: string, now: number): boolean
 	fighter.boostAt = now
 	tell(self, { kind = "boost", who = id })
 	return true
+end
+
+-- When an ability is ready again (in the past: now).
+function Contest.readyAt(self: Contest, id: string, slot: number): number
+	local fighter = self.fighters[id]
+	local name = fighter and fighter.slots[slot]
+	local ability = if name then Config.Abilities[name] else nil
+	return if fighter and name and ability then (fighter.usedAt[name] or -math.huge) + ability.cooldown else math.huge
+end
+
+-- An ability's button. Gives back its name if it can be used, and starts its clock; what it does out
+-- in the arena is the caller's part, and what it does to a fighter is done here.
+function Contest.use(self: Contest, id: string, slot: number, now: number, at: Vector3?, look: Vector3?): string?
+	local fighter = self.fighters[id]
+	if not self.open or not fighter or fighter.outUntil or now < self:readyAt(id, slot) - C.early then
+		return nil
+	end
+	local name = fighter.slots[slot]
+	local ability = Config.Abilities[name]
+	fighter.usedAt[name] = now
+	if name == "Shield" or name == "Grip" or name == "Decoy" then
+		fighter.effects[name] = now + (ability.time or 0)
+		fighter.soaks = if name == "Shield" then ability.hits or 1 else fighter.soaks
+	elseif name == "Wind" then
+		fighter.health = math.min(H.full, fighter.health + (ability.health or 0))
+		local held = fighter.holding
+		if held then
+			local object = self.objects[held]
+			object.grip = math.min(object.maxGrip, object.grip + object.maxGrip * (ability.share or 0))
+		end
+	end
+	tell(self, { kind = "ability", who = id, power = name, at = at, look = look })
+	return name
 end
 
 -- Puts the cocoon down on purpose, which gives up any claim to it.

@@ -25,6 +25,7 @@ local Panel = require(script.Parent.Parent.UI.Panel)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
+local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
@@ -73,6 +74,7 @@ local function apply(s: any)
 	Music.group.Volume = s.music
 	Sounds.group.Volume = s.sounds
 	Effects.calm = s.calm
+	StyleView.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -175,8 +177,10 @@ function SHOW.space(e)
 end
 function SHOW.bought(e)
 	Sounds.play("register")
-	local w = Config.Weapons[e.weapon]
-	Toasts.show(if w then w.name .. " is yours!" else "It's yours!", Palette.Lime)
+	local w, a, s = Config.Weapons[e.weapon], Config.Abilities[e.ability], Config.Styles[e.style]
+	local thing = w or a or s
+	local how = if a then (if Menus.touch then " Tap it in the arena." else " Use it in the arena.") else ""
+	Toasts.show(if thing then thing.name .. " is yours!" .. how else "It's yours!", Palette.Lime)
 end
 function SHOW.away(e)
 	Toasts.show("Your pets earned " .. Short.money(e.amount) .. " while you were away", Palette.Yellow, coin, 6)
@@ -314,6 +318,12 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		end
 	elseif ready then
 		return "Your " .. ready.rarity .. " cocoon is ready!", {}
+	end
+	-- (Nothing pressing: something to save for, so there's always a next thing.)
+	local next_ = if s.step == 0 then Economy.next(s) else nil
+	if next_ then
+		local has = math.floor(s.money)
+		return if has >= next_.price then string.format("You can get %s! See %s", next_.name, next_.menu) else string.format("Next: %s  %s / %s", next_.name, Short.money(has), Short.money(next_.price)), {}
 	end
 	return nil, {}
 end

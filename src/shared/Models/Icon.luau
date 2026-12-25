@@ -87,11 +87,14 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		end
 	end,
 	Helper = function(m)
-		Kit.egg(m, "Body", V(1.3, 1.1, 1.1), CF(0, -0.2, 0), P.Yellow, S)
-		Kit.egg(m, "Band", V(0.3, 1.14, 1.14), CF(0.2, -0.2, 0), P.Ink)
+		Kit.egg(m, "Body", V(1.7, 1.6, 1.4), CF(0, -0.15, 0), P.Trim, S)
+		Kit.egg(m, "Belly", V(1.74, 0.62, 1.44), CF(0, -0.62, 0), P.Slate, S)
+		Kit.egg(m, "Visor", V(1.3, 0.74, 0.6), CF(0, 0.02, -0.46), P.Ink)
+		Kit.block(m, "Blade", V(1.9, 0.12, 0.3), CF(0, 0.98, 0) * A(0.3, 0, 0.06), P.Gold, S)
+		Kit.block(m, "Mast", V(0.16, 0.4, 0.16), CF(0, 0.78, 0), P.Slate)
 		for _, s in { -1, 1 } do
-			Kit.egg(m, "Wing", V(0.9, 0.55, 0.2), CF(s * 0.6, 0.62, 0.1) * A(0, 0, s * 0.5), P.Cloud, { fade = 0.15 })
-			Kit.egg(m, "Eye", V(0.22, 0.32, 0.2), CF(-0.1 + s * 0.2, -0.08, -0.52), P.Ink)
+			Kit.egg(m, "Eye", V(0.24, 0.36, 0.16), CF(s * 0.28, 0.04, -0.74), Color3.fromRGB(150, 226, 255), { material = Enum.Material.Neon })
+			Kit.egg(m, "Mitt", V(0.62, 0.62, 0.62), CF(s * 0.92, -0.5, -0.4), P.Red, S)
 		end
 	end,
 	Heal = function(m)

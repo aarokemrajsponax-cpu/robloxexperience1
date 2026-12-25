@@ -30,7 +30,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Weapons", "Guide", "Settings", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Weapons", "Abilities", "Style", "Guide", "Settings", "Skip", "Use".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -75,12 +75,12 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.eggs = {}
 
 	-- The menus, down the left.
-	local size = if small then 50 else 66
-	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 2 + 8 else size, 300), UDim2.fromOffset(10, high + 14))
-	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Weapons", "Bag", Palette.Red }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
+	local size = if small then 50 else 62
+	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 2 + 8 else size, 420), UDim2.fromOffset(10, high + 14))
+	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue } } :: { { any } } do
 		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
 		local n = k - 1
-		b.Position = if small then UDim2.fromOffset((n % 2) * (size + 8), (n // 2) * (size + 8)) else UDim2.fromOffset(0, n * (size + 10))
+		b.Position = if small then UDim2.fromOffset((n % 2) * (size + 8), (n // 2) * (size + 8)) else UDim2.fromOffset(0, n * (size + 9))
 		local box = Look.box(face, "IconBox", UDim2.fromScale(0.66, 0.66), UDim2.new(0.5, 0, 0, if small then 0 else 2))
 		box.AnchorPoint = Vector2.new(0.5, 0)
 		Hud.icon(box, m[2])

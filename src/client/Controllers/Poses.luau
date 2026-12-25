@@ -78,6 +78,18 @@ Poses.SWINGS = {
 	},
 } :: { [string]: Swing }
 
+-- What an ability looks like on whoever used it.
+Poses.CASTS = {
+	Repel = { time = 0.5, pitch = 1.5, yaw = 1.35, lean = -0.2 },
+	Dash = { time = 0.35, pitch = -0.9, yaw = 0.2, lean = -0.5 },
+	Magnet = { time = 0.6, pitch = 1.55, yaw = -0.1, lean = 0.15 },
+	Wind = { time = 0.6, pitch = 2.4, yaw = 0.6, lean = 0.15 },
+	Shield = { time = 0.5, pitch = 1.3, yaw = -0.75, lean = 0 },
+	Decoy = { time = 0.4, pitch = 0.6, yaw = 0.9, lean = 0 },
+	Grip = { time = 0.5, pitch = 2.2, yaw = -0.5, lean = -0.1 },
+	Helper = { time = 0.6, pitch = 2.9, yaw = 0.25, lean = 0.1 },
+} :: { [string]: { time: number, pitch: number, yaw: number, lean: number } }
+
 local rigs: { [Model]: Rig } = {}
 local swings: { [string]: { at: number, kind: string } } = {}
 
@@ -204,7 +216,7 @@ function Poses.step(model: Model, dt: number)
 	end
 	if rig.raise > 0 then
 		local up = 2.85
-		local t = if swing and swing.kind == "shove" then (now - swing.at) / 0.3 else 1
+		local t = if swing and swing.kind ~= "hit" then (now - swing.at) / 0.3 else 1
 		if t < 1 then
 			up -= math.sin(t * math.pi) * 1.4
 			turn(rig, "waist", CFrame.Angles(-math.sin(t * math.pi) * 0.3, 0, 0), rig.computer)
@@ -228,6 +240,33 @@ function Poses.step(model: Model, dt: number)
 			turn(rig, "right", aim(REST.pitch + walk * 0.12, REST.yaw), true, rig.hold)
 			WeaponView.pose(model, held, REST.tip, 0)
 		end
+	end
+	-- An ability: arms flung wide, thrown forward, or up over the head, and back again.
+	local cast = if swing then Poses.CASTS[swing.kind] else nil
+	local t = if cast and swing then (now - swing.at) / cast.time else 1
+	if cast and t < 1 then
+		local much = math.sin(math.min(1, t * 1.25 + 0.2) * math.pi) ^ 0.6
+		turn(rig, "right", aim(cast.pitch, -cast.yaw), true, much)
+		turn(rig, "left", aim(cast.pitch, cast.yaw), true, much)
+		turn(rig, "waist", CFrame.Angles(cast.lean * much, 0, 0), rig.computer)
+	end
+end
+
+-- The copy a decoy leaves: running, on the spot it's moved along.
+function Poses.stride(model: Model, now: number)
+	local rig = Poses.watch(model)
+	if not rig then
+		return
+	end
+	local walk = math.sin(now * 10) * 0.85
+	turn(rig, "rightHip", aim(-walk, 0), true)
+	turn(rig, "leftHip", aim(walk, 0), true)
+	if model:GetAttribute("Holding") ~= nil then
+		turn(rig, "right", aim(2.85, 0.12), true)
+		turn(rig, "left", aim(2.85, -0.12), true)
+	else
+		turn(rig, "right", aim(walk, 0), true)
+		turn(rig, "left", aim(-walk, 0), true)
 	end
 end
 

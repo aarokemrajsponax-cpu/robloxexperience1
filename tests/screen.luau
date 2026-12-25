@@ -82,6 +82,9 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": empty hands: grab one, with your health on screen", text("Top/Clock/Time") == "1:05" and text("Top/Line") == "Grab a cocoon!" and not at("You/Holding").Visible and text("You/Health/Number") == "62" and not at("Big").Visible)
 	check(name .. ": the boost shows how long until it's back", button("Boost").Face.Wait.Text == "8" and math.abs(button("Boost").Face.Cover.Size.Y.Scale - 0.6) < 1e-6)
 	check(name .. ": the attack button is your weapon", button("Hit").Does.Text == "Slap" and button("Hit").Face.Picture:GetAttribute("What") == "Slap")
+	check(name .. ": no abilities, no buttons for them", not button("Ability1").Visible and not button("Ability2").Visible)
+	show("abilities", { health = 88, weapon = "Glove", abilities = { { name = "Repel", left = 13.4, of = 22, on = false }, { name = "Shield", left = 25, of = 28, on = true } } })
+	check(name .. ": two abilities: what each is, how long until it's back, lit while it lasts", button("Ability1").Visible and button("Ability1").Does.Text == "Repel" and button("Ability1").Face.Wait.Text == "14" and button("Ability2").Face.Picture:GetAttribute("What") == "Shield" and button("Ability2").UIStroke.Thickness > button("Ability1").UIStroke.Thickness)
 	show("near", { near = "Common", weapon = "Glove" })
 	check(name .. ": close to one: exactly what to press", text("Top/Line") == (if touch then "Tap Grab!" else "Press E to grab it!"))
 	local all = cocoons()
@@ -90,7 +93,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	end
 	Hud.update(view({ cocoons = all }))
 	check(name .. ": every cocoon taken: go and take one", text("Top/Line") == "Hit a holder to shake it loose!")
-	show("holding", { cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, cooldowns = { Shove = { left = 3.2, of = 6 }, Boost = { left = 0, of = 12 } } })
+	show("holding", { abilities = { { name = "Dash", left = 0, of = 12, on = false }, { name = "Shield", left = 0, of = 28, on = false } }, cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, cooldowns = { Shove = { left = 3.2, of = 6 }, Boost = { left = 0, of = 12 } } })
 	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold on until zero!" and at("You/Holding").Visible and math.abs(at("You/Holding/Bar/Fill").Size.X.Scale - 0.6) < 1e-6 and text("Top/Cocoons/Cocoon3/Who") == "You!")
 	check(name .. ": the buttons say what they do with full hands", button("Hit").Does.Text == "Shove" and button("Hit").Face.Wait.Text == "4" and string.find(button("Grab").Does.Text, "drop") ~= nil)
 	show("final", { left = 6.3, cocoons = cocoons(1), health = 38, holding = { rarity = "Rare", grip = 25, settled = 50 }, power = { name = "Mighty", left = 4 } })
@@ -130,7 +133,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": no text under 12, buttons at least 48 across", least >= 12 and thumb, least)
 	if touch then
 		local boxes = {}
-		for _, b in { "Hit", "Grab", "Boost" } do
+		for _, b in { "Hit", "Grab", "Boost", "Ability1", "Ability2" } do
 			local f = at(b)
 			table.insert(boxes, { w + f.Position.X.Offset - f.Size.X.Offset, h + f.Position.Y.Offset - f.Size.Y.Offset, f.Size.X.Offset, f.Size.Y.Offset, b })
 		end

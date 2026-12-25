@@ -1,7 +1,7 @@
 --!strict
 -- This player's side of the game: their buttons, what their screen shows, and how everything moves.
--- It asks the server for a grab, a swing, a shove, a boost or a drop, and never decides whether it
--- worked.
+-- It asks the server for a grab, a swing, a shove, a boost, an ability or a drop, and never decides
+-- whether it worked.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,8 +18,10 @@ local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChi
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
+local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
 local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
+local StyleView = require(Views:WaitForChild("StyleView")) :: any
 local Plates = require(Views:WaitForChild("Plates")) :: any
 local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
@@ -73,6 +75,19 @@ end
 local function where(id: unknown): Vector3?
 	local r = rootOf(modelOf(id))
 	return if r then r.CFrame.Position else nil
+end
+-- The cocoon drawn over somebody's head.
+local function carriedBy(model: Model): Model?
+	local id = model:GetAttribute("Holding")
+	if id == nil then
+		return nil
+	end
+	for _, o in cocoons:GetChildren() do
+		if o:GetAttribute("Id") == id then
+			return CocoonView.modelOf(o)
+		end
+	end
+	return nil
 end
 local function held(): BasePart?
 	for _, o in cocoons:GetChildren() do
@@ -139,6 +154,35 @@ local function boost()
 	end
 end
 
+local function ability(slot: number)
+	if state:GetAttribute("Phase") ~= "Fight" or not playing() or mine("Out") then
+		return
+	end
+	local name = mine("Slot" .. slot)
+	if type(name) ~= "string" or mine("Slot" .. slot .. "Ready") then
+		return
+	end
+	-- (The one that needs something to work on says so, rather than nothing happening.)
+	if name == "Magnet" then
+		local r = rootOf(player.Character)
+		local any = false
+		for _, o in cocoons:GetChildren() do
+			if r and o:IsA("BasePart") and o:GetAttribute("State") ~= "held" then
+				local gap = o.CFrame.Position - r.CFrame.Position
+				any = any or Vector3.new(gap.X, 0, gap.Z).Magnitude <= Config.Abilities.Magnet.reach
+			end
+		end
+		if held() or not any then
+			Sounds.play("nope")
+			if r then
+				Effects.word(if held() then "HANDS FULL" else "NOTHING NEAR", r.CFrame.Position + Vector3.new(0, 4.5, 0), Palette.White, 24)
+			end
+			return
+		end
+	end
+	press:FireServer("ability" .. slot)
+end
+
 UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 	if taken or Home.atHome() then
 		return
@@ -148,6 +192,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		grab(true)
 	elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL2 then
 		boost()
+	elseif key == Enum.KeyCode.One or key == Enum.KeyCode.ButtonL1 then
+		ability(1)
+	elseif key == Enum.KeyCode.Two or key == Enum.KeyCode.ButtonR1 then
+		ability(2)
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonR2 then
 		action()
 	end
@@ -167,6 +215,10 @@ Hud.onButton = function(name: string, down: boolean)
 		grab(down)
 	elseif down and name == "Boost" then
 		boost()
+	elseif down and (name == "Ability1" or name == "Ability2") then
+		ability(if name == "Ability1" then 1 else 2)
+	elseif name == "Ability1" or name == "Ability2" then
+		return
 	elseif down then
 		action()
 	end
@@ -310,6 +362,99 @@ function ON.station(e, at, own)
 	Sounds.play("station", if own then nil else { at = at })
 end
 
+-- An ability, used by anyone: how it looks and sounds the moment it goes off.
+local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
+	Dash = function(e, at)
+		local reach = Config.Abilities.Dash.reach
+		local look = if typeof(e.look) == "Vector3" then e.look else Vector3.new(0, 0, -1)
+		for k = -1, 1 do
+			local side = Vector3.new(-look.Z, 0, look.X) * k * 1.1 + Vector3.new(0, k * k * -0.8, 0)
+			Effects.streak(at + side, at + side + look * reach * 0.8, if k == 0 then Palette.White else Palette.Sky, if k == 0 then 1 else 0.6, 0.4)
+		end
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Sky, 9, 0.3)
+	end,
+	Repel = function(_, at, own)
+		local across = Config.Abilities.Repel.reach * 2
+		Effects.dome(at, Palette.Orange, across, 0.4)
+		Effects.ring(at - Vector3.new(0, 2.2, 0), Palette.Orange, across, 0.45)
+		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.White, across * 0.7, 0.35)
+		Effects.bits(at, { Palette.Orange, Palette.Yellow }, 10, 34, 0.5, 0.5)
+		if own then
+			Effects.shake(0.5)
+		end
+	end,
+	Magnet = function(_, at)
+		Effects.ring(at, Palette.Red, 7, 0.35, CFrame.Angles(math.rad(90), 0, 0))
+		Effects.sparkle(at, Palette.Sky, 14, 12, 0.6)
+	end,
+	Wind = function(_, at)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Lime, 13, 0.5)
+		Effects.ring(at + Vector3.new(0, 0.4, 0), Palette.Lime, 9, 0.6)
+		Effects.sparkle(at, Palette.Lime, 26, 14, 1)
+	end,
+	Shield = function(_, at)
+		Effects.dome(at, Palette.Sky, 9.4, 0.3)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Sky, 13, 0.4)
+	end,
+	Decoy = function(_, at)
+		Effects.bits(at, { Palette.Purple, Palette.White }, 10, 16, 0.6, 0.5)
+		Effects.sparkle(at, Palette.Purple, 20, 14, 0.8)
+	end,
+	Grip = function(_, at)
+		Effects.ring(at + Vector3.new(0, 2, 0), Palette.Orange, 9, 0.35)
+		Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 16, 12, 0.7)
+	end,
+	Helper = function(_, at)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Yellow, 11, 0.4)
+	end,
+}
+local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper" }
+function ON.ability(e, at, own)
+	local about = Config.Abilities[e.power]
+	if not about then
+		return
+	end
+	local here = at or (if typeof(e.at) == "Vector3" then e.at + Vector3.new(0, 3, 0) else nil)
+	if not here then
+		return
+	end
+	Poses.swing(e.who, e.power)
+	CAST[e.power](e, here, own)
+	Sounds.play(CASTS[e.power], if own then nil else { at = here })
+	if own then
+		Effects.word(string.upper(about.name) .. "!", here + Vector3.new(0, 5.5, 0), Palette.shade(Palette.Purple, 0.45), 30)
+	end
+	if e.power == "Decoy" and typeof(e.at) == "Vector3" and typeof(e.look) == "Vector3" then
+		local model = modelOf(e.who)
+		if model then
+			AbilityView.copy(model, carriedBy(model), e.at, e.look, os.clock())
+		end
+	end
+end
+function ON.pulled(e)
+	for _, o in cocoons:GetChildren() do
+		if o:IsA("BasePart") and o:GetAttribute("Id") == e.object then
+			local to = where(e.who)
+			local drawn = CocoonView.modelOf(o)
+			local from = drawn and drawn.PrimaryPart and drawn.PrimaryPart.CFrame.Position
+			if to and from then
+				Effects.streak(from, to, Palette.Sky, 0.9, 0.4)
+				Effects.streak(from, to, Palette.White, 0.4, 0.3)
+			end
+		end
+	end
+end
+function ON.bonk(e, _, own)
+	AbilityView.bonk(tostring(e.who))
+	local there = where(e.target)
+	if there then
+		local close = own or e.target == me
+		Effects.ring(there, Palette.Yellow, 5, 0.25, CFrame.Angles(math.rad(90), 0, 0))
+		Effects.word("BOP!", there + Vector3.new(0, 2.8, 0), Palette.Yellow, if close then 26 else 18)
+		Sounds.play("hit_Glove", if close then { volume = 0.7 } else { at = there, volume = 0.7 })
+	end
+end
+
 Net.event("Fight").OnClientEvent:Connect(function(e: any)
 	-- (Nobody at home needs to hear the fight.)
 	if not Home.atHome() and type(e) == "table" and ON[e.kind] then
@@ -373,6 +518,19 @@ local function left(name: string, serverNow: number): number
 end
 
 local outSince: number? = nil
+
+-- Something an ability made has just gone (or, for a helper, come).
+local function gone(what: string, at: Vector3)
+	if what == "Shield" then
+		Effects.bits(at, { Palette.Sky, Palette.White }, 6, 16, 0.4, 0.4)
+		Sounds.play("shieldEnd", { at = at })
+	elseif what == "Decoy" then
+		Effects.bits(at, { Palette.Purple, Palette.White }, 8, 14, 0.5, 0.5)
+		Effects.sparkle(at, Palette.Purple, 12, 12, 0.6)
+	elseif what == "Helper" then
+		Effects.sparkle(at, Palette.Yellow, 14, 12, 0.6)
+	end
+end
 local function draw(dt: number)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
@@ -383,7 +541,9 @@ local function draw(dt: number)
 	Effects.step(camera, dt)
 	local home = Home.atHome()
 	Hud.show(not home)
+	StyleView.step(now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home then
+		AbilityView.clear()
 		Music.step("base", dt)
 		wasPhase, results = "", nil
 		return
@@ -432,6 +592,7 @@ local function draw(dt: number)
 		Sounds.play("tick", { pitch = if final and time <= 3 then 1.25 else 1 })
 	end
 	tickAt = math.ceil(time)
+	AbilityView.step(now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
 	Plates.update(me, close, final, nameOf, CocoonView.modelOf)
 	Music.step("arena", dt, final)
 
@@ -451,6 +612,17 @@ local function draw(dt: number)
 	health = if type(health) == "number" then health else 100
 	local boostLeft = left("BoostReady", serverNow)
 	local power = mine("Power")
+	local kit = {}
+	for k = 1, Config.Slots do
+		local name = mine("Slot" .. k)
+		local about = if type(name) == "string" then Config.Abilities[name] else nil
+		kit[k] = {
+			name = if about then name else "",
+			left = left("Slot" .. k .. "Ready", serverNow),
+			of = if about then about.cooldown else 1,
+			on = about ~= nil and about.time ~= nil and left(tostring(name), serverNow) > 0,
+		}
+	end
 	Hud.update({
 		phase = phase,
 		left = time,
@@ -466,6 +638,7 @@ local function draw(dt: number)
 			Boost = { left = boostLeft, of = Config.Boost.cooldown },
 		},
 		boosting = boosting,
+		abilities = kit,
 		power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil,
 		results = results,
 		pay = pay,
@@ -482,6 +655,9 @@ RunService.Stepped:Connect(function(_: number, dt: number)
 	else
 		for _, model in Plates.fighters() do
 			Poses.step(model, dt)
+		end
+		for _, c in AbilityView.copies do
+			Poses.stride(c.model, os.clock())
 		end
 	end
 	Poses.tidy()

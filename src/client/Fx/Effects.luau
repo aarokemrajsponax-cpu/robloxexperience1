@@ -91,6 +91,35 @@ function Effects.ring(at: Vector3, colour: Color3, across: number, life: number?
 	end)
 end
 
+-- A dome that swells and is gone.
+function Effects.dome(at: Vector3, colour: Color3, across: number, life: number?)
+	local p = Kit.ball(home(), "Dome", 1, CFrame.new(at), colour, { material = Enum.Material.Neon, fade = 0.5, shadow = false })
+	run(life or 0.35, function(k)
+		local w = math.max(0.4, across * out(k))
+		p.Size = Vector3.new(w, w, w)
+		p.Transparency = 0.55 + 0.45 * k
+	end, function()
+		p:Destroy()
+	end)
+end
+
+-- A streak of light from one place to another, thinning away.
+function Effects.streak(from: Vector3, to: Vector3, colour: Color3, thick: number?, life: number?)
+	local gap = to - from
+	if gap.Magnitude < 0.5 then
+		return
+	end
+	local w = thick or 1.4
+	local p = Kit.block(home(), "Streak", Vector3.new(w, w, gap.Magnitude), CFrame.lookAt(from + gap / 2, to), colour, { material = Enum.Material.Neon, fade = 0.3, shadow = false })
+	run(life or 0.35, function(k)
+		local left = math.max(0.05, w * (1 - k))
+		p.Size = Vector3.new(left, left, gap.Magnitude)
+		p.Transparency = 0.3 + 0.7 * k
+	end, function()
+		p:Destroy()
+	end)
+end
+
 -- Bits flying out: small bricks, tumbling and falling.
 function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: number, size: number?, life: number?)
 	for k = 1, if Effects.calm then math.ceil(count / 3) else count do

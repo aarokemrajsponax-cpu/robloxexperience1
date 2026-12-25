@@ -9,6 +9,9 @@ local cases = {
 	{ "one maxed, seven new", { 10, 0, 0, 0, 0, 0, 0, 0 } },
 	{ "one new, seven half", { 0, 5, 5, 5, 5, 5, 5, 5 } },
 	{ "a weapon each", { 0, 0, 0, 0, 0 }, nil, { "Bat", "Squeaker", "Slap", "Glove", "Pan" } },
+	{ "all with two abilities", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Dash", "Shield" }, { "Repel", "Grip" }, { "Magnet", "Wind" }, { "Decoy", "Dash" }, { "Helper", "Shield" }, { "Grip", "Decoy" } } },
+	{ "two abilities, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Shield", "Grip" } } },
+	{ "an ability each", { 0, 0, 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Dash" }, { "Repel" }, { "Magnet" }, { "Wind" }, { "Shield" }, { "Decoy" }, { "Grip" }, { "Helper" } } },
 	{ "one waits for last 15 s", { 0, 0, 0, 0, 0, 0 }, 15 },
 }
 local which = tonumber(process.args[2])
@@ -17,7 +20,7 @@ for c, case in cases do
 		local wins, same, total, grabs, nobody, worst, stuck, hitsMin, hitsMax = {}, 0, 0, 0, 0, 0, 0, 0, 0
 		local held, outs = 0, 0
 		for s = 1, N do
-			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = case[4] })
+			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = case[4], slots = case[5] })
 			worst = math.max(worst, slow)
 			for id in match.things do
 				total += 1

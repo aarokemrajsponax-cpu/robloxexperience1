@@ -340,6 +340,16 @@ do
 	feet = r.match.bodies.p501.feet()
 	check("knocked out: put down at a quiet edge, held still, and the screens can see it", ava.Character:GetAttribute("Out") == true and rootOf(ava.Character).Anchored and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60)
 	tick(2.8)
+	-- An ability, as the server runs it: she has Shield in slot 1 and a helper in slot 2.
+	local f = r.match.contest.fighters.p501
+	f.slots = { "Shield", "Helper" }
+	press(ava, "ability1")
+	press(ava, "ability2")
+	press(ava, "ability9")
+	tick(0.3)
+	check("an ability's button works through the server, and the screens can read it", ava.Character:GetAttribute("Shield") ~= nil and ava.Character:GetAttribute("Slot1") == "Shield" and ava.Character:GetAttribute("Slot1Ready") ~= nil)
+	check("...a helper gets a marker for the screens to draw it on", #Workspace.Helpers:GetChildren() == 1 and Workspace.Helpers:FindFirstChild("p501") ~= nil)
+	f.effects = {}
 	check("...and back in, safe for a moment", ava.Character:GetAttribute("Out") == false and not rootOf(ava.Character).Anchored and ava.Character:GetAttribute("Health") == 100 and ava.Character:GetAttribute("Bubble") ~= nil)
 end
 do
@@ -534,11 +544,33 @@ do
 	ask(cat, "weapon", "Bat")
 	ask(cat, "weapon", "Glove")
 	check("...then changing is free", save.weapon == "Glove" and save.money == money - Config.Weapons.Glove.price)
+	-- Abilities: bought once, two carried, and they change places.
+	tick(2) -- (a few asks a second at most)
+	save.money = 1e6
+	ask(cat, "ability", { name = "Dash" })
+	ask(cat, "ability", { name = "Shield" })
+	ask(cat, "ability", { name = "Repel" })
+	local A = Config.Abilities
+	check("abilities are bought into the free slots", save.abilities.Dash and save.abilities.Repel and save.slots[1] == "Dash" and save.slots[2] == "Shield" and save.money == 1e6 - A.Dash.price - A.Shield.price - A.Repel.price)
+	ask(cat, "ability", { name = "Repel", slot = 1 })
+	ask(cat, "ability", { name = "Shield", slot = 1 })
+	check("...swapping slots is free, and nothing is in both", save.slots[1] == "Shield" and save.slots[2] == "Repel" and save.money == 1e6 - A.Dash.price - A.Shield.price - A.Repel.price)
+	tick(2)
+	ask(cat, "ability", { name = "Shield", slot = 1 })
+	ask(cat, "ability", { name = "Dash", slot = "1" })
+	ask(cat, "ability", { name = "Dash", slot = 3 })
+	check("...one can be put away, and there's no third slot", save.slots[1] == "" and #save.slots == 2)
+	money = save.money
+	ask(cat, "style", "Skyline")
+	ask(cat, "style", "Orbit")
+	check("a trail and an aura, bought and worn where everyone can see", save.trail == "Skyline" and save.aura == "Orbit" and cat.Character:GetAttribute("Trail") == "Skyline" and cat.Character:GetAttribute("Aura") == "Orbit" and save.money == money - Config.Styles.Skyline.price - Config.Styles.Orbit.price)
+	ask(cat, "style", "Skyline")
+	check("...and taken off again, still theirs", save.trail == "" and cat.Character:GetAttribute("Trail") == nil and save.styles.Skyline and save.money == money - Config.Styles.Skyline.price - Config.Styles.Orbit.price)
 	-- Nonsense.
 	local was = Load.copy(save)
 	tick(2)
 	for _, about in { "nothing", 0 / 0, -1, 1e9 } do
-		for _, what in { "open", "train", "upgradePet", "sellPet", "weapon", "setting", "give me money" } do
+		for _, what in { "open", "train", "upgradePet", "sellPet", "weapon", "ability", "style", "setting", "give me money" } do
 			ask(cat, what, about)
 			tick(0.2)
 		end
@@ -564,12 +596,14 @@ do
 	-- A save with something in it the game no longer has.
 	Load.saves["504"] = Load.copy(kept)
 	Load.saves["504"].weapon = "Banana"
+	Load.saves["504"].slots = { "Laser", "Grip" }
+	Load.saves["504"].trail = "Rainbow"
 	table.insert(Load.saves["504"].pets, { uid = 99, id = "unicorn", level = 3 })
 	table.insert(Load.saves["504"].hatching, { nest = 3, rarity = "Cosmic", opens = 0, of = 5 })
 	local dan = join("Dan", 504)
 	tick(1)
 	save = homeOf(dan).save
-	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and #save.pets == #kept.pets and #save.hatching == 2)
+	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and save.slots[1] == "" and save.slots[2] == "" and save.trail == "" and #save.pets == #kept.pets and #save.hatching == 2)
 	quit(dan)
 end
 do

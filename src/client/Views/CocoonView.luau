@@ -17,6 +17,7 @@ export type View = {
 	halos: { { weld: Weld, base: CFrame, h: any } },
 	rarity: string,
 	seed: number,
+	at: Vector3?, -- where it was last drawn, free
 }
 
 -- One cocoon, ready to be moved by CocoonView.pose.
@@ -78,6 +79,7 @@ function CocoonView.crack(view: View, by: number)
 end
 
 local views: { [Instance]: View } = {}
+local last = 0
 
 -- The cocoon drawn on a carrier.
 function CocoonView.modelOf(part: Instance): Model?
@@ -90,6 +92,8 @@ function CocoonView.step(now: number)
 	if not folder then
 		return
 	end
+	local dt = math.clamp(now - last, 0, 0.1)
+	last = now
 	for part, view in views do
 		if part.Parent ~= folder then
 			view.built.model:Destroy()
@@ -112,9 +116,14 @@ function CocoonView.step(now: number)
 			local t = now + view.seed
 			local at = part.CFrame
 			if part:GetAttribute("State") == "held" then
+				view.at = at.Position
 				at *= CFrame.Angles(math.sin(t * 5) * 0.05, 0, math.sin(t * 4) * 0.08)
 			else
-				at = CFrame.new(at.Position + Vector3.new(0, math.sin(t * 2) * 0.35, 0)) * CFrame.Angles(0, t * 0.8, math.sin(t * 1.3) * 0.05)
+				-- (Dropped, or pulled by a magnet: it glides there.)
+				local was = view.at or at.Position
+				local new = was:Lerp(at.Position, math.min(1, dt * 11))
+				view.at = new
+				at = CFrame.new(new + Vector3.new(0, math.sin(t * 2) * 0.35, 0)) * CFrame.Angles(0, t * 0.8, math.sin(t * 1.3) * 0.05)
 			end
 			CocoonView.pose(view, at, t, nil)
 		end

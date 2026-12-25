@@ -40,6 +40,8 @@ export type Report = {
 	outs: { [string]: number },
 }
 
+type Helper = { at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
+type Decoy = { at: Vector3, look: Vector3, untilTime: number }
 type Path = { to: Vector3, points: { Vector3 }, k: number, at: number }
 type Self = {
 	contest: Contest.Contest,
@@ -52,6 +54,8 @@ type Self = {
 	padAt: { [string]: number },
 	portalUsed: boolean,
 	stations: { { at: Vector3, readyAt: number, power: string } },
+	helpers: { [string]: Helper }, -- by whose they are
+	decoys: { [string]: Decoy },
 	random: Random,
 	report: Report,
 	onEvent: (event: Contest.Event) -> (),
@@ -82,6 +86,8 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		padAt = {},
 		portalUsed = false,
 		stations = {},
+		helpers = {},
+		decoys = {},
 		random = random,
 		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {} },
 		onEvent = onEvent,
@@ -102,10 +108,10 @@ function Match.nextPower(self: Match): string
 	return names[self.random:NextInteger(1, #names)]
 end
 
-function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: number, weapon: string?)
+function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: number, weapon: string?, slots: { string }?)
 	local stats = Stats.of(levels)
 	self.bodies[body.id] = body
-	self.contest:addFighter(body.id, stats, weapon)
+	self.contest:addFighter(body.id, stats, weapon, slots)
 	self.report.held[body.id] = 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
@@ -128,6 +134,8 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.brains[id] = nil
 	self.paths[id] = nil
 	self.paces[id] = nil
+	self.helpers[id] = nil
+	self.decoys[id] = nil
 end
 
 -- Where an object is, at floor height (held: where its holder stands).
@@ -195,7 +203,7 @@ function Match.nearest(self: Match, id: string, now: number): number?
 end
 
 -- Everyone near a point is pushed away from it.
-function Match.blast(self: Match, id: string, reach: number, distance: number): { string }
+function Match.blast(self: Match, id: string, reach: number, distance: number, now: number): { string }
 	local body = self.bodies[id]
 	local feet = body and body.feet()
 	local moved = {}
@@ -207,7 +215,7 @@ function Match.blast(self: Match, id: string, reach: number, distance: number): 
 		local them = self.contest.fighters[other]
 		if at and them and not them.outUntil then
 			local gap = level(at - feet)
-			if gap.Magnitude <= reach and math.abs(at.Y - feet.Y) <= C.height then
+			if gap.Magnitude <= reach and math.abs(at.Y - feet.Y) <= C.height and them.bubbleUntil <= now and not self.contest:has(other, "Shield", now) then
 				there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), distance)
 				table.insert(moved, other)
 			end
@@ -216,7 +224,124 @@ function Match.blast(self: Match, id: string, reach: number, distance: number): 
 	return moved
 end
 
--- A button pressed: "grab", "action" (swing with empty hands, shove while holding), "boost" or "drop".
+-- The nearest free cocoon an ability could pull in.
+local function loose(self: Match, id: string, feet: Vector3, within: number, now: number): number?
+	local best: number?, bestFar = nil, within
+	for objectId, object in self.contest.objects do
+		if object.state ~= "held" and (object.lockout[id] or -math.huge) <= now then
+			local far = level(self:objectAt(objectId) - feet).Magnitude
+			if far <= bestFar then
+				best, bestFar = objectId, far
+			end
+		end
+	end
+	return best
+end
+
+-- An ability, and what it does to the arena and everyone in it.
+function Match.ability(self: Match, id: string, slot: number, now: number)
+	local fighter, body = self.contest.fighters[id], self.bodies[id]
+	local feet = body and body.feet()
+	local name = fighter and fighter.slots[slot]
+	local about = if name then Config.Abilities[name] else nil
+	if not fighter or not body or not feet or not about then
+		return
+	end
+	-- (Nothing to pull: it isn't used up.)
+	local pulled = if name == "Magnet" then loose(self, id, feet, about.reach or 0, now) else nil
+	if name == "Magnet" and (not pulled or fighter.holding) then
+		return
+	end
+	local look = body.facing()
+	if not self.contest:use(id, slot, now, feet, look) then
+		return
+	end
+	if name == "Dash" then
+		body.push(look, if fighter.holding then about.carry or 0 else about.reach or 0)
+	elseif name == "Repel" then
+		for _, other in self:blast(id, about.reach or 0, about.push or 0, now) do
+			self.contest:harm(id, other, about.damage or 0, about.grip or 0, now, nil)
+		end
+	elseif name == "Magnet" and pulled then
+		self.things[pulled].at = Nav.safe(feet.X + look.X * 3.5, feet.Z + look.Z * 3.5)
+		self.contest:tell({ kind = "pulled", who = id, object = pulled })
+		self.contest:grab(id, pulled, now)
+	elseif name == "Decoy" then
+		self.decoys[id] = { at = feet, look = look, untilTime = now + (about.time or 0) }
+	elseif name == "Helper" then
+		self.helpers[id] = { at = feet - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (about.time or 0) }
+	end
+end
+
+-- Helpers chase whoever is nearest their owner (someone carrying first); copies run straight on.
+local function company(self: Match, now: number, dt: number)
+	local about = Config.Abilities.Helper
+	for id, h in self.helpers do
+		local owner = self.contest.fighters[id]
+		local home = self.bodies[id].feet()
+		if now >= h.untilTime or not owner or owner.outUntil then
+			self.helpers[id] = nil
+			continue
+		end
+		if not home then
+			continue
+		end
+		local target: string?, bestScore = nil, math.huge
+		for other, there in self.bodies do
+			local them = self.contest.fighters[other]
+			local at = if other ~= id and them and not them.outUntil then there.feet() else nil
+			if at and level(at - home).Magnitude <= (about.reach or 0) then
+				local score = level(at - h.at).Magnitude + (if them.holding then 0 else 20)
+				if score < bestScore then
+					target, bestScore = other, score
+				end
+			end
+		end
+		local to = if target then self.bodies[target].feet() else nil
+		local go = to or home
+		local gap = level(go - h.at)
+		if gap.Magnitude > 3 then
+			local step = gap.Unit * math.min(gap.Magnitude - 2.5, (about.run or 16) * dt)
+			local x, z = h.at.X + step.X, h.at.Z + step.Z
+			local y, shut = Room.ground(x, z)
+			-- (It hops over what's low and floats back to its owner if it's stuck behind something tall.)
+			if shut or math.abs(y - h.at.Y) > 9 then
+				if level(home - h.at).Magnitude > 12 then
+					h.at = home
+				end
+			else
+				h.at = Vector3.new(x, y, z)
+			end
+			h.look = gap.Unit
+		end
+		if target and to and now >= h.hitAt and level(to - h.at).Magnitude < 5 and math.abs(to.Y - h.at.Y) < C.height then
+			h.hitAt = now + (about.every or 1)
+			self.contest:tell({ kind = "bonk", who = id, target = target })
+			self.contest:harm(id, target, about.damage or 0, about.grip or 0, now, nil)
+		end
+	end
+	for id, d in self.decoys do
+		if now >= d.untilTime or not self.contest:has(id, "Decoy", now) then
+			self.decoys[id] = nil
+			continue
+		end
+		local x, z = d.at.X + d.look.X * 16 * dt, d.at.Z + d.look.Z * 16 * dt
+		local y, shut = Room.ground(x, z)
+		if not shut and math.abs(y - d.at.Y) < 5 then
+			d.at = Vector3.new(x, y, z)
+		end
+	end
+end
+
+-- Where a fighter seems to be: whoever has sent a copy running looks to be where it is.
+local function seems(self: Match, who: string): Vector3?
+	local decoy = self.decoys[who]
+	local other = self.bodies[who]
+	return if decoy then decoy.at else other and other.feet()
+end
+
+-- A button pressed: "grab", "action" (swing with empty hands, shove while holding), "boost", "drop",
+-- "ability1" or "ability2".
 function Match.press(self: Match, id: string, button: string, now: number, objectId: number?)
 	local fighter, body = self.contest.fighters[id], self.bodies[id]
 	local feet = body and body.feet()
@@ -232,10 +357,12 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 		self.contest:drop(id, now)
 	elseif button == "boost" then
 		self.contest:boost(id, now)
+	elseif button == "ability1" or button == "ability2" then
+		self:ability(id, if button == "ability1" then 1 else 2, now)
 	elseif button == "action" then
 		if fighter.holding then
 			if self.contest:shove(id, now) then
-				self:blast(id, C.shoveReach, fighter.stats.shove)
+				self:blast(id, C.shoveReach, fighter.stats.shove, now)
 			end
 		elseif self.contest:canHit(id, now) then
 			local weapon = Config.Weapons[fighter.weapon]
@@ -389,6 +516,9 @@ end
 -- A beat: pick-ups finishing, grip coming back, and the computer players' turns.
 function Match.step(self: Match, now: number, dt: number, left: number)
 	self.contest:step(now, dt)
+	if self.contest.open then
+		company(self, now, dt)
+	end
 	self:settle()
 	gadgets(self, now)
 	for id, fighter in self.contest.fighters do
@@ -417,11 +547,11 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 			left = left,
 			contest = self.contest,
 			where = function(who: string): Vector3?
-				local other = self.bodies[who]
-				return other and other.feet()
+				return if who == id then body.feet() else seems(self, who)
 			end,
 			objectAt = function(object: number): Vector3
-				return self:objectAt(object)
+				local holder = self.contest.objects[object].holder
+				return if holder and self.decoys[holder] then self.decoys[holder].at else self:objectAt(object)
 			end,
 			worth = function(object: number): number
 				return Config.Rarities[self.things[object].rarity].order
@@ -432,7 +562,7 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		})
 		follow(self, body, wish, now)
 		if wish.act and self.contest.open and not body.flying() then
-			self:press(id, if wish.act == "grab" or wish.act == "boost" then wish.act else "action", now, wish.object)
+			self:press(id, if wish.act == "hit" or wish.act == "shove" then "action" else wish.act, now, wish.object)
 		end
 	end
 	if left <= Config.Round.finalTime and next(self.report.atTen) == nil then
@@ -444,6 +574,8 @@ end
 
 function Match.finish(self: Match): { [number]: string }
 	local won = self.contest:finish()
+	table.clear(self.helpers)
+	table.clear(self.decoys)
 	self:settle()
 	self.report.won = won
 	return won

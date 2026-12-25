@@ -19,16 +19,22 @@ high gardens, a secret way through each hedge, launch pads, moving platforms, po
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
 moment somebody else joins. Cocoons you win are in your nests when you get home.
 
+**Abilities.** Eight of them, bought with the game's money and two carried at a time: Dash, Repel Burst,
+Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each has its own cooldown,
+look and sound, and computer players get as many as the players in the round have. Five trails and five
+auras are only for looks. All of it is in the menus on the left and at the stalls on the island.
+
 **The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
 the money, ride up, train), and can be skipped.
 
-**Next:** abilities, trails and auras, and a last pass over everything.
+**Next:** a last pass over everything.
 
 | | Computer | Phone or tablet | Gamepad |
 | --- | --- | --- | --- |
 | Grab a cocoon | E | Grab | X |
 | Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
 | Boost | Q | Boost | L2 |
+| Abilities | 1 and 2 | The two purple buttons | L1 and R1 |
 | Put it down | Hold E | Hold the Grab button | Hold X |
 | At home: open, train, use | E | Tap the button that appears | X |
 
@@ -66,7 +72,8 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
 | `tests` | Whole rounds played offline, the real client run against the real server from first join on, and `money.luau`, a model of how money grows. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
-The server decides everything. In a round a client only ever sends "grab", "action", "boost" or "drop"; at home, the name of what it wants
+The server decides everything. In a round a client only ever sends "grab", "action", "boost",
+"ability1", "ability2" or "drop"; at home, the name of what it wants
 ("open", "train", "ride"...), and the server checks the distance, the price and the time.
 
 **Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in

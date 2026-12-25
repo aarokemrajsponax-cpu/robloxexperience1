@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
@@ -276,6 +277,102 @@ local function weapons(w: Panel.Window)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Abilities, trails and auras
+---------------------------------------------------------------------------------------------------
+local function wrap(t: TextLabel)
+	t.TextWrapped = true
+	t.TextTruncate = Enum.TextTruncate.None
+end
+
+local function abilities(w: Panel.Window)
+	local order = {}
+	for name, x in Config.Abilities do
+		order[x.order] = name
+	end
+	local gap = if w.small then 8 else 10
+	local foot = if w.small then 0 else 34 -- (a phone has no room under the cards: it goes in the header)
+	local cw, ch = (w.wide - gap * 3) / 4, (w.high - foot - gap) / 2
+	for k, name in order do
+		local x = Config.Abilities[name]
+		local own = save.abilities[name] == true
+		local slot = table.find(save.slots, name)
+		local f = card(w.body, name, ((k - 1) % 4) * (cw + gap), ((k - 1) // 4) * (ch + gap), cw, ch, if slot then Palette.Lime else nil, if slot then 4 else nil)
+		local art = if w.small then 42 else 78
+		local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), if own then Palette.Purple else Palette.StoneDark)
+		Look.round(box, 14)
+		Hud.icon(box, x.icon)
+		local left = art + (if w.small then 10 else 18)
+		local n = words(f, "Name", x.name, if w.small then 14 else 18, if w.small then 6 else 14, true)
+		n.TextXAlignment = Enum.TextXAlignment.Left
+		n.Position = UDim2.fromOffset(left, n.Position.Y.Offset)
+		n.Size = UDim2.new(1, -left - 4, 0, if w.small then 20 else 48)
+		if not w.small then
+			wrap(n)
+			n.TextYAlignment = Enum.TextYAlignment.Top
+		end
+		local wait_ = words(f, "Wait", "Every " .. x.cooldown .. " s", if w.small then 11 else 14, if w.small then 25 else 58, true, Palette.shade(Palette.Purple, -0.1))
+		wait_.TextXAlignment = Enum.TextXAlignment.Left
+		wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
+		wait_.Size = UDim2.new(1, -left - 4, 0, 18)
+		local bh = if w.small then 34 else 46
+		local line = words(f, "Line", x.line, if w.small then 11 else 15, 0, false, Look.FADED)
+		wrap(line)
+		line.Position = UDim2.fromOffset(8, art + (if w.small then 5 else 14))
+		line.Size = UDim2.new(1, -16, 1, -art - bh - (if w.small then 12 else 26))
+		if own then
+			-- (Which of the two buttons it's on: press to put it there, or to take it off.)
+			for s = 1, Config.Slots do
+				local b = Look.button(f, "Slot" .. s, UDim2.new(0.5, -11, 0, bh), if slot == s then Palette.Lime else Palette.Blue, "Slot " .. s, if w.small then 14 else 18, function()
+					Menus.ask("ability", { name = name, slot = s })
+				end)
+				b.Position = UDim2.new((s - 1) * 0.5, if s == 1 then 7 else 4, 1, -bh - 7)
+			end
+		else
+			local b = Look.button(f, "Get", UDim2.new(1, -14, 0, bh), if save.money >= x.price then Palette.Lime else Palette.StoneDark, Short.money(x.price), if w.small then 16 else 21, function()
+				Menus.ask("ability", { name = name })
+			end)
+			b.Position = UDim2.new(0, 7, 1, -bh - 7)
+		end
+	end
+	local say = if Menus.touch then "Take two into the arena. Each gets a purple button." else "Take two into the arena: press 1 and 2 to use them."
+	if w.small then
+		local t = words(w.head, "TabNote", say, 14, 0, true, Look.WHITE)
+		t.Size = UDim2.new(1, -230, 1, 0)
+		t.Position = UDim2.fromOffset(180, 0)
+	else
+		local t = words(w.body, "Keys", say, 18, w.high - foot + 6, true)
+		t.Size = UDim2.new(1, 0, 0, foot - 4)
+	end
+end
+
+local function styles(w: Panel.Window)
+	local gap = if w.small then 8 else 10
+	local kind = if tab == "Auras" then "aura" else "trail"
+	tabs(w, { { "Mine", "Trails" }, { "Auras", "Auras" } })
+	local cw = (w.wide - gap * 4) / 5
+	local on = if kind == "trail" then save.trail else save.aura
+	for name, x in Config.Styles do
+		if x.kind == kind then
+			local own = save.styles[name] == true
+			local f = card(w.body, name, (x.order - 1) * (cw + gap), 0, cw, w.high, if on == name then Palette.Lime else Palette.shade(x.to, 0.2), if on == name then 4 else nil)
+			Look.shade(f, Palette.shade(x.to, -0.45), Palette.shade(x.to, -0.72))
+			local bh = if w.small then 38 else 52
+			local high = w.high - bh - (if w.small then 44 else 62)
+			local box = Look.box(f, "Art", UDim2.fromOffset(cw, high), UDim2.fromOffset(0, 6))
+			Look.model(box, "Picture", function(world)
+				Style.build(name, world)
+			end, if kind == "trail" then Vector3.new(-4.6, 3.4, -11) else Vector3.new(0, 0.8, -11), if kind == "trail" then Vector3.new(0.1, 0.2, 0.6) else Vector3.new(0, 0.2, 0), if kind == "trail" then 31 else 29)
+			local n = words(f, "Name", x.name, if w.small then 17 else 24, high + (if w.small then 8 else 10), true, Look.WHITE)
+			Look.outline(n, 2)
+			local b = Look.button(f, "Get", UDim2.new(1, -16, 0, bh), if on == name then Palette.StoneDark elseif own then Palette.Blue elseif save.money >= x.price then Palette.Lime else Palette.StoneDark, if on == name then "Take off" elseif own then "Wear" else Short.money(x.price), if w.small then 16 else 21, function()
+				Menus.ask("style", name)
+			end)
+			b.Position = UDim2.new(0, 8, 1, -bh - 8)
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
 -- How to play, settings
 ---------------------------------------------------------------------------------------------------
 local function guide(w: Panel.Window)
@@ -286,7 +383,7 @@ local function guide(w: Panel.Window)
 		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena.", Palette.Sky },
 		{ "Grab", "Grab a cocoon", "Hold it when the clock hits zero and it's yours.", Palette.Lime },
 		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
-		{ "Coin", "Grow", "Pets earn money. Train, buy weapons, win rarer cocoons.", Palette.Gold },
+		{ "Coin", "Grow", "Pets earn money for training, weapons and abilities.", Palette.Gold },
 	} :: { { any } } do
 		local f = card(w.body, "Step" .. k, (k - 1) * (cw + gap), 0, cw, w.high - foot, s[4], 3)
 		Look.shade(f, Palette.shade(s[4], 0.6), Look.WHITE)
@@ -302,7 +399,7 @@ local function guide(w: Panel.Window)
 		t.Position = UDim2.fromOffset(10, art + (if w.small then 32 else 42))
 		t.Size = UDim2.new(1, -20, 1, -art - (if w.small then 36 else 48))
 	end
-	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt makes you fast. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Let go: hold E", if w.small then 14 else 19, w.high - foot + 8, true, Look.INK)
+	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt is speed, purple is abilities. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Abilities: 1, 2     Let go: hold E", if w.small then 14 else 19, w.high - foot + 8, true, Look.INK)
 	t.Size = UDim2.new(1, 0, 0, foot - 8)
 end
 
@@ -378,6 +475,34 @@ local MENUS: { [string]: { title: string, icon: string, colour: Color3, high: nu
 				table.insert(bits, name .. tostring(save.weapons[name]) .. tostring(save.money >= x.price))
 			end
 			table.sort(bits)
+			return table.concat(bits, " ")
+		end,
+	},
+	Abilities = {
+		title = "Abilities",
+		icon = "Boost",
+		colour = Palette.Slate,
+		high = 560,
+		draw = abilities,
+		of = function()
+			local bits = { save.slots[1], save.slots[2] }
+			for name, x in Config.Abilities do
+				table.insert(bits, name .. tostring(save.abilities[name]) .. tostring(save.money >= x.price))
+			end
+			return table.concat(bits, " ")
+		end,
+	},
+	Style = {
+		title = "Trails and auras",
+		icon = "Hat",
+		colour = Palette.Gold,
+		high = 420,
+		draw = styles,
+		of = function()
+			local bits = { tab, save.trail, save.aura }
+			for name, x in Config.Styles do
+				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price))
+			end
 			return table.concat(bits, " ")
 		end,
 	},

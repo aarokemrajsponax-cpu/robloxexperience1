@@ -80,6 +80,8 @@ export type Shop = { name: string, title: string, turn: number, far: number, men
 -- The lobby's buildings: which way round the island each one is, and the menu it opens.
 Plot.Shops = {
 	{ name = "Guide", title = "HOW TO PLAY", turn = 60, far = 70, menu = "Guide", ask = "How to play" },
+	{ name = "Style", title = "TRAILS & AURAS", turn = 100, far = 72, menu = "Style", ask = "Trails and auras" },
+	{ name = "Abilities", title = "ABILITIES", turn = 140, far = 72, menu = "Abilities", ask = "Look at abilities" },
 	{ name = "Weapons", title = "WEAPONS", turn = 220, far = 72, menu = "Weapons", ask = "Look at weapons" },
 	{ name = "Leaders", title = "TOP PLAYERS", turn = 260, far = 72 },
 } :: { Shop }

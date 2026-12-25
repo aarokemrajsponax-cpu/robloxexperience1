@@ -233,7 +233,110 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
--- 4. The arena
+-- 4. Abilities
+---------------------------------------------------------------------------------------------------
+do
+	local A = Config.Abilities
+	local Match = Load.module("src/server/Match")
+	-- Two or more fighters stood where we like in the real match, with nobody driving them.
+	local function stage(slots, spots, things)
+		local events = {}
+		local m = Match.new(Load.Random.new(5), function(e)
+			table.insert(events, e)
+		end)
+		local bodies = {}
+		for k, at in spots do
+			local b = Arena.body("f" .. k, false, at)
+			bodies[k] = b
+			m:addFighter(b, Stats.level(0), k, "Bat", slots[k])
+		end
+		for k, at in things or {} do
+			m:addThing({ id = k, rarity = "Common", at = at })
+		end
+		m:open()
+		return m, bodies, events
+	end
+	local V = Vector3.new
+	local home = Room.Arrivals[1]
+	local inward = (-home).Unit
+	local function at(far, side)
+		local p = home + inward * far + V(-inward.Z, 0, inward.X) * (side or 0)
+		return V(p.X, (Room.ground(p.X, p.Z)), p.Z)
+	end
+
+	local m, b, events = stage({ { "Dash", "Repel" } }, { at(4), at(9), at(40) })
+	local c = m.contest
+	b[1].look = inward
+	m:press("f1", "ability1", 10)
+	check("Dash: a leap forward, once", (b[1].at - at(4)).Magnitude > 8)
+	local was = b[1].at
+	m:press("f1", "ability1", 12)
+	check("...and not again until it's ready", (b[1].at - was).Magnitude < 0.01 and c:readyAt("f1", 1) == 10 + A.Dash.cooldown)
+	b[1].at = at(4)
+	m:press("f1", "ability2", 13)
+	check("Repel Burst: throws back and hurts whoever is near, and nobody far off", (b[2].at - at(9)).Magnitude > 5 and c.fighters.f2.health == 100 - A.Repel.damage and c.fighters.f3.health == 100 and (b[3].at - at(40)).Magnitude < 0.01)
+	m:press("f2", "ability1", 14)
+	m:press("f1", "ability3", 14)
+	check("nobody can use an ability they didn't bring", c:readyAt("f2", 1) == math.huge)
+
+	m, b, events = stage({ { "Shield", "Magnet" }, { "Wind", "Grip" } }, { at(4), at(9), at(60) }, { at(24), at(80) })
+	c = m.contest
+	m:press("f1", "ability1", 10)
+	local first, second, third = c:harm("f2", "f1", 10, 10, 10.1), c:harm("f2", "f1", 10, 10, 10.2), c:harm("f2", "f1", 10, 10, 10.3)
+	check("Bubble Shield soaks up two hits, then it's gone", first == "safe" and second == "safe" and third == "hurt" and c.fighters.f1.health == 90)
+	m:press("f1", "ability2", 11)
+	local pulled = (m:objectAt(1) - b[1].at).Magnitude
+	m:step(11.7, 0.1, 60)
+	check("Cocoon Magnet brings a free cocoon over and picks it up", pulled < 9 and c.objects[1].holder == "f1", pulled)
+	m:press("f1", "drop", 12)
+	m, b = stage({ { "Magnet" } }, { at(4) }, { at(80) })
+	m:press("f1", "ability1", 10)
+	check("...and isn't used up when there's nothing near enough", m.contest:readyAt("f1", 1) <= 10)
+
+	m, b = stage({ { "Wind", "Grip" } }, { at(4), at(9) }, { at(5) })
+	c = m.contest
+	m:press("f1", "grab", 10)
+	m:step(10.7, 0.1, 60)
+	c:harm("f2", "f1", 60, 40, 13)
+	m:press("f1", "ability1", 13.1)
+	check("Second Wind: health back, and some grip", c.fighters.f1.health == 90 and math.abs(c.objects[1].grip - 85) < 0.01, c.objects[1].grip)
+	m:press("f1", "ability2", 14)
+	c:harm("f2", "f1", 0, 20, 14.1)
+	check("Iron Grip: hits loosen it half as much, for a while", math.abs(c.objects[1].grip - 75) < 0.01)
+	c:harm("f2", "f1", 0, 20, 14 + A.Grip.time + 0.1)
+	check("...and then they don't", math.abs(c.objects[1].grip - 55) < 0.01)
+
+	m, b = stage({ { "Decoy", "Helper" } }, { at(4), at(9) })
+	c = m.contest
+	b[1].look = inward
+	m:press("f1", "ability1", 10)
+	m:step(10.1, 0.1, 60)
+	local d = m.decoys.f1
+	local moved = d and (d.at - b[1].at).Magnitude or 0
+	m:step(10.2, 0.1, 60)
+	check("Decoy: a copy runs on without you", d ~= nil and moved > 1 and c:has("f1", "Decoy", 10.2))
+	c:hit("f1", { "f2" }, 10.3)
+	m:step(10.4, 0.1, 60)
+	check("...and attacking gives you away", not c:has("f1", "Decoy", 10.4) and m.decoys.f1 == nil)
+	local before = c.fighters.f2.health
+	m:press("f1", "ability2", 11)
+	for k = 1, 60 do
+		m:step(11 + k * 0.1, 0.1, 60)
+	end
+	check("Helper Bot chases your rival and bonks them", c.fighters.f2.health < before and c.fighters.f1.health == 100, c.fighters.f2.health)
+	for k = 61, 100 do
+		m:step(11 + k * 0.1, 0.1, 60)
+	end
+	check("...then goes", m.helpers.f1 == nil)
+	local ok = true
+	for name, a in A do
+		ok = ok and a.price > 0 and a.cooldown >= 12 and a.line ~= "" and #a.line <= 44
+	end
+	check("every ability has a price, a wait of its own and a line saying what it does", ok)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 5. The arena
 ---------------------------------------------------------------------------------------------------
 do
 	local clear, reach, apart, worst, stuck = true, true, true, 0, ""
@@ -304,7 +407,7 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
--- 5. Catching impossible movement
+-- 6. Catching impossible movement
 ---------------------------------------------------------------------------------------------------
 do
 	local t = Motion.new()
@@ -330,7 +433,7 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
--- 6. Whole rounds
+-- 7. Whole rounds
 ---------------------------------------------------------------------------------------------------
 do
 	local wins, total, objects, stuck, twice, bad = 0, 0, 0, 0, 0, 0

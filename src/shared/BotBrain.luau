@@ -36,7 +36,8 @@ export type View = {
 	worth: (id: number) -> number, -- 1 for the plainest rarity, more for finer
 	after: (id: number) -> number, -- how many others are already after an object
 }
-export type Wish = { go: Vector3?, act: "grab" | "hit" | "shove" | "boost" | nil, object: number?, face: Vector3? }
+export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | nil
+export type Wish = { go: Vector3?, act: Act, object: number?, face: Vector3? }
 
 local HABITS: { Habit } = { "collector", "chaser", "patient" }
 
@@ -130,6 +131,19 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		return true
 	end
 
+	-- An ability it has, that's ready, and that would help right now.
+	local function ability(want: { [string]: boolean }): Act
+		if not view.contest.open then
+			return nil
+		end
+		for k, name in me.slots do
+			if want[name] and view.contest:readyAt(brain.id, k) <= now and now >= brain.actAt and brain.random:NextNumber() < 0.12 then
+				return if k == 1 then "ability1" else "ability2"
+			end
+		end
+		return nil
+	end
+
 	if me.holding then
 		brain.target = nil
 		local chasers: { Vector3 } = {}
@@ -144,7 +158,13 @@ function BotBrain.think(brain: Brain, view: View): Wish
 				end
 			end
 		end
-		if nearest < Config.Contest.shoveReach - 1 and now - me.shoveAt >= Config.Contest.shoveCooldown and ready() then
+		local power = if nearest < 13
+			then ability({ Repel = nearest < 9, Shield = true, Grip = true, Decoy = true, Wind = me.health < 55, Dash = brain.fleeTo ~= nil, Helper = true })
+			else nil
+		if power and ready() then
+			local wish: Wish = { go = brain.fleeTo, act = power :: any }
+			return wish
+		elseif nearest < Config.Contest.shoveReach - 1 and now - me.shoveAt >= Config.Contest.shoveCooldown and ready() then
 			return { go = brain.fleeTo, act = "shove" }
 		elseif nearest < 18 and canBoost and ready() then
 			return { go = brain.fleeTo, act = "boost" }
@@ -178,10 +198,20 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local gap = (here - at).Magnitude
 	if object.state == "held" then
 		local weapon = Config.Weapons[me.weapon]
-		if gap < weapon.reach - 1.5 and now - me.hitAt >= weapon.cooldown and ready() then
+		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Shield = gap < 8 and me.health < 50, Wind = me.health < 50 })
+		if power and ready() then
+			local wish: Wish = { go = at, act = power :: any, face = at }
+			return wish
+		elseif gap < weapon.reach - 1.5 and now - me.hitAt >= weapon.cooldown and ready() then
 			return { go = at, act = "hit", face = at }
 		elseif gap > 14 and gap < 45 and canBoost and brain.random:NextNumber() < 0.08 then
 			return { go = at, act = "boost" }
+		end
+	elseif gap > 12 and gap < 28 and (object.lockout[brain.id] or 0) <= now and brain.random:NextNumber() < 0.3 then
+		local power = ability({ Magnet = true, Dash = gap < 24 })
+		if power and ready() then
+			local wish: Wish = { go = at, act = power :: any, face = at }
+			return wish
 		end
 	elseif gap < Config.Contest.grabReach - 2 and (object.lockout[brain.id] or 0) <= now and ready() then
 		return { go = at, act = "grab", object = target }

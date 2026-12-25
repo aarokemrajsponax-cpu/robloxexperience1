@@ -106,7 +106,7 @@ function Arena.round(opts)
 		local at = Room.Arrivals[(k + opts.seed) % #Room.Arrivals + 1]
 		local b = Arena.body("f" .. k, not (opts.people and k <= opts.people), at)
 		bodies[k] = b
-		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil)
+		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil)
 	end
 	local spots = table.clone(Room.Spots)
 	for id = 1, opts.objects or math.floor(n * Config.Round.cocoonsPerFighter + 0.5) do

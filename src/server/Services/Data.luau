@@ -93,6 +93,14 @@ local function tidy(save: Save)
 			table.remove(save.hatching, k)
 		end
 	end
+	for k = 1, Config.Slots do
+		local name = save.slots[k]
+		if not name or not Config.Abilities[name] or not save.abilities[name] then
+			save.slots[k] = ""
+		end
+	end
+	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""
+	save.aura = if Config.Styles[save.aura] and save.styles[save.aura] then save.aura else ""
 	if not Config.Weapons[save.weapon] then
 		save.weapon = "Bat"
 	end

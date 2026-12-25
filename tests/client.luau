@@ -168,7 +168,7 @@ local function untilPhase(want, most)
 end
 local function key(name)
 	if touch then
-		local b = find("Fight/" .. ({ E = "Grab", F = "Hit", Q = "Boost" })[name])
+		local b = find("Fight/" .. ({ E = "Grab", F = "Hit", Q = "Boost", One = "Ability1", Two = "Ability2" })[name])
 		local input = { UserInputType = roblox.Enum.UserInputType.Touch }
 		Load.signalOf(b, "InputBegan"):Fire(input)
 		Load.signalOf(b, "InputEnded"):Fire(input)
@@ -261,6 +261,28 @@ check("...music off, at once and on the server", save().settings.music == 0 and 
 press("Panel/Shade/Window/Head/Close")
 tick(0.2)
 check("...and closes", find("Panel/Shade") == nil)
+-- An ability and a trail, bought and used from here on.
+save().money = 100000
+for _, x in { { "Abilities", "Shield" }, { "Abilities", "Decoy" }, { "Style", "Skyline" } } do
+	press("Home/Menus/" .. x[1])
+	tick(0.4)
+	press("Panel/Shade/Window/Body/" .. x[2] .. "/Get")
+	tick(0.4)
+	press("Panel/Shade/Window/Head/Close")
+	tick(0.4)
+end
+check("two abilities and a trail, bought from the menus", save().slots[1] == "Shield" and save().slots[2] == "Decoy" and save().trail == "Skyline")
+check("...the trail is on, for everyone to see", ava.Character.HumanoidRootPart:FindFirstChild("StyleTrail") ~= nil)
+press("Home/Menus/Style")
+tick(0.3)
+press("Panel/Shade/Window/Head/TabAuras")
+tick(0.3)
+press("Panel/Shade/Window/Body/Orbit/Get")
+tick(0.5)
+check("...and an aura, going round them", save().aura == "Orbit" and ava.Character:FindFirstChild("StyleShard") ~= nil)
+press("Panel/Shade/Window/Head/Close")
+stand(Plot.Arrive)
+tick(6) -- (until the notices have gone)
 save().money = 0
 press("Home/Menus/Weapons")
 tick(0.3)
@@ -337,6 +359,21 @@ check("boost: a sound, and the button shows it recharging", (played.boost or 0) 
 	local b = if touch then find("Fight/Boost") else find("Fight/Keys/Boost")
 	return b.Face.Cover.Size.Y.Scale > 0.8
 end)())
+key("One")
+tick(0.3)
+check("an ability: a bubble, a sound, and the button counts down", (played.shield or 0) > 0 and Workspace.AbilityModels:FindFirstChild("Bubble") ~= nil and (function()
+	local b = if touch then find("Fight/Ability1") else find("Fight/Keys/Ability1")
+	return b.Visible and b.Face.Cover.Size.Y.Scale > 0.9 and b.Does.Text == "Shield"
+end)())
+key("Two")
+tick(0.4)
+check("a decoy: a copy runs off (with its own cocoon), and you fade", (function()
+	local copy = Workspace.AbilityModels:FindFirstChild("Copy")
+	local here = ava.Character.HumanoidRootPart
+	return copy ~= nil and (copy.HumanoidRootPart.CFrame.Position - here.CFrame.Position).Magnitude > 2 and here.LocalTransparencyModifier > 0.5 and Workspace.AbilityModels:FindFirstChild("Cocoon") ~= nil
+end)())
+tick(4.5)
+check("...both gone in a few seconds, and you're back", Workspace.AbilityModels:FindFirstChild("Copy") == nil and Workspace.AbilityModels:FindFirstChild("Bubble") == nil and ava.Character.HumanoidRootPart.LocalTransparencyModifier == 0)
 Load.server = true
 match.contest:harm("bot1", "p501", 11, 20, Load.clock, "Bat")
 match:settle()
@@ -363,18 +400,37 @@ for _, who in { "p501", "bot1" } do
 		{ kind = "grabbed", who = who, object = 1 },
 		{ kind = "reaching", who = who, object = 1 },
 		{ kind = "hurt", who = "gone", target = "gone", weapon = "Bat", amount = 1 },
+		{ kind = "pulled", who = who, object = 1 },
+		{ kind = "bonk", who = who, target = "bot2" },
+		{ kind = "ability", who = who, power = "Laser" },
+		{ kind = "ability", who = "gone", power = "Dash" },
 		{ kind = "something new", who = who },
 	} do
 		safely(e.kind, Storage.Remotes.Fight.FireAllClients, Storage.Remotes.Fight, e)
 	end
 end
+-- Every ability, used by them and by someone else, and a helper for each.
+for _, who in { "p501", "bot1" } do
+	for name in Config.Abilities do
+		safely(name, Storage.Remotes.Fight.FireAllClients, Storage.Remotes.Fight, { kind = "ability", who = who, power = name, at = Vector3.new(0, 0, 0), look = Vector3.new(1, 0, 0) })
+	end
+	match.helpers[who] = { at = Vector3.new(10, 0, 10), look = Vector3.new(0, 0, 1), hitAt = 0, untilTime = Load.clock + 1.5 }
+end
 Load.server = false
+tick(0.4)
+check("helper robots are drawn where the server has them", (function()
+	local n = 0
+	for _, m in Workspace.AbilityModels:GetChildren() do
+		n += if m.Name == "HelperBot" then 1 else 0
+	end
+	return n >= 2 and n == #Workspace.Helpers:GetChildren()
+end)())
 safely("push", Storage.Remotes.Push.FireClient, Storage.Remotes.Push, ava, Vector3.new(1, 0, 0), 6)
 safely("fling", Storage.Remotes.Fling.FireClient, Storage.Remotes.Fling, ava, Vector3.new(1, 90, 0), 1)
 tick(1)
 check("a sound for every one of them", (function()
 	local missing = ""
-	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick" } do
+	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick", "dash", "repel", "magnet", "heal", "grip", "decoy", "helper" } do
 		missing ..= if played[name] then "" else " " .. name
 	end
 	return missing == ""

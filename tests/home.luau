@@ -32,7 +32,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
+	found = found, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", won = 9, opened = 9, rides = 12, step = 0, settings = { music = 0.6, sounds = 1, calm = false },
 }
 
 for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
@@ -105,6 +105,16 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Mythic") ~= nil and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
 	open("Weapons", "weapons")
 	check(name .. ": weapons: in hand, owned, for sale", body().Glove.Get.Face.Does.Text == "In hand" and body().Bat.Get.Face.Does.Text == "Use" and string.sub(body().Pan.Get.Face.Does.Text, 1, 1) == "$")
+	open("Abilities", "abilities")
+	check(name .. ": abilities: what each does, what it costs, and which slot yours are in", body().Decoy.Get.Face.Does.Text == "$9K" and body().Shield.Slot1.Face.Does.Text == "Slot 1" and body().Repel:FindFirstChild("Get") == nil and body().Helper.Line.Text ~= "")
+	Load.signalOf(body().Repel.Slot2, "Activated"):Fire()
+	Load.signalOf(body().Decoy.Get, "Activated"):Fire()
+	check(name .. ": ...a press asks for it", asked[#asked - 1][1] == "ability" and asked[#asked - 1][2].name == "Repel" and asked[#asked - 1][2].slot == 2 and asked[#asked][2].name == "Decoy")
+	open("Style", "trails")
+	check(name .. ": trails: worn, owned, for sale", body().Skyline.Get.Face.Does.Text == "Take off" and body().Mist.Get.Face.Does.Text == "Wear" and body().Royal.Get.Face.Does.Text == "$90K")
+	Menus.tab("Auras")
+	draw("auras")
+	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil)
 	open("Guide", "guide")
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")

@@ -138,5 +138,22 @@ end
 function SHOW.lobby()
 	Load.module("src/server/World/Lobby").build(W)
 end
+-- The helper robot, and what's in the style shop.
+function SHOW.extras()
+	SHOW.floor(44, 16)
+	local Helper = Load.module("src/shared/Models/Helper")
+	local Style = Load.module("src/shared/Models/Style")
+	Helper.build(CF.new(-16, 3.2, 0), W)
+	local k = 0
+	for _, name in { "Skyline", "Ember", "Frost", "Orbit", "Crowned" } do
+		local m = Style.build(name, W)
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = CF.new(-9 + k * 6, 3.2, 0) * p.CFrame
+			end
+		end
+		k += 1
+	end
+end
 SHOW[what]()
 require("../tools/view/export")(W, { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

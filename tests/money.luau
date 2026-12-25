@@ -23,7 +23,7 @@ local function rarityOf()
 	return "Common"
 end
 for _ = 1, players do
-	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1 }
+	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {} }
 	local t, uid, opening = 60, 1, {}
 	local at = 1
 	local function first(name)
@@ -73,6 +73,24 @@ for _ = 1, players do
 			if w then
 				table.insert(options, { w, "weapon", function() s.weapons += 1 end })
 			end
+			-- (The cheapest ability, or trail or aura, they don't have: worth it to look at, not for pay.)
+			local ability, style = nil, nil
+			for name, a in Config.Abilities do
+				if not s.abilities[name] and (not ability or a.price < ability[1]) then
+					ability = { a.price, "ability", function() s.abilities[name] = true end }
+				end
+			end
+			for name, a in Config.Styles do
+				if not s.styles[name] and (not style or a.price * 2 < style[1]) then
+					style = { a.price * 2, "style", function() s.styles[name] = true end, a.price }
+				end
+			end
+			if ability then
+				table.insert(options, ability)
+			end
+			if style then
+				table.insert(options, style)
+			end
 			table.sort(options, function(a, b)
 				return a[1] < b[1]
 			end)
@@ -93,6 +111,12 @@ for _ = 1, players do
 			m.pets = (m.pets or 0) + #s.pets
 			m.spaces = (m.spaces or 0) + s.spaces
 			m.weapons = (m.weapons or 0) + s.weapons
+			for _ in s.abilities do
+				m.abilities = (m.abilities or 0) + 1
+			end
+			for _ in s.styles do
+				m.styles = (m.styles or 0) + 1
+			end
 			m.n += 1
 			at += 1
 		end
@@ -100,7 +124,7 @@ for _ = 1, players do
 end
 for k, m in sums do
 	table.sort(m.income)
-	print(string.format("%3d min: income $%.1f/s typical ($%.1f to $%.1f), %.1f pets, %.1f stands, training level %.1f, %.1f weapons", marks[k], m.income[#m.income // 2 + 1], m.income[#m.income // 10 + 1], m.income[#m.income * 9 // 10 + 1], m.pets / m.n, m.spaces / m.n, m.top / m.n, m.weapons / m.n))
+	print(string.format("%3d min: income $%.1f/s typical ($%.1f to $%.1f), %.1f pets, %.1f stands, training level %.1f, %.1f weapons, %.1f abilities, %.1f styles", marks[k], m.income[#m.income // 2 + 1], m.income[#m.income // 10 + 1], m.income[#m.income * 9 // 10 + 1], m.pets / m.n, m.spaces / m.n, m.top / m.n, m.weapons / m.n, (m.abilities or 0) / m.n, (m.styles or 0) / m.n))
 end
 for name, list in bought do
 	table.sort(list)

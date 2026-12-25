@@ -336,6 +336,77 @@ function ASK.weapon(home, name)
 	home.save.weapon = name
 	changed(home)
 end
+-- Trails and auras are worn on the character, for everyone to see.
+local function dress(home: Home)
+	local character = home.player.Character
+	if character then
+		character:SetAttribute("Trail", if home.save.trail ~= "" then home.save.trail else nil)
+		character:SetAttribute("Aura", if home.save.aura ~= "" then home.save.aura else nil)
+	end
+end
+
+-- Buys an ability (it goes into a free slot), or puts one you have into slot 1 or 2.
+function ASK.ability(home, about)
+	local name = if type(about) == "table" then about.name else nil
+	local ability = if type(name) == "string" then Config.Abilities[name] else nil
+	if not ability then
+		return
+	end
+	local s = home.save
+	if not s.abilities[name] then
+		if not spend(home, ability.price) then
+			return
+		end
+		s.abilities[name] = true
+		show(home.player, "bought", { ability = name })
+		for k = 1, Config.Slots do
+			if s.slots[k] == "" then
+				s.slots[k] = name
+				break
+			end
+		end
+	else
+		local slot = about.slot
+		if slot ~= 1 and slot ~= 2 then
+			return
+		end
+		-- (In the other slot already: the two change places. In this one: it's put away.)
+		local was = s.slots[slot]
+		for k = 1, Config.Slots do
+			if k ~= slot and s.slots[k] == name then
+				s.slots[k] = was
+			end
+		end
+		s.slots[slot] = if was == name then "" else name
+	end
+	changed(home)
+end
+
+-- Buys a trail or an aura and puts it on, or puts it on or takes it off.
+function ASK.style(home, name)
+	local style = if type(name) == "string" then Config.Styles[name] else nil
+	if not style then
+		return
+	end
+	local s = home.save
+	local on = if style.kind == "trail" then s.trail else s.aura
+	local new = if on == name then "" else name
+	if not s.styles[name] then
+		if not spend(home, style.price) then
+			return
+		end
+		s.styles[name] = true
+		show(home.player, "bought", { style = name })
+		new = name
+	end
+	if style.kind == "trail" then
+		s.trail = new
+	else
+		s.aura = new
+	end
+	dress(home)
+	changed(home)
+end
 function ASK.skip(home)
 	home.save.step = 0
 	changed(home)
@@ -385,6 +456,7 @@ function Bases.arrive(player: Player)
 	if not root then
 		return
 	end
+	dress(home)
 	local at = home.frame * Plot.Arrive
 	-- (Ask for the ground there first: on a phone it may not have loaded yet.)
 	task.spawn(function()
@@ -563,8 +635,12 @@ function Bases.start(lobby: Instance)
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
 			task.wait()
-			if player.Character == character and player:GetAttribute("Place") ~= "arena" then
+			if player.Character ~= character then
+				return
+			elseif player:GetAttribute("Place") ~= "arena" then
 				Bases.arrive(player)
+			elseif home then
+				dress(home)
 			end
 		end)
 	end

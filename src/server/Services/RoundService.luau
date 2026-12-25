@@ -10,7 +10,7 @@
 --
 -- What every screen needs to know is kept in attributes: on ReplicatedStorage.Round, on each cocoon
 -- (Workspace.Cocoons), and on each fighter's character (Fighter, Weapon, Holding, Health, Out,
--- Bubble, Boost, Power).
+-- Bubble, Boost, Power, Shield, Grip, Decoy, Slot1, Slot2).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +30,9 @@ local R = Config.Round
 local BEAT = 0.1
 
 local RoundService = {}
+
+-- Everything a round writes on a character, wiped when it's over.
+local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3 }
@@ -55,6 +58,9 @@ end
 RoundService.weapon = function(_player: Player): string
 	return "Bat"
 end
+RoundService.slots = function(_player: Player): { string }
+	return {}
+end
 RoundService.onWin = function(_player: Player, _rarity: string) end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
@@ -66,6 +72,11 @@ state.Parent = ReplicatedStorage
 local botFolder = Instance.new("Folder")
 botFolder.Name = "ComputerPlayers"
 botFolder.Parent = Workspace
+
+-- (Helpers: an unseen marker each, moved a beat at a time. Each screen draws the robot on it.)
+local helperFolder = Instance.new("Folder")
+helperFolder.Name = "Helpers"
+helperFolder.Parent = Workspace
 
 local function serverTime(): number
 	return Workspace:GetServerTimeNow()
@@ -136,6 +147,43 @@ local function showFighter(id: string, now: number)
 	end
 	set("Power", power)
 	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
+	for _, name in { "Shield", "Grip", "Decoy" } do
+		set(name, clock(fighter.effects[name]))
+	end
+	for k = 1, Config.Slots do
+		local name = fighter.slots[k]
+		local has = name ~= nil and name ~= ""
+		set("Slot" .. k, if has then name else nil)
+		set("Slot" .. k .. "Ready", if has then clock(m.contest:readyAt(id, k)) else nil)
+	end
+end
+
+local function showHelpers()
+	local m = match
+	for _, p in helperFolder:GetChildren() do
+		if not m or not m.helpers[p.Name] then
+			p:Destroy()
+		end
+	end
+	if not m then
+		return
+	end
+	for id, h in m.helpers do
+		local p = helperFolder:FindFirstChild(id)
+		if not p then
+			local new = Instance.new("Part")
+			new.Name = id
+			new.Size = Vector3.new(1, 1, 1)
+			new.Transparency = 1
+			new.Anchored = true
+			new.CanCollide, new.CanTouch, new.CanQuery, new.CastShadow = false, false, false, false
+			new.Parent = helperFolder
+			p = new
+		end
+		if p and p:IsA("BasePart") then
+			p.CFrame = CFrame.lookAt(h.at, h.at + h.look)
+		end
+	end
 end
 
 -- The portal and the power stations, for every screen.
@@ -172,6 +220,8 @@ local function onEvent(event: Contest.Event)
 	elseif event.kind == "loose" and event.object and event.from then
 		Things.lay(parts[event.object], m.things[event.object].at)
 		markHolding(event.from, nil)
+	elseif event.kind == "pulled" and event.object then
+		Things.lay(parts[event.object], m.things[event.object].at)
 	end
 	if event.object and event.kind ~= "pad" and event.kind ~= "portal" and event.kind ~= "station" then
 		show(event.object)
@@ -220,6 +270,20 @@ local function place(rider: Rider)
 	end
 end
 
+-- (Computer players: as many abilities as the players they meet, but any of them.)
+local function anySlots(count: number): { string }
+	local names = {}
+	for name in Config.Abilities do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	local out: { string } = {}
+	for _ = 1, count do
+		table.insert(out, table.remove(names, random:NextInteger(1, #names)) or "")
+	end
+	return out
+end
+
 -- (Computer players: a different weapon every round.)
 local function anyWeapon(): string
 	local names = {}
@@ -247,7 +311,7 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home }
 	riders[body.id] = rider
-	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player))
+	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player))
 	local ticket = aboard[player]
 	if ticket then
 		ticket.paid = 0
@@ -272,7 +336,7 @@ local function clear()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		if character and character:GetAttribute("Fighter") then
-			for _, name in { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds" } do
+			for _, name in MARKS do
 				character:SetAttribute(name, nil)
 			end
 			local root = Bodies.rootOf(character)
@@ -284,6 +348,7 @@ local function clear()
 	bots, riders, parts = {}, {}, {}
 	Things.clear()
 	match = nil
+	showHelpers()
 end
 
 local function look(now: number): boolean
@@ -301,7 +366,11 @@ local function look(now: number): boolean
 	end
 	-- Computer players fill the rest, trained the same as the players they meet.
 	local levels: Stats.Levels = { speed = 0, strength = 0, power = 0, grip = 0 }
+	local brought = 0
 	for _, player in chosen do
+		for _, name in RoundService.slots(player) do
+			brought += if name ~= "" then 1 / #chosen else 0
+		end
 		local theirs = RoundService.levels(player)
 		levels.speed += theirs.speed / #chosen
 		levels.strength += theirs.strength / #chosen
@@ -314,7 +383,7 @@ local function look(now: number): boolean
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, levels, k, anyWeapon())
+		m:addFighter(bot.body, levels, k, anyWeapon(), anySlots(math.floor(brought + 0.5)))
 		arm(m, id)
 	end
 	local fighters = math.max(#chosen, R.least)
@@ -431,6 +500,7 @@ local function finish(now: number)
 		players += 1
 		RoundService.onPay(rider.player, pay[rider.body.id])
 	end
+	showHelpers()
 	report(m, players)
 	enter("Results", now, R.resultsTime)
 end
@@ -462,6 +532,7 @@ local function watch(m: Match.Match, now: number)
 	end
 end
 
+local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, ability1 = true, ability2 = true }
 function RoundService.press(player: Player, button: unknown, now: number)
 	local m = match
 	local id = Bodies.idOf(player)
@@ -469,7 +540,7 @@ function RoundService.press(player: Player, button: unknown, now: number)
 	if phase ~= "Fight" or not m or not rider then
 		return
 	end
-	if button ~= "grab" and button ~= "action" and button ~= "drop" and button ~= "boost" then
+	if type(button) ~= "string" or not BUTTONS[button] then
 		return
 	end
 	-- (So many a second at most.)
@@ -484,7 +555,7 @@ function RoundService.press(player: Player, button: unknown, now: number)
 	if button == "grab" and now < rider.track.shutUntil then
 		return
 	end
-	m:press(id, button :: string, now)
+	m:press(id, button, now)
 end
 
 -- They let go of what they held (they fell, or reset their character).
@@ -569,7 +640,7 @@ function RoundService.leave(player: Player): number
 	end
 	local character = player.Character
 	if character then
-		for _, name in { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds" } do
+		for _, name in MARKS do
 			character:SetAttribute(name, nil)
 		end
 		local root = Bodies.rootOf(character)
@@ -644,6 +715,7 @@ function RoundService.step(now: number, dt: number)
 		end
 		watch(m, now)
 		m:step(now, dt, math.max(0, endsAt - now))
+		showHelpers()
 		for id in parts do
 			show(id)
 		end

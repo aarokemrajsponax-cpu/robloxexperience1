@@ -60,6 +60,31 @@ function Economy.padMost(income: number): number
 	return math.max(E.padLeast, income * E.padMinutes * 60)
 end
 
+-- Something worth saving for: the cheapest weapon, ability or stand they don't have.
+function Economy.next(save: any): { name: string, price: number, menu: string }?
+	local best: { name: string, price: number, menu: string }? = nil
+	local function try(name: string, price: number, menu: string)
+		if not best or price < best.price or (price == best.price and name < best.name) then
+			best = { name = name, price = price, menu = menu }
+		end
+	end
+	for name, a in Config.Abilities do
+		if not save.abilities[name] then
+			try(a.name, a.price, "Abilities")
+		end
+	end
+	for name, w in Config.Weapons do
+		if not save.weapons[name] then
+			try("the " .. w.name, w.price, "Weapons")
+		end
+	end
+	local space = Economy.spacePrice(save.spaces)
+	if space and #save.pets >= save.spaces then
+		try("another pet stand", space, "Pets")
+	end
+	return best
+end
+
 -- What it costs to ride: nothing for a new player's first, or for someone who can't pay.
 function Economy.ride(rides: number, money: number): number
 	return if rides < E.freeRides or money < E.ride then 0 else E.ride
