@@ -90,6 +90,47 @@ Load.sent = {}
 roblox.implementMethod("Instance", "WaitForChild", function(inst, name, longest)
 	return inst:FindFirstChild(name) or if longest then nil else error("no " .. name .. " in " .. inst.Name)
 end)
+-- What Roblox really does with a table on its way through a RemoteEvent, or into a save: a copy
+-- arrives, and anything it can't carry (names and numbers mixed, gaps in a list, functions; and in a
+-- save, anything but words, numbers and yes or no) is lost there. Here it's an error.
+local function carry(v, saved, where)
+	local kind = type(v)
+	if kind ~= "table" then
+		if kind == "function" or kind == "thread" then
+			error(where .. ": a " .. kind .. " can't be sent")
+		elseif saved and kind ~= "string" and kind ~= "number" and kind ~= "boolean" and kind ~= "nil" then
+			error(where .. ": a " .. typeof(v) .. " can't be saved")
+		elseif kind == "number" and (v ~= v or (saved and math.abs(v) == math.huge)) then
+			error(where .. ": not a real number")
+		end
+		return v
+	end
+	local out, names, most, count = {}, false, 0, 0
+	for k, x in v do
+		if type(k) == "string" then
+			names = true
+		elseif type(k) == "number" and k >= 1 and k % 1 == 0 then
+			most, count = math.max(most, k), count + 1
+		else
+			error(where .. ": a " .. typeof(k) .. " can't be a name in what's sent")
+		end
+		out[k] = carry(x, saved, where .. "." .. tostring(k))
+	end
+	if names and count > 0 then
+		error(where .. ": names and numbers mixed")
+	elseif most ~= count then
+		error(where .. ": a list with gaps")
+	end
+	return out
+end
+Load.carry = carry
+local function wire(name, ...)
+	local out = table.pack(...)
+	for k = 1, out.n do
+		out[k] = carry(out[k], false, name)
+	end
+	return table.unpack(out, 1, out.n)
+end
 -- What's sent takes this long to get there, each way (0: none; set it for a poor connection).
 Load.lag = 0
 local function travel(fn, ...)
@@ -100,21 +141,21 @@ local function travel(fn, ...)
 	end
 end
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
-	table.insert(Load.sent, { to = "all", name = inst.Name, args = { ... } })
+	table.insert(Load.sent, { to = "all", name = inst.Name, args = { wire(inst.Name, ...) } })
 	if Load.hear then -- (set by tests/play.luau: a client listening)
-		travel(Load.hear, "all", inst, ...)
+		travel(Load.hear, "all", inst, wire(inst.Name, ...))
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireClient", function(inst, player, ...)
-	table.insert(Load.sent, { to = player, name = inst.Name, args = { ... } })
+	table.insert(Load.sent, { to = player, name = inst.Name, args = { wire(inst.Name, ...) } })
 	if Load.hear then
-		travel(Load.hear, player, inst, ...)
+		travel(Load.hear, player, inst, wire(inst.Name, ...))
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
 	travel(function(...)
 		Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
-	end, ...)
+	end, wire(inst.Name, ...))
 end)
 -- What was heard, and how many sparks flew.
 Load.played, Load.emitted = {}, 0
@@ -444,13 +485,21 @@ local function run(m)
 		print = function(...)
 			table.insert(Load.printed, table.concat({ ... }, " "))
 		end,
+		-- (A part of the game that broke is caught in play, by Shared/Safe. In a test it's a failure.)
+		warn = function(text)
+			if string.find(text, "Something went wrong", 1, true) then
+				table.insert(Load.wrong, text)
+			else
+				warn(text)
+			end
+		end,
 	}
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
 	end
 	return luau.load(source(path), { debugName = path, environment = env })()
 end
-Load.printed = {}
+Load.printed, Load.wrong = {}, {}
 
 -- Saving: a pretend store that keeps what it's given (Load.saves, by key).
 local function copy(v)
@@ -477,6 +526,7 @@ Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 				end
 				function profile.AddUserId() end
 				function profile.Save()
+					carry(profile.Data, true, "a save")
 					if Load.landing then
 						profile.LastSavedData = copy(profile.Data)
 					end
@@ -489,6 +539,7 @@ Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 					end
 				end
 				function profile.EndSession()
+					carry(profile.Data, true, "a save")
 					Load.saves[key], profile.live = copy(profile.Data), false
 				end
 				return profile
@@ -522,6 +573,10 @@ function Load.check(name, ok, detail)
 	end
 end
 function Load.done()
+	for _, text in Load.wrong do
+		failed += 1
+		print("FAIL  " .. text)
+	end
 	print(string.format("%d passed, %d failed", passed, failed))
 	if failed > 0 then
 		require("@lune/process").exit(1)

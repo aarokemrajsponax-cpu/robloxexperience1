@@ -632,4 +632,19 @@ do
 	check("the last season of the year runs into the first of the next", Seasons.at(Seasons.utc(2026, 12, 31) + 86399).season.id == "winter" and Seasons.at(Seasons.utc(2027, 1, 1)).key == "gala2027" and from == Seasons.utc(2027, 1, 1) and to == Seasons.utc(2027, 1, 16))
 	check("how long is left, in words", Seasons.left(6.8 * 86400) == "6 days" and Seasons.left(30 * 3600) == "30 hours" and Seasons.left(119) == "2 minutes" and Seasons.left(20) == "1 minute")
 end
+-- One part of the game breaking stops only that part, and is only said once.
+do
+	local Safe = Load.module("src/shared/Safe")
+	local function broken()
+		error("oh no")
+	end
+	local fine = Safe.run("a test", broken)
+	Safe.run("a test", broken)
+	local ok, answer = Safe.run("a sum", function(a, b)
+		return a + b
+	end, 2, 3)
+	check("a mistake is caught, and said once", not fine and Safe.count() == 1 and #Load.wrong == 1)
+	check("what works still gives its answer", ok and answer == 5)
+	Load.wrong = {}
+end
 Load.done()

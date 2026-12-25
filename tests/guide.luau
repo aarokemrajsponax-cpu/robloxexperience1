@@ -326,6 +326,7 @@ end
 check("with his tips turned off he keeps them to himself", quiet)
 Load.server = true
 Bases.ask(ava, "setting", { tips = true })
+changed() -- (their own screen has it already, from the button they pressed)
 Load.server = false
 tick(0.5)
 local n, last = 0, ""

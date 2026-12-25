@@ -31,7 +31,11 @@ function Around.start(touch: boolean)
 		if touch then
 			-- (No room for it to stay open: the chat button at the top brings it back.)
 			for _ = 1, 10 do
-				if pcall(StarterGui.SetCore, StarterGui, "ChatActive", false) then
+				-- (Roblox may still be putting its own things up.)
+				local done = pcall(function()
+					StarterGui:SetCore("ChatActive", false)
+				end)
+				if done then
 					return
 				end
 				task.wait(0.5)
