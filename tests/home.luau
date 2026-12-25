@@ -4,6 +4,10 @@ local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local check = Load.check
+-- (The real product numbers are tried in server; here things go on sale one by one.)
+for _, item in Load.module("src/shared/Products").list do
+	item.product = 0
+end
 local Look = Load.module("src/client/UI/Look")
 local Instance, CFrame = Load.Instance, Load.CFrame
 local Vector2 = Load.roblox.Vector2

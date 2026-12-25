@@ -1448,6 +1448,20 @@ do
 		tick(2.5)
 		return #Load.prompts
 	end
+	-- The real numbers, as they are on Roblox.
+	local wrong = {}
+	for _, item in Products.list do
+		local opened = buy(ann, item.id)
+		if item.product <= 0 or Products.of(item.product) ~= item or opened ~= 1 or Load.prompts[1].product ~= item.product then
+			table.insert(wrong, item.id)
+		end
+	end
+	check("all ten things are on sale, each opening its own window at its own number", #Products.list == 10 and #wrong == 0, table.concat(wrong, ", "))
+	a.wanted = ""
+	-- (From here on, made-up ones.)
+	for _, item in Products.list do
+		item.product = 0
+	end
 	check("nothing's on sale until it has a product number", buy(ann, "Velvet") == 0)
 	Products.byId.Velvet.product, Products.byId.Emerald.product = 555001, 555002
 	check("then Roblox's own window opens for it", buy(ann, "Velvet") == 1 and Load.prompts[1].product == 555001)

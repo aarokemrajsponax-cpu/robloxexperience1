@@ -22,21 +22,21 @@ local Products = {}
 
 Products.list = {
 	-- Weapons: a good deal better than the ones money buys. Kept for good.
-	{ id = "Moon", kind = "weapon", gives = "Moon", product = 0, robux = 599 },
-	{ id = "Storm", kind = "weapon", gives = "Storm", product = 0, robux = 799 },
+	{ id = "Moon", kind = "weapon", gives = "Moon", product = 3752225002, robux = 599 },
+	{ id = "Storm", kind = "weapon", gives = "Storm", product = 3752225669, robux = 799 },
 	-- Hacker powers and the bodyguard: each fills one of the two ability slots. Kept for good.
-	{ id = "Guard", kind = "ability", gives = "Guard", product = 0, robux = 699 },
-	{ id = "Glitch", kind = "ability", gives = "Glitch", product = 0, robux = 999 },
-	{ id = "Freeze", kind = "ability", gives = "Freeze", product = 0, robux = 1499 },
+	{ id = "Guard", kind = "ability", gives = "Guard", product = 3752225997, robux = 699 },
+	{ id = "Glitch", kind = "ability", gives = "Glitch", product = 3752226287, robux = 999 },
+	{ id = "Freeze", kind = "ability", gives = "Freeze", product = 3752226682, robux = 1499 },
 	-- 30 more seconds on the clock. Used up, one a time.
-	{ id = "Time1", kind = "time", count = 1, product = 0, robux = 49 },
-	{ id = "Time5", kind = "time", count = 5, product = 0, robux = 199 },
+	{ id = "Time1", kind = "time", count = 1, product = 3752227070, robux = 49 },
+	{ id = "Time5", kind = "time", count = 5, product = 3752227523, robux = 199 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
-	{ id = "Season", kind = "season", product = 0, robux = 249 },
+	{ id = "Season", kind = "season", product = 3752228045, robux = 249 },
 	-- Only for show.
-	{ id = "Velvet", kind = "style", gives = "Velvet", product = 0, robux = 99 },
-	{ id = "Emerald", kind = "style", gives = "Emerald", product = 0, robux = 149 },
+	{ id = "Velvet", kind = "style", gives = "Velvet", product = 3752228335, robux = 99 },
+	{ id = "Emerald", kind = "style", gives = "Emerald", product = 3752228613, robux = 149 },
 } :: { Item }
 
 Products.byId = {} :: { [string]: Item }
