@@ -1,16 +1,18 @@
 --!strict
 -- What's sold for Robux (Shared/Products says what, and at which product number): two weapons, three
--- powers, Extra Time, and things to wear. Never money, and never cocoons.
+-- powers, Extra Time, Hatch Now, and things to wear. Never money, and never cocoons.
 --
 -- A purchase becomes a thing in one place, here, from the receipt Roblox's servers hand to ours. It's
 -- safe to be handed the same receipt any number of times: its number is kept in the player's save, in
 -- the same write as the thing itself, and Roblox is only told "done" once that save has landed.
 
 local MarketplaceService = game:GetService("MarketplaceService")
+local PolicyService = game:GetService("PolicyService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Guard = require(script.Parent.Parent.Guard)
@@ -43,6 +45,9 @@ end
 local function owned(item: Products.Item, save: Data.Save, name: string?): boolean
 	if item.kind == "time" then
 		return save.extra + (item.count or 1) > Config.Extra.most
+	elseif item.kind == "hatch" then
+		-- (Nothing with a wait worth paying for, or one paid for already.)
+		return save.rush > 0 or Economy.longest(save.hatching, Workspace:GetServerTimeNow()) < Config.Rush.least
 	elseif not name then
 		return true
 	end
@@ -60,6 +65,9 @@ function Shop.buy(player: Player, about: unknown)
 	local item = if id then Products.byId[id] else nil
 	local save = Bases.saveOf(player)
 	if not item or not save then
+		return
+	end
+	if item.kind == "hatch" and item.product > 0 and player:GetAttribute("Rush") ~= true then
 		return
 	end
 	local name = if item.kind == "season" then season() else item.gives
@@ -96,6 +104,22 @@ function Shop.buy(player: Player, about: unknown)
 			MarketplaceService:PromptProductPurchase(player, item.product)
 		end)
 	end)
+end
+
+-- A pet is a surprise, and a few countries don't let anybody pay towards one. Roblox knows which: there
+-- (or if it can't say) Hatch Now isn't offered.
+local function allowed(player: Player)
+	local ok, policy = pcall(function()
+		return (PolicyService :: any):GetPolicyInfoForPlayerAsync(player)
+	end)
+	player:SetAttribute("Rush", if ok and type(policy) == "table" and policy.ArePaidRandomItemsRestricted == false then true else nil)
+end
+
+-- A Hatch Now they've paid for already, used.
+function Shop.rush(player: Player)
+	if not Bases.hurry(player) then
+		Bases.show(player, "no", { why = "Nothing is waiting to hatch" })
+	end
 end
 
 -- An Extra Time, used: only spent if it worked.
@@ -145,7 +169,7 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 	end
 	if not table.find(save.receipts, id) then
 		local name = thing(item, save)
-		if item.kind ~= "time" and owned(item, save, name) then
+		if item.kind ~= "time" and item.kind ~= "hatch" and owned(item, save, name) then
 			-- (Shouldn't happen: the button's gone once it's theirs. The owner can put it right.)
 			warn("[Shop] " .. player.Name .. " paid twice for " .. tostring(name) .. " (" .. id .. ").")
 		end
@@ -157,6 +181,9 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 			save.wanted = ""
 		end
 		Bases.grant(player, item, name)
+		if paying[player] then
+			paying[player][info.ProductId] = nil
+		end
 		Risk.bought(save)
 	end
 	return if Data.landed(player, id, Shop.WAIT) then DONE else LATER
@@ -165,9 +192,11 @@ end
 function Shop.start()
 	Bases.more.buy = Shop.buy
 	Bases.more.extra = Shop.extra
+	Bases.more.rush = Shop.rush
 	MarketplaceService.ProcessReceipt = Shop.receipt
 	Bases.onOpened = function(player: Player)
 		task.spawn(Risk.arrived, player)
+		task.spawn(allowed, player)
 	end
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(id: number, product: number, bought: boolean)
 		local player = Players:GetPlayerByUserId(id)

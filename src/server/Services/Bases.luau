@@ -41,6 +41,7 @@ type Home = {
 	paidAt: number, -- when it last did
 	boost: number, -- how much more their pets earn, for friends being here
 	frozen: boolean, -- held still by the owner
+	backAt: number, -- when they can next be taken straight back to their base
 	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
 
@@ -318,6 +319,26 @@ local function hatch(home: Home, nest: number)
 	end
 end
 
+-- Every cocoon in their nests is ready now, for one of the Hatch Nows they have. Nothing's spent if
+-- there's hardly any wait left.
+local function hurry(home: Home): boolean
+	local s = home.save
+	if s.rush < 1 or Economy.longest(s.hatching, clock()) < Config.Rush.use then
+		return false
+	end
+	s.rush -= 1
+	local now = clock()
+	for _, h in s.hatching do
+		h.opens = math.min(h.opens, now)
+	end
+	changed(home, true)
+	return true
+end
+function Bases.hurry(player: Player): boolean
+	local home = homes[player]
+	return home ~= nil and hurry(home)
+end
+
 local function petOf(home: Home, uid: unknown): (Economy.Owned?, number)
 	for k, pet in home.save.pets do
 		if pet.uid == uid then
@@ -357,6 +378,14 @@ function ASK.ride(home)
 end
 function ASK.home(home)
 	Bases.onHome(home.player)
+end
+-- Back to their own base, from anywhere on the island.
+function ASK.base(home)
+	if settled(home) and os.clock() >= home.backAt then
+		home.backAt = os.clock() + Config.Economy.backWait
+		Bases.arrive(home.player)
+		show(home.player, "base")
+	end
 end
 function ASK.again(home)
 	Bases.onAgain(home.player)
@@ -697,6 +726,7 @@ local function opened(player: Player, save: Data.Save)
 		boost = 1,
 		frozen = false,
 		free = false,
+		backAt = 0,
 	}
 	homes[player] = home
 	player:SetAttribute("Base", k)
@@ -859,6 +889,7 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 		return
 	end
 	local s = home.save
+	local used: boolean? = nil
 	if item.kind == "weapon" and name then
 		s.weapons[name] = true
 		s.weapon = name
@@ -874,13 +905,17 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 		end
 	elseif item.kind == "time" then
 		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 1))
+	elseif item.kind == "hatch" then
+		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
+		s.rush = math.min(Config.Rush.most, s.rush + 1)
+		used = hurry(home)
 	elseif name and Config.Styles[name] then
 		s.styles[name] = true
 		local worn: any = s
 		worn[Config.Styles[name].kind] = name
 		dress(home)
 	end
-	show(player, "paid", { item = item.id, name = name })
+	show(player, "paid", { item = item.id, name = name, used = used })
 	changed(home)
 end
 -- Takes a price, for something that isn't sold here. False (and they're told) if they can't pay it.

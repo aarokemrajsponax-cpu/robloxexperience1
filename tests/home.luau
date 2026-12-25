@@ -39,7 +39,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -63,7 +63,7 @@ for _, device in Draw.devices do
 		for _, d in gui:GetDescendants() do
 			if d:IsA("TextButton") and touch and d.Visible and d.Size.Y.Scale == 0 and (d.Size.Y.Offset < 44 or (d.Size.X.Scale == 0 and d.Size.X.Offset < 44)) then
 				thin = thin or shot .. ": " .. d:GetFullName() .. " " .. tostring(d.Size)
-			elseif d:IsA("TextLabel") and d.TextSize < 12 and d.TextSize > 3 and #d.Text > 0 then
+			elseif d:IsA("TextLabel") and d.TextSize < 13 and d.TextSize > 3 and #d.Text > 0 then
 				tiny = tiny or shot .. ": " .. d:GetFullName() .. " " .. d.TextSize
 			end
 		end
@@ -99,6 +99,17 @@ for _, device in Draw.devices do
 	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true })
 	check(name .. ": money, income, cocoons and their time", home.Money.Amount.Text == "$12.4K" and home.Money.Income.Text == "+$38 a second" and home.Nests.Egg1.Time.Text == "Open!" and home.Nests.Egg3.Time.Text == "8:32")
 	check(name .. ": ...what a machine costs, and no line when there's nothing to say", home.Use.Face.Price.Text == "$150" and not home.Goal.Visible and home.Menus.Pets.Dot.Visible)
+	check(name .. ": at home there's no button to go home, and nothing to pay for by a machine", not home.Menus.Base.Visible and not home.Rush.Visible)
+	view({ away = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Hatch now: 59 Robux" } })
+	draw("wait")
+	local pressed_ = {}
+	HomeHud.onButton = function(what)
+		table.insert(pressed_, what)
+	end
+	Load.signalOf(home.Menus.Base, "Activated"):Fire()
+	Load.signalOf(home.Rush, "Activated"):Fire()
+	check(name .. ": away from it there is, and by a cocoon with a wait, a way to end it at Roblox's price", home.Menus.Base.Visible and home.Rush.Face.Does.Text == "Hatch now: 59 Robux" and pressed_[1] == "Base" and pressed_[2] == "Rush")
+	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true, away = true })
 	Toasts.show("Speed is now level 3!", Load.roblox.Color3.fromRGB(120, 220, 90))
 	for _ = 1, 12 do
 		Toasts.step(1 / 30)
@@ -373,9 +384,14 @@ for _, device in Draw.devices do
 	check(name .. ": no Robux shop with nothing in it", not Menus.selling())
 	Menus.owner = true
 	open("Shop", "shopOwner")
-	check(name .. ": the owner sees it before that, and can try things", Menus.selling() and body().Moon.GetMoon.Face.Does.Text == "Try it free" and body().Time.GetTime5.Face.Does.Text == "5: free" and body().Freeze:FindFirstChild("GetFreeze") ~= nil)
+	check(name .. ": the owner sees it before that, and can try things", Menus.selling() and body().Moon.GetMoon.Face.Does.Text == "Try it free" and body().Freeze:FindFirstChild("GetFreeze") ~= nil and (function()
+		Menus.tab("Boosts")
+		local ok = body().Time.GetTime5.Face.Does.Text == "5: free" and body():FindFirstChild("Hatch") ~= nil
+		Menus.tab("Mine")
+		return ok
+	end)())
 	Menus.owner = false
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
@@ -385,11 +401,34 @@ for _, device in Draw.devices do
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
 	Menus.draw(true)
 	draw("shop")
-	check(name .. ": on sale: at the price Roblox gives, and what's yours is ready to use", Menus.selling() and body().Storm.GetStorm.Face.Does.Text == "799 Robux" and body().Freeze.GetFreeze.Face.Does.Text == "1,499 Robux" and body().Moon.Use.Face.Does.Text == "Use" and body().Guard.Slot2.Face.Does.Text == "Slot 2" and body().Time.Wait.Text == "You have 3", body().Freeze.GetFreeze.Face.Does.Text)
+	check(name .. ": on sale: at the price Roblox gives, and what's yours is ready to use", Menus.selling() and body().Storm.GetStorm.Face.Does.Text == "799 Robux" and body().Freeze.GetFreeze.Face.Does.Text == "1,499 Robux" and body().Moon.Use.Face.Does.Text == "Use" and body().Guard.Slot2.Face.Does.Text == "Slot 2", body().Freeze.GetFreeze.Face.Does.Text)
 	Load.signalOf(body().Storm.GetStorm, "Activated"):Fire()
+	check(name .. ": ...a press asks the server", asked[#asked][1] == "buy" and asked[#asked][2] == "Storm")
+	check(name .. ": ...with no small print under it", body():FindFirstChild("Note") == nil)
+	-- What's used up.
+	save.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 5000 + 512, of = 512 } }
+	Menus.tab("Boosts")
+	check(name .. ": Hatch Now isn't shown where Roblox doesn't allow it", body():FindFirstChild("Hatch") == nil and body().Time.Wait.Text == "You have 3")
+	Menus.rush = function()
+		return true
+	end
+	Menus.draw(true)
+	draw("shopBoosts")
 	Load.signalOf(body().Time.GetTime5, "Activated"):Fire()
-	check(name .. ": ...a press asks the server", asked[#asked - 1][1] == "buy" and asked[#asked - 1][2] == "Storm" and asked[#asked][2] == "Time5")
-	check(name .. ": ...and it says to ask a parent", string.find(body().Note.Text, "Ask a parent", 1, true) ~= nil)
+	Load.signalOf(body().Hatch.GetHatch, "Activated"):Fire()
+	check(name .. ": boosts: more time, and an end to the wait, at the price Roblox gives", asked[#asked - 1][2] == "Time5" and asked[#asked][1] == "buy" and asked[#asked][2] == "Hatch" and body().Hatch.GetHatch.Face.Does.Text == "59 Robux" and string.find(body().Hatch.Wait.Text, "8:32", 1, true) ~= nil, body().Hatch.Wait.Text)
+	save.rush = 1
+	Menus.draw(true)
+	Load.signalOf(body().Hatch.UseHatch, "Activated"):Fire()
+	check(name .. ": ...one already paid for is used, not bought again", asked[#asked][1] == "rush")
+	save.rush, save.hatching = 0, {}
+	Menus.draw(true)
+	local quiet = #asked
+	Load.signalOf(body().Hatch.Nothing, "Activated"):Fire()
+	check(name .. ": ...and nothing's sold with no cocoon waiting", #asked == quiet)
+	Menus.rush = function()
+		return false
+	end
 	Menus.tab("Looks")
 	draw("shopLooks")
 	local Seasons, now = Load.module("src/shared/Seasons"), Load.clock + 5000

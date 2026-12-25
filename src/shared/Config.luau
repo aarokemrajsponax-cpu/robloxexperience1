@@ -252,6 +252,10 @@ local Config = {
 		most = 99, -- of them, kept
 	},
 
+	-- Hatch Now, for Robux: every cocoon in their nests is ready at once. It isn't offered for a wait
+	-- shorter than `least` seconds, and one already paid for isn't used up on less than `use`.
+	Rush = { least = 60, use = 30, most = 20 },
+
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
 		padFlight = 1, -- seconds in the air off a launch pad
@@ -421,6 +425,7 @@ local Config = {
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		learning = 3, -- a new player's first rounds, plain ones, until they've done their first training
+		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
 

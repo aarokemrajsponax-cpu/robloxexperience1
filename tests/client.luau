@@ -458,4 +458,35 @@ do
 	local Around = Load.module("src/client/UI/Around")
 	check("the chat keeps clear of PLAY", 360 + 214 + Around.high(720, 275) * 275 + 64 <= 724 and Around.high(1440, 275) == 1 and Around.high(500, 275) == 0.3)
 end
+-- The holograms over the bases.
+do
+	local Holo = Load.module("src/client/Views/Holo")
+	local holograms = Workspace:FindFirstChild("Holograms")
+	if holograms then
+		holograms:ClearAllChildren()
+	end
+	local shelf = Storage:FindFirstChild("Homes")
+	local other = shelf:FindFirstChild("Home3")
+	local was = { other:GetAttribute("Owner"), other:GetAttribute("OwnerName"), other:GetAttribute("Pets") }
+	other:SetAttribute("Owner", 77)
+	other:SetAttribute("OwnerName", "Milo")
+	other:SetAttribute("Pets", "")
+	local far = (Plot.frame(1) * Load.CFrame.new(0, 8, -150)).Position
+	Holo.step(1, far, 1)
+	local function board(k)
+		local m = Workspace.Holograms:FindFirstChild("Holo" .. k)
+		return m and m.Board.Words
+	end
+	check("a hologram over every base that's somebody's: yours says so, and shows through walls", board(1) and board(1).Card:FindFirstChild("Name").Text == "YOUR BASE" and board(1).AlwaysOnTop and board(1).Enabled)
+	check("...others have their owner's name", board(3) and board(3).Card:FindFirstChild("Name").Text == "Milo" and board(3).Card.Best.Text == "No pets yet" and not board(3).AlwaysOnTop)
+	check("...and an empty base has none", board(5) == nil)
+	Holo.step(2, (Plot.frame(1) * Load.CFrame.new(Plot.Nests[1])).Position, 1)
+	check("...out of the way indoors", not board(1).Enabled and not board(3).Enabled)
+	other:SetAttribute("Owner", nil)
+	Holo.step(3, far, 1)
+	check("...and gone when its owner leaves", board(3) == nil and board(1) ~= nil)
+	for i, name in { "Owner", "OwnerName", "Pets" } do
+		other:SetAttribute(name, was[i])
+	end
+end
 Load.done()

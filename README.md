@@ -124,7 +124,7 @@ The server checks who's asking every time. In Studio, whoever presses Play sees 
 
 ## Selling things for Robux
 
-Everything below is built, and nothing is on sale yet. To put one on sale:
+Everything below is on sale but **Hatch Now**, which still needs its number. To put one on sale:
 
 1. On create.roblox.com: your experience → **Monetization** → **Developer Products** → make one, with a
    name, a picture and the price you want. (There's a picture for each in `tools/art/products`, 512 x 512,
@@ -139,6 +139,7 @@ Everything below is built, and nothing is on sale yet. To put one on sale:
 | `Glitch` | **Glitch**: rivals near you slow down, and lose their shields, boost and abilities | 999 |
 | `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
+| `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 49 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -150,7 +151,10 @@ playable for everyone else: the powers take up the same two buttons as any abili
 hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or while they're still
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
-and `Config.Extra`. Money and cocoons are never sold, and nothing sold is a matter of luck.
+and `Config.Extra`. Money and cocoons are never sold. Hatch Now only shortens the
+wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
+it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService). It's offered
+only when the longest wait is a minute or more. (`Config.Rush`)
 
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.

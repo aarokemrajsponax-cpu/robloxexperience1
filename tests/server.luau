@@ -1449,14 +1449,22 @@ do
 		return #Load.prompts
 	end
 	-- The real numbers, as they are on Roblox.
-	local wrong = {}
+	local wrong, selling = {}, 0
 	for _, item in Products.list do
+		-- (Hatch Now waits for its number.)
+		if item.id == "Hatch" and item.product <= 0 then
+			continue
+		end
+		selling += 1
+		if item.id == "Hatch" then
+			a.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
+		end
 		local opened = buy(ann, item.id)
 		if item.product <= 0 or Products.of(item.product) ~= item or opened ~= 1 or Load.prompts[1].product ~= item.product then
 			table.insert(wrong, item.id)
 		end
 	end
-	check("all ten things are on sale, each opening its own window at its own number", #Products.list == 10 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling >= 10 and #Products.list == 11 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -1503,7 +1511,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -1561,6 +1569,83 @@ do
 		a = homeOf(ann).save
 		return a.weapons.Moon and a.weapon == "Moon" and a.abilities.Freeze and a.slots[2] == "Glitch" and a.extra == 2 and a.styles[extra] == true
 	end)())
+
+	-- Hatch Now.
+	do
+		local function nests(...)
+			table.clear(a.hatching)
+			for k, left in { ... } do
+				table.insert(a.hatching, { nest = k, rarity = "Epic", opens = Load.clock + 5000 + left, of = 300 })
+			end
+		end
+		local function longest()
+			return Economy.longest(a.hatching, Load.clock + 5000)
+		end
+		nests(20, 45)
+		check("Hatch Now isn't sold for a wait that's nearly over", buy(ann, "Hatch") == 0 and a.rush == 0)
+		ask(ann, "rush")
+		tick(1)
+		check("...or used by somebody who hasn't got one", longest() > 40 and lastSent("Show").args[1].kind == "no")
+		nests(20, 290, 1500)
+		check("...for a real wait it is, and nothing hatches till it's paid", buy(ann, "Hatch") == 1 and longest() > 1400)
+		local pets = #a.pets
+		check("paid: every cocoon in a nest is ready, none opens by itself, and none is left over", pay(ann, "Hatch") == "PurchaseGranted" and longest() <= 0 and #a.hatching == 3 and #a.pets == pets and a.rush == 0 and lastSent("Show").args[1].used == true)
+		local id = "q-" .. receipts
+		nests(900)
+		check("...the same receipt again does nothing", says(Market.ProcessReceipt({ PlayerId = ann.UserId, ProductId = Products.byId.Hatch.product, PurchaseId = id })) == "PurchaseGranted" and longest() > 800 and a.rush == 0)
+		nests()
+		check("paid for with nothing hatching by then: it's kept", pay(ann, "Hatch") == "PurchaseGranted" and a.rush == 1 and lastSent("Show").args[1].used == false)
+		nests(700)
+		check("...no second one is sold meanwhile", buy(ann, "Hatch") == 0)
+		ask(ann, "rush")
+		tick(0.5)
+		check("...and it's used when they say", longest() <= 0 and a.rush == 0)
+		Load.restricted = function()
+			return true
+		end
+		local kim = join("Kim", 877)
+		tick(3)
+		homeOf(kim).save.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
+		check("where paying towards a surprise isn't allowed, it isn't offered", kim:GetAttribute("Rush") == nil and ann:GetAttribute("Rush") == true and buy(kim, "Hatch") == 0)
+		quit(kim)
+		Load.restricted = function()
+			return false
+		end
+		tick(1)
+		nests()
+	end
+
+	-- Straight home.
+	do
+		local Bodies = Load.module("src/server/Services/Bodies")
+		local home = homeOf(ann)
+		local root = ann.Character.HumanoidRootPart
+		local function off()
+			return (root.CFrame.Position - home.frame * Plot.Arrive).Magnitude
+		end
+		local function away()
+			Bodies.place(ann.Character, Plot.CENTRE + Load.Vector3.new(0, 4, 60), Load.Vector3.new(0, 0, 1))
+			Motion.placed(home.track, root.CFrame.Position)
+		end
+		away()
+		local far = off()
+		ask(ann, "base")
+		tick(0.2)
+		check("\"My base\" takes them straight there, and it isn't taken for cheating", far > 40 and off() < 8, far .. " " .. off())
+		away()
+		ask(ann, "base")
+		tick(0.2)
+		check("...not twice in a moment", off() > 40)
+		tick(3.2)
+		home.frozen = true
+		ask(ann, "base")
+		tick(0.2)
+		local held = off() > 40
+		home.frozen = false
+		ask(ann, "base")
+		tick(0.2)
+		check("...and not while the owner is holding them still", held and off() < 8)
+	end
 
 	-- Extra Time, in a round.
 	ask(ann, "extra")

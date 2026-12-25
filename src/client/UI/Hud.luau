@@ -109,12 +109,12 @@ Hud.eggIcon = eggIcon
 
 -- One cocoon and who has it.
 local function chip(parent: Instance, k: number): Frame
-	local f = Look.panel(parent, "Cocoon" .. k, 0.2)
+	local f = Look.panel(parent, "Cocoon" .. k, 0.06)
 	f.LayoutOrder = k
 	f.Size = UDim2.fromOffset(if small then 132 else 168, if small then 28 else 36)
 	Look.round(f, -1)
-	Look.edge(f, Look.WHITE, 2)
-	local who = Look.text(f, "Who", if small then 13 else 15, true)
+	Look.edge(f, Look.WHITE, 2.5)
+	local who = Look.text(f, "Who", if small then 14 else 17, true)
 	who.Position = UDim2.new(0, if small then 29 else 40, 0, 0)
 	who.Size = UDim2.new(1, if small then -33 else -48, 1, 0)
 	who.TextXAlignment = Enum.TextXAlignment.Left
@@ -146,12 +146,12 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	local wait_ = Look.text(face, "Wait", math.floor(size * 0.4), true)
 	wait_.Size = UDim2.fromScale(1, 1)
 	Look.outline(wait_, 2.5)
-	local does = Look.text(b, "Does", if small then 12 else 14, true)
+	local does = Look.text(b, "Does", if small then 14 else 16, true)
 	does.AnchorPoint = Vector2.new(0.5, 1)
 	does.Position = UDim2.new(0.5, 0, 1, if key then 2 else 5)
 	does.Size = UDim2.new(1, 24, 0, 18)
 	does.TextTruncate = Enum.TextTruncate.None
-	Look.outline(does, 2.5)
+	Look.outline(does, 3)
 	if key then
 		local cap = Look.box(b, "Key", UDim2.fromOffset(math.max(24, 11 + #key * 9), 22), UDim2.new(0.5, 0, 0, -13), Look.WHITE)
 		cap.AnchorPoint = Vector2.new(0.5, 0)
@@ -557,7 +557,7 @@ local function deeds(d: Did): string
 	return table.concat(bits, "   ·   ")
 end
 local STAYING = Color3.fromRGB(40, 130, 62)
-local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most knock-outs" }
+local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
 local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 	local card: Frame = parts.card
@@ -637,7 +637,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		for k, b in best do
 			local f = Look.box(card, "Best" .. k, UDim2.fromOffset(wide, tall), UDim2.fromOffset(x0 + (k - 1) * (wide + 6), listed + 3), if b.mine then Look.GOLD else Look.INK, if b.mine then 0.55 else 0.9)
 			Look.round(f, 10)
-			local what = Look.text(f, "What", if small then 12 else 13, false, if b.mine then Look.INK else Look.FADED)
+			local what = Look.text(f, "What", if small then 13 else 14, false, if b.mine then Look.INK else Look.FADED)
 			what.Position = UDim2.fromOffset(0, if small then 1 else 4)
 			what.Text = BEST[b.kind] or b.kind
 			local who = Look.text(f, "Who", if small then 13 else 16, true, Look.INK)
@@ -779,8 +779,8 @@ function Hud.update(v: View, step: number?)
 				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") elseif claim then "Last: " .. (if o.lastMine then "you" else o.last or "") else o.rarity
 				-- (A long name is made smaller to fit.)
 				local wide = f.Size.X.Offset - (if small then 36 else 48)
-				f.Who.TextSize = math.clamp(math.floor(wide / (math.max(1, #f.Who.Text) * 0.56)), 12, if small then 13 else 15)
-				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif o.state == "held" then Look.WHITE else Look.rarity(o.rarity)
+				f.Who.TextSize = math.clamp(math.floor(wide / (math.max(1, #f.Who.Text) * 0.56)), 12, if small then 14 else 17)
+				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif o.state == "held" then Look.WHITE else Look.bright(Look.rarity(o.rarity))
 				f.BackgroundTransparency = if o.mine then 0 else 0.2
 			end
 		end
@@ -826,7 +826,7 @@ function Hud.update(v: View, step: number?)
 	if hold then
 		local g = math.clamp(hold.grip / 100, 0, 1)
 		parts.holdName.Text = hold.rarity
-		parts.holdName.TextColor3 = Look.rarity(hold.rarity)
+		parts.holdName.TextColor3 = Look.bright(Look.rarity(hold.rarity))
 		parts.gripWord.Text = if hold.settled > 0 then string.format("Grip +%d%%", hold.settled) else "Grip"
 		parts.gripWord.TextColor3 = if hold.settled > 0 then Palette.Yellow else Look.WHITE
 		parts.gripFill.Size = UDim2.fromScale(g, 1)

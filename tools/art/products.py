@@ -2,7 +2,7 @@
 src/shared/Products.luau: the model out of the game (tests/look.luau, scene "products"), on a
 background of its own colour. Roblox rounds them off, so everything that matters is inside the circle.
 
-    python3 tools/art/products.py <folder of prod-1.png ... prod-10.png> <folder to write to>
+    python3 tools/art/products.py <folder of prod-1.png ... prod-11.png> <folder to write to>
 """
 import os
 import sys
@@ -26,6 +26,7 @@ LIST = [
     (8, "Season Style", (150, 128, 224), (44, 36, 98), (255, 232, 190), None, 0.94, (0, 0)),
     (9, "Velvet Trail", (214, 92, 130), (74, 12, 42), (255, 190, 208), None, 1.0, (0, 0)),
     (10, "Emerald Aura", (50, 176, 122), (8, 58, 52), (170, 255, 212), None, 0.98, (0, 0)),
+    (11, "Hatch Now", (152, 104, 236), (38, 20, 96), (255, 236, 160), None, 1.0, (0, 0)),
 ]
 
 

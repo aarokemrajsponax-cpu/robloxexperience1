@@ -117,12 +117,12 @@ local function lay(b: GuiObject, across: number)
 	local words = b:FindFirstChild("Words") :: TextLabel
 	if aside then
 		b.AnchorPoint = Vector2.zero
-		b.Size = UDim2.fromOffset(if small then 312 else 440, across / 1.3)
+		b.Size = UDim2.fromOffset(if small then 320 else 440, across / 1.3)
 		b.Position = UDim2.fromOffset(12, if small then 102 else 122) -- (his feelers clear of the Leave button)
-		words.TextSize = if small then 12 else 16
+		words.TextSize = if small then 13 else 16
 	else
 		b.AnchorPoint = Vector2.new(0.5, 1)
-		b.Size = UDim2.fromOffset(if touch then math.min(if small then 384 else 580, size.X - 24) else math.max(384, size.X * 0.3), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
+		b.Size = UDim2.fromOffset(if touch then math.min(if small then 384 else 580, size.X - 24) else math.max(394, size.X * 0.3), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
 		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
 		words.TextSize = if small then 14 elseif touch then 19 else 16
 	end

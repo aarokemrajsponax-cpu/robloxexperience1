@@ -6,7 +6,7 @@ local Look = require(script.Parent.Look)
 
 local Toasts = {}
 
-type Toast = { frame: Frame, age: number, life: number, high: number }
+type Toast = { frame: Frame, scale: UIScale, age: number, life: number, high: number }
 local list: { Toast } = {}
 local gui: ScreenGui? = nil
 local stage: GuiBase2d? = nil
@@ -35,26 +35,35 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 		last.age = math.min(last.age, 0.3)
 		return
 	end
-	local line = if small then 32 else 42
-	local size = if small then 16 else 21
-	local long, room = #text * size * 0.56, if icon then line + 30 else 34
+	local line = if small then 38 else 50
+	local size = if small then 18 else 24
+	local long, room = #text * size * 0.56, if icon then line + 34 else 52
 	local rows = math.clamp(math.ceil(long * 1.06 / (most - room)), 1, 3)
 	local high = line + (rows - 1) * (size + 2)
 	local wide = math.min(long + room, most)
-	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.INK, 0.08)
+	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.INK, 0.02)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	f:SetAttribute("Text", text)
 	Look.round(f, if high > line then 16 else -1)
-	Look.edge(f, colour or Look.WHITE, 2.5)
-	local t = Look.text(f, "Text", size, true, colour)
+	Look.edge(f, colour or Look.WHITE, 3)
+	local scale = Instance.new("UIScale")
+	scale.Parent = f
+	-- (White words, always: what kind of news it is, the edge and the mark say in their colour.)
+	local t = Look.text(f, "Text", size, true, Look.WHITE)
+	Look.outline(t, 1.5)
+	if not icon then
+		local mark = Look.box(f, "Mark", UDim2.new(0, if small then 6 else 8, 1, if small then -16 else -20), UDim2.new(0, if small then 13 else 15, 0.5, 0), colour or Look.WHITE)
+		mark.AnchorPoint = Vector2.new(0, 0.5)
+		Look.round(mark, -1)
+	end
 	t.Text = text
 	t.TextWrapped = high > line
-	t.Size = UDim2.new(1, if icon then -line - 20 else -24, 1, 0)
-	t.Position = UDim2.fromOffset(if icon then line + 2 else 12, 0)
+	t.Size = UDim2.new(1, if icon then -line - 20 else -44, 1, 0)
+	t.Position = UDim2.fromOffset(if icon then line + 4 else 28, 0)
 	if icon then
 		icon(Look.box(f, "IconBox", UDim2.fromOffset(line, line), UDim2.new(0, 4, 0.5, -line / 2)))
 	end
-	table.insert(list, { frame = f, age = 0, life = life or 2.4, high = high })
+	table.insert(list, { frame = f, scale = scale, age = 0, life = life or math.clamp(1.6 + #text * 0.03, 2.4, 4.5), high = high })
 	if #list > 3 then
 		list[1].frame:Destroy()
 		table.remove(list, 1)
@@ -78,7 +87,9 @@ function Toasts.step(dt: number, under: number?)
 	for _, t in list do
 		local x = math.clamp(t.age / 0.22, 0, 1)
 		local off = math.clamp((t.life - t.age) / 0.2, 0, 1)
-		t.frame.Position = UDim2.new(0.5, 0, 0, top - (1 - x) ^ 2 * 60 - (1 - off) * 30)
+		t.frame.Position = UDim2.new(0.5, 0, 0, top - (1 - x) ^ 2 * 40 - (1 - off) * 24)
+		-- (A small swell as it lands, so it's noticed.)
+		t.scale.Scale = (0.8 + 0.2 * x + math.sin(x * math.pi) * 0.07) * (0.85 + 0.15 * off)
 		top += t.high + (if small then 6 else 8)
 	end
 end

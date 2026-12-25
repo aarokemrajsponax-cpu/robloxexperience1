@@ -12,8 +12,9 @@ Look.INK = Palette.Ink
 Look.DEEP = Palette.Deep
 Look.WHITE = Palette.White
 Look.CREAM = Palette.Cream
-Look.SOFT = Color3.fromRGB(198, 208, 224)
-Look.FADED = Color3.fromRGB(92, 104, 126) -- quiet text on cream
+Look.SOFT = Color3.fromRGB(214, 222, 236)
+Look.FADED = Color3.fromRGB(62, 72, 96) -- quiet text on cream
+Look.TILE = Color3.fromRGB(80, 82, 126) -- a menu's button
 Look.GOOD = Palette.Lime
 Look.BAD = Palette.Red
 Look.GOLD = Palette.Gold
@@ -203,6 +204,19 @@ function Look.button(parent: Instance, name: string, size: UDim2, colour: Color3
 	t.Text = text
 	Look.outline(t, if high > 24 then 3 else 2)
 	return b, t
+end
+
+-- A dark strip along the foot of a brick for its name: white words on it can be read over anything.
+function Look.label(face: Frame, text: string, high: number, size: number): TextLabel
+	local strip = Look.box(face, "Strip", UDim2.new(1, 0, 0, high), UDim2.fromScale(0, 1), Look.INK, 0.28)
+	strip.AnchorPoint = Vector2.new(0, 1)
+	Look.round(strip, 12)
+	local t = Look.text(strip, "Does", size, true)
+	t.Size = UDim2.fromScale(1, 1)
+	t.TextTruncate = Enum.TextTruncate.None
+	t.Text = text
+	Look.outline(t, 1.5)
+	return t
 end
 
 -- Things side by side, or one under another.

@@ -11,7 +11,7 @@ local Look = require(script.Parent.Look)
 
 local HomeHud = {}
 
-export type Prompt = { title: string, price: number?, note: string?, ready: boolean }
+export type Prompt = { title: string, price: number?, note: string?, ready: boolean, rush: string? } -- (`rush`: what the button that ends the wait says)
 export type View = {
 	money: number,
 	income: number,
@@ -22,6 +22,7 @@ export type View = {
 	canSkip: boolean,
 	simple: boolean?, -- the first few minutes: only the menus that are any use yet
 	prompt: Prompt?,
+	away: boolean?, -- far enough from their own base to want taking back to it
 	alert: boolean, -- something new in the pets menu
 	goals: { done: number, of: number }?, -- the day's goals
 	shop: boolean?, -- there's something to buy for Robux
@@ -43,7 +44,7 @@ local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use", "Rush", "Base".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -71,7 +72,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.money.TextXAlignment = Enum.TextXAlignment.Left
 	parts.money.Position = UDim2.fromOffset(high + 4, if small then 2 else 3)
 	parts.money.Size = UDim2.new(1, -high - 8, 0, if small then 22 else 30)
-	parts.income = Look.text(pill, "Income", if small then 12 else 15, true, Palette.Lime)
+	parts.income = Look.text(pill, "Income", if small then 13 else 16, true, Palette.Lime)
 	parts.income.TextXAlignment = Enum.TextXAlignment.Left
 	parts.income.Position = UDim2.fromOffset(high + 4, if small then 21 else 32)
 	parts.moneyScale = Instance.new("UIScale")
@@ -91,7 +92,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	for k, m in { { "Pets", "Paw" }, { "Goals", "Target" }, { "Weapons", "Bat" }, { "Abilities", "Boost" }, { "Style", "Hat" }, { "Shop", "Gem" }, { "Settings", "Cog" }, { "Guide", "Star" } } do
 		local corner = k > 6
 		local across = if corner then (if small then 44 else 54) else size
-		local b, face = Look.brick(column, m[1], UDim2.fromOffset(across, across), if k == 1 then Palette.Purple else Palette.SlateLight, push(m[1]))
+		local b, face = Look.brick(column, m[1], UDim2.fromOffset(across, across), if k == 1 then Palette.Purple else Look.TILE, push(m[1]))
 		if corner then
 			b.AnchorPoint = Vector2.new(1, 0)
 			corners[k - 6] = b
@@ -101,7 +102,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		menus[m[1]] = { first = k == 1 or corner, button = b }
 		-- (On a phone the two in the corner are only a picture: there's no room to read a word that small.)
 		local bare = corner and small
-		local box = Look.box(face, "IconBox", UDim2.fromScale(if bare then 0.9 else 0.64, if bare then 0.9 else 0.64), UDim2.new(0.5, 0, 0, 2))
+		local box = Look.box(face, "IconBox", UDim2.fromScale(if bare then 0.9 else 0.7, if bare then 0.9 else 0.7), UDim2.new(0.5, 0, 0, if bare then 2 else 0))
 		box.AnchorPoint = Vector2.new(0.5, 0)
 		if m[1] == "Guide" and bare then
 			local q = Look.text(box, "Ask", 26, true, Palette.Yellow)
@@ -111,15 +112,31 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 			Hud.icon(box, m[2])
 		end
 		if not bare then
-			local t = Look.text(face, "Does", if small or corner then 12 else 14, true)
-			t.AnchorPoint = Vector2.new(0, 1)
-			t.Position = UDim2.new(0, 0, 1, if small then 0 else -1)
-			t.TextTruncate = Enum.TextTruncate.None
-			t.Text = m[1]
-			Look.outline(t, 2)
+			Look.label(face, m[1], if small then 17 elseif corner then 18 else 22, if small or corner then 13 else 15)
 		end
 		parts[m[1]] = b
 	end
+	-- Straight back to your base: under them, or on a phone beside them. Only there when you're away.
+	local rows = if small then 2 else 3
+	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then size else 54), Palette.Blue, push("Base"))
+	back.Position = if small then UDim2.fromOffset(10 + cols * (size + gap), high + 16 + size + gap) else UDim2.fromOffset(10, high + 16 + rows * (size + gap))
+	back.Visible = false
+	if small then
+		local box = Look.box(front_, "IconBox", UDim2.fromOffset(36, 36), UDim2.new(0.5, 0, 0, 0))
+		box.AnchorPoint = Vector2.new(0.5, 0)
+		Hud.icon(box, "Home")
+		Look.label(front_, "My base", 17, 13)
+	else
+		local box = Look.box(front_, "IconBox", UDim2.fromOffset(46, 46), UDim2.new(0, 4, 0.5, 0))
+		box.AnchorPoint = Vector2.new(0, 0.5)
+		Hud.icon(box, "Home")
+		local t = Look.text(front_, "Does", 20, true)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position, t.Size = UDim2.fromOffset(53, 0), UDim2.new(1, -56, 1, 0)
+		t.Text = "My base"
+		Look.outline(t, 2.5)
+	end
+	parts.base = back
 	local dot = Look.box(parts.Pets, "Dot", UDim2.fromOffset(16, 16), UDim2.new(1, -8, 0, -6), Look.BAD)
 	Look.round(dot, -1)
 	Look.edge(dot, Look.WHITE, 2)
@@ -131,7 +148,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.edge(tally, Look.WHITE, 2)
 	tally.ZIndex = 4
 	parts.tally = tally
-	parts.tallyText = Look.text(tally, "Count", if small then 12 else 14, true)
+	parts.tallyText = Look.text(tally, "Count", if small then 13 else 14, true)
 	parts.tallyText.Size = UDim2.fromScale(1, 1)
 
 	-- PLAY.
@@ -164,7 +181,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.seasonEgg = Look.box(plate, "EggBox", UDim2.fromOffset(sh, sh), UDim2.new(0, 0, 0.5, -2))
 	parts.seasonEgg.AnchorPoint = Vector2.new(0, 0.5)
 	parts.seasonName = Look.text(plate, "Name", if small then 14 else 20, true)
-	parts.seasonLine = Look.text(plate, "Line", if small then 12 else 15, true, Palette.Cream)
+	parts.seasonLine = Look.text(plate, "Line", if small then 13 else 16, true, Palette.Cream)
 	for k, t in { parts.seasonName, parts.seasonLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position = UDim2.fromOffset(sh - 2, if k == 1 then (if small then 4 else 6) else (if small then 20 else 29))
@@ -182,7 +199,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- Friends, under it.
 	local fh = if small then 44 else 52
-	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Palette.SlateLight, push("Friends"))
+	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Look.TILE, push("Friends"))
 	friends.AnchorPoint = Vector2.new(1, 0)
 	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 6 else 14))
 	local side = friends:FindFirstChild("Face") :: Frame
@@ -190,7 +207,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	pic.AnchorPoint = Vector2.new(0, 0.5)
 	Hud.icon(pic, "Friends")
 	parts.friendsName = Look.text(side, "Name", if small then 13 else 18, true)
-	parts.friendsLine = Look.text(side, "Line", if small then 12 else 14, true, Palette.Cream)
+	parts.friendsLine = Look.text(side, "Line", if small then 13 else 16, true, Palette.Cream)
 	for k, t in { parts.friendsName, parts.friendsLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 4 else 5) else (if small then 19 else 26))
@@ -209,7 +226,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	fly.AnchorPoint = Vector2.new(0, 0.5)
 	Hud.icon(fly, "Butterfly")
 	parts.eventName = Look.text(wing, "Name", if small then 13 else 18, true)
-	parts.eventLine = Look.text(wing, "Line", if small then 12 else 14, true, Color3.fromRGB(255, 214, 130))
+	parts.eventLine = Look.text(wing, "Line", if small then 13 else 16, true, Color3.fromRGB(255, 214, 130))
 	for k, t in { parts.eventName, parts.eventLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 4 else 5) else (if small then 19 else 26))
@@ -267,6 +284,20 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.use = use
 	parts.useScale = Instance.new("UIScale")
 	parts.useScale.Parent = use
+
+	-- Over it, by a cocoon with a wait left: what ends the wait.
+	local rush, over = Look.brick(g, "Rush", UDim2.fromOffset(if small then 230 else 290, if small then 44 else 52), Palette.Lime, push("Rush"))
+	rush.AnchorPoint = Vector2.new(0.5, 1)
+	rush.Position = use.Position - UDim2.fromOffset(0, use.Size.Y.Offset + (if small then 6 else 10))
+	rush.Visible = false
+	local quick = Look.box(over, "IconBox", UDim2.fromOffset(if small then 36 else 44, if small then 36 else 44), UDim2.new(0, 6, 0.5, 0))
+	quick.AnchorPoint = Vector2.new(0, 0.5)
+	Hud.icon(quick, "Hatch")
+	parts.rushText = Look.text(over, "Does", if small then 16 else 20, true)
+	parts.rushText.Position = UDim2.fromOffset(if small then 44 else 54, 0)
+	parts.rushText.Size = UDim2.new(1, if small then -52 else -64, 1, 0)
+	Look.outline(parts.rushText, 2.5)
+	parts.rush = rush
 end
 
 -- Coins from a place on the screen into the money, top left. `many`: how many to draw.
@@ -407,6 +438,7 @@ function HomeHud.update(v: View, dt: number)
 	for _, m in menus do
 		m.button.Visible = not simple or m.first
 	end
+	parts.base.Visible = v.away == true
 	parts.owner.Visible = v.owner == true
 	local from = if small then 14 else 22
 	local row: { any } = if v.owner then { parts.owner, corners[1], corners[2] } else corners
@@ -457,6 +489,10 @@ function HomeHud.update(v: View, dt: number)
 
 	local p = v.prompt
 	parts.use.Visible = p ~= nil
+	parts.rush.Visible = p ~= nil and p.rush ~= nil
+	if p and p.rush then
+		parts.rushText.Text = p.rush
+	end
 	promptAge += dt
 	if p then
 		if p.title ~= promptWas then
@@ -465,7 +501,7 @@ function HomeHud.update(v: View, dt: number)
 		-- (A cocoon that finishes while they're standing by it: the same words, and now it can be pressed.)
 		if parts.use:GetAttribute("Ready") ~= p.ready then
 			parts.use:SetAttribute("Ready", p.ready)
-			Look.paint(parts.use, if p.ready then Palette.Blue else Palette.StoneDark)
+			Look.paint(parts.use, if p.ready then Palette.Blue else Color3.fromRGB(70, 78, 98))
 		end
 		parts.useText.Text = p.title
 		parts.usePrice.Text = p.note or (if p.price then Short.money(p.price) else "")

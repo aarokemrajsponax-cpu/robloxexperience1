@@ -22,7 +22,7 @@ local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
-	wide = math.min(if small then 380 else 600, screen.X - 40)
+	wide = math.min(if small then 430 else 700, screen.X - 40)
 	if gui then
 		gui:Destroy()
 		now_ = nil
@@ -37,8 +37,8 @@ local function draw(n: Notice)
 	end
 	-- (Two rows for a line that would have to be tiny on one.)
 	local room = wide - (if n.pet or n.cocoon or n.icon then (if small then 80 else 132) else 16) - 16
-	local rows = if n.line and room / (#n.line * 0.54) < (if small then 12 else 15) then 2 else 1
-	local high = (if small then 54 else 86) + (rows - 1) * (if small then 16 else 22)
+	local rows = if n.line and room / (#n.line * 0.54) < (if small then 14 else 18) then 2 else 1
+	local high = (if small then 56 else 90) + (rows - 1) * (if small then 18 else 25)
 	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 106 else 152), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
@@ -79,15 +79,15 @@ local function draw(n: Notice)
 	title.ZIndex = 3
 	Look.outline(title, if small then 2 else 3)
 	if n.line then
-		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) * rows / (#n.line * 0.54 * (if rows > 1 then 1.1 else 1)))), true, Look.WHITE)
+		local line = Look.text(f, "Line", math.min(if small then 15 else 20, math.floor((wide - left - 16) * rows / (#n.line * 0.54 * (if rows > 1 then 1.1 else 1)))), true, Look.WHITE)
 		line.Text = n.line
 		line.TextXAlignment = Enum.TextXAlignment.Left
-		line.Size = UDim2.new(1, -left - 14, 0, (if small then 18 else 24) * rows)
+		line.Size = UDim2.new(1, -left - 14, 0, (if small then 19 else 26) * rows)
 		line.TextWrapped = rows > 1
 		line.TextYAlignment = if rows > 1 then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center
 		line.Position = UDim2.fromOffset(left, if small then 29 else 48)
 		line.ZIndex = 3
-		Look.outline(line, 1.5)
+		Look.outline(line, 2)
 	end
 	Look.sound(n.sound or "notice")
 	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 106 else 152) + high }

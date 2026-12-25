@@ -364,6 +364,15 @@ Load.services.MarketplaceService = {
 		return { PriceInRobux = if product == 555001 then 79 else 149 }
 	end,
 }
+-- (Who may pay towards a surprise: some countries say nobody.)
+Load.restricted = function(_player)
+	return false
+end
+Load.services.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function(_, player)
+		return { ArePaidRandomItemsRestricted = Load.restricted(player) }
+	end,
+}
 Load.country = function()
 	return "GB"
 end

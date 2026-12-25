@@ -11,6 +11,15 @@ local Economy = {}
 export type Owned = { uid: number, id: string, level: number, finish: string? }
 export type Hatching = { nest: number, rarity: string, opens: number, of: number }
 
+-- Seconds till the last of these is ready.
+function Economy.longest(hatching: { Hatching }, now: number): number
+	local left = 0
+	for _, h in hatching do
+		left = math.max(left, h.opens - now)
+	end
+	return left
+end
+
 -- What a pet earns at level 1: a golden one twice as much, a starlit one five times.
 local function plain(pet: Owned): number
 	local f = if pet.finish then Config.Finishes[pet.finish] else nil

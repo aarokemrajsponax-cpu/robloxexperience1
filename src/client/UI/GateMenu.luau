@@ -85,7 +85,7 @@ local function battle(w: Panel.Window, save: any, state: Instance)
 	end, Vector3.new(4.5, 9.5, -25), Vector3.new(0, 6.7, 0), 40)
 	local y = w.high - (if small then 46 else 132)
 	Look.outline(put(her, "Name", "Vespera", if small then 20 else 32, 0, y, side, if small then 24 else 36, LILAC), 2.5)
-	put(her, "Also", "The Hollow Monarch", if small then 12 else 16, 0, y + (if small then 24 else 34), side, if small then 16 else 20, Look.SOFT, false)
+	put(her, "Also", "The Hollow Monarch", if small then 13 else 16, 0, y + (if small then 24 else 34), side, if small then 16 else 20, Look.SOFT, false)
 	if not small then
 		for k, p in BossWords.PHASES do
 			put(her, "Phase" .. k, k .. "  " .. p.name, 15, 0, y + 54 + (k - 1) * 21, side, 20, if k == 3 then GOLD else Look.WHITE, false)
@@ -153,8 +153,8 @@ local function battle(w: Panel.Window, save: any, state: Instance)
 		p.AnchorPoint = Vector2.new(0.5, 0)
 		BossHud.picture(p, g.what)
 		local size = math.min(if small then 13 else 16, math.floor((tw - 8) / (#g.name * 0.55)))
-		put(b, "Name", g.name, math.max(size, 12), 0, th - (if small then 33 else 47), tw, if small then 17 else 22)
-		put(b, "Chance", g.chance, if small then 12 else 14, 0, th - (if small then 17 else 26), tw, if small then 14 else 20, if g.sure then TEAL else GOLD, false)
+		put(b, "Name", g.name, math.max(size, 13), 0, th - (if small then 33 else 47), tw, if small then 17 else 22)
+		put(b, "Chance", g.chance, if small then 13 else 14, 0, th - (if small then 17 else 26), tw, if small then 14 else 20, if g.sure then TEAL else GOLD, false)
 	end
 
 	local may, word = GateMenu.standing(state, save)
@@ -178,7 +178,7 @@ local function treasury(w: Panel.Window, save: any)
 	BossHud.picture(p, "Dust")
 	local a = put(head, "Have", "You have " .. Short.count(dust) .. " moondust", if small then 18 else 27, top + 14, if small then 4 else 10, w.wide - top - 30, if small then 22 else 32)
 	Look.outline(a, 2)
-	local b = put(head, "How", "Beat Vespera: " .. E.reward.dust .. " for your first win each day, " .. E.again.dust .. " for each win after it.", if small then 12 else 17, top + 14, if small then 26 else 43, w.wide - top - 30, if small then 17 else 24, LILAC, false)
+	local b = put(head, "How", "Beat Vespera: " .. E.reward.dust .. " for your first win each day, " .. E.again.dust .. " for each win after it.", if small then 13 else 17, top + 14, if small then 26 else 43, w.wide - top - 30, if small then 17 else 24, LILAC, false)
 	a.TextXAlignment, b.TextXAlignment = Enum.TextXAlignment.Left, Enum.TextXAlignment.Left
 	local cw, ch = (w.wide - gap * 2) / 3, w.high - top - gap
 	local DOES = { MonarchWings = "Her wings, on your back", VesperaCrown = "Her crown, on your head", monarch = string.format("On show, all your pets earn %d%% more", E.lift * 100) }
@@ -192,7 +192,7 @@ local function treasury(w: Panel.Window, save: any)
 		picture.AnchorPoint = Vector2.new(0.5, 0)
 		BossHud.picture(picture, id)
 		Look.outline(put(f, "Name", if item.style then Config.Styles[id].name else Pets.byId[id].name, if small then 16 else 23, 0, ph + 4, cw, if small then 20 else 30), 2)
-		put(f, "Does", DOES[id] or "", if small then 12 else 15, 0, ph + (if small then 24 else 34), cw, if small then 16 else 20, LILAC, false)
+		put(f, "Does", DOES[id] or "", if small then 13 else 15, 0, ph + (if small then 24 else 34), cw, if small then 16 else 20, LILAC, false)
 		local enough = dust >= item.dust
 		local buy = Look.button(f, "Buy", UDim2.fromOffset(cw - 20, bh), if own then Palette.SlateLight elseif enough then Palette.Lime else Palette.Slate, if own then "Yours" else item.dust .. " moondust", if small then 16 else 20, function()
 			if own or not enough then

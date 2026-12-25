@@ -67,11 +67,11 @@ function Effects.word(text: string, at: Vector3, colour: Color3, size: number?)
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = text
 	t.TextTruncate = Enum.TextTruncate.None
-	t.Rotation = random:NextNumber(-14, 14)
+	t.Rotation = random:NextNumber(-6, 6)
 	local edge = Look.outline(t, 3)
 	local base = size or 30
-	run(0.75, function(k)
-		t.TextSize = math.max(1, base * (if k < 0.25 then pop(k / 0.25) else 1))
+	run(0.95, function(k)
+		t.TextSize = math.max(1, base * (if k < 0.2 then pop(k / 0.2) else 1))
 		t.Position = UDim2.fromOffset(0, -out(k) * 34)
 		t.TextTransparency = math.clamp((k - 0.65) / 0.35, 0, 1)
 		edge.Transparency = t.TextTransparency

@@ -256,6 +256,18 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		Kit.cylinder(m, "Button", 0.4, 0.34, CF(0, 1.1, 0), P.Gold, S)
 		Kit.block(m, "Ear", V(0.3, 0.3, 0.3), CF(0.86, 0.7, 0) * A(0, 0, math.rad(-45)), P.Gold, S)
 	end,
+	Hatch = function(m)
+		-- A cocoon with a bolt of lightning down the front of it.
+		Kit.egg(m, "Egg", V(1.75, 2.2, 1.5), CF(0, -0.05, 0), P.Violet, S)
+		for k, y in { -0.62, 0, 0.6 } do
+			Kit.egg(m, "Wrap", V(if k == 2 then 1.86 else 1.6, 0.42, 1.6), CF(0, y, 0) * A(0, 0, 0.16), P.shade(P.Violet, 0.4), S)
+		end
+		local slab = A(0, math.rad(90), 0)
+		local lean = CF(0, 0, -0.95) * A(0, 0, -0.12)
+		Kit.wedge(m, "Bolt", V(0.3, 0.8, 0.46), lean * CF(0.05, 0.38, 0) * slab, P.Yellow, S)
+		Kit.wedge(m, "Bolt", V(0.3, 0.8, 0.46), lean * CF(-0.05, -0.38, 0) * A(0, 0, math.rad(180)) * slab, P.Yellow, S)
+		Kit.block(m, "Bolt", V(0.56, 0.15, 0.3), lean, P.Yellow, S)
+	end,
 	Gem = function(m)
 		-- A cut stone: a flat top, a wide middle, a point.
 		local c = P.Purple

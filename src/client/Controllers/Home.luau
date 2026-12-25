@@ -41,6 +41,7 @@ local DomainView = require(script.Parent.Parent.Views.DomainView)
 local OrinView = require(script.Parent.Parent.Views.OrinView)
 local Look = require(script.Parent.Parent.UI.Look)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
+local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
@@ -57,7 +58,7 @@ local Home = {}
 
 type You = { base: number, at: number, income: number, padMost: number, boost: number?, save: any }
 local you: You? = nil
-local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean }? = nil
+local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string? }? = nil
 local alert = false
 local staying = false -- in for another round
 local began = os.clock()
@@ -108,6 +109,7 @@ local function apply(s: any)
 	DomainView.calm = s.calm
 	Butterflies.calm = s.calm
 	OrinView.calm = s.calm
+	Holo.calm = s.calm
 end
 Menus.onSetting = apply
 
@@ -142,6 +144,9 @@ Court.invite = invite
 -- What something costs this player, from Roblox (asked once).
 local prices: { [number]: number } = {}
 local wanted: { [number]: boolean } = {}
+Menus.rush = function(): boolean
+	return player:GetAttribute("Rush") == true
+end
 Menus.robux = function(product: number): number?
 	if not prices[product] and not wanted[product] then
 		wanted[product] = true
@@ -179,6 +184,12 @@ HomeHud.onButton = function(name: string)
 		Orin.skip()
 	elseif name == "Use" then
 		Home.use()
+	elseif name == "Base" then
+		Home.toBase()
+	elseif name == "Rush" then
+		if you and not training() then
+			ask(if you.save.rush > 0 then "rush" else "buy", if you.save.rush > 0 then nil else "Hatch")
+		end
 	elseif name == "Friends" then
 		invite()
 	elseif name == "Owner" then
@@ -199,6 +210,14 @@ function Home.use()
 		here.act()
 	elseif here and not here.ready then
 		Sounds.play("nope")
+	end
+end
+
+-- Straight back to your own base.
+function Home.toBase()
+	if you and Home.atHome() and not training() and not Doors.shutting() and not Reveal.running() then
+		Panel.close()
+		ask("base")
 	end
 end
 
@@ -350,11 +369,24 @@ function SHOW.paid(e)
 		local n = item.count or 1
 		title, icon = (if n == 1 then "An Extra Time" else n .. " Extra Times") .. "!", "Time"
 		line = "In a round, press the button by the clock."
+	elseif item.kind == "hatch" then
+		icon = "Hatch"
+		title = if e.used then "Ready to open!" else "Hatch Now is yours!"
+		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
 	elseif s then
 		title, line, icon, colour = s.name .. " is yours!", "You're wearing it.", "Hat", s.colour
 	end
 	Herald.show({ first = true, title = title, line = line, colour = colour, icon = icon, sound = "fanfare", life = 4 })
 	Menus.draw(true)
+end
+-- (Put down in their base: looking in at it, whichever way they were looking before.)
+function SHOW.base()
+	local camera = Workspace.CurrentCamera
+	if you and camera and camera.CameraType ~= Enum.CameraType.Scriptable then
+		local from, into = camera.CFrame.Position, Plot.frame(you.base).LookVector
+		camera.CFrame = CFrame.lookAt(from, from + into - Vector3.new(0, 0.25, 0))
+	end
+	Sounds.play("click")
 end
 -- (Something they asked for that can't be, and why.)
 function SHOW.no(e)
@@ -540,6 +572,23 @@ local function flat(a: Vector3, b: Vector3): number
 	return if math.abs(a.Y - b.Y) > 14 then math.huge else Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
+-- What it costs to have every cocoon ready now: nil if it's not on offer, or there's hardly a wait.
+local function rush(y: You, serverNow: number): string?
+	local item = Products.byId.Hatch
+	local left = Economy.longest(y.save.hatching, serverNow)
+	if y.save.rush > 0 then
+		return if left >= Config.Rush.use then "Use your Hatch Now" else nil
+	elseif left < Config.Rush.least then
+		return nil
+	elseif item.product <= 0 then
+		return if player:GetAttribute("Owner") ~= nil then "Hatch now: free" else nil
+	elseif player:GetAttribute("Rush") ~= true then
+		return nil
+	end
+	local price = Menus.robux(item.product)
+	return if price then "Hatch now: " .. price .. " Robux" else "Hatch now: Robux"
+end
+
 local function look(y: You, at: Vector3, serverNow: number)
 	here = nil
 	local best = 9.5
@@ -554,6 +603,7 @@ local function look(y: You, at: Vector3, serverNow: number)
 				title = if ready then "Open " .. h.rarity .. " cocoon" else h.rarity .. " cocoon",
 				note = if ready then "" else Short.time(h.opens - serverNow),
 				ready = ready,
+				rush = if ready then nil else rush(y, serverNow),
 				act = function()
 					ask("open", h.nest)
 				end,
@@ -765,6 +815,8 @@ function Home.start(screen: Vector2, touch: boolean)
 			else
 				Home.use()
 			end
+		elseif key == Enum.KeyCode.H then
+			Home.toBase()
 		elseif key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace then
 			Panel.close()
 		end
@@ -841,6 +893,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	LobbyView.step(now)
 	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
 	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting))
+	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
 	local first = y.save.hatching[1]
@@ -900,6 +953,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		canSkip = y.save.step ~= 0,
 		simple = y.save.step ~= 0 and y.save.step ~= 4,
 		prompt = p,
+		away = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -44)) > 60,
 		alert = alert,
 		goals = goalsDone(y.save, serverNow),
 		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,

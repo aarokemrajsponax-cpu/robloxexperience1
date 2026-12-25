@@ -194,9 +194,40 @@ function SHOW.products()
 			d.CFrame = to * (d.CFrame + d.CFrame.Position)
 		end
 	end
+	-- 11: a cocoon bursting open, struck by a bolt.
+	Cocoon.build("Epic", at(11) * CF.new(0, 3.1, 0) * CF.Angles(0, 0.25, 0.08), W)
+	do
+		local slab = CF.Angles(0, rad(90), 0)
+		for _, layer in { { 0.64, -4.4, Palette.Yellow } } do
+			local s, bolt = layer[1], at(11) * CF.new(0.1, 2.9, layer[2]) * CF.Angles(0, 0.35, -0.12)
+			local look = { shine = 0.1, shadow = false }
+			Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(0.2 * s, 1.24 * s, 0) * slab, layer[3], look)
+			Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(-0.2 * s, -1.24 * s, 0) * CF.Angles(0, 0, rad(180)) * slab, layer[3], look)
+			Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, layer[3], look)
+		end
+	end
 	for _, c in { { 6, 0.08, green.colour }, { 5, 0.08, green.to } } do
 		Kit.ring(W, "Ring", c[1], 0.14, 0.08, at(10) * CF.new(0, c[2], 0), { c[3] }, 36, { material = NEON })
 	end
+end
+-- The island with somebody in every base but one, seen as the owner of the fourth. (What's written on
+-- the boards is put in a file of its own: they face whoever looks, so they're drawn on top.)
+function SHOW.holo()
+	SHOW.lobby()
+	local storage = Load.dm:GetService("ReplicatedStorage")
+	local homes = Load.Instance.new("Folder")
+	homes.Name, homes.Parent = "Homes", storage
+	for k, p in { { "Tyler", "wolf" }, { "MiloTheGreat", "pup" }, { "SunnyAlex", "eclipse", "Gold" }, { "Ann", "eclipse" }, nil, { "xX_Dragon_Xx", "pup", "Starlit" }, { "TheCocoonKing123", "pup" }, { "Bea" } } do
+		local pets = Load.module("src/shared/Pets")
+		local f = Load.Instance.new("Folder")
+		f.Name = "Home" .. k
+		f:SetAttribute("Owner", 100 + k)
+		f:SetAttribute("OwnerName", p[1])
+		f:SetAttribute("Pets", if p[2] then "1:" .. (if pets.byId[p[2]] then p[2] else pets.list[k * 3].id) .. ":1:" .. (p[3] or "") else "")
+		f.Parent = homes
+	end
+	local Holo = Load.module("src/client/Views/Holo")
+	Holo.step(1, V.new(0, 20, 1400), 4)
 end
 -- What the world is furnished with, in a row.
 function SHOW.scenery()

@@ -118,7 +118,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	name.Size = UDim2.new(0.5, 0, 0, if small then 20 else 32)
 	name.Position = UDim2.fromOffset(4, 0)
 	Look.outline(name, if small then 2 else 3)
-	local also = Look.text(top, "Also", if small then 12 else 16, false, Look.SOFT)
+	local also = Look.text(top, "Also", if small then 13 else 16, false, Look.SOFT)
 	also.Text = "The Hollow Monarch"
 	also.TextXAlignment = Enum.TextXAlignment.Left
 	also.Size = UDim2.new(0.5, 0, 0, if small then 18 else 26)
@@ -150,7 +150,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Look.edge(d, LILAC, if small then 1.5 else 2)
 		parts.pips[k] = d
 	end
-	parts.word = Look.text(top, "Word", if small then 12 else 17, true, GOLD)
+	parts.word = Look.text(top, "Word", if small then 13 else 17, true, GOLD)
 	parts.word.Size = UDim2.new(1, 0, 0, if small then 15 else 24)
 	parts.word.AnchorPoint = Vector2.new(0, 1)
 	parts.word.Position = UDim2.fromScale(0, 1)
@@ -175,7 +175,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		picture.AnchorPoint = Vector2.new(0, 0.5)
 		picture.ZIndex = 2
 		Hud.icon(picture, "Bloom")
-		local much = Look.text(f, "Much", if small then 12 else 16, true)
+		local much = Look.text(f, "Much", if small then 13 else 16, true)
 		much.Size = UDim2.new(1, if small then -30 else -44, 1, 0)
 		much.Position = UDim2.fromOffset(if small then 26 else 38, 0)
 		much.ZIndex = 3
@@ -260,7 +260,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.downMore.AnchorPoint = Vector2.new(0.5, 0)
 	parts.downMore.Position = UDim2.new(0.5, 0, 0.42, if small then 96 else 146)
 	Look.outline(parts.downMore, 2)
-	local rise = Look.box(down, "Rise", UDim2.fromOffset(if small then 190 else 280, if small then 12 else 18), UDim2.new(0.5, 0, 0.42, if small then 122 else 184), Look.INK, 0.1)
+	local rise = Look.box(down, "Rise", UDim2.fromOffset(if small then 190 else 280, if small then 13 else 18), UDim2.new(0.5, 0, 0.42, if small then 122 else 184), Look.INK, 0.1)
 	rise.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(rise, -1)
 	Look.edge(rise, GOLD, 2)
@@ -295,7 +295,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		local s = Look.box(seats, "Seat" .. k, UDim2.new(0.25, -gap * 0.75, 0.5, -gap / 2), UDim2.new(x * 0.25, x * gap * 0.25, y * 0.5, y * gap / 2), rgb(72, 56, 120), 0.35)
 		Look.round(s, if small then 8 else 11)
 		local e = Look.edge(s, VIOLET, 2, 0.5)
-		local who = Look.text(s, "Who", if small then 12 else 15, true)
+		local who = Look.text(s, "Who", if small then 13 else 15, true)
 		who.Size = UDim2.new(1, -10, 1, 0)
 		who.Position = UDim2.fromOffset(5, 0)
 		Look.outline(who, 1.5)
@@ -314,7 +314,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.readyButton, parts.readyText = key("Ready", 2, Palette.Lime, "I'm ready")
 	parts.callButton, parts.callText = key("Call", 1, Palette.Purple, "Call everyone")
 	key("Friends", 3, Palette.Sky, "Invite")
-	parts.note = Look.text(gather, "Note", if small then 12 else 14, false, Look.SOFT)
+	parts.note = Look.text(gather, "Note", if small then 13 else 14, false, Look.SOFT)
 	parts.note.Position = UDim2.new(0, 0, 1, if small then -13 else -26)
 	parts.note.Size = UDim2.new(1, 0, 0, 18)
 	parts.note.Visible = not small
@@ -499,10 +499,10 @@ function BossHud.result(r: Result?)
 	elseif not r.won then
 		why = "Some of your entry back, for how far you got."
 	elseif #styles == 0 then
-		why = string.format(if small then "A day's first win can also bring Wings (%d%%) or her Crown (%d%%)." else "Every day's first win can also bring Monarch Wings (%d%%) or her Crown (%d%%).", Config.Vespera.bonus.MonarchWings, Config.Vespera.bonus.VesperaCrown)
+		why = string.format(if small then "A day's first win can bring Wings (%d%%) or her Crown (%d%%)." else "Every day's first win can also bring Monarch Wings (%d%%) or her Crown (%d%%).", Config.Vespera.bonus.MonarchWings, Config.Vespera.bonus.VesperaCrown)
 	end
 	if why then
-		local t = Look.text(f, "Why", if small then 12 else 16, false, Look.SOFT)
+		local t = Look.text(f, "Why", if small then 13 else 16, false, Look.SOFT)
 		t.Text = why
 		t.Position = UDim2.fromOffset(if small then 14 else 16, if #got == 0 then y0 + th / 2 - 12 else y0 + th + (if small then 6 else 8))
 		t.Size = UDim2.new(0, left, 0, if small then 17 else 22)
@@ -539,7 +539,7 @@ function BossHud.result(r: Result?)
 	end)
 	home.AnchorPoint = Vector2.new(0.5, 1)
 	home.Position = UDim2.new(if small then 0.3 else 0.5, 0, 1, if small then -12 else -16)
-	local soon = Look.text(f, "Soon", if small then 12 else 14, false, Look.SOFT)
+	local soon = Look.text(f, "Soon", if small then 13 else 14, false, Look.SOFT)
 	soon.AnchorPoint = Vector2.new(0, 1)
 	soon.Position = if small then UDim2.new(0.3, 92, 1, -26) else UDim2.new(0.5, 118, 1, -32)
 	soon.Size = UDim2.fromOffset(90, 20)
@@ -560,12 +560,12 @@ local function friendRow(k: number): any
 	f.LayoutOrder = k
 	Look.round(f, if small then 7 else 9)
 	local edge = Look.edge(f, Look.INK, 2)
-	local who = Look.text(f, "Who", if small then 12 else 15, true)
+	local who = Look.text(f, "Who", if small then 13 else 15, true)
 	who.TextXAlignment = Enum.TextXAlignment.Left
 	who.Position = UDim2.fromOffset(7, if small then 1 else 2)
 	who.Size = UDim2.new(1, if small then -36 else -46, 0, if small then 14 else 20)
 	Look.outline(who, 1.5)
-	local more = Look.text(f, "More", if small then 12 else 14, true, GOLD)
+	local more = Look.text(f, "More", if small then 13 else 14, true, GOLD)
 	more.TextXAlignment = Enum.TextXAlignment.Right
 	more.Position = UDim2.new(1, if small then -46 else -66, 0, if small then 1 else 2)
 	more.Size = UDim2.fromOffset(if small then 40 else 60, if small then 14 else 20)
@@ -663,7 +663,7 @@ function BossHud.update(v: View, dt: number)
 			local row = friendRow(others)
 			row.frame.Visible = true
 			row.who.Text = p.name
-			row.who.TextSize = math.clamp(math.floor((if small then 82 else 130) / (math.max(1, #p.name) * 0.57)), 12, if small then 12 else 15)
+			row.who.TextSize = math.clamp(math.floor((if small then 82 else 130) / (math.max(1, #p.name) * 0.57)), 12, if small then 13 else 15)
 			row.more.Text = if p.out then (if p.help then (if small then "" else "Up ") .. math.floor(p.help * 100) .. "%" else "HELP!") else ""
 			for n, d in row.dots do
 				d.Visible = not p.out and n <= p.lives
@@ -718,7 +718,7 @@ function BossHud.update(v: View, dt: number)
 			local p = v.group[k]
 			seat.frame.BackgroundTransparency = if p then 0 else 0.6
 			seat.who.Text = if p then p.name else "Open"
-			seat.who.TextSize = math.clamp(math.floor((if small then 86 else 104) / (#seat.who.Text * 0.57)), 12, if small then 12 else 15)
+			seat.who.TextSize = math.clamp(math.floor((if small then 86 else 104) / (#seat.who.Text * 0.57)), 12, if small then 13 else 15)
 			seat.who.TextColor3 = if p then Look.WHITE else rgb(148, 132, 196)
 			seat.edge.Color = if p and p.ready then Palette.Lime else VIOLET
 			seat.edge.Transparency = if p then 0 else 0.6

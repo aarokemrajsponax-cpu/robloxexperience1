@@ -7,11 +7,12 @@
 --
 -- At 0 a thing isn't on sale and players never see it. The owner does, and can take it for nothing to
 -- try it. `robux` is only a price to start from: what anybody really pays is what you set on Roblox.
--- Money and cocoons are never sold, and nothing here is luck: everybody sees what they'll get.
+-- Money and cocoons are never sold. Hatch Now only shortens the wait for cocoons a player already has:
+-- what comes out is as it always was.
 
 export type Item = {
 	id: string,
-	kind: string, -- "weapon", "ability", "time", "season" or "style"
+	kind: string, -- "weapon", "ability", "time", "hatch", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
 	product: number,
@@ -31,6 +32,8 @@ Products.list = {
 	-- 30 more seconds on the clock. Used up, one a time.
 	{ id = "Time1", kind = "time", count = 1, product = 3752227070, robux = 49 },
 	{ id = "Time5", kind = "time", count = 5, product = 3752227523, robux = 199 },
+	-- Every cocoon in their nests is ready at once. Used up, once a time.
+	{ id = "Hatch", kind = "hatch", product = 0, robux = 49 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
 	{ id = "Season", kind = "season", product = 3752228045, robux = 249 },
