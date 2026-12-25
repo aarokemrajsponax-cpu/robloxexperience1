@@ -129,6 +129,13 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 		still = function(on: boolean)
 			still(rootOf(player.Character), on)
 		end,
+		-- (Their connection, and the moment other people are always drawn behind.)
+		late = function(): number
+			local ok, ping = pcall(function()
+				return player:GetNetworkPing()
+			end)
+			return 0.1 + (if ok and type(ping) == "number" then ping * 1.5 else 0)
+		end,
 	}
 	return body
 end
@@ -244,6 +251,11 @@ local function figure(name: string, colour: Color3): (Model, BasePart, Humanoid)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- (each screen draws its own)
 	humanoid.Parent = model
+	-- (A hard knock or a landing never trips them over.)
+	pcall(function()
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+	end)
 	model.PrimaryPart = root
 	return model, root, humanoid
 end
@@ -291,7 +303,7 @@ function Bodies.bot(id: string, name: string, parent: Instance, colour: Color3?)
 				slowFor = 0
 				if face then
 					local gap = Vector3.new(face.X - root.CFrame.Position.X, 0, face.Z - root.CFrame.Position.Z)
-					if gap.Magnitude > 1 then
+					if gap.Magnitude > 1 and gap.Unit:Dot(flatLook(root)) < 0.995 then
 						humanoid.AutoRotate = false
 						root.CFrame = CFrame.lookAt(root.CFrame.Position, root.CFrame.Position + gap)
 					end

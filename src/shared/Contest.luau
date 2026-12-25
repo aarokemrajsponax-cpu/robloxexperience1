@@ -28,6 +28,7 @@ export type Fighter = {
 	holding: number?,
 	health: number,
 	hurtAt: number,
+	hurtBy: string?, -- who did that
 	outUntil: number?, -- knocked out until then
 	bubbleUntil: number, -- just back in, and safe
 	hitAt: number,
@@ -88,6 +89,15 @@ local function tell(self: Contest, event: Event)
 	table.insert(self.events, event)
 end
 Contest.tell = tell
+
+-- They were picking something up, and now they aren't. `why`: "hit", "far" or "beaten" (somebody else has it).
+local function fumble(self: Contest, fighter: Fighter, why: string?)
+	local pending = fighter.pending
+	fighter.pending = nil
+	if pending and why then
+		tell(self, { kind = "fumbled", who = fighter.id, object = pending.object, power = why })
+	end
+end
 
 -- What has happened since this was last asked.
 function Contest.take(self: Contest): { Event }
@@ -246,7 +256,7 @@ function Contest.grab(self: Contest, id: string, objectId: number, now: number):
 		return true, nil -- (already on its way)
 	end
 	fighter.pending = { object = objectId, doneAt = now + fighter.stats.grab }
-	tell(self, { kind = "reaching", who = id, object = objectId })
+	tell(self, { kind = "reaching", who = id, object = objectId, amount = fighter.stats.grab })
 	return true, nil
 end
 
@@ -305,7 +315,7 @@ function Contest.hack(self: Contest, by: string, target: string, name: string, n
 	end
 	other.effects[name] = now + (about.time or 0)
 	other.effects["No" .. name] = now + (about.time or 0) + (about.rest or 0)
-	other.pending = nil
+	fumble(self, other, "hit")
 	if name == "Freeze" then
 		other.ice = about.hits or 1
 	else
@@ -325,10 +335,11 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 	if not other or other.outUntil or not self.open then
 		return "miss"
 	end
-	other.pending = nil -- (being hit interrupts picking something up)
 	if safe(self, by, target, now, weapon) then
+		other.pending = nil
 		return "safe"
 	end
+	fumble(self, other, "hit") -- (being hit interrupts picking something up)
 	-- (Ice cracks, then breaks: a frozen fighter can't be hit to pieces.)
 	if self:has(target, "Freeze", now) then
 		other.ice -= 1
@@ -338,9 +349,12 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 	end
 	other.health -= damage
 	other.hurtAt = now
+	other.hurtBy = by
 	local held = other.holding
 	local result = "hurt"
-	tell(self, { kind = "hurt", who = by, target = target, object = held, weapon = weapon, amount = math.floor(damage + 0.5) })
+	-- (`power` says if their hold is too new for this to loosen it, so a screen can say why nothing moved.)
+	local firm = held ~= nil and now - self.objects[held].grabbedAt < C.secure
+	tell(self, { kind = "hurt", who = by, target = target, object = held, weapon = weapon, amount = math.floor(damage + 0.5), power = if firm then "firm" else nil })
 	if held then
 		local object = self.objects[held]
 		-- (Only just picked up: it hurts, but it doesn't loosen their grip yet.)
@@ -478,7 +492,7 @@ function Contest.step(self: Contest, now: number, dt: number)
 		if pending then
 			local object = self.objects[pending.object]
 			if not self.open or fighter.holding or fighter.outUntil or object.state == "held" or not self.reach(fighter.id, pending.object) then
-				fighter.pending = nil
+				fumble(self, fighter, if not self.open or fighter.outUntil then nil elseif object.state == "held" then "beaten" else "far")
 			elseif now >= pending.doneAt then
 				table.insert(due, fighter)
 			end
@@ -496,6 +510,8 @@ function Contest.step(self: Contest, now: number, dt: number)
 			local object = self.objects[pending.object]
 			if object.state ~= "held" then
 				finishGrab(self, fighter, object, now)
+			else
+				tell(self, { kind = "fumbled", who = fighter.id, object = object.id, power = "beaten" })
 			end
 		end
 	end
