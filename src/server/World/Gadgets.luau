@@ -20,13 +20,13 @@ local Neon = Enum.Material.Neon
 export type Theme = {
 	base: Color3, -- plinths and steps
 	trim: Color3, -- edges
-	stairs: { Color3 }, -- what a ramp's treads are made of
-	runner: Color3, -- and the strip up its middle
-	under: Color3, -- and what fills it in
+	stairs: { Color3 }, -- the steps, in turn
+	under: Color3, -- what fills them in below
 	mark: Color3, -- arrival marks
 }
 
--- A ramp: smooth to walk on, and dressed as a flight of broad steps with a runner up the middle.
+-- A flight of steps. What you walk on is one smooth slab that nobody sees; the steps you do see run
+-- half a step either side of it, between two sloping edges, with a lamp either side of the bottom.
 function Gadgets.ramp(parent: Instance, r: Room.Ramp, theme: Theme)
 	local along = if r.up == "+x" or r.up == "-x" then V(1, 0, 0) else V(0, 0, 1)
 	local way = if r.up == "+x" or r.up == "+z" then along else -along
@@ -38,24 +38,32 @@ function Gadgets.ramp(parent: Instance, r: Room.Ramp, theme: Theme)
 	local side = slope:Cross(V(0, 1, 0)).Unit
 	local up = side:Cross(slope).Unit
 	local length = (top - foot).Magnitude
-	-- (What you walk on is one smooth slab; the treads lie in its top.)
-	Kit.block(parent, "Ramp", V(wide, 1, length), CFrame.fromMatrix((foot + top) / 2 - up * 0.5, side, up, -slope), theme.base, { solid = true })
-	local n = math.max(4, math.floor(length / 3.4))
+	Kit.block(parent, "Ramp", V(wide, 1, length), CFrame.fromMatrix((foot + top) / 2 - up * 0.5, side, up, -slope), theme.base, { solid = true, fade = 1, shadow = false })
+	local rise = r.h - r.base
+	local n = math.floor(rise / 0.62 + 0.5)
 	for k = 1, n do
-		local at = foot + slope * (length * (k - 0.5) / n) + up * 0.02
-		Kit.block(parent, "Tread", V(wide - 1.6, 0.14, length / n - 0.16), CFrame.fromMatrix(at, side, up, -slope), theme.stairs[(k - 1) % #theme.stairs + 1], { studs = "T", shadow = false })
+		local high = 1.3
+		local at = foot + way * (long * (k - 0.5) / n) + V(0, rise * (k - 0.5) / n - high / 2, 0)
+		local size = if along.X ~= 0 then V(long / n, high, wide - 1.4) else V(wide - 1.4, high, long / n)
+		Kit.block(parent, "Stair", size, CF(at), theme.stairs[(k - 1) % #theme.stairs + 1], { shadow = false })
 	end
-	Kit.block(parent, "Runner", V(wide * 0.42, 0.14, length), CFrame.fromMatrix((foot + top) / 2 + up * 0.07, side, up, -slope), theme.runner, { shadow = false })
 	for _, s in { -1, 1 } do
-		Kit.block(parent, "RampEdge", V(0.8, 1.3, length), CFrame.fromMatrix((foot + top) / 2 - up * 0.42 + side * (s * (wide / 2 - 0.25)), side, up, -slope), theme.trim, { shadow = false })
+		Kit.block(parent, "RampEdge", V(1, 1.7, length + 0.4), CFrame.fromMatrix((foot + top) / 2 - up * 0.2 + side * (s * (wide / 2 - 0.4)), side, up, -slope), theme.trim, { shadow = s > 0 })
+		local at = CF(foot + side * (s * (wide / 2 + 0.4)) - way * 0.6)
+		-- (No lamp where a planter already stands.)
+		if r.base == 0 and Room.ground(at.X, at.Z) < 0.5 then
+			Kit.block(parent, "StairPost", V(1.8, 3, 1.8), at * CF(0, 1.5, 0), theme.trim, { shadow = false })
+			Kit.block(parent, "StairPostCap", V(2.3, 0.5, 2.3), at * CF(0, 3.1, 0), theme.under, { shadow = false })
+			Kit.ball(parent, "StairLamp", 1.6, at * CF(0, 4, 0), Palette.Warm, { material = Neon, shadow = false })
+		end
 	end
 	-- (Filled in underneath.)
 	local steps = 6
 	for k = 1, steps do
-		local h = (r.h - r.base) * (k - 1) / steps
+		local h = rise * (k - 1) / steps
 		if h > 0.8 then
-			local at = V(r.x, r.base + h / 2 - 0.2, r.z) + way * (long * ((k - 0.5) / steps - 0.5))
-			local size = if along.X ~= 0 then V(long / steps + 0.02, h, wide - 0.6) else V(wide - 0.6, h, long / steps + 0.02)
+			local at = V(r.x, r.base + h / 2 - 0.2, r.z) + way * (long * ((k - 0.5) / steps - 0.5) + 0.06)
+			local size = if along.X ~= 0 then V(long / steps + 0.02, h, wide - 1) else V(wide - 1, h, long / steps + 0.02)
 			Kit.block(parent, "Under", size, CF(at), theme.under, { solid = true, shadow = false })
 		end
 	end
@@ -92,7 +100,7 @@ function Gadgets.portal(parent: Instance, k: number, at: Vector3, look: Vector3,
 		p:SetAttribute("PortalFrame", k)
 	end
 	for n, size in { 9.6, 7, 4.4, 2 } do
-		local disc = Kit.cylinder(parent, "Swirl", size, 0.3 + n * 0.06, face * CF(0, 6.3, 0) * CFrame.Angles(math.rad(90), 0, 0), shade(if n % 2 == 1 then Palette.Blue else Palette.Sky, n * 0.1), { material = Neon, fade = 0.2, shadow = false })
+		local disc = Kit.cylinder(parent, "Swirl", size, 0.3 + n * 0.12, face * CF(0, 6.3, 0) * CFrame.Angles(math.rad(90), 0, 0), shade(if n % 2 == 1 then Palette.Blue else Palette.Sky, n * 0.1), { material = Neon, fade = 0.2, shadow = false })
 		disc:SetAttribute("Portal", k)
 	end
 	for _, s in { -1, 1 } do
@@ -106,7 +114,7 @@ end
 function Gadgets.station(parent: Instance, k: number, at: Vector3, theme: Theme)
 	local cf = CF(at)
 	Kit.cylinder(parent, "StationBase", 11.4, 0.5, cf * CF(0, 0.15, 0), theme.trim, { shadow = false })
-	Kit.cylinder(parent, "StationTop", 9.4, 0.56, cf * CF(0, 0.15, 0), theme.base, { shadow = false })
+	Kit.cylinder(parent, "StationTop", 9.4, 0.7, cf * CF(0, 0.15, 0), theme.base, { shadow = false })
 	Kit.ring(parent, "StationRing", 10, 0.6, 0.5, cf * CF(0, 0.35, 0), { Palette.Yellow }, 16, { material = Neon, shadow = false })
 	for n = 1, 3 do
 		local a = n / 3 * math.pi * 2
@@ -120,12 +128,12 @@ end
 -- Where the cocoons wait: a low round stand each.
 function Gadgets.nest(parent: Instance, at: Vector3, theme: Theme)
 	Kit.cylinder(parent, "Nest", 7, 0.3, CF(at + V(0, 0.15, 0)), theme.trim, { shadow = false })
-	Kit.cylinder(parent, "NestTop", 5.6, 0.4, CF(at + V(0, 0.2, 0)), theme.base, { shadow = false })
-	Kit.ring(parent, "NestRing", 5.6, 0.3, 0.46, CF(at + V(0, 0.23, 0)), { Palette.Gold }, 12, { shadow = false })
+	Kit.cylinder(parent, "NestRing", 6, 0.38, CF(at + V(0, 0.19, 0)), Palette.Gold, { shine = 0.08, shadow = false })
+	Kit.cylinder(parent, "NestTop", 5.3, 0.46, CF(at + V(0, 0.23, 0)), theme.base, { shadow = false })
 end
 
 function Gadgets.arrival(parent: Instance, at: Vector3, theme: Theme)
-	Kit.ring(parent, "Arrival", 7, 0.4, 0.14, CF(at + V(0, 0.05, 0)), { theme.mark }, 14, { fade = 0.25, shadow = false })
+	Kit.ring(parent, "Arrival", 7, 0.4, 0.14, CF(at + V(0, 0.05, 0)), { theme.mark }, 10, { fade = 0.25, shadow = false })
 	Kit.cylinder(parent, "Arrival", 5.4, 0.12, CF(at + V(0, 0.04, 0)), theme.mark, { fade = 0.6, shadow = false })
 end
 

@@ -51,7 +51,7 @@ const geometries = {
 			[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5],
 			[-0.5, 0.5, 0.5], [0.5, 0.5, 0.5],
 		];
-		const tris = [[0, 2, 1], [0, 3, 2], [3, 5, 2], [3, 4, 5], [0, 1, 5], [0, 5, 4], [0, 4, 3], [1, 2, 5]];
+		const tris = [[0, 1, 2], [0, 2, 3], [3, 2, 5], [3, 5, 4], [0, 5, 1], [0, 4, 5], [0, 3, 4], [1, 5, 2]];
 		const pos = [];
 		for (const t of tris) for (const i of t) pos.push(...v[i]);
 		g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

@@ -19,15 +19,36 @@ local shade = Palette.shade
 local Neon = Enum.Material.Neon
 local Glass = Enum.Material.Glass
 local C = Plot.CENTRE
+local CLIFF = { Color3.fromRGB(122, 120, 144), Color3.fromRGB(140, 138, 160), Color3.fromRGB(106, 104, 130) }
 
--- Mown stripes, end to end, over dark rock.
+-- A waterfall over the edge, out of a pool between rocks.
+local function waterfall(parent: Instance, turn: number, random: Random)
+	local c = Plot.around(turn, Plot.ISLAND - 6)
+	Kit.cylinder(parent, "PoolEdge", 24, 0.5, c * CF(0, -0.1, 12), CLIFF[2], { shadow = false })
+	Kit.cylinder(parent, "Pool", 21, 0.5, c * CF(0, 0.02, 12), shade(Palette.Water, 0.25), { shine = 0.12, shadow = false })
+	Kit.block(parent, "Stream", V(15.6, 0.5, 17), c * CF(0, -0.05, -1), shade(Palette.Water, 0.32), { shine = 0.12, shadow = false })
+	Kit.block(parent, "Foam", V(15.8, 0.3, 1.8), c * CF(0, 0.22, -9), Palette.White, { fade = 0.2, shadow = false })
+	for f = -1, 1 do
+		local fall = Kit.block(parent, "Fall", V(5.4, 40, 1.4), c * CF(f * 5.2, -19.6, -9.4 - math.abs(f)), shade(Palette.Water, 0.4 + (f + 1) * 0.12), { material = Neon, fade = 0.25, shadow = false })
+		fall:SetAttribute("Fall", f)
+	end
+	for _, x in { -6.4, 0.8, 6 } do
+		Kit.egg(parent, "Spray", V(10, 7, 10), c * CF(x, -38.4, -12 - math.abs(x) * 0.3), Palette.White, { fade = 0.3, shadow = false })
+	end
+	for _, r in { { -11, -4, 8 }, { 11, -4, 7 }, { -13, 9, 5 }, { 13, 11, 5.6 }, { -7, 23, 3.4 }, { 8, 22.6, 4 } } do
+		local size = r[3] :: number
+		Scenery.rock(parent, c * CF(r[1], size * 0.2, r[2]) * A(random:NextNumber(-0.2, 0.2), random:NextNumber(0, 3), random:NextNumber(-0.2, 0.2)), V(size, size * 0.9, size * 1.1), CLIFF[random:NextInteger(1, 3)])
+	end
+end
+
+-- Mown grass, end to end, over tall grey cliffs, with the sea a long way down.
 local function island(parent: Instance)
 	local R = Plot.ISLAND
 	local T = 16
 	local n = math.floor(R / T)
 	-- (A plain round top under the stripes gives the island its edge.)
 	Kit.cylinder(parent, "Rim", R * 2, 3, CF(C + V(0, -1.56, 0)), Palette.Grass, { solid = true, shadow = false })
-	Kit.cylinder(parent, "Earth", R * 2 - 5, 7, CF(C + V(0, -6.5, 0)), Palette.Earth, { shadow = false })
+	Kit.cylinder(parent, "Earth", R * 2 - 12, 30, CF(C + V(0, -18, 0)), shade(CLIFF[1], -0.35), { shadow = false })
 	for k = -n, n do
 		local z = k * T
 		local half = math.sqrt(math.max(0, (R - 3) ^ 2 - (math.abs(z) + T / 2) ^ 2))
@@ -36,31 +57,38 @@ local function island(parent: Instance)
 		end
 	end
 	local random = Random.new(5)
-	for k = 0, 43 do
-		local out = Plot.out(k / 44 * 360 + random:NextNumber(-2, 2))
-		local high = random:NextNumber(22, 40)
-		local wide = random:NextNumber(24, 34)
-		local at = C + out * (R - 9 - random:NextNumber(0, 8)) + V(0, -3.4 - high / 2, 0)
-		Scenery.rock(parent, CFrame.lookAt(at, at + out) * A(math.rad(random:NextNumber(-8, 4)), random:NextNumber(-0.3, 0.3), 0), V(wide, high, 26), shade(Palette.Slate, random:NextNumber(-0.05, 0.2)))
+	local falls = { 22, 158, 202, 338 }
+	-- The cliffs: tall columns under the edge, a broken shelf below them, and rocks standing in the sea.
+	-- (Here and there one comes up through the grass, and the grass hangs over the rest.)
+	for k = 0, 35 do
+		local turn = k * 10 + random:NextNumber(-2, 2)
+		local out = Plot.out(turn)
+		local wet = false
+		for _, f in falls do
+			wet = wet or math.abs(turn - f) < 6
+		end
+		local high, wide = random:NextNumber(26, 40), random:NextNumber(32, 44)
+		local up = if not wet and k % 3 == 1 then random:NextNumber(1.6, 5) else -2.6
+		local at = C + out * (R - (if up > 0 then 3 else 7) + random:NextNumber(-3, 2)) + V(0, up - high / 2, 0)
+		Scenery.rock(parent, CFrame.lookAt(at, at + out) * A(math.rad(random:NextNumber(-7, 3)), random:NextNumber(-0.25, 0.25), math.rad(random:NextNumber(-4, 4))), V(if up > 0 then wide * 0.6 else wide, high, 20), shade(CLIFF[k % 3 + 1], random:NextNumber(-0.06, 0.08)))
+		if k % 2 == 0 and not wet then
+			local foot = C + out * (R + random:NextNumber(0, 5)) + V(0, -33, 0)
+			Scenery.rock(parent, CFrame.lookAt(foot, foot + out) * A(math.rad(random:NextNumber(-10, 10)), random:NextNumber(-0.5, 0.5), 0), V(random:NextNumber(18, 32), random:NextNumber(10, 22), 22), shade(CLIFF[(k + 1) % 3 + 1], -0.14))
+		end
+		if not wet and k % 3 ~= 1 then
+			local lip = C + out * (R - 5) + V(0, -1.85, 0)
+			Kit.block(parent, "Grass", V(random:NextNumber(22, 30), 3.2, random:NextNumber(14, 19)), CFrame.lookAt(lip, lip + out) * A(0, random:NextNumber(-0.3, 0.3), 0), if k % 2 == 0 then Palette.GrassLight else Palette.Grass, { shadow = false })
+		end
 	end
-	Kit.cylinder(parent, "Sea", 1500, 2, CF(C + V(0, -40, 0)), Palette.Water, { shadow = false })
-	Kit.cylinder(parent, "Foam", R * 2 + 26, 0.4, CF(C + V(0, -38.9, 0)), shade(Palette.Water, 0.45), { fade = 0.3, shadow = false })
+	Kit.cylinder(parent, "Sea", 1800, 2, CF(C + V(0, -40, 0)), Palette.Water, { shine = 0.1, shadow = false })
+	Kit.cylinder(parent, "Shallows", R * 2 + 130, 0.4, CF(C + V(0, -38.9, 0)), shade(Palette.Water, 0.2), { fade = 0.35, shadow = false })
+	Kit.cylinder(parent, "Foam", R * 2 + 34, 0.4, CF(C + V(0, -38.5, 0)), shade(Palette.Water, 0.6), { fade = 0.3, shadow = false })
 	-- A wall nobody can see, a little in from the edge.
 	for _, p in Kit.ring(parent, "Air", R * 2 - 12, 2, 60, CF(C + V(0, 30, 0)), { Palette.White }, 48, { fade = 1, solid = true, shadow = false }) do
 		p.CanQuery = false
 	end
-	-- Four waterfalls, each from a pool.
-	for _, turn in { 22, 158, 202, 338 } do
-		local c = Plot.around(turn, R - 6)
-		Kit.block(parent, "Pool", V(18, 0.6, 26), c * CF(0, 0.05, 10), shade(Palette.Water, 0.2), { material = Glass, fade = 0.15, shadow = false })
-		for _, x in { -10, 10 } do
-			Scenery.rock(parent, c * CF(x, 1, 8) * A(0, x, 0), V(4, 4, 22), Palette.SlateLight)
-		end
-		for f = -1, 1 do
-			local fall = Kit.block(parent, "Fall", V(5.6, 40, 1.4), c * CF(f * 5.4, -19.4, -8 - math.abs(f)), shade(Palette.Water, 0.35 + (f + 1) * 0.1), { material = Neon, fade = 0.25, shadow = false })
-			fall:SetAttribute("Fall", f)
-		end
-		Kit.egg(parent, "Spray", V(24, 6, 12), c * CF(0, -38, -10), Palette.White, { fade = 0.35, shadow = false })
+	for _, turn in falls do
+		waterfall(parent, turn, random)
 	end
 	for k = 1, 14 do
 		local out = Plot.out(k / 14 * 360 + 11)
@@ -76,12 +104,38 @@ local function paths(parent: Instance)
 			p.CanQuery = false
 		end
 	end
-	local road = { Palette.Path, Palette.PathLight }
-	Kit.ring(parent, "Road", Plot.ROAD * 2, 14, 0.4, CF(C + V(0, 0.1, 0)), road, 60, { studs = "T", solid = true, shadow = false })
+	-- (Each path lies on a wider, paler one: its kerb.)
+	Kit.ring(parent, "Road", Plot.ROAD * 2, 14, 0.4, CF(C + V(0, 0.14, 0)), { Palette.Path, Palette.PathLight }, 40, { studs = "T", solid = true, shadow = false })
+	Kit.ring(parent, "Kerb", Plot.ROAD * 2, 15.6, 0.3, CF(C + V(0, 0.07, 0)), { Palette.Trim }, 40, { shadow = false })
 	for k = 0, Plot.COUNT do
 		local from, to = Plot.PLAZA - 2, if k == 0 then Plot.ISLAND + 4 else Plot.FRONT
-		Kit.block(parent, "Way", V(12, 0.4, to - from), Plot.around(k * 40, (from + to) / 2) * CF(0, 0.08, 0), Palette.PathLight, { studs = "T", solid = true, shadow = false })
+		local c = Plot.around(k * 40, (from + to) / 2)
+		Kit.block(parent, "Way", V(12, 0.4, to - from), c * CF(0, 0.08, 0), Palette.PathLight, { studs = "T", solid = true, shadow = false })
+		Kit.block(parent, "Kerb", V(13.6, 0.3, to - from - 0.2), c * CF(0, 0.05, 0), Palette.Trim, { shadow = false })
 	end
+end
+
+-- A pillar of light going up from the top of the elevator, fading as it goes: which way it is, and
+-- where it takes you.
+local function light(parent: Instance, from: Vector3, high: number)
+	local part = Kit.block(parent, "Light", V(0.2, 0.2, 0.2), CF(from), Palette.Glow, { fade = 1, shadow = false })
+	local ends = {}
+	for k = 0, 1 do
+		local a = Instance.new("Attachment")
+		a.Name = if k == 0 then "Foot" else "Top"
+		a.Position = V(0, k * high, 0)
+		a.Parent = part
+		ends[k] = a
+	end
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = ends[0], ends[1]
+	b.FaceCamera = true
+	b.Segments = 1
+	b.Width0, b.Width1 = 6, 14
+	b.Color = ColorSequence.new(Palette.Glow, shade(Palette.Glow, 0.4))
+	b.LightEmission, b.LightInfluence = 0.8, 0
+	b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	b.Parent = part
 end
 
 -- The elevator: an eight-sided tower of slate and blue glass, with a door on each of four sides.
@@ -110,14 +164,25 @@ local function elevator(parent: Instance)
 		end
 	end
 	Kit.ball(m, "Beacon", 7, mid * CF(0, y + 71, 0), Palette.Glow, { material = Neon, shadow = false })
+	Kit.octagon(m, "ShaftGlow", 23.5, 0.5, mid * CF(0, y + 51, 0), Palette.Glow, { material = Neon, shadow = false })
+	light(m, V(C.X, y + 72, C.Z), 200)
 	for side = 0, 3 do
 		-- (Each side is built facing +Z.)
 		local c = mid * A(0, side * math.pi / 2, 0) * CF(0, y, 14)
 		Kit.block(m, "Bay", V(17, 33, 3), c * CF(0, 16.5, 0.6), Palette.Trim, { solid = true, shadow = false })
 		Kit.block(m, "BayGlow", V(14.6, 31.4, 0.4), c * CF(0, 15.7, 2.1), Palette.Glow, { material = Neon, shadow = false })
 		Kit.block(m, "Glass", V(13.4, 30, 0.6), c * CF(0, 15, 2.2), Palette.Blue, { material = Glass, fade = 0.15, shadow = false })
-		local door = Kit.block(m, "Door", V(10, 12, 0.7), c * CF(0, 6, 2.4), Palette.shade(Palette.Glow, 0.25), { material = Neon, fade = 0.1, shadow = false })
+		-- (White fins either side, each with a gold tip: the shape of it from anywhere on the island.)
+		for _, s in { -1, 1 } do
+			Kit.block(m, "Fin", V(1.6, 40, 4.6), c * CF(s * 9.2, 20, 0.8), Palette.Trim, { shadow = false })
+			Kit.block(m, "FinTip", V(2.2, 2.2, 5.2), c * CF(s * 9.2, 41, 0.8), Palette.Gold, { shadow = false })
+		end
+		local door = Kit.block(m, "Door", V(10, 12, 0.7), c * CF(0, 6, 2.4), Palette.shade(Palette.Glow, 0.08), { material = Neon, fade = 0.1, shadow = false })
 		door:SetAttribute("Prompt", "ride")
+		for _, s in { -1, 1 } do
+			Kit.block(m, "DoorPost", V(1, 12.8, 1.4), c * CF(s * 5.5, 6.4, 2.7), Palette.Trim, { shadow = false })
+		end
+		Kit.block(m, "DoorTop", V(12.4, 1, 1.7), c * CF(0, 12.9, 2.7), Palette.Gold, { shadow = false })
 		Kit.block(m, "DoorLine", V(0.3, 12, 0.8), c * CF(0, 6, 2.45), Palette.White, { shadow = false })
 		for n = 0, 1 do
 			for _, s in { -1, 1 } do
@@ -129,7 +194,7 @@ local function elevator(parent: Instance)
 			{ name = "Title", text = "ELEVATOR", size = 150, y = 0.04, high = 0.52 },
 			{ name = "Sub", text = "TO BATTLE", size = 108, colour = Palette.Yellow, y = 0.54, high = 0.42 },
 		}, Palette.Gold, Color3.fromRGB(28, 52, 120))
-		Scenery.crown(m, c * CF(0, 39, 1.6) * A(0, math.pi, 0), 9)
+		Scenery.crown(m, c * CF(0, 38.6, 3.2) * A(0, math.pi, 0), 9)
 	end
 	for k = 0, 3 do
 		Scenery.plant(m, mid * A(0, math.rad(45 + k * 90), 0) * CF(0, 1.8, 18.6), 1.4)
@@ -158,30 +223,35 @@ local function goods(parent: Instance, c: CFrame, shopName: string)
 	end
 end
 
--- A shop: a slate box with a lit counter, a striped awning and its name on the roof.
+-- What stands on each roof, so you know the shop before you can read it: the picture on its button.
+local CREST: { [string]: string } = { Guide = "Star", Style = "Hat", Abilities = "Boost", Weapons = "Mighty", Leaders = "Crown" }
+
+-- A shop, all in its own colour: a lit counter, a striped awning, its name over it and its sign on top.
 function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: string): Model
 	local c = Plot.around(s.turn, s.far)
 	local m = Kit.model(parent, "Shop" .. s.name)
 	Kit.block(m, "Slab", V(26, 0.8, 20), c * CF(0, 0.4, 0), Palette.Path, { studs = "T", solid = true, shadow = false })
-	Kit.block(m, "Back", V(22, 13, 1.4), c * CF(0, 7, -7), Palette.Slate, { solid = true })
+	local body, dark = shade(colour, -0.22), shade(colour, -0.45)
+	Kit.block(m, "Back", V(22, 13, 1.4), c * CF(0, 7, -7), body, { solid = true })
 	for _, x in { -10.3, 10.3 } do
-		Kit.block(m, "Side", V(1.4, 13, 9.8), c * CF(x, 7, -1.4), Palette.SlateLight, { solid = true, shadow = false })
+		Kit.block(m, "Side", V(1.4, 13, 9.8), c * CF(x, 7, -1.4), body, { solid = true, shadow = false })
 		local out = if x > 0 then 1 else -1
-		Kit.block(m, "Plinth", V(0.7, 2, 11.6), c * CF(x + out * 0.9, 1.8, -2.2), Palette.SlateLight, { shadow = false })
+		Kit.block(m, "Plinth", V(0.7, 2, 11.6), c * CF(x + out * 0.9, 1.8, -2.2), Palette.Slate, { shadow = false })
 		Kit.block(m, "SideRim", V(0.4, 7.4, 6.4), c * CF(x + out * 0.8, 7.6, -2), Palette.Trim, { shadow = false })
-		Kit.block(m, "SidePanel", V(0.4, 6.4, 5.4), c * CF(x + out * 0.95, 7.6, -2), shade(colour, -0.1), { shadow = false })
+		Kit.block(m, "SidePanel", V(0.4, 6.4, 5.4), c * CF(x + out * 0.95, 7.6, -2), shade(Palette.Warm, 0.1), { material = Neon, fade = 0.1, shadow = false })
 		Kit.block(m, "Post", V(1.8, 13, 1.8), c * CF(x, 7, 4), Palette.Trim, { solid = true, shadow = false })
 		Kit.block(m, "PostGlow", V(0.4, 9, 0.4), c * CF(x, 6, 5), shade(colour, 0.2), { material = Neon, shadow = false })
 	end
 	Kit.block(m, "Roof", V(23.4, 1.2, 14.6), c * CF(0, 14, -1.4), Palette.Trim, { solid = true })
+	Kit.block(m, "RoofStep", V(20, 1.4, 9.8), c * CF(0, 15.2, -2.2), body, { shadow = false })
 	-- (Seen from behind, by anyone walking out of a base: a plinth, panels, a window and some stock.)
-	Kit.block(m, "Plinth", V(22.8, 2, 0.8), c * CF(0, 1.8, -7.8), Palette.SlateLight, { shadow = false })
+	Kit.block(m, "Plinth", V(22.8, 2, 0.8), c * CF(0, 1.8, -7.8), Palette.Slate, { shadow = false })
 	for _, x in { -10.5, -3.7, 3.7, 10.5 } do
-		Kit.block(m, "Rib", V(1.2, 10.6, 0.7), c * CF(x, 8, -7.8), Palette.SlateLight, { shadow = false })
+		Kit.block(m, "Rib", V(1.2, 10.6, 0.7), c * CF(x, 8, -7.8), Palette.Trim, { shadow = false })
 	end
 	Kit.block(m, "Cornice", V(23.4, 0.9, 1.2), c * CF(0, 12.9, -7.9), Palette.Trim, { shadow = false })
 	Kit.block(m, "RearGlow", V(22.4, 0.3, 0.3), c * CF(0, 12.3, -8.2), shade(colour, 0.2), { material = Neon, shadow = false })
-	Kit.block(m, "RearWindow", V(5.8, 5.4, 0.3), c * CF(0, 7.6, -7.8), shade(colour, 0.3), { material = Neon, fade = 0.15, shadow = false })
+	Kit.block(m, "RearWindow", V(5.8, 5.4, 0.3), c * CF(0, 7.6, -7.8), Palette.Warm, { material = Neon, fade = 0.1, shadow = false })
 	Kit.block(m, "RearBar", V(5.8, 0.4, 0.5), c * CF(0, 7.6, -7.9), Palette.Trim, { shadow = false })
 	for _, b in { { -7.2, 0, 3.2, 0.1 }, { -6.6, 3.2, 2.2, 0.5 }, { 7, 0, 2.8, -0.2 } } do
 		Kit.block(m, "Crate", V(b[3], b[3], b[3]), c * CF(b[1], 0.8 + b[2] + b[3] / 2, -9.8) * A(0, b[4], 0), Palette.Wood, { shadow = false })
@@ -191,7 +261,7 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 	local open = s.name ~= "Leaders"
 	goods(m, c, s.name)
 	if open then
-		Kit.block(m, "Counter", V(17, 3.4, 2.4), c * CF(0, 2.5, 3), Palette.Slate, { solid = true, shadow = false })
+		Kit.block(m, "Counter", V(17, 3.4, 2.4), c * CF(0, 2.5, 3), dark, { solid = true, shadow = false })
 		Kit.block(m, "CounterTop", V(18, 0.5, 3.2), c * CF(0, 4.4, 3), Palette.Trim, { solid = true, shadow = false })
 		Kit.block(m, "CounterGlow", V(16.4, 0.4, 0.3), c * CF(0, 1.4, 4.3), colour, { material = Neon, shadow = false })
 		for n = 0, 6 do
@@ -211,7 +281,21 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 		end
 		Scenery.sign(m, "Board", V(16, 11, 0.5), c * CF(0, 7.4, 0) * A(0, math.pi, 0), words, Palette.Gold)
 	end
-	Scenery.sign(m, "Name", V(20, 5, 0.8), c * CF(0, 17.8, 3.4) * A(0, math.pi, 0) * A(math.rad(8), 0, 0), { { name = "Title", text = title, size = 76, y = 0, high = 1 } }, shade(colour, 0.3), shade(colour, -0.35))
+	Scenery.sign(m, "Name", V(20, 5, 0.8), c * CF(0, 17.8, 3.4) * A(0, math.pi, 0) * A(math.rad(8), 0, 0), { { name = "Title", text = title, size = 92, y = 0, high = 1 } }, shade(colour, 0.35), shade(colour, -0.38))
+	local crest = CREST[s.name]
+	if crest then
+		local at = c * CF(0, 23, 2.4) * A(0, math.pi, 0)
+		Kit.cylinder(m, "CrestRim", 7.4, 0.8, at * A(math.rad(90), 0, 0), Palette.Trim, { shadow = false })
+		Kit.cylinder(m, "CrestFace", 6.4, 1, at * A(math.rad(90), 0, 0), dark, { shadow = false })
+		Kit.block(m, "CrestFoot", V(3.4, 2.4, 0.7), at * CF(0, -3.6, 0), Palette.Trim, { shadow = false })
+		if crest == "Crown" then
+			Scenery.crown(m, at * CF(0, -0.6, -0.8), 4.2)
+		else
+			local icon = Kit.model(m, "Crest")
+			Icon.build(crest, icon)
+			Scenery.fit(icon, at * CF(0, -2.5, -0.9), 5)
+		end
+	end
 	for _, x in { -14, 14 } do
 		Scenery.bush(m, c * CF(x, 0, -2) * A(0, x, 0), 1.2)
 	end
@@ -253,7 +337,7 @@ local function welcome(parent: Instance)
 	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Over", text = "SNATCH A", size = 74, y = 0.04, high = 0.34, colour = Palette.Warm }, { name = "Title", text = "COCOON", size = 142, y = 0.36, high = 0.6 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
 	Scenery.crown(parent, c * CF(0, 31, 0), 8)
 	Kit.block(parent, "Bridge", V(16, 3, 90), c * CF(0, -1.36, -54), Palette.PathLight, { studs = "T", solid = true, shadow = false })
-	Kit.block(parent, "Carpet", V(6, 0.1, 34), c * CF(0, 0.34, -2), Palette.Red, { shadow = false })
+	Kit.block(parent, "Carpet", V(6, 0.1, 34), c * CF(0, 0.38, -2), Palette.Red, { shadow = false })
 	-- (Only for the moment before a player has a base: they appear at home after that.)
 	local spawn_ = Instance.new("SpawnLocation")
 	spawn_.Name = "WelcomeSpawn"
@@ -281,6 +365,17 @@ local function bed(parent: Instance, at: CFrame, wide: number, colour: Color3)
 	end
 end
 
+-- A clump: a few of something close together, never in a row.
+local function clump(parent: Instance, at: CFrame, seed: number, big: boolean?)
+	local random = Random.new(seed)
+	Scenery.rock(parent, at * CF(0, 0.9, 0) * A(0.1, random:NextNumber(0, 3), 0.12), V(3.6, 2.8, 3) * (if big then 1.5 else 1), CLIFF[random:NextInteger(1, 3)])
+	Scenery.bush(parent, at * CF(-3.4, 0, 1) * A(0, random:NextNumber(0, 6), 0), if big then 1.5 else 1.1, shade(Palette.Leaf, 0.06))
+	Kit.block(parent, "Bush", V(4.4, 1, 2.6), at * CF(4, 0.5, 0.3) * A(0, 0.2, 0), shade(Palette.Leaf, 0.1), { shadow = false })
+	for k = 1, 3 do
+		Kit.ball(parent, "Flower", 1, at * CF(1.4 + k * 1.3, 1.25, if k % 2 == 0 then 1.1 else -0.4), if k % 2 == 0 then Palette.White elseif seed % 2 == 0 then Palette.Violet else Palette.Gold, { shadow = false })
+	end
+end
+
 local function planting(parent: Instance)
 	-- Flowers round the plaza, between one path and the next. (The fountains have two of the gaps.)
 	-- (In front of a shop, one either side, so nobody walks through the flowers to get to it.)
@@ -298,8 +393,8 @@ local function planting(parent: Instance)
 			bed(parent, Plot.around(turn, 59.5), 14, colour)
 		end
 	end
-	-- Lamps down every path, benches and trees between them.
 	for k = 0, Plot.COUNT do
+		-- Lamps down every path; benches, trees and a clipped hedge along the road between them.
 		for n, far in { 52, 90 } do
 			for _, s in { -1, 1 } do
 				if not (k == 0 and n == 2) then
@@ -308,21 +403,54 @@ local function planting(parent: Instance)
 			end
 		end
 		local between = k * 40 + 20
+		for _, s in { -1, 1 } do
+			Kit.block(parent, "Hedge", V(16, 2.4, 2), Plot.around(between + s * 7.4, 90.6) * CF(0, 1.2, 0), shade(Palette.Leaf, 0.04), { solid = true, shadow = false })
+		end
 		if k % 2 == 1 then
-			Scenery.bench(parent, Plot.around(between, 90) * A(0, 0, 0))
+			Scenery.bench(parent, Plot.around(between, 88))
 		end
 		local blossom = k % 3 == 2
-		Scenery.tree(parent, Plot.around(between + 8, 86) * A(0, k, 0), 1, if blossom then Palette.Blossom else nil)
-		Scenery.tree(parent, Plot.around(between - 8, 86) * A(0, k * 2, 0), 1.15, shade(Palette.Leaf, 0.05))
+		Scenery.tree(parent, Plot.around(between + 9, 83) * A(0, k, 0), 1, if blossom then Palette.Blossom else nil)
+		Scenery.tree(parent, Plot.around(between - 9, 83) * A(0, k * 2, 0), 1.15, if k % 3 == 0 then Palette.Blossom else shade(Palette.Leaf, 0.05))
 		Scenery.bush(parent, Plot.around(between + 7, 53) * A(0, k, 0), 1.3)
 		Scenery.bush(parent, Plot.around(between - 7, 53) * A(0, k * 3, 0), 1.2, shade(Palette.Leaf, 0.1))
-		-- Between the bases, out to the edge.
-		for n, far in { 140, 168, 194 } do
-			local at = Plot.around(between, far) * A(0, n * k, 0)
-			if n == 2 and k % 2 == 0 then
-				Scenery.rock(parent, at * CF(0, 1.6, 0), V(7, 5, 6), Palette.SlateLight)
-			elseif k ~= 0 and k ~= 8 or n == 3 then
-				Scenery.tree(parent, at, 1.1 + n * 0.12, if (k + n) % 5 == 0 then Palette.Blossom else nil)
+		if k > 0 and k < Plot.COUNT then
+			-- Between two bases, where their hedges meet, and opening out to the edge: a little wood.
+			Scenery.lamp(parent, Plot.around(between, 114.6))
+			clump(parent, Plot.around(between, 134), k)
+			Scenery.tree(parent, Plot.around(between, 150) * A(0, k, 0), 1.2, if k % 3 == 1 then Palette.Blossom else nil)
+			for n, p in { { -9, 172, 1.5 }, { 11, 180, 1.8 }, { -2, 196, 1.3 } } do
+				Scenery.pine(parent, Plot.around(between, p[2]) * CF(p[1], 0, 0) * A(0, n + k, 0), p[3])
+			end
+			clump(parent, Plot.around(between, 184) * CF(-14, 0, 0) * A(0, k * 1.3, 0), k + 20, true)
+		end
+	end
+	-- Behind each base, against the sky.
+	for k = 1, Plot.COUNT do
+		local c = Plot.around(k * 40, 202)
+		Scenery.pine(parent, c * CF(-22, 0, 0), 1.7)
+		Scenery.pine(parent, c * CF(18, 0, -2) * A(0, k, 0), 1.4)
+		clump(parent, c * CF(0, 0, 1) * A(0, k, 0), k + 40, true)
+	end
+	-- The avenue to the gate: blossom and clipped hedges down either side, and a park beyond.
+	for _, s in { -1, 1 } do
+		local function at(x: number, far: number): CFrame
+			return Plot.around(0, far) * CF(s * x, 0, 0)
+		end
+		Kit.block(parent, "Hedge", V(2, 2.6, 36), at(12.4, 150) * CF(0, 1.3, 0), shade(Palette.Leaf, 0.04), { solid = true, shadow = false })
+		for n, far in { 138, 152, 166 } do
+			Scenery.tree(parent, at(18, far) * A(0, n + s, 0), 1.2, Palette.Blossom)
+		end
+		clump(parent, at(30, 128) * A(0, s, 0), 60 + s, true)
+		clump(parent, at(46, 156) * A(0, s * 2, 0), 64 + s, true)
+		clump(parent, at(34, 178) * A(0, s * 3, 0), 68 + s, true)
+		Scenery.bench(parent, at(32, 146) * A(0, if s > 0 then -1.2 else 1.2, 0))
+		Scenery.lamp(parent, at(26, 144))
+		for n, p in { { 40, 140, 1.3 }, { 58, 172, 1.7 }, { 48, 186, 1.5 }, { 66, 158, 1.4 } } do
+			if n % 2 == 1 then
+				Scenery.pine(parent, at(p[1], p[2]) * A(0, n, 0), p[3])
+			else
+				Scenery.tree(parent, at(p[1], p[2]) * A(0, n, 0), p[3])
 			end
 		end
 	end

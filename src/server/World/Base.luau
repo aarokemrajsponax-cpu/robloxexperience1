@@ -17,6 +17,7 @@ local Neon = Enum.Material.Neon
 local Glass = Enum.Material.Glass
 local F = Plot.FLOOR
 local H = Plot.HALL
+local WALL = shade(Palette.SlateLight, -0.08) -- (the big faces outside)
 
 Base.COLOUR = { speed = Palette.Glow, strength = Palette.Yellow, power = Palette.Red, grip = Palette.Lime } :: { [string]: Color3 }
 Base.TITLE = { speed = "Speed", strength = "Strength", power = "Power", grip = "Grip" } :: { [string]: string }
@@ -76,9 +77,11 @@ local function station(parent: Instance, c: CFrame, kind: string, k: number)
 	for _, z in { -4.2, 4.2 } do
 		Kit.block(m, "PanelEdge", V(0.7, 13.2, 0.35), back * CF(0, 6.6, z), colour, { material = Neon, shadow = false })
 	end
-	Kit.block(m, "PanelTop", V(0.7, 0.35, 8.7), back * CF(0, 13.2, 0), colour, { material = Neon, shadow = false })
-	-- (A sign's words are on its -Z side: turned to face into the room.)
-	local face = back * CF(0.7, 10.6, 0) * A(0, math.rad(-90), 0)
+	Kit.block(m, "PanelTop", V(0.7, 0.35, 8.7), back * CF(0, 13.05, 0), colour, { material = Neon, shadow = false })
+	-- (The name's on the front of a canopy, so the machine under it never hides the level. A sign's
+	-- words are on its -Z side: turned to face into the room.)
+	Kit.block(m, "Canopy", V(4.2, 0.5, 8.4), back * CF(2.2, 13.4, 0), Palette.Slate, { shadow = false })
+	local face = back * CF(4.3, 11.7, 0) * A(0, math.rad(-90), 0)
 	Scenery.sign(m, "Board", V(7, 3.6, 0.3), face, {
 		{ name = "Name", text = Base.TITLE[kind], size = 56, y = 0.04, high = 0.5 },
 		{ name = "Level", text = "Level 0", size = 42, colour = shade(colour, 0.35), y = 0.52, high = 0.4 },
@@ -127,18 +130,30 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	for _, s in { -1, 1 } do
 		block("Pillar", { s * 8 - 1, s * 8 + 1 }, { 0, 4 }, { -1, 1 }, Palette.Trim, wall)
 		block("PillarCap", { s * 8 - 1.3, s * 8 + 1.3 }, { 4, 4.4 }, { -1.3, 1.3 }, Palette.Slate, { shadow = false })
+		block("PillarLamp", { s * 8 - 0.8, s * 8 + 0.8 }, { 4.4, 5.6 }, { -0.8, 0.8 }, Palette.Warm, strip)
 		block("Pillar", { s * 36 - 1, s * 36 + 1 }, { 0, 4 }, { -1, 1 }, Palette.Trim, wall)
 		block("Fence", { math.min(s * 9, s * 35), math.max(s * 9, s * 35) }, { 0.5, 2.1 }, { -0.7, 0.7 }, Palette.Trim, wall)
 		block("FenceFoot", { math.min(s * 9, s * 35), math.max(s * 9, s * 35) }, { 0, 0.5 }, { -0.8, 0.8 }, Palette.Slate, { shadow = false })
-		block("FenceRail", { math.min(s * 9, s * 35), math.max(s * 9, s * 35) }, { 3, 3.4 }, { -0.25, 0.25 }, Palette.Ink, wall)
-		Scenery.plant(m, at(s * 11, 0, -17), 1.1)
+		block("FenceRail", { math.min(s * 9, s * 35), math.max(s * 9, s * 35) }, { 3, 3.4 }, { -0.25, 0.25 }, Palette.Slate, wall)
+		Scenery.plant(m, at(s * 12.8, 0, -16.6), 1.1)
+		-- (The plot's own hedge, down each side to the back.)
+		block("Hedge", { s * 37 - 0.9, s * 37 + 0.9 }, { 0, 3.2 }, { -84, -1.6 }, Palette.Leaf, wall)
 		Scenery.tree(m, at(s * 33.5, 0, -10) * A(0, s, 0), 0.9)
 		Scenery.bush(m, at(s * 30, 0, -4) * A(0, k, 0), 0.9)
 	end
 	-- Four wide steps, their edges lit.
 	for n = 1, 4 do
 		block("Step", { -9 + n * 0.4, 9 - n * 0.4 }, { 0, n * F / 4 }, { H.front, -13 - n * 1.5 }, Palette.Trim, { solid = true, shadow = false })
-		block("StepGlow", { -9 + n * 0.4, 9 - n * 0.4 }, { n * F / 4 - 0.16, n * F / 4 + 0.02 }, { -13.1 - n * 1.5, -12.95 - n * 1.5 }, Palette.Violet, strip)
+		block("StepGlow", { -9 + n * 0.4, 9 - n * 0.4 }, { n * F / 4 - 0.14, n * F / 4 + 0.05 }, { -13.1 - n * 1.5, -12.95 - n * 1.5 }, Palette.Violet, strip)
+	end
+
+	-- (And a stepped wall up either side, with a warm light along it.)
+	for _, s in { -1, 1 } do
+		for n = 0, 1 do
+			local far, near, high = H.front + n * 3.1, H.front + (n + 1) * 3.1, 3 - n * 1.3
+			block("Cheek", { s * 9.7 - 0.9, s * 9.7 + 0.9 }, { 0, high }, { far, near }, Palette.Trim, wall)
+			block("CheekGlow", { s * 9.7 - 0.95, s * 9.7 + 0.95 }, { high - 0.75, high - 0.3 }, { near - 0.3, near + 0.05 }, Palette.Warm, strip)
+		end
 	end
 
 	-- The floor and the hall's walls.
@@ -150,7 +165,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	end
 	for _, s in { -1, 1 } do
 		local x = s * 34.5
-		block("Wall", { x - 0.5, x + 0.5 }, { F, top }, { H.back, H.front }, Palette.Slate, wall)
+		block("Wall", { x - 0.5, x + 0.5 }, { F, top }, { H.back, H.front }, WALL, wall)
 		block("Lining", { math.min(s * 33.6, s * 34), math.max(s * 33.6, s * 34) }, { F, top }, { H.back, H.front }, Palette.Lining, { shadow = false })
 		-- A gallery along each side, with a rail and a line of light under it.
 		local inner, outer = s * 29, s * 34
@@ -158,91 +173,125 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		block("GalleryGlow", { inner - 0.15, inner + 0.15 }, { F + 13.8, F + 14.1 }, { H.back, H.front - 1 }, if s < 0 then Palette.Glow else Palette.Violet, strip)
 		block("GalleryRail", { inner - 0.15, inner + 0.15 }, { F + 17, F + 17.4 }, { H.back, H.front - 1 }, Palette.Ink, { shadow = false })
 		for n = 0, 4 do
-			block("RailPost", { inner - 0.2, inner + 0.2 }, { F + 15, F + 17 }, { H.back + 4 + n * 12, H.back + 4.4 + n * 12 }, Palette.Ink, { shadow = false })
+			if n < 4 then
+				block("RailPost", { inner - 0.2, inner + 0.2 }, { F + 15, F + 17 }, { H.back + 6 + n * 14, H.back + 6.4 + n * 14 }, Palette.Ink, { shadow = false })
+			end
 			block("Column", { s * 33.4 - 0.5, s * 33.4 + 0.5 }, { F + 1, F + 13 }, { -26.4 - n * 10, -25.6 - n * 10 }, Palette.Warm, strip)
 		end
 		Scenery.plant(m, at(s * 31.5, F + 15, -30), 0.8)
 	end
-	block("Wall", { -35, 35 }, { F, top }, { H.back - 1, H.back }, Palette.Slate, wall)
-	-- Outside: a plinth, a pale band under the roof, and tall lit windows between ribs.
+	block("Wall", { -35, 35 }, { F, top }, { H.back - 1, H.back }, WALL, wall)
+	-- Outside: a plinth with a hedge along it, a pale band under the roof, and lit windows between ribs.
 	local dim: Kit.Look = { material = Neon, fade = 0.35, shadow = false }
 	for _, s in { -1, 1 } do
 		local function side(name: string, out: number, y: { number }, z: { number }, colour: Color3, look: Kit.Look)
 			block(name, { math.min(s * 34.9, s * (35 + out)), math.max(s * 34.9, s * (35 + out)) }, y, z, colour, look)
 		end
-		side("Plinth", 0.7, { 0, F + 2 }, { H.back - 1, H.front - 0.6 }, Palette.SlateLight, { shadow = false })
+		side("Hedge", 1.7, { 0, 2.6 }, { H.back - 0.4, H.front - 3 }, Palette.Leaf, { shadow = false })
+		side("Plinth", 0.7, { 0, F + 2 }, { H.back - 1, H.front - 0.6 }, Palette.Slate, { shadow = false })
 		side("Band", 0.8, { top - 1.6, top - 0.4 }, { H.back - 1, H.front - 0.8 }, Palette.Trim, { shadow = false })
 		for n = 0, 3 do
 			local z = H.front - 3 - n * (H.front - 4 - H.back) / 3
-			side("Rib", 0.6, { F + 2, top - 1.6 }, { z - 0.7, z + 0.7 }, Palette.SlateLight, { shadow = false })
+			side("Rib", 0.6, { F + 2, top - 1.6 }, { z - 0.7, z + 0.7 }, Palette.Trim, { shadow = false })
 			if n < 3 then
 				local mid = z - (H.front - 4 - H.back) / 6
 				side("SideWindow", 0.2, { F + 5, top - 5 }, { mid - 3, mid + 3 }, Palette.Warm, dim)
-				side("SideBar", 0.4, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { mid - 3, mid + 3 }, Palette.Trim, { shadow = false })
+				side("SideBar", 0.4, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { mid - 3.1, mid + 3.1 }, Palette.Trim, { shadow = false })
 			end
 		end
 	end
-	block("Plinth", { -35.7, 35.7 }, { 0, F + 2 }, { H.back - 1.7, H.back - 0.9 }, Palette.SlateLight, { shadow = false })
+	block("Plinth", { -35.7, 35.7 }, { 0, F + 2 }, { H.back - 1.7, H.back - 0.9 }, Palette.Slate, { shadow = false })
 	block("Band", { -35.8, 35.8 }, { top - 1.6, top - 0.4 }, { H.back - 1.8, H.back - 0.9 }, Palette.Trim, { shadow = false })
 	for n = -1, 1 do
 		block("BackWindow", { n * 20 - 4, n * 20 + 4 }, { F + 5, top - 5 }, { H.back - 1.2, H.back - 0.9 }, Palette.Warm, dim)
-		block("BackBar", { n * 20 - 4, n * 20 + 4 }, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { H.back - 1.4, H.back - 0.9 }, Palette.Trim, { shadow = false })
+		block("BackBar", { n * 20 - 4.1, n * 20 + 4.1 }, { (F + top) / 2 - 0.25, (F + top) / 2 + 0.25 }, { H.back - 1.4, H.back - 0.9 }, Palette.Trim, { shadow = false })
 	end
 	block("Lining", { -34, 34 }, { F, top }, { H.back, H.back + 0.3 }, Palette.Lining, { shadow = false })
 
-	-- The front: a lit gateway, tall windows to the left of it and a wide one to the right.
+	-- The front: a lit gateway, and a wide window either side of it with a line of light all round.
 	for _, s in { -1, 1 } do
 		local near, far = s * 9.5, s * 35
 		local lo, hi = math.min(near, far), math.max(near, far)
-		block("Sill", { lo - 0.06, hi + 0.06 }, { 0, F + 2 }, { H.front - 0.6, H.front + 0.6 }, Palette.Slate, { studs = "K", solid = true, shadow = false })
-		block("Header", { lo, hi }, { top - 4, top + 1 }, { H.front - 0.8, H.front + 0.8 }, Palette.Slate, wall)
-		block("Window", { lo, hi }, { F + 2, top - 4 }, { H.front - 0.2, H.front + 0.2 }, Palette.Violet, pane)
-		for n = 0, 2 do
-			local x = near + (far - near) * n / 2
-			block("Mullion", { x - 0.6, x + 0.6 }, { F + 2, top - 4 }, { H.front - 0.7, H.front + 0.7 }, Palette.Slate, { shadow = false })
+		local function front(name: string, x: { number }, y: { number }, z: { number }, colour: Color3, look: Kit.Look)
+			block(name, { math.min(s * x[1], s * x[2]), math.max(s * x[1], s * x[2]) }, y, { H.front + z[1], H.front + z[2] }, colour, look)
 		end
+		front("Sill", { 9.5, 35 }, { 0, F + 2 }, { -0.6, 0.6 }, Palette.Slate, wall)
+		front("Header", { 9.5, 35 }, { top - 4, top + 1 }, { -0.8, 0.8 }, WALL, wall)
+		front("Window", { 9.5, 35 }, { F + 2, top - 4 }, { -0.2, 0.2 }, Palette.Violet, pane)
+		front("Pier", { 9.4, 11.9 }, { F + 2, top - 4 }, { -0.7, 1 }, Palette.Slate, { shadow = false })
+		front("Pier", { 33.7, 35.4 }, { 0, top + 1 }, { -0.9, 1.3 }, Palette.Trim, { shadow = false })
+		front("Mullion", { 22.2, 23 }, { F + 2, top - 4 }, { -0.5, 0.5 }, Palette.Slate, { shadow = false })
 		local lit = if s < 0 then Palette.Violet else Palette.Warm
-		block("WindowGlow", { lo + 1, hi - 1 }, { F + 1.9, F + 2.2 }, { H.front + 0.5, H.front + 0.9 }, lit, strip)
-		block("WindowGlow", { lo + 1, hi - 1 }, { top - 4.2, top - 3.9 }, { H.front + 0.7, H.front + 1.1 }, lit, strip)
+		front("WindowGlow", { 12, 33.5 }, { F + 2, F + 2.35 }, { 0.4, 0.9 }, lit, strip)
+		front("WindowGlow", { 12, 33.5 }, { top - 4.35, top - 4 }, { 0.4, 0.9 }, lit, strip)
+		front("WindowGlow", { 12, 12.35 }, { F + 2.35, top - 4.35 }, { 0.4, 0.9 }, lit, strip)
+		front("WindowGlow", { 33.15, 33.5 }, { F + 2.35, top - 4.35 }, { 0.4, 0.9 }, lit, strip)
 		block("Eave", { lo - 0.6, hi + 0.6 }, { top + 1, top + 1.8 }, { H.front - 1.6, H.front + 2 }, Palette.Trim, { shadow = false })
 		block("EaveGlow", { lo - 0.4, hi + 0.4 }, { top + 0.7, top + 1 }, { H.front + 1.4, H.front + 1.8 }, Palette.Violet, strip)
+		-- A trough of flowers under the window.
+		front("Trough", { 13, 33 }, { 0, 2.3 }, { 0.6, 2.6 }, Palette.Trim, wall)
+		front("Hedge", { 13.3, 32.7 }, { 2.3, 3.5 }, { 0.8, 2.4 }, Palette.Leaf, { shadow = false })
+		for n = 0, 3 do
+			Kit.ball(m, "Flower", 1.2, at(s * (15.2 + n * 5.2), 3.6 + (n % 2) * 0.2, H.front + 1.7), if n % 2 == 0 then Palette.Blossom else Palette.White, { shadow = false })
+		end
 		-- The gateway's sides: a white frame, a violet line inside it, a warm lamp outside.
-		block("Gate", { s * 8.5 - 1, s * 8.5 + 1 }, { F, F + 15 }, { H.front - 1.4, H.front + 1.8 }, Palette.Trim, wall)
-		block("GateGlow", { s * 7.3 - 0.2, s * 7.3 + 0.2 }, { F, F + 13 }, { H.front - 0.4, H.front + 0.6 }, Palette.Violet, strip)
-		block("GateLamp", { s * 10.6 - 0.4, s * 10.6 + 0.4 }, { F + 2, F + 11 }, { H.front + 1, H.front + 1.6 }, Palette.Warm, strip)
-		Kit.block(m, "GateCorner", V(5.4, 2, 3.2), at(s * 7.2, F + 14.6, H.front + 0.2) * A(0, 0, -s * math.rad(45)), Palette.Trim, { shadow = false })
+		front("Gate", { 7.5, 9.5 }, { F, F + 12.9 }, { -1.4, 1.8 }, Palette.Trim, wall)
+		front("GateGlow", { 7.1, 7.5 }, { F, F + 12.2 }, { -0.4, 0.6 }, Palette.Violet, strip)
+		front("GateLamp", { 10.2, 11 }, { F + 2.6, F + 11.6 }, { 1, 1.5 }, Palette.Warm, strip)
+		front("Header", { 7, 9.5 }, { F + 12.9, F + 14.6 }, { -0.7, 0.7 }, WALL, { shadow = false })
+		Kit.block(m, "GateCorner", V(5.1, 2, 3.14), at(s * 7, F + 14, H.front + 0.2) * A(0, 0, -s * math.rad(45)), Palette.Trim, { shadow = false })
+		Kit.block(m, "GateGlow", V(3.2, 0.4, 0.96), at(s * 6.23, F + 13.23, H.front + 0.1) * A(0, 0, -s * math.rad(45)), Palette.Violet, strip)
 	end
-	block("GateTop", { -7, 7 }, { F + 14.4, F + 16.6 }, { H.front - 1.4, H.front + 1.8 }, Palette.Trim, wall)
-	block("GateGlow", { -5, 5 }, { F + 13.9, F + 14.3 }, { H.front - 0.4, H.front + 0.6 }, Palette.Violet, strip)
-	block("GateBar", { -5, 5 }, { F + 17.4, F + 18.8 }, { H.front + 1, H.front + 1.8 }, Palette.Warm, strip)
-	block("Header", { -9.5, 9.5 }, { F + 16, top + 1 }, { H.front - 0.8, H.front + 0.8 }, Palette.Slate, wall)
+	block("GateTop", { -5.9, 5.9 }, { F + 14.5, F + 16.5 }, { H.front - 1.4, H.front + 1.8 }, Palette.Trim, wall)
+	block("GateGlow", { -5.1, 5.1 }, { F + 14.1, F + 14.5 }, { H.front - 0.4, H.front + 0.6 }, Palette.Violet, strip)
+	block("GateBar", { -5, 5 }, { F + 17.5, F + 18.9 }, { H.front + 0.8, H.front + 1.6 }, Palette.Warm, strip)
+	block("GateHood", { -6.4, 6.4 }, { F + 19.4, F + 20 }, { H.front + 0.8, H.front + 2.4 }, Palette.Trim, { shadow = false })
+	block("Header", { -9.5, 9.5 }, { F + 14.6, top + 1 }, { H.front - 0.8, H.front + 0.8 }, WALL, wall)
 
-	-- The roof: slab round a glass middle, and a storey over the door with the crown on it.
-	block("Roof", { -35, 35 }, { top, top + 1 }, { -36, H.front }, Palette.Slate, wall)
-	block("Roof", { -35, 35 }, { top, top + 1 }, { -77, -60 }, Palette.Slate, wall)
+	-- The roof: gardens round a glass middle, and a storey over the door with the crown on it.
+	local ceiling = shade(Palette.Lining, -0.12)
+	local function roof(x: { number }, z: { number })
+		block("Roof", x, { top, top + 1 }, z, Palette.SlateLight, wall)
+		block("Ceiling", { math.max(x[1], -34.2), math.min(x[2], 34.2) }, { top - 0.2, top }, { math.max(z[1], H.back - 0.2), z[2] }, ceiling, { shadow = false })
+	end
+	roof({ -35, 35 }, { -36, H.front - 0.8 })
+	roof({ -35, 35 }, { -77, -60 })
+	local lawn: Kit.Look = { shadow = false }
+	block("Grass", { -33.4, 33.4 }, { top + 1, top + 1.4 }, { -75.6, -62 }, Palette.GrassLight, lawn)
+	block("SkyRim", { -17, 17 }, { top + 1, top + 1.9 }, { -61, -60 }, Palette.Trim, { shadow = false })
+	block("Parapet", { -35.6, 35.6 }, { top + 0.8, top + 2.2 }, { -77.8, -76.4 }, Palette.Trim, { shadow = false })
 	for _, s in { -1, 1 } do
-		block("Roof", { math.min(s * 16, s * 35), math.max(s * 16, s * 35) }, { top, top + 1 }, { -60, -36 }, Palette.Slate, wall)
-		block("RoofGlow", { s * 16 - 0.2, s * 16 + 0.2 }, { top - 0.3, top }, { -60, -36 }, Palette.Glow, strip)
+		roof({ math.min(s * 16, s * 35), math.max(s * 16, s * 35) }, { -60, -36 })
+		block("Grass", { math.min(s * 18, s * 33.4), math.max(s * 18, s * 33.4) }, { top + 1, top + 1.3 }, { -62, -38 }, Palette.Grass, lawn)
+		block("SkyRim", { s * 16.5 - 0.5, s * 16.5 + 0.5 }, { top + 1, top + 1.9 }, { -61, -36 }, Palette.Trim, { shadow = false })
+		block("Parapet", { s * 35 - 0.6, s * 35 + 0.6 }, { top + 0.8, top + 2.2 }, { -77, H.front - 1.6 }, Palette.Trim, { shadow = false })
+		block("SkyBar", { s * 5.4 - 0.25, s * 5.4 + 0.25 }, { top + 0.6, top + 1 }, { -60, -36 }, Palette.Trim, { shadow = false })
+		block("RoofGlow", { s * 16 - 0.2, s * 16 + 0.2 }, { top - 0.5, top - 0.2 }, { -60, -36 }, Palette.Glow, strip)
+		Scenery.bush(m, at(s * 25, top + 1.2, -69) * A(0, s, 0), 1.3)
 	end
 	for _, z in { -60, -36 } do
-		block("RoofGlow", { -16, 16 }, { top - 0.3, top }, { z - 0.2, z + 0.2 }, Palette.Glow, strip)
+		block("RoofGlow", { -16, 16 }, { top - 0.5, top - 0.2 }, { z - 0.2, z + 0.2 }, Palette.Glow, strip)
 	end
 	block("Skylight", { -16, 16 }, { top + 0.3, top + 0.6 }, { -60, -36 }, Palette.Cloud, { material = Glass, fade = 0.8, shadow = false }).CanQuery = false
-	block("Upper", { -17, 17 }, { top + 1, top + 13 }, { -36, -24 }, Palette.Slate, wall)
+	block("Upper", { -17, 17 }, { top + 1, top + 13 }, { -36, -24 }, WALL, wall)
 	block("UpperWindow", { -14.6, 14.6 }, { top + 2.4, top + 11.4 }, { -24, -23.7 }, Palette.Violet, { material = Glass, fade = 0.25, shadow = false })
-	for _, x in { -15.8, -7.4, 7.4, 15.8 } do
-		block("UpperPost", { x - 0.8, x + 0.8 }, { top + 1, top + 13 }, { -24, -23 }, Palette.SlateLight, { shadow = false })
+	block("UpperWindow", { -12, 12 }, { top + 3.6, top + 10.6 }, { -36.2, -36 }, Palette.Warm, dim)
+	for _, s in { -1, 1 } do
+		block("UpperWindow", { s * 17.05 - 0.15, s * 17.05 + 0.15 }, { top + 3.6, top + 10.6 }, { -33.6, -26.4 }, Palette.Warm, dim)
+		block("UpperPost", { s * 15.9 - 1.3, s * 15.9 + 1.3 }, { top + 1, top + 13 }, { -24, -22.8 }, Palette.Trim, { shadow = false })
+		block("UpperPost", { s * 7.4 - 0.6, s * 7.4 + 0.6 }, { top + 1, top + 13 }, { -24, -23.2 }, Palette.Slate, { shadow = false })
 	end
 	block("UpperEave", { -19, 19 }, { top + 13, top + 14 }, { -37.6, -21.4 }, Palette.Trim, { shadow = false })
+	block("Grass", { -17.6, 17.6 }, { top + 14, top + 14.3 }, { -36.4, -22.8 }, Palette.GrassLight, lawn)
 	block("UpperGlow", { -18.6, 18.6 }, { top + 12.6, top + 13 }, { -22, -21.6 }, Palette.Violet, strip)
 	Scenery.crown(m, at(0, top + 6.6, -22.9) * A(0, math.pi, 0), 9)
-	Scenery.tree(m, at(9, top + 14, -31), 0.62, nil, false)
+	Scenery.sapling(m, at(9, top + 14, -31), 0.62)
 	for _, s in { -1, 1 } do
-		block("Terrace", { math.min(s * 19, s * 34), math.max(s * 19, s * 34) }, { top + 3.4, top + 3.8 }, { -22.2, -21.8 }, Palette.Ink, { shadow = false })
+		block("Terrace", { math.min(s * 19, s * 34), math.max(s * 19, s * 34) }, { top + 3.4, top + 3.8 }, { -22.2, -21.8 }, Palette.Slate, { shadow = false })
 		for n = 0, 2 do
-			block("TerracePost", { s * (19.5 + n * 7) - 0.2, s * (19.5 + n * 7) + 0.2 }, { top + 1, top + 3.6 }, { -22.2, -21.8 }, Palette.Ink, { shadow = false })
+			block("TerracePost", { s * (19.5 + n * 7) - 0.2, s * (19.5 + n * 7) + 0.2 }, { top + 1, top + 3.6 }, { -22.2, -21.8 }, Palette.Slate, { shadow = false })
 		end
-		Scenery.tree(m, at(s * 27, top + 1, -31) * A(0, s * 2, 0), 0.8, shade(Palette.Leaf, 0.06), false)
+		Scenery.sapling(m, at(s * 27, top + 1, -29) * A(0, s * 2, 0), 0.85, shade(Palette.Leaf, 0.06))
 		Scenery.bush(m, at(s * 21, top + 1, -25), 0.9)
 	end
 
@@ -252,12 +301,28 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	Scenery.crown(m, at(0, F + 0.16, -43.4) * A(math.rad(90), 0, 0) * A(0, 0, math.pi), 8, false)
 	Kit.ring(m, "Ring", 15, 0.6, 0.8, at(0, top - 2.4, -44), { Palette.Warm }, 20, { material = Neon, shadow = false })
 	Scenery.crown(m, at(0, top - 2.2, -44) * A(0, math.pi, 0), 5)
-	local lamp = block("Lamp", { -0.5, 0.5 }, { top - 1, top }, { -44.5, -43.5 }, Palette.Trim, { shadow = false })
-	Kit.light(lamp, Palette.shade(Palette.Violet, 0.7), 1.3, 50)
+	-- (Two lamps: one over the way in, one over the collection.)
+	for n, z in { -34, -57 } do
+		local lamp = block("Lamp", { -0.5, 0.5 }, { top - 1.2, top - 0.2 }, { z - 0.5, z + 0.5 }, Palette.Trim, { shadow = false })
+		Kit.light(lamp, if n == 1 then shade(Palette.Warm, 0.6) else shade(Palette.Violet, 0.75), 1.1, 46)
+	end
+	-- Lines of light where the walls meet the ceiling and the floor, and up either side of the way in.
+	block("Cove", { -33.4, 33.4 }, { top - 0.8, top - 0.45 }, { H.back + 0.3, H.back + 0.7 }, Palette.Violet, strip)
+	block("Cove", { -33.4, 33.4 }, { top - 0.8, top - 0.45 }, { H.front - 1.2, H.front - 0.8 }, Palette.Violet, strip)
+	block("Aisle", { -4.4, 4.4 }, { F, F + 0.05 }, { -32.9, H.front - 0.5 }, Palette.Slate, { shadow = false })
+	for _, s in { -1, 1 } do
+		block("Cove", { s * 33.4 - 0.2, s * 33.4 + 0.2 }, { top - 0.8, top - 0.45 }, { H.back + 0.7, H.front - 1.2 }, Palette.Violet, strip)
+		block("Skirt", { s * 33.5 - 0.12, s * 33.5 + 0.12 }, { F + 0.62, F + 0.9 }, { H.back + 0.7, H.front - 1.2 }, if s < 0 then Palette.Glow else Palette.Violet, strip)
+		block("Skirt", { math.min(s * 9.6, s * 33.4), math.max(s * 9.6, s * 33.4) }, { F + 0.1, F + 0.38 }, { H.front - 0.9, H.front - 0.6 }, Palette.Violet, strip)
+		block("AisleGlow", { s * 4.55 - 0.15, s * 4.55 + 0.15 }, { F, F + 0.09 }, { -33.2, H.front - 0.5 }, Palette.Violet, strip)
+	end
 
-	-- A sofa and a low table by the door.
+	-- A sofa by the door.
 	for _, b in { { x = { -27, -15 }, y = { 0, 1.6 }, z = { -27.4, -23.4 } }, { x = { -27, -15 }, y = { 1.2, 3.6 }, z = { -24, -22.8 } }, { x = { -15.4, -14 }, y = { 0, 2.6 }, z = { -27.6, -22.8 } }, { x = { -28, -26.6 }, y = { 0, 2.6 }, z = { -27.6, -22.8 } } } do
 		block("Sofa", b.x, { F + b.y[1], F + b.y[2] }, b.z, Palette.Trim, { solid = true, shadow = false })
+	end
+	for _, x in { -25.4, -17 } do
+		Kit.block(m, "Cushion", V(2.2, 1.6, 0.7), at(x, F + 2.4, -24.5) * A(math.rad(16), 0, 0), Palette.Violet, { shadow = false })
 	end
 	Scenery.plant(m, at(31, F, -23), 1)
 
@@ -266,19 +331,28 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		local z = row.z
 		local wide = (row.count * 6.6 + 3) / 2
 		block("Tier", { -wide, wide }, { F, F + row.high }, { math.max(z - 2.8, H.back), z + 2.8 }, if n % 2 == 1 then Palette.Slate else Palette.SlateLight, { solid = true, shadow = false })
-		block("TierGlow", { -wide, wide }, { F + row.high - 0.35, F + row.high - 0.05 }, { z + 2.7, z + 2.95 }, Palette.Glow, strip)
+		block("TierGlow", { -wide + 0.05, wide - 0.05 }, { F + row.high - 0.35, F + row.high - 0.05 }, { z + 2.7, z + 2.95 }, Palette.Glow, strip)
 	end
-	block("Shelves", { -20, 20 }, { F, F + 14 }, { H.back, H.back + 0.4 }, Palette.Violet, { material = Glass, fade = 0.3, shadow = false })
+	-- (Lit from behind, in a white frame.)
+	block("Shelves", { -20.6, 20.6 }, { F, F + 14 }, { H.back + 0.3, H.back + 0.6 }, shade(Palette.Violet, -0.35), { shadow = false })
+	block("Alcove", { -22.6, 22.6 }, { F + 14, F + 15.2 }, { H.back + 0.3, H.back + 1.7 }, Palette.Trim, { shadow = false })
+	block("AlcoveGlow", { -20.6, 20.6 }, { F + 13.6, F + 14 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
+	for _, s in { -1, 1 } do
+		block("Alcove", { s * 21.6 - 1, s * 21.6 + 1 }, { F, F + 14 }, { H.back + 0.3, H.back + 1.7 }, Palette.Trim, { shadow = false })
+		block("AlcoveGlow", { s * 20.4 - 0.2, s * 20.4 + 0.2 }, { F, F + 13.6 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
+	end
 	for n, spot in Plot.Spots do
 		local c = at(spot.X, spot.Y, spot.Z)
 		local p = Kit.cylinder(m, "PetStand", 4.4, 0.6, c * CF(0, -0.25, 0), Palette.Trim, { shadow = false })
 		p:SetAttribute("Spot", n)
-		Kit.cylinder(m, "PetGlow", 4.7, 0.24, c * CF(0, -0.38, 0), Palette.Glow, { material = Neon, shadow = false })
+		if n <= Plot.Rows[1].count then
+			Kit.cylinder(m, "PetGlow", 4.7, 0.24, c * CF(0, -0.38, 0), Palette.Glow, { material = Neon, shadow = false })
+		end
 	end
 	local function inside(x: number, y: number, z: number, turn: number): CFrame
 		return at(x, y, z) * A(0, math.rad(turn), 0)
 	end
-	Scenery.sign(m, "Collection", V(15, 2.8, 0.4), inside(0, F + 16.2, H.back + 1.2, 180), { { name = "Title", text = "My Collection", size = 66, y = 0, high = 1 } }, Palette.Violet)
+	Scenery.sign(m, "Collection", V(15, 2.8, 0.4), inside(0, F + 16.5, H.back + 2, 180), { { name = "Title", text = "My Collection", size = 66, y = 0, high = 1 } }, Palette.Violet)
 	Scenery.sign(m, "Training", V(15, 2.6, 0.4), inside(-28.6, F + 16.4, -46, -90), { { name = "Title", text = "Training", size = 64, y = 0, high = 1 } }, Palette.Glow)
 	Scenery.sign(m, "Incubator", V(18, 3, 0.4), inside(28.6, F + 16.4, -46, 90), {
 		{ name = "Title", text = "Cocoon Incubator", size = 56, y = 0.02, high = 0.58 },

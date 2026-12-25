@@ -22,9 +22,16 @@ local shade = Palette.shade
 local Neon = Enum.Material.Neon
 
 -- What the ground and the leaves turn to. (No entry: green, as ever.) `most` is how much of the way
--- the leaves go to one of the colours.
-type Dress = { ground: { Color3 }?, leaves: { Color3 }?, most: number }
-local SNOW: Dress = { ground = { rgb(226, 234, 244), rgb(212, 222, 236) }, leaves = { rgb(222, 234, 244), rgb(150, 190, 176) }, most = 0.7 }
+-- the leaves go to one of the colours, `top` what lies on the tops of the trees, and `path` the paving.
+type Dress = { ground: { Color3 }?, leaves: { Color3 }?, most: number, top: Color3?, path: { Color3 }? }
+local SNOW: Dress = {
+	ground = { rgb(236, 242, 250), rgb(224, 233, 245) },
+	leaves = { rgb(62, 118, 88), rgb(84, 138, 104), rgb(176, 206, 214) },
+	most = 0.86,
+	top = rgb(244, 248, 253),
+	-- (Swept, and darker than the snow either side, so you can see where to go.)
+	path = { rgb(140, 138, 174), rgb(152, 150, 186) },
+}
 local DRESS: { [string]: Dress } = {
 	winter = SNOW,
 	freeze = SNOW,
@@ -34,15 +41,27 @@ local DRESS: { [string]: Dress } = {
 	haunted = { ground = { rgb(92, 112, 74), rgb(102, 122, 82) }, leaves = { rgb(196, 104, 44), rgb(98, 78, 116), rgb(148, 82, 44) }, most = 0.8 },
 	autumn = { ground = { rgb(150, 158, 82), rgb(164, 170, 92) }, leaves = { rgb(218, 116, 44), rgb(196, 72, 40), rgb(232, 172, 70) }, most = 0.85 },
 }
-local GROUND = { Grass = true, Rim = true }
-local LEAVES = { Leaves = true, Bush = true }
+-- What each part is, by name.
+local KIND: { [string]: "ground" | "leaves" | "path" } = {
+	Grass = "ground",
+	Rim = "ground",
+	Leaves = "leaves",
+	LeavesTop = "leaves",
+	Bush = "leaves",
+	Hedge = "leaves",
+	Way = "path",
+	Road = "path",
+	Plaza = "path",
+	Path = "path",
+	Paving = "path",
+	Bridge = "path",
+}
 
 local function paint(lobby: Instance, id: string)
 	local d = DRESS[id]
-	local n = 0
 	for _, p in lobby:GetDescendants() do
-		if p:IsA("BasePart") and (GROUND[p.Name] or LEAVES[p.Name]) then
-			n += 1
+		local kind = if p:IsA("BasePart") then KIND[p.Name] else nil
+		if kind and p:IsA("BasePart") then
 			-- (Its everyday colour is kept on it, to go back to.)
 			local plain = p:GetAttribute("Plain")
 			if typeof(plain) ~= "Color3" then
@@ -53,16 +72,19 @@ local function paint(lobby: Instance, id: string)
 				p:SetAttribute("Plain", plain)
 			end
 			local was = plain :: Color3
-			local list = if d then (if GROUND[p.Name] then d.ground else d.leaves) else nil
-			if not list then
+			local list = if d then (d :: any)[kind] :: { Color3 }? else nil
+			if d and d.top and p.Name == "LeavesTop" then
+				p.Color = d.top
+			elseif not list then
 				p.Color = was
-			elseif GROUND[p.Name] then
-				p.Color = list[if p.Name == "Rim" then 1 else n % #list + 1]
-			else
+			elseif kind == "leaves" then
 				-- (One tree, one colour: its slabs stand close together.)
 				local spot = p.CFrame.Position
 				local tree = math.floor(spot.X / 12 + 0.5) * 7 + math.floor(spot.Z / 12 + 0.5) * 3
 				p.Color = was:Lerp(list[tree % #list + 1], (d :: Dress).most)
+			else
+				-- (Light stays light and dark stays dark: the stripes and the paving keep their pattern.)
+				p.Color = list[if was == Palette.GrassLight or was == Palette.PathLight then 2 else 1]
 			end
 		end
 	end
@@ -117,6 +139,21 @@ local function posts(parent: Instance, season: Seasons.Season)
 	end
 end
 
+-- Strings of lights over every path into the plaza, from lamp to lamp.
+local function strings(parent: Instance, season: Seasons.Season)
+	for k = 0, Plot.COUNT do
+		local c = Plot.around(k * 40, 52)
+		for _, s in { -1, 1 } do
+			local from, to = c * Vector3.new(s * 8, 11, 0), c * Vector3.new(0, 9.3, 0)
+			Kit.block(parent, "Wire", Vector3.new(0.1, 0.1, (to - from).Magnitude), CFrame.lookAt((from + to) / 2, to), Palette.Slate, { shadow = false })
+		end
+		for n = -2, 2 do
+			local x = n * 2.9
+			Kit.ball(parent, "Light", 0.75, c * CF(x, 9 + math.abs(x) * 0.21, 0), if n % 2 == 0 then Palette.Warm else season.glow, { material = Neon, shadow = false })
+		end
+	end
+end
+
 function Festival.set(lobby: Instance, season: Seasons.Season)
 	local old = lobby:FindFirstChild("Festival")
 	if old then
@@ -126,6 +163,7 @@ function Festival.set(lobby: Instance, season: Seasons.Season)
 	folder.Name = "Festival"
 	stand(folder, season)
 	posts(folder, season)
+	strings(folder, season)
 	folder.Parent = lobby
 	paint(lobby, season.id)
 end
