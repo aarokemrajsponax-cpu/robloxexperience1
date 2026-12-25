@@ -301,6 +301,80 @@ local Config = {
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
 
+	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------
+	Vespera = {
+		on = false, -- (false: no gate, no boss, nothing about her anywhere)
+		-- When. Every day at `opens` o'clock in New York, for `hours`. (Shared/Eastern keeps the clock.)
+		opens = 3,
+		hours = 20,
+		soon = 300, -- everyone is told this long before
+		-- Who, and what it costs.
+		cost = 500, -- money from the game, never Robux: taken by the server as you go in
+		most = 8, -- in one battle (a server holds eight)
+		gather = 30, -- the group waits this long for others
+		ready = 4, -- ...or this long, once everyone in it is ready
+		late = 1, -- joining a battle that's on is possible until the end of this phase
+		-- The battle.
+		health = { first = 2300, each = 2150 }, -- hers: for one, and for each one more
+		softer = { 0.62, 0.78, 0.9, 1 }, -- how hard she hits one, two, three, and four or more
+		edges = { 0.66, 0.33 }, -- where the second and third phases begin
+		last = 0.08, -- and her last stand
+		limit = 720, -- seconds, then night takes the Domain back
+		results = 16,
+		-- The fallen: how many times you can get up by yourself, how long that takes, and how long it
+		-- takes a friend standing over you (which costs you nothing).
+		lives = 3,
+		back = 9,
+		rescue = 2.2,
+		reach = 8,
+		regen = 0.3, -- health comes back this much as fast as in the arena
+		nectar = 24, -- health in a drop left by a moth
+		-- What she does. `warn`: how long it shows before it lands. The second number is for phase two,
+		-- the third for phase three.
+		rest = { 2.3, 1.7, 1.3 },
+		glide = { 11, 13, 16 },
+		attacks = {
+			Slash = { warn = { 0.95, 0.9, 0.85 }, damage = 22, reach = 14, push = 12 },
+			Petals = { warn = { 1.6, 1.4, 1.25 }, damage = 18, reach = 6.5, waves = { 2, 3, 3 } },
+			Gust = { warn = { 1.6, 1.4, 1.3 }, damage = 15, reach = 52, angle = 36, push = 24, waves = { 1, 2, 2 } },
+			Ring = { warn = { 1.3, 1.2, 1.1 }, damage = 16, speed = 30, waves = { 1, 2, 3 }, every = 1.35 },
+			Brood = { warn = { 1, 1, 1 }, damage = 7, health = 16, run = 12.5, most = 8 },
+			Beams = { warn = { 1.7, 1.6, 1.5 }, damage = 12, wide = 4, turn = 0.5, time = 5.5, beams = { 2, 2, 3 } },
+			Mark = { warn = { 4.2, 4.2, 3.8 }, damage = 26, reach = 9, most = 70 },
+			Thorns = { warn = { 2.4, 2.4, 2.2 }, damage = 8, time = 9, angle = 58 },
+			Dive = { warn = { 1.25, 1.25, 1.15 }, damage = 22, wide = 12, push = 14, waves = { 2, 2, 3 } },
+			Storm = { warn = { 1.4, 1.4, 1.25 }, damage = 16, reach = 5.6, waves = { 5, 5, 7 }, every = 0.85 },
+			Blooms = { time = 24, charge = 2.4, reach = 7.5, damage = 40 },
+			Eclipse = { time = 28, charge = 2.4, reach = 7.5, damage = 50, heals = 0.07 },
+		},
+		open = 1.5, -- times the damage while her guard is down
+		down = 3.4, -- seconds of that after a big attack
+		stun = 6.5, -- and after the blooms are lit
+		-- What it's worth. Once a day (her day, from one opening to the next) for certain:
+		reward = {
+			cocoon = "Dusk", -- her own cocoon: the Monarch Butterfly comes from it
+			dust = 10, -- moondust, for her treasury
+			money = { least = 1500, minutes = 8 }, -- this many minutes of what your pets earn, or the least
+		},
+		-- ...and, as a bonus with it, a chance out of a hundred of each of these:
+		bonus = { MonarchWings = 6, VesperaCrown = 3 } :: { [string]: number },
+		again = { dust = 1, most = 5, share = 0.25 }, -- each win after that, the same day
+		tried = { 0.2, 0.5, 0.8 }, -- a battle lost: this share of the entry back, by how far you got
+		part = 0.2, -- of a fair share: do at least this much of the work, or there's no reward
+		-- What moondust buys, so nobody has to be lucky.
+		treasury = {
+			{ dust = 60, style = "MonarchWings" },
+			{ dust = 90, style = "VesperaCrown" },
+			{ dust = 120, pet = "monarch" },
+		} :: { { dust: number, style: string?, pet: string? } },
+		-- What the owner can start a battle with.
+		levels = {
+			Gentle = { order = 1, health = 0.6, damage = 0.6 },
+			Normal = { order = 2, health = 1, damage = 1 },
+			Hard = { order = 3, health = 1.5, damage = 1.35 },
+		} :: { [string]: { order: number, health: number, damage: number } },
+	},
+
 	-- Server checks on how fast a player can really move ----------------------------------------
 	Movement = {
 		window = 2, -- looked at over this long
