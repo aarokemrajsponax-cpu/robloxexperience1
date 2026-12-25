@@ -241,7 +241,7 @@ local Config = {
 		-- somebody just back in stops both. Neither works on the same fighter again for `rest` seconds after
 		-- it ends, or ever on anybody who's still learning the game. Ice breaks after `hits` hits.
 		Guard = { order = 9, name = "Bodyguard", line = "A knight fights beside you for 30 seconds.", price = 0, premium = true, cooldown = 55, time = 30, reach = 24, damage = 6, grip = 9, every = 1.2, run = 21, icon = "Guard" },
-		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you and stops their powers.", price = 0, premium = true, cooldown = 40, time = 4, reach = 24, run = 0.7, rest = 8, blow = 40, icon = "Glitch" },
+		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you, stops their powers.", price = 0, premium = true, cooldown = 40, time = 4, reach = 24, run = 0.7, rest = 8, blow = 40, icon = "Glitch" },
 		Freeze = { order = 11, name = "Freeze", line = "Rivals near you turn to ice. Two hits break it.", price = 0, premium = true, cooldown = 45, time = 2.5, reach = 24, hits = 2, rest = 8, blow = 50, icon = "Freeze" },
 	} :: { [string]: Ability },
 

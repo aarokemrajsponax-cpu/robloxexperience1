@@ -220,7 +220,7 @@ local function mine(w: Panel.Window)
 	local with = Economy.buddy(save.pets, save.buddy or 0)
 	local out = with ~= nil and with.uid == current.uid
 	local bh = if w.small then 44 else 52
-	local walk = Look.button(d, "Walk", if w.small then UDim2.new(0.5, -13, 0, bh) else UDim2.fromOffset(116, 40), if out then Palette.Lime else Palette.Blue, if out then "With you" else "Take along", if w.small then 13 else 17, function()
+	local walk = Look.button(d, "Walk", if w.small then UDim2.new(0.5, -13, 0, bh) else UDim2.fromOffset(116, 44), if out then Palette.Lime else Palette.Blue, if out then "With you" else "Take along", if w.small then 13 else 17, function()
 		Menus.ask("buddy", current.uid)
 	end)
 	-- (On a phone it's beside Sell, where it leaves the picture clear.)
@@ -232,7 +232,7 @@ local function mine(w: Panel.Window)
 	if finer and alike >= 2 then
 		local can = alike >= Config.Fuse
 		local fuse, says = nil :: any, nil :: any
-		fuse, says = Look.button(d, "Fuse", UDim2.fromOffset(if w.small then 84 else 116, if w.small then 44 else 40), if can then Palette.Gold else Palette.StoneDark, if can then "Fuse " .. Config.Fuse else "Fuse " .. alike .. "/" .. Config.Fuse, if w.small then 13 else 17, function()
+		fuse, says = Look.button(d, "Fuse", UDim2.fromOffset(if w.small then 84 else 116, 44), if can then Palette.Gold else Palette.StoneDark, if can then "Fuse " .. Config.Fuse else "Fuse " .. alike .. "/" .. Config.Fuse, if w.small then 13 else 17, function()
 			if not can then
 				Look.sound("nope")
 			elseif fusing then
@@ -481,10 +481,10 @@ local function weapons(w: Panel.Window)
 		local box = Look.box(f, "Art", UDim2.fromOffset(cw, art), UDim2.fromOffset(0, 4))
 		Hud.weaponIcon(box, name)
 		words(f, "Name", x.name, math.min(if w.small then 15 else 20, math.floor((cw - 12) / (#x.name * 0.6))), art + 4, true)
-		local line = words(f, "Line", x.line, if w.small then 12 else 14, art + (if w.small then 23 else 32), false, Look.FADED)
+		local line = words(f, "Line", x.line, if w.small then 12 else 14, art + (if w.small then 22 else 32), false, Look.FADED)
 		line.TextWrapped = true
 		line.TextTruncate = Enum.TextTruncate.None
-		line.Size = UDim2.new(1, -12, 0, if w.small then 26 else 36)
+		line.Size = UDim2.new(1, -12, 0, if w.small then 30 else 36)
 		line.Position += UDim2.fromOffset(6, 0)
 		local y = art + (if w.small then 52 else 76)
 		for n, s in { { "Damage", x.damage / 20 }, { "Steal", x.grip / 36 }, { "Speed", 0.42 / x.cooldown }, { "Reach", x.reach / 16 } } :: { { any } } do
@@ -520,12 +520,12 @@ end
 type Thing = { name: string, title: string, note: string, line: string, picture: (Instance) -> (), back: Color3, lit: boolean, presses: { Press } }
 local function thing(w: Panel.Window, o: Thing, x: number, y: number, cw: number, ch: number)
 	local f = card(w.body, o.name, x, y, cw, ch, if o.lit then Palette.Lime else nil, if o.lit then 4 else nil)
-	local art = if w.small then 34 else 78
+	local art = if w.small then 32 else 78
 	local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(if w.small then 4 else 8, if w.small then 4 else 8), o.back)
 	Look.round(box, 14)
 	o.picture(box)
 	local left = art + (if w.small then 10 else 18)
-	local n = words(f, "Name", o.title, if w.small then 14 else 18, if w.small then 3 else 14, true)
+	local n = words(f, "Name", o.title, if w.small then 14 else 18, if w.small then 1 else 14, true)
 	n.TextXAlignment = Enum.TextXAlignment.Left
 	n.Position = UDim2.fromOffset(left, n.Position.Y.Offset)
 	n.Size = UDim2.new(1, -left - 4, 0, if w.small then 20 else 48)
@@ -533,15 +533,15 @@ local function thing(w: Panel.Window, o: Thing, x: number, y: number, cw: number
 		wrap(n)
 		n.TextYAlignment = Enum.TextYAlignment.Top
 	end
-	local wait_ = words(f, "Wait", o.note, if w.small then 12 else 14, if w.small then 20 else 58, true, Palette.shade(Palette.Purple, -0.1))
+	local wait_ = words(f, "Wait", o.note, if w.small then 12 else 14, if w.small then 18 else 58, true, Palette.shade(Palette.Purple, -0.1))
 	wait_.TextXAlignment = Enum.TextXAlignment.Left
 	wait_.Position = UDim2.fromOffset(left, wait_.Position.Y.Offset)
 	wait_.Size = UDim2.new(1, -left - 4, 0, 18)
 	local bh = if w.small then 44 else 46
 	local line = words(f, "Line", o.line, if w.small then 12 else 15, 0, false, Look.FADED)
 	wrap(line)
-	line.Position = UDim2.fromOffset(6, art + (if w.small then 4 else 14))
-	line.Size = UDim2.new(1, -12, 1, -art - bh - (if w.small then 9 else 26))
+	line.Position = UDim2.fromOffset(6, art + (if w.small then 3 else 14))
+	line.Size = UDim2.new(1, -12, 1, -art - bh - (if w.small then 10 else 26))
 	local each = #o.presses
 	for k, d in o.presses do
 		local b = Look.button(f, d.name, UDim2.new(1 / each, if each > 1 then -11 else -14, 0, bh), d.colour, d.text, if each > 1 then (if w.small then 13 else 17) else (if w.small then 16 else 21), d.press)
@@ -898,7 +898,7 @@ local function guide(w: Panel.Window)
 		t.Position = UDim2.fromOffset(10, art + (if w.small then 32 else 42))
 		t.Size = UDim2.new(1, -20, 1, -art - (if w.small then 36 else 48))
 	end
-	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt is speed, purple is abilities. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Abilities: 1, 2     Let go: hold E", if w.small then 14 else 19, w.high - foot + 8, true, Look.INK)
+	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt is speed, purple is abilities. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Abilities: 1, 2     Let go: hold E", if w.small then 14 elseif Menus.touch then 18 else 19, w.high - foot + 8, true, Look.INK)
 	t.Size = UDim2.new(1, 0, 0, foot - 6)
 end
 

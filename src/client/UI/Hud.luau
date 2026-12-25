@@ -634,7 +634,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		for k, b in best do
 			local f = Look.box(card, "Best" .. k, UDim2.fromOffset(wide, tall), UDim2.fromOffset(x0 + (k - 1) * (wide + 6), listed + 3), if b.mine then Look.GOLD else Look.INK, if b.mine then 0.55 else 0.9)
 			Look.round(f, 10)
-			local what = Look.text(f, "What", if small then 11 else 13, false, if b.mine then Look.INK else Look.FADED)
+			local what = Look.text(f, "What", if small then 12 else 13, false, if b.mine then Look.INK else Look.FADED)
 			what.Position = UDim2.fromOffset(0, if small then 1 else 4)
 			what.Text = BEST[b.kind] or b.kind
 			local who = Look.text(f, "Who", if small then 13 else 16, true, Look.INK)

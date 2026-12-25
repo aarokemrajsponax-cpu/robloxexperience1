@@ -77,6 +77,61 @@ check("...music off, at once and on the server", save().settings.music == 0 and 
 press("Panel/Shade/Window/Head/Close")
 tick(0.2)
 check("...and closes", find("Panel/Shade") == nil)
+if not touch then
+	-- (Roblox's chat is drawn over everything: it can't be left on top of a menu.)
+	local chat = Load.Instance.new("ChatWindowConfiguration")
+	chat.Name = "ChatWindowConfiguration"
+	chat.Parent = Load.dm:GetService("TextChatService")
+	press("Home/Menus/Goals")
+	tick(0.4)
+	local away = chat.Enabled
+	press("Panel/Shade/Window/Head/Close")
+	tick(0.3)
+	check("the chat's out of the way of a menu, and back after", away == false and chat.Enabled == true)
+	chat:Destroy()
+	for _, name in { "E", "Backspace" } do
+		press("Home/Menus/Goals")
+		tick(0.4)
+		local up = find("Panel/Shade") ~= nil
+		key(name)
+		tick(0.3)
+		check(name .. " shuts a menu too", up and find("Panel/Shade") == nil)
+	end
+end
+-- (Made by a script, a ScreenGui draws by the wrong order unless it's told.)
+do
+	local wrong = nil
+	for _, g in ava:FindFirstChildOfClass("PlayerGui"):GetChildren() do
+		if g:IsA("ScreenGui") and g.ZIndexBehavior.Name ~= "Sibling" then
+			wrong = g.Name
+		end
+	end
+	check("every screen is drawn in the right order", wrong == nil, wrong)
+end
+-- The window's made smaller, with a menu open, and big again.
+do
+	local clear = find("Clear")
+	local whole = clear.AbsoluteSize
+	press("Home/Menus/Weapons")
+	tick(0.4)
+	clear.AbsoluteSize = if touch then Load.roblox.Vector2.new(700, 270) else Load.roblox.Vector2.new(900, 460)
+	tick(0.8)
+	local stage = find("Home/Stage")
+	check("the window changes size: every screen is made again to fit, with the menu still open", stage ~= nil and find("Fight/Stage") ~= nil and find("Panel/Stage/Shade/Window/Body") ~= nil and stage.Money.Amount.Text ~= "$0" and find("Home").Enabled and not find("Fight").Enabled)
+	clear.AbsoluteSize = whole
+	tick(0.8)
+	check("...and back", find("Home/Stage") == nil and find("Panel/Shade/Window/Body") ~= nil and find("Home/Money/Amount").Text ~= "$0" and #ava:FindFirstChildOfClass("PlayerGui"):GetChildren() == #(function()
+		local names = {}
+		for _, g in ava:FindFirstChildOfClass("PlayerGui"):GetChildren() do
+			if not table.find(names, g.Name) then
+				table.insert(names, g.Name)
+			end
+		end
+		return names
+	end)())
+	press("Panel/Shade/Window/Head/Close")
+	tick(0.3)
+end
 -- An ability and a trail, bought and used from here on.
 save().money = 100000
 for _, x in { { "Abilities", "Shield" }, { "Abilities", "Decoy" }, { "Style", "Skyline" } } do

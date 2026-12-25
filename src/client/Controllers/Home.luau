@@ -304,7 +304,7 @@ function SHOW.fused(e)
 end
 function SHOW.evolved(e)
 	Panel.close(true)
-	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6, long = true })
+	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6 })
 	local root = rootOf()
 	if root then
 		local at = root.CFrame.Position
@@ -458,7 +458,7 @@ end
 -- What the owner has put on, or said.
 local function big(title: string, line: string, colour: Color3, more: { icon: string?, cocoon: string? }, short: string)
 	if Home.atHome() then
-		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6, long = true })
+		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6 })
 	else
 		Toasts.show(short, Palette.shade(colour, 0.3), nil, 6)
 	end

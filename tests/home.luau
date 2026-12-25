@@ -50,7 +50,24 @@ for _, device in Draw.devices do
 	Reveal.mount(gui, size)
 	Herald.mount(gui, size)
 	Doors.mount(gui)
+	-- (Each screen as it's drawn: nothing to press smaller than a thumb, no words too small to read.)
+	local thin, tiny = nil, nil
+	local function sweep(shot)
+		if string.sub(shot, 1, 5) == "owner" then
+			return -- (packed tighter: nobody but the owner ever sees it)
+		end
+		for _, d in gui:GetDescendants() do
+			if d:IsA("TextButton") and touch and d.Visible and d.Size.Y.Scale == 0 and (d.Size.Y.Offset < 44 or (d.Size.X.Scale == 0 and d.Size.X.Offset < 44)) then
+				thin = thin or shot .. ": " .. d:GetFullName() .. " " .. tostring(d.Size)
+			elseif d:IsA("TextLabel") and d.TextSize < 12 and d.TextSize > 3 and #d.Text > 0 then
+				tiny = tiny or shot .. ": " .. d:GetFullName() .. " " .. d.TextSize
+			end
+		end
+	end
 	local function draw(shot)
+		if shot then
+			sweep(shot)
+		end
 		if dir and shot then
 			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
 		end
@@ -101,7 +118,7 @@ for _, device in Draw.devices do
 	draw("herald")
 	local n = Draw.on(gui, "Herald").Notice
 	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
-	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and #n.Title.Text * n.Title.TextSize * 0.56 <= wide + 1 and #n.Line.Text * n.Line.TextSize * 0.5 <= wide + 8, #n.Line.Text * n.Line.TextSize * 0.5 .. " " .. wide)
+	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and #n.Title.Text * n.Title.TextSize * 0.56 <= wide + 1 and #n.Line.Text * n.Line.TextSize * 0.54 <= wide * (n.Line.Size.Y.Offset // n.Line.TextSize) and n.Line.TextSize >= 12, n.Line.TextSize .. " " .. wide)
 	for _ = 1, 80 do
 		Herald.step(1 / 30)
 	end
@@ -471,8 +488,40 @@ for _, device in Draw.devices do
 		Doors.step(1 / 30)
 	end
 	check(name .. ": ...and open", not gui.Doors.Enabled)
+	check(name .. ": every button's big enough for a thumb, on every screen", thin == nil, thin)
+	check(name .. ": every word's big enough to read", tiny == nil, tiny)
 	HomeHud.unmount()
 	gui:Destroy()
+end
+
+-- Every size of screen: what's made for it always fits, and a computer's bottom right corner is
+-- left to Roblox's chat (from 214 below the middle).
+do
+	local cramped, low = nil, nil
+	for _, s in { { 640, 360, true }, { 667, 375, true }, { 844, 390, true }, { 932, 430, true }, { 1024, 768, true }, { 1366, 1024, true }, { 800, 500 }, { 1000, 560 }, { 1100, 640 }, { 1280, 720 }, { 1366, 768 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 } } do
+		local w, h, touch = s[1], s[2], s[3] == true
+		local k, room = Look.fit(Vector2.new(w, h), touch)
+		local small = math.min(room.X, room.Y) < 500
+		if k < 0.6 or room.X < (if small then 640 else 900) or room.Y < (if small then 380 else 590) then
+			cramped = w .. " x " .. h .. ": " .. tostring(room) .. " at " .. k
+		end
+		if not touch then
+			Look.scale = k
+			local gui = Instance.new("PlayerGui")
+			HomeHud.mount(gui, touch, room)
+			local card = Draw.on(gui, "Home").Vespera
+			-- (The screen starts 58 down, under the top bar.)
+			local foot = 58 + (h - 58) / 2 + (card.Position.Y.Offset + card.Size.Y.Offset) * k
+			if foot > h / 2 + 214 then
+				low = w .. " x " .. h .. ": " .. foot - h / 2
+			end
+			HomeHud.unmount()
+			gui:Destroy()
+		end
+	end
+	Look.scale = 1
+	check("whatever the size of the screen, there's room for what goes on it", cramped == nil, cramped)
+	check("on a computer, nothing of the home screen is under the chat", low == nil, low)
 end
 if dir then
 	Draw.pictures(dir)

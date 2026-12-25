@@ -139,7 +139,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	play.AnchorPoint = Vector2.new(1, 0.5)
 	-- (On a computer Roblox's chat is under them, from 214 below the middle of the screen, whatever its
 	-- size: so the last of them ends just above that. The middle here is 29 lower: the top bar.)
-	local mid = if small and touch then 129 - (screen.Y - 58) / 2 elseif touch then -90 else 178 / Look.scale - (if small then 121 else 178)
+	local mid = if small and touch then 82 - (screen.Y - 58) / 2 elseif touch then -90 else 178 / Look.scale - (if small then 130 else 178)
 	play.Position = UDim2.new(1, if small then -14 else -22, 0.5, mid)
 	local face = play:FindFirstChild("Face") :: Frame
 	parts.playWord = Look.text(face, "Does", if small then 32 else 48, true)
@@ -154,9 +154,9 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.playScale = Instance.new("UIScale")
 	parts.playScale.Parent = play
 
-	-- The season, over PLAY.
+	-- The season, over PLAY. (On a phone there's no room there: it's beside the corner buttons.)
 	local low = play.Position.Y.Offset - play.Size.Y.Offset / 2 - (if small then 8 else 14)
-	local sh = if small then 40 else 58
+	local sh = if small then 44 else 58
 	local season = Look.brick(g, "Season", UDim2.fromOffset(play.Size.X.Offset, sh), Palette.Blue, push("Calendar"))
 	season.AnchorPoint = Vector2.new(1, 1)
 	season.Position = UDim2.new(1, play.Position.X.Offset, 0.5, low)
@@ -167,7 +167,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.seasonLine = Look.text(plate, "Line", if small then 12 else 15, true, Palette.Cream)
 	for k, t in { parts.seasonName, parts.seasonLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Position = UDim2.fromOffset(sh - 2, if k == 1 then (if small then 3 else 6) else (if small then 19 else 29))
+		t.Position = UDim2.fromOffset(sh - 2, if k == 1 then (if small then 4 else 6) else (if small then 20 else 29))
 		t.Size = UDim2.new(1, -sh - 2, 0, if small then 18 else 24)
 		Look.outline(t, 2)
 	end
@@ -181,7 +181,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.owner = crown
 
 	-- Friends, under it.
-	local fh = if small then 40 else 52
+	local fh = if small then 44 else 52
 	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Palette.SlateLight, push("Friends"))
 	friends.AnchorPoint = Vector2.new(1, 0)
 	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 6 else 14))
@@ -193,7 +193,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.friendsLine = Look.text(side, "Line", if small then 12 else 14, true, Palette.Cream)
 	for k, t in { parts.friendsName, parts.friendsLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
+		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 4 else 5) else (if small then 19 else 26))
 		t.Size = UDim2.new(1, -fh - 8, 0, if small then 17 else 22)
 		Look.outline(t, 2)
 	end
@@ -212,7 +212,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.eventLine = Look.text(wing, "Line", if small then 12 else 14, true, Color3.fromRGB(255, 214, 130))
 	for k, t in { parts.eventName, parts.eventLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
+		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 4 else 5) else (if small then 19 else 26))
 		t.Size = UDim2.new(1, -fh - 8, 0, if small then 17 else 22)
 		Look.outline(t, 2)
 	end
@@ -413,6 +413,10 @@ function HomeHud.update(v: View, dt: number)
 	for _, b in row do
 		b.Position = UDim2.new(1, -from, 0, if small then 0 else 4)
 		from += b.Size.X.Offset + 8
+	end
+	if small and touch then
+		parts.season.AnchorPoint = Vector2.new(1, 0)
+		parts.season.Position = UDim2.new(1, -from, 0, 0)
 	end
 	parts.Shop.Visible = v.shop == true and not v.simple
 	local s, party = v.season, v.party
