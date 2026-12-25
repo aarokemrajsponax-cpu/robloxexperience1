@@ -8,3 +8,6 @@ __pycache__/
 
 # Editor / OS
 .DS_Store
+
+# Preview fonts (tools/ui/fonts: Fredoka and Nunito, from Google Fonts)
+tools/ui/fonts/

@@ -1,0 +1,196 @@
+--!strict
+-- The game's icons, built from the same bricks as everything else and shown in 3D, so a button's
+-- picture and the world it's in look like one thing. Each is about two studs across, facing -Z.
+
+local Kit = require(script.Parent.Parent.Kit)
+local Palette = require(script.Parent.Parent.Palette)
+
+local Icon = {}
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local P = Palette
+local S = { shine = 0.05 }
+local flat = A(math.rad(90), 0, 0)
+
+local MAKE: { [string]: (m: Instance) -> () } = {
+	Boost = function(m)
+		-- A lightning bolt: two long triangles hanging from each other's corners.
+		local slab = A(0, math.rad(90), 0)
+		Kit.wedge(m, "Bolt", V(0.5, 1.35, 1.15), CF(0.12, 0.62, 0) * slab, P.Yellow, S)
+		Kit.wedge(m, "Bolt", V(0.5, 1.35, 1.15), CF(-0.12, -0.62, 0) * A(0, 0, math.rad(180)) * slab, P.Yellow, S)
+		Kit.block(m, "Bolt", V(1.36, 0.2, 0.5), CF(0, 0, 0), P.Yellow, S)
+	end,
+	Grab = function(m)
+		-- A small open hand.
+		Kit.egg(m, "Palm", V(1.4, 1.3, 0.7), CF(0, -0.35, 0), P.Cream, S)
+		for k = -1, 1 do
+			Kit.egg(m, "Finger", V(0.46, 1.1, 0.5), CF(k * 0.46, 0.6, 0) * A(0, 0, -k * 0.16), P.Cream, S)
+		end
+		Kit.egg(m, "Thumb", V(0.44, 0.95, 0.5), CF(-0.88, -0.1, 0) * A(0, 0, 0.8), P.Cream, S)
+		Kit.cylinder(m, "Cuff", 1.0, 0.4, CF(0, -1.05, 0), P.Sky, S)
+	end,
+	Shove = function(m)
+		for k = 0, 2 do
+			for _, s in { -1, 1 } do
+				Kit.block(m, "Wave", V(0.32, 1.1 + k * 0.34, 0.4), CF(0.75 - k * 0.7, s * (0.38 + k * 0.11), 0) * A(0, 0, -s * math.rad(34)), P.wheel(0.5 + k * 0.1), S)
+			end
+		end
+	end,
+	Heart = function(m)
+		for _, s in { -1, 1 } do
+			Kit.egg(m, "Heart", V(1.15, 1.75, 0.8), CF(s * 0.36, 0.05, 0) * A(0, 0, s * math.rad(-38)), P.Red, S)
+		end
+		Kit.egg(m, "Glint", V(0.3, 0.42, 0.2), CF(-0.5, 0.5, -0.36) * A(0, 0, 0.6), P.White)
+	end,
+	Coin = function(m)
+		Kit.cylinder(m, "Rim", 2.1, 0.34, CF() * flat, P.Orange, S)
+		Kit.cylinder(m, "Face", 1.75, 0.44, CF() * flat, P.Yellow, S)
+		Kit.block(m, "Stud", V(0.72, 0.72, 0.56), CF(), P.Orange, S)
+		Kit.block(m, "Stud", V(0.6, 0.6, 0.62), CF(-0.03, 0.03, 0), P.shade(P.Yellow, 0.45), S)
+	end,
+	Shield = function(m)
+		Kit.ball(m, "Bubble", 2.1, CF(), P.Sky, { fade = 0.35, shine = 0.15 })
+		Kit.ball(m, "Heart", 1.0, CF(), P.White, { material = Enum.Material.Neon })
+		Kit.egg(m, "Glint", V(0.5, 0.28, 0.2), CF(-0.42, 0.62, -0.62) * A(0, 0, 0.5), P.White)
+	end,
+	Repel = function(m)
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			Kit.egg(m, "Ray", V(0.34, 0.85, 0.34), CF(math.sin(a) * 0.86, math.cos(a) * 0.86, 0) * A(0, 0, -a), P.Rainbow[k + 1], S)
+		end
+		Kit.ball(m, "Middle", 0.85, CF(), P.White, { material = Enum.Material.Neon })
+	end,
+	Grip = function(m)
+		Kit.egg(m, "Fist", V(1.6, 1.4, 1), CF(0, 0.1, 0), P.Orange, S)
+		for k = -1.5, 1.5 do
+			Kit.egg(m, "Knuckle", V(0.44, 0.75, 0.5), CF(k * 0.38, 0.36, -0.42), P.shade(P.Orange, 0.18), S)
+		end
+		Kit.egg(m, "Thumb", V(1.0, 0.4, 0.5), CF(-0.15, -0.18, -0.5) * A(0, 0, 0.2), P.shade(P.Orange, 0.28), S)
+		Kit.cylinder(m, "Cuff", 1.15, 0.5, CF(0, -0.85, 0), P.Red, S)
+	end,
+	Dash = function(m)
+		for k = 0, 1 do
+			for _, s in { -1, 1 } do
+				Kit.block(m, "Arrow", V(0.42, 1.25, 0.45), CF(0.3 - k * 0.85, s * 0.4, 0) * A(0, 0, -s * math.rad(42)), if k == 0 then P.Mint else P.Lime, S)
+			end
+		end
+		for k = -1, 1 do
+			Kit.block(m, "Line", V(0.6, 0.18, 0.3), CF(1.0, k * 0.42, 0), P.White, S)
+		end
+	end,
+	Decoy = function(m)
+		for k, x in { 0.4, -0.35 } do
+			local fade = if k == 1 then 0.55 else 0
+			Kit.egg(m, "Body", V(1.2, 1.5, 0.9), CF(x, -0.1, if k == 1 then 0.6 else 0), P.Purple, { fade = fade, shine = 0.05 })
+			for _, s in { -1, 1 } do
+				Kit.egg(m, "Eye", V(0.24, 0.36, 0.2), CF(x + s * 0.24, 0.12, if k == 1 then 0.16 else -0.42), P.Ink, { fade = fade })
+			end
+		end
+	end,
+	Helper = function(m)
+		Kit.egg(m, "Body", V(1.3, 1.1, 1.1), CF(0, -0.2, 0), P.Yellow, S)
+		Kit.egg(m, "Band", V(0.3, 1.14, 1.14), CF(0.2, -0.2, 0), P.Ink)
+		for _, s in { -1, 1 } do
+			Kit.egg(m, "Wing", V(0.9, 0.55, 0.2), CF(s * 0.6, 0.62, 0.1) * A(0, 0, s * 0.5), P.Cloud, { fade = 0.15 })
+			Kit.egg(m, "Eye", V(0.22, 0.32, 0.2), CF(-0.1 + s * 0.2, -0.08, -0.52), P.Ink)
+		end
+	end,
+	Heal = function(m)
+		Kit.block(m, "Plus", V(0.72, 1.9, 0.5), CF(), P.Lime, S)
+		Kit.block(m, "Plus", V(1.9, 0.72, 0.5), CF(), P.Lime, S)
+		Kit.block(m, "Glint", V(0.4, 1.5, 0.56), CF(-0.02, 0, 0), P.shade(P.Lime, 0.4), S)
+	end,
+	Magnet = function(m)
+		for k = 0, 6 do
+			local a = math.pi * k / 6
+			Kit.block(m, "Bow", V(0.62, 0.56, 0.6), CF(math.cos(a) * 0.72, 0.1 + math.sin(a) * 0.72, 0) * A(0, 0, a), P.Red, S)
+		end
+		for _, s in { -1, 1 } do
+			Kit.block(m, "Leg", V(0.6, 0.6, 0.6), CF(s * 0.72, -0.35, 0), P.Red, S)
+			Kit.block(m, "Tip", V(0.62, 0.42, 0.62), CF(s * 0.72, -0.82, 0), P.Cloud, S)
+		end
+	end,
+	Mighty = function(m)
+		Kit.block(m, "Hammer", V(1.7, 0.95, 0.95), CF(0, 0.5, 0) * A(0, 0, 0.4), P.Red, S)
+		Kit.cylinder(m, "Handle", 0.36, 1.6, CF(0.3, -0.5, 0) * A(0, 0, 0.4), P.Cream, S)
+	end,
+	Paw = function(m)
+		Kit.egg(m, "Pad", V(1.3, 1.05, 0.6), CF(0, -0.4, 0), P.Pink, S)
+		for k, t in { { -0.75, 0.2 }, { -0.28, 0.68 }, { 0.28, 0.68 }, { 0.75, 0.2 } } do
+			local _ = k
+			Kit.egg(m, "Toe", V(0.48, 0.62, 0.5), CF(t[1], t[2], 0), P.Pink, S)
+		end
+	end,
+	Bag = function(m)
+		Kit.block(m, "Bag", V(1.7, 1.5, 0.9), CF(0, -0.25, 0), P.Purple, S)
+		Kit.block(m, "Flap", V(1.8, 0.4, 1), CF(0, 0.4, 0), P.shade(P.Purple, 0.25), S)
+		for k = 0, 4 do
+			local a = math.pi * k / 4
+			Kit.block(m, "Strap", V(0.2, 0.42, 0.24), CF(math.cos(a) * 0.5, 0.6 + math.sin(a) * 0.45, 0) * A(0, 0, a), P.Cream, S)
+		end
+		Kit.block(m, "Stud", V(0.45, 0.45, 0.2), CF(0, -0.3, -0.5), P.Yellow, S)
+	end,
+	Star = function(m)
+		for k = 0, 4 do
+			local a = k / 5 * math.pi * 2
+			Kit.egg(m, "Point", V(0.62, 1.3, 0.5), CF(math.sin(a) * 0.5, math.cos(a) * 0.5, 0) * A(0, 0, -a), P.Yellow, S)
+		end
+		Kit.ball(m, "Middle", 0.95, CF(), P.shade(P.Yellow, 0.3), S)
+	end,
+	Hat = function(m)
+		Kit.cylinder(m, "Brim", 2.1, 0.24, CF(0, -0.6, 0) * A(0.25, 0, 0), P.Ink, S)
+		Kit.cylinder(m, "Top", 1.3, 1.3, CF(0, 0.1, 0) * A(0.25, 0, 0), P.Purple, S)
+		Kit.cylinder(m, "Ribbon", 1.36, 0.34, CF(0, -0.32, 0) * A(0.25, 0, 0), P.Pink, S)
+	end,
+	Cog = function(m)
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			Kit.block(m, "Tooth", V(0.44, 0.5, 0.45), CF(math.sin(a) * 0.86, math.cos(a) * 0.86, 0) * A(0, 0, -a), P.Cloud, S)
+		end
+		Kit.cylinder(m, "Wheel", 1.6, 0.42, CF() * flat, P.Cloud, S)
+		Kit.cylinder(m, "Hole", 0.66, 0.5, CF() * flat, P.Deep)
+	end,
+	Lock = function(m)
+		Kit.block(m, "Body", V(1.5, 1.2, 0.7), CF(0, -0.4, 0), P.Yellow, S)
+		for k = 0, 5 do
+			local a = math.pi * k / 5
+			Kit.block(m, "Bow", V(0.26, 0.42, 0.3), CF(math.cos(a) * 0.46, 0.3 + math.sin(a) * 0.5, 0) * A(0, 0, a), P.Cloud, S)
+		end
+		Kit.ball(m, "Key", 0.36, CF(0, -0.35, -0.36), P.Ink)
+	end,
+	Home = function(m)
+		Kit.block(m, "House", V(1.4, 1.1, 0.9), CF(0, -0.45, 0), P.Cream, S)
+		for _, s in { -1, 1 } do
+			Kit.block(m, "Roof", V(1.35, 0.32, 1.1), CF(s * 0.48, 0.36, 0) * A(0, 0, s * math.rad(-38)), P.Red, S)
+		end
+		Kit.block(m, "Door", V(0.42, 0.66, 0.2), CF(0, -0.66, -0.42), P.Sky, S)
+	end,
+	Lift = function(m)
+		for _, s in { -1, 1 } do
+			Kit.block(m, "Arrow", V(0.46, 1.3, 0.5), CF(s * 0.38, 0.36, 0) * A(0, 0, s * math.rad(46)), P.Mint, S)
+		end
+		Kit.block(m, "Shaft", V(0.5, 1.4, 0.5), CF(0, -0.45, 0), P.Mint, S)
+	end,
+	Skull = function(m)
+		-- (Knocked out: a dizzy face, nothing grim.)
+		Kit.ball(m, "Face", 1.9, CF(), P.Yellow, S)
+		for _, s in { -1, 1 } do
+			for _, r in { -1, 1 } do
+				Kit.block(m, "Eye", V(0.14, 0.62, 0.2), CF(s * 0.4, 0.2, -0.86) * A(0, 0, r * math.rad(45)), P.Ink)
+			end
+		end
+		Kit.egg(m, "Mouth", V(0.5, 0.36, 0.2), CF(0, -0.42, -0.84), P.Ink)
+	end,
+}
+
+MAKE.Zoom = MAKE.Boost
+
+function Icon.build(kind: string, parent: Instance)
+	local make = MAKE[kind]
+	if make then
+		make(parent)
+	end
+end
+
+Icon.names = MAKE
+
+return Icon

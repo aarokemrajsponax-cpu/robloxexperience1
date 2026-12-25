@@ -26,6 +26,20 @@ function Arena.body(id, bot, at)
 	function b.pace(speed)
 		b.speed = speed
 	end
+	-- (Off a pad: out of reach of the floor until they land.)
+	function b.fling(_, to)
+		b.landAt, b.landTo = Config.Arena.padFlight, to
+		b.flights = (b.flights or 0) + 1
+	end
+	function b.flying()
+		return b.landAt ~= nil
+	end
+	function b.place(at, look)
+		b.at, b.look, b.landAt = at, look.Unit, nil
+	end
+	function b.still(on)
+		b.held = on
+	end
 	local function slide(dx, dz)
 		local function try(x, z)
 			local h, shut = Room.ground(x, z)
@@ -43,6 +57,15 @@ function Arena.body(id, bot, at)
 		end
 	end
 	function b.step(dt)
+		if b.landAt then
+			b.landAt -= dt
+			if b.landAt <= 0 then
+				b.at, b.landAt = b.landTo, nil
+			end
+			return
+		elseif b.held then
+			return
+		end
 		local to = b.to
 		if to then
 			local gap = Vector3.new(to.X - b.at.X, 0, to.Z - b.at.Z)
@@ -83,10 +106,10 @@ function Arena.round(opts)
 		local at = Room.Arrivals[(k + opts.seed) % #Room.Arrivals + 1]
 		local b = Arena.body("f" .. k, not (opts.people and k <= opts.people), at)
 		bodies[k] = b
-		match:addFighter(b, Stats.level(levels[k]), k)
+		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil)
 	end
 	local spots = table.clone(Room.Spots)
-	for id = 1, opts.objects or math.floor(n * Config.Round.objectsPerFighter + 0.5) do
+	for id = 1, opts.objects or math.floor(n * Config.Round.cocoonsPerFighter + 0.5) do
 		local k = random:NextInteger(1, #spots)
 		match:addThing({ id = id, rarity = if id == 1 then "Rare" else "Common", at = table.remove(spots, k) })
 	end

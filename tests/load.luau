@@ -73,9 +73,15 @@ roblox.implementMethod("Instance", "WaitForChild", function(inst, name)
 end)
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
 	table.insert(Load.sent, { to = "all", name = inst.Name, args = { ... } })
+	if Load.hear then -- (set by tests/client.luau: a client listening)
+		Load.hear("all", inst, ...)
+	end
 end)
 roblox.implementMethod("RemoteEvent", "FireClient", function(inst, player, ...)
 	table.insert(Load.sent, { to = player, name = inst.Name, args = { ... } })
+	if Load.hear then
+		Load.hear(player, inst, ...)
+	end
 end)
 roblox.implementMethod("BasePart", "SetNetworkOwner", function() end)
 Load.walks = {}
@@ -158,6 +164,16 @@ Load.stepped = Load.signal()
 Load.rendered = Load.signal()
 Load.server = true
 Load.players = {}
+Load.later = {} -- what task.delay has put off; Load.catchUp runs what's due
+function Load.catchUp()
+	for i = #Load.later, 1, -1 do
+		local job = Load.later[i]
+		if Load.clock >= job.at then
+			table.remove(Load.later, i)
+			job.fn(table.unpack(job.args))
+		end
+	end
+end
 Load.joined, Load.left = Load.signal(), Load.signal()
 Load.services = {
 	RunService = {
@@ -192,16 +208,59 @@ local gameShim = {
 	end,
 }
 
+-- A table keyed by instances. (Lune's handles for one instance aren't the same key twice, so the
+-- tables that need it are swapped for one of these as a file is loaded.)
+local KEYED = { Instance = true, Model = true, BasePart = true, Player = true, Part = true, TextButton = true, GuiObject = true }
+local function keyed()
+	local keys, values = {}, {}
+	local current -- the one a loop is on: a destroyed instance can't be asked for its mark in Lune
+	local function idOf(inst)
+		local ok, id = pcall(mark, inst)
+		return if ok then id else current
+	end
+	return setmetatable({}, {
+		__index = function(_, inst)
+			return values[idOf(inst)]
+		end,
+		__newindex = function(_, inst, v)
+			local id = idOf(inst)
+			keys[id], values[id] = if v == nil then nil else inst, v
+		end,
+		__iter = function()
+			local list = {}
+			for id, inst in keys do
+				table.insert(list, { inst, values[id], id })
+			end
+			local i = 0
+			return function()
+				i += 1
+				if list[i] then
+					current = list[i][3]
+					return list[i][1], list[i][2]
+				end
+				return nil
+			end
+		end,
+	})
+end
+local function source(path)
+	return (string.gsub(fs.readFile(path), "(local%s+%w+:%s*{%s*%[(%w+)%]:[^\n]-=%s*){}", function(before, class)
+		return before .. (if KEYED[class] then "__keyed()" else "{}")
+	end))
+end
+
 local function run(m)
 	local path = pathOf[m:GetFullName()]
 	local env = {
 		game = gameShim,
 		script = m,
+		__keyed = keyed,
 		require = Load.module,
 		Random = Random,
 		CFrame = Load.CFrame,
 		Instance = Instance,
 		Enum = roblox.Enum,
+		PhysicalProperties = roblox.PhysicalProperties,
 		os = setmetatable({
 			clock = function()
 				return Load.clock
@@ -217,15 +276,19 @@ local function run(m)
 			defer = function(fn, ...)
 				fn(...)
 			end,
+			delay = function(seconds, fn, ...)
+				table.insert(Load.later, { at = Load.clock + seconds, fn = fn, args = { ... } })
+			end,
+			cancel = function() end,
 		},
 		print = function(...)
 			table.insert(Load.printed, table.concat({ ... }, " "))
 		end,
 	}
-	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "NumberSequence", "Font", "Rect" } do
+	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
 	end
-	return luau.load(fs.readFile(path), { debugName = path, environment = env })()
+	return luau.load(source(path), { debugName = path, environment = env })()
 end
 Load.printed = {}
 

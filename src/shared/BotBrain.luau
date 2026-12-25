@@ -36,7 +36,7 @@ export type View = {
 	worth: (id: number) -> number, -- 1 for the plainest rarity, more for finer
 	after: (id: number) -> number, -- how many others are already after an object
 }
-export type Wish = { go: Vector3?, act: "grab" | "hit" | "shove" | nil, object: number?, face: Vector3? }
+export type Wish = { go: Vector3?, act: "grab" | "hit" | "shove" | "boost" | nil, object: number?, face: Vector3? }
 
 local HABITS: { Habit } = { "collector", "chaser", "patient" }
 
@@ -117,10 +117,11 @@ end
 function BotBrain.think(brain: Brain, view: View): Wish
 	local me = view.contest.fighters[brain.id]
 	local here = view.where(brain.id)
-	if not me or not here then
+	if not me or not here or me.outUntil then
 		return {}
 	end
 	local now = view.now
+	local canBoost = now - me.boostAt >= Config.Boost.cooldown and view.contest.open
 	local function ready(): boolean
 		if now < brain.actAt then
 			return false
@@ -134,7 +135,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		local chasers: { Vector3 } = {}
 		local nearest = math.huge
 		for id, other in view.contest.fighters do
-			local p = if id ~= brain.id and not other.holding then view.where(id) else nil
+			local p = if id ~= brain.id and not other.holding and not other.outUntil then view.where(id) else nil
 			if p then
 				local d = flat(here, p)
 				nearest = math.min(nearest, d)
@@ -145,6 +146,8 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		end
 		if nearest < Config.Contest.shoveReach - 1 and now - me.shoveAt >= Config.Contest.shoveCooldown and ready() then
 			return { go = brain.fleeTo, act = "shove" }
+		elseif nearest < 18 and canBoost and ready() then
+			return { go = brain.fleeTo, act = "boost" }
 		end
 		if #chasers > 0 and (now >= brain.fleeUntil or not brain.fleeTo or flat(here, brain.fleeTo) < 5) then
 			brain.fleeTo = flee(brain, here, chasers)
@@ -174,8 +177,11 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local at = view.objectAt(target)
 	local gap = (here - at).Magnitude
 	if object.state == "held" then
-		if gap < Config.Contest.hitReach - 1.5 and now - me.hitAt >= Config.Contest.hitCooldown and ready() then
+		local weapon = Config.Weapons[me.weapon]
+		if gap < weapon.reach - 1.5 and now - me.hitAt >= weapon.cooldown and ready() then
 			return { go = at, act = "hit", face = at }
+		elseif gap > 14 and gap < 45 and canBoost and brain.random:NextNumber() < 0.08 then
+			return { go = at, act = "boost" }
 		end
 	elseif gap < Config.Contest.grabReach - 2 and (object.lockout[brain.id] or 0) <= now and ready() then
 		return { go = at, act = "grab", object = target }

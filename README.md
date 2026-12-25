@@ -1,30 +1,29 @@
-# A new Roblox game (no theme yet)
+# The cocoon game (no name yet)
 
-Players fight over objects in short rounds. Whoever is holding an object when the clock hits zero
-keeps it.
+Fight over glowing cocoons in 90-second rounds. Whoever is holding a cocoon when the clock hits zero
+wins it, and there's a pet inside.
 
 The full plan is the [design and technical blueprint](https://claude.ai/artifact/KQyFs31pUKmwDo61LdFW91).
-The game is being built in phases, and each one ends with a test.
 
-## Where it is: Phase 0, the fight
+## Where it is
 
-One plain grey room, to answer one question: is the fight fun?
+**Working now: the arena.** Five weapons (a different one each round until there's a shop), health and
+knock-outs, a Boost button, two high gardens, a secret way through each hedge, launch pads, moving
+platforms, power stations and a one-use portal. One player is enough: computer players fill every
+round to six, and one steps aside the moment somebody else joins.
 
-- One player is enough. Computer players fill every round to six, and one steps aside the moment
-  somebody else joins.
-- Everything restarts by itself, round after round.
-- There are no bases, money, training or saving yet. Those are Phases 1 and 2.
+**Next: home bases** (hatching cocoons, pets, income, training, saving), then abilities, shops, music
+settings and a first-time guide.
 
 | | Computer | Phone or tablet | Gamepad |
 | --- | --- | --- | --- |
-| Grab an object | E | Grab | X |
-| Hit (empty hands), shove (holding) | Click or F | Hit / Shove | R2 |
+| Grab a cocoon | E | Grab | X |
+| Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
+| Boost | Q | Boost | L2 |
 | Put it down | Hold E | Hold the Grab button | Hold X |
 
-**What to watch for in a test:** do people go for objects early, or wait for the end? Do they ask
-for another round? After each round, Studio's Output says how it went.
-
-Every number (speeds, grip, timers, how many computer players) is in `src/shared/Config.luau`.
+After each round, Studio's Output says how it went. Every number (speeds, weapons, timers, rarities)
+is in `src/shared/Config.luau`.
 
 ## Connecting to Studio
 
@@ -46,12 +45,17 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 
 | Where | What |
 | --- | --- |
-| `src/shared` | The rules and numbers: `Contest` (who holds what, who wins), `Stats`, `Room`, `Nav`, `BotBrain`, `Config` |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), and the services that build the room and run rounds |
-| `src/client` | Buttons, screen, labels over objects, poses, sounds |
-| `tests` | Whole rounds played offline. `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players) |
+| `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena and sky), `Services` (runs rounds) |
+| `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
+| `tests` | Whole rounds played offline, and the real client run against the real server. `TOOLS=<folder> bash tools/check.sh` runs everything |
 
-The server decides everything. A client only ever sends "grab", "action" or "drop".
+The server decides everything. In a round a client only ever sends "grab", "action", "boost" or "drop".
+
+**Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in
+`src/shared/Kit.luau`, swap in your own upload there). Sounds (`src/shared/SoundBook.luau`) and music
+(`src/client/Fx/Music.luau`) are licensed recordings from Roblox's own audio library.
 
 ## The previous game
 

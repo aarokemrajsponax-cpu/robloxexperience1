@@ -1,8 +1,9 @@
 --!strict
 --!native
--- Finds a way round the room for the computer players: A* over a grid of the room's own numbers.
--- They walk up ramps and drop off ledges, but don't jump the low walls (players can, and that's a
--- small edge people have over them).
+-- Finds a way round the arena for the computer players: A* over a grid of the arena's own numbers.
+-- They walk up ramps, drop off ledges and use the launch pads and the secret ways through, but
+-- don't hop the pillars, ride the platforms or take the portal (people can, and that's an edge
+-- they have).
 
 local Room = require(script.Parent.Room)
 
@@ -12,6 +13,8 @@ local CELL = 4
 local N = Room.SIZE // CELL
 local HALF = Room.SIZE / 2
 local CLIMB = 1.9 -- the most a step may rise
+local DROP = 2.6 -- a fall of more than this is a ledge...
+local SIDE = 1.7 -- ...and a straight line keeps this far from one
 local BODY = 1.6 -- kept clear of anything solid by this much
 
 local height: { number } = {}
@@ -41,6 +44,13 @@ for cz = 1, N do
 		blocked[index(cx, cz)] = shut
 	end
 end
+
+-- The launch pads, by the cell each one is in.
+local flights: { [number]: { cell: number, at: Vector3, to: Vector3 } } = {}
+for _, pad in Room.Pads do
+	flights[index(cellOf(pad.at.X), cellOf(pad.at.Z))] = { cell = index(cellOf(pad.to.X), cellOf(pad.to.Z)), at = pad.at, to = pad.to }
+end
+local FLIGHT = 5 -- what a flight costs, in cells walked
 
 -- The nearest open cell to a point (at about its height: beside a ledge isn't on it).
 local function openCell(x: number, z: number, y: number?): (number, number)
@@ -88,12 +98,20 @@ function Nav.clear(from: Vector3, to: Vector3): boolean
 	local length = math.sqrt(dx * dx + dz * dz)
 	local steps = math.max(1, math.ceil(length / 1.5))
 	local last = (Room.ground(from.X, from.Z))
+	-- (A little to each side as well: a line that skims a ledge isn't one to walk.)
+	local ox, oz = -dz / math.max(length, 0.01) * SIDE, dx / math.max(length, 0.01) * SIDE
 	for k = 1, steps do
 		local x, z = from.X + dx * k / steps, from.Z + dz * k / steps
 		local i = index(cellOf(x), cellOf(z))
 		local h, shut = Room.ground(x, z)
 		if shut or blocked[i] or h - last > CLIMB then
 			return false
+		end
+		for s = -1, 1, 2 do
+			local beside = index(cellOf(x + ox * s), cellOf(z + oz * s))
+			if not blocked[beside] and height[beside] < h - DROP then
+				return false
+			end
 		end
 		last = h
 	end
@@ -110,6 +128,7 @@ function Nav.path(from: Vector3, to: Vector3): { Vector3 }
 	local start, goal = index(sx, sz), index(gx, gz)
 	local cost: { [number]: number } = { [start] = 0 }
 	local came: { [number]: number } = {}
+	local flew: { [number]: boolean } = {} -- cells reached off a pad
 	local done: { [number]: boolean } = {}
 	-- (A binary heap of { score, cell }.)
 	local heap: { { number } } = { { 0, start } }
@@ -155,6 +174,15 @@ function Nav.path(from: Vector3, to: Vector3): { Vector3 }
 		end
 		if not done[cell] then
 			done[cell] = true
+			local flight = flights[cell]
+			if flight and not done[flight.cell] and cost[cell] + FLIGHT < (cost[flight.cell] or math.huge) then
+				local to_ = flight.cell
+				cost[to_] = cost[cell] + FLIGHT
+				came[to_] = cell
+				flew[to_] = true
+				local hx, hz = math.abs((to_ - 1) % N + 1 - gx), math.abs((to_ - 1) // N + 1 - gz)
+				push(cost[to_] + (math.max(hx, hz) + 0.414 * math.min(hx, hz)) * 0.7, to_)
+			end
 			local cx, cz = (cell - 1) % N + 1, (cell - 1) // N + 1
 			for dz = -1, 1 do
 				for dx = -1, 1 do
@@ -165,15 +193,16 @@ function Nav.path(from: Vector3, to: Vector3): { Vector3 }
 						-- (No cutting a corner.)
 						if ok and dx ~= 0 and dz ~= 0 then
 							local a, b = index(cx + dx, cz), index(cx, cz + dz)
-							ok = not blocked[a] and not blocked[b] and height[a] - height[cell] <= CLIMB and height[b] - height[cell] <= CLIMB
+							ok = not blocked[a] and not blocked[b] and height[a] - height[cell] <= CLIMB and height[b] - height[cell] <= CLIMB and height[cell] - math.min(height[a], height[b]) <= DROP
 						end
 						if ok then
 							local c = cost[cell] + (if dx ~= 0 and dz ~= 0 then 1.414 else 1)
 							if c < (cost[to_] or math.huge) then
 								cost[to_] = c
 								came[to_] = cell
+								flew[to_] = false
 								local hx, hz = math.abs(tx - gx), math.abs(tz - gz)
-								push(c + math.max(hx, hz) + 0.414 * math.min(hx, hz), to_)
+								push(c + (math.max(hx, hz) + 0.414 * math.min(hx, hz)) * 0.7, to_)
 							end
 						end
 					end
@@ -184,22 +213,27 @@ function Nav.path(from: Vector3, to: Vector3): { Vector3 }
 	if not came[goal] and start ~= goal then
 		return { to }
 	end
-	local back: { Vector3 } = { to }
+	-- (Backwards from the goal. `pad`: from here they fly to the next point.)
+	local back: { { at: Vector3, pad: boolean } } = { { at = to, pad = false } }
 	local at = goal
 	while at ~= start do
-		table.insert(back, 1, Vector3.new(middle((at - 1) % N + 1), height[at], middle((at - 1) // N + 1)))
+		local flight = if flew[at] then flights[came[at]] else nil
+		table.insert(back, 1, { at = if flight then flight.to else Vector3.new(middle((at - 1) % N + 1), height[at], middle((at - 1) // N + 1)), pad = false })
+		if flight then
+			table.insert(back, 1, { at = flight.at, pad = true })
+		end
 		at = came[at]
 	end
-	-- Straightened: go as far as can be seen from each point.
+	-- Straightened: go as far as can be seen from each point (but on to every pad, and to where it lands).
 	local out: { Vector3 } = {}
 	local here, k = from, 1
 	while k <= #back do
 		local far = k
-		while far < #back and Nav.clear(here, back[far + 1]) do
+		while far < #back and not back[far].pad and not (k > 1 and back[k - 1].pad and far == k) and Nav.clear(here, back[far + 1].at) do
 			far += 1
 		end
-		table.insert(out, back[far])
-		here = back[far]
+		table.insert(out, back[far].at)
+		here = back[far].at
 		k = far + 1
 	end
 	return out

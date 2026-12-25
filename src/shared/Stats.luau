@@ -10,7 +10,7 @@ export type Stats = {
 	run: number, -- studs a second with empty hands
 	carry: number, -- times that while holding
 	shove: number, -- how far a shove sends people
-	hit: number, -- grip a hit takes
+	hit: number, -- times what a weapon does
 	grip: number,
 	grab: number, -- seconds to pick something up
 }
@@ -36,9 +36,9 @@ function Stats.level(level: number): Levels
 	return { speed = level, strength = level, power = level, grip = level }
 end
 
--- How many hits it takes to knock an object loose.
-function Stats.hitsToBreak(attacker: Stats, holder: Stats): number
-	return math.ceil(holder.grip / attacker.hit - 1e-6)
+-- How many hits of a weapon it takes to knock a cocoon loose from a fresh hold.
+function Stats.hitsToBreak(attacker: Stats, holder: Stats, weapon: string?): number
+	return math.ceil(holder.grip / (attacker.hit * Config.Weapons[weapon or "Bat"].grip) - 1e-6)
 end
 
 return Stats

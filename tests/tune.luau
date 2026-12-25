@@ -8,15 +8,16 @@ local cases = {
 	{ "one new, seven maxed", { 0, 10, 10, 10, 10, 10, 10, 10 } },
 	{ "one maxed, seven new", { 10, 0, 0, 0, 0, 0, 0, 0 } },
 	{ "one new, seven half", { 0, 5, 5, 5, 5, 5, 5, 5 } },
+	{ "a weapon each", { 0, 0, 0, 0, 0 }, nil, { "Bat", "Squeaker", "Slap", "Glove", "Pan" } },
 	{ "one waits for last 15 s", { 0, 0, 0, 0, 0, 0 }, 15 },
 }
 local which = tonumber(process.args[2])
 for c, case in cases do
 	if not which or which == c then
 		local wins, same, total, grabs, nobody, worst, stuck, hitsMin, hitsMax = {}, 0, 0, 0, 0, 0, 0, 0, 0
-		local held = 0
+		local held, outs = 0, 0
 		for s = 1, N do
-			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3] })
+			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = case[4] })
 			worst = math.max(worst, slow)
 			for id in match.things do
 				total += 1
@@ -31,12 +32,13 @@ for c, case in cases do
 			for _, b in bodies do
 				stuck += b.stuck
 				held += match.report.held[b.id]
+				outs += match.report.outs[b.id]
 			end
 		end
 		local line = {}
 		for k = 1, #case[2] do
 			table.insert(line, string.format("%d", 100 * (wins["f" .. k] or 0) / N))
 		end
-		print(string.format("%-24s wins%% %s | grabs/object %.1f | same at T-10 %d%% | nobody %.1f%% | stuck s/round %.1f | held share %d%% | slowest beat %.1f ms", case[1], table.concat(line, " "), grabs / total, 100 * same / total, 100 * nobody / total, stuck / N, 100 * held / (total * 90), worst * 1000))
+		print(string.format("%-24s wins%% %s | grabs/object %.1f | same at T-10 %d%% | nobody %.1f%% | stuck s/round %.1f | held share %d%% | slowest beat %.1f ms | knocked out %.1f a round", case[1], table.concat(line, " "), grabs / total, 100 * same / total, 100 * nobody / total, stuck / N, 100 * held / (total * 90), worst * 1000, outs / N))
 	end
 end

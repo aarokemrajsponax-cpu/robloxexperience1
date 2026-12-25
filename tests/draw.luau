@@ -14,6 +14,27 @@ local function get(inst, prop)
 	end)
 	return if ok then v else nil
 end
+-- Small 3D pictures (ViewportFrames) are drawn by tools/view, each once, and laid in by render.py.
+local views, order = {}, {}
+local function picture(inst)
+	local world, camera = inst:FindFirstChildOfClass("WorldModel"), inst:FindFirstChildOfClass("Camera")
+	if not world or not camera then
+		return nil
+	end
+	local say = { tostring(camera.CFrame), tostring(camera.FieldOfView) }
+	for _, p in world:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(say, tostring(p.Color) .. tostring(p.Size) .. tostring(p.CFrame) .. tostring(p.Transparency))
+		end
+	end
+	local key = table.concat(say, "|")
+	if not views[key] then
+		table.insert(order, { world = world:Clone(), camera = camera.CFrame, fov = camera.FieldOfView })
+		views[key] = "view" .. #order
+	end
+	return views[key]
+end
+
 local function dump(inst)
 	local n = { class = inst.ClassName, name = inst.Name, kids = {} }
 	if inst:IsA("GuiObject") then
@@ -28,6 +49,11 @@ local function dump(inst)
 		n.order = inst.LayoutOrder
 		n.clip = inst.ClipsDescendants
 		n.auto = inst.AutomaticSize.Name
+		if inst:IsA("ViewportFrame") then
+			n.picture = picture(inst)
+			n.pictureT = inst.ImageTransparency
+			n.tint = colour(inst.ImageColor3)
+		end
 		if inst:IsA("CanvasGroup") then
 			n.groupT = inst.GroupTransparency
 		end
@@ -106,7 +132,9 @@ local function dump(inst)
 	return n
 end
 
-return function(playerGui, viewport, file)
+local Draw = {}
+
+function Draw.screen(playerGui, viewport, file)
 	local out = { viewport = viewport, guis = {} }
 	for _, g in playerGui:GetChildren() do
 		if g:IsA("ScreenGui") then
@@ -115,3 +143,28 @@ return function(playerGui, viewport, file)
 	end
 	fs.writeFile(file, serde.encode("json", out))
 end
+
+-- Every small picture used, set out a long way apart in one world, with a camera for each.
+function Draw.pictures(folder)
+	local roblox = require("@lune/roblox")
+	local V, CF = roblox.Vector3, roblox.CFrame
+	local all = roblox.Instance.new("Folder")
+	local shots = {}
+	for k, v in order do
+		local shift = CF.new(k * 300, 0, 0)
+		for _, p in v.world:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = shift * p.CFrame
+			end
+		end
+		v.world.Parent = all
+		local at = (shift * v.camera).Position
+		local ahead = (shift * v.camera) * V.new(0, 0, -10)
+		table.insert(shots, { name = "view" .. k, pos = { at.X, at.Y, at.Z }, look = { ahead.X, ahead.Y, ahead.Z }, fov = v.fov, exposure = -0.6, bloom = 0, clear = true })
+	end
+	local rgb = roblox.Color3.fromRGB
+	require("../tools/view/export")(all, { ClockTime = 14, Brightness = 2, Ambient = rgb(150, 145, 170), OutdoorAmbient = rgb(150, 145, 170), ExposureCompensation = 0 }, folder .. "/pictures.json")
+	fs.writeFile(folder .. "/pictures-shots.json", serde.encode("json", shots))
+end
+
+return Draw

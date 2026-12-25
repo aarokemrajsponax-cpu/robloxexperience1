@@ -1,67 +1,175 @@
 --!strict
--- Moves arms and legs: both arms up while holding something, a swing for a hit, a push for a shove,
--- and a walk for the computer players (players bring their own). It works on every kind of
+-- Moves arms and legs: a swing of its own for every weapon, both arms up while carrying, a push for a
+-- shove, and a walk for the computer players (players bring their own). It works on every kind of
 -- character by turning the shoulders after their own animations have played.
+
+local WeaponView = require(script.Parent.Parent.Views.WeaponView)
 
 local Poses = {}
 
 type Joint = Motor6D
 type Rig = {
 	model: Model,
-	classic: boolean, -- six parts (their shoulders turn about another axis)
 	computer: boolean,
-	rightShoulder: Joint?,
-	leftShoulder: Joint?,
-	rightHip: Joint?,
-	leftHip: Joint?,
+	joints: { [string]: { joint: Joint, frame: CFrame }? },
 	raise: number, -- 0 arms down, 1 up
 	step: number,
+	hold: number, -- 0 empty-handed, 1 weapon up
 }
+
+-- A swing, moment by moment. pitch: the arm forward and up; yaw: across the body (minus is out to
+-- the right); tip: the wrist turning the weapon over; lean: the body turning with it; reach: the
+-- spring glove's spring; left: the other hand helping.
+export type Key = { t: number, pitch: number, yaw: number, tip: number, lean: number, reach: number?, left: number? }
+export type Swing = { time: number, lands: number, keys: { Key } }
+
+local REST: Key = { t = 0, pitch = 0.95, yaw = -0.15, tip = 0.15, lean = 0 }
+
+Poses.SWINGS = {
+	-- A proper baseball swing: round from the shoulder.
+	Bat = {
+		time = 0.34,
+		lands = 0.13,
+		keys = {
+			{ t = 0.24, pitch = 1.75, yaw = -1.35, tip = 0.2, lean = -0.5 },
+			{ t = 0.55, pitch = 1.45, yaw = 0.35, tip = 1.35, lean = 0.45 },
+			{ t = 0.75, pitch = 1.35, yaw = 0.95, tip = 1.1, lean = 0.55 },
+		},
+	},
+	-- Little taps, one after another.
+	Squeaker = {
+		time = 0.22,
+		lands = 0.08,
+		keys = {
+			{ t = 0.28, pitch = 2.5, yaw = -0.1, tip = -0.1, lean = -0.1 },
+			{ t = 0.6, pitch = 1.15, yaw = 0.05, tip = 1.1, lean = 0.15 },
+		},
+	},
+	-- The whole arm, the whole body.
+	Slap = {
+		time = 0.46,
+		lands = 0.18,
+		keys = {
+			{ t = 0.28, pitch = 1.55, yaw = -1.75, tip = 1.1, lean = -0.85 },
+			{ t = 0.55, pitch = 1.5, yaw = 0.7, tip = 1.45, lean = 0.75 },
+			{ t = 0.78, pitch = 1.4, yaw = 1.5, tip = 1.35, lean = 1.05 },
+		},
+	},
+	-- The arm stays put. The glove doesn't.
+	Glove = {
+		time = 0.42,
+		lands = 0.12,
+		keys = {
+			{ t = 0.12, pitch = 1.45, yaw = -0.1, tip = 1.5, lean = -0.25, reach = -0.5 },
+			{ t = 0.32, pitch = 1.57, yaw = 0, tip = 1.55, lean = 0.2, reach = 11 },
+			{ t = 0.5, pitch = 1.57, yaw = 0, tip = 1.55, lean = 0.2, reach = 9 },
+			{ t = 0.86, pitch = 1.4, yaw = 0, tip = 1.4, lean = 0, reach = 0.3 },
+		},
+	},
+	-- Both hands, right over the top.
+	Pan = {
+		time = 0.52,
+		lands = 0.2,
+		keys = {
+			{ t = 0.3, pitch = 3.1, yaw = 0.1, tip = -0.7, lean = 0, left = 3 },
+			{ t = 0.5, pitch = 1.05, yaw = 0.2, tip = 1.25, lean = 0, left = 1.1 },
+			{ t = 0.68, pitch = 0.9, yaw = 0.2, tip = 1.3, lean = 0, left = 0.95 },
+		},
+	},
+} :: { [string]: Swing }
 
 local rigs: { [Model]: Rig } = {}
 local swings: { [string]: { at: number, kind: string } } = {}
 
 -- (A character's joints: Motor6Ds, or the newer AnimationConstraints. Both turn by .Transform.)
-local function find(model: Model, name: string): Joint?
+local function find(model: Model, name: string): { joint: Joint, frame: CFrame }?
 	local d = model:FindFirstChild(name, true)
-	return if d and (d:IsA("Motor6D") or d.ClassName == "AnimationConstraint") then d :: any else nil
+	if d and d:IsA("Motor6D") then
+		return { joint = d, frame = d.C0.Rotation }
+	elseif d and d.ClassName == "AnimationConstraint" then
+		local a = (d :: any).Attachment0
+		return { joint = d :: any, frame = if a then a.CFrame.Rotation else CFrame.new() }
+	end
+	return nil
 end
 
 function Poses.watch(model: Model): Rig?
 	local known = rigs[model]
-	if known and known.rightShoulder and known.rightShoulder.Parent then
+	local shoulder = known and known.joints.right
+	if known and shoulder and shoulder.joint.Parent then
 		return known
 	end
 	local classic = model:FindFirstChild("Torso") ~= nil
 	local rig: Rig = {
 		model = model,
-		classic = classic,
 		computer = model:GetAttribute("Computer") == true,
-		rightShoulder = find(model, if classic then "Right Shoulder" else "RightShoulder"),
-		leftShoulder = find(model, if classic then "Left Shoulder" else "LeftShoulder"),
-		rightHip = find(model, if classic then "Right Hip" else "RightHip"),
-		leftHip = find(model, if classic then "Left Hip" else "LeftHip"),
+		joints = {
+			right = find(model, if classic then "Right Shoulder" else "RightShoulder"),
+			left = find(model, if classic then "Left Shoulder" else "LeftShoulder"),
+			rightHip = find(model, if classic then "Right Hip" else "RightHip"),
+			leftHip = find(model, if classic then "Left Hip" else "LeftHip"),
+			waist = find(model, if classic then "RootJoint" else "Waist"),
+		},
 		raise = 0,
 		step = 0,
+		hold = 0,
 	}
-	if not rig.rightShoulder then
+	if not rig.joints.right then
 		return nil
 	end
 	rigs[model] = rig
 	return rig
 end
 
--- Forward and up is a positive angle for both arms, whatever the rig.
-local function turn(rig: Rig, joint: Joint?, right: boolean, angle: number, over: boolean)
-	if not joint then
+-- Turns a joint by `by`, said in the body's own directions (right, up, back), whichever way the
+-- joint itself happens to face. `over`: instead of what the character was doing, or on top of it.
+local function turn(rig: Rig, name: string, by: CFrame, over: boolean, much: number?)
+	local j = rig.joints[name]
+	if not j then
 		return
 	end
-	local cf = if rig.classic then CFrame.Angles(0, 0, if right then angle else -angle) else CFrame.Angles(angle, 0, 0)
-	joint.Transform = if over then cf else joint.Transform * cf
+	local cf = j.frame:Inverse() * by * j.frame
+	if not over then
+		cf = j.joint.Transform * cf
+	end
+	j.joint.Transform = if much and much < 1 then j.joint.Transform:Lerp(cf, much) else cf
+end
+
+local function aim(pitch: number, yaw: number): CFrame
+	return CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
 end
 
 function Poses.swing(fighter: string, kind: string)
 	swings[fighter] = { at = os.clock(), kind = kind }
+end
+
+local function mix(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- Where a swing is, `t` of the way through it (0 to 1).
+function Poses.keyAt(swing: Swing, t: number): Key
+	local from, to: Key = REST, REST
+	local start, finish = 0, 1
+	for _, k in swing.keys do
+		if k.t <= t then
+			from, start = k, k.t
+		else
+			to, finish = k, k.t
+			break
+		end
+	end
+	local x = math.clamp((t - start) / math.max(1e-3, finish - start), 0, 1)
+	x = x * x * (3 - 2 * x)
+	return {
+		t = t,
+		pitch = mix(from.pitch, to.pitch, x),
+		yaw = mix(from.yaw, to.yaw, x),
+		tip = mix(from.tip, to.tip, x),
+		lean = mix(from.lean, to.lean, x),
+		reach = mix(from.reach or 0, to.reach or 0, x),
+		left = if from.left or to.left then mix(from.left or 0.5, to.left or 0.5, x) else nil,
+	}
 end
 
 function Poses.step(model: Model, dt: number)
@@ -71,9 +179,12 @@ function Poses.step(model: Model, dt: number)
 	end
 	local fighter = model:GetAttribute("Fighter")
 	local holding = model:GetAttribute("Holding") ~= nil
+	local out = model:GetAttribute("Out") == true
+	local held = WeaponView.watch(model)
 	rig.raise = math.clamp(rig.raise + (if holding then dt else -dt) * 8, 0, 1)
+	rig.hold = math.clamp(rig.hold + (if held then dt else -dt) * 6, 0, 1)
 	local swing = if type(fighter) == "string" then swings[fighter] else nil
-	local t = if swing then (os.clock() - swing.at) / 0.28 else 1
+	local now = os.clock()
 	local walk = 0
 	if rig.computer then
 		local root = model:FindFirstChild("HumanoidRootPart")
@@ -81,26 +192,41 @@ function Poses.step(model: Model, dt: number)
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 		rig.step += dt * speed * 0.62
 		walk = math.sin(rig.step) * math.clamp(speed / 12, 0, 1) * 0.85
-		turn(rig, rig.rightHip, true, -walk, true)
-		turn(rig, rig.leftHip, false, walk, true)
+		turn(rig, "rightHip", aim(-walk, 0), true)
+		turn(rig, "leftHip", aim(walk, 0), true)
+		turn(rig, "waist", CFrame.new(), true)
+		turn(rig, "right", aim(walk, 0), true)
+		turn(rig, "left", aim(-walk, 0), true)
+	end
+	if out then
+		return
 	end
 	if rig.raise > 0 then
-		local up = 2.85 * rig.raise
-		if swing and swing.kind == "shove" and t < 1 then
-			up -= math.sin(t * math.pi) * 1.3
+		local up = 2.85
+		local t = if swing and swing.kind == "shove" then (now - swing.at) / 0.3 else 1
+		if t < 1 then
+			up -= math.sin(t * math.pi) * 1.4
+			turn(rig, "waist", CFrame.Angles(-math.sin(t * math.pi) * 0.3, 0, 0), rig.computer)
 		end
-		turn(rig, rig.rightShoulder, true, up, true)
-		turn(rig, rig.leftShoulder, false, up, true)
-	elseif t < 1 then
-		-- (Back a little, then through.)
-		local a = if t < 0.3 then -t / 0.3 * 0.7 else -0.7 + (t - 0.3) / 0.7 * 2.9
-		turn(rig, rig.rightShoulder, true, a, true)
-		if rig.computer then
-			turn(rig, rig.leftShoulder, false, -walk, true)
+		turn(rig, "right", aim(up, 0.12), true, rig.raise)
+		turn(rig, "left", aim(up, -0.12), true, rig.raise)
+		return
+	end
+	if held then
+		local how = Poses.SWINGS[held.kind] or Poses.SWINGS.Bat
+		local t = if swing and swing.kind == "hit" then (now - swing.at) / how.time else 1
+		if t < 1 then
+			local key = Poses.keyAt(how, t)
+			turn(rig, "right", aim(key.pitch, key.yaw), true)
+			turn(rig, "waist", CFrame.Angles(0, key.lean, 0), rig.computer)
+			if key.left then
+				turn(rig, "left", aim(key.left, -0.35), true)
+			end
+			WeaponView.pose(model, held, key.tip, key.reach or 0)
+		else
+			turn(rig, "right", aim(REST.pitch + walk * 0.12, REST.yaw), true, rig.hold)
+			WeaponView.pose(model, held, REST.tip, 0)
 		end
-	elseif rig.computer then
-		turn(rig, rig.rightShoulder, true, walk, true)
-		turn(rig, rig.leftShoulder, false, -walk, true)
 	end
 end
 
@@ -110,6 +236,7 @@ function Poses.tidy()
 			rigs[model] = nil
 		end
 	end
+	WeaponView.tidy()
 end
 
 return Poses

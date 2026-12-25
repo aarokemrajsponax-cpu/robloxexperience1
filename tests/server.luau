@@ -19,19 +19,24 @@ local Config = Load.module("src/shared/Config")
 -- 1. The room
 ---------------------------------------------------------------------------------------------------
 do
-	local room = Workspace:FindFirstChild("Room")
-	check("the room is built, and a new place's baseplate is out of the way", room ~= nil and Workspace:FindFirstChild("Baseplate") == nil)
+	local arena = Workspace:FindFirstChild("Arena")
+	check("the arena is built, and a new place's baseplate is out of the way", arena ~= nil and Workspace:FindFirstChild("Baseplate") == nil)
 	-- The built blocks match the numbers everything else goes by.
+	local solid = {}
+	for _, p in arena:GetDescendants() do
+		if p:IsA("BasePart") and p.CanCollide and p.Name ~= "Mover" and p.Name ~= "Air" and not string.find(p.Name, "^Secret") then
+			table.insert(solid, { cf = p.CFrame, size = p.Size, reach = p.Size.Magnitude / 2, at = p.CFrame.Position, name = p.Name })
+		end
+	end
 	local function top(x, z)
-		local high = -math.huge
-		for _, p in room:GetChildren() do
-			if p:IsA("BasePart") and p.CanCollide and p.Name ~= "Balcony" and not string.find(p.Name, "Balcony") then
+		local high, name = -math.huge, ""
+		for _, p in solid do
+			if (x - p.at.X) ^ 2 + (z - p.at.Z) ^ 2 <= p.reach * p.reach then
 				-- (Down a vertical line, in the part's own space.)
-				local at, down = p.CFrame:PointToObjectSpace(Vector3.new(x, 60, z)), p.CFrame:VectorToObjectSpace(Vector3.new(0, -1, 0))
-				local lo, hi = 0, 200
-				local hit = true
+				local at, down = p.cf:PointToObjectSpace(Vector3.new(x, 60, z)), p.cf:VectorToObjectSpace(Vector3.new(0, -1, 0))
+				local lo, hi, hit = 0, 200, true
 				for _, axis in { "X", "Y", "Z" } do
-					local half, a, d = p.Size[axis] / 2, at[axis], down[axis]
+					local half, a, d = p.size[axis] / 2, at[axis], down[axis]
 					if math.abs(d) < 1e-6 then
 						hit = hit and math.abs(a) <= half
 					else
@@ -39,29 +44,37 @@ do
 						lo, hi = math.max(lo, math.min(t1, t2)), math.min(hi, math.max(t1, t2))
 					end
 				end
-				if hit and lo <= hi then
-					high = math.max(high, 60 - lo)
+				if hit and lo <= hi and 60 - lo > high then
+					high, name = 60 - lo, p.name
 				end
 			end
 		end
-		return high
+		return high, name
 	end
 	local worst, where = 0, ""
-	for x = -78, 78, 6 do
-		for z = -78, 78, 6 do
-			local h = Room.ground(x, z)
-			local off = math.abs(top(x, z) - h)
+	for x = -85, 85, 6 do
+		for z = -85, 85, 6 do
+			local h, shut = Room.ground(x, z)
+			local real, name = top(x, z)
+			-- (Something too tall to climb only has to be too tall to climb.)
+			local off = if shut and h >= 10 then math.max(0, h - 3 - real) else math.abs(real - h)
 			if off > worst then
-				worst, where = off, x .. "," .. z
+				worst, where = off, x .. "," .. z .. " " .. name .. " " .. h
 			end
 		end
 	end
-	check("the built room is as high everywhere as the numbers say (ramps included)", worst < 0.7, worst .. " at " .. where)
-	local spawns = 0
-	for _, p in room:GetChildren() do
+	check("the built arena is as high everywhere as the numbers say (ramps included)", worst < 0.75, worst .. " at " .. where)
+	local spawns, count, parts = 0, { Pad = 0, Portal = 0, Station = 0 }, 0
+	for _, p in arena:GetDescendants() do
 		spawns += if p:IsA("SpawnLocation") then 1 else 0
+		parts += if p:IsA("BasePart") then 1 else 0
+		for name in count do
+			count[name] += if p:GetAttribute(name) then 1 else 0
+		end
 	end
-	check("one place to appear, on the balcony", spawns == 1)
+	check("one place to appear, on the stand", spawns == 1)
+	check("four launch pads, a portal with two ends and two power stations are marked for the screens", count.Pad == 4 and count.Portal >= 2 and count.Station == 2, count.Pad .. " " .. count.Portal .. " " .. count.Station)
+	check("light enough for a phone: under 2,000 parts", parts < 2000, parts)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -76,7 +89,7 @@ local function character(name)
 		local p = Instance.new("Part")
 		p.Name = spec[1]
 		p.Size = Vector3.new(2, if spec[1] == "Head" then 1.2 else 2, 1)
-		p.CFrame = CFrame.new(0, 25 + spec[2], 92)
+		p.CFrame = CFrame.new(0, Room.Stand.y + spec[2], Room.Stand.z)
 		p.Parent = m
 		root = root or p
 	end
@@ -106,15 +119,32 @@ local function rootOf(m)
 	return m:FindFirstChild("HumanoidRootPart")
 end
 
--- Time, and walking.
+-- Time, walking, and flying off launch pads.
+local landing = {}
 local function tick(seconds, each)
 	local steps = math.floor(seconds / 0.1 + 0.5)
 	for _ = 1, steps do
 		Load.clock += 0.1
+		for _, bot in Round.peek().bots do
+			if not bot.patched then
+				bot.patched = true
+				local throw = bot.body.fling
+				bot.body.fling = function(from, to)
+					throw(from, to)
+					landing[bot.model.Name] = { to = to, at = Load.clock + 1 }
+				end
+			end
+		end
 		for _, model in Workspace:FindFirstChild("ComputerPlayers"):GetChildren() do
 			local h = model:FindFirstChildOfClass("Humanoid")
 			local to, root = Load.walks[Load.mark(h)], rootOf(model)
-			if to and root then
+			local fly = landing[model.Name]
+			if fly then
+				if Load.clock >= fly.at then
+					model:PivotTo(CFrame.new(fly.to + Vector3.new(0, 3, 0)))
+					landing[model.Name] = nil
+				end
+			elseif to and root and not root.Anchored then
 				local at = root.CFrame.Position
 				local gap = Vector3.new(to.X - at.X, 0, to.Z - at.Z)
 				if gap.Magnitude > 0.1 then
@@ -177,7 +207,7 @@ do
 	for _ in r.match.things do
 		things += 1
 	end
-	check("...filled to six with five computer players, over four objects", fighters == 6 and bots == 5 and things == 4)
+	check("...filled to six with five computer players, over four cocoons", fighters == 6 and bots == 5 and things == 4)
 	check("the screen is told so", Storage.Round:GetAttribute("Fighters") == 6 and Storage.Round:GetAttribute("Players") == 1)
 	local apart = true
 	local spots = {}
@@ -190,9 +220,9 @@ do
 	check("everyone arrives apart, on the floor", apart and math.abs(spots[1].Y) < 0.5)
 	local named = true
 	for _, m in Workspace.ComputerPlayers:GetChildren() do
-		named = named and string.find(m.Name, "^Bot %d$") ~= nil and m:GetAttribute("Computer") == true and m:FindFirstChildOfClass("Humanoid").DisplayName == m.Name
+		named = named and string.find(m.Name, "^Bot %a+$") ~= nil and m:GetAttribute("Computer") == true and m:FindFirstChildOfClass("Humanoid").DisplayName == m.Name
 	end
-	check("computer players say what they are over their heads", named)
+	check("computer players say what they are in their names", named)
 	press(ava, "grab")
 	tick(1)
 	local free = true
@@ -202,7 +232,7 @@ do
 	check("while everyone's looking, nobody can grab, the player or the computer players", free)
 end
 do
-	-- Ava goes for the nearest object to her, and picks it up.
+	-- Ava goes for the nearest cocoon to her, and picks it up.
 	tick(7.5)
 	check("then the fight opens, with 90 seconds on the clock", phase() == "Fight" and Storage.Round:GetAttribute("Seconds") == 90)
 	local r = Round.peek()
@@ -231,28 +261,89 @@ do
 	end
 	check("a player walks up, presses grab, and has it", got)
 	local id = r.match.contest.fighters.p501.holding
-	local part = Workspace.Objects:FindFirstChild("Object" .. tostring(id))
+	local part = Workspace.Cocoons:FindFirstChild("Cocoon" .. tostring(id))
 	check("it rides over her head, and the screens can read whose it is", part ~= nil and part:FindFirstChild("Carry") ~= nil and part.Anchored == false and part:GetAttribute("Holder") == "p501" and part:GetAttribute("HolderName") == "Ava" and ava.Character:GetAttribute("Holding") == id)
-	check("holding it slows her", math.abs(ava.Character:FindFirstChildOfClass("Humanoid").WalkSpeed - 16 * 0.72) < 0.01)
+	tick(0.1)
+	local stats = r.match.contest.fighters.p501.stats
+	check("holding it slows her", math.abs(ava.Character:FindFirstChildOfClass("Humanoid").WalkSpeed - stats.run * stats.carry) < 0.01)
+	press(ava, "boost")
+	tick(0.1)
+	check("the boost button speeds her up, and the screens are told when it's back", math.abs(ava.Character:FindFirstChildOfClass("Humanoid").WalkSpeed - stats.run * stats.carry * Config.Boost.carry) < 0.01 and ava.Character:GetAttribute("Boost") ~= nil and ava.Character:GetAttribute("BoostReady") ~= nil)
+	r.match.contest.objects[id].grip = 60 -- (in case a hit had just landed)
 	-- She's somewhere no one could have walked to.
 	local from = rootOf(ava.Character).CFrame.Position
-	local there = if from.X > 0 then Vector3.new(-70, 3, 70) else Vector3.new(70, 3, 70)
+	local there = if from.X > 0 then Vector3.new(-80, 3, 20) else Vector3.new(80, 3, -20)
 	ava.Character:PivotTo(CFrame.new(there))
 	tick(0.1)
-	check("a cheat's jump across the room drops the object where they really were", r.match.contest.fighters.p501.holding == nil and (r.match.things[id].at - (from - Vector3.new(0, 3, 0))).Magnitude < 6 and part:FindFirstChild("Carry") == nil and part.Anchored == true)
+	check("a cheat's jump across the room drops the cocoon where they really were", r.match.contest.fighters.p501.holding == nil and (r.match.things[id].at - (from - Vector3.new(0, 3, 0))).Magnitude < 6 and part:FindFirstChild("Carry") == nil and part.Anchored == true)
 	press(ava, "steal everything")
 	press(ava, 7)
 	press(ava, nil)
 	check("nonsense from a client is ignored", phase() == "Fight")
-	local before = r.match.contest.fighters.p501.hitAt
 	local other = Instance.new("Player")
 	other.UserId = 999
 	press(other, "grab")
-	check("so is anyone who isn't in the round", before ~= nil)
+	check("so is anyone who isn't in the round", r.match.contest.fighters.p999 == nil)
+end
+do
+	-- Off to the portal, a launch pad and a power station; then somebody gets hit.
+	local r = Round.peek()
+	local me = r.match.contest.fighters.p501
+	local function go(to, seconds, done)
+		for _ = 1, seconds * 10 do
+			tick(0.1, function()
+				if not me.outUntil then
+					walkTo(ava, to, 15)
+				end
+			end)
+			me.health = 100 -- (nobody interrupts the tour)
+			if done and done() then
+				return true
+			end
+		end
+		return done == nil
+	end
+	local portal = Room.Portals[1]
+	local through = go(portal.at, 12, function()
+		return r.match.portalUsed
+	end)
+	local feet = r.match.bodies.p501.feet()
+	check("walking into the portal comes out of the other one", through and (feet - Room.Portals[2].at).Magnitude < 10)
+	check("...once a round: then it's closed, and the screens know", Storage.Round:GetAttribute("PortalUsed") == true and go(Room.Portals[2].at, 2) and (r.match.bodies.p501.feet() - Room.Portals[2].at).Magnitude < 3)
+	Load.sent = {}
+	local pad = Room.Pads[4]
+	local flung = go(pad.at, 12, function()
+		return lastSent("Fling") ~= nil
+	end)
+	local throw = lastSent("Fling")
+	check("a launch pad throws her: her own device is told how fast and for how long", flung and throw.to == ava and throw.args[1].Y > 90 and throw.args[2] == 1)
+	ava.Character:PivotTo(CFrame.new(pad.to + Vector3.new(0, 3, 0)))
+	tick(1.2)
+	check("...and the flight isn't taken for cheating", r.riders.p501.track.shutUntil < Load.clock)
+	r.match.stations[1].readyAt, r.match.stations[1].power = 0, "Zoom"
+	local powered = go(r.match.stations[1].at, 20, function()
+		return r.match.contest:has("p501", "Zoom", Load.clock)
+	end)
+	tick(0.1)
+	check("a power station gives her its power, then recharges", powered and ava.Character:GetAttribute("Power") == "Zoom" and r.match.stations[1].readyAt > Load.clock and Storage.Round:GetAttribute("Station1Ready") > 0)
+	-- A blow big enough to knock her out.
+	me.health, me.bubbleUntil, me.effects = 5, -1, {}
+	r.match.contest:harm("bot1", "p501", 20, 20, Load.clock, "Pan")
+	r.match:settle()
+	tick(0.1)
+	feet = r.match.bodies.p501.feet()
+	check("knocked out: put down at a quiet edge, held still, and the screens can see it", ava.Character:GetAttribute("Out") == true and rootOf(ava.Character).Anchored and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60)
+	tick(2.8)
+	check("...and back in, safe for a moment", ava.Character:GetAttribute("Out") == false and not rootOf(ava.Character).Anchored and ava.Character:GetAttribute("Health") == 100 and ava.Character:GetAttribute("Bubble") ~= nil)
 end
 do
 	-- To the end.
-	tick(95 - 0)
+	for _ = 1, 950 do
+		tick(0.1)
+		if phase() == "Results" then
+			break
+		end
+	end
 	local sent = lastSent("Results")
 	check("at zero there are results, sent to everyone", sent ~= nil and sent.to == "all" and #sent.args[1].wins == 4 and sent.args[1].number == 1)
 	local named, order = true, true
@@ -276,7 +367,7 @@ do
 			break
 		end
 	end
-	check("the next round comes by itself, and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Objects:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
+	check("the next round comes by itself, and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
 	tick(14)
 	local ben = join("Ben", 502)
 	local r = Round.peek()
@@ -302,7 +393,7 @@ do
 	check("a player who resets comes back in at the edge of the room, still in the round", ava.Character:GetAttribute("Fighter") == "p501" and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and feet.Y < 1)
 	quit(ava)
 	tick(1)
-	check("everyone leaves: the round stops and the room is cleared", phase() == "Break" and #Workspace.ComputerPlayers:GetChildren() == 0 and #Workspace.Objects:GetChildren() == 0)
+	check("everyone leaves: the round stops and the room is cleared", phase() == "Break" and #Workspace.ComputerPlayers:GetChildren() == 0 and #Workspace.Cocoons:GetChildren() == 0)
 	tick(5)
 	check("...and nothing runs for an empty server", phase() == "Break")
 end
@@ -327,7 +418,7 @@ do
 	for _ in r.match.things do
 		things += 1
 	end
-	check("ten players: eight fight over five objects, no computer players", bots == 0 and things == 5 and not first.p609 and not first.p610)
+	check("ten players: eight fight over five cocoons, no computer players", bots == 0 and things == 5 and not first.p609 and not first.p610)
 	local was = r.number
 	for _ = 1, 1300 do
 		tick(0.1)

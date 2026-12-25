@@ -28,6 +28,7 @@ FONT_FILES = {
 }
 SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
 _fonts = {}
+PICTURES = "."
 TOPBAR = 58  # Roblox's top bar inset, for ScreenGuis that don't ignore it
 
 # The house's own faces (tools/ui/get_fonts.sh fetches them from Google Fonts), by the Creator
@@ -65,6 +66,15 @@ def house_font(family, weight, style, px):
             f = ImageFont.truetype(path, px)
             try:
                 f.set_variation_by_axes([max(100, min(900, w))])
+            except Exception:
+                pass
+            return f
+    for word, file in (("Fredoka", "Fredoka.ttf"), ("Nunito", "Nunito.ttf")):
+        path = os.path.join(FONT_DIR, file)
+        if word in family and os.path.exists(path):
+            f = ImageFont.truetype(path, px)
+            try:
+                f.set_variation_by_axes([700, 100] if word == "Fredoka" else [max(400, min(900, w))])
             except Exception:
                 pass
             return f
@@ -422,6 +432,16 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
         a = np.array(col)
         a[..., 3] = (a[..., 3].astype(np.float32) * ring / 255 * amul).astype(np.uint8)
         layer.alpha_composite(Image.fromarray(a, "RGBA"), (int(round(X - pad)), int(round(Y - pad))))
+    if node["class"] == "ViewportFrame" and node.get("picture") and W >= 2 and H >= 2:
+        # (A small 3D picture, drawn by tools/view into the snapshot's folder.)
+        src = os.path.join(PICTURES, node["picture"] + ".png")
+        if os.path.exists(src):
+            side = int(round(min(W, H)))
+            pic = Image.open(src).convert("RGBA").resize((side, side), Image.LANCZOS)
+            a = np.array(pic).astype(np.float32)
+            a[..., :3] *= np.array(node.get("tint", [1, 1, 1]))
+            a[..., 3] *= (1 - node.get("pictureT", 0)) * amul
+            layer.alpha_composite(Image.fromarray(a.astype(np.uint8), "RGBA"), (int(round(X + (W - side) / 2)), int(round(Y + (H - side) / 2))))
     if "text" in node and node.get("text") and node.get("textT", 1) < 1:
         ts = node["_s"] * node.get("_S", 1)
         pt, pb, pl, pr = pads(node, r.w / ts, r.h / ts)
@@ -485,9 +505,18 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
 
 
 def render(snapshot, out, k=1.0):
+    global PICTURES
+    PICTURES = os.path.dirname(os.path.abspath(snapshot))
     data = json.load(open(snapshot))
     vw, vh = data["viewport"]
     canvas = Image.new("RGBA", (int(vw * k), int(vh * k)), (34, 34, 38, 255))
+    # BACKDROP: a picture of the game to put behind the screen.
+    behind = os.environ.get("BACKDROP")
+    if behind:
+        pic = Image.open(behind).convert("RGBA")
+        grow = max(canvas.width / pic.width, canvas.height / pic.height)
+        pic = pic.resize((math.ceil(pic.width * grow), math.ceil(pic.height * grow)), Image.LANCZOS)
+        canvas.paste(pic.crop((0, 0, canvas.width, canvas.height)))
     guis = [g for g in data["guis"] if g.get("enabled", True)]
     guis.sort(key=lambda g: g.get("order", 0))
     for g in guis:

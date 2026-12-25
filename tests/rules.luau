@@ -21,7 +21,7 @@ do
 	for _, w in want do
 		ok = ok and Stats.hitsToBreak(w[1], w[2]) == w[3]
 	end
-	check("hits to knock an object loose are the blueprint's table, for every pairing", ok)
+	check("hits to knock a cocoon loose are the blueprint's table, for every pairing", ok)
 	check("empty hands always beat full hands: the fastest holder is slower than a new player", top.run * top.carry < new.run - 2, top.run * top.carry)
 	check("training past the top level does nothing", Stats.of(Stats.level(99)).hit == top.hit)
 end
@@ -29,13 +29,13 @@ end
 ---------------------------------------------------------------------------------------------------
 -- 2. Holding, losing and winning
 ---------------------------------------------------------------------------------------------------
-local function fight(ids, objects)
+local function fight(ids, objects, weapon)
 	local near = {}
 	local c = Contest.new(function(who, object)
 		return near[who .. object] ~= false
 	end)
 	for _, id in ids do
-		c:addFighter(id, Stats.of(Stats.level(0)))
+		c:addFighter(id, Stats.of(Stats.level(0)), weapon)
 	end
 	for id = 1, objects do
 		c:addObject(id)
@@ -46,30 +46,44 @@ local function fight(ids, objects)
 		c:step(now + 0.61, 0.1)
 		return c.objects[object].holder == who
 	end
-	return c, take, near
+	-- One swing at one target: what it did to them ("wait" if it couldn't be swung yet).
+	local function hit(who, target, now)
+		local did = c:hit(who, { target }, now)
+		return if did then did[target] else "wait"
+	end
+	return c, take, near, hit
 end
 do
-	local c, take = fight({ "a", "b", "c" }, 2)
+	local c, take, _, hit = fight({ "a", "b", "c" }, 2)
 	c.open = false
 	check("before the fight opens, nobody can grab", c:grab("a", 1, 0) == false)
 	c.open = true
 	c:grab("a", 1, 0)
 	c:step(0.5, 0.1)
-	check("picking something up takes the grab time", c.objects[1].state == "untouched")
+	check("picking a cocoon up takes the grab time", c.objects[1].state == "untouched")
 	c:step(0.6, 0.1)
 	check("...and then it's theirs", c.objects[1].state == "held" and c.objects[1].holder == "a" and c.fighters.a.holding == 1)
-	check("one at a time: a second object is refused with full hands", select(2, c:grab("a", 2, 1)) == "Hands full")
-	check("someone else's object can't be grabbed out of their hands", select(2, c:grab("b", 1, 1)) == "Someone has it")
-	check("a holder can't hit", c:hit("a", "b", 1) == "wait")
-	check("a hit in the first moments after a grab doesn't count", c:hit("b", "a", 1) == "safe" and c.objects[1].grip == 100)
-	check("hits have a cooldown", c:hit("b", "a", 1.5) == "wait")
+	check("one at a time: a second cocoon is refused with full hands", select(2, c:grab("a", 2, 1)) == "Hands full")
+	check("someone else's cocoon can't be grabbed out of their hands", select(2, c:grab("b", 1, 1)) == "Someone has it")
+	check("a holder can't swing", hit("a", "b", 1) == "wait")
+	check("a hit in the first moments after a grab hurts, but doesn't loosen the grip", hit("b", "a", 1) == "hurt" and c.objects[1].grip == 100 and c.fighters.a.health == 89)
+	check("weapons have a cooldown", hit("b", "a", 1.5) == "wait")
+	do
+		local e, _, _, swing = fight({ "a", "b" }, 1)
+		local n = 0
+		for k = 0, 1000 do
+			n += if swing("b", "a", k / 100) ~= "wait" then 1 else 0
+			e.fighters.a.health = 100
+		end
+		check("a swing that arrives a touch early counts, but pressing early every time gains nothing", n <= 15 and n >= 14, n)
+	end
 	local t = 2.2
 	for _ = 1, 4 do
-		c:hit("b", "a", t)
+		hit("b", "a", t)
 		t += 0.7
 	end
-	check("four hits aren't enough, new player against new player", c.objects[1].state == "held" and math.abs(c.objects[1].grip - 20) < 1e-6)
-	check("the fifth knocks it loose", c:hit("b", "a", t) == "loose" and c.objects[1].state == "loose" and c.fighters.a.holding == nil)
+	check("four hits with a bat aren't enough, new player against new player", c.objects[1].state == "held" and math.abs(c.objects[1].grip - 20) < 1e-6)
+	check("the fifth knocks it loose, and grip goes before health does", hit("b", "a", t) == "loose" and c.objects[1].state == "loose" and c.fighters.a.holding == nil and c.fighters.a.health > 30)
 	check("knocked loose, it's still its last holder's to win", c:winnerOf(1) == "a")
 	check("they can't snatch it straight back", select(2, c:grab("a", 1, t + 0.5)) == "You just lost it")
 	check("...but anyone else can", take("b", 1, t + 0.5) and c:winnerOf(1) == "b")
@@ -79,10 +93,10 @@ do
 	end)())
 end
 do
-	local c, take = fight({ "a", "b" }, 1)
+	local c, take, _, hit = fight({ "a", "b" }, 1)
 	take("a", 1, 0)
-	c:hit("b", "a", 3)
-	c:hit("b", "a", 3.7)
+	hit("b", "a", 3)
+	hit("b", "a", 3.7)
 	c:step(5, 0.1)
 	check("grip doesn't come back straight after a hit", c.objects[1].grip == 60)
 	for k = 1, 10 do
@@ -93,27 +107,27 @@ do
 		c:step(7.7 + k / 20, 0.05)
 	end
 	check("...up to full, no further", c.objects[1].grip == 100)
-	check("a shove needs an object in hand", c:shove("b", 9) == false and c:shove("a", 9) == true)
-	check("...and has a cooldown", c:shove("a", 14.9) == false and c:shove("a", 15) == true)
+	check("a shove needs a cocoon in hand", c:shove("b", 9) == false and c:shove("a", 9) == true)
+	check("...and has a cooldown", c:shove("a", 14.8) == false and c:shove("a", 15) == true)
 	-- Holding on tightens it.
 	c:step(10.7, 0.1)
-	check("ten seconds of holding on: 15% more grip", math.abs(c.objects[1].maxGrip - 115) < 1e-6 and math.abs(c.objects[1].grip - 115) < 1e-6)
+	check("ten seconds of holding on: a quarter more grip", math.abs(c.objects[1].maxGrip - 125) < 1e-6 and math.abs(c.objects[1].grip - 125) < 1e-6)
 	c:step(30.7, 0.1)
 	c:step(80, 0.1)
-	check("...up to 45% more, and no further", math.abs(c.objects[1].maxGrip - 145) < 1e-6)
+	check("...up to twice as much, and no further", math.abs(c.objects[1].maxGrip - 200) < 1e-6)
 	c:drop("a", 81)
 	take("b", 1, 81)
 	check("...and it starts again with a new holder", c.objects[1].maxGrip == 100)
 end
 do
-	local c, take = fight({ "a", "b", "c" }, 3)
+	local c, take, _, hit = fight({ "a", "b", "c" }, 3)
 	take("a", 1, 0)
 	c:drop("a", 1)
 	check("put down on purpose: no claim to it", c:winnerOf(1) == nil)
 	take("a", 2, 2)
 	local t = 5
 	for _ = 1, 5 do
-		c:hit("b", "a", t)
+		hit("b", "a", t)
 		t += 0.7
 	end
 	check("(knocked loose, a's claim stands)", c:winnerOf(2) == "a")
@@ -123,11 +137,11 @@ do
 	c:removeFighter("a", t + 2)
 	check("someone leaves while holding: it falls loose, with nobody's claim on it", c.objects[3].state == "loose" and c:winnerOf(3) == nil)
 	local won = c:finish()
-	check("at zero, each object goes to its last valid holder, and untouched ones to nobody", won[1] == "b" and won[2] == nil and won[3] == nil)
-	check("...and nothing changes hands after that", c:grab("c", 2, t + 3) == false and c:hit("c", "b", t + 3) == "wait")
+	check("at zero, each cocoon goes to its last valid holder, and untouched ones to nobody", won[1] == "b" and won[2] == nil and won[3] == nil)
+	check("...and nothing changes hands after that", c:grab("c", 2, t + 3) == false and hit("c", "b", t + 3) == "wait")
 end
 do
-	local c, _, near = fight({ "a", "b" }, 1)
+	local c, _, near, hit = fight({ "a", "b" }, 1)
 	c:grab("b", 1, 0.1)
 	c:grab("a", 1, 0)
 	c:step(1, 0.1)
@@ -139,54 +153,158 @@ do
 	check("walking away stops picking it up", c.objects[1].state == "loose")
 	near["b1"] = nil
 	c:grab("b", 1, 4)
-	c:hit("a", "b", 4.2)
+	hit("a", "b", 4.2)
 	c:step(5, 0.1)
 	check("so does being hit", c.objects[1].state == "loose")
 end
 
 ---------------------------------------------------------------------------------------------------
--- 3. The room
+-- 3. Health, knock-outs, weapons, the boost and powers
 ---------------------------------------------------------------------------------------------------
 do
-	local clear, reach, apart, worst = true, true, true, 0
+	local c, _, _, hit = fight({ "a", "b", "c" }, 1)
+	local t, swings, last = 10, 0, ""
+	while last ~= "out" and swings < 30 do
+		last = hit("b", "a", t)
+		swings += 1
+		t += 0.7
+	end
+	t -= 0.7
+	check("ten hits with a bat knock out a new player, and not nine", swings == 10, swings)
+	check("knocked out: no grabbing, swinging or being hit again", c:grab("a", 1, t + 0.1) == false and not c:canHit("a", t + 0.1) and hit("c", "a", t + 0.1) == "miss" and not c:boost("a", t + 0.1))
+	c:step(t + 2.4, 0.1)
+	check("...for two and a half seconds", c.fighters.a.outUntil ~= nil)
+	c:step(t + 2.55, 0.1)
+	check("...then back in with full health, and safe for a moment", c.fighters.a.outUntil == nil and c.fighters.a.health == 100 and hit("b", "a", t + 3) == "safe" and c.fighters.a.health == 100)
+	hit("a", "b", t + 3.2)
+	check("...unless they start swinging", hit("c", "a", t + 3.4) == "hurt")
+end
+do
+	local c, take, _, hit = fight({ "a", "b" }, 2)
+	hit("b", "a", 1)
+	hit("b", "a", 1.7)
+	for k = 1, 30 do
+		c:step(1.7 + k / 10, 0.1)
+	end
+	check("health doesn't come back while a fight is on", c.fighters.a.health == 78)
+	for k = 1, 30 do
+		c:step(5.7 + k / 10, 0.1)
+	end
+	check("four quiet seconds and it does, up to full", c.fighters.a.health == 100)
+	-- Out while holding.
+	take("a", 1, 20)
+	c.fighters.a.health = 5
+	c:harm("b", "a", 11, 1, 25, "Bat")
+	check("knocked out while holding: it falls, still theirs until someone takes it", c.fighters.a.outUntil ~= nil and c.objects[1].state == "loose" and c:winnerOf(1) == "a" and c.fighters.a.holding == nil)
+	-- The boost.
+	local walk = c:pace("b", 30)
+	check("the boost makes you faster, for a moment", c:boost("b", 30) and c:pace("b", 31) > walk * 1.4 and c:pace("b", 32.6) == walk)
+	check("...and then has to recharge", c:boost("b", 41.9) == false and c:boost("b", 42.1) == true)
+	take("b", 2, 50)
+	c.fighters.b.boostAt = -100
+	c:boost("b", 60)
+	check("a boosted holder is still slower than someone chasing them", c:pace("b", 61) < walk and c:pace("b", 61) > c:pace("b", 70), c:pace("b", 61))
+end
+do
+	-- Every weapon, against the same new player.
+	local loosen, knock = {}, {}
+	for name, w in Config.Weapons do
+		local n = Stats.of(Stats.level(0))
+		loosen[name] = (Stats.hitsToBreak(n, n, name) - 1) * w.cooldown
+		knock[name] = (math.ceil(100 / w.damage) - 1) * w.cooldown
+	end
+	local least, most = math.huge, 0
+	for _, s in loosen do
+		least, most = math.min(least, s), math.max(most, s)
+	end
+	check("every weapon takes two and a half to four and a half seconds to loosen a new grip", least >= 2.5 and most <= 4.5, least .. " to " .. most)
+	least, most = math.huge, 0
+	for _, s in knock do
+		least, most = math.min(least, s), math.max(most, s)
+	end
+	check("...and six to twelve to knock someone out: nobody goes down at once", least >= 6 and most <= 12, least .. " to " .. most)
+	local c = fight({ "a", "b", "c", "d", "e" }, 1, "Slap")
+	local did = c:hit("a", { "b", "c", "d", "e" }, 5)
+	check("the Mega Slap hits three at once, and no more", did.b == "hurt" and did.c == "hurt" and did.d == "hurt" and did.e == nil)
+	c:give("b", "Shield", 20)
+	c:give("a", "Mighty", 20)
+	did = c:hit("a", { "b", "c" }, 10)
+	check("a shield takes it all; Mighty hits half as hard again", did.b == "safe" and c.fighters.b.health == 91 and math.abs(c.fighters.c.health - (91 - 13.5)) < 1e-6)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 4. The arena
+---------------------------------------------------------------------------------------------------
+do
+	local clear, reach, apart, worst, stuck = true, true, true, 0, ""
 	for i, a in Room.Arrivals do
 		local h, shut = Room.ground(a.X, a.Z)
 		clear = clear and not shut and h == 0
 		for _, s in Room.Spots do
 			local sh, blocked = Room.ground(s.X, s.Z)
 			clear = clear and not blocked and math.abs(sh - s.Y) < 0.01
-			apart = apart and (a - s).Magnitude >= 24
-			-- Walked, step by step, as a computer player would.
+			apart = apart and (a - s).Magnitude >= 18
+			-- Walked as a computer player would: a way found, launch pads taken when they're on it.
 			local b = Arena.body("x", true, a)
-			for _, p in Nav.path(a, s) do
-				for _ = 1, 400 do
-					if Vector3.new(p.X - b.at.X, 0, p.Z - b.at.Z).Magnitude < 1 then
-						break
+			local path, k, time, padAt = Nav.path(a, s), 1, 0, -9
+			while time < 40 and (b.at - s).Magnitude > 2 do
+				local to = path[k]
+				if to and Vector3.new(to.X - b.at.X, 0, to.Z - b.at.Z).Magnitude < 1.5 and k < #path then
+					k += 1
+				end
+				b.walk(path[k])
+				for _, pad in Room.Pads do
+					if not b.flying() and time - padAt > 1.2 and Vector3.new(b.at.X - pad.at.X, 0, b.at.Z - pad.at.Z).Magnitude <= 4 and math.abs(b.at.Y - pad.at.Y) < 2.5 then
+						padAt = time
+						b.fling(b.at, pad.to)
 					end
-					b.walk(p)
-					b.step(0.05)
+				end
+				local was = b.flying()
+				b.step(0.05)
+				time += 0.05
+				if was and not b.flying() then
+					path, k = Nav.path(b.at, s), 1
 				end
 			end
-			reach = reach and (b.at - s).Magnitude < 2
-			worst = math.max(worst, b.moved)
+			if (b.at - s).Magnitude >= 2.5 then
+				reach = false
+				stuck ..= string.format(" %d,%d->%d,%d", a.X, a.Z, s.X, s.Z)
+			end
+			worst = math.max(worst, time)
 		end
 		for j, o in Room.Arrivals do
 			apart = apart and (i == j or (a - o).Magnitude >= 24)
 		end
 	end
-	check("every arrival and every object spot is on clear floor", clear)
-	check("no object starts near an arrival, and nobody arrives near anyone", apart)
-	check("every object spot can be walked to from every arrival", reach)
-	check("the furthest walk is under 15 seconds", worst / 16 < 15, worst / 16)
+	check("every arrival and every cocoon spot is on clear floor", clear)
+	check("no cocoon starts near an arrival, and nobody arrives near anyone", apart)
+	check("every cocoon spot can be reached from every arrival", reach, stuck)
+	check("the furthest is under 18 seconds away", worst < 18, worst)
 	check("eight arrivals for eight fighters, and spots to spare", #Room.Arrivals >= Config.Round.most and #Room.Spots >= 8)
-	local safe = Nav.safe(40, 40)
+	local safe = Nav.safe(50, 16)
 	local _, inWall = Room.ground(safe.X, safe.Z)
-	check("an object that ends up inside a wall goes to the nearest clear floor", not inWall and (safe - Vector3.new(40, 0, 40)).Magnitude < 10)
-	check("walls hide people, low walls don't", not Room.sees(Vector3.new(40, 0, 30), Vector3.new(40, 0, 50)) and Room.sees(Vector3.new(26, 0, 18), Vector3.new(26, 0, 30)))
+	check("a cocoon that ends up inside a wall goes to the nearest clear floor", not inWall and (safe - Vector3.new(50, 0, 16)).Magnitude < 14)
+	check("the hedge hides people, but not through the secret gap, and fences don't", not Room.sees(Vector3.new(40, 0, 16), Vector3.new(62, 0, 16)) and Room.sees(Vector3.new(40, 0, 0), Vector3.new(62, 0, 0)) and Room.sees(Vector3.new(16, 0, -64), Vector3.new(16, 0, -52)))
+	local lands = true
+	for _, pad in Room.Pads do
+		local h, shut = Room.ground(pad.to.X, pad.to.Z)
+		lands = lands and not shut and math.abs(h - pad.to.Y) < 0.01
+	end
+	check("every launch pad lands you on a deck", lands)
+	-- (Flown, by the numbers: where a throw is after its time in the air.)
+	local from, to = Room.Pads[1].at, Room.Pads[1].to
+	local v = Room.fling(from, to, 1, 196.2)
+	local at = from + v - Vector3.new(0, 196.2 / 2, 0)
+	check("...exactly where it says", (at - to).Magnitude < 1e-3)
+	local even = true
+	for _, s in Room.Spots do
+		even = even and select(1, Room.ground(-s.X, -s.Z)) == s.Y
+	end
+	check("turned half way round it's the same arena: no arrival is better than another", even)
 end
 
 ---------------------------------------------------------------------------------------------------
--- 4. Catching impossible movement
+-- 5. Catching impossible movement
 ---------------------------------------------------------------------------------------------------
 do
 	local t = Motion.new()
@@ -212,7 +330,7 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
--- 5. Whole rounds
+-- 6. Whole rounds
 ---------------------------------------------------------------------------------------------------
 do
 	local wins, total, objects, stuck, twice, bad = 0, 0, 0, 0, 0, 0
@@ -252,10 +370,10 @@ do
 			hits[if k == 1 then 1 else 2] += match.report.hitsOn[b.id]
 		end
 	end
-	check("six fighters, four objects, every round", objects == N * 4)
-	check("at every moment, one holder an object and one object a holder", bad == 0, bad)
+	check("six fighters, four cocoons, every round", objects == N * 4)
+	check("at every moment, one holder a cocoon and one cocoon a holder", bad == 0, bad)
 	check("nobody ever wins two in a round", twice == 0)
-	check("objects nearly always end up with someone", total / objects > 0.93, total / objects)
+	check("cocoons nearly always end up with someone", total / objects > 0.93, total / objects)
 	check("a fighter wins about two rounds in three", wins / N > 0.4 and wins / N < 0.9, wins / N)
 	check("no one fighter is picked on: hits are shared out", hits[1] / N < hits[2] / 5 / N * 1.6, hits[1] / N .. " against " .. hits[2] / 5 / N)
 	check("computer players don't get stuck", stuck / N < 3, stuck / N)

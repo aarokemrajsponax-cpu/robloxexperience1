@@ -1,0 +1,173 @@
+--!strict
+-- What you see when something happens: a comic word, a ring that spreads, a burst of bits, a jolt of
+-- the camera. All of it is this screen's own, short, and thrown away when it's done.
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Kit = require(ReplicatedStorage.Shared.Kit)
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Look = require(script.Parent.Parent.UI.Look)
+
+local Effects = {}
+
+type Live = { born: number, life: number, step: (t: number) -> (), done: () -> () }
+local live: { Live } = {}
+local random = Random.new()
+local shake = 0
+Effects.calm = false -- (Settings: no shaking)
+
+local folder: Folder? = nil
+local function home(): Folder
+	local f = folder
+	if f and f.Parent then
+		return f
+	end
+	local new = Instance.new("Folder")
+	new.Name = "Effects"
+	new.Parent = Workspace
+	folder = new
+	return new
+end
+
+local function run(life: number, step: (t: number) -> (), done: () -> ())
+	if #live > 90 then -- (a crowded fight on a small phone: the oldest go first)
+		local oldest = table.remove(live, 1)
+		if oldest then
+			oldest.done()
+		end
+	end
+	table.insert(live, { born = os.clock(), life = life, step = step, done = done })
+	step(0)
+end
+
+local function out(t: number): number
+	return 1 - (1 - t) ^ 3
+end
+-- Past its size and back: the toy-like pop everything arrives with.
+local function pop(t: number): number
+	local c = 1.9
+	return 1 + (c + 1) * (t - 1) ^ 3 + c * (t - 1) ^ 2
+end
+Effects.pop = pop
+Effects.out = out
+
+-- "BONK!"
+function Effects.word(text: string, at: Vector3, colour: Color3, size: number?)
+	local p = Kit.block(home(), "Word", Vector3.new(0.2, 0.2, 0.2), CFrame.new(at), colour, { fade = 1, shadow = false })
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(220, 60)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 140
+	gui.Parent = p
+	local t = Look.text(gui, "Text", size or 30, true, colour)
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = text
+	t.TextTruncate = Enum.TextTruncate.None
+	t.Rotation = random:NextNumber(-14, 14)
+	local edge = Look.outline(t, 3)
+	local base = size or 30
+	run(0.75, function(k)
+		t.TextSize = math.max(1, base * (if k < 0.25 then pop(k / 0.25) else 1))
+		t.Position = UDim2.fromOffset(0, -out(k) * 34)
+		t.TextTransparency = math.clamp((k - 0.65) / 0.35, 0, 1)
+		edge.Transparency = t.TextTransparency
+	end, function()
+		p:Destroy()
+	end)
+end
+
+-- A ring on the ground (or facing `way`), spreading out.
+function Effects.ring(at: Vector3, colour: Color3, across: number, life: number?, way: CFrame?)
+	local cf = CFrame.new(at) * (way or CFrame.new())
+	local p = Kit.cylinder(home(), "Ring", 1, 0.3, cf, colour, { material = Enum.Material.Neon, shadow = false })
+	run(life or 0.4, function(k)
+		local w = math.max(0.2, across * out(k))
+		p.Size = Vector3.new(0.3 * (1 - k) + 0.05, w, w)
+		p.Transparency = 0.25 + 0.75 * k
+	end, function()
+		p:Destroy()
+	end)
+end
+
+-- Bits flying out: small bricks, tumbling and falling.
+function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: number, size: number?, life: number?)
+	for k = 1, count do
+		local s = (size or 0.5) * random:NextNumber(0.7, 1.3)
+		local p = Kit.block(home(), "Bit", Vector3.new(s, s, s), CFrame.new(at), colours[(k - 1) % #colours + 1], { shadow = false, shine = 0.05 })
+		local a, up = random:NextNumber(0, math.pi * 2), random:NextNumber(0.35, 1.1)
+		local v = Vector3.new(math.cos(a), up, math.sin(a)) * speed * random:NextNumber(0.6, 1.1)
+		local spin = Vector3.new(random:NextNumber(-9, 9), random:NextNumber(-9, 9), random:NextNumber(-9, 9))
+		local long = (life or 0.7) * random:NextNumber(0.8, 1.2)
+		run(long, function(t)
+			local s_ = t * long
+			p.CFrame = CFrame.new(at + v * s_ - Vector3.new(0, 34 * s_ * s_, 0)) * CFrame.Angles(spin.X * s_, spin.Y * s_, spin.Z * s_)
+			local size_ = math.max(0.02, s * (1 - t * t))
+			p.Size = Vector3.new(size_, size_, size_)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+
+-- Soft sparkles from one of Roblox's own particle pictures.
+function Effects.sparkle(at: Vector3, colour: Color3, count: number, speed: number?, life: number?)
+	local p = Kit.block(home(), "Sparkle", Vector3.new(0.5, 0.5, 0.5), CFrame.new(at), colour, { fade = 1, shadow = false })
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(colour, Palette.White)
+	e.LightEmission = 0.8
+	e.Lifetime = NumberRange.new((life or 0.8) * 0.6, life or 0.8)
+	e.Speed = NumberRange.new((speed or 12) * 0.5, speed or 12)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 3
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+	e.Rate = 0
+	e.Parent = p
+	e:Emit(count)
+	Debris:AddItem(p, (life or 0.8) + 0.3)
+end
+
+function Effects.shake(strength: number)
+	if not Effects.calm then
+		shake = math.min(1.4, shake + strength)
+	end
+end
+
+-- What a hit from each weapon looks like.
+local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number } } = {
+	Bat = { words = { "BONK!", "THWACK!", "WHAM!" }, colour = Palette.Orange, across = 7, size = 30 },
+	Squeaker = { words = { "SQUEAK!", "SQUIK!", "EEK!" }, colour = Palette.Yellow, across = 4.5, size = 24 },
+	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Pink, across = 11, size = 38 },
+	Glove = { words = { "POW!", "BIFF!", "BOING!" }, colour = Palette.Sky, across = 7, size = 32 },
+	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Purple, across = 10, size = 40 },
+}
+Effects.hits = HITS
+function Effects.hit(weapon: string, at: Vector3, close: boolean)
+	local h = HITS[weapon] or HITS.Bat
+	Effects.word(h.words[random:NextInteger(1, #h.words)], at + Vector3.new(0, 2.6, 0), h.colour, h.size)
+	Effects.ring(at, h.colour, h.across, 0.28, CFrame.Angles(math.rad(random:NextNumber(50, 90)), random:NextNumber(0, 6), 0))
+	Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if close then 6 else 3, 20, 0.45, 0.5)
+end
+
+function Effects.step(camera: Camera?, dt: number)
+	local now = os.clock()
+	for i = #live, 1, -1 do
+		local e = live[i]
+		local t = (now - e.born) / e.life
+		if t >= 1 then
+			table.remove(live, i)
+			e.done()
+		else
+			e.step(t)
+		end
+	end
+	if camera and shake > 0.01 then
+		local s = shake * shake * 0.6
+		camera.CFrame *= CFrame.new(random:NextNumber(-s, s), random:NextNumber(-s, s), 0) * CFrame.Angles(0, 0, random:NextNumber(-s, s) * 0.03)
+	end
+	shake = math.max(0, shake - dt * 4)
+end
+
+return Effects

@@ -1,0 +1,583 @@
+--!strict
+-- The screen during a round: the clock, one line saying what to do, who has each cocoon, your health
+-- and grip, and your buttons with their cooldowns. It only draws what it's given (Main works out the
+-- rest), so it can be drawn and checked without a game running.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Icon = require(ReplicatedStorage.Shared.Models.Icon)
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
+local Look = require(script.Parent.Look)
+
+local Hud = {}
+
+export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean }
+export type Win = { rarity: string, name: string?, mine: boolean }
+export type View = {
+	phase: string,
+	left: number, -- seconds until the phase ends
+	playing: boolean, -- in this round, rather than watching it
+	cocoons: { Slot },
+	holding: { rarity: string, grip: number, settled: number }?, -- grip 0 to 100; settled: % tighter
+	near: string?, -- the rarity of a cocoon close enough to pick up
+	weapon: string,
+	health: number, -- 0 to 100
+	out: number?, -- knocked out: seconds until you're back
+	cooldowns: { [string]: { left: number, of: number } }, -- by button: Hit, Shove, Boost
+	boosting: boolean,
+	power: { name: string, left: number }?,
+	results: { Win }?,
+}
+
+local gui: ScreenGui? = nil
+local parts: { [string]: any } = {}
+local touch, small = false, false
+local lastCount = -1
+local flash, bump, countAge, cardAge = 0, 0, 1, 1
+local healthShown = 1
+
+-- Set by Main: a button on the screen was pressed or let go.
+Hud.onButton = function(_name: string, _down: boolean) end
+
+local function clock(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+local function pop(t: number): number
+	local x = math.clamp(t, 0, 1) - 1
+	return 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2
+end
+
+local function icon(parent: Instance, kind: string): ViewportFrame
+	return Look.model(parent, "Icon", function(world)
+		Icon.build(kind, world)
+	end, Vector3.new(0, 0, -6), Vector3.zero, 26)
+end
+local function weaponIcon(parent: Instance, kind: string): ViewportFrame
+	return Look.model(parent, "Icon", function(world)
+		Weapon.build(kind, CFrame.Angles(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(-38)) * CFrame.new(0, -1.9, 0), world)
+	end, Vector3.new(0, 0, -11), Vector3.zero, 30)
+end
+Hud.icon, Hud.weaponIcon = icon, weaponIcon
+
+local function eggIcon(parent: Instance, rarity: string): ViewportFrame
+	return Look.model(parent, "Egg", function(world)
+		Cocoon.build(rarity, CFrame.new(), world)
+	end, Vector3.new(0, 0.6, -16), Vector3.new(0, 0.2, 0), 24)
+end
+Hud.eggIcon = eggIcon
+
+-- One cocoon and who has it.
+local function chip(parent: Instance, k: number): Frame
+	local f = Look.panel(parent, "Cocoon" .. k, 0.2)
+	f.LayoutOrder = k
+	f.Size = UDim2.fromOffset(if small then 108 else 138, if small then 28 else 36)
+	Look.round(f, -1)
+	Look.edge(f, Look.WHITE, 2)
+	local who = Look.text(f, "Who", if small then 13 else 15, true)
+	who.Position = UDim2.new(0, if small then 30 else 40, 0, 0)
+	who.Size = UDim2.new(1, if small then -36 else -48, 1, 0)
+	who.TextXAlignment = Enum.TextXAlignment.Left
+	return f
+end
+
+-- A round button (phones and tablets) or a square key (computers): a picture, what it does, and a
+-- shade that drains away as it comes back.
+local function button(parent: Instance, name: string, size: number, colour: Color3, key: string?): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.Size = UDim2.fromOffset(size, size)
+	b.BackgroundColor3 = Palette.shade(colour, -0.38)
+	b.BorderSizePixel = 0
+	b.Parent = parent
+	local corner = if key then 16 else -1
+	Look.round(b, corner)
+	Look.edge(b, Look.INK, 3)
+	local face = Look.box(b, "Face", UDim2.new(1, 0, 1, -5), nil, Look.WHITE)
+	Look.round(face, corner)
+	Look.shade(face, Palette.shade(colour, 0.25), colour)
+	local picture = Look.box(face, "Picture", UDim2.fromScale(0.74, 0.74), UDim2.fromScale(0.13, if key then 0.06 else 0.05))
+	local _ = picture
+	local cover = Look.box(face, "Cover", UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), Look.INK, 0.4)
+	cover.AnchorPoint = Vector2.new(0, 1)
+	Look.round(cover, corner)
+	local wait_ = Look.text(face, "Wait", math.floor(size * 0.4), true)
+	wait_.Size = UDim2.fromScale(1, 1)
+	Look.outline(wait_, 2.5)
+	local does = Look.text(b, "Does", if small then 12 else 14, true)
+	does.AnchorPoint = Vector2.new(0.5, 1)
+	does.Position = UDim2.new(0.5, 0, 1, if key then 2 else 5)
+	does.Size = UDim2.new(1, 24, 0, 18)
+	does.TextTruncate = Enum.TextTruncate.None
+	Look.outline(does, 2.5)
+	if key then
+		local cap = Look.box(b, "Key", UDim2.fromOffset(math.max(24, 11 + #key * 9), 22), UDim2.new(0.5, 0, 0, -13), Look.WHITE)
+		cap.AnchorPoint = Vector2.new(0.5, 0)
+		Look.round(cap, 7)
+		Look.edge(cap, Look.INK, 2)
+		local letter = Look.text(cap, "Letter", 14, true, Look.INK)
+		letter.Size = UDim2.fromScale(1, 1)
+		letter.Text = key
+		cap.ZIndex = 3
+	end
+	b.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			face.Position = UDim2.fromOffset(0, 4)
+			Hud.onButton(name, true)
+		end
+	end)
+	b.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			face.Position = UDim2.new()
+			Hud.onButton(name, false)
+		end
+	end)
+	return b
+end
+
+-- Swaps a button's picture.
+local function picture(b: TextButton, what: string, make: (Instance) -> ())
+	local holder = (b :: any).Face.Picture :: Frame
+	if holder:GetAttribute("What") ~= what then
+		holder:ClearAllChildren()
+		holder:SetAttribute("What", what)
+		make(holder)
+	end
+end
+
+local function cool(b: TextButton, c: { left: number, of: number }?)
+	local face = (b :: any).Face
+	local left = if c then c.left else 0
+	face.Cover.Size = UDim2.fromScale(1, if c and left > 0.05 then math.clamp(left / c.of, 0, 1) else 0)
+	face.Wait.Text = if left > 0.95 then tostring(math.ceil(left)) else ""
+end
+
+local function meter(parent: Instance, name: string, wide: number, high: number): (Frame, Frame, Frame)
+	local back = Look.box(parent, name, UDim2.fromOffset(wide, high), nil, Look.INK, 0.1)
+	Look.round(back, -1)
+	Look.edge(back, Look.INK, 3)
+	-- (What was just lost, for a moment, behind what's left.)
+	local lost = Look.box(back, "Lost", UDim2.fromScale(1, 1), nil, Look.WHITE, 0.1)
+	Look.round(lost, -1)
+	local fill = Look.box(back, "Fill", UDim2.fromScale(1, 1), nil, Look.WHITE)
+	Look.round(fill, -1)
+	Look.shade(fill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 196, 214))
+	return back, fill, lost
+end
+
+function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
+	touch = isTouch
+	small = math.min(screen.X, screen.Y) < 500
+	local g = Instance.new("ScreenGui")
+	g.Name = "Fight"
+	g.ResetOnSpawn = false
+	g.IgnoreGuiInset = false
+	g.DisplayOrder = 5
+	g.Parent = parent
+	gui = g
+
+	-- Being hit: the sides flash.
+	for k, name in { "FlashLeft", "FlashRight" } do
+		local f = Look.box(g, name, UDim2.fromScale(0.22, 1), UDim2.fromScale(if k == 1 then 0 else 0.78, 0), Look.BAD, 1)
+		f.ZIndex = 0
+		local fade = Look.shade(f, Look.WHITE, Look.WHITE, if k == 1 then 0 else 180)
+		fade.Transparency = NumberSequence.new(0, 1)
+		parts[name] = f
+	end
+
+	-- The clock, the line and the cocoons, top middle.
+	local top = Look.box(g, "Top", UDim2.new(1, -20, 0, 140), UDim2.new(0.5, 0, 0, if small then 2 else 8))
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Padding = UDim.new(0, if small then 4 else 7)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = top
+	local face = Look.box(top, "Clock", UDim2.fromOffset(if small then 92 else 128, if small then 34 else 48), nil, Look.WHITE)
+	face.LayoutOrder = 1
+	Look.round(face, -1)
+	Look.shade(face, Look.DEEP, Look.INK)
+	parts.clockFace = face
+	parts.clockEdge = Look.edge(face, Look.WHITE, 3)
+	parts.clock = Look.text(face, "Time", if small then 24 else 33, true)
+	parts.clock.Size = UDim2.fromScale(1, 1)
+	local row = Look.box(top, "Cocoons", UDim2.new(1, 0, 0, if small then 28 else 36))
+	row.LayoutOrder = 2
+	local across = Instance.new("UIListLayout")
+	across.FillDirection = Enum.FillDirection.Horizontal
+	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	across.Padding = UDim.new(0, if small then 5 else 9)
+	across.SortOrder = Enum.SortOrder.LayoutOrder
+	across.Parent = row
+	parts.row = row
+	parts.chips = {}
+	parts.line = Look.text(top, "Line", if small then 17 else 22, true)
+	parts.line.LayoutOrder = 3
+	Look.outline(parts.line, 2.5)
+
+	-- Counting in and counting out, large.
+	local big = Look.text(g, "Big", if small then 72 else 116, true)
+	big.AnchorPoint = Vector2.new(0.5, 0.5)
+	big.Position = UDim2.new(0.5, 0, 0, if small then 142 else 230)
+	big.Size = UDim2.fromOffset(520, 140)
+	big.TextTruncate = Enum.TextTruncate.None
+	big.Visible = false
+	Look.outline(big, if small then 4 else 6)
+	parts.big = big
+
+	-- Health, and grip above it while you hold something: bottom middle.
+	local wide = if small then 210 else 300
+	local you = Look.box(g, "You", UDim2.fromOffset(wide, 80), UDim2.new(0.5, 0, 1, if small then -8 elseif touch then -26 else -112))
+	you.AnchorPoint = Vector2.new(0.5, 1)
+	parts.you = you
+	local health, healthFill, healthLost = meter(you, "Health", wide, if small then 16 else 22)
+	health.AnchorPoint = Vector2.new(0, 1)
+	health.Position = UDim2.fromScale(0, 1)
+	parts.healthFill, parts.healthLost = healthFill, healthLost
+	parts.healthText = Look.text(health, "Number", if small then 13 else 16, true)
+	parts.healthText.Size = UDim2.fromScale(1, 1)
+	Look.outline(parts.healthText, 2)
+	local heart = Look.box(health, "Heart", UDim2.fromOffset(if small then 30 else 42, if small then 30 else 42), UDim2.new(0, if small then -12 else -18, 0.5, 0))
+	heart.AnchorPoint = Vector2.new(0, 0.5)
+	heart.ZIndex = 2
+	icon(heart, "Heart")
+	local hold = Look.box(you, "Holding", UDim2.fromOffset(wide, if small then 38 else 50))
+	hold.AnchorPoint = Vector2.new(0, 1)
+	hold.Position = UDim2.new(0, 0, 1, if small then -22 else -32)
+	hold.Visible = false
+	parts.hold = hold
+	parts.holdName = Look.text(hold, "Name", if small then 15 else 19, true)
+	parts.holdName.TextXAlignment = Enum.TextXAlignment.Left
+	parts.holdName.Position = UDim2.fromOffset(4, 0)
+	Look.outline(parts.holdName, 2.5)
+	parts.gripWord = Look.text(hold, "Grip", if small then 14 else 17, true)
+	parts.gripWord.TextXAlignment = Enum.TextXAlignment.Right
+	parts.gripWord.Position = UDim2.fromOffset(-4, 0)
+	Look.outline(parts.gripWord, 2.5)
+	local grip, gripFill, gripLost = meter(hold, "Bar", wide, if small then 13 else 18)
+	grip.AnchorPoint = Vector2.new(0, 1)
+	grip.Position = UDim2.fromScale(0, 1)
+	parts.gripFill, parts.gripLost = gripFill, gripLost
+	parts.power = Look.text(you, "Power", if small then 14 else 17, true)
+	parts.power.AnchorPoint = Vector2.new(0.5, 1)
+	parts.power.Position = UDim2.new(0.5, 0, 0, if small then 8 else -2)
+	Look.outline(parts.power, 2.5)
+
+	-- The buttons: under a thumb on a phone or tablet, in a row of keys on a computer.
+	parts.buttons = {}
+	if touch then
+		local jump = if small then 95 else 170
+		local function at(name: string, size: number, right: number, bottom: number, colour: Color3)
+			local b = button(g, name, size, colour, nil)
+			b.AnchorPoint = Vector2.new(1, 1)
+			b.Position = UDim2.new(1, -right, 1, -bottom)
+			parts.buttons[name] = b
+		end
+		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, Palette.Cream)
+		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Mint)
+		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Purple)
+	else
+		local keys = Look.box(g, "Keys", UDim2.new(1, 0, 0, 78), UDim2.new(0.5, 0, 1, -14))
+		keys.AnchorPoint = Vector2.new(0.5, 1)
+		local along = Instance.new("UIListLayout")
+		along.FillDirection = Enum.FillDirection.Horizontal
+		along.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		along.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		along.Padding = UDim.new(0, 14)
+		along.SortOrder = Enum.SortOrder.LayoutOrder
+		along.Parent = keys
+		parts.keys = keys
+		for k, b in { { "Grab", "E", Palette.Mint }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Purple } } :: { { any } } do
+			local made = button(keys, b[1], 72, b[3], b[2])
+			made.LayoutOrder = k
+			parts.buttons[b[1]] = made
+		end
+	end
+	picture(parts.buttons.Boost, "Boost", function(h)
+		icon(h, "Boost")
+	end)
+	parts.buttons.Boost.Does.Text = "Boost"
+
+	-- Knocked out.
+	local out = Look.box(g, "Out", UDim2.new(1, 0, 1, 70), UDim2.fromOffset(0, -70), Look.DEEP, 0.45) -- (behind the top bar too)
+	out.Visible = false
+	out.ZIndex = 4
+	local face_ = Look.box(out, "Face", UDim2.fromOffset(if small then 90 else 130, if small then 90 else 130), UDim2.fromScale(0.5, 0.4))
+	face_.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon(face_, "Skull")
+	local said = Look.text(out, "Said", if small then 28 else 40, true)
+	said.AnchorPoint = Vector2.new(0.5, 0)
+	said.Position = UDim2.new(0.5, 0, 0.4, if small then 50 else 74)
+	said.Text = "Knocked out!"
+	Look.outline(said, 4)
+	parts.outSoon = Look.text(out, "Soon", if small then 18 else 24, true, Palette.Yellow)
+	parts.outSoon.AnchorPoint = Vector2.new(0.5, 0)
+	parts.outSoon.Position = UDim2.new(0.5, 0, 0.4, if small then 86 else 122)
+	Look.outline(parts.outSoon, 3)
+	parts.out = out
+
+	-- The results, in the middle.
+	local card = Look.box(g, "Results", UDim2.fromOffset(if small then 340 else 430, 100), UDim2.new(0.5, 0, 0.5, if small then 16 else 10), Look.WHITE)
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Visible = false
+	card.ZIndex = 3
+	Look.round(card, 24)
+	Look.shade(card, Look.CREAM, Color3.fromRGB(236, 226, 255))
+	parts.cardEdge = Look.edge(card, Look.INK, 5)
+	parts.cardScale = Instance.new("UIScale")
+	parts.cardScale.Parent = card
+	parts.card = card
+	parts.title = Look.text(card, "Title", if small then 25 else 34, true, Look.INK)
+	parts.title.Position = UDim2.fromOffset(0, if small then 76 else 112)
+	parts.title.Size = UDim2.new(1, 0, 0, 40)
+	parts.sub = Look.text(card, "Sub", if small then 14 else 17, false, Look.FADED)
+	parts.sub.Position = UDim2.fromOffset(0, if small then 106 else 150)
+	parts.prize = Look.box(card, "Prize", UDim2.fromOffset(if small then 130 else 190, if small then 130 else 190), UDim2.new(0.5, 0, 0, if small then 14 else 18))
+	parts.prize.AnchorPoint = Vector2.new(0.5, 0.5)
+	parts.prize.Position = UDim2.new(0.5, 0, 0, if small then 18 else 24)
+	parts.rows = {}
+	healthShown, lastCount = 1, -1
+end
+
+local function drawResults(wins: { Win }?)
+	local card: Frame = parts.card
+	card.Visible = wins ~= nil
+	cardAge = 0
+	for _, r in parts.rows do
+		r:Destroy()
+	end
+	table.clear(parts.rows)
+	parts.prize:ClearAllChildren()
+	if not wins then
+		return
+	end
+	local mine: string? = nil
+	local got = 0
+	for _, w in wins do
+		if w.mine then
+			mine = w.rarity
+		end
+		if w.name then
+			got += 1
+		end
+	end
+	if mine then
+		eggIcon(parts.prize, mine)
+		parts.title.Text = if mine == "Legendary" or mine == "Mythic" then "A " .. string.upper(mine) .. " COCOON!" else "You won a cocoon!"
+		parts.title.TextColor3 = Palette.shade(Look.rarity(mine), -0.12)
+		parts.sub.Text = mine .. ". There's a pet inside."
+		parts.cardEdge.Color = Look.rarity(mine)
+	else
+		icon(parts.prize, "Grab")
+		parts.title.Text = "So close!"
+		parts.title.TextColor3 = Look.INK
+		parts.sub.Text = "Holding at zero is all that counts."
+		parts.cardEdge.Color = Look.INK
+	end
+	local high = if small then 24 else 32
+	local from = if small then 134 else 186
+	for k, w in wins do
+		local f = Look.box(card, "Win" .. k, UDim2.new(1, -40, 0, high - 4), UDim2.new(0, 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.INK, if w.mine then 0.72 else 0.93)
+		Look.round(f, 10)
+		local egg = Look.box(f, "EggBox", UDim2.fromOffset(high + 4, high + 4), UDim2.new(0, 4, 0.5, 0))
+		egg.AnchorPoint = Vector2.new(0, 0.5)
+		eggIcon(egg, w.rarity)
+		local rarity = Look.text(f, "Rarity", if small then 14 else 17, true, Palette.shade(Look.rarity(w.rarity), -0.25))
+		rarity.Position = UDim2.fromOffset(high + 14, 0)
+		rarity.Size = UDim2.new(0.5, 0, 1, 0)
+		rarity.TextXAlignment = Enum.TextXAlignment.Left
+		rarity.Text = w.rarity
+		local who = Look.text(f, "Who", if small then 14 else 17, true, if w.mine then Look.INK else Look.FADED)
+		who.Position = UDim2.fromScale(0.45, 0)
+		who.Size = UDim2.new(0.55, -14, 1, 0)
+		who.TextXAlignment = Enum.TextXAlignment.Right
+		who.Text = if w.mine then "You" else (w.name or "Nobody")
+		table.insert(parts.rows, f)
+	end
+	card.Size = UDim2.fromOffset(if small then 340 else 430, from + #wins * high + 14)
+end
+
+-- The one line that says what to do now.
+function Hud.lineFor(v: View): string
+	if v.phase == "Break" then
+		return "Next round soon"
+	elseif not v.playing then
+		return if v.phase == "Results" then "" else "You're in the next round"
+	elseif v.phase == "Look" then
+		return "Pick a cocoon to go for!"
+	elseif v.phase == "Fight" and not v.out then
+		if v.holding then
+			return "Hold on until zero!"
+		elseif v.near then
+			return if touch then "Tap Grab!" else "Press E to grab it!"
+		end
+		for _, o in v.cocoons do
+			if o.state ~= "held" then
+				return "Grab a cocoon!"
+			end
+		end
+		return "Hit a holder to shake it loose!"
+	end
+	return ""
+end
+
+function Hud.update(v: View, step: number?)
+	if not gui then
+		return
+	end
+	local dt = step or 1 / 60
+	local fighting = v.phase == "Fight"
+	local final = fighting and v.left <= Config.Round.finalTime
+	parts.clock.Text = clock(v.left)
+	parts.clockFace.Visible = not (small and v.phase == "Results") -- (the prize stands there)
+	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
+	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
+	parts.line.Text = Hud.lineFor(v)
+
+	-- Who has each cocoon.
+	parts.row.Visible = v.phase == "Look" or fighting
+	for k = 1, math.max(#v.cocoons, #parts.chips) do
+		local o = v.cocoons[k]
+		local f = parts.chips[k]
+		if o and not f then
+			f = chip(parts.row, k)
+			parts.chips[k] = f
+		end
+		if f then
+			f.Visible = o ~= nil
+			if o then
+				if f:GetAttribute("Rarity") ~= o.rarity then
+					f:SetAttribute("Rarity", o.rarity)
+					local old = f:FindFirstChild("EggBox")
+					if old then
+						old:Destroy()
+					end
+					local egg = Look.box(f, "EggBox", UDim2.fromOffset(if small then 34 else 46, if small then 34 else 46), UDim2.new(0, -5, 0.5, 0))
+					egg.AnchorPoint = Vector2.new(0, 0.5)
+					eggIcon(egg, o.rarity)
+					f.UIStroke.Color = Look.rarity(o.rarity)
+				end
+				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") else o.rarity
+				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif o.state == "held" then Look.WHITE else Look.rarity(o.rarity)
+				f.BackgroundTransparency = if o.mine then 0 else 0.2
+			end
+		end
+	end
+
+	-- Three, two, one, go; and the last ten.
+	countAge += dt
+	local count: string? = nil
+	if v.phase == "Look" and v.left <= 3 and v.left > 0 then
+		count = tostring(math.ceil(v.left))
+	elseif final then
+		count = tostring(math.max(0, math.ceil(v.left)))
+	elseif fighting and v.left > Config.Round.fightTime - 0.9 then
+		count = "GO!"
+	end
+	parts.big.Visible = count ~= nil and v.playing or (final and count ~= nil)
+	if count then
+		local key = if count == "GO!" then 99 else tonumber(count) or 0
+		if key ~= lastCount then
+			lastCount = key
+			countAge = 0
+			parts.big.TextColor3 = if final then (if key <= 3 then Look.BAD else Palette.Yellow) elseif key == 99 then Palette.Lime else Look.WHITE
+		end
+		parts.big.Text = count
+		parts.big.TextSize = (if small then 72 else 116) * math.max(0.05, pop(countAge / 0.28))
+	else
+		lastCount = -1
+	end
+
+	-- You: health, grip, any power.
+	local canPlay = fighting and v.playing
+	parts.you.Visible = v.playing and (fighting or v.phase == "Look")
+	local h = math.clamp(v.health / 100, 0, 1)
+	healthShown += (h - healthShown) * math.min(1, dt * 5)
+	parts.healthFill.Size = UDim2.fromScale(h, 1)
+	parts.healthFill.BackgroundColor3 = if h > 0.5 then Palette.Lime elseif h > 0.25 then Palette.Yellow else Palette.Red
+	parts.healthLost.Size = UDim2.fromScale(math.max(h, healthShown), 1)
+	parts.healthText.Text = tostring(math.ceil(v.health))
+	local hold = if canPlay then v.holding else nil
+	parts.hold.Visible = hold ~= nil
+	if hold then
+		local g = math.clamp(hold.grip / 100, 0, 1)
+		parts.holdName.Text = hold.rarity
+		parts.holdName.TextColor3 = Look.rarity(hold.rarity)
+		parts.gripWord.Text = if hold.settled > 0 then string.format("Grip +%d%%", hold.settled) else "Grip"
+		parts.gripWord.TextColor3 = if hold.settled > 0 then Palette.Yellow else Look.WHITE
+		parts.gripFill.Size = UDim2.fromScale(g, 1)
+		parts.gripFill.BackgroundColor3 = if g > 0.4 then Palette.Sky else Look.BAD
+		parts.gripLost.Size = UDim2.fromScale(math.max(g, parts.gripLost.Size.X.Scale + (g - parts.gripLost.Size.X.Scale) * math.min(1, dt * 5)), 1)
+	end
+	local power = if canPlay then v.power else nil
+	parts.power.Visible = power ~= nil and hold == nil
+	if power then
+		local about = Config.Arena.powers[power.name]
+		parts.power.Text = string.format("%s  %d", if about then about.line else power.name, math.ceil(power.left))
+		parts.power.TextColor3 = Palette.Yellow
+	end
+
+	-- What the buttons do right now.
+	local ready = canPlay and not v.out
+	if touch then
+		for _, b in parts.buttons do
+			b.Visible = ready
+		end
+	else
+		parts.keys.Visible = ready
+	end
+	local bs = parts.buttons
+	bs.Grab.Does.Text = if hold then (if touch then "Hold: drop" else "Hold: drop") else "Grab"
+	picture(bs.Grab, "Grab", function(p)
+		icon(p, "Grab")
+	end)
+	bs.Hit.Does.Text = if hold then "Shove" else (if v.weapon == "Slap" then "Slap" elseif v.weapon == "Glove" then "Punch" elseif v.weapon == "Bat" then "Swing" else "Bonk")
+	picture(bs.Hit, if hold then "Shove" else v.weapon, function(p)
+		if hold then
+			icon(p, "Shove")
+		else
+			weaponIcon(p, v.weapon)
+		end
+	end)
+	cool(bs.Hit, if hold then v.cooldowns.Shove else nil)
+	cool(bs.Boost, v.cooldowns.Boost)
+	-- (The grab button breathes when there's something to grab.)
+	bump += dt
+	local wants = v.near ~= nil and not hold
+	local base = if touch then (if small then 66 else 80) else 72
+	local grown = base * (if wants then 1.08 + math.sin(bump * 9) * 0.05 else 1)
+	bs.Grab.Size = UDim2.fromOffset(grown, grown)
+
+	flash = math.max(0, flash - dt * 2.6)
+	parts.FlashLeft.BackgroundTransparency = 1 - flash * 0.55
+	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55
+	parts.out.Visible = canPlay and v.out ~= nil
+	if v.out then
+		parts.outSoon.Text = string.format("Back in %d", math.max(1, math.ceil(v.out)))
+	end
+
+	if v.results ~= parts.shown then
+		parts.shown = v.results
+		drawResults(v.results)
+	end
+	cardAge += dt
+	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35))
+end
+
+function Hud.hurt(strength: number?)
+	flash = math.min(1, flash + (strength or 0.6))
+end
+
+function Hud.unmount()
+	if gui then
+		gui:Destroy()
+		gui = nil
+	end
+	table.clear(parts)
+end
+
+return Hud

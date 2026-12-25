@@ -1,17 +1,22 @@
 --!strict
--- The rules of the fight: who holds what, and who wins it at zero. Pure rules with no Roblox
--- services in them: the caller says what time it is and who can reach what. The server runs this,
--- and nothing a client says changes anything in here directly.
+-- The rules of the fight: who holds what, who's hurt, and who wins each cocoon at zero. Pure rules
+-- with no Roblox services in them: the caller says what time it is and who can reach what. The
+-- server runs this, and nothing a client says changes anything in here directly.
 --
--- Every object has a state of its own:
+-- Every cocoon has a state of its own:
 --   untouched  nobody has held it yet
 --   held       one holder, whose grip is being worn down by hits
 --   loose      on the floor; `last` is who wins it if nobody picks it up by zero
+--
+-- A hit always takes some health. If its target is holding a cocoon it loosens their grip too, and
+-- grip goes first: you lose the cocoon before you're knocked out.
 
 local Config = require(script.Parent.Config)
 local Stats = require(script.Parent.Stats)
 
 local C = Config.Contest
+local H = Config.Health
+local B = Config.Boost
 
 local Contest = {}
 Contest.__index = Contest
@@ -19,9 +24,16 @@ Contest.__index = Contest
 export type Fighter = {
 	id: string,
 	stats: Stats.Stats,
+	weapon: string,
 	holding: number?,
+	health: number,
+	hurtAt: number,
+	outUntil: number?, -- knocked out until then
+	bubbleUntil: number, -- just back in, and safe
 	hitAt: number,
 	shoveAt: number,
+	boostAt: number,
+	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
 export type Object = {
@@ -36,18 +48,27 @@ export type Object = {
 	lockout: { [string]: number },
 	grabs: number, -- how many times it has been picked up
 }
-export type Event = { kind: string, who: string?, target: string?, object: number?, from: string? }
+export type Event = {
+	kind: string,
+	who: string?,
+	target: string?,
+	object: number?,
+	from: string?,
+	weapon: string?,
+	amount: number?,
+	power: string?,
+}
 
 type Self = {
 	fighters: { [string]: Fighter },
 	objects: { [number]: Object },
 	events: { Event },
-	open: boolean, -- grabbing allowed
+	open: boolean, -- grabbing and hitting allowed
 	reach: (who: string, object: number) -> boolean,
 }
 export type Contest = typeof(setmetatable({} :: Self, Contest))
 
--- `reach(who, object)`: whether that fighter is close enough to pick that object up right now.
+-- `reach(who, object)`: whether that fighter is close enough to pick that cocoon up right now.
 function Contest.new(reach: (who: string, object: number) -> boolean): Contest
 	return setmetatable({ fighters = {}, objects = {}, events = {}, open = false, reach = reach } :: Self, Contest)
 end
@@ -55,6 +76,7 @@ end
 local function tell(self: Contest, event: Event)
 	table.insert(self.events, event)
 end
+Contest.tell = tell
 
 -- What has happened since this was last asked.
 function Contest.take(self: Contest): { Event }
@@ -63,8 +85,22 @@ function Contest.take(self: Contest): { Event }
 	return list
 end
 
-function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats)
-	self.fighters[id] = { id = id, stats = stats, holding = nil, hitAt = -math.huge, shoveAt = -math.huge, pending = nil }
+function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapon: string?)
+	self.fighters[id] = {
+		id = id,
+		stats = stats,
+		weapon = weapon or "Bat",
+		holding = nil,
+		health = H.full,
+		hurtAt = -math.huge,
+		outUntil = nil,
+		bubbleUntil = -math.huge,
+		hitAt = -math.huge,
+		shoveAt = -math.huge,
+		boostAt = -math.huge,
+		effects = {},
+		pending = nil,
+	}
 end
 
 function Contest.addObject(self: Contest, id: number)
@@ -80,6 +116,41 @@ function Contest.addObject(self: Contest, id: number)
 		lockout = {},
 		grabs = 0,
 	}
+end
+
+-- Whether something (a power, an ability) is on a fighter now.
+function Contest.has(self: Contest, id: string, effect: string, now: number): boolean
+	local fighter = self.fighters[id]
+	return fighter ~= nil and (fighter.effects[effect] or -math.huge) > now
+end
+
+function Contest.give(self: Contest, id: string, effect: string, untilTime: number)
+	local fighter = self.fighters[id]
+	if fighter then
+		fighter.effects[effect] = untilTime
+	end
+end
+
+-- How fast a fighter goes right now.
+function Contest.pace(self: Contest, id: string, now: number): number
+	local fighter = self.fighters[id]
+	if not fighter then
+		return 16
+	end
+	local speed = fighter.stats.run
+	local boosting = now - fighter.boostAt < B.time
+	if fighter.holding then
+		speed *= fighter.stats.carry * (if boosting then B.carry else 1)
+	else
+		speed *= (if boosting then B.run else 1)
+		if self:has(id, "Zoom", now) then
+			speed *= Config.Arena.powers.Zoom.run or 1
+		end
+	end
+	if self:has(id, "Slow", now) then
+		speed *= 0.7
+	end
+	return speed
 end
 
 local function letGo(self: Contest, object: Object, now: number, keepsClaim: boolean, by: string?)
@@ -117,12 +188,12 @@ function Contest.removeFighter(self: Contest, id: string, now: number)
 	self.fighters[id] = nil
 end
 
--- Starts picking an object up. It takes the fighter's grab time, and they must stay close.
+-- Starts picking a cocoon up. It takes the fighter's grab time, and they must stay close.
 function Contest.grab(self: Contest, id: string, objectId: number, now: number): (boolean, string?)
 	local fighter, object = self.fighters[id], self.objects[objectId]
 	if not self.open then
 		return false, "Not yet"
-	elseif not fighter or not object then
+	elseif not fighter or not object or fighter.outUntil then
 		return false, "Nothing there"
 	elseif fighter.holding then
 		return false, "Hands full"
@@ -143,7 +214,7 @@ function Contest.grab(self: Contest, id: string, objectId: number, now: number):
 end
 
 local function finishGrab(self: Contest, fighter: Fighter, object: Object, now: number)
-	-- (Picking up another object gives up any claim to one left on the floor.)
+	-- (Picking up another cocoon gives up any claim to one left on the floor.)
 	for _, other in self.objects do
 		if other ~= object and other.last == fighter.id and other.state == "loose" then
 			other.last = nil
@@ -151,6 +222,7 @@ local function finishGrab(self: Contest, fighter: Fighter, object: Object, now: 
 	end
 	local from = object.last
 	fighter.holding = object.id
+	fighter.bubbleUntil = -math.huge
 	object.state = "held"
 	object.holder = fighter.id
 	object.last = fighter.id
@@ -162,50 +234,85 @@ local function finishGrab(self: Contest, fighter: Fighter, object: Object, now: 
 	tell(self, { kind = "grabbed", who = fighter.id, object = object.id, from = if from ~= fighter.id then from else nil })
 end
 
--- A hit. `target` is who the server found in front of them, if anyone. Returns what it did:
---   "wait"   too soon after the last one
---   "miss"   nobody there
---   "push"   landed on someone with empty hands
---   "safe"   the holder only just picked it up
---   "hurt"   took some grip
---   "loose"  knocked it out of their hands
-function Contest.hit(self: Contest, id: string, target: string?, now: number): string
+-- Whether a fighter could swing right now.
+function Contest.canHit(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	if not self.open or not fighter or fighter.holding or now - fighter.hitAt < C.hitCooldown then
-		return "wait"
-	end
-	fighter.hitAt = now
-	fighter.pending = nil
-	local other = if target then self.fighters[target] else nil
-	if not other or other == fighter then
-		tell(self, { kind = "miss", who = id })
+	return self.open and fighter ~= nil and not fighter.outUntil and not fighter.holding and now - fighter.hitAt >= Config.Weapons[fighter.weapon].cooldown - C.early
+end
+
+-- Takes some health (and grip, if they're holding). Says what it did:
+--   "safe"   they've only just come back in, or a shield took it
+--   "hurt"   it landed      "loose"  and the cocoon came out of their hands      "out"  and that's them
+function Contest.harm(self: Contest, by: string?, target: string, damage: number, grip: number, now: number, weapon: string?): string
+	local other = self.fighters[target]
+	if not other or other.outUntil or not self.open then
 		return "miss"
 	end
-	other.pending = nil -- (a hit interrupts picking something up)
-	if not other.holding then
-		tell(self, { kind = "push", who = id, target = target })
-		return "push"
-	end
-	local object = self.objects[other.holding]
-	if now - object.grabbedAt < C.secure then
-		tell(self, { kind = "safe", who = id, target = target, object = object.id })
+	other.pending = nil -- (being hit interrupts picking something up)
+	if other.bubbleUntil > now or self:has(target, "Shield", now) then
+		tell(self, { kind = "safe", who = by, target = target, weapon = weapon })
 		return "safe"
 	end
-	object.grip -= fighter.stats.hit
-	object.hurtAt = now
-	if object.grip <= 1e-6 then
-		tell(self, { kind = "hurt", who = id, target = target, object = object.id })
-		letGo(self, object, now, true, id)
-		return "loose"
+	other.health -= damage
+	other.hurtAt = now
+	local held = other.holding
+	local result = "hurt"
+	tell(self, { kind = "hurt", who = by, target = target, object = held, weapon = weapon, amount = math.floor(damage + 0.5) })
+	if held then
+		local object = self.objects[held]
+		-- (Only just picked up: it hurts, but it doesn't loosen their grip yet.)
+		if now - object.grabbedAt >= C.secure then
+			object.grip -= if self:has(target, "Grip", now) then grip * 0.5 else grip
+			object.hurtAt = now
+			if object.grip <= 1e-6 then
+				letGo(self, object, now, true, by)
+				result = "loose"
+			end
+		end
 	end
-	tell(self, { kind = "hurt", who = id, target = target, object = object.id })
-	return "hurt"
+	if other.health <= 0 then
+		other.health = 0
+		local still = other.holding
+		if still then
+			letGo(self, self.objects[still], now, true, by)
+		end
+		other.outUntil = now + H.out
+		other.effects = {}
+		tell(self, { kind = "out", who = by, target = target, weapon = weapon })
+		result = "out"
+	end
+	return result
+end
+
+-- A swing, at whoever the server found in front of them (nearest first). Returns what it did to each.
+function Contest.hit(self: Contest, id: string, targets: { string }, now: number): { [string]: string }?
+	if not self:canHit(id, now) then
+		return nil
+	end
+	local fighter = self.fighters[id]
+	local weapon = Config.Weapons[fighter.weapon]
+	-- (One that arrives a touch early over a poor connection counts, and the next waits for it.)
+	fighter.hitAt = math.max(now, math.min(now + C.early, fighter.hitAt + weapon.cooldown))
+	fighter.pending = nil
+	fighter.bubbleUntil = -math.huge -- (swinging bursts your own bubble)
+	tell(self, { kind = "swing", who = id, weapon = fighter.weapon })
+	local power = fighter.stats.hit * (if self:has(id, "Mighty", now) then Config.Arena.powers.Mighty.hit or 1 else 1)
+	local did: { [string]: string } = {}
+	for k, target in targets do
+		if k > weapon.targets then
+			break
+		end
+		if target ~= id then
+			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power, now, fighter.weapon)
+		end
+	end
+	return did
 end
 
 -- A shove, only while holding. The caller pushes whoever is close.
 function Contest.shove(self: Contest, id: string, now: number): boolean
 	local fighter = self.fighters[id]
-	if not self.open or not fighter or not fighter.holding or now - fighter.shoveAt < C.shoveCooldown then
+	if not self.open or not fighter or fighter.outUntil or not fighter.holding or now - fighter.shoveAt < C.shoveCooldown - C.early then
 		return false
 	end
 	fighter.shoveAt = now
@@ -213,7 +320,18 @@ function Contest.shove(self: Contest, id: string, now: number): boolean
 	return true
 end
 
--- Puts the object down on purpose, which gives up any claim to it.
+-- The Boost button.
+function Contest.boost(self: Contest, id: string, now: number): boolean
+	local fighter = self.fighters[id]
+	if not fighter or fighter.outUntil or now - fighter.boostAt < B.cooldown then
+		return false
+	end
+	fighter.boostAt = now
+	tell(self, { kind = "boost", who = id })
+	return true
+end
+
+-- Puts the cocoon down on purpose, which gives up any claim to it.
 function Contest.drop(self: Contest, id: string, now: number, keepsClaim: boolean?): boolean
 	local fighter = self.fighters[id]
 	local held = fighter and fighter.holding
@@ -224,18 +342,25 @@ function Contest.drop(self: Contest, id: string, now: number, keepsClaim: boolea
 	return true
 end
 
--- Pick-ups that are done, and grip coming back.
+-- Pick-ups that are done, grip and health coming back, and anyone knocked out getting up.
 function Contest.step(self: Contest, now: number, dt: number)
-	if not self.open then
-		return
-	end
 	-- (The first to finish gets it: sorted, so two at the same moment are settled by time.)
 	local due: { Fighter } = {}
-	for _, fighter in self.fighters do
+	for id, fighter in self.fighters do
+		if fighter.outUntil then
+			if now >= fighter.outUntil then
+				fighter.outUntil = nil
+				fighter.health = H.full
+				fighter.bubbleUntil = now + H.bubble
+				tell(self, { kind = "back", who = id })
+			end
+		elseif fighter.health < H.full and now - fighter.hurtAt >= H.regenWait then
+			fighter.health = math.min(H.full, fighter.health + H.regen * dt)
+		end
 		local pending = fighter.pending
 		if pending then
 			local object = self.objects[pending.object]
-			if fighter.holding or object.state == "held" or not self.reach(fighter.id, pending.object) then
+			if not self.open or fighter.holding or fighter.outUntil or object.state == "held" or not self.reach(fighter.id, pending.object) then
 				fighter.pending = nil
 			elseif now >= pending.doneAt then
 				table.insert(due, fighter)
@@ -275,7 +400,7 @@ function Contest.step(self: Contest, now: number, dt: number)
 	end
 end
 
--- Who would win an object if time ran out right now.
+-- Who would win a cocoon if time ran out right now.
 function Contest.winnerOf(self: Contest, objectId: number): string?
 	local object = self.objects[objectId]
 	if not object then
@@ -285,7 +410,7 @@ function Contest.winnerOf(self: Contest, objectId: number): string?
 	return if who and self.fighters[who] then who else nil
 end
 
--- Zero. Each object goes to its last valid holder, and nothing can change hands after this.
+-- Zero. Each cocoon goes to its last valid holder, and nothing can change hands after this.
 function Contest.finish(self: Contest): { [number]: string }
 	self.open = false
 	local won: { [number]: string } = {}

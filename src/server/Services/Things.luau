@@ -1,39 +1,33 @@
 --!strict
--- The objects themselves: plain shapes until there's a theme. Loose, one stands on the floor; held,
--- it rides above its holder's head where everyone can see it. What each screen shows about an
--- object it reads from the attributes here.
+-- The cocoons in a round. The server keeps an invisible carrier for each: standing on the floor
+-- while it's free, riding above its holder's head while it's held. Each screen draws the cocoon
+-- itself on the carrier (client/Views/CocoonView), and reads the rest from its attributes.
 
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local Things = {}
-local SIZE = 3
+local HIGH = 5 -- a cocoon's height
 
 local folder = Instance.new("Folder")
-folder.Name = "Objects"
+folder.Name = "Cocoons"
 folder.Parent = Workspace
-
-local SHAPES = { Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Block, Enum.PartType.Ball }
 
 function Things.create(id: number, rarity: string, at: Vector3): Part
 	local p = Instance.new("Part")
-	p.Name = "Object" .. id
-	p.Shape = SHAPES[(id - 1) % #SHAPES + 1]
-	p.Size = Vector3.new(SIZE, SIZE, SIZE)
-	p.Color = Color3.fromRGB(214, 214, 220)
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Name = "Cocoon" .. id
+	p.Size = Vector3.new(3, HIGH, 3)
+	p.Transparency = 1
 	p.CanCollide = false
 	p.CanTouch = false
 	p.CanQuery = false
+	p.CastShadow = false
 	p.Massless = true
 	p.Anchored = true
-	p.CFrame = CFrame.new(at + Vector3.new(0, SIZE / 2, 0))
+	p.CFrame = CFrame.new(at + Vector3.new(0, HIGH / 2 + 0.7, 0))
 	p:SetAttribute("Id", id)
 	p:SetAttribute("Rarity", rarity)
-	p:SetAttribute("Order", Config.Rarities[rarity].order)
 	p:SetAttribute("State", "untouched")
 	p.Parent = folder
 	return p
@@ -49,7 +43,7 @@ end
 function Things.lay(p: BasePart, at: Vector3)
 	unweld(p)
 	p.Anchored = true
-	p.CFrame = CFrame.new(at + Vector3.new(0, SIZE / 2, 0))
+	p.CFrame = CFrame.new(at + Vector3.new(0, HIGH / 2 + 0.7, 0))
 end
 
 function Things.carry(p: BasePart, model: Model)
@@ -60,7 +54,7 @@ function Things.carry(p: BasePart, model: Model)
 	end
 	unweld(p)
 	local top = if head and head:IsA("BasePart") then head.CFrame.Position.Y - root.CFrame.Position.Y + head.Size.Y / 2 else 2.2
-	local offset = CFrame.new(0, top + SIZE / 2 + 0.5, 0)
+	local offset = CFrame.new(0, top + HIGH / 2 + 0.6, 0)
 	p.CFrame = root.CFrame * offset
 	local weld = Instance.new("Weld")
 	weld.Name = "Carry"

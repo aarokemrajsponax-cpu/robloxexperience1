@@ -2,23 +2,24 @@
 -- character's arms go. lune run tests/screen.luau [folder] also writes each screen for drawing.
 local Load = require("./load")
 local process = require("@lune/process")
-local draw = require("./draw")
+local Draw = require("./draw")
 local check = Load.check
 local Instance, Vector3, CFrame = Load.Instance, Load.Vector3, Load.CFrame
 local Vector2 = Load.roblox.Vector2
-local Hud = Load.module("src/client/Controllers/Hud")
+local Hud = Load.module("src/client/UI/Hud")
 local Poses = Load.module("src/client/Controllers/Poses")
+local Config = Load.module("src/shared/Config")
 local dir = process.args[1]
 
-local OBJECTS = {
-	{ id = 1, rarity = "Rare", state = "held", holder = "Bot 2", mine = false },
+local COCOONS = {
+	{ id = 1, rarity = "Rare", state = "held", holder = "Bot Pip", mine = false },
 	{ id = 2, rarity = "Common", state = "untouched", mine = false },
-	{ id = 3, rarity = "Uncommon", state = "loose", mine = false },
-	{ id = 4, rarity = "Common", state = "held", holder = "Bot 5", mine = false },
+	{ id = 3, rarity = "Legendary", state = "loose", mine = false },
+	{ id = 4, rarity = "Uncommon", state = "held", holder = "Bot Zuzu", mine = false },
 }
-local function objects(mine)
+local function cocoons(mine)
 	local list = {}
-	for k, o in OBJECTS do
+	for k, o in COCOONS do
 		local c = table.clone(o)
 		if k == mine then
 			c.state, c.holder, c.mine = "held", "Ava", true
@@ -28,7 +29,16 @@ local function objects(mine)
 	return list
 end
 local function view(over)
-	local v = { phase = "Fight", left = 64.2, playing = true, objects = objects(), shoveIn = 0 }
+	local v = {
+		phase = "Fight",
+		left = 64.2,
+		playing = true,
+		cocoons = cocoons(),
+		weapon = "Bat",
+		health = 100,
+		cooldowns = { Boost = { left = 0, of = 12 }, Shove = { left = 0, of = 6 } },
+		boosting = false,
+	}
 	for k, x in over do
 		v[k] = x
 	end
@@ -40,70 +50,112 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	local gui = Instance.new("PlayerGui")
 	Hud.mount(gui, touch, Vector2.new(w, h))
 	local root = gui:FindFirstChild("Fight")
-	local function text(path)
-		local at = root
+	local function at(path)
+		local here = root
 		for part in string.gmatch(path, "[^/]+") do
-			at = at:FindFirstChild(part)
+			here = here:FindFirstChild(part)
 		end
-		return at.Text
+		return here
+	end
+	local function text(path)
+		return at(path).Text
 	end
 	local function show(shot, over)
-		Hud.update(view(over))
+		-- (Long enough for anything on its way in to have arrived.)
+		for _ = 1, 40 do
+			Hud.update(view(over), 1 / 30)
+		end
 		if dir then
-			draw(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
 		end
 	end
+	local function button(b)
+		return at(if touch then b else "Keys/" .. b)
+	end
 
-	show("look", { phase = "Look", left = 5.4 })
-	check(name .. ": looking: the clock, what to do, and what's in the room", text("Top/Clock/Time") == "0:06" and text("Top/Line") == "Pick an object to go for" and text("Top/Objects/Object1/Who") == "Bot 2" and text("Top/Objects/Object2/Who") == "Common")
-	show("fight", {})
-	check(name .. ": empty hands: grab one", text("Top/Clock/Time") == "1:05" and text("Top/Line") == "Grab an object" and not root.Holding.Visible)
-	show("near", { near = "Common" })
-	check(name .. ": close to one: exactly what to press", text("Top/Line") == (if touch then "Tap Grab" else "Press E to grab it"))
-	local all = objects()
+	show("look", { phase = "Look", left = 2.4 })
+	check(name .. ": looking: the clock, what to do, and what's in the arena", text("Top/Clock/Time") == "0:03" and text("Top/Line") == "Pick a cocoon to go for!" and text("Top/Cocoons/Cocoon1/Who") == "Bot Pip" and text("Top/Cocoons/Cocoon2/Who") == "Common")
+	check(name .. ": ...and three, two, one, large", at("Big").Visible and text("Big") == "3")
+	Hud.update(view({ left = 89.8 }))
+	check(name .. ": go!", text("Big") == "GO!")
+	show("fight", { health = 62, weapon = "Slap", cooldowns = { Boost = { left = 7.2, of = 12 } } })
+	check(name .. ": empty hands: grab one, with your health on screen", text("Top/Clock/Time") == "1:05" and text("Top/Line") == "Grab a cocoon!" and not at("You/Holding").Visible and text("You/Health/Number") == "62" and not at("Big").Visible)
+	check(name .. ": the boost shows how long until it's back", button("Boost").Face.Wait.Text == "8" and math.abs(button("Boost").Face.Cover.Size.Y.Scale - 0.6) < 1e-6)
+	check(name .. ": the attack button is your weapon", button("Hit").Does.Text == "Slap" and button("Hit").Face.Picture:GetAttribute("What") == "Slap")
+	show("near", { near = "Common", weapon = "Glove" })
+	check(name .. ": close to one: exactly what to press", text("Top/Line") == (if touch then "Tap Grab!" else "Press E to grab it!"))
+	local all = cocoons()
 	for _, o in all do
-		o.state, o.holder = "held", "Bot 1"
+		o.state, o.holder = "held", "Bot Mo"
 	end
-	Hud.update(view({ objects = all }))
-	check(name .. ": every object taken: go and take one", text("Top/Line") == "Hit a holder to knock it loose")
-	show("holding", { objects = objects(3), holding = { rarity = "Uncommon", grip = 60, settled = 0 }, shoveIn = 3.2 })
-	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold on until zero" and root.Holding.Visible and math.abs(root.Holding.Bar.Fill.Size.X.Scale - 0.6) < 1e-6 and text("Top/Objects/Object3/Who") == "You")
-	if touch then
-		check(name .. ": the buttons say what they do with full hands", root.Hit.Text == "Shove 4" and string.find(root.Grab.Text, "drop") ~= nil and root.Hit.Visible)
-	else
-		check(name .. ": the keys say what they do with full hands", root.Keys.Hint1.Does.Text == "Drop" and root.Keys.Hint2.Does.Text == "Shove 4" and root:FindFirstChild("Hit") == nil)
-	end
-	show("final", { left = 6.3, objects = objects(1), holding = { rarity = "Rare", grip = 25, settled = 30 } })
-	check(name .. ": holding on tightens your grip, and it says so", root.Holding.Grip.Text == "Grip +30%")
-	check(name .. ": the last ten seconds count down, large", root.Final.Visible and root.Final.Text == "7")
-	local wins = { { rarity = "Rare", name = "Ava", mine = true }, { rarity = "Uncommon", name = "Bot 2", mine = false }, { rarity = "Common", name = "Bot 4", mine = false }, { rarity = "Common", mine = false } }
-	show("won", { phase = "Results", left = 5, objects = {}, results = wins })
-	check(name .. ": you won, and what everyone else got", root.Results.Visible and root.Results.Title.Text == "You won a Rare" and root.Results.Win1.Who.Text == "You" and root.Results.Win4.Who.Text == "Nobody" and not root.Final.Visible)
-	Hud.update(view({ phase = "Results", results = { { rarity = "Epic", name = "Ava", mine = true } } }))
-	check(name .. ": (and its grammar)", root.Results.Title.Text == "You won an Epic")
-	Hud.update(view({ phase = "Results", results = { { rarity = "Rare", name = "Bot 1", mine = false } } }))
-	check(name .. ": you didn't: said plainly", root.Results.Title.Text == "Nothing this time")
+	Hud.update(view({ cocoons = all }))
+	check(name .. ": every cocoon taken: go and take one", text("Top/Line") == "Hit a holder to shake it loose!")
+	show("holding", { cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, cooldowns = { Shove = { left = 3.2, of = 6 }, Boost = { left = 0, of = 12 } } })
+	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold on until zero!" and at("You/Holding").Visible and math.abs(at("You/Holding/Bar/Fill").Size.X.Scale - 0.6) < 1e-6 and text("Top/Cocoons/Cocoon3/Who") == "You!")
+	check(name .. ": the buttons say what they do with full hands", button("Hit").Does.Text == "Shove" and button("Hit").Face.Wait.Text == "4" and string.find(button("Grab").Does.Text, "drop") ~= nil)
+	show("final", { left = 6.3, cocoons = cocoons(1), health = 38, holding = { rarity = "Rare", grip = 25, settled = 50 }, power = { name = "Mighty", left = 4 } })
+	check(name .. ": holding on tightens your grip, and it says so", text("You/Holding/Grip") == "Grip +50%")
+	check(name .. ": the last ten seconds count down, large", at("Big").Visible and text("Big") == "7")
+	show("power", { power = { name = "Zoom", left = 6.4 }, boosting = true, weapon = "Pan" })
+	check(name .. ": a power says what it does and how long is left", at("You/Power").Visible and text("You/Power") == "Faster feet  7")
+	show("out", { health = 0, out = 1.9 })
+	check(name .. ": knocked out: said plainly, with how long until you're back, and no buttons that do nothing", at("Out").Visible and text("Out/Soon") == "Back in 2" and (if touch then not at("Hit").Visible else not at("Keys").Visible))
+	local wins = { { rarity = "Epic", name = "Ava", mine = true }, { rarity = "Rare", name = "Bot Zuzu", mine = false }, { rarity = "Uncommon", name = "Bot Taz", mine = false }, { rarity = "Common", mine = false } }
+	show("won", { phase = "Results", left = 5, cocoons = {}, results = wins })
+	check(name .. ": you won, and what everyone else got", at("Results").Visible and text("Results/Title") == "You won a cocoon!" and text("Results/Sub") == "Epic. There's a pet inside." and text("Results/Win1/Who") == "You" and text("Results/Win4/Who") == "Nobody" and not at("Big").Visible)
+	show("won-legendary", { phase = "Results", left = 5, cocoons = {}, results = { { rarity = "Legendary", name = "Ava", mine = true }, wins[2], wins[3], wins[4], wins[4] } })
+	check(name .. ": a rare one is a bigger moment", text("Results/Title") == "A LEGENDARY COCOON!")
+	show("lost", { phase = "Results", results = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } } })
+	check(name .. ": you didn't: said kindly, with the rule that matters", text("Results/Title") == "So close!" and text("Results/Sub") == "Holding at zero is all that counts.")
 	show("watching", { playing = false, left = 41 })
-	check(name .. ": watching: told you're in the next one, with no buttons that do nothing", text("Top/Line") == "You're in the next round" and not root.Results.Visible and (if touch then not root.Grab.Visible else not root.Keys.Visible))
-	Hud.hurt()
-	check(name .. ": a hit on you flashes the edges", root.Flash.BackgroundTransparency < 0.8)
-	for _ = 1, 10 do
-		Hud.update(view({}))
+	check(name .. ": watching: told you're in the next one, with no buttons that do nothing", text("Top/Line") == "You're in the next round" and not at("Results").Visible and not at("You").Visible and (if touch then not at("Grab").Visible else not at("Keys").Visible))
+	Hud.hurt(1)
+	Hud.update(view({}), 0.01)
+	check(name .. ": a hit on you flashes the edges", at("FlashLeft").BackgroundTransparency < 0.7)
+	for _ = 1, 40 do
+		Hud.update(view({}), 1 / 30)
 	end
-	check(name .. ": ...and it fades", root.Flash.BackgroundTransparency >= 1)
+	check(name .. ": ...and it fades", at("FlashLeft").BackgroundTransparency >= 1)
 
-	-- Nothing too small to read, and buttons big enough for a thumb.
+	-- Nothing too small to read, buttons big enough for a thumb, and nothing on top of anything else.
 	local least, thumb = math.huge, true
 	for _, d in root:GetDescendants() do
-		if d:IsA("TextLabel") or d:IsA("TextButton") then
+		if d:IsA("TextLabel") then
 			least = math.min(least, d.TextSize)
 		end
 		if d:IsA("TextButton") then
 			thumb = thumb and d.Size.X.Offset >= 48 and d.Size.Y.Offset >= 48
 		end
 	end
-	check(name .. ": no text under 11, buttons at least 48 across", least >= 11 and thumb, least)
+	check(name .. ": no text under 12, buttons at least 48 across", least >= 12 and thumb, least)
+	if touch then
+		local boxes = {}
+		for _, b in { "Hit", "Grab", "Boost" } do
+			local f = at(b)
+			table.insert(boxes, { w + f.Position.X.Offset - f.Size.X.Offset, h + f.Position.Y.Offset - f.Size.Y.Offset, f.Size.X.Offset, f.Size.Y.Offset, b })
+		end
+		-- (Roblox's own jump button: 70 across on a phone and 120 on a tablet, in the corner.)
+		local jump = if h < 500 then { w - 95, h - 90, 70, 70, "Jump" } else { w - 170, h - 210, 120, 120, "Jump" }
+		table.insert(boxes, jump)
+		local bar = at("You")
+		table.insert(boxes, { w / 2 - bar.Size.X.Offset / 2, h + bar.Position.Y.Offset - 80, bar.Size.X.Offset, 80, "You" })
+		local bad = ""
+		for i, a in boxes do
+			for j, b in boxes do
+				if i < j and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4] then
+					bad ..= " " .. a[5] .. "/" .. b[5]
+				end
+			end
+			if a[1] < 0 or a[2] < 0 or a[1] + a[3] > w or a[2] + a[4] > h then
+				bad ..= " " .. a[5] .. " off screen"
+			end
+		end
+		check(name .. ": thumb buttons clear of the jump button, the bars and each other", bad == "", bad)
+	end
 	Hud.unmount()
+end
+if dir then
+	Draw.pictures(dir)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -111,7 +163,8 @@ end
 ---------------------------------------------------------------------------------------------------
 do
 	local Bodies = Load.module("src/server/Services/Bodies")
-	local bot = Bodies.bot("bot1", "Bot 1", Load.dm:GetService("Workspace"))
+	local Weapons = Load.module("src/client/Views/WeaponView")
+	local bot = Bodies.bot("bot1", "Bot Pip", Load.dm:GetService("Workspace"))
 	for _, j in bot.model:GetDescendants() do
 		if j:IsA("Motor6D") then
 			j.Transform = CFrame.new()
@@ -119,41 +172,64 @@ do
 			j.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
 		end
 	end
-	local function hand(part, joint)
-		local j = bot.model.Torso:FindFirstChild(joint)
-		local at = bot.model.Torso.CFrame * j.C0 * j.Transform * j.C1:Inverse()
-		return at, at * Vector3.new(0, -1, 0), bot.model:FindFirstChild(part)
+	local torso = bot.model.Torso
+	local function arm(joint)
+		local j = torso:FindFirstChild(joint)
+		return torso.CFrame * j.C0 * j.Transform * j.C1:Inverse()
 	end
 	local built = true
 	for part, joint in { ["Right Arm"] = "Right Shoulder", ["Left Arm"] = "Left Shoulder", ["Right Leg"] = "Right Hip", ["Left Leg"] = "Left Hip", ["Head"] = "Neck" } do
-		local at, _, p = hand(part, joint)
-		built = built and (at.Position - p.CFrame.Position).Magnitude < 0.01
+		built = built and (arm(joint).Position - bot.model:FindFirstChild(part).CFrame.Position).Magnitude < 0.01
 	end
 	check("a computer player's joints hold every part where it was built", built)
-	local torso = bot.model.Torso.CFrame.Position
+	local mid = torso.CFrame.Position
+	local down = Vector3.new(0, -1, 0)
 	bot.model:SetAttribute("Holding", 1)
+	bot.model:SetAttribute("Weapon", "Bat")
 	for _ = 1, 20 do
 		Poses.step(bot.model, 0.05)
 	end
-	local _, right = hand("Right Arm", "Right Shoulder")
-	local _, left = hand("Left Arm", "Left Shoulder")
-	check("holding something: both hands up over the head", right.Y > torso.Y + 1.8 and left.Y > torso.Y + 1.8, right.Y .. " " .. left.Y)
+	local right, left = arm("Right Shoulder") * down, arm("Left Shoulder") * down
+	check("holding a cocoon: both hands up over the head, and no weapon", right.Y > mid.Y + 1.8 and left.Y > mid.Y + 1.8 and bot.model:FindFirstChild("Weapon") == nil, right.Y .. " " .. left.Y)
 	bot.model:SetAttribute("Holding", nil)
 	for _ = 1, 20 do
 		Poses.step(bot.model, 0.05)
 	end
-	_, right = hand("Right Arm", "Right Shoulder")
-	check("put down: arms at their sides", right.Y < torso.Y)
-	Poses.swing("bot1", "hit")
-	local forward, back = 0, 0
-	for _ = 1, 14 do
-		Load.clock += 0.02
-		Poses.step(bot.model, 0.02)
-		local _, h = hand("Right Arm", "Right Shoulder")
-		-- (Forwards is -Z.)
-		forward, back = math.max(forward, torso.Z - h.Z), math.min(back, torso.Z - h.Z)
+	right = arm("Right Shoulder") * down
+	check("put down: the weapon's back in hand, held out in front", bot.model:FindFirstChild("Weapon") ~= nil and right.Y < mid.Y + 0.6 and right.Z < mid.Z - 0.4, tostring(right))
+	-- Every swing, by where the end of the weapon goes.
+	local moves = {}
+	for name, w in Config.Weapons do
+		bot.model:SetAttribute("Weapon", name)
+		Poses.step(bot.model, 0.05)
+		local held = Weapons.watch(bot.model)
+		local how = Poses.SWINGS[name]
+		Poses.swing("bot1", "hit")
+		local reach, high, side, landed = 0, -9, 0, nil
+		for k = 1, 40 do
+			Load.clock += how.time / 40
+			Poses.step(bot.model, how.time / 40)
+			local tip = arm("Right Shoulder") * held.wrist.C0 * CFrame.new(0, 3, 0)
+			for _, s in held.stretch do
+				if s.share == 1 then
+					tip = arm("Right Shoulder") * held.wrist.C0 * s.weld.C0
+				end
+			end
+			local ahead = mid.Z - tip.Position.Z -- (forwards is -Z)
+			if ahead > reach then
+				reach = ahead
+			end
+			if k / 40 * how.time <= how.lands + 0.03 then
+				landed = ahead
+			end
+			high = math.max(high, tip.Position.Y - mid.Y)
+			side = math.max(side, math.abs(tip.Position.X - mid.X))
+		end
+		moves[name] = { reach = reach, high = high, side = side, landed = landed, w = w }
+		check(name .. ": swings well out in front, and its effect lands as it does", reach > 2.5 and landed > reach * 0.4, string.format("reach %.1f, %.1f when it lands", reach, landed))
+		check(name .. ": over before it can be swung again", how.time < w.cooldown)
 	end
-	check("a hit swings the arm back, then well forward", forward > 1.2 and back < -0.3, forward .. " " .. back)
+	check("each swing is its own: the bat and the slap sweep wide, the pan and hammer come over the top, the glove shoots out", moves.Slap.side > 3 and moves.Bat.side > 2.5 and moves.Pan.high > 4 and moves.Squeaker.high > 3 and moves.Glove.reach > 9, string.format("slap %.1f bat %.1f wide; pan %.1f hammer %.1f high; glove %.1f out", moves.Slap.side, moves.Bat.side, moves.Pan.high, moves.Squeaker.high, moves.Glove.reach))
 end
 
 Load.done()

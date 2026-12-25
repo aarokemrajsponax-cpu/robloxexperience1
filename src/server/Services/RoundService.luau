@@ -1,14 +1,15 @@
 --!strict
 -- Runs rounds, one after another, for as long as anyone is here:
 --   Break    a short wait (shorter still for one player on their own)
---   Look     everyone is placed round the edge; they can move and see the objects, not grab
---   Fight    90 seconds. Last holder of each object at zero wins it
+--   Look     everyone is placed round the edge; they can move and see the cocoons, not grab
+--   Fight    90 seconds. The last holder of each cocoon at zero wins it
 --   Results  who won what
 -- One player is enough: computer players fill every round to six, and one steps aside the moment
 -- another player arrives.
 --
--- What every screen needs to know is kept in attributes on ReplicatedStorage.Round, on each object
--- (Workspace.Objects) and on each fighter's character.
+-- What every screen needs to know is kept in attributes: on ReplicatedStorage.Round, on each cocoon
+-- (Workspace.Cocoons), and on each fighter's character (Fighter, Weapon, Holding, Health, Out,
+-- Bubble, Boost, Power).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,11 +17,13 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Match = require(script.Parent.Parent.Match)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 
 local R = Config.Round
 local BEAT = 0.1
@@ -86,6 +89,54 @@ local function show(id: number)
 	part:SetAttribute("Settled", if holder then math.floor((object.maxGrip / holder.stats.grip - 1) * 100 + 0.5) else 0)
 end
 
+-- What everyone can see about a fighter, on their character. (Times are the server's clock.)
+local function showFighter(id: string, now: number)
+	local m = match
+	if not m then
+		return
+	end
+	local fighter = m.contest.fighters[id]
+	local model = if fighter then Bodies.modelOf(id, bots) else nil
+	if not fighter or not model then
+		return
+	end
+	local shift = serverTime() - now
+	local function set(name: string, value: any)
+		if model:GetAttribute(name) ~= value then
+			model:SetAttribute(name, value)
+		end
+	end
+	local function clock(at: number?): number?
+		return if at and at > now then math.floor((at + shift) * 10 + 0.5) / 10 else nil
+	end
+	set("Health", math.ceil(fighter.health))
+	set("Out", fighter.outUntil ~= nil)
+	set("Bubble", clock(fighter.bubbleUntil))
+	set("Boost", clock(fighter.boostAt + Config.Boost.time))
+	set("BoostReady", clock(fighter.boostAt + Config.Boost.cooldown))
+	local power: string? = nil
+	for name in Config.Arena.powers do
+		if m.contest:has(id, name, now) then
+			power = name
+		end
+	end
+	set("Power", power)
+	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
+end
+
+-- The portal and the power stations, for every screen.
+local function showArena(now: number)
+	local m = match
+	if not m then
+		return
+	end
+	state:SetAttribute("PortalUsed", m.portalUsed)
+	for k, s in m.stations do
+		state:SetAttribute("Station" .. k, s.power)
+		state:SetAttribute("Station" .. k .. "Ready", if s.readyAt > now then serverTime() + s.readyAt - now else 0)
+	end
+end
+
 local function markHolding(id: string, object: number?)
 	local model = Bodies.modelOf(id, bots)
 	if model then
@@ -108,8 +159,11 @@ local function onEvent(event: Contest.Event)
 		Things.lay(parts[event.object], m.things[event.object].at)
 		markHolding(event.from, nil)
 	end
-	if event.object then
+	if event.object and event.kind ~= "pad" and event.kind ~= "portal" and event.kind ~= "station" then
 		show(event.object)
+	end
+	if event.kind == "portal" or event.kind == "station" then
+		showArena(os.clock())
 	end
 	Net.event("Fight"):FireAllClients(event)
 end
@@ -139,8 +193,30 @@ local function place(rider: Rider)
 	if character then
 		character:SetAttribute("Fighter", rider.body.id)
 		character:SetAttribute("Holding", nil)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		end
 		Bodies.place(character, rider.home, -rider.home)
 		Motion.placed(rider.track, rider.home)
+	end
+end
+
+-- (Until there's a shop to choose from: a different weapon every round.)
+local function weaponFor(_: string): string
+	local names = {}
+	for name in Config.Weapons do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names[random:NextInteger(1, #names)]
+end
+
+local function arm(m: Match.Match, id: string)
+	local model, fighter = Bodies.modelOf(id, bots), m.contest.fighters[id]
+	if model and fighter then
+		model:SetAttribute("Weapon", fighter.weapon)
 	end
 end
 
@@ -149,11 +225,14 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number)
 	local track = Motion.new()
 	local body = Bodies.ofPlayer(player, function(distance: number)
 		Motion.pushed(track, distance)
+	end, function(at: Vector3)
+		Motion.placed(track, at)
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home }
 	riders[body.id] = rider
-	m:addFighter(body, Config.TestLevel, k)
+	m:addFighter(body, Stats.level(Config.TestLevel), k, weaponFor(body.id))
 	place(rider)
+	arm(m, body.id)
 end
 
 local function shuffled<T>(list: { T }): { T }
@@ -171,9 +250,14 @@ local function clear()
 	end
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
-		if character then
-			character:SetAttribute("Fighter", nil)
-			character:SetAttribute("Holding", nil)
+		if character and character:GetAttribute("Fighter") then
+			for _, name in { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds" } do
+				character:SetAttribute(name, nil)
+			end
+			local root = Bodies.rootOf(character)
+			if root then
+				root.Anchored = false
+			end
 		end
 	end
 	bots, riders, parts = {}, {}, {}
@@ -197,15 +281,16 @@ local function look(now: number): boolean
 	-- Computer players fill the rest, trained the same as the players they meet.
 	for k = 1, math.max(0, R.least - #chosen) do
 		local id = "bot" .. k
-		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder)
+		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Rainbow[(number + k * 2) % #Palette.Rainbow + 1])
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, Config.TestLevel, k)
+		m:addFighter(bot.body, Stats.level(Config.TestLevel), k, weaponFor(id))
+		arm(m, id)
 	end
 	local fighters = math.max(#chosen, R.least)
 	local spots = shuffled(Room.Spots)
-	for id = 1, math.floor(fighters * R.objectsPerFighter + 0.5) do
+	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) do
 		local rarity = Things.roll(random)
 		m:addThing({ id = id, rarity = rarity, at = spots[id] })
 		parts[id] = Things.create(id, rarity, spots[id])
@@ -214,6 +299,10 @@ local function look(now: number): boolean
 	state:SetAttribute("Number", number)
 	state:SetAttribute("Fighters", fighters)
 	state:SetAttribute("Players", #chosen)
+	showArena(now)
+	for id in m.contest.fighters do
+		showFighter(id, now)
+	end
 	enter("Look", now, R.lookTime)
 	return true
 end
@@ -230,21 +319,7 @@ local function joinIn(player: Player, now: number)
 			m:removeFighter(id, now)
 			bots[id] = nil
 			bot.model:Destroy()
-			-- (Wherever is furthest from everyone.)
-			local home, clearest = Room.Arrivals[1], -1
-			for _, at in Room.Arrivals do
-				local nearest = math.huge
-				for _, body in m.bodies do
-					local feet = body.feet()
-					if feet then
-						nearest = math.min(nearest, (feet - at).Magnitude)
-					end
-				end
-				if nearest > clearest then
-					home, clearest = at, nearest
-				end
-			end
-			seat(m, player, home, 1)
+			seat(m, player, m:quietest(), 1)
 			local count = 0
 			for _ in riders do
 				count += 1
@@ -255,7 +330,7 @@ local function joinIn(player: Player, now: number)
 	end
 end
 
--- What happened, in Studio's Output: this is what Phase 0 is here to find out.
+-- What happened, in Studio's Output, for tuning.
 local function report(m: Match.Match, players: number)
 	local n, same, grabs, computers = 0, 0, 0, 0
 	for _ in bots do
@@ -268,7 +343,7 @@ local function report(m: Match.Match, players: number)
 			same += 1
 		end
 	end
-	print(string.format("[Round %d] %d player(s), %d computer player(s). Objects changed hands %d times. %d of %d went to whoever had them with ten seconds left.", number, players, computers, grabs, same, n))
+	print(string.format("[Round %d] %d player(s), %d computer player(s). Cocoons changed hands %d times. %d of %d went to whoever had them with ten seconds left.", number, players, computers, grabs, same, n))
 	for id, body in m.bodies do
 		if not body.bot then
 			local won = "nothing"
@@ -277,7 +352,7 @@ local function report(m: Match.Match, players: number)
 					won = m.things[object].rarity
 				end
 			end
-			print(string.format("  %s: won %s, held something for %d s, was hit %d times", body.name, won, math.floor(m.report.held[id] + 0.5), m.report.hitsOn[id]))
+			print(string.format("  %s: won %s, held one for %d s, was hit %d times, knocked out %d", body.name, won, math.floor(m.report.held[id] + 0.5), m.report.hitsOn[id], m.report.outs[id]))
 		end
 	end
 end
@@ -319,8 +394,12 @@ local function watch(m: Match.Match, now: number)
 		local fighter = m.contest.fighters[id]
 		local feet = rider.body.feet()
 		if fighter and feet then
-			local run = fighter.stats.run
-			if not Motion.sample(rider.track, now, feet, run) then
+			local run = math.max(fighter.stats.run, m.contest:pace(id, now))
+			-- (Riding a moving platform.)
+			if feet.Y > 6.9 and feet.Y < 9.6 and (Room.ground(feet.X, feet.Z)) < 6.5 then
+				Motion.pushed(rider.track, 2)
+			end
+			if not fighter.outUntil and not Motion.sample(rider.track, now, feet, run) then
 				local held, good = fighter.holding, rider.track.good
 				if held then
 					m.contest:drop(id, now)
@@ -343,7 +422,7 @@ function RoundService.press(player: Player, button: unknown, now: number)
 	if phase ~= "Fight" or not m or not rider then
 		return
 	end
-	if button ~= "grab" and button ~= "action" and button ~= "drop" then
+	if button ~= "grab" and button ~= "action" and button ~= "drop" and button ~= "boost" then
 		return
 	end
 	-- (So many a second at most.)
@@ -395,10 +474,8 @@ local function onCharacter(player: Player, character: Model)
 			joinIn(player, os.clock())
 		elseif m then
 			place(rider)
-			local fighter = m.contest.fighters[id]
-			if fighter then
-				rider.body.pace(fighter.stats.run)
-			end
+			arm(m, id)
+			m.paces[id] = nil
 		end
 	end
 end
@@ -458,6 +535,9 @@ function RoundService.step(now: number, dt: number)
 		m:step(now, dt, math.max(0, endsAt - now))
 		for id in parts do
 			show(id)
+		end
+		for id in m.contest.fighters do
+			showFighter(id, now)
 		end
 		if now >= endsAt then
 			finish(now)
