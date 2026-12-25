@@ -55,7 +55,7 @@ for class, names in
 		Instance = { "DescendantAdded" },
 		Humanoid = { "Died" },
 		Player = { "CharacterAdded", "CharacterRemoving" },
-		Sound = { "Ended" },
+		Sound = { "Ended", "Loaded" },
 		RemoteEvent = { "OnServerEvent", "OnClientEvent" },
 		TextButton = { "InputBegan", "InputEnded", "Activated", "MouseEnter", "MouseLeave" },
 	}
@@ -332,12 +332,13 @@ local function copy(v)
 	end
 	return out
 end
-Load.saves, Load.copy = {}, copy
+Load.saves, Load.copy, Load.profiles = {}, copy, {}
 Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 	New = function(_, template)
 		return {
 			StartSessionAsync = function(_, key)
 				local profile = { live = true, Data = copy(Load.saves[key] or template), OnSessionEnd = Load.signal() }
+				Load.profiles[key] = profile
 				function profile.IsActive()
 					return profile.live
 				end

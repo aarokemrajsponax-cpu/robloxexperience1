@@ -205,6 +205,7 @@ local base = ava:GetAttribute("Base")
 local plot = Plot.frame(base)
 local function stand(spot)
 	ava.Character:PivotTo(CFrame.new(plot * (spot + Vector3.new(0, 3, 0))))
+	Load.module("src/server/Motion").placed(Bases.peek().homes[ava].track, plot * spot)
 end
 local function save()
 	return Bases.saveOf(ava)

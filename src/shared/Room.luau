@@ -154,6 +154,24 @@ function Room.ground(x: number, z: number): (number, boolean)
 	return height, false
 end
 
+-- The highest thing anyone standing here could have under a foot (they can stand with a toe on an
+-- edge, or on a moving platform).
+function Room.footing(x: number, z: number): number
+	local best = 0
+	for _, p in { { 0, 0 }, { 2, 0 }, { -2, 0 }, { 0, 2 }, { 0, -2 } } do
+		best = math.max(best, (Room.ground(x + p[1], z + p[2])))
+	end
+	for _, m in Room.Movers do
+		local way = Vector3.new(m.to.X - m.from.X, 0, m.to.Z - m.from.Z)
+		local at = Vector3.new(x - m.from.X, 0, z - m.from.Z)
+		local along = math.clamp(at:Dot(way) / way:Dot(way), 0, 1)
+		if (at - way * along).Magnitude < 9 then
+			best = math.max(best, m.from.Y)
+		end
+	end
+	return best
+end
+
 -- Whether one fighter could see another: no wall between them taller than they are.
 function Room.sees(a: Vector3, b: Vector3): boolean
 	local dx, dz = b.X - a.X, b.Z - a.Z

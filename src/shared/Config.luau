@@ -247,6 +247,8 @@ local Config = {
 		awayHours = 8, -- for up to this long
 		nests = 4, -- cocoons opening at once
 		waiting = 30, -- cocoons that can queue for a nest
+		petsMost = 200, -- in a collection
+		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 10, pad = 60 }, -- what a new player's base begins with
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
@@ -257,6 +259,11 @@ local Config = {
 		allowance = 1.25, -- times their real speed
 		slack = 16, -- and this many studs, for lag and falls
 		shut = 1.5, -- someone caught moving too fast can't grab for this long
+		quiet = 0.6, -- after the game moves someone, before it looks where they are
+		airMost = 2.2, -- longer than any jump or fall lasts
+		strikes = 3, -- caught this many times...
+		memory = 15, -- ...in this long: they're put back where they really were
+		lost = 1, -- a holder whose body has vanished lets go after this long
 		presses = 14, -- button presses a second the server listens to
 	},
 }

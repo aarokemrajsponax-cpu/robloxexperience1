@@ -140,8 +140,14 @@ function SHOW.hatched(e)
 	end
 end
 function SHOW.collected(e)
-	Sounds.play("coins")
 	local root = rootOf()
+	if e.more then
+		if root then
+			Effects.word("+" .. Short.money(e.amount), root.CFrame.Position + Vector3.new(0, 4.5, 0), Palette.Lime, 26)
+		end
+		return
+	end
+	Sounds.play("coins")
 	if root then
 		local at = root.CFrame.Position
 		Effects.word("+" .. Short.money(e.amount), at + Vector3.new(0, 4.5, 0), Palette.Lime, 40)
@@ -170,6 +176,10 @@ end
 function SHOW.sold(e)
 	Sounds.play("register")
 	Toasts.show("+" .. Short.money(e.amount), Palette.Yellow, coin)
+end
+function SHOW.full(e)
+	Sounds.play("nope")
+	Toasts.show(string.format("%d pets is the most you can keep. Sell one first.", e.most), Palette.Red)
 end
 function SHOW.space(e)
 	Sounds.play("upgrade")
@@ -200,6 +210,16 @@ local function onYou(y: any)
 		return
 	end
 	local first = you == nil
+	if y.part and you then
+		-- (Only the money: the rest is as it was.)
+		for name, value in y.save do
+			you.save[name] = value
+		end
+		y.save = you.save
+	elseif y.part then
+		ask("all") -- (the rest never arrived)
+		return
+	end
 	you = y
 	if first then
 		apply(y.save.settings)

@@ -20,6 +20,7 @@ local Contest = require(ReplicatedStorage.Shared.Contest)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
+local Guard = require(script.Parent.Parent.Guard)
 local Match = require(script.Parent.Parent.Match)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
@@ -482,11 +483,6 @@ local function finish(now: number)
 		table.insert(wins, { object = id, rarity = thing.rarity, who = who, name = if who then nameOf(who) else nil })
 		local rider = if who then riders[who] else nil
 		if rider then
-			local stats = rider.player:FindFirstChild("leaderstats")
-			local tally = stats and stats:FindFirstChild("Won")
-			if tally and tally:IsA("IntValue") then
-				tally.Value += 1
-			end
 			pay[rider.body.id] += P.win
 			RoundService.onWin(rider.player, thing.rarity)
 		end
@@ -505,7 +501,8 @@ local function finish(now: number)
 	enter("Results", now, R.resultsTime)
 end
 
--- Each player where they should be: caught if they moved faster than anyone can.
+-- Each player where they should be: caught if they moved faster than anyone can, or are somewhere
+-- nobody could stand.
 local function watch(m: Match.Match, now: number)
 	for id, rider in riders do
 		local fighter = m.contest.fighters[id]
@@ -516,8 +513,11 @@ local function watch(m: Match.Match, now: number)
 			if feet.Y > 6.9 and feet.Y < 9.6 and (Room.ground(feet.X, feet.Z)) < 6.5 then
 				Motion.pushed(rider.track, 2)
 			end
-			if not fighter.outUntil and not Motion.sample(rider.track, now, feet, run) then
-				local held, good = fighter.holding, rider.track.good
+			local fast = not fighter.outUntil and not Motion.sample(rider.track, now, feet, run)
+			local lost_ = not fighter.outUntil and not Motion.grounded(rider.track, now, feet, rider.body.flying())
+			if fast or lost_ then
+				local held, good = fighter.holding, if lost_ then rider.track.floor else rider.track.good
+				Guard.note(rider.player, if lost_ then "air" else "speed", now)
 				if held then
 					m.contest:drop(id, now)
 					m:settle()
@@ -527,6 +527,9 @@ local function watch(m: Match.Match, now: number)
 					end
 				end
 				fighter.pending = nil
+				if (Motion.again(rider.track, now) or lost_ or phase == "Look") and good then
+					rider.body.place(good, rider.body.facing())
+				end
 			end
 		end
 	end
@@ -680,6 +683,7 @@ local function onLeave(player: Player)
 	aboard[player] = nil
 	satOut[player] = nil
 	presses[player] = nil
+	Guard.forget(player)
 end
 
 -- A beat of the whole thing.
@@ -702,7 +706,9 @@ function RoundService.step(now: number, dt: number)
 		if next(riders) == nil then
 			clear()
 			enter("Break", now, 1)
-		elseif now >= endsAt and m then
+		elseif m and now < endsAt then
+			watch(m, now) -- (or someone could be standing at the best cocoon when it starts)
+		elseif m then
 			m:open()
 			enter("Fight", now, R.fightTime)
 		end
@@ -753,7 +759,10 @@ function RoundService.start()
 		onPlayer(player)
 	end
 	Net.event("Press").OnServerEvent:Connect(function(player: Player, button: unknown)
-		RoundService.press(player, button, os.clock())
+		local now = os.clock()
+		if Guard.allow(player, now) then
+			RoundService.press(player, button, now)
+		end
 	end)
 	game:GetService("RunService").Heartbeat:Connect(function(dt: number)
 		beat += dt

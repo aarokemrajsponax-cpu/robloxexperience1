@@ -35,7 +35,7 @@ local function goHome(player: Player)
 		return
 	end
 	take(player, "home", function()
-		Bases.pay(player, RoundService.leave(player))
+		Bases.refund(player, RoundService.leave(player))
 		Bases.arrive(player)
 	end)
 end
@@ -53,6 +53,9 @@ function Lift.start()
 		end
 	end
 	Bases.onHome = goHome
+	Bases.leaving = function(player: Player): boolean
+		return moving[player] == true
+	end
 	Bases.onAgain = function(player: Player)
 		if not moving[player] and RoundService.canStay(player) then
 			local paid = Bases.fare(player)

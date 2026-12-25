@@ -29,7 +29,8 @@ group.Volume = 1
 group.Parent = SoundService
 Music.group = group
 
-local playing: { sound: Sound, list: string, full: number }? = nil
+local playing: { sound: Sound, list: string, full: number, giveUp: number }? = nil
+local WAIT = 20 -- a track that still hasn't loaded after this long is passed over
 local fading: { Sound } = {}
 local at: { [string]: number } = {}
 
@@ -39,12 +40,16 @@ local function start(list: string)
 	local track = tracks[at[list]]
 	local s = Instance.new("Sound")
 	s.Name = "Music"
-	s.SoundId = "rbxassetid://" .. track.id
 	s.SoundGroup = group
 	s.Volume = 0
 	s.Parent = SoundService
-	s:Play()
-	playing = { sound = s, list = list, full = track.volume * LEVEL[list] }
+	playing = { sound = s, list = list, full = track.volume * LEVEL[list], giveUp = os.clock() + WAIT }
+	s.Loaded:Connect(function()
+		local p = playing
+		if p and p.sound == s then
+			p.giveUp = math.huge
+		end
+	end)
 	s.Ended:Connect(function()
 		local p = playing
 		if p and p.sound == s then
@@ -52,6 +57,8 @@ local function start(list: string)
 			s:Destroy()
 		end
 	end)
+	s.SoundId = "rbxassetid://" .. track.id
+	s:Play()
 end
 
 -- `list`: "arena" or "base". Called every frame; `lift` speeds the last ten seconds up a touch.
@@ -59,6 +66,11 @@ function Music.step(list: string, dt: number, lift: boolean?)
 	local p = playing
 	if p and p.list ~= list then
 		table.insert(fading, p.sound)
+		playing = nil
+		p = nil
+	end
+	if p and os.clock() > p.giveUp then
+		p.sound:Destroy()
 		playing = nil
 		p = nil
 	end

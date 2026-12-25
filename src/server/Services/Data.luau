@@ -80,17 +80,61 @@ local function here(player: Player): boolean
 	return table.find(Players:GetPlayers(), player) ~= nil
 end
 
--- (Anything a save holds that the game no longer has is dropped quietly, never an error.)
+-- A real number from `least` to `most`, whatever was there.
+local function sound(value: unknown, least: number, most: number, otherwise: number): number
+	return if type(value) == "number" and value == value then math.clamp(value, least, most) else otherwise
+end
+local function whole(value: unknown, least: number, most: number, otherwise: number): number
+	return math.floor(sound(value, least, most, otherwise))
+end
+
+-- (Anything a save holds that the game no longer has is dropped quietly, never an error; and no
+-- number in it is one the game couldn't have written.)
 local function tidy(save: Save)
+	local E = Config.Economy
+	save.money = sound(save.money, 0, E.moneyMost, 0)
+	save.earned = sound(save.earned, 0, 1e18, 0)
+	save.pad = sound(save.pad, 0, E.moneyMost, 0)
+	save.seen = sound(save.seen, 0, 1e12, 0)
+	save.won, save.opened, save.rides = whole(save.won, 0, 1e9, 0), whole(save.opened, 0, 1e9, 0), whole(save.rides, 0, 1e9, 0)
+	save.step = whole(save.step, 0, 4, 0)
+	save.spaces = whole(save.spaces, E.spaces, E.spaces + #E.spacePrices, E.spaces)
+	for name in TEMPLATE.levels do
+		(save.levels :: any)[name] = whole((save.levels :: any)[name], 0, Config.TopLevel, 0)
+	end
+	for _, name in { "music", "sounds" } do
+		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])
+	end
+	save.settings.calm = save.settings.calm == true
 	local Pets = require(ReplicatedStorage.Shared.Pets)
+	local used: { [number]: boolean } = {}
+	local last = 0
 	for k = #save.pets, 1, -1 do
-		if not Pets.byId[save.pets[k].id] then
+		local pet = save.pets[k]
+		if type(pet) ~= "table" or not Pets.byId[pet.id] or type(pet.uid) ~= "number" or used[pet.uid] then
 			table.remove(save.pets, k)
+		else
+			used[pet.uid] = true
+			last = math.max(last, pet.uid)
+			pet.level = whole(pet.level, 1, E.petLevels, 1)
 		end
 	end
+	save.nextPet = math.max(last + 1, whole(save.nextPet, 1, 1e9, 1))
+	local nests: { [number]: boolean } = {}
 	for k = #save.hatching, 1, -1 do
-		if not Config.Rarities[save.hatching[k].rarity] then
+		local h = save.hatching[k]
+		local about = if type(h) == "table" then Config.Rarities[h.rarity] else nil
+		if not about or type(h.nest) ~= "number" or h.nest < 1 or h.nest > E.nests or h.nest % 1 ~= 0 or nests[h.nest] then
 			table.remove(save.hatching, k)
+		else
+			nests[h.nest] = true
+			h.of = sound(h.of, 1, 1e5, about.open)
+			h.opens = sound(h.opens, 0, 1e12, 0)
+		end
+	end
+	for k = #save.queue, 1, -1 do
+		if not Config.Rarities[save.queue[k]] then
+			table.remove(save.queue, k)
 		end
 	end
 	for k = 1, Config.Slots do
@@ -101,7 +145,8 @@ local function tidy(save: Save)
 	end
 	save.trail = if Config.Styles[save.trail] and save.styles[save.trail] then save.trail else ""
 	save.aura = if Config.Styles[save.aura] and save.styles[save.aura] then save.aura else ""
-	if not Config.Weapons[save.weapon] then
+	save.weapons.Bat = true
+	if not Config.Weapons[save.weapon] or not save.weapons[save.weapon] then
 		save.weapon = "Bat"
 	end
 end
@@ -119,7 +164,11 @@ local function open(player: Player)
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
 	profile.OnSessionEnd:Connect(function()
-		active[player] = nil
+		-- (Lost to another server: their base here is free again.)
+		if active[player] == profile then
+			active[player] = nil
+			Data.onClose(player, profile.Data)
+		end
 		if here(player) then
 			player:Kick("Your save was opened on another server. Please join again.")
 		end
@@ -136,8 +185,8 @@ end
 local function close(player: Player)
 	local profile = active[player]
 	if profile then
-		Data.onClose(player, profile.Data)
 		active[player] = nil
+		Data.onClose(player, profile.Data)
 		profile:EndSession()
 	end
 end

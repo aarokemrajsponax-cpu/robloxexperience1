@@ -14,6 +14,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Guard = require(script.Parent.Parent.Guard)
+local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Data = require(script.Parent.Data)
 
@@ -26,10 +28,15 @@ type Home = {
 	frame: CFrame,
 	save: Data.Save,
 	dirty: boolean, -- something its owner should be told
+	only: boolean, -- ...but only about money (which changes all the time)
+	track: Motion.Track, -- how they've been moving round the island
 	seen: boolean, -- something everyone can see has changed
 	training: { kind: string, ends: number }?,
 	asks: { left: number, at: number },
 	saidAt: number,
+	padAt: number, -- the pad can pay out again
+	paidAt: number, -- when it last did
+	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
 
 local homes: { [Player]: Home } = {}
@@ -50,6 +57,9 @@ shelf.Parent = ReplicatedStorage
 Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
+Bases.leaving = function(_player: Player): boolean -- the elevator doors are shutting on them
+	return false
+end
 
 local function clock(): number
 	return Workspace:GetServerTimeNow()
@@ -105,20 +115,24 @@ local function publish(home: Home)
 	signs(home)
 end
 
+-- (Money changes many times a minute: then only the money is sent, not everything they own.)
 local function tell(home: Home)
 	local s = home.save
 	local income = Economy.income(s.pets, s.spaces)
+	local part = home.only
+	home.only = true
 	Net.event("You"):FireClient(home.player, {
 		base = home.k,
 		at = clock(),
 		income = income,
 		padMost = Economy.padMost(income),
-		save = s,
+		save = if part then { money = s.money, earned = s.earned, pad = s.pad } else s,
+		part = part,
 	})
 end
 
 local function changed(home: Home, seen: boolean?)
-	home.dirty = true
+	home.dirty, home.only = true, false
 	home.seen = home.seen or seen == true
 end
 
@@ -127,12 +141,34 @@ function Bases.saveOf(player: Player): Data.Save?
 	return if home then home.save else nil
 end
 
+-- Roblox's own player list shows cocoons won, all told.
+local function tally(player: Player, save: Data.Save)
+	local stats = player:FindFirstChild("leaderstats")
+	local won = stats and stats:FindFirstChild("Won")
+	if won and won:IsA("IntValue") then
+		won.Value = save.won
+	end
+end
+
+local function give(home: Home, amount: number)
+	home.save.money = math.min(E.moneyMost, home.save.money + amount)
+	home.dirty = true
+	signs(home)
+end
+
 function Bases.pay(player: Player, amount: number)
 	local home = homes[player]
 	if home and amount > 0 then
-		home.save.money += amount
 		home.save.earned += amount
-		changed(home, true)
+		give(home, amount)
+	end
+end
+
+-- Their own money back (it was never earned twice).
+function Bases.refund(player: Player, amount: number)
+	local home = homes[player]
+	if home and amount > 0 then
+		give(home, amount)
 	end
 end
 
@@ -200,6 +236,10 @@ local function hatch(home: Home, nest: number)
 			if clock() < h.opens - 0.5 then
 				return
 			end
+			if #s.pets >= E.petsMost then
+				show(home.player, "full", { most = E.petsMost })
+				return
+			end
 			table.remove(s.hatching, k)
 			local pet = Pets.inside(h.rarity, random:NextNumber())
 			local new = s.found[pet.id] == nil
@@ -249,6 +289,11 @@ local function near(home: Home, spot: Vector3, within: number): boolean
 	return Vector3.new(gap.X, 0, gap.Z).Magnitude <= within and math.abs(gap.Y) < 12
 end
 
+-- At home, on their feet, and not just seen moving faster than legs go.
+local function settled(home: Home): boolean
+	return home.player:GetAttribute("Place") == "home" and home.training == nil and not Bases.leaving(home.player) and os.clock() >= home.track.shutUntil
+end
+
 local ASK: { [string]: (home: Home, about: any) -> () } = {}
 
 function ASK.ride(home)
@@ -262,14 +307,14 @@ function ASK.again(home)
 end
 function ASK.open(home, nest)
 	local spot = if type(nest) == "number" then Plot.Nests[nest] else nil
-	if spot and near(home, spot, 26) then
+	if spot and settled(home) and near(home, spot, 26) then
 		hatch(home, nest)
 	end
 end
 function ASK.train(home, kind)
 	local levels = home.save.levels :: any
 	local level = if type(kind) == "string" then levels[kind] else nil
-	if type(level) ~= "number" or home.training then
+	if type(level) ~= "number" or not settled(home) then
 		return
 	end
 	local spot: Vector3? = nil
@@ -289,6 +334,7 @@ function ASK.train(home, kind)
 	home.training = { kind = kind, ends = os.clock() + E.trainTime }
 	local at, into = Plot.stand(kind)
 	Bodies.place(character, home.frame * at, home.frame:VectorToWorldSpace(into))
+	Motion.placed(home.track, home.frame * at)
 	root.Anchored = true
 	character:SetAttribute("Training", kind)
 	step(home, 4)
@@ -407,6 +453,10 @@ function ASK.style(home, name)
 	dress(home)
 	changed(home)
 end
+-- Their screen has missed something.
+function ASK.all(home)
+	changed(home)
+end
 function ASK.skip(home)
 	home.save.step = 0
 	changed(home)
@@ -433,7 +483,7 @@ function Bases.ask(player: Player, what: unknown, about: unknown)
 	if not home or not act then
 		return
 	end
-	-- (A few a second at most.)
+	-- (A few a second at most, and nothing to do with a base from inside the arena.)
 	local now, a = os.clock(), home.asks
 	a.left = math.min(8, a.left + (now - a.at) * 6)
 	a.at = now
@@ -467,6 +517,7 @@ function Bases.arrive(player: Player)
 	end)
 	root.Anchored = false
 	Bodies.place(character, at, home.frame.LookVector)
+	Motion.placed(home.track, at)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		local top = Config.TopLevel
@@ -493,12 +544,18 @@ local function opened(player: Player, save: Data.Save)
 		frame = Plot.frame(k),
 		save = save,
 		dirty = true,
+		only = false,
+		track = Motion.new(),
 		seen = true,
 		asks = { left = 8, at = os.clock() },
 		saidAt = 0,
+		padAt = 0,
+		paidAt = -math.huge,
+		free = false,
 	}
 	homes[player] = home
 	player:SetAttribute("Base", k)
+	tally(player, save)
 	local now = clock()
 	if save.seen == 0 then
 		-- Someone new: a cocoon already opening, and almost ready.
@@ -551,12 +608,19 @@ function Bases.step(now: number, dt: number)
 			s.pad = math.min(most, s.pad + income * passed)
 		end
 		s.seen = clock()
-		-- Standing on the pad picks up what's there.
-		if s.pad >= 1 and player:GetAttribute("Place") == "home" and near(home, Plot.Pad, 5.5) then
+		local at = if player:GetAttribute("Place") == "home" and not home.training then feet(player) else nil
+		if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
+			Guard.note(player, "island", now)
+		end
+		-- Standing on the pad picks up what's there, once a second.
+		if s.pad >= 1 and now >= home.padAt and settled(home) and near(home, Plot.Pad, 5.5) then
+			home.padAt = now + 1
 			local amount = math.floor(s.pad)
 			s.pad -= amount
 			Bases.pay(player, amount)
-			show(player, "collected", { amount = amount })
+			-- (Still standing there: the money ticks up quietly.)
+			show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
+			home.paidAt = now
 			step(home, 2)
 		end
 		local t = home.training
@@ -613,6 +677,7 @@ function Bases.won(player: Player)
 	local home = homes[player]
 	if home then
 		home.save.won += 1
+		tally(player, home.save)
 		changed(home)
 	end
 end
@@ -622,7 +687,9 @@ function Bases.start(lobby: Instance)
 	Data.onOpen = opened
 	Data.onClose = closed
 	Net.event("Ask").OnServerEvent:Connect(function(player: Player, what: unknown, about: unknown)
-		Bases.ask(player, what, about)
+		if Guard.allow(player, os.clock()) then
+			Bases.ask(player, what, about)
+		end
 	end)
 	-- (A new body appears at the welcome arch: it belongs at home. RoundService moves it on if they
 	-- were in a round.)

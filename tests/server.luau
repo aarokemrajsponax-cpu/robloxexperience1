@@ -395,8 +395,10 @@ end
 local function label(base, board, name)
 	return base:FindFirstChild(board).Words:FindFirstChild(name).Text
 end
+local Motion = Load.module("src/server/Motion")
 local function stand(p, spot)
 	p.Character:PivotTo(CFrame.new(homeOf(p).frame * spot + Vector3.new(0, 3, 0)))
+	Motion.placed(homeOf(p).track, homeOf(p).frame * spot) -- (the test's own legs)
 end
 do
 	local save = homeOf(ava).save
@@ -673,6 +675,7 @@ do
 	for _, q in crowd do
 		home += if q:GetAttribute("Place") == "home" then 1 else 0
 	end
+	check("...and the player list shows it", p.leaderstats.Won.Value == save.won)
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 end
 

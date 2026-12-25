@@ -51,6 +51,7 @@ type Self = {
 	paths: { [string]: Path },
 	planned: number, -- ways found this beat
 	lastFeet: { [string]: Vector3 }, -- where each was last seen standing
+	missing: { [string]: number }, -- whose body has gone, and since when
 	paces: { [string]: number }, -- the speed each was last set to
 	padAt: { [string]: number },
 	portalUsed: boolean,
@@ -84,6 +85,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		paths = {},
 		planned = 0,
 		lastFeet = {},
+		missing = {},
 		paces = {},
 		padAt = {},
 		portalUsed = false,
@@ -138,6 +140,7 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.paces[id] = nil
 	self.helpers[id] = nil
 	self.decoys[id] = nil
+	self.missing[id] = nil
 end
 
 -- Where an object is, at floor height (held: where its holder stands).
@@ -536,7 +539,14 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		if fighter.holding then
 			self.report.held[id] += dt
 		end
-		self.lastFeet[id] = self.bodies[id].feet() or self.lastFeet[id]
+		local feet = self.bodies[id].feet()
+		self.lastFeet[id] = feet or self.lastFeet[id]
+		-- (Nobody can hold on without a body to do it with: there'd be nothing to hit.)
+		local since = if feet then now else self.missing[id] or now
+		self.missing[id] = since
+		if fighter.holding and now - since > Config.Movement.lost then
+			self.contest:drop(id, now)
+		end
 		-- (Boosts and powers come and go: everyone's speed is kept up with them.)
 		local pace = self.contest:pace(id, now)
 		if math.abs(pace - (self.paces[id] or 0)) > 0.01 then

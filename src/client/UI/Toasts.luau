@@ -6,13 +6,15 @@ local Look = require(script.Parent.Look)
 
 local Toasts = {}
 
-type Toast = { frame: Frame, age: number, life: number }
+type Toast = { frame: Frame, age: number, life: number, high: number }
 local list: { Toast } = {}
 local gui: ScreenGui? = nil
 local small = false
+local most = 620 -- as wide as one gets; a longer notice takes two lines
 
 function Toasts.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
+	most = math.min(if small then 420 else 620, screen.X - 40)
 	local g = Instance.new("ScreenGui")
 	g.Name = "Toasts"
 	g.ResetOnSpawn = false
@@ -32,22 +34,25 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 		last.age = math.min(last.age, 0.3)
 		return
 	end
-	local high = if small then 32 else 42
+	local line = if small then 32 else 42
 	local size = if small then 16 else 21
-	local wide = math.min(#text * size * 0.56 + (if icon then high + 30 else 34), if small then 420 else 620)
+	local long, room = #text * size * 0.56, if icon then line + 30 else 34
+	local high = if long + room > most then line + size + 2 else line
+	local wide = math.min(long + room, most)
 	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.INK, 0.08)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	f:SetAttribute("Text", text)
-	Look.round(f, -1)
+	Look.round(f, if high > line then 16 else -1)
 	Look.edge(f, colour or Look.WHITE, 2.5)
 	local t = Look.text(f, "Text", size, true, colour)
 	t.Text = text
-	t.Size = UDim2.new(1, if icon then -high - 8 else 0, 1, 0)
-	t.Position = UDim2.fromOffset(if icon then high else 0, 0)
+	t.TextWrapped = high > line
+	t.Size = UDim2.new(1, if icon then -line - 20 else -24, 1, 0)
+	t.Position = UDim2.fromOffset(if icon then line + 2 else 12, 0)
 	if icon then
-		icon(Look.box(f, "IconBox", UDim2.fromOffset(high, high), UDim2.fromOffset(4, 0)))
+		icon(Look.box(f, "IconBox", UDim2.fromOffset(line, line), UDim2.new(0, 4, 0.5, -line / 2)))
 	end
-	table.insert(list, { frame = f, age = 0, life = life or 2.4 })
+	table.insert(list, { frame = f, age = 0, life = life or 2.4, high = high })
 	if #list > 3 then
 		list[1].frame:Destroy()
 		table.remove(list, 1)
@@ -63,11 +68,12 @@ function Toasts.step(dt: number)
 			table.remove(list, k)
 		end
 	end
-	for k, t in list do
+	local top = if small then 74 else 96
+	for _, t in list do
 		local x = math.clamp(t.age / 0.22, 0, 1)
 		local off = math.clamp((t.life - t.age) / 0.2, 0, 1)
-		local y = (if small then 74 else 96) + (k - 1) * (if small then 38 else 50)
-		t.frame.Position = UDim2.new(0.5, 0, 0, y - (1 - x) ^ 2 * 60 - (1 - off) * 30)
+		t.frame.Position = UDim2.new(0.5, 0, 0, top - (1 - x) ^ 2 * 60 - (1 - off) * 30)
+		top += t.high + (if small then 6 else 8)
 	end
 end
 
