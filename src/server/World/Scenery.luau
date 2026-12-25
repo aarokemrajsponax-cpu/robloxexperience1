@@ -105,13 +105,19 @@ function Scenery.sign(parent: Instance, name: string, size: Vector3, at: CFrame,
 	Kit.block(parent, "SignFrame", V(size.X + 0.7, size.Y + 0.7, thick * 0.8), at, edge, { material = Neon, shadow = false })
 	Kit.block(parent, "SignBack", V(size.X + 1.3, size.Y + 1.3, thick * 0.6), at, Palette.Trim, { shadow = false })
 	local board = Kit.block(parent, name, size + V(0, 0, 0.2), at, face or Palette.Ink, { shadow = false })
+	-- (Roblox draws no letter taller than 100: for bigger ones, the board has fewer, larger dots.)
+	local tallest = 100
+	for _, w in words do
+		tallest = math.max(tallest, w.size)
+	end
+	local dots = 100 / tallest
 	local sides: { Enum.NormalId } = if both then { Enum.NormalId.Front, Enum.NormalId.Back } else { Enum.NormalId.Front }
 	for _, side in sides do
 		local gui = Instance.new("SurfaceGui")
 		gui.Name = "Words"
 		gui.Face = side
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 36
+		gui.PixelsPerStud = 36 * dots
 		gui.LightInfluence = 0
 		gui.Brightness = 1
 		gui.MaxDistance = 220
@@ -122,7 +128,7 @@ function Scenery.sign(parent: Instance, name: string, size: Vector3, at: CFrame,
 			t.BackgroundTransparency = 1
 			t.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
 			t.Text = w.text
-			t.TextSize = w.size
+			t.TextSize = math.floor(w.size * dots)
 			t.TextColor3 = w.colour or Palette.White
 			t.Size = UDim2.new(1, -12, w.high, 0)
 			t.Position = UDim2.new(0, 6, w.y, 0)
