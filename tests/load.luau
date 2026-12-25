@@ -19,6 +19,7 @@ local function mark(inst)
 	end
 	return id
 end
+local waiting, busy = {}, false
 function Load.signal()
 	local s = { list = {} }
 	function s.Connect(_, fn)
@@ -30,12 +31,28 @@ function Load.signal()
 		table.insert(s.list, c)
 		return c
 	end
+	-- (As a new Roblox place does it: what's set off while something else is being dealt with waits its turn.)
 	function s.Fire(_, ...)
+		local args = table.pack(...)
 		for _, c in table.clone(s.list) do
-			if c.live then
-				c.fn(...)
+			table.insert(waiting, { c = c, args = args })
+		end
+		if busy then
+			return
+		end
+		busy = true
+		while #waiting > 0 do
+			local w = table.remove(waiting, 1)
+			if w.c.live then
+				local ok, err = pcall(w.c.fn, table.unpack(w.args, 1, w.args.n))
+				if not ok then
+					busy = false
+					table.clear(waiting)
+					error(err, 0)
+				end
 			end
 		end
+		busy = false
 	end
 	return s
 end
