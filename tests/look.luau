@@ -250,6 +250,38 @@ function SHOW.blooms()
 		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
 	end
 end
+-- A moment of the battle, from behind somebody in it.
+function SHOW.battle()
+	local Realm, Domain = Load.module("src/server/World/Realm"), Load.module("src/shared/Domain")
+	Realm.build(W)
+	local DomainView, HazardView = Load.module("src/client/Views/DomainView"), Load.module("src/client/Views/HazardView")
+	DomainView.still({})
+	settle(W.DomainView)
+	W.DomainView.PalaceWings.Core.CFrame = CF.new(Domain.CENTRE + V.new(0, 66, -166))
+	settle(W.DomainView)
+	local function add(id, h)
+		h.id, h.from, h.lands, h.ends, h.damage, h.look, h.wide = id, 0, 1, 1.5, 10, h.look or V.new(0, 0, 1), h.wide or 0
+		HazardView.add(h)
+	end
+	add(1, { kind = "Petals", shape = "circle", at = V.new(-12, 0, 16), reach = 6.5 })
+	add(2, { kind = "Petals", shape = "circle", at = V.new(15, 0, 9), reach = 6.5 })
+	add(3, { kind = "Petals", shape = "circle", at = V.new(-24, 0, 1), reach = 6.5 })
+	HazardView.step(0.75, function() return nil end)
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local b = Monarch.build(nil)
+	MonarchView.still(b, "Petals", 0.5, CF.new(Domain.CENTRE + V.new(0, 1.5, -4)) * CF.Angles(0, math.pi, 0))
+	settle(b.model)
+	b.model.Parent = W
+	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
+	for k, at in { V.new(-4, 0, 30), V.new(7, 0, 21), V.new(-15, 0, 24) } do
+		local p = Bodies.bot("p" .. k, "Player", W, Palette.Team[k])
+		Bodies.place(p.model, Domain.CENTRE + at, V.new(-at.X, 0, -at.Z - 4))
+		Weapon.build(({ "Bat", "Pan", "Glove" })[k], p.model:FindFirstChild("Right Arm").CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+	end
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+end
 function SHOW.worn()
 	SHOW.floor(32, 16)
 	local Style = Load.module("src/shared/Models/Style")
