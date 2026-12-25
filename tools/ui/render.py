@@ -396,6 +396,9 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
     if not node.get("visible", True):
         return
     r = node["_rect"]
+    # (TIGHT: also what's over the edge of the screen.)
+    if os.environ.get("TIGHT") and node.get("text") and node.get("textT", 1) < 0.9 and (r.x < -1 or r.y < -1 or (r.x + r.w) * k > canvas.width + 1 or (r.y + r.h) * k > canvas.height + 1):
+        print("TIGHT off", node.get("name"), repr(node["text"]), "%d,%d %dx%d" % (r.x, r.y, r.w, r.h))
     group_t = node.get("groupT", 0)
     amul = alpha_mul * (1 - group_t)
     rot = node.get("rot", 0) or 0

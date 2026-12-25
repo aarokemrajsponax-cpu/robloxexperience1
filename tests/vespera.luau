@@ -5,6 +5,7 @@ local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local check = Load.check
+local Look = Load.module("src/client/UI/Look")
 local Instance, Vector2 = Load.Instance, Load.roblox.Vector2
 local BossHud, BossWords, Hud = Load.module("src/client/UI/BossHud"), Load.module("src/client/UI/BossWords"), Load.module("src/client/UI/Hud")
 local Config = Load.module("src/shared/Config")
@@ -35,14 +36,16 @@ do
 end
 local _ = Vespera
 
-for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+for _, device in Draw.devices do
 	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local k, room = Look.fit(Vector2.new(w, h), touch)
+	Look.scale = k
 	local gui = Instance.new("PlayerGui")
-	Hud.mount(gui, touch, Vector2.new(w, h))
-	BossHud.mount(gui, touch, Vector2.new(w, h))
+	Hud.mount(gui, touch, room)
+	BossHud.mount(gui, touch, room)
 	BossHud.show(true)
 	local function at(path)
-		local here = gui.Boss
+		local here = Draw.on(gui, "Boss")
 		for part in string.gmatch(path, "[^/]+") do
 			here = here and here:FindFirstChild(part)
 		end
@@ -91,13 +94,13 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	BossHud.title("", "VESPERA", "The Hollow Monarch", 5)
 	BossHud.say(BossWords.SAY.Enter[1])
 	show("enter", { quiet = true }, nil, "short")
-	check(name .. ": she comes in: her name, and nothing in the way", gui.BossFilm.Title.Visible and not at("Her").Visible and not at("Lives").Visible)
+	check(name .. ": she comes in: her name, and nothing in the way", Draw.on(gui, "BossFilm").Title.Visible and not at("Her").Visible and not at("Lives").Visible)
 	BossHud.show(false)
 	BossHud.show(true)
 	BossHud.call("Gust", 4)
 	show("fight", { lift = nil })
 	check(name .. ": the fight: her name, what's coming and what to do", at("Her").Visible and at("Call").Visible and at("Call/First").Text == "Gale" and at("Call/Second").Text == "Get behind her!" and at("Group/Friend1/Who").Text == "Ben")
-	check(name .. ": a friend who's down says so", at("Group/Friend3/More").Text == "Up 40%")
+	check(name .. ": a friend who's down says so", at("Group/Friend3/More").Text == (if math.min(room.X, room.Y) < 500 then "40%" else "Up 40%"))
 	BossHud.call("Mark", 9)
 	BossHud.say(BossWords.SAY.Phase2[1])
 	show("blooms", { boss = { health = 0.55, phase = 2, guard = true, state = "blooms" }, blooms = { list = { 100, [3] = 46, [2] = 0 }, left = 14.2, of = 24 }, lift = { name = "Mo", help = 0.4 } })

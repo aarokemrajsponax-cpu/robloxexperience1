@@ -20,14 +20,12 @@ local patient = false -- something's slow, and they've been told what
 Doors.onOpen = function() end -- (set by Home: they've just begun to)
 
 function Doors.mount(parent: Instance)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Doors"
-	g.ResetOnSpawn = false
-	g.IgnoreGuiInset = true
-	g.DisplayOrder = 50
-	g.Enabled = false
-	g.Parent = parent
-	gui = g
+	if gui then
+		gui:Destroy()
+	end
+	local screen, g = Look.gui(parent, "Doors", 50, true)
+	screen.Enabled = false
+	gui = screen
 	local function door(name: string, side: number): Frame
 		local f = Look.box(g, name, UDim2.fromScale(0.5, 1), UDim2.fromScale(if side < 0 then -0.5 else 1, 0), Palette.shade(Palette.Slate, -0.2))
 		Look.shade(f, Look.WHITE, Color3.fromRGB(170, 174, 200))

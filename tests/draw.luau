@@ -134,6 +134,22 @@ end
 
 local Draw = {}
 
+-- What the screens are looked at on: a computer, a phone, a tablet; then a small window (the game
+-- beside other panels in Studio), a phone with a notch down each side, and a big screen.
+Draw.devices = {
+	{ "desktop", 1280, 720, false },
+	{ "phone", 844, 390, true },
+	{ "tablet", 1080, 810, true },
+	{ "window", 1000, 560, false },
+	{ "notch", 750, 390, true },
+	{ "big", 1920, 1080, false },
+}
+-- What's on a screen: straight on it, or on its stage when it's drawn bigger or smaller.
+function Draw.on(playerGui, name)
+	local g = playerGui:FindFirstChild(name)
+	return g and (g:FindFirstChild("Stage") or g)
+end
+
 function Draw.screen(playerGui, viewport, file)
 	local out = { viewport = viewport, guis = {} }
 	for _, g in playerGui:GetChildren() do

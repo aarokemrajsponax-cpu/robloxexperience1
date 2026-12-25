@@ -9,6 +9,7 @@ local Toasts = {}
 type Toast = { frame: Frame, age: number, life: number, high: number }
 local list: { Toast } = {}
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local small = false
 local most = 620 -- as wide as one gets; a longer notice takes two lines
 local down = 0 -- how far below their usual place they are
@@ -16,16 +17,15 @@ local down = 0 -- how far below their usual place they are
 function Toasts.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	most = math.min(if small then 420 else 620, screen.X - 40)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Toasts"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 30
-	g.Parent = parent
-	gui = g
+	if gui then
+		gui:Destroy()
+		table.clear(list)
+	end
+	gui, stage = Look.gui(parent, "Toasts", 30)
 end
 
 function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, life: number?)
-	local g = gui
+	local g = stage
 	if not g then
 		return
 	end
@@ -71,7 +71,7 @@ function Toasts.step(dt: number, under: number?)
 			table.remove(list, k)
 		end
 	end
-	local top = if small then 74 else 96
+	local top = if small then 88 else 124
 	local want = if under then math.max(0, under + 10 - top) else 0
 	down = if #list == 0 then want else down + (want - down) * math.min(1, dt * 14)
 	top += down

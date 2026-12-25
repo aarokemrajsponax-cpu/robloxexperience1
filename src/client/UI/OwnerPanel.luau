@@ -185,7 +185,7 @@ function DRAW.Events(f, w, h, small)
 		local size = if small then 16 else 24
 		local t = words(c, "Name", x[3], size, 0, if small then 4 else 14, cw, true, if x[1] == "money" then Palette.shade(Palette.Gold, -0.35) else Palette.Purple)
 		t.TextXAlignment = Enum.TextXAlignment.Center
-		local l = words(c, "Line", if on then Short.time(to - now) .. " left" else x[4], if small then 11 else 15, 4, (if small then 8 else 22) + size, cw - 8, on, if on then Palette.shade(Palette.Lime, -0.45) else Look.FADED)
+		local l = words(c, "Line", if on then Short.time(to - now) .. " left" else x[4], if small then 12 else 15, 4, (if small then 8 else 22) + size, cw - 8, on, if on then Palette.shade(Palette.Lime, -0.45) else Look.FADED)
 		l.TextXAlignment = Enum.TextXAlignment.Center
 		local room = ch - bh - 68
 		if room > 40 and not small then
@@ -238,7 +238,7 @@ function DRAW.Vespera(f, w, h, small)
 	local cw = (w - gap * 2) / 3
 	local bh = if small then 30 else 46
 	local pad = if small then 6 else 12
-	local head, line = if small then 14 else 21, if small then 11 else 14
+	local head, line = if small then 14 else 21, if small then 12 else 14
 	local step = bh + (if small then 5 else 9)
 	local function plate(name: string, k: number, title: string, note: string, picture: string, keys: number): Frame
 		local c = card(f, name, (k - 1) * (cw + gap), top, cw, ch)
@@ -322,7 +322,7 @@ function DRAW.People(f, w, h, small)
 		name.Size = UDim2.new(0.52, -10, 1, 0)
 		Look.outline(name, 2)
 		local note = if p.frozen then "Frozen" elseif p.buying == 2 then "Buying paused" elseif p.buying == 1 then "Changed country" elseif p.odd > 0 then p.odd .. " odd moves" elseif p.place == "home" then "On the island" else "In a round"
-		local n = words(face, "Note", note, if small then 11 else 14, 0, 0, 10, true, if p.odd > 0 or (p.buying or 0) > 0 then Color3.fromRGB(255, 196, 92) else Palette.Cream)
+		local n = words(face, "Note", note, if small then 12 else 14, 0, 0, 10, true, if p.odd > 0 or (p.buying or 0) > 0 then Color3.fromRGB(255, 196, 92) else Palette.Cream)
 		n.TextXAlignment = Enum.TextXAlignment.Right
 		n.Position = UDim2.new(0.52, 0, 0, 0)
 		n.Size = UDim2.new(0.48, -10, 1, 0)
@@ -332,8 +332,8 @@ function DRAW.People(f, w, h, small)
 	if not who then
 		local c = card(f, "Nobody", x, 0, rw, h)
 		words(c, "Title", "Press a name", if small then 18 else 24, 16, if small then 10 else 18, rw - 32, true)
-		words(c, "Line", "Odd moves: things that can't be done by playing.", if small then 11 else 15, 16, if small then 34 else 52, rw - 32, false, Look.FADED)
-		words(c, "Line2", "A bad connection can cause a few of them too.", if small then 11 else 15, 16, if small then 50 else 74, rw - 32, false, Look.FADED)
+		words(c, "Line", "Odd moves: things that can't be done by playing.", if small then 12 else 15, 16, if small then 34 else 52, rw - 32, false, Look.FADED)
+		words(c, "Line2", "A bad connection can cause a few of them too.", if small then 12 else 15, 16, if small then 50 else 74, rw - 32, false, Look.FADED)
 		local y = if small then 76 else 112
 		for k, b in if state then state.banned else {} do
 			local bh = if small then 32 else 42
@@ -454,7 +454,7 @@ function DRAW.Codes(f, w, h, small)
 		local r = card(f, "Code" .. k, 0, (k - 1) * (rh + 4), lw, rh)
 		words(r, "Code", c.code, if small then 13 else 18, 10, if small then 0 else 3, lw * 0.7, true)
 		local gives = if c.cocoon and c.money then c.cocoon .. " + " .. Short.money(c.money) elseif c.cocoon then c.cocoon else Short.money(c.money or 0)
-		words(r, "Gives", gives .. (if c.left then ", " .. Seasons.left(c.left) else ""), if small then 11 else 14, 10, if small then 17 else 25, lw * 0.7, false, Look.FADED)
+		words(r, "Gives", gives .. (if c.left then ", " .. Seasons.left(c.left) else ""), if small then 12 else 14, 10, if small then 17 else 25, lw * 0.7, false, Look.FADED)
 		if c.own then
 			careful(r, "End" .. c.code, lw - (if small then 60 else 76), 4, if small then 54 else 70, rh - 8, Look.BAD, "End", function()
 				ask({ act = "endCode", name = c.code })

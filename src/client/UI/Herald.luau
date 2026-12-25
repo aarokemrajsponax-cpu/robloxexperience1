@@ -9,11 +9,12 @@ local Look = require(script.Parent.Look)
 
 local Herald = {}
 
--- `pet` (in `finish`), `cocoon` or `icon`: its picture. `long`: the line may take two rows. `first`:
--- ahead of any that are waiting.
-export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, long: boolean?, first: boolean? }
+-- `pet` (in `finish`), `cocoon` or `icon`: its picture. `first`: ahead of any
+-- that are waiting.
+export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, first: boolean? }
 
 local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
 local small, wide = false, 560
 local queue: { Notice } = {}
 local now_: { frame: Frame, scale: UIScale, shine: Frame, age: number, life: number, foot: number }? = nil
@@ -22,22 +23,23 @@ local up = 1 -- 0: out of the way of something else
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	wide = math.min(if small then 380 else 600, screen.X - 40)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Herald"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 28
-	g.Parent = parent
-	gui = g
+	if gui then
+		gui:Destroy()
+		now_ = nil
+	end
+	gui, stage = Look.gui(parent, "Herald", 28)
 end
 
 local function draw(n: Notice)
-	local g = gui
+	local g = stage
 	if not g then
 		return
 	end
-	local rows = if n.long and n.line and #n.line > (if small then 40 else 50) then 2 else 1
+	-- (Two rows for a line that would have to be tiny on one.)
+	local room = wide - (if n.pet or n.cocoon or n.icon then (if small then 80 else 132) else 16) - 16
+	local rows = if n.line and room / (#n.line * 0.54) < (if small then 12 else 15) then 2 else 1
 	local high = (if small then 54 else 86) + (rows - 1) * (if small then 16 else 22)
-	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 92 else 128), Look.WHITE)
+	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 106 else 152), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
 	Look.shade(f, Look.DEEP, Look.INK)
@@ -77,7 +79,7 @@ local function draw(n: Notice)
 	title.ZIndex = 3
 	Look.outline(title, if small then 2 else 3)
 	if n.line then
-		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) * rows / (#n.line * 0.5 * (if rows > 1 then 1.12 else 1)))), true, Look.WHITE)
+		local line = Look.text(f, "Line", math.min(if small then 13 else 18, math.floor((wide - left - 16) * rows / (#n.line * 0.54 * (if rows > 1 then 1.1 else 1)))), true, Look.WHITE)
 		line.Text = n.line
 		line.TextXAlignment = Enum.TextXAlignment.Left
 		line.Size = UDim2.new(1, -left - 14, 0, (if small then 18 else 24) * rows)
@@ -88,7 +90,7 @@ local function draw(n: Notice)
 		Look.outline(line, 1.5)
 	end
 	Look.sound(n.sound or "notice")
-	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 92 else 128) + high }
+	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 106 else 152) + high }
 end
 
 function Herald.show(n: Notice)

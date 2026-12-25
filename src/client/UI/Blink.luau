@@ -11,15 +11,13 @@ local sheet: Frame? = nil
 local left, long, deep = 0, 1, 0
 
 function Blink.mount(parent: Instance)
-	local g = Instance.new("ScreenGui")
-	g.Name = "Blink"
-	g.ResetOnSpawn = false
-	g.IgnoreGuiInset = true
-	g.DisplayOrder = -5
+	if gui then
+		gui:Destroy()
+	end
+	local g, stage = Look.gui(parent, "Blink", -5, true)
 	g.Enabled = false
-	g.Parent = parent
 	gui = g
-	sheet = Look.box(g, "Dark", UDim2.fromScale(1, 1), nil, Look.INK, 0)
+	sheet = Look.box(stage, "Dark", UDim2.fromScale(1, 1), nil, Look.INK, 0)
 end
 
 function Blink.go(time: number?, strength: number?)

@@ -305,7 +305,7 @@ function SHOW.fused(e)
 end
 function SHOW.evolved(e)
 	Panel.close(true)
-	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6, long = true })
+	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6 })
 	local root = rootOf()
 	if root then
 		local at = root.CFrame.Position
@@ -459,7 +459,7 @@ end
 -- What the owner has put on, or said.
 local function big(title: string, line: string, colour: Color3, more: { icon: string?, cocoon: string? }, short: string)
 	if Home.atHome() then
-		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6, long = true })
+		Herald.show({ title = title, line = line, colour = colour, icon = more.icon, cocoon = more.cocoon, life = 6 })
 	else
 		Toasts.show(short, Palette.shade(colour, 0.3), nil, 6)
 	end
@@ -674,14 +674,38 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Every frame
 ---------------------------------------------------------------------------------------------------
-function Home.start(screen: Vector2, touch: boolean)
+local function mount(screen: Vector2, touch: boolean)
 	local parent = player:WaitForChild("PlayerGui")
+	HomeHud.unmount()
 	HomeHud.mount(parent, touch, screen)
 	Panel.mount(parent, screen)
 	Reveal.mount(parent, screen)
 	Toasts.mount(parent, screen)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
+end
+-- The window has another size: the same screens again, to fit it, with the same menu open.
+function Home.fit(screen: Vector2, touch: boolean)
+	local open = Panel.current()
+	mount(screen, touch)
+	Court.fit(screen, touch)
+	Orin.fit(screen, touch)
+	if open then
+		Menus.again(open)
+	end
+end
+-- Is nothing going on that would be cut off by that?
+function Home.calm(): boolean
+	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Orin.chatting() and not Court.inDomain()
+end
+-- Is something open that reaches into the corners?
+function Home.reading(): boolean
+	return Panel.current() ~= nil or Orin.chatting() or Court.ended()
+end
+
+function Home.start(screen: Vector2, touch: boolean)
+	local parent = player:WaitForChild("PlayerGui")
+	mount(screen, touch)
 	Doors.onOpen = function()
 		Sounds.play("ding")
 	end
@@ -733,8 +757,13 @@ function Home.start(screen: Vector2, touch: boolean)
 				Reveal.skip()
 			end
 		elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-			Home.use()
-		elseif key == Enum.KeyCode.ButtonB then
+			-- (The key that opens things closes them too.)
+			if Panel.current() then
+				Panel.close()
+			else
+				Home.use()
+			end
+		elseif key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace then
 			Panel.close()
 		end
 	end)

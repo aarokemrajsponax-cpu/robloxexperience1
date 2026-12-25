@@ -86,6 +86,10 @@ Court.last = nil :: { won: boolean }?
 function Court.inDomain(): boolean
 	return player:GetAttribute("Place") == "domain"
 end
+-- How it ended is on the screen.
+function Court.ended(): boolean
+	return BossHud.ended()
+end
 -- Whether buttons do anything: the battle is on, and she's finished coming in.
 function Court.fighting(): boolean
 	return inside and of("Stage") == "Fight" and film == nil
@@ -835,9 +839,15 @@ function Court.remind(now: number, save: any, big: Big)
 	end
 end
 
-function Court.start(screen: Vector2, touch: boolean)
+-- (Again when the window has another size.)
+function Court.fit(screen: Vector2, touch: boolean)
+	BossHud.unmount()
 	BossHud.mount(player:WaitForChild("PlayerGui"), touch, screen)
 	BossHud.show(false)
+end
+
+function Court.start(screen: Vector2, touch: boolean)
+	Court.fit(screen, touch)
 	BossHud.onButton = function(name: string)
 		if name == "Ready" then
 			Court.ask("vespera", "ready")
