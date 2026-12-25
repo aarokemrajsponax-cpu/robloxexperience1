@@ -71,4 +71,20 @@ function Around.start(touch: boolean)
 	end)
 end
 
+-- The chat's drawn over everything of ours, and takes the clicks: so it's away while something that
+-- reaches its corner (a menu, Orin talking) is open.
+local hushed = false
+function Around.quiet(on: boolean)
+	if hushed == on then
+		return
+	end
+	hushed = on
+	for _, name in { "ChatWindowConfiguration", "ChatInputBarConfiguration" } do
+		local part = TextChatService:FindFirstChild(name) :: any
+		if part then
+			part.Enabled = not on
+		end
+	end
+end
+
 return Around

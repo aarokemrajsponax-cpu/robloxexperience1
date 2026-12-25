@@ -5,6 +5,7 @@ local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local check = Load.check
+local Look = Load.module("src/client/UI/Look")
 local Instance, Vector2 = Load.Instance, Load.roblox.Vector2
 local Book = Load.module("src/shared/OrinBook")
 local BossWords = Load.module("src/client/UI/BossWords")
@@ -102,12 +103,14 @@ local worst = lines[1]
 for _, l in lines do
 	worst = if #l.say > #worst.say then l else worst
 end
-for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+for _, device in Draw.devices do
 	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local k, room = Look.fit(Vector2.new(w, h), touch)
+	Look.scale = k
 	local gui = Instance.new("PlayerGui")
-	HomeHud.mount(gui, touch, Vector2.new(w, h))
+	HomeHud.mount(gui, touch, room)
 	Talk.unmount()
-	Talk.mount(gui, touch, Vector2.new(w, h))
+	Talk.mount(gui, touch, room)
 	local function draw(shot)
 		if dir then
 			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
@@ -130,14 +133,14 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	hud(nil)
 	Talk.show(Book.GREET[1].say, "Happy", { { text = "How do I play?" }, { text = "Got a tip?" }, { text = "About Vespera", new = true }, { text = "Bye!" } })
 	run(0.2)
-	check(name .. ": his words come out letter by letter", not Talk.said() and gui.Talk.Card.Words.MaxVisibleGraphemes < 10)
+	check(name .. ": his words come out letter by letter", not Talk.said() and Draw.on(gui, "Talk").Card.Words.MaxVisibleGraphemes < 10)
 	run(3)
 	draw("greet")
-	local card = gui.Talk.Card
+	local card = Draw.on(gui, "Talk").Card
 	check(name .. ": he talks: his name, his picture, his words and your answers", Talk.said() and card.Tag:FindFirstChild("Name").Text == "Orin" and card.Picture:FindFirstChildOfClass("ViewportFrame") ~= nil and #card.Answers:GetChildren() == 4 and card.Answers.Answer3:FindFirstChild("Dot") ~= nil)
 	local fits = true
 	for _, a in card.Answers:GetChildren() do
-		fits = fits and a.Position.X.Offset + a.Size.X.Offset <= card.Size.X.Offset - card.Answers.Position.X.Offset and (not touch or a.Size.Y.Offset >= 40)
+		fits = fits and a.Position.X.Offset + a.Size.X.Offset <= card.Size.X.Offset - card.Answers.Position.X.Offset and (not touch or a.Size.Y.Offset >= 44)
 	end
 	check(name .. ": ...the answers are inside the card, and big enough for a thumb", fits)
 	check(name .. ": ...and it leaves most of the screen alone", card.Size.Y.Offset <= h * 0.37 and card.Size.X.Offset <= w * 0.75)
@@ -174,9 +177,9 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Talk.slip(Book.LESSONS.hello[1].say, "Happy")
 	run(3)
 	draw("slip")
-	local slip = gui.Talk.Slip
+	local slip = Draw.on(gui, "Talk").Slip
 	local low = slip.Position.Y.Offset
-	check(name .. ": in passing he's small, and clear of what you're standing by", slip.Visible and slip.Size.Y.Offset <= 96 and low <= gui.Home.Use.Position.Y.Offset - gui.Home.Use.Size.Y.Offset)
+	check(name .. ": in passing he's small, and clear of what you're standing by", slip.Visible and slip.Size.Y.Offset <= 96 and low <= Draw.on(gui, "Home").Use.Position.Y.Offset - Draw.on(gui, "Home").Use.Size.Y.Offset)
 	Talk.slip(worst.say, "Worried")
 	run(4)
 	draw("sliplong")
@@ -192,7 +195,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	run(4)
 	HomeHud.show(false)
 	draw("arena")
-	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < w * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54)
+	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < room.X * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54)
 	Talk.side(false)
 	HomeHud.unmount()
 end

@@ -4,6 +4,7 @@ local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local check = Load.check
+local Look = Load.module("src/client/UI/Look")
 local Instance, CFrame = Load.Instance, Load.CFrame
 local Vector2 = Load.roblox.Vector2
 local HomeHud = Load.module("src/client/UI/HomeHud")
@@ -37,10 +38,12 @@ local save = {
 	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
-for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+for _, device in Draw.devices do
 	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local k, room = Look.fit(Vector2.new(w, h), touch)
+	Look.scale = k
 	local gui = Instance.new("PlayerGui")
-	local size = Vector2.new(w, h)
+	local size = room
 	HomeHud.mount(gui, touch, size)
 	Panel.mount(gui, size)
 	Toasts.mount(gui, size)
@@ -48,11 +51,11 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	Herald.mount(gui, size)
 	Doors.mount(gui)
 	local function draw(shot)
-		if dir then
+		if dir and shot then
 			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
 		end
 	end
-	local home = gui:FindFirstChild("Home")
+	local home = Draw.on(gui, "Home")
 	local function view(over)
 		local v = {
 			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
@@ -84,30 +87,30 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	for _ = 1, 120 do
 		Toasts.step(1 / 30)
 	end
-	check(name .. ": notices go away again", #gui.Toasts:GetChildren() == 0)
+	check(name .. ": notices go away again", Draw.on(gui, "Toasts"):FindFirstChild("Toast") == nil)
 
 	-- The big notice.
 	local Palette = Load.module("src/shared/Palette")
 	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 330,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
 	Herald.show({ title = "Frostlight cocoon!", line = "Limited: a pet you can only win in season.", colour = Palette.Rarity.Frostlight.main, cocoon = "Frostlight" })
 	Herald.step(1 / 30, true)
-	check(name .. ": a notice waits while something else has the screen", gui.Herald:FindFirstChild("Notice") == nil and not gui.Herald.Enabled)
+	check(name .. ": a notice waits while something else has the screen", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil and not gui.Herald.Enabled)
 	for _ = 1, 14 do
 		Herald.step(1 / 30)
 	end
 	draw("herald")
-	local n = gui.Herald.Notice
+	local n = Draw.on(gui, "Herald").Notice
 	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
 	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and #n.Title.Text * n.Title.TextSize * 0.56 <= wide + 1 and #n.Line.Text * n.Line.TextSize * 0.5 <= wide + 8, #n.Line.Text * n.Line.TextSize * 0.5 .. " " .. wide)
 	for _ = 1, 80 do
 		Herald.step(1 / 30)
 	end
 	draw("herald2")
-	check(name .. ": ...one at a time", gui.Herald.Notice.Title.Text == "Frostlight cocoon!")
+	check(name .. ": ...one at a time", Draw.on(gui, "Herald").Notice.Title.Text == "Frostlight cocoon!")
 	for _ = 1, 140 do
 		Herald.step(1 / 30)
 	end
-	check(name .. ": ...and is gone", gui.Herald:FindFirstChild("Notice") == nil)
+	check(name .. ": ...and is gone", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil)
 
 	-- Menus.
 	Menus.touch = touch
@@ -120,7 +123,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 		draw(shot)
 	end
 	local function body()
-		return gui.Panel.Shade.Window.Body
+		return Draw.on(gui, "Panel").Shade.Window.Body
 	end
 	open("Pets", "pets")
 	local best = Economy.sorted(save.pets)[1]
@@ -148,7 +151,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	check(name .. ": trails: worn, owned, for sale", body().Skyline.Get.Face.Does.Text == "Take off" and body().Mist.Get.Face.Does.Text == "Wear" and body().Royal.Get.Face.Does.Text == "$90K")
 	Menus.tab("Auras")
 	draw("auras")
-	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil and body().Halo.Get.Face.Does.Text == "Win 9/250")
+	check(name .. ": auras", body().Motes.Get.Face.Does.Text == "Wear" and body().Crowned.Get.Face.Does.Text == "$180K" and body():FindFirstChild("Mist") == nil and body().Halo.Get.Face.Does.Text == "9/250 wins")
 	-- (For Robux: nowhere to be seen until it's on sale, then at whatever price Roblox says.)
 	check(name .. ": nothing's for sale for Robux until it's set up", body():FindFirstChild("Emerald") == nil)
 	Menus.robux = function(product)
@@ -376,20 +379,38 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	open("Weapons", "weaponsPremium")
 	Menus.tab("Premium")
 	draw("weaponsPremium")
-	check(name .. ": bought ones have a page of their own", body():FindFirstChild("Moon") ~= nil and body():FindFirstChild("Bat") == nil and body():FindFirstChild("Storm") == nil)
+	check(name .. ": premium ones have a page of their own: theirs to use, and the rest with a price", body().Moon.Get.Face.Does.Text == "Use" and body():FindFirstChild("Bat") == nil and body().Storm.Get.Face.Does.Text == "799 Robux")
+	Load.signalOf(body().Storm.Get, "Activated"):Fire()
+	check(name .. ": ...bought from there too", asked[#asked][1] == "buy" and asked[#asked][2] == "Storm")
 	open("Abilities", "abilitiesPremium")
 	check(name .. ": ...powers too, and the others are where they were", body():FindFirstChild("Dash") ~= nil and body():FindFirstChild("Guard") == nil)
 	Menus.tab("Premium")
 	draw("abilitiesPremium")
-	check(name .. ": ...", body():FindFirstChild("Guard") ~= nil and body():FindFirstChild("Freeze") == nil)
+	check(name .. ": ...and the same for powers", body().Guard:FindFirstChild("Slot1") ~= nil and body().Freeze.GetFreeze.Face.Does.Text == "1,499 Robux")
 	for _, item in Products.list do
 		item.product = 0
 	end
+	open("Weapons")
+	Menus.tab("Premium")
+	check(name .. ": ...and what isn't on sale isn't shown", body():FindFirstChild("Moon") ~= nil and body():FindFirstChild("Storm") == nil)
 	save.extra, save.weapons.Moon, save.abilities.Guard = 0, nil, nil
+	check(name .. ": what they have to spend is in the header, and keeps up", (function()
+		local purse = body().Parent.Head.TabPurse.Amount
+		local before = purse.Text
+		save.money += 5000
+		Menus.set(save)
+		local after = body().Parent.Head.TabPurse.Amount.Text
+		save.money -= 5000
+		Menus.set(save)
+		return before == "$12.4K" and after == "$17.4K"
+	end)())
 	open("Settings", "settings")
 	check(name .. ": settings", body():FindFirstChild("Music") ~= nil and body()["Calm effects"].Calm.Face.Does.Text == "Off")
 	Panel.close()
-	check(name .. ": closed again", gui.Panel:FindFirstChild("Shade") == nil and Panel.current() == nil)
+	for _ = 1, 10 do
+		Panel.step(1 / 30)
+	end
+	check(name .. ": closed again", Draw.on(gui, "Panel"):FindFirstChild("Shade") == nil and Panel.current() == nil)
 
 	-- A cocoon opening.
 	HomeHud.show(false)
@@ -408,9 +429,9 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 		end
 	end
 	run(1.4)
-	check(name .. ": the cocoon first, with the words held back", not gui.Reveal.Card.Visible and Reveal.running())
+	check(name .. ": the cocoon first, with the words held back", not Draw.on(gui, "Reveal").Card.Visible and Reveal.running())
 	run(3.6)
-	check(name .. ": then the pet: its name, how rare, what it earns, the odds", gui.Reveal.Card.Visible and gui.Reveal.Card.Name ~= "" and string.find(gui.Reveal.Card.Income.Text, "a second") ~= nil and string.find(gui.Reveal.Card.Odds.Text, "%%") ~= nil and gui.Reveal.New.Visible)
+	check(name .. ": then the pet: its name, how rare, what it earns, the odds", Draw.on(gui, "Reveal").Card.Visible and Draw.on(gui, "Reveal").Card.Name ~= "" and string.find(Draw.on(gui, "Reveal").Card.Income.Text, "a second") ~= nil and string.find(Draw.on(gui, "Reveal").Card.Odds.Text, "%%") ~= nil and Draw.on(gui, "Reveal").New.Visible)
 	draw("reveal")
 	Reveal.skip()
 	run(4.1)
@@ -428,13 +449,13 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	over, t = false, 0
 	Reveal.start({ nest = 2, rarity = "Mythic", id = "phoenix", uid = 9, new = true, out = true, finish = "Gold" }, Plot.frame(1))
 	run(2.4)
-	check(name .. ": a rare one takes its time", not gui.Reveal.Card.Visible)
+	check(name .. ": a rare one takes its time", not Draw.on(gui, "Reveal").Card.Visible)
 	run(3.8)
-	local plain = gui.Reveal.Card.Name
-	check(name .. ": first the pet...", gui.Reveal.Card:FindFirstChild("Name").Text == "Dawn Phoenix")
+	local plain = Draw.on(gui, "Reveal").Card.Name
+	check(name .. ": first the pet...", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Dawn Phoenix")
 	draw("reveal-plain")
 	run(5.2)
-	check(name .. ": ...then it turns to gold, and says how rare that is", gui.Reveal.Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(gui.Reveal.Card.Rarity.Text, "1 in 38,000", 1, true) ~= nil, gui.Reveal.Card.Rarity.Text)
+	check(name .. ": ...then it turns to gold, and says how rare that is", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, "1 in 38,000", 1, true) ~= nil, Draw.on(gui, "Reveal").Card.Rarity.Text)
 	draw("reveal-gold")
 	run(14)
 	check(name .. ": ...and goes by itself", over and plain ~= nil)
@@ -444,7 +465,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 		Doors.step(1 / 30)
 	end
 	draw("doors")
-	check(name .. ": the doors shut", gui.Doors.Enabled and math.abs(gui.Doors.Left.Position.X.Scale) < 0.01)
+	check(name .. ": the doors shut", gui.Doors.Enabled and math.abs(Draw.on(gui, "Doors").Left.Position.X.Scale) < 0.01)
 	Doors.open()
 	for _ = 1, 30 do
 		Doors.step(1 / 30)

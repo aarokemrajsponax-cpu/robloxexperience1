@@ -37,7 +37,7 @@ local function draw(n: Notice)
 	end
 	local rows = if n.long and n.line and #n.line > (if small then 40 else 50) then 2 else 1
 	local high = (if small then 54 else 86) + (rows - 1) * (if small then 16 else 22)
-	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 92 else 128), Look.WHITE)
+	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 106 else 152), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
 	Look.shade(f, Look.DEEP, Look.INK)
@@ -88,7 +88,7 @@ local function draw(n: Notice)
 		Look.outline(line, 1.5)
 	end
 	Look.sound(n.sound or "notice")
-	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 92 else 128) + high }
+	now_ = { frame = f, scale = scale, shine = shine, age = 0, life = n.life or 4, foot = (if small then 106 else 152) + high }
 end
 
 function Herald.show(n: Notice)

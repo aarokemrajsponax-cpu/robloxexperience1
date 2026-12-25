@@ -51,7 +51,7 @@ function Talk.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	gui, stage = Look.gui(parent, "Talk", 12)
 	if small then
-		M = { wide = math.min(476, screen.X - 24), high = 138, face = 128, left = 116, text = 15, rows = 3, button = 40, letter = 14, low = 6, tag = 14 }
+		M = { wide = math.min(476, screen.X - 24), high = 144, face = 132, left = 116, text = 15, rows = 3, button = 44, letter = 14, low = 6, tag = 14 }
 	else
 		M = { wide = math.min(760, screen.X - 40), high = 196, face = 206, left = 186, text = 22, rows = 3, button = 48, letter = 18, low = if isTouch then 26 else 20, tag = 20 }
 	end
@@ -76,7 +76,7 @@ end
 local function cross(f: Instance, across: number, press: () -> ()): TextButton
 	local b, t = Look.button(f, "Close", UDim2.fromOffset(across, across), Palette.Red, "X", across * 0.5, press)
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = UDim2.new(1, -4, 0, 4)
+	b.Position = UDim2.new(1, -4, 0, if small then -8 else 4) -- (off his words)
 	b.ZIndex = 6
 	t.ZIndex = 7
 	return b
@@ -104,7 +104,7 @@ local function makeCard(): Box
 	words.Position = UDim2.fromOffset(M.left, if small then 14 else 22)
 	local hall = Look.box(f, "Answers", UDim2.new(1, -M.left - 14, 0, M.button * 2 + 8), UDim2.new(0, M.left, 1, if small then -8 else -14))
 	hall.AnchorPoint = Vector2.new(0, 1)
-	cross(f, if small then 36 elseif touch then 46 else 40, function()
+	cross(f, if touch then 44 else 38, function()
 		Talk.onClose()
 	end)
 	return { frame = f, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
@@ -122,9 +122,9 @@ local function lay(b: GuiObject, across: number)
 		words.TextSize = if small then 12 else 16
 	else
 		b.AnchorPoint = Vector2.new(0.5, 1)
-		b.Size = UDim2.fromOffset(math.min(if small then 384 else 580, size.X - 24), across / 1.3)
+		b.Size = UDim2.fromOffset(if touch then math.min(if small then 384 else 580, size.X - 24) else math.max(384, size.X * 0.3), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
 		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
-		words.TextSize = if small then 14 else 19
+		words.TextSize = if small then 14 elseif touch then 19 else 16
 	end
 end
 
@@ -155,9 +155,9 @@ local function makeSlip(): Box
 	words.TextWrapped = true
 	words.TextTruncate = Enum.TextTruncate.None
 	words.Position = UDim2.fromOffset(across, 4)
-	words.Size = UDim2.new(1, -across - (if small then 28 else 38), 1, -8)
+	words.Size = UDim2.new(1, -across - (if small then 28 elseif touch then 38 else 22), 1, -8)
 	lay(b, across)
-	cross(b, if small then 32 else 36, function()
+	cross(b, if touch then 44 else 34, function()
 		Talk.onHush()
 	end)
 	return { frame = b, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
@@ -228,12 +228,12 @@ function Talk.show(say: string, mood: string?, choices: { Choice }, back: boolea
 		up:Destroy()
 	end
 	if back then
-		local across = if small then 36 elseif touch then 46 else 40
+		local across = if touch then 44 else 38
 		local a = Look.button(b.frame, "Back", UDim2.fromOffset(across * 1.9, across), Palette.Slate, "Back", M.letter, function()
 			Talk.onBack()
 		end)
 		a.AnchorPoint = Vector2.new(1, 0.5)
-		a.Position = UDim2.new(1, -across * 0.5 - 10, 0, 4)
+		a.Position = UDim2.new(1, -across * 0.5 - 10, 0, if small then -8 else 4)
 		a.ZIndex = 6
 	end
 end

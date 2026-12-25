@@ -86,6 +86,10 @@ Court.last = nil :: { won: boolean }?
 function Court.inDomain(): boolean
 	return player:GetAttribute("Place") == "domain"
 end
+-- How it ended is on the screen.
+function Court.ended(): boolean
+	return BossHud.ended()
+end
 -- Whether buttons do anything: the battle is on, and she's finished coming in.
 function Court.fighting(): boolean
 	return inside and of("Stage") == "Fight" and film == nil

@@ -71,7 +71,7 @@ function Toasts.step(dt: number, under: number?)
 			table.remove(list, k)
 		end
 	end
-	local top = if small then 74 else 96
+	local top = if small then 88 else 124
 	local want = if under then math.max(0, under + 10 - top) else 0
 	down = if #list == 0 then want else down + (want - down) * math.min(1, dt * 14)
 	top += down

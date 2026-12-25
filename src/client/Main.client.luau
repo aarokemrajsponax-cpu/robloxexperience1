@@ -876,6 +876,9 @@ local function draw(dt: number)
 	local ends = state:GetAttribute("EndsAt")
 	refit(now)
 	Home.step(now, dt, phase)
+	if not touch then
+		Around.quiet(Home.reading())
+	end
 	Effects.step(camera, dt)
 	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)
 	local r = rootOf(player.Character)

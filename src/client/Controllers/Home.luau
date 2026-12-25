@@ -694,6 +694,10 @@ end
 function Home.calm(): boolean
 	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Orin.chatting() and not Court.inDomain()
 end
+-- Is something open that reaches into the corners?
+function Home.reading(): boolean
+	return Panel.current() ~= nil or Orin.chatting() or Court.ended()
+end
 
 function Home.start(screen: Vector2, touch: boolean)
 	local parent = player:WaitForChild("PlayerGui")

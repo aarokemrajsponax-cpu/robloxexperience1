@@ -78,13 +78,13 @@ local function pill(parent: Instance, name: string, size: UDim2, at: UDim2): (Fr
 	Look.round(f, -1)
 	Look.shade(f, Look.DEEP, Look.INK)
 	local edge = Look.edge(f, ROSE, if small then 2 else 3)
-	local first = Look.text(f, "First", if small then 15 else 21, true)
-	first.Size = UDim2.new(1, -20, if small then 1 else 0.5, 0)
+	local first = Look.text(f, "First", if small then 14 else 17, true)
+	first.Size = UDim2.new(1, -20, if small then 1 else 0.42, 0)
 	first.Position = UDim2.fromOffset(10, if small then 0 else 4)
 	Look.outline(first, 2)
-	local second = Look.text(f, "Second", if small then 14 else 19, true, Look.WHITE)
-	second.Size = UDim2.new(1, -20, if small then 1 else 0.5, 0)
-	second.Position = UDim2.new(0, 10, if small then 0 else 0.5, if small then 0 else -3)
+	local second = Look.text(f, "Second", if small then 15 else 24, true, Look.WHITE) -- (what to do about it is what matters)
+	second.Size = UDim2.new(1, -20, if small then 1 else 0.58, 0)
+	second.Position = UDim2.new(0, 10, if small then 0 else 0.42, if small then 0 else -3)
 	Look.outline(second, 2)
 	return f, first, second, edge
 end
@@ -189,7 +189,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- What she's about to do; and what she says.
 	local cw = if small then 356 else 440
-	local f, first, second, edge = pill(g, "Call", UDim2.fromOffset(cw, if small then 26 else 58), UDim2.new(0.5, 0, 0, if small then 46 else 80))
+	local f, first, second, edge = pill(g, "Call", UDim2.fromOffset(cw, if small then 28 else 62), UDim2.new(0.5, 0, 0, if small then 46 else 78))
 	parts.call, parts.callName, parts.callTodo, parts.callEdge = f, first, second, edge
 	if small then
 		-- (One row on a phone.)
@@ -200,7 +200,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	f.Visible = false
 	local speech = Look.text(g, "Speech", if small then 14 else 22, true, LILAC)
 	speech.AnchorPoint = Vector2.new(0.5, 1)
-	speech.Position = UDim2.new(0.5, 0, 1, if small then -92 elseif touch then -296 else -226)
+	speech.Position = UDim2.new(0.5, 0, 1, if touch then (if small then -92 else -296) else (if small then -186 else -226))
 	speech.Size = UDim2.new(0.86, 0, 0, if small then 20 else 30)
 	speech.Text = ""
 	parts.speechEdge = Look.outline(speech, if small then 2 else 2.5)
@@ -213,7 +213,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.friends = {}
 
 	-- How many times you can still get up by yourself: over your health.
-	local lives = Look.box(g, "Lives", UDim2.fromOffset(200, if small then 18 else 26), UDim2.new(0.5, 0, 1, if small then -28 elseif touch then -52 else -140))
+	local lives = Look.box(g, "Lives", UDim2.fromOffset(200, if small then 18 else 26), UDim2.new(0.5, 0, 1, if touch then (if small then -28 else -52) else (if small then -130 else -136)))
 	lives.AnchorPoint = Vector2.new(0.5, 1)
 	Look.line(lives, 4, false, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 	parts.lives = lives
@@ -320,13 +320,15 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.note.Visible = not small
 
 	-- Three, two, one.
-	local big = Look.text(g, "Big", if small then 72 else 116, true)
+	local big = Look.text(g, "Big", if small then 72 else 90, true)
 	big.AnchorPoint = Vector2.new(0.5, 0.5)
 	big.Position = UDim2.fromScale(0.5, if small then 0.66 else 0.56)
 	big.Size = UDim2.fromOffset(400, 140)
 	big.TextTruncate = Enum.TextTruncate.None
 	big.Visible = false
 	Look.outline(big, if small then 4 else 6)
+	parts.bigScale = Instance.new("UIScale") -- (as in Hud: a TextSize stops at 100)
+	parts.bigScale.Parent = big
 	parts.big = big
 
 	-- The film: black above and below, and a title.
@@ -369,7 +371,7 @@ function BossHud.call(name: string, life: number, alone: boolean?)
 	if small then
 		-- (Both on one row: the pill is as wide as they need.)
 		local w = (#c.name + #c.todo) * 7.6 + 62
-		parts.call.Size = UDim2.fromOffset(math.min(w, 440), 26)
+		parts.call.Size = UDim2.fromOffset(math.min(w, 440), 28)
 	end
 	call = { age = 0, life = life }
 end
@@ -661,7 +663,8 @@ function BossHud.update(v: View, dt: number)
 			local row = friendRow(others)
 			row.frame.Visible = true
 			row.who.Text = p.name
-			row.more.Text = if p.out then (if p.help then "Up " .. math.floor(p.help * 100) .. "%" else "HELP!") else ""
+			row.who.TextSize = math.clamp(math.floor((if small then 82 else 130) / (math.max(1, #p.name) * 0.57)), 12, if small then 12 else 15)
+			row.more.Text = if p.out then (if p.help then (if small then "" else "Up ") .. math.floor(p.help * 100) .. "%" else "HELP!") else ""
 			for n, d in row.dots do
 				d.Visible = not p.out and n <= p.lives
 			end
@@ -715,6 +718,7 @@ function BossHud.update(v: View, dt: number)
 			local p = v.group[k]
 			seat.frame.BackgroundTransparency = if p then 0 else 0.6
 			seat.who.Text = if p then p.name else "Open"
+			seat.who.TextSize = math.clamp(math.floor((if small then 86 else 104) / (#seat.who.Text * 0.57)), 12, if small then 12 else 15)
 			seat.who.TextColor3 = if p then Look.WHITE else rgb(148, 132, 196)
 			seat.edge.Color = if p and p.ready then Palette.Lime else VIOLET
 			seat.edge.Transparency = if p then 0 else 0.6
@@ -738,7 +742,7 @@ function BossHud.update(v: View, dt: number)
 		end
 		parts.big.Text = tostring(count)
 		parts.big.TextColor3 = if count <= 3 then GOLD else Look.WHITE
-		parts.big.TextSize = (if small then 72 else 116) * pop(countAge / 0.28)
+		parts.bigScale.Scale = (if small then 1 else 1.3) * pop(countAge / 0.28)
 	else
 		lastCount = -1
 	end
@@ -779,6 +783,11 @@ function BossHud.update(v: View, dt: number)
 		end
 		e.soon.Text = "or in " .. math.max(0, math.ceil(v.left))
 	end
+end
+
+-- Is how it ended on the screen?
+function BossHud.ended(): boolean
+	return card ~= nil
 end
 
 function BossHud.show(on: boolean)

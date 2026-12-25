@@ -34,6 +34,7 @@ local function plateFor(model: Model, root: BasePart): Plate
 	gui.Size = UDim2.fromOffset(150, 44)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
 	gui.AlwaysOnTop = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.LightInfluence = 0
 	gui.MaxDistance = 130
 	gui.Adornee = root
@@ -66,6 +67,7 @@ local function tagFor(part: BasePart, rarity: string): Tag
 	gui.Size = UDim2.fromOffset(160, 28)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0)
 	gui.AlwaysOnTop = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.LightInfluence = 0
 	gui.Adornee = part
 	gui.Parent = part

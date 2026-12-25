@@ -36,9 +36,9 @@ export type View = {
 local gui: ScreenGui? = nil
 local stage: GuiBase2d? = nil
 local parts: { [string]: any } = {}
--- (The menus, and where each goes: with all of them there, or only the first few.)
-local menus: { [string]: { full: UDim2, few: UDim2?, button: GuiObject } } = {}
-local FIRST: { [string]: number } = { Pets = 0, Guide = 1, Settings = 2 }
+-- (The menus; `first`: there from the first minute.)
+local menus: { [string]: { first: boolean, button: GuiObject } } = {}
+local corners: { GuiObject } = {} -- the small ones, top right
 local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
@@ -83,26 +83,41 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.nests = nests
 	parts.eggs = {}
 
-	-- The menus, down the left.
-	local size = if small then 50 else 62
-	local column = Look.box(g, "Menus", UDim2.fromOffset(if small then size * 3 + 16 else size, 420), UDim2.fromOffset(10, high + 14))
-	for k, m in { { "Pets", "Paw", Palette.Purple }, { "Goals", "Target", Palette.Cream }, { "Weapons", "Bag", Palette.Red }, { "Abilities", "Boost", Palette.SlateLight }, { "Style", "Hat", Palette.Gold }, { "Guide", "Star", Palette.Mint }, { "Settings", "Cog", Palette.Blue }, { "Shop", "Gem", Palette.Purple } } :: { { any } } do
-		local b, face = Look.brick(column, m[1], UDim2.fromOffset(size, size), m[3], push(m[1]))
-		local n = k - 1
-		local function spot(at: number): UDim2
-			return if small then UDim2.fromOffset((at % 3) * (size + 8), (at // 3) * (size + 8)) else UDim2.fromOffset(0, at * (size + 9))
+	-- The menus, two by three under the money (three across on a phone). All one quiet colour: PLAY is
+	-- the loud one. The two that aren't part of the game are small, in the far corner.
+	local size = if small then 54 else 70
+	local gap, cols = 8, if small then 3 else 2
+	local column = Look.box(g, "Menus", UDim2.fromScale(1, 1))
+	for k, m in { { "Pets", "Paw" }, { "Goals", "Target" }, { "Weapons", "Bat" }, { "Abilities", "Boost" }, { "Style", "Hat" }, { "Shop", "Gem" }, { "Settings", "Cog" }, { "Guide", "Star" } } do
+		local corner = k > 6
+		local across = if corner then (if small then 44 else 54) else size
+		local b, face = Look.brick(column, m[1], UDim2.fromOffset(across, across), if k == 1 then Palette.Purple else Palette.SlateLight, push(m[1]))
+		if corner then
+			b.AnchorPoint = Vector2.new(1, 0)
+			corners[k - 6] = b
+		else
+			b.Position = UDim2.fromOffset(10 + (k - 1) % cols * (size + gap), high + 16 + (k - 1) // cols * (size + gap))
 		end
-		b.Position = spot(n)
-		menus[m[1]] = { full = spot(n), few = if FIRST[m[1]] then spot(FIRST[m[1]]) else nil, button = b }
-		local box = Look.box(face, "IconBox", UDim2.fromScale(0.66, 0.66), UDim2.new(0.5, 0, 0, if small then 0 else 2))
+		menus[m[1]] = { first = k == 1 or corner, button = b }
+		-- (On a phone the two in the corner are only a picture: there's no room to read a word that small.)
+		local bare = corner and small
+		local box = Look.box(face, "IconBox", UDim2.fromScale(if bare then 0.9 else 0.64, if bare then 0.9 else 0.64), UDim2.new(0.5, 0, 0, 2))
 		box.AnchorPoint = Vector2.new(0.5, 0)
-		Hud.icon(box, m[2])
-		local t = Look.text(face, "Does", if small then 11 else 14, true)
-		t.AnchorPoint = Vector2.new(0, 1)
-		t.Position = UDim2.new(0, 0, 1, if small then 0 else -2)
-		t.TextTruncate = Enum.TextTruncate.None
-		t.Text = m[1]
-		Look.outline(t, 2)
+		if m[1] == "Guide" and bare then
+			local q = Look.text(box, "Ask", 26, true, Palette.Yellow)
+			q.Text, q.Size = "?", UDim2.fromScale(1, 1)
+			Look.outline(q, 2.5)
+		else
+			Hud.icon(box, m[2])
+		end
+		if not bare then
+			local t = Look.text(face, "Does", if small or corner then 12 else 14, true)
+			t.AnchorPoint = Vector2.new(0, 1)
+			t.Position = UDim2.new(0, 0, 1, if small then 0 else -1)
+			t.TextTruncate = Enum.TextTruncate.None
+			t.Text = m[1]
+			Look.outline(t, 2)
+		end
 		parts[m[1]] = b
 	end
 	local dot = Look.box(parts.Pets, "Dot", UDim2.fromOffset(16, 16), UDim2.new(1, -8, 0, -6), Look.BAD)
@@ -120,9 +135,12 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.tallyText.Size = UDim2.fromScale(1, 1)
 
 	-- PLAY.
-	local play = Look.brick(g, "Play", UDim2.fromOffset(if small then 150 else 216, if small then 62 else 92), Palette.Lime, push("Play"))
+	local play = Look.brick(g, "Play", UDim2.fromOffset(if small then 160 else 216, if small then 60 else 92), Palette.Lime, push("Play"))
 	play.AnchorPoint = Vector2.new(1, 0.5)
-	play.Position = UDim2.new(1, if small then -14 else -22, 0.5, if small then -34 elseif touch then -90 else 0)
+	-- (On a computer Roblox's chat is under them, from 214 below the middle of the screen, whatever its
+	-- size: so the last of them ends just above that. The middle here is 29 lower: the top bar.)
+	local mid = if small and touch then 129 - (screen.Y - 58) / 2 elseif touch then -90 else 178 / Look.scale - (if small then 121 else 178)
+	play.Position = UDim2.new(1, if small then -14 else -22, 0.5, mid)
 	local face = play:FindFirstChild("Face") :: Frame
 	parts.playWord = Look.text(face, "Does", if small then 32 else 48, true)
 	parts.playWord.Text = "PLAY"
@@ -137,8 +155,8 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.playScale.Parent = play
 
 	-- The season, over PLAY.
-	local low = play.Position.Y.Offset - play.Size.Y.Offset / 2 - (if small then 12 else 18)
-	local sh = if small then 42 else 58
+	local low = play.Position.Y.Offset - play.Size.Y.Offset / 2 - (if small then 8 else 14)
+	local sh = if small then 40 else 58
 	local season = Look.brick(g, "Season", UDim2.fromOffset(play.Size.X.Offset, sh), Palette.Blue, push("Calendar"))
 	season.AnchorPoint = Vector2.new(1, 1)
 	season.Position = UDim2.new(1, play.Position.X.Offset, 0.5, low)
@@ -156,25 +174,23 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.season = season
 
 	-- The owner's own way in, in the corner.
-	local os_ = if small then 40 else 54
-	local crown, front = Look.brick(g, "Owner", UDim2.fromOffset(os_, os_), Palette.Purple, push("Owner"))
+	local crown, front = Look.brick(g, "Owner", UDim2.fromOffset(if small then 44 else 54, if small then 44 else 54), Palette.Purple, push("Owner"))
 	crown.AnchorPoint = Vector2.new(1, 0)
-	crown.Position = UDim2.new(1, if small then -14 else -22, 0, if small then 0 else 14)
 	crown.Visible = false
 	Hud.icon(Look.box(front, "IconBox", UDim2.fromScale(1, 1)), "Crown")
 	parts.owner = crown
 
 	-- Friends, under it.
-	local fh = if small then 38 else 52
-	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Palette.Mint, push("Friends"))
+	local fh = if small then 40 else 52
+	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Palette.SlateLight, push("Friends"))
 	friends.AnchorPoint = Vector2.new(1, 0)
-	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 8 else 14))
+	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 6 else 14))
 	local side = friends:FindFirstChild("Face") :: Frame
 	local pic = Look.box(side, "IconBox", UDim2.fromOffset(fh - 2, fh - 2), UDim2.new(0, 3, 0.5, -2))
 	pic.AnchorPoint = Vector2.new(0, 0.5)
 	Hud.icon(pic, "Friends")
 	parts.friendsName = Look.text(side, "Name", if small then 13 else 18, true)
-	parts.friendsLine = Look.text(side, "Line", if small then 11 else 14, true, Palette.Cream)
+	parts.friendsLine = Look.text(side, "Line", if small then 12 else 14, true, Palette.Cream)
 	for k, t in { parts.friendsName, parts.friendsLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
@@ -186,14 +202,14 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	-- Vespera, under them, on the days she's still to be beaten.
 	local event = Look.brick(g, "Vespera", UDim2.fromOffset(play.Size.X.Offset, fh), Color3.fromRGB(92, 62, 164), push("Vespera"))
 	event.AnchorPoint = Vector2.new(1, 0)
-	event.Position = UDim2.new(1, play.Position.X.Offset, 0.5, friends.Position.Y.Offset + fh + (if small then 8 else 14))
+	event.Position = UDim2.new(1, play.Position.X.Offset, 0.5, friends.Position.Y.Offset + fh + (if small then 6 else 14))
 	event.Visible = false
 	local wing = event:FindFirstChild("Face") :: Frame
 	local fly = Look.box(wing, "IconBox", UDim2.fromOffset(fh - 2, fh - 2), UDim2.new(0, 3, 0.5, -2))
 	fly.AnchorPoint = Vector2.new(0, 0.5)
 	Hud.icon(fly, "Butterfly")
 	parts.eventName = Look.text(wing, "Name", if small then 13 else 18, true)
-	parts.eventLine = Look.text(wing, "Line", if small then 11 else 14, true, Color3.fromRGB(255, 214, 130))
+	parts.eventLine = Look.text(wing, "Line", if small then 12 else 14, true, Color3.fromRGB(255, 214, 130))
 	for k, t in { parts.eventName, parts.eventLine } do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position = UDim2.fromOffset(fh + 6, if k == 1 then (if small then 2 else 5) else (if small then 17 else 26))
@@ -226,7 +242,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.skip = skip
 
 	-- What you're standing by, bottom middle.
-	local use = Look.brick(g, "Use", UDim2.fromOffset(if small then 300 else 400, if small then 50 else 66), Palette.Blue, push("Use"))
+	local use = Look.brick(g, "Use", UDim2.fromOffset(if small then 300 else 380, if small then 50 else 64), Palette.Blue, push("Use"))
 	use.AnchorPoint = Vector2.new(0.5, 1)
 	use.Position = UDim2.new(0.5, 0, 1, if small then -10 elseif touch then -40 else -34)
 	local on = use:FindFirstChild("Face") :: Frame
@@ -312,7 +328,7 @@ end
 
 local function egg(k: number): Frame
 	local high = if small then 32 else 44
-	local f = Look.box(parts.nests, "Egg" .. k, UDim2.fromOffset(if small then 66 else 96, high), nil, Look.INK, 0.15)
+	local f = Look.box(parts.nests, "Egg" .. k, UDim2.fromOffset(if small then 74 else 100, high), nil, Look.INK, 0.15)
 	f.LayoutOrder = k
 	Look.round(f, -1)
 	Look.edge(f, Look.WHITE, 2)
@@ -382,18 +398,22 @@ function HomeHud.update(v: View, dt: number)
 		parts.tallyText.Text = goals.done .. "/" .. goals.of
 		parts.tally.BackgroundColor3 = if goals.done >= goals.of then Color3.fromRGB(40, 140, 60) else Look.INK
 	end
-	parts.fare.Text = if v.fare == 0 then "Free ride" else Short.money(v.fare)
+	parts.fare.Text = if v.fare == 0 then "Free ride" else Short.money(v.fare) .. " a ride"
 	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
 	parts.goal.Visible = v.goal ~= nil
 	parts.goalText.Text = v.goal or ""
 	parts.skip.Visible = v.canSkip
 	local simple = v.simple == true
 	for _, m in menus do
-		m.button.Visible = not simple or m.few ~= nil
-		m.button.Position = if simple and m.few then m.few else m.full
+		m.button.Visible = not simple or m.first
 	end
-
 	parts.owner.Visible = v.owner == true
+	local from = if small then 14 else 22
+	local row: { any } = if v.owner then { parts.owner, corners[1], corners[2] } else corners
+	for _, b in row do
+		b.Position = UDim2.new(1, -from, 0, if small then 0 else 4)
+		from += b.Size.X.Offset + 8
+	end
 	parts.Shop.Visible = v.shop == true and not v.simple
 	local s, party = v.season, v.party
 	parts.season.Visible = s ~= nil or party ~= nil
@@ -437,6 +457,10 @@ function HomeHud.update(v: View, dt: number)
 	if p then
 		if p.title ~= promptWas then
 			promptWas, promptAge = p.title, 0
+		end
+		-- (A cocoon that finishes while they're standing by it: the same words, and now it can be pressed.)
+		if parts.use:GetAttribute("Ready") ~= p.ready then
+			parts.use:SetAttribute("Ready", p.ready)
 			Look.paint(parts.use, if p.ready then Palette.Blue else Palette.StoneDark)
 		end
 		parts.useText.Text = p.title
@@ -456,6 +480,7 @@ function HomeHud.unmount()
 	end
 	table.clear(parts)
 	table.clear(menus)
+	table.clear(corners)
 	promptWas = ""
 end
 

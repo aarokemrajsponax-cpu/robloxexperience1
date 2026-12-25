@@ -4,6 +4,7 @@ local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
 local check = Load.check
+local Look = Load.module("src/client/UI/Look")
 local Instance, Vector3, CFrame = Load.Instance, Load.Vector3, Load.CFrame
 local Vector2 = Load.roblox.Vector2
 local Hud = Load.module("src/client/UI/Hud")
@@ -46,11 +47,13 @@ local function view(over)
 	return v
 end
 
-for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true }, { "tablet", 1080, 810, true } } do
+for _, device in Draw.devices do
 	local name, w, h, touch = device[1], device[2], device[3], device[4]
+	local k, room = Look.fit(Vector2.new(w, h), touch)
+	Look.scale = k
 	local gui = Instance.new("PlayerGui")
-	Hud.mount(gui, touch, Vector2.new(w, h))
-	local root = gui:FindFirstChild("Fight")
+	Hud.mount(gui, touch, room)
+	local root = Draw.on(gui, "Fight")
 	local function at(path)
 		local here = root
 		for part in string.gmatch(path, "[^/]+") do
@@ -109,7 +112,7 @@ for _, device in { { "desktop", 1280, 720, false }, { "phone", 844, 390, true },
 	for k = 1, 8 do
 		wide += at("Top/Cocoons/Cocoon" .. k).Size.X.Offset + 9
 	end
-	check(name .. ": the twist stays beside the clock, and eight cocoons still fit across", at("Top/Clock/Twist").Visible and text("Top/Clock/Twist/Name") == "Full Nest" and wide <= w, wide)
+	check(name .. ": the twist stays beside the clock, and eight cocoons still fit across", at("Top/Clock/Twist").Visible and text("Top/Clock/Twist/Name") == "Full Nest" and wide <= room.X, wide)
 	check(name .. ": who knocked out whom, down the side", #at("Feed"):GetChildren() == 2)
 	for _ = 1, 170 do
 		Hud.update(view({}), 1 / 30)
