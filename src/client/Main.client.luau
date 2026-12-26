@@ -943,7 +943,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			pay = if type(m.pay) == "table" then m.pay[me] else nil
 			did = if type(m.did) == "table" then m.did[me] else nil
 			if won then
-				Sounds.play(if grand then "fanfare" else "win")
+				Sounds.play(if grand then "winBig" else "win")
 				local at = where(me)
 				if at then
 					Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
@@ -1149,6 +1149,7 @@ local function draw(dt: number)
 	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
+		Music.under = false
 		ArenaView.away()
 	end
 	if home then
@@ -1243,7 +1244,11 @@ local function draw(dt: number)
 	Steady.run("The name plates", Plates.update, me, close, final, nameOf, CocoonView.modelOf)
 	-- (Ten seconds that build: the music winds up, the light deepens.)
 	local build = if final then 1 - time / Config.Round.finalTime else 0
-	Steady.run("The music", Music.step, "arena", dt, if final then 0.35 + 0.65 * build else 0)
+	Music.under = phase == "Fight" and mine("Out") == true
+	Steady.run("The music", Music.step, if phase == "Break" then "wait" else "arena", dt, if final then 0.35 + 0.65 * build else 0, if phase == "Look" then time else nil)
+	if phase == "Break" then
+		Music.prepare("arena") -- (the next fight's song is there before it's wanted)
+	end
 	Effects.finale(build)
 
 	local out = mine("Out") == true

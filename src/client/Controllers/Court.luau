@@ -670,7 +670,7 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 	if card and now >= card.at then
 		ending, ended = nil, true
 		BossHud.result(card.r)
-		Sounds.play(if card.r.won then "fanfare" else "lose")
+		Sounds.play(if card.r.won then "winBig" else "lose")
 		if card.r.won then
 			if at then
 				Effects.sparkle(at + V(0, 3, 0), GOLD, 40, 26, 1.4)

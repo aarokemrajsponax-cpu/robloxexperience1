@@ -185,6 +185,11 @@ tick(3)
 part("a round")
 untilPhase("Look", 30)
 untilPhase("Fight", 10)
+do
+	local song = Load.module("src/client/Fx/Music").peek()
+	local late = if song and song.track.drop then song.sound.PlayedTo - song.track.drop else 99
+	check("the song comes in on GO", song ~= nil and song.list == "arena" and math.abs(late) < 0.12 and song.up == 1, late)
+end
 local match = Round.peek().match
 local me = match.contest.fighters.p501
 local function hurtBy(weapon, much, hard)
@@ -418,7 +423,7 @@ do
 	local last = {}
 	for _, e in log do
 		if e.what == "sound" then
-			if e.name == "fanfare" or e.name == "win" then
+			if e.name == "fanfare" or e.name == "win" or e.name == "winBig" then
 				if #jingles > 0 and e.t - jingles[#jingles] < 1.7 then
 					table.insert(twice, e.name .. " over another at " .. e.t)
 				end

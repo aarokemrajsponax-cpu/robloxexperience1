@@ -314,7 +314,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants
@@ -322,7 +322,10 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 
 **Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in
 `src/shared/Kit.luau`, swap in your own upload there). Sounds (`src/shared/SoundBook.luau`) and music
-(`src/client/Fx/Music.luau`) are licensed recordings from Roblox's own audio library.
+(`src/client/Fx/Music.luau`) are licensed recordings on Roblox: the songs from Monstercat (Crab Rave,
+Expedition) and DistroKid (Tobu, Zero-Project), put up there by the companies themselves, the sounds from
+Pro Sound Effects, APM and Roblox. A fight's song starts early enough that its drop lands on GO. A song that
+won't load is passed over for the next one; to change one, change its id (and its `volume` and `drop`).
 
 Saving uses [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris, under the Apache
 2.0 licence (`licenses/ProfileStore-LICENSE.txt`).

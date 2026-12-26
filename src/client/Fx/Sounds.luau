@@ -18,6 +18,10 @@ group.Name = "Effects"
 group.Volume = 1
 group.Parent = SoundService
 Sounds.group = group
+-- (Many hits at once are pressed together rather than crackling.)
+local press = Instance.new("CompressorSoundEffect")
+press.Threshold, press.Ratio, press.Attack, press.Release, press.GainMakeup = -10, 5, 0.004, 0.12, 0
+press.Parent = group
 
 local pools: { [string]: { sounds: { Sound }, next: number } } = {}
 local turn: { [string]: number } = {}
@@ -59,6 +63,11 @@ local function make(name: string, take: SoundBook.Take, parent: Instance): Sound
 	return s
 end
 
+local NONE: { SoundBook.Take } = {}
+local function extra(book: SoundBook.Sound): { SoundBook.Take }
+	return book.with or NONE
+end
+
 -- Every sound, fetched ahead of time: the first swing of a bat should be heard as it's swung, not
 -- when it has finished loading.
 function Sounds.prepare()
@@ -67,6 +76,11 @@ function Sounds.prepare()
 		for k, take in book.takes do
 			local s = make(name, take, SoundService)
 			pools[name .. k] = { sounds = { s }, next = 0 }
+			table.insert(all, s)
+		end
+		for k, take in extra(book) do
+			local s = make(name .. "+" .. k, take, SoundService)
+			pools[name .. "+" .. k] = { sounds = { s }, next = 0 }
 			table.insert(all, s)
 		end
 	end
@@ -112,6 +126,40 @@ local function crowded(name: string, at: Vector3, clock: number): (boolean, numb
 	return true, far
 end
 
+-- One recording, from its own few players.
+local function sound(key: string, name: string, take: SoundBook.Take, at: Vector3?): Sound
+	local pool = pools[key]
+	if not pool then
+		pool = { sounds = {}, next = 0 }
+		pools[key] = pool
+	end
+	pool.next = pool.next % MOST + 1
+	local old = pool.sounds[pool.next]
+	local s: Sound = if old and old.Parent then old else make(name, take, if at then place(at) else SoundService)
+	pool.sounds[pool.next] = s
+	local p = s.Parent
+	if at and p and p:IsA("BasePart") then
+		p.CFrame = CFrame.new(at)
+	end
+	return s
+end
+
+-- Cut short: something that was leading up to what has now happened.
+function Sounds.stop(name: string)
+	for k = 1, #SoundBook[name].takes do
+		local pool = pools[name .. k]
+		if pool then
+			for _, s in pool.sounds do
+				s:Stop()
+			end
+		end
+	end
+end
+
+local NOTE = 2 ^ (1 / 12)
+local UP = { 0, 2, 4, 7, 9, 12 } -- how a run climbs, in notes: a scale with no wrong ones in it
+local runs: { [string]: { at: number, up: number } } = {}
+
 function Sounds.play(name: string, how: How?)
 	local book = SoundBook[name]
 	if not book then
@@ -143,26 +191,26 @@ function Sounds.play(name: string, how: How?)
 	Sounds.count += 1
 	turn[name] = (turn[name] or 0) % #book.takes + 1
 	local take = book.takes[turn[name]]
-	local key = name .. (if h.at then "@" else "") .. turn[name]
-	local pool = pools[key]
-	if not pool then
-		pool = { sounds = {}, next = 0 }
-		pools[key] = pool
-	end
-	pool.next = pool.next % MOST + 1
-	local old = pool.sounds[pool.next]
-	local s: Sound = if old and old.Parent then old else make(name, take, if h.at then place(h.at) else SoundService)
-	if s ~= old then
-		pool.sounds[pool.next] = s
-	elseif h.at then
-		local p = s.Parent
-		if p and p:IsA("BasePart") then
-			p.CFrame = CFrame.new(h.at)
-		end
+	local s = sound(name .. (if h.at then "@" else "") .. turn[name], name, take, h.at)
+	local pitch = (h.pitch or 1) * (1 + (random:NextNumber() - 0.5) * book.spread * 2)
+	if book.climb and not h.at then
+		local run = runs[name]
+		local up = if run and clock - run.at < book.climb then math.min(run.up + 1, #UP) else 1
+		runs[name] = { at = clock, up = up }
+		pitch *= NOTE ^ (UP[up] * 0.6)
 	end
 	s.Volume = take.volume * (h.volume or 1)
-	s.PlaybackSpeed = book.pitch * (h.pitch or 1) * (1 + (random:NextNumber() - 0.5) * book.spread * 2)
+	s.PlaybackSpeed = book.pitch * pitch
 	s:Play()
+	-- (What goes with it. From far off, the thing itself is enough.)
+	if far < 70 then
+		for k, also in extra(book) do
+			local more = sound(name .. (if h.at then "@+" else "+") .. k, name .. "+" .. k, also, h.at)
+			more.Volume = also.volume * (h.volume or 1)
+			more.PlaybackSpeed = (also.pitch or 1) * pitch
+			more:Play()
+		end
+	end
 	local spot = s.Parent
 	if h.at and spot and spot:IsA("BasePart") then
 		table.insert(crowds[name].list, { part = spot, far = far })

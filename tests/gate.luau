@@ -343,7 +343,7 @@ money = save().money
 hold(0.5)
 check("she falls: the film again", state:GetAttribute("Stage") == "Won" and camera.CameraType.Name == "Scriptable" and (played.herFall or 0) == 1 and find("Boss/Ending") == nil)
 hold(6.4)
-check("...then what everyone did, and what it's worth", camera.CameraType.Name == "Custom" and text("Boss/Ending/Head") == "VICTORY!" and (played.fanfare or 0) >= 1)
+check("...then what everyone did, and what it's worth", camera.CameraType.Name == "Custom" and text("Boss/Ending/Head") == "VICTORY!" and (played.winBig or 0) >= 1)
 do
 	local down, level = view()
 	check("...with the view behind you again, and never once tilted in the whole fight", down > 8 and down < 25 and level < 0.001 and tilted < 0.001, string.format("%.1f %.3f %.3f", down, level, tilted))

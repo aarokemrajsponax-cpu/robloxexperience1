@@ -157,13 +157,33 @@ roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
 		Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
 	end, wire(inst.Name, ...))
 end)
+-- A song plays on by itself from wherever it's put.
+local tape = {}
+roblox.implementProperty("Sound", "PlayedTo", function(s)
+	local t = tape[mark(s)]
+	return if t then t.at + (Load.clock - t.since) else 0
+end, function(s, at)
+	tape[mark(s)] = { at = at, since = Load.clock }
+end)
+roblox.implementProperty("Sound", "PlaysFor", function()
+	return 300
+end)
+roblox.implementProperty("Sound", "HasLoaded", function(s)
+	return tape[mark(s)] ~= nil and not Load.deaf
+end)
+roblox.implementMethod("Sound", "Stop", function(s)
+	tape[mark(s)] = nil
+end)
 -- What was heard, and how many sparks flew.
 Load.played, Load.emitted = {}, 0
 roblox.implementMethod("Sound", "Play", function(s)
 	assert(string.match(s.SoundId, "^rbxassetid://%d+$"), "a sound with no recording: " .. s.Name)
 	Load.played[s.Name] = (Load.played[s.Name] or 0) + 1
 	if s.Name == "Music" then
-		Load.signalOf(s, "Loaded"):Fire()
+		tape[mark(s)] = { at = 0, since = Load.clock }
+		if not Load.deaf then -- (set by tests/music.luau: a song that never comes)
+			Load.signalOf(s, "Loaded"):Fire()
+		end
 	end
 	if Load.onPlay then
 		Load.onPlay(s)
@@ -445,7 +465,9 @@ local function keyed()
 	})
 end
 local function source(path)
-	return (string.gsub(fs.readFile(path), "(local%s+%w+:%s*{%s*%[(%w+)%]:[^\n]-=%s*){}", function(before, class)
+	-- (What only a running Roblox knows about a song goes by another name here: see `tape`.)
+	local text = string.gsub(fs.readFile(path), "%.(%a+)", { TimePosition = ".PlayedTo", TimeLength = ".PlaysFor", IsLoaded = ".HasLoaded" })
+	return (string.gsub(text, "(local%s+%w+:%s*{%s*%[(%w+)%]:[^\n]-=%s*){}", function(before, class)
 		return before .. (if KEYED[class] then "__keyed()" else "{}")
 	end))
 end

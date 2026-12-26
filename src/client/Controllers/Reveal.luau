@@ -34,7 +34,7 @@ local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, tune: number?, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
+local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, rise: string, rising: boolean, tune: number?, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
 local dark: ColorCorrectionEffect? = nil
 local from: CFrame? = nil -- where the camera was
 local BACK = 0.32 -- seconds it takes to go back there
@@ -165,6 +165,8 @@ local function begin()
 		show = show,
 		cracks = if slow then SLOW.cracks else CRACKS,
 		bursts = if slow then SLOW.burst else BURST,
+		rise = if slow then "riseLong" else "rise",
+		rising = false,
 		fine = if e.finish then PetView.make(e.id, stage, e.finish, how) else nil,
 		frame = first.frame * CFrame.new(Plot.Nests[first.e.nest] or Plot.Nests[1]),
 		age = 0,
@@ -212,6 +214,7 @@ local function clear()
 		return
 	end
 	running = nil
+	Sounds.stop(r.rise)
 	r.cocoon.built.model:Destroy()
 	r.pet.model:Destroy()
 	if r.fine then
@@ -313,6 +316,11 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		local want = CFrame.lookAt(eye, (r.frame * CFrame.new(0, 3.9, 0)).Position)
 		camera.CFrame = if t < 0.55 then start:Lerp(want, x) else want
 	end
+	-- (Something coming, all the way up to the burst.)
+	if not r.rising and t < BURST then
+		r.rising = true
+		Sounds.play(r.rise)
+	end
 	-- The cocoon: rocking harder and harder, open a little further with each crack.
 	for k, at in r.cracks do
 		if t >= at and r.cracked < k and t < BURST then
@@ -340,6 +348,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	local s = t - BURST
 	if not r.burst then
 		r.burst = true
+		Sounds.stop(r.rise)
 		-- (If there's more to come, the big sounds wait for it.)
 		local now_ = grand and not r.fine
 		Sounds.play(if now_ then "revealBig" else "reveal")
