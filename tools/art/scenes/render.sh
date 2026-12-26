@@ -18,7 +18,7 @@ if [ ! -f ../json/kit.txt ]; then
 	(cd "$root" && "$LUNE" run tests/look.luau kit tools/art/json/kit.json 2> tools/art/json/kit.txt)
 	(cd "$root" && "$LUNE" run tests/look.luau arena tools/art/json/arena.json && "$LUNE" run tests/look.luau observatory tools/art/json/observatory.json)
 fi
-[ -f ../faces/sheet.png ] || node faces.js ../faces
+[ ../faces/sheet.png -nt faces.js ] || node faces.js ../faces
 n=new
 if [ "$what" = icon ]; then
 	if [ -n "$quick" ]; then "$PY" icon.py $n 512 512 8; else "$PY" icon.py $n 1024 1024 96; fi
