@@ -21,6 +21,7 @@ export type View = {
 	waiting: number, -- cocoons in line for a nest
 	goal: string?,
 	canSkip: boolean,
+	canGo: boolean?, -- there's somewhere to go for it
 	simple: boolean?, -- the first few minutes: only the menus that are any use yet
 	prompt: Prompt?,
 	away: boolean?, -- far enough from their own base to want taking back to it
@@ -46,7 +47,7 @@ local shown = 0 -- the money as drawn, catching up with the real thing (kept whe
 local bump, promptAge, promptWas = 0, 1, ""
 local readyAge = 0
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use", "Rush", "Base".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base".
 HomeHud.onButton = function(_name: string) end
 
 local function push(name: string): () -> ()
@@ -86,26 +87,38 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.nests = nests
 	parts.eggs = {}
 
-	-- The menus, two by three under the money (three across on a phone). All one quiet colour: PLAY is
-	-- the loud one. The two that aren't part of the game are small, in the far corner.
-	local size = if small then 54 else 70
-	local gap, cols = 8, if small then 3 else 2
+	-- The menus, two by three under the money (three across on a phone). Each a violet tile with its
+	-- picture standing up out of the top and its name across the foot: PLAY is the loud one. The two that
+	-- aren't part of the game are small, in the far corner.
+	local size = if small then 58 else 78
+	local tall = if small then 52 else 66
+	local gap, cols = if small then 12 else 14, if small then 3 else 2
+	local under, down = high + (if small then 24 else 30), tall + (if small then 19 else 24)
 	local column = Look.box(g, "Menus", UDim2.fromScale(1, 1))
 	for k, m in { { "Pets", "Paw" }, { "Goals", "Target" }, { "Weapons", "Bat" }, { "Abilities", "Boost" }, { "Style", "Hat" }, { "Shop", "Gem" }, { "Settings", "Cog" }, { "Guide", "Star" } } do
 		local corner = k > 6
 		local across = if corner then (if small then 44 else 54) else size
-		local b, face = Look.brick(column, m[1], UDim2.fromOffset(across, across), if k == 1 then Palette.Purple else Look.TILE, push(m[1]))
+		local b, face = Look.brick(column, m[1], UDim2.fromOffset(across, if corner then across else tall), Look.VIOLET, push(m[1]))
 		if corner then
 			b.AnchorPoint = Vector2.new(1, 0)
 			corners[k - 6] = b
 		else
-			b.Position = UDim2.fromOffset(10 + (k - 1) % cols * (size + gap), high + 16 + (k - 1) // cols * (size + gap))
+			b.Position = UDim2.fromOffset(12 + (k - 1) % cols * (size + gap), under + (k - 1) // cols * down)
 		end
 		menus[m[1]] = { first = k == 1 or corner, button = b }
 		-- (On a phone the two in the corner are only a picture: there's no room to read a word that small.)
 		local bare = corner and small
 		local box = Look.box(face, "IconBox", UDim2.fromScale(if bare then 0.9 else 0.7, if bare then 0.9 else 0.7), UDim2.new(0.5, 0, 0, if bare then 2 else 0))
 		box.AnchorPoint = Vector2.new(0.5, 0)
+		if not corner then
+			local art = if small then 50 else 66
+			box.Size, box.Position = UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, if small then -13 else -17)
+			-- (A thin light edge inside the dark one.)
+			local rim = Look.box(face, "Rim", UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2))
+			Look.round(rim, 12)
+			Look.edge(rim, Look.WHITE, 1.5, 0.62)
+			rim.ZIndex = 0
+		end
 		if m[1] == "Guide" and bare then
 			local q = Look.text(box, "Ask", 26, true, Palette.Yellow)
 			q.Text, q.Size = "?", UDim2.fromScale(1, 1)
@@ -113,21 +126,33 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		else
 			Hud.icon(box, m[2])
 		end
-		if not bare then
-			Look.label(face, m[1], if small then 17 elseif corner then 18 else 22, if small or corner then 13 else 15)
+		if not corner then
+			local t = Look.text(face, "Does", if small then 14.5 else 19, true)
+			t.AnchorPoint = Vector2.new(0.5, 1)
+			t.Size = UDim2.new(1, if small then 12 else 14, 0, if small then 20 else 26)
+			t.Position = UDim2.new(0.5, 0, 1, if small then 4 else 5)
+			t.Text = m[1]
+			t.ZIndex = 3
+			Look.outline(t, if small then 2.5 else 3)
+		elseif not bare then
+			Look.label(face, m[1], 18, 13)
 		end
 		parts[m[1]] = b
 	end
 	-- Straight back to your base: under them, or on a phone beside them. Only there when you're away.
 	local rows = if small then 2 else 3
-	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then size else 54), Palette.Blue, push("Base"))
-	back.Position = if small then UDim2.fromOffset(10 + cols * (size + gap), high + 16 + size + gap) else UDim2.fromOffset(10, high + 16 + rows * (size + gap))
+	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then tall else 54), Palette.Blue, push("Base"))
+	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down - 6)
 	back.Visible = false
 	if small then
-		local box = Look.box(front_, "IconBox", UDim2.fromOffset(36, 36), UDim2.new(0.5, 0, 0, 0))
+		local box = Look.box(front_, "IconBox", UDim2.fromOffset(50, 50), UDim2.new(0.5, 0, 0, -13))
 		box.AnchorPoint = Vector2.new(0.5, 0)
 		Hud.icon(box, "Home")
-		Look.label(front_, "My base", 17, 13)
+		local t = Look.text(front_, "Does", 14.5, true)
+		t.AnchorPoint = Vector2.new(0.5, 1)
+		t.Size, t.Position = UDim2.new(1, 0, 0, 20), UDim2.new(0.5, 0, 1, 4)
+		t.Text, t.ZIndex = "My base", 3
+		Look.outline(t, 2.5)
 	else
 		local box = Look.box(front_, "IconBox", UDim2.fromOffset(46, 46), UDim2.new(0, 4, 0.5, 0))
 		box.AnchorPoint = Vector2.new(0, 0.5)
@@ -139,7 +164,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Look.outline(t, 2.5)
 	end
 	parts.base = back
-	local dot = Look.box(parts.Pets, "Dot", UDim2.fromOffset(16, 16), UDim2.new(1, -8, 0, -6), Look.BAD)
+	local dot = Look.box(parts.Pets, "Dot", UDim2.fromOffset(16, 16), UDim2.new(1, -9, 0, -7), Look.BAD)
 	Look.round(dot, -1)
 	Look.edge(dot, Look.WHITE, 2)
 	dot.ZIndex = 4
@@ -219,7 +244,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- Friends, under it.
 	local fh = if small then 44 else 52
-	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Look.TILE, push("Friends"))
+	local friends = Look.brick(g, "Friends", UDim2.fromOffset(play.Size.X.Offset, fh), Look.VIOLET, push("Friends"))
 	friends.AnchorPoint = Vector2.new(1, 0)
 	friends.Position = UDim2.new(1, play.Position.X.Offset, 0.5, play.Position.Y.Offset + play.Size.Y.Offset / 2 + (if small then 6 else 14))
 	local side = friends:FindFirstChild("Face") :: Frame
@@ -259,11 +284,35 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
 	goal.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(goal, -1)
-	Look.edge(goal, Palette.Yellow, 2.5)
+	Look.edge(goal, Look.LILAC, 2, 0.35)
 	parts.goal = goal
-	parts.goalText = Look.text(goal, "Text", if small then 16 else 22, true, Palette.Yellow)
-	parts.goalText.Size = UDim2.new(1, if small then -58 else -76, 1, 0)
-	parts.goalText.Position = UDim2.fromOffset(12, 0)
+	parts.goalText = Look.text(goal, "Text", if small then 16 else 22, true)
+	parts.goalText.TextXAlignment = Enum.TextXAlignment.Left
+	parts.goalText.Position = UDim2.fromOffset(if small then 14 else 18, 0)
+	-- GO: takes you there. (The whole line can be pressed, and a bit round it.)
+	local go = Look.box(goal, "GoTag", UDim2.fromOffset(if small then 50 else 66, if small then 26 else 36), UDim2.new(1, -4, 0.5, 0), Look.WHITE)
+	go.AnchorPoint = Vector2.new(1, 0.5)
+	Look.round(go, -1)
+	Look.shade(go, Palette.shade(Palette.Lime, 0.22), Palette.Lime)
+	Look.edge(go, Look.INK, 2)
+	local word = Look.text(go, "Word", if small then 16 else 22, true)
+	word.Text, word.Size = "GO", UDim2.fromScale(1, 1)
+	Look.outline(word, 2)
+	parts.goTag = go
+	local press = Instance.new("TextButton")
+	press.Name = "Go"
+	press.BackgroundTransparency = 1
+	press.Text = ""
+	press.Size = UDim2.new(1, 0, 0, if small then 46 else 52)
+	press.AnchorPoint = Vector2.new(0, 0.5)
+	press.Position = UDim2.fromScale(0, 0.5)
+	press.ZIndex = 5
+	press.Parent = goal
+	press.Activated:Connect(function()
+		Look.sound("press")
+		HomeHud.onButton("Go")
+	end)
+	parts.go = press
 	local skip = Instance.new("TextButton")
 	skip.Name = "Skip"
 	skip.BackgroundTransparency = 1
@@ -366,6 +415,12 @@ local function fly(dt: number)
 	end
 end
 
+-- One of the buttons, by its name, if it's there to be pressed.
+function HomeHud.button(name: string): GuiObject?
+	local b: GuiObject? = parts[name] or (if name == "Play" and stage then stage:FindFirstChild("Play") :: GuiObject? else nil)
+	return if gui and gui.Enabled and b and b.Visible then b else nil
+end
+
 function HomeHud.show(on: boolean)
 	if gui then
 		gui.Enabled = on
@@ -461,8 +516,19 @@ function HomeHud.update(v: View, dt: number)
 	end
 	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
 	parts.goal.Visible = v.goal ~= nil
-	parts.goalText.Text = v.goal or ""
 	parts.skip.Visible = v.canSkip
+	parts.go.Visible, parts.goTag.Visible = v.canGo == true, v.canGo == true
+	local line = v.goal or ""
+	local ends = if v.canGo then (if small then 60 else 78) elseif v.canSkip then (if small then 50 else 64) else (if small then 14 else 18)
+	if parts.goalText.Text ~= line or parts.goalEnds ~= ends then
+		-- (As wide as what it says.)
+		parts.goalText.Text, parts.goalEnds = line, ends
+		local size = if small then 18 else 24
+		local wide = math.min(Look.wide(line, size, true) + 8, if small then 330 else 520)
+		parts.goalText.TextSize = size
+		parts.goalText.Size = UDim2.new(0, wide, 1, 0)
+		parts.goal.Size = UDim2.fromOffset(wide + ends + (if small then 14 else 18), parts.goal.Size.Y.Offset)
+	end
 	local simple = v.simple == true
 	for _, m in menus do
 		m.button.Visible = not simple or m.first

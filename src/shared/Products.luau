@@ -5,8 +5,9 @@
 --      make one for each thing below. (Its name, picture and price are what Roblox shows.)
 --   2. Roblox gives each one a number. Put it here as its `product`, then publish the game again.
 --
--- At 0 a thing isn't on sale and players never see it. The owner does, and can take it for nothing to
--- try it. `robux` is only a price to start from: what anybody really pays is what you set on Roblox.
+-- At 0 a thing isn't on sale and nobody sees it. Nothing here is ever free, for anybody, the owner too.
+-- `robux` is only a price to start from: what anybody really pays is what you set on Roblox.
+-- `picture`: the product's own picture on Roblox, drawn big on its card in the shop.
 -- Money and cocoons are never sold. Hatch Now only shortens the wait for cocoons a player already has:
 -- what comes out is as it always was.
 
@@ -17,29 +18,30 @@ export type Item = {
 	count: number?, -- how many (Extra Time)
 	product: number,
 	robux: number,
+	picture: number,
 }
 
 local Products = {}
 
 Products.list = {
 	-- Weapons: a good deal better than the ones money buys. Kept for good.
-	{ id = "Moon", kind = "weapon", gives = "Moon", product = 3752225002, robux = 599 },
-	{ id = "Storm", kind = "weapon", gives = "Storm", product = 3752225669, robux = 799 },
+	{ id = "Moon", kind = "weapon", gives = "Moon", product = 3752225002, robux = 599, picture = 114401093057633 },
+	{ id = "Storm", kind = "weapon", gives = "Storm", product = 3752225669, robux = 799, picture = 129504341779615 },
 	-- Hacker powers and the bodyguard: each fills one of the two ability slots. Kept for good.
-	{ id = "Guard", kind = "ability", gives = "Guard", product = 3752225997, robux = 699 },
-	{ id = "Glitch", kind = "ability", gives = "Glitch", product = 3752226287, robux = 999 },
-	{ id = "Freeze", kind = "ability", gives = "Freeze", product = 3752226682, robux = 1499 },
+	{ id = "Guard", kind = "ability", gives = "Guard", product = 3752225997, robux = 699, picture = 108263710243201 },
+	{ id = "Glitch", kind = "ability", gives = "Glitch", product = 3752226287, robux = 999, picture = 124288627765168 },
+	{ id = "Freeze", kind = "ability", gives = "Freeze", product = 3752226682, robux = 1499, picture = 137412465947914 },
 	-- 30 more seconds on the clock. Used up, one a time.
-	{ id = "Time1", kind = "time", count = 1, product = 3752227070, robux = 49 },
-	{ id = "Time5", kind = "time", count = 5, product = 3752227523, robux = 199 },
+	{ id = "Time1", kind = "time", count = 1, product = 3752227070, robux = 49, picture = 101084534352658 },
+	{ id = "Time5", kind = "time", count = 5, product = 3752227523, robux = 199, picture = 75489680275636 },
 	-- Every cocoon in their nests is ready at once. Used up, once a time.
-	{ id = "Hatch", kind = "hatch", product = 0, robux = 49 },
+	{ id = "Hatch", kind = "hatch", product = 3752299437, robux = 59, picture = 96568964140830 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
-	{ id = "Season", kind = "season", product = 3752228045, robux = 249 },
+	{ id = "Season", kind = "season", product = 3752228045, robux = 249, picture = 138635847636530 },
 	-- Only for show.
-	{ id = "Velvet", kind = "style", gives = "Velvet", product = 3752228335, robux = 99 },
-	{ id = "Emerald", kind = "style", gives = "Emerald", product = 3752228613, robux = 149 },
+	{ id = "Velvet", kind = "style", gives = "Velvet", product = 3752228335, robux = 99, picture = 85441037998675 },
+	{ id = "Emerald", kind = "style", gives = "Emerald", product = 3752228613, robux = 149, picture = 97807260437698 },
 } :: { Item }
 
 Products.byId = {} :: { [string]: Item }

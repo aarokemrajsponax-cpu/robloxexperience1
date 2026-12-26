@@ -415,4 +415,8 @@ tick(4)
 local average, worst = Play.times()
 check("nothing broke, on any frame", next(Play.broken) == nil)
 check("a frame of scripts is quick, even here", average < 0.012, string.format("%.1f ms on average, %.1f at worst", average * 1000, worst * 1000))
+do
+	local n, which = Play.cut()
+	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)
+end
 Load.done()

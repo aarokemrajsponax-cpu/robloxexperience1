@@ -442,4 +442,8 @@ do
 	check("he never says the same thing over and over", most <= 2, most .. " times: " .. which)
 end
 check("nothing broke, on any frame", next(Play.broken) == nil)
+do
+	local n, which = Play.cut()
+	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)
+end
 Load.done()

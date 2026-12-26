@@ -38,7 +38,7 @@ local word = ""
 local gateLong = 60
 local code = { name = "", cash = "", days = 7, most = 0, cocoon = false }
 
-local GREY = Color3.fromRGB(120, 128, 152)
+local GREY = Color3.fromRGB(96, 88, 158)
 
 local function again()
 	version += 1
@@ -53,7 +53,7 @@ end
 -- Pieces
 ---------------------------------------------------------------------------------------------------
 local function words(parent: Instance, name: string, text: string, size: number, x: number, y: number, wide: number, show: boolean?, colour: Color3?): TextLabel
-	local t = Look.text(parent, name, size, show, colour or Look.INK)
+	local t = Look.text(parent, name, size, show, colour or Look.WHITE)
 	t.Text = text
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.Position = UDim2.fromOffset(x, y)
@@ -64,7 +64,8 @@ end
 local function card(parent: Instance, name: string, x: number, y: number, w: number, h: number, edge: Color3?): Frame
 	local f = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Look.WHITE)
 	Look.round(f, 12)
-	Look.edge(f, edge or Color3.fromRGB(206, 212, 228), if edge then 3.5 else 2)
+	Look.shade(f, Color3.fromRGB(80, 68, 150), Color3.fromRGB(46, 37, 96))
+	Look.edge(f, edge or Color3.fromRGB(122, 108, 200), if edge then 3.5 else 2)
 	return f
 end
 
@@ -183,9 +184,9 @@ function DRAW.Events(f, w, h, small)
 		local c = card(f, "Party" .. k, (k - 1) * (cw + gap), top, cw, ch, if on then Palette.Lime else nil)
 		local bh = if small then 32 else 44
 		local size = if small then 16 else 24
-		local t = words(c, "Name", x[3], size, 0, if small then 4 else 14, cw, true, if x[1] == "money" then Palette.shade(Palette.Gold, -0.35) else Palette.Purple)
+		local t = words(c, "Name", x[3], size, 0, if small then 4 else 14, cw, true, if x[1] == "money" then Palette.Yellow else Look.bright(Palette.Purple))
 		t.TextXAlignment = Enum.TextXAlignment.Center
-		local l = words(c, "Line", if on then Short.time(to - now) .. " left" else x[4], if small then 12 else 15, 4, (if small then 8 else 22) + size, cw - 8, on, if on then Palette.shade(Palette.Lime, -0.45) else Look.FADED)
+		local l = words(c, "Line", if on then Short.time(to - now) .. " left" else x[4], if small then 12 else 15, 4, (if small then 8 else 22) + size, cw - 8, on, if on then Look.bright(Palette.Lime) else Look.LILAC)
 		l.TextXAlignment = Enum.TextXAlignment.Center
 		local room = ch - bh - 68
 		if room > 40 and not small then
@@ -243,7 +244,7 @@ function DRAW.Vespera(f, w, h, small)
 	local function plate(name: string, k: number, title: string, note: string, picture: string, keys: number): Frame
 		local c = card(f, name, (k - 1) * (cw + gap), top, cw, ch)
 		words(c, "Name", title, head, pad, if small then 3 else 10, cw - pad * 2, true, Palette.Purple)
-		local n = words(c, "Note", note, line, pad, (if small then 6 else 16) + head + 4, cw - pad * 2, false, Look.FADED)
+		local n = words(c, "Note", note, line, pad, (if small then 6 else 16) + head + 4, cw - pad * 2, false, Look.LILAC)
 		n.TextWrapped = true
 		n.TextYAlignment = Enum.TextYAlignment.Top
 		n.Size = UDim2.fromOffset(cw - pad * 2, line * 2 + 8)
@@ -332,8 +333,8 @@ function DRAW.People(f, w, h, small)
 	if not who then
 		local c = card(f, "Nobody", x, 0, rw, h)
 		words(c, "Title", "Press a name", if small then 18 else 24, 16, if small then 10 else 18, rw - 32, true)
-		words(c, "Line", "Odd moves: things that can't be done by playing.", if small then 12 else 15, 16, if small then 34 else 52, rw - 32, false, Look.FADED)
-		words(c, "Line2", "A bad connection can cause a few of them too.", if small then 12 else 15, 16, if small then 50 else 74, rw - 32, false, Look.FADED)
+		words(c, "Line", "Odd moves: things that can't be done by playing.", if small then 12 else 15, 16, if small then 34 else 52, rw - 32, false, Look.LILAC)
+		words(c, "Line2", "A bad connection can cause a few of them too.", if small then 12 else 15, 16, if small then 50 else 74, rw - 32, false, Look.LILAC)
 		local y = if small then 76 else 112
 		for k, b in if state then state.banned else {} do
 			local bh = if small then 32 else 42
@@ -353,7 +354,7 @@ function DRAW.People(f, w, h, small)
 	local iw = rw - pad * 2
 	local th = if small then 17 else 24
 	words(c, "Name", who.name .. (if who.owner then " (owner)" else ""), th, pad, if small then 2 else 8, iw * 0.6, true)
-	local info = words(c, "Info", Short.money(who.money) .. ", " .. who.won .. " wins", if small then 12 else 16, pad + iw * 0.6, if small then 5 else 12, iw * 0.4, false, Look.FADED)
+	local info = words(c, "Info", Short.money(who.money) .. ", " .. who.won .. " wins", if small then 12 else 16, pad + iw * 0.6, if small then 5 else 12, iw * 0.4, false, Look.LILAC)
 	info.TextXAlignment = Enum.TextXAlignment.Right
 	local top = if small then 28 else 48
 	local g = if small then 6 else 10
@@ -419,7 +420,7 @@ function DRAW.Powers(f, w, h, small)
 			ask({ act = "power", what = x[1], value = v })
 		end)
 	end
-	words(f, "Foot", "On the island only: they switch off when you ride up, so every round is fair.", if small then 12 else 16, 2, h - foot + 2, w, false, Look.FADED)
+	words(f, "Foot", "On the island only: they switch off when you ride up, so every round is fair.", if small then 12 else 16, 2, h - foot + 2, w, false, Look.LILAC)
 end
 
 function DRAW.Speak(f, w, h, small)
@@ -438,7 +439,7 @@ function DRAW.Speak(f, w, h, small)
 			ask({ act = "say", text = word, all = all })
 		end
 	end)
-	words(f, "Foot", "It goes through Roblox's text filter first, then across the top of their screens.", if small then 12 else 16, 2, y + row + (if small then 8 else 14), w, false, Look.FADED)
+	words(f, "Foot", "It goes through Roblox's text filter first, then across the top of their screens.", if small then 12 else 16, 2, y + row + (if small then 8 else 14), w, false, Look.LILAC)
 end
 
 function DRAW.Codes(f, w, h, small)
@@ -454,7 +455,7 @@ function DRAW.Codes(f, w, h, small)
 		local r = card(f, "Code" .. k, 0, (k - 1) * (rh + 4), lw, rh)
 		words(r, "Code", c.code, if small then 13 else 18, 10, if small then 0 else 3, lw * 0.7, true)
 		local gives = if c.cocoon and c.money then c.cocoon .. " + " .. Short.money(c.money) elseif c.cocoon then c.cocoon else Short.money(c.money or 0)
-		words(r, "Gives", gives .. (if c.left then ", " .. Seasons.left(c.left) else ""), if small then 12 else 14, 10, if small then 17 else 25, lw * 0.7, false, Look.FADED)
+		words(r, "Gives", gives .. (if c.left then ", " .. Seasons.left(c.left) else ""), if small then 12 else 14, 10, if small then 17 else 25, lw * 0.7, false, Look.LILAC)
 		if c.own then
 			careful(r, "End" .. c.code, lw - (if small then 60 else 76), 4, if small then 54 else 70, rh - 8, Look.BAD, "End", function()
 				ask({ act = "endCode", name = c.code })
@@ -528,7 +529,7 @@ function DRAW.Seasons(f, w, h, small)
 		t.Position = UDim2.new(0, 0, 1, if small then 0 else -3)
 		Look.outline(t, 2)
 	end
-	words(f, "Foot", if forced then running.season.name .. " is on because you put it on. This server only." else "Press one to try it on this server.", if small then 13 else 17, 2, h - foot + (if small then 8 else 14), w * 0.7, false, Look.FADED)
+	words(f, "Foot", if forced then running.season.name .. " is on because you put it on. This server only." else "Press one to try it on this server.", if small then 13 else 17, 2, h - foot + (if small then 8 else 14), w * 0.7, false, Look.LILAC)
 	if forced then
 		key(f, "Back", w * 0.72, h - foot + 2, w * 0.28, foot - 4, Palette.Lime, "Real date", function()
 			ask({ act = "season" })

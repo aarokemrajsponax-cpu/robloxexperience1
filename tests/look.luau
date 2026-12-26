@@ -87,6 +87,61 @@ function SHOW.kit()
 		end
 	end
 end
+-- Everything on the picture sheets (Shared/Art), each alone in a cell 40 wide. (For tools/art/scenes/sheets.py.)
+function SHOW.sheet()
+	local Models = "src/shared/Models/"
+	local Cocoon, Pet, Weapon, Icon, Style = Load.module(Models .. "Cocoon"), Load.module(Models .. "Pet"), Load.module(Models .. "Weapon"), Load.module(Models .. "Icon"), Load.module(Models .. "Style")
+	local Wings, Config = Load.module(Models .. "Wings"), Load.module("src/shared/Config")
+	local stdio = require("@lune/stdio")
+	local k = 0
+	for _, sheet in Load.module("src/shared/Art").sheets do
+		for _, name in sheet.names do
+			local kind, what_ = string.match(name, "(%a+) (%a+)")
+			if not kind then
+				continue
+			end
+			k += 1
+			local at = CF.new(k * 40, 0, 0)
+			local f = Load.Instance.new("Folder")
+			f.Parent = W
+			local s = Config.Styles[what_]
+			if kind == "icon" then
+				Icon.build(what_, f)
+			elseif kind == "weapon" then
+				Weapon.build(what_, CF.new(), f)
+			elseif kind == "cocoon" then
+				Cocoon.build(what_, CF.new(), f)
+			elseif kind == "pet" then
+				Pet.build(what_, CF.new(), f)
+			elseif kind == "style" then
+				continue -- (drawn by the script itself)
+			elseif Style.pieces[what_] then
+				Style.pieces[what_](f, CF.new(), s.colour, s.to)
+			elseif what_ == "Orbit" then
+				Kit.block(f, "Shard", V.new(0.5, 0.5, 0.5), CF.Angles(0.8, 0.6, 0.6), s.colour, { material = Load.roblox.Enum.Material.Neon })
+				Kit.block(f, "Shard", V.new(0.3, 1.1, 0.3), CF.Angles(0.2, 0.4, 0.2), s.to, { shine = 0.1 })
+			elseif what_ == "Motes" then
+				Kit.block(f, "Mote", V.new(0.5, 0.5, 0.5), CF.Angles(0.6, 0.7, 0.3), Palette.White, { material = Load.roblox.Enum.Material.Neon })
+			elseif what_ == "Halo" then
+				Style.halo(f, CF.new(), s.colour)
+			elseif what_ == "Crowned" then
+				Style.crown(f, CF.new() * CF.Angles(-0.16, 0.3, 0), 1.7)
+			elseif what_ == "VesperaCrown" then
+				Style.monarch(f, CF.new() * CF.Angles(-0.1, 0.3, 0), 2.1)
+			elseif what_ == "MonarchWings" then
+				for _, x in { -1, 1 } do
+					Wings.side(f, CF.new(x * 0.2, 0, 0) * CF.Angles(0, x * -0.12, 0), x, 3.3, Wings.Vespera, 2)
+				end
+			end
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CFrame = at * p.CFrame
+				end
+			end
+			stdio.ewrite(k .. " " .. name .. "\n")
+		end
+	end
+end
 -- Every cocoon, one at a time.
 function SHOW.gems()
 	local Cocoon = Load.module("src/shared/Models/Cocoon")

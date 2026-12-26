@@ -63,9 +63,13 @@ Book.LESSONS = {
 	train = {
 		{ say = "Pick any machine! Treadmill: speed. Bar: carrying. Bag: hitting. Grip trainer: holding on.", mood = "Happy", act = "Point" },
 	},
+	-- (Then he shows them round the buttons: TOUR.)
 	done = {
-		{ say = "Feel that? You're stronger already! Press PLAY and go win another one.", mood = "Happy", act = "Cheer" },
-		{ say = "I'm always close by. Come and say hi whenever you're stuck.", mood = "Wink", act = "Wave" },
+		{ say = "Feel that? You're stronger already! And look, you've got new buttons.", mood = "Happy", act = "Cheer" },
+	},
+	-- (For somebody who was here before the tour was.)
+	buttons = {
+		{ say = "Want to know what every button does? Come and ask me!", mood = "Wink", act = "Wave" },
 	},
 	skipped = {
 		{ say = "You know your way around! Come and find me if you get stuck.", mood = "Wink", act = "Wave" },
@@ -88,6 +92,20 @@ Book.LESSONS = {
 		{ say = "If you're going, train first. And take your friends. Please.", mood = "Calm", act = "Nod" },
 	},
 } :: { [string]: { Line } }
+
+---------------------------------------------------------------------------------------------------
+-- Round the buttons down the left of the screen (client/Controllers/Tour): a few words by each, and a
+-- few more in the menu it opens, beside the part of it named in `at`
+---------------------------------------------------------------------------------------------------
+Book.TOUR = {
+	{ menu = "Pets", press = "Your pets live in here. Press it!", inside = "They earn all day. Level them up here!", at = "Picked/Upgrade" },
+	{ menu = "Goals", press = "Three little jobs, every day.", inside = "Do all three and win a cocoon!", at = "Gift" },
+	{ menu = "Weapons", press = "Time for a better weapon?", inside = "Pick one, then get it right here.", at = "Stage/Get" },
+	{ menu = "Abilities", press = "Tricks for the arena!", inside = "You can carry two of these at once.", at = "Shelf/Dash" },
+	{ menu = "Style", press = "Trails and auras. So shiny!", inside = "That's you! They're just for looks.", at = "Stage/Art" },
+	{ menu = "Shop", press = "Extras, for Robux.", inside = "Just extras. You don't need them to win!" },
+} :: { { menu: string, press: string, inside: string?, at: string? } }
+Book.TOUR_END = "That's it! Now go win a cocoon. I'm close by if you're stuck."
 
 ---------------------------------------------------------------------------------------------------
 -- Talking to him
@@ -338,7 +356,7 @@ Book.TIPS = {
 ---------------------------------------------------------------------------------------------------
 -- What the server remembers a player has heard: these names and no others.
 ---------------------------------------------------------------------------------------------------
-Book.NOTES = { woke = true, beaten = true } :: { [string]: boolean }
+Book.NOTES = { woke = true, beaten = true, tour = true } :: { [string]: boolean }
 for name in Book.LESSONS do
 	Book.NOTES[name] = true
 end

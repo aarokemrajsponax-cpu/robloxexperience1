@@ -111,7 +111,9 @@ for _, device in Draw.devices do
 	HomeHud.mount(gui, touch, room)
 	Talk.unmount()
 	Talk.mount(gui, touch, room)
+	local shy = nil
 	local function draw(shot)
+		shy = shy or Draw.words(gui, Look)
 		if dir then
 			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
 		end
@@ -196,6 +198,7 @@ for _, device in Draw.devices do
 	HomeHud.show(false)
 	draw("arena")
 	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < room.X * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54)
+	check(name .. ": no words cut off, and none that had to go tiny to fit", shy == nil, shy)
 	Talk.side(false)
 	HomeHud.unmount()
 end

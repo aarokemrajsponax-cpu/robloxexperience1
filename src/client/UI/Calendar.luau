@@ -3,6 +3,7 @@
 -- winning earns; and the whole year, so nobody has to guess what's coming or when it's back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Art = require(ReplicatedStorage.Shared.Art)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
@@ -10,6 +11,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
+local Dress = require(script.Parent.Dress)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
@@ -34,7 +36,7 @@ function Calendar.answers(): number
 end
 
 local function words(parent: Instance, name: string, text: string, size: number, x: number, y: number, wide: number, show: boolean?, colour: Color3?): TextLabel
-	local t = Look.text(parent, name, size, show, colour or Look.INK)
+	local t = Look.text(parent, name, size, show, colour or Look.WHITE)
 	t.Text = text
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.Position = UDim2.fromOffset(x, y)
@@ -49,16 +51,24 @@ local function card(parent: Instance, name: string, x: number, y: number, w: num
 	return f
 end
 
-local function pet(parent: Instance, id: string, finish: string?): ViewportFrame
+local function pet(parent: Instance, id: string, finish: string?): GuiObject
+	local drawn = if finish then nil else Art.put(parent, "Pet", "pet " .. id)
+	if drawn then
+		return drawn
+	end
 	local back = if Pets.show(id, finish) >= 2 then 1.2 else 1
 	return Look.model(parent, "Pet", function(world)
 		Pet.build(id, CFrame.new(), world, finish)
 	end, Vector3.new(-2.6 * back, 2.7, -9.4 * back), Vector3.new(0, 1.85, 0), 27)
 end
 
-local function style(parent: Instance, s: Seasons.Season)
+local function style(parent: Instance, s: Seasons.Season, wide: number, high: number)
+	if Art.has("style Glow") then
+		Dress.tile(parent, s.style, wide, high)
+		return
+	end
 	local trail = s.kind == "trail"
-	return Look.model(parent, "Style", function(world)
+	Look.model(parent, "Style", function(world)
 		Style.build(s.style, world)
 	end, if trail then Vector3.new(-5, 8.4, -9) else Vector3.new(0, 0.8, -11), if trail then Vector3.new(0.1, 0.5, 0.9) else Vector3.new(0, 0.3, 0), 28)
 end
@@ -100,7 +110,7 @@ local function current(w: Panel.Window, save: any, now: number)
 	local x = left + (if w.small then 13 else 20)
 	local wide = w.wide - x
 	words(w.body, "Title", s.name, if w.small then 24 else 36, x, if w.small then -4 else -2, wide - (if w.small then 104 else 150), true)
-	words(w.body, "Line", s.line, if w.small then 13 else 18, x, if w.small then 24 else 40, wide, false, Look.FADED)
+	words(w.body, "Line", s.line, if w.small then 13 else 18, x, if w.small then 24 else 40, wide, false, Look.LILAC)
 	local pill = Look.box(w.body, "Left", UDim2.fromOffset(if w.small then 96 else 138, if w.small then 24 else 34), UDim2.new(1, 0, 0, 0), Palette.shade(s.colour, -0.25))
 	pill.AnchorPoint = Vector2.new(1, 0)
 	Look.round(pill, -1)
@@ -112,10 +122,10 @@ local function current(w: Panel.Window, save: any, now: number)
 	local y = if w.small then 48 else 76
 	local high = if w.small then 58 else 100
 	local f = card(w.body, "Drop", x, y, wide, high, s.colour)
-	Look.shade(f, Look.WHITE, Palette.shade(s.colour, 0.75))
+	Look.deep(f, s.colour)
 	Hud.eggIcon(Look.box(f, "Egg", UDim2.fromOffset(high, high - 8), UDim2.fromOffset(4, 4)), s.cocoon)
 	words(f, "Name", s.cocoon .. " cocoon", if w.small then 17 else 25, high + 12, if w.small then 7 else 14, wide - high - 20, true)
-	local often_ = words(f, "Often", string.format("Turns up in %s%s", often(chance), if chance < 0.6 then ", twice as often at weekends" elseif day then " today: it's " .. s.dayName .. "!" else " right now"), if w.small then 13 else 18, high + 12, if w.small then 30 else 44, wide - high - 20, false, Look.FADED)
+	local often_ = words(f, "Often", string.format("Turns up in %s%s", often(chance), if chance < 0.6 then ", twice as often at weekends" elseif day then " today: it's " .. s.dayName .. "!" else " right now"), if w.small then 13 else 18, high + 12, if w.small then 30 else 44, wide - high - 20, false, Look.LILAC)
 	if not w.small then
 		-- (Room for two rows.)
 		often_.Size = UDim2.fromOffset(wide - high - 20, 48)
@@ -138,13 +148,13 @@ local function current(w: Panel.Window, save: any, now: number)
 		if k == 3 then
 			Look.shade(g, Palette.shade(Palette.Gold, -0.25), Palette.shade(Palette.Gold, -0.72))
 		else
-			Look.shade(g, Palette.shade(s.colour, if k == 2 then -0.35 else 0.45), Palette.shade(s.colour, if k == 2 then -0.7 else 0.8))
+			Look.deep(g, s.colour)
 		end
 		local art = Look.box(g, "Art", UDim2.new(1, -8, 1, if w.small then -44 else -70), UDim2.fromOffset(4, 4))
 		if k == 1 then
 			Hud.eggIcon(art, s.cocoon)
 		elseif k == 2 then
-			style(art, s)
+			style(art, s, gw - 8, gh - (if w.small then 44 else 70))
 		else
 			pet(art, s.pet, "Gold")
 		end
@@ -204,7 +214,7 @@ local function codes(w: Panel.Window)
 	local wide = math.min(w.wide, if w.small then 520 else 620)
 	local x = (w.wide - wide) / 2
 	local y = if w.small then 34 else 74
-	local title = Look.text(w.body, "Title", if w.small then 20 else 30, true, Look.INK)
+	local title = Look.text(w.body, "Title", if w.small then 20 else 30, true)
 	title.Text = "Got a code?"
 	title.Position = UDim2.fromOffset(0, y - (if w.small then 34 else 54))
 	local key = if w.small then 120 else 160
@@ -247,7 +257,7 @@ local function codes(w: Panel.Window)
 	local a = answer
 	if a then
 		local f = card(w.body, "Answer", x, top, wide, if w.small then 84 else 150, if a.ok then Palette.Lime else Look.BAD, 3)
-		Look.shade(f, Look.WHITE, if a.ok then Palette.shade(Palette.Lime, 0.75) else Palette.shade(Look.BAD, 0.8))
+		Look.deep(f, if a.ok then Palette.Lime else Look.BAD)
 		local art = if w.small then 80 else 140
 		if a.cocoon then
 			Hud.eggIcon(Look.box(f, "Egg", UDim2.fromOffset(art, art), UDim2.fromOffset(6, 2)), a.cocoon)
@@ -259,10 +269,10 @@ local function codes(w: Panel.Window)
 		words(f, "Text", a.text, if w.small then 19 else 28, tx, if pays then (if w.small then 16 else 38) else (if w.small then 28 else 56), wide - tx - 10, true)
 		if pays then
 			local got = if a.cocoon and a.money then a.cocoon .. " cocoon and " .. Short.money(a.money) elseif a.cocoon then "A" .. (if string.find(a.cocoon, "^[AEIOU]") then "n " else " ") .. a.cocoon .. " cocoon. It's at home." else Short.money(a.money or 0) .. " for you."
-			words(f, "Got", got, if w.small then 14 else 20, tx, if w.small then 44 else 78, wide - tx - 10, false, Look.FADED)
+			words(f, "Got", got, if w.small then 14 else 20, tx, if w.small then 44 else 78, wide - tx - 10, false, Look.LILAC)
 		end
 	end
-	local foot = Look.text(w.body, "Foot", if w.small then 13 else 18, false, Look.FADED)
+	local foot = Look.text(w.body, "Foot", if w.small then 13 else 18, false, Look.LILAC)
 	foot.Text = "Each code works once. There's a new one every season."
 	foot.AnchorPoint = Vector2.new(0, 1)
 	foot.Position = UDim2.new(0, 0, 1, -2)

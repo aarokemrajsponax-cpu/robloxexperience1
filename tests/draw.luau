@@ -54,6 +54,13 @@ local function dump(inst)
 			n.pictureT = inst.ImageTransparency
 			n.tint = colour(inst.ImageColor3)
 		end
+		if inst:IsA("ImageLabel") then
+			n.image = inst.Image
+			n.imageT = inst.ImageTransparency
+			n.tint = colour(inst.ImageColor3)
+			n.scaling = inst.ScaleType.Name
+			n.rect = { inst.ImageRectOffset.X, inst.ImageRectOffset.Y, inst.ImageRectSize.X, inst.ImageRectSize.Y }
+		end
 		if inst:IsA("CanvasGroup") then
 			n.groupT = inst.GroupTransparency
 		end
@@ -144,6 +151,17 @@ Draw.devices = {
 	{ "notch", 750, 390, true },
 	{ "big", 1920, 1080, false },
 }
+-- (DEVICE=phone: only that one. tools/check.sh runs them side by side.)
+do
+	local only = require("@lune/process").env.DEVICE
+	if only and #only > 0 then
+		for k = #Draw.devices, 1, -1 do
+			if Draw.devices[k][1] ~= only then
+				table.remove(Draw.devices, k)
+			end
+		end
+	end
+end
 -- What's on a screen: straight on it, or on its stage when it's drawn bigger or smaller.
 function Draw.on(playerGui, name)
 	local g = playerGui:FindFirstChild(name)
@@ -158,6 +176,39 @@ function Draw.screen(playerGui, viewport, file)
 		end
 	end
 	fs.writeFile(file, serde.encode("json", out))
+end
+
+-- Whether every word can be read, whole: nothing cut off, and nothing that had to be made tiny to fit.
+-- Returns the first that can't be. (Look.settle is what fits them; in the game it sees to that itself.)
+local function seen(o)
+	while o do
+		if o:IsA("GuiObject") and not o.Visible then
+			return false
+		elseif o:IsA("ScreenGui") then
+			return o.Enabled
+		end
+		o = o.Parent
+	end
+	return false
+end
+function Draw.words(playerGui, Look, allow)
+	local bad = nil
+	for _, t in playerGui:GetDescendants() do
+		if t:IsA("TextLabel") and #t.Text > 0 then
+			local before = t.TextSize
+			local by = Look.settle(t)
+			if seen(t) and t.TextSize < 12.5 and before >= 12.5 then
+				local say = string.format("%s '%s' from %g to %g", t:GetFullName(), t.Text, before, t.TextSize)
+				if not allow or not string.find(say, allow) then
+					bad = bad or say
+					if Draw.loud then
+						print("SMALL", by, say)
+					end
+				end
+			end
+		end
+	end
+	return bad
 end
 
 -- Every small picture used, set out a long way apart in one world, with a camera for each.

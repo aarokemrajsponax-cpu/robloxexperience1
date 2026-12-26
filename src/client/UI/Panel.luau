@@ -1,5 +1,5 @@
 --!strict
--- The window every menu opens in: a navy header on a pale sheet, over the game, dimmed. One at a
+-- The window every menu opens in: a violet header on a deep violet sheet, over the game, dimmed. One at a
 -- time. It pops in, and out again by its cross or by pressing outside it; from one straight to
 -- another, only what's in it changes.
 
@@ -17,7 +17,6 @@ local stage: GuiBase2d? = nil
 local screen = Vector2.new(1280, 720)
 local open: { window: Window, scale: UIScale, shade: TextButton, age: number, swap: boolean }? = nil
 local GO = 0.13 -- seconds to close
-local HEAD = Color3.fromRGB(70, 62, 112) -- one header for every menu: its picture is what tells them apart
 local going: { shade: TextButton, scale: UIScale, age: number }? = nil
 
 Panel.onClose = function() end
@@ -31,6 +30,14 @@ function Panel.mount(parent: Instance, size: Vector2)
 	open, going = nil, nil
 end
 
+-- What's in the window that's open: a part of it, by the names on the way down ("Stage/Get").
+function Panel.find(path: string): GuiObject?
+	local at: Instance? = if open then open.window.body else nil
+	for _, name in string.split(path, "/") do
+		at = if at then (if name == "Head" then (at.Parent :: Instance):FindFirstChild("Head") else at:FindFirstChild(name)) else nil
+	end
+	return if at and at:IsA("GuiObject") then at else nil
+end
 function Panel.current(): string?
 	return if open then open.window.name else nil
 end
@@ -59,8 +66,8 @@ function Panel.key(small: boolean): number
 	return if small then 44 else 46
 end
 
--- `most`: no taller than this.
-function Panel.show(name: string, title: string, icon: string, most: number?): Window?
+-- `most`: no taller than this; `across`: no wider.
+function Panel.show(name: string, title: string, icon: string, most: number?, across: number?): Window?
 	local g = stage
 	if not g then
 		return nil
@@ -72,7 +79,7 @@ function Panel.show(name: string, title: string, icon: string, most: number?): W
 	end
 	Look.sound(if swap then "click" else "open")
 	local small = math.min(screen.X, screen.Y) < 500
-	local wide, high = math.min(900, screen.X - 28), math.min(most or 580, screen.Y - 58 - (if small then 10 else 14))
+	local wide, high = math.min(across or 900, screen.X - 28), math.min(most or 580, screen.Y - 58 - (if small then 10 else 14))
 	-- (The dimmed game behind it: pressing that closes it too.)
 	local shade = Instance.new("TextButton")
 	shade.Name = "Shade"
@@ -94,30 +101,39 @@ function Panel.show(name: string, title: string, icon: string, most: number?): W
 	sheet.Text = ""
 	sheet.AutoButtonColor = false
 	sheet.BorderSizePixel = 0
-	sheet.BackgroundColor3 = Color3.fromRGB(236, 238, 246)
+	sheet.BackgroundColor3 = Look.WHITE
 	sheet.Size = UDim2.fromOffset(wide, high)
 	sheet.AnchorPoint = Vector2.new(0.5, 0.5)
 	sheet.Position = UDim2.new(0.5, 0, 0.5, 0)
 	sheet.Parent = shade
 	Look.round(sheet, 22)
+	Look.shade(sheet, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(sheet, Look.INK, 4)
 	local scale = Instance.new("UIScale")
 	scale.Scale = if swap then 0.96 else 0.1
 	scale.Parent = sheet
 	local top = if small then 52 else 62 -- (room for a thumb on what's in it)
-	local head = Look.box(sheet, "Head", UDim2.new(1, 0, 0, top), nil, HEAD)
+	local head = Look.box(sheet, "Head", UDim2.new(1, 0, 0, top), nil, Look.WHITE)
 	Look.round(head, 20)
-	local foot = Look.box(head, "Foot", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 1, -22), HEAD)
+	local high_, low = Palette.shade(Look.VIOLET, 0.12), Palette.shade(Look.VIOLET, -0.32)
+	Look.shade(head, high_, low)
+	-- (Square where it meets the sheet, in the colour it has got to by there.)
+	local foot = Look.box(sheet, "Foot", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, top - 22), Look.WHITE)
 	foot.ZIndex = 0
-	local line = Look.box(sheet, "Line", UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, top - 4), Palette.shade(HEAD, -0.35))
+	Look.shade(foot, high_:Lerp(low, 1 - 22 / top), low)
+	local line = Look.box(sheet, "Line", UDim2.new(1, 0, 0, 3), UDim2.fromOffset(0, top - 3), Look.INK)
 	line.ZIndex = 2
-	local box = Look.box(head, "IconBox", UDim2.fromOffset(top - 6, top - 6), UDim2.fromOffset(12, 1))
+	-- (The picture stands up out of the window.)
+	local art = top + (if small then 14 else 20)
+	local box = Look.box(head, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0, 6, 1, 2))
+	box.AnchorPoint = Vector2.new(0, 1)
+	box.ZIndex = 3
 	Hud.icon(box, icon)
-	local t = Look.text(head, "Title", if small then 22 else 32, true)
+	local t = Look.text(head, "Title", if small then 23 else 32, true)
 	t.Text = title
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.Position = UDim2.fromOffset(top + 14, 0)
-	t.Size = UDim2.new(0.5, 0, 1, -4)
+	t.Position = UDim2.fromOffset(art + 12, 0)
+	t.Size = UDim2.new(0.5, -art, 1, -4)
 	Look.outline(t, 3)
 	local cross = Look.button(head, "Close", UDim2.fromOffset(Panel.key(small), Panel.key(small)), Look.BAD, "X", if small then 20 else 26, function()
 		Panel.close()

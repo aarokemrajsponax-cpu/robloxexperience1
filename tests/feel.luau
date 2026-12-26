@@ -279,4 +279,8 @@ check("the light deepens in the last ten seconds, and not before", not early and
 tick(3)
 check("...and is put back when it's over", not light())
 check("nothing broke, on any frame", next(Play.broken) == nil)
+do
+	local n, which = Play.cut()
+	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)
+end
 Load.done()

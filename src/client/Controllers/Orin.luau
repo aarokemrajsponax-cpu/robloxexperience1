@@ -55,6 +55,9 @@ local lastArena = false
 
 local home_: Instance? = nil
 
+-- (Set by Controllers/Home: shows them round the buttons on the screen.)
+Orin.tour = function() end
+
 -- `asks`: sends something to the server.
 function Orin.start(parent: Instance, touch: boolean, screen: Vector2, asks: (what: string, about: any) -> ())
 	ask, home_ = asks, parent
@@ -205,12 +208,27 @@ local function speak(dt: number, free: boolean)
 	roomAt = if not free then math.huge else math.min(roomAt, now)
 	local room = now - roomAt >= 0.3
 	local w = word
-	Talk.tuck(w ~= nil and not room)
 	if w and w.step and save and save.step ~= w.step then
 		-- (They're ahead of him.)
 		Orin.hush()
 		return
 	end
+	if w and room and tucked then
+		-- (Interrupted: again from the start, unless it had mostly been read. Then it isn't shown again.)
+		tucked = false
+		local need = 2.4 + #w.lines[line].say * 0.062
+		if held <= math.min(2.2, need * 0.5) and not w.again then
+			w.again = true
+			put()
+		elseif line < #w.lines then
+			line += 1
+			put()
+		else
+			Orin.hush()
+			return
+		end
+	end
+	Talk.tuck(w ~= nil and not room)
 	if w then
 		if not room then
 			tucked = true
@@ -218,16 +236,6 @@ local function speak(dt: number, free: boolean)
 			local l = w.lines[line]
 			-- (Long enough to read twice over at an easy pace.)
 			local need = 2.4 + #l.say * 0.062
-			if tucked then
-				-- (Interrupted: again from the start, unless it had mostly been read.)
-				tucked = false
-				if held > math.min(2.2, need * 0.5) or w.again then
-					held = need
-				else
-					w.again = true
-					put()
-				end
-			end
 			held += dt
 			if held > need then
 				if line < #w.lines then
@@ -288,6 +296,12 @@ function Orin.menu(which: Menu, first: Book.Line)
 		add({ text = "How do I play?" }, function()
 			Orin.menu("help", Book.HELP)
 		end)
+		if save.step == 0 then
+			add({ text = "Show me the buttons" }, function()
+				Orin.close()
+				Orin.tour()
+			end)
+		end
 		add({ text = "Got a tip?" }, function()
 			run({ Orin.tip() }, back("main"))
 		end)
@@ -378,6 +392,10 @@ function Orin.close()
 		Talk.hide()
 		OrinView.mood("Happy")
 	end
+end
+-- Nothing being said, and nothing about to be.
+function Orin.quiet(): boolean
+	return chat == nil and word == nil and #queue == 0
 end
 function Orin.chatting(): boolean
 	return chat ~= nil
@@ -564,7 +582,9 @@ local function notice(at: Vector3, ready: boolean)
 		if skipped then
 			lesson("skipped", "done")
 		elseif heard("hello") then
-			lesson("done")
+			if lesson("done") then
+				Orin.tour()
+			end
 		else
 			-- (Here before he was: what they've already done isn't news.)
 			for _, p in Book.PROUD do
@@ -576,6 +596,9 @@ local function notice(at: Vector3, ready: boolean)
 				note("hello")
 			end
 		end
+	end
+	if heard("done") and not heard("tour") and not told.done and not skipped and s.rides >= 3 and now - homeAt > 25 then
+		lesson("buttons")
 	end
 	-- Back from her garden.
 	local last = Court.last
@@ -664,6 +687,7 @@ export type View = {
 	pad: number, -- waiting on the pad
 	ready: boolean, -- a cocoon is
 	busy: boolean, -- a menu, a cocoon opening or the elevator's doors have the screen
+	away: boolean, -- he's on the screen itself, pointing something out (Controllers/Tour): not here too
 }
 
 -- At home, every frame.
@@ -681,7 +705,10 @@ function Orin.home(v: View)
 		Orin.close()
 	end
 	local at = v.at
-	if at then
+	if v.away then
+		OrinView.clear()
+		post = nil
+	elseif at then
 		local frame = Plot.frame(v.base)
 		local new = wait_(at, frame)
 		if new ~= post or not OrinView.at() then
@@ -699,7 +726,7 @@ function Orin.home(v: View)
 	end
 	OrinView.talk(Talk.talking() and (chat ~= nil or word ~= nil))
 	OrinView.step(v.now, v.dt, v.eye, at)
-	speak(v.dt, not v.busy and chat == nil and at ~= nil)
+	speak(v.dt, not v.busy and not v.away and chat == nil and at ~= nil)
 	Talk.step(v.dt)
 end
 

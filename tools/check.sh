@@ -10,10 +10,19 @@ types=$("$TOOLS/luau-lsp" analyze --sourcemap=sourcemap.json --definitions="$TOO
 if [ -n "$types" ]; then echo "$types"; bad=1; else echo "types: clean"; fi
 place=$(mktemp -d)
 "$TOOLS/rojo" build default.project.json -o "$place/place.rbxl" >/dev/null && echo "place: builds" || bad=1
-# (As many at a time as there are processors: more, and the ones that time a frame get in each other's way.)
-all="soak flow flow-touch guide guide-touch home client client-touch gate gate-touch server court boss screen orin vespera attack feel rules limits"
+# (As many at a time as there are processors: more, and the ones that time a frame get in each other's
+# way. A name with a screen after it, like home@phone, is that test on that screen only.)
+all="soak flow flow-touch guide guide-touch client client-touch gate gate-touch server court boss screen orin vespera attack feel rules limits goodbye"
+for screen in desktop phone tablet window notch big; do all="$all home@$screen tour@$screen"; done
 export TOOLS place
-echo $all | tr ' ' '\n' | xargs -P "$(nproc)" -I{} bash -c 't={}; "$TOOLS/lune" run "tests/${t%-touch}.luau" $([ "$t" = "${t%-touch}" ] || echo touch) > "$place/$t.txt" 2>&1' || bad=1
+one() {
+	local name=${1%@*} touch=
+	case $name in *-touch) name=${name%-touch}; touch=touch ;; esac
+	case $1 in *@*) export DEVICE=${1#*@} ;; esac
+	"$TOOLS/lune" run "tests/$name.luau" $touch > "$place/$1.txt" 2>&1
+}
+export -f one
+echo $all | tr ' ' '\n' | xargs -P "$(nproc)" -I{} bash -c 'one {}' || bad=1
 for t in $all; do echo "$t: $(tail -n 1 "$place/$t.txt")"; grep '^FAIL' "$place/$t.txt"; done
 rm -rf "$place"
 [ $bad -eq 0 ] && echo "check: ok" || { echo "check: FAILED"; exit 1; }

@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
+local Art = require(ReplicatedStorage.Shared.Art)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Icon = require(ReplicatedStorage.Shared.Models.Icon)
@@ -90,24 +91,26 @@ local function pop(t: number): number
 	return 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2
 end
 
+-- Each a drawn picture (Shared/Art), or in 3D until that has been uploaded.
+export type Picture = ViewportFrame | ImageLabel
 local weaponIcon
-local function icon(parent: Instance, kind: string): ViewportFrame
+local function icon(parent: Instance, kind: string): Picture
 	if Config.Weapons[kind] then
 		return weaponIcon(parent, kind)
 	end
-	return Look.model(parent, "Icon", function(world)
+	return Art.put(parent, "Icon", "icon " .. kind) or Look.model(parent, "Icon", function(world)
 		Icon.build(kind, world)
 	end, Vector3.new(0, 0, -6), Vector3.zero, 26)
 end
-function weaponIcon(parent: Instance, kind: string): ViewportFrame
-	return Look.model(parent, "Icon", function(world)
+function weaponIcon(parent: Instance, kind: string): Picture
+	return Art.put(parent, "Icon", "weapon " .. kind) or Look.model(parent, "Icon", function(world)
 		Weapon.build(kind, CFrame.Angles(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(-38)) * CFrame.new(0, -1.9, 0), world)
 	end, Vector3.new(0, 0, -11), Vector3.zero, 30)
 end
 Hud.icon, Hud.weaponIcon = icon, weaponIcon
 
-local function eggIcon(parent: Instance, rarity: string): ViewportFrame
-	return Look.model(parent, "Egg", function(world)
+local function eggIcon(parent: Instance, rarity: string): Picture
+	return Art.put(parent, "Egg", "cocoon " .. rarity) or Look.model(parent, "Egg", function(world)
 		Cocoon.build(rarity, CFrame.new(), world)
 	end, Vector3.new(0, 0.6, -16), Vector3.new(0, 0.2, 0), 24)
 end

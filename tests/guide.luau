@@ -182,8 +182,39 @@ stand(Plot.Stations[4].at + Vector3.new(4, 0, 0))
 tick(0.5)
 use()
 said = listen(30)
-check("a workout done, and that's the lot: he says so, and where he'll be", save().step == 0 and has(said, "stronger already") and has(said, "say hi"), said)
+check("a workout done, and that's the lot: he says so", save().step == 0 and has(said, "stronger already") and has(said, "new buttons"), said)
 check("all of it is saved", save().orin.done and save().orin.train and save().orin.arena and save().orin.pad)
+
+---------------------------------------------------------------------------------------------------
+-- Round the buttons
+---------------------------------------------------------------------------------------------------
+do
+	local Book = Load.module("src/shared/OrinBook")
+	local function his()
+		local c = find("Pointer/Card/Words")
+		return c and c.Text
+	end
+	tick(2)
+	check("then he's on the screen itself, at the first button, with a border round it", find("Pointer").Enabled and his() == Book.TOUR[1].press and find("Pointer/Ring").Visible, his())
+	check("...and not in the hall as well", OrinView.at() == nil)
+	local seen = {}
+	for _, stop in Book.TOUR do
+		if his() == stop.press then
+			press("Home/Menus/" .. stop.menu)
+			tick(1.8)
+			if his() == stop.inside then
+				table.insert(seen, stop.menu)
+				press("Pointer/Card/Key")
+				tick(1.8)
+			end
+		end
+	end
+	check("all six, one press each, and a word about each", #seen == 6, table.concat(seen, ", "))
+	check("...then where to find him, and off to play", his() == Book.TOUR_END and has(his(), "close by"), his())
+	press("Pointer/Card/Key")
+	tick(1.5)
+	check("...saved: he won't do that again unasked", save().orin.tour == true and not find("Pointer").Enabled and OrinView.at() ~= nil)
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Talking to him
@@ -197,7 +228,7 @@ tick(0.5)
 check("standing by him: a way to talk", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "Talk to Orin", find("Home/Use/Face/Title").Text)
 use()
 tick(2)
-check("he turns to you, with four things to ask", card() ~= "" and #find("Talk/Card/Answers"):GetChildren() == 4 and not find("Home/Use").Visible)
+check("he turns to you, with five things to ask", card() ~= "" and #find("Talk/Card/Answers"):GetChildren() == 5 and not find("Home/Use").Visible)
 answer("How do I play?")
 tick(2)
 check("how to play: six short topics", #find("Talk/Card/Answers"):GetChildren() == 6)
@@ -228,7 +259,7 @@ check("...how to beat her, and when she's next awake, from her real clock", has(
 if not touch then
 	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.ButtonB, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
 	tick(0.5)
-	check("a gamepad: B goes back", #find("Talk/Card/Answers"):GetChildren() == 4)
+	check("a gamepad: B goes back", #find("Talk/Card/Answers"):GetChildren() == 5)
 	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.DPadRight, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
 	Input.InputBegan:Fire({ KeyCode = Load.roblox.Enum.KeyCode.ButtonX, UserInputType = Load.roblox.Enum.UserInputType.Gamepad1 }, false)
 	tick(1)
@@ -366,4 +397,8 @@ check("nothing broke, on any frame", broken == 0, broken)
 local mean, worst = Play.times()
 print(string.format("  a frame took %.1f ms on average, %.1f at worst", mean * 1000, worst * 1000))
 check("quick enough to draw", mean < 0.012, mean)
+do
+	local n, which = Play.cut()
+	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)
+end
 Load.done()

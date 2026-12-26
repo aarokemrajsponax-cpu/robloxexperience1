@@ -14,7 +14,10 @@ Look.WHITE = Palette.White
 Look.CREAM = Palette.Cream
 Look.SOFT = Color3.fromRGB(214, 222, 236)
 Look.FADED = Color3.fromRGB(62, 72, 96) -- quiet text on cream
-Look.TILE = Color3.fromRGB(80, 82, 126) -- a menu's button
+Look.LILAC = Color3.fromRGB(207, 200, 242) -- quiet text on a menu's dark cards
+Look.VIOLET = Color3.fromRGB(116, 82, 230) -- the menus' own colour: their header, and the buttons that open them
+Look.NIGHT = Color3.fromRGB(56, 46, 112) -- a menu's window, from the top...
+Look.NIGHTEST = Color3.fromRGB(28, 22, 60) -- ...to the foot
 Look.GOOD = Palette.Lime
 Look.BAD = Palette.Red
 Look.GOLD = Palette.Gold
@@ -39,6 +42,7 @@ end
 -- a phone, so that it all still fits and can be read. Set by Main, before anything is put up; every
 -- screen is then laid out in the room Look.fit says there is.
 Look.scale = 1
+Look.room = Vector2.new(1280, 662) -- (what it last said)
 function Look.fit(room: Vector2, touch: boolean): (number, Vector2)
 	local x, y = room.X, room.Y
 	local k: number
@@ -54,7 +58,148 @@ function Look.fit(room: Vector2, touch: boolean): (number, Vector2)
 	end
 	k = if math.abs(k - 1) < 0.02 then 1 else math.floor(k * 100 + 0.5) / 100
 	-- (Under 500 either way is what the screens take for a phone's layout.)
-	return k, Vector2.new(x / k, if short then math.min(y / k, 480) else y / k)
+	Look.room = Vector2.new(x / k, if short then math.min(y / k, 480) else y / k)
+	return k, Look.room
+end
+
+-- How wide words come out: each letter's width in the two fonts, in hundredths of the font's size, from
+-- the space to the ~. (Roblox can be asked, but only later; and this way a screen can be checked without it.)
+local WIDE = {
+	{ 25, 27, 43, 75, 48, 84, 75, 21, 38, 38, 50, 53, 24, 43, 24, 53, 61, 41, 61, 61, 59, 53, 56, 56, 58, 56, 24, 24, 63, 48, 63, 51, 91, 76, 65, 68, 70, 64, 64, 71, 70, 26, 55, 64, 59, 87, 72, 78, 63, 83, 63, 58, 73, 73, 78, 100, 74, 69, 64, 35, 53, 35, 53, 83, 48, 60, 59, 52, 60, 57, 45, 58, 60, 26, 25, 54, 33, 85, 61, 60, 58, 58, 46, 49, 45, 61, 64, 79, 57, 60, 59, 38, 22, 38, 65 },
+	{ 27, 25, 45, 60, 60, 94, 73, 24, 36, 36, 45, 60, 25, 43, 25, 31, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 25, 25, 60, 60, 60, 46, 95, 74, 69, 68, 76, 60, 56, 74, 77, 28, 35, 66, 56, 87, 75, 78, 65, 78, 69, 63, 62, 74, 71, 111, 67, 62, 60, 35, 31, 35, 60, 50, 38, 55, 60, 47, 60, 54, 36, 60, 58, 26, 26, 54, 32, 88, 58, 58, 60, 60, 39, 49, 38, 58, 53, 85, 55, 53, 47, 39, 29, 39, 60 },
+}
+-- (TextSize is the height of a whole line, which is taller than the font's own size: measured on a phone.)
+local OF = { 0.0085, 0.0076 }
+function Look.wide(text: string, size: number, show: boolean?): number
+	local list, sum = WIDE[if show then 1 else 2], 0
+	for _, code in utf8.codes(text) do
+		sum += list[code - 31] or 62
+	end
+	return sum * size * OF[if show then 1 else 2]
+end
+
+-- How many lines words take in so much room, broken between words like Roblox does; and the widest word.
+local function lines(text: string, size: number, show: boolean?, room: number): (number, number)
+	local count, widest = 0, 0
+	for _, line in string.split(text, "\n") do
+		count += 1
+		local used = 0
+		for _, word in string.split(line, " ") do
+			local w, gap = Look.wide(word, size, show), if used > 0 then Look.wide(" ", size, show) else 0
+			widest = math.max(widest, w)
+			if used > 0 and used + gap + w > room then
+				count += 1
+				used = w
+			else
+				used += gap + w
+			end
+		end
+	end
+	return count, widest
+end
+
+-- The room something has on the screen, worked out from the sizes it and what it's in were given (so that
+-- it's right while a window is still popping open). nil: it's not on a screen.
+local function room(o: Instance): Vector2?
+	if o:IsA("ScreenGui") then
+		return Look.room
+	elseif not o:IsA("GuiObject") then
+		return nil
+	elseif o.Name == "Stage" and o.Parent and o.Parent:IsA("ScreenGui") then
+		return Look.room
+	end
+	local size = o.Size
+	if size.X.Scale == 0 and size.Y.Scale == 0 then
+		return Vector2.new(size.X.Offset, size.Y.Offset)
+	end
+	local over = if o.Parent then room(o.Parent) else nil
+	return if over then Vector2.new(over.X * size.X.Scale + size.X.Offset, over.Y * size.Y.Scale + size.Y.Offset) else nil
+end
+
+-- Where something is on the screen, and how big: worked out from the top left of what every screen is
+-- laid out in (all but the strip along the top, that's Roblox's). Where a window will be, that is,
+-- not where it has got to while it opens. (What a list has set out in a row isn't known.)
+function Look.place(o: Instance): (Vector2, Vector2)
+	local over = o.Parent
+	local g = if o:IsA("ScreenGui") then o elseif o.Name == "Stage" and over and over:IsA("ScreenGui") then over else nil
+	if g then
+		return Vector2.zero, if g.AbsoluteSize.X > 0 then g.AbsoluteSize / Look.scale else Look.room - Vector2.new(0, 58 / Look.scale)
+	elseif not o:IsA("GuiObject") or not over then
+		return Vector2.zero, Vector2.zero
+	end
+	local from, inside = Look.place(over)
+	if over:IsA("ScrollingFrame") then
+		from -= over.CanvasPosition
+	end
+	local size = Vector2.new(o.Size.X.Scale * inside.X + o.Size.X.Offset, o.Size.Y.Scale * inside.Y + o.Size.Y.Offset)
+	local at = o.Position
+	return from + Vector2.new(at.X.Scale * inside.X + at.X.Offset - o.AnchorPoint.X * size.X, at.Y.Scale * inside.Y + at.Y.Offset - o.AnchorPoint.Y * size.Y), size
+end
+
+-- No words are ever cut off: any that don't fit where they are come out smaller until they do. It sees to
+-- itself, whatever is written, whenever it's written.
+type Want = { size: number, last: number }
+local wants: { [TextLabel]: Want } = {}
+setmetatable(wants :: any, { __mode = "k" })
+Look.least = 9 -- (never smaller than this)
+-- Returns how much smaller they had to be: 1 is not at all.
+function Look.settle(t: TextLabel): number
+	if t.TextScaled then
+		return 1
+	end
+	local w: Want = wants[t] or { size = t.TextSize, last = t.TextSize }
+	wants[t] = w
+	if t.TextSize ~= w.last then
+		w.size = t.TextSize -- (somebody has asked for another size since)
+	end
+	local text = t.Text
+	local r = if #text > 0 then room(t) else nil
+	local size = w.size
+	if r and r.X > 4 then
+		local show = string.find(t.FontFace.Family, "Fredoka", 1, true) ~= nil
+		if t.TextWrapped then
+			while size > Look.least do
+				local n, widest = lines(text, size, show, r.X - 1)
+				if widest <= r.X and n * size <= math.max(r.Y, size) + 2 then
+					break
+				end
+				size -= 1
+			end
+		else
+			local widest = 0
+			for _, line in string.split(text, "\n") do
+				widest = math.max(widest, Look.wide(line, size, show))
+			end
+			if widest > r.X then
+				size = math.max(Look.least, math.floor(size * r.X / widest * 2) / 2)
+			end
+		end
+	end
+	w.last = size
+	if t.TextSize ~= size then
+		t.TextSize = size
+	end
+	return size / w.size
+end
+local waiting: { TextLabel } = {}
+local queued: { [TextLabel]: boolean } = {}
+local function flush()
+	local list = waiting
+	waiting, queued = {}, {}
+	for _, t in list do
+		if t.Parent then
+			Look.settle(t)
+		end
+	end
+end
+local function later(t: TextLabel)
+	if not queued[t] then
+		queued[t] = true
+		table.insert(waiting, t)
+		if #waiting == 1 then
+			task.defer(flush)
+		end
+	end
 end
 
 -- A screen of its own, and what to put on it. `whole`: over the very edges too, behind the top bar.
@@ -98,11 +243,16 @@ function Look.edge(parent: Instance, colour: Color3?, thick: number?, fade: numb
 end
 
 function Look.shade(parent: Instance, from: Color3, to: Color3, turn: number?): UIGradient
-	local g = Instance.new("UIGradient")
+	local g = parent:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient") -- (never two on one thing)
 	g.Color = ColorSequence.new(from, to)
 	g.Rotation = turn or 90
 	g.Parent = parent
 	return g
+end
+
+-- A card in one colour, deep enough for white words: lighter at the top.
+function Look.deep(parent: Instance, colour: Color3): UIGradient
+	return Look.shade(parent, Palette.shade(colour, -0.3), Palette.shade(colour, -0.74))
 end
 
 function Look.box(parent: Instance, name: string, size: UDim2, at: UDim2?, colour: Color3?, fade: number?): Frame
@@ -127,12 +277,20 @@ function Look.text(parent: Instance, name: string, size: number, show: boolean?,
 	t.Name = name
 	t.BackgroundTransparency = 1
 	t.FontFace = Look.font(show)
+	-- (The number is how big the letters should look. Roblox counts the whole line's height, so it's a bit more.)
+	size = math.floor(size * (if show then 1.1 else 1.18) + 0.5)
 	t.TextSize = size
 	t.TextColor3 = colour or Look.WHITE
 	t.Text = ""
 	t.Size = UDim2.new(1, 0, 0, size + 6)
-	t.TextTruncate = Enum.TextTruncate.AtEnd
 	t.Parent = parent
+	wants[t] = { size = size, last = size }
+	for _, what in { "Text", "TextSize", "TextWrapped", "Size" } do
+		t:GetPropertyChangedSignal(what):Connect(function()
+			later(t)
+		end)
+	end
+	later(t)
 	return t
 end
 
@@ -164,8 +322,9 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 	local face = Look.box(b, "Face", UDim2.new(1, 0, 1, -5), nil, Look.WHITE)
 	Look.round(face, 14)
 	Look.shade(face, Palette.shade(colour, 0.22), colour)
-	local shine = Look.box(face, "Shine", UDim2.new(1, -14, 0, 3), UDim2.fromOffset(7, 4), Look.WHITE, 0.55)
-	Look.round(shine, 2)
+	-- (Glossy: a band of light over the top of it.)
+	local shine = Look.box(face, "Shine", UDim2.new(1, -8, 0.36, 0), UDim2.fromOffset(4, 3), Look.WHITE, 0.8)
+	Look.round(shine, 10)
 	local function down(on: boolean)
 		face.Position = UDim2.fromOffset(0, if on then 4 else 0)
 	end
@@ -174,13 +333,13 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 			down(true)
 		elseif input.UserInputType == Enum.UserInputType.MouseMovement then
 			Look.sound("hover")
-			shine.BackgroundTransparency = 0.15
+			shine.BackgroundTransparency = 0.62
 		end
 	end)
 	b.InputEnded:Connect(function(input: InputObject)
 		down(false)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			shine.BackgroundTransparency = 0.55
+			shine.BackgroundTransparency = 0.8
 		end
 	end)
 	if press then
@@ -204,6 +363,25 @@ function Look.button(parent: Instance, name: string, size: UDim2, colour: Color3
 	t.Text = text
 	Look.outline(t, if high > 24 then 3 else 2)
 	return b, t
+end
+
+-- Roblox's own mark for Robux, in front of a price on a button.
+Look.ROBUX = utf8.char(0xE002)
+function Look.robux(t: TextLabel)
+	local size = t.TextSize
+	local mark = Instance.new("TextLabel")
+	mark.Name = "Robux"
+	mark.BackgroundTransparency = 1
+	mark.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	mark.TextSize = math.floor(size * 0.95)
+	mark.TextColor3 = Look.WHITE
+	mark.Text = Look.ROBUX
+	mark.Size = UDim2.fromOffset(size, size)
+	mark.AnchorPoint = Vector2.new(1, 0.5)
+	local half = Look.wide(t.Text, size, true) / 2
+	t.Position += UDim2.fromOffset(math.floor(size * 0.5), 0)
+	mark.Position = UDim2.new(0.5, math.floor(size * 0.5 - half - 2), 0.5, 0)
+	mark.Parent = t.Parent
 end
 
 -- A dark strip along the foot of a brick for its name: white words on it can be read over anything.

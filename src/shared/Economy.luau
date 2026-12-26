@@ -127,11 +127,13 @@ end
 
 -- Something worth saving for: the cheapest thing they don't have, or could train.
 local KINDS = { speed = "Speed", strength = "Strength", power = "Hitting power", grip = "Grip" }
-function Economy.next(save: any): { name: string, price: number, menu: string }?
-	local best: { name: string, price: number, menu: string }? = nil
-	local function try(name: string, price: number, menu: string)
+-- (`menu`: where it's got; for training there's none, and `train` says which machine.)
+export type Next = { name: string, price: number, menu: string?, train: string? }
+function Economy.next(save: any): Next?
+	local best: Next? = nil
+	local function try(name: string, price: number, menu: string?, train: string?)
 		if not best or price < best.price or (price == best.price and name < best.name) then
-			best = { name = name, price = price, menu = menu }
+			best = { name = name, price = price, menu = menu, train = train }
 		end
 	end
 	for name, a in Config.Abilities do
@@ -151,7 +153,7 @@ function Economy.next(save: any): { name: string, price: number, menu: string }?
 	for kind, level in save.levels do
 		local price = Economy.trainPrice(level)
 		if price then
-			try((KINDS[kind] or kind) .. " level " .. level + 1, price, "the machines")
+			try((KINDS[kind] or kind) .. " level " .. level + 1, price, nil, kind)
 		end
 	end
 	-- (Everything trained to the top: a star is what's next.)

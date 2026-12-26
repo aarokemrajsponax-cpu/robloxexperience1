@@ -18,7 +18,6 @@ local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
 local Data = require(script.Parent.Data)
-local Owner = require(script.Parent.Owner)
 local Risk = require(script.Parent.Risk)
 local RoundService = require(script.Parent.RoundService)
 
@@ -67,8 +66,8 @@ function Shop.buy(player: Player, about: unknown)
 	if not item or not save then
 		return
 	end
-	if item.kind == "hatch" and item.product > 0 and player:GetAttribute("Rush") ~= true then
-		return
+	if item.product <= 0 or (item.kind == "hatch" and player:GetAttribute("Rush") ~= true) then
+		return -- (not on sale: for nobody, and never for nothing)
 	end
 	local name = if item.kind == "season" then season() else item.gives
 	if owned(item, save, name) then
@@ -83,13 +82,6 @@ function Shop.buy(player: Player, about: unknown)
 	if item.kind ~= "time" and paid and now - (paid[item.product] or -math.huge) < Shop.HOLD then
 		-- (Asked again before the receipt came: they'd be paying twice for one thing.)
 		Bases.show(player, "no", { why = "It's on its way. One moment" })
-		return
-	end
-	if item.product <= 0 then
-		-- (Not on sale yet. The owner has it for nothing, to try; nobody else is even shown it.)
-		if Owner.is(player) then
-			Bases.grant(player, item, name)
-		end
 		return
 	end
 	if Risk.of(player) >= 2 then

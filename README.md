@@ -107,6 +107,14 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
   short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
   on the floor still do the showing. "Skip" skips all of it.
+- **Round the buttons.** Once the first workout's done he flies onto the screen itself and shows them the
+  six buttons down the left, one at a time: a purple border beats round it, they press it, and in the menu
+  he points at the one thing in there that matters. A few words each, "Skip" all the way, and he leaves by
+  himself if nobody presses anything. "Show me the buttons" in his talk menu does it again.
+- **Now and then after that**, at home with no menu open and never more than once every four minutes, he
+  flies in to point out something they could do and haven't: a better weapon or ability they've the money
+  for, no stands left, one goal to go. Sent off once, he stays away for that visit. He never points at the
+  Robux shop.
 - **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
   what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
 - **His story** comes a part at a time: ask who she is, win 3 cocoons, open 10, beat her once, beat her
@@ -118,7 +126,24 @@ player's own screen only, so everyone has him to themselves and nobody waits for
 What he's already said is saved (`orin` in the save; the server keeps only names it knows, and none of
 them give anything). Every word is in `src/shared/OrinBook.luau`, when he says it in
 `src/client/Controllers/Orin.luau`, the two boxes in `src/client/UI/Talk.luau`, and how he looks and
-moves in `src/shared/Models/Orin.luau` and `src/client/Views/OrinView.luau`.
+moves in `src/shared/Models/Orin.luau` and `src/client/Views/OrinView.luau`. Showing people round the
+screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.luau`.
+
+## The pictures in the menus
+
+Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
+(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into five sheets in
+`tools/art/publish`. To use them:
+
+1. In Studio: **View** → **Asset Manager** → **Import**, and pick `sheet-icons.png`, `sheet-gear.png`,
+   `sheet-petsa.png`, `sheet-petsb.png` and `sheet-style.png` (as images, not decals).
+2. Right-click each one there → **Copy Asset ID**, and put it as that sheet's `id` at the top of
+   `src/shared/Art.luau`.
+
+Until a sheet has its number, small live 3D models are shown in its place, so nothing is ever missing.
+
+While Roblox's own menu is open (which is how anybody leaves), "YOU EARN MONEY FROM PETS OFFLINE" runs
+across the empty strip along the top: `src/client/UI/Goodbye.luau`.
 
 ## The owner's panel
 
@@ -141,7 +166,7 @@ The server checks who's asking every time. In Studio, whoever presses Play sees 
 
 ## Selling things for Robux
 
-Everything below is on sale but **Hatch Now**, which still needs its number. To put one on sale:
+Everything below is on sale. To put another on sale:
 
 1. On create.roblox.com: your experience → **Monetization** → **Developer Products** → make one, with a
    name, a picture and the price you want. (There's a picture for each in `tools/art/products`, 512 x 512,
@@ -156,12 +181,13 @@ Everything below is on sale but **Hatch Now**, which still needs its number. To 
 | `Glitch` | **Glitch**: rivals near you slow down, and lose their shields, boost and abilities | 999 |
 | `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
-| `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 49 |
+| `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
-Until a line has its number, players never see it. You do: the **Robux shop** (the purple gem, at home)
-is there for the owner, and in Studio, with "Try it free" on everything that isn't on sale yet.
+Until a line has its number, nobody sees it and nobody can have it. Nothing that's sold for Robux is ever
+given away: the server hands it over only for a paid receipt, to the owner like anybody else. (In Studio,
+Roblox's own window opens as a test and takes no Robux.)
 
 **These make the game partly pay-to-win**: the weapons and powers really are better. What keeps rounds
 playable for everyone else: the powers take up the same two buttons as any ability; ice breaks after two
@@ -288,7 +314,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

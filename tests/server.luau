@@ -1745,10 +1745,6 @@ do
 	-- The real numbers, as they are on Roblox.
 	local wrong, selling = {}, 0
 	for _, item in Products.list do
-		-- (Hatch Now waits for its number.)
-		if item.id == "Hatch" and item.product <= 0 then
-			continue
-		end
 		selling += 1
 		if item.id == "Hatch" then
 			a.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
@@ -1758,7 +1754,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling >= 10 and #Products.list == 11 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 11 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -1978,12 +1974,15 @@ do
 		item.product = 0
 	end
 
-	-- The owner tries things before they're on sale.
+	-- Nobody has it for nothing, the owner included.
 	local tyler = join("Tyler", Config.Owner.userId)
 	tick(3)
 	local ts = homeOf(tyler).save
-	check("the owner can try what isn't on sale yet, for nothing", buy(tyler, "Storm") == 0 and ts.weapons.Storm == true and ts.weapon == "Storm" and buy(tyler, "Time5") == 0 and ts.extra == 5)
-	check("...and nobody else can", buy(bob, "Storm") == 0 and not b.weapons.Storm)
+	ts.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
+	check("what isn't on sale can't be had for nothing, not even by the owner", buy(tyler, "Storm") == 0 and not ts.weapons.Storm and buy(tyler, "Time5") == 0 and ts.extra == 0 and buy(tyler, "Hatch") == 0 and ts.rush == 0 and ts.hatching[1].opens > Load.clock + 6000 and buy(bob, "Storm") == 0 and not b.weapons.Storm)
+	Products.byId.Hatch.product = 555009
+	check("...and when it is, the owner's asked to pay for it like anybody", buy(tyler, "Hatch") == 1 and Load.prompts[1].product == 555009 and ts.rush == 0 and ts.hatching[1].opens > Load.clock + 6000)
+	Products.byId.Hatch.product = 0
 	quit(tyler)
 	tick(1)
 	Products.byId.Velvet.product, Products.byId.Emerald.product = 555001, 555002

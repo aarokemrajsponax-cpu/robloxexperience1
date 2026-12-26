@@ -304,6 +304,8 @@ function Load.catchUp()
 end
 Load.joined, Load.left = Load.signal(), Load.signal()
 Load.services = {
+	-- (Roblox's own menu, shut.)
+	GuiService = { MenuIsOpen = false },
 	RunService = {
 		IsStudio = function()
 			return false

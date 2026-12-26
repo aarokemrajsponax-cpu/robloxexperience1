@@ -31,7 +31,8 @@ end
 -- What circles somebody in one of these: a flake, a leaf, a flame. About a stud across, at `at`.
 local LIT: Kit.Look = { material = NEON, shadow = false }
 local PLAIN: Kit.Look = { shadow = false, shine = 0.05 }
-Style.pieces = {} :: { [string]: (m: Instance, at: CFrame, a: Color3, b: Color3) -> () }
+type Piece = (m: Instance, at: CFrame, a: Color3, b: Color3) -> ()
+Style.pieces = {} :: { [string]: Piece }
 local function flake(m: Instance, at: CFrame, a: Color3, _b: Color3)
 	for k = 0, 2 do
 		Kit.block(m, "Arm", V(0.13, 1.05, 0.13), at * A(0, 0, k * math.pi / 3), a, LIT)
@@ -169,25 +170,64 @@ local function figure(m: Instance, at: CFrame, running: boolean)
 	end
 end
 
-function Style.build(name: string, parent: Instance): Model
+-- An aura as a small picture: what circles you, close to, with two more behind it. Looked at from
+-- straight in front (from -Z), this far away:
+function Style.far(name: string): number
+	return if name == "Halo" then 11.5 else 4.6
+end
+local function mote(to: Instance, at: CFrame, a: Color3, b: Color3)
+	Kit.block(to, "Mote", V(0.62, 0.62, 0.62), at * A(0.62, 0.78, 0), a, LIT)
+	Kit.block(to, "Mote", V(0.7, 0.7, 0.5), at * A(0.62, 0.78, 0), a:Lerp(b, 0.7), { material = NEON, fade = 0.35, shadow = false })
+end
+local function shard(to: Instance, at: CFrame, a: Color3, b: Color3)
+	Kit.block(to, "Shard", V(0.42, 1.1, 0.42), at * A(0, 0.7, 0), b, { shine = 0.1, shadow = false })
+	Kit.block(to, "Shard", V(0.26, 0.9, 0.46), at * A(0, 0.7, 0), a, LIT)
+end
+function Style.token(name: string, parent: Instance)
+	local about = Config.Styles[name]
+	local m = Kit.model(nil, "Style")
+	local a, b = about.colour, about.to
+	if name == "Crowned" then
+		Style.crown(m, CF(0, -0.18, 0) * A(-0.3, 0.3, 0), 1.35)
+	elseif name == "Halo" then
+		Style.halo(m, CF(0, -0.1, -0.75) * A(0, 0.3, 0), a)
+	else
+		local piece: Piece = if name == "Orbit" then shard elseif Style.pieces[name] then Style.pieces[name] else mote
+		piece(m, CF(0, 0, 0) * A(0, 0.2, 0.12), a, b)
+		piece(m, CF(1.05, -0.92, 3.2) * A(0, 0, 0.5), a, b)
+		piece(m, CF(-1.1, 0.98, 3.6) * A(0, 0, -0.4), a, b)
+	end
+	m.Parent = parent
+end
+
+-- `bare`: without the figure in it.
+function Style.build(name: string, parent: Instance, bare: boolean?): Model
 	local about = Config.Styles[name]
 	local m = Kit.model(nil, "Style")
 	local a, b = about.colour, about.to
 	if about.kind == "wings" then
-		figure(m, CF(0, 0, 0) * A(0, 0.35, 0), false)
+		if not bare then
+			figure(m, CF(0, 0, 0) * A(0, 0.35, 0), false)
+		end
 		for _, x in { -1, 1 } do
 			Wings.side(m, CF(0, 0.45, 0) * A(0, 0.35, 0) * CF(x * 0.2, 0, 0.55) * A(0, x * -0.3, 0), x, 3.3, Wings.Vespera, 2)
 		end
 	elseif about.kind == "crown" then
 		-- (The head and shoulders, close to.)
 		local at = CF(0, -1.5, 0) * A(0, 0.35, 0)
-		Kit.block(m, "Torso", V(3, 1.6, 1.6), at * CF(0, -0.9, 0), Palette.Lining, { shadow = false })
-		Kit.block(m, "Head", V(2, 1.9, 1.9), at * CF(0, 1.05, 0), Palette.Trim, { shadow = false })
-		Style.monarch(m, at * CF(0, 2.2, 0) * A(-0.08, 0, 0), 2.1)
+		if bare then
+			Style.monarch(m, CF(0, 1.95, 0) * A(-0.08, 0.35, 0), 1.25)
+		else
+			Kit.block(m, "Torso", V(3, 1.6, 1.6), at * CF(0, -0.9, 0), Palette.Lining, { shadow = false })
+			Kit.block(m, "Head", V(2, 1.9, 1.9), at * CF(0, 1.05, 0), Palette.Trim, { shadow = false })
+			Style.monarch(m, at * CF(0, 2.2, 0) * A(-0.08, 0, 0), 2.1)
+		end
 	elseif about.kind == "trail" then
 		-- (Coming towards you, with the ribbon falling away behind.)
 		local run = CF(0, 0, -1.6)
-		figure(m, run, true)
+		if not bare then
+			figure(m, run, true)
+		end
 		for k = 0, 11 do
 			local t = k / 11
 			Kit.block(m, "Ribbon", V(0.16, 2.7 * (1 - t * 0.6), 0.6), run * CF(math.sin(t * 5) * 0.3, 0.1 + t * 0.3, 0.9 + k * 0.56), a:Lerp(b, t), { material = NEON, fade = 0.05 + t * 0.7, shadow = false })
@@ -208,7 +248,9 @@ function Style.build(name: string, parent: Instance): Model
 			end
 		end
 	else
-		figure(m, CF(0, 0, 0) * A(0, 0.3, 0), false)
+		if not bare then
+			figure(m, CF(0, 0, 0) * A(0, 0.3, 0), false)
+		end
 		local random = Random.new(about.order * 31)
 		if name == "Orbit" then
 			for k = 0, 2 do

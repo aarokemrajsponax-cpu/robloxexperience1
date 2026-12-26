@@ -137,7 +137,10 @@ save().money = 100000
 for _, x in { { "Abilities", "Shield" }, { "Abilities", "Decoy" }, { "Style", "Skyline" } } do
 	press("Home/Menus/" .. x[1])
 	tick(0.4)
-	press("Panel/Shade/Window/Body/" .. x[2] .. "/Get")
+	-- (Its tile on the shelf, then the button under the big picture of it.)
+	press("Panel/Shade/Window/Body/Shelf/" .. x[2])
+	tick(0.2)
+	press("Panel/Shade/Window/Body/Stage/Get")
 	tick(0.4)
 	press("Panel/Shade/Window/Head/Close")
 	tick(0.4)
@@ -148,7 +151,9 @@ press("Home/Menus/Style")
 tick(0.3)
 press("Panel/Shade/Window/Head/TabAuras")
 tick(0.3)
-press("Panel/Shade/Window/Body/Orbit/Get")
+press("Panel/Shade/Window/Body/Shelf/Orbit")
+tick(0.2)
+press("Panel/Shade/Window/Body/Stage/Get")
 tick(0.5)
 check("...and an aura, going round them", save().aura == "Orbit" and ava.Character:FindFirstChild("StyleShard") ~= nil)
 press("Panel/Shade/Window/Head/Close")
@@ -197,7 +202,9 @@ tick(6) -- (until the notices have gone)
 save().money = 0
 press("Home/Menus/Weapons")
 tick(0.3)
-press("Panel/Shade/Window/Body/Pan/Get")
+press("Panel/Shade/Window/Body/Shelf/Pan")
+tick(0.2)
+press("Panel/Shade/Window/Body/Stage/Get")
 tick(0.4)
 check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $60K more" and not save().weapons.Pan)
 press("Panel/Shade/Window/Head/Close")
@@ -488,5 +495,9 @@ do
 	for i, name in { "Owner", "OwnerName", "Pets" } do
 		other:SetAttribute(name, was[i])
 	end
+end
+do
+	local n, which = Play.cut()
+	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)
 end
 Load.done()

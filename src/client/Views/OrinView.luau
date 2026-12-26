@@ -421,6 +421,90 @@ function OrinView.step(now: number, dt: number, eye: Vector3, to: Vector3?)
 	end
 end
 
+-- All of him, small, on the screen itself: to fly about it and point things out (client/UI/Pointer).
+-- `way`: how far he's flying, 0 to 1. `turn`: which way he looks, from -1 (left) to 1 (right).
+-- `aim`: what he points at, as so far across and down from him; nil: his hands are free.
+export type Sprite = { view: ViewportFrame, step: (now: number, dt: number, way: number, turn: number, aim: Vector2?, talking: boolean) -> (), act: (name: string) -> () }
+function OrinView.sprite(parent: Instance): Sprite
+	local built: Orin.Built
+	local view = Look.model(parent, "Orin", function(world)
+		built = Orin.build(nil)
+		built.model.Parent = world
+	end, Vector3.new(0, 3.6, -21), Vector3.new(0, 3.35, 0), 26)
+	view.Ambient = Color3.fromRGB(206, 202, 214)
+	local p = puppet(built)
+	local q, beat, yaw = idle(0), 0, 0
+	local doing: Act?, since = nil, 0
+	local shown, rest_ = "", 1
+	return {
+		view = view,
+		act = function(name: string)
+			doing, since = ACTS[name], 0
+		end,
+		step = function(now: number, dt: number, way: number, turn: number, aim: Vector2?, talks: boolean)
+			dt = math.min(dt, 0.1)
+			local want = idle(now)
+			local a = doing
+			if a and not aim then
+				since += dt
+				if since >= a.long then
+					doing = nil
+					q.turn = turned(0, q.turn)
+				else
+					want = along(a, since, want)
+					want.turn = if OrinView.calm then 0 else want.turn
+				end
+			elseif a then
+				doing = nil
+				q.turn = turned(0, q.turn)
+			end
+			if aim then
+				-- (The arm on that side, out to it, with a little prod now and then; the other on his hip.)
+				local prod = math.max(0, math.sin(now * 5)) * 0.16
+				local lift = math.atan2(math.abs(aim.X), aim.Y)
+				if aim.X < 0 then
+					want.ro, want.rf, want.lo, want.lf = lift - prod * 0.4, 0.3 + prod, 0.5, 0.35
+				else
+					want.lo, want.lf, want.ro, want.rf = lift - prod * 0.4, 0.3 + prod, 0.5, 0.35
+				end
+				want.lean, want.fold, want.speed = 0.06, 0.2, 9
+				want.tilt = if aim.X < 0 then 0.1 else -0.1
+				want.nod += math.clamp(-aim.Y / 300, -0.2, 0.25)
+			end
+			if way > 0 then
+				for _, name in PARTS do
+					if name ~= "turn" then
+						want[name] += ((FLY[name] or 0) - want[name]) * way
+					end
+				end
+			end
+			want.nod += if talks then math.sin(now * 9) * 0.05 + math.sin(now * 5.3) * 0.03 else 0
+			local close = 1 - math.exp(-dt * 13)
+			for _, name in PARTS do
+				q[name] += (want[name] - q[name]) * close
+			end
+			yaw += (turn * -(0.42 + way * 0.75) - yaw) * (1 - math.exp(-dt * 9))
+			beat += dt * q.speed * (if OrinView.calm then 0.5 else 1)
+			local shut = now % 4.3 < 0.13
+			local say = talks and math.sin(now * 19) + math.sin(now * 12.3) > 0.1
+			local face = (if shut then "1" else "0") .. (if say then "1" else "0")
+			if face ~= shown then
+				shown = face
+				Orin.mood(built, "Happy", shut, say)
+			end
+			-- (Thirty times a second is plenty, for something this size.)
+			rest_ += dt
+			if rest_ >= 1 / 32 then
+				rest_ = 0
+				set(p, q, A(0, yaw, 0), beat, now)
+				for k, part in p.parts do
+					part.CFrame = p.to[k]
+				end
+			end
+		end,
+	}
+end
+
 -- Head and shoulders, for the corner of a panel. What comes with it changes his face.
 function OrinView.portrait(parent: Instance): (ViewportFrame, (mood: string) -> ())
 	local built: Orin.Built

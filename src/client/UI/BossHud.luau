@@ -4,6 +4,7 @@
 -- it's given, so it can be drawn and checked without a battle running.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Art = require(ReplicatedStorage.Shared.Art)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
@@ -406,6 +407,9 @@ function BossHud.picture(parent: Instance, what: string)
 			StyleModel.monarch(world, CFrame.Angles(-0.2, 0.35, 0), 2.2)
 		end, Vector3.new(0, 0.6, -7), Vector3.new(0, 0.55, 0), 30)
 	elseif what == "monarch" then
+		if Art.put(parent, "Picture", "pet monarch") then
+			return
+		end
 		Look.model(parent, "Picture", function(world)
 			Pet.build("monarch", CFrame.new(), world)
 		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30)

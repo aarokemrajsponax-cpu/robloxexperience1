@@ -69,6 +69,8 @@ def house_font(family, weight, style, px):
             except Exception:
                 pass
             return f
+    if "FredokaOne" in family and os.path.exists(os.path.join(FONT_DIR, "FredokaOne.ttf")):
+        return ImageFont.truetype(os.path.join(FONT_DIR, "FredokaOne.ttf"), px) # (npm: @fontsource/fredoka-one)
     for word, file in (("Fredoka", "Fredoka.ttf"), ("Nunito", "Nunito.ttf")):
         path = os.path.join(FONT_DIR, file)
         if word in family and os.path.exists(path):
@@ -104,7 +106,8 @@ def house_font(family, weight, style, px):
 
 
 def font(weight, size, family="", style="Normal"):
-    px = max(4, int(round(size)))
+    # (Roblox's TextSize is the height of a whole line, not the font's own size: measured from phone screenshots.)
+    px = max(4, round(size / (1.19 if "Fredoka" in family else 1.333 if "Nunito" in family else 1), 1))
     key = (family, weight, style, px)
     if key in _fonts:
         return _fonts[key]
@@ -160,7 +163,7 @@ def fitted_size(n, width, height):
             long = f.getlength(n.get("text", ""))
         except Exception:  # (a glyph the preview's fonts can't lay out: estimate instead)
             long = len(n.get("text", "")) * size * 0.55
-        if long <= width and size * 1.2 <= height + 1:
+        if long <= width and size <= height + 1:
             break
         size -= 0.5
     return size
@@ -184,7 +187,7 @@ def text_block(n, width):
                 lines.append(cur)
                 cur = w
         lines.append(cur)
-    line_h = n.get("textSize", 14) * 1.2
+    line_h = n.get("textSize", 14)
     return lines, line_h * len(lines), f
 
 
@@ -392,6 +395,56 @@ def rounded_mask(size, box, radius):
     return m
 
 
+# Uploaded pictures, by the number in "rbxassetid://". IMAGES: folders to look in for <number>.png (and
+# "avatar.png", which stands for a player's own picture).
+IMAGES = [p for p in os.environ.get("IMAGES", "").split(":") if p]
+_pictures = {}
+
+
+def picture(name):
+    if name not in _pictures:
+        found = None
+        key = "avatar" if name.startswith("rbxthumb://") else "".join(c for c in name if c.isdigit())
+        for folder in IMAGES:
+            path = os.path.join(folder, key + ".png")
+            if found is None and key and os.path.exists(path):
+                found = Image.open(path).convert("RGBA")
+        if found is None:
+            print("no picture for", name)
+        _pictures[name] = found
+    return _pictures[name]
+
+
+def draw_image(layer, node, pic, X, Y, W, H, radius, grad, amul):
+    ox, oy, rw, rh = node.get("rect", [0, 0, 0, 0])
+    if rw > 0 and rh > 0:
+        pic = pic.crop((int(ox), int(oy), int(ox + rw), int(oy + rh)))
+    w, h = max(1, int(round(W))), max(1, int(round(H)))
+    how = node.get("scaling", "Stretch")
+    if how == "Fit":
+        q = min(w / pic.width, h / pic.height)
+        small = pic.resize((max(1, round(pic.width * q)), max(1, round(pic.height * q))), Image.LANCZOS)
+        full = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        full.paste(small, ((w - small.width) // 2, (h - small.height) // 2))
+    elif how == "Crop":
+        q = max(w / pic.width, h / pic.height)
+        small = pic.resize((max(1, round(pic.width * q)), max(1, round(pic.height * q))), Image.LANCZOS)
+        x, y = (small.width - w) // 2, (small.height - h) // 2
+        full = small.crop((x, y, x + w, y + h))
+    else:
+        full = pic.resize((w, h), Image.LANCZOS)
+    a = np.array(full).astype(np.float32)
+    a[..., :3] *= np.array(node.get("tint", [1, 1, 1]))
+    a[..., 3] *= (1 - node.get("imageT", 0)) * amul
+    if grad:
+        g = np.array(gradient_fill(w, h, grad, [1, 1, 1], 0)).astype(np.float32)[:h, :w]
+        a[: g.shape[0], : g.shape[1], :3] *= g[..., :3] / 255
+        a[: g.shape[0], : g.shape[1], 3] *= g[..., 3] / 255
+    if radius > 0:
+        a[..., 3] *= np.array(rounded_mask((w, h), (0, 0, w - 1, h - 1), radius)).astype(np.float32) / 255
+    layer.alpha_composite(Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA"), (int(round(X)), int(round(Y))))
+
+
 def draw_node(canvas, node, alpha_mul, k, clip=None):
     if not node.get("visible", True):
         return
@@ -445,7 +498,29 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
             a[..., :3] *= np.array(node.get("tint", [1, 1, 1]))
             a[..., 3] *= (1 - node.get("pictureT", 0)) * amul
             layer.alpha_composite(Image.fromarray(a.astype(np.uint8), "RGBA"), (int(round(X + (W - side) / 2)), int(round(Y + (H - side) / 2))))
-    if "text" in node and node.get("text") and node.get("textT", 1) < 1:
+    if node["class"] == "ImageLabel" and node.get("image") and node.get("imageT", 0) < 1 and W >= 2 and H >= 2:
+        pic = picture(node["image"])
+        if pic is not None:
+            draw_image(layer, node, pic, X, Y, W, H, radius, grad, amul)
+    if node.get("text") == "\ue002":
+        # (Roblox's fonts have a mark of their own for Robux there; no other font does. A plain hexagon coin.)
+        side = node.get("textSize", 14) * node["_s"] * node.get("_S", 1) * k * 0.74
+        big = 8
+        coin = Image.new("L", (int(side * big), int(side * big)), 0)
+        d = ImageDraw.Draw(coin)
+        q = coin.width / 2
+
+        def hexagon(r):
+            return [(q + r * q * math.sin(math.pi / 3 * n), q - r * q * math.cos(math.pi / 3 * n)) for n in range(6)]
+
+        d.polygon(hexagon(0.98), fill=255)
+        d.polygon(hexagon(0.72), fill=0)
+        d.rectangle((q * 0.74, q * 0.74, q * 1.26, q * 1.26), fill=255)
+        coin = coin.resize((max(1, int(side)), max(1, int(side))), Image.LANCZOS)
+        ink = Image.new("RGBA", coin.size, tuple(int(255 * v) for v in node["textColor"]) + (255,))
+        ink.putalpha(coin.point(lambda v: int(v * amul)))
+        layer.alpha_composite(ink, (int(X + (W - side) / 2), int(Y + (H - side) / 2)))
+    elif "text" in node and node.get("text") and node.get("textT", 1) < 1:
         ts = node["_s"] * node.get("_S", 1)
         pt, pb, pl, pr = pads(node, r.w / ts, r.h / ts)
         avail_w = r.w / ts - pl - pr
@@ -455,7 +530,7 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
             node["textSize"] = fitted_size(node, avail_w, avail_h)
         lines, th, f0 = text_block(node, avail_w)
         f = font(node.get("weight", "Regular"), node.get("textSize", 14) * ts * k, node.get("family", ""), node.get("style", "Normal"))
-        line_h = node.get("textSize", 14) * 1.2 * ts * k
+        line_h = node.get("textSize", 14) * ts * k
         X, W = X + pl * ts * k, W - (pl + pr) * ts * k
         Y, H = Y + pt * ts * k, H - (pt + pb) * ts * k
         total = line_h * len(lines)
@@ -488,8 +563,19 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
             if text_stroke and text_stroke.get("enabled", True) and text_stroke["trans"] < 1:
                 sw = max(1, int(round(text_stroke["thickness"] * ts * k)))
                 sc = tuple(int(255 * v) for v in text_stroke["color"]) + (int(255 * (1 - text_stroke["trans"]) * amul),)
-                d.text((x, y + line_h * 0.08), line, font=f, fill=sc, stroke_width=sw, stroke_fill=sc)
-            d.text((x, y + line_h * 0.08), line, font=f, fill=tcol)
+                d.text((x, y), line, font=f, fill=sc, stroke_width=sw, stroke_fill=sc)
+            blend = first(node, "UIGradient")
+            if blend and node["bgT"] >= 1:
+                # (A blend on words goes across the whole of what they're in.)
+                ink = Image.new("L", canvas.size, 0)
+                ImageDraw.Draw(ink).text((x, y), line, font=f, fill=tcol[3])
+                wash = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+                wash.paste(gradient_fill(int(W), int(H), blend, c, 0), (int(X), int(Y)))
+                a = np.array(wash)
+                a[..., 3] = (a[..., 3].astype(np.float32) * np.array(ink) / 255).astype(np.uint8)
+                layer.alpha_composite(Image.fromarray(a, "RGBA"))
+            else:
+                d.text((x, y), line, font=f, fill=tcol)
             y += line_h
     kids = [kk for kk in node["kids"] if is_gui(kk)]
     kids.sort(key=lambda kk: kk.get("z", 1))
@@ -550,5 +636,6 @@ def render(snapshot, out, k=1.0):
 if __name__ == "__main__":
     src = sys.argv[1]
     dst = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else src.replace(".json", ".png")
-    render(src, dst)
+    # (SCALE=2: twice as sharp.)
+    render(src, dst, float(os.environ.get("SCALE", "1")))
     print(dst)

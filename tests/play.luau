@@ -115,6 +115,8 @@ local function safely(what, fn, ...)
 	end
 end
 local slowest, frames, total = 0, 0, 0
+local Draw, Look = require("./draw"), Load.module("src/client/UI/Look")
+local shy = {}
 local function tick(seconds, each)
 	for _ = 1, math.floor(seconds * 20 + 0.5) do
 		Load.clock += 0.05
@@ -147,6 +149,13 @@ local function tick(seconds, each)
 		safely("poses", Load.stepped.Fire, nil, 0, 0.05)
 		local took = os.clock() - from
 		slowest, frames, total = math.max(slowest, took), frames + 1, total + took
+		if frames % 20 == 0 then
+			-- (Twice a second or so: words that don't fit where they are.)
+			local bad = Draw.words(gui, Look)
+			if bad then
+				shy[bad] = true
+			end
+		end
 	end
 end
 local function find(path)
@@ -213,6 +222,15 @@ local function save()
 	return Bases.saveOf(ava)
 end
 
+-- Every line of words that was cut off or had to go tiny to fit, up to now.
+local function cut()
+	local all = {}
+	for say in shy do
+		table.insert(all, say)
+	end
+	return #all, table.concat(all, "; ")
+end
+
 -- How long the client's frames took: on average, and the worst.
 local function times()
 	return total / frames, slowest
@@ -221,7 +239,7 @@ end
 return {
 	Load = Load, ava = ava, gui = gui, camera = camera, touch = touch, character = character, broken = broken, safely = safely,
 	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use,
-	base = base, plot = plot, stand = stand, save = save, times = times, frame = function(dt)
+	base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
 		frame(dt)
 	end,
 }

@@ -132,7 +132,7 @@ local function battle(w: Panel.Window, save: any, state: Instance)
 	local mine = save.vespera
 	local taken = mine.day ~= 0 and mine.day == state:GetAttribute("Day")
 	local lh = if small then 17 else 26
-	local line = put(w.body, "Worth", if taken then "Today's big reward is yours. Winning again still pays a little." else "Your first win each day:", if small then 13 else 18, x, ry, wide, lh, Look.INK)
+	local line = put(w.body, "Worth", if taken then "Today's big reward is yours. Winning again still pays a little." else "Your first win each day:", if small then 13 else 18, x, ry, wide, lh)
 	line.TextXAlignment = Enum.TextXAlignment.Left
 	local bh = if small then 48 else 56
 	local ty = ry + lh + (if small then 1 else 4)

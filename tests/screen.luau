@@ -64,11 +64,13 @@ for _, device in Draw.devices do
 	local function text(path)
 		return at(path).Text
 	end
+	local shy = nil
 	local function show(shot, over)
 		-- (Long enough for anything on its way in to have arrived.)
 		for _ = 1, 40 do
 			Hud.update(view(over), 1 / 30)
 		end
+		shy = shy or Draw.words(gui, Look)
 		if dir then
 			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
 		end
@@ -243,6 +245,7 @@ for _, device in Draw.devices do
 		end
 		check(name .. ": thumb buttons clear of the jump button, the bars and each other", bad == "", bad)
 	end
+	check(name .. ": no words cut off, and none that had to go tiny to fit", shy == nil, shy)
 	Hud.unmount()
 end
 if dir then

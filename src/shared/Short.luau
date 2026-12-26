@@ -46,4 +46,9 @@ function Short.one(name: string, first: boolean?): string
 	return (if first then (if an then "An " else "A ") else (if an then "an " else "a ")) .. name
 end
 
+-- With a capital at the front.
+function Short.first(text: string): string
+	return string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2)
+end
+
 return Short
