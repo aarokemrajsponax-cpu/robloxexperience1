@@ -11,17 +11,21 @@
 export type Badge = { id: string, badge: number, done: (save: any) -> boolean }
 
 local LIST: { Badge } = {
-	-- "You Made It!"  badge-welcome.png
-	{ id = "Welcome", badge = 0, done = function(_save)
+	-- "Welcome!"  badge-welcome.png
+	{ id = "Welcome", badge = 1181911275972989, done = function(_save)
 		return true
 	end },
-	-- "New Best Friend"  badge-first-pet.png
-	{ id = "FirstPet", badge = 0, done = function(save)
+	-- "First Pet"  badge-first-pet.png
+	{ id = "FirstPet", badge = 1123467532666642, done = function(save)
 		return save.opened >= 1
 	end },
 	-- "First Rumble"  badge-first-battle.png
-	{ id = "FirstBattle", badge = 0, done = function(save)
+	{ id = "FirstBattle", badge = 925704233398013, done = function(save)
 		return save.rides >= 1
+	end },
+	-- "Vespera Who?"  badge-vespera.png
+	{ id = "Vespera", badge = 0, done = function(save)
+		return save.vespera.wins >= 1
 	end },
 }
 

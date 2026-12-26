@@ -407,6 +407,28 @@ function SHOW.dusk()
 		Wings.side(W, CF.new(-26 + side * 0.4, 5.5, 0), side, 6, Wings.Vespera, 3)
 	end
 end
+-- For her badge: Vespera without her wings and feelers, and, 100 along, a pair of them on their own.
+function SHOW.queen()
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local Wings = Load.module("src/shared/Models/Wings")
+	local b = Monarch.build(nil)
+	for _, name in { "wingL", "wingR", "tailL", "tailR" } do
+		for _, p in b.joints[name].parts do
+			p.Parent = nil
+		end
+		b.joints[name] = nil
+	end
+	MonarchView.still(b, "Petals", 1.2, CF.new(0, 0, 0))
+	for _, p in b.model:GetChildren() do
+		if p.Name == "Feeler" or p.Name == "Lamp" then
+			p.Parent = nil
+		end
+	end
+	b.model.Parent = W
+	for _, side in { -1, 1 } do
+		Wings.side(W, CF.new(100 + side * 0.2, 0, 0) * CF.Angles(0, 0, side * 0.1), side, 6, Wings.Vespera, 3)
+	end
+end
 function SHOW.vespera()
 	for x = -40, 40, 8 do
 		for z = -24, 24, 8 do

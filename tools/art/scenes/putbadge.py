@@ -13,7 +13,7 @@ shade = 1 - 0.55 * np.clip(blur(ring, n * 0.012) * 1.6, 0, 1) * (1 - ring) * low
 a = p[..., 3:]; c = p[..., :3] * shade[..., None]
 c = c * (1 - ring[..., None]) + m[..., :3] * ring[..., None]
 c = np.asarray(bloom(c, 1.2, 0.16, sizes=(0.006, 0.02, 0.06)))
-for g in {'welcome': ((0.178, 0.182, 0.05),), 'pet': ((0.178, 0.182, 0.05),), 'arena': ((0.178, 0.182, 0.05),)}[which]:
+for g in {'welcome': ((0.178, 0.182, 0.05),), 'pet': ((0.178, 0.182, 0.05),), 'arena': ((0.178, 0.182, 0.05),), 'vespera': ((0.178, 0.182, 0.05),)}[which]:
     c = glint(c, *g, 1.0, (1, 0.96, 0.86), 0.0, 1.0)
 out = O + 'badge_%s.png' % which
 save(grade(c, 1.0, 1.14, vignette=0.0, contrast=1.16), out)

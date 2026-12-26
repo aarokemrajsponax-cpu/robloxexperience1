@@ -3,7 +3,7 @@
 #
 #   bash tools/art/scenes/render.sh icon|hero|chase|reach|badges [quick]
 #
-# badges  the three badges, one after another
+# badges  the four badges, one after another
 # hero  everybody leaping at the one who has it      chase  the getaway
 # reach everybody going for the same cocoon          quick  small and rough, to try something out
 #
@@ -27,7 +27,8 @@ if [ "$what" = icon ]; then
 	echo "tools/art/out/icon.png"; exit
 fi
 if [ "$what" = badges ]; then
-	for b in welcome pet arena; do
+	(cd "$root" && "$LUNE" run tests/look.luau queen tools/art/json/queen.json)
+	for b in welcome pet arena vespera; do
 		if [ -n "$quick" ]; then "$PY" badge.py $b 512 8; else "$PY" badge.py $b 1024 64; fi
 		"$PY" putbadge.py $b 512; echo "tools/art/out/badge_$b.png"
 	done

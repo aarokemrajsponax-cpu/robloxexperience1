@@ -1,5 +1,5 @@
 """The badges: a round medal each, gold round enamel, with somebody (or something) from the game standing out of it.
-python badge.py welcome|pet|arena size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
+python badge.py welcome|pet|arena|vespera size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
 import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 which, size, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); sys.argv = sys.argv[:1]
@@ -11,7 +11,8 @@ D = 14.0
 S = Shot((0, -D, 0), (0, 0, 0), 36 * D / 6, 0, 1.0) # six studs across, at the medal
 on = S.on
 # (enamel, its darker beams, its edge)
-COLOURS = {'welcome': ('#56bbff', '#2e97f2', '#1450b4'), 'pet': ('#ffa3bd', '#fb7ea3', '#bf3470'), 'arena': ('#8f56f4', '#6c30dc', '#34108a')}
+COLOURS = {'welcome': ('#56bbff', '#2e97f2', '#1450b4'), 'pet': ('#ffa3bd', '#fb7ea3', '#bf3470'), 'arena': ('#8f56f4', '#6c30dc', '#34108a'),
+    'vespera': ('#3fdcc0', '#17b39c', '#0a5f63')}
 light_, dark_, edge_ = (hexc(c) for c in COLOURS[which])
 def spun(profile, name, n=160):
     """A shape turned about the way we look: profile [(from the middle, toward us)…]."""
@@ -84,6 +85,18 @@ elif which == 'pet':
     m = sh.modifiers.new('t', 'SOLIDIFY'); m.thickness = 0.12; m.offset = -1; b = sh.modifiers.new('b', 'BEVEL'); b.width = 0.03; b.segments = 3
     red_ = plastic(hexc('#ff2f5e'), 0.2, 0.9, name='heart')
     for x, y, q, t in ((0.185, 0.335, 0.40, -0.25), (0.822, 0.318, 0.33, 0.25), (0.745, 0.195, 0.21, 0.1)): bit(flat(heart(q), q * 0.5, q * 0.18), red_, x, y, D - 0.5, t)
+elif which == 'vespera':
+    # The queen herself, wings wide behind her. (Her wings are their own size here: in the game they're four times as wide as she is.)
+    parts = read('queen')['parts']
+    def stand(near, name):
+        root = empty(name)
+        for p in parts:
+            if abs(p[3][0] - near) < 40 and p[6] < 0.95: part(p, None, root, Matrix.Translation((-near, 0, 0)))
+        return root
+    face = Matrix.Rotation(math.pi, 4, 'Z')
+    wings, queen = stand(100, 'wings'), stand(0, 'queen')
+    wings.matrix_world = Matrix.Translation(on(0.5, 0.50, 13.45)) @ face @ Matrix.Scale(0.325, 4)
+    queen.matrix_world = Matrix.Translation(on(0.5, 0.515, 12.4)) @ Matrix.Rotation(0.10, 4, 'Z') @ face @ Matrix.Scale(0.79, 4) @ Matrix.Translation((0, 0, -9.0))
 else:
     for s in (-1, 1):
         w = kit('weapon', 'Bat'); bpy.context.view_layer.update()

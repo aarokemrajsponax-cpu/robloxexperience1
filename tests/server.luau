@@ -1166,7 +1166,16 @@ do
 		names[k], was[k] = b.id, b.badge
 		b.badge = 0
 	end
-	check("three badges: hello, a first pet, a first battle", table.concat(names, " ") == "Welcome FirstPet FirstBattle")
+	check("four badges: hello, a first pet, a first battle, and Vespera beaten", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera")
+	local ids, each = {}, true
+	for _, n in was do
+		each = each and n >= 0 and n == math.floor(n) and (n == 0 or not ids[n])
+		ids[n] = true
+	end
+	check("no number twice", each)
+	table.clear(theirs)
+	table.clear(given)
+	badges.calls = 0
 	local wes = join("Wes", 661)
 	tick(3)
 	local save = homeOf(wes).save
@@ -1187,6 +1196,10 @@ do
 	badges.busy = false
 	tick(Badges.AGAIN + 2)
 	check("...and it's asked again: a first battle gets the third", theirs["661 103"] == true)
+	check("Vespera's isn't for just playing", not theirs["661 104"])
+	save.vespera.wins = 1
+	tick(2)
+	check("...it's for beating her", theirs["661 104"] == true)
 	local before, asks = #given, badges.calls
 	tick(30)
 	check("each is given once, and then left alone", #given == before and badges.calls == asks)
@@ -1202,7 +1215,7 @@ do
 	wes = join("Wes", 661)
 	asks = badges.calls
 	tick(Badges.AGAIN * 14)
-	check("busy all day: it gives up for this visit", badges.calls - asks <= Badges.TRIES * 3, badges.calls - asks)
+	check("busy all day: it gives up for this visit", badges.calls - asks <= Badges.TRIES * #list, badges.calls - asks)
 	quit(wes)
 	for k, b in list do
 		b.badge = was[k]

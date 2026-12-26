@@ -229,17 +229,20 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 
 ## Badges
 
-Three, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
+Four, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
 like the icon):
 
-| Name | Description | Picture | Given for |
+| Name | Picture | Given for | Its number |
 | --- | --- | --- | --- |
-| You Made It! | Welcome to Snatch A Cocoon! So glad you pulled up. Make yourself at home. | `badge-welcome.png` | joining |
-| New Best Friend | You opened your first cocoon, and somebody already thinks you're the best. Take good care of them! | `badge-first-pet.png` | the first pet out of a cocoon |
-| First Rumble | You rode up to the arena for your very first battle. Win or lose, that took guts. | `badge-first-battle.png` | the first ride up to a round |
+| Welcome! | `badge-welcome.png` | joining | 1181911275972989 |
+| First Pet | `badge-first-pet.png` | the first pet out of a cocoon | 1123467532666642 |
+| First Rumble | `badge-first-battle.png` | the first ride up to a round | 925704233398013 |
+| Vespera Who? | `badge-vespera.png` | beating Vespera | not made yet |
 
-Make them in the Creator Dashboard (the game → **Engagement** → **Badges**; five a day are free), then put each
-one's number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Whoever has already done it
+"Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
+
+Make one in the Creator Dashboard (the game → **Engagement** → **Badges**; five a day are free), then put its
+number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Whoever has already done it
 gets it next time they join. `Services/Badges` gives them out. They only work in the published game.
 
 ## Putting it out as a new game
