@@ -231,6 +231,21 @@ function Home.again()
 		ask("again")
 	end
 end
+-- Who's up in the arena waiting for a round, and how long until it starts; or who's in one with a
+-- computer player's place still to take.
+function Home.waiting(serverNow: number): { n: number, of: number, left: number, on: boolean? }?
+	local round = ReplicatedStorage:FindFirstChild("Round")
+	local function of(name: string): number
+		return tonumber(round and round:GetAttribute(name)) or 0
+	end
+	local phase, left = round and round:GetAttribute("Phase"), of("EndsAt") - serverNow
+	if phase == "Break" and of("Ready") > 0 and left > 0 then
+		return { n = of("Ready"), of = of("Here"), left = left }
+	elseif (phase == "Look" or (phase == "Fight" and left > Config.Round.joinIn + 3)) and of("Players") > 0 and of("Bots") > 0 then
+		return { n = of("Players"), of = of("Here"), left = left, on = true }
+	end
+	return nil
+end
 function Home.leave()
 	ask("home")
 end
@@ -947,6 +962,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		money = math.floor(y.save.money),
 		income = y.income,
 		fare = Economy.ride(y.save.rides, y.save.money),
+		ready = if y.save.step ~= 1 and y.save.step ~= 2 then Home.waiting(serverNow) else nil,
 		nests = nests,
 		waiting = #y.save.queue,
 		goal = line,

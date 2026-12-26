@@ -1,7 +1,8 @@
 --!strict
 -- Runs rounds, one after another, for as long as anyone has ridden the elevator up:
 --   Idle     nobody here
---   Break    a short wait for others (shorter once everyone on the server is here)
+--   Break    a wait for others: the more of the server has ridden up, the shorter (Config.Round.wait); and more
+--            than half of those waiting can vote to start now
 --   Look     everyone is placed round the edge; they can move and see the cocoons, not grab
 --   Fight    90 seconds. The last holder of each cocoon at zero wins it
 --   Results  who won what
@@ -57,8 +58,9 @@ local bots: { [string]: Bodies.Bot } = {}
 local parts: { [number]: Part } = {}
 local satOut: { [Player]: number } = {} -- how many rounds running they've had to watch
 local presses: { [Player]: { left: number, at: number } } = {}
--- Who has ridden up: what they paid if they haven't played for it yet, and if they've asked to stay on.
-local aboard: { [Player]: { paid: number, again: boolean } } = {}
+-- Who has ridden up: what they paid if they haven't played for it yet, if they've asked to stay on, and
+-- if they've voted to start without waiting any longer.
+local aboard: { [Player]: { paid: number, again: boolean, vote: boolean } } = {}
 
 -- What the rest of the game does for a round. (Main joins them up.)
 RoundService.levels = function(_player: Player): Stats.Levels
@@ -417,9 +419,62 @@ local function toStand(player: Player)
 	end
 end
 
+-- How long a round waits with this many of the server's players ready for it.
+function RoundService.waitFor(ready: number, all: number): number
+	local share, points = ready / math.max(1, all), R.wait
+	for k, p in points do
+		if share <= p[1] then
+			local before = points[k - 1]
+			return if before then before[2] + (p[2] - before[2]) * (share - before[1]) / (p[1] - before[1]) else p[2]
+		end
+	end
+	return points[#points][2]
+end
+
+-- How many are up here for the next round, and how many could be: not whoever is on their way home,
+-- away with Vespera, or still loading. And whether more than half of those here have voted to start now.
+-- (Somebody still learning always has: their first rounds don't keep them waiting.) Every screen is told.
+local function crowd(): (number, number, boolean)
+	local ready, all, votes = 0, 0, 0
+	for _, player in Players:GetPlayers() do
+		local place = player:GetAttribute("Place")
+		local ticket = aboard[player]
+		if ticket and not RoundService.going(player) then
+			ready += 1
+			all += 1
+			votes += if ticket.vote or RoundService.learning(player) then 1 else 0
+		elseif place ~= nil and place ~= "domain" then
+			all += 1
+		end
+	end
+	state:SetAttribute("Ready", ready)
+	state:SetAttribute("Here", all)
+	state:SetAttribute("Votes", votes)
+	state:SetAttribute("Need", ready // 2 + 1)
+	return ready, all, votes > ready // 2
+end
+local function howLong(): number
+	local ready, all, now = crowd()
+	return if now then RoundService.waitFor(1, 1) else RoundService.waitFor(ready, all)
+end
+
+-- How many players and how many computer players are in the round that's on (at home it says so:
+-- there's a place to take).
+local function tally()
+	local players, computers = 0, 0
+	for _ in riders do
+		players += 1
+	end
+	for _ in bots do
+		computers += 1
+	end
+	state:SetAttribute("Players", players)
+	state:SetAttribute("Bots", computers)
+end
+
 -- The wait before a round. The arena it will be in comes out now (nobody is on its floor: whoever is
 -- staying on goes to the stand, where the whole of it can be seen).
-local function rest(now: number, seconds: number)
+local function rest(now: number)
 	local map = RoundService.mapFor(number + 1)
 	if map ~= Room.map then
 		for player in aboard do
@@ -429,7 +484,7 @@ local function rest(now: number, seconds: number)
 	end
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Twist", nil)
-	enter("Break", now, seconds)
+	enter("Break", now, howLong())
 end
 
 -- What's different about the next round, if anything: rolled by the chances in Config, never the
@@ -579,7 +634,11 @@ local function look(now: number): boolean
 	end
 	state:SetAttribute("Number", number)
 	state:SetAttribute("Fighters", fighters)
-	state:SetAttribute("Players", #chosen)
+	tally()
+	for player, ticket in aboard do
+		ticket.vote = false
+		player:SetAttribute("Voted", nil)
+	end
 	showArena(now)
 	for id in m.contest.fighters do
 		showFighter(id, now)
@@ -601,11 +660,7 @@ local function joinIn(player: Player, now: number): boolean
 			bots[id] = nil
 			bot.model:Destroy()
 			seat(m, player, m:quietest(), 1, phase == "Look")
-			local count = 0
-			for _ in riders do
-				count += 1
-			end
-			state:SetAttribute("Players", count)
+			tally()
 			return true
 		end
 	end
@@ -788,6 +843,15 @@ function RoundService.press(player: Player, button: unknown, now: number)
 	local m = match
 	local id = Bodies.idOf(player)
 	local rider = riders[id]
+	if button == "start" then
+		-- (A vote to start without waiting any longer: counted on the next beat.)
+		local ticket = aboard[player]
+		if phase == "Break" and ticket and not ticket.vote then
+			ticket.vote = true
+			player:SetAttribute("Voted", true)
+		end
+		return
+	end
 	if phase ~= "Fight" or not m or not rider then
 		return
 	end
@@ -875,10 +939,10 @@ function RoundService.board(player: Player, paid: number, now: number)
 	if aboard[player] then
 		return
 	end
-	aboard[player] = { paid = paid, again = false }
+	aboard[player] = { paid = paid, again = false, vote = false }
 	player:SetAttribute("Place", "arena")
 	if phase == "Idle" then
-		rest(now, R.breakTime)
+		rest(now)
 	end
 	if not joinIn(player, now) then
 		toStand(player)
@@ -911,6 +975,7 @@ function RoundService.leave(player: Player): number
 	if match and riders[id] then
 		match:removeFighter(id, os.clock())
 		riders[id] = nil
+		tally()
 	end
 	local character = player.Character
 	if character then
@@ -924,6 +989,7 @@ function RoundService.leave(player: Player): number
 	end
 	aboard[player] = nil
 	player:SetAttribute("Staying", nil)
+	player:SetAttribute("Voted", nil)
 	return if ticket then ticket.paid else 0
 end
 
@@ -954,6 +1020,7 @@ local function onLeave(player: Player)
 	local ticket = aboard[player]
 	riders[id] = nil
 	aboard[player] = nil
+	tally()
 	if ticket and ticket.paid > 0 then
 		RoundService.onQuit(player, ticket.paid)
 	end
@@ -976,22 +1043,23 @@ end
 function RoundService.step(now: number, dt: number)
 	local m = match
 	if phase == "Break" then
-		local here = 0
+		local most, anyone = howLong(), false
 		for _ in aboard do
-			here += 1
+			anyone = true
 		end
-		if here == 0 then
+		if not anyone then
 			enter("Idle", now, 0)
-		elseif here >= #Players:GetPlayers() and endsAt - now > R.breakTimeAlone then
-			-- (Nobody left to wait for.)
-			enter("Break", now, R.breakTimeAlone)
+		elseif endsAt - now > most then
+			-- (More of them are here, or they've voted. It only ever comes down: nobody's wait gets longer
+			-- because somebody else went home.)
+			enter("Break", now, most)
 		elseif now >= endsAt and not look(now) then
 			enter("Break", now, 1)
 		end
 	elseif phase == "Look" then
 		if next(riders) == nil then
 			clear()
-			rest(now, 1)
+			rest(now)
 		elseif m and now < endsAt then
 			watch(m, now) -- (or someone could be standing at the best cocoon when it starts)
 			m:warm(now)
@@ -1003,7 +1071,7 @@ function RoundService.step(now: number, dt: number)
 		if next(riders) == nil then
 			-- (Everyone has gone: nobody to finish it for.)
 			clear()
-			rest(now, 1)
+			rest(now)
 			return
 		end
 		-- (Each on its own: whatever goes wrong in one, the clock still runs out and somebody wins.)
@@ -1037,7 +1105,7 @@ function RoundService.step(now: number, dt: number)
 				player:SetAttribute("Staying", nil)
 			end
 			clear()
-			rest(now, R.breakTime)
+			rest(now)
 		end
 	end
 end
@@ -1073,7 +1141,7 @@ function RoundService.start()
 				failed = 0
 				number += 1
 				Steady.run("Round again", clear)
-				Steady.run("Round again", rest, os.clock(), R.breakTimeAlone)
+				Steady.run("Round again", rest, os.clock())
 			end
 		end
 	end)

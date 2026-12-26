@@ -47,8 +47,9 @@ local SeasonList = require(script.Parent.SeasonList)
 local Config = {
 	-- The round -----------------------------------------------------------------------------
 	Round = {
-		breakTime = 8,
-		breakTimeAlone = 3, -- nobody left to wait for
+		-- The wait before a round goes by how much of the server has ridden up for it: { share of the
+		-- players, seconds }, and evenly between one line and the next. All of them: off it goes.
+		wait = { { 0.125, 90 }, { 0.5, 45 }, { 0.6, 45 }, { 1, 3 } },
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked

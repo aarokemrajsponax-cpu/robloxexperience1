@@ -20,6 +20,13 @@ Boost button, high places, secret ways through, launch pads, moving platforms, p
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
 moment somebody else joins. Cocoons you win are in your nests when you get home.
 
+**Waiting for each other.** A round waits by how much of the server has ridden up for it: one of eight,
+1:30; half, 0:45; everybody, 3 seconds. The clock drops as more arrive and never goes back up. Beside PLAY,
+everyone at home sees how many are ready and how long is left, or that there's a fight with room to jump
+in. Nobody has to wait: **START NOW** (or E) starts it against bots. With others waiting it's a vote, and
+more than half decide. A new player's first three rounds vote for themselves. The numbers are
+`Config.Round.wait`.
+
 **Bots as good as you.** After each round the server reads how you played: won or not, how long you held
 one, how many swings landed, hits given against taken, knock-outs. That moves a number between 0 and 1
 (saved, and never sent to a screen: all anyone sees is the name of the round's step, such as "Sharp"),
@@ -281,7 +288,7 @@ that's how the game knows whose owner panel to open.
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
-"ability1", "ability2" or "drop"; at home, the name of what it wants
+"ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants
 ("open", "train", "ride"...), and the server checks the distance, the price and the time.
 
 **Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in

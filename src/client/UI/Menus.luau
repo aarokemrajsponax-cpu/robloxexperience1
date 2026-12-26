@@ -1042,7 +1042,7 @@ local function guide(w: Panel.Window)
 	local cw = (w.wide - gap * 3) / 4
 	local foot = if w.small then 34 else 50
 	for k, s in {
-		{ "Lift", "Ride up", "Press PLAY. The elevator takes you to the arena. Bots get as good as you!", Palette.Sky },
+		{ "Lift", "Ride up", "Press PLAY. More players, faster start! Or press START NOW to fight bots.", Palette.Sky },
 		{ "Grab", "Grab a cocoon", "Be the last to hold it when the clock hits zero.", Palette.Lime },
 		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
 		{ "Coin", "Grow", "Pets earn money for training, weapons and abilities.", Palette.Gold },

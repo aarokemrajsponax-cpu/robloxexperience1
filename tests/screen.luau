@@ -77,6 +77,29 @@ for _, device in Draw.devices do
 		return at(if touch then b else "Keys/" .. b)
 	end
 
+	-- Waiting for a round.
+	do
+		local pressed, was = {}, Hud.onButton
+		Hud.onButton = function(what)
+			table.insert(pressed, what)
+		end
+		local function wait_(shot, over)
+			over.phase, over.playing, over.cocoons = "Break", false, {}
+			show(shot, over)
+		end
+		wait_("wait-alone", { left = 83, ready = 1, here = 8, votes = 0, need = 1 })
+		check(name .. ": waiting alone: how many are ready, how long, and a way to start now", text("Top/Clock/Time") == "1:23" and text("Top/Line") == "1 of 8 players ready. More players, faster start!" and at("Top/Start").Visible and text("Top/Start/Face/Does") == "START NOW" and string.find(text("Top/Start/Face/Line"), "fight bots") ~= nil)
+		check(name .. ": ...pressed: once, however many times", Hud.start() and Hud.start() and #pressed == 1 and pressed[1] == "Start", #pressed)
+		wait_("wait-go", { left = 3, ready = 1, here = 8, votes = 1, need = 1, voted = true })
+		check(name .. ": ...and it goes, with no button left behind", text("Top/Line") == "Here we go!" and not at("Top/Start").Visible and not Hud.start())
+		wait_("wait-vote", { left = 41, ready = 3, here = 8, votes = 1, need = 2 })
+		check(name .. ": with others: it's a vote, and what it's at", text("Top/Start/Face/Does") == "VOTE TO START" and string.sub(text("Top/Start/Face/Line"), 1, 12) == "1 of 2 votes", text("Top/Start/Face/Line"))
+		wait_("wait-voted", { left = 41, ready = 4, here = 8, votes = 2, need = 3, voted = true })
+		check(name .. ": ...yours is in", text("Top/Start/Face/Does") == "VOTED!" and text("Top/Start/Face/Line") == "2 of 3 votes")
+		wait_("wait-all", { left = 3, ready = 8, here = 8, votes = 0, need = 5 })
+		check(name .. ": everybody's here", text("Top/Line") == "Everyone's here! Get ready!" and not at("Top/Start").Visible)
+		Hud.onButton = was
+	end
 	show("look", { phase = "Look", left = 2.4 })
 	check(name .. ": looking: the clock, what to do, and what's in the arena", text("Top/Clock/Time") == "0:03" and text("Top/Line") == "Pick a cocoon to go for!" and text("Top/Cocoons/Cocoon1/Who") == "Bot Pip" and text("Top/Cocoons/Cocoon2/Who") == "Common")
 	check(name .. ": ...and three, two, one, large", at("Big").Visible and text("Big") == "3")

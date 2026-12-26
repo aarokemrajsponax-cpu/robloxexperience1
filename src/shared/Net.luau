@@ -1,6 +1,7 @@
 --!strict
 -- Every remote in the game, declared once. The server makes them; a client waits for them.
---   Press    client to server: "grab", "action", "boost", "drop", "ability1" or "ability2" (in a fight)
+--   Press    client to server: "grab", "action", "boost", "drop", "ability1" or "ability2" (in a fight);
+--            "start" (waiting for one: a vote to start now)
 --   Fight    server to everyone: what just happened, for sounds and movement (Contest events)
 --   Push     server to one player: a shove or a hit moved them
 --   Fling    server to one player: a launch pad threw them

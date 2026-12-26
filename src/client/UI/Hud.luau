@@ -23,6 +23,11 @@ export type View = {
 	phase: string,
 	left: number, -- seconds until the phase ends
 	playing: boolean, -- in this round, rather than watching it
+	ready: number?, -- waiting for the next one, out of...
+	here: number?, -- ...everyone who could be
+	votes: number?, -- to start without waiting any longer, out of...
+	need: number?, -- ...how many it takes
+	voted: boolean?, -- one of them's yours
 	cocoons: { Slot },
 	holding: { rarity: string, grip: number, settled: number }?, -- grip 0 to 100; settled: % tighter
 	near: string?, -- the rarity of a cocoon close enough to pick up
@@ -226,7 +231,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- The clock, the line and the cocoons, top middle.
 	-- (Kept in `parts`: there's no clock where Vespera is.)
-	local top = Look.box(g, "Top", UDim2.new(1, -20, 0, 160), UDim2.new(0.5, 0, 0, if small then 2 else 6))
+	local top = Look.box(g, "Top", UDim2.new(1, -20, 0, 190), UDim2.new(0.5, 0, 0, if small then 2 else 6))
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	parts.top = top
 	local list = Instance.new("UIListLayout")
@@ -296,6 +301,20 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.line.BackgroundColor3, parts.line.BackgroundTransparency = Look.INK, 0.18
 	Look.round(parts.line, -1)
 	parts.lineEdge = Look.edge(parts.line, Look.WHITE, if small then 2 else 2.5)
+
+	-- Waiting for a round: start it now, alone with the computer players, or as a vote.
+	local start, front = Look.brick(top, "Start", UDim2.fromOffset(if small then 176 else 236, if small then 52 else 68), Palette.Lime, Hud.start)
+	start.LayoutOrder = 4
+	start.Visible = false
+	parts.startText = Look.text(front, "Does", if small then 20 else 28, true)
+	parts.startText.Position = UDim2.fromOffset(0, if small then 3 else 4)
+	parts.startText.Size = UDim2.new(1, 0, 0, if small then 24 else 32)
+	Look.outline(parts.startText, if small then 2 else 3)
+	parts.startLine = Look.text(front, "Line", if small then 13 else 17, true, Palette.Cream)
+	parts.startLine.Position = UDim2.fromOffset(0, if small then 26 else 35)
+	parts.startLine.Size = UDim2.new(1, 0, 0, if small then 17 else 22)
+	Look.outline(parts.startLine, 2)
+	parts.start = start
 
 	-- Counting in and counting out, large.
 	local big = Look.text(g, "Big", if small then 72 else 90, true)
@@ -504,6 +523,17 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 end
 
 -- A line of news: `who` did it to `whom` (either of them "You").
+-- "Start now" (or E, while it's there). Says whether it was.
+function Hud.start(): boolean
+	if not parts.start or not parts.start.Visible then
+		return false
+	elseif not parts.start:GetAttribute("Done") then
+		parts.start:SetAttribute("Done", true) -- (until the server says so)
+		Hud.onButton("Start", true)
+	end
+	return true
+end
+
 -- The Extra Time button (or T): asks first, then does it.
 function Hud.extra()
 	if not parts.extra or not parts.extra.Visible then
@@ -658,7 +688,13 @@ end
 -- The one line that says what to do; and whether it's this very moment.
 function Hud.lineFor(v: View): (string, boolean)
 	if v.phase == "Break" then
-		return "Next round soon", false
+		local ready, here = v.ready or 0, v.here or 0
+		if (v.votes or 0) >= (v.need or 1) then
+			return "Here we go!", false
+		elseif ready >= here then
+			return if here > 1 then "Everyone's here! Get ready!" else "Get ready!", false
+		end
+		return ready .. " of " .. here .. " players ready. More players, faster start!", false
 	elseif not v.playing then
 		return if v.phase == "Results" then "" else "You're in the next round", false
 	elseif v.phase == "Look" then
@@ -706,6 +742,23 @@ function Hud.update(v: View, step: number?)
 	end
 	parts.line.TextColor3 = if now then Palette.Yellow else Look.WHITE
 	parts.lineEdge.Color = if now then Palette.Yellow else Look.INK
+	-- (Not once it's about to begin anyway.)
+	local votes, need = v.votes or 0, v.need or 1
+	local start = v.phase == "Break" and not court and votes < need and v.left > 4
+	if start ~= parts.start.Visible then
+		parts.start.Visible = start
+		parts.start:SetAttribute("Done", nil)
+	end
+	if start then
+		local mine = v.voted == true or parts.start:GetAttribute("Done") == true
+		if parts.start:GetAttribute("Mine") ~= mine then
+			parts.start:SetAttribute("Mine", mine)
+			Look.paint(parts.start, if mine then Palette.SlateLight else Palette.Lime)
+		end
+		local alone = need == 1
+		parts.startText.Text = if mine then "VOTED!" elseif alone then "START NOW" else "VOTE TO START"
+		parts.startLine.Text = if alone then (if touch then "Tap to fight bots" else "Press E to fight bots") else votes .. " of " .. need .. " votes" .. (if touch or mine then "" else "  (E)")
+	end
 
 	-- What's different about this round.
 	local changed = if v.twist and not court then Config.Twists[v.twist] else nil

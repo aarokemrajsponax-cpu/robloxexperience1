@@ -1210,6 +1210,117 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- 4c. The wait before a round
+---------------------------------------------------------------------------------------------------
+do
+	local W = Round.waitFor
+	check("all of the server: 3 seconds. Half: 45. One of eight: a minute and a half. Three of five: 45", W(8, 8) == 3 and W(1, 1) == 3 and W(4, 8) == 45 and W(1, 8) == 90 and math.abs(W(3, 5) - 45) < 1e-6, W(3, 5))
+	local down = true
+	for all = 1, 8 do
+		for ready = 1, all do
+			local s = W(ready, all)
+			down = down and s >= 3 and s <= 90 and (ready == 1 or s <= W(ready - 1, all))
+		end
+	end
+	check("the more there are, the sooner, whatever the size of the server", down)
+
+	-- A server of eight, none of them new to it.
+	local state, eight = Storage.Round, {}
+	for k = 1, 8 do
+		eight[k] = join("Eight" .. k, 670 + k)
+	end
+	tick(3)
+	local function settle(p)
+		local save = homeOf(p).save
+		save.step, save.rides, save.money = 0, 20, 5000
+	end
+	for _, p in eight do
+		settle(p)
+	end
+	local function left()
+		return Round.peek().endsAt - Load.clock
+	end
+	local function near(want)
+		return phase() == "Break" and math.abs(left() - want) < 0.5
+	end
+	local function ride(...)
+		for _, k in { ... } do
+			ask(eight[k], "ride")
+		end
+		tick(1)
+	end
+	local function home()
+		for _, p in eight do
+			ask(p, "home")
+		end
+		tick(3)
+	end
+	check("eight here, and nobody up there", phase() == "Idle" and #Load.players == 8, phase() .. " " .. #Load.players)
+	ride(1)
+	check("one of them rides up: a minute and a half, less the moment it's been", phase() == "Break" and left() > 89 and left() <= 90, left())
+	check("...and every screen's told how many", state:GetAttribute("Ready") == 1 and state:GetAttribute("Here") == 8 and state:GetAttribute("Votes") == 0 and state:GetAttribute("Need") == 1)
+	tick(10)
+	ride(2, 3, 4)
+	check("half of them: it comes down to 45", phase() == "Break" and left() > 44 and left() <= 45, left())
+	ask(eight[4], "home")
+	tick(2)
+	check("one goes home again: nobody's wait gets longer", state:GetAttribute("Ready") == 3 and left() < 43, left())
+	ride(4, 5, 6, 7)
+	check("seven: it comes down again", left() <= W(7, 8) and left() > W(7, 8) - 1.1, left())
+	ride(8)
+	check("everybody: off it goes", left() <= 3 or phase() == "Look", left())
+	untilPhase("Fight", 12)
+	check("...all eight in it, and no computer players", state:GetAttribute("Players") == 8 and state:GetAttribute("Bots") == 0)
+	home()
+	untilPhase("Idle", 20)
+
+	-- Not waiting for anyone.
+	press(eight[1], "start")
+	tick(0.2)
+	check("a vote from home does nothing", eight[1]:GetAttribute("Voted") == nil and phase() == "Idle")
+	ride(1)
+	press(eight[1], "start")
+	tick(0.2)
+	check("alone up there, and ready to go: it starts", near(3) and eight[1]:GetAttribute("Voted") == true, left())
+	untilPhase("Fight", 12)
+	check("...against five computer players, and at home they're told there's room", state:GetAttribute("Players") == 1 and state:GetAttribute("Bots") == 5 and eight[1]:GetAttribute("Voted") == nil)
+	ride(2)
+	check("...so somebody jumps in", state:GetAttribute("Players") == 2 and state:GetAttribute("Bots") == 4 and Round.peek().riders.p672 ~= nil)
+	home()
+	check("...and goes again", phase() ~= "Fight", phase())
+	untilPhase("Idle", 20)
+	ride(1, 2, 3)
+	local before = left()
+	for _ = 1, 5 do
+		press(eight[1], "start")
+	end
+	tick(0.2)
+	check("three waiting: one of them can't start it, however often they press", state:GetAttribute("Votes") == 1 and state:GetAttribute("Need") == 2 and left() > before - 0.5, left())
+	press(eight[2], "start")
+	tick(0.2)
+	check("...two can", near(3), left())
+	home()
+	untilPhase("Idle", 20)
+	ride(1, 2)
+	press(eight[1], "start")
+	tick(0.2)
+	local still = left() > 40
+	ask(eight[2], "home")
+	tick(1.2)
+	check("the one who hadn't voted goes home: whoever's left has their way", still and left() <= 3, left())
+	home()
+	untilPhase("Idle", 20)
+	homeOf(eight[1]).save.step, homeOf(eight[1]).save.rides = 3, 0
+	ride(1)
+	check("somebody new to the game isn't left standing there: straight in", near(3) or left() < 3, left())
+	home()
+	for _, p in eight do
+		quit(p)
+	end
+	tick(2)
+end
+
+---------------------------------------------------------------------------------------------------
 -- 5. The season
 ---------------------------------------------------------------------------------------------------
 do

@@ -16,6 +16,7 @@ export type View = {
 	money: number,
 	income: number,
 	fare: number, -- 0: the ride is free
+	ready: { n: number, of: number, left: number, on: boolean? }?, -- players up in the arena, waiting for a round to start (`on`: it has, and there's a place in it)
 	nests: { { rarity: string, left: number } },
 	waiting: number, -- cocoons in line for a nest
 	goal: string?,
@@ -43,6 +44,7 @@ local corners: { GuiObject } = {} -- the small ones, top right
 local touch, small = false, false
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
+local readyAge = 0
 
 -- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Use", "Rush", "Base".
 HomeHud.onButton = function(_name: string) end
@@ -170,6 +172,24 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.outline(parts.fare, 2)
 	parts.playScale = Instance.new("UIScale")
 	parts.playScale.Parent = play
+
+	-- Beside it, while anybody's up there waiting for a round: how many, and how long there is to join them.
+	local rw, rh = if small then 112 else 148, if small then 44 else 58
+	local ready = Look.box(g, "Ready", UDim2.fromOffset(rw, rh), UDim2.new(1, play.Position.X.Offset - play.Size.X.Offset - (if small then 8 else 14), 0.5, mid + (if small and touch then 42 else 0))) -- (on a phone, clear of the goal)
+	ready.AnchorPoint = Vector2.new(1, 0.5)
+	ready.BackgroundTransparency, ready.BackgroundColor3 = 0.12, Look.INK
+	ready.Visible = false
+	Look.round(ready, if small then 12 else 16)
+	parts.readyEdge = Look.edge(ready, Palette.Lime, if small then 2 else 3)
+	parts.readyWho = Look.text(ready, "Who", if small then 14 else 18, true)
+	parts.readyWhen = Look.text(ready, "When", if small then 13 else 16, true, Palette.Lime)
+	for k, t in { parts.readyWho, parts.readyWhen } do
+		t.Position = UDim2.fromOffset(0, if k == 1 then (if small then 4 else 6) else (if small then 21 else 29))
+		t.Size = UDim2.new(1, 0, 0, if small then 18 else 23)
+	end
+	parts.readyScale = Instance.new("UIScale")
+	parts.readyScale.Parent = ready
+	parts.ready = ready
 
 	-- The season, over PLAY. (On a phone there's no room there: it's beside the corner buttons.)
 	local low = play.Position.Y.Offset - play.Size.Y.Offset / 2 - (if small then 8 else 14)
@@ -430,6 +450,15 @@ function HomeHud.update(v: View, dt: number)
 		parts.tally.BackgroundColor3 = if goals.done >= goals.of then Color3.fromRGB(40, 140, 60) else Look.INK
 	end
 	parts.fare.Text = if v.fare == 0 then "Free ride" else Short.money(v.fare) .. " a ride"
+	local ready = v.ready
+	parts.ready.Visible = ready ~= nil
+	readyAge = if ready then readyAge + dt else 0
+	if ready then
+		local s = math.max(0, math.ceil(ready.left))
+		parts.readyWho.Text = if ready.on then ready.n .. " fighting" else ready.n .. " of " .. ready.of .. " ready"
+		parts.readyWhen.Text = if ready.on then "Jump in now!" else string.format("Starts in %d:%02d", s // 60, s % 60)
+		parts.readyScale.Scale = math.max(0.1, pop(readyAge / 0.25))
+	end
 	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
 	parts.goal.Visible = v.goal ~= nil
 	parts.goalText.Text = v.goal or ""

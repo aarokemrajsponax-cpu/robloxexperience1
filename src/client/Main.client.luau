@@ -416,7 +416,9 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 	end
 	local key = input.KeyCode
 	if key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-		grab(true)
+		if not Hud.start() then
+			grab(true)
+		end
 	elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL2 then
 		boost()
 	elseif key == Enum.KeyCode.One or key == Enum.KeyCode.ButtonL1 then
@@ -446,6 +448,8 @@ Hud.onButton = function(name: string, down: boolean)
 		end
 	elseif name == "Extra" then
 		Home.extra()
+	elseif name == "Start" then
+		press:FireServer("start")
 	elseif name == "Grab" then
 		grab(down)
 	elseif down and name == "Boost" then
@@ -1260,6 +1264,9 @@ local function draw(dt: number)
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did = best, did
 	view.staying = if results then staying() else nil
+	view.ready, view.here = tonumber(state:GetAttribute("Ready")), tonumber(state:GetAttribute("Here"))
+	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
+	view.voted = player:GetAttribute("Voted") == true
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
