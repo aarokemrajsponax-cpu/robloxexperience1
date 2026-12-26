@@ -88,7 +88,7 @@ local function makeCard(): Box
 	f.AnchorPoint = Vector2.new(0.5, 1)
 	f.Active = true
 	Look.round(f, if small then 16 else 22)
-	Look.shade(f, Look.DEEP, Look.INK)
+	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(f, LILAC, if small then 2.5 else 3.5)
 	local scale = Instance.new("UIScale")
 	scale.Parent = f
@@ -138,7 +138,7 @@ local function makeSlip(): Box
 	b.BackgroundColor3 = Look.WHITE
 	b.Parent = stage
 	Look.round(b, if small then 14 else 18)
-	Look.shade(b, Look.DEEP, Look.INK)
+	Look.shade(b, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(b, LILAC, if small then 2 else 3)
 	b.Activated:Connect(function()
 		Talk.onSlip()

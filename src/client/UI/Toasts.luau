@@ -44,7 +44,7 @@ function Toasts.show(text: string, colour: Color3?, icon: ((Instance) -> ())?, l
 	local rows = math.clamp(math.ceil(long * 1.06 / (most - room)), 1, 3)
 	local high = line + (rows - 1) * (size + 2)
 	local wide = math.min(long + room, most)
-	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.INK, 0.02)
+	local f = Look.box(g, "Toast", UDim2.fromOffset(wide, high), nil, Look.NIGHTEST, 0.02)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	f:SetAttribute("Text", text)
 	Look.round(f, if high > line then 16 else -1)

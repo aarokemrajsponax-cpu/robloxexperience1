@@ -419,6 +419,26 @@ function Look.paint(b: TextButton, colour: Color3)
 	end
 end
 
+-- Light turning slowly behind something won: thin beams in one colour, brightest at the middle. `turn` them
+-- by setting its Rotation.
+function Look.beams(parent: Instance, name: string, size: number, at: UDim2, colour: Color3, count: number?): Frame
+	local f = Look.box(parent, name, UDim2.fromOffset(size, size), at)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	local n = count or 6
+	for k = 1, n do
+		local b = Look.box(f, "Beam" .. k, UDim2.fromScale(1, 0.1), UDim2.fromScale(0.5, 0.5), colour, 0)
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Rotation = (k - 1) * 180 / n
+		local fade = Look.shade(b, Look.WHITE, Look.WHITE, 0)
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	end
+	return f
+end
+
 -- A row of small studs: the mark on every panel.
 function Look.studs(parent: Instance, count: number, size: number, colour: Color3, fade: number): Frame
 	local row = Look.box(parent, "Studs", UDim2.fromOffset(count * size * 2 - size, size))

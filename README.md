@@ -263,7 +263,7 @@ like the icon):
 | Welcome! | `badge-welcome.png` | joining | 1181911275972989 |
 | First Pet | `badge-first-pet.png` | the first pet out of a cocoon | 1123467532666642 |
 | First Rumble | `badge-first-battle.png` | the first ride up to a round | 925704233398013 |
-| Vespera Who? | `badge-vespera.png` | beating Vespera | not made yet |
+| Vespera Who? | `badge-vespera.png` | beating Vespera | 3168383747057682 |
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
 

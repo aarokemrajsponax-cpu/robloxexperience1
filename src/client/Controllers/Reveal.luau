@@ -65,31 +65,46 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.flash = flash
 	local foot = Look.box(g, "Foot", UDim2.fromScale(1, 0.46), UDim2.fromScale(0, 0.54), Look.INK)
 	local fade = Look.shade(foot, Look.WHITE, Look.WHITE, 90)
-	fade.Transparency = NumberSequence.new(1, 0.1)
+	fade.Transparency = NumberSequence.new(1, 0.35)
 	parts.foot = foot
-	local card = Look.box(g, "Card", UDim2.fromOffset(if small then 460 else 700, if small then 134 else 220), UDim2.new(0.5, 0, 1, if small then -8 else -30))
+	-- (What it is, on a card of its own: the name, then how rare and what it earns side by side.)
+	local wide, high = if small then 470 else 700, if small then 132 else 206
+	local card = Look.box(g, "Card", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 1, if small then -10 else -34), Look.WHITE)
 	card.AnchorPoint = Vector2.new(0.5, 1)
+	Look.round(card, if small then 18 else 26)
+	Look.shade(card, Look.NIGHT, Look.NIGHTEST)
+	parts.edge = Look.edge(card, Look.VIOLET, if small then 3.5 else 5)
 	parts.card = card
 	parts.scale = Instance.new("UIScale")
 	parts.scale.Parent = card
-	parts.name = Look.text(card, "Name", if small then 38 else 62, true)
-	Look.outline(parts.name, if small then 4 else 6)
-	parts.rarity = Look.text(card, "Rarity", if small then 20 else 30, true)
-	parts.rarity.Position = UDim2.fromOffset(0, if small then 40 else 66)
-	Look.outline(parts.rarity, 3)
-	parts.income = Look.text(card, "Income", if small then 22 else 34, true, Palette.Lime)
-	parts.income.Position = UDim2.fromOffset(0, if small then 64 else 104)
-	Look.outline(parts.income, 3)
-	parts.odds = Look.text(card, "Odds", if small then 14 else 19, true, Look.SOFT)
-	parts.odds.Position = UDim2.fromOffset(0, if small then 92 else 148)
-	Look.outline(parts.odds, 2)
-	parts.go = Look.text(card, "Go", if small then 13 else 17, true, Look.SOFT)
-	parts.go.Position = UDim2.fromOffset(0, if small then 112 else 180)
+	parts.name = Look.text(card, "Name", if small then 34 else 54, true)
+	parts.name.Position = UDim2.fromOffset(0, if small then 5 else 9)
+	Look.outline(parts.name, if small then 3 else 5)
+	local pad, gap = if small then 12 else 20, if small then 8 else 12
+	local each, tall = (wide - pad * 2 - gap) / 2, if small then 30 else 46
+	for k, what in { "Rarity", "Income" } do
+		local pill = Look.box(card, what .. "Pill", UDim2.fromOffset(each, tall), UDim2.fromOffset(pad + (k - 1) * (each + gap), if small then 50 else 80), Look.WHITE, if k == 1 then 0 else 0.92)
+		Look.round(pill, -1)
+		local t = Look.text(card, what, if small then 17 else 25, true, if k == 1 then Look.WHITE else Palette.Lime)
+		t.Position, t.Size = pill.Position + UDim2.fromOffset(10, 0), UDim2.fromOffset(each - 20, tall)
+		t.ZIndex = 2
+		Look.outline(t, 2)
+		if k == 1 then
+			parts.pill, parts.rarity = pill, t
+		else
+			parts.income = t
+		end
+	end
+	parts.odds = Look.text(card, "Odds", if small then 14 else 19, true, Look.LILAC)
+	parts.odds.Position = UDim2.fromOffset(pad, if small then 85 else 134)
+	parts.odds.Size = UDim2.new(1, -pad * 2, 0, if small then 20 else 28)
+	parts.go = Look.text(card, "Go", if small then 13 else 17, true, Look.WHITE)
+	parts.go.Position = UDim2.fromOffset(0, if small then 106 else 168)
 	parts.go.Text = "Press to carry on"
-	Look.outline(parts.go, 2)
-	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.fromScale(0.5, if small then 0.12 else 0.15), Palette.Yellow)
+	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
 	new.AnchorPoint = Vector2.new(0.5, 0.5)
-	new.Rotation = -6
+	new.Rotation = 7
+	new.ZIndex = 3
 	Look.round(new, 12)
 	Look.edge(new, Look.INK, 3)
 	local t = Look.text(new, "Text", if small then 22 else 34, true, Look.INK)
@@ -112,11 +127,12 @@ local function say(e: Hatched, finish: string?)
 	local colour = Look.rarity(pet.rarity)
 	local name = Pets.title(e.id, finish)
 	parts.name.Text = name
-	parts.name.TextSize = math.min(if small then 38 else 62, math.floor((if small then 450 else 690) / (#name * 0.54)))
+	parts.name.TextSize = math.min(if small then 34 else 54, math.floor((if small then 440 else 660) / (#name * 0.54)))
 	parts.name.TextColor3 = if finish then Palette.shade(PetView.glow(e.id, finish), 0.2) else Look.WHITE
 	local one = Pets.oneIn(e.id, finish)
 	parts.rarity.Text = Pets.tier(pet.rarity) .. (if one then "  ·  1 in " .. Short.count(one) else "")
-	parts.rarity.TextColor3 = Palette.shade(colour, 0.25)
+	Look.deep(parts.pill, colour)
+	parts.edge.Color = if finish then PetView.glow(e.id, finish) else colour
 	parts.income.Text = "Earns " .. Short.money(Economy.petIncome({ uid = 0, id = e.id, level = 1, finish = finish })) .. " a second"
 	local season = Config.Rarities[pet.rarity].season
 	local chance = 0

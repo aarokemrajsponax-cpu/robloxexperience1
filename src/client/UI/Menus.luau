@@ -366,7 +366,7 @@ local function book(w: Panel.Window)
 	local ch = (w.high - top - 6) / 3
 	local f = Look.box(w.body, "Finishes", UDim2.fromOffset(cw * 4 + gap * 3 - 12, ch - 8), UDim2.fromOffset((cw + gap) * 3 + 6, top + ch * 2 + 2), Look.WHITE)
 	Look.round(f, 12)
-	Look.shade(f, Look.DEEP, Look.INK)
+	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
 	local luck = Party.running("luck", Workspace:GetServerTimeNow())
 	for n, name in { "Gold", "Starlit" } do
 		local x = Config.Finishes[name]
@@ -1255,7 +1255,7 @@ local function stars(w: Panel.Window)
 	local gap = 12
 	-- What you are.
 	local a = card(w.body, "Now", 0, 0, side, w.high, Palette.Gold, 3)
-	Look.shade(a, Look.DEEP, Look.INK)
+	Look.shade(a, Look.NIGHT, Look.NIGHTEST)
 	local art = math.min(side - 60, w.high - (if w.small then 86 else 130))
 	local box = Look.box(a, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, if w.small then 4 else 14))
 	box.AnchorPoint = Vector2.new(0.5, 0)

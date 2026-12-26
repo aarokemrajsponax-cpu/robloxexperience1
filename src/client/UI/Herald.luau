@@ -22,7 +22,7 @@ local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
-	wide = math.min(if small then 430 else 700, screen.X - 40)
+	wide = math.min(if small then math.clamp(screen.X - 438, 340, 430) else 700, screen.X - 40) -- (clear of the buttons either side)
 	if gui then
 		gui:Destroy()
 		now_ = nil
@@ -42,7 +42,7 @@ local function draw(n: Notice)
 	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 106 else 152), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
-	Look.shade(f, Look.DEEP, Look.INK)
+	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(f, n.colour, if small then 3 else 4)
 	local scale = Instance.new("UIScale")
 	scale.Parent = f

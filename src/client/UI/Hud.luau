@@ -116,9 +116,11 @@ local function eggIcon(parent: Instance, rarity: string): Picture
 end
 Hud.eggIcon = eggIcon
 
+local STRIKE = Color3.fromRGB(62, 50, 122) -- behind whatever they hit with: every weapon shows up on it
+
 -- One cocoon and who has it.
 local function chip(parent: Instance, k: number): Frame
-	local f = Look.panel(parent, "Cocoon" .. k, 0.06)
+	local f = Look.box(parent, "Cocoon" .. k, UDim2.new(), nil, Look.NIGHTEST, 0.06)
 	f.LayoutOrder = k
 	f.Size = UDim2.fromOffset(if small then 132 else 168, if small then 28 else 36)
 	Look.round(f, -1)
@@ -149,6 +151,10 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	Look.shade(face, Palette.shade(colour, 0.25), colour)
 	local picture = Look.box(face, "Picture", UDim2.fromScale(0.86, 0.86), UDim2.fromScale(0.07, if key then 0.03 else -0.01))
 	local _ = picture
+	-- (A thin light rim, so it stands out against anything behind it.)
+	local rim = Look.box(face, "Rim", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3))
+	Look.round(rim, if key then 13 else -1)
+	Look.edge(rim, Look.WHITE, 1.5, 0.45)
 	local cover = Look.box(face, "Cover", UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), Look.INK, 0.4)
 	cover.AnchorPoint = Vector2.new(0, 1)
 	Look.round(cover, corner)
@@ -245,14 +251,14 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	local face = Look.box(top, "Clock", UDim2.fromOffset(if small then 92 else 128, if small then 34 else 48), nil, Look.WHITE)
 	face.LayoutOrder = 1
 	Look.round(face, -1)
-	Look.shade(face, Look.DEEP, Look.INK)
+	Look.shade(face, Look.NIGHT, Look.NIGHTEST)
 	parts.clockFace = face
 	parts.clockEdge = Look.edge(face, Look.WHITE, 3)
 	parts.clock = Look.text(face, "Time", if small then 24 else 33, true)
 	parts.clock.Size = UDim2.fromScale(1, 1)
 	-- (What's different about this round stays beside the clock.)
 	local high = if small then 26 else 34
-	local twist = Look.box(face, "Twist", UDim2.fromOffset(if small then 118 else 158, high), UDim2.new(1, if small then 10 else 14, 0.5, 0), Look.INK, 0.12)
+	local twist = Look.box(face, "Twist", UDim2.fromOffset(if small then 118 else 158, high), UDim2.new(1, if small then 10 else 14, 0.5, 0), Look.NIGHTEST, 0.08)
 	twist.AnchorPoint = Vector2.new(0, 0.5)
 	twist.Visible = false
 	Look.round(twist, -1)
@@ -301,7 +307,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	-- (What to do now: straight under the clock, and louder than who has what.)
 	parts.line = Look.text(top, "Line", if small then 18 else 25, true)
 	parts.line.LayoutOrder = 2
-	parts.line.BackgroundColor3, parts.line.BackgroundTransparency = Look.INK, 0.18
+	parts.line.BackgroundColor3, parts.line.BackgroundTransparency = Look.NIGHTEST, 0.1
 	Look.round(parts.line, -1)
 	parts.lineEdge = Look.edge(parts.line, Look.WHITE, if small then 2 else 2.5)
 
@@ -347,7 +353,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	rule.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(rule, -1)
 	parts.introRule = rule
-	local card_ = Look.box(intro, "Twist", UDim2.fromOffset(if small then 360 else 500, if small then 46 else 66), UDim2.new(0.5, 0, 0, if small then 70 else 106), Look.INK, 0.12)
+	local card_ = Look.box(intro, "Twist", UDim2.fromOffset(if small then 360 else 500, if small then 46 else 66), UDim2.new(0.5, 0, 0, if small then 70 else 106), Look.NIGHTEST, 0.08)
 	card_.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(card_, if small then 14 else 18)
 	Look.edge(card_, Look.GOLD, 2.5)
@@ -419,7 +425,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 			b.Position = UDim2.new(1, -right, 1, -bottom)
 			parts.buttons[name] = b
 		end
-		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, Palette.Cream)
+		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, STRIKE)
 		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Lime)
 		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Sky)
 		at("Ability1", if small then 60 else 76, jump + (if small then 18 else 24), if small then 118 else 222, Palette.Purple)
@@ -435,7 +441,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		along.SortOrder = Enum.SortOrder.LayoutOrder
 		along.Parent = keys
 		parts.keys = keys
-		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", Palette.Cream }, { "Boost", "Q", Palette.Sky }, { "Ability1", "1", Palette.Purple }, { "Ability2", "2", Palette.Purple } } :: { { any } } do
+		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", STRIKE }, { "Boost", "Q", Palette.Sky }, { "Ability1", "1", Palette.Purple }, { "Ability2", "2", Palette.Purple } } :: { { any } } do
 			local made = button(keys, b[1], KEY, b[3], b[2])
 			made.LayoutOrder = k
 			parts.buttons[b[1]] = made
@@ -477,25 +483,33 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	card.Visible = false
 	card.ZIndex = 3
 	Look.round(card, 24)
-	Look.shade(card, Look.CREAM, Color3.fromRGB(222, 228, 238))
+	Look.shade(card, Look.NIGHT, Look.NIGHTEST)
 	parts.cardEdge = Look.edge(card, Look.INK, 5)
 	parts.cardScale = Instance.new("UIScale")
 	parts.cardScale.Parent = card
 	parts.card = card
 	-- (A phone is short and wide: the prize goes on the left there, and the list on the right.)
 	local half = if small then UDim.new(0, 280) else UDim.new(1, 0)
-	parts.title = Look.text(card, "Title", if small then 22 else 34, true, Look.INK)
+	-- (What they won stands on a stage of its own colour, with light turning behind it.)
+	local stage = Look.box(card, "Stage", UDim2.fromOffset(if small then 268 else CARD - 24, if small then 156 else 168), UDim2.fromOffset(12, 12), Look.WHITE)
+	stage.ClipsDescendants = true
+	Look.round(stage, 16)
+	parts.stage = stage
+	parts.beams = Look.beams(stage, "Beams", if small then 330 else 620, if small then UDim2.fromOffset(128, 30) else UDim2.new(0.5, 0, 0, 20), Look.WHITE, 7)
+	parts.title = Look.text(card, "Title", if small then 22 else 34, true)
+	Look.outline(parts.title, if small then 2.5 else 3.5)
 	parts.title.Position = UDim2.fromOffset(0, if small then 72 else 112)
 	parts.title.Size = UDim2.new(half, UDim.new(0, if small then 28 else 40))
-	parts.sub = Look.text(card, "Sub", if small then 14 else 17, false, Look.FADED)
+	parts.sub = Look.text(card, "Sub", if small then 14 else 17, false, Look.WHITE)
 	parts.sub.Position = UDim2.fromOffset(0, if small then 99 else 150)
 	parts.sub.Size = UDim2.new(half, UDim.new(0, if small then 18 else 22))
 	parts.prize = Look.box(card, "Prize", UDim2.fromOffset(if small then 124 else 190, if small then 124 else 190))
 	parts.prize.AnchorPoint = Vector2.new(0.5, 0.5)
 	parts.prize.Position = if small then UDim2.fromOffset(140, 22) else UDim2.new(0.5, 0, 0, 24)
 	parts.rows = {}
-	parts.pay = Look.text(card, "Pay", if small then 19 else 25, true, Color3.fromRGB(40, 150, 66))
-	parts.did = Look.text(card, "Did", if small then 13 else 16, false, Look.FADED)
+	parts.pay = Look.text(card, "Pay", if small then 19 else 25, true, Look.bright(Palette.Lime))
+	Look.outline(parts.pay, 2.5)
+	parts.did = Look.text(card, "Did", if small then 13 else 16, false, Look.WHITE)
 	local bh, bw = if small then 48 else 54, if small then 276 else (CARD - 42) / 2
 	parts.againButton, parts.againText = Look.button(card, "Again", UDim2.fromOffset(bw, bh), Palette.Lime, "Play again", if small then 17 else 20, function()
 		Hud.onButton("Again", true)
@@ -589,7 +603,7 @@ local function deeds(d: Did): string
 	table.insert(bits, d.outs .. (if d.outs == 1 then " knock-out" else " knock-outs"))
 	return table.concat(bits, "   ·   ")
 end
-local STAYING = Color3.fromRGB(40, 130, 62)
+local STAYING = Color3.fromRGB(150, 240, 160)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
 local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
@@ -601,7 +615,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 	end
 	table.clear(parts.rows)
 	parts.prize:ClearAllChildren()
-	parts.sub.TextColor3 = Look.FADED
+	parts.sub.TextColor3 = Look.WHITE
 	paid = 0
 	if not wins then
 		return
@@ -620,7 +634,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		eggIcon(parts.prize, mine)
 		parts.prize.Size = UDim2.fromOffset(if small then 124 else 190, if small then 124 else 190)
 		parts.title.Text = if Config.Rarities[mine].season or Config.Rarities[mine].event then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then Short.one(string.upper(mine), true) .. " COCOON!" else "You won a cocoon!"
-		parts.title.TextColor3 = Palette.shade(Look.rarity(mine), -0.12)
+		parts.title.TextColor3 = Look.WHITE
 		parts.sub.Text = Pets.tier(mine) .. ". There's a pet inside."
 		parts.cardEdge.Color = Look.rarity(mine)
 	else
@@ -629,9 +643,15 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		-- (Not "so close" to somebody who never had one.)
 		local held = d ~= nil and d.held > 0
 		parts.title.Text = if held then "So close!" else "Next time!"
-		parts.title.TextColor3 = Look.INK
+		parts.title.TextColor3 = Look.WHITE
 		parts.sub.Text = if held then "Whoever held it last, at zero, keeps it." else "Grab one, and hold on until zero."
-		parts.cardEdge.Color = Look.INK
+		parts.cardEdge.Color = Look.VIOLET
+	end
+	local tone = if mine then Look.rarity(mine) else Look.VIOLET
+	Look.deep(parts.stage, tone)
+	parts.beams.Visible = mine ~= nil
+	for _, b in parts.beams:GetChildren() do
+		(b :: Frame).BackgroundColor3 = Look.bright(tone)
 	end
 	-- (Capitals are wide: a long one's made smaller to fit.)
 	parts.title.TextSize = math.min(if small then 22 else 34, math.floor(((if small then 280 else CARD) - 28) / (#parts.title.Text * (if mine and Config.Rarities[mine].show >= 2 then 0.68 else 0.56))))
@@ -643,17 +663,17 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 	local high = if small then 26 elseif #wins > 5 then 27 else 32
 	local from = if small then 14 else 186
 	for k, w in wins do
-		local f = Look.box(card, "Win" .. k, UDim2.new(1, if small then -308 else -40, 0, high - 4), UDim2.new(0, if small then 292 else 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.INK, if w.mine then 0.72 else 0.93)
+		local f = Look.box(card, "Win" .. k, UDim2.new(1, if small then -308 else -40, 0, high - 4), UDim2.new(0, if small then 292 else 20, 0, from + (k - 1) * high), if w.mine then Look.rarity(w.rarity) else Look.WHITE, if w.mine then 0.5 else 0.92)
 		Look.round(f, 10)
 		local egg = Look.box(f, "EggBox", UDim2.fromOffset(high + 4, high + 4), UDim2.new(0, 4, 0.5, 0))
 		egg.AnchorPoint = Vector2.new(0, 0.5)
 		eggIcon(egg, w.rarity)
-		local rarity = Look.text(f, "Rarity", if small then 14 else 17, true, Palette.shade(Look.rarity(w.rarity), -0.25))
+		local rarity = Look.text(f, "Rarity", if small then 14 else 17, true, if w.mine then Look.WHITE else Look.bright(Look.rarity(w.rarity)))
 		rarity.Position = UDim2.fromOffset(high + 14, 0)
 		rarity.Size = UDim2.new(0.5, 0, 1, 0)
 		rarity.TextXAlignment = Enum.TextXAlignment.Left
 		rarity.Text = w.rarity
-		local who = Look.text(f, "Who", if small then 14 else 17, true, if w.mine then Look.INK else Look.FADED)
+		local who = Look.text(f, "Who", if small then 14 else 17, true, if w.mine then Look.WHITE else Look.LILAC)
 		who.Position = UDim2.fromScale(0.45, 0)
 		who.Size = UDim2.new(0.55, -14, 1, 0)
 		who.TextXAlignment = Enum.TextXAlignment.Right
@@ -668,12 +688,12 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		local x0, across = if small then 292 else 20, if small then 292 else CARD - 40
 		local wide = (across - (most - 1) * 6) / most
 		for k, b in best do
-			local f = Look.box(card, "Best" .. k, UDim2.fromOffset(wide, tall), UDim2.fromOffset(x0 + (k - 1) * (wide + 6), listed + 3), if b.mine then Look.GOLD else Look.INK, if b.mine then 0.55 else 0.9)
+			local f = Look.box(card, "Best" .. k, UDim2.fromOffset(wide, tall), UDim2.fromOffset(x0 + (k - 1) * (wide + 6), listed + 3), if b.mine then Look.GOLD else Look.WHITE, if b.mine then 0 else 0.92)
 			Look.round(f, 10)
-			local what = Look.text(f, "What", if small then 13 else 14, false, if b.mine then Look.INK else Look.FADED)
+			local what = Look.text(f, "What", if small then 13 else 14, false, if b.mine then Look.INK else Look.LILAC)
 			what.Position = UDim2.fromOffset(0, if small then 1 else 4)
 			what.Text = BEST[b.kind] or b.kind
-			local who = Look.text(f, "Who", if small then 13 else 16, true, Look.INK)
+			local who = Look.text(f, "Who", if small then 13 else 16, true, if b.mine then Look.INK else Look.WHITE)
 			who.Position, who.Size = UDim2.fromOffset(5, if small then 15 else 20), UDim2.new(1, -10, 0, if small then 18 else 22)
 			who.Text = (if b.mine then "You" else b.name) .. "  " .. b.n .. (if b.kind == "held" then " s" else "")
 			table.insert(parts.rows, f)
@@ -987,6 +1007,7 @@ function Hud.update(v: View, step: number?)
 	parts.leaveText.Text = if parts.leaveSure() then "Sure?" else "Leave"
 	cardAge += dt
 	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35))
+	parts.beams.Rotation = cardAge * 9
 end
 
 function Hud.show(on: boolean)

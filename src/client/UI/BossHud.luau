@@ -77,7 +77,7 @@ local function pill(parent: Instance, name: string, size: UDim2, at: UDim2): (Fr
 	local f = Look.box(parent, name, size, at, Look.WHITE, 0)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, -1)
-	Look.shade(f, Look.DEEP, Look.INK)
+	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
 	local edge = Look.edge(f, ROSE, if small then 2 else 3)
 	local first = Look.text(f, "First", if small then 14 else 17, true)
 	first.Size = UDim2.new(1, -20, if small then 1 else 0.42, 0)
@@ -275,7 +275,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	gather.AnchorPoint = Vector2.new(0.5, 0)
 	gather.Visible = false
 	Look.round(gather, if small then 18 else 24)
-	Look.shade(gather, Look.DEEP, Look.INK)
+	Look.shade(gather, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(gather, VIOLET, if small then 3 else 4)
 	parts.gather = gather
 	local head = Look.text(gather, "Head", if small then 17 else 25, true, LILAC)

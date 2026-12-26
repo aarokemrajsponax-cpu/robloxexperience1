@@ -67,7 +67,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	local wide = if small then 158 else 220
 	local pill = Look.box(g, "Money", UDim2.fromOffset(wide, high), UDim2.fromOffset(10, 4), Look.WHITE)
 	Look.round(pill, if small then 14 else 18)
-	Look.shade(pill, Look.DEEP, Look.INK)
+	Look.shade(pill, Look.NIGHT, Look.NIGHTEST)
 	Look.edge(pill, Palette.Gold, 2.5)
 	local coin = Look.box(pill, "CoinBox", UDim2.fromOffset(high - 4, high - 4), UDim2.fromOffset(4, 2))
 	Hud.icon(coin, "Coin")
@@ -434,7 +434,7 @@ end
 
 local function egg(k: number): Frame
 	local high = if small then 32 else 44
-	local f = Look.box(parts.nests, "Egg" .. k, UDim2.fromOffset(if small then 74 else 100, high), nil, Look.INK, 0.15)
+	local f = Look.box(parts.nests, "Egg" .. k, UDim2.fromOffset(if small then 74 else 100, high), nil, Look.NIGHTEST, 0.1)
 	f.LayoutOrder = k
 	Look.round(f, -1)
 	Look.edge(f, Look.WHITE, 2)

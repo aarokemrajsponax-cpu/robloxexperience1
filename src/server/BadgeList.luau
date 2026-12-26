@@ -24,7 +24,7 @@ local LIST: { Badge } = {
 		return save.rides >= 1
 	end },
 	-- "Vespera Who?"  badge-vespera.png
-	{ id = "Vespera", badge = 0, done = function(save)
+	{ id = "Vespera", badge = 3168383747057682, done = function(save)
 		return save.vespera.wins >= 1
 	end },
 }
