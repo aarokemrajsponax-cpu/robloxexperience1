@@ -220,6 +220,21 @@ Two settings in Studio's **Game Settings** (publish the place first):
 
 To test with more people on one computer: **Test** tab → **Clients and Servers** → 2 players → **Start**.
 
+## Badges
+
+Three, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
+like the icon):
+
+| Name | Description | Picture | Given for |
+| --- | --- | --- | --- |
+| You Made It! | Welcome to Snatch A Cocoon! So glad you pulled up. Make yourself at home. | `badge-welcome.png` | joining |
+| New Best Friend | You opened your first cocoon, and somebody already thinks you're the best. Take good care of them! | `badge-first-pet.png` | the first pet out of a cocoon |
+| First Rumble | You rode up to the arena for your very first battle. Win or lose, that took guts. | `badge-first-battle.png` | the first ride up to a round |
+
+Make them in the Creator Dashboard (the game → **Engagement** → **Badges**; five a day are free), then put each
+one's number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Whoever has already done it
+gets it next time they join. `Services/Badges` gives them out. They only work in the published game.
+
 ## Putting it out as a new game
 
 The whole game is built from this code, so any empty Baseplate becomes it once connected. Players don't
@@ -261,7 +276,7 @@ that's how the game knows whose owner panel to open.
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics). `Guard` turns away floods and nonsense |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 

@@ -53,6 +53,25 @@ Load.services.AnalyticsService = {
 		error("Roblox is busy")
 	end,
 }
+-- Who has which badge, as Roblox keeps it.
+local badges = { theirs = {}, given = {}, calls = 0, busy = false }
+Load.services.BadgeService = {
+	UserHasBadgeAsync = function(_, who, badge)
+		badges.calls += 1
+		if badges.busy then
+			error("Roblox is busy")
+		end
+		return badges.theirs[who .. " " .. badge] == true
+	end,
+	AwardBadgeAsync = function(_, who, badge)
+		if badges.busy then
+			error("Roblox is busy")
+		end
+		badges.theirs[who .. " " .. badge] = true
+		table.insert(badges.given, who .. " " .. badge)
+		return true
+	end,
+}
 Load.module("src/server/Main")
 local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
@@ -1133,6 +1152,61 @@ do
 	quit(vic)
 	quit(uma)
 	check("it's saved with everything else", Load.profiles["651"].Data.skill == save.skill)
+end
+
+---------------------------------------------------------------------------------------------------
+-- 4b. Badges
+---------------------------------------------------------------------------------------------------
+do
+	local list = Load.module("src/server/BadgeList")
+	local Badges = Load.module("src/server/Services/Badges")
+	local theirs, given = badges.theirs, badges.given
+	local names, was = {}, {}
+	for k, b in list do
+		names[k], was[k] = b.id, b.badge
+		b.badge = 0
+	end
+	check("three badges: hello, a first pet, a first battle", table.concat(names, " ") == "Welcome FirstPet FirstBattle")
+	local wes = join("Wes", 661)
+	tick(3)
+	local save = homeOf(wes).save
+	check("a badge without a number yet is never asked about", badges.calls == 0 and #given == 0)
+	save.opened, save.rides = 0, 0
+	for k, b in list do
+		b.badge = 100 + k
+	end
+	tick(3)
+	check("walking in gets the first, and only that", #given >= 1 and theirs["661 101"] and not theirs["661 102"] and not theirs["661 103"], table.concat(given, ", "))
+	save.opened = 1
+	tick(2)
+	check("a first pet gets the second", theirs["661 102"] == true and not theirs["661 103"])
+	badges.busy = true
+	save.rides = 1
+	tick(2)
+	check("Roblox being busy breaks nothing...", not theirs["661 103"])
+	badges.busy = false
+	tick(Badges.AGAIN + 2)
+	check("...and it's asked again: a first battle gets the third", theirs["661 103"] == true)
+	local before, asks = #given, badges.calls
+	tick(30)
+	check("each is given once, and then left alone", #given == before and badges.calls == asks)
+	quit(wes)
+	tick(2)
+	wes = join("Wes", 661)
+	tick(3)
+	check("back another day: nothing's given twice", #given == before and badges.calls > asks)
+	badges.busy = true
+	list[1].badge = 200
+	quit(wes)
+	tick(2)
+	wes = join("Wes", 661)
+	asks = badges.calls
+	tick(Badges.AGAIN * 14)
+	check("busy all day: it gives up for this visit", badges.calls - asks <= Badges.TRIES * 3, badges.calls - asks)
+	quit(wes)
+	for k, b in list do
+		b.badge = was[k]
+	end
 end
 
 ---------------------------------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Draws the game's icon or one of its thumbnails again, from the game's own models (Blender, no Studio needed).
 #
-#   bash tools/art/scenes/render.sh icon|hero|chase|reach [quick]
+#   bash tools/art/scenes/render.sh icon|hero|chase|reach|badges [quick]
 #
+# badges  the three badges, one after another
 # hero  everybody leaping at the one who has it      chase  the getaway
 # reach everybody going for the same cocoon          quick  small and rough, to try something out
 #
@@ -10,7 +11,7 @@
 #   PY=/path/to/python LUNE=/path/to/lune bash tools/art/scenes/render.sh hero
 # What it makes is in tools/art/out (not kept in git); the finished ones are in tools/art/publish.
 set -euo pipefail
-what=${1:?icon, hero, chase or reach}; quick=${2:-}
+what=${1:?icon, hero, chase, reach or badges}; quick=${2:-}
 cd "$(dirname "$0")"
 root=$(cd ../../.. && pwd); PY=${PY:-python3}; LUNE=${LUNE:-lune}
 mkdir -p ../out ../json ../faces
@@ -24,6 +25,13 @@ if [ "$what" = icon ]; then
 	if [ -n "$quick" ]; then "$PY" icon.py $n 512 512 8; else "$PY" icon.py $n 1024 1024 96; fi
 	"$PY" puticon.py icon_$n.exr icon.png 512
 	echo "tools/art/out/icon.png"; exit
+fi
+if [ "$what" = badges ]; then
+	for b in welcome pet arena; do
+		if [ -n "$quick" ]; then "$PY" badge.py $b 512 8; else "$PY" badge.py $b 1024 64; fi
+		"$PY" putbadge.py $b 512; echo "tools/art/out/badge_$b.png"
+	done
+	exit
 fi
 if [ -n "$quick" ]; then big="960 540 6"; back="640 360 6"; put="960 540"; else big="2560 1440 64"; back="1920 1080 40"; put="1920 1080"; fi
 "$PY" "$what.py" $n $big
