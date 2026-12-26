@@ -63,6 +63,30 @@ function SHOW.zoo()
 		Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
 	end
 end
+-- Everything that's a thing of its own, each alone in a cell 40 wide, facing -Z, standing at the middle of it:
+-- cocoons at z 0, pets at 100, weapons at 200. (For tools/art: the pictures the game is sold with.)
+function SHOW.kit()
+	local Cocoon, Pet, Weapon = Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Weapon")
+	local stdio = require("@lune/stdio")
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	for _, s in Load.module("src/shared/SeasonList") do
+		table.insert(list, s.cocoon)
+	end
+	for k, r in list do
+		Cocoon.build(r, CF.new(k * 40, 0, 0), W)
+		stdio.ewrite("cocoon " .. k .. " " .. r .. "\n")
+	end
+	for k, p in Load.module("src/shared/Pets").list do
+		Pet.build(p.id, CF.new(k * 40, 0, 100), W)
+		stdio.ewrite("pet " .. k .. " " .. p.id .. "\n")
+	end
+	for k, w in { "Bat", "Hammer", "Moon", "Storm" } do
+		if Load.module("src/shared/Config").Weapons[w] then
+			Weapon.build(w, CF.new(k * 40, 0, 200), W)
+			stdio.ewrite("weapon " .. k .. " " .. w .. "\n")
+		end
+	end
+end
 -- Every cocoon, one at a time.
 function SHOW.gems()
 	local Cocoon = Load.module("src/shared/Models/Cocoon")

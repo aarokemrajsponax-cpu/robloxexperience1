@@ -226,7 +226,13 @@ The whole game is built from this code, so any empty Baseplate becomes it once c
 need Rojo: publishing saves the code into the place. Publish again after an update you want them to have.
 
 1. Connect as above, press **Play** once to see it working, then stop.
-2. **File** → **Publish**: name, description, icon and thumbnails. Only you can play it so far.
+2. **File** → **Publish**: name and description. Only you can play it so far. Then its pictures, from
+   `tools/art/publish`, in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → the
+   game → **Configurations** → **Places** → the start place (the one with a star):
+   - **Icon**: `icon.png` → **Image** → **Change** → **Save Changes**.
+   - **Thumbnails**: in **Home Page**, **Edit active thumbnails** → upload all three, all **Active** →
+     **Save changes** → **Start** (Roblox then shows each person the one they're likeliest to play from).
+     Then in **Experience Detail Page** put them in the order you like.
 3. Set the two **Game Settings** above, and play that copy on a computer and on a phone.
 4. Make the developer products in *this* experience and put their numbers in `src/shared/Products.luau`.
 5. Release it (**File** → **Publish** again). Roblox's rules at the end of 2026: the owner's account has
@@ -239,6 +245,10 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
 6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
    new players get (the onboarding funnel: first cocoon, first round, first win...) and how many rounds are
    won against each sort of rival (`RoundWon`). It only counts in the published game, never in Studio.
+
+The icon and thumbnails are 3D renders of the game's own cocoons and arenas, with people built and posed for
+them (no AI pictures). `bash tools/art/scenes/render.sh hero` draws one again; change a scene to make a new
+one for an update or a season.
 
 These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and
 products. Everything sold for Robux stays hidden until its line in `src/shared/Products.luau` has a

@@ -11,3 +11,8 @@ __pycache__/
 
 # Preview fonts (tools/ui/fonts: Fredoka and Nunito, from Google Fonts)
 tools/ui/fonts/
+
+# What tools/art/scenes works with (the finished pictures are in tools/art/publish)
+tools/art/out/
+tools/art/json/
+tools/art/faces/
