@@ -28,9 +28,9 @@ function Skill.score(d: Did): number?
 end
 
 -- Their number after a round. `share`: how many of their rivals were computer players, from 0 to 1.
--- (Losing to a friend says little about the computer players.)
-function Skill.after(was: number, score: number, share: number): number
-	return math.clamp(was + S.step * share * (score - S.aim), 0, 1)
+-- (Losing to a friend says little about the computer players.) `paid`: with something bought for Robux.
+function Skill.after(was: number, score: number, share: number, paid: boolean?): number
+	return math.clamp(was + S.step * share * (score - S.aim - (if paid then S.paid else 0)), 0, 1)
 end
 
 -- A number for each of three marks (worst, middling, best), and what's in between.

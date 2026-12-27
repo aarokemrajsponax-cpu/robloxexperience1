@@ -35,6 +35,7 @@ type Home = {
 	track: Motion.Track, -- how they've been moving round the island
 	seen: boolean, -- something everyone can see has changed
 	training: { kind: string, ends: number }?,
+	unlucky: number, -- rounds played in a row without winning anything
 	asks: { left: number, at: number },
 	saidAt: number,
 	padAt: number, -- the pad can pay out again
@@ -269,6 +270,21 @@ function Bases.console(player: Player)
 	if s and s.won == 0 and s.rides <= E.learning and #s.hatching == 0 and #s.queue == 0 then
 		Bases.give(player, "Common")
 		show(player, "gift", { from = "Orin", cocoon = "Common" })
+	end
+end
+
+-- A round played, and nothing won. A few of those in a row, and Orin has a cocoon for them: nobody's
+-- evening is all defeats. (`tried`: swings and grabs. Standing about waiting for one doesn't count.)
+function Bases.lost(player: Player, tried: number)
+	local home, U = homes[player], E.unlucky
+	if not home or tried < U.tried then
+		return
+	end
+	home.unlucky += 1
+	if home.unlucky >= U.rounds then
+		home.unlucky = 0
+		Bases.give(player, U.cocoon, true)
+		show(player, "gift", { from = "Orin", cocoon = U.cocoon, tough = U.rounds })
 	end
 end
 
@@ -724,6 +740,7 @@ local function opened(player: Player, save: Data.Save)
 		padAt = 0,
 		paidAt = -math.huge,
 		boost = 1,
+		unlucky = 0,
 		frozen = false,
 		free = false,
 		backAt = 0,
@@ -1014,6 +1031,7 @@ end
 function Bases.won(player: Player)
 	local home = homes[player]
 	if home then
+		home.unlucky = 0
 		home.save.won += 1
 		for name, style in Config.Styles do
 			if style.won and home.save.won >= style.won then

@@ -713,6 +713,7 @@ do
 	check("after a good round they're a little better, after a bad one a little worse", Skill.after(0.5, a, 1) > 0.5 and Skill.after(0.5, b, 1) < 0.5 and Skill.after(0.5, a, 1) - 0.5 < 0.08)
 	check("...rounds against friends hardly count, and with only friends not at all", Skill.after(0.5, a, 0) == 0.5 and Skill.after(0.5, a, 0.2) < Skill.after(0.5, a, 1))
 	check("...and it never leaves 0 to 1, whatever happens", Skill.after(1, 1, 1) == 1 and Skill.after(0, 0, 1) == 0)
+	check("...and somebody using what they paid Robux for gets to feel it before their rivals catch up", Skill.after(0.5, S.aim + S.paid, 1) > 0.5 and math.abs(Skill.after(0.5, S.aim + S.paid, 1, true) - 0.5) < 1e-9)
 	local rungs, up = S.rungs, true
 	for k, r in rungs do
 		up = up and Skill.rung(r.from) == k and (k == 1 or (r.from > rungs[k - 1].from and r.pay > rungs[k - 1].pay))

@@ -798,7 +798,7 @@ do
 	check("a star: paid for, training back to nothing, everything else kept", save.stars == 1 and save.money < 1000 and save.levels.speed == 0 and save.levels.grip == 0 and #save.pets == kept)
 	check("...pets earn more for good, with a cocoon and a trail to show for it", math.abs(Bases.earns(fay) / income - 1.25) < 1e-6 and #save.hatching + #save.queue == cocoons + 1 and save.styles.Zenith == true)
 	check("...and everyone can see it", fay:GetAttribute("Stars") == 1)
-	check("each one costs more, and there's an end to them", Economy.starPrice(1) == 900000 and Economy.starPrice(Config.Stars.most) == nil)
+	check("each one costs more, and there's an end to them", Economy.starPrice(1) == math.ceil(Config.Stars.price * Config.Stars.times) and Economy.starPrice(Config.Stars.most) == nil)
 	quit(fay)
 	tick(1)
 end
@@ -1299,6 +1299,29 @@ do
 	check("...against five computer players, and at home they're told there's room", state:GetAttribute("Players") == 1 and state:GetAttribute("Bots") == 5 and eight[1]:GetAttribute("Voted") == nil)
 	ride(2)
 	check("...so somebody jumps in", state:GetAttribute("Players") == 2 and state:GetAttribute("Bots") == 4 and Round.peek().riders.p672 ~= nil)
+	-- (Nobody has to stand and watch while there's a place, computer players or none.)
+	for k = 3, 8 do
+		ride(k)
+	end
+	local fighting = 0
+	for _ in Round.peek().match.contest.fighters do
+		fighting += 1
+	end
+	check("...and so does everybody else, even once the computer players have all given up their places", phase() == "Fight" and fighting == 8 and state:GetAttribute("Players") == 8 and state:GetAttribute("Bots") == 0 and Round.peek().riders.p678 ~= nil, fighting .. " " .. tostring(state:GetAttribute("Players")) .. " " .. tostring(state:GetAttribute("Bots")))
+	check("...each with their own clear spot, not on top of one another", (function()
+		local spots = {}
+		for _, b in Round.peek().match.bodies do
+			table.insert(spots, b.feet())
+		end
+		for i = 1, #spots do
+			for j = i + 1, #spots do
+				if (spots[i] - spots[j]).Magnitude < 3 then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
 	home()
 	check("...and goes again", phase() ~= "Fight", phase())
 	untilPhase("Idle", 20)
@@ -1357,6 +1380,7 @@ do
 	local eve = join("Eve", 505)
 	tick(3)
 	local save = homeOf(eve).save
+	save.presents.day = 1e6 -- (she's had today's present: that has its own tests)
 	check("someone in their first minutes hears nothing about it yet", save.seasons.harvest2026 == nil and lastSent("Show") ~= nil)
 	save.step = 0
 	Load.sent = {}
@@ -2116,6 +2140,7 @@ do
 	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
 
 	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
+	homeOf(lee).save.presents.day = 1e6
 	for _, new in { true, false } do
 		untilPhase("Idle", 40)
 		local s = homeOf(lee).save
@@ -2216,6 +2241,128 @@ do
 	end)
 	check("a save that can't be used: told so, not left outside for ever", broke == 1 and #Load.kicked == 1 and Data.of(lee) == nil and Load.profiles["902"].live == false, Load.why)
 	quit(lee)
+	tick(1)
+end
+
+---------------------------------------------------------------------------------------------------
+-- A present for every day somebody plays, and Orin's cocoon for a bad run
+---------------------------------------------------------------------------------------------------
+do
+	local Shared = Load.module("src/shared/Presents")
+	local Goals = Load.module("src/shared/Goals")
+	local Data = Load.module("src/server/Services/Data")
+	local DAY = 86400
+	for _, p in table.clone(Load.players) do
+		quit(p)
+	end
+	tick(1)
+	-- (Midday, so that no test here runs into tomorrow. Whatever season it is has been and gone for them.)
+	Load.clock = math.ceil((Load.clock + 5000) / DAY) * DAY + DAY / 2 - 5000
+	local mia = join("Mia", 961)
+	tick(3)
+	local save = homeOf(mia).save
+	check("a new save has had no presents", save.presents.got == 0 and save.presents.day == 0)
+	tick(40)
+	check("nobody gets one in their first minutes", save.presents.got == 0 and save.step ~= 0)
+	save.step = 0
+	tick(20)
+	check("...nor on top of their first workout", save.presents.got == 0)
+	local function said()
+		local list = {}
+		for _, e in Load.sent do
+			if e.name == "Show" and e.args[1].kind == "present" then
+				table.insert(list, e.args[1])
+			end
+		end
+		return list
+	end
+	local function cocoons()
+		return #save.queue + #save.hatching
+	end
+	Load.sent = {}
+	local had = cocoons()
+	tick(10)
+	local first = said()
+	check("then the first day's: a cocoon, said once, with tomorrow's on it", save.presents.got == 1 and #first == 1 and first[1].n == 1 and first[1].cocoon == Config.Presents[1].cocoon and first[1].after == Config.Presents[2].cocoon and cocoons() == had + 1, #first .. " " .. cocoons() - had)
+	tick(120)
+	check("...and no other that day", save.presents.got == 1 and #said() == 1)
+	quit(mia)
+	tick(2)
+	mia = join("Mia", 961)
+	tick(8)
+	save = homeOf(mia).save
+	check("...not even by leaving and coming back", save.presents.got == 1 and #said() == 1)
+	-- A week of days, with a few missed on the way.
+	local got, money = {}, {}
+	local on = true
+	for n = 2, 8 do
+		Load.clock += DAY * (if n == 4 then 5 else 1)
+		Load.sent = {}
+		save.queue, save.hatching = {}, {}
+		local before, due = save.money, Shared.at(n)
+		tick(3)
+		local now = said()
+		on = on and #now == 1 and save.presents.got == n
+		got[n], money[n] = cocoons(), save.money - before
+		on = on and (if due.cocoon then now[1].cocoon == due.cocoon and got[n] == 1 else now[1].cocoon == nil and now[1].money >= due.least and money[n] >= now[1].money)
+	end
+	check("a day later, the next one; and days missed cost nothing", on, save.presents.got)
+	check("...seven to a card, then a fresh card", Shared.CARD == 7 and select(2, Shared.at(7)) == 7 and select(2, Shared.at(8)) == 1 and Shared.ticked(save.presents, Load.clock + 5000) == 1)
+	check("...a full card stays up for the day it's finished on", Shared.ticked({ day = 5, got = 7 }, 5 * DAY + 60) == 7 and Shared.ticked({ day = 5, got = 7 }, 6 * DAY + 60) == 0)
+	-- (Somebody with a big collection gets what's worth having.)
+	check("...money by what they earn, and never less than it says", Shared.pay({ minutes = 30, least = 3000 }, 1) == 3000 and Shared.pay({ minutes = 30, least = 3000 }, 100) == 180000)
+	check("...and nothing in it that's sold for Robux", (function()
+		for _, present in Config.Presents do
+			for key in present do
+				if key ~= "cocoon" and key ~= "minutes" and key ~= "least" then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
+	-- Not while they're up fighting.
+	Load.clock += DAY
+	mia:SetAttribute("Place", "arena")
+	tick(3)
+	check("not in the middle of a round: it waits until they're home", save.presents.got == 8)
+	mia:SetAttribute("Place", "home")
+	tick(3)
+	check("...and there it is", save.presents.got == 9)
+
+	-- A bad run.
+	local U = Config.Economy.unlucky
+	save.queue, save.hatching, Load.sent = {}, {}, {}
+	local function gifts()
+		local n = 0
+		for _, e in Load.sent do
+			n += if e.name == "Show" and e.args[1].kind == "gift" and e.args[1].tough == U.rounds then 1 else 0
+		end
+		return n
+	end
+	for _ = 1, U.rounds - 1 do
+		Bases.lost(mia, 20)
+	end
+	check("a couple of defeats are just that", gifts() == 0 and cocoons() == 0)
+	Bases.lost(mia, 20)
+	check("one more, and Orin has a cocoon for them", gifts() == 1 and cocoons() == 1 and (save.queue[1] or save.hatching[1].rarity) ~= nil)
+	save.queue = table.create(Config.Economy.waiting + 3, "Common")
+	local line, cash = cocoons(), save.money
+	for _ = 1, U.rounds do
+		Bases.lost(mia, 20)
+	end
+	check("...a real one, however long their line is: that's what it says", gifts() == 2 and cocoons() == line + 1 and save.money < cash + 1000, cocoons() - line)
+	for _ = 1, U.rounds - 1 do
+		Bases.lost(mia, 20)
+	end
+	Bases.won(mia)
+	Bases.lost(mia, 20)
+	check("...a win starts the count again", gifts() == 2)
+	for _ = 1, 20 do
+		Bases.lost(mia, U.tried - 1)
+	end
+	check("...and standing about losing on purpose gets nothing", gifts() == 2)
+	quit(mia)
 	tick(1)
 end
 Load.done()

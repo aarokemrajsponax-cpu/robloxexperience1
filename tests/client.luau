@@ -133,7 +133,7 @@ do
 	tick(0.3)
 end
 -- An ability and a trail, bought and used from here on.
-save().money = 100000
+save().money = 1000000
 for _, x in { { "Abilities", "Shield" }, { "Abilities", "Decoy" }, { "Style", "Skyline" } } do
 	press("Home/Menus/" .. x[1])
 	tick(0.4)
@@ -167,6 +167,20 @@ do
 	end
 	tick(1)
 	check("goals done: counted on the button, with all three's cocoon announced", find("Home/Menus/Goals/Tally/Count").Text == "3/3" and find("Herald/Notice/Title") ~= nil and find("Herald/Notice/Title").Text == "All three goals done!")
+	tick(6)
+	-- The day's present: said out loud, with tomorrow's; and ticked off on its page.
+	save().presents.day, save().presents.got = -1, 1 -- (the clock here is on day 0)
+	Load.module("src/server/Services/Presents").give(ava)
+	tick(1)
+	check("the day's present comes with a message, and what tomorrow's is", find("Herald/Notice/Title") ~= nil and find("Herald/Notice/Title").Text == "Day 2 present!" and find("Herald/Notice/Line").Text == "Rare cocoon. Tomorrow: money.", find("Herald/Notice/Line") and find("Herald/Notice/Line").Text)
+	press("Home/Menus/Goals")
+	tick(0.3)
+	press("Panel/Shade/Window/Head/TabPresents")
+	tick(0.3)
+	check("...and it's ticked off on the Presents page", find("Panel/Shade/Window/Body/Day2/What").Text == "Yours!" and find("Panel/Shade/Window/Body/Day3/Day").Text == "Tomorrow")
+	press("Panel/Shade/Window/Head/Close")
+	tick(0.3)
+	table.clear(save().queue)
 	local pets = table.clone(save().pets)
 	for k = 1, 2 do
 		table.insert(save().pets, { uid = 800 + k, id = pets[1].id, level = 1 })
@@ -206,7 +220,7 @@ press("Panel/Shade/Window/Body/Shelf/Pan")
 tick(0.2)
 press("Panel/Shade/Window/Body/Stage/Get")
 tick(0.4)
-check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $60K more" and not save().weapons.Pan)
+check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $250K more" and not save().weapons.Pan)
 press("Panel/Shade/Window/Head/Close")
 
 -- The owner's panel: not for a player, then for the owner.

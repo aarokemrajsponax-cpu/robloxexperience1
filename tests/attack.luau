@@ -352,6 +352,7 @@ do
 		levels = { speed = 99, strength = -2, power = 0 / 0, grip = 3 },
 		weapons = {}, weapon = "Pan", abilities = {}, slots = { "Dash" }, styles = {}, trail = "Royal", aura = 7,
 		found = {}, settings = { music = 0 / 0, sounds = 40, calm = "yes" },
+		presents = { day = 0 / 0, got = -3.5 },
 	}
 	local ann = join("Ann", 905)
 	tick(1)
@@ -366,6 +367,7 @@ do
 		ids[p.uid] = true
 	end
 	check("...one pet to a number, none that don't exist, and new ones start above them", not twice and #s.pets == 2 and s.nextPet == 13, #s.pets .. " " .. s.nextPet)
+	check("...the count of their presents too", s.presents.day == s.presents.day and s.presents.got == 0)
 	check("...one cocoon to a nest, and nothing worn or held that isn't theirs", #s.hatching <= E.nests and s.weapon == "Bat" and s.weapons.Bat and s.trail == "" and s.aura == "" and s.slots[1] == "")
 	-- A house full of pets.
 	for k = #s.pets + 1, E.petsMost do
@@ -413,7 +415,7 @@ do
 	end
 	-- Not the owner. (With the money and cocoons somebody would really ask for, as well.)
 	kicked = {}
-	tick(3)
+	tick(32) -- (until the season's gift and the day's present have come: those are theirs)
 	local v, k = homeOf(vic).save, homeOf(kim).save
 	v.pad, k.pad = 0, 0
 	local mine, theirs, waiting = { v.money, #v.hatching, #v.pets }, { k.money, #k.hatching, #k.pets }, Load.module("src/server/Services/Party").waiting()

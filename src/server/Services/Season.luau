@@ -123,20 +123,22 @@ function Season.won(player: Player)
 	Bases.touch(player)
 end
 
--- What a player is owed or should hear about: the season being on, and its big day's cocoon. (Nobody
--- in their first few minutes: they have enough to take in, and a gift is no comfort to be handed on
--- top of a first defeat.)
+-- Whether it's a good moment to hand somebody something, or tell them about it: at home, and not in
+-- their first few minutes. (They have enough to take in, and a gift is no comfort on top of a first defeat.)
 local LATER = 26 -- after the first few minutes are done: the workout ends, and Orin says goodbye
 local learning: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- when they were last seen at it
-local function greet(player: Player, current: Seasons.Now)
+function Season.settled(player: Player): boolean
 	local save = Bases.saveOf(player)
 	if save and save.step ~= 0 then
 		learning[player] = os.clock()
 	end
-	if os.clock() - (learning[player] or -math.huge) < LATER then
-		return
-	end
-	if not save or save.step ~= 0 or player:GetAttribute("Place") ~= "home" then
+	return save ~= nil and save.step == 0 and os.clock() - (learning[player] or -math.huge) >= LATER and player:GetAttribute("Place") == "home"
+end
+
+-- What a player is owed or should hear about: the season being on, and its big day's cocoon.
+local function greet(player: Player, current: Seasons.Now)
+	local save = Bases.saveOf(player)
+	if not save or not Season.settled(player) then
 		return
 	end
 	local r = record(save, current.key)

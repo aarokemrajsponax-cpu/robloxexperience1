@@ -244,8 +244,8 @@ function Home.again()
 		ask("again")
 	end
 end
--- Who's up in the arena waiting for a round, and how long until it starts; or who's in one with a
--- computer player's place still to take.
+-- Who's up in the arena waiting for a round, and how long until it starts; or who's in one that still has
+-- room (an empty place, or a computer player's).
 function Home.waiting(serverNow: number): { n: number, of: number, left: number, on: boolean? }?
 	local round = ReplicatedStorage:FindFirstChild("Round")
 	local function of(name: string): number
@@ -254,7 +254,7 @@ function Home.waiting(serverNow: number): { n: number, of: number, left: number,
 	local phase, left = round and round:GetAttribute("Phase"), of("EndsAt") - serverNow
 	if phase == "Break" and of("Ready") > 0 and left > 0 then
 		return { n = of("Ready"), of = of("Here"), left = left }
-	elseif (phase == "Look" or (phase == "Fight" and left > Config.Round.joinIn + 3)) and of("Players") > 0 and of("Bots") > 0 then
+	elseif (phase == "Look" or (phase == "Fight" and left > Config.Round.joinIn + 3)) and of("Players") > 0 and of("Players") < Config.Round.most then
 		return { n = of("Players"), of = of("Here"), left = left, on = true }
 	end
 	return nil
@@ -428,10 +428,23 @@ function SHOW.friend(e)
 end
 function SHOW.gift(e)
 	if e.cocoon then
-		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.one(e.cocoon, true) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = (if e.tough then "For " .. e.tough .. " tough rounds: " .. Short.one(e.cocoon) else Short.one(e.cocoon, true)) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
 	else
 		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", sound = "fanfare", life = 5 })
 	end
+end
+function SHOW.present(e)
+	-- (What's coming tomorrow is on it too.)
+	local next_ = "Tomorrow: " .. (if e.after == "money" then "money" else Short.one(e.after) .. " cocoon")
+	Herald.show({
+		title = "Day " .. e.n .. " present!",
+		line = (if e.cocoon then e.cocoon .. " cocoon. " else Short.money(e.money) .. ". ") .. next_ .. ".",
+		colour = if e.cocoon then Look.rarity(e.cocoon) else Palette.Gold,
+		cocoon = e.cocoon,
+		icon = if e.cocoon then nil else "Coin",
+		sound = "fanfare",
+		life = 6,
+	})
 end
 function SHOW.owner(e)
 	local own = pressed ~= nil
@@ -487,7 +500,7 @@ function SHOW.staying()
 end
 
 -- News that waits while a cocoon is opening: nothing talks over that. One at a time after it.
-local LATER: { [string]: boolean } = { goal = true, goals = true, earned = true, friend = true, gift = true, season = true, away = true }
+local LATER: { [string]: boolean } = { goal = true, goals = true, earned = true, friend = true, gift = true, present = true, season = true, away = true }
 local later: { any } = {}
 local laterAt = 0
 local function catchUp(now: number)

@@ -647,24 +647,36 @@ local function look(now: number): boolean
 	return true
 end
 
--- Someone arrived while a round is on: they take the place of a computer player with empty hands,
--- rather than watching until the next one.
+-- Someone arrived while a round is on: they take a computer player's place (one with empty hands, if there
+-- is one) or an empty one, rather than watching until the next round.
 local function joinIn(player: Player, now: number): boolean
 	local m = match
 	if not m or riders[Bodies.idOf(player)] or not (phase == "Look" or (phase == "Fight" and endsAt - now > R.joinIn)) then
 		return false
 	end
-	for id, bot in bots do
+	local n = 0
+	for _ in m.contest.fighters do
+		n += 1
+	end
+	local spare: string? = nil
+	for id in bots do
 		if not m.contest.fighters[id].holding then
-			m:removeFighter(id, now)
-			bots[id] = nil
-			bot.model:Destroy()
-			seat(m, player, m:quietest(), 1, phase == "Look")
-			tally()
-			return true
+			spare = id
+			break
+		elseif n >= R.most then
+			spare = id -- (full, and they all have something: one of them drops it)
 		end
 	end
-	return false
+	if spare then
+		m:removeFighter(spare, now)
+		bots[spare].model:Destroy()
+		bots[spare] = nil
+	elseif n >= R.most then
+		return false
+	end
+	seat(m, player, m:quietest(), 1, phase == "Look")
+	tally()
+	return true
 end
 
 -- What happened, in Studio's Output, for tuning.

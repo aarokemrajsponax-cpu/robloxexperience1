@@ -18,6 +18,7 @@ local Calendar = require(script.Parent.Calendar)
 local Dress = require(script.Parent.Dress)
 local GateMenu = require(script.Parent.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Presents = require(ReplicatedStorage.Shared.Presents)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local OwnerPanel = require(script.Parent.OwnerPanel)
@@ -1246,6 +1247,40 @@ local function today(w: Panel.Window)
 	end
 end
 
+-- The presents: seven days to a card, the last of them twice as wide.
+local function presents(w: Panel.Window)
+	local now, kept = Workspace:GetServerTimeNow(), save.presents
+	local due, ticked = Presents.due(kept, now), Presents.ticked(kept, now)
+	local gap = if w.small then 7 else 10
+	local foot = if w.small then 24 else 34
+	local cw, ch = (w.wide - gap * 3) / 4, (w.high - foot - gap * 2) / 2
+	for k, present in Config.Presents do
+		local got, next_ = k <= ticked, k == ticked + 1
+		local colour = if present.cocoon then Look.rarity(present.cocoon) else Palette.Gold
+		local last = k == Presents.CARD
+		local wide = if last then cw * 2 + gap else cw
+		local f = card(w.body, "Day" .. k, ((k - 1) % 4) * (cw + gap), ((k - 1) // 4) * (ch + gap), wide, ch, if got then Palette.Lime elseif next_ then Palette.Yellow else nil, if got or next_ then 3.5 else nil)
+		if got then
+			Look.deep(f, Palette.Lime)
+		elseif last then
+			Look.shade(f, Palette.shade(colour, -0.5), Palette.shade(colour, -0.78))
+		end
+		local size = if w.small then 14 else 19
+		words(f, "Day", if next_ then (if due then "Today" else "Tomorrow") else "Day " .. k, size, if w.small then 4 else 8, true, if next_ then Palette.Yellow else Look.WHITE)
+		local name = words(f, "What", if got then "Yours!" elseif present.cocoon then present.cocoon .. " cocoon" else Short.money(Presents.pay(present, Menus.income)), size, ch - size - (if w.small then 10 else 16), true, if got then GREEN else Look.bright(colour))
+		Look.outline(name, 2)
+		local art = ch - (size + (if w.small then 10 else 16)) * 2
+		local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromScale(0.5, 0.5))
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		if present.cocoon then
+			Hud.eggIcon(box, present.cocoon)
+		else
+			Hud.icon(box, "Coin")
+		end
+	end
+	words(w.body, "Foot", "One a day, whenever you play. Miss a day and you lose nothing.", if w.small then 14 else 18, w.high - foot + (if w.small then 3 else 6), true, Look.SOFT)
+end
+
 local KINDS: { { string } } = { { "speed", "Speed" }, { "strength", "Strength" }, { "power", "Hitting power" }, { "grip", "Grip" } }
 local function stars(w: Panel.Window)
 	local have = save.stars or 0
@@ -1525,15 +1560,17 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		spends = true,
 		high = 500,
 		draw = function(w)
-			tabs(w, { { "Mine", "Today" }, { "Stars", "Stars" } })
+			tabs(w, { { "Mine", "Today" }, { "Presents", "Presents" }, { "Stars", "Stars" } })
 			if tab == "Stars" then
 				stars(w)
+			elseif tab == "Presents" then
+				presents(w)
 			else
 				today(w)
 			end
 		end,
 		of = function()
-			local bits = { tab, tostring(save.stars), tostring(math.floor(Goals.left(Workspace:GetServerTimeNow()) / 60)) }
+			local bits = { tab, tostring(save.stars), tostring(math.floor(Goals.left(Workspace:GetServerTimeNow()) / 60)), save.presents.day .. " " .. save.presents.got }
 			for _, g in Goals.list(save.goals, Menus.me, Workspace:GetServerTimeNow()) do
 				table.insert(bits, g.kind .. g.did .. tostring(g.paid))
 			end

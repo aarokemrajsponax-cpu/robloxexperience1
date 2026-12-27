@@ -56,7 +56,7 @@ local Config = {
 		resultsTime = 9,
 		most = 8, -- fighters in a round
 		least = 6, -- computer players fill the round to this many
-		joinIn = 20, -- someone arriving with more than this left takes a computer player's place at once
+		joinIn = 20, -- someone arriving with more than this left goes straight in, while there's room
 		cocoonsPerFighter = 0.625, -- 6 fighters: 4 cocoons. 8 fighters: 5
 	},
 
@@ -138,7 +138,7 @@ local Config = {
 			order = 3,
 			name = "Mega Slap",
 			line = "Slow. Sends a whole crowd flying.",
-			price = 4000,
+			price = 5000,
 			damage = 9,
 			grip = 21,
 			cooldown = 1.05,
@@ -152,7 +152,7 @@ local Config = {
 			order = 4,
 			name = "Spring Glove",
 			line = "Punches from far away.",
-			price = 15000,
+			price = 40000,
 			damage = 9,
 			grip = 21,
 			cooldown = 0.95,
@@ -166,7 +166,7 @@ local Config = {
 			order = 5,
 			name = "Pancake Pan",
 			line = "One huge bonk.",
-			price = 60000,
+			price = 250000,
 			damage = 18,
 			grip = 35,
 			cooldown = 1.3,
@@ -233,11 +233,11 @@ local Config = {
 		Dash = { order = 1, name = "Dash", line = "Leap forward. Shorter while you're carrying.", price = 300, cooldown = 12, reach = 20, carry = 11, icon = "Dash" },
 		Repel = { order = 2, name = "Repel Burst", line = "Throws everyone near you back.", price = 900, cooldown = 22, reach = 14, push = 15, damage = 5, grip = 22, icon = "Repel" },
 		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 2500, cooldown = 20, reach = 30, icon = "Magnet" },
-		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 6000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
-		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 14000, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
-		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 32000, cooldown = 26, time = 3, icon = "Decoy" },
-		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 75000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
-		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 160000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 9000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
+		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 35000, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
+		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 120000, cooldown = 26, time = 3, icon = "Decoy" },
+		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 400000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
+		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 1200000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
 		-- For Robux (Shared/Products). A shield stops a Freeze (a Glitch goes through it), and the bubble of
 		-- somebody just back in stops both. Neither works on the same fighter again for `rest` seconds after
 		-- it ends, or ever on anybody who's still learning the game. Ice breaks after `hits` hits.
@@ -287,6 +287,7 @@ local Config = {
 	Skill = {
 		start = 0.15, -- somebody new
 		aim = 0.69, -- how well a round should go for them (Skill.score)
+		paid = 0.08, -- added to that for somebody using something they bought for Robux: computer players don't get harder until it's all cancelled out, or it wouldn't feel like anything
 		step = 0.2, -- how fast the number moves
 		least = 1, -- swings and grabs: fewer and they weren't playing at all
 		long = 45, -- seconds of holding on that count as all of it
@@ -376,6 +377,19 @@ local Config = {
 		} :: { [string]: { group: number, most: number, line: string, icon: string } },
 	},
 
+	-- A present for every day somebody comes back: seven to a card, then a fresh card. A day missed costs
+	-- nothing, the next one waits for them. A cocoon, or `minutes` of what their pets earn (never less than
+	-- `least`).
+	Presents = {
+		{ cocoon = "Uncommon" },
+		{ cocoon = "Rare" },
+		{ minutes = 30, least = 3000 },
+		{ cocoon = "Rare" },
+		{ cocoon = "Epic" },
+		{ minutes = 60, least = 30000 },
+		{ cocoon = "Legendary" },
+	} :: { { cocoon: string?, minutes: number?, least: number? } },
+
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,
 
@@ -383,8 +397,8 @@ local Config = {
 	-- their training back to nothing, and everything their pets earn goes up for good.
 	Stars = {
 		most = 10,
-		price = 500000, -- the first...
-		times = 1.8, -- ...and each after that costs this many times more
+		price = 2500000, -- the first...
+		times = 2.2, -- ...and each after that costs this many times more
 		lift = 0.25, -- how much more pets earn for each star
 		gift = "Legendary", -- a cocoon with every one
 	},
@@ -402,14 +416,14 @@ local Config = {
 	Styles = {
 		Mist = { order = 1, kind = "trail", name = "Mist", price = 500, colour = Color3.fromRGB(226, 232, 246), to = Color3.fromRGB(170, 184, 214) },
 		Skyline = { order = 2, kind = "trail", name = "Skyline", price = 2000, colour = Color3.fromRGB(120, 196, 255), to = Color3.fromRGB(46, 108, 230) },
-		Ember = { order = 3, kind = "trail", name = "Ember", price = 7500, colour = Color3.fromRGB(255, 190, 92), to = Color3.fromRGB(222, 74, 44) },
-		Amethyst = { order = 4, kind = "trail", name = "Amethyst", price = 25000, colour = Color3.fromRGB(196, 160, 255), to = Color3.fromRGB(104, 62, 214) },
-		Royal = { order = 5, kind = "trail", name = "Royal", price = 90000, colour = Color3.fromRGB(255, 226, 130), to = Color3.fromRGB(214, 146, 28) },
+		Ember = { order = 3, kind = "trail", name = "Ember", price = 9000, colour = Color3.fromRGB(255, 190, 92), to = Color3.fromRGB(222, 74, 44) },
+		Amethyst = { order = 4, kind = "trail", name = "Amethyst", price = 60000, colour = Color3.fromRGB(196, 160, 255), to = Color3.fromRGB(104, 62, 214) },
+		Royal = { order = 5, kind = "trail", name = "Royal", price = 500000, colour = Color3.fromRGB(255, 226, 130), to = Color3.fromRGB(214, 146, 28) },
 		Motes = { order = 1, kind = "aura", name = "Motes", price = 1200, colour = Color3.fromRGB(236, 240, 255), to = Color3.fromRGB(176, 190, 226) },
-		Frost = { order = 2, kind = "aura", name = "Frost", price = 5000, colour = Color3.fromRGB(196, 236, 255), to = Color3.fromRGB(92, 172, 246) },
-		Cinders = { order = 3, kind = "aura", name = "Cinders", price = 16000, colour = Color3.fromRGB(255, 178, 84), to = Color3.fromRGB(214, 62, 40) },
-		Orbit = { order = 4, kind = "aura", name = "Orbit", price = 50000, colour = Color3.fromRGB(186, 146, 255), to = Color3.fromRGB(110, 72, 220) },
-		Crowned = { order = 5, kind = "aura", name = "Crowned", price = 180000, colour = Color3.fromRGB(255, 214, 96), to = Color3.fromRGB(220, 150, 30) },
+		Frost = { order = 2, kind = "aura", name = "Frost", price = 6000, colour = Color3.fromRGB(196, 236, 255), to = Color3.fromRGB(92, 172, 246) },
+		Cinders = { order = 3, kind = "aura", name = "Cinders", price = 30000, colour = Color3.fromRGB(255, 178, 84), to = Color3.fromRGB(214, 62, 40) },
+		Orbit = { order = 4, kind = "aura", name = "Orbit", price = 200000, colour = Color3.fromRGB(186, 146, 255), to = Color3.fromRGB(110, 72, 220) },
+		Crowned = { order = 5, kind = "aura", name = "Crowned", price = 1500000, colour = Color3.fromRGB(255, 214, 96), to = Color3.fromRGB(220, 150, 30) },
 		-- Never sold: earned by winning.
 		Champion = { order = 6, kind = "trail", name = "Champion", price = 0, won = 100, colour = Color3.fromRGB(255, 246, 214), to = Color3.fromRGB(196, 40, 52) },
 		Halo = { order = 6, kind = "aura", name = "Halo", price = 0, won = 250, colour = Color3.fromRGB(255, 250, 232), to = Color3.fromRGB(150, 176, 255) },
@@ -439,10 +453,10 @@ local Config = {
 		ride = 50, -- the elevator to the arena
 		freeRides = 1, -- a new player's first
 		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10, pets = 30 }, -- for playing, holding, winning, and each thing you were best at (`pets`: and for each hundred of that, this many seconds of what their pets earn, so it never stops being worth it)
-		training = { 50, 150, 400, 1000, 2600, 6500, 16000, 40000, 100000, 250000 }, -- each level
+		training = { 50, 150, 400, 1100, 3200, 10000, 32000, 100000, 320000, 1000000 }, -- each level
 		trainTime = 5, -- a workout
 		spaces = 6, -- pets on show to start with
-		spacePrices = { 500, 1500, 4000, 10000, 25000, 60000, 140000, 300000, 550000, 900000 },
+		spacePrices = { 500, 1500, 4500, 14000, 45000, 140000, 420000, 1200000, 3500000, 10000000 },
 		petLevels = 5,
 		petStep = 0.25, -- each level adds this share of a pet's plain income
 		petUpgrade = 240, -- the first level costs this many seconds of its income, then twice as much each time
@@ -456,6 +470,7 @@ local Config = {
 		petsMost = 300, -- in a collection
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
+		unlucky = { rounds = 3, tried = 4, cocoon = "Common" }, -- this many rounds running with nothing won, having made `tried` swings and grabs in each: Orin has one of these for them
 		learning = 3, -- a new player's first rounds, plain ones, until they've done their first training
 		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top

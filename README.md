@@ -25,7 +25,8 @@ moment somebody else joins. Cocoons you win are in your nests when you get home.
 everyone at home sees how many are ready and how long is left, or that there's a fight with room to jump
 in. Nobody has to wait: **START NOW** (or E) starts it against bots. With others waiting it's a vote, and
 more than half decide. A new player's first three rounds vote for themselves. The numbers are
-`Config.Round.wait`.
+`Config.Round.wait`. Somebody who rides up during a round goes straight into it, while there's a place in
+it: nobody has to stand and watch.
 
 **Bots as good as you.** After each round the server reads how you played: won or not, how long you held
 one, how many swings landed, hits given against taken, knock-outs. That moves a number between 0 and 1
@@ -35,7 +36,9 @@ use abilities about that well, so that most people win around two rounds in thre
 health, speed or grip than you. Knocked out, they ease off you for the rest of the round; left alone
 with a cocoon, somebody soon comes for it. Good ones pay up to half as much again, and the round's title
 says so. It's `src/shared/Skill.luau` and `Config.Skill`; rounds with only people in them count for
-nothing. `tests/fair.luau` and `tests/crowd.luau` print how that works out for players of every sort.
+nothing. Somebody using a weapon or a power they bought for Robux gets to feel the difference first: the
+computer players only catch up beyond that (`Config.Skill.paid`). `tests/fair.luau` and `tests/crowd.luau`
+print how that works out for players of every sort.
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
@@ -47,8 +50,17 @@ A round pays for what you did in it, and more the more your pets earn.
 done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
 finish) can be fused into one in the next finish: plain, golden, starlit. With all four kinds of training
 at the top a player can evolve, up to ten times: training starts again from 0, everything their pets earn
-goes up by a quarter for good, and a gold star shows beside their name. The numbers are in `Config.Goals`,
+goes up by a quarter for good, and a gold star shows beside their name. The robots in
+`tests/week.luau` reached the first star after about five days of an hour a day, and hadn't after a week of a
+quarter of an hour; all ten should last the keenest player over a month. The numbers are in `Config.Goals`,
 `Config.Fuse` and `Config.Stars`; the server's side is in `Services/Daily` and `Services/Bases`.
+
+**Presents, and a bad run.** Every day somebody plays there's a present waiting at home, seven to a card:
+five cocoons, up to a Legendary, and two lots of money worth half an hour and an hour of what their pets
+earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
+under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Three rounds running
+without winning anything, and Orin has a Common cocoon for them (`Config.Economy.unlucky`). Nothing in
+either is ever sold for Robux.
 
 **Abilities.** Eight of them, bought with the game's money and two carried at a time: Dash, Repel Burst,
 Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each has its own cooldown,
@@ -314,7 +326,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

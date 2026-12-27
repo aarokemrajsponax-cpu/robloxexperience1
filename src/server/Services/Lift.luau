@@ -117,7 +117,14 @@ function Lift.start()
 	RoundService.onPlayed = function(player: Player, did: Skill.Did, share: number, rivals: string?)
 		local save, score = Bases.saveOf(player), Skill.score(did)
 		if save and score and share > 0 then
-			save.skill = Skill.after(save.skill, score, share)
+			local paid = Config.Weapons[save.weapon].premium == true
+			for _, name in save.slots do
+				paid = paid or (name ~= "" and Config.Abilities[name].premium == true)
+			end
+			save.skill = Skill.after(save.skill, score, share, paid)
+		end
+		if did.won == 0 then
+			Bases.lost(player, did.swings + did.grabs)
 		end
 		Track.round(player, did.won, rivals)
 	end

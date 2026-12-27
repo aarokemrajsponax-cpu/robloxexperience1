@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Presents = require(ReplicatedStorage.Shared.Presents)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
@@ -54,6 +55,7 @@ export type Save = {
 	reached: number, -- how much of the first visit has been counted (Services/Track)
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
+	presents: Presents.Kept, -- the days' presents
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
 	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
@@ -99,6 +101,7 @@ local TEMPLATE: Save = {
 	reached = 0,
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
+	presents = { day = 0, got = 0 },
 	step = 1,
 	orin = {},
 	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
@@ -200,6 +203,7 @@ local function tidy(save: Save)
 			goals.paid[name] = nil
 		end
 	end
+	save.presents.day, save.presents.got = whole(save.presents.day, 0, 1e6, 0), whole(save.presents.got, 0, 1e6, 0)
 	save.settings.calm = save.settings.calm == true
 	save.settings.tips = save.settings.tips ~= false
 	local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
