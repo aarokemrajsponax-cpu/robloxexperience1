@@ -92,6 +92,7 @@ local Config = {
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
+		rushTime = 20, -- with this much left everyone's Boost is ready again, whoever they are
 		resultsTime = 9,
 		most = 8, -- fighters in a round
 		least = 6, -- computer players fill the round to this many

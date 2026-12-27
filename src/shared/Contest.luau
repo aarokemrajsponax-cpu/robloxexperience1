@@ -459,6 +459,14 @@ function Contest.boost(self: Contest, id: string, now: number): boolean
 	return true
 end
 
+-- The last stretch: everybody can boost again, at once.
+function Contest.rush(self: Contest)
+	for _, fighter in self.fighters do
+		fighter.boostAt = -math.huge
+	end
+	tell(self, { kind = "rush" })
+end
+
 -- When an ability is ready again (in the past: now).
 function Contest.readyAt(self: Contest, id: string, slot: number): number
 	local fighter = self.fighters[id]

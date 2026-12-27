@@ -51,6 +51,15 @@ longest, hit most and knocked out most (a little extra money for each), and who'
 A round pays for what you did in it, and more the more your pets earn. The results also show which of today's
 goals is nearest to done, and how near.
 
+**On the edge of it.** With a cocoon in your hands and somebody coming for it, the edge of the screen reddens
+on their side and a heart beats faster the closer they get. Whoever takes yours is marked, through walls, for
+twelve seconds: take it back and it's REVENGE. One short line under the clock says what's worth knowing just
+then (who has the finest cocoon, whose grip is nearly gone, how many are still free), never two at once and
+only what's true; a new player's first rounds are left to Orin. With twenty seconds to go everybody's Boost
+is ready again (`Config.Round.rushTime`). All of it is `src/client/Controllers/Tension.luau`. Nothing is
+picked up, and nobody's shoved, through a wall, and anybody who ends up stuck inside one is put back where
+they last stood. `tests/tension.luau` checks the lot.
+
 **Surprises.** In about half the rounds something happens around half time, told a few seconds before: a
 golden moth to hit for coins, a crown on the best cocoon that pays whoever steals it, or the arena's own (a
 whirlwind that throws people and cocoons about, stars that fall into marked circles). Nobody drops what
@@ -325,11 +334,11 @@ like the icon):
 | First Pet | `badge-first-pet.png` | the first pet out of a cocoon | 1123467532666642 |
 | First Rumble | `badge-first-battle.png` | the first ride up to a round | 925704233398013 |
 | Vespera Who? | `badge-vespera.png` | beating Vespera | 3168383747057682 |
-| At the Buzzer | `badge-buzzer.png` | taking a cocoon in the last three seconds | *to make* |
-| All That Glitters | `badge-shiny.png` | a Golden or Starlit pet | *to make* |
-| Pet Person | `badge-pets.png` | fifteen different pets | *to make* |
-| Rising Star | `badge-star.png` | evolving once | *to make* |
-| What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | *to make* |
+| At the Buzzer | `badge-buzzer.png` | taking a cocoon in the last three seconds | 1940411845469475 |
+| All That Glitters | `badge-shiny.png` | a Golden or Starlit pet | 663091774614732 |
+| Pet Person | `badge-pets.png` | fifteen different pets | 597264415483710 |
+| Rising Star | `badge-star.png` | evolving once | 1126935072840059 |
+| What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | 2419735516228269 |
 
 What the last five say on Roblox:
 
@@ -414,7 +423,7 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 (`src/client/Fx/Music.luau`) are licensed recordings on Roblox. The music is three pieces, all APM's: Classic
 Easter at home, Classic Chase in the arena, and Gregorio Allegri's Miserere mei, Deus for Vespera (three
 recordings, louder with each of her phases). The sounds are from Pro Sound Effects, APM and Roblox, but for
-one: `steal`, 85475858993795, heard for a moment by whoever takes a cocoon out of somebody's hands. If Roblox
+one: `steal`, 6154138774 ("Steal", shared for anyone to use by its uploader, MrSquidwardT3ntacl3s), heard by whoever takes a cocoon out of somebody's hands. If Roblox
 won't play it in this game (it goes by who uploaded a sound, and whether they allow it), the output says so
 and `stealBell` is heard in its place. The fight's song is started so that the moment it all comes in lands on GO.
 A song that won't load is passed over; to change one, change its id (and its `volume` and `drop`).

@@ -62,6 +62,9 @@ export type View = {
 	round: number?,
 	rivals: number?, -- how good the computer players are: a step of Config.Skill.rungs
 	place: { title: string, line: string }?, -- the arena it's in
+	say: { text: string, hot: boolean }?, -- something worth knowing just now (Controllers/Tension)
+	hunted: number?, -- how close somebody is to the cocoon in your hands, 0 to 1, and on which side, -1 to 1
+	huntedSide: number?,
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 }
@@ -81,6 +84,7 @@ local cardFits = 1 -- how big the results are, so that the longest of them still
 local FEED = 4.5 -- seconds a line of news stays
 local CALL = 1.9 -- and the big call across the screen
 local callAge = math.huge
+local covered = false
 local told: Steal? = nil -- what it says
 local screenWide = 1280
 -- (Roblox's chat is in the bottom right corner of a computer: five keys, and the results, stop short of it.)
@@ -902,12 +906,18 @@ function Hud.lineFor(v: View): (string, boolean)
 			if v.holding.grip <= 45 then
 				return if touch then "Slipping! Tap to shove them off!" else "Slipping! Click to shove them off!", true
 			end
+			if v.say then
+				return v.say.text, v.say.hot
+			end
 			return "Hold on until zero!", true
 		elseif v.near then
 			return if touch then "Tap Grab!" else "Press E to grab it!", true
 		end
 		if v.teach then
 			return if touch then "Tap the big button to swing!" else "Click to swing!", true
+		end
+		if v.say then
+			return v.say.text, v.say.hot
 		end
 		for _, o in v.cocoons do
 			if o.state ~= "held" then
@@ -1070,7 +1080,9 @@ function Hud.update(v: View, step: number?)
 		parts.call.Size = UDim2.new(1, 0, 0, math.max(2, (if small then 66 else 104) * open))
 		parts.callScale.Scale = math.max(0.05, if callAge < 0.34 then 1 + 0.7 * (1 - math.clamp((callAge - 0.04) / 0.16, 0, 1)) ^ 2 else 1) * math.max(0.05, open)
 	end
-	parts.big.Visible = count ~= nil and not calling and (v.playing or final or v.over == true)
+	-- (A steal at the very end is read instead of TIME!, not just before a glimpse of it.)
+	covered = v.over == true and (covered or calling)
+	parts.big.Visible = count ~= nil and not calling and not covered and (v.playing or final or v.over == true)
 	if count then
 		local key = if count == "GO!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
 		if key ~= lastCount then
@@ -1161,8 +1173,10 @@ function Hud.update(v: View, step: number?)
 	bs.Grab.Size = UDim2.fromOffset(grown, grown)
 
 	flash = math.max(0, flash - dt * 2.6)
-	parts.FlashLeft.BackgroundTransparency = 1 - flash * 0.55 * math.clamp(1 - flashSide, 0.15, 1)
-	parts.FlashRight.BackgroundTransparency = 1 - flash * 0.55 * math.clamp(1 + flashSide, 0.15, 1)
+	-- (Somebody coming for what you're holding: the same edges, fainter, and breathing.)
+	local hunted, from = (v.hunted or 0) * (0.3 + 0.08 * math.sin(bump * 7)), v.huntedSide or 0
+	parts.FlashLeft.BackgroundTransparency = 1 - math.max(flash * 0.55 * math.clamp(1 - flashSide, 0.15, 1), hunted * math.clamp(1 - from, 0.15, 1))
+	parts.FlashRight.BackgroundTransparency = 1 - math.max(flash * 0.55 * math.clamp(1 + flashSide, 0.15, 1), hunted * math.clamp(1 + from, 0.15, 1))
 	parts.out.Visible = canPlay and v.out ~= nil
 	local by = if canPlay and not v.out then v.caught else nil
 	parts.caught.Visible = by ~= nil

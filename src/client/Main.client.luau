@@ -27,6 +27,7 @@ local Home = require(Controllers:WaitForChild("Home")) :: any
 local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
 local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
+local Tension = require(Controllers:WaitForChild("Tension")) :: any
 local Winner = require(Controllers:WaitForChild("Winner")) :: any
 local Near = require(Views:WaitForChild("Near")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
@@ -159,6 +160,7 @@ local LOW = Vector3.new(0, 1.7, 0)
 local function farFrom(r: BasePart, o: BasePart): number
 	return (o.CFrame.Position - LOW - r.CFrame.Position).Magnitude
 end
+local FEET, FLOOR = Vector3.new(0, 3, 0), Vector3.new(0, 1.5, 0) -- from the middle of a fighter, and of a cocoon, down to the ground
 -- The nearest one that could be picked up from here. (`also`: one that was only just lost.)
 local function near(also: boolean?): BasePart?
 	local r = rootOf(player.Character)
@@ -170,7 +172,9 @@ local function near(also: boolean?): BasePart?
 	for _, o in cocoons() do
 		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and (also or (slippery[o:GetAttribute("Id")] or -math.huge) <= now) then
 			local far = farFrom(r, o)
-			if far <= bestFar then
+			-- (Nothing's taken through a wall: Match says the same.)
+			local at = o.CFrame.Position
+			if far <= bestFar and (Room.sees(r.CFrame.Position - FEET, at - FLOOR) or Room.walled(at - FLOOR)) then
 				best, bestFar = o, far
 			end
 		end
@@ -700,9 +704,10 @@ function ON.grabbed(e, at, own)
 	if own then
 		-- (Somebody else's, until now: that's the best thing you can do here.)
 		local stolen = e.from ~= nil
+		local even = stolen and Tension.even(os.clock(), e.from)
 		grabDown, reaching, wantGrab, wantHit = nil, nil, -math.huge, -math.huge
 		settling = os.clock() + 0.25
-		Effects.word(if stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 46 else 36)
+		Effects.word(if even then "REVENGE!" elseif stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 46 else 36)
 		Effects.punch(if stolen then 0.8 else 0.5)
 		if stolen and at then
 			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
@@ -711,6 +716,10 @@ function ON.grabbed(e, at, own)
 	elseif e.from == me and at then
 		Effects.word("TOOK YOURS!", up, Palette.Red, 34)
 		Sounds.play("nope")
+		local model = modelOf(e.who)
+		if model then
+			Tension.robbed(os.clock(), tostring(e.who), nameOf(model), tonumber(e.object) or 0)
+		end
 	end
 end
 -- ...and with next to no time left. Everyone sees this one, wherever they are.
@@ -728,6 +737,20 @@ end
 function ON.settled(_, _, own)
 	if own then
 		Sounds.play("settle")
+		Tension.tighter(os.clock())
+	end
+end
+-- The last stretch: everybody's Boost is back.
+function ON.rush()
+	if not playing() or mine("Out") then
+		return
+	end
+	local at = where(me)
+	Tension.rush(os.clock(), held() ~= nil)
+	Sounds.play("go")
+	Effects.punch(0.5)
+	if at then
+		Effects.ring(at - Vector3.new(0, 2.5, 0), Palette.Yellow, 14, 0.5)
 	end
 end
 function ON.loose(e, _, own)
@@ -1320,6 +1343,51 @@ local function chips(): { any }
 	return slots
 end
 
+-- What's stirring in the round, for Controllers/Tension. (The same tables every frame, again.)
+local rivals: { any }, theirs: { any } = {}, {}
+local function stir(now: number, dt: number, serverNow: number, time: number, camera: Camera?, own: boolean, new: boolean)
+	local n, m = 0, 0
+	for _, model in Plates.fighters() do
+		local id, r = model:GetAttribute("Fighter"), rootOf(model)
+		if r and id ~= me then
+			n += 1
+			local s = rivals[n] or {}
+			rivals[n] = s
+			local iced = model:GetAttribute("Freeze")
+			s.id, s.name, s.at = id, nameOf(model), r.CFrame.Position
+			s.idle = model:GetAttribute("Out") == true or model:GetAttribute("Asleep") == true or (type(iced) == "number" and iced > serverNow)
+		end
+	end
+	for k = #rivals, n + 1, -1 do
+		rivals[k] = nil
+	end
+	for _, o in cocoons() do
+		m += 1
+		local s = theirs[m] or {}
+		theirs[m] = s
+		s.id, s.rarity, s.holder, s.name, s.grip = o:GetAttribute("Id"), tostring(o:GetAttribute("Rarity")), o:GetAttribute("Holder"), o:GetAttribute("HolderName"), o:GetAttribute("Grip") or 100
+	end
+	for k = #theirs, m + 1, -1 do
+		theirs[k] = nil
+	end
+	local r = if mine("Out") then nil else rootOf(player.Character)
+	local frame = if camera then camera.CFrame else CFrame.identity
+	Tension.step({
+		now = now,
+		dt = dt,
+		left = time,
+		me = me,
+		at = if r then r.CFrame.Position else nil,
+		look = frame.LookVector,
+		right = frame.RightVector,
+		holding = own,
+		new = new,
+		busy = Hud.calling() > 0 or state:GetAttribute("Surprise") ~= nil,
+		rivals = rivals,
+		cocoons = theirs,
+	})
+end
+
 -- (Each part on its own: whatever goes wrong in one, the rest of the screen carries on.)
 local function draw(dt: number)
 	local now = os.clock()
@@ -1415,6 +1483,13 @@ local function draw(dt: number)
 	local you = Home.you()
 	Steady.run("Orin", Orin.away, now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
+	if phase == "Fight" and playing() then
+		Steady.run("The tension", stir, now, dt, serverNow, time, camera, own ~= nil, you ~= nil and you.save.step ~= 0)
+	else
+		Tension.reset()
+	end
+	local danger, dangerSide = Tension.danger()
+	Plates.thief = Tension.marked(now)
 	-- (What was pressed a moment too soon, or on the way there.)
 	if reaching and (own or phase ~= "Fight" or mine("Out") or now > reaching + 1) then
 		reaching = nil
@@ -1437,6 +1512,10 @@ local function draw(dt: number)
 		local near_ = 1 - time / Config.Round.finalTime
 		beatAt = now + 1 - near_ * 0.55
 		Sounds.play("beat", { pitch = 1 + near_ * 0.25, volume = 0.5 + near_ * 0.5 })
+	elseif danger > 0.3 and phase == "Fight" and now >= beatAt then
+		-- (Or somebody's coming for it.)
+		beatAt = now + 1.05 - danger * 0.45
+		Sounds.play("beat", { pitch = 1 + danger * 0.15, volume = 0.25 + danger * 0.4 })
 	end
 	-- (Held down long enough: put it down.)
 	local since = grabDown
@@ -1455,7 +1534,7 @@ local function draw(dt: number)
 	-- (Ten seconds that build: the music winds up, the light deepens.)
 	local build = if final then 1 - time / Config.Round.finalTime else 0
 	Music.under = phase == "Fight" and mine("Out") == true
-	Steady.run("The music", Music.step, if phase == "Break" then "wait" else "arena", dt, if final then 0.35 + 0.65 * build else 0, if phase == "Look" then time else nil)
+	Steady.run("The music", Music.step, if phase == "Break" then "wait" else "arena", dt, if final then 0.35 + 0.65 * build elseif phase == "Fight" and time <= Config.Round.rushTime then 0.2 else 0, if phase == "Look" then time else nil)
 	if phase == "Break" then
 		Music.prepare("arena") -- (the next fight's song is there before it's wanted)
 	end
@@ -1484,6 +1563,7 @@ local function draw(dt: number)
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
 	view.voted = player:GetAttribute("Voted") == true
 	view.surprise = surprise
+	view.say, view.hunted, view.huntedSide = Tension.line(now), danger, dangerSide
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]

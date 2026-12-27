@@ -409,13 +409,22 @@ local after_all = {}
 do
 	local on_ = false
 	for _, e in log do
-		on_ = on_ or e.more == "TIME!"
+		on_ = on_ or e.name == "timeUp"
 		if on_ then
 			table.insert(after_all, e)
 		end
 	end
 end
-order("the end: time's up, a look at whoever kept the finest, who won, and the doors shut before anything moves", after_all, { "shows", "^TIME!$" }, { "shows", "^camera$", 0, 0.3 }, { "shows", "^results$", 1.4, 2.2 }, { "shows", "^GOING HOME$", 4 }, { "shows", "^home$", 0.5, 1.2 }, { "gone", "^doors$", 0.4 })
+do
+	local shown, gone_ = first(after_all, "shows", "^TIME!$"), math.huge
+	for _, e in after_all do
+		if e.t > shown and gone_ == math.huge and e.what == "gone" and e.name == "count" then
+			gone_ = e.t
+		end
+	end
+	check("TIME! is there long enough to read, or not at all", shown == math.huge or gone_ - shown > 0.4, shown .. " to " .. gone_)
+end
+order("the end: time's up, a look at whoever kept the finest, who won, and the doors shut before anything moves", after_all, { "sound", "^timeUp$" }, { "shows", "^camera$", 0, 0.3 }, { "shows", "^results$", 1.4, 2.2 }, { "shows", "^GOING HOME$", 4 }, { "shows", "^home$", 0.5, 1.2 }, { "gone", "^doors$", 0.4 })
 do
 	-- (The one that's asleep: a z now and then, not a z a frame.)
 	local n, last, close = 0, -math.huge, math.huge

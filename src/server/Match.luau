@@ -88,6 +88,7 @@ type Self = {
 	prize: Vector3?,
 	crowned: number?,
 	danger: { { at: Vector3, reach: number } },
+	rushed: boolean, -- the last stretch has begun
 	swung: ((id: string, now: number) -> ())?,
 	onEvent: (event: Contest.Event) -> (),
 }
@@ -100,13 +101,19 @@ local function level(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- Nobody takes anything through a wall. (One that has ended up inside a wall can be had from any side.)
+local function open(feet: Vector3, at: Vector3): boolean
+	return Room.sees(feet, at) or Room.walled(at)
+end
+
 function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 	local self: Match
 	self = setmetatable({
 		contest = Contest.new(function(who: string, object: number): boolean
 			local body = self.bodies[who]
 			local feet = body and body.feet()
-			return feet ~= nil and (feet + MIDDLE - self:objectAt(object) - LIFT).Magnitude <= C.grabReach
+			local at = self:objectAt(object)
+			return feet ~= nil and (feet + MIDDLE - at - LIFT).Magnitude <= C.grabReach and open(feet, at)
 		end),
 		bodies = {},
 		things = {},
@@ -136,6 +143,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		prize = nil,
 		crowned = nil,
 		danger = {},
+		rushed = false,
 		swung = nil,
 		onEvent = onEvent,
 	} :: Self, Match)
@@ -257,8 +265,9 @@ function Match.nearest(self: Match, id: string, now: number): number?
 	local best: number?, bestFar = nil, C.grabReach
 	for objectId, object in self.contest.objects do
 		if object.state ~= "held" and (object.lockout[id] or -math.huge) <= now then
-			local far = (feet + MIDDLE - self:objectAt(objectId) - LIFT).Magnitude
-			if far <= bestFar then
+			local at = self:objectAt(objectId)
+			local far = (feet + MIDDLE - at - LIFT).Magnitude
+			if far <= bestFar and open(feet, at) then
 				best, bestFar = objectId, far
 			end
 		end
@@ -279,7 +288,7 @@ function Match.blast(self: Match, id: string, reach: number, distance: number, n
 		local them = self.contest.fighters[other]
 		if at and them and not them.outUntil then
 			local gap = level(at - feet)
-			if gap.Magnitude <= reach and math.abs(at.Y - feet.Y) <= C.height and them.bubbleUntil <= now and not self.contest:has(other, "Shield", now) then
+			if gap.Magnitude <= reach and math.abs(at.Y - feet.Y) <= C.height and Room.sees(feet, at) and them.bubbleUntil <= now and not self.contest:has(other, "Shield", now) then
 				there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), distance)
 				table.insert(moved, other)
 			end
@@ -821,6 +830,10 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 	self.planned = 0
 	self.clock, self.left = now, left
 	self.contest:step(now, dt)
+	if left <= Config.Round.rushTime and not self.rushed then
+		self.rushed = true
+		self.contest:rush()
+	end
 	if self.contest.open then
 		company(self, now, dt)
 	end

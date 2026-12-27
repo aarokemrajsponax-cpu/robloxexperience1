@@ -84,7 +84,7 @@ local SoundBook: { [string]: Sound } = {
 	revealBig = { duck = 0.6, pitch = 1, spread = 0, takes = { { id = 9116384473, from = 0.23, to = 1.30, volume = 0.50 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.39 }, { id = 9116425770, from = 0.18, to = 2.80, volume = 0.84 } } },
 	fanfare = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 6.40, volume = 0.49, fade = 0.6 } } },
 	hatch = { duck = 0.5, jingle = true, pitch = 1, spread = 0, takes = { { id = 1846266882, from = 0.55, to = 3.60, volume = 0.46 } } }, -- (an ordinary pet)
-	steal = { duck = 0.35, pitch = 1, spread = 0, instead = "stealBell", takes = { { id = 85475858993795, from = 0.00, to = 1.60, volume = 0.60, fade = 0.4 } } }, -- (a cocoon out of somebody else's hands)
+	steal = { duck = 0.35, pitch = 1, spread = 0, instead = "stealBell", takes = { { id = 6154138774, from = 0.00, to = 2.80, volume = 0.60, fade = 0.5 } } }, -- (a cocoon out of somebody else's hands)
 	stealBell = { duck = 0.35, pitch = 1.06, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.80 } }, with = { { id = 9120742716, from = 0.04, to = 0.38, volume = 0.36 } } },
 	-- (A cocoon stolen in the last seconds: the same bell, over the deepest boom there is.)
 	lastSteal = { duck = 0.85, pitch = 1, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.95 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.75, pitch = 0.8 }, { id = 9116384473, from = 0.23, to = 1.30, volume = 0.45, pitch = 1 } } },

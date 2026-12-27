@@ -362,6 +362,21 @@ function Room.sees(a: Vector3, b: Vector3): boolean
 	return true
 end
 
+-- Whether a point is inside something solid and tall: where nobody on foot could be.
+function Room.walled(at: Vector3): boolean
+	for _, block in Room.Blocks do
+		if block.kind == "wall" and at.Y < block.h - 1.5 and math.abs(at.X - block.x) < block.w / 2 - 0.6 and math.abs(at.Z - block.z) < block.d / 2 - 0.6 then
+			for _, ramp in Room.Ramps do
+				if inside(at.X, at.Z, ramp) then
+					return false
+				end
+			end
+			return true
+		end
+	end
+	return false
+end
+
 -- The speed that carries someone from a pad to where it lands, `time` seconds later.
 function Room.fling(from: Vector3, to: Vector3, time: number, gravity: number): Vector3
 	return Vector3.new((to.X - from.X) / time, (to.Y - from.Y) / time + gravity * time / 2, (to.Z - from.Z) / time)

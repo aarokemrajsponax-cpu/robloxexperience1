@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Look = require(script.Parent.Parent.UI.Look)
+local THIEF = Color3.fromRGB(255, 120, 104)
 
 local Plates = {}
 
@@ -107,6 +108,9 @@ function Plates.fighters(): { Model }
 	return out
 end
 
+-- Whoever has just taken this player's cocoon: marked like that however long is left.
+Plates.thief = nil :: string?
+
 -- `me`: this player's fighter id. `near`: a cocoon they could pick up. `final`: the last ten
 -- seconds, when every holder is marked through walls.
 function Plates.update(me: string, near: BasePart?, final: boolean, names: (Model) -> string, drawn: (Instance) -> Model?)
@@ -127,9 +131,10 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			local held = part:GetAttribute("State") == "held"
 			tag.gui.Enabled = not held
 			tag.glow.Adornee = drawn(part) -- (the carrier itself is invisible, and so would its glow be)
-			tag.glow.Enabled = part == near or (final and held)
-			tag.glow.FillTransparency = if final and held then 0.7 else 1
-			tag.glow.DepthMode = if final and held then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+			local marked = held and (final or (Plates.thief ~= nil and part:GetAttribute("Holder") == Plates.thief))
+			tag.glow.Enabled = part == near or marked
+			tag.glow.FillTransparency = if marked then 0.7 else 1
+			tag.glow.DepthMode = if marked then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 		end
 	end
 	for model in plates do
@@ -148,6 +153,7 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			local hidden = model:GetAttribute("Decoy") ~= nil and not final
 			plate.gui.Enabled = not mine and not out and not hidden
 			plate.name.Text = names(model)
+			plate.name.TextColor3 = if Plates.thief ~= nil and model:GetAttribute("Fighter") == Plates.thief then THIEF else Look.WHITE
 			local owner = Players:GetPlayerFromCharacter(model)
 			local stars = if owner then owner:GetAttribute("Stars") else nil
 			plate.star.Visible = type(stars) == "number"

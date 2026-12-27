@@ -42,7 +42,7 @@ local RoundService = {}
 local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
-type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean } -- `whole`: in it from the start
+type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
 
 local random = Random.new()
 local phase: Phase = "Idle"
@@ -921,6 +921,7 @@ end
 
 -- Each player where they should be: caught if they moved faster than anyone can, or are somewhere
 -- nobody could stand.
+local WEDGED = 0.6 -- seconds
 local function watch(m: Match.Match, now: number)
 	for id, rider in riders do
 		local fighter = m.contest.fighters[id]
@@ -935,6 +936,20 @@ local function watch(m: Match.Match, now: number)
 			if m.iced[id] then
 				Motion.placed(rider.track, feet)
 				continue
+			end
+			-- (Inside something solid, where no legs could take them: a throw or a bad connection has wedged
+			-- them there, or they're walking through walls. Back to where they last stood clear of it.)
+			if not Room.walled(feet) then
+				rider.clear, rider.wedged = feet, nil
+			elseif not fighter.outUntil then
+				local since = rider.wedged or now
+				rider.wedged = since
+				if now - since > WEDGED then
+					rider.wedged = nil
+					fighter.pending = nil
+					rider.body.place(rider.clear or rider.home, rider.body.facing())
+					continue
+				end
 			end
 			local fast = not fighter.outUntil and not Motion.sample(rider.track, now, feet, run)
 			local lost_ = not fighter.outUntil and not Motion.grounded(rider.track, now, feet, rider.body.flying())
