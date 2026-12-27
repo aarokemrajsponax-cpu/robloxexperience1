@@ -15,7 +15,8 @@ local function fade(a: number, b: number, c: number): NumberSequence
 end
 
 -- Standing at the middle of the world, `high` tall: a soft wide one with a brighter one inside it.
-function Shaft.make(parent: Instance, colour: Color3, across: number, high: number): Shaft
+-- `strong`: for the very finest, that one's a good deal brighter still.
+function Shaft.make(parent: Instance, colour: Color3, across: number, high: number, strong: boolean?): Shaft
 	local part = Kit.block(parent, "Shaft", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), colour, { fade = 1, shadow = false })
 	local ends = {}
 	for k = 0, 1 do
@@ -25,7 +26,7 @@ function Shaft.make(parent: Instance, colour: Color3, across: number, high: numb
 		a.Parent = part
 		ends[k] = a
 	end
-	for k, share in { 1, 0.45 } do
+	for k, share in { 1, if strong then 0.26 else 0.45 } do
 		local b = Instance.new("Beam")
 		b.Name = "Light" .. k
 		b.Attachment0, b.Attachment1 = ends[0], ends[1]
@@ -34,7 +35,7 @@ function Shaft.make(parent: Instance, colour: Color3, across: number, high: numb
 		b.Width0, b.Width1 = across * share, across * share * 1.15
 		b.Color = ColorSequence.new(colour)
 		b.LightEmission, b.LightInfluence = 0.8, 0
-		b.Transparency = if k == 1 then fade(0.72, 0.84, 0.94) else fade(0.62, 0.78, 0.92)
+		b.Transparency = if k == 1 then fade(0.72, 0.84, 0.94) elseif strong then fade(0.36, 0.52, 0.8) else fade(0.62, 0.78, 0.92)
 		b.Parent = part
 	end
 	return { part = part }

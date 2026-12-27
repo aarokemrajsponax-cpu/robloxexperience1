@@ -25,6 +25,7 @@ export type View = {
 	id: unknown, -- the number the server knows it by, as last drawn
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
+	held: boolean?, -- somebody has it over their head
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
 	glints: ParticleEmitter?,
 	rate: number, -- of those, a second
@@ -129,7 +130,8 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		table.insert(view.orbit, { weld = j.weld, o = o })
 	end
 	if shaft and about and about.show >= 2 then
-		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, 3 + about.show * 0.5, shaft)
+		local top = about.show >= 4
+		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, if top then 7 else 3 + about.show * 0.5, shaft, top)
 	end
 	built.model.Parent = parent
 	return view
@@ -140,10 +142,11 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	local alive = ALIVE[view.rarity]
 	view.rig.root.CFrame = if alive then at * alive(view.rig, now + view.seed) else at
 	if view.glints then
-		view.glints.Rate = if CocoonView.calm then view.rate / 3 else view.rate
+		view.glints.Rate = if CocoonView.calm or view.held then view.rate / 3 else view.rate
 	end
 	if view.shaft then
-		Shaft.move(view.shaft, at.Position - Vector3.new(0, 3, 0))
+		-- (Over somebody's head it starts above the cocoon: they have to see where they're going.)
+		Shaft.move(view.shaft, at.Position + Vector3.new(0, if view.held then 2.6 else -3, 0))
 	end
 	for _, h in view.halos do
 		h.weld.C0 = h.base * CFrame.Angles(0, now * h.h.speed, 0)
@@ -284,6 +287,7 @@ function CocoonView.step(now: number)
 			local at = part.CFrame
 			local held = part:GetAttribute("State") == "held"
 			view.id = part:GetAttribute("Id")
+			view.held = held
 			reachBar(view, view.id, not held, part, now)
 			view.jolt = math.max(0, view.jolt - dt * 3.2)
 			if held then
