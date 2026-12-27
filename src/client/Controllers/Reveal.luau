@@ -107,7 +107,6 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.odds.Size = UDim2.new(1, -pad * 2, 0, if small then 20 else 28)
 	parts.go = Look.text(card, "Go", if small then 13 else 17, true, Look.WHITE)
 	parts.go.Position = UDim2.fromOffset(0, if small then 106 else 168)
-	parts.go.Text = "Press to carry on"
 	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
 	new.AnchorPoint = Vector2.new(0.5, 0.5)
 	new.Rotation = 7
@@ -151,7 +150,8 @@ local function say(e: Hatched, finish: string?)
 		elseif season then "Only from " .. e.rarity .. " cocoons, only in season."
 		elseif Config.Rarities[pet.rarity].event then string.format("Only from Vespera. %d%% of her cocoons have one.", math.floor(chance * 100 + 0.5))
 		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
-	) .. (if e.out then "" else " It's resting until there's a stand free.")
+	)
+	parts.go.Text = (if e.out then "" else "It rests until there's a stand free.  ") .. "Press to carry on"
 end
 
 local function begin()

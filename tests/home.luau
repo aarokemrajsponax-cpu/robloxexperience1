@@ -153,6 +153,7 @@ for _, device in Draw.devices do
 	end
 	draw("herald")
 	local n = Draw.on(gui, "Herald").Notice
+	local usual = n.Size.Y.Offset
 	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
 	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and Look.wide(n.Title.Text, n.Title.TextSize, true) <= wide + 1 and Look.wide(n.Line.Text, n.Line.TextSize) <= wide * (n.Line.Size.Y.Offset // n.Line.TextSize) and n.Line.TextSize >= 12, n.Line.TextSize .. " " .. wide)
 	for _ = 1, 80 do
@@ -164,6 +165,22 @@ for _, device in Draw.devices do
 		Herald.step(1 / 30)
 	end
 	check(name .. ": ...and is gone", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil)
+	-- (One of the three finest kinds: bigger, and up for longer.)
+	Herald.show({ title = "First Light Swan", line = "SomebodyWithALongName just hatched one! 1 in 140,000", colour = Palette.Rarity.Blessed.main, pet = "swan" })
+	Herald.show({ title = "A SECRET cocoon!", line = "1 in 3,300. Follow the light!", colour = Palette.Rarity.Secret.main, cocoon = "Secret" })
+	for _ = 1, 14 do
+		Herald.step(1 / 30)
+	end
+	draw("herald-pet")
+	local tall = Draw.on(gui, "Herald").Notice.Size.Y.Offset
+	for _ = 1, 100 do
+		Herald.step(1 / 30)
+	end
+	draw("herald-secret")
+	check(name .. ": a Secret one is told as well, and bigger", Draw.on(gui, "Herald").Notice.Title.Text == "A SECRET cocoon!" and tall > usual, tall .. " " .. usual)
+	for _ = 1, 200 do
+		Herald.step(1 / 30)
+	end
 
 	-- Menus.
 	Menus.touch = touch
@@ -679,6 +696,44 @@ for _, device in Draw.devices do
 	draw("reveal-gold")
 	run(14)
 	check(name .. ": ...and goes by itself", over and plain ~= nil)
+	-- The three finest: on a stage of their own, far under the island, and back again.
+	local Films, Workspace = Load.module("src/client/Views/Films"), Load.dm:GetService("Workspace")
+	local function shown()
+		return Draw.on(gui, "Reveal").Card
+	end
+	for _, x in { { "Secret", "kraken", "1 in 9,500" }, { "Ethereal", "manta", "1 in 15,000" }, { "Blessed", "swan", "1 in 140,000" } } do
+		over, t = false, 0
+		camera.CFrame, camera.CameraType = CFrame.new(0, 10, 0), Load.roblox.Enum.CameraType.Custom
+		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 10, new = true, out = true }, Plot.frame(1))
+		run(0.3)
+		local near = camera.CFrame.Position.Y > 0 and not Reveal.away()
+		run(2)
+		check(name .. ": " .. x[1] .. ": the screen goes, and it's somewhere else altogether", near and Reveal.away() and camera.CFrame.Position.Y < 20 - Films.DEEP and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1 and not shown().Visible)
+		run(Films.list[x[1]].burst + 1.2)
+		check(name .. ": ...the pet, and how rare it really is", shown().Visible and string.find(shown().Rarity.Text, x[3], 1, true) ~= nil, shown().Rarity.Text)
+		draw("reveal-" .. string.lower(x[1]))
+		Reveal.skip()
+		run(t + 1.2)
+		local home = Workspace:FindFirstChild("HomeModels") or Workspace
+		check(name .. ": ...and home again, with nothing left behind", over and not Reveal.running() and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01 and home:FindFirstChild("Film") == nil and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1)
+		-- (Skipped all the way, from before it's even got there.)
+		over, t = false, 0
+		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 11, new = false, out = true, finish = "Starlit" }, Plot.frame(1))
+		run(0.15)
+		for _ = 1, 3 do
+			Reveal.skip()
+			run(t + 0.9)
+		end
+		check(name .. ": ...and all of it can be skipped", over and home:FindFirstChild("Film") == nil)
+	end
+	-- (Its name and its odds at their longest.)
+	over, t = false, 0
+	Reveal.start({ nest = 1, rarity = "Blessed", id = "swan", uid = 12, new = true, out = false, finish = "Starlit" }, Plot.frame(1))
+	run(8.4)
+	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, "1 in 29,000,000", 1, true) ~= nil, shown().Rarity.Text)
+	draw("reveal-longest")
+	Reveal.stop(camera)
+	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Film") == nil)
 
 	Doors.shut("GOING UP", true)
 	for _ = 1, 30 do

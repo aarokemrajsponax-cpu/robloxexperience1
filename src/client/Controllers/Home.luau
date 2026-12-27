@@ -546,7 +546,7 @@ function NEWS.hatched(e)
 	local title, tier = Pets.title(e.id, e.finish), Pets.tier(pet.rarity)
 	local one = Pets.oneIn(e.id, e.finish)
 	-- (One of the three finest kinds stops everybody, wherever they are.)
-	if Home.atHome() or Pets.show(e.id) >= 4 then
+	if Home.atHome() or Pets.finest(pet.rarity) then
 		Herald.show({ title = title, line = string.format("%s just hatched one! %s", e.name, if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
 	else
 		Toasts.show(string.format("%s hatched %s!", e.name, Short.one(title)), Palette.shade(Look.rarity(pet.rarity), 0.3))
@@ -572,8 +572,7 @@ function NEWS.evolved(e)
 	end
 end
 function NEWS.won(e)
-	local about = Config.Rarities[e.rarity]
-	if e.who ~= player.UserId and about and (Home.atHome() or about.show >= 4) then
+	if e.who ~= player.UserId and Config.Rarities[e.rarity] and (Home.atHome() or Pets.finest(e.rarity)) then
 		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
 	end
 end

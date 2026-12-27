@@ -9,6 +9,7 @@ local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local Rig = require(script.Parent.Rig)
 local Shaft = require(script.Parent.Shaft)
@@ -130,7 +131,7 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		table.insert(view.orbit, { weld = j.weld, o = o })
 	end
 	if shaft and about and about.show >= 2 then
-		local top = about.show >= 4
+		local top = Pets.finest(rarity)
 		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, if top then 7 else 3 + about.show * 0.5, shaft, top)
 	end
 	built.model.Parent = parent

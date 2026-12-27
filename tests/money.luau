@@ -23,13 +23,14 @@ local function rarityOf()
 	if random:NextNumber() < Config.Season.chance * 0.3 then
 		return "Frostlight"
 	end
-	local r = random:NextNumber() * 100
-	local order = {}
+	local order, all = {}, 0
 	for name, x in Config.Rarities do
+		all += x.chance
 		if not x.season then
 			order[x.order] = name
 		end
 	end
+	local r = random:NextNumber() * all
 	for _, name in order do
 		r -= Config.Rarities[name].chance
 		if r <= 0 then

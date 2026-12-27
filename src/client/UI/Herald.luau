@@ -3,7 +3,6 @@
 -- the owner. One at a time, with a picture; the rest wait their turn.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
@@ -38,8 +37,7 @@ end
 local function finest(n: Notice): string?
 	local about = if n.pet then Pets.byId[n.pet] else nil
 	local rarity = if about then about.rarity else n.cocoon
-	local r = if rarity then Config.Rarities[rarity] else nil
-	return if r and r.show >= 4 then rarity else nil
+	return if Pets.finest(rarity) then rarity else nil
 end
 
 local function draw(n: Notice)
@@ -58,7 +56,9 @@ local function draw(n: Notice)
 	Look.round(f, if small then 14 else 20)
 	local edge: UIStroke? = nil
 	if top then
-		Look.shade(f, Palette.shade(n.colour, -0.45), Palette.shade(n.colour, -0.84))
+		-- (A pale one goes darker, for white words to be read on it.)
+		local pale = if n.colour.G > 0.8 and n.colour.R > 0.8 then 0.17 else 0
+		Look.shade(f, Palette.shade(n.colour, -0.45 - pale), Palette.shade(n.colour, -0.8 - pale / 2))
 		edge = Look.edge(f, Palette.Rarity[top].glow, if small then 3.5 else 5)
 	else
 		Look.shade(f, Look.NIGHT, Look.NIGHTEST)

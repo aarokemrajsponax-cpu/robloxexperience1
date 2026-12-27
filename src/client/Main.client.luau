@@ -1151,20 +1151,20 @@ local function gone(what: string, at: Vector3)
 		Sounds.play("thaw", { at = at })
 	end
 end
--- A round has just begun: is there something special in it? (Of `least` show or more.)
-local function rareHere(least: number)
+-- A round has just begun: is there something special in it? (`finest`: only one of the three finest.)
+local function rareHere(finest: boolean)
 	local best: string? = nil
 	local found: BasePart? = nil
 	for _, o in cocoons() do
 		local rarity = o:GetAttribute("Rarity")
 		local about = if type(rarity) == "string" then Config.Rarities[rarity] else nil
-		if about and about.show >= least and (not best or about.order > Config.Rarities[best].order) then
+		if about and about.show >= 2 and (not finest or Pets.finest(rarity)) and (not best or about.order > Config.Rarities[best].order) then
 			best = rarity
 			found = if o:IsA("BasePart") then o else nil
 		end
 	end
 	if best then
-		if found and Config.Rarities[best].show >= 4 then
+		if found and Pets.finest(best) then
 			-- (One of the three finest: a light comes down on it, so nobody has to ask where.)
 			local at, glow = found.CFrame.Position - Vector3.new(0, 3, 0), Palette.Rarity[best].glow
 			Effects.column(at, glow, 3)
@@ -1335,7 +1335,7 @@ local function draw(dt: number)
 		-- works. The light's there to see.)
 		local you = Home.you()
 		if you then
-			rareHere(if you.save.step == 0 then 2 else 4)
+			rareHere(you.save.step ~= 0)
 		end
 	end
 	if due and now >= due.at then
