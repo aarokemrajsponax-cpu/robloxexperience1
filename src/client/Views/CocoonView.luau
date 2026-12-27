@@ -41,7 +41,7 @@ local DRIFT: { [string]: { pull: number, size: number, rate: number? } } = {
 	Ethereal = { pull = -9, size = 0.24, rate = 7 }, -- drips
 	Blessed = { pull = 1.2, size = 0.38, rate = 8 }, -- motes in the morning light
 }
-local UP = { pull = 1.1, size = 0.32 }
+local UP: { pull: number, size: number, rate: number? } = { pull = 1.1, size = 0.32 }
 
 -- What each of the three grandest does by itself: moves its own pieces, and says how the whole of it is
 -- jogged. `t` is its own clock.
