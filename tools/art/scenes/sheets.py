@@ -106,6 +106,11 @@ def make(name, k, root):
         for i in range(6): thing(drum(0.52, 0.27, 0.10), toy((40, 48, 78), 0.5), 'grip', Matrix.Translation((0, 0, -0.55 + i * 0.25)) @ Matrix.Rotation(0.12, 4, 'Y'), root)
     if name.startswith('pet '): # (Not the pool of light they stand in: on a sticker it's a white plate.)
         bits = [p for p in bits if p[0] not in ('Pool', 'Ring', 'Aura', 'Cloud') and not (p[0] in ('Petal', 'Moon', 'Ray', 'Swirl', 'Point') and p[3][1] < 0.2)]
+        # (Nor what circles right in front of a face, or is seen through: small, that's only a smear.)
+        out = {'whale': ('Halo', 'Planet'), 'lynx': ('Aurora', 'Spark', 'Bolt'), 'ram': ('Bolt', 'Point'), 'wolf': ('Bolt', 'Spark')}.get(name[4:], ())
+        bits = [p for p in bits if p[0] not in out]
+        # (Its spout glows white: on white it has to be water.)
+        if name == 'pet whale': bits = [p[:4] + [[96, 190, 255], 'SmoothPlastic', 0] + p[7:] if p[0] in ('Spout', 'Drop') else p for p in bits]
     for n, p in enumerate(bits):
         # (Each a hair bigger than the last: two faces in the very same place come out black.)
         p = list(p); p[2] = [v * (1 + 0.004 * (n % 7)) + 0.002 * (n % 5) for v in p[2]]

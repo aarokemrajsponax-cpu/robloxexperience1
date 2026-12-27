@@ -61,7 +61,7 @@ def stars(places, mat=None):
     for x, y, q, t in places: bit(flat(star(q, 0.52), q * 0.42, q * 0.16), mat or sunny, x, y, D - 0.35, t, (0.15, 0.25))
 def put_in(kind, name, x, y, d, high, turn, lean=0.0):
     """Something of the game's, its middle at that place in the picture, `high` studs tall."""
-    o = kit(kind, name); bpy.context.view_layer.update()
+    o = kit(kind, name, skip=lambda p: p[0] in ('Pool', 'Ring')); bpy.context.view_layer.update() # (nothing lying on the floor)
     pts = [c.matrix_world @ Vector(q) for c in o.children for q in c.bound_box]
     lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
     o.matrix_world = Matrix.Translation(on(x, y, d)) @ Matrix.Rotation(lean, 4, 'Y') @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(high / (hi.z - lo.z), 4) @ Matrix.Translation(-(lo + hi) / 2)
@@ -104,7 +104,7 @@ elif which == 'shiny':
     stars([(0.190, 0.300, 0.24, 0.3), (0.815, 0.270, 0.20, -0.2), (0.865, 0.560, 0.13, 0.1)], plain((255, 250, 226), 'Neon', 0, 0, glow=2.0))
 elif which == 'pets':
     put_in('pet', 'penguin', 0.275, 0.545, 12.9, 2.45, math.pi - 0.40)
-    put_in('pet', 'fawn', 0.725, 0.505, 12.9, 2.75, math.pi + 0.40)
+    put_in('pet', 'panda', 0.710, 0.530, 12.9, 2.55, math.pi + 0.40)
     put_in('pet', 'pup', 0.5, 0.640, 12.0, 2.15, math.pi)
 elif which == 'star':
     for q, d, m in ((2.02, 13.1, plastic(hexc('#fff3d0'), 0.2, 0.9, name='edge')), (1.72, 12.7, sunny)):
