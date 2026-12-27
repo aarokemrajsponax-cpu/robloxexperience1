@@ -7,10 +7,12 @@
 -- of the thing itself, a punch under it, and for the big ones a boom under that.
 -- `climb`: again within this many seconds and it's a note higher each time: a run of hits, a shower of coins.
 -- `duck`: how far the music steps back for it (0 not at all, 1 to silence). `jingle`: a little tune;
--- only one of those plays at a time.
+-- only one of those plays at a time. `fade`: it's cut out of something longer, and dies away over this many
+-- seconds. `instead`: what's heard if Roblox won't hand this one over.
+-- Anything won, hatched or achieved is trumpets: a short call for the small ones, the Regal Fanfare for the big.
 
-export type Take = { id: number, from: number, to: number, volume: number, pitch: number? }
-export type Sound = { pitch: number, spread: number, takes: { Take }, with: { Take }?, climb: number?, duck: number?, jingle: boolean? }
+export type Take = { id: number, from: number, to: number, volume: number, pitch: number?, fade: number? }
+export type Sound = { pitch: number, spread: number, takes: { Take }, with: { Take }?, climb: number?, duck: number?, jingle: boolean?, instead: string? }
 
 local SoundBook: { [string]: Sound } = {
 	swing_Bat = { pitch = 1.1, spread = 0.08, takes = { { id = 9113305619, from = 0.10, to = 0.57, volume = 0.38 }, { id = 9113305311, from = 0.01, to = 0.47, volume = 0.77 }, { id = 9113305333, from = 0.01, to = 0.47, volume = 0.77 } } },
@@ -43,7 +45,7 @@ local SoundBook: { [string]: Sound } = {
 	tick = { pitch = 1, spread = 0, takes = { { id = 16480578434, from = 0.01, to = 0.80, volume = 0.36 } } },
 	go = { pitch = 1, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 1.35, volume = 0.38 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.55 } } },
 	timeUp = { duck = 0.35, pitch = 0.8, spread = 0, takes = { { id = 16480574637, from = 0.00, to = 0.70, volume = 0.54 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.49 } } },
-	win = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 9047024260, from = 0.00, to = 3.00, volume = 0.49 } }, with = { { id = 9120975406, from = 0.25, to = 3.90, volume = 0.37 } } },
+	win = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 1846266840, from = 0.55, to = 4.40, volume = 0.55 }, { id = 1846266894, from = 0.33, to = 4.90, volume = 0.56 } }, with = { { id = 9120975406, from = 0.25, to = 3.90, volume = 0.37 } } },
 	lose = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 1844306650, from = 1.06, to = 2.90, volume = 0.63 } } },
 	repel = { pitch = 1, spread = 0, takes = { { id = 9116384485, from = 0.10, to = 1.20, volume = 0.39 } } },
 	shield = { pitch = 1, spread = 0, takes = { { id = 9116393976, from = 0.02, to = 1.30, volume = 0.92 } } },
@@ -61,7 +63,10 @@ local SoundBook: { [string]: Sound } = {
 	crack = { pitch = 1, spread = 0.06, takes = { { id = 9113959343, from = 0.16, to = 0.99, volume = 2.04 }, { id = 9113959071, from = 0.16, to = 0.93, volume = 4.27 }, { id = 9113958797, from = 0.16, to = 0.82, volume = 2.72 }, { id = 9120490790, from = 0.16, to = 0.65, volume = 4.16 } }, with = { { id = 9117969584, from = 0.00, to = 0.30, volume = 0.32 } } },
 	reveal = { duck = 0.4, pitch = 1, spread = 0, takes = { { id = 9116384485, from = 0.10, to = 1.10, volume = 0.40 } }, with = { { id = 9116426026, from = 0.19, to = 2.50, volume = 0.84 } } },
 	revealBig = { duck = 0.6, pitch = 1, spread = 0, takes = { { id = 9116384473, from = 0.23, to = 1.30, volume = 0.50 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.39 }, { id = 9116425770, from = 0.18, to = 2.80, volume = 0.84 } } },
-	fanfare = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 9047024402, from = 0.00, to = 3.90, volume = 0.44 } } },
+	fanfare = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 6.40, volume = 0.49, fade = 0.6 } } },
+	hatch = { duck = 0.5, jingle = true, pitch = 1, spread = 0, takes = { { id = 1846266882, from = 0.55, to = 3.60, volume = 0.46 } } }, -- (an ordinary pet)
+	steal = { duck = 0.35, pitch = 1, spread = 0, instead = "stealBell", takes = { { id = 85475858993795, from = 0.00, to = 1.60, volume = 0.60, fade = 0.4 } } }, -- (a cocoon out of somebody else's hands)
+	stealBell = { duck = 0.35, pitch = 1.06, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.80 } }, with = { { id = 9120742716, from = 0.04, to = 0.38, volume = 0.36 } } },
 	coins = { climb = 0.9, pitch = 1, spread = 0.03, takes = { { id = 127645268874265, from = 0.02, to = 0.65, volume = 1.04 }, { id = 9113850111, from = 0.00, to = 0.60, volume = 0.47 } } },
 	register = { pitch = 1, spread = 0, takes = { { id = 10066947742, from = 0.00, to = 0.66, volume = 2.29 } }, with = { { id = 9113850111, from = 0.00, to = 0.60, volume = 0.42 } } },
 	click = { pitch = 1, spread = 0.03, takes = { { id = 15675032796, from = 0.00, to = 0.45, volume = 2.11 } } },
@@ -76,7 +81,7 @@ local SoundBook: { [string]: Sound } = {
 	upgrade = { duck = 0.35, pitch = 1, spread = 0, takes = { { id = 1839901334, from = 0.04, to = 2.80, volume = 0.40 } }, with = { { id = 9116421639, from = 0.01, to = 0.60, volume = 0.58 } } },
 	ding = { pitch = 1, spread = 0, takes = { { id = 9119642644, from = 0.01, to = 2.81, volume = 5.00 } } },
 	doors = { pitch = 1, spread = 0, takes = { { id = 9114305290, from = 0.57, to = 2.83, volume = 1.14 } } },
-	winBig = { duck = 0.85, jingle = true, pitch = 1, spread = 0, takes = { { id = 9047024409, from = 0.00, to = 6.20, volume = 0.64 } }, with = { { id = 9120975204, from = 0.40, to = 6.40, volume = 0.46 } } },
+	winBig = { duck = 0.85, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 9.85, volume = 0.52, fade = 0.5 } }, with = { { id = 9120975204, from = 0.40, to = 6.40, volume = 0.46 } } },
 	rise = { pitch = 1, spread = 0, takes = { { id = 9125626856, from = 1.07, to = 3.07, volume = 0.45 } } },
 	riseLong = { duck = 0.5, pitch = 1, spread = 0, takes = { { id = 9125626784, from = 1.72, to = 4.95, volume = 0.47 } } },
 	-- Vespera, her gate and her Domain.

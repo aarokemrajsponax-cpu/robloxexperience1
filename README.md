@@ -335,10 +335,13 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 
 **Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in
 `src/shared/Kit.luau`, swap in your own upload there). Sounds (`src/shared/SoundBook.luau`) and music
-(`src/client/Fx/Music.luau`) are licensed recordings on Roblox: the songs from Monstercat (Crab Rave,
-Expedition) and DistroKid (Tobu, Zero-Project), put up there by the companies themselves, the sounds from
-Pro Sound Effects, APM and Roblox. A fight's song starts early enough that its drop lands on GO. A song that
-won't load is passed over for the next one; to change one, change its id (and its `volume` and `drop`).
+(`src/client/Fx/Music.luau`) are licensed recordings on Roblox. The music is three pieces, all APM's: Classic
+Easter at home, Classic Chase in the arena, and Gregorio Allegri's Miserere mei, Deus for Vespera (three
+recordings, louder with each of her phases). The sounds are from Pro Sound Effects, APM and Roblox, but for
+one: `steal`, 85475858993795, heard for a moment by whoever takes a cocoon out of somebody's hands. If Roblox
+won't play it in this game (it goes by who uploaded a sound, and whether they allow it), the output says so
+and `stealBell` is heard in its place. The fight's song is started so that the moment it all comes in lands on GO.
+A song that won't load is passed over; to change one, change its id (and its `volume` and `drop`).
 
 Saving uses [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris, under the Apache
 2.0 licence (`licenses/ProfileStore-LICENSE.txt`).

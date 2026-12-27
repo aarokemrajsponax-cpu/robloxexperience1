@@ -658,7 +658,7 @@ function ON.grabbed(e, at, own)
 		Effects.punch(if stolen then 0.8 else 0.5)
 		if stolen and at then
 			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
-			Sounds.play("settle", { pitch = 1.15 })
+			Sounds.play("steal")
 		end
 	elseif e.from == me and at then
 		Effects.word("TOOK YOURS!", up, Palette.Red, 34)

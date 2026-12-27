@@ -6,6 +6,7 @@
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local SoundBook = require(ReplicatedStorage.Shared.SoundBook)
 local Music = require(script.Parent.Music)
@@ -68,6 +69,7 @@ local function extra(book: SoundBook.Sound): { SoundBook.Take }
 	return book.with or NONE
 end
 
+local gone: { [string]: boolean } = {} -- those Roblox won't hand over
 -- Every sound, fetched ahead of time: the first swing of a bat should be heard as it's swung, not
 -- when it has finished loading.
 function Sounds.prepare()
@@ -76,12 +78,30 @@ function Sounds.prepare()
 		for k, take in book.takes do
 			local s = make(name, take, SoundService)
 			pools[name .. k] = { sounds = { s }, next = 0 }
-			table.insert(all, s)
+			if not book.instead then
+				table.insert(all, s)
+			end
 		end
 		for k, take in extra(book) do
 			local s = make(name .. "+" .. k, take, SoundService)
 			pools[name .. "+" .. k] = { sounds = { s }, next = 0 }
 			table.insert(all, s)
+		end
+	end
+	-- (One with a stand-in is fetched by itself, to hear at once if it can't be had.)
+	for name, book in SoundBook do
+		if book.instead then
+			local s = pools[name .. "1"].sounds[1]
+			task.spawn(function()
+				pcall(function()
+					ContentProvider:PreloadAsync({ s }, function(_id, status)
+						if status == Enum.AssetFetchStatus.Failure then
+							gone[name] = true
+							warn(string.format("Roblox won't play the sound '%s' (%s): '%s' is heard in its place.", name, s.SoundId, book.instead :: string))
+						end
+					end)
+				end)
+			end)
 		end
 	end
 	task.spawn(function()
@@ -160,9 +180,15 @@ local NOTE = 2 ^ (1 / 12)
 local UP = { 0, 2, 4, 7, 9, 12 } -- how a run climbs, in notes: a scale with no wrong ones in it
 local runs: { [string]: { at: number, up: number } } = {}
 
+local tails: { [Sound]: Tween } = {} -- those dying away
+
 function Sounds.play(name: string, how: How?)
 	local book = SoundBook[name]
 	if not book then
+		return
+	end
+	if book.instead and gone[name] then
+		Sounds.play(book.instead, how)
 		return
 	end
 	local h: How = how or {}
@@ -202,6 +228,19 @@ function Sounds.play(name: string, how: How?)
 	s.Volume = take.volume * (h.volume or 1)
 	s.PlaybackSpeed = book.pitch * pitch
 	s:Play()
+	local fade = take.fade
+	if fade then
+		-- (Setting the volume again, the next time it's played, is what a tween still going would undo.)
+		local old = tails[s]
+		if old then
+			old:Cancel()
+			s.Volume = take.volume * (h.volume or 1)
+		end
+		local long = (take.to - take.from) / s.PlaybackSpeed
+		local tail = TweenService:Create(s, TweenInfo.new(fade, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, math.max(0, long - fade)), { Volume = 0 })
+		tails[s] = tail
+		tail:Play()
+	end
 	-- (What goes with it. From far off, the thing itself is enough.)
 	if far < 70 then
 		for k, also in extra(book) do

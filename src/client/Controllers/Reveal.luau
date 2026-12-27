@@ -352,7 +352,9 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		-- (If there's more to come, the big sounds wait for it.)
 		local now_ = grand and not r.fine
 		Sounds.play(if now_ then "revealBig" else "reveal")
-		r.tune = if now_ then FANFARE else nil
+		-- (Trumpets for every pet: a short call for most, the whole fanfare for the fine ones. If it's about
+		-- to turn to gold, they wait for that.)
+		r.tune = if r.fine then nil else FANFARE
 		Effects.ring(egg.Position, colour, 26, 0.6)
 		Effects.ring(egg.Position, glow, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
 		Effects.sparkle(egg.Position, glow, if grand then 60 else 34, 26, 1.3)
@@ -366,7 +368,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	end
 	if r.tune and s >= r.tune then
 		r.tune = nil
-		Sounds.play("fanfare")
+		Sounds.play(if grand then "fanfare" else "hatch")
 	end
 	-- Something more about this one: it turns to gold, or to a night sky.
 	local fine = r.fine

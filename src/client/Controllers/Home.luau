@@ -349,13 +349,13 @@ function SHOW.goals(e)
 	Herald.show({ title = "All three goals done!", line = Short.one(e.cocoon, true) .. " cocoon for you. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
 end
 function SHOW.fused(e)
-	Sounds.play("revealBig")
+	Sounds.play("fanfare")
 	Toasts.show(string.format("Three became one %s!", Pets.title(e.id, e.finish)), Palette.Yellow, nil, 4)
 	Menus.pick(e.uid)
 end
 function SHOW.evolved(e)
 	Panel.close(true)
-	Herald.show({ first = true, sound = "fanfare", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6 })
+	Herald.show({ first = true, sound = "winBig", title = "You evolved! Star " .. e.stars, line = string.format("Your pets earn %d%% more, for good. A %s cocoon is at home.", math.floor((Economy.starLift(e.stars) - 1) * 100 + 0.5), Config.Stars.gift), colour = Palette.Gold, icon = "Star", life = 6 })
 	local root = rootOf()
 	if root then
 		local at = root.CFrame.Position

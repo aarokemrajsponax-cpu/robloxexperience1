@@ -161,9 +161,10 @@ end)
 local tape = {}
 roblox.implementProperty("Sound", "PlayedTo", function(s)
 	local t = tape[mark(s)]
-	return if t then t.at + (Load.clock - t.since) else 0
+	return if t then t.at + (if t.still then 0 else Load.clock - t.since) else 0
 end, function(s, at)
-	tape[mark(s)] = { at = at, since = Load.clock }
+	local t = tape[mark(s)]
+	tape[mark(s)] = { at = at, since = Load.clock, still = t and t.still }
 end)
 roblox.implementProperty("Sound", "PlaysFor", function()
 	return 300
@@ -173,6 +174,18 @@ roblox.implementProperty("Sound", "HasLoaded", function(s)
 end)
 roblox.implementMethod("Sound", "Stop", function(s)
 	tape[mark(s)] = nil
+end)
+roblox.implementMethod("Sound", "Pause", function(s)
+	local t = tape[mark(s)]
+	if t and not t.still then
+		tape[mark(s)] = { at = t.at + (Load.clock - t.since), since = Load.clock, still = true }
+	end
+end)
+roblox.implementMethod("Sound", "Resume", function(s)
+	local t = tape[mark(s)]
+	if t and t.still then
+		tape[mark(s)] = { at = t.at, since = Load.clock }
+	end
 end)
 -- What was heard, and how many sparks flew.
 Load.played, Load.emitted = {}, 0
@@ -323,6 +336,7 @@ function Load.catchUp()
 	end
 end
 Load.joined, Load.left = Load.signal(), Load.signal()
+Load.tweens = {}
 Load.services = {
 	-- (Roblox's own menu, shut.)
 	GuiService = { MenuIsOpen = false },
@@ -353,6 +367,20 @@ Load.services = {
 		PlayerRemoving = Load.left,
 	},
 	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
+	-- (Nothing's moved: only what was asked for is kept, for tests/music.luau.)
+	TweenService = {
+		Create = function(_, thing, info, goal)
+			local t = { thing = thing, info = info, goal = goal, on = false }
+			function t.Play()
+				t.on = true
+				Load.tweens[#Load.tweens + 1] = t
+			end
+			function t.Cancel()
+				t.on = false
+			end
+			return t
+		end,
+	},
 	Debris = {
 		AddItem = function(_, item)
 			item:Destroy()
@@ -366,6 +394,8 @@ Load.services.ContentProvider = {
 		for _, i in list do
 			if i.ClassName == "ImageLabel" then
 				Load.preloads[i.Image] = done
+			elseif i.ClassName == "Sound" and done then
+				Load.preloads[i.SoundId] = done
 			end
 		end
 	end,
@@ -506,6 +536,11 @@ local function run(m)
 		CFrame = Load.CFrame,
 		Instance = scripted,
 		Enum = roblox.Enum,
+		TweenInfo = {
+			new = function(time, style, direction, times, back, wait)
+				return { Time = time, EasingStyle = style, EasingDirection = direction, RepeatCount = times, Reverses = back, DelayTime = wait }
+			end,
+		},
 		PhysicalProperties = roblox.PhysicalProperties,
 		os = setmetatable({
 			clock = function()
