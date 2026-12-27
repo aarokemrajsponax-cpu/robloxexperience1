@@ -155,6 +155,20 @@ ask(ava, "vespera", "enter")
 ask(ben, "vespera", "enter")
 tick(1.2)
 check("two in the group", state:GetAttribute("Count") == 2)
+-- One of them resets their character. The new body appears on the island, and it's a moment before it
+-- can be moved: time enough to be seen there.
+do
+	local island = Load.module("src/shared/Plot").CENTRE
+	Load.waits = true
+	Load.signalOf(ben, "CharacterRemoving"):Fire(ben.Character)
+	ben.Character = character("Ben")
+	ben.Character:PivotTo(CFrame.new(island + Vector3.new(0, 3, 0)))
+	Load.signalOf(ben, "CharacterAdded"):Fire(ben.Character)
+	tick(0.1)
+	Load.waits = false
+	tick(3)
+	check("resetting while they gather puts them back with the group", ben:GetAttribute("Place") == "domain" and (here(ben) - Domain.Terrace.at).Magnitude < 40, tostring(here(ben)))
+end
 ask(ava, "vespera", "ready")
 tick(0.3)
 check("one ready: still waiting", state:GetAttribute("Ready") == 1 and state:GetAttribute("EndsAt") - (Load.clock + 5000) > E.ready + 1 and ava:GetAttribute("Ready") == true)

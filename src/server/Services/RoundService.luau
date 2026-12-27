@@ -941,7 +941,8 @@ local function onCharacter(player: Player, character: Model)
 		character:WaitForChild("Humanoid", 10)
 		task.wait()
 		local rider, m = riders[id], match
-		if player.Character ~= character or not character.Parent then
+		-- (Or they've gone home in the meantime: then it isn't the arena's any more.)
+		if player.Character ~= character or not character.Parent or not aboard[player] then
 			return
 		elseif rider and m then
 			place(rider)

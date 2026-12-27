@@ -1234,13 +1234,14 @@ function Court.start()
 				return
 			end
 			Motion.pause(guests[id].track)
+			local last = guests[id].last -- (kept: until it's moved, the new body is back on the island)
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
 			task.wait()
 			local g = guests[id]
 			if g and player.Character == character then
 				arm(g)
-				put(g, g.last, Vector3.new(0, 0, -1))
+				put(g, last, Vector3.new(0, 0, -1))
 				g.body.still(g.fighting and not alive(id) and stage == "Fight")
 			end
 		end)

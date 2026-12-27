@@ -20,6 +20,20 @@ local function mark(inst)
 	return id
 end
 local waiting, busy = {}, false
+-- Nothing here takes any time, unless a test sets Load.waits: then task.wait really waits (until Load.catchUp
+-- finds it due), and whatever happens meanwhile happens in between, as it can on Roblox.
+Load.waits = false
+local threads = setmetatable({}, { __mode = "k" })
+local function thread(fn)
+	local co = coroutine.create(fn)
+	threads[co] = true
+	return function(...)
+		local ok, err = coroutine.resume(co, ...)
+		if not ok then
+			error(err, 0)
+		end
+	end
+end
 function Load.signal()
 	local s = { list = {} }
 	function s.Connect(_, fn)
@@ -44,7 +58,7 @@ function Load.signal()
 		while #waiting > 0 do
 			local w = table.remove(waiting, 1)
 			if w.c.live then
-				local ok, err = pcall(w.c.fn, table.unpack(w.args, 1, w.args.n))
+				local ok, err = pcall(if Load.waits then thread(w.c.fn) else w.c.fn, table.unpack(w.args, 1, w.args.n))
 				if not ok then
 					busy = false
 					table.clear(waiting)
@@ -549,10 +563,25 @@ local function run(m)
 		}, { __index = os }),
 		task = {
 			spawn = function(fn, ...)
-				coroutine.wrap(fn)(...)
+				(if Load.waits then thread(fn) else coroutine.wrap(fn))(...)
 			end,
-			wait = function()
-				return 0
+			wait = function(seconds)
+				local co = coroutine.running()
+				if not Load.waits or not threads[co] then
+					return 0
+				end
+				local from = Load.clock
+				table.insert(Load.later, {
+					at = from + math.max(seconds or 0, 1 / 60),
+					fn = function()
+						local ok, err = coroutine.resume(co, Load.clock - from)
+						if not ok then
+							error(err, 0)
+						end
+					end,
+					args = {},
+				})
+				return coroutine.yield()
 			end,
 			defer = function(fn, ...)
 				fn(...)

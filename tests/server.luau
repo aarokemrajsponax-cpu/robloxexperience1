@@ -2201,6 +2201,29 @@ do
 	tick(2)
 	quit(mia)
 
+	-- HOME, and a new body at the very moment the doors open on the island.
+	untilPhase("Fight", 60)
+	if not Round.isAboard(kim) then
+		ask(kim, "ride")
+		tick(2)
+		untilPhase("Fight", 60)
+	end
+	do
+		local was = Round.isAboard(kim)
+		ask(kim, "home")
+		tick(0.7)
+		Load.clock += 0.045 -- (the doors open in five thousandths of a second)
+		Load.waits = true
+		Load.signalOf(kim, "CharacterAdded"):Fire(body)
+		tick(0.1)
+		tick(0.1)
+		Load.waits = false
+		check("a new body as the lift gets home: home, and not in the round as well", was and kim:GetAttribute("Place") == "home" and Round.peek().riders.p901 == nil and not Round.isAboard(kim))
+		tick(1)
+		ask(kim, "home")
+		tick(2)
+	end
+
 	-- A new body appears a long way from the old one: that's not cheating.
 	do
 		local function seen(pause)
