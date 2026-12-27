@@ -2176,9 +2176,21 @@ do
 	end
 	tick(0.3)
 	local caught = body:GetAttribute("Freeze") ~= nil and body:GetAttribute("Glitch") ~= nil
+	local slots = Round.peek().match.contest.fighters.p901.slots
+	for k = 1, Config.Slots do
+		slots[k] = "Dash"
+	end
+	tick(0.3)
+	caught = caught and body:GetAttribute("Slot" .. Config.Slots) == "Dash"
 	ask(kim, "home")
 	tick(2)
-	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+	local left = {}
+	for name in body:GetAttributes() do
+		if string.sub(name, 1, 4) == "Slot" then
+			table.insert(left, name)
+		end
+	end
+	check("nothing anybody did to them up there follows them home, nor what they fought with", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil and #left == 0, table.concat(left, " "))
 
 	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
 	homeOf(lee).save.presents.day = 1e6

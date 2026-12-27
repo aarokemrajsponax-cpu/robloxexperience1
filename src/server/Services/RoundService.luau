@@ -38,7 +38,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean } -- `whole`: in it from the start

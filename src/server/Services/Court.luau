@@ -78,7 +78,7 @@ local beat, slow = 0, 1
 -- Set by Main: the outside of the floor falls away, or is whole again.
 Court.onFloor = function(_reach: number) end
 
-local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready", "Lives", "Help", "Rises" }
+local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Lives", "Help", "Rises" }
 
 local state = Instance.new("Folder")
 state.Name = "Vespera"
