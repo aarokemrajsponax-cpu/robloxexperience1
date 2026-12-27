@@ -93,6 +93,14 @@ Reveal.stand = function(_e: Hatched): CFrame?
 	return nil
 end
 
+-- How dark it is round the edges: 0 not at all, 1 as dark as it gets.
+local function dusk(much: number)
+	parts.round.Visible = much > 0.01
+	for _, side in parts.round:GetChildren() do
+		(side :: Frame).BackgroundTransparency = 1 - much
+	end
+end
+
 function Reveal.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	if gui then
@@ -127,6 +135,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 		Look.shade(Look.box(round, name, x[1], x[2], NIGHT), Look.WHITE, Look.WHITE, x[3]).Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, x[4]), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 1) })
 	end
 	parts.round = round
+	dusk(0)
 	local veil = Look.box(g, "Veil", UDim2.fromScale(1, 1), nil, Look.INK, 1)
 	veil.ZIndex = 6
 	parts.veil = veil
@@ -358,7 +367,9 @@ local function clear(off: boolean?)
 		dark.Enabled = false
 	end
 	parts.flash.BackgroundTransparency = 1
-	parts.round.Visible = false
+	if not off then
+		dusk(0)
+	end
 	parts.new.Visible = false
 	parts.share.Visible = false
 	if not off then
@@ -424,6 +435,9 @@ end
 
 -- The card, and what's stamped above it, on their way out. `x`: how far, 0 to 1.
 local function putAway(x: number, hidden: boolean)
+	if parts.round.Visible then
+		dusk(math.min(1 - parts.round.Top.BackgroundTransparency, 0.75 * (1 - x)))
+	end
 	parts.scale.Scale = math.max(0.02, 1 - x * x)
 	parts.card.Visible = x < 1 and not hidden
 	parts.foot.Visible = x < 1 and not hidden
@@ -745,7 +759,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		Sounds.play("rise")
 	end
 	if t < BURST then
-		parts.round.Visible = not there
+		dusk(if there then 0 else ease(t / 0.5))
 		local still = r.stalled and own < 0
 		if film and set and own >= 0 then
 			film.move(set, own, now)
@@ -784,7 +798,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		if away then
 			Shape.clear()
 		end
-		Rays.pose(r.rays, CFrame.new(0, -440, 0), 0, 0)
+		Rays.tint(r.rays, PetView.glow(e.id, e.finish))
 		Sounds.play(if grand or e.finish then "revealBig" else "reveal")
 		-- (Trumpets for every pet: a short call for most, the whole fanfare for the fine ones.)
 		r.tune = FANFARE
@@ -845,7 +859,13 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	parts.flash.BackgroundColor3 = if there then glow else Look.WHITE
 	parts.flash.BackgroundTransparency = 1 - bright * math.clamp(1 - s / (if there then 0.8 else 0.35), 0, 1)
 	local x = math.clamp((s - 0.35) / 0.3, 0, 1) - 1
-	parts.round.Visible = false
+	-- (It stays dim round the edges, with the light still behind the pet: up in the flash, and back.)
+	dusk(if there then 0 else 0.25 + 0.5 * ease((s - 0.15) / 0.5))
+	if camera then
+		local middle = face.Position + Vector3.new(0, 1.7, 0)
+		local out = (middle - camera.CFrame.Position).Unit
+		Rays.pose(r.rays, CFrame.lookAt(middle + out * 2.2, camera.CFrame.Position), if there then 0 else 8.5 * Effects.pop(math.clamp(s / 0.4, 0, 1)), now * 0.25, if Effects.calm then 0.55 else 0.12)
+	end
 	parts.card.Visible, parts.foot.Visible = s > 0.35, s > 0.35
 	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
 	parts.new.Visible = e.new and s > 0.7
