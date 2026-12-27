@@ -1,5 +1,5 @@
 """The badges: a round medal each, gold round enamel, with somebody (or something) from the game standing out of it.
-python badge.py welcome|pet|arena|vespera size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
+python badge.py welcome|pet|arena|vespera|buzzer|shiny|pets|star|secret size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
 import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 which, size, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); sys.argv = sys.argv[:1]
@@ -12,7 +12,8 @@ S = Shot((0, -D, 0), (0, 0, 0), 36 * D / 6, 0, 1.0) # six studs across, at the m
 on = S.on
 # (enamel, its darker beams, its edge)
 COLOURS = {'welcome': ('#56bbff', '#2e97f2', '#1450b4'), 'pet': ('#ffa3bd', '#fb7ea3', '#bf3470'), 'arena': ('#8f56f4', '#6c30dc', '#34108a'),
-    'vespera': ('#3fdcc0', '#17b39c', '#0a5f63')}
+    'vespera': ('#3fdcc0', '#17b39c', '#0a5f63'), 'buzzer': ('#ffa23a', '#fb7f16', '#a83c08'), 'shiny': ('#3d63e6', '#2546c4', '#101f70'),
+    'pets': ('#7fdc55', '#55bd35', '#1f6a20'), 'star': ('#ff6a60', '#ec4143', '#8c1530'), 'secret': ('#4a3a78', '#33265a', '#140c2c')}
 light_, dark_, edge_ = (hexc(c) for c in COLOURS[which])
 def spun(profile, name, n=160):
     """A shape turned about the way we look: profile [(from the middle, toward us)…]."""
@@ -58,6 +59,13 @@ def bit(me, mat, x, y, d, turn=0.0, tip=(0, 0)):
     return thing(me, mat, 'bit', Matrix.Translation(on(x, y, d)) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(tip[0], 4, 'X') @ Matrix.Rotation(tip[1], 4, 'Z'))
 def stars(places, mat=None):
     for x, y, q, t in places: bit(flat(star(q, 0.52), q * 0.42, q * 0.16), mat or sunny, x, y, D - 0.35, t, (0.15, 0.25))
+def put_in(kind, name, x, y, d, high, turn, lean=0.0):
+    """Something of the game's, its middle at that place in the picture, `high` studs tall."""
+    o = kit(kind, name); bpy.context.view_layer.update()
+    pts = [c.matrix_world @ Vector(q) for c in o.children for q in c.bound_box]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    o.matrix_world = Matrix.Translation(on(x, y, d)) @ Matrix.Rotation(lean, 4, 'Y') @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(high / (hi.z - lo.z), 4) @ Matrix.Translation(-(lo + hi) / 2)
+    return o
 sunny = inlit((1.0, 0.62, 0.08), (1.0, 0.86, 0.45), 0.35, 0.0, 0.2, 0.5, tint=(1.0, 0.9, 0.6))
 if which == 'welcome':
     # Hello!
@@ -85,6 +93,27 @@ elif which == 'pet':
     m = sh.modifiers.new('t', 'SOLIDIFY'); m.thickness = 0.12; m.offset = -1; b = sh.modifiers.new('b', 'BEVEL'); b.width = 0.03; b.segments = 3
     red_ = plastic(hexc('#ff2f5e'), 0.2, 0.9, name='heart')
     for x, y, q, t in ((0.185, 0.335, 0.40, -0.25), (0.822, 0.318, 0.33, 0.25), (0.745, 0.195, 0.21, 0.1)): bit(flat(heart(q), q * 0.5, q * 0.18), red_, x, y, D - 0.5, t)
+elif which == 'buzzer':
+    # A hand on somebody else's cocoon, and the clock all but done.
+    put_in('cocoon', 'Rare', 0.49, 0.640, 12.4, 2.9, math.pi - 0.2, -0.10)
+    put_in('icon', 'Grab', 0.620, 0.345, 11.6, 2.3, 0.35, math.pi + 0.40)
+    put_in('icon', 'Time', 0.250, 0.345, 12.3, 1.75, math.pi + 0.10, -0.14)
+    point(on(0.47, 0.5, 13.0), 60, (0.5, 0.8, 1.0), 0.6)
+elif which == 'shiny':
+    put_in('golden', 'fox', 0.5, 0.525, 12.3, 3.75, math.pi - 0.16)
+    stars([(0.190, 0.300, 0.24, 0.3), (0.815, 0.270, 0.20, -0.2), (0.865, 0.560, 0.13, 0.1)], plain((255, 250, 226), 'Neon', 0, 0, glow=2.0))
+elif which == 'pets':
+    put_in('pet', 'penguin', 0.275, 0.545, 12.9, 2.45, math.pi - 0.40)
+    put_in('pet', 'fawn', 0.725, 0.505, 12.9, 2.75, math.pi + 0.40)
+    put_in('pet', 'pup', 0.5, 0.640, 12.0, 2.15, math.pi)
+elif which == 'star':
+    for q, d, m in ((2.02, 13.1, plastic(hexc('#fff3d0'), 0.2, 0.9, name='edge')), (1.72, 12.7, sunny)):
+        bit(flat(star(q, 0.56), q * 0.52, q * 0.20), m, 0.5, 0.515, d, 0.0, (0.10, 0.16))
+    bit(flat(star(0.86, 0.56), 0.45, 0.17), inlit((1.0, 0.80, 0.25), (1.0, 0.95, 0.7), 0.5, 0.0, 0.2, 0.6), 0.5, 0.515, 12.25, 0.0, (0.10, 0.16))
+elif which == 'secret':
+    put_in('cocoon', 'Secret', 0.5, 0.500, 12.2, 3.75, math.pi - 0.12)
+    point(on(0.5, 0.45, 13.2), 220, (0.62, 0.30, 1.0), 0.8)
+    stars([(0.185, 0.330, 0.17, 0.3), (0.822, 0.300, 0.22, -0.2), (0.850, 0.600, 0.13, 0.1)], plain((206, 160, 255), 'Neon', 0, 0, glow=2.4))
 elif which == 'vespera':
     # The queen herself, wings wide behind her. (Her wings are their own size here: in the game they're four times as wide as she is.)
     parts = read('queen')['parts']

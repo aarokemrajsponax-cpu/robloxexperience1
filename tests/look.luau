@@ -68,7 +68,7 @@ end
 function SHOW.kit()
 	local Cocoon, Pet, Weapon = Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Weapon")
 	local stdio = require("@lune/stdio")
-	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk", "Secret", "Ethereal", "Blessed" }
 	for _, s in Load.module("src/shared/SeasonList") do
 		table.insert(list, s.cocoon)
 	end
@@ -85,6 +85,21 @@ function SHOW.kit()
 			Weapon.build(w, CF.new(k * 40, 0, 200), W)
 			stdio.ewrite("weapon " .. k .. " " .. w .. "\n")
 		end
+	end
+	for k, name in { "Time", "Grab", "Star", "Crown" } do
+		local f = Load.Instance.new("Folder")
+		f.Parent = W
+		Load.module("src/shared/Models/Icon").build(name, f)
+		for _, p in f:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = CF.new(k * 40, 0, 300) * p.CFrame
+			end
+		end
+		stdio.ewrite("icon " .. k .. " " .. name .. "\n")
+	end
+	for k, id in { "fox", "lion" } do
+		Pet.build(id, CF.new(k * 40, 0, 400), W, "Gold")
+		stdio.ewrite("golden " .. k .. " " .. id .. "\n")
 	end
 end
 -- Everything on the picture sheets (Shared/Art), each alone in a cell 40 wide. (For tools/art/scenes/sheets.py.)
