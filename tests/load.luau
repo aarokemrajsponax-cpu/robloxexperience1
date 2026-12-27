@@ -542,6 +542,16 @@ local function run(m)
 			end,
 		},
 		PhysicalProperties = roblox.PhysicalProperties,
+		-- (Written out as the number it was made from.)
+		DateTime = {
+			fromUnixTimestamp = function(n)
+				return {
+					ToIsoDate = function()
+						return n
+					end,
+				}
+			end,
+		},
 		os = setmetatable({
 			clock = function()
 				return Load.clock

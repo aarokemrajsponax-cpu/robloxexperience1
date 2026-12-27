@@ -287,7 +287,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 
 ## Badges
 
-Four, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
+Nine, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
 like the icon):
 
 | Name | Picture | Given for | Its number |
@@ -296,12 +296,30 @@ like the icon):
 | First Pet | `badge-first-pet.png` | the first pet out of a cocoon | 1123467532666642 |
 | First Rumble | `badge-first-battle.png` | the first ride up to a round | 925704233398013 |
 | Vespera Who? | `badge-vespera.png` | beating Vespera | 3168383747057682 |
+| At the Buzzer | `badge-buzzer.png` | taking a cocoon in the last three seconds | *to make* |
+| All That Glitters | `badge-shiny.png` | a Golden or Starlit pet | *to make* |
+| Pet Person | `badge-pets.png` | fifteen different pets | *to make* |
+| Rising Star | `badge-star.png` | evolving once | *to make* |
+| What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | *to make* |
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
 
 Make one in the Creator Dashboard (the game → **Engagement** → **Badges**; five a day are free), then put its
 number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Whoever has already done it
 gets it next time they join. `Services/Badges` gives them out. They only work in the published game.
+
+## A message that brings players back
+
+Eight hours after they've gone (all the time pets earn for while their owner's away), Roblox can tell a
+player *Your Masked Raven has been earning money while you were away. Come and get it!* Only players who press
+**Remind me to collect** (Goals → Presents) and then say yes in Roblox's own window get one, and Roblox only
+asks people of 13 and over. It's off, with no button, until you've done this once:
+
+1. create.roblox.com → the game → **Engagement** → **Notifications** → **Create a Notification String**:
+   `Your {pet} has been earning money while you were away. Come and get it!` Then **⋯** → **Copy Asset ID**,
+   and put it in `Config.Remind.message`. (Roblox wants 100 visits first.)
+2. In Studio: **Toolbox** → Creator Store → Packages → **Open Cloud** (made by Roblox). Drag it into
+   `ServerScriptService`, and publish.
 
 ## Putting it out as a new game
 

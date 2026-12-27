@@ -402,6 +402,18 @@ for _, device in Draw.devices do
 	end)())
 	check(name .. ": ...with no hurry, and nothing lost by missing one", string.find(body().Foot.Text, "Miss a day and you lose nothing") ~= nil)
 	save.presents = { day = 20811, got = 3 }
+	check(name .. ": no button for messages where Roblox wouldn't ask", body():FindFirstChild("Remind") == nil)
+	do
+		local pressed = 0
+		Menus.reminds, Menus.onRemind = true, function()
+			pressed += 1
+		end
+		Menus.draw(true)
+		draw("presents-remind")
+		press(body().Remind)
+		check(name .. ": ...where it would, one press asks for it", pressed == 1)
+		Menus.reminds = false
+	end
 	Menus.tab("Stars")
 	Menus.draw(true)
 	draw("stars")

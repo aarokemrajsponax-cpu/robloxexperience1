@@ -1516,11 +1516,15 @@ local function today(w: Panel.Window)
 end
 
 -- The presents: seven days to a card, the last of them twice as wide.
+-- Set by Controllers/Home: whether Roblox would let this player ask for a message when they've been gone
+-- a while, and asking it.
+Menus.reminds = false
+Menus.onRemind = function() end
 local function presents(w: Panel.Window)
 	local now, kept = Workspace:GetServerTimeNow(), save.presents
 	local due, ticked = Presents.due(kept, now), Presents.ticked(kept, now)
 	local gap = if w.small then 7 else 10
-	local foot = if w.small then 24 else 34
+	local foot = if Menus.reminds then (if w.small then 48 else 62) else (if w.small then 24 else 34)
 	local cw, ch = (w.wide - gap * 3) / 4, (w.high - foot - gap * 2) / 2
 	for k, present in Config.Presents do
 		local got, next_ = k <= ticked, k == ticked + 1
@@ -1546,7 +1550,16 @@ local function presents(w: Panel.Window)
 			Hud.icon(box, "Coin")
 		end
 	end
-	words(w.body, "Foot", "One a day, whenever you play. Miss a day and you lose nothing.", if w.small then 14 else 18, w.high - foot + (if w.small then 3 else 6), true, Look.SOFT)
+	local t = words(w.body, "Foot", "One a day, whenever you play. Miss a day and you lose nothing.", if w.small then 14 else 18, w.high - foot + (if w.small then 3 else 6), true, Look.SOFT)
+	if Menus.reminds then
+		local across, tall = if w.small then 236 else 330, if w.small then 44 else 54
+		local b = Look.button(w.body, "Remind", UDim2.fromOffset(across, tall), Palette.Blue, "Remind me to collect", if w.small then 14.5 else 20, function()
+			Menus.onRemind()
+		end)
+		b.AnchorPoint, b.Position = Vector2.new(1, 1), UDim2.new(1, 0, 0, w.high)
+		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(4, w.high - tall), UDim2.fromOffset(w.wide - across - 16, tall), Enum.TextXAlignment.Left
+		wrap(t)
+	end
 end
 
 local KINDS: { { string } } = { { "speed", "Speed" }, { "strength", "Strength" }, { "power", "Hitting power" }, { "grip", "Grip" } }

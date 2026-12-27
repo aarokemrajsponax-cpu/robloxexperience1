@@ -71,6 +71,7 @@ Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
+Bases.onGone = function(_player: Player, _save: Data.Save) end -- (set by Services/Remind) they've left, and here's what they left with
 Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
@@ -673,6 +674,11 @@ function ASK.skip(home)
 	home.save.step = 0
 	changed(home)
 end
+-- They'd like a message when their pets have earned a while (they've just been asked by Roblox itself).
+function ASK.remind(home)
+	home.save.remind = true
+	changed(home)
+end
 function ASK.setting(home, about)
 	if type(about) ~= "table" then
 		return
@@ -836,6 +842,7 @@ local function closed(player: Player, save: Data.Save)
 	if home then
 		Bases.refund(player, Bases.onClosed(player))
 		save.seen = clock()
+		Steady.run("Remind", Bases.onGone, player, save)
 		homes[player] = nil
 		places[home.k] = nil
 		local f = shelf:FindFirstChild("Home" .. home.k)

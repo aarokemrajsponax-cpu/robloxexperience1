@@ -2461,5 +2461,43 @@ do
 	check("...and standing about losing on purpose gets nothing", gifts() == 2)
 	quit(mia)
 	tick(1)
+
+	-- A message once they've been gone a while, for whoever asked for one.
+	do
+		local Remind = Load.module("src/server/Services/Remind")
+		local sent = {}
+		local function leave(p)
+			quit(p)
+			tick(2)
+		end
+		local zoe = join("Zoe", 5151)
+		tick(3)
+		table.insert(homeOf(zoe).save.pets, { uid = 90, id = "wolf", level = 1 })
+		ask(zoe, "remind")
+		tick(0.5)
+		check("no message is ever sent before the owner's set it up", Config.Remind.message == "" and homeOf(zoe).save.remind)
+		leave(zoe)
+		Remind.open({
+			createUserNotification = function(id, about)
+				table.insert(sent, { id = id, about = about })
+				return { statusCode = 200 }
+			end,
+		})
+		zoe = join("Zoe", 5151)
+		tick(3)
+		local other = join("Oda", 5152)
+		tick(3)
+		leave(other)
+		check("...nor to anybody who hasn't asked", #sent == 0)
+		local now = Load.clock + 5000
+		leave(zoe)
+		local p = #sent == 1 and sent[1].about.payload
+		check("one, for when their pets have earned all they can, naming their finest", p and sent[1].id == 5151 and p.parameters.pet.stringValue == Load.module("src/shared/Pets").byId.wolf.name and math.abs(p.scheduleTime - now - Config.Remind.after) < 5, p and p.scheduleTime)
+		zoe = join("Zoe", 5151)
+		tick(3)
+		leave(zoe)
+		check("...and not another while that one's on its way", #sent == 1)
+		Load.module("src/server/Services/Bases").onGone = function() end
+	end
 end
 Load.done()

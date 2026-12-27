@@ -2,6 +2,7 @@
 -- The player's side of home: what the server last said about them, what they're standing next to,
 -- the menus, a cocoon opening, the elevator doors, and the arrow that shows a new player round.
 
+local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -151,6 +152,32 @@ local function invite()
 	end)
 end
 Court.invite = invite
+
+-- A message from Roblox once their pets have earned a while, for whoever wants one. The button's there
+-- only if the game can send it and Roblox would ask this player (13 and over, and not asked lately); its
+-- own window does the asking.
+local function reminds()
+	local ok, can = pcall(function()
+		return ExperienceNotificationService:CanPromptOptInAsync()
+	end)
+	Menus.reminds = ok and can == true and Workspace:GetAttribute("Remind") == true
+	Menus.draw(true)
+end
+Menus.onRemind = function()
+	Menus.reminds = false
+	task.spawn(function()
+		pcall(function()
+			ExperienceNotificationService:PromptOptIn()
+		end)
+	end)
+end
+if Workspace:GetAttribute("Remind") then
+	task.spawn(reminds)
+	ExperienceNotificationService.OptInPromptClosed:Connect(function()
+		ask("remind")
+		Menus.draw(true)
+	end)
+end
 
 -- What something costs this player, from Roblox (asked once).
 local prices: { [number]: number } = {}

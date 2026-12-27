@@ -490,6 +490,11 @@ local Config = {
 		{ cocoon = "Legendary" },
 	} :: { { cocoon: string?, minutes: number?, least: number? } },
 
+	-- A message from Roblox to a player who's asked for one, this long after they've gone: their pets have
+	-- earned all they can. `message`: the notification string's Asset ID (Services/Remind says how to make
+	-- it). Without it there's no such button and nothing's ever sent.
+	Remind = { message = "", after = 8 * 3600 },
+
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,
 	-- And this many of one kind of cocoon's pets, handed over, become a cocoon of the next kind up: so the
