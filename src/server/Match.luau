@@ -13,7 +13,7 @@ local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Swing = require(ReplicatedStorage.Shared.Swing)
 
 local C = Config.Contest
-local FALL = 0.55 -- seconds somebody knocked out stays where it happened
+local FALL = 1.1 -- seconds somebody knocked out stays where it happened: down they go, and up comes the silk
 local STEP = 0.1 -- seconds between beats
 local SEEN = 4 -- beats back that a swing can still count from (Body.late)
 local HELD = 3.5 -- studs: the most a hit moves somebody who's holding
@@ -83,6 +83,12 @@ type Self = {
 	left: number,
 	looseAt: { [number]: number }, -- when each object last came out of somebody's hands
 	steals: { [number]: Steal }, -- the last late steal of each object
+	-- What a surprise adds to it (Server/Surprises), for the computer players to see: something worth
+	-- hitting, a cocoon worth more than it looks, and ground to keep off. And who to tell of a swing.
+	prize: Vector3?,
+	crowned: number?,
+	danger: { { at: Vector3, reach: number } },
+	swung: ((id: string, now: number) -> ())?,
 	onEvent: (event: Contest.Event) -> (),
 }
 export type Match = typeof(setmetatable({} :: Self, Match))
@@ -127,6 +133,10 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		left = math.huge,
 		looseAt = {},
 		steals = {},
+		prize = nil,
+		crowned = nil,
+		danger = {},
+		swung = nil,
 		onEvent = onEvent,
 	} :: Self, Match)
 	for _, at in Room.Stations do
@@ -536,6 +546,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 			local weapon = Config.Weapons[fighter.weapon]
 			local targets = self:inFront(id)
 			self.report.did[id].swings += 1
+			local swung = self.swung
 			local held: { [string]: boolean } = {}
 			for _, target in targets do
 				held[target] = self.contest.fighters[target].holding ~= nil
@@ -553,6 +564,9 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 					end
 				end
 			end
+			if swung then
+				swung(id, now)
+			end
 			self:chill(now)
 		elseif not body.bot then
 			-- (Messages bunch up on a poor connection: two swings made in good time can arrive too close
@@ -564,6 +578,21 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 		end
 	end
 	self:settle()
+end
+
+-- Sent through the air by something that isn't a launch pad; and a cocoon on the ground, moved.
+function Match.throw(self: Match, id: string, to: Vector3)
+	local body = self.bodies[id]
+	local feet = body and body.feet()
+	if feet then
+		self.paths[id] = nil
+		body.fling(feet, to)
+	end
+end
+function Match.blow(self: Match, object: number, to: Vector3)
+	local from = self.things[object].at
+	self.things[object].at = to
+	self.contest:tell({ kind = "blown", object = object, at = from, to = to })
 end
 
 -- The arrival point furthest from everyone.
@@ -762,7 +791,7 @@ local function view(self: Match, id: string, brain: BotBrain.Brain, now: number,
 		after = function(object: number): number
 			local n = 0
 			for _, other in self.brains do
-				n += if other ~= brain and other.target == object then 1 else 0
+				n += if other ~= brain and other.target == object and not other.watching then 1 else 0
 			end
 			return n
 		end,
@@ -773,6 +802,9 @@ local function view(self: Match, id: string, brain: BotBrain.Brain, now: number,
 			end
 			return n
 		end,
+		prize = self.prize,
+		crowned = self.crowned,
+		danger = self.danger,
 	}
 end
 

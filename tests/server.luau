@@ -81,11 +81,11 @@ local Round = Load.module("src/server/Services/RoundService")
 local Room = Load.module("src/shared/Room")
 local Config = Load.module("src/shared/Config")
 -- (Every round here is a plain one, whatever the dice say, until the twists have their turn.)
-local roll = Round.roll
+local roll, surprises = Round.roll, Round.surprise
 local function plainly()
 	return nil
 end
-Round.roll = plainly
+Round.roll, Round.surprise = plainly, plainly
 
 ---------------------------------------------------------------------------------------------------
 -- 1. The room
@@ -433,9 +433,14 @@ do
 	ava.Character:PivotTo(CFrame.new(pad.to + Vector3.new(0, 3, 0)))
 	tick(1.2)
 	check("...and the flight isn't taken for cheating", r.riders.p501.track.shutUntil < Load.clock)
-	r.match.stations[1].readyAt, r.match.stations[1].power = 0, "Zoom"
+	-- (However many of the others get to it, or to her, on the way.)
 	local powered = go(r.match.stations[1].at, 20, function()
-		return r.match.contest:has("p501", "Zoom", Load.clock)
+		local has = r.match.contest:has("p501", "Zoom", Load.clock)
+		if not has then
+			r.match.stations[1].readyAt, r.match.stations[1].power = 0, "Zoom"
+			r.match.contest.fighters.p501.health = 100
+		end
+		return has
 	end)
 	tick(0.1)
 	check("a power station gives her its power, then recharges", powered and ava.Character:GetAttribute("Power") == "Zoom" and r.match.stations[1].readyAt > Load.clock and Storage.Round:GetAttribute("Station1Ready") > 0)
@@ -747,6 +752,89 @@ do
 		over()
 	end
 	Round.roll = plainly
+	-- What happens in the middle of some rounds.
+	do
+		local pick, state = surprises, Storage.Round
+		save.step, save.rides = 1, 0
+		local taught = true
+		for _ = 1, 60 do
+			taught = taught and pick({ gil }, nil) == nil
+		end
+		save.step = 0
+		local some, late, was, twice = 0, true, nil, false
+		for _ = 1, 400 do
+			local s = pick({ gil }, nil)
+			some += if s then 1 else 0
+			late = late and pick({ gil }, "Late") == nil
+		end
+		check("a surprise in about as many rounds as the guide says; never for a learner, or with a Late Bloomer", taught and late and math.abs(some / 4 - Config.Surprise.chance) < 9, some / 4)
+		local function round_(kind)
+			Round.surprise = function()
+				return kind
+			end
+			local n = round(nil)
+			untilPhase("Fight", 10)
+			return n
+		end
+		local function upTo(left)
+			tick(Round.peek().endsAt - Load.clock - left)
+		end
+		local C = Config.Surprise
+		m = round_("Moth")
+		upTo(C.at + 1)
+		local before = state:GetAttribute("Surprise")
+		tick(1.5)
+		local from = state:GetAttribute("SurpriseAt")
+		check("it's told to every screen a few seconds before it begins", before == nil and state:GetAttribute("Surprise") == "Moth" and from ~= nil and type(state:GetAttribute("SurpriseSeed")) == "number" and math.abs(from - Workspace:GetServerTimeNow() - (C.warn - 0.5)) < 0.5, from and from - Workspace:GetServerTimeNow())
+		-- An Extra Time in the middle of it, and somebody leaving with the most hits on it.
+		tick(C.warn + 1)
+		local jo = join("Jo", 552)
+		tick(0.3)
+		check("...somebody who comes in half way through is told by the same words", state:GetAttribute("Surprise") == "Moth" and state:GetAttribute("SurpriseAt") == from)
+		save.extra = 1
+		local ends = Round.peek().endsAt
+		ask(gil, "extra")
+		tick(0.3)
+		tick(Config.Surprises.Moth.time - 2.5)
+		check("...more time for the round is no more time for the moth", Round.peek().endsAt == ends + Config.Extra.seconds and state:GetAttribute("Surprise") == "Moth")
+		tick(2)
+		check("...and then it's gone, from every screen", state:GetAttribute("Surprise") == nil and state:GetAttribute("SurpriseAt") == nil)
+		quit(jo)
+		over()
+		-- The crown pays whoever has it at the end.
+		m = round_("Crown")
+		upTo(C.at - C.warn - 1)
+		local on = state:GetAttribute("SurpriseOn")
+		check("the crown says which cocoon it's on", state:GetAttribute("Surprise") == "Crown" and m.things[on] ~= nil)
+		upTo(1)
+		for id in m.contest.fighters do
+			m.contest:give(id, "Freeze", math.huge)
+			m.contest.fighters[id].holding = nil
+		end
+		for id, o in m.contest.objects do
+			o.state, o.holder, o.last = "loose", nil, nil
+			m.things[id].at = Vector3.new(-80, 0, 80)
+		end
+		local o = m.contest.objects[on]
+		o.state, o.holder, m.contest.fighters.p551.holding = "held", "p551", on
+		untilPhase("Results", 5)
+		local r = lastSent("Results").args[1]
+		local P = Config.Economy.pay
+		local base = P.round + math.floor(math.min(P.secondsMost, m.report.held.p551)) * P.second + P.win + Config.Surprises.Crown.best
+		for _, b in r.best do
+			base += if b.who == "p551" then P.best else 0
+		end
+		check("...and the results say who won it, with the coins in their pay", r.surprise ~= nil and r.surprise.kind == "Crown" and r.surprise.who == "p551" and r.surprise.name == "Gil" and math.abs(r.pay.p551 - base) <= 1, r.pay.p551 .. " " .. base)
+		check("...and it goes with its round", state:GetAttribute("Surprise") == nil and state:GetAttribute("SurpriseOn") == nil)
+		over()
+		-- A learner is in it by then.
+		m = round_("Moth")
+		m.contest.fighters.p551.fresh = true
+		upTo(C.at - 2)
+		check("...and none at all if somebody still learning is in the round by then", state:GetAttribute("Surprise") == nil)
+		over()
+		Round.surprise = plainly
+	end
 	quit(gil)
 	tick(1)
 end
@@ -916,7 +1004,8 @@ do
 	local cocoons = #save.hatching + #save.queue
 	ask(fay, "evolve")
 	tick(1)
-	check("a star: paid for, and everything kept, training too", save.stars == 1 and save.money < 1000 and save.levels.speed == 10 and save.levels.grip == 10 and #save.pets == kept)
+	-- (An award or two may pay in the same second.)
+	check("a star: paid for, and everything kept, training too", save.stars == 1 and save.money < Config.Stars.price / 2 and save.levels.speed == 10 and save.levels.grip == 10 and #save.pets == kept, save.stars .. " " .. save.money .. " " .. #save.pets .. " " .. kept)
 	check("...pets earn more for good, with a cocoon and a trail to show for it", math.abs(Bases.earns(fay) / income - 1.25) < 1e-6 and #save.hatching + #save.queue == cocoons + 1 and save.styles.Zenith == true)
 	check("...and everyone can see it", fay:GetAttribute("Stars") == 1)
 	save.money = 1e9

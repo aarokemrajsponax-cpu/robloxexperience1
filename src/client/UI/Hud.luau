@@ -52,8 +52,10 @@ export type View = {
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
 	steal: Steal?, -- the late steal that decided a cocoon, if there was one
+	told: { kind: string, who: string, n: number }?, -- who did best out of the round's surprise ("You", or a name)
 	over: boolean?, -- time's up, and the results are a moment away
 	twist: string?, -- what's different about this round (Config.Twists)
+	surprise: { kind: string, left: number? }?, -- what's happening in the middle of it (Config.Surprises), and how much of that is left, from 1 to 0
 	round: number?,
 	rivals: number?, -- how good the computer players are: a step of Config.Skill.rungs
 	place: { title: string, line: string }?, -- the arena it's in
@@ -276,6 +278,9 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	twist.Visible = false
 	Look.round(twist, -1)
 	Look.edge(twist, Look.GOLD, 2)
+	-- (While a surprise is on, it says that instead, and how long there is to go.)
+	parts.twistLeft = Look.box(twist, "Left", UDim2.fromScale(0, 1), nil, Look.GOLD, 0.62)
+	Look.round(parts.twistLeft, -1)
 	local art = Look.box(twist, "Art", UDim2.fromOffset(high + 4, high + 4), UDim2.new(0, 0, 0.5, 0))
 	art.AnchorPoint = Vector2.new(0, 0.5)
 	parts.twistName = Look.text(twist, "Name", if small then 13 else 17, true, Color3.fromRGB(255, 226, 150))
@@ -588,6 +593,23 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	callAge, told = math.huge, nil
 end
 
+-- Two lines right across the screen, and the cocoon they're about. `low`: near the bottom, under whoever
+-- everybody's looking at.
+local function band(title: string, colour: Color3, line: string, rarity: string, low: boolean)
+	told, callAge = nil, 0
+	parts.call.Position = if low then UDim2.new(0.5, 0, 1, if small then -62 else -118) else UDim2.new(0.5, 0, 0, if small then 146 else 226)
+	parts.callTitle.Text, parts.callTitle.TextColor3 = title, colour
+	parts.callLine.Text = line
+	for _, rule in parts.callRules do
+		rule.BackgroundColor3 = Look.rarity(rarity)
+	end
+	parts.callEgg:ClearAllChildren()
+	eggIcon(parts.callEgg, rarity)
+	-- (The cocoon stands just left of the words, however long they are.)
+	local wide = math.max(Look.wide(title, parts.callTitle.TextSize, true), Look.wide(line, parts.callLine.TextSize, true))
+	parts.callEgg.Position = UDim2.new(0.5, -wide / 2 - (if small then 4 else 8), 0.5, 0)
+end
+
 -- "STOLEN AT 0.4!" Two at once: the one you were in, or else the finer cocoon.
 local function at(s: Steal): string
 	return string.format("%.1f", s.left)
@@ -603,18 +625,16 @@ function Hud.call(s: Steal)
 			return
 		end
 	end
-	told, callAge = s, 0
-	parts.callTitle.Text = "STOLEN AT " .. at(s) .. "!"
-	parts.callTitle.TextColor3 = if s.whom == "You" then Color3.fromRGB(255, 120, 104) else Palette.Yellow
-	parts.callLine.Text = s.who .. " took it from " .. (if s.whom == "You" then "you!" else s.whom .. "!")
-	for _, rule in parts.callRules do
-		rule.BackgroundColor3 = Look.rarity(s.rarity)
+	band("STOLEN AT " .. at(s) .. "!", if s.whom == "You" then Color3.fromRGB(255, 120, 104) else Palette.Yellow, s.who .. " took it from " .. (if s.whom == "You" then "you!" else s.whom .. "!"), s.rarity, false)
+	told = s
+end
+-- Time's up: the same band, for whoever kept the finest one. (A steal just then is the better story.)
+function Hud.kept(who: string, rarity: string)
+	if not parts.call or callAge < CALL then
+		return
 	end
-	parts.callEgg:ClearAllChildren()
-	eggIcon(parts.callEgg, s.rarity)
-	-- (The cocoon stands just left of the words, however long they are.)
-	local wide = math.max(Look.wide(parts.callTitle.Text, parts.callTitle.TextSize, true), Look.wide(parts.callLine.Text, parts.callLine.TextSize, true))
-	parts.callEgg.Position = UDim2.new(0.5, -wide / 2 - (if small then 4 else 8), 0.5, 0)
+	local mine = who == "You"
+	band(if mine then "YOU KEPT IT!" else "TIME'S UP!", if mine then Palette.Yellow else Look.WHITE, if mine then "The " .. rarity .. " cocoon is yours!" else who .. " kept the " .. rarity .. " cocoon!", rarity, true)
 end
 -- How much longer there's one to read.
 function Hud.calling(): number
@@ -688,7 +708,7 @@ end
 local STAYING = Color3.fromRGB(150, 240, 160)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
-local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?)
+local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?, told_: { kind: string, who: string, n: number }?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -773,15 +793,27 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 	-- Who was best at what: one small plaque each.
 	local most = if best then #best else 0
 	local listed = from + #wins * high
-	-- (The steal everybody saw comes first; whoever was in it has it in their title. On a phone a long
-	-- list of cocoons leaves no room for it.)
-	if steal and steal.who ~= "You" and steal.whom ~= "You" and not (small and #wins > 5) then
-		local tall = if small then 22 else 28
+	-- (One line for what everybody will be talking about: a steal at the end, unless it's in your title
+	-- already, or else who did best out of the surprise. On a phone a long list of cocoons leaves no room.)
+	local line: string? = nil
+	if steal and steal.who ~= "You" and steal.whom ~= "You" then
+		line = steal.who .. " robbed " .. steal.whom .. " at " .. at(steal) .. "!"
+	elseif told_ and told_.kind == "Crown" then
+		line = told_.who .. " won the crown! +$" .. told_.n
+	elseif told_ then
+		line = told_.who .. " hit the golden moth most: " .. told_.n .. "!"
+	end
+	if line and not (small and #wins > 5) then
+		-- (Two long names are smaller, and on two rows if that would be too small to read.)
+		local size, room = if small then 13 else 16, (if small then 292 else CARD - 40) - 16
+		local rows = if room / (#line * 0.56) < 11 then 2 else 1
+		local tall = (if small then 22 else 28) + (rows - 1) * (if small then 14 else 18)
 		local f = Look.box(card, "Steal", UDim2.new(1, if small then -308 else -40, 0, tall), UDim2.fromOffset(if small then 292 else 20, listed + 1), Look.GOLD)
 		Look.round(f, 10)
-		local said = Look.text(f, "Said", if small then 13 else 16, true, Look.INK)
+		local said = Look.text(f, "Said", if rows > 1 then size - 1 else math.min(size, math.floor(room / (#line * 0.56))), true, Look.INK)
+		said.TextWrapped = rows > 1
 		said.Position, said.Size = UDim2.fromOffset(8, 0), UDim2.new(1, -16, 1, 0)
-		said.Text = steal.who .. " robbed " .. steal.whom .. " at " .. at(steal) .. "!"
+		said.Text = line
 		table.insert(parts.rows, f)
 		listed += tall + 4
 	end
@@ -890,14 +922,21 @@ function Hud.update(v: View, step: number?)
 
 	-- What's different about this round.
 	local changed = if v.twist and not court then Config.Twists[v.twist] else nil
-	parts.twist.Visible = changed ~= nil and (v.phase == "Look" or fighting)
-	if changed and parts.twist:GetAttribute("Name") ~= v.twist then
-		parts.twist:SetAttribute("Name", v.twist)
-		parts.twistName.Text, parts.introTwist.Text, parts.introLine.Text = changed.name, changed.name, changed.line
-		for _, box in { parts.twistArt, parts.introArt } do
-			box:ClearAllChildren()
-			icon(box, changed.icon)
-		end
+	local now_ = if v.surprise and fighting and not court then Config.Surprises[v.surprise.kind] else nil
+	local beside = now_ or changed
+	parts.twist.Visible = beside ~= nil and (v.phase == "Look" or fighting)
+	parts.twistLeft.Size = UDim2.fromScale(if now_ and v.surprise then v.surprise.left or 0 else 0, 1)
+	if beside and parts.twist:GetAttribute("Name") ~= beside.name then
+		parts.twist:SetAttribute("Name", beside.name)
+		parts.twistName.Text = beside.name
+		parts.twistArt:ClearAllChildren()
+		icon(parts.twistArt, beside.icon)
+	end
+	if changed and parts.introCard:GetAttribute("Name") ~= changed.name then
+		parts.introCard:SetAttribute("Name", changed.name)
+		parts.introTwist.Text, parts.introLine.Text = changed.name, changed.line
+		parts.introArt:ClearAllChildren()
+		icon(parts.introArt, changed.icon)
 	end
 	-- The arena's name as it begins: in with a pop, out as the count comes.
 	local opening = v.phase == "Look" and v.playing and v.left > 3 and v.place ~= nil and not v.bare
@@ -1099,7 +1138,7 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results, v.best, v.did, v.steal)
+		drawResults(v.results, v.best, v.did, v.steal, v.told)
 	end
 	if v.results then
 		-- (It counts up, once the card has landed.)

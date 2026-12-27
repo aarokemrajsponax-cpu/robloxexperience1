@@ -8,6 +8,7 @@ local Room = Load.module("src/shared/Room")
 local Nav = Load.module("src/shared/Nav")
 local Stats = Load.module("src/shared/Stats")
 local Match = Load.module("src/server/Match")
+local Surprises = Load.module("src/server/Surprises")
 
 local Arena = {}
 
@@ -91,22 +92,36 @@ function Arena.body(id, bot, at)
 end
 
 -- Plays a round. opts: seed, levels (one per fighter), players (how many are "people", driven by
--- opts.drive), events (called with each).
+-- opts.drive), events (called with each), surprise (one of Config.Surprises, half way through).
 function Arena.round(opts)
 	local random = Load.Random.new(opts.seed * 7919 + 13)
 	local levels = opts.levels
 	local n = #levels
+	local surprise = nil
 	local match = Match.new(random, function(e)
 		if opts.onEvent then
 			opts.onEvent(e)
 		end
+		if surprise then
+			surprise:heard(e)
+		end
 	end)
 	local bodies = {}
+	-- (Who the computer players are: as in the game, the thief and some of the others.)
+	local cast, others = {}, {}
+	for k, c in Config.Bots.cast do
+		table.insert(if c.way == "thief" then cast else others, k)
+	end
+	while #others > 0 do
+		table.insert(cast, table.remove(others, random:NextInteger(1, #others)))
+	end
 	for k = 1, n do
+		local who = cast[(k - 1 - (opts.people or 0)) % #cast + 1]
+		local always = if opts.people and k > opts.people then Config.Bots.cast[who].weapon else nil
 		local at = Room.Arrivals[(k + opts.seed) % #Room.Arrivals + 1]
 		local b = Arena.body("f" .. k, not (opts.people and k <= opts.people), at)
 		bodies[k] = b
-		match:addFighter(b, Stats.level(levels[k]), k, if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil, if type(opts.level) == "table" then opts.level[k] else opts.level)
+		match:addFighter(b, Stats.level(levels[k]), who, always or if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil, if type(opts.level) == "table" then opts.level[k] else opts.level)
 		if opts.fresh and k == 1 then
 			match.contest.fighters.f1.fresh = true
 		end
@@ -130,6 +145,11 @@ function Arena.round(opts)
 			b.step(dt)
 		end
 		if tick % 2 == 0 then
+			if opts.surprise and not surprise and T - tick * dt <= Config.Surprise.at then
+				surprise = Surprises.new(opts.surprise, match, opts.seed, now + Config.Surprise.warn, random)
+			elseif surprise and not surprise.done then
+				surprise:step(now)
+			end
 			local from = os.clock()
 			match:step(now, dt * 2, T - tick * dt)
 			worst = math.max(worst, os.clock() - from)
@@ -145,6 +165,9 @@ function Arena.round(opts)
 		end
 	end
 	local won = match:finish()
+	if surprise then
+		match.paid, match.told = surprise:finish(won)
+	end
 	return won, match, bodies, worst
 end
 

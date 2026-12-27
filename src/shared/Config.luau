@@ -46,6 +46,41 @@ export type Twist = {
 	least: number?,
 }
 
+-- A computer player, and how it plays (Config.Bots.cast).
+export type Character = {
+	name: string,
+	look: string, -- what it wears on its head (Services/Bodies)
+	colour: string, -- of Palette
+	habit: "collector" | "chaser" | "patient",
+	way: string,
+	quick: number,
+	nerve: number,
+	slip: number,
+	cross: number,
+	use: number,
+	weapon: string?, -- always this one
+	small: number?, -- times the usual size, to look at
+}
+
+-- What happens in the middle of some rounds.
+export type Surprise = {
+	order: number,
+	map: string?, -- only in this arena
+	name: string, -- beside the clock while it's on
+	title: string, -- the notice before it begins
+	line: string,
+	icon: string,
+	time: number?, -- seconds (nil: till the end of the round)
+	run: number?, -- how fast it goes, in studs a second
+	reach: number?, -- how near is near enough
+	coin: number?, -- money for each hit on the moth, or each new thief of the crown
+	most: number?, -- hits that pay
+	best: number?, -- money for hitting it most, or for winning the crown
+	throw: number?, -- how far it sends somebody
+	every: number?, -- seconds before it can throw the same one again, or between one star and the next
+	wait: number?, -- seconds a star's mark is there before the star
+}
+
 local SeasonList = require(script.Parent.SeasonList)
 
 local Config = {
@@ -381,6 +416,22 @@ local Config = {
 		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
 	} :: { [string]: Twist },
 
+	-- Surprises: in some rounds something happens around half time. The server decides, says so a few
+	-- seconds before, and it's never in a new player's first rounds, never the same one twice running and
+	-- never in a round that has a Late Bloomer. (What each number is: `Surprise`, above.)
+	Surprise = {
+		chance = 55, -- of a hundred rounds that could have one
+		at = 54, -- told with this many seconds left...
+		warn = 4, -- ...and it begins this long after that
+	},
+	Surprises = {
+		Moth = { order = 1, name = "Golden Moth", title = "A golden moth!", line = "Hit it for coins. Most hits gets extra!", icon = "Coin", time = 16, run = 12, reach = 2.5, coin = 2, most = 10, best = 10 },
+		Crown = { order = 2, name = "The Crown", title = "The crown is here!", line = "It's on the best cocoon. Steal it for coins!", icon = "Crown", coin = 8, best = 15 },
+		Petals = { order = 3, map = "Garden", name = "Petal Whirl", title = "Here comes a whirlwind!", line = "It throws anyone it touches. Cocoons too!", icon = "Bloom", time = 14, run = 9, reach = 4.5, throw = 24, every = 3 },
+		Dust = { order = 3, map = "Oasis", name = "Dust Devil", title = "Here comes a dust devil!", line = "It throws anyone it touches. Cocoons too!", icon = "Dust", time = 14, run = 9, reach = 4.5, throw = 24, every = 3 },
+		Stars = { order = 3, map = "Observatory", name = "Star Shower", title = "The stars are falling!", line = "Stay out of the circles!", icon = "Star", time = 13, reach = 6, throw = 11, every = 0.8, wait = 1.5 },
+	} :: { [string]: Surprise },
+
 	-- How good each player is, read from their rounds; the computer players are matched to it.
 	Skill = {
 		start = 0.15, -- somebody new
@@ -422,7 +473,39 @@ local Config = {
 		calm = { 12, 4, 2 },
 		lonely = { 20, 160 }, -- ...by this many studs a second, up to this many
 		about = 28, -- how near is "about"
-		names = { "Bot Pip", "Bot Mo", "Bot Zuzu", "Bot Taz", "Bot Fig", "Bot Lulu", "Bot Oz" },
+		-- Who they are: each has a way of playing, and a look and a colour that go with it, so people get to
+		-- know them. (`way`: what only they do, in Shared/BotBrain. quick: times the usual wait before they
+		-- act. nerve: times the usual distance they run at. slip: how often a swing is made too far away.
+		-- cross: how often they hit back. use: times how ready they are with an ability.) How good they are
+		-- is another matter, and the same for all of them: Skill.
+		cast = {
+			-- Jumpy: has run before you've got there.
+			{ name = "Bot Pip", look = "ears", colour = "Lime", habit = "collector", way = "jumpy", quick = 1, nerve = 1.35, slip = 0.16, cross = 0.1, use = 1 },
+			-- Goes for whoever has the best one, all round long.
+			{ name = "Bot Mo", look = "crest", colour = "Red", habit = "chaser", way = "leader", quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.55, use = 1 },
+			-- Takes a cocoon up somewhere high, and stays there with it.
+			{ name = "Bot Zuzu", look = "hat", colour = "Purple", habit = "patient", way = "high", quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15, use = 1 },
+			-- Would sooner have a fight than a cocoon.
+			{ name = "Bot Taz", look = "horns", colour = "Orange", habit = "chaser", way = "brawl", quick = 0.95, nerve = 0.7, slip = 0.18, cross = 1, use = 1 },
+			-- Asleep, until somebody hits it or there's not much time left.
+			{ name = "Bot Fig", look = "nightcap", colour = "Blue", habit = "collector", way = "sleepy", quick = 0.95, nerve = 0.95, slip = 0.14, cross = 0.55, use = 1 },
+			-- Only the finest will do.
+			{ name = "Bot Lulu", look = "bow", colour = "Pink", habit = "collector", way = "fussy", quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3, use = 1 },
+			-- Never without an ability on the go.
+			{ name = "Bot Oz", look = "wizard", colour = "Yellow", habit = "patient", way = "tricks", quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35, use = 3 },
+			-- A small thief with a large trout. Follows whoever's winning about, and robs them at the end.
+			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1 },
+		} :: { Character },
+		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
+		nap = { 60, 70, 84 }, -- the sleepy one wakes with this many seconds left
+		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many
+		stalk = { 14, 22 }, -- until then it keeps this near whoever it means to rob, and no nearer
+		sly = 0.35, -- ...with this much more skill than it lets on
+		settle = 8, -- ...and with this long left it'll take whatever's nearest
+		dart = { 7, 5, 3 }, -- ...but for a quick slap, about this many seconds apart
+		wary = { -3, 0.5, 2.5 }, -- how far outside a falling star's circle (or a whirlwind) they start to get out of its way
+		crowned = 12, -- the cocoon with the crown on looks this many studs nearer
+		shiny = 0.5, -- how likely each of them is to go after a golden moth
 	},
 
 	-- Rarities: what a cocoon is worth. `open` is how long it takes to hatch, `income` what a plain

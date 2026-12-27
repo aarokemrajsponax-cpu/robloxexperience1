@@ -115,8 +115,11 @@ untilPhase("Look", 10)
 do
 	local r = Round.peek()
 	local me, track = r.match.contest.fighters.p901, r.riders.p901.track
-	-- Straight to the best cocoon before the start.
-	local spot = r.match.things[1].at
+	-- Straight to the cocoon furthest from her, before the start. (One close by she could walk to in time.)
+	local from, spot = r.match.bodies.p901.feet(), r.match.things[1].at
+	for _, thing in r.match.things do
+		spot = if (thing.at - from).Magnitude > (spot - from).Magnitude then thing.at else spot
+	end
 	put(eve, spot)
 	untilPhase("Fight", 10)
 	press(eve, "grab")

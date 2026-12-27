@@ -375,6 +375,16 @@ for _, who in { "p501", "bot1" } do
 		{ kind = "extra", who = who, amount = 30 },
 		{ kind = "lastSteal", who = who, from = "bot2", name = "Ava", fromName = "Bot Taz", object = 1, amount = 0.4, power = "Epic" },
 		{ kind = "lastSteal", who = "gone", from = who, name = "Ben", fromName = "Ava", object = 1, amount = 1.2, power = "Common" },
+		{ kind = "mothHit", who = who, at = Vector3.new(0, 4, 0), amount = 3, power = "coin" },
+		{ kind = "mothHit", who = who, at = Vector3.new(0, 4, 0), amount = 12 },
+		{ kind = "mothOver", who = who, name = "Ava", amount = 12 },
+		{ kind = "crowned", who = who, object = 1, name = "Ava", amount = 8 },
+		{ kind = "crowned", who = who, object = 1, name = "Ava", amount = 0 },
+		{ kind = "whirled", who = who, at = Vector3.new(4, 0, 4) },
+		{ kind = "blown", object = 1, at = Vector3.new(4, 0, 4), to = Vector3.new(20, 0, 4) },
+		{ kind = "star", at = Vector3.new(4, 0, 4), amount = 1.5 },
+		{ kind = "starLand", at = Vector3.new(4, 0, 4) },
+		{ kind = "starred", who = who },
 		{ kind = "ability", who = who, power = "Laser" },
 		{ kind = "ability", who = "gone", power = "Dash" },
 		{ kind = "something new", who = who },
@@ -425,8 +435,12 @@ tick(3)
 check("...and back", not find("Fight/Out").Visible)
 check("the round ends", untilPhase("Results", 100))
 tick(0.3)
-check("...time's up, first", find("Fight/Big").Visible and find("Fight/Big").Text == "TIME!" and not find("Fight/Results").Visible, find("Fight/Big").Text)
-tick(0.7)
+check("...time's up: who kept the finest one, before anything else", find("Fight/Call").Visible and (find("Fight/Call/Words/Title").Text == "TIME'S UP!" or find("Fight/Call/Words/Title").Text == "YOU KEPT IT!") and not find("Fight/Results").Visible, find("Fight/Call/Words/Title").Text)
+tick(0.5)
+local shot = camera.CFrame
+check("...with the view round in front of them, level, and out of the walls", camera.CameraType.Name == "Scriptable" and math.abs(shot.RightVector.Y) < 1e-3 and Load.module("src/shared/Room").ground(shot.Position.X, shot.Position.Z) < shot.Position.Y, camera.CameraType.Name .. " " .. tostring(shot.Position) .. " " .. tostring(shot.RightVector) .. " over " .. tostring((Load.module("src/shared/Room").ground(shot.Position.X, shot.Position.Z))))
+tick(1.4)
+check("...then the camera's given back, behind this player", camera.CameraType.Name == "Custom" and (camera.CFrame.Position - ava.Character.HumanoidRootPart.CFrame.Position).Magnitude < 16)
 check("...with who won what, and what it paid", find("Fight/Results").Visible and find("Fight/Results/Win4") ~= nil and string.sub(find("Fight/Results/Pay").Text, 1, 2) == "+$")
 save().money = 500
 tick(0.2)

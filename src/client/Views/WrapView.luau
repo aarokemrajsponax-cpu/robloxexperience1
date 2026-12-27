@@ -10,9 +10,10 @@ local Effects = require(script.Parent.Parent.Fx.Effects)
 local Rig = require(script.Parent.Rig)
 
 local WrapView = {}
-local wraps: { [Model]: { model: Model, root: BasePart, seed: number } } = {}
+local wraps: { [Model]: { model: Model, root: BasePart, seed: number, born: number } } = {}
 local since: { [Model]: number } = {}
-local BEAT = 0.3
+local BEAT = 0.52 -- (off their feet, and down)
+local UP = 0.4 -- and then it rolls upright, a little too far, and back
 
 local function build(): (Model, BasePart)
 	local m = Kit.model(nil, "Wrap")
@@ -55,11 +56,13 @@ function WrapView.step(now: number, fighters: { Model })
 				local model, core = build()
 				Rig.bind(model, core, nil)
 				model.Parent = Workspace
-				w = { model = model, root = core, seed = math.random() * 6 }
+				w = { model = model, root = core, seed = math.random() * 6, born = now }
 				wraps[character] = w
 			end
 			local t = (now + w.seed) * 5
-			w.root.CFrame = root.CFrame * CFrame.new(0, 0.2 + math.abs(math.sin(t)) * 0.35, 0) * CFrame.Angles(0, 0, math.sin(t) * 0.14)
+			local x = math.min(1, (now - w.born) / UP)
+			local lying = (1 - x) ^ 2 * math.cos(x * 5)
+			w.root.CFrame = root.CFrame * CFrame.new(0, 0.2 + math.abs(math.sin(t)) * 0.35 * x - 1.4 * math.max(0, lying), 0) * CFrame.Angles(lying * 1.3, 0, math.sin(t) * 0.14)
 		end
 	end
 end
