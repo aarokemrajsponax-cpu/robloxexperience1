@@ -361,12 +361,4 @@ function PetLimbs.neck(P: Pen, from: Vector3, to: Vector3, thick: number, thin: 
 	P.chain("Neck", { from, middle, to }, thick, thin, P.fur)
 end
 
--- Hair down the back of a neck and over the brow.
-function PetLimbs.mane(P: Pen, points: { Vector3 }, size: number)
-	local c = P.look.crest or { P.dark, P.dark }
-	for k = 1, #points - 1 do
-		P.bone("Mane", points[k], points[k + 1], size * (0.8 + sin(k * 1.9) * 0.16), c[k % 2 + 1], METAL)
-	end
-end
-
 return PetLimbs

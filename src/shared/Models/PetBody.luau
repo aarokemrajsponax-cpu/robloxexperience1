@@ -558,7 +558,7 @@ function plans.dragon(P)
 		PetLimbs.leather(P, side, CF(side * 0.5, 2.3, 0.6), 0.74, 16)
 	end
 	P.joint("tail", CF(0, 0.5, 1.1))
-	local line = curve(V(0, 0, 0), V(0, -0.5, 1.8), V(2.4, -0.4, 1.6), V(2.1, 0.0, -0.4), 6)
+	local line = curve(V(0, 0, 0), V(0, -0.36, 1.8), V(2.4, -0.26, 1.6), V(2.1, 0.0, -0.4), 6)
 	along(P, "Tail", line, function(t)
 		return 0.92 - t * 0.6
 	end, function()
@@ -615,7 +615,7 @@ function plans.glacier(P)
 	local line: { Vector3 } = {}
 	for k = 0, 9 do
 		local a = rad(-70 + k * 41)
-		table.insert(line, V(sin(a) * (1.62 - k * 0.03), 0.42 + k * 0.05, 0.3 + cos(a) * (1.36 - k * 0.03)))
+		table.insert(line, V(sin(a) * (1.62 - k * 0.03), 0.24 + k * 0.05, 0.3 + cos(a) * (1.36 - k * 0.03)))
 	end
 	for _, p in { V(-0.72, 1.24, 0.62), V(-0.2, 1.75, 0.86), V(0.06, 2.4, 0.44), V(0.02, 2.92, -0.14) } do
 		table.insert(line, p)

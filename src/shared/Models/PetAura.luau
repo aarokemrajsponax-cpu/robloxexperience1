@@ -143,7 +143,7 @@ local function pool(P: Pen, colour: Color3, fade: number)
 	P.disc("Pool", 4.2, 0.08, CF(), colour, { material = Neon, fade = fade, shadow = false })
 end
 local function ring(P: Pen, across: number, colour: Color3)
-	P.hoop("Ring", across, 0.08, CF(), colour, 20, LIT)
+	P.hoop("Ring", across, 0.08, CF(), colour, 16, LIT)
 end
 function GROUND.ring(P, lit)
 	pool(P, lit, 0.86)
@@ -159,7 +159,7 @@ function GROUND.water(P, lit)
 	-- (Three ripples, going out.)
 	pool(P, lit, 0.8)
 	ring(P, 4.2, lit)
-	P.hoop("Ring", 3.1, 0.06, CF(0, 0.03, 0), shade(lit, 0.4), 16, LIT)
+	P.hoop("Ring", 3.1, 0.06, CF(0, 0.03, 0), shade(lit, 0.4), 12, LIT)
 end
 function GROUND.ink(P, lit)
 	-- (Black, and lit from under its own edge.)
@@ -176,7 +176,7 @@ function GROUND.sun(P, lit)
 end
 function GROUND.cloud(P, lit)
 	pool(P, lit, 0.86)
-	local c = P.look.cloud or Palette.White
+	local c = P.look.cloud or P.look.wool or Palette.White
 	for k = 0, 9 do
 		local a = k / 10 * TAU
 		local s = 0.9 + (k % 3) * 0.22
@@ -267,7 +267,7 @@ function BEHIND.corona(P, lit)
 	-- (The sun with the moon in front of it.)
 	P.joint("halo", CF(0, 2.6, 1.0) * A(rad(84), 0, 0))
 	P.disc("Moon", 4.3, 0.1, CF(), Color3.fromRGB(20, 20, 40), SOFT)
-	P.hoop("Halo", 4.36, 0.13, CF(), shade(lit, 0.3), 26, LIT)
+	P.hoop("Halo", 4.36, 0.13, CF(), shade(lit, 0.3), 22, LIT)
 	for k = 0, 11 do
 		local a = k / 12 * TAU
 		local long = if k % 3 == 0 then 1.4 else 0.8
@@ -282,13 +282,13 @@ function BEHIND.nova(P, lit)
 		local long = if k % 2 == 0 then 3.0 else 1.7
 		P.egg("Ray", sin(a) * long / 2, 0, cos(a) * long / 2, if k % 2 == 0 then 0.3 else 0.2, 0.12, long, if k % 2 == 0 then lit else Palette.White, LIT, A(0, a, 0))
 	end
-	P.hoop("Halo", 3.6, 0.07, CF(), lit, 22, LIT)
+	P.hoop("Halo", 3.6, 0.07, CF(), lit, 18, LIT)
 end
 function BEHIND.planet(P, lit)
 	-- (Its own ring, like Saturn's, with a few moons on it.)
 	-- (Low in front, so it never crosses the eyes.)
 	P.joint("halo", CF(0, 1.3, 0.2) * A(rad(-16), 0, rad(-7)))
-	P.hoop("Halo", 5.2, 0.08, CF(), shade(lit, 0.4), 26, LIT)
+	P.hoop("Halo", 5.2, 0.08, CF(), shade(lit, 0.4), 20, LIT)
 	for k, s in { 0.4, 0.26, 0.32 } do
 		local a = k * 2.2
 		P.egg("Planet", sin(a) * 2.6, 0, cos(a) * 2.6, s, s, s, if k == 1 then Palette.Gold else shade(lit, 0.2), if k == 1 then METAL else LIT)

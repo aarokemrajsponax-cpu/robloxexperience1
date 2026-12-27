@@ -92,7 +92,7 @@ function plans.kraken(P)
 	-- The well: a squat black jar, brim full of light.
 	P.egg("Well", 0, 0.62, 0.1, 2.5, 1.3, 2.5, P.fur, LACQUER)
 	P.disc("Well", 1.9, 0.5, CF(0, 1.1, 0.1), P.dark, METAL)
-	P.hoop("Rim", 1.96, 0.16, CF(0, 1.34, 0.1), Palette.Gold, 16)
+	P.hoop("Rim", 1.96, 0.16, CF(0, 1.34, 0.1), Palette.Gold, 12)
 	P.disc("Ink", 1.8, 0.1, CF(0, 1.36, 0.1), P.lit, LIT)
 	for k = 0, 2 do
 		P.stone("Star", (k - 1) * 0.62, 0.66 - math.abs(k - 1) * 0.02, -1.13 + math.abs(k - 1) * 0.16, if k == 1 then 0.3 else 0.17, P.lit)
@@ -228,7 +228,7 @@ function plans.jelly(P)
 		local a = k / 12 * math.pi * 2
 		P.egg("Frill", sin(a) * 1.36, -0.66, cos(a) * 1.36, 0.86, 0.56, 0.3, if k % 2 == 0 then pearl else P.fur, { fade = 0.12, shadow = false }, A(0, a, 0))
 	end
-	P.hoop("Hem", 2.76, 0.09, CF(0, -0.84, 0), P.lit, 20, LIT)
+	P.hoop("Hem", 2.76, 0.09, CF(0, -0.84, 0), P.lit, 16, LIT)
 	for _, side in SIDES do
 		P.egg("Smile", side * 0.13, -0.42, -1.4, 0.3, 0.09, 0.12, shade(P.fur, -0.5), SOFT, A(0, 0, side * 0.42))
 	end
@@ -299,8 +299,8 @@ function plans.lamb(P)
 	P.egg("Bell", 0, -1.18, -0.76, 0.12, 0.14, 0.12, Palette.Ink, SOFT)
 	-- (One halo, for a much larger angel.)
 	P.joint("halo", CF(0, 4.0, -0.3) * A(rad(-20), 0, rad(-9)))
-	P.hoop("Halo", 3.1, 0.24, CF(), Palette.Gold, 26)
-	P.hoop("Halo", 2.82, 0.1, CF(0, 0.02, 0), rgb(255, 244, 206), 24, LIT)
+	P.hoop("Halo", 3.1, 0.24, CF(), Palette.Gold, 22)
+	P.hoop("Halo", 2.82, 0.1, CF(0, 0.02, 0), rgb(255, 244, 206), 20, LIT)
 end
 
 -- A swan at the moment the sun comes up behind it.

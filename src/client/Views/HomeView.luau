@@ -78,7 +78,7 @@ local function fill(k: number, data: Instance): Home
 			spare[uid] = nil :: any
 			if not shown then
 				-- (Tall light only at the back, where it has no pet behind it to wash out.)
-				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, plain = n > 13 }), uid = uid, key = id, income = 0 }
+				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 }), uid = uid, key = id, income = 0 }
 			end
 			shown.income = Economy.petIncome({ uid = 0, id = id, level = level, finish = finish })
 			home.pets[n] = shown

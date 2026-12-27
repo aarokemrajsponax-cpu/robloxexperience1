@@ -36,8 +36,9 @@ export type View = {
 }
 -- `lit`: with its light and sparks, if it's fine enough to have any. `shaft`: with a pillar of light
 -- this tall. `size`: times as big.
+-- `soft`: that pillar half as bright (on the stands, where they're side by side).
 -- `plain`: without what goes round it and stands up from its ring (for the ones at the back).
-export type How = { lit: boolean?, shaft: number?, size: number?, plain: boolean? }
+export type How = { lit: boolean?, shaft: number?, soft: boolean?, size: number?, plain: boolean? }
 
 -- The light a pet gives off.
 function PetView.glow(id: string, finish: string?): Color3
@@ -65,7 +66,8 @@ function PetView.make(id: string, parent: Instance?, finish: string?, how: How?)
 	if size ~= 1 then
 		for _, d in built.model:GetDescendants() do
 			if d:IsA("BasePart") then
-				d.Size *= size
+				-- (Never thinner than Roblox makes anything.)
+				d.Size = (d.Size * size):Max(Vector3.one * 0.05)
 				d.CFrame = d.CFrame - d.CFrame.Position * (1 - size)
 			end
 		end
@@ -80,10 +82,11 @@ function PetView.make(id: string, parent: Instance?, finish: string?, how: How?)
 	end
 	local sparks: ParticleEmitter? = nil
 	if h.shaft and show >= 2 then
-		joints.shaft = { base = CFrame.new(), parts = { Shaft.make(built.model, colour, 2.2 + show * 0.3, h.shaft).part } }
+		-- (Behind it: a white pet with a light through the middle of it is only a white light.)
+		joints.shaft = { base = CFrame.new(0, 0, 1.7 * size), parts = { Shaft.make(built.model, colour, 2.2 + show * 0.3, h.shaft, h.soft).part } }
 	end
 	if h.lit and show >= 1 then
-		Kit.light(built.root, colour, 0.6 + show * 0.35, 7 + show * 2)
+		Kit.light(built.root, colour, 0.5 + math.min(show, 2) * 0.3, 7 + show * 2)
 		local box = Kit.block(built.model, "Glory", Vector3.new(4.4, 4.6, 4.4) * size, CFrame.new(0, 2.2 * size, 0), colour, { fade = 1, shadow = false })
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Sparks"

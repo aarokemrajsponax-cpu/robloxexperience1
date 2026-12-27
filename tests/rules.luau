@@ -878,6 +878,39 @@ do
 	check("the last season of the year runs into the first of the next", Seasons.at(Seasons.utc(2026, 12, 31) + 86399).season.id == "winter" and Seasons.at(Seasons.utc(2027, 1, 1)).key == "gala2027" and from == Seasons.utc(2027, 1, 1) and to == Seasons.utc(2027, 1, 16))
 	check("how long is left, in words", Seasons.left(6.8 * 86400) == "6 days" and Seasons.left(30 * 3600) == "30 hours" and Seasons.left(119) == "2 minutes" and Seasons.left(20) == "1 minute")
 end
+-- Every pet has a body of its own, stands on the floor (or floats clear of it), and isn't too much to draw.
+do
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local Body, Finest = Load.module("src/shared/Models/PetBody"), Load.module("src/shared/Models/PetFinest")
+	local AROUND = { ring = true, aura = true, orbit = true, halo = true, rays = true }
+	local plain, sunk, heavy = {}, {}, {}
+	for _, p in Pets.list do
+		if not (Body[p.id] or Finest[p.id]) then
+			table.insert(plain, p.id)
+		end
+		local built = Pet.build(p.id, Load.CFrame.new(), nil)
+		local low, count = math.huge, 0
+		for name, joint in built.joints do
+			for _, limb in joint.limbs do
+				count += 1
+				local cf, s = limb.part.CFrame, limb.part.Size / 2
+				if not AROUND[name] then
+					low = math.min(low, cf.Position.Y - math.sqrt((cf.RightVector.Y * s.X) ^ 2 + (cf.UpVector.Y * s.Y) ^ 2 + (cf.LookVector.Y * s.Z) ^ 2))
+				end
+			end
+		end
+		if low < -0.12 and not p.look.float or low < -0.8 or low > 0.3 and not p.look.float then
+			table.insert(sunk, string.format("%s %.2f", p.id, low))
+		end
+		if count > (if Pets.show(p.id, nil) < 1 then 60 else 180) then
+			table.insert(heavy, p.id .. " " .. count)
+		end
+		built.model:Destroy()
+	end
+	check("every pet has a body of its own", #plain == 0, table.concat(plain, ", "))
+	check("...with its feet on the floor, or well off it", #sunk == 0, table.concat(sunk, ", "))
+	check("...and no more parts than a base full of them can bear", #heavy == 0, table.concat(heavy, ", "))
+end
 -- One part of the game breaking stops only that part, and isn't said sixty times a second.
 do
 	local Steady = Load.module("src/shared/Steady")

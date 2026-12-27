@@ -279,10 +279,6 @@ local function horns(P: PetPen.Pen)
 		}, function(e, _)
 			egg("Bud", e.X, e.Y, e.Z, 0.3, 0.3, 0.3, L.accent, LIT)
 		end)
-	elseif kind == "buds" then
-		for _, side in { -1, 1 } do
-			egg("Horn", side * 0.36, 0.14, -0.05, 0.24, 0.5, 0.24, rgb(214, 172, 128), nil, A(0, 0, side * -0.3))
-		end
 	elseif kind == "swept" then
 		-- (A qilin's: back over the neck, like branches in a wind.)
 		antlers(P, Palette.Gold, {
@@ -462,12 +458,12 @@ function PetFace.eyes(P: PetPen.Pen, at: CFrame, size: number, apart: number)
 		egg("Iris", x, -0.215, -0.095, 0.27, 0.15, 0.15, iris:Lerp(Palette.White, 0.3), if bright then LIT else SOFT)
 		egg("Glint", x + 0.09, 0.18, -0.15, 0.2, 0.24, 0.12, Palette.White, LIT)
 		if P.show >= 1 then
-			egg("Glint", x - 0.1, -0.08, -0.17, 0.09, 0.1, 0.08, Palette.White, LIT)
+			egg("Glint", x - 0.1, -0.08, -0.17, 0.1, 0.11, 0.1, Palette.White, LIT)
 		end
 		if P.show >= 2 then
 			-- (Lashes.)
 			local side = if x < 0 then -1 else 1
-			egg("Lash", x + side * 0.27, 0.24, -0.02, 0.24, 0.08, 0.1, Palette.Ink, SOFT, A(0, side * -0.4, side * 0.55))
+			egg("Lash", x + side * 0.27, 0.24, -0.02, 0.24, 0.1, 0.1, Palette.Ink, SOFT, A(0, side * -0.4, side * 0.55))
 		end
 	end
 end
