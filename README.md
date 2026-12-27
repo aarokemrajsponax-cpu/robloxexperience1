@@ -48,7 +48,20 @@ print how that works out for players of every sort.
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
 one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
 longest, hit most and knocked out most (a little extra money for each), and who's staying for another.
-A round pays for what you did in it, and more the more your pets earn.
+A round pays for what you did in it, and more the more your pets earn. The results also show which of today's
+goals is nearest to done, and how near.
+
+**Surprises.** In about half the rounds something happens around half time, told a few seconds before: a
+golden moth to hit for coins, a crown on the best cocoon that pays whoever steals it, or the arena's own (a
+whirlwind that throws people and cocoons about, stars that fall into marked circles). Nobody drops what
+they're holding because of one, it never happens in a new player's first rounds, and never the
+same one twice running. `Config.Surprises`; what they do is `src/server/Surprises.luau`, where they go is
+`src/shared/Surprise.luau`.
+
+**The eight bots** each play their own way, and look like it: Pip bolts early, Mo goes for whoever has the best
+one, Zuzu hides up high, Taz would sooner fight, Fig sleeps through half the round, Lulu only takes the finest,
+Oz lives on abilities, and small Kevin follows the winner about with a trout and robs them at the end. How good
+they are is still down to you. `Config.Bots.cast`.
 
 **Goals, fusing and stars.** Three goals a day, paid the moment they're
 done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
@@ -337,7 +350,7 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    `tools/art/publish`, in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → the
    game → **Configurations** → **Places** → the start place (the one with a star):
    - **Icon**: `icon.png` → **Image** → **Change** → **Save Changes**.
-   - **Thumbnails**: in **Home Page**, **Edit active thumbnails** → upload all three, all **Active** →
+   - **Thumbnails**: in **Home Page**, **Edit active thumbnails** → upload all four, all **Active** →
      **Save changes** → **Start** (Roblox then shows each person the one they're likeliest to play from).
      Then in **Experience Detail Page** put them in the order you like.
 3. Set the two **Game Settings** above, and play that copy on a computer and on a phone.
@@ -356,7 +369,7 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    most people stop is the next thing to fix. It only counts in the published game, never in Studio.
 
 The icon and thumbnails are 3D renders of the game's own cocoons and arenas, with people built and posed for
-them (no AI pictures). `bash tools/art/scenes/render.sh hero` draws one again; change a scene to make a new
+them (no AI pictures). `bash tools/art/scenes/render.sh hero` (or `chase`, `reach`, `hatch`) draws one again; change a scene to make a new
 one for an update or a season.
 
 These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and

@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Draws the game's icon or one of its thumbnails again, from the game's own models (Blender, no Studio needed).
 #
-#   bash tools/art/scenes/render.sh icon|hero|chase|reach|badges [quick]
+#   bash tools/art/scenes/render.sh icon|hero|chase|reach|hatch|badges [quick]
 #
 # badges  the nine badges, one after another (or only the ones named after `quick` or "")
 # hero  everybody leaping at the one who has it      chase  the getaway
-# reach everybody going for the same cocoon          quick  small and rough, to try something out
+# reach everybody going for the same cocoon          hatch  a pet bursting out of its cocoon
+# quick  small and rough, to try something out
 #
 # Needs lune, node with playwright, and a Python 3.11 with bpy (Blender 4.5), numpy, scipy and pillow:
 #   PY=/path/to/python LUNE=/path/to/lune bash tools/art/scenes/render.sh hero
 # What it makes is in tools/art/out (not kept in git); the finished ones are in tools/art/publish.
 set -euo pipefail
-what=${1:?icon, hero, chase, reach or badges}; quick=${2:-}
+what=${1:?icon, hero, chase, reach, hatch or badges}; quick=${2:-}
 cd "$(dirname "$0")"
 root=$(cd ../../.. && pwd); PY=${PY:-python3}; LUNE=${LUNE:-lune}
 mkdir -p ../out ../json ../faces
@@ -41,5 +42,6 @@ case $what in
 		"$PY" scape.py $n $back; "$PY" put.py hero_$n.exr scape_$n.exr hero.png $put hero front_$n.exr ;;
 	chase) "$PY" night.py $n $back; "$PY" put.py chase_$n.exr scape_$n.exr chase.png $put chase ;;
 	reach) "$PY" above.py $n $back; "$PY" put.py reach_$n.exr scape_$n.exr reach.png $put reach ;;
+	hatch) "$PY" scape.py $n $back; "$PY" put.py hatch_$n.exr scape_$n.exr hatch.png $put hatch ;;
 esac
 echo "tools/art/out/$what.png"
