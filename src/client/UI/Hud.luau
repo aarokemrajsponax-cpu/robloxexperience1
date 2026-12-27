@@ -593,9 +593,11 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	callAge, told = math.huge, nil
 end
 
--- Two lines right across the screen, and the cocoon they're about.
-local function band(title: string, colour: Color3, line: string, rarity: string)
+-- Two lines right across the screen, and the cocoon they're about. `low`: near the bottom, under whoever
+-- everybody's looking at.
+local function band(title: string, colour: Color3, line: string, rarity: string, low: boolean)
 	told, callAge = nil, 0
+	parts.call.Position = if low then UDim2.new(0.5, 0, 1, if small then -62 else -118) else UDim2.new(0.5, 0, 0, if small then 146 else 226)
 	parts.callTitle.Text, parts.callTitle.TextColor3 = title, colour
 	parts.callLine.Text = line
 	for _, rule in parts.callRules do
@@ -623,7 +625,7 @@ function Hud.call(s: Steal)
 			return
 		end
 	end
-	band("STOLEN AT " .. at(s) .. "!", if s.whom == "You" then Color3.fromRGB(255, 120, 104) else Palette.Yellow, s.who .. " took it from " .. (if s.whom == "You" then "you!" else s.whom .. "!"), s.rarity)
+	band("STOLEN AT " .. at(s) .. "!", if s.whom == "You" then Color3.fromRGB(255, 120, 104) else Palette.Yellow, s.who .. " took it from " .. (if s.whom == "You" then "you!" else s.whom .. "!"), s.rarity, false)
 	told = s
 end
 -- Time's up: the same band, for whoever kept the finest one. (A steal just then is the better story.)
@@ -632,7 +634,7 @@ function Hud.kept(who: string, rarity: string)
 		return
 	end
 	local mine = who == "You"
-	band(if mine then "YOU KEPT IT!" else "TIME'S UP!", if mine then Palette.Yellow else Look.WHITE, if mine then "The " .. rarity .. " cocoon is yours!" else who .. " kept the " .. rarity .. " cocoon!", rarity)
+	band(if mine then "YOU KEPT IT!" else "TIME'S UP!", if mine then Palette.Yellow else Look.WHITE, if mine then "The " .. rarity .. " cocoon is yours!" else who .. " kept the " .. rarity .. " cocoon!", rarity, true)
 end
 -- How much longer there's one to read.
 function Hud.calling(): number

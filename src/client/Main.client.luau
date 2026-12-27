@@ -1106,9 +1106,10 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 	end
 	local camera, body = Workspace.CurrentCamera, if star then rootOf(modelOf(star.who)) else nil
 	if star then
+		local under = Hud.calling() > 0.5
 		Hud.kept(if star.who == me then "You" else tostring(star.name), star.rarity)
 		if camera and body and playing() and not Effects.calm then
-			Winner.begin(body, os.clock(), camera)
+			Winner.begin(body, os.clock(), camera, under)
 		end
 	end
 	if won then

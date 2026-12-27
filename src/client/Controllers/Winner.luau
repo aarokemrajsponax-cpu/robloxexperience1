@@ -15,9 +15,10 @@ Winner.TIME = 1.8 -- seconds, in all
 local ROUND = 0.5 -- of that, getting there
 local FAR, NEAR = 15, 12.5 -- studs from them, to begin with and at the end
 local HIGH, LOOK = 1.2, 2.6 -- over their middle: the camera, and where it looks
+local UNDER = 6.8 -- where it looks if there are words across the screen: they're all below them, then
 local LEAP = 46 -- further off than this it's there at once, behind a blink
 
-type Shot = { at: number, root: BasePart, from: number, turn: number, far: number, high: number, look: Vector3, cut: boolean }
+type Shot = { at: number, root: BasePart, from: number, turn: number, far: number, high: number, look: Vector3, up: number, cut: boolean }
 local shot: Shot? = nil
 
 local function level(v: Vector3): Vector3
@@ -56,7 +57,8 @@ local function side(root: BasePart): number?
 	return nil
 end
 
-function Winner.begin(root: BasePart, now: number, camera: Camera)
+-- `under`: a call is being read, in the top half of the screen.
+function Winner.begin(root: BasePart, now: number, camera: Camera, under: boolean)
 	local a = side(root)
 	if not a or camera.CameraType == Enum.CameraType.Scriptable then
 		return
@@ -69,7 +71,7 @@ function Winner.begin(root: BasePart, now: number, camera: Camera)
 	if cut then
 		Blink.go(0.3)
 	end
-	shot = { at = now, root = root, from = from, turn = turn, far = level(gap).Magnitude, high = gap.Y, look = camera.CFrame.LookVector, cut = cut }
+	shot = { at = now, root = root, from = from, turn = turn, far = level(gap).Magnitude, high = gap.Y, look = camera.CFrame.LookVector, up = if under then UNDER else LOOK, cut = cut }
 end
 
 -- Gives the camera back, behind this player and looking the way they were.
@@ -88,10 +90,6 @@ function Winner.stop(camera: Camera?)
 	end
 end
 
-function Winner.running(): boolean
-	return shot ~= nil
-end
-
 function Winner.step(now: number, camera: Camera?)
 	local s = shot
 	if not s or not camera then
@@ -107,7 +105,7 @@ function Winner.step(now: number, camera: Camera?)
 	local high = s.high + (HIGH - s.high) * x
 	local at = s.root.CFrame.Position
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(at + Vector3.new(math.cos(a) * far, high, math.sin(a) * far), at + Vector3.new(0, LOOK * x, 0))
+	camera.CFrame = CFrame.lookAt(at + Vector3.new(math.cos(a) * far, high, math.sin(a) * far), at + Vector3.new(0, s.up * x, 0))
 end
 
 return Winner

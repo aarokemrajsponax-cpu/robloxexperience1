@@ -415,7 +415,7 @@ do
 		end
 	end
 end
-order("the end: time's up, a breath, who won, and the doors shut before anything moves", after_all, { "shows", "^TIME!$" }, { "shows", "^results$", 0.5, 1.2 }, { "shows", "^GOING HOME$", 4 }, { "shows", "^home$", 0.5, 1.2 }, { "gone", "^doors$", 0.4 })
+order("the end: time's up, a look at whoever kept the finest, who won, and the doors shut before anything moves", after_all, { "shows", "^TIME!$" }, { "shows", "^camera$", 0, 0.3 }, { "shows", "^results$", 1.4, 2.2 }, { "shows", "^GOING HOME$", 4 }, { "shows", "^home$", 0.5, 1.2 }, { "gone", "^doors$", 0.4 })
 check("nobody is ever seen to jump from one place to another", #bare == 0, table.concat(bare, " "))
 do
 	local jingles, twice, said = {}, {}, {}
