@@ -210,7 +210,8 @@ Book.STORY = {
 Book.BEAT = {
 	{ say = "Maybe. But don't underestimate her. She's far stronger than she looks.", mood = "Worried", act = "Think", reply = "What should I do?" },
 	{ say = "Train first, fill all four ability slots, and bring people. She's hard to face alone.", mood = "Calm", reply = "Anything else?" },
-	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point" },
+	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point", reply = "And if she takes my light?" },
+	{ say = "Swing just as it comes back at you. It was never hers.", mood = "Happy", act = "Cheer" },
 } :: { Line }
 Book.BEAT_OPEN = { say = "Her gate's open for another {left}. It costs {cost} to go in.", mood = "Worried", act = "Urgent" } :: Line
 Book.BEAT_SHUT = { say = "Her gate's sealed. It opens at {opens}, in {in}.", mood = "Calm" } :: Line

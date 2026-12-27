@@ -44,7 +44,7 @@ local GOLD, TEAL, VIOLET, ROSE = rgb(255, 214, 130), rgb(120, 240, 236), rgb(170
 local player = Players.LocalPlayer
 local me = "p" .. player.UserId
 
-local ENTER, FALL, LOST = 5.8, 6.2, 2.6 -- how long each film lasts (and how long after losing the card waits)
+local ENTER, FALL, LOST = E.film, 6.2, 2.6 -- how long each film lasts (and how long after losing the card waits)
 
 -- Set by Controllers/Home.
 Court.ask = function(_what: string, _about: any?) end
@@ -192,18 +192,28 @@ end
 -- What she does
 ---------------------------------------------------------------------------------------------------
 -- What's heard as she begins something, and when it lands.
-local BEGINS: { [string]: { string } } = {
-	Enter = { "herEnter" },
-	Petals = { "herPetals" },
-	Brood = { "herBrood", "swarm" },
-	Mark = { "herMark" },
-	Dive = { "herDive" },
-	Storm = { "herStorm" },
-	Guard = { "herGuard", "bloomWake" },
-	Eclipse = { "herGuard", "bloomWake" },
-	Rage = { "herRage" },
-	Transform = { "herTurn" },
-	Fall = { "herFall" },
+-- (Every one of them different, so it can be known with your back to her.)
+type Cue = { sound: string, pitch: number?, volume: number? }
+local BEGINS: { [string]: { Cue } } = {
+	Enter = { { sound = "herEnter" } },
+	Slash = { { sound = "dash", pitch = 0.7 } },
+	Petals = { { sound = "herPetals" } },
+	Gust = { { sound = "rise" } },
+	Ring = { { sound = "hop", pitch = 0.6 } },
+	Brood = { { sound = "herBrood" }, { sound = "swarm" } },
+	Beams = { { sound = "herBeams", pitch = 1.4, volume = 0.5 } },
+	Mark = { { sound = "herMark" } },
+	Thorns = { { sound = "crumble", pitch = 1.2, volume = 0.6 } },
+	Light = { { sound = "magnet", pitch = 0.8 } },
+	Last = { { sound = "magnet", pitch = 0.6 }, { sound = "herGuard" } },
+	Return = { { sound = "comet", pitch = 1.25 } },
+	Dive = { { sound = "herDive" } },
+	Storm = { { sound = "herStorm" } },
+	Guard = { { sound = "herGuard" }, { sound = "bloomWake" } },
+	Eclipse = { { sound = "herGuard", pitch = 0.75 }, { sound = "bloomWake", pitch = 0.75 } },
+	Rage = { { sound = "herRage" } },
+	Transform = { { sound = "herTurn" } },
+	Fall = { { sound = "herFall" } },
 }
 local LANDS: { [string]: { sound: string, volume: number, shake: number } } = {
 	Slash = { sound = "herSlash", volume = 1, shake = 0.3 },
@@ -234,30 +244,46 @@ local function heart(): Vector3
 	return MonarchView.heart() or world(V(0, 7, 0))
 end
 
+-- Her hand, raised: where a light comes from.
+HazardView.source = function(): Vector3
+	return heart() + V(0, 4.5, 0)
+end
+
 local ON: { [string]: (e: any) -> () } = {}
 
 function ON.act(e)
 	local name, time = tostring(e.name), tonumber(e.time) or 1
 	MonarchView.act(name, time)
-	local sounds = BEGINS[name]
-	for _, s in sounds or {} :: { string } do
-		Sounds.play(s, if name == "Eclipse" then { pitch = 0.75 } else nil)
+	for _, cue in BEGINS[name] or {} :: { Cue } do
+		Sounds.play(cue.sound, { pitch = cue.pitch, volume = cue.volume })
 	end
-	if not sounds then
-		Sounds.play("beat", { volume = 0.7, pitch = 1.3 }) -- (something's coming)
+	-- (What to do about the blooms stays up for as long as they do. A light says it for itself: ON.hazard.)
+	local call = BossWords.CALLS[name]
+	if call and name ~= "Light" and name ~= "Last" then
+		BossHud.call(if name == "Mark" and (#Players:GetPlayers() < 2 or (of("Count") or 1) < 2) then BossWords.ALONE else call, if name == "Guard" then E.attacks.Blooms.time elseif name == "Eclipse" then E.attacks.Eclipse.time else math.min(time, 5))
 	end
-	BossHud.call(name, math.min(time, if name == "Guard" or name == "Eclipse" then 7 else 5), #Players:GetPlayers() < 2 or (of("Count") or 1) < 2)
 	if name == "Enter" then
 		film = { at = os.clock(), kind = "Enter", time = ENTER, fov = 60 }
 		Blink.go(0.4)
-		later(3.1, function()
-			BossHud.title("", "VESPERA", "The Hollow Monarch", 3.4)
+		later(time * 0.5, function()
+			BossHud.title("", "VESPERA", "The Hollow Monarch", 2.8)
 		end)
 		later(time * 0.53, function()
 			Mood.flash(0.18)
 			Effects.shake(0.4)
 			Butterflies.burst(heart(), 22, 2.2, 4)
 			Effects.ring(heart(), VIOLET, 60, 0.9)
+		end)
+	elseif name == "Wake" then
+		-- (Nobody wanted to wait for it.)
+		table.clear(jobs)
+		if film then
+			film.time = 0
+		end
+		later(time * 0.4, function()
+			Effects.shake(0.3)
+			Effects.ring(heart(), VIOLET, 60, 0.7)
+			Sounds.play("landBoom", { volume = 0.7 })
 		end)
 	elseif name == "Rage" or name == "Transform" then
 		later(time * 0.64, function()
@@ -278,8 +304,21 @@ function ON.act(e)
 		HazardView.hush()
 		Mood.flash(0.3)
 		Effects.shake(0.6)
-		-- (She comes apart into everything she was made of.)
+		-- (Nothing but her for a while; the trumpets come with the card, and the sun after them.)
+		Music.duck(1, (FALL + 0.3) / 0.75)
+		-- (She comes apart into everything she was made of, and the light goes back where it was taken from.)
 		later(4.3, function()
+			local from = heart()
+			for _, p in Players:GetPlayers() do
+				local to = if p:GetAttribute("Place") == "domain" then where("p" .. p.UserId) else nil
+				if to then
+					Effects.streak(from, to, GOLD, 1, 1.1)
+					Effects.sparkle(to, GOLD, 14, 10, 1.4)
+				end
+			end
+			for _, bloom in Domain.Blooms do
+				Effects.streak(from, world(bloom) + V(0, 7, 0), TEAL, 1.2, 1.3)
+			end
 			local at = heart()
 			MonarchView.dissolve(1.7)
 			Butterflies.burst(at, 46, 2.6, 6)
@@ -307,6 +346,61 @@ function ON.hazard(e)
 	else
 		HazardView.add(h)
 	end
+	if h.answers then
+		local n = tonumber(h.n) or 1
+		BossHud.call(if h.who ~= me then BossWords.BESIDE elseif n > 1 then BossWords.RETURN elseif of("State") == "final" then BossWords.CALLS.Last else BossWords.CALLS.Light, h.lands - h.from + 0.2)
+		local from = where(h.who)
+		if n == 1 and from then
+			-- (It goes out of them, and into her hand.)
+			Effects.streak(from, HazardView.source(), GOLD, 1, 0.7)
+			Effects.sparkle(from, GOLD, 12, 10, 0.6)
+			later((h.lands - h.from) * 0.42, function()
+				Sounds.play("comet")
+			end)
+		end
+	end
+end
+-- Somebody has swung as it landed.
+function ON.answered(e)
+	HazardView.answered(e.id, Workspace:GetServerTimeNow(), tonumber(e.time) or 0.6)
+	BossHud.hush()
+	if typeof(e.at) == "Vector3" then
+		local at, own = world(e.at) + V(0, 3, 0), e.who == me
+		Effects.ring(at, GOLD, 22, 0.4)
+		Effects.sparkle(at, GOLD, 20, 24, 0.6)
+		Sounds.play("landLight", { at = if own then nil else at, pitch = 1.3 })
+		if own then
+			Effects.word("SENT BACK!", at + V(0, 4, 0), GOLD, 42)
+			Effects.punch(0.8)
+			Effects.shake(0.25)
+		end
+	end
+end
+-- (Swung too soon: that was their chance at this one.)
+function ON.soon(e)
+	local at = if e.who == me then where(me) else nil
+	if at then
+		Effects.word("TOO SOON!", at + V(0, 4.5, 0), Look.WHITE, 30)
+	end
+end
+function ON.unanswered(e)
+	local at = HazardView.unanswered(e.id)
+	if at then
+		Effects.dome(at + V(0, 3, 0), ROSE, 14, 0.35)
+		Effects.bits(at + V(0, 3, 0), { GOLD, ROSE }, 8, 20, 0.5, 0.5)
+		Sounds.play("landBoom", { at = at, volume = 0.7 })
+	end
+end
+-- The last swing of all: it's her it hits.
+function ON.returned(e)
+	local at = heart()
+	Effects.dome(at, GOLD, if e.ok then 44 else 30, 0.5)
+	Effects.ring(at, GOLD, if e.ok then 90 else 50, 0.6)
+	Effects.bits(at, { GOLD, VIOLET, TEAL }, 14, 34, 0.7, 0.8)
+	Effects.shake(if e.ok then 0.7 else 0.45)
+	Effects.punch(1)
+	Sounds.play("landBoom", { pitch = 1.2 })
+	MonarchView.struck()
 end
 function ON.hush()
 	HazardView.hush()
@@ -325,11 +419,12 @@ function ON.collapse()
 end
 function ON.open(e)
 	MonarchView.act(tostring(e.name), tonumber(e.time) or 3)
-	if e.name == "Stunned" then
-		Sounds.play("guardOff")
+	local big = e.name == "Stunned"
+	Sounds.play("guardOff", { volume = if big then 1 else 0.7 })
+	if big then
 		Effects.dome(heart(), GOLD, 26, 0.5)
-		Effects.word("GUARD DOWN!", heart() + V(0, 7, 0), GOLD, 46)
 	end
+	Effects.word("GUARD DOWN!", heart() + V(0, 7, 0), GOLD, if big then 46 else 36)
 end
 function ON.lit(e)
 	if typeof(e.at) == "Vector3" then
@@ -342,6 +437,7 @@ function ON.lit(e)
 	end
 end
 function ON.bloomsDone(e)
+	BossHud.hush()
 	if e.ok then
 		Mood.flash(0.2)
 	end
@@ -379,6 +475,9 @@ function ON.struck(e)
 		local character = player.Character
 		local weapon = tostring((character and character:GetAttribute("Weapon")) or "Bat")
 		MonarchView.struck()
+		if e.ok then
+			Effects.punch(0.5)
+		end
 		Effects.hit(weapon, at - V(0, 2, 0), true)
 		Sounds.play("hit_" .. weapon)
 		Effects.word(tostring(e.amount), at + V((math.random() - 0.5) * 7, 1 + math.random() * 3, 0), if e.ok then GOLD else Look.WHITE, if e.ok then 40 else 28)
@@ -460,6 +559,7 @@ function ON.joined(e)
 end
 function ON.result(e)
 	e.me = player.UserId
+	e.again = of("Open") == true
 	Court.last = { won = e.won == true }
 	ending = { at = os.clock() + (if e.won then FALL + 0.3 else LOST), r = e }
 end
@@ -650,6 +750,8 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 	HazardView.step(serverNow, where)
 	Butterflies.fly(now)
 	company(now)
+	local opened = of("OpenTo")
+	HazardView.invite(if type(opened) == "number" and opened > serverNow and stage == "Fight" and film == nil then throne() else nil, now)
 	Music.step(if stage == "Won" then "dawn" elseif stage == "Lost" then "dust" elseif stage == "Fight" then MUSIC[math.clamp(phase, 1, 3)] else "garden", dt)
 	Sounds.air(if stage == "Fight" then 0.4 else 1, dt)
 	if camera then
@@ -674,10 +776,19 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 		if card.r.won then
 			if at then
 				Effects.sparkle(at + V(0, 3, 0), GOLD, 40, 26, 1.4)
+				-- (The one that counts for most today.)
+				if card.r.first then
+					Butterflies.burst(at + V(0, 4, 0), 30, 1.8, 5)
+					Effects.ring(at, GOLD, 60, 1)
+					Effects.flare()
+				end
 			end
 		end
 	end
 	if stage == "Gather" or stage == "Idle" or stage == "Fight" then
+		if ended then
+			BossHud.result(nil) -- (straight into another)
+		end
 		ended = false
 	end
 	-- (Her heart, faster and faster as the moon goes out.)
@@ -720,12 +831,14 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 			open = if type(openTo) == "number" and openTo > serverNow then openTo - serverNow else nil,
 			state = how,
 			level = of("Level"),
+			high = MonarchView.high() > 5,
 		} else nil,
 		blooms = if any and time then { list = list :: any, left = time, of = if how == "last" then E.attacks.Eclipse.time else E.attacks.Blooms.time } else nil,
 		down = if out then { left = if type(rises) == "number" then math.max(0, rises - serverNow) else nil, lives = mine("Lives") or 0, help = if type(help) == "number" then help / 100 else nil } else nil,
 		lift = if fighting and not out then lifting(at) else nil,
 		danger = coming ~= nil and not coming.share and coming.lands - serverNow < 0.9,
 		quiet = film ~= nil,
+		skip = film ~= nil and film.kind == "Enter" and player:GetAttribute("Seen") == true,
 	}, dt)
 	return { bare = film ~= nil or ending ~= nil or ended, down = out }
 end
@@ -896,6 +1009,13 @@ function Court.start(screen: Vector2, touch: boolean)
 			Court.invite()
 		elseif name == "Home" then
 			Court.ask("vespera", "leave")
+		elseif name == "Again" then
+			Court.ask("vespera", "again")
+		elseif name == "Skip" then
+			Court.ask("vespera", "skip")
+			if film then
+				film.time = 0
+			end
 		end
 	end
 	Net.event("Boss").OnClientEvent:Connect(function(e: any)

@@ -70,7 +70,7 @@ local function any(list)
 	return list[random:NextInteger(1, #list)]
 end
 
-local JUNK = { 0 / 0, 1e308, -1, "", "enter", "leave", "ready", "call", {}, { buy = 1 }, { buy = 0 / 0 }, { buy = "1" }, { buy = { 1 } }, { act = "vespera", what = "open", minutes = 60 }, string.rep("x", 5000), true }
+local JUNK = { 0 / 0, 1e308, -1, "", "enter", "leave", "ready", "call", "skip", "again", {}, { buy = 1 }, { buy = 0 / 0 }, { buy = "1" }, { buy = { 1 } }, { act = "vespera", what = "open", minutes = 60 }, string.rep("x", 5000), true }
 local HOME = { "ride", "ride", "vespera", "vespera", "vespera", "all", "train", "open", "sellPet", "upgradePet", "weapon", "ability", "style", "space", "skip", "buddy", "home", "again", "owner", "setting", "code", "zzz" }
 local counts = { rides = 0, enters = 0, quits = 0, fights = 0, won = 0, lost = 0, resets = 0 }
 

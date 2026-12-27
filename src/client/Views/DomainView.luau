@@ -283,7 +283,7 @@ local function moodOf(state: Instance): string
 	local stage, phase, how = state:GetAttribute("Stage"), state:GetAttribute("Phase"), state:GetAttribute("State")
 	if stage == "Won" then
 		return "Dawn"
-	elseif how == "last" then
+	elseif how == "last" or how == "final" then
 		return "Eclipse"
 	elseif phase == 3 then
 		return "Fury"
@@ -336,13 +336,14 @@ function DomainView.step(now: number, dt: number, serverNow: number, me: Vector3
 	floor(now, serverNow, if type(reach) == "number" then reach else Domain.RADIUS)
 	-- The moon goes out as her last stand runs down.
 	local to = state:GetAttribute("BloomsTo")
-	local dark = if mood == "Eclipse" and type(to) == "number" then math.clamp(1 - (to - serverNow) / Config.Vespera.attacks.Eclipse.time, 0, 1) else 0
+	local final = state:GetAttribute("State") == "final" -- (all the light there was is in her hands)
+	local dark = if final then 1 elseif mood == "Eclipse" and type(to) == "number" then math.clamp(1 - (to - serverNow) / Config.Vespera.attacks.Eclipse.time, 0, 1) else 0
 	local face = if mood == "Eclipse" then rgb(255, 120, 150):Lerp(rgb(40, 8, 30), dark) elseif mood == "Fury" then rgb(238, 160, 214) elseif mood == "Dawn" then rgb(255, 236, 206) else rgb(206, 200, 246)
 	for _, p in moon do
 		p.Color = p.Color:Lerp(face, math.min(1, dt * 1.5))
 	end
 	for k, b in blooms do
-		local charge = state:GetAttribute("Bloom" .. k)
+		local charge: any = if final then 100 else state:GetAttribute("Bloom" .. k)
 		grow(b, if type(charge) == "number" then charge else nil, now, dt)
 	end
 	local wings = palace
