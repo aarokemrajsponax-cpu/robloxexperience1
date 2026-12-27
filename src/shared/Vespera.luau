@@ -46,6 +46,8 @@ export type Hazard = {
 	low: boolean?, -- can be jumped over
 	who: string?, -- goes where they go until it lands
 	share: boolean?, -- split between everyone inside
+	answers: number?, -- a light: how many more swings it takes to get it to her
+	n: number?, -- and how many times it has been thrown
 }
 type Live = Hazard & { done: boolean, hit: { [string]: number } }
 export type Moth = { id: number, at: Vector3, look: Vector3, health: number, biteAt: number, near: number }
@@ -53,6 +55,12 @@ export type Drop = { id: number, at: Vector3, ends: number }
 export type Bloom = { k: number, at: Vector3, charge: number, lit: boolean }
 type Fighter = {
 	points: number, -- how much of the work they've done
+	-- (And what the work was, to tell them at the end.)
+	dealt: number,
+	bloomed: number,
+	saved: number,
+	answered: number,
+	falls: number,
 	lives: number,
 	outAt: number?,
 	help: number, -- 0 to 1: how nearly a friend has them up
@@ -83,7 +91,7 @@ type Self = {
 	now: number,
 	began: number,
 	phase: number, -- 1 to 3; 0 before she's come in
-	state: string, -- "enter", "fight", "turn", "blooms", "last", "won", "lost"
+	state: string, -- "enter", "fight", "turn", "blooms", "last", "final", "won", "lost"
 	at: Vector3,
 	look: Vector3,
 	up: number, -- how high she is off the floor
@@ -93,6 +101,7 @@ type Self = {
 	health: number,
 	most: number,
 	level: { health: number, damage: number },
+	mercy: number, -- how much of her bite she keeps to herself
 	guard: boolean, -- nothing hurts her
 	openTo: number, -- her guard is down until then
 	freeAt: number, -- when she does something next
@@ -109,14 +118,17 @@ type Self = {
 	fighters: { [string]: Fighter },
 	ids: number,
 	reach: number, -- how much of the floor is left
+	thrown: string?, -- who she last threw a light at
+	missed: number, -- how many times the last of it hasn't been answered
+	said: { [string]: boolean }, -- what she only says once
 	events: { Event },
 	people: People,
 }
 export type Vespera = typeof(setmetatable({} :: Self, Vespera))
 
 local LATE = 0.12 -- somebody's own screen is a little ahead of the server: the last step out counts
+local WAKE = 1.4 -- her coming in, for people in a hurry
 local HIGH = 13 -- up there, nobody reaches her
-local ENTER, TURN = 9, 6.5 -- her coming in, and changing between phases
 
 local function flat(v: Vector3): Vector3
 	return new(v.X, 0, v.Z)
@@ -134,7 +146,8 @@ local function spin(v: Vector3, a: number): Vector3
 end
 Vespera.spin = spin
 
-function Vespera.new(random: Random, level: string?): Vespera
+-- (`lost`: how many battles in a row they've lost to her: she's a little gentler for each.)
+function Vespera.new(random: Random, level: string?, lost: number?): Vespera
 	return setmetatable({
 		random = random,
 		now = 0,
@@ -150,6 +163,7 @@ function Vespera.new(random: Random, level: string?): Vespera
 		health = 0,
 		most = 0,
 		level = V.levels[level or "Normal"] or V.levels.Normal,
+		mercy = math.min(V.mercy.most, (lost or 0) * V.mercy.each),
 		guard = true,
 		openTo = -math.huge,
 		freeAt = math.huge,
@@ -166,6 +180,9 @@ function Vespera.new(random: Random, level: string?): Vespera
 		fighters = {},
 		ids = 0,
 		reach = Domain.RADIUS,
+		thrown = nil,
+		missed = 0,
+		said = {},
 		events = {},
 		people = {},
 	} :: Self, Vespera)
@@ -191,7 +208,7 @@ end
 
 -- How hard she hits: a little softer on one or two, who have nobody (or only each other) to get them up.
 function Vespera.bite(self: Vespera): number
-	return self.level.damage * V.softer[math.clamp(count(self), 1, #V.softer)]
+	return self.level.damage * V.softer[math.clamp(count(self), 1, #V.softer)] * (1 - self.mercy)
 end
 
 -- One more to fight her. She grows by what one more is worth, and keeps the wounds she has.
@@ -203,7 +220,7 @@ function Vespera.join(self: Vespera, id: string)
 	local share = if self.most > 0 then self.health / self.most else 1
 	self.most += more
 	self.health = self.most * share
-	self.fighters[id] = { points = 0, lives = V.lives, outAt = nil, help = 0, helpers = {}, safeTo = -math.huge, airAt = -math.huge, near = 0 }
+	self.fighters[id] = { points = 0, dealt = 0, bloomed = 0, saved = 0, answered = 0, falls = 0, lives = V.lives, outAt = nil, help = 0, helpers = {}, safeTo = -math.huge, airAt = -math.huge, near = 0 }
 end
 
 -- Someone has gone: she's only as strong as those who are left.
@@ -221,13 +238,23 @@ end
 
 function Vespera.begin(self: Vespera, now: number)
 	self.now, self.began = now, now
-	self.freeAt = now + ENTER
+	self.freeAt = now + V.enter
 	self.phase = 0
 	self.state = "enter"
 	self.goal, self.high = new(0, 0, -16), 0
 	self.speed = 4
-	tell(self, { kind = "act", name = "Enter", time = ENTER })
+	tell(self, { kind = "act", name = "Enter", time = V.enter })
 	tell(self, { kind = "say", name = "Enter" })
+end
+
+-- Everybody here has seen her come in before, and doesn't want to again: she's ready as soon as she can be.
+function Vespera.hurry(self: Vespera, now: number)
+	if self.state == "enter" and self.freeAt - now > WAKE and self.freeAt < math.huge then
+		self.now = now
+		self.freeAt = now + WAKE
+		self.speed = 14
+		tell(self, { kind = "act", name = "Wake", time = WAKE })
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -374,13 +401,17 @@ function DO.Gust(self, warn)
 end
 
 -- Waves of dusk running out across the floor: jump.
+local function wave(self: Vespera, warn: number)
+	local a = A.Ring
+	hazard(self, { kind = "Ring", shape = "ring", at = flat(self.at), reach = Domain.RADIUS * 1.6, speed = a.speed, lands = self.now + warn, ends = self.now + warn + Domain.RADIUS * 1.6 / a.speed, damage = a.damage, low = true })
+end
 function DO.Ring(self, warn)
 	local a = A.Ring
 	local waves = step3(a.waves, self.phase)
 	act(self, "Ring", warn + (waves - 1) * a.every)
 	for w = 1, waves do
 		later(self, (w - 1) * a.every, function()
-			hazard(self, { kind = "Ring", shape = "ring", at = flat(self.at), reach = Domain.RADIUS * 1.6, speed = a.speed, lands = self.now + warn, ends = self.now + warn + Domain.RADIUS * 1.6 / a.speed, damage = a.damage, low = true })
+			wave(self, warn)
 		end)
 	end
 	return warn + (waves - 1) * a.every + 0.8
@@ -501,19 +532,72 @@ function DO.Storm(self, warn)
 			end
 		end)
 	end
-	later(self, 1.2 + (waves - 1) * a.every + warn, function()
+	-- (She comes down hard: one wave runs out from it, over her guard being down.)
+	local down = 1.2 + (waves - 1) * a.every + warn
+	later(self, down - 0.3, function()
+		wave(self, 1)
+	end)
+	later(self, down, function()
 		open(self, V.down, "Tired")
 	end)
-	return 1.3 + (waves - 1) * a.every + warn
+	return down + 0.1
+end
+
+-- She takes the light out of one of them and throws it at them. (`left`: how many times it must be sent back.)
+local function throw(self: Vespera, warn: number, left: number, n: number)
+	local people = standing(self, true)
+	-- (Somebody else each time, if there is anybody else.)
+	local before = table.find(people, self.thrown or "")
+	if before and #people > 1 then
+		table.remove(people, before)
+	end
+	local id = if #people > 0 then people[self.random:NextInteger(1, #people)] else nil
+	if not id then
+		-- (Nobody on their feet: the last of it waits for them.)
+		if self.state == "final" then
+			later(self, 1, function()
+				throw(self, warn, left, n)
+			end)
+		end
+		return
+	end
+	self.thrown = id
+	self.look = facing(self.at, spotOf(self, id), self.look)
+	act(self, if n > 1 then "Return" elseif self.state == "final" then "Last" else "Light", warn)
+	hazard(self, { kind = "Light", at = spotOf(self, id), reach = A.Light.reach, lands = self.now + warn, ends = self.now + warn + A.Light.late, damage = if self.state == "final" then A.Last.damage else A.Light.damage, who = id, answers = left, n = n })
+end
+function DO.Light(self, warn)
+	throw(self, warn, step3(A.Light.answers, self.phase), 1)
+	return warn + A.Light.late + 0.2
 end
 
 -- What each phase chooses from. (Never the same twice running, and everything before anything again.)
 local BAGS: { { string } } = {
-	{ "Petals", "Gust", "Ring", "Brood" },
-	{ "Petals", "Gust", "Ring", "Brood", "Beams", "Thorns", "Mark" },
-	{ "Petals", "Ring", "Brood", "Beams", "Mark", "Dive", "Storm", "Dive" },
+	{ "Petals", "Gust", "Light", "Ring", "Brood" },
+	{ "Petals", "Gust", "Ring", "Brood", "Beams", "Thorns", "Mark", "Light" },
+	{ "Petals", "Ring", "Brood", "Beams", "Mark", "Dive", "Storm", "Light", "Dive" },
 }
 Vespera.BAGS = BAGS
+
+-- Two things at once, from her second phase on: petals, falling on one of them after another while she's busy
+-- with something else. `after` it begins, so many `times`, `each` so far apart. (Thorns, and moths, go on through
+-- whatever's next by themselves.)
+local ALSO: { { [string]: { after: number, times: number, each: number } } } = {
+	{},
+	{ Ring = { after = 1.2, times = 2, each = 1.5 } },
+	{ Ring = { after = 1, times = 3, each = 1.4 }, Beams = { after = 2.6, times = 3, each = 1.7 } },
+}
+Vespera.ALSO = ALSO
+local function shower(self: Vespera, after: number, times: number, each: number, share: number)
+	for k = 1, times do
+		later(self, after + (k - 1) * each, function()
+			local id = anyone(self)
+			if id then
+				hazard(self, { kind = "Petals", at = Domain.within(spotOf(self, id), self.reach - 3), reach = A.Petals.reach, lands = self.now + 1.7, damage = A.Petals.damage * share })
+			end
+		end)
+	end
+end
 
 local function pick(self: Vespera): string
 	if #self.bag == 0 then
@@ -557,14 +641,7 @@ local function grow(self: Vespera, last: boolean)
 	tell(self, { kind = "say", name = if last then "Last" else "Blooms" })
 	tell(self, { kind = "blooms", n = n, time = a.time, ok = last })
 	-- (A few petals, to keep everyone moving.)
-	for w = 1, math.floor((a.time - 5) / 3.4) do
-		later(self, w * 3.4, function()
-			local id = anyone(self)
-			if id then
-				hazard(self, { kind = "Petals", at = Domain.within(spotOf(self, id), self.reach - 3), reach = A.Petals.reach, lands = self.now + 1.7, damage = A.Petals.damage * 0.7 })
-			end
-		end)
-	end
+	shower(self, 3.4, math.floor((a.time - 5) / 3.4), 3.4, 0.7)
 end
 
 local function finish(self: Vespera, won: boolean)
@@ -603,6 +680,12 @@ local function bloomed(self: Vespera, dt: number)
 				b.charge = math.min(1, b.charge + dt / a.charge * (1 + (near - 1) * 0.35))
 				if b.charge >= 1 then
 					b.lit = true
+					for id, f in self.fighters do
+						local p = self.people[id]
+						if p and not p.out and gap(p.at, b.at) <= a.reach then
+							f.bloomed += 1
+						end
+					end
 					tell(self, { kind = "lit", n = b.k, at = b.at })
 				end
 			else
@@ -614,11 +697,18 @@ local function bloomed(self: Vespera, dt: number)
 	if all then
 		self.blooms = {}
 		tell(self, { kind = "bloomsDone", ok = true })
+		hush(self)
 		if last then
-			finish(self, true)
+			-- Nothing left but the light itself. She throws all of it, until it's sent back for good.
+			self.state = "final"
+			self.goal, self.speed, self.high = new(0, 0, 0), 30, 1.5
+			self.missed = 0
+			tell(self, { kind = "say", name = "Final" })
+			later(self, A.Last.rest, function()
+				throw(self, A.Last.warn, A.Last.answers[if #standing(self) < 2 then 1 else 2], 1)
+			end)
 			return
 		end
-		hush(self)
 		self.state, self.guard = "fight", false
 		self.freeAt = self.now
 		open(self, V.stun, "Stunned")
@@ -649,6 +739,12 @@ local function enter(self: Vespera, phase: number)
 	self.phase = phase
 	self.state, self.guard = "fight", false
 	self.bag = {}
+	if phase == 1 then
+		-- (Her steps, one at a time and in the same order: the first time round is for learning them.)
+		for k = #BAGS[1], 1, -1 do
+			table.insert(self.bag, BAGS[1][k])
+		end
+	end
 	self.high = 0
 	self.speed = V.glide[phase]
 	self.freeAt = self.now + 1
@@ -660,14 +756,16 @@ local function turn(self: Vespera, phase: number)
 	self.state, self.guard = "turn", true
 	self.openTo = -math.huge
 	self.goal, self.speed, self.high = Vector3.zero, 26, 9
-	self.freeAt = self.now + TURN
-	act(self, if phase == 3 then "Transform" else "Rage", TURN)
+	self.freeAt = self.now + V.turn
+	-- (Nobody's hurt while she changes: her moths go back to her, and whatever was coming isn't.)
+	table.clear(self.moths)
+	act(self, if phase == 3 then "Transform" else "Rage", V.turn)
 	tell(self, { kind = "say", name = "Phase" .. phase })
-	tell(self, { kind = "phase", n = phase, time = TURN })
+	tell(self, { kind = "phase", n = phase, time = V.turn })
 	if phase == 3 then
-		-- The outside of the floor falls away: it says so first.
-		hazard(self, { kind = "Collapse", shape = "edge", at = Vector3.zero, reach = Domain.RADIUS, wide = Domain.INNER, lands = self.now + TURN - 1.2, damage = 20 })
-		later(self, TURN - 1.2, function()
+		-- The outside of the floor falls away: it says so first. (Whoever's still on it is carried in, unhurt.)
+		hazard(self, { kind = "Collapse", shape = "edge", at = Vector3.zero, reach = Domain.RADIUS, wide = Domain.INNER, lands = self.now + V.turn - 0.7, damage = 0 })
+		later(self, V.turn - 0.7, function()
 			self.reach = Domain.INNER
 			tell(self, { kind = "collapse" })
 		end)
@@ -679,17 +777,15 @@ local function floorOf(self: Vespera): number
 	return self.most * (if self.phase <= 1 then V.edges[1] elseif self.phase == 2 then V.edges[2] else V.last)
 end
 
--- Somebody hits her. "hit", "guard" (nothing gets through just now) or "miss".
-function Vespera.strike(self: Vespera, id: string, damage: number, now: number): string
+-- So much off her health, and what comes of it.
+local function wound(self: Vespera, id: string, damage: number, now: number)
 	local f = self.fighters[id]
-	if not f or self.state == "won" or self.state == "lost" or self.phase == 0 then
-		return "miss"
-	elseif self.guard or self.up > 5 then
-		return "guard"
-	end
-	local dealt = math.min(self.health - floorOf(self), damage * (if self.openTo > now then V.open else 1))
+	local dealt = math.min(self.health - floorOf(self), damage)
 	self.health -= dealt
-	f.points += dealt
+	if f then
+		f.points += dealt
+		f.dealt += dealt
+	end
 	tell(self, { kind = "struck", who = id, amount = dealt, ok = self.openTo > now })
 	if self.health <= floorOf(self) + 1e-6 then
 		self.now = now
@@ -699,7 +795,83 @@ function Vespera.strike(self: Vespera, id: string, damage: number, now: number):
 			grow(self, true)
 		end
 	end
+end
+
+-- Somebody hits her. "hit", "guard" (nothing gets through just now) or "miss".
+function Vespera.strike(self: Vespera, id: string, damage: number, now: number): string
+	if not self.fighters[id] or self.state == "won" or self.state == "lost" or self.phase == 0 then
+		return "miss"
+	elseif self.guard or self.up > 5 then
+		return "guard"
+	end
+	wound(self, id, damage * (if self.openTo > now then V.open else 1), now)
 	return "hit"
+end
+
+-- A light, sent back at her: it's returned, or it hits her.
+local function sent(self: Vespera, h: Live, id: string, now: number)
+	local a, final = A.Light, self.state == "final"
+	local left, n = (h.answers or 1) - 1, (h.n or 1) + 1
+	h.done = true
+	self.hazards[h.id] = nil
+	self.now = now
+	local f = self.fighters[id]
+	f.answered += 1
+	f.points += 25
+	tell(self, { kind = "answered", who = id, id = h.id, at = h.at, time = a.back, n = left })
+	if left > 0 then
+		local warn = if final then A.Last.again else step3(a.again, self.phase)
+		if not final then
+			self.freeAt = math.max(self.freeAt, now + a.back + warn + a.late + 0.4)
+		end
+		later(self, a.back, function()
+			throw(self, warn, left, n)
+		end)
+		return
+	end
+	if not final then
+		self.freeAt = math.max(self.freeAt, now + a.back + 0.2)
+	end
+	later(self, a.back, function()
+		tell(self, { kind = "returned", who = id, at = self.at, ok = final })
+		if final then
+			finish(self, true)
+			return
+		end
+		wound(self, id, self.most * a.blow, self.now)
+		-- (Unless that was the end of a phase.)
+		if self.state == "fight" then
+			open(self, V.stun, "Stunned")
+			if not self.said.Answered then
+				self.said.Answered = true
+				tell(self, { kind = "say", name = "Answered" })
+			end
+		end
+	end)
+end
+
+-- Somebody has swung: does it meet a light that's landing on them, or on a friend beside them? "sent",
+-- "soon" (too early, and that was their chance), or nil.
+function Vespera.answer(self: Vespera, id: string, now: number): string?
+	local a, p = A.Light, self.people[id]
+	if not p or p.out or not self.fighters[id] then
+		return nil
+	end
+	for _, h in self.hazards do
+		if h.answers and not h.done and not h.hit[id] and gap(p.at, h.at) <= a.reach then
+			local final = self.state == "final"
+			local early = a.early + (if final then self.missed * A.Last.kinder else 0)
+			if now >= h.lands - early and now <= h.lands + a.late then
+				sent(self, h, id, now)
+				return "sent"
+			elseif now < h.lands and now >= h.lands - a.soon and self.phase >= a.strict and self.missed < 2 then
+				h.hit[id] = now
+				tell(self, { kind = "soon", who = id, id = h.id })
+				return "soon"
+			end
+		end
+	end
+	return nil
 end
 
 function Vespera.swat(self: Vespera, id: string, moth: number, damage: number, now: number): string
@@ -802,7 +974,21 @@ local function hazards(self: Vespera, now: number)
 					end
 				end
 			end
-		elseif not h.done and now >= h.lands + LATE then
+		elseif h.answers then
+			-- (It only ever hurts whoever it was thrown at: it follows them.)
+			if not h.done and now > h.lands + A.Light.late then
+				h.done = true
+				hurt(self, h.who or "", h.damage, self.at, nil, h.kind)
+				tell(self, { kind = "unanswered", who = h.who, id = h.id })
+				if self.state == "final" then
+					self.missed += 1
+					local left = h.answers
+					later(self, A.Last.rest, function()
+						throw(self, A.Last.warn, left, 1)
+					end)
+				end
+			end
+		elseif not h.done and h.damage > 0 and now >= h.lands + LATE then
 			h.done = true
 			land(self, h, now)
 		end
@@ -864,6 +1050,11 @@ local function moths(self: Vespera, now: number, dt: number)
 	end
 end
 
+-- How long it takes to get up by yourself: with nobody else in the battle, there's nobody to wait for.
+function Vespera.back(self: Vespera): number
+	return if count(self) < 2 then V.alone else V.back
+end
+
 -- The fallen: a friend standing over them gets them up, or they manage it by themselves, so many times.
 local function fallen(self: Vespera, now: number, dt: number)
 	for id, f in self.fighters do
@@ -874,6 +1065,9 @@ local function fallen(self: Vespera, now: number, dt: number)
 			continue
 		end
 		local since = f.outAt or now
+		if not f.outAt then
+			f.falls += 1
+		end
 		f.outAt = since
 		local hands = 0
 		for _, other in standing(self) do
@@ -888,13 +1082,14 @@ local function fallen(self: Vespera, now: number, dt: number)
 				local h = self.fighters[other]
 				if h then
 					h.points += 30
+					h.saved += 1
 				end
 				tell(self, { kind = "rescued", who = id, by = other })
 			end
 			f.outAt, f.help = nil, 0
 			table.clear(f.helpers)
 			tell(self, { kind = "up", who = id, amount = 0.7 })
-		elseif f.lives > 0 and now - since >= V.back then
+		elseif f.lives > 0 and now - since >= Vespera.back(self) then
 			f.lives -= 1
 			f.outAt, f.help = nil, 0
 			tell(self, { kind = "up", who = id, amount = 0.6, n = f.lives })
@@ -971,7 +1166,7 @@ function Vespera.step(self: Vespera, now: number, dt: number, people: People)
 	for id, f in self.fighters do
 		local p = people[id]
 		f.near = if p and not p.out and gap(p.at, self.at) < 12 then f.near + dt else 0
-		hugged = hugged or f.near > 3.4
+		hugged = hugged or f.near > A.Slash.near
 	end
 	if self.state == "fight" and self.phase > 0 and self.openTo <= now then
 		-- She turns to whoever's nearest, and drifts after them between one thing and the next.
@@ -1005,9 +1200,13 @@ function Vespera.step(self: Vespera, now: number, dt: number, people: People)
 				grow(self, false)
 				return
 			end
-			local name = if hugged and now - self.slashAt > 9 then "Slash" else pick(self)
+			local name = if hugged and now - self.slashAt > step3(A.Slash.rest, self.phase) then "Slash" else pick(self)
 			self.goal = nil
 			local busy = DO[name](self, step3(A[name].warn, self.phase))
+			local also = ALSO[self.phase][name]
+			if also then
+				shower(self, also.after, also.times, also.each, 0.8)
+			end
 			self.freeAt = now + busy + V.rest[self.phase] * (if name == "Slash" then 0.5 else 1)
 		end
 	end
@@ -1017,6 +1216,12 @@ end
 function Vespera.earned(self: Vespera, id: string): boolean
 	local f = self.fighters[id]
 	return f ~= nil and f.points >= self.most / math.max(1, count(self)) * V.part
+end
+
+-- Somebody who never went down, in a battle that was won.
+function Vespera.flawless(self: Vespera, id: string): boolean
+	local f = self.fighters[id]
+	return f ~= nil and f.falls == 0
 end
 
 -- How far a battle got: 1 to 3.

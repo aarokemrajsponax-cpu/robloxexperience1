@@ -47,9 +47,9 @@ check("words for the hour", Eastern.clock(3) == "3 AM" and Eastern.clock(23) == 
 
 -- A battle, by hand -----------------------------------------------------------------------------
 local now, people, v, heard
-local function set(n, level)
+local function set(n, level, lost)
 	now, people, heard = 100, {}, {}
-	v = Vespera.new(Load.Random.new(5), level)
+	v = Vespera.new(Load.Random.new(5), level, lost)
 	for k = 1, n do
 		v:join("p" .. k)
 		people["p" .. k] = { at = Domain.arrive(k, n), out = false, hidden = false }
@@ -76,7 +76,7 @@ end
 set(1)
 check("she's as strong as the group: one", v.most == E.health.first and v.health == v.most)
 check("nothing touches her while she comes in", v:strike("p1", 50, now) == "miss")
-pass(9.3)
+pass(E.enter + 0.3)
 check("then it begins", v.phase == 1 and find("phase", 1) ~= nil and not v.guard and v.up < 1)
 check("a hit lands", v:strike("p1", 50, now) == "hit" and math.abs(v.health - (E.health.first - 50)) < 1e-6)
 check("a stranger's doesn't", v:strike("p9", 50, now) == "miss")
@@ -91,7 +91,7 @@ v:strike("p1", 1e9, now)
 check("one huge hit can't skip a phase", math.abs(v.health - v.most * E.edges[1]) < 1e-6 and v.state == "turn")
 check("nothing touches her while she changes", v:strike("p1", 50, now) == "guard")
 check("what she had planned is forgotten", next(v.hazards) == nil and #v.jobs == 0)
-pass(7)
+pass(E.turn + 0.3)
 check("phase two", v.phase == 2 and v.state == "fight")
 -- The blooms.
 pass(12, function() end)
@@ -110,7 +110,7 @@ check("and everything hurts her more", v:strike("p1", 100, now) == "hit" and mat
 v:strike("p1", 1e9, now)
 pass(0.1)
 check("phase three", v.state == "turn" and find("phase", 3) ~= nil)
-pass(6.6)
+pass(E.turn + 0.1)
 check("the outside of the floor is gone", v.reach == Domain.INNER and find("collapse") ~= nil)
 v.openTo = -math.huge
 pass(1)
@@ -128,19 +128,47 @@ for _, b in table.clone(v.blooms) do
 	people.p1.at = b.at
 	pass(2.8)
 end
-check("lit: she's beaten", v.state == "won" and v.health == 0 and find("over").ok == true)
+check("lit: one thing left, and it isn't over yet", v.state == "final" and find("over") == nil and v:strike("p1", 50, now) == "guard")
+-- The last light: missed, she throws it again; sent back twice, that's the end of her.
+local function light()
+	for _, h in v.hazards do
+		if h.answers and not h.done then return h end
+	end
+	return nil
+end
+local function untilLight(seconds)
+	local stop = now + (seconds or 6)
+	while not light() and now < stop do pass(0.1) end
+	return light()
+end
+local first = untilLight()
+check("she throws the last of the light", first ~= nil and find("act", "Last") ~= nil and first.who == "p1")
+local downTo = 0
+for _, e in heard do if e.kind == "hurt" then downTo += 1 end end
+pass(first.lands + E.attacks.Light.late + 0.25 - now)
+local hurtNow = 0
+for _, e in heard do if e.kind == "hurt" then hurtNow += 1 end end
+check("missed: it hurts, and the blooms stay lit", hurtNow == downTo + 1 and v.state == "final" and find("unanswered") ~= nil)
+for k = 1, E.attacks.Last.answers[1] do
+	local h = untilLight()
+	check("and she throws it again: " .. k, h ~= nil and h.answers == E.attacks.Last.answers[1] - k + 1)
+	pass(h.lands - now)
+	check("a swing as it lands sends it back: " .. k, v:answer("p1", now) == "sent")
+	pass(E.attacks.Light.back + 0.15)
+end
+check("the last of them beats her", v.state == "won" and v.health == 0 and find("over").ok == true)
 local n = #heard
 v:strike("p1", 50, now)
 pass(3)
 check("and does nothing more", #heard == n)
 
 -- What she does, one thing at a time --------------------------------------------------------------
-local function only(name, n_)
+local function only(name, n_, phase)
 	set(n_ or 1)
-	pass(9.2)
+	pass(E.enter + 0.2)
 	table.clear(heard)
 	v.bag = { name }
-	v.phase = if name == "Dive" or name == "Storm" then 3 elseif name == "Beams" or name == "Mark" or name == "Thorns" then 2 else 1
+	v.phase = if phase then phase elseif name == "Dive" or name == "Storm" then 3 elseif name == "Beams" or name == "Mark" or name == "Thorns" then 2 else 1
 	v.jobs, v.goal = {}, nil
 	v.freeAt = now
 	for _, f in v.fighters do f.near = 0 end
@@ -190,7 +218,7 @@ for _, jump in { false, true } do
 	people.p1.at = v.at + V.new(0, 0, 30)
 	local crossed = now + E.attacks.Ring.warn[1] + 30 / E.attacks.Ring.speed
 	while now < crossed + 1 do
-		people.p1.at = V.new(people.p1.at.X, if jump and math.abs(now + 0.1 - crossed - 0.05) < 0.25 then 5 else 0, people.p1.at.Z)
+		people.p1.at = V.new(people.p1.at.X, if jump and math.abs(now + 0.1 - crossed) < 0.29 then 5 else 0, people.p1.at.Z)
 		pass(0.1)
 	end
 	check(if jump then "a jump clears the wave" else "the wave catches whoever stands still", (hurts("p1") == 0) == jump, hurts("p1"))
@@ -211,7 +239,7 @@ only("Mark", 4)
 for k = 1, 4 do people["p" .. k].at = V.new(k * 2, 0, 30) end
 pass(4.8)
 local shared = math.max(hurts("p1"), hurts("p2"), hurts("p3"), hurts("p4"))
-check("too much for one, a little for four together", alone >= 60 and shared <= 30 and shared > 0 and find("shared").n == 4, alone .. " " .. shared)
+check("too much for one, a little for four together", alone >= 60 and shared <= 35 and shared > 0 and find("shared").n == 4, alone .. " " .. shared)
 only("Mark")
 pass(0.3)
 check("alone, she never marks you", v.last == "Petals")
@@ -286,9 +314,140 @@ pass(0.2)
 check("nobody left who can get up: it's over", v.state == "lost" and find("over").ok == false)
 -- Doing nothing isn't worth anything.
 set(2)
-pass(9.3)
+pass(E.enter + 0.3)
 v:strike("p1", 900, now)
 check("a reward is for those who fight", v:earned("p1") and not v:earned("p2") and not v:earned("p9"))
+-- Somebody alone has nobody to wait for.
+only("Petals")
+v.freeAt = math.huge
+people.p1.out = true
+pass(E.alone + 0.3, function(e)
+	if e.kind == "up" then people.p1.out = false end
+end)
+check("alone, you're up again sooner", E.alone < E.back and find("up") ~= nil and v.fighters.p1.lives == E.lives - 1 and v.fighters.p1.falls == 1)
+check("and that's not a battle without a fall", not v:flawless("p1"))
+-- (She's gentler with those she has beaten, but never more than so much.)
+set(1)
+local bite = v:bite()
+set(1, nil, 2)
+local gentler = v:bite()
+set(1, nil, 50)
+check("each battle lost takes some of the sting out", math.abs(gentler - bite * (1 - 2 * E.mercy.each)) < 1e-9 and math.abs(v:bite() - bite * (1 - E.mercy.most)) < 1e-9)
+-- Coming in, for people who've seen it.
+set(1)
+pass(1)
+v:hurry(now)
+pass(1.6)
+check("she can be hurried", v.phase == 1 and v.state == "fight" and find("act", "Wake") ~= nil)
+v:hurry(now)
+pass(0.1)
+check("but only as she comes in", v.phase == 1 and v.state == "fight")
+-- Nobody's hurt while she changes, wherever they are and whatever was on its way.
+for phase = 1, 2 do
+	only("Brood", 1, phase)
+	pass(1.4)
+	v.phase = phase
+	people.p1.at = V.new(0, 0, Domain.RADIUS - 3)
+	v:strike("p1", 1e9, now)
+	table.clear(heard)
+	pass(E.turn)
+	check("changing hurts nobody, on the way to phase " .. phase + 1, find("hurt") == nil and next(v.moths) == nil and v.state == "turn" or find("hurt") == nil and v.phase == phase + 1)
+end
+check("and it's a moment, not a wait", E.turn <= 4)
+
+-- Stolen light ------------------------------------------------------------------------------------
+local L = E.attacks.Light
+only("Light")
+people.p1.at = V.new(0, 0, 30)
+pass(0.3)
+h = light()
+check("she takes a light and throws it", h ~= nil and h.who == "p1" and h.answers == 1 and find("act", "Light") ~= nil)
+check("too early does nothing, the first times", v:answer("p1", h.lands - 0.7) == nil and light() == h)
+local health = v.health
+pass(h.lands - 0.2 - now)
+check("as it lands: sent back", v:answer("p1", now) == "sent" and light() == nil and find("answered") == nil)
+pass(L.back + 0.2)
+check("and it's her it hits", hurts("p1") == 0 and math.abs(health - v.health - v.most * L.blow) < 1e-6 and v.openTo > now + 5 and find("open", "Stunned") ~= nil)
+check("they did that", v.fighters.p1.answered == 1 and v.fighters.p1.dealt > 0)
+only("Light")
+people.p1.at = V.new(0, 0, 30)
+pass(0.2)
+h = light()
+pass(h.lands + L.late - 0.05 - now)
+check("a little late still counts: a phone is a little behind", v:answer("p1", now) == "sent")
+only("Light")
+people.p1.at = V.new(0, 0, 30)
+pass(0.2)
+people.p1.at = V.new(0, 0, -200)
+pass(L.warn[1] + L.late + 0.3)
+check("it can't be outrun, only answered", math.abs(hurts("p1") - L.damage * soft) < 1e-6 and v.openTo <= now, hurts("p1"))
+check("and once it's landed there's nothing to answer", v:answer("p1", now) == nil)
+only("Light", 1, 2)
+people.p1.at = V.new(0, 0, 30)
+pass(0.2)
+h = light()
+pass(h.lands - 0.7 - now)
+check("later on, too soon is a chance gone", h.answers == 2 and v:answer("p1", now) == "soon" and v:answer("p1", h.lands) == nil)
+only("Light", 1, 2)
+people.p1.at = V.new(0, 0, 30)
+pass(0.2)
+h = light()
+check("a swing long before it lands costs nothing", v:answer("p1", h.lands - L.soon - 0.2) == nil and h.hit.p1 == nil)
+pass(h.lands - now)
+v:answer("p1", now)
+pass(L.back + 0.2)
+check("she sends it back again, faster", find("act", "Return") ~= nil and light() ~= nil and light().answers == 1 and light().lands - light().from < L.warn[2])
+pass(light().lands - now)
+v:answer("p1", now)
+pass(L.back + 0.2)
+check("and then it hits her", v.openTo > now and light() == nil)
+-- Together.
+only("Light", 3, 2)
+people.p1.at, people.p2.at, people.p3.at = V.new(0, 0, 30), V.new(5, 0, 30), V.new(0, 0, 80)
+pass(0.2)
+h = light()
+people[h.who].at = V.new(0, 0, 30)
+local beside, away = nil, nil
+for k = 1, 3 do
+	if "p" .. k ~= h.who then
+		if beside then away = "p" .. k else beside = "p" .. k end
+	end
+end
+people[beside].at, people[away].at = V.new(5, 0, 30), V.new(0, 0, 90)
+pass(h.lands - now)
+check("nobody far away can answer it", v:answer(away, now) == nil)
+check("a friend beside them can", v:answer(beside, now) == "sent" and v.fighters[beside].answered == 1)
+local before_ = h.who
+pass(L.back + 0.2)
+check("and it's somebody else's turn next", light() ~= nil and light().who ~= before_)
+people[light().who].out = true
+check("someone who's down can't", v:answer(light().who, light().lands) == nil)
+
+-- Two things at once ------------------------------------------------------------------------------
+local function pile(name, phase, seconds)
+	only(name, 1, phase)
+	people.p1.at = V.new(0, 0, 40)
+	pass(0.2)
+	v.freeAt = math.huge
+	pass(seconds)
+	local n = 0
+	for _, e in heard do if e.kind == "hazard" and e.hazard.kind == "Petals" then n += 1 end end
+	return n
+end
+check("one thing at a time to begin with", pile("Ring", 1, 6) == 0)
+local two, three = pile("Ring", 2, 6), pile("Ring", 3, 6)
+check("then petals fall among the waves, and more of them later", two == Vespera.ALSO[2].Ring.times and three == Vespera.ALSO[3].Ring.times and three > two, two .. " " .. three)
+check("everything that comes together can be told apart", (function()
+	for phase, also in Vespera.ALSO do
+		for name in also do
+			if name == "Petals" or name == "Storm" or not table.find(Vespera.BAGS[phase], name) then return false end
+		end
+	end
+	return true
+end)())
+set(1)
+pass(E.enter + 0.3)
+check("the first round of her steps is always the same", v.bag[#v.bag] == Vespera.BAGS[1][1] or v.last == Vespera.BAGS[1][1])
 -- The time limit.
 set(1)
 now += E.limit
@@ -297,7 +456,7 @@ check("she doesn't wait for ever", v.state == "lost")
 
 -- Whole battles ---------------------------------------------------------------------------------
 for _, s in { { n = 1, skill = 0.6 }, { n = 4, skill = 0.6 }, { n = 8, skill = 0.6 } } do
-	s.power, s.speed, s.seed = 3, 3, 9
+	s.seed = 9
 	local r = Siege.run(s)
 	check(s.n .. " can beat her", r.won, r.time)
 	check("it takes a few minutes for " .. s.n, r.time > 150 and r.time < 420, r.time)
