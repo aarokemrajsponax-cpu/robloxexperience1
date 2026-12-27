@@ -497,6 +497,36 @@ function ASK.fuse(home, uid)
 	end
 	changed(home, true)
 end
+-- Five of a kind of cocoon's pets, handed over, for a cocoon of the next kind up. They say which five: each
+-- has to be theirs, one that can go, and named once.
+function ASK.trade(home, about)
+	local s = home.save
+	local uids = if type(about) == "table" then about.pets else nil
+	local rarity = if type(about) == "table" then Guard.name(about.kind) else nil
+	local better = rarity and Economy.nextKind(rarity)
+	if type(uids) ~= "table" or not rarity or not better then
+		return
+	end
+	local going: { Economy.Owned } = {}
+	local may = Economy.tradable(s.pets, s.buddy, rarity)
+	for k = 1, Config.Trade do
+		for _, pet in may do
+			if pet.uid == uids[k] and not table.find(going, pet) then
+				table.insert(going, pet)
+			end
+		end
+	end
+	if #going < Config.Trade or #s.pets <= Config.Trade then
+		return
+	end
+	for _, pet in going do
+		table.remove(s.pets, table.find(s.pets, pet) :: number)
+	end
+	s.counts.Trade = (s.counts.Trade or 0) + 1
+	Bases.give(home.player, better, true)
+	show(home.player, "traded", { kind = rarity, cocoon = better })
+	changed(home, true)
+end
 -- A star: enough of all four kinds of training, and a good deal of money, for more from every pet for good.
 function ASK.evolve(home)
 	local s = home.save

@@ -57,6 +57,8 @@ export type Save = {
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
 	presents: Presents.Kept, -- the days' presents
+	counts: { [string]: number }, -- things done, ever (Shared/Awards)
+	awards: { [string]: boolean }, -- the ones they've had
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
 	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
@@ -104,6 +106,8 @@ local TEMPLATE: Save = {
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
 	presents = { day = 0, got = 0 },
+	counts = {},
+	awards = {},
 	step = 1,
 	orin = {},
 	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
@@ -215,6 +219,19 @@ local function tidy(save: Save)
 		end
 	end
 	save.presents.day, save.presents.got = whole(save.presents.day, 0, 1e6, 0), whole(save.presents.got, 0, 1e6, 0)
+	local Awards = require(ReplicatedStorage.Shared.Awards)
+	for name, count in save.counts do
+		if Awards.COUNTS[name] then
+			save.counts[name] = whole(count, 0, 1e9, 0)
+		else
+			save.counts[name] = nil
+		end
+	end
+	for name, had in save.awards do
+		if had ~= true or not Awards.byId[name] then
+			save.awards[name] = nil
+		end
+	end
 	save.settings.calm = save.settings.calm == true
 	save.settings.tips = save.settings.tips ~= false
 	local OrinBook = require(ReplicatedStorage.Shared.OrinBook)

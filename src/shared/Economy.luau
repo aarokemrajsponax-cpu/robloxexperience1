@@ -128,6 +128,42 @@ function Economy.trained(levels: { [string]: number }, stars: number): (number, 
 	return all, most
 end
 
+-- The kind of cocoon after this one, or nil: there's nothing over the finest, and a season's or Vespera's
+-- own isn't on the ladder.
+function Economy.nextKind(rarity: string): string?
+	local k = table.find(Economy.RARITIES, rarity)
+	return if k then Economy.RARITIES[k + 1] else nil
+end
+-- The pets of a kind that could be traded up, the ones that would be missed least first: spare ones of a
+-- pet they've another of, then whichever earns least. Never a golden or a starlit one, never the one
+-- that walks with them, and never the last pet they have.
+function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Owned }
+	local list: { Owned } = {}
+	if not Economy.nextKind(rarity) then
+		return list
+	end
+	local with = Economy.buddy(pets, buddy)
+	local spare: { [number]: boolean } = {}
+	local had: { [string]: boolean } = {}
+	for _, pet in Economy.sorted(pets) do
+		if had[pet.id] then
+			spare[pet.uid] = true
+		end
+		had[pet.id] = true
+		if Pets.byId[pet.id].rarity == rarity and not pet.finish and pet ~= with then
+			table.insert(list, pet)
+		end
+	end
+	table.sort(list, function(a, b)
+		if spare[a.uid] ~= spare[b.uid] then
+			return spare[a.uid] == true
+		end
+		local ia, ib = Economy.petIncome(a), Economy.petIncome(b)
+		return if ia ~= ib then ia < ib else a.uid > b.uid
+	end)
+	return list
+end
+
 -- The finish after this one: plain, golden, starlit, and then no more.
 function Economy.finer(finish: string?): string?
 	local order = if finish then Config.Finishes[finish].order else 0
