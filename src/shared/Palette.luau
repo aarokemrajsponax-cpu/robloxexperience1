@@ -72,7 +72,7 @@ Palette.Rarity = {
 	Celestial = { main = rgb(116, 140, 236), glow = rgb(244, 248, 255), wraps = { rgb(232, 236, 252), rgb(196, 206, 244), rgb(250, 250, 255), rgb(168, 182, 234) } },
 	-- Black lacquer with a violet light inside; clear glass with the sea in it; white and gold.
 	Secret = { main = rgb(66, 52, 104), glow = rgb(188, 132, 255), wraps = { rgb(26, 22, 40), rgb(40, 34, 60), rgb(18, 16, 28), rgb(54, 44, 82) } },
-	Ethereal = { main = rgb(64, 190, 200), glow = rgb(196, 255, 246), wraps = { rgb(176, 236, 236), rgb(130, 212, 220), rgb(214, 250, 248), rgb(98, 186, 204) } },
+	Ethereal = { main = rgb(44, 178, 196), glow = rgb(184, 255, 246), wraps = { rgb(88, 200, 214), rgb(34, 122, 158), rgb(196, 246, 246), rgb(54, 160, 188) } },
 	Blessed = { main = rgb(226, 178, 84), glow = rgb(255, 246, 214), wraps = { rgb(255, 252, 244), rgb(248, 236, 208), rgb(255, 255, 255), rgb(240, 214, 150) } },
 	-- Vespera's own: dusk violet, lit teal.
 	Dusk = { main = rgb(116, 74, 196), glow = rgb(132, 236, 236), wraps = { rgb(74, 44, 138), rgb(48, 30, 98), rgb(104, 70, 176), rgb(38, 86, 128) } },
