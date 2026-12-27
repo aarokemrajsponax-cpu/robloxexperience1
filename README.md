@@ -81,6 +81,18 @@ under Goals; the numbers are `Config.Presents`, the server's side `Services/Pres
 without winning anything, and Orin has a Common cocoon for them (`Config.Economy.unlucky`). Nothing in
 either is ever sold for Robux.
 
+**Opening a cocoon.** The camera comes in, everything round it goes dark, and its kind is called out over it one
+after another with the real odds, up to its own. Then black shapes of the pets it could be go by inside the
+shell, slower and slower, and stop at the one that is. It's stamped with how lucky that was and with GOLDEN or
+STARLIT, it bursts, the pet steps out of the dark with its card, and it flies off to its stand and pays its first
+money. About three seconds to the pet for an ordinary one, and up to eight and a half for the finest; a press skips
+ahead at any point. A Legendary or finer seems to stop at the kind below for a moment first, and then opens in its own way.
+What comes when is worked out in `Shared/Roll` from what the server has already decided, and keeps to rules
+that matter with children playing: it never names a kind finer than the one that's there, never shows "nearly
+had it", and the numbers are the true ones and only go up. LUCKY! is said of about one in ten. `UI/Headline` is the words and
+stamps, `UI/Shape` the shapes, `Views/Rays` the light, `Views/Films` the finest ones' own openings,
+`Controllers/Reveal` the camera and the order of it all. `tests/hatch.luau` opens every pet in the game, every way.
+
 **Trading up.** Five pets of one kind of cocoon can be handed over for a cocoon of the next kind up, in the
 Pets menu: so the finest are something to work towards, and never only luck. The pets that would be missed
 least are put forward first, a pet that's pressed stays, and golden ones, starlit ones and the one walking
@@ -385,7 +397,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

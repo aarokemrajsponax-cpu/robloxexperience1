@@ -12,7 +12,7 @@ place=$(mktemp -d)
 "$TOOLS/rojo" build default.project.json -o "$place/place.rbxl" >/dev/null && echo "place: builds" || bad=1
 # (As many at a time as there are processors: more, and the ones that time a frame get in each other's
 # way. A name with a screen after it, like home@phone, is that test on that screen only.)
-all="soak late late-touch flow flow-touch guide guide-touch client client-touch gate gate-touch server court boss screen orin vespera attack feel music rules limits goodbye"
+all="soak late late-touch flow flow-touch guide guide-touch client client-touch gate gate-touch server court boss screen orin vespera attack feel music rules limits goodbye hatch"
 for screen in desktop phone tablet window notch big; do all="$all home@$screen tour@$screen"; done
 export TOOLS place
 one() {

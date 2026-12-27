@@ -823,8 +823,11 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		CocoonView.crack(r.cocoon, 0.3 + fly_ * 7)
 		CocoonView.pose(r.cocoon, if s < 0.4 then egg else egg * CFrame.new(0, -400, 0), now, 3)
 	end
-	local hop = math.clamp(s / 0.6, 0, 1)
-	local face = stood or r.frame * CFrame.new(0, 2.9 + math.sin(hop * math.pi) * 3.2, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
+	-- (On its feet with a hop; or, for one that never touches the ground, down out of the light like a feather.)
+	local floats = Pets.byId[e.id].look.float == true
+	local hop = math.clamp(s / (if floats then 1.1 else 0.6), 0, 1)
+	local up = if floats then (1 - hop) ^ 2 * 2.6 else math.sin(hop * math.pi) * 3.2
+	local face = stood or r.frame * CFrame.new(0, 2.9 + up, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
 	r.face = face
 	PetView.pose(r.pet, face, now, if s < 2 then math.max(0, 1 - s / 2) else 0)
 	if r.skin then
