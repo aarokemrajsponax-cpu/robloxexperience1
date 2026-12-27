@@ -375,6 +375,52 @@ end
 check("...and on, it's one every few minutes, no more", save().settings.tips == true and n >= 1 and n <= 3, n)
 
 ---------------------------------------------------------------------------------------------------
+-- A long collection, and never a trade
+---------------------------------------------------------------------------------------------------
+do
+	-- (Sorting every pet they have, once for each kind of cocoon, is far too slow to do on every frame.)
+	local Economy = Load.module("src/shared/Economy")
+	local s, real, n = save(), Economy.spares, 0
+	local was = table.clone(s)
+	Economy.spares = function(x)
+		n += 1
+		return real(x)
+	end
+	local function give(count)
+		local pets = {}
+		for k = 1, count do
+			pets[k] = { uid = 5000 + k, id = "pup", level = 1, finish = nil }
+		end
+		s.pets, s.step = pets, 0
+		s.spaces, s.rides, s.hatching, s.queue = 4, 5, {}, {} -- (a cocoon that's ready would come first)
+		Load.server = true
+		Bases.touch(ava)
+		Load.server = false
+		tick(1)
+	end
+	local function line()
+		return find("Home/Goal/Text").Text
+	end
+	give(8)
+	check("too few to trade: nothing's said of it", string.find(line(), "spare", 1, true) == nil, line())
+	give(40)
+	check("five to spare: they're told", string.find(line(), "Five spare pets", 1, true) ~= nil, line())
+	n = 0
+	tick(2)
+	check("...which is worked out when their pets change, not on every frame", n <= 2, n)
+	give(8)
+	check("...and not said once they've gone", string.find(line(), "spare", 1, true) == nil, line())
+	Economy.spares = real
+	for _, name in { "pets", "spaces", "step", "rides", "hatching", "queue" } do
+		s[name] = was[name]
+	end
+	Load.server = true
+	Bases.touch(ava)
+	Load.server = false
+	tick(1)
+end
+
+---------------------------------------------------------------------------------------------------
 -- What the server lets a screen say
 ---------------------------------------------------------------------------------------------------
 local before = save().money

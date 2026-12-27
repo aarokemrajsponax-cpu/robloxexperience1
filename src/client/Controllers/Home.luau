@@ -75,6 +75,7 @@ local looked = 0
 local showMe: string? = nil -- the machine they asked to be shown the way to (GO, on the line that says what's next)
 local go: (() -> ())? = nil -- what GO does just now
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
+local spare = false -- they've five pets to trade up (worked out when their things change: it's too slow for every frame)
 
 Home.TRAINS = { speed = "speed", strength = "strength", power = "hitting power", grip = "grip" } :: { [string]: string }
 
@@ -670,6 +671,9 @@ local function onYou(y: any)
 		return
 	end
 	you = y
+	if not y.part then
+		spare = Economy.spares(y.save)
+	end
 	if first then
 		apply(y.save.settings)
 	end
@@ -849,7 +853,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		return "Press PLAY to win another cocoon!", {}
 	end
 	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
-	if s.step == 0 and not (s.counts and s.counts.Trade) and Economy.spares(s) then
+	if s.step == 0 and not (s.counts and s.counts.Trade) and spare then
 		return "Five spare pets? Trade them up!", {}, function()
 			Menus.open("Pets")
 			Menus.tab("Trade")
