@@ -69,6 +69,16 @@ Art.sheets = {
 			"weapon Trout", "weapon Lolly", "weapon Anchor", "weapon Wand", "weapon Scepter",
 		},
 	},
+	-- The three finest kinds.
+	Finest = {
+		id = 0,
+		across = 3,
+		names = {
+			"pet raven", "pet kraken", "pet manta",
+			"pet jelly", "pet lamb", "pet swan",
+			"cocoon Secret", "cocoon Ethereal", "cocoon Blessed",
+		},
+	},
 	-- What trails and auras are drawn with, over a picture of the player (client/UI/Dress). The ribbon,
 	-- the ring, the spark, the glow and the motes are white, to be given a style's own colours. (The top
 	-- row holds the wide ones: `wide`.)
