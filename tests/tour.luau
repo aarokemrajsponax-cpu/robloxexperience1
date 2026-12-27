@@ -30,7 +30,7 @@ local function fresh()
 		money = 700, earned = 900, pad = 0, pets = { { uid = 1, id = "pup", level = 1 }, { uid = 2, id = "bear", level = 1 } }, hatching = {}, queue = {}, spaces = 6, buddy = 0,
 		levels = { speed = 1, strength = 0, power = 0, grip = 0 }, weapons = { Bat = true }, weapon = "Bat", found = {}, seasons = {}, abilities = {}, slots = { "", "", "", "" }, stars = 0,
 		goals = { day = 0, did = {}, paid = {}, gift = false }, presents = { day = 0, got = 0 }, styles = { Mist = true }, trail = "", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 },
-		won = 1, opened = 2, rides = 2, step = 0, extra = 0, rush = 0, orin = { hello = true, done = true }, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+		won = 1, opened = 2, rides = 2, step = 0, extra = 0, rush = 0, auto = false, orin = { hello = true, done = true }, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 	}
 end
 

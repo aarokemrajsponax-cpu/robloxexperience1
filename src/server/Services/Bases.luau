@@ -866,16 +866,22 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 	if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
 		Guard.note(player, "island", now)
 	end
-	-- Standing on the pad picks up what's there, once a second.
-	if s.pad >= 1 and now >= home.padAt and settled(home) and near(home, Plot.Pad, 5.5) then
-		home.padAt = now + 1
-		local amount = math.floor(s.pad)
-		s.pad -= amount
-		Bases.pay(player, amount)
-		-- (Still standing there: the money ticks up quietly.)
-		show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
-		home.paidAt = now
-		step(home, 2)
+	-- Standing on the pad picks up what's there, once a second. (With Auto Collect it comes by itself,
+	-- wherever they are, and nothing's said about it: the money just goes up.)
+	if s.pad >= 1 and now >= home.padAt then
+		local on = settled(home) and near(home, Plot.Pad, 5.5)
+		if on or (s.auto and not home.frozen) then
+			home.padAt = now + (if on then 1 else Config.Auto.every)
+			local amount = math.floor(s.pad)
+			s.pad -= amount
+			Bases.pay(player, amount)
+			if on then
+				-- (Still standing there: the money ticks up quietly.)
+				show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
+				home.paidAt = now
+			end
+			step(home, 2)
+		end
 	end
 	local t = home.training
 	if t and now >= t.ends then
@@ -986,6 +992,9 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
 		s.rush = math.min(Config.Rush.most, s.rush + 1)
 		used = hurry(home)
+	elseif item.kind == "auto" then
+		s.auto = true
+		home.padAt = 0
 	elseif name and Config.Styles[name] then
 		s.styles[name] = true
 		local worn: any = s

@@ -350,6 +350,8 @@ local Config = {
 	-- Hatch Now, for Robux: every cocoon in their nests is ready at once. It isn't offered for a wait
 	-- shorter than `least` seconds, and one already paid for isn't used up on less than `use`.
 	Rush = { least = 60, use = 30, most = 20 },
+	-- Auto Collect, for Robux: what's on the pad comes to them every so many seconds, wherever they are.
+	Auto = { every = 5 },
 
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {

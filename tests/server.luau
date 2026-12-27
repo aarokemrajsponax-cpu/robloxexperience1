@@ -1834,6 +1834,11 @@ do
 	-- The real numbers, as they are on Roblox.
 	local wrong, selling = {}, 0
 	for _, item in Products.list do
+		if item.id == "Auto" then
+			-- (No number of its own yet: not on sale, and nothing happens if it's asked for.)
+			check("what has no number yet opens nothing", item.product ~= 0 or buy(ann, "Auto") == 0)
+			continue
+		end
 		selling += 1
 		if item.id == "Hatch" then
 			a.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
@@ -1843,7 +1848,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 11 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 12 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -1890,7 +1895,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -1948,6 +1953,29 @@ do
 		a = homeOf(ann).save
 		return a.weapons.Moon and a.weapon == "Moon" and a.abilities.Freeze and a.slots[2] == "Glitch" and a.extra == 2 and a.styles[extra] == true
 	end)())
+
+	-- Auto Collect: the pad's money comes to them, wherever they are, and it's the same money.
+	do
+		local place = ann:GetAttribute("Place")
+		a.pad, a.auto = 500, false
+		ann:SetAttribute("Place", "arena")
+		local had = a.money + a.pad
+		tick(8)
+		check("money waits on the pad for whoever's away from it", a.pad >= 500)
+		Products.byId.Auto.product = 555012
+		check("Auto Collect is sold at its own number", buy(ann, "Auto") == 1 and Load.prompts[1].product == 555012 and not a.auto)
+		pay(ann, "Auto")
+		tick(1)
+		check("...paid for: what was waiting is theirs without a step", a.auto and a.pad < 500 and a.money >= 500)
+		a.pad = 300
+		local rich = a.money
+		tick(Config.Auto.every + 1)
+		check("...and goes on coming", a.money >= rich + 300 and had <= a.money + a.pad)
+		check("...and it can't be bought twice", buy(ann, "Auto") == 0)
+		a.auto = false
+		Products.byId.Auto.product = 0
+		ann:SetAttribute("Place", place)
+	end
 
 	-- Hatch Now.
 	do

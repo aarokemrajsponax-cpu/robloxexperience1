@@ -421,6 +421,8 @@ function SHOW.paid(e)
 		icon = "Hatch"
 		title = if e.used then "Ready to open!" else "Hatch Now is yours!"
 		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
+	elseif item.kind == "auto" then
+		title, line, icon, colour = "Auto Collect is yours!", "Your pets' money comes straight to you now.", "Coin", Palette.Gold
 	elseif s then
 		title, line, icon, colour = s.name .. " is yours!", "You're wearing it.", "Hat", s.colour
 	end

@@ -37,6 +37,7 @@ export type Save = {
 	slots: { string }, -- the abilities in use, one to a button ("" for none)
 	extra: number, -- Extra Times they have
 	rush: number, -- Hatch Nows paid for and not used yet
+	auto: boolean, -- the pad's money comes to them by itself (Auto Collect)
 	wanted: string, -- the season's style they were last shown the price of ("" for none)
 	styles: { [string]: boolean },
 	trail: string,
@@ -83,6 +84,7 @@ local TEMPLATE: Save = {
 	slots = { "", "", "", "" },
 	extra = 0,
 	rush = 0,
+	auto = false,
 	wanted = "",
 	styles = {},
 	trail = "",
@@ -200,6 +202,7 @@ local function tidy(save: Save)
 	end
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
+	save.auto = save.auto == true
 	local wanted = Config.Styles[save.wanted]
 	save.wanted = if wanted and wanted.premium and wanted.season then save.wanted else ""
 	save.stars = whole(save.stars, 0, Config.Stars.most, 0)

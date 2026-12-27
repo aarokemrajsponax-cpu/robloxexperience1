@@ -212,6 +212,7 @@ Everything below is on sale. To put another on sale:
 | `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
+| `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. *Not made on Roblox yet* | 249 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -224,7 +225,8 @@ playable for everyone else: the powers take up one of the same four buttons as a
 hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or while they're still
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
-and `Config.Extra`. Money and cocoons are never sold. Hatch Now only shortens the
+and `Config.Extra`. Money and cocoons are never sold. Auto Collect only saves the walk: it's the same money
+the pad would have given. Hatch Now only shortens the
 wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
 it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService). It's offered
 only when the longest wait is a minute or more. (`Config.Rush`)

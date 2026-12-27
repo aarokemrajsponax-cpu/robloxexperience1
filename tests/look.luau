@@ -300,6 +300,28 @@ function SHOW.products()
 			Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, layer[3], look)
 		end
 	end
+	-- 12: a pup with its paws out, and the money coming to it by itself.
+	do
+		local Pet, Icon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Icon")
+		local pup = Load.Instance.new("Folder")
+		pup.Parent = W
+		Pet.build("pup", at(12) * CF.new(0, 0, 0) * CF.Angles(0, 0.12, 0), pup)
+		for k = 0, 8 do
+			local a = k / 9 * math.pi * 2 + 0.35
+			local near = if k % 3 == 0 then 0.8 elseif k % 3 == 1 then 1 else 1.18
+			local f = Load.Instance.new("Folder")
+			f.Parent = W
+			Icon.build("Coin", f)
+			local size = 0.26 + near * 0.12
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					local c = p.CFrame
+					p.Size *= size
+					p.CFrame = at(12) * CF.new(math.cos(a) * 2.25 * near, 2.0 + math.sin(a) * 2.0 * near, -0.6 - (k % 2) * 0.8) * CF.Angles(0.2 * math.sin(k), 0.55 * math.cos(k * 2.1), 0.3 * math.sin(k * 1.7)) * CF.new(c.Position * size) * c.Rotation
+				end
+			end
+		end
+	end
 	for _, c in { { 6, 0.08, green.colour }, { 5, 0.08, green.to } } do
 		Kit.ring(W, "Ring", c[1], 0.14, 0.08, at(10) * CF.new(0, c[2], 0), { c[3] }, 36, { material = NEON })
 	end

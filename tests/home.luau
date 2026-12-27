@@ -48,7 +48,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -504,7 +504,7 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
@@ -537,6 +537,13 @@ for _, device in Draw.devices do
 	end
 	Menus.draw(true)
 	draw("shopBoosts")
+	Load.signalOf(body().Auto.GetAuto, "Activated"):Fire()
+	check(name .. ": money that collects itself, at the price Roblox gives", asked[#asked][1] == "buy" and asked[#asked][2] == "Auto" and priced(body().Auto.GetAuto, "249"))
+	save.auto = true
+	Menus.draw(true)
+	draw("shopAuto")
+	Load.signalOf(body().Auto.Nothing, "Activated"):Fire()
+	check(name .. ": ...theirs: it's on, and can't be bought twice", #asked == 0 or asked[#asked][2] ~= "Auto" or body().Auto:FindFirstChild("GetAuto") == nil)
 	Load.signalOf(body().Time5.GetTime5, "Activated"):Fire()
 	Load.signalOf(body().Hatch.GetHatch, "Activated"):Fire()
 	check(name .. ": boosts: more time, and an end to the wait, at the price Roblox gives", asked[#asked - 1][2] == "Time5" and asked[#asked][1] == "buy" and asked[#asked][2] == "Hatch" and priced(body().Hatch.GetHatch, "59") and string.find(body().Bag.Hatch.Wait.Text, "8:32", 1, true) ~= nil, body().Bag.Hatch.Wait.Text)
