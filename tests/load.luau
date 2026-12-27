@@ -608,6 +608,14 @@ local function run(m)
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
 	end
+	-- (Lune's own keep only the first of two: a card that goes from light to dark was drawn all light.)
+	for name, Key in { ColorSequence = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequenceKeypoint } do
+		env[name] = {
+			new = function(a, b)
+				return roblox[name].new(if b == nil then a else { Key.new(0, a), Key.new(1, b) })
+			end,
+		}
+	end
 	return luau.load(source(path), { debugName = path, environment = env })()
 end
 Load.printed = {}

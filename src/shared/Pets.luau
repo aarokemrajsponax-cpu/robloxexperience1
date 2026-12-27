@@ -178,6 +178,12 @@ function Pets.tier(rarity: string): string
 	return if r and r.season then "Limited" elseif r and r.event then "Event" else rarity
 end
 
+-- Secret, Ethereal and Blessed: the ones over Celestial, that most days nobody sees.
+function Pets.finest(rarity: string?): boolean
+	local r = Config.Rarities[rarity or ""]
+	return r ~= nil and not r.season and not r.event and r.order >= Config.Rarities.Secret.order
+end
+
 -- One in how many cocoons is of this rarity.
 function Pets.cocoonIn(rarity: string): number
 	local all = 0

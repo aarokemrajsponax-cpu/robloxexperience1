@@ -19,8 +19,8 @@ end
 function SHOW.cocoons()
 	SHOW.floor(48, 16)
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
-	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial" } do
-		Cocoon.build(r, CF.new((k - 4) * 7.4, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
+	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed" } do
+		Cocoon.build(r, CF.new((k - 5.5) * 7.4, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
 	end
 end
 function SHOW.limited()
@@ -160,7 +160,7 @@ end
 -- Every cocoon, one at a time.
 function SHOW.gems()
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
-	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed", "Dusk" }
 	for _, s in Load.module("src/shared/SeasonList") do
 		table.insert(list, s.cocoon)
 	end
@@ -168,6 +168,16 @@ function SHOW.gems()
 		Kit.block(W, "Floor", V.new(18, 1, 18), CF.new(k * 20, -0.5, 0), Palette.SlateLight, { studs = "T" })
 		Kit.block(W, "Back", V.new(18, 20, 1), CF.new(k * 20, 9, 9), Palette.Slate)
 		Cocoon.build(r, CF.new(k * 20, 3.8, 0) * CF.Angles(0, 0.25, 0), W)
+	end
+end
+-- The grandest six, two rows: from the front, and turned a third of the way round.
+function SHOW.grand()
+	SHOW.floor(48, 40)
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	for k, r in { "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed" } do
+		for row = 0, 1 do
+			Cocoon.build(r, CF.new((3.5 - k) * 11, 3.6, row * 24) * CF.Angles(0, 0.3 + row * 2.1, 0), W)
+		end
 	end
 end
 -- What's sold for Robux, one to a picture (tools/art/products.py puts each on its background).
@@ -800,6 +810,55 @@ function SHOW.reveal()
 	end
 	Pet.build("lion", CF.new(Plot.Nests[1] + V.new(0, 2.9, 0)) * CF.Angles(0, math.pi / 2, 0), W)
 end
+-- One of the finer cocoons part way through opening: FILM=Secret AT=2.4 PET=raven. (The camera it would
+-- have then is printed: tools/view wants it told.)
+function SHOW.film()
+	local Films = Load.module("src/client/Views/Films")
+	local CocoonView, PetView = Load.module("src/client/Views/CocoonView"), Load.module("src/client/Views/PetView")
+	local kind, at = process.env.FILM or "Secret", tonumber(process.env.AT or "3")
+	local film = Films.list[kind]
+	if not film.away then
+		SHOW.floor(48, 48)
+	end
+	local cocoon = CocoonView.make(kind, W)
+	local pet = PetView.make(process.env.PET or "lion", W, nil, { lit = true })
+	local set = Films.make(kind, CF.new(0, 0, 0), W, cocoon, pet)
+	pet.seed, cocoon.seed = 0, 0
+	local cue = 1
+	for n = 0, math.floor(at * 30) do
+		local t = n / 30
+		while film.cues[cue] and t >= film.cues[cue].at do
+			film.cues[cue].act(set)
+			cue += 1
+		end
+		if t < film.burst then
+			film.move(set, t, t)
+			PetView.pose(pet, CF.new(0, -400, 0), t, 0)
+		else
+			if not set.opened then
+				set.opened = true
+				film.open(set)
+			end
+			PetView.pose(pet, film.after(set, t - film.burst, t), t, 0)
+		end
+	end
+	for _ = 1, 3 do -- (from the root out: a joint's first part, then what hangs from that)
+		settle(cocoon.built.model)
+		settle(pet.model)
+	end
+	local round, close, high, look = 18 - math.min(at, 8) * 3.5, 10.6, 4.7, 1
+	if film.eye then
+		round, close, high, look = film.eye(at)
+		high, look = high - 2.9, look - 2.9
+	end
+	local a = math.rad(round)
+	-- (Rotating (-close, high, 0) about the upright.)
+	print(string.format("CAM [%.3f,%.3f,%.3f] [0,%.3f,0]", -close * math.cos(a), high, close * math.sin(a), look))
+	local fx = W:FindFirstChild("Effects")
+	if fx then
+		fx:Destroy()
+	end
+end
 -- A workout on each machine, as Poses moves it.
 function SHOW.train()
 	SHOW.base()
@@ -925,5 +984,5 @@ for _, b in W:GetDescendants() do
 		end
 	end
 end
-local night = what == "observatory"
+local night = what == "observatory" or process.env.NIGHT ~= nil
 require("../tools/view/export")(W, if night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

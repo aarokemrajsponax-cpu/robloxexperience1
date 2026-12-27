@@ -437,8 +437,8 @@ local Config = {
 		Mythic = { order = 6, chance = 0.15, open = 1200, income = 90, show = 3 },
 		Celestial = { order = 7, chance = 0.05, open = 1800, income = 250, show = 4 },
 		-- The three nobody's told about in advance. One in a round is news for the whole server.
-		Secret = { order = 8, chance = 0.02, open = 2400, income = 1000, show = 4 },
-		Ethereal = { order = 9, chance = 0.007, open = 3000, income = 3500, show = 4 },
+		Secret = { order = 8, chance = 0.03, open = 2400, income = 1000, show = 4 },
+		Ethereal = { order = 9, chance = 0.01, open = 3000, income = 3500, show = 4 },
 		Blessed = { order = 10, chance = 0.002, open = 3600, income = 12000, show = 4 },
 	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string?, event: string? } },
 

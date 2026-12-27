@@ -1,8 +1,9 @@
 --!strict
 -- A cocoon opening. The camera comes in close; it rocks, cracks three times with light pouring out,
 -- then bursts, and the pet is there. A little over two seconds, and a press skips ahead; then the
--- camera goes back to where it came from. For a rare
--- one the world goes dark and it takes its time; and a golden or starlit pet turns before your eyes.
+-- camera goes back to where it came from. A Legendary one or finer takes its time, and each kind opens in
+-- its own way (Views/Films): the three finest on a stage of their own, with the screen going to one
+-- colour on the way there and back. And a golden or starlit pet turns before your eyes.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +18,7 @@ local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Look = require(script.Parent.Parent.UI.Look)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
+local Films = require(script.Parent.Parent.Views.Films)
 local PetView = require(script.Parent.Parent.Views.PetView)
 
 local Reveal = {}
@@ -25,20 +27,22 @@ export type Hatched = { nest: number, rarity: string, id: string, uid: number, n
 
 local CRACKS = { 0.75, 1.15, 1.5 }
 local BURST = 1.95
-local SLOW = { cracks = { 0.8, 1.4, 1.9, 2.3, 2.6 }, burst = 3.1 } -- for the rare ones
+local SLOW = { cracks = { 0.8, 1.4, 1.9, 2.3, 2.6 }, burst = 3.1 } -- for a rare one with no film of its own
 local TURN = 1.6 -- a golden or starlit pet shows it this long after it's out: time to read what it was
 local FANFARE = 0.55 -- the tune comes in as the pet lands, not on top of the burst
 local MOST = 7 -- it closes by itself this long after that
+local CUT = 0.4 -- off to the stage under the island, for one that has it to itself
+local LIFT = 0.45 -- and this long for the screen to clear, there and back
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, rise: string, rising: boolean, tune: number?, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean }? = nil
+local running: { e: Hatched, frame: CFrame, age: number, cracked: number, burst: boolean, rise: string, rising: boolean, tune: number?, turned: boolean, show: number, cracks: { number }, bursts: number, cocoon: CocoonView.View, pet: PetView.View, fine: PetView.View?, start: CFrame?, over: boolean, film: Films.Film?, set: Films.Set?, cue: number, veil: number? }? = nil
 local dark: ColorCorrectionEffect? = nil
 local from: CFrame? = nil -- where the camera was
 local BACK = 0.32 -- seconds it takes to go back there
-local back: { from: CFrame, to: CFrame, age: number }? = nil
+local back: { from: CFrame, to: CFrame, age: number, veil: boolean }? = nil
 
 -- Set by Controllers/Home: one has started, and it's all over.
 Reveal.onStart = function(_e: Hatched) end
@@ -63,6 +67,9 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	local flash = Look.box(g, "Flash", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
 	flash.ZIndex = 5
 	parts.flash = flash
+	local veil = Look.box(g, "Veil", UDim2.fromScale(1, 1), nil, Look.INK, 1)
+	veil.ZIndex = 6
+	parts.veil = veil
 	local foot = Look.box(g, "Foot", UDim2.fromScale(1, 0.46), UDim2.fromScale(0, 0.54), Look.INK)
 	local fade = Look.shade(foot, Look.WHITE, Look.WHITE, 90)
 	fade.Transparency = NumberSequence.new(1, 0.35)
@@ -100,7 +107,6 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.odds.Size = UDim2.new(1, -pad * 2, 0, if small then 20 else 28)
 	parts.go = Look.text(card, "Go", if small then 13 else 17, true, Look.WHITE)
 	parts.go.Position = UDim2.fromOffset(0, if small then 106 else 168)
-	parts.go.Text = "Press to carry on"
 	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
 	new.AnchorPoint = Vector2.new(0.5, 0.5)
 	new.Rotation = 7
@@ -144,7 +150,8 @@ local function say(e: Hatched, finish: string?)
 		elseif season then "Only from " .. e.rarity .. " cocoons, only in season."
 		elseif Config.Rarities[pet.rarity].event then string.format("Only from Vespera. %d%% of her cocoons have one.", math.floor(chance * 100 + 0.5))
 		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
-	) .. (if e.out then "" else " It's resting until there's a stand free.")
+	)
+	parts.go.Text = (if e.out then "" else "It rests until there's a stand free.  ") .. "Press to carry on"
 end
 
 local function begin()
@@ -156,7 +163,11 @@ local function begin()
 	local e = first.e
 	local show = Pets.show(e.id, nil)
 	local slow = show >= 2
-	local how: PetView.How = { lit = true, shaft = 22 }
+	local film = Films.list[e.rarity]
+	-- (No pillar of light where there's a sky painted behind it.)
+	local how: PetView.How = { lit = true, shaft = if film and film.away then nil else 22 }
+	local frame = first.frame * CFrame.new(Plot.Nests[e.nest] or Plot.Nests[1])
+	local cocoon, pet = CocoonView.make(e.rarity, stage), PetView.make(e.id, stage, nil, how)
 	running = {
 		e = first.e,
 		turned = false,
@@ -164,16 +175,20 @@ local function begin()
 		over = false,
 		show = show,
 		cracks = if slow then SLOW.cracks else CRACKS,
-		bursts = if slow then SLOW.burst else BURST,
+		bursts = if film then film.burst elseif slow then SLOW.burst else BURST,
 		rise = if slow then "riseLong" else "rise",
 		rising = false,
 		fine = if e.finish then PetView.make(e.id, stage, e.finish, how) else nil,
-		frame = first.frame * CFrame.new(Plot.Nests[first.e.nest] or Plot.Nests[1]),
+		frame = frame,
 		age = 0,
 		cracked = 0,
 		burst = false,
-		cocoon = CocoonView.make(first.e.rarity, stage),
-		pet = PetView.make(first.e.id, stage, nil, how),
+		cocoon = cocoon,
+		pet = pet,
+		film = film,
+		set = Films.make(e.rarity, frame * CFrame.new(0, 2.9 - (if film and film.away then Films.DEEP else 0), 0), stage, cocoon, pet),
+		cue = 1,
+		veil = nil,
 	}
 	back = nil
 	if gui then
@@ -193,9 +208,15 @@ function Reveal.running(): boolean
 	return running ~= nil or back ~= nil
 end
 
+-- The camera's on the stage under the island: what goes with it (the weather) should stay behind.
+function Reveal.away(): boolean
+	local r = running
+	return r ~= nil and r.film ~= nil and r.film.away and r.age >= CUT
+end
+
 function Reveal.skip()
 	local r = running
-	if not r then
+	if not r or r.veil then
 		return
 	end
 	if r.age < r.bursts then
@@ -215,6 +236,9 @@ local function clear()
 	end
 	running = nil
 	Sounds.stop(r.rise)
+	if r.set then
+		r.set.home:Destroy()
+	end
 	r.cocoon.built.model:Destroy()
 	r.pet.model:Destroy()
 	if r.fine then
@@ -224,6 +248,7 @@ local function clear()
 		dark.Enabled = false
 	end
 	parts.flash.BackgroundTransparency = 1
+	parts.veil.BackgroundTransparency = 1
 	parts.new.Visible = false
 	Reveal.onDone(r.e)
 end
@@ -232,14 +257,19 @@ local function finish(camera: Camera?)
 	if not r then
 		return
 	end
-	-- (The pet goes off to its stand in a puff.)
-	Effects.sparkle((r.frame * CFrame.new(0, 4.4, 0)).Position, PetView.glow(r.e.id, r.e.finish), 22, 16, 0.6)
+	local away = r.film ~= nil and r.film.away
+	if not away then
+		-- (The pet goes off to its stand in a puff.)
+		Effects.sparkle((r.frame * CFrame.new(0, 4.4, 0)).Position, PetView.glow(r.e.id, r.e.finish), 22, 16, 0.6)
+	elseif camera and from then
+		camera.CFrame = from
+	end
 	clear()
 	if #queue > 0 then
 		begin()
 	else
 		Sounds.play("close")
-		back = { from = if camera then camera.CFrame else CFrame.new(), to = from or CFrame.new(), age = 0 }
+		back = { from = if camera then camera.CFrame else CFrame.new(), to = from or CFrame.new(), age = 0, veil = away }
 	end
 end
 
@@ -250,10 +280,12 @@ local function leave(dt: number, camera: Camera?)
 		return
 	end
 	b.age += dt
-	local x = math.clamp(b.age / BACK, 0, 1)
+	local x = math.clamp(b.age / (if b.veil then LIFT else BACK), 0, 1)
+	-- (Back from the stage, the screen clears; the card went while it was covered.)
+	parts.veil.BackgroundTransparency = if b.veil then x else 1
 	parts.scale.Scale = math.max(0.02, 1 - (x / 0.5) ^ 2)
-	parts.card.Visible = x < 0.5
-	parts.foot.Visible = x < 0.5
+	parts.card.Visible = x < 0.5 and not b.veil
+	parts.foot.Visible = x < 0.5 and not b.veil
 	if camera and from and camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CFrame = b.from:Lerp(b.to, x * x * (3 - 2 * x))
 	end
@@ -292,12 +324,26 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	local colour, glow = Look.rarity(e.rarity), Palette.Rarity[e.rarity].glow
 	local grand = Config.Rarities[e.rarity].show >= 1
 	local BURST = r.bursts
+	local film, set = r.film, r.set
+	-- (Where it's happening: over the nest, or on the stage.)
+	local there = film ~= nil and film.away and t >= CUT
+	local frame = if there then r.frame * CFrame.new(0, -Films.DEEP, 0) else r.frame
+	if film and film.away then
+		parts.veil.BackgroundColor3 = film.veil
+		local on = if t < CUT then t / CUT else 1 - (t - CUT) / LIFT
+		if r.veil then
+			r.veil += dt
+			on = r.veil / (LIFT * 0.6)
+		end
+		parts.veil.BackgroundTransparency = 1 - math.clamp(on, 0, 1)
+	end
 	-- (The world goes quiet and dark while a rare one cracks, and comes back with the light.)
 	if dark then
-		dark.Enabled = r.show >= 2 and not Effects.calm
+		dark.Enabled = r.show >= 2 and not Effects.calm and not there
 		local deep = if t < BURST then math.clamp(t / 1.2, 0, 1) else math.clamp(1 - (t - BURST) / 1.6, 0, 1)
-		dark.Brightness = -0.16 * deep
-		dark.Saturation = -0.35 * deep
+		dark.Brightness = -0.16 * deep * (if film and film.deep then film.deep else 1)
+		dark.Saturation = if film and film.tint then -0.1 * deep else -0.35 * deep
+		dark.TintColor = if film and film.tint then Palette.White:Lerp(film.tint, deep) else Palette.White
 	end
 	local egg = r.frame * CFrame.new(0, 5.4, 0)
 	-- The camera: in from wherever it was, then slowly round.
@@ -310,33 +356,55 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		r.start = start
 		local x = math.clamp(t / 0.55, 0, 1)
 		x = x * x * (3 - 2 * x)
-		local round = math.rad(18 - math.min(t, 8) * 3.5)
-		local close = -12.5 + math.min(t, BURST) * (2.34 / BURST) - (if r.show >= 3 then math.clamp((t - BURST) / 0.5, 0, 1) * 2.2 else 0)
-		local eye = (r.frame * CFrame.Angles(0, round, 0) * CFrame.new(close, 7.6, 0)).Position
-		local want = CFrame.lookAt(eye, (r.frame * CFrame.new(0, 3.9, 0)).Position)
-		camera.CFrame = if t < 0.55 then start:Lerp(want, x) else want
+		local round = 18 - math.min(t, 8) * 3.5
+		local close = 12.5 - math.min(t, BURST) * (2.34 / BURST) + (if r.show >= 3 then math.clamp((t - BURST) / 0.5, 0, 1) * 2.2 else 0)
+		local high, look = 7.6, 3.9
+		if film and film.eye and there then
+			round, close, high, look = film.eye(t)
+		end
+		local eye = (frame * CFrame.Angles(0, math.rad(round), 0) * CFrame.new(-close, high, 0)).Position
+		local want = CFrame.lookAt(eye, (frame * CFrame.new(0, look, 0)).Position)
+		camera.CFrame = if t < 0.55 and not there then start:Lerp(want, x) else want
 	end
-	-- (Something coming, all the way up to the burst.)
-	if not r.rising and t < BURST then
+	if film and set then
+		-- (What's been skipped over isn't heard all at once.)
+		local cue = film.cues[r.cue]
+		while cue and t >= cue.at do
+			if t - cue.at < 0.3 and t < BURST then
+				cue.act(set)
+			end
+			r.cue += 1
+			cue = film.cues[r.cue]
+		end
+	elseif not r.rising and t < BURST then
+		-- (Something coming, all the way up to the burst.)
 		r.rising = true
 		Sounds.play(r.rise)
 	end
-	-- The cocoon: rocking harder and harder, open a little further with each crack.
-	for k, at in r.cracks do
-		if t >= at and r.cracked < k and t < BURST then
-			r.cracked = k
-			Sounds.play("crack", { pitch = 0.9 + k * 0.12 })
-			Effects.sparkle(egg.Position, glow, 8 * k, 12 + k * 4, 0.6)
-			Effects.shake(0.15 * k)
-			if r.show >= 2 then
-				Effects.ring(egg.Position - Vector3.new(0, 2.6, 0), glow, 8 + k * 4, 0.5)
-			end
-		end
-	end
 	if t < BURST then
-		local rock = (0.03 + r.cracked * 0.05) * math.sin(now * (24 + r.cracked * 8))
-		CocoonView.crack(r.cocoon, 0.03 + r.cracked * (0.27 / #r.cracks) + math.sin(now * 20) * 0.015)
-		CocoonView.pose(r.cocoon, egg * CFrame.Angles(rock, now * 0.5, rock * 0.8), now, 1.5 + r.cracked * 1.6)
+		if film and set then
+			film.move(set, t, now)
+			if film.away and not there then
+				-- (Still in its nest, while the screen goes.)
+				CocoonView.pose(r.cocoon, egg * CFrame.Angles(0, math.pi / 2, 0), now, 1.5)
+			end
+		else
+			-- The cocoon: rocking harder and harder, open a little further with each crack.
+			for k, at in r.cracks do
+				if t >= at and r.cracked < k then
+					r.cracked = k
+					Sounds.play("crack", { pitch = 0.9 + k * 0.12 })
+					Effects.sparkle(egg.Position, glow, 8 * k, 12 + k * 4, 0.6)
+					Effects.shake(0.15 * k)
+					if r.show >= 2 then
+						Effects.ring(egg.Position - Vector3.new(0, 2.6, 0), glow, 8 + k * 4, 0.5)
+					end
+				end
+			end
+			local rock = (0.03 + r.cracked * 0.05) * math.sin(now * (24 + r.cracked * 8))
+			CocoonView.crack(r.cocoon, 0.03 + r.cracked * (0.27 / #r.cracks) + math.sin(now * 20) * 0.015)
+			CocoonView.pose(r.cocoon, egg * CFrame.Angles(rock, now * 0.5, rock * 0.8), now, 1.5 + r.cracked * 1.6)
+		end
 		PetView.pose(r.pet, r.frame * CFrame.new(0, -400, 0), now, 0)
 		if r.fine then
 			PetView.pose(r.fine, r.frame * CFrame.new(0, -400, 0), now, 0)
@@ -345,6 +413,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		parts.card.Visible, parts.new.Visible, parts.foot.Visible = false, false, false
 		return
 	end
+	egg = frame * CFrame.new(0, 5.4, 0)
 	local s = t - BURST
 	if not r.burst then
 		r.burst = true
@@ -355,14 +424,16 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 		-- (Trumpets for every pet: a short call for most, the whole fanfare for the fine ones. If it's about
 		-- to turn to gold, they wait for that.)
 		r.tune = if r.fine then nil else FANFARE
-		Effects.ring(egg.Position, colour, 26, 0.6)
-		Effects.ring(egg.Position, glow, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
+		if film and set then
+			film.open(set)
+		end
 		Effects.sparkle(egg.Position, glow, if grand then 60 else 34, 26, 1.3)
-		Effects.bits(egg.Position, { colour, glow, Palette.White }, if grand then 26 else 14, 30, 0.6, 1.2)
-		Effects.shake(if grand then 0.9 else 0.5)
-		if r.show >= 3 then
-			Effects.dome(egg.Position, glow, 34, 0.8)
-			Effects.bits(egg.Position, { Palette.Gold, Palette.White, glow }, 30, 40, 0.5, 1.8)
+		if not there then
+			-- (On the stage it's quieter than this: the stage does the work.)
+			Effects.ring(egg.Position, colour, 26, 0.6)
+			Effects.ring(egg.Position, glow, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
+			Effects.bits(egg.Position, { colour, glow, Palette.White }, if grand then 26 else 14, 30, 0.6, 1.2)
+			Effects.shake(if grand then 0.9 else 0.5)
 		end
 		say(e, nil)
 	end
@@ -384,11 +455,16 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	end
 	-- The shell flies apart; the pet lands, spins once and settles.
 	local fly = math.min(1, s / 0.45)
-	CocoonView.crack(r.cocoon, 0.3 + fly * 7)
-	CocoonView.pose(r.cocoon, if s < 0.4 then egg else egg * CFrame.new(0, -400, 0), now, 3)
+	local stood: CFrame? = nil
+	if film and set then
+		stood = film.after(set, s, now)
+	else
+		CocoonView.crack(r.cocoon, 0.3 + fly * 7)
+		CocoonView.pose(r.cocoon, if s < 0.4 then egg else egg * CFrame.new(0, -400, 0), now, 3)
+	end
 	local hop = math.clamp(s / 0.6, 0, 1)
 	local high = math.sin(hop * math.pi) * 3.2
-	local face = r.frame * CFrame.new(0, 2.9 + high, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
+	local face = stood or r.frame * CFrame.new(0, 2.9 + high, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
 	local away = r.frame * CFrame.new(0, -400, 0)
 	local since = if r.turned then s - TURN else s
 	local joy = if since < 2 then math.max(0, 1 - since / 2) else 0
@@ -396,14 +472,23 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	if fine then
 		PetView.pose(fine, if r.turned then face else away, now, joy)
 	end
-	parts.flash.BackgroundTransparency = math.clamp(since / 0.35, 0, 1)
+	-- (Gentler for whoever has asked for calm, and in the light of the thing itself on the stage.)
+	local bright = (if film and not r.turned then film.flash else 1) * (if Effects.calm then 0.35 else 1)
+	parts.flash.BackgroundColor3 = if there then glow else Look.WHITE
+	parts.flash.BackgroundTransparency = 1 - bright * math.clamp(1 - since / (if there then 0.8 else 0.35), 0, 1)
 	local x = math.clamp((s - 0.35) / 0.3, 0, 1) - 1
 	parts.card.Visible, parts.foot.Visible = s > 0.35, s > 0.35
 	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
 	parts.new.Visible = e.new and s > 0.7
 	parts.go.TextTransparency = if s > 1.1 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
 	if r.over or s >= MOST + (if fine then TURN else 0) then
-		finish(camera)
+		if not there then
+			finish(camera)
+		elseif not r.veil then
+			r.veil = 0
+		elseif r.veil >= LIFT * 0.6 then
+			finish(camera)
+		end
 	end
 end
 

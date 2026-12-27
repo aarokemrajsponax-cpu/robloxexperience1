@@ -1,6 +1,7 @@
 --!strict
 -- Draws a cocoon on every carrier the server has in the round, and brings it to life: it bobs and
--- turns while it's free, sways while it's carried, its core breathes, and what circles it circles.
+-- turns while it's free, sways while it's carried, its core breathes, and what circles it circles. The
+-- three grandest each have a life of their own as well.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -8,6 +9,7 @@ local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local Rig = require(script.Parent.Rig)
 local Shaft = require(script.Parent.Shaft)
@@ -24,6 +26,7 @@ export type View = {
 	id: unknown, -- the number the server knows it by, as last drawn
 	seed: number,
 	at: Vector3?, -- where it was last drawn, free
+	held: boolean?, -- somebody has it over their head
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
 	glints: ParticleEmitter?,
 	rate: number, -- of those, a second
@@ -31,6 +34,51 @@ export type View = {
 	jolt: number, -- just been hit: 1, dying away
 	bar: { gui: BillboardGui, fill: Frame }?, -- somebody picking it up, and how far they've got
 }
+-- The glints that drift off a fine one: how they're pulled, how big, how many a second. (The rest go up
+-- gently, more of them the finer it is.)
+local DRIFT: { [string]: { pull: number, size: number, rate: number? } } = {
+	Mythic = { pull = 2.6, size = 0.32 }, -- up, like embers
+	Celestial = { pull = -1, size = 0.32 }, -- down round the moon, like snow
+	Secret = { pull = -0.5, size = 0.26, rate = 5 }, -- hardly any: it isn't telling
+	Ethereal = { pull = -9, size = 0.24, rate = 7 }, -- drips
+	Blessed = { pull = 1.2, size = 0.38, rate = 8 }, -- motes in the morning light
+}
+local UP: { pull: number, size: number, rate: number? } = { pull = 1.1, size = 0.32 }
+
+-- What each of the three grandest does by itself: moves its own pieces, and says how the whole of it is
+-- jogged. `t` is its own clock.
+local ALIVE: { [string]: (rig: Rig.Rig, t: number) -> CFrame } = {}
+-- (Something in there knocks, twice, every few seconds; and looks out of the keyhole, this way and that.)
+function ALIVE.Secret(rig, t)
+	local since = t % 6.4
+	local knock = math.max(0, 1 - since / 0.2) + math.max(0, 1 - math.abs(since - 0.34) / 0.16)
+	for k = 1, 4 do
+		Rig.turn(rig, "Latch" .. k, CFrame.Angles(knock * 0.2, 0, 0))
+	end
+	Rig.turn(rig, "Shackle", CFrame.new(0, knock * 0.1, 0))
+	local glance = t * 0.55
+	local from, to = math.noise(math.floor(glance) * 5.31, 0.7), math.noise(math.floor(glance + 1) * 5.31, 0.7)
+	local x = math.clamp((glance % 1) * 9, 0, 1)
+	local shut = (t * 0.27) % 1 < 0.04
+	for side = 1, 2 do
+		Rig.turn(rig, "Eye" .. side, CFrame.new(math.clamp((from + (to - from) * x) * 0.34, -0.14, 0.14), 0, if shut then 0.2 else 0))
+	end
+	return CFrame.new(0, knock * 0.12, 0) * CFrame.Angles(knock * 0.05, 0, knock * 0.04)
+end
+-- (The bead at the tip is always about to part from it.)
+function ALIVE.Ethereal(rig, t)
+	local pull = 0.5 + 0.5 * math.sin(t * 1.5)
+	Rig.turn(rig, "Tip", CFrame.new(0, pull * 0.24, 0))
+	return CFrame.new(0, math.sin(t * 1.1) * 0.08, 0)
+end
+-- (Its wings stir, as if it were asleep.)
+function ALIVE.Blessed(rig, t)
+	local stir = math.sin(t * 1.3) * 0.07 + math.max(0, math.sin(t * 0.55)) ^ 16 * math.sin(t * 11) * 0.08
+	Rig.turn(rig, "WingL", CFrame.Angles(0, stir, 0))
+	Rig.turn(rig, "WingR", CFrame.Angles(0, -stir, 0))
+	return CFrame.new()
+end
+
 -- Who's picking what up: by the cocoon's id, then by who.
 type Reach = { from: number, to: number, mine: boolean }
 local reaches: { [number]: { [string]: Reach } } = {}
@@ -49,10 +97,14 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 	for k, f in built.facets do
 		joints["facet" .. k] = { base = CFrame.new(), parts = f.parts }
 	end
+	for name, j in built.joints do
+		joints[name] = j
+	end
 	local about = Config.Rarities[rarity]
+	local drift = DRIFT[rarity] or UP
+	local rate = drift.rate or 2 + (if about then about.show else 0) * 2
 	local glints: ParticleEmitter? = nil
 	if about and about.show >= 1 then
-		-- (Glints drifting off it: up from a dragon's like embers, down round the moon's like snow.)
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Glints"
 		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -60,15 +112,15 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		e.LightEmission = 0.9
 		e.Lifetime = NumberRange.new(1, 2)
 		e.Speed = NumberRange.new(0.2, 0.9)
-		e.Acceleration = Vector3.new(0, if rarity == "Celestial" then -1 elseif rarity == "Mythic" then 2.6 else 1.1, 0)
+		e.Acceleration = Vector3.new(0, drift.pull, 0)
 		e.SpreadAngle = Vector2.new(180, 180)
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.32), NumberSequenceKeypoint.new(1, 0) })
-		e.Rate = 2 + about.show * 2
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, drift.size), NumberSequenceKeypoint.new(1, 0) })
+		e.Rate = rate
 		e.Parent = Kit.block(built.model, "Glory", Vector3.new(4, 4.8, 4), CFrame.new(), Palette.White, { fade = 1, shadow = false })
 		glints = e
 	end
 	local rig = Rig.bind(built.model, built.core, joints)
-	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0, glints = glints, rate = 2 + (if about then about.show else 0) * 2 }
+	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0, glints = glints, rate = rate }
 	for k, h in built.halos do
 		local j = rig.joints["halo" .. k]
 		table.insert(view.halos, { weld = j.weld, base = j.base, h = h })
@@ -79,7 +131,8 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		table.insert(view.orbit, { weld = j.weld, o = o })
 	end
 	if shaft and about and about.show >= 2 then
-		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, 3 + about.show * 0.5, shaft)
+		local top = Pets.finest(rarity)
+		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, if top then 7 else 3 + about.show * 0.5, shaft, top)
 	end
 	built.model.Parent = parent
 	return view
@@ -87,18 +140,25 @@ end
 
 -- `lit`: how brightly it glows, 1 as normal. Used by the nests too, where it grows as it's about to open.
 function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
-	view.rig.root.CFrame = at
+	local alive = ALIVE[view.rarity]
+	view.rig.root.CFrame = if alive then at * alive(view.rig, now + view.seed) else at
 	if view.glints then
-		view.glints.Rate = if CocoonView.calm then view.rate / 3 else view.rate
+		view.glints.Rate = if CocoonView.calm or view.held then view.rate / 3 else view.rate
 	end
 	if view.shaft then
-		Shaft.move(view.shaft, at.Position - Vector3.new(0, 3, 0))
+		-- (Over somebody's head it starts above the cocoon: they have to see where they're going.)
+		Shaft.move(view.shaft, at.Position + Vector3.new(0, if view.held then 2.6 else -3, 0))
 	end
 	for _, h in view.halos do
 		h.weld.C0 = h.base * CFrame.Angles(0, now * h.h.speed, 0)
 	end
 	for _, x in view.orbit do
 		local o = x.o
+		if o.swim then
+			-- (Round the inside of it, up and down as it goes, nose first.)
+			x.weld.C0 = CFrame.Angles(o.tilt, o.turn + now * o.speed, 0) * CFrame.new(0, o.high * math.cos(now * 0.6) + math.sin(now * 1.1 + o.turn) * 0.4, -o.radius) * CFrame.Angles(0, math.pi / 2, 0)
+			continue
+		end
 		x.weld.C0 = CFrame.Angles(o.tilt, o.turn + now * o.speed, 0) * CFrame.new(0, o.high + math.sin(now * 2 + o.turn) * 0.25, -o.radius) * (if o.tumble then CFrame.Angles(now * 1.7, now * 2.1, 0) else CFrame.Angles(0, now * 1.3, 0))
 	end
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
@@ -228,6 +288,7 @@ function CocoonView.step(now: number)
 			local at = part.CFrame
 			local held = part:GetAttribute("State") == "held"
 			view.id = part:GetAttribute("Id")
+			view.held = held
 			reachBar(view, view.id, not held, part, now)
 			view.jolt = math.max(0, view.jolt - dt * 3.2)
 			if held then

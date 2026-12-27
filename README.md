@@ -11,8 +11,8 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
 on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
-There are 47 pets, 31 of them in the seven ordinary kinds of cocoon; finding every one of a kind is worth 5%
-more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
+There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (1 in 50,000); finding
+every one of a kind is worth 5% more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
