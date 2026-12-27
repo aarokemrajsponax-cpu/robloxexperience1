@@ -36,8 +36,21 @@ Art.sheets = {
 			"cocoon Mythic", "cocoon Celestial", "cocoon Dusk", "cocoon Frostlight",
 		},
 	},
-	PetsA = {
-		id = 77740443909523,
+	-- (Its first eight places hold pets as they used to look: not used any more.)
+	Season = {
+		id = 117170256034521,
+		across = 5,
+		names = {
+			"", "", "", "", "",
+			"", "", "", "cocoon Gala", "cocoon Glacier",
+			"cocoon Sweetheart", "cocoon Clover", "cocoon Blossom", "cocoon Storm", "cocoon Tidal",
+			"cocoon Solar", "cocoon Meteor", "cocoon Harvest", "cocoon Haunted", "cocoon Amber",
+		},
+	},
+	-- Every pet, the three finest cocoons, and the icons and weapons that came last: three pictures still to
+	-- be uploaded.
+	Pets1 = {
+		id = 0,
 		across = 5,
 		names = {
 			"pet pup", "pet bunny", "pet tabby", "pet bear", "pet duck",
@@ -47,36 +60,25 @@ Art.sheets = {
 			"pet peacock", "pet leopard", "pet lovebird", "pet hare", "pet fawn",
 		},
 	},
-	PetsB = {
-		id = 117170256034521,
+	Pets2 = {
+		id = 0,
 		across = 5,
 		names = {
 			"pet ram", "pet turtle", "pet toucan", "pet wolf", "pet squirrel",
-			"pet bat", "pet moose", "pet reindeer", "cocoon Gala", "cocoon Glacier",
-			"cocoon Sweetheart", "cocoon Clover", "cocoon Blossom", "cocoon Storm", "cocoon Tidal",
-			"cocoon Solar", "cocoon Meteor", "cocoon Harvest", "cocoon Haunted", "cocoon Amber",
+			"pet bat", "pet moose", "pet reindeer", "pet piglet", "pet hamster",
+			"pet penguin", "pet raccoon", "pet koala", "pet redpanda", "pet lynx",
+			"pet kitsune", "pet tiger", "pet pegasus", "pet glacier", "pet qilin",
+			"pet whale", "pet nova", "pet raven", "pet kraken", "pet manta",
 		},
 	},
-	-- (Everything that came after the first sheets.)
 	More = {
 		id = 0,
 		across = 5,
 		names = {
-			"pet piglet", "pet hamster", "pet penguin", "pet raccoon", "pet koala",
-			"pet redpanda", "pet lynx", "pet kitsune", "pet tiger", "pet pegasus",
-			"pet glacier", "pet qilin", "pet whale", "pet nova", "icon Hop",
-			"icon Hook", "icon Trap", "icon Swap", "icon Comet", "weapon Pillow",
-			"weapon Trout", "weapon Lolly", "weapon Anchor", "weapon Wand", "weapon Scepter",
-		},
-	},
-	-- The three finest kinds.
-	Finest = {
-		id = 0,
-		across = 3,
-		names = {
-			"pet raven", "pet kraken", "pet manta",
-			"pet jelly", "pet lamb", "pet swan",
-			"cocoon Secret", "cocoon Ethereal", "cocoon Blessed",
+			"pet jelly", "pet lamb", "pet swan", "icon Hop", "icon Hook",
+			"icon Trap", "icon Swap", "icon Comet", "weapon Pillow", "weapon Trout",
+			"weapon Lolly", "weapon Anchor", "weapon Wand", "weapon Scepter", "cocoon Secret",
+			"cocoon Ethereal", "cocoon Blessed",
 		},
 	},
 	-- What trails and auras are drawn with, over a picture of the player (client/UI/Dress). The ribbon,

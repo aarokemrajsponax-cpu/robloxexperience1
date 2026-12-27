@@ -23,12 +23,12 @@ local Economy = Load.module("src/shared/Economy")
 local Pets = Load.module("src/shared/Pets")
 local Plot = Load.module("src/shared/Plot")
 local dir = process.args[1]
--- lune run tests/home.luau <folder> sheets: drawn as it'll be once the five sheets are uploaded.
+-- lune run tests/home.luau <folder> sheets: drawn as it'll be once every sheet is uploaded.
 if process.args[2] == "sheets" then
 	local k = 0
 	for _, sheet in Load.module("src/shared/Art").sheets do
 		k += 1
-		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5, More = 6 })[_] or 0
+		sheet.id = ({ Icons = 1, Gear = 2, Season = 4, Style = 5, Pets1 = 7, Pets2 = 8, More = 9 })[_]
 	end
 end
 

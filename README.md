@@ -160,10 +160,11 @@ screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.lu
 ## The pictures in the menus
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
-(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into six sheets in
-`tools/art/publish`. Five are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **The sixth,
-`sheet-more.png` (the new pets, weapons and abilities), is still to be uploaded**: until its number is there
-(`More`, in the same list) those show as small 3D models instead. To put one up, or draw one again:
+(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into seven sheets in
+`tools/art/publish`. Four are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **Three are
+still to be uploaded: `sheet-pets1.png`, `sheet-pets2.png` and `sheet-more.png`** (every pet as it looks now, and
+the newest cocoons, weapons and abilities). Until their numbers are there (`Pets1`, `Pets2` and `More`, in the same
+list) those show as small 3D models instead, which a phone finds harder to draw. To put one up, or draw one again:
 
 1. In Studio: **View** → **Asset Manager** → **Import**, and pick the sheet (as an image, not a decal),
    with the same owner as the game, or the game can't show it.

@@ -21,7 +21,7 @@ for _, item in Products.list do
 end
 if process.args[2] == "sheets" then
 	for name, sheet in Load.module("src/shared/Art").sheets do
-		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5 })[name]
+		sheet.id = ({ Icons = 1, Gear = 2, Season = 4, Style = 5, Pets1 = 7, Pets2 = 8, More = 9 })[name]
 	end
 end
 
