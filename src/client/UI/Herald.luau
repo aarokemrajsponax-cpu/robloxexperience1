@@ -19,12 +19,17 @@ export type Notice = { title: string, line: string?, colour: Color3, pet: string
 local gui: ScreenGui? = nil
 local stage: GuiBase2d? = nil
 local small, wide = false, 560
+local middle = 0 -- how far right of the middle of the screen it stands
+local across_ = 1280
+-- Set by Home: at home there are menu buttons down the left and PLAY down the right, and it stands between them.
+Herald.home = false
 local queue: { Notice } = {}
 local now_: { frame: Frame, scale: UIScale, shine: Frame, edge: UIStroke?, age: number, life: number, foot: number }? = nil
 local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
+	across_ = screen.X
 	wide = math.min(if small then math.clamp(screen.X - 438, 340, 430) else 700, screen.X - 40) -- (clear of the buttons either side)
 	if gui then
 		gui:Destroy()
@@ -46,12 +51,17 @@ local function draw(n: Notice)
 		return
 	end
 	local top = finest(n)
+	local from, to = if small then 306 else 192, across_ - (if small then 182 else 250)
+	local beside = Herald.home and to - from >= 300
+	local wide = if beside then math.min(wide, to - from) else wide
+	-- (In the middle of the screen if there's room.)
+	middle = if beside then math.clamp(across_ / 2, from + wide / 2, to - wide / 2) - across_ / 2 else 0
 	-- (Two rows for a line that would have to be tiny on one.)
 	local room = wide - (if n.pet or n.cocoon or n.icon then (if small then 80 else 132) else 16) - 16
 	local rows = if n.line and room / (#n.line * 0.54) < (if small then 14 else 18) then 2 else 1
 	local tall = if top then (if small then 6 else 14) else 0
 	local high = (if small then 56 else 90) + (rows - 1) * (if small then 18 else 25) + tall
-	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 106 else 152), Look.WHITE)
+	local f = Look.box(g, "Notice", UDim2.fromOffset(wide, high), UDim2.new(0.5, middle, 0, if small then 106 else 152), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(f, if small then 14 else 20)
 	local edge: UIStroke? = nil

@@ -1056,6 +1056,7 @@ function Home.step(now: number, dt: number, phase: string?)
 			ask("owner", { act = "look" })
 		end
 	end
+	Herald.home = Home.atHome()
 	Herald.step(dt, Reveal.running() or Panel.current() ~= nil)
 	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then

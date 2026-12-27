@@ -146,6 +146,7 @@ for _, device in Draw.devices do
 	local Palette = Load.module("src/shared/Palette")
 	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 330,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
 	Herald.show({ title = "Frostlight cocoon!", line = "Limited: a pet you can only win in season.", colour = Palette.Rarity.Frostlight.main, cocoon = "Frostlight" })
+	Herald.home = true
 	Herald.step(1 / 30, true)
 	check(name .. ": a notice waits while something else has the screen", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil and not gui.Herald.Enabled)
 	for _ = 1, 14 do
@@ -153,6 +154,16 @@ for _, device in Draw.devices do
 	end
 	draw("herald")
 	local n = Draw.on(gui, "Herald").Notice
+	do
+		local base, play = home.Menus.Base, home.Play
+		local a, as = Look.place(base)
+		local b, bs = Look.place(n)
+		local p = Look.place(play)
+		-- (The pretend screen is always 1280 across: this one's own width instead.)
+		local more = size.X - Look.place(n).X * 2 - bs.X + n.Position.X.Offset * 2
+		b, p = b + Vector2.new(more / 2, 0), p + Vector2.new(more, 0)
+		check(name .. ": a notice covers none of the buttons either side of it", (b.X >= a.X + as.X - 2 or b.Y >= a.Y + as.Y or b.Y + bs.Y <= a.Y) and b.X + bs.X <= p.X + 2, b.X .. " " .. a.X + as.X .. " / " .. b.X + bs.X .. " " .. p.X)
+	end
 	local usual = n.Size.Y.Offset
 	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
 	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and Look.wide(n.Title.Text, n.Title.TextSize, true) <= wide + 1 and Look.wide(n.Line.Text, n.Line.TextSize) <= wide * (n.Line.Size.Y.Offset // n.Line.TextSize) and n.Line.TextSize >= 12, n.Line.TextSize .. " " .. wide)
