@@ -211,6 +211,17 @@ function Economy.trainPrice(level: number): number?
 	local unit = 10 ^ math.max(0, math.floor(math.log10(price)) - 1)
 	return math.floor(price / unit + 0.5) * unit
 end
+-- The machine whose next level costs least: where someone new is sent for their first.
+function Economy.easiest(levels: { [string]: number }): (string?, number?)
+	local kind, least = nil :: string?, nil :: number?
+	for _, name in { "speed", "strength", "power", "grip" } do
+		local price = Economy.trainPrice(levels[name] or 0)
+		if price and (not least or price < least) then
+			kind, least = name, price
+		end
+	end
+	return kind, least
+end
 -- What cocoon reaching this level brings: one at every tenth.
 function Economy.milestone(level: number): string?
 	return if level > 0 and level % 10 == 0 then E.milestones[level // 10] else nil

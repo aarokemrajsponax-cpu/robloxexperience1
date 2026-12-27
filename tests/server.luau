@@ -1513,6 +1513,7 @@ do
 	local money = save.money
 	Bases.give(eve, "Common")
 	check("one cocoon too many is paid for", #save.queue == E.waiting and save.money > money)
+	check("...and they're told so", lastSent("Show").args[1].kind == "crowded" and lastSent("Show").args[1].cocoon == "Common", lastSent("Show").args[1].kind)
 	Bases.give(eve, "Harvest")
 	check("...but a rare one is kept", #save.queue == E.waiting + 1 and save.queue[#save.queue] == "Harvest")
 	save.hatching, save.queue = {}, {}

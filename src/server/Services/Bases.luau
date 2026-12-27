@@ -258,7 +258,9 @@ function Bases.give(player: Player, rarity: string, sure: boolean?)
 	local s = home.save
 	-- (A full line turns away the ordinary ones, for money. A rare one is always kept.)
 	if #s.queue >= E.waiting and Config.Rarities[rarity].show < 2 and not sure then
-		Bases.pay(player, math.ceil(Config.Rarities[rarity].income * E.petSell))
+		local amount = math.ceil(Config.Rarities[rarity].income * E.petSell)
+		Bases.pay(player, amount)
+		show(player, "crowded", { cocoon = rarity, amount = amount })
 		return
 	end
 	table.insert(s.queue, rarity)

@@ -373,6 +373,11 @@ function SHOW.full(e)
 	Sounds.play("nope")
 	Toasts.show(string.format("%d pets is the most you can keep. Sell one first.", e.most), Palette.Red)
 end
+-- (Won a cocoon with no room left in the line for it: said, so it isn't just gone.)
+function SHOW.crowded(e)
+	Sounds.play("register")
+	Toasts.show(string.format("Your line is full, so the %s cocoon was sold: +%s", e.cocoon, Short.money(e.amount)), Palette.Yellow, coin, 4)
+end
 function SHOW.goal(e)
 	local about = Config.Goals.list[e.goal]
 	if about then
@@ -789,6 +794,16 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			showMe = nil
 		end
 	end
+	-- (Their first workout, on whichever machine is cheapest: they may have found one before being shown.)
+	local machine: Vector3? = nil
+	if s.step == 4 then
+		local kind, price = Economy.easiest(s.levels)
+		for _, station in Plot.Stations do
+			if station.kind == kind and price and s.money >= price then
+				machine = station.at
+			end
+		end
+	end
 	if s.step == 1 then
 		local first = ready or s.hatching[1]
 		if first then
@@ -801,11 +816,8 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			return "Ride up and win another cocoon!", {}
 		end
 		return "Press PLAY to win another cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
-	elseif s.step == 4 then
-		local price = Economy.trainPrice(0) or 0
-		if s.money >= price then
-			return "Get stronger: use a training machine!", to(Plot.Stations[1].at + Vector3.new(4, 0, 0))
-		end
+	elseif machine then
+		return "Get stronger: use a training machine!", to(machine + Vector3.new(4, 0, 0))
 	elseif ready then
 		-- (GO: home, and the way to its nest.)
 		local spot = Plot.Nests[ready.nest]
@@ -815,8 +827,8 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 				Home.toBase()
 			end
 		end
-	elseif s.rides < 2 then
-		-- (Trained, and only been up the once: round again, before there's anything to save for.)
+	elseif s.rides < 2 or s.step == 4 then
+		-- (Only been up the once, or not enough yet for that first workout: round again.)
 		return "Press PLAY to win another cocoon!", {}
 	end
 	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
