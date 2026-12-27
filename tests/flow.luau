@@ -416,6 +416,16 @@ do
 	end
 end
 order("the end: time's up, a look at whoever kept the finest, who won, and the doors shut before anything moves", after_all, { "shows", "^TIME!$" }, { "shows", "^camera$", 0, 0.3 }, { "shows", "^results$", 1.4, 2.2 }, { "shows", "^GOING HOME$", 4 }, { "shows", "^home$", 0.5, 1.2 }, { "gone", "^doors$", 0.4 })
+do
+	-- (The one that's asleep: a z now and then, not a z a frame.)
+	local n, last, close = 0, -math.huge, math.huge
+	for _, e in log do
+		if e.what == "word" and e.name == "z" then
+			n, close, last = n + 1, math.min(close, e.t - last), e.t
+		end
+	end
+	check("somebody asleep snores now and then, not all the time", n == 0 or close > 1, n .. " times, " .. close .. " s apart")
+end
 check("nobody is ever seen to jump from one place to another", #bare == 0, table.concat(bare, " "))
 do
 	local jingles, twice, said = {}, {}, {}

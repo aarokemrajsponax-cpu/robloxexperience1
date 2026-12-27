@@ -594,12 +594,13 @@ function ON.safe(e)
 	end
 end
 local STREAKS = { "KO!", "DOUBLE KO!", "TRIPLE KO!", "UNSTOPPABLE!" }
--- (A computer player that's asleep says so.)
-local snored: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- (A computer player that's asleep says so, every so often. By name: Roblox forgets an object that's only a
+-- key in a weak table, whether or not it's still there.)
+local snored: { [string]: number } = {}
 local function snore(model: Model, now: number)
 	local r = rootOf(model)
-	if r and now - (snored[model] or -math.huge) > 1.3 then
-		snored[model] = now
+	if r and now - (snored[model.Name] or -math.huge) > 1.3 then
+		snored[model.Name] = now
 		Effects.word("z", r.CFrame.Position + Vector3.new(0.9, 2.2, 0), Palette.Lilac, 26)
 	end
 end

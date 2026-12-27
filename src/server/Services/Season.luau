@@ -126,13 +126,13 @@ end
 -- Whether it's a good moment to hand somebody something, or tell them about it: at home, and not in
 -- their first few minutes. (They have enough to take in, and a gift is no comfort on top of a first defeat.)
 local LATER = 26 -- after the first few minutes are done: the workout ends, and Orin says goodbye
-local learning: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- when they were last seen at it
+local learning: { [number]: number } = {} -- by UserId: when they were last seen at it
 function Season.settled(player: Player): boolean
 	local save = Bases.saveOf(player)
 	if save and save.step ~= 0 then
-		learning[player] = os.clock()
+		learning[player.UserId] = os.clock()
 	end
-	return save ~= nil and save.step == 0 and os.clock() - (learning[player] or -math.huge) >= LATER and player:GetAttribute("Place") == "home"
+	return save ~= nil and save.step == 0 and os.clock() - (learning[player.UserId] or -math.huge) >= LATER and player:GetAttribute("Place") == "home"
 end
 
 -- What a player is owed or should hear about: the season being on, and its big day's cocoon.
