@@ -108,7 +108,7 @@ function SHOW.menagerie()
 		if black then
 			for name, j in b.joints do
 				for _, limb in j.limbs do
-					if name == "aura" or name == "ring" or name == "orbit" then
+					if name == "aura" or name == "ring" or name == "orbit" or name == "rays" or (name == "halo" and id ~= "lamb") then
 						limb.part:Destroy()
 					else
 						limb.part.Color, limb.part.Material, limb.part.Transparency, limb.part.Reflectance = rgb(0, 0, 0), Load.roblox.Enum.Material.Slate, 0, 0
@@ -741,12 +741,12 @@ function SHOW.base()
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
 	local Shaft, Palette_ = Load.module("src/client/Views/Shaft"), Load.module("src/shared/Palette")
-	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "pegasus", "tiger", "kitsune" }
+	local best = { "swan", "dragon", "manta", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "kraken", "raven", "unicorn" }
 	for k, at in Plot.Spots do
 		local id = best[k]
 		if id and Pets.byId[id] then
 			local finish = if k == 5 then "Gold" elseif k == 7 then "Starlit" else nil
-			Pet.build(id, CF.new(at) * CF.Angles(0, math.pi, 0), W, finish)
+			Pet.build(id, CF.new(at + V.new(0, if Pets.byId[id].look.float then 0.85 else 0, 0)) * CF.Angles(0, math.pi, 0), W, finish)
 			if Pets.show(id, finish) >= 2 then
 				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5), at)
 			end

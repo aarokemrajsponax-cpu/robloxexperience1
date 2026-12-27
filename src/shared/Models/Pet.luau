@@ -45,6 +45,34 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 	return { model = m, root = root, joints = P.joints, gait = P.gait, top = top }
 end
 
+-- Moves a picture's camera till the whole pet is in it, horns and wings and all: some are twice as wide or as
+-- tall as others. Hands the same picture back.
+function Pet.frame(picture: ViewportFrame): ViewportFrame
+	local camera = picture:FindFirstChildOfClass("Camera")
+	if not camera then
+		return picture
+	end
+	local from = camera.CFrame
+	local slope = math.tan(math.rad(camera.FieldOfView / 2)) * 0.95
+	local spots = {}
+	local left, right, low, high = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in picture:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			local at, r = from:PointToObjectSpace(p.CFrame.Position), p.Size.Magnitude * 0.36
+			table.insert(spots, { at = at, r = r })
+			left, right, low, high = math.min(left, at.X - r), math.max(right, at.X + r), math.min(low, at.Y - r), math.max(high, at.Y + r)
+		end
+	end
+	if #spots > 0 then
+		local x, y, back = (left + right) / 2, (low + high) / 2, -math.huge
+		for _, s in spots do
+			back = math.max(back, (math.max(math.abs(s.at.X - x), math.abs(s.at.Y - y)) + s.r) / slope + s.at.Z)
+		end
+		camera.CFrame = from * CFrame.new(x, y, back)
+	end
+	return picture
+end
+
 -- Puts a pet at `at`, with each joint turned by `pose` (a joint it doesn't name stays as built).
 function Pet.pose(built: Built, at: CFrame, pose: { [string]: CFrame })
 	built.root.CFrame = at

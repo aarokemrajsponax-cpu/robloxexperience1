@@ -60,7 +60,7 @@ end
 local rgb = Color3.fromRGB
 -- What each finish turns a colour into: the same light and shade, in one metal or one night sky.
 local TONES: { [string]: { plain: { Color3 }, lit: Color3, shine: number } } = {
-	Gold = { plain = { rgb(112, 62, 8), rgb(196, 124, 16), rgb(246, 182, 38), rgb(255, 222, 122) }, lit = rgb(255, 246, 200), shine = 0.28 },
+	Gold = { plain = { rgb(112, 62, 8), rgb(196, 124, 16), rgb(246, 182, 38), rgb(255, 222, 122) }, lit = rgb(255, 234, 164), shine = 0.28 },
 	Starlit = { plain = { rgb(16, 18, 44), rgb(34, 40, 92), rgb(66, 80, 156), rgb(150, 170, 232) }, lit = rgb(206, 226, 255), shine = 0.08 },
 }
 PetPen.TONES = TONES

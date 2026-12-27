@@ -105,11 +105,11 @@ local function snout(P: PetPen.Pen, out: number)
 	elseif kind == "horse" then
 		-- (Long and fine, falling away from the brow. Nostrils in front would make a pig of it: they're small,
 		-- and round the sides.)
-		egg("Snout", 0, -0.3, -0.82, 0.8, 0.9, 1.5, L.fur, nil, A(rad(-34), 0, 0))
-		egg("Snout", 0, -0.68, -1.3, 0.62, 0.58, 0.74, muzzle, SOFT, A(rad(-34), 0, 0))
+		egg("Snout", 0, -0.3, -0.84, 0.76, 0.84, 1.7, L.fur, nil, A(rad(-35), 0, 0))
+		egg("Snout", 0, -0.62, -1.24, 0.54, 0.58, 1.0, muzzle, SOFT, A(rad(-40), 0, 0))
 		for _, side in { -1, 1 } do
-			egg("Nostril", side * 0.25, -0.62, -1.48, 0.07, 0.11, 0.13, shade(L.fur:Lerp(P.lit, 0.3), -0.35), SOFT, A(rad(-34), 0, 0))
-			egg("Smile", side * 0.1, -0.86, -1.53, 0.22, 0.06, 0.08, shade(L.fur:Lerp(P.lit, 0.3), -0.45), SOFT, A(0, side * -0.3, side * 0.42))
+			egg("Nostril", side * 0.215, -0.72, -1.4, 0.06, 0.07, 0.14, shade(L.fur:Lerp(P.lit, 0.3), -0.25), SOFT, A(rad(-40), side * -0.2, 0))
+			egg("Smile", side * 0.09, -0.97, -1.5, 0.2, 0.05, 0.08, shade(L.fur:Lerp(P.lit, 0.3), -0.45), SOFT, A(0, side * -0.3, side * 0.42))
 		end
 	elseif kind == "moose" then
 		-- (Long and soft, hanging over at the end.)

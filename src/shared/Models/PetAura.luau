@@ -299,8 +299,8 @@ function BEHIND.dawn(P, lit)
 	P.joint("rays", CF(0, 1.5, 1.9))
 	for k = 0, 8 do
 		local a = rad(26 + k * 16)
-		local long = if k % 2 == 0 then 3.0 else 1.8
-		P.egg("Ray", cos(a) * (1.5 + long / 2), sin(a) * (1.5 + long / 2), 0, long, if k % 2 == 0 then 0.2 else 0.13, 0.08, if k % 2 == 0 then lit else Palette.Gold, { material = if k % 2 == 0 then Neon else nil, fade = 0.15, shadow = false }, A(0, 0, a))
+		local long = if k % 2 == 0 then 2.3 else 1.4
+		P.egg("Ray", cos(a) * (1.7 + long / 2), sin(a) * (1.7 + long / 2), 0, long, if k % 2 == 0 then 0.2 else 0.13, 0.08, if k % 2 == 0 then lit else Palette.Gold, { material = if k % 2 == 0 then Neon else nil, fade = 0.15, shadow = false }, A(0, 0, a))
 	end
 end
 

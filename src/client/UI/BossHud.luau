@@ -410,9 +410,9 @@ function BossHud.picture(parent: Instance, what: string)
 		if Art.put(parent, "Picture", "pet monarch") then
 			return
 		end
-		Look.model(parent, "Picture", function(world)
+		Pet.frame(Look.model(parent, "Picture", function(world)
 			Pet.build("monarch", CFrame.new(), world)
-		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30)
+		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30))
 	elseif Config.Rarities[what] then
 		Hud.eggIcon(parent, what)
 	else

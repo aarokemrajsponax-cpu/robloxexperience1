@@ -59,9 +59,9 @@ local function draw(n: Notice)
 	box.ZIndex = 2
 	local pet, cocoon = n.pet, n.cocoon
 	if pet then
-		Look.model(box, "Pet", function(world)
+		Pet.frame(Look.model(box, "Pet", function(world)
 			Pet.build(pet, CFrame.new(), world, n.finish)
-		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30)
+		end, Vector3.new(-3.2, 3, -11.4), Vector3.new(0, 1.95, 0), 30))
 	elseif cocoon then
 		Hud.eggIcon(box, cocoon)
 	elseif n.icon then
