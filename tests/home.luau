@@ -28,7 +28,7 @@ if process.args[2] == "sheets" then
 	local k = 0
 	for _, sheet in Load.module("src/shared/Art").sheets do
 		k += 1
-		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5, More = 6 })[_]
+		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5, More = 6 })[_] or 0
 	end
 end
 
