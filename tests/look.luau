@@ -1053,6 +1053,72 @@ function SHOW.film()
 		fx:Destroy()
 	end
 end
+-- A cocoon opening, just as the player has it, words and all, at one moment of it: KIND=Rare PET=owl
+-- FINISH=Gold AT=2.4 (or AT=lock+0.1, own, stamp, burst). DEVICE=phone. What's on the screen goes to
+-- <out>-ui.json; the camera is printed, for tools/view.
+function SHOW.hatch()
+	local env = process.env
+	local Draw = require("./draw")
+	SHOW.base()
+	local Plot, Roll, Films = Load.module("src/shared/Plot"), Load.module("src/shared/Roll"), Load.module("src/client/Views/Films")
+	local Effects, Reveal = Load.module("src/client/Fx/Effects"), Load.module("src/client/Controllers/Reveal")
+	local Look, HomeView = Load.module("src/client/UI/Look"), Load.module("src/client/Views/HomeView")
+	if env.MODELS == nil then
+		for name, sheet in Load.module("src/shared/Art").sheets do
+			sheet.id = ({ Icons = 1, Gear = 2, Season = 4, Style = 5, Pets1 = 7, Pets2 = 8, More = 9 })[name]
+		end
+	end
+	for _, m in W:GetChildren() do
+		if m.Name == "Cocoon" and (m.PrimaryPart.CFrame.Position - Plot.Nests[1]).Magnitude < 8 then
+			m:Destroy()
+		elseif m:IsA("Model") and m.PrimaryPart and (m.PrimaryPart.CFrame.Position - Plot.Spots[2]).Magnitude < 5 then
+			m:Destroy()
+		end
+	end
+	local phone = env.DEVICE == "phone"
+	local view = if phone then Load.roblox.Vector2.new(844, 390) else Load.roblox.Vector2.new(1280, 720)
+	local k, room = Look.fit(view, phone)
+	Look.scale = k
+	local gui = Load.Instance.new("PlayerGui")
+	Reveal.mount(gui, room)
+	local camera = Load.Instance.new("Camera")
+	camera.ViewportSize, camera.FieldOfView = view, 70
+	camera.CFrame = CF.lookAt(Plot.Nests[1] + V.new(-14, 9, 3), Plot.Nests[1] + V.new(0, 3, 0))
+	local kind, id, finish = env.KIND or "Rare", env.PET or "owl", env.FINISH
+	local film = Films.list[kind]
+	local uid = tonumber(env.UID or "7")
+	local plan = Roll.plan(kind, id, uid, finish, if film then film.burst else nil, film ~= nil and film.away)
+	local word, more = string.match(env.AT or "own", "^(%a*)%+?(%-?[%d%.]*)$")
+	local at = (if word ~= "" then plan[word] else 0) + (tonumber(more) or 0)
+	local stand = CF.new(Plot.Spots[2]) * CF.Angles(0, math.pi, 0)
+	Reveal.stand = function()
+		return stand
+	end
+	Reveal.start({ nest = 1, rarity = kind, id = id, uid = uid, new = env.OLD == nil, out = true, finish = finish }, CF.new())
+	for n = 1, math.floor(at * 60 + 0.5) do
+		Load.clock += 1 / 60
+		if env.GO and n == math.floor((plan.burst + tonumber(env.GO)) * 60) then
+			Reveal.skip()
+		end
+		Reveal.step(n / 60, 1 / 60, camera)
+		Effects.step(camera, 1 / 60)
+	end
+	for _ = 1, 3 do
+		for _, m in W:GetDescendants() do
+			if m:IsA("Model") and (m.Name == "Cocoon" or m:GetAttribute("Pet") or m.Parent == W and m.PrimaryPart) then
+				settle(m)
+			end
+		end
+	end
+	local c = camera.CFrame
+	local ahead = c * V.new(0, 0, -10)
+	local dark = Load.dm:GetService("Lighting"):FindFirstChild("RevealDark")
+	print(string.format('SHOT {"name":"%s","pos":[%.3f,%.3f,%.3f],"look":[%.3f,%.3f,%.3f],"fov":%g,"shadows":true,"exposure":%.2f,"bloom":0.35}', env.NAME or "hatch", c.X, c.Y, c.Z, ahead.X, ahead.Y, ahead.Z, camera.FieldOfView, if dark and dark.Enabled then dark.Brightness * 5.5 - 0.35 else -0.35))
+	Draw.screen(gui, { view.X, view.Y }, string.gsub(out, "%.json$", "-ui.json"))
+	if env.MODELS then
+		Draw.pictures(string.gsub(out, "/[^/]*$", ""))
+	end
+end
 -- A workout on each machine, as Poses moves it.
 function SHOW.train()
 	SHOW.base()
@@ -1144,7 +1210,19 @@ end
 SHOW[what]()
 -- (The picture maker knows parts only: a beam is drawn as a stack of thin sheets, seen from the front.)
 for _, b in W:GetDescendants() do
-	if b:IsA("Beam") then
+	if b:IsA("Beam") and b.Parent.Name == "Rays" then
+		-- (One that leans any way it likes, and faces the camera.)
+		if b.Enabled then
+			local turned = b.Parent.CFrame
+			local a, c = turned.Position, turned * b.Attachment1.Position
+			local up = (c - a).Unit
+			for k = 0, 11 do
+				local t = (k + 0.5) / 12
+				local see = 0.42 + 0.58 * t
+				Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, (c - a).Magnitude / 12, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(-turned.LookVector), up, -turned.LookVector), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
+			end
+		end
+	elseif b:IsA("Beam") then
 		local from, high = b.Attachment0.Parent.CFrame.Position, b.Attachment1.Position.Y - b.Attachment0.Position.Y
 		for k = 0, 15 do
 			local t, see = (k + 0.5) / 16, 1

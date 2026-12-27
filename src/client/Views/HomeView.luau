@@ -130,6 +130,19 @@ function HomeView.hide(what: string, on: boolean)
 	hidden[what] = if on then true else nil :: any
 end
 
+-- Where in base `k` the pet with this number stands, facing out: nil if it isn't on a stand.
+function HomeView.stand(k: number, uid: string): CFrame?
+	local home = homes[k]
+	if home then
+		for n, p in home.pets do
+			if p.uid == uid and Plot.Spots[n] then
+				return Plot.frame(k) * CFrame.new(Plot.Spots[n]) * CFrame.Angles(0, math.pi, 0)
+			end
+		end
+	end
+	return nil
+end
+
 local function pad(own: number?, waiting: number?)
 	if not own or not waiting then
 		if padGui then

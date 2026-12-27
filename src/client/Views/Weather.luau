@@ -82,7 +82,7 @@ local function build(season: Seasons.Season)
 	local random = Random.new(9)
 	for n = 1, MANY do
 		local colour = season.wraps[n % #season.wraps + 1]:Lerp(season.glow, random:NextNumber(0, 0.6))
-		local p = Kit.egg(f, "Leaf", if season.air == "petals" then Vector3.new(0.42, 0.07, 0.62) else Vector3.new(0.46, 0.06, 0.84), CFrame.new(0, -500, 0), colour, { shadow = false })
+		local p = Kit.egg(f, "Leaf", if season.air == "petals" then Vector3.new(0.42, 0.07, 0.62) else Vector3.new(0.46, 0.06, 0.84), CFrame.new(0, -440, 0), colour, { shadow = false })
 		table.insert(pieces, {
 			part = p :: BasePart,
 			at = Vector3.new(random:NextNumber(0, BOX.X), random:NextNumber(0, BOX.Y), random:NextNumber(0, BOX.Z)),
@@ -114,7 +114,7 @@ function Weather.step(now: number, eye: Vector3, season: Seasons.Season?)
 	end
 	for n, p in pieces do
 		if cover or (Weather.calm and n % 3 ~= 0) then
-			p.part.CFrame = CFrame.new(0, -500, 0)
+			p.part.CFrame = CFrame.new(0, -440, 0)
 		else
 			-- (Each falls for ever through the same air, and is seen wherever it is near the camera.)
 			local x = p.at.X + now * 1.6 + math.sin(now * 0.8 + p.seed) * 1.6

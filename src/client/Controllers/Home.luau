@@ -945,6 +945,9 @@ function Home.start(screen: Vector2, touch: boolean)
 		HomeView.hide("nest" .. e.nest, true)
 		HomeView.hide(tostring(e.uid), true)
 	end
+	Reveal.stand = function(e)
+		return if you then HomeView.stand(you.base, tostring(e.uid)) else nil
+	end
 	Reveal.onDone = function(e)
 		laterAt = os.clock() + 0.6
 		HomeView.hide("nest" .. e.nest, false)

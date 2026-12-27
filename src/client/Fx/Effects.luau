@@ -199,6 +199,45 @@ function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: nu
 	end
 end
 
+-- Ribbons of silk, thrown out all round, that curl over and hang in the air as they fall. (Each is a
+-- trail behind something too small to see.)
+function Effects.silk(at: Vector3, colours: { Color3 }, count: number)
+	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
+		local wide = random:NextNumber(0.22, 0.5)
+		local p = Kit.block(home(), "Silk", Vector3.new(0.05, 0.05, 0.05), CFrame.new(at), Palette.White, { fade = 1, shadow = false })
+		local ribbon = Instance.new("Trail")
+		for side = -1, 1, 2 do
+			local a = Instance.new("Attachment")
+			a.Position = Vector3.new(0, side * wide / 2, 0)
+			a.Parent = p
+			if side < 0 then
+				ribbon.Attachment0 = a
+			else
+				ribbon.Attachment1 = a
+			end
+		end
+		local colour = colours[(k - 1) % #colours + 1]
+		ribbon.Color = ColorSequence.new(Palette.shade(colour, 0.35), colour)
+		ribbon.Lifetime = 0.55
+		ribbon.LightEmission, ribbon.LightInfluence = 0.35, 0
+		ribbon.Transparency = NumberSequence.new(0.05, 0.85)
+		ribbon.WidthScale = NumberSequence.new(1, 0.1)
+		ribbon.Parent = p
+		local a, up = k * 2.4 + random:NextNumber(-0.3, 0.3), random:NextNumber(-0.1, 1.1)
+		local way = Vector3.new(math.cos(a), up, math.sin(a)) * random:NextNumber(4, 7.5)
+		local turn, lean = random:NextNumber(5, 8), random:NextNumber(0, math.pi * 2)
+		local life = random:NextNumber(1.1, 1.7)
+		run(life, function(t)
+			local s = t * life
+			-- (Out fast and stopped by the air at once; then down, round and round.)
+			local far, curl = 1 - math.exp(-s * 5), math.min(1, s * 2) * 0.9
+			p.CFrame = CFrame.new(at + way * far + Vector3.new(math.sin(s * turn + lean) * curl, -2.1 * s * s, math.cos(s * turn + lean) * curl)) * CFrame.Angles(lean + s * 3, a, 0)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+
 -- Soft sparkles from one of Roblox's own particle pictures.
 function Effects.sparkle(at: Vector3, colour: Color3, count: number, speed: number?, life: number?)
 	local p = Kit.block(home(), "Sparkle", Vector3.new(0.5, 0.5, 0.5), CFrame.new(at), colour, { fade = 1, shadow = false })

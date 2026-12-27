@@ -139,7 +139,7 @@ local function motes(s: Set, name: string, count: number, about: { size: Vector3
 	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
 		local size = about.size * (0.75 + 0.5 * math.random())
 		local round, far = k * 2.4, about.wide * (0.35 + 0.65 * math.random())
-		local p = Kit.egg(s.home, name, size, CF(0, -500, 0), about.colours[(k - 1) % #about.colours + 1], about.look)
+		local p = Kit.egg(s.home, name, size, CF(0, -440, 0), about.colours[(k - 1) % #about.colours + 1], about.look)
 		table.insert(s.motes, {
 			p = p :: BasePart,
 			at = V(math.cos(round) * far, about.from + (about.to - about.from) * math.random(), math.sin(round) * far),
@@ -156,7 +156,7 @@ local function drift(s: Set, t: number)
 	for _, m in s.motes do
 		local x = t - m.born
 		if x < 0 or x > m.life then
-			m.p.CFrame = CF(0, -500, 0)
+			m.p.CFrame = CF(0, -440, 0)
 			continue
 		end
 		local high = m.at.Y - m.fall * x
@@ -191,7 +191,7 @@ local function floating(s: Set, t: number, from: number, long: number): CFrame
 	return s.feet * CF(0, from * (1 - down), 0) * A(0, math.pi / 2 + (1 - down) * 0.7, 0)
 end
 local function rest(s: Set)
-	CocoonView.pose(s.cocoon, s.feet * CF(0, -400, 0), 0, 0)
+	CocoonView.pose(s.cocoon, s.feet * CF(0, -240, 0), 0, 0)
 end
 -- The shell off in all directions, and gone.
 local function burst(s: Set, t: number, now: number)
@@ -345,7 +345,7 @@ Films.list.Celestial = {
 			-- (Four points: two thin lights across each other.)
 			local at = s.feet * CF(math.cos(round) * (4.4 + k % 3), high, math.sin(round) * (4.8 + k % 4))
 			for n = 0, 1 do
-				table.insert(stars, { k = k, at = at, turn = n * math.pi / 2, size = size, p = Kit.egg(s.home, "Star", V(size * 0.3, size * 2.4, size * 0.3), CF(0, -500, 0), if k % 3 == 0 then s.glow else Palette.White, LIT) })
+				table.insert(stars, { k = k, at = at, turn = n * math.pi / 2, size = size, p = Kit.egg(s.home, "Star", V(size * 0.3, size * 2.4, size * 0.3), CF(0, -440, 0), if k % 3 == 0 then s.glow else Palette.White, LIT) })
 			end
 		end
 		s.things.stars = stars
@@ -389,7 +389,7 @@ Films.list.Celestial = {
 			-- (One after another, slantwise, and out before they land.)
 			local down = math.max(0, t - 0.1 - x.k * 0.045)
 			local gone = math.clamp(down / 0.8, 0, 1)
-			x.p.CFrame = if gone < 1 then x.at * CF(0, -9 * down * down, down * 5) * A(x.turn, 0, 0) else CF(0, -500, 0)
+			x.p.CFrame = if gone < 1 then x.at * CF(0, -9 * down * down, down * 5) * A(x.turn, 0, 0) else CF(0, -440, 0)
 			x.p.Size = V(x.size * 0.3, x.size * (2.4 + gone * 4), x.size * 0.3) * math.max(0.03, 1 - gone * gone)
 		end
 		return floating(s, t, 3, 1.7)
@@ -489,7 +489,7 @@ Films.list.Secret = {
 		local aside = part(t, 4.1, 4.2) * 0.3 - part(t, 4.3, 4.4) * 0.6 + part(t, 4.52, 4.56) * 0.3
 		for _, e in s.things.eyes do
 			local high = math.max(0.02, 0.62 * wide)
-			local there = if wide > 0.03 then e.at else CF(0, -500, 0)
+			local there = if wide > 0.03 then e.at else CF(0, -440, 0)
 			e.p.CFrame, e.p.Size = there, V(0.12, high, 1.12)
 			e.look.CFrame, e.look.Size = there * CF(-0.05, 0, aside), V(0.12, high * 0.86, 0.22)
 		end
@@ -541,7 +541,7 @@ local CLEAR: Sky = { top = rgb(16, 74, 116), middle = rgb(48, 148, 172), low = r
 local DRIPS = { 0.95, 1.5, 1.95 }
 local FALL = 4.55
 local function ripple(s: Set, at: Vector3, across: number, long: number, born: number)
-	table.insert(s.things.ripples, { at = at, across = across, long = long, born = born, p = Kit.ring(s.home, "Ripple", 1, 0.06, 0.05, CF(0, -500, 0), { s.glow }, if across > 6 then 30 else 16, { material = Enum.Material.Neon, shadow = false, fade = 0.3 }) })
+	table.insert(s.things.ripples, { at = at, across = across, long = long, born = born, p = Kit.ring(s.home, "Ripple", 1, 0.06, 0.05, CF(0, -440, 0), { s.glow }, if across > 6 then 30 else 16, { material = Enum.Material.Neon, shadow = false, fade = 0.3 }) })
 end
 -- (Rings of light going out over the water, each thinner as it goes.)
 local function ripples(s: Set, t: number)
@@ -557,7 +557,7 @@ local function ripples(s: Set, t: number)
 				bar.CFrame = s.feet * CF(r.at) * A(0, a, 0) * CF(0, 0, -across / 2)
 				bar.Transparency = 0.25 + 0.75 * x
 			else
-				bar.CFrame = CF(0, -500, 0)
+				bar.CFrame = CF(0, -440, 0)
 			end
 		end
 	end
@@ -585,12 +585,12 @@ Films.list.Ethereal = {
 				from = from,
 				to = out * (2.5 + (k * 0.38 % 1) * 1.9) + V(0, from.Y * 1.5 + 0.5, 0),
 				size = size,
-				ball = Kit.ball(s.home, "Drop", size, CF(0, -500, 0), Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.2 }),
-				glint = Kit.ball(s.home, "Glint", size * 0.24, CF(0, -500, 0), Palette.White, LIT),
+				ball = Kit.ball(s.home, "Drop", size, CF(0, -440, 0), Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.2 }),
+				glint = Kit.ball(s.home, "Glint", size * 0.24, CF(0, -440, 0), Palette.White, LIT),
 			})
 		end
 		s.things.drops = drops
-		s.things.bead = Kit.egg(s.home, "Drop", V(0.4, 0.6, 0.4), CF(0, -500, 0), Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.15 })
+		s.things.bead = Kit.egg(s.home, "Drop", V(0.4, 0.6, 0.4), CF(0, -440, 0), Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.15 })
 		s.things.ripples = {}
 		s.things.lands = {}
 		-- (The panes, and everything else of it that's water: all but its heart and the lights.)
@@ -638,7 +638,7 @@ Films.list.Ethereal = {
 		end
 		-- The three drips.
 		local bead: BasePart = s.things.bead
-		bead.CFrame = CF(0, -500, 0)
+		bead.CFrame = CF(0, -440, 0)
 		for k, at in DRIPS do
 			local x = t - at
 			if x > 0 and x < 0.42 then
@@ -662,9 +662,9 @@ Films.list.Ethereal = {
 			end
 			local there = on > 0.02 and at.Y > floor
 			d.ball.Size = V(d.size, d.size, d.size) * math.max(0.05, on)
-			d.ball.CFrame = if there then CF(at) else CF(0, -500, 0)
+			d.ball.CFrame = if there then CF(at) else CF(0, -440, 0)
 			d.glint.Size = V(1, 1, 1) * d.size * 0.24 * math.max(0.05, on)
-			d.glint.CFrame = if there then CF(at) * s.feet.Rotation * CF(-d.size * 0.4, d.size * 0.2, -d.size * 0.16) else CF(0, -500, 0)
+			d.glint.CFrame = if there then CF(at) * s.feet.Rotation * CF(-d.size * 0.4, d.size * 0.2, -d.size * 0.16) else CF(0, -440, 0)
 		end
 		ripples(s, t)
 	end,
@@ -730,7 +730,7 @@ Films.list.Blessed = {
 		s.things.pool = pool(s, s.glow)
 		local suns = {}
 		for k, about in { { 17, 0 }, { 23, 0.72 }, { 32, 0.86 } } do
-			table.insert(suns, Kit.cylinder(s.home, "Dawn", about[1], 0.1, CF(0, -500, 0), if k == 1 then rgb(255, 214, 124) else rgb(255, 190, 104), { material = Enum.Material.Neon, shadow = false, fade = about[2] }))
+			table.insert(suns, Kit.cylinder(s.home, "Dawn", about[1], 0.1, CF(0, -440, 0), if k == 1 then rgb(255, 214, 124) else rgb(255, 190, 104), { material = Enum.Material.Neon, shadow = false, fade = about[2] }))
 		end
 		s.things.suns = suns
 		-- (A bank of cloud along the foot of the sky.)
