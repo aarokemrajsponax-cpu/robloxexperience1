@@ -1836,22 +1836,21 @@ local function awards(w: Panel.Window)
 	words(w.body, "Foot", string.format("%d of %d done. Each one pays %s, once.", done, #list, Short.money(Awards.pay(Menus.income))), if w.small then 14 else 18, w.high - foot + (if w.small then 4 else 8), true, Look.SOFT)
 end
 
--- What can be different about a round, and how often.
-local function twists(w: Panel.Window)
-	local list = {}
-	local plain = 100
-	for _, x in Config.Twists do
-		table.insert(list, x)
-		plain -= x.chance
-	end
+-- What can be different about a round and how often, or what can happen in the middle of one and where:
+-- six cards at most, three across, and a line under them.
+type Said = { order: number, name: string, line: string, icon: string, tag: string? }
+local function sixes(w: Panel.Window, list: { Said }, under: string)
 	table.sort(list, function(a, b)
-		return a.order < b.order
+		return a.order < b.order or (a.order == b.order and a.name < b.name)
 	end)
 	local gap = 10
 	local foot = if w.small then 28 else 44
 	local cw, ch = (w.wide - gap * 2) / 3, (w.high - foot - gap) / 2
 	for k, x in list do
-		local f = card(w.body, "Twist" .. k, ((k - 1) % 3) * (cw + gap), ((k - 1) // 3) * (ch + gap), cw, ch)
+		-- (Two in the second row stand in the middle of it.)
+		local row = (k - 1) // 3
+		local aside = (3 - math.min(3, #list - row * 3)) * (cw + gap) / 2
+		local f = card(w.body, "Twist" .. k, ((k - 1) % 3) * (cw + gap) + aside, row * (ch + gap), cw, ch)
 		local art = if w.small then 46 else 84
 		local box = Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, if w.small then 2 else 4))
 		box.AnchorPoint = Vector2.new(0.5, 0)
@@ -1862,14 +1861,37 @@ local function twists(w: Panel.Window)
 		t.TextYAlignment = Enum.TextYAlignment.Top
 		t.Position = UDim2.fromOffset(8, art + (if w.small then 22 else 30))
 		t.Size = UDim2.new(1, -16, 0, if w.small then 30 else 38)
-		local odds = words(f, "Odds", x.chance .. "%", if w.small then 13 else 17, 0, true, Palette.Yellow)
-		odds.AnchorPoint = Vector2.new(1, 0)
-		odds.Position = UDim2.new(1, -10, 0, if w.small then 5 else 8)
-		odds.Size = UDim2.fromOffset(50, 20)
-		odds.TextXAlignment = Enum.TextXAlignment.Right
+		if x.tag then
+			local tag = words(f, "Odds", x.tag, if w.small then 13 else 17, 0, true, Palette.Yellow)
+			tag.AnchorPoint = Vector2.new(1, 0)
+			tag.Position = UDim2.new(1, -10, 0, if w.small then 5 else 8)
+			tag.Size = UDim2.fromOffset(if w.small then 74 else 104, 20)
+			tag.TextXAlignment = Enum.TextXAlignment.Right
+		end
 	end
-	local t = words(w.body, "Plain", plain .. "% of rounds are plain. The same twist never comes twice running.", if w.small then 13 else 17, w.high - foot + (if w.small then 5 else 12), true)
+	local t = words(w.body, "Plain", under, if w.small then 13 else 17, w.high - foot + (if w.small then 5 else 12), true)
 	t.Size = UDim2.new(1, 0, 0, foot - 12)
+end
+local function twists(w: Panel.Window)
+	local list: { Said } = {}
+	local plain = 100
+	for _, x in Config.Twists do
+		table.insert(list, { order = x.order, name = x.name, line = x.line, icon = x.icon, tag = x.chance .. "%" })
+		plain -= x.chance
+	end
+	sixes(w, list, plain .. "% of rounds are plain. The same twist never comes twice running.")
+end
+local function surprises(w: Panel.Window)
+	local list: { Said } = {}
+	for _, x in Config.Surprises do
+		table.insert(list, { order = x.order, name = x.name, line = x.line, icon = x.icon, tag = x.map })
+	end
+	-- (Never in a round with a late cocoon to go for.)
+	local late = 0
+	for _, x in Config.Twists do
+		late += if x.at then x.chance else 0
+	end
+	sixes(w, list, "One turns up near half time in about " .. math.floor(Config.Surprise.chance * (1 - late / 100) + 0.5) .. "% of rounds, once you know the game.")
 end
 
 local function settings(w: Panel.Window)
@@ -2072,9 +2094,11 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 	},
 	Owner = { title = "Owner", icon = "Crown", draw = OwnerPanel.draw, of = OwnerPanel.of },
 	Guide = { title = "How to play", icon = "Star", high = 470, draw = function(w)
-		tabs(w, { { "Mine", "The game" }, { "Twists", "Round twists" } })
+		tabs(w, { { "Mine", "The game" }, { "Twists", "Twists" }, { "Surprises", "Surprises" } })
 		if tab == "Twists" then
 			twists(w)
+		elseif tab == "Surprises" then
+			surprises(w)
 		else
 			guide(w)
 		end

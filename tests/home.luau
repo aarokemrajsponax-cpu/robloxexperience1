@@ -545,6 +545,10 @@ for _, device in Draw.devices do
 	Menus.draw(true)
 	draw("twists")
 	check(name .. ": every round twist, in plain words, with how often it comes", body():FindFirstChild("Twist6") ~= nil and body().Twist1.Title.Text == "Quick Feet" and body().Twist1.Odds.Text == "14%" and string.find(body().Plain.Text, "^30%% of rounds are plain") ~= nil, body():FindFirstChild("Plain") and body().Plain.Text)
+	Menus.tab("Surprises")
+	Menus.draw(true)
+	draw("surprises")
+	check(name .. ": ...and every surprise, with the arena it's only in", body():FindFirstChild("Twist5") ~= nil and body():FindFirstChild("Twist6") == nil and body().Twist1.Title.Text == "Golden Moth" and body().Twist1:FindFirstChild("Odds") == nil and body().Twist4.Odds.Text ~= "" and string.find(body().Plain.Text, "51%%") ~= nil, body():FindFirstChild("Plain") and body().Plain.Text)
 	-- The Robux shop: not there until something's on sale, for anybody.
 	local Products = Load.module("src/shared/Products")
 	save.extra = 0
