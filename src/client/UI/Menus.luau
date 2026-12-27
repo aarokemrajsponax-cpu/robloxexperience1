@@ -1818,7 +1818,7 @@ local function settings(w: Panel.Window)
 		for step = 0, 5 do
 			local value = step / 5
 			local on = s[n[2]] >= value - 0.05 and (step > 0 or s[n[2]] < 0.05)
-			local b = Look.button(f, "Step" .. step, UDim2.fromOffset(size, size), if step == 0 then (if on then Palette.Red else Palette.StoneDark) elseif on then Palette.Lime else Color3.fromRGB(196, 200, 214), if step == 0 then "Off" else "", if w.small then 13 else 15, function()
+			local b = Look.button(f, "Step" .. step, UDim2.fromOffset(size, size), if step == 0 then (if on then Palette.Red else Palette.StoneDark) elseif on then Palette.Lime else QUIET, if step == 0 then "Off" else "", if w.small then 13 else 15, function()
 				s[n[2]] = value
 				Menus.onSetting(s)
 				Menus.ask("setting", { [n[2]] = value })
