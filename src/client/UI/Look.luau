@@ -250,9 +250,15 @@ function Look.shade(parent: Instance, from: Color3, to: Color3, turn: number?): 
 	return g
 end
 
+-- What a colour is darkened from. (Cream just made darker is the colour of mud: a warm pale one goes
+-- by way of rose, the way the sky does at dawn.)
+function Look.shadow(colour: Color3): Color3
+	return if colour.R > 0.8 and colour.G > 0.8 and colour.B < 0.8 then colour:Lerp(Color3.fromRGB(206, 92, 110), 0.5) else colour
+end
 -- A card in one colour, deep enough for white words: lighter at the top.
 function Look.deep(parent: Instance, colour: Color3): UIGradient
-	return Look.shade(parent, Palette.shade(colour, -0.3), Palette.shade(colour, -0.74))
+	local from = Look.shadow(colour)
+	return Look.shade(parent, Palette.shade(from, -0.3), Palette.shade(from, -0.74))
 end
 
 function Look.box(parent: Instance, name: string, size: UDim2, at: UDim2?, colour: Color3?, fade: number?): Frame

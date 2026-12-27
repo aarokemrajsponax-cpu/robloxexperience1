@@ -337,8 +337,9 @@ local fresh: { [string]: boolean } = {} -- (new to them, on the page that's open
 local freshOn = ""
 local function book(w: Panel.Window)
 	-- The kinds of cocoon across the top, with how far along each one is. Under them the one that's
-	-- pressed: how often it turns up, what finding all of it does, and every pet inside, with how likely
-	-- each is. At the foot, all of them together, and the finishes any pet can hatch in.
+	-- pressed: what it is, how often it turns up and what finding all of it does, set straight on the
+	-- window like the heading it is; then a card for every pet inside, with how likely each is. At the
+	-- foot, all of them together, and the finishes any pet can hatch in.
 	local order = Economy.RARITIES
 	local seen = looked or {}
 	looked = seen
@@ -376,6 +377,8 @@ local function book(w: Panel.Window)
 	local gap = if w.small then 5 else 8
 	local cw, top = (w.wide - gap * (#order - 1)) / #order, if w.small then 62 else 104
 	local shelf = Look.box(w.body, "Shelf", UDim2.fromOffset(w.wide, top))
+	-- (One size for all ten names: the one the longest of them fits at.)
+	local called = math.min(if w.small then 13 else 17, math.floor((cw - 6) / (9 * 0.56)))
 	for k, rarity in order do
 		local colour, on = Look.rarity(rarity), rarity == bookKind
 		local have, all = Economy.set(save.found, rarity)
@@ -389,15 +392,15 @@ local function book(w: Panel.Window)
 		b.Position = UDim2.fromOffset((k - 1) * (cw + gap), 0)
 		b.Parent = shelf
 		Look.round(b, 12)
-		local pale = if colour.G > 0.8 and colour.R > 0.8 then 0.2 else 0
-		Look.shade(b, Palette.shade(colour, if on then -0.25 - pale else -0.6), Palette.shade(colour, if on then -0.55 - pale else -0.82))
+		local from = Look.shadow(colour)
+		Look.shade(b, Palette.shade(from, if on then -0.25 else -0.6), Palette.shade(from, if on then -0.55 else -0.82))
 		Look.edge(b, if on then Look.WHITE else colour, if on then 3 else 1.5)
 		local size = if w.small then 34 else 54
 		local egg = Look.box(b, "EggBox", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, if w.small then 0 else 3))
 		egg.AnchorPoint = Vector2.new(0.5, 0)
 		Hud.eggIcon(egg, rarity)
-		words(b, "Name", rarity, math.min(if w.small then 13 else 17, math.floor((cw - 6) / (#rarity * 0.56))), if w.small then 32 else 58, true)
-		words(b, "Set", have .. " of " .. all, if w.small then 13 else 17, if w.small then 45 else 79, true, if have == all then done elseif have > 0 then Palette.Yellow else Look.LILAC)
+		words(b, "Name", rarity, called, if w.small then 32 else 58, true)
+		words(b, "Set", have .. " of " .. all, if w.small then 13 else 17, if w.small then 45 else 79, true, if have == all then done else Look.LILAC)
 		if news[rarity] then
 			local dot = Look.box(b, "New", UDim2.fromOffset(if w.small then 13 else 18, if w.small then 13 else 18), UDim2.new(1, if w.small then -16 else -23, 0, if w.small then 3 else 5), Palette.Yellow)
 			Look.round(dot, -1)
@@ -412,34 +415,39 @@ local function book(w: Panel.Window)
 	-- The one that's open.
 	local r, colour = Config.Rarities[bookKind], Look.rarity(bookKind)
 	local have, all = Economy.set(save.found, bookKind)
-	-- (A pale one's cards are taken a good way darker, or white words would be lost on them.)
-	local pale = if colour.G > 0.8 and colour.R > 0.8 then 0.2 else 0
 	local foot = if w.small then 38 else 72
 	local y0, high = top + gap * 2, w.high - top - foot - gap * 3
 	local out = if w.small then 184 else 250
-	local about = card(w.body, "About", 0, y0, out, high, colour, 3)
-	Look.shade(about, Palette.shade(colour, -0.3 - pale), Palette.shade(colour, -0.74 - pale / 2))
+	local about = Look.box(w.body, "About", UDim2.fromOffset(out, high), UDim2.fromOffset(0, y0))
 	local lift = math.floor(Config.Economy.setLift * 100 + 0.5) .. "%"
-	-- (Set out from the top on a small screen; with room to spare, spread down the card.)
 	local lines = {
-		{ "Name", bookKind, if w.small then 21 else 34, true, Look.WHITE, 1 },
-		{ "Chance", "1 in " .. Short.count(Pets.cocoonIn(bookKind)) .. " cocoons", if w.small then 14 else 20, true, Look.WHITE, 1 },
-		{ "Time", "Opens in " .. Short.time(r.open), if w.small then 13 else 17, false, Look.WHITE, 1 },
-		{ "Set", if have == all then "All " .. all .. " found!" else have .. " of " .. all .. " found", if w.small then 15 else 23, true, if have == all then done else Palette.Yellow, 1 },
-		{ "Gives", if have == all then "You earn " .. lift .. " more money, for good." else "Find " .. (if all == 2 then "both" else "all " .. all) .. " and earn " .. lift .. " more money, for good.", if w.small then 13 else 17, false, Look.WHITE, 2 },
+		{ "Name", bookKind, if w.small then 24 else 36, true, Look.bright(colour), 1 },
+		{ "Chance", "1 in " .. Short.count(Pets.cocoonIn(bookKind)) .. " cocoons", if w.small then 15 else 21, true, Look.WHITE, 1 },
+		{ "Time", "Opens in " .. Short.time(r.open), if w.small then 13 else 17, false, Look.LILAC, 1 },
+		{ "Gives", (if have < all then "Find " .. (if all == 2 then "both" else "all " .. all) elseif all == 2 then "Both found" else "All " .. all .. " found") .. ":\n+" .. lift .. " money, for good", if w.small then 13 else 17, false, if have == all then done else Look.WHITE, 2 },
 	} :: { { any } }
-	local needs = 0
+	local apart = if w.small then 8 else 14 -- (over the last line, which is about something else)
+	local needs = apart
 	for _, l in lines do
 		needs += math.floor(l[3] * 1.2 + 0.5) * l[6]
 	end
-	local between = math.clamp((high - needs - 10) / (#lines - 1), 0, if w.small then 6 else 14)
-	local y = (high - needs - between * (#lines - 1)) / 2
-	for _, l in lines do
+	-- (With room to spare, the cocoon itself over the words.)
+	local egg = math.min(high - needs - 12, 132)
+	local y = (high - needs) / 2
+	if egg >= 70 then
+		y -= (egg + 6) / 2
+		Hud.eggIcon(Look.box(about, "EggBox", UDim2.fromOffset(egg, egg), UDim2.fromOffset(6, y)), bookKind)
+		y += egg + 6
+	end
+	for n, l in lines do
 		local t = words(about, l[1], l[2], l[3], y, l[4], l[5])
 		local tall = math.floor(l[3] * 1.2 + 0.5) * l[6]
-		t.Position, t.Size = UDim2.fromOffset(8, y), UDim2.fromOffset(out - 16, tall)
+		y += if n == #lines then apart else 0
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextYAlignment = Enum.TextYAlignment.Top
+		t.Position, t.Size = UDim2.fromOffset(14, y), UDim2.fromOffset(out - 18, tall)
 		t.TextWrapped = l[6] > 1
-		y += tall + between
+		y += tall
 	end
 	-- What's inside it. (One they haven't found is a shape in the dark, but how likely it is and what it
 	-- earns are always there to read.)
@@ -450,9 +458,10 @@ local function book(w: Panel.Window)
 		local p = Pets.byId[o.id]
 		local f = card(w.body, "Pet" .. n, out + gap + (n - 1) * (pw + gap), y0, pw, high, if known then colour else nil, if known then 3 else 1.5)
 		if known then
-			Look.shade(f, Palette.shade(colour, -0.35 - pale), Palette.shade(colour, -0.78 - pale / 2))
+			Look.deep(f, colour)
 		else
-			Look.shade(f, Look.NIGHT, Look.NIGHTEST)
+			-- (Under the ones they have, but light enough for its shape to show.)
+			Look.shade(f, Color3.fromRGB(68, 57, 130), Color3.fromRGB(38, 30, 80))
 		end
 		local text = if w.small then 52 else 96
 		local size, middle = math.min(pw - 8, high - text - 2), 2 + (high - text) / 2
@@ -491,7 +500,7 @@ local function book(w: Panel.Window)
 		t.Position, t.Size = UDim2.fromOffset(x, up), UDim2.fromOffset(wide, tall)
 	end
 	put("Name", found .. " of " .. every .. " pets found", if w.small then 16 else 24, 14, if w.small then 1 else 9, part, if w.small then 20 else 30, if found == every then done else Look.WHITE)
-	local along = Look.box(f, "Bar", UDim2.fromOffset(part - 14, if w.small then 9 else 14), UDim2.fromOffset(14, if w.small then 24 else 45), Look.INK, 0.5)
+	local along = Look.box(f, "Bar", UDim2.fromOffset(part - 14, if w.small then 9 else 14), UDim2.fromOffset(14, if w.small then 24 else 45), Look.LILAC, 0.8)
 	Look.round(along, -1)
 	Look.round(Look.box(along, "Fill", UDim2.fromScale(math.max(0.04, found / every), 1), nil, if found == every then done else Palette.Yellow), -1)
 	local luck = Party.running("luck", Workspace:GetServerTimeNow())

@@ -56,9 +56,8 @@ local function draw(n: Notice)
 	Look.round(f, if small then 14 else 20)
 	local edge: UIStroke? = nil
 	if top then
-		-- (A pale one goes darker, for white words to be read on it.)
-		local pale = if n.colour.G > 0.8 and n.colour.R > 0.8 then 0.17 else 0
-		Look.shade(f, Palette.shade(n.colour, -0.45 - pale), Palette.shade(n.colour, -0.8 - pale / 2))
+		local from = Look.shadow(n.colour)
+		Look.shade(f, Palette.shade(from, -0.45), Palette.shade(from, -0.8))
 		edge = Look.edge(f, Palette.Rarity[top].glow, if small then 3.5 else 5)
 	else
 		Look.shade(f, Look.NIGHT, Look.NIGHTEST)

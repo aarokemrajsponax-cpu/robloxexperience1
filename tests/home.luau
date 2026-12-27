@@ -211,7 +211,7 @@ for _, device in Draw.devices do
 	end
 	local shelf = body().Shelf
 	check(name .. ": the pet book: every kind of cocoon on the island, and how far along each is", shelf:FindFirstChild("Blessed") ~= nil and shelf:FindFirstChild("Frostlight") == nil and shelf.Common.Set.Text == "5 of 5" and shelf.Rare.Set.Text == "3 of 5" and shelf.Secret.Set.Text == "1 of 2" and math.abs(total - 1) < 1e-6)
-	check(name .. ": ...all of them together, and what finding a whole kind does", string.find(body().Foot:FindFirstChild("Name").Text, "^%d+ of 37 pets found$") ~= nil and string.find(body().About.Gives.Text, "5%% more money, for good") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
+	check(name .. ": ...all of them together, and what finding a whole kind does", string.find(body().Foot:FindFirstChild("Name").Text, "^%d+ of 37 pets found$") ~= nil and string.find(body().About.Gives.Text, "^Find %a+.*:\n%+5%% money, for good$") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
 	press(body().Shelf.Rare)
 	draw("book-rare")
 	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in 10 cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
