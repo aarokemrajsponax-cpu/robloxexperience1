@@ -47,9 +47,9 @@ function plans.pup(P)
 	end, function()
 		return P.fur
 	end)
-	PetFace.build(P, CF(0, 2.5, -0.34) * A(0, 0, rad(-7)), 0.98)
+	PetFace.build(P, CF(0, 2.5, -0.34) * A(0, 0, rad(7)), 0.98)
 	P.on("head")
-	P.egg("Tongue", 0.1, -0.74, -1.0, 0.3, 0.42, 0.12, rgb(238, 118, 128), SOFT, A(rad(12), 0, 0))
+	P.egg("Tongue", -0.08, -0.74, -1.0, 0.3, 0.42, 0.12, rgb(238, 118, 128), SOFT, A(rad(12), 0, 0))
 end
 
 -- Tucked up like a loaf.
@@ -71,16 +71,16 @@ end
 -- Up on its toes with its tail in a hook: it's seen you, and it may come over.
 function plans.tabby(P)
 	local t = four(P, {
-		high = 1.16, front = V(1.16, 1.16, 1.3), hind = V(1.12, 1.16, 1.3), z = { -0.3, 0.74 }, legs = { 0.36, 0.44, 0.36 }, foot = paw(P, 0.44),
+		high = 1.16, front = V(1.16, 1.16, 1.7), hind = V(1.12, 1.16, 1.7), z = { -0.3, 0.74 }, legs = { 0.36, 0.44, 0.36 }, foot = paw(P, 0.44),
 		stance = { { 8, 4 }, { -8, -4 }, { 14, -14 }, { -2, -10 } },
 	})
 	coat(P, t, -0.95, 1.4)
 	P.joint("tail", CF(0, 1.4, 1.16))
-	local n = 5
+	local n = 4
 	along(P, "Tail", curve(V(0, -0.1, -0.1), V(0, 1.3, 0.9), V(0, 2.3, 0.5), V(0, 1.7, -0.4), n), function(t_)
 		return 0.4 - t_ * 0.06
 	end, function(t_)
-		return if t_ > 0.9 or math.abs(t_ - 0.5) < 0.05 then P.mark else P.fur
+		return if t_ > 0.9 or math.abs(t_ - 0.33) < 0.05 then P.mark else P.fur
 	end)
 	PetFace.build(P, CF(0, 2.02, -0.86), 0.9)
 end
@@ -94,9 +94,9 @@ function plans.piglet(P)
 	})
 	local p = t.at(1.36, 0)
 	P.joint("tail", CF(0, p.Y - 0.1, 1.3))
-	for k = 0, 7 do
-		local a = k / 7 * math.pi * 2.8
-		P.egg("Tail", cos(a) * 0.2, 0.1 + sin(a) * 0.2, 0.02 + k * 0.06, 0.22, 0.22, 0.22, P.look.accent, SOFT)
+	for k = 0, 4 do
+		local a = k / 4 * math.pi * 1.9
+		P.egg("Tail", cos(a) * 0.19, 0.1 + sin(a) * 0.19, 0.04 + k * 0.09, 0.26, 0.26, 0.26, P.look.accent, SOFT)
 	end
 	PetFace.build(P, CF(0, 1.72, -0.96), 0.94)
 end
@@ -174,9 +174,7 @@ function plans.duck(P)
 	for n, side in SIDES do
 		P.joint(if n == 1 then "legBL" else "legBR", CF(side * 0.42, 0.42, 0.06))
 		P.bone("Leg", V(0, 0.1, 0), V(0, -0.24, 0), 0.2, Palette.Orange, SOFT)
-		for k = -1, 1 do
-			P.egg("Foot", k * 0.16, -0.34, -0.26, 0.24, 0.14, 0.68, Palette.Orange, SOFT, A(0, k * -0.4, 0))
-		end
+		P.egg("Foot", 0, -0.34, -0.26, 0.6, 0.15, 0.74, Palette.Orange, SOFT)
 		PetLimbs.folded(P, side, CF(side * 0.84, 1.2, 0.42) * A(rad(14), 0, 0), V(0.34, 0.92, 1.5))
 	end
 	P.joint("tail", CF(0, 1.3, 1.2))
@@ -192,10 +190,10 @@ end
 -- Fine legs in black stockings, and more tail than fox.
 function plans.fox(P)
 	four(P, {
-		high = 1.34, front = V(1.02, 1.08, 1.26), hind = V(0.96, 1.0, 1.24), z = { -0.36, 0.66 }, legs = { 0.3, 0.38, 0.29 }, foot = paw(P, 0.36),
+		high = 1.34, front = V(1.02, 1.08, 1.5), hind = V(0.96, 1.0, 1.5), z = { -0.36, 0.66 }, legs = { 0.3, 0.38, 0.29 }, foot = paw(P, 0.36),
 		stance = { { 10, 2 }, { -4, 0 }, { 18, -18 }, { 4, -14 } },
 	})
-	PetLimbs.chest(P, 0, 1.5, -0.86, 0.9)
+	P.egg("Ruff", 0, 1.5, -0.86, 0.8, 1.06, 0.56, P.look.ruff or P.look.belly, SOFT, A(rad(14), 0, 0))
 	P.joint("tail", CF(0, 1.5, 1.06))
 	along(P, "Tail", curve(V(0, 0, 0), V(0, -0.3, 1.1), V(0, 1.0, 1.6), V(0, 1.9, 1.0), 4), PetLimbs.fluff(0.5, 0.52), function(t)
 		return if t > 0.9 then P.look.belly else P.fur
@@ -214,9 +212,7 @@ function plans.penguin(P)
 	PetLimbs.neckwear(P, CF(0, 0.72, -0.08), 1.74)
 	for n, side in SIDES do
 		P.joint(if n == 1 then "legBL" else "legBR", CF(side * 0.46, 0.34, -0.3))
-		for k = -1, 1 do
-			P.egg("Foot", k * 0.17, -0.2, -0.16, 0.28, 0.24, 0.72, Palette.Orange, SOFT, A(0, k * -0.35, 0))
-		end
+		P.egg("Foot", 0, -0.2, -0.16, 0.66, 0.28, 0.82, Palette.Orange, SOFT)
 		P.joint(if n == 1 then "wingL" else "wingR", CF(side * 0.92, 1.86, 0.02) * A(0, 0, side * rad(36)))
 		P.egg("Flipper", side * 0.06, -0.62, 0, 0.3, 1.56, 0.74, P.fur)
 		P.egg("Flipper", side * -0.06, -0.64, 0, 0.24, 1.3, 0.54, P.dark, SOFT)
@@ -231,9 +227,9 @@ function plans.raccoon(P)
 	P.disc("Coin", 0.92, 0.18, CF(0, 0.02, -1.2) * A(rad(80), 0, 0), Palette.Gold, METAL)
 	P.disc("Coin", 0.66, 0.24, CF(0, 0.02, -1.2) * A(rad(80), 0, 0), shade(Palette.Gold, 0.35), METAL)
 	-- (Out to one side, where you can count the rings.)
-	P.joint("tail", CF(0.3, 0.7, 0.9))
-	along(P, "Tail", curve(V(0, 0, 0), V(1.0, -0.4, 0.8), V(1.9, 0.5, 0.5), V(1.5, 1.9, 0.1), 6), PetLimbs.fluff(0.56, 0.34), function(t)
-		return if math.floor(t * 5 + 0.5) % 2 == 1 then L.accent else P.fur
+	P.joint("tail", CF(-0.3, 0.7, 0.9))
+	along(P, "Tail", curve(V(0, 0, 0), V(-1.0, -0.4, 0.6), V(-2.0, 0.5, 0.2), V(-1.6, 1.9, 0.0), 5), PetLimbs.fluff(0.56, 0.34), function(t)
+		return if math.floor(t * 4 + 0.5) % 2 == 0 then L.accent else P.fur
 	end)
 	PetFace.build(P, CF(0, 2.6, -0.24), 0.98)
 end
@@ -638,11 +634,11 @@ function plans.glacier(P)
 		local up = if k < 11 then V(0, 1, 0) else V(0, 0.35, 0.94)
 		local tall = 0.5 + (k % 3) * 0.2
 		local at = CFrame.lookAt(p + up * (0.36 + tall * 0.36), p + up * (0.36 + tall * 0.36) + up, q - p) * A(rad(-90), 0, 0)
-		P.block("Ice", at.X, at.Y, at.Z, 0.26, tall, 0.26, if k % 2 == 0 then L.accent else shade(L.accent, 0.4), { material = Neon, fade = 0.12, shadow = false }, at.Rotation * A(rad(18), rad(45), 0))
+		P.block("Ice", at.X, at.Y, at.Z, 0.24, tall, 0.24, if k % 2 == 0 then L.accent else shade(L.accent, 0.4), PetPen.ICE, at.Rotation * A(rad(18), rad(45), 0))
 	end
 	local tip = line[1]
 	for k = -1, 1 do
-		P.block("Ice", tip.X - 0.1 + k * 0.2, tip.Y + 0.2, tip.Z - 0.34, 0.24, 0.9 - math.abs(k) * 0.24, 0.24, L.accent, { material = Neon, fade = 0.12, shadow = false }, A(rad(-40), 0, -k * 0.5) * A(0, rad(45), 0))
+		P.block("Ice", tip.X - 0.1 + k * 0.2, tip.Y + 0.2, tip.Z - 0.34, 0.24, 0.9 - math.abs(k) * 0.24, 0.24, L.accent, PetPen.ICE, A(rad(-40), 0, -k * 0.5) * A(0, rad(45), 0))
 	end
 	-- (Two small hands, and the pearl it keeps.)
 	for n, side in SIDES do
@@ -653,7 +649,7 @@ function plans.glacier(P)
 		end
 	end
 	P.on("body")
-	P.egg("Pearl", 0, 1.78, -0.96, 0.62, 0.62, 0.62, shade(L.accent, 0.4), { material = Neon, fade = 0.1, shadow = false })
+	P.egg("Pearl", 0, 1.86, -1.02, 0.66, 0.66, 0.66, shade(L.accent, 0.4), { material = Neon, fade = 0.1, shadow = false })
 	PetFace.build(P, CF(0, 3.34, -0.44), 0.94)
 	P.on("head")
 	for _, side in SIDES do
@@ -719,8 +715,7 @@ function plans.unicorn(P)
 	PetLimbs.stream(P, "Mane", {
 		{ V(0, 0.76, 0.1), V(0.1, 1.0, 1.0), V(0.5, -0.4, 1.0), V(0.62, -1.5, 1.2) },
 		{ V(0, 0.4, 0.6), V(-0.1, 0.4, 1.3), V(-0.3, -0.7, 1.2), V(-0.34, -1.5, 1.7) },
-		{ V(0.1, 0.7, -0.5), V(0.7, 0.8, -0.4), V(0.9, -0.2, 0.0), V(0.8, -1.2, 0.3) },
-	}, 0.54, c[1], c[2], METAL)
+	}, 0.62, c[1], c[2], METAL)
 	P.joint("tail", CF(0, 2.0, 1.26))
 	PetLimbs.stream(P, "Tail", {
 		{ V(0, 0, 0), V(0, 0.8, 0.9), V(0.3, -0.7, 1.2), V(0.4, -1.5, 1.7) },
@@ -753,11 +748,15 @@ function plans.eclipse(P)
 		P.egg("Ruff", (k - 1) * 0.3, 1.78 - (if k == 1 then 0.24 else 0), -0.98, 0.56, 1.0, 0.46, L.belly, SOFT, A(rad(12), 0, (k - 1) * 0.3))
 	end
 	P.joint("tail", CF(0, 1.66, 1.4))
-	local line = curve(V(0, 0, 0), V(0, 0.1, 1.0), V(0, 0.9, 1.4), V(0, 2.0, 1.0), 4)
-	along(P, "Tail", line, PetLimbs.fluff(0.5, 0.46), function(t)
-		return P.fur:Lerp(L.belly, t * 0.4)
-	end)
-	P.egg("Flame", 0, 2.1, 0.98, 0.5, 1.2, 0.5, L.accent, LIT, A(rad(-14), 0, 0))
+	-- (Burning, like the mane: three tongues of dark with the light at their tips.)
+	P.bone("Tail", V(0, 0, -0.1), V(0, 0.5, 0.7), 0.6, P.fur)
+	for k, s in { { 0, 1.7, 0.7 }, { -0.42, 1.24, 0.56 }, { 0.42, 1.3, 0.56 } } do
+		local turn = A(rad(20), 0, -s[1])
+		local p = CF(0, 0.5, 0.66) * turn * CF(0, s[2] * 0.44, 0)
+		P.egg("Tail", p.X, p.Y, p.Z, s[3], s[2], s[3], if k == 1 then P.fur else P.dark, nil, turn)
+		p = p * CF(0, s[2] * 0.44, 0)
+		P.egg("Flame", p.X, p.Y, p.Z, s[3] * 0.46, s[2] * 0.62, s[3] * 0.46, L.accent, LIT, turn)
+	end
 	PetFace.build(P, CF(0, 2.82, -1.0), 0.94, "dog")
 end
 
@@ -767,11 +766,8 @@ function plans.whale(P)
 	P.gait = "swim"
 	local t = trunk(P, { { 1.36, -0.3, 2.9, 2.4, 3.1 }, { 1.46, 1.0, 1.9, 1.56, 2.5 } })
 	P.egg("Belly", 0, 1.02, -0.4, 2.62, 1.8, 2.84, L.belly, SOFT)
-	for _, x in { -0.5, 0, 0.5 } do
-		P.egg("Groove", x, 0.34 + math.abs(x) * 0.18, -0.6, 0.09, 0.6, 1.9, shade(L.belly, -0.26), SOFT, A(rad(-16), 0, 0))
-	end
 	for k = -3, 3 do
-		P.egg("Smile", k * 0.3, 0.98 + k * k * 0.03, -1.72 + k * k * 0.075, 0.38, 0.09, 0.14, shade(P.fur, -0.4), SOFT, A(0, k * -0.2, k * 0.1))
+		P.egg("Smile", k * 0.3, 1.16 + k * k * 0.03, -1.85 + k * k * 0.075, 0.4, 0.1, 0.16, shade(P.fur, -0.7), SOFT, A(0, k * -0.2, k * 0.1))
 	end
 	PetFace.blush(P, 1.1, 1.18, -1.32)
 	coat(P, t, -1.5, 2.2)
@@ -870,21 +866,21 @@ function plans.lunamoth(P)
 		local function cell(name: string, x: number, y: number, z: number, w: number, h: number, turn: number, colour: Color3, look: any)
 			P.egg(name, side * x, y, z, w, h, 0.12, colour, look or SOFT, A(0, 0, side * rad(turn)))
 		end
-		cell("Wing", 1.26, 0.72, 0, 2.7, 1.36, 34, c[1], nil)
-		cell("Wing", 1.24, 0.66, -0.06, 2.4, 1.06, 34, c[2], nil)
-		cell("Wing", 0.8, -0.5, 0.08, 1.6, 1.3, -46, c[1], nil)
-		cell("Wing", 0.78, -0.48, 0.02, 1.3, 1.0, -46, c[2], nil)
+		cell("Wing", 1.42, 0.84, 0, 3.1, 1.56, 34, c[1], nil)
+		cell("Wing", 1.38, 0.76, -0.06, 2.76, 1.22, 34, c[2], nil)
+		cell("Wing", 0.94, -0.42, 0.08, 1.9, 1.44, -40, c[1], nil)
+		cell("Wing", 0.9, -0.4, 0.02, 1.56, 1.12, -40, c[2], nil)
 		-- (The ribbons, each with a twist at the end.)
-		along(P, "Ribbon", curve(V(side * 1.1, -0.9, 0.1), V(side * 1.5, -1.7, 0.2), V(side * 0.7, -2.0, 0.5), V(side * 1.2, -2.9, 0.7), 4), function(t)
-			return 0.42 - t * 0.1
+		along(P, "Ribbon", curve(V(side * 1.3, -0.8, 0.12), V(side * 2.1, -1.3, 0.5), V(side * 1.2, -1.6, 1.2), V(side * 2.0, -2.2, 1.6), 4), function(t)
+			return 0.3 - t * 0.12
 		end, function(t)
 			return c[2]:Lerp(c[1], t)
 		end, function()
 			return SOFT
 		end)
-		cell("Eyelet", 1.5, 0.86, -0.12, 0.5, 0.5, 0, L.gem or L.accent, LIT)
-		cell("Eyelet", 1.56, 0.86, -0.17, 0.26, 0.26, 0, P.dark, nil)
-		cell("Eyelet", 0.86, -0.56, -0.04, 0.34, 0.34, 0, L.accent, LIT)
+		cell("Eyelet", 1.7, 0.98, -0.12, 0.52, 0.52, 0, L.gem or L.accent, LIT)
+		cell("Eyelet", 1.76, 0.98, -0.17, 0.27, 0.27, 0, P.dark, nil)
+		cell("Eyelet", 1.0, -0.48, -0.04, 0.34, 0.34, 0, L.accent, LIT)
 	end
 end
 
@@ -895,7 +891,17 @@ function plans.monarch(P)
 	P.on("body")
 	PetLimbs.neckwear(P, CF(0, 0.5, -0.12), 1.16)
 	for _, side in SIDES do
-		PetLimbs.petals(P, side, CF(side * 0.3, 2.0, 0.44) * A(0, side * rad(-22), 0), 3.7, 2)
+		PetLimbs.petals(P, side, CF(side * 0.3, 2.1, 0.44) * A(0, side * rad(-22), 0), 3.4, 1)
+		local c = L.wings or { P.dark, L.belly }
+		-- (An eye on each half, ringed like a peacock's, and a tail to the lower one.)
+		for _, e in { { 2.06, 1.72, 0.8 }, { 1.7, -0.8, 0.66 } } do
+			P.egg("Eyelet", side * e[1], e[2], -0.02, e[3], e[3], 0.2, shade(c[1], -0.55), SOFT)
+			P.egg("Eyelet", side * e[1], e[2], -0.05, e[3] * 0.76, e[3] * 0.76, 0.2, L.accent, LIT)
+			P.egg("Eyelet", side * e[1], e[2], -0.08, e[3] * 0.5, e[3] * 0.5, 0.2, shade(c[1], -0.55), SOFT)
+			P.egg("Eyelet", side * e[1], e[2] + 0.02, -0.11, e[3] * 0.26, e[3] * 0.26, 0.2, L.gem or L.accent, LIT)
+		end
+		P.egg("Vein", side * 1.86, -1.76, 0.12, 0.44, 1.5, 0.12, shade(c[1], -0.55), SOFT, A(0, 0, side * 0.24))
+		P.egg("Cell", side * 1.86, -1.76, 0.07, 0.24, 1.2, 0.12, c[2], SOFT, A(0, 0, side * 0.24))
 	end
 	P.joint("crown", CF(0, 2.8, -0.2), 0.94)
 	P.hoop("Crown", 1.0, 0.16, CF(0, 0.9, 0.1), Palette.Gold, 10)
@@ -974,6 +980,7 @@ function plans.lovebird(P)
 		for k = -1, 1 do
 			P.egg("Foot", k * 0.13, -0.24, -0.14, 0.16, 0.18, 0.44, rgb(232, 150, 130), SOFT, A(0, k * -0.4, 0))
 		end
+		P.bone("Leg", V(0, 0.2, 0.06), V(0, -0.2, 0), 0.2, rgb(232, 150, 130), SOFT)
 		-- (Half a heart to each.)
 		local c = L.wings or { P.dark, L.belly }
 		P.joint(if side < 0 then "wingL" else "wingR", CF(side * 0.3, 0.9, 0.62))

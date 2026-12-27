@@ -45,6 +45,8 @@ local Neon = Enum.Material.Neon
 PetPen.LIT = { material = Neon, shadow = false } :: Kit.Look
 PetPen.METAL = { shine = 0.15, shadow = false } :: Kit.Look
 PetPen.SOFT = { shadow = false } :: Kit.Look
+-- (Ice shines; it doesn't glow. A whole dragon's back of light would only be a white blur.)
+PetPen.ICE = { shine = 0.22, fade = 0.12, shadow = false } :: Kit.Look
 
 -- How light a colour looks, 0 to 1.
 local function light(c: Color3): number

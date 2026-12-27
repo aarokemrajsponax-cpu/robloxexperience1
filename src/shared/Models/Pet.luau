@@ -8,7 +8,9 @@
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
+local PetAura = require(script.Parent.PetAura)
 local PetBody = require(script.Parent.PetBody)
+local PetFinest = require(script.Parent.PetFinest)
 local PetPen = require(script.Parent.PetPen)
 local Pets = require(script.Parent.Parent.Pets)
 
@@ -26,9 +28,11 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 	m:SetAttribute("Finish", finish)
 	local root = Kit.block(m, "Root", Vector3.new(1, 1, 1), at, Palette.White, { fade = 1, shadow = false })
 	m.PrimaryPart = root
-	local P = PetPen.new(m, at, pet, finish, pet.look.size or 1)
-	local plan = PetBody[pet.id] or PetBody.pup
+	local whole = pet.look.size or 1
+	local P = PetPen.new(m, at, pet, finish, whole)
+	local plan = PetBody[pet.id] or PetFinest[pet.id] or PetBody.pup
 	plan(P)
+	PetAura.build(P, whole)
 	if parent then
 		m.Parent = parent
 	end

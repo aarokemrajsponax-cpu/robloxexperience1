@@ -23,7 +23,7 @@ local SHAPES: { [string]: Shape } = {
 	dog = { head = V(2.1, 1.86, 1.95), cheeks = { -0.28, 0.0, 2.16, 1.2, 1.8 }, eyes = V(0.49, 0.06, -0.84), ears = V(0.62, 0.7, 0.12), horns = V(0, 0.86, 0.05) },
 	-- (Tall, for a long nose to hang from.)
 	long = { head = V(1.86, 1.9, 1.9), eyes = V(0.5, 0.14, -0.76), ears = V(0.66, 0.66, 0.2), horns = V(0, 0.84, 0.0) },
-	bird = { head = V(2.06, 2.0, 1.96), eyes = V(0.49, 0.06, -0.84), ears = V(0.66, 0.74, 0.1), horns = V(0, 0.9, 0.05) },
+	bird = { head = V(2.06, 2.0, 1.96), eyes = V(0.5, 0.06, -0.9), ears = V(0.66, 0.74, 0.1), horns = V(0, 0.9, 0.05) },
 	-- (Wide and low, with the eyes far apart.)
 	flat = { head = V(2.9, 1.56, 2.1), cheeks = { -0.2, -0.04, 2.7, 1.1, 2.2 }, eyes = V(0.8, 0.22, -0.78), ears = V(1.2, 0.2, 0.3), horns = V(0, 0.7, 0.05) },
 }
@@ -34,11 +34,12 @@ local function noseOf(P: PetPen.Pen): Color3
 end
 
 -- The markings, and what frames the face.
-local function markings(P: PetPen.Pen)
+local function markings(P: PetPen.Pen, bird: boolean)
 	local L, egg, mark = P.look, P.egg, P.mark
 	if L.marks == "mask" then
+		-- (A bird's lies flatter, so its eyes stand clear of it.)
 		for _, x in { -0.45, 0.45 } do
-			egg("Mask", x, -0.12, -0.42, 1.0, 1.15, 1.2, mark, SOFT)
+			egg("Mask", x, -0.12, if bird then -0.34 else -0.42, 1.0, 1.15, if bird then 1.08 else 1.2, mark, SOFT)
 		end
 	elseif L.marks == "patches" then
 		for _, x in { -0.52, 0.52 } do
@@ -46,14 +47,14 @@ local function markings(P: PetPen.Pen)
 		end
 	elseif L.marks == "patch" then
 		-- (Round one eye only.)
-		egg("Patch", 0.5, 0.1, -0.56, 0.96, 1.04, 0.82, mark, SOFT, A(0, 0, 0.3))
+		egg("Patch", -0.52, 0.1, -0.56, 0.98, 1.08, 0.84, mark, SOFT, A(0, 0, -0.3))
 	elseif L.marks == "stripes" then
 		for _, x in { -0.34, 0, 0.34 } do
 			egg("Stripe", x, 0.74, -0.42, 0.17, 0.5, 0.7, mark, SOFT, A(rad(-28), 0, 0))
 		end
-		-- (Two on each cheek.)
+		-- (And on each cheek.)
 		for _, side in { -1, 1 } do
-			for k = 0, 1 do
+			for k = 0, math.min(1, P.show) do
 				egg("Stripe", side * (1.1 - k * 0.03), 0.06 - k * 0.3, -0.36, 0.34, 0.14, 0.5, mark, SOFT, A(0, side * -0.3, side * (0.3 - k * 0.34)))
 			end
 		end
@@ -75,7 +76,8 @@ local function markings(P: PetPen.Pen)
 	end
 end
 
-local function snout(P: PetPen.Pen)
+-- (`out`: how much further forward a flat head comes.)
+local function snout(P: PetPen.Pen, out: number)
 	local L, egg = P.look, P.egg
 	local kind = L.snout
 	local muzzle = L.muzzle or L.belly
@@ -101,10 +103,13 @@ local function snout(P: PetPen.Pen)
 		egg("Snout", 0, -0.42, -0.86, 0.86, 0.72, 1.02, muzzle, nil, A(rad(-12), 0, 0))
 		egg("Nose", 0, -0.32, -1.36, 0.36, 0.26, 0.2, Palette.Ink, { shine = 0.1, shadow = false })
 	elseif kind == "horse" then
-		egg("Snout", 0, -0.42, -0.84, 0.98, 0.92, 1.3, L.fur, nil, A(rad(-16), 0, 0))
-		egg("Snout", 0, -0.56, -1.2, 0.86, 0.72, 0.7, muzzle, SOFT, A(rad(-16), 0, 0))
+		-- (Long and fine, falling away from the brow. Nostrils in front would make a pig of it: they're small,
+		-- and round the sides.)
+		egg("Snout", 0, -0.3, -0.82, 0.8, 0.9, 1.5, L.fur, nil, A(rad(-34), 0, 0))
+		egg("Snout", 0, -0.68, -1.3, 0.62, 0.58, 0.74, muzzle, SOFT, A(rad(-34), 0, 0))
 		for _, side in { -1, 1 } do
-			egg("Nostril", side * 0.19, -0.5, -1.54, 0.11, 0.16, 0.08, shade(L.fur:Lerp(P.lit, 0.3), -0.4), SOFT)
+			egg("Nostril", side * 0.25, -0.62, -1.48, 0.07, 0.11, 0.13, shade(L.fur:Lerp(P.lit, 0.3), -0.35), SOFT, A(rad(-34), 0, 0))
+			egg("Smile", side * 0.1, -0.86, -1.53, 0.22, 0.06, 0.08, shade(L.fur:Lerp(P.lit, 0.3), -0.45), SOFT, A(0, side * -0.3, side * 0.42))
 		end
 	elseif kind == "moose" then
 		-- (Long and soft, hanging over at the end.)
@@ -133,11 +138,23 @@ local function snout(P: PetPen.Pen)
 	elseif kind == "bill" then
 		egg("Bill", 0, -0.3, -1.12, 0.95, 0.26, 0.8, Palette.Orange)
 		egg("Bill", 0, -0.42, -1.06, 0.78, 0.2, 0.62, shade(Palette.Orange, -0.12))
+	elseif kind == "swan" then
+		egg("Lore", 0, -0.08, -0.94, 0.5, 0.42, 0.3, rgb(40, 34, 46), SOFT)
+		egg("Bill", 0, -0.24, -1.26, 0.5, 0.36, 1.0, rgb(250, 156, 50), { shine = 0.08, shadow = false }, A(rad(-8), 0, 0))
+		egg("Bill", 0, -0.36, -1.3, 0.4, 0.2, 0.84, rgb(226, 124, 40), SOFT, A(rad(-4), 0, 0))
+	elseif kind == "lamb" then
+		egg("Snout", 0, -0.36, -0.86, 0.76, 0.54, 0.5, muzzle, SOFT)
+		egg("Nose", 0, -0.22, -1.1, 0.26, 0.16, 0.12, rgb(240, 150, 150), SOFT)
+		for _, side in { -1, 1 } do
+			egg("Smile", side * 0.08, -0.4, -1.1, 0.18, 0.06, 0.08, rgb(196, 120, 118), SOFT, A(0, 0, side * 0.46))
+		end
 	elseif kind == "toucan" then
 		-- (As big as the rest of the bird.)
-		for k = 0, 4 do
-			egg("Bill", 0, 0.0 - k * k * 0.055, -1.05 - k * 0.42, 0.7 - k * 0.07, 1.12 - k * 0.13, 0.78, if k == 4 then Palette.Ink elseif k == 0 then muzzle else Palette.Orange:Lerp(Palette.Yellow, k / 4), { shine = 0.06 }, A(rad(k * -7), 0, 0))
-		end
+		egg("Bill", 0, -0.14, -1.0, 0.7, 1.0, 0.7, muzzle, { shine = 0.06 })
+		egg("Bill", 0, -0.1, -1.5, 0.62, 0.92, 1.7, Palette.Orange, { shine = 0.06 }, A(rad(-6), 0, 0))
+		egg("Bill", 0, -0.2, -2.0, 0.56, 0.74, 1.5, Palette.Yellow, { shine = 0.06 }, A(rad(-16), 0, 0))
+		egg("Bill", 0, -0.42, -2.52, 0.4, 0.5, 0.84, Palette.Ink, { shine = 0.06 }, A(rad(-34), 0, 0))
+		egg("Smile", 0, -0.28, -1.62, 0.66, 0.06, 1.5, shade(Palette.Orange, -0.45), SOFT, A(rad(-12), 0, 0))
 	elseif kind == "beak" then
 		egg("Beak", 0, -0.24, -1.02, 0.4, 0.42, 0.5, Palette.Yellow, nil, A(rad(24), 0, 0))
 		egg("Beak", 0, -0.4, -1.12, 0.24, 0.36, 0.26, Palette.Orange, SOFT, A(rad(-14), 0, 0))
@@ -148,9 +165,9 @@ local function snout(P: PetPen.Pen)
 	elseif kind == "smile" then
 		-- (Wide, and pleased with itself.)
 		for k = -2, 2 do
-			egg("Smile", k * 0.24, -0.4 + k * k * 0.045, -1.0 + k * k * 0.035, 0.3, 0.09, 0.12, shade(L.fur, -0.5), SOFT, A(0, k * -0.16, k * 0.2))
+			egg("Smile", k * 0.24, -0.4 + k * k * 0.045 + out * 0.8, -1.0 + k * k * 0.035 - out * 0.8, 0.3, 0.09, 0.14, shade(L.fur, -0.6), SOFT, A(0, k * -0.16, k * 0.2))
 		end
-	else
+	elseif kind ~= "mask" then
 		for _, side in { -1, 1 } do
 			egg("Smile", side * 0.13, -0.42, -0.96, 0.3, 0.09, 0.12, shade(L.fur, -0.5), SOFT, A(0, 0, side * 0.42))
 		end
@@ -210,6 +227,10 @@ local function ears(P: PetPen.Pen, side: number)
 		-- (Leaves, held out to the sides.)
 		egg("Ear", side * 0.52, -0.02, 0.05, 1.3, 0.62, 0.36, L.fur, nil, A(0, side * rad(14), side * rad(20)))
 		egg("Ear", side * 0.56, -0.02, -0.1, 0.94, 0.38, 0.22, inner, SOFT, A(0, side * rad(14), side * rad(20)))
+	elseif kind == "lamb" then
+		-- (Out to the sides, and a little sorry for themselves.)
+		egg("Ear", side * 0.62, -0.42, 0, 1.2, 0.56, 0.36, L.fur, nil, A(0, side * rad(10), side * rad(-20)))
+		egg("Ear", side * 0.66, -0.46, -0.12, 0.84, 0.32, 0.2, inner, SOFT, A(0, side * rad(10), side * rad(-20)))
 	elseif kind == "horse" then
 		egg("Ear", side * -0.1, 0.3, 0, 0.44, 0.96, 0.36, L.fur, nil, A(0, 0, side * rad(-12)))
 		egg("Ear", side * -0.1, 0.28, -0.13, 0.24, 0.66, 0.2, inner, SOFT, A(0, 0, side * rad(-12)))
@@ -299,7 +320,7 @@ local function horns(P: PetPen.Pen)
 		for k = 1, 5 do
 			local a = k / 5 * math.pi * 2
 			egg("Crown", math.sin(a) * 0.54, 0.34, math.cos(a) * 0.54 + 0.15, 0.26, 0.72, 0.26, Palette.Gold, METAL)
-			egg("Gem", math.sin(a) * 0.54, 0.72, math.cos(a) * 0.54 + 0.15, 0.2, 0.22, 0.2, L.gem or Palette.Red, LIT)
+			egg("Gem", math.sin(a) * 0.54, 0.72, math.cos(a) * 0.54 + 0.15, 0.2, 0.22, 0.2, L.gem or L.accent, LIT)
 		end
 	elseif kind == "twin" then
 		-- (Long, swept back, glowing at the tips.)
@@ -319,7 +340,7 @@ local function horns(P: PetPen.Pen)
 			for k, h in { { 0.34, 1.7, -16, 26 }, { 0.72, 1.1, -40, 14 }, { 0.98, 0.7, -66, 4 } } do
 				local turn = A(rad(h[4]), 0, side * rad(h[3]))
 				local p = CF(side * h[1], -0.16 * k + 0.1, 0.05 * k) * turn * CF(0, h[2] / 2, 0)
-				P.block("Ice", p.X, p.Y, p.Z, 0.3, h[2], 0.3, if k == 1 then shade(L.accent, 0.3) else L.accent, { material = Neon, fade = 0.08, shadow = false }, turn * A(0, rad(45), 0))
+				P.block("Ice", p.X, p.Y, p.Z, 0.3, h[2], 0.3, if k == 2 then L.accent else shade(L.accent, 0.35), PetPen.ICE, turn * A(0, rad(45), 0))
 			end
 		end
 	elseif kind == "unicorn" then
@@ -440,7 +461,9 @@ function PetFace.eyes(P: PetPen.Pen, at: CFrame, size: number, apart: number)
 		egg("Pupil", x, 0.03, -0.075, 0.3, 0.44, 0.22, Palette.Ink, { shine = 0.1, shadow = false })
 		egg("Iris", x, -0.215, -0.095, 0.27, 0.15, 0.15, iris:Lerp(Palette.White, 0.3), if bright then LIT else SOFT)
 		egg("Glint", x + 0.09, 0.18, -0.15, 0.2, 0.24, 0.12, Palette.White, LIT)
-		egg("Glint", x - 0.1, -0.08, -0.17, 0.09, 0.1, 0.08, Palette.White, LIT)
+		if P.show >= 1 then
+			egg("Glint", x - 0.1, -0.08, -0.17, 0.09, 0.1, 0.08, Palette.White, LIT)
+		end
 		if P.show >= 2 then
 			-- (Lashes.)
 			local side = if x < 0 then -1 else 1
@@ -475,11 +498,11 @@ function PetFace.build(P: PetPen.Pen, at: CFrame, size: number, shape: string?)
 	if L.gem then
 		P.jewel(0, S.head.Y * 0.31, -S.head.Z * 0.43, 0.36, P.deep(L.gem), A(rad(30), 0, 0))
 	end
-	markings(P)
+	markings(P, shape == "bird")
 	if L.blush ~= false then
 		PetFace.blush(P, S.head.X * 0.41, -0.34, -S.head.Z * 0.33)
 	end
-	snout(P)
+	snout(P, if shape == "flat" then 0.22 else 0)
 	PetFace.eyes(P, at * CF(V(0, S.eyes.Y, S.eyes.Z) * size), size, S.eyes.X)
 	if L.ears ~= "none" then
 		for _, side in { -1, 1 } do

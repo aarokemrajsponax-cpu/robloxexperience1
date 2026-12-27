@@ -16,9 +16,9 @@ export type Look = {
 	fur: Color3,
 	belly: Color3,
 	accent: Color3, -- what's lit on it, and the odd fin or feather
-	ears: string, -- cat, point, tuft, lop, hare, round, flop, pig, koala, deer, horse, bat, feather, frill, fin, none
+	ears: string, -- cat, point, tuft, lop, hare, round, flop, pig, koala, deer, horse, lamb, bat, feather, frill, fin, none
 	inner: Color3?,
-	snout: string, -- cat, big, fox, wolf, deer, horse, moose, dragon, pig, koala, bill, beak, hook, toucan, smile, none
+	snout: string, -- cat, big, fox, wolf, deer, horse, moose, dragon, pig, koala, bill, beak, hook, swan, toucan, lamb, smile, mask (its own), none
 	muzzle: Color3?, -- its colour, if not the belly's
 	marks: string?, -- spots, rosettes, stripes, mask, patches, patch
 	mark: Color3?,
@@ -90,14 +90,14 @@ local LIST: { Pet } = {
 	{ id = "whale", name = "Stardust Whale", rarity = "Celestial", share = 15, worth = 2.5, look = { fur = rgb(44, 60, 150), belly = rgb(204, 220, 255), ears = "none", snout = "none", horns = "spout", accent = rgb(140, 214, 255), wings = { rgb(36, 48, 126), rgb(96, 140, 236) }, iris = rgb(150, 224, 255), sky = true, float = true, size = 1.1 } },
 	{ id = "nova", name = "Nova Kitsune", rarity = "Celestial", share = 9, worth = 3.4, look = { fur = rgb(40, 28, 84), belly = rgb(122, 92, 200), ears = "point", inner = rgb(255, 130, 220), snout = "fox", accent = rgb(255, 122, 216), iris = rgb(255, 150, 226), gem = rgb(255, 150, 226), ruff = rgb(122, 92, 200), float = true, size = 1.1 } },
 	-- Secret
-	{ id = "raven", name = "Masked Raven", rarity = "Secret", share = 65, worth = 1, look = { fur = rgb(30, 26, 44), belly = rgb(70, 58, 104), ears = "none", snout = "beak", tail = "fin", marks = "none", accent = rgb(188, 132, 255), wings = { rgb(24, 20, 36), rgb(86, 66, 140) }, glow = true, iris = rgb(206, 160, 255), gem = rgb(188, 132, 255), float = true } },
-	{ id = "kraken", name = "Inkwell Kraken", rarity = "Secret", share = 35, worth = 1.8, look = { fur = rgb(44, 34, 74), belly = rgb(104, 80, 164), ears = "none", snout = "none", tail = "none", marks = "spots", mark = rgb(188, 132, 255), accent = rgb(188, 132, 255), glow = true, iris = rgb(216, 176, 255), float = true } },
+	{ id = "raven", name = "Masked Raven", rarity = "Secret", share = 65, worth = 1, look = { fur = rgb(34, 28, 50), belly = rgb(70, 58, 104), ears = "none", snout = "mask", accent = rgb(178, 110, 255), wings = { rgb(30, 24, 46), rgb(82, 58, 142) }, iris = rgb(206, 160, 255), blush = false, float = true, size = 1.12 } },
+	{ id = "kraken", name = "Inkwell Kraken", rarity = "Secret", share = 35, worth = 1.8, look = { fur = rgb(44, 32, 72), belly = rgb(110, 78, 178), ears = "none", snout = "none", accent = rgb(178, 110, 255), iris = rgb(216, 176, 255), float = true, size = 1.12 } },
 	-- Ethereal
-	{ id = "manta", name = "Ghostlight Manta", rarity = "Ethereal", share = 65, worth = 1, look = { fur = rgb(150, 224, 228), belly = rgb(236, 255, 252), ears = "none", snout = "none", tail = "streamer", marks = "none", accent = rgb(150, 250, 240), wings = { rgb(98, 186, 204), rgb(206, 250, 248) }, wing = "flipper", glow = true, iris = rgb(170, 255, 246), float = true } },
-	{ id = "jelly", name = "Veil Jellyfish", rarity = "Ethereal", share = 35, worth = 1.8, look = { fur = rgb(176, 226, 240), belly = rgb(240, 252, 255), ears = "none", snout = "none", tail = "streamer", marks = "none", accent = rgb(170, 246, 255), glow = true, iris = rgb(180, 250, 255), float = true } },
+	{ id = "manta", name = "Ghostlight Manta", rarity = "Ethereal", share = 65, worth = 1, look = { fur = rgb(120, 206, 216), belly = rgb(236, 255, 252), ears = "none", snout = "none", accent = rgb(120, 246, 232), wings = { rgb(76, 176, 200), rgb(170, 240, 236) }, iris = rgb(170, 255, 246), float = true, size = 1.12 } },
+	{ id = "jelly", name = "Veil Jellyfish", rarity = "Ethereal", share = 35, worth = 1.8, look = { fur = rgb(134, 206, 230), belly = rgb(238, 252, 255), ears = "none", snout = "none", accent = rgb(130, 240, 246), iris = rgb(180, 250, 255), float = true, size = 1.12 } },
 	-- Blessed
-	{ id = "lamb", name = "Halo Lamb", rarity = "Blessed", share = 65, worth = 1, look = { fur = rgb(255, 250, 240), belly = Palette.White, ears = "flop", inner = rgb(255, 214, 196), snout = "big", tail = "puff", marks = "none", accent = Palette.Gold, wool = rgb(255, 252, 246), wings = { rgb(250, 226, 160), rgb(255, 254, 248) }, glow = true, iris = rgb(255, 224, 140), collar = rgb(255, 224, 140), float = true } },
-	{ id = "swan", name = "First Light Swan", rarity = "Blessed", share = 35, worth = 1.8, look = { fur = rgb(255, 254, 250), belly = Palette.White, ears = "none", snout = "bill", tail = "tuft", marks = "none", accent = Palette.Gold, wings = { rgb(255, 236, 184), rgb(255, 255, 255) }, horns = "crown", glow = true, iris = rgb(255, 230, 150), gem = rgb(255, 240, 190), float = true } },
+	{ id = "lamb", name = "Halo Lamb", rarity = "Blessed", share = 65, worth = 1, look = { fur = rgb(255, 226, 206), belly = rgb(255, 244, 234), ears = "lamb", inner = rgb(250, 190, 178), snout = "lamb", accent = rgb(255, 222, 130), wool = rgb(255, 253, 248), wings = { rgb(255, 232, 176), rgb(255, 254, 248) }, iris = rgb(255, 214, 120), float = true } },
+	{ id = "swan", name = "First Light Swan", rarity = "Blessed", share = 35, worth = 1.8, look = { fur = rgb(255, 253, 248), belly = Palette.White, ears = "none", snout = "swan", horns = "crown", accent = rgb(255, 226, 140), iris = rgb(255, 214, 120), float = true, size = 1.12 } },
 
 	-- Vespera's: from her cocoon only, for beating her (Config.Vespera).
 	{ id = "duskmoth", name = "Dusk Moth", rarity = "Dusk", share = 62, worth = 1, look = { fur = rgb(112, 94, 150), belly = rgb(206, 196, 226), ears = "none", snout = "none", horns = "combs", accent = rgb(226, 190, 120), wings = { rgb(86, 68, 128), rgb(168, 146, 206) }, ruff = rgb(222, 212, 238), iris = rgb(230, 200, 140), float = true } },

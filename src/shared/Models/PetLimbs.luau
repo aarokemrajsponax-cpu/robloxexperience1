@@ -35,8 +35,13 @@ function PetLimbs.leg(P: Pen, name: string, hip: Vector3, a: number, b: number, 
 	end
 	local knee = down(a)
 	local ankle = knee + down(b)
-	P.bone("Leg", V(0, thick * 0.1, 0), knee, thick, P.fur)
-	P.bone("Leg", knee, ankle, thin, P.look.sock or P.fur)
+	if long < 0.5 and not P.look.sock then
+		-- (Too short for a knee.)
+		P.bone("Leg", V(0, thick * 0.1, 0), ankle, thick, P.fur)
+	else
+		P.bone("Leg", V(0, thick * 0.1, 0), knee, thick, P.fur)
+		P.bone("Leg", knee, ankle, thin, P.look.sock or P.fur)
+	end
 	local s = foot.size
 	P.egg("Foot", 0, ankle.Y, ankle.Z - s.Z * 0.16, s.X, s.Y, s.Z, foot.colour, foot.look)
 	if P.look.claws and string.sub(name, 4, 4) == "F" and foot.look == nil then
@@ -89,8 +94,9 @@ function PetLimbs.coat(P: Pen, t: Trunk, from: number, to: number)
 	local L = P.look
 	local long = to - from
 	if L.marks == "stripes" then
-		for k = 0, 3 do
-			local z = from + long * (0.24 + k * 0.2)
+		local count = if P.show > 0 then 4 else 3
+		for k = 0, count - 1 do
+			local z = from + long * (0.24 + k * 0.6 / (count - 1))
 			local wide, high, y = t.girth(z)
 			P.egg("Stripe", 0, y + 0.05, z, wide + 0.06, high + 0.02, 0.17, P.mark, SOFT)
 		end
@@ -225,7 +231,8 @@ function PetLimbs.stream(P: Pen, name: string, to: { { Vector3 } }, thick: numbe
 		end, function(t)
 			return a:Lerp(b, math.clamp(t * 0.9 + (n % 2) * 0.12, 0, 1))
 		end, function(t)
-			return if t >= 1 then LIT else look
+			-- (A tail's tips are lit; a mane's would shine up into the face.)
+			return if t >= 1 and name == "Tail" then LIT else look
 		end)
 	end
 end
