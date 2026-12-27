@@ -256,6 +256,22 @@ function Home.use()
 end
 
 -- Straight back to your own base.
+-- The one of the day's three nearest to done, of those that aren't: for a round's results.
+function Home.toward(): { line: string, icon: string, did: number, most: number, pay: string }?
+	local y = you
+	if not y then
+		return nil
+	end
+	local best, far = nil, -1
+	for _, g in Goals.list(y.save.goals, player.UserId, Workspace:GetServerTimeNow()) do
+		if not g.paid and g.did / g.most > far then
+			far = g.did / g.most
+			best = { line = g.line, icon = g.icon, did = g.did, most = g.most, pay = Short.money(Goals.pay(y.income or 0)) }
+		end
+	end
+	return best
+end
+
 function Home.toBase()
 	if you and Home.atHome() and not training() and not Doors.shutting() and not Reveal.running() then
 		Panel.close()

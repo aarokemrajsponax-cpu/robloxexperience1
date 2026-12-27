@@ -20,6 +20,8 @@ export type Slot = { id: number, rarity: string, state: string, holder: string?,
 export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
+-- The goal of the day's that's nearest to done (and what it pays): so a round nobody won was still for something.
+export type Toward = { line: string, icon: string, did: number, most: number, pay: string }
 -- A cocoon taken with next to no time left: who by and who from (either of them "You").
 export type Steal = { left: number, who: string, whom: string, rarity: string }
 export type View = {
@@ -51,6 +53,7 @@ export type View = {
 	again: string?, -- the button for another round; nil once it's been pressed
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
+	toward: Toward?,
 	steal: Steal?, -- the late steal that decided a cocoon, if there was one
 	told: { kind: string, who: string, n: number }?, -- who did best out of the round's surprise ("You", or a name)
 	over: boolean?, -- time's up, and the results are a moment away
@@ -73,6 +76,8 @@ local healthShown = 1
 local introAge = 0
 local news: { { row: Frame, age: number } } = {}
 local paid = 0 -- what the round paid, as it counts up
+local screenHigh = 720
+local cardFits = 1 -- how big the results are, so that the longest of them still stands on the screen
 local FEED = 4.5 -- seconds a line of news stays
 local CALL = 1.9 -- and the big call across the screen
 local callAge = math.huge
@@ -237,7 +242,7 @@ end
 function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch = isTouch
 	small = math.min(screen.X, screen.Y) < 500
-	screenWide = screen.X
+	screenWide, screenHigh = screen.X, screen.Y - 58 / Look.scale -- (all but Roblox's own strip along the top)
 	table.clear(news)
 	local on, g = Look.gui(parent, "Fight", 5)
 	gui = on
@@ -708,7 +713,7 @@ end
 local STAYING = Color3.fromRGB(150, 240, 160)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
-local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?, told_: { kind: string, who: string, n: number }?)
+local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?, told_: { kind: string, who: string, n: number }?, toward: Toward?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -839,7 +844,43 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 	parts.did.Position = UDim2.fromOffset(0, if small then 142 else y + 7)
 	parts.did.Size = UDim2.new(if small then UDim.new(0, 280) else UDim.new(1, 0), UDim.new(0, if small then 18 else 22))
 	parts.pay.Size = UDim2.new(if small then UDim.new(0, 280) else UDim.new(1, 0), UDim.new(0, if small then 26 else 32))
-	card.Size = UDim2.fromOffset(if small then 600 else CARD, y + (if small then 70 else 110))
+	-- How near today's next goal is: on a phone under what you did, on a computer over the buttons.
+	local more = 0
+	if toward then
+		local wide, tall = if small then 260 else CARD - 40, if small then 44 else 54
+		more = if small then math.max(0, 166 + tall - y) else tall + 10
+		local f = Look.box(card, "Toward", UDim2.fromOffset(wide, tall), UDim2.fromOffset(if small then 14 else 20, if small then 164 else y + 38), Look.WHITE, 0.9)
+		Look.round(f, 12)
+		local art = Look.box(f, "IconBox", UDim2.fromOffset(tall - 8, tall - 8), UDim2.fromOffset(4, 4))
+		icon(art, toward.icon)
+		-- (What it is, right across; how far along it is under that, with what it pays.)
+		local left, foot = tall + 2, if small then 21 else 28
+		local what = Look.text(f, "Line", math.min(if small then 14 else 17, math.floor((wide - left - 8) / (#toward.line * 0.54))), true)
+		what.Position, what.Size = UDim2.fromOffset(left, if small then 4 else 6), UDim2.new(1, -left - 8, 0, if small then 18 else 22)
+		what.TextXAlignment = Enum.TextXAlignment.Left
+		what.Text = toward.line
+		local done = toward.did >= toward.most
+		local pay = Look.text(f, "Pay", if small then 14 else 17, true, Look.bright(Palette.Lime))
+		pay.Position, pay.Size = UDim2.new(1, if small then -66 else -82, 0, foot), UDim2.fromOffset(if small then 58 else 74, if small then 19 else 22)
+		pay.TextXAlignment = Enum.TextXAlignment.Right
+		pay.Text = if done then "Done!" else "+" .. toward.pay
+		local n = Look.text(f, "Count", if small then 13 else 16, true, Look.LILAC)
+		n.Position, n.Size = UDim2.new(1, if small then -112 else -140, 0, foot), UDim2.fromOffset(if small then 44 else 54, if small then 19 else 22)
+		n.Text = toward.did .. "/" .. toward.most
+		local back = Look.box(f, "Bar", UDim2.new(1, -left - (if small then 114 else 142), 0, if small then 10 else 13), UDim2.fromOffset(left, foot + 5), Look.INK, 0.4)
+		Look.round(back, -1)
+		local fill = Look.box(back, "Fill", UDim2.fromScale(math.clamp(toward.did / toward.most, 0, 1), 1), nil, if done then Palette.Lime else Palette.Sky)
+		Look.round(fill, -1)
+		fill.Visible = toward.did > 0
+		table.insert(parts.rows, f)
+	end
+	local tall = y + more + (if small then 70 else 110)
+	card.Size = UDim2.fromOffset(if small then 600 else CARD, tall)
+	-- (Room over it for the prize, which stands on its top edge.)
+	local over = if small then 20 else 62
+	cardFits = math.min(1, (screenHigh - over - 8) / tall)
+	local low = if small then 6 elseif tall > 515 then (over - 8) / 2 else 36
+	card.Position = UDim2.new(0.5, 0, 0.5, low)
 end
 
 -- The one line that says what to do; and whether it's this very moment.
@@ -1138,7 +1179,7 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results, v.best, v.did, v.steal, v.told)
+		drawResults(v.results, v.best, v.did, v.steal, v.told, v.toward)
 	end
 	if v.results then
 		-- (It counts up, once the card has landed.)
@@ -1159,7 +1200,7 @@ function Hud.update(v: View, step: number?)
 	parts.leave.Visible = v.results == nil and not v.bare
 	parts.leaveText.Text = if parts.leaveSure() then "Sure?" else "Leave"
 	cardAge += dt
-	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35))
+	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35)) * cardFits
 	parts.beams.Rotation = cardAge * 9
 end
 
