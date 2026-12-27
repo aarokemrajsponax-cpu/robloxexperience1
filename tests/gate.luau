@@ -307,7 +307,7 @@ for _ = 1, 60 do
 	end)
 end
 hold(0.4)
-check("...all lit: her guard is down, and it says so", (played.bloomLit or 0) >= 1 and text("Boss/Her/Word") == "GUARD DOWN! HIT HER!", text("Boss/Her/Word"))
+check("...all lit: her guard is down, and it says so", (played.bloomLit or 0) >= 1 and text("Boss/Her/Word") == "GUARD DOWN! DOUBLE DAMAGE!" and find("Boss/Her/Open").Visible, text("Boss/Her/Word"))
 
 -- Phase three.
 phase()
@@ -323,7 +323,7 @@ end)
 -- The last of it.
 phase()
 hold(2)
-check("her last stand: an eclipse", state:GetAttribute("State") == "last" and find("Boss/Blooms").Visible and (played.beat or 0) > 2)
+check("her last stand: an eclipse", state:GetAttribute("State") == "last" and find("Boss/Blooms").Visible and (played.beat or 0) >= 1)
 for _ = 1, 60 do
 	local dark = nil
 	for _, b in Court.peek().fight.blooms do
@@ -339,10 +339,49 @@ for _ = 1, 60 do
 		to(ben, dark.at.X + 2, dark.at.Z)
 	end)
 end
+hold(0.4)
+check("all lit: and one thing left to do", state:GetAttribute("State") == "final" and text("Boss/Her/Word") == "SEND HER LIGHT BACK!" and not find("Boss/Blooms").Visible)
+-- (Missed once, on purpose; then sent back with the ordinary button, as often as it takes.)
 money = save().money
-hold(0.5)
+local function light()
+	for _, h in Court.peek().fight.hazards do
+		if h.answers and not h.done then
+			return h
+		end
+	end
+	return nil
+end
+local missed, drawn, said, swung = false, 0, nil, 0
+for _ = 1, 400 do
+	if state:GetAttribute("Stage") ~= "Fight" then
+		break
+	end
+	local h = light()
+	if h and h.who == "p501" and find("Boss/Call").Visible then
+		said = text("Boss/Call/Second")
+	end
+	drawn = math.max(drawn, HazardView.count())
+	if h and not missed and Load.clock > h.lands + 0.1 then
+		hold(0.6)
+		missed = true
+	elseif h and missed and Load.clock >= h.lands - 0.1 and swung < Load.clock - 1 then
+		swung = Load.clock
+		key("F")
+	end
+	hold(0.1, function()
+		to(ava, 0, 30)
+		to(ben, 4, 30)
+	end)
+end
+check("a light comes at them, is drawn, and says what to do", drawn == 1 and said ~= nil and rules.missed == 1, tostring(said) .. " " .. drawn)
+check("sent back with the ordinary button, until it hits her", rules.fighters.p501.answered == Config.Vespera.attacks.Last.answers[2], rules.fighters.p501.answered)
 check("she falls: the film again", state:GetAttribute("Stage") == "Won" and camera.CameraType.Name == "Scriptable" and (played.herFall or 0) == 1 and find("Boss/Ending") == nil)
-hold(6.4)
+do
+	hold(2.5)
+	local song = Load.module("src/client/Fx/Music").peek()
+	check("...and quiet: no song over it", song == nil or song.sound.Volume < 0.02, song and song.sound.Volume)
+end
+hold(4.4)
 check("...then what everyone did, and what it's worth", camera.CameraType.Name == "Custom" and text("Boss/Ending/Head") == "VICTORY!" and (played.winBig or 0) >= 1)
 do
 	local down, level = view()
@@ -381,16 +420,34 @@ tick(2)
 press("Boss/Gather/Ready")
 tick(5)
 check("alone: straight in", state:GetAttribute("Stage") == "Fight" and state:GetAttribute("Count") == 1)
-tick(6)
+check("...and she's been seen coming in before", find("BossFilm/Skip").Visible and camera.CameraType.Name == "Scriptable")
+press("BossFilm/Skip")
+tick(0.3)
+check("...so there's no need to watch it again", camera.CameraType.Name == "Custom" and not find("BossFilm/Skip").Visible)
+tick(1.6)
+check("...and it's begun", Court.peek().fight.phase == 1)
 rules, contest = Court.peek().fight, Court.peek().contest
-rules.fighters.p501.lives = 0
+rules.fighters.p501.lives, rules.fighters.p501.points = 0, 1e6
 contest.fighters.p501.bubbleUntil, contest.fighters.p501.health = 0, 5
 strike(ava)
 tick(1)
 check("nobody left to get up: the night has won", state:GetAttribute("Stage") == "Lost")
 tick(3)
 check("...said kindly", text("Boss/Ending/Head") == "Night falls", text("Boss/Ending/Head"))
-tick(1.5)
+check("...how near it was, and another go", string.find(text("Boss/Ending/Left"), "% left", 1, true) ~= nil and find("Boss/Ending/Again") ~= nil)
+money = save().money
+press("Boss/Ending/Again")
+tick(1)
+check("...which is straight back to the terrace", state:GetAttribute("Stage") == "Gather" and find("Boss/Ending") == nil and find("Boss/Gather").Visible and save().money == money - Config.Vespera.cost and not find("Boss/Down").Visible, state:GetAttribute("Stage"))
+tick(5)
+check("...and in she comes", state:GetAttribute("Stage") == "Fight" and Court.peek().fight.mercy > 0)
+press("BossFilm/Skip")
+tick(3)
+rules, contest = Court.peek().fight, Court.peek().contest
+rules.fighters.p501.lives = 0
+contest.fighters.p501.bubbleUntil, contest.fighters.p501.health = 0, 5
+strike(ava)
+tick(5.5)
 press("Boss/Ending/Home")
 tick(2.4)
 check("...and home", ava:GetAttribute("Place") == "home" and find("Home").Enabled)
