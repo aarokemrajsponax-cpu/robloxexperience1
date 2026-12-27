@@ -173,6 +173,8 @@ end
 tick(3)
 check("home again", ava:GetAttribute("Place") == "home")
 save().money = 500
+-- (They'd found the treadmill by themselves already: they're shown to a machine that costs less.)
+save().levels.speed = 1
 changed()
 said = listen(30)
 check("he's pleased, and says where it went", has(said, "You WON one") and has(said, "Four can open"), said)

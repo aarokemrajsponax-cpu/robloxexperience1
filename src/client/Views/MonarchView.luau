@@ -8,6 +8,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Domain = require(ReplicatedStorage.Shared.Domain)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Monarch = require(ReplicatedStorage.Shared.Models.Monarch)
 local Rig = require(script.Parent.Rig)
@@ -108,6 +109,26 @@ local ACTS: { [string]: { Key } } = {
 		{ 1, { rf = -1.0, ro = 0.3, rb = 0, lf = -1.0, lo = 0.3, lb = 0, lean = 1.15, fold = 1.15, nod = 0.7, flare = -0.3, beat = 0.02, speed = 1 } },
 		{ 1.35, { rf = 0.3, ro = 1.2, rb = 0.2, lf = 0.3, lo = 1.2, lb = 0.2, lean = -0.2, fold = -0.2, nod = 0, flare = 0.2, beat = 0.1, speed = 3 } },
 	}),
+	-- A hand held out for it, right back over her shoulder, and thrown.
+	Light = keys({
+		{ 0.14, { rf = 1.55, ro = 0.1, rb = 0.1, lf = 0.3, lo = 1.0, lb = 0.3, lean = 0.16, tilt = 0.14, fold = 0.35, beat = 0.06, speed = 2 } },
+		{ 0.34, { rf = 2.9, ro = 0.35, rb = 0.45, lf = 1.35, lo = 0.25, lb = 0.2, lean = -0.24, nod = 0.3, turn = -0.4, fold = 0.6, rise = 1, beat = 0.05, speed = 2 } },
+		{ 0.42, { rf = 1.35, ro = -0.05, rb = 0, lf = -0.5, lo = 0.9, lb = 0.3, lean = 0.36, nod = -0.1, turn = 0.3, fold = -0.25, flare = 0.3, rise = 0.6, beat = 0.05, speed = 2 } },
+		{ 0.7, { rf = 1.3, ro = 0, rb = 0.1, lf = -0.3, lo = 0.8, lb = 0.3, lean = 0.2, turn = 0.15, fold = 0, flare = 0.1, beat = 0.1, speed = 2 } },
+		{ 1, { rf = 0.9, ro = 0.5, rb = 0.4, lf = 0.2, lo = 0.7, lb = 0.3, lean = 0.1, tilt = 0.2, fold = 0.1, beat = 0.14, speed = 2.4 } },
+	}),
+	-- It came back: she turns, and strikes it away again with the back of her hand.
+	Return = keys({
+		{ 0.1, { rf = 1.2, ro = -0.5, rb = 1.2, lf = 0.4, lo = 1.1, lb = 0.2, turn = 0.8, lean = -0.1, fold = 0.5, beat = 0.05, speed = 3 } },
+		{ 0.22, { rf = 1.5, ro = 1.7, rb = 0, lf = 0.2, lo = 0.6, lb = 0.6, turn = -0.7, lean = 0.2, fold = -0.2, flare = 0.4, beat = 0.05, speed = 3 } },
+		{ 1, { rf = 0.9, ro = 1.0, rb = 0.4, lf = 0.2, lo = 0.6, lb = 0.4, turn = -0.1, lean = 0.08, fold = 0.1, beat = 0.14, speed = 2.4 } },
+	}),
+	-- Waited for by nobody: she shakes her wings out, and is ready.
+	Wake = keys({
+		{ 0, { rf = 1.8, ro = 0, rb = 1.3, lf = 1.8, lo = 0, lb = 1.3, fold = 1.1, nod = -0.4, rise = 4, beat = 0.02, speed = 2 } },
+		{ 0.4, { rf = 0.5, ro = 1.75, rb = 0.1, lf = 0.5, lo = 1.75, lb = 0.1, fold = -0.3, lift = 0.3, nod = 0.35, rise = 2.6, beat = 0.04, speed = 5, lean = -0.24, flare = 0.3 } },
+		{ 1, { rf = 0.55, ro = 0.3, rb = 0.75, lf = 0.12, lo = 0.55, lb = 0.35, fold = 0.28, beat = 0.26, speed = 1.9 } },
+	}),
 	-- High over everything, arms wide, slowly turning.
 	Storm = keys({
 		{ 0.1, WIDE },
@@ -156,6 +177,7 @@ local ACTS: { [string]: { Key } } = {
 	}),
 }
 ACTS.Transform = ACTS.Rage
+ACTS.Last = ACTS.Light
 MonarchView.ACTS = ACTS
 -- (How long after it lands a pose goes on.)
 local AFTER = 0.55
@@ -229,8 +251,10 @@ local her: Her? = nil
 
 -- Puts every part of her where a pose says. (Everything hangs from her root, so what's carried by an
 -- arm or her head is carried here.)
-local function set(rig: Rig.Rig, p: Pose, at: CFrame, beat: number, now: number)
-	rig.root.CFrame = at * CFrame.new(0, HOVER + p.rise + math.sin(now * 1.35) * 0.22, 0) * A(0, p.turn, 0) * CFrame.new(0, 5.4, 0) * A(-p.lean, 0, p.roll) * CFrame.new(0, -5.4, 0)
+-- (`jolt`: how much of a blow she's still feeling.)
+local function set(rig: Rig.Rig, p: Pose, at: CFrame, beat: number, now: number, jolt: number?)
+	local hit = (jolt or 0) ^ 2
+	rig.root.CFrame = at * CFrame.new(0, HOVER + p.rise + math.sin(now * 1.35) * 0.22, hit * 1.1) * A(0, p.turn, 0) * CFrame.new(0, 5.4, 0) * A(hit * 0.2 - p.lean, 0, p.roll) * CFrame.new(0, -5.4, 0)
 	for _, side in { -1, 1 } do
 		local letter = if side < 0 then "L" else "R"
 		local f, o, b = if side < 0 then p.lf else p.rf, if side < 0 then p.lo else p.ro, if side < 0 then p.lb else p.rb
@@ -243,7 +267,7 @@ local function set(rig: Rig.Rig, p: Pose, at: CFrame, beat: number, now: number)
 		Rig.turn(rig, "tail" .. letter, A(0, -side * tail, 0) * A(0, 0, side * (p.lift * 0.6 + math.sin(beat - 1.1) * p.beat * 0.16)))
 	end
 	local neck = rig.joints.head.base
-	local head = A(p.nod, p.face, p.tilt)
+	local head = A(p.nod + hit * 0.3, p.face, p.tilt)
 	Rig.turn(rig, "head", head)
 	for _, name in { "feelL", "feelR", "hair" } do
 		local base = rig.joints[name].base
@@ -345,6 +369,10 @@ function MonarchView.dissolve(seconds: number)
 		h.goneAt, h.goneIn = os.clock(), seconds
 	end
 end
+-- How far off the floor she is: too high to hit?
+function MonarchView.high(): number
+	return if her then her.at.Position.Y - Domain.CENTRE.Y else 0
+end
 function MonarchView.model(): Model?
 	return if her then her.built.model else nil
 end
@@ -411,8 +439,8 @@ function MonarchView.step(now: number, dt: number)
 		h.pose[name] += (want[name] - h.pose[name]) * close
 	end
 	h.phase += dt * h.pose.speed
-	set(h.rig, h.pose, h.at, h.phase, now)
-	h.hurt = math.max(0, h.hurt - dt * 7)
+	set(h.rig, h.pose, h.at, h.phase, now, h.hurt)
+	h.hurt = math.max(0, h.hurt - dt * 5)
 	local goneAt = h.goneAt
 	if goneAt then
 		local much = math.clamp((now - goneAt) / h.goneIn, 0, 1)

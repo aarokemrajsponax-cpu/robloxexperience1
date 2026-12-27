@@ -71,6 +71,7 @@ Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
+Bases.onGone = function(_player: Player, _save: Data.Save) end -- (set by Services/Remind) they've left, and here's what they left with
 Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
@@ -257,7 +258,9 @@ function Bases.give(player: Player, rarity: string, sure: boolean?)
 	local s = home.save
 	-- (A full line turns away the ordinary ones, for money. A rare one is always kept.)
 	if #s.queue >= E.waiting and Config.Rarities[rarity].show < 2 and not sure then
-		Bases.pay(player, math.ceil(Config.Rarities[rarity].income * E.petSell))
+		local amount = math.ceil(Config.Rarities[rarity].income * E.petSell)
+		Bases.pay(player, amount)
+		show(player, "crowded", { cocoon = rarity, amount = amount })
 		return
 	end
 	table.insert(s.queue, rarity)
@@ -374,7 +377,7 @@ end
 local function feet(player: Player): Vector3?
 	local character = player.Character
 	local root = character and Bodies.rootOf(character)
-	return if root then root.CFrame.Position else nil
+	return if root then Bodies.spotOf(root) else nil
 end
 
 local function near(home: Home, spot: Vector3, within: number): boolean
@@ -439,8 +442,8 @@ function ASK.train(home, kind)
 	levels[kind] = level + 1
 	home.training = { kind = kind, ends = os.clock() + E.trainTime }
 	local at, into = Plot.stand(kind)
+	Motion.placed(home.track, home.frame * at, feet(home.player))
 	Bodies.place(character, home.frame * at, home.frame:VectorToWorldSpace(into))
-	Motion.placed(home.track, home.frame * at)
 	root.Anchored = true
 	character:SetAttribute("Training", kind)
 	-- (And so is what comes with it.)
@@ -495,6 +498,36 @@ function ASK.fuse(home, uid)
 	if Pets.show(pet.id, finish) >= 3 then
 		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
 	end
+	changed(home, true)
+end
+-- Five of a kind of cocoon's pets, handed over, for a cocoon of the next kind up. They say which five: each
+-- has to be theirs, one that can go, and named once.
+function ASK.trade(home, about)
+	local s = home.save
+	local uids = if type(about) == "table" then about.pets else nil
+	local rarity = if type(about) == "table" then Guard.name(about.kind) else nil
+	local better = rarity and Economy.nextKind(rarity)
+	if type(uids) ~= "table" or not rarity or not better then
+		return
+	end
+	local going: { Economy.Owned } = {}
+	local may = Economy.tradable(s.pets, s.buddy, rarity)
+	for k = 1, Config.Trade do
+		for _, pet in may do
+			if pet.uid == uids[k] and not table.find(going, pet) then
+				table.insert(going, pet)
+			end
+		end
+	end
+	if #going < Config.Trade or #s.pets <= Config.Trade then
+		return
+	end
+	for _, pet in going do
+		table.remove(s.pets, table.find(s.pets, pet) :: number)
+	end
+	s.counts.Trade = (s.counts.Trade or 0) + 1
+	Bases.give(home.player, better, true)
+	show(home.player, "traded", { kind = rarity, cocoon = better })
 	changed(home, true)
 end
 -- A star: enough of all four kinds of training, and a good deal of money, for more from every pet for good.
@@ -643,6 +676,11 @@ function ASK.skip(home)
 	home.save.step = 0
 	changed(home)
 end
+-- They'd like a message when their pets have earned a while (they've just been asked by Roblox itself).
+function ASK.remind(home)
+	home.save.remind = true
+	changed(home)
+end
 function ASK.setting(home, about)
 	if type(about) ~= "table" then
 		return
@@ -728,8 +766,8 @@ function Bases.arrive(player: Player)
 	end)
 	-- (Held still until their screen has the island: it's a lot to send, and until then there's no floor.)
 	root.Anchored = home.frozen or not home.landed
+	Motion.placed(home.track, at, feet(player))
 	Bodies.place(character, at, home.frame.LookVector)
-	Motion.placed(home.track, at)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = Bases.pace(player)
@@ -806,6 +844,7 @@ local function closed(player: Player, save: Data.Save)
 	if home then
 		Bases.refund(player, Bases.onClosed(player))
 		save.seen = clock()
+		Steady.run("Remind", Bases.onGone, player, save)
 		homes[player] = nil
 		places[home.k] = nil
 		local f = shelf:FindFirstChild("Home" .. home.k)
@@ -836,16 +875,22 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 	if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
 		Guard.note(player, "island", now)
 	end
-	-- Standing on the pad picks up what's there, once a second.
-	if s.pad >= 1 and now >= home.padAt and settled(home) and near(home, Plot.Pad, 5.5) then
-		home.padAt = now + 1
-		local amount = math.floor(s.pad)
-		s.pad -= amount
-		Bases.pay(player, amount)
-		-- (Still standing there: the money ticks up quietly.)
-		show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
-		home.paidAt = now
-		step(home, 2)
+	-- Standing on the pad picks up what's there, once a second. (With Auto Collect it comes by itself,
+	-- wherever they are, and nothing's said about it: the money just goes up.)
+	if s.pad >= 1 and now >= home.padAt then
+		local on = settled(home) and near(home, Plot.Pad, 5.5)
+		if on or (s.auto and not home.frozen) then
+			home.padAt = now + (if on then 1 else Config.Auto.every)
+			local amount = math.floor(s.pad)
+			s.pad -= amount
+			Bases.pay(player, amount)
+			if on then
+				-- (Still standing there: the money ticks up quietly.)
+				show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
+				home.paidAt = now
+			end
+			step(home, 2)
+		end
 	end
 	local t = home.training
 	if t and now >= t.ends then
@@ -956,6 +1001,9 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
 		s.rush = math.min(Config.Rush.most, s.rush + 1)
 		used = hurry(home)
+	elseif item.kind == "auto" then
+		s.auto = true
+		home.padAt = 0
 	elseif name and Config.Styles[name] then
 		s.styles[name] = true
 		local worn: any = s
@@ -1018,8 +1066,8 @@ function Bases.put(player: Player, at: Vector3): boolean
 	if not home or not character or player:GetAttribute("Place") ~= "home" or home.training or Bases.leaving(player) then
 		return false
 	end
+	Motion.placed(home.track, at, feet(player))
 	Bodies.place(character, at, Vector3.new(-1, 0, 0))
-	Motion.placed(home.track, at)
 	return true
 end
 -- Holds somebody still, or lets them go.

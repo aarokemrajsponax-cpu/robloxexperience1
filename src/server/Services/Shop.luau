@@ -47,6 +47,8 @@ local function owned(item: Products.Item, save: Data.Save, name: string?): boole
 	elseif item.kind == "hatch" then
 		-- (Nothing with a wait worth paying for, or one paid for already.)
 		return save.rush > 0 or Economy.longest(save.hatching, Workspace:GetServerTimeNow()) < Config.Rush.least
+	elseif item.kind == "auto" then
+		return save.auto
 	elseif not name then
 		return true
 	end

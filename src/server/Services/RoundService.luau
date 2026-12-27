@@ -38,7 +38,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean } -- `whole`: in it from the start
@@ -325,8 +325,8 @@ local function place(rider: Rider)
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		end
+		Motion.placed(rider.track, rider.home, rider.body.feet())
 		Bodies.place(character, rider.home, -rider.home)
-		Motion.placed(rider.track, rider.home)
 	end
 end
 
@@ -370,8 +370,8 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	local track = Motion.new()
 	local body = Bodies.ofPlayer(player, function(distance: number)
 		Motion.pushed(track, distance)
-	end, function(at: Vector3)
-		Motion.placed(track, at)
+	end, function(at: Vector3, from: Vector3?)
+		Motion.placed(track, at, from)
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
@@ -941,7 +941,8 @@ local function onCharacter(player: Player, character: Model)
 		character:WaitForChild("Humanoid", 10)
 		task.wait()
 		local rider, m = riders[id], match
-		if player.Character ~= character or not character.Parent then
+		-- (Or they've gone home in the meantime: then it isn't the arena's any more.)
+		if player.Character ~= character or not character.Parent or not aboard[player] then
 			return
 		elseif rider and m then
 			place(rider)

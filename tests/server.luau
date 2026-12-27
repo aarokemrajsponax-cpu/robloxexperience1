@@ -39,7 +39,7 @@ Load.services.DataStoreService = {
 		}
 	end,
 	GetOrderedDataStore = function()
-		error("not here")
+		return Load.board or error("not here")
 	end,
 }
 -- What's counted on Roblox's Analytics pages.
@@ -780,6 +780,50 @@ do
 	ask(fay, "fuse", 706)
 	tick(1)
 	check("...and there it ends", #save.pets == 5)
+	-- Trading up.
+	save.pets, save.hatching, save.queue, save.buddy = {}, {}, {}, 801
+	for k = 1, 7 do
+		table.insert(save.pets, { uid = 800 + k, id = if k < 4 then "pup" else "tabby", level = if k == 5 then 6 else 1 })
+	end
+	table.insert(save.pets, { uid = 808, id = "pup", level = 1, finish = "Gold" })
+	table.insert(save.pets, { uid = 809, id = "fox", level = 1 })
+	local function traded(about: any): boolean
+		local pets = #save.pets
+		ask(fay, "trade", about)
+		tick(1)
+		return #save.pets < pets
+	end
+	check("a trade needs five that are theirs, of one kind, each named once: anything else does nothing", not traded(nil) and not traded("Common") and not traded({}) and not traded({ kind = "Common" })
+		and not traded({ kind = "Common", pets = "all" }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805 } }) and not traded({ kind = "Common", pets = { 802, 802, 802, 802, 802 } })
+		and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 999 } }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 809 } }) and not traded({ kind = "Uncommon", pets = { 802, 803, 804, 805, 806 } })
+		and not traded({ kind = "Blessed", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = "Dusk", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = 5, pets = { 0 / 0, 1 / 0, {}, true, "x" } }) and #save.queue + #save.hatching == 0)
+	check("...never a golden one, nor whoever's walking with them", not traded({ kind = "Common", pets = { 808, 803, 804, 805, 806 } }) and not traded({ kind = "Common", pets = { 801, 803, 804, 805, 806 } }))
+	local may = Economy.tradable(save.pets, save.buddy, "Common")
+	check("...spare ones are put forward first, and the best earner last", #may == 6 and may[6].uid == 805 and may[1].uid ~= 801)
+	check("five of a kind become a cocoon of the next", traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.pets == 4 and #save.hatching == 1 and save.hatching[1].rarity == "Uncommon" and save.counts.Trade == 1)
+	check("...and it can't be done twice with the same five", not traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.hatching == 1)
+	check("every kind on the ladder leads to the next, and the finest to nothing", Economy.nextKind("Common") == "Uncommon" and Economy.nextKind("Celestial") == "Secret" and Economy.nextKind("Ethereal") == "Blessed" and Economy.nextKind("Blessed") == nil and Economy.nextKind("Dusk") == nil and Economy.nextKind("Frostlight") == nil)
+	-- Awards.
+	local Awards, Given = Load.module("src/shared/Awards"), Load.module("src/server/Services/Awards")
+	Given.look(fay)
+	check("awards: a trade is one, paid once", save.awards.Trade == true and save.awards.Shiny == true and not save.awards.Star)
+	local had = save.money
+	Given.look(fay)
+	check("...and never again", save.money == had)
+	save.counts.Snatch, save.found = 99, {}
+	Given.played(fay, { outs = 30, won = 1, snatched = 1, lastSteals = 1 })
+	Given.look(fay)
+	check("...a round counts towards them", save.awards.Bonk and save.awards.Thief and save.awards.Hands and save.awards.Last and save.counts.Row == 1 and save.money >= had + 4 * Config.Awards.least)
+	Given.played(fay, { outs = 0, won = 1 })
+	Given.played(fay, { outs = 0, won = 0 })
+	Given.played(fay, { outs = 0, won = 1 })
+	check("...wins in a row start again after a round without one", save.counts.Row == 1 and save.counts.Rows == 2 and not save.awards.Row)
+	local whole = true
+	for _, a in Awards.list do
+		local n = Awards.done(Load.module("src/server/Services/Data").TEMPLATE, a.id)
+		whole = whole and n == 0 and #a.line <= 52 and #a.name <= 18
+	end
+	check("...somebody new has none of them, and each says in a line what it's for", whole)
 	-- Stars.
 	save.money = 1e9
 	ask(fay, "evolve")
@@ -1073,6 +1117,40 @@ do
 		home += if q:GetAttribute("Place") == "home" then 1 else 0
 	end
 	check("...and the player list shows it", p.leaderstats.Won.Value == save.won)
+	-- The board of everyone's wins, on a day when Roblox is too busy to write one of them down.
+	do
+		local sets, wins = {}, { ["777"] = 40 }
+		local other = crowd[2]
+		homeOf(other).save.won += 1
+		Load.board = {
+			SetAsync = function(_, key, value)
+				sets[key] = (sets[key] or 0) + 1
+				assert(key ~= tostring(other.UserId), "busy")
+				wins[key] = value
+			end,
+			GetSortedAsync = function()
+				local list = {}
+				for key, value in wins do
+					table.insert(list, { key = key, value = value })
+				end
+				table.sort(list, function(a, b)
+					return a.value > b.value
+				end)
+				return {
+					GetCurrentPage = function()
+						return list
+					end,
+				}
+			end,
+		}
+		tick(95)
+		local row = Workspace.Lobby.ShopLeaders.Board:FindFirstChild("Row1", true)
+		check("one player's wins that can't be written down don't cost everyone the board", string.find(row.Text, "40", 1, true) ~= nil and wins[tostring(p.UserId)] == save.won, row.Text)
+		local mine, theirs = sets[tostring(p.UserId)], sets[tostring(other.UserId)]
+		tick(95)
+		check("...what couldn't be is tried again, and what hasn't changed isn't", sets[tostring(p.UserId)] == mine and sets[tostring(other.UserId)] == theirs + 1, tostring(mine) .. " " .. tostring(theirs))
+		Load.board = nil
+	end
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 	check("a round with nobody but people in it says nothing about how good anyone is", save.skill == Config.Skill.start and Storage.Round:GetAttribute("Rivals") == nil)
 	for _, q in crowd do
@@ -1173,7 +1251,14 @@ do
 		names[k], was[k] = b.id, b.badge
 		b.badge = 0
 	end
-	check("four badges: hello, a first pet, a first battle, and Vespera beaten", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera")
+	check("nine badges: hello, a first pet, a first battle, Vespera beaten, and five that go with awards", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera Buzzer Shiny Pets Star Secret")
+	local fresh, all = Load.module("src/server/Services/Data").TEMPLATE, table.clone(Load.module("src/server/Services/Data").TEMPLATE)
+	all.awards = { Last = true, Shiny = true, Fifteen = true, Star = true, Hidden = true }
+	local fit = true
+	for k, b in list do
+		fit = fit and (k <= 4 or (not b.done(fresh) and b.done(all)))
+	end
+	check("...those five only with the award", fit)
 	local ids, each = {}, true
 	for _, n in was do
 		each = each and n >= 0 and n == math.floor(n) and (n == 0 or not ids[n])
@@ -1428,6 +1513,7 @@ do
 	local money = save.money
 	Bases.give(eve, "Common")
 	check("one cocoon too many is paid for", #save.queue == E.waiting and save.money > money)
+	check("...and they're told so", lastSent("Show").args[1].kind == "crowded" and lastSent("Show").args[1].cocoon == "Common", lastSent("Show").args[1].kind)
 	Bases.give(eve, "Harvest")
 	check("...but a rare one is kept", #save.queue == E.waiting + 1 and save.queue[#save.queue] == "Harvest")
 	save.hatching, save.queue = {}, {}
@@ -1436,7 +1522,14 @@ do
 	Load.clock = Seasons.utc(2026, 9, 22) + 3600 - 5000
 	Load.sent = {}
 	tick(3)
-	check("on its big day everyone's given one", #save.hatching == 1 and save.hatching[1].rarity == "Harvest" and lastSent("Show").args[1].what == "day" and on:GetAttribute("Day") == true and on:GetAttribute("Chance") == 1)
+	check("on its big day everyone's given one", #save.hatching == 1 and save.hatching[1].rarity == "Harvest" and (function()
+		for _, x in Load.sent do
+			if x.name == "Show" and x.args[1].what == "day" then
+				return true
+			end
+		end
+		return false
+	end)() and on:GetAttribute("Day") == true and on:GetAttribute("Chance") == 1)
 	Load.sent = {}
 	quit(eve)
 	tick(1)
@@ -1776,6 +1869,11 @@ do
 	-- The real numbers, as they are on Roblox.
 	local wrong, selling = {}, 0
 	for _, item in Products.list do
+		if item.id == "Auto" then
+			-- (No number of its own yet: not on sale, and nothing happens if it's asked for.)
+			check("what has no number yet opens nothing", item.product ~= 0 or buy(ann, "Auto") == 0)
+			continue
+		end
 		selling += 1
 		if item.id == "Hatch" then
 			a.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
@@ -1785,7 +1883,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 11 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 12 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -1832,7 +1930,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -1890,6 +1988,57 @@ do
 		a = homeOf(ann).save
 		return a.weapons.Moon and a.weapon == "Moon" and a.abilities.Freeze and a.slots[2] == "Glitch" and a.extra == 2 and a.styles[extra] == true
 	end)())
+
+	-- Auto Collect: the pad's money comes to them, wherever they are, and it's the same money.
+	do
+		local place = ann:GetAttribute("Place")
+		a.pad, a.auto = 500, false
+		ann:SetAttribute("Place", "arena")
+		local had = a.money + a.pad
+		tick(8)
+		check("money waits on the pad for whoever's away from it", a.pad >= 500)
+		Products.byId.Auto.product = 555012
+		check("Auto Collect is sold at its own number", buy(ann, "Auto") == 1 and Load.prompts[1].product == 555012 and not a.auto)
+		pay(ann, "Auto")
+		tick(1)
+		check("...paid for: what was waiting is theirs without a step", a.auto and a.pad < 500 and a.money >= 500)
+		a.pad = 300
+		local rich = a.money
+		tick(Config.Auto.every + 1)
+		check("...and goes on coming", a.money >= rich + 300 and had <= a.money + a.pad)
+		check("...and it can't be bought twice", buy(ann, "Auto") == 0)
+		a.auto = false
+		Products.byId.Auto.product = 0
+		ann:SetAttribute("Place", place)
+	end
+
+	-- Gone between paying and the save landing, with the same receipt handed over twice at once.
+	do
+		local receipt = { PlayerId = 801, ProductId = Products.byId.Time1.product, PurchaseId = "gone-1" }
+		local answers = {}
+		local had = a.extra
+		local asking = Load.signal()
+		asking:Connect(function()
+			table.insert(answers, says(Market.ProcessReceipt(receipt)))
+		end)
+		Load.waits, Load.landing = true, false
+		asking:Fire()
+		asking:Fire()
+		tick(1)
+		local waiting = #answers == 0 and a.extra == had + 1
+		quit(ann)
+		tick(Shop.WAIT * 2)
+		check("they leave before what they paid for is written down: nothing is promised yet", waiting and #answers == 2 and answers[1] == "NotProcessedYet" and answers[2] == "NotProcessedYet", table.concat(answers, " "))
+		Load.landing = true
+		ann = join("Ann", 801)
+		-- (Roblox can offer it again before their save is even open.)
+		asking:Fire()
+		tick(3)
+		Load.waits = false
+		a = homeOf(ann).save
+		check("...and when they're back it's theirs, once", answers[3] == "PurchaseGranted" and a.extra == had + 1 and says(Market.ProcessReceipt(receipt)) == "PurchaseGranted" and a.extra == had + 1, a.extra .. " " .. tostring(answers[3]))
+		a.extra = had
+	end
 
 	-- Hatch Now.
 	do
@@ -2142,9 +2291,21 @@ do
 	end
 	tick(0.3)
 	local caught = body:GetAttribute("Freeze") ~= nil and body:GetAttribute("Glitch") ~= nil
+	local slots = Round.peek().match.contest.fighters.p901.slots
+	for k = 1, Config.Slots do
+		slots[k] = "Dash"
+	end
+	tick(0.3)
+	caught = caught and body:GetAttribute("Slot" .. Config.Slots) == "Dash"
 	ask(kim, "home")
 	tick(2)
-	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+	local left = {}
+	for name in body:GetAttributes() do
+		if string.sub(name, 1, 4) == "Slot" then
+			table.insert(left, name)
+		end
+	end
+	check("nothing anybody did to them up there follows them home, nor what they fought with", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil and #left == 0, table.concat(left, " "))
 
 	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
 	homeOf(lee).save.presents.day = 1e6
@@ -2200,6 +2361,29 @@ do
 	ask(mia, "home")
 	tick(2)
 	quit(mia)
+
+	-- HOME, and a new body at the very moment the doors open on the island.
+	untilPhase("Fight", 60)
+	if not Round.isAboard(kim) then
+		ask(kim, "ride")
+		tick(2)
+		untilPhase("Fight", 60)
+	end
+	do
+		local was = Round.isAboard(kim)
+		ask(kim, "home")
+		tick(0.7)
+		Load.clock += 0.045 -- (the doors open in five thousandths of a second)
+		Load.waits = true
+		Load.signalOf(kim, "CharacterAdded"):Fire(body)
+		tick(0.1)
+		tick(0.1)
+		Load.waits = false
+		check("a new body as the lift gets home: home, and not in the round as well", was and kim:GetAttribute("Place") == "home" and Round.peek().riders.p901 == nil and not Round.isAboard(kim))
+		tick(1)
+		ask(kim, "home")
+		tick(2)
+	end
 
 	-- A new body appears a long way from the old one: that's not cheating.
 	do
@@ -2375,5 +2559,43 @@ do
 	check("...and standing about losing on purpose gets nothing", gifts() == 2)
 	quit(mia)
 	tick(1)
+
+	-- A message once they've been gone a while, for whoever asked for one.
+	do
+		local Remind = Load.module("src/server/Services/Remind")
+		local sent = {}
+		local function leave(p)
+			quit(p)
+			tick(2)
+		end
+		local zoe = join("Zoe", 5151)
+		tick(3)
+		table.insert(homeOf(zoe).save.pets, { uid = 90, id = "wolf", level = 1 })
+		ask(zoe, "remind")
+		tick(0.5)
+		check("no message is ever sent before the owner's set it up", Config.Remind.message == "" and homeOf(zoe).save.remind)
+		leave(zoe)
+		Remind.open({
+			createUserNotification = function(id, about)
+				table.insert(sent, { id = id, about = about })
+				return { statusCode = 200 }
+			end,
+		})
+		zoe = join("Zoe", 5151)
+		tick(3)
+		local other = join("Oda", 5152)
+		tick(3)
+		leave(other)
+		check("...nor to anybody who hasn't asked", #sent == 0)
+		local now = Load.clock + 5000
+		leave(zoe)
+		local p = #sent == 1 and sent[1].about.payload
+		check("one, for when their pets have earned all they can, naming their finest", p and sent[1].id == 5151 and p.parameters.pet.stringValue == Load.module("src/shared/Pets").byId.wolf.name and math.abs(p.scheduleTime - now - Config.Remind.after) < 5, p and p.scheduleTime)
+		zoe = join("Zoe", 5151)
+		tick(3)
+		leave(zoe)
+		check("...and not another while that one's on its way", #sent == 1)
+		Load.module("src/server/Services/Bases").onGone = function() end
+	end
 end
 Load.done()
