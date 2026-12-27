@@ -164,6 +164,19 @@ function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Own
 	return list
 end
 
+-- Whether they've five to trade that aren't on show, earning.
+function Economy.spares(save: any): boolean
+	if #save.pets < save.spaces + Config.Trade then
+		return false
+	end
+	for _, rarity in Economy.RARITIES do
+		if #Economy.tradable(save.pets, save.buddy or 0, rarity) >= Config.Trade then
+			return true
+		end
+	end
+	return false
+end
+
 -- The finish after this one: plain, golden, starlit, and then no more.
 function Economy.finer(finish: string?): string?
 	local order = if finish then Config.Finishes[finish].order else 0

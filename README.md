@@ -68,8 +68,18 @@ under Goals; the numbers are `Config.Presents`, the server's side `Services/Pres
 without winning anything, and Orin has a Common cocoon for them (`Config.Economy.unlucky`). Nothing in
 either is ever sold for Robux.
 
-**Abilities.** Eight of them, bought with the game's money and two carried at a time: Dash, Repel Burst,
-Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each has its own cooldown,
+**Trading up.** Five pets of one kind of cocoon can be handed over for a cocoon of the next kind up, in the
+Pets menu: so the finest are something to work towards, and never only luck. The pets that would be missed
+least are put forward first, a pet that's pressed stays, and golden ones, starlit ones and the one walking
+with its owner can't go (the server checks all of it). `Config.Trade`, `Economy.tradable`.
+
+**Awards.** Eighteen things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
+arenas, evolving. The server counts them (`Services/Awards`, `Shared/Awards`) and pays each one the moment
+it's done, five minutes of what their pets earn. Which there are and what they pay: `Config.Awards`. Five of
+them can bring a Roblox badge too: see `src/server/BadgeList.luau`.
+
+**Abilities.** Thirteen of them for the game's money, and four carried at a time: Dash, Repel Burst, Cocoon
+Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip, Helper Bot and five more. Each has its own cooldown,
 look and sound, and computer players get as many as the players in the round have. The trails and
 auras are only for looks. All of it is in the menus on the left and at the stalls on the island.
 
@@ -210,7 +220,7 @@ given away: the server hands it over only for a paid receipt, to the owner like 
 Roblox's own window opens as a test and takes no Robux.)
 
 **These make the game partly pay-to-win**: the weapons and powers really are better. What keeps rounds
-playable for everyone else: the powers take up the same two buttons as any ability; ice breaks after two
+playable for everyone else: the powers take up one of the same four buttons as any ability; ice breaks after two
 hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or while they're still
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
@@ -237,7 +247,7 @@ only when the longest wait is a minute or more. (`Config.Rush`)
 | Grab a cocoon | E | Grab | X |
 | Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
 | Boost | Q | Boost | L2 |
-| Abilities | 1 and 2 | The two purple buttons | L1 and R1 |
+| Abilities | 1 to 4 | The purple buttons | L1, R1, Y and B |
 | Put it down | Hold E | Hold the Grab button | Hold X |
 | At home: open, train, use, talk | E | Tap the button that appears | X |
 | Orin's answers | Click, or 1 to 6 | Tap | D-pad, then X; B goes back |
@@ -332,7 +342,7 @@ that's how the game knows whose owner panel to open.
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 

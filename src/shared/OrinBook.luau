@@ -320,6 +320,7 @@ Book.TIPS = {
 		end
 		return false
 	end, line = { say = "You've got three pets the same! Fuse them in the Pets menu for a finer one.", mood = "Happy", act = "Point" } },
+	{ id = "trade", when = Economy.spares, line = { say = "Five spare pets of a kind? Trade them up for a better cocoon! It's in the Pets menu.", mood = "Happy", act = "Point" } },
 	{ id = "star", when = function(s)
 		local all, most = Economy.trained(s.levels, s.stars or 0)
 		return all >= most and Economy.starPrice(s.stars or 0) ~= nil

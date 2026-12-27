@@ -790,6 +790,13 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		-- (Trained, and only been up the once: round again, before there's anything to save for.)
 		return "Press PLAY to win another cocoon!", {}
 	end
+	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
+	if s.step == 0 and not (s.counts and s.counts.Trade) and Economy.spares(s) then
+		return "Five spare pets? Trade them up!", {}, function()
+			Menus.open("Pets")
+			Menus.tab("Trade")
+		end
+	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)
 	local next_ = if s.step == 0 then Economy.next(s) else nil
 	if next_ then

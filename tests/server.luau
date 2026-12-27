@@ -1217,7 +1217,14 @@ do
 		names[k], was[k] = b.id, b.badge
 		b.badge = 0
 	end
-	check("four badges: hello, a first pet, a first battle, and Vespera beaten", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera")
+	check("nine badges: hello, a first pet, a first battle, Vespera beaten, and five that go with awards", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera Buzzer Shiny Pets Star Secret")
+	local fresh, all = Load.module("src/server/Services/Data").TEMPLATE, table.clone(Load.module("src/server/Services/Data").TEMPLATE)
+	all.awards = { Last = true, Shiny = true, Fifteen = true, Star = true, Hidden = true }
+	local fit = true
+	for k, b in list do
+		fit = fit and (k <= 4 or (not b.done(fresh) and b.done(all)))
+	end
+	check("...those five only with the award", fit)
 	local ids, each = {}, true
 	for _, n in was do
 		each = each and n >= 0 and n == math.floor(n) and (n == 0 or not ids[n])
