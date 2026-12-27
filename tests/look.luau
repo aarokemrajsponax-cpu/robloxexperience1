@@ -722,6 +722,55 @@ function SHOW.reveal()
 	end
 	Pet.build("lion", CF.new(Plot.Nests[1] + V.new(0, 2.9, 0)) * CF.Angles(0, math.pi / 2, 0), W)
 end
+-- One of the finer cocoons part way through opening: FILM=Secret AT=2.4 PET=raven. (The camera it would
+-- have then is printed: tools/view wants it told.)
+function SHOW.film()
+	local Films = Load.module("src/client/Views/Films")
+	local CocoonView, PetView = Load.module("src/client/Views/CocoonView"), Load.module("src/client/Views/PetView")
+	local kind, at = process.env.FILM or "Secret", tonumber(process.env.AT or "3")
+	local film = Films.list[kind]
+	if not film.away then
+		SHOW.floor(48, 48)
+	end
+	local cocoon = CocoonView.make(kind, W)
+	local pet = PetView.make(process.env.PET or "lion", W, nil, { lit = true })
+	local set = Films.make(kind, CF.new(0, 0, 0), W, cocoon, pet)
+	pet.seed, cocoon.seed = 0, 0
+	local cue = 1
+	for n = 0, math.floor(at * 30) do
+		local t = n / 30
+		while film.cues[cue] and t >= film.cues[cue].at do
+			film.cues[cue].act(set)
+			cue += 1
+		end
+		if t < film.burst then
+			film.move(set, t, t)
+			PetView.pose(pet, CF.new(0, -400, 0), t, 0)
+		else
+			if not set.opened then
+				set.opened = true
+				film.open(set)
+			end
+			PetView.pose(pet, film.after(set, t - film.burst, t), t, 0)
+		end
+	end
+	for _ = 1, 3 do -- (from the root out: a joint's first part, then what hangs from that)
+		settle(cocoon.built.model)
+		settle(pet.model)
+	end
+	local round, close, high, look = 18 - math.min(at, 8) * 3.5, 10.6, 4.7, 1
+	if film.eye then
+		round, close, high, look = film.eye(at)
+		high, look = high - 2.9, look - 2.9
+	end
+	local a = math.rad(round)
+	-- (Rotating (-close, high, 0) about the upright.)
+	print(string.format("CAM [%.3f,%.3f,%.3f] [0,%.3f,0]", -close * math.cos(a), high, close * math.sin(a), look))
+	local fx = W:FindFirstChild("Effects")
+	if fx then
+		fx:Destroy()
+	end
+end
 -- A workout on each machine, as Poses moves it.
 function SHOW.train()
 	SHOW.base()
