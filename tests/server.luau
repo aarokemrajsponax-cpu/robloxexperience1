@@ -1925,6 +1925,34 @@ do
 		return a.weapons.Moon and a.weapon == "Moon" and a.abilities.Freeze and a.slots[2] == "Glitch" and a.extra == 2 and a.styles[extra] == true
 	end)())
 
+	-- Gone between paying and the save landing, with the same receipt handed over twice at once.
+	do
+		local receipt = { PlayerId = 801, ProductId = Products.byId.Time1.product, PurchaseId = "gone-1" }
+		local answers = {}
+		local had = a.extra
+		local asking = Load.signal()
+		asking:Connect(function()
+			table.insert(answers, says(Market.ProcessReceipt(receipt)))
+		end)
+		Load.waits, Load.landing = true, false
+		asking:Fire()
+		asking:Fire()
+		tick(1)
+		local waiting = #answers == 0 and a.extra == had + 1
+		quit(ann)
+		tick(Shop.WAIT * 2)
+		check("they leave before what they paid for is written down: nothing is promised yet", waiting and #answers == 2 and answers[1] == "NotProcessedYet" and answers[2] == "NotProcessedYet", table.concat(answers, " "))
+		Load.landing = true
+		ann = join("Ann", 801)
+		-- (Roblox can offer it again before their save is even open.)
+		asking:Fire()
+		tick(3)
+		Load.waits = false
+		a = homeOf(ann).save
+		check("...and when they're back it's theirs, once", answers[3] == "PurchaseGranted" and a.extra == had + 1 and says(Market.ProcessReceipt(receipt)) == "PurchaseGranted" and a.extra == had + 1, a.extra .. " " .. tostring(answers[3]))
+		a.extra = had
+	end
+
 	-- Hatch Now.
 	do
 		local function nests(...)
