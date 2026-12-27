@@ -78,7 +78,7 @@ local beat, slow = 0, 1
 -- Set by Main: the outside of the floor falls away, or is whole again.
 Court.onFloor = function(_reach: number) end
 
-local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready", "Lives", "Help", "Rises" }
+local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Lives", "Help", "Rises" }
 
 local state = Instance.new("Folder")
 state.Name = "Vespera"
@@ -362,8 +362,8 @@ local function come(player: Player)
 		id = id,
 		body = Bodies.ofPlayer(player, function(distance: number)
 			Motion.pushed(track, distance)
-		end, function(at: Vector3)
-			Motion.placed(track, at)
+		end, function(at: Vector3, from: Vector3?)
+			Motion.placed(track, at, from)
 		end),
 		track = track,
 		arrived = false,
@@ -1234,13 +1234,14 @@ function Court.start()
 				return
 			end
 			Motion.pause(guests[id].track)
+			local last = guests[id].last -- (kept: until it's moved, the new body is back on the island)
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
 			task.wait()
 			local g = guests[id]
 			if g and player.Character == character then
 				arm(g)
-				put(g, g.last, Vector3.new(0, 0, -1))
+				put(g, last, Vector3.new(0, 0, -1))
 				g.body.still(g.fighting and not alive(id) and stage == "Fight")
 			end
 		end)

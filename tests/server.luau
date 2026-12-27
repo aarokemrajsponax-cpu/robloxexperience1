@@ -39,7 +39,7 @@ Load.services.DataStoreService = {
 		}
 	end,
 	GetOrderedDataStore = function()
-		error("not here")
+		return Load.board or error("not here")
 	end,
 }
 -- What's counted on Roblox's Analytics pages.
@@ -1117,6 +1117,40 @@ do
 		home += if q:GetAttribute("Place") == "home" then 1 else 0
 	end
 	check("...and the player list shows it", p.leaderstats.Won.Value == save.won)
+	-- The board of everyone's wins, on a day when Roblox is too busy to write one of them down.
+	do
+		local sets, wins = {}, { ["777"] = 40 }
+		local other = crowd[2]
+		homeOf(other).save.won += 1
+		Load.board = {
+			SetAsync = function(_, key, value)
+				sets[key] = (sets[key] or 0) + 1
+				assert(key ~= tostring(other.UserId), "busy")
+				wins[key] = value
+			end,
+			GetSortedAsync = function()
+				local list = {}
+				for key, value in wins do
+					table.insert(list, { key = key, value = value })
+				end
+				table.sort(list, function(a, b)
+					return a.value > b.value
+				end)
+				return {
+					GetCurrentPage = function()
+						return list
+					end,
+				}
+			end,
+		}
+		tick(95)
+		local row = Workspace.Lobby.ShopLeaders.Board:FindFirstChild("Row1", true)
+		check("one player's wins that can't be written down don't cost everyone the board", string.find(row.Text, "40", 1, true) ~= nil and wins[tostring(p.UserId)] == save.won, row.Text)
+		local mine, theirs = sets[tostring(p.UserId)], sets[tostring(other.UserId)]
+		tick(95)
+		check("...what couldn't be is tried again, and what hasn't changed isn't", sets[tostring(p.UserId)] == mine and sets[tostring(other.UserId)] == theirs + 1, tostring(mine) .. " " .. tostring(theirs))
+		Load.board = nil
+	end
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 	check("a round with nobody but people in it says nothing about how good anyone is", save.skill == Config.Skill.start and Storage.Round:GetAttribute("Rivals") == nil)
 	for _, q in crowd do
@@ -1977,6 +2011,34 @@ do
 		ann:SetAttribute("Place", place)
 	end
 
+	-- Gone between paying and the save landing, with the same receipt handed over twice at once.
+	do
+		local receipt = { PlayerId = 801, ProductId = Products.byId.Time1.product, PurchaseId = "gone-1" }
+		local answers = {}
+		local had = a.extra
+		local asking = Load.signal()
+		asking:Connect(function()
+			table.insert(answers, says(Market.ProcessReceipt(receipt)))
+		end)
+		Load.waits, Load.landing = true, false
+		asking:Fire()
+		asking:Fire()
+		tick(1)
+		local waiting = #answers == 0 and a.extra == had + 1
+		quit(ann)
+		tick(Shop.WAIT * 2)
+		check("they leave before what they paid for is written down: nothing is promised yet", waiting and #answers == 2 and answers[1] == "NotProcessedYet" and answers[2] == "NotProcessedYet", table.concat(answers, " "))
+		Load.landing = true
+		ann = join("Ann", 801)
+		-- (Roblox can offer it again before their save is even open.)
+		asking:Fire()
+		tick(3)
+		Load.waits = false
+		a = homeOf(ann).save
+		check("...and when they're back it's theirs, once", answers[3] == "PurchaseGranted" and a.extra == had + 1 and says(Market.ProcessReceipt(receipt)) == "PurchaseGranted" and a.extra == had + 1, a.extra .. " " .. tostring(answers[3]))
+		a.extra = had
+	end
+
 	-- Hatch Now.
 	do
 		local function nests(...)
@@ -2228,9 +2290,21 @@ do
 	end
 	tick(0.3)
 	local caught = body:GetAttribute("Freeze") ~= nil and body:GetAttribute("Glitch") ~= nil
+	local slots = Round.peek().match.contest.fighters.p901.slots
+	for k = 1, Config.Slots do
+		slots[k] = "Dash"
+	end
+	tick(0.3)
+	caught = caught and body:GetAttribute("Slot" .. Config.Slots) == "Dash"
 	ask(kim, "home")
 	tick(2)
-	check("nothing anybody did to them up there follows them home", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil)
+	local left = {}
+	for name in body:GetAttributes() do
+		if string.sub(name, 1, 4) == "Slot" then
+			table.insert(left, name)
+		end
+	end
+	check("nothing anybody did to them up there follows them home, nor what they fought with", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil and #left == 0, table.concat(left, " "))
 
 	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
 	homeOf(lee).save.presents.day = 1e6
@@ -2286,6 +2360,29 @@ do
 	ask(mia, "home")
 	tick(2)
 	quit(mia)
+
+	-- HOME, and a new body at the very moment the doors open on the island.
+	untilPhase("Fight", 60)
+	if not Round.isAboard(kim) then
+		ask(kim, "ride")
+		tick(2)
+		untilPhase("Fight", 60)
+	end
+	do
+		local was = Round.isAboard(kim)
+		ask(kim, "home")
+		tick(0.7)
+		Load.clock += 0.045 -- (the doors open in five thousandths of a second)
+		Load.waits = true
+		Load.signalOf(kim, "CharacterAdded"):Fire(body)
+		tick(0.1)
+		tick(0.1)
+		Load.waits = false
+		check("a new body as the lift gets home: home, and not in the round as well", was and kim:GetAttribute("Place") == "home" and Round.peek().riders.p901 == nil and not Round.isAboard(kim))
+		tick(1)
+		ask(kim, "home")
+		tick(2)
+	end
 
 	-- A new body appears a long way from the old one: that's not cheating.
 	do

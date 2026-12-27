@@ -155,6 +155,20 @@ ask(ava, "vespera", "enter")
 ask(ben, "vespera", "enter")
 tick(1.2)
 check("two in the group", state:GetAttribute("Count") == 2)
+-- One of them resets their character. The new body appears on the island, and it's a moment before it
+-- can be moved: time enough to be seen there.
+do
+	local island = Load.module("src/shared/Plot").CENTRE
+	Load.waits = true
+	Load.signalOf(ben, "CharacterRemoving"):Fire(ben.Character)
+	ben.Character = character("Ben")
+	ben.Character:PivotTo(CFrame.new(island + Vector3.new(0, 3, 0)))
+	Load.signalOf(ben, "CharacterAdded"):Fire(ben.Character)
+	tick(0.1)
+	Load.waits = false
+	tick(3)
+	check("resetting while they gather puts them back with the group", ben:GetAttribute("Place") == "domain" and (here(ben) - Domain.Terrace.at).Magnitude < 40, tostring(here(ben)))
+end
 ask(ava, "vespera", "ready")
 tick(0.3)
 check("one ready: still waiting", state:GetAttribute("Ready") == 1 and state:GetAttribute("EndsAt") - (Load.clock + 5000) > E.ready + 1 and ava:GetAttribute("Ready") == true)
@@ -282,6 +296,25 @@ check("nobody can be anywhere but her floor", Domain.flat(here(ava)) < 90, tostr
 stand(ava, Vector3.new(0, 30, 20))
 tick(3)
 check("or stay up in the air", here(ava).Y < 5)
+-- Or be nowhere: a cheat's device can say its place isn't a number, and every distance from there is
+-- nonsense. She'd go looking for them and never be seen again.
+do
+	local good = v.at
+	tick(1.5, function()
+		for _, d in ava.Character:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CFrame = CFrame.new(0 / 0, 0 / 0, 0 / 0)
+			end
+		end
+		press(ava, "action")
+		v.goal = Domain.within(v.people.p501.at, 60)
+	end)
+	check("somebody who is nowhere doesn't take her with them", v.at.Magnitude < 100 and v.people.p501.at == v.people.p501.at, tostring(v.at))
+	v.goal, v.at = nil, good
+	stand(ava, Vector3.new(0, 0, 9))
+	tick(2.5)
+	check("...and stands on her floor again", Domain.flat(here(ava)) < 90, tostring(here(ava)))
+end
 -- A round in the arena goes on without touching them.
 local cat = join("Cat", 503)
 save(cat).money, save(cat).step = 2000, 0

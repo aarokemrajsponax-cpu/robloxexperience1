@@ -15,6 +15,7 @@ local seed, minutes = tonumber(process.args[1] or "1"), tonumber(process.args[2]
 local random = Load.Random.new(seed)
 Load.clock = Seasons.utc(2026, 9, 9) + 9 * 3600 - 5000 -- (five in the morning in New York)
 Load.kicked = {}
+Load.waits = true -- (a new body takes a moment, and everything else goes on during it)
 Load.module("src/server/Main")
 local Bases = Load.module("src/server/Services/Bases")
 local Court = Load.module("src/server/Services/Court")
@@ -126,7 +127,7 @@ local function live(s)
 		ask(p, what, about)
 	elseif place == "domain" and state:GetAttribute("Stage") == "Gather" and dice < 0.36 then
 		ask(p, "vespera", "ready")
-	elseif dice > 0.99985 and p.Character then
+	elseif dice > (if place == "domain" and state:GetAttribute("Stage") ~= "Fight" then 0.997 else 0.99985) and p.Character then
 		-- (They reset their character: Roblox makes them a new one.)
 		counts.resets += 1
 		p.Character:Destroy()
@@ -191,7 +192,9 @@ local function look()
 			local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 			if root then
 				local at = root.CFrame.Position - Domain.CENTRE
-				must("...and on her side of the sky", at.Magnitude < 400, at)
+				-- (A new body appears on the island, and is moved a moment later.)
+				s.astray = if at.Magnitude < 400 then 0 else (s.astray or 0) + 1
+				must("...and on her side of the sky", s.astray < 2, at)
 			end
 		end
 	end
