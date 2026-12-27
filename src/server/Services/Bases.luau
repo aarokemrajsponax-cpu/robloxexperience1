@@ -72,6 +72,7 @@ Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
 Bases.onGone = function(_player: Player, _save: Data.Save) end -- (set by Services/Remind) they've left, and here's what they left with
+Bases.onSpent = function(_player: Player, _price: number, _on: string, _what: string, _left: number) end -- (set by Services/Track) they've paid for something
 Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
@@ -215,14 +216,15 @@ function Bases.refund(player: Player, amount: number)
 	end
 end
 
--- Takes the money, or says there isn't enough.
-local function spend(home: Home, price: number): boolean
+-- Takes the money, or says there isn't enough. What it's for ("Weapon", "Trout") is only for counting.
+local function spend(home: Home, price: number, on: string, what: string?): boolean
 	if home.save.money < price then
 		show(home.player, "poor", { price = price, short = price - home.save.money })
 		return false
 	end
 	home.save.money -= price
 	changed(home, true)
+	Bases.onSpent(home.player, price, on, what or on, home.save.money)
 	return true
 end
 
@@ -435,7 +437,7 @@ function ASK.train(home, kind)
 	local price = Economy.trainPrice(level)
 	local character = home.player.Character
 	local root = character and Bodies.rootOf(character)
-	if not spot or not price or not character or not root or not near(home, spot, 14) or not spend(home, price) then
+	if not spot or not price or not character or not root or not near(home, spot, 14) or not spend(home, price, "Training", kind) then
 		return
 	end
 	-- The level is theirs from the moment it's paid for; the workout is for the fun of it.
@@ -457,7 +459,7 @@ end
 function ASK.upgradePet(home, uid)
 	local pet = petOf(home, uid)
 	local price = pet and Economy.petPrice(pet)
-	if pet and price and spend(home, price) then
+	if pet and price and spend(home, price, "Pet level") then
 		pet.level += 1
 		show(home.player, "petUp", { id = pet.id, level = pet.level })
 		changed(home, true)
@@ -535,7 +537,7 @@ function ASK.evolve(home)
 	local s = home.save
 	local all, most = Economy.trained(s.levels :: any, s.stars)
 	local price = Economy.starPrice(s.stars)
-	if all < most or not price or not settled(home) or not spend(home, price) then
+	if all < most or not price or not settled(home) or not spend(home, price, "Star") then
 		return
 	end
 	s.stars += 1
@@ -561,7 +563,7 @@ function ASK.buddy(home, uid)
 end
 function ASK.space(home)
 	local price = Economy.spacePrice(home.save.spaces)
-	if price and spend(home, price) then
+	if price and spend(home, price, "Stand") then
 		home.save.spaces += 1
 		show(home.player, "space", { spaces = home.save.spaces })
 		changed(home, true)
@@ -574,7 +576,7 @@ function ASK.weapon(home, name)
 	end
 	if not home.save.weapons[name] then
 		-- (Some are sold for Robux: Services/Shop.)
-		if w.premium or not spend(home, w.price) then
+		if w.premium or not spend(home, w.price, "Weapon", name) then
 			return
 		end
 		home.save.weapons[name] = true
@@ -603,7 +605,7 @@ function ASK.ability(home, about)
 	end
 	local s = home.save
 	if not s.abilities[name] then
-		if ability.premium or not spend(home, ability.price) then
+		if ability.premium or not spend(home, ability.price, "Ability", name) then
 			return
 		end
 		s.abilities[name] = true
@@ -643,7 +645,7 @@ function ASK.style(home, name)
 	local new = if on == name then "" else name
 	if not s.styles[name] then
 		-- (Some are never sold: they're earned.)
-		if style.price <= 0 or not spend(home, style.price) then
+		if style.price <= 0 or not spend(home, style.price, "Style", style.kind) then
 			return
 		end
 		s.styles[name] = true
@@ -947,7 +949,7 @@ function Bases.fare(player: Player): number?
 		return nil
 	end
 	local price = Economy.ride(home.save.rides, home.save.money)
-	if price > 0 and not spend(home, price) then
+	if price > 0 and not spend(home, price, "Ride") then
 		return nil
 	end
 	home.save.rides += 1
@@ -1014,9 +1016,9 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 	changed(home)
 end
 -- Takes a price, for something that isn't sold here. False (and they're told) if they can't pay it.
-function Bases.charge(player: Player, price: number): boolean
+function Bases.charge(player: Player, price: number, on: string): boolean
 	local home = homes[player]
-	return home ~= nil and spend(home, price)
+	return home ~= nil and spend(home, price, on)
 end
 -- What their pets earn a second.
 function Bases.earns(player: Player): number

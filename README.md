@@ -351,7 +351,9 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    https://create.roblox.com/docs/production/publishing/kids-and-select
 6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
    new players get (the onboarding funnel: first cocoon, first round, first win...) and how many rounds are
-   won against each sort of rival (`RoundWon`). It only counts in the published game, never in Studio.
+   won against each sort of rival (`RoundWon`), how many go home having beaten Vespera and which phase they
+   got to (`VesperaBeaten`), and what players spend their money on (Economy). The step of the funnel where
+   most people stop is the next thing to fix. It only counts in the published game, never in Studio.
 
 The icon and thumbnails are 3D renders of the game's own cocoons and arenas, with people built and posed for
 them (no AI pictures). `bash tools/art/scenes/render.sh hero` draws one again; change a scene to make a new

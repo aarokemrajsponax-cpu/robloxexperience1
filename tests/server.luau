@@ -43,10 +43,14 @@ Load.services.DataStoreService = {
 	end,
 }
 -- What's counted on Roblox's Analytics pages.
-local counted = {}
+local counted, spent = {}, {}
 Load.services.AnalyticsService = {
 	LogOnboardingFunnelStepEvent = function(_, who, k, name)
 		table.insert(counted, { who = who.Name, k = k, name = name })
+	end,
+	LogEconomyEvent = function(_, who, flow, money, price, left, on, what)
+		table.insert(spent, { who = who.Name, flow = flow.Name, money = money, price = price, left = left, on = on, what = what })
+		error("Roblox is busy")
 	end,
 	LogCustomEvent = function(_, who, name, value, fields)
 		table.insert(counted, { who = who.Name, name = name, value = value, field = fields.CustomField01 })
@@ -1020,6 +1024,20 @@ do
 	ask(cat, "weapon", "Bat")
 	ask(cat, "weapon", "Glove")
 	check("...then changing is free", save.weapon == "Glove" and save.money == money - Config.Weapons.Glove.price)
+	do
+		-- (What money goes on is counted for the owner, once a purchase; and Roblox failing stops nothing.)
+		local gloves, sorts, right = 0, {}, true
+		for _, s in spent do
+			gloves += if s.who == "Cat" and s.on == "Weapon" and s.what == "Glove" then 1 else 0
+			right = right and s.flow == "Sink" and s.price > 0 and s.left >= 0 and s.what ~= ""
+			sorts[s.on] = true
+		end
+		local n = 0
+		for _ in sorts do
+			n += 1
+		end
+		check("what money goes on is counted for the owner, once for each thing", gloves == 1 and right and sorts.Training and sorts.Stand and n <= 9, gloves .. " " .. n)
+	end
 	-- Abilities: bought once, four carried, and they change places.
 	tick(2) -- (a few asks a second at most)
 	save.money = 1e6

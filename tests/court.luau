@@ -17,6 +17,14 @@ local function at(h, m)
 end
 Load.clock = at(2, 50)
 Load.kicked = {}
+local counted = {}
+Load.services.AnalyticsService = {
+	LogOnboardingFunnelStepEvent = function() end,
+	LogEconomyEvent = function() end,
+	LogCustomEvent = function(_, who, name, value, fields)
+		table.insert(counted, { who = who.Name, name = name, value = value, field = fields.CustomField01 })
+	end,
+}
 Load.module("src/server/Main")
 local Bases = Load.module("src/server/Services/Bases")
 local Court = Load.module("src/server/Services/Court")
@@ -401,6 +409,13 @@ local mine = save(ava).vespera
 check("beating her is worth her cocoon, moondust and money, for certain", #save(ava).queue + #save(ava).hatching == cocoons + 1 and mine.dust >= E.reward.dust and save(ava).money >= rich + E.reward.money.least and mine.wins == 1 and mine.day == 20260909, mine.dust)
 local got = sent("Boss", "result", mark)
 check("everyone is told what they got", got ~= nil and got.won == true and #got.list == 2)
+do
+	local n = 0
+	for _, c in counted do
+		n += if c.name == "VesperaBeaten" and c.value == 1 and string.match(c.field, "^Phase %- %d$") then 1 else 0
+	end
+	check("...and it's counted for the owner, once for each of them", n == 2, n)
+end
 local own = nil
 for _, r in got.list do if r.who == 501 then own = r end end
 check("and what each of them did", own.dealt > 0 and own.blooms >= 1 and own.answered == sentBack and own.saved >= 1 and own.falls == 0, own.blooms .. " " .. own.saved)

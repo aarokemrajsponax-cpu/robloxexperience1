@@ -30,6 +30,7 @@ local Bases = require(script.Parent.Bases)
 local Bodies = require(script.Parent.Bodies)
 local Lift = require(script.Parent.Lift)
 local RoundService = require(script.Parent.RoundService)
+local Track = require(script.Parent.Track)
 
 local E = Config.Vespera
 local BEAT = 0.1
@@ -358,7 +359,7 @@ local function come(player: Player)
 	if not ok then
 		Bases.show(player, "vespera", { what = why })
 		return
-	elseif not Bases.charge(player, E.cost) then
+	elseif not Bases.charge(player, E.cost, "Vespera") then
 		return -- (told what they're short of)
 	end
 	save.vespera.paid = E.cost
@@ -472,6 +473,9 @@ local function finish(won: boolean, now: number)
 	end)
 	for id, g in guests do
 		local got: { [string]: any } = {}
+		if g.fighting then
+			Track.vespera(g.player, won, v:reached())
+		end
 		if g.fighting and v:earned(id) then
 			if won then
 				got = reward(g.player, seconds)
@@ -1278,7 +1282,7 @@ local ASK: { [string]: (player: Player) -> () } = {
 			return
 		end
 		local save = Bases.saveOf(player)
-		if save and Bases.charge(player, E.cost) then
+		if save and Bases.charge(player, E.cost, "Vespera") then
 			-- (It comes back if they change their mind before it begins, as it always does.)
 			save.vespera.paid = E.cost
 			g.again = true
