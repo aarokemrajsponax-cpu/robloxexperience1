@@ -1562,74 +1562,138 @@ local function presents(w: Panel.Window)
 	end
 end
 
-local KINDS: { { string } } = { { "speed", "Speed" }, { "strength", "Strength" }, { "power", "Hitting power" }, { "grip", "Grip" } }
+-- The road of ten stars: the ones you have, the next one (big, and lit), and the ones still to come. Under it,
+-- what the next one brings, and what it asks.
+local KINDS: { { string } } = { { "speed", "Speed", "Boost" }, { "strength", "Strength", "Mighty" }, { "power", "Power", "Bat" }, { "grip", "Grip", "Grab" } }
 local function stars(w: Panel.Window)
-	local have = save.stars or 0
+	local small = w.small
+	local have, most = save.stars or 0, Config.Stars.most
 	local price = Economy.starPrice(have)
-	local all, most = Economy.trained(save.levels, have)
-	local side = if w.small then 210 else 270
-	local gap = 12
-	-- What you are.
-	local a = card(w.body, "Now", 0, 0, side, w.high, Palette.Gold, 3)
-	Look.shade(a, Look.NIGHT, Look.NIGHTEST)
-	local art = math.min(side - 60, w.high - (if w.small then 86 else 130))
-	local box = Look.box(a, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, 0, 0, if w.small then 4 else 14))
-	box.AnchorPoint = Vector2.new(0.5, 0)
-	local big = Hud.icon(box, "Star") :: any
-	big.ImageTransparency = if have > 0 then 0 else 0.55
-	local y = art + (if w.small then 6 else 20)
-	words(a, "Star", if have > 0 then "Star " .. have .. " of " .. Config.Stars.most else "No stars yet", if w.small then 24 else 34, y, true, Palette.Yellow)
-	words(a, "Lift", if have > 0 then string.format("Pets earn +%d%%", math.floor((Economy.starLift(have) - 1) * 100 + 0.5)) else "Your first one is waiting", if w.small then 14 else 18, y + (if w.small then 30 else 42), true, Look.WHITE)
-	-- What's next.
-	local x0, across = side + gap, w.wide - side - gap
+	local lift = math.floor(Config.Stars.lift * 100 + 0.5)
+	local now = math.floor((Economy.starLift(have) - 1) * 100 + 0.5)
+	local rh = if small then 66 else 100
+	local road = card(w.body, "Road", 0, 0, w.wide, rh)
+	Look.shade(road, Look.NIGHT, Look.NIGHTEST)
+	local far = if small then 42 else 56 -- the first and the last, from the ends of it
+	local step = (w.wide - far * 2) / (most - 1)
+	local line = Look.box(road, "Line", UDim2.fromOffset(w.wide - far * 2, if small then 6 else 8), UDim2.new(0, far, 0.5, 0), QUIET)
+	line.AnchorPoint = Vector2.new(0, 0.5)
+	Look.round(line, -1)
+	-- (As far along to the next one as the training is.)
+	local all, asks = Economy.trained(save.levels, have)
+	local along = if have == 0 then 0 else (math.min(have, most) - 1 + (if price then all / asks else 0)) / (most - 1)
+	local gone = Look.box(line, "Gone", UDim2.fromScale(math.clamp(along, 0, 1), 1), nil, Palette.Gold)
+	Look.round(gone, -1)
+	for k = 1, most do
+		local next_ = k == have + 1
+		local size = if next_ then rh - 6 elseif k <= have then rh * 0.64 else rh * 0.5
+		local spot = Look.box(road, "Star" .. k, UDim2.fromOffset(size, size), UDim2.new(0, far + (k - 1) * step, 0.5, 0))
+		spot.AnchorPoint = Vector2.new(0.5, 0.5)
+		if next_ then
+			local glow = Look.beams(spot, "Glow", size * 1.25, UDim2.fromScale(0.5, 0.5), Palette.Yellow, 6)
+			glow.Rotation = 15
+		end
+		local art = Hud.icon(spot, "Star") :: any
+		art.ZIndex = 2
+		if k > have + 1 then
+			-- (Still to come: only its shape.)
+			art.ImageColor3 = Color3.new(0, 0, 0)
+			art.ImageTransparency = 0.5
+		end
+		local n = words(spot, "Number", tostring(k), if next_ then (if small then 19 else 28) else (if small then 14 else 19), 0, true, if k > have + 1 then Look.LILAC else Look.WHITE)
+		n.Size = UDim2.new(1, 0, 1, if next_ then 4 else 2)
+		n.ZIndex = 3
+		Look.outline(n, 2)
+	end
+	local title = if small then 19 else 26
+	local top = rh + (if small then 6 else 14)
 	if not price then
-		local t = words(w.body, "Title", "Every star there is. Nobody goes higher!", if w.small then 19 else 27, w.high / 2 - 20, true)
-		t.Position = UDim2.fromOffset(x0, w.high / 2 - 20)
-		t.Size = UDim2.fromOffset(across, 40)
+		local t = words(w.body, "Title", "Every star there is!", if small then 30 else 44, rh + (w.high - rh) * 0.28, true, Palette.Yellow)
+		Look.outline(t, 3)
+		words(w.body, "Lift", "Your pets earn +" .. now .. "%. Nobody goes higher.", if small then 17 else 24, t.Position.Y.Offset + t.TextSize + 12, true)
 		return
 	end
-	local title = words(w.body, "Title", "Evolve to Star " .. have + 1, if w.small then 21 else 30, 0, true)
-	title.Position, title.Size, title.TextXAlignment = UDim2.fromOffset(x0, 0), UDim2.fromOffset(across, title.TextSize + 6), Enum.TextXAlignment.Left
-	local rows: { { any } } = {
-		{ "Everything your pets earn goes up, for good: +" .. math.floor(Config.Stars.lift * 100 + 0.5) .. "%.", GREEN },
-		{ Short.one(Config.Stars.gift, true) .. " cocoon, straight away.", GREEN },
-		{ "Asks for level " .. Economy.starLevel(have) .. " in all four kinds of training.", Palette.Yellow },
-		{ "You keep everything, training too.", Look.LILAC },
-	}
-	for _, s in Config.Styles do
+	local gap = if small then 14 else 22
+	local half = (w.wide - gap) / 2
+	local function heading(name: string, text: string, x: number, colour: Color3, note: string)
+		local t = words(w.body, name, text, title, top, true, colour)
+		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(x, top), UDim2.fromOffset(half, title + 6), Enum.TextXAlignment.Left
+		Look.outline(t, 2)
+		local s = words(w.body, name .. "Note", note, if small then 14 else 18, top, true, Look.LILAC)
+		s.Position, s.Size, s.TextXAlignment = UDim2.fromOffset(x, top + (if small then 3 else 4)), UDim2.fromOffset(half, title + 2), Enum.TextXAlignment.Right
+	end
+	heading("Brings", "Star " .. have + 1 .. " brings", 0, Palette.Yellow, if now > 0 then "Now: +" .. now .. "%" else "Your first one!")
+	heading("Asks", "Train to level " .. Economy.starLevel(have), half + gap, Look.WHITE, "You keep it all")
+	local y = top + title + (if small then 9 else 14)
+	local bh = if small then 44 else 60
+	local tall = w.high - bh - (if small then 9 else 16) - y
+	-- What it brings: more from every pet, a cocoon, and at some of them something to wear.
+	local gives: { { any } } = {}
+	table.insert(gives, { "Lift", Palette.Lime, "+" .. lift .. "%", "from all pets, for good" } :: { any })
+	table.insert(gives, { "Gift", Look.rarity(Config.Stars.gift), Config.Stars.gift, "a cocoon, right away" } :: { any })
+	for name, s in Config.Styles do
 		if s.stars == have + 1 then
-			rows[2][1] = Short.one(Config.Stars.gift, true) .. " cocoon, and the " .. s.name .. " " .. s.kind .. "."
+			table.insert(gives, { "Wear", s.to, s.name, if s.kind == "trail" then "a trail to wear" else "an aura to wear", name } :: { any })
 		end
 	end
-	local size = if w.small then 14 else 18
-	for k, r in rows do
-		local t = words(w.body, "Row" .. k, r[1], size, title.TextSize + 8 + (k - 1) * (size + 6), true, r[2])
-		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(x0, t.Position.Y.Offset), UDim2.fromOffset(across, size + 6), Enum.TextXAlignment.Left
+	local between = if small then 7 else 10
+	local gw = (half - between * (#gives - 1)) / #gives
+	local big, line_ = if small then 17 else 24, if small then 12.5 else 16
+	for k, g in gives do
+		local f = card(w.body, g[1], (k - 1) * (gw + between), y, gw, tall, Palette.shade(g[2], 0.25))
+		Look.shade(f, Palette.shade(g[2], -0.12), Palette.shade(g[2], -0.5))
+		local room = tall - big - line_ - (if small then 11 else 18)
+		local art = Look.box(f, "Art", UDim2.fromOffset(if g[5] then gw - 12 else room, room), UDim2.new(0.5, 0, 0, if small then 2 else 6))
+		art.AnchorPoint = Vector2.new(0.5, 0)
+		if g[1] == "Lift" then
+			Hud.icon(art, "Coin")
+		elseif g[1] == "Gift" then
+			Hud.eggIcon(art, g[3])
+		else
+			Dress.tile(art, g[5], gw - 12, room)
+		end
+		local t = words(f, "What", g[3], big, tall - big - line_ - (if small then 9 else 14), true)
+		t.ZIndex = 3
+		Look.outline(t, 2)
+		local s = words(f, "Line", g[4], line_, tall - line_ - (if small then 6 else 9))
+		s.ZIndex = 3
 	end
-	-- How far along the training is.
-	local bh = if w.small then 44 else 60
-	local top = title.TextSize + 8 + 4 * (size + 6) + (if w.small then 4 else 14)
-	local each = (w.high - bh - 10 - top) / 4
+	-- What it asks: a level on each of the four machines.
 	local need = Economy.starLevel(have)
+	local cw, ch = (half - between) / 2, (tall - between) / 2
 	for k, kind in KINDS do
 		local level = save.levels[kind[1]]
-		local t = words(w.body, "Kind" .. k, kind[2], if w.small then 13 else 17, 0, true)
-		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(x0, top + (k - 1) * each), UDim2.fromOffset(if w.small then 100 else 130, each), Enum.TextXAlignment.Left
-		local b = bar(w.body, "Bar" .. k, across - (if w.small then 160 else 200), if w.small then 11 else 15, level / need, if level >= need then Palette.Lime else Palette.Sky)
-		b.AnchorPoint = Vector2.new(0, 0.5)
-		b.Position = UDim2.fromOffset(x0 + (if w.small then 104 else 134), top + (k - 0.5) * each)
-		local n = words(w.body, "Count" .. k, math.min(level, need) .. "/" .. need, if w.small then 13 else 17, 0, true, Look.LILAC)
-		n.Position, n.Size, n.TextXAlignment = UDim2.fromOffset(x0 + across - 54, top + (k - 1) * each), UDim2.fromOffset(54, each), Enum.TextXAlignment.Right
+		local done = level >= need
+		local f = card(w.body, "Kind" .. k, half + gap + ((k - 1) % 2) * (cw + between), y + ((k - 1) // 2) * (ch + between), cw, ch, if done then Palette.Lime else nil)
+		if done then
+			Look.deep(f, Palette.Lime)
+		end
+		local art = math.min(ch - 8, if small then 40 else 50)
+		local box = Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0, if small then 5 else 7, 0.5, 0))
+		box.AnchorPoint = Vector2.new(0, 0.5)
+		Hud.icon(box, kind[3])
+		local left = art + (if small then 11 else 14)
+		local room, size = cw - left - (if small then 9 else 11), if small then 14.5 else 17
+		local t = words(f, "What", kind[2], size, ch / 2 - size - (if small then 3 else 5), true)
+		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(left, t.Position.Y.Offset), UDim2.fromOffset(room, size + 4), Enum.TextXAlignment.Left
+		local n = words(f, "Count", if done then "Done" else level .. "/" .. need, size, 0, true, if done then Look.WHITE else Look.LILAC)
+		n.Position, n.Size, n.TextXAlignment = t.Position, t.Size, Enum.TextXAlignment.Right
+		local b = bar(f, "Bar", room, if small then 10 else 14, level / need, if done then Palette.Lime else Palette.Sky)
+		b.Position = UDim2.fromOffset(left, ch / 2 + (if small then 5 else 7))
 	end
-	local ready = all >= most
-	local b = Look.button(w.body, "Evolve", UDim2.fromOffset(across, bh), if ready and save.money >= price then Palette.Gold else Palette.StoneDark, if ready then "Evolve  " .. Short.money(price) else string.format("Training: %d of %d levels", all, most), if w.small then 19 else 26, function()
+	local ready = all >= asks
+	local rich = save.money >= price
+	local b, does = Look.button(w.body, "Evolve", UDim2.fromOffset(w.wide, bh), if ready and rich then Palette.Gold else Palette.StoneDark, if ready then "Evolve  " .. Short.money(price) else string.format("Training: %d of %d levels", all, asks), if small then 19 else 26, function()
 		if not ready then
 			Look.sound("nope")
 		else
 			Menus.ask("evolve")
 		end
 	end)
-	b.Position = UDim2.fromOffset(x0, w.high - bh)
+	if ready and not rich then
+		does.Text = string.format("Evolve: %s / %s", Short.money(save.money), Short.money(price))
+	end
+	b.Position = UDim2.fromOffset(0, w.high - bh)
 end
 
 -- The awards: three across, the ones still to do first. (More than fit: it scrolls.)
@@ -1754,7 +1818,7 @@ local function settings(w: Panel.Window)
 		for step = 0, 5 do
 			local value = step / 5
 			local on = s[n[2]] >= value - 0.05 and (step > 0 or s[n[2]] < 0.05)
-			local b = Look.button(f, "Step" .. step, UDim2.fromOffset(size, size), if step == 0 then (if on then Palette.Red else Palette.StoneDark) elseif on then Palette.Lime else Color3.fromRGB(196, 200, 214), if step == 0 then "Off" else "", if w.small then 13 else 15, function()
+			local b = Look.button(f, "Step" .. step, UDim2.fromOffset(size, size), if step == 0 then (if on then Palette.Red else Palette.StoneDark) elseif on then Palette.Lime else QUIET, if step == 0 then "Off" else "", if w.small then 13 else 15, function()
 				s[n[2]] = value
 				Menus.onSetting(s)
 				Menus.ask("setting", { [n[2]] = value })

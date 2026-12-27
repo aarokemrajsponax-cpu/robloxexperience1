@@ -20,6 +20,8 @@ export type Slot = { id: number, rarity: string, state: string, holder: string?,
 export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
+-- A cocoon taken with next to no time left: who by and who from (either of them "You").
+export type Steal = { left: number, who: string, whom: string, rarity: string }
 export type View = {
 	phase: string,
 	left: number, -- seconds until the phase ends
@@ -49,6 +51,7 @@ export type View = {
 	again: string?, -- the button for another round; nil once it's been pressed
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
+	steal: Steal?, -- the late steal that decided a cocoon, if there was one
 	over: boolean?, -- time's up, and the results are a moment away
 	twist: string?, -- what's different about this round (Config.Twists)
 	round: number?,
@@ -69,6 +72,9 @@ local introAge = 0
 local news: { { row: Frame, age: number } } = {}
 local paid = 0 -- what the round paid, as it counts up
 local FEED = 4.5 -- seconds a line of news stays
+local CALL = 1.9 -- and the big call across the screen
+local callAge = math.huge
+local told: Steal? = nil -- what it says
 local screenWide = 1280
 -- (Roblox's chat is in the bottom right corner of a computer: five keys, and the results, stop short of it.)
 local KEY = 68
@@ -83,7 +89,11 @@ local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind =
 -- And what the big one does.
 local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash", Pillow = "Fluff", Trout = "Splat", Lolly = "Whack", Anchor = "Smash", Wand = "Zap", Scepter = "Bash" }
 
-local function clock(seconds: number): string
+local function clock(seconds: number, final: boolean): string
+	-- (The last ten go by in tenths: that's what a steal is measured in.)
+	if final then
+		return string.format("%.1f", math.max(0, seconds))
+	end
 	local s = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", s // 60, s % 60)
 end
@@ -257,6 +267,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.clockEdge = Look.edge(face, Look.WHITE, 3)
 	parts.clock = Look.text(face, "Time", if small then 24 else 33, true)
 	parts.clock.Size = UDim2.fromScale(1, 1)
+	parts.clockScale = Instance.new("UIScale")
+	parts.clockScale.Parent = face
 	-- (What's different about this round stays beside the clock.)
 	local high = if small then 26 else 34
 	local twist = Look.box(face, "Twist", UDim2.fromOffset(if small then 118 else 158, high), UDim2.new(1, if small then 10 else 14, 0.5, 0), Look.NIGHTEST, 0.08)
@@ -338,6 +350,36 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.bigScale = Instance.new("UIScale")
 	parts.bigScale.Parent = big
 	parts.big = big
+
+	-- The big call, for the biggest thing that can happen: right across the screen, where the count was,
+	-- above everybody's heads. (Its ends fade out, so it lies on the view rather than cutting it in two.)
+	local call = Look.box(g, "Call", UDim2.new(1, 0, 0, if small then 66 else 104), UDim2.new(0.5, 0, 0, if small then 146 else 226), Look.WHITE)
+	call.AnchorPoint = Vector2.new(0.5, 0.5)
+	call.Visible = false
+	call.ZIndex = 3
+	parts.callShade = Look.shade(call, Look.NIGHT, Look.NIGHTEST, 0)
+	parts.callShade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.08), NumberSequenceKeypoint.new(0.8, 0.08), NumberSequenceKeypoint.new(1, 1) })
+	parts.callRules = {}
+	for k = 0, 1 do
+		local rule = Look.box(call, "Rule", UDim2.new(1, 0, 0, if small then 3 else 4), UDim2.fromScale(0, k), Look.WHITE)
+		rule.AnchorPoint = Vector2.new(0, 0.5)
+		local fade = Look.shade(rule, Look.WHITE, Look.WHITE, 0)
+		fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0), NumberSequenceKeypoint.new(0.7, 0), NumberSequenceKeypoint.new(1, 1) })
+		parts.callRules[k + 1] = rule
+	end
+	local words = Look.box(call, "Words", UDim2.new(0, if small then 480 else 760, 1, 0), UDim2.fromScale(0.5, 0.5))
+	words.AnchorPoint = Vector2.new(0.5, 0.5)
+	parts.callScale = Instance.new("UIScale")
+	parts.callScale.Parent = words
+	parts.callEgg = Look.box(words, "Art", UDim2.fromOffset(if small then 72 else 118, if small then 72 else 118))
+	parts.callEgg.AnchorPoint = Vector2.new(1, 0.5)
+	parts.callTitle = Look.text(words, "Title", if small then 31 else 52, true, Palette.Yellow)
+	parts.callTitle.Position = UDim2.fromOffset(0, if small then 3 else 5)
+	Look.outline(parts.callTitle, if small then 3 else 4)
+	parts.callLine = Look.text(words, "Line", if small then 15 else 22, true)
+	parts.callLine.Position = UDim2.fromOffset(0, if small then 40 else 66)
+	Look.outline(parts.callLine, if small then 2 else 2.5)
+	parts.call = call
 
 	-- As a round begins: which arena, and what's different this time. Gone before the count.
 	local intro = Look.box(g, "Intro", UDim2.fromOffset(if small then 420 else 620, if small then 118 else 176), UDim2.fromScale(0.5, if small then 0.5 else 0.44))
@@ -543,6 +585,40 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		return os.clock() - sure < 3
 	end
 	healthShown, lastCount = 1, -1
+	callAge, told = math.huge, nil
+end
+
+-- "STOLEN AT 0.4!" Two at once: the one you were in, or else the finer cocoon.
+local function at(s: Steal): string
+	return string.format("%.1f", s.left)
+end
+function Hud.call(s: Steal)
+	if not parts.call then
+		return
+	end
+	local old = told
+	if old and callAge < 0.3 then
+		local a, b = if s.who == "You" or s.whom == "You" then 99 else Config.Rarities[s.rarity].order, if old.who == "You" or old.whom == "You" then 99 else Config.Rarities[old.rarity].order
+		if b > a then
+			return
+		end
+	end
+	told, callAge = s, 0
+	parts.callTitle.Text = "STOLEN AT " .. at(s) .. "!"
+	parts.callTitle.TextColor3 = if s.whom == "You" then Color3.fromRGB(255, 120, 104) else Palette.Yellow
+	parts.callLine.Text = s.who .. " took it from " .. (if s.whom == "You" then "you!" else s.whom .. "!")
+	for _, rule in parts.callRules do
+		rule.BackgroundColor3 = Look.rarity(s.rarity)
+	end
+	parts.callEgg:ClearAllChildren()
+	eggIcon(parts.callEgg, s.rarity)
+	-- (The cocoon stands just left of the words, however long they are.)
+	local wide = math.max(Look.wide(parts.callTitle.Text, parts.callTitle.TextSize, true), Look.wide(parts.callLine.Text, parts.callLine.TextSize, true))
+	parts.callEgg.Position = UDim2.new(0.5, -wide / 2 - (if small then 4 else 8), 0.5, 0)
+end
+-- How much longer there's one to read.
+function Hud.calling(): number
+	return math.max(0, CALL - callAge)
 end
 
 -- A line of news: `who` did it to `whom` (either of them "You").
@@ -612,7 +688,7 @@ end
 local STAYING = Color3.fromRGB(150, 240, 160)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
-local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
+local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -642,6 +718,10 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		parts.title.Text = if Config.Rarities[mine].season or Config.Rarities[mine].event then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then Short.one(string.upper(mine), true) .. " COCOON!" else "You won a cocoon!"
 		parts.title.TextColor3 = Look.WHITE
 		parts.sub.Text = Pets.tier(mine) .. ". There's a pet inside."
+		if steal and steal.who == "You" then
+			parts.title.Text = "STOLEN AT " .. at(steal) .. "!"
+			parts.sub.Text = "Straight out of " .. steal.whom .. (if string.sub(steal.whom, -1) == "s" then "' hands." else "'s hands.")
+		end
 		parts.cardEdge.Color = Look.rarity(mine)
 	else
 		icon(parts.prize, "Grab")
@@ -651,6 +731,10 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 		parts.title.Text = if held then "So close!" else "Next time!"
 		parts.title.TextColor3 = Look.WHITE
 		parts.sub.Text = if held then "Whoever held it last, at zero, keeps it." else "Grab one, and hold on until zero."
+		if steal and steal.whom == "You" then
+			parts.title.Text = "Robbed at " .. at(steal) .. "!"
+			parts.sub.Text = "Next round, get it back."
+		end
 		parts.cardEdge.Color = Look.VIOLET
 	end
 	local tone = if mine then Look.rarity(mine) else Look.VIOLET
@@ -689,6 +773,18 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?)
 	-- Who was best at what: one small plaque each.
 	local most = if best then #best else 0
 	local listed = from + #wins * high
+	-- (The steal everybody saw comes first; whoever was in it has it in their title. On a phone a long
+	-- list of cocoons leaves no room for it.)
+	if steal and steal.who ~= "You" and steal.whom ~= "You" and not (small and #wins > 5) then
+		local tall = if small then 22 else 28
+		local f = Look.box(card, "Steal", UDim2.new(1, if small then -308 else -40, 0, tall), UDim2.fromOffset(if small then 292 else 20, listed + 1), Look.GOLD)
+		Look.round(f, 10)
+		local said = Look.text(f, "Said", if small then 13 else 16, true, Look.INK)
+		said.Position, said.Size = UDim2.fromOffset(8, 0), UDim2.new(1, -16, 1, 0)
+		said.Text = steal.who .. " robbed " .. steal.whom .. " at " .. at(steal) .. "!"
+		table.insert(parts.rows, f)
+		listed += tall + 4
+	end
 	if best and most > 0 then
 		local tall = if small then 34 else 46
 		local x0, across = if small then 292 else 20, if small then 292 else CARD - 40
@@ -759,8 +855,11 @@ function Hud.update(v: View, step: number?)
 	local fighting = v.phase == "Fight"
 	parts.top.Visible = not court
 	local final = fighting and not court and v.left <= Config.Round.finalTime
-	parts.clock.Text = clock(v.left)
-	parts.clockFace.Visible = not (small and v.phase == "Results") -- (the prize stands there)
+	parts.clock.Text = clock(v.left, final)
+	-- (And it beats, harder as they run out.)
+	local beat = if final and v.left > 0 then math.max(0, 1 - (math.ceil(v.left) - v.left) * 3) else 0
+	parts.clockScale.Scale = 1 + beat * beat * (0.08 + 0.12 * (1 - v.left / Config.Round.finalTime))
+	parts.clockFace.Visible = not (v.phase == "Results" and v.results and (small or parts.card.Size.Y.Offset > 515)) -- (the prize stands there)
 	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
 	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
 	local line, now = Hud.lineFor(v)
@@ -882,7 +981,16 @@ function Hud.update(v: View, step: number?)
 	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 and not v.extended then
 		count = "GO!"
 	end
-	parts.big.Visible = count ~= nil and (v.playing or final or v.over == true)
+	callAge += dt
+	local calling = callAge < CALL and not court and not v.bare and v.results == nil and (fighting or v.phase == "Results")
+	parts.call.Visible = calling
+	if calling then
+		-- (It opens like a pair of doors, and the words land in it.)
+		local open = math.min(math.clamp(callAge / 0.1, 0, 1), math.clamp((CALL - callAge) / 0.14, 0, 1))
+		parts.call.Size = UDim2.new(1, 0, 0, math.max(2, (if small then 66 else 104) * open))
+		parts.callScale.Scale = math.max(0.05, if callAge < 0.34 then 1 + 0.7 * (1 - math.clamp((callAge - 0.04) / 0.16, 0, 1)) ^ 2 else 1) * math.max(0.05, open)
+	end
+	parts.big.Visible = count ~= nil and not calling and (v.playing or final or v.over == true)
 	if count then
 		local key = if count == "GO!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
 		if key ~= lastCount then
@@ -991,7 +1099,7 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results, v.best, v.did)
+		drawResults(v.results, v.best, v.did, v.steal)
 	end
 	if v.results then
 		-- (It counts up, once the card has landed.)
