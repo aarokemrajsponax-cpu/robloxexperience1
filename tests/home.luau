@@ -417,7 +417,7 @@ for _, device in Draw.devices do
 	Menus.tab("Stars")
 	Menus.draw(true)
 	draw("stars")
-	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Title.Text == "Evolve to Star 2" and body().Evolve.Face.Does.Text == "Training: 6 of 80 levels" and body().Now.Star.Text == "Star 1 of 10" and body().Now.Lift.Text == "Pets earn +25%")
+	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Brings.Text == "Star 2 brings" and body().Evolve.Face.Does.Text == "Training: 6 of 80 levels" and body().BringsNote.Text == "Now: +25%" and body().Asks.Text == "Train to level 20" and body().Kind1.Count.Text == "2/20" and body().Gift.What.Text == "Legendary")
 	press(body().Evolve)
 	check(name .. ": ...and pressing it then does nothing", asked[#asked][1] ~= "evolve")
 	local was, had = save.levels, save.money
@@ -425,16 +425,23 @@ for _, device in Draw.devices do
 	Menus.draw(true)
 	draw("stars-ready")
 	check(name .. ": with the training done it's ready, and says you lose nothing by it", string.find(body().Evolve.Face.Does.Text, "^Evolve") ~= nil and (function()
-		for _, d in body():GetDescendants() do
-			if d:IsA("TextLabel") and d.Text == "You keep everything, training too." then
-				return true
-			end
-		end
-		return false
+		return body().AsksNote.Text == "You keep it all"
 	end)(), body().Evolve.Face.Does.Text)
 	press(body().Evolve)
 	check(name .. ": ...a press asks the server", asked[#asked][1] == "evolve")
-	save.levels, save.money = was, had
+	save.money = 100
+	Menus.draw(true)
+	draw("stars-poor")
+	check(name .. ": ...trained but short of the money, it says how short", string.find(body().Evolve.Face.Does.Text, "^Evolve: %$100 / ") ~= nil, body().Evolve.Face.Does.Text)
+	save.levels, save.money, save.stars = was, had, 2
+	Menus.draw(true)
+	draw("stars-wear")
+	check(name .. ": ...and what there is to wear at the next one is there with the rest", body().Wear.What.Text == "Nova")
+	save.stars = 10
+	Menus.draw(true)
+	draw("stars-all")
+	check(name .. ": ...and with all ten there's nothing more to ask", body():FindFirstChild("Evolve") == nil and body().Title.Text == "Every star there is!")
+	save.stars = 1
 	-- Awards.
 	save.awards, save.counts = { Won = true, Three = true, Bonk = true }, { Outs = 40, Snatch = 12, Oasis = 2, Garden = 1, Rows = 2 }
 	Menus.tab("Awards")
