@@ -250,7 +250,7 @@ Everything below is on sale. To put another on sale:
 | `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
-| `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. *Not made on Roblox yet* | 249 |
+| `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
