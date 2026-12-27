@@ -178,6 +178,9 @@ for _, device in Draw.devices do
 	local function body()
 		return Draw.on(gui, "Panel").Shade.Window.Body
 	end
+	local function press(b)
+		Load.signalOf(b, "Activated"):Fire()
+	end
 	open("Pets", "pets")
 	local best = Economy.sorted(save.pets)[1]
 	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.title(best.id, best.finish))
@@ -189,11 +192,36 @@ for _, device in Draw.devices do
 	for _, o in Economy.odds("Rare") do
 		total += o.chance
 	end
-	check(name .. ": the pet book: every rarity, with the odds of each pet", body().Shelf:FindFirstChild("Celestial") ~= nil and body().Shelf:FindFirstChild("Frostlight") == nil and body().Shelf.Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Shelf.Rare.Pet5.Odds.Text, "^9%%$") ~= nil and math.abs(total - 1) < 1e-6)
-	check(name .. ": ...how many of each kind are found, and what finding them all does", body().Shelf.Common.Set.Text == "All found!" and body().Shelf.Rare.Set.Text == "3 of 5 found" and string.find(body().Foot.Line.Text, "5%% more, for good") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
-	Load.signalOf(body().Shelf.Epic.Pet2, "Activated"):Fire()
-	draw("book-picked")
-	check(name .. ": ...and a pet pressed says what it is, how likely and what it earns", body().Foot:FindFirstChild("Name").Text == "Dusk Stag" and string.find(body().Foot.Line.Text, "^28%% of Epic cocoons%. Earns %$") ~= nil, body().Foot.Line.Text)
+	local shelf = body().Shelf
+	check(name .. ": the pet book: every kind of cocoon on the island, and how far along each is", shelf:FindFirstChild("Blessed") ~= nil and shelf:FindFirstChild("Frostlight") == nil and shelf.Common.Set.Text == "5 of 5" and shelf.Rare.Set.Text == "3 of 5" and shelf.Secret.Set.Text == "1 of 2" and math.abs(total - 1) < 1e-6)
+	check(name .. ": ...all of them together, and what finding a whole kind does", string.find(body().Foot:FindFirstChild("Name").Text, "^%d+ of 37 pets found$") ~= nil and string.find(body().About.Gives.Text, "5%% more money, for good") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
+	press(body().Shelf.Rare)
+	draw("book-rare")
+	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in 10 cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
+	press(body().Shelf.Epic)
+	draw("book-epic")
+	local hidden, at = "", 0
+	for k, o in Economy.odds("Epic") do
+		if not save.found[o.id] then
+			hidden, at = o.id, k
+		end
+	end
+	local shape = body()["Pet" .. at]
+	check(name .. ": ...what isn't found yet is a dark shape, with its chance and what it earns all the same", shape:FindFirstChild("Name").Text == "???" and string.find(shape.Odds.Text, "^%d+%% chance$") ~= nil and string.find(shape.Income.Text, "^%$") ~= nil)
+	press(body().Shelf.Blessed)
+	draw("book-blessed")
+	check(name .. ": ...and the rarest of all, with its real odds", string.find(body().About.Chance.Text, "^1 in %d%d,000 cocoons$") ~= nil and body().Pet1.Odds.Text == "65% chance", body().About.Chance.Text)
+	save.found.lamb, save.found[hidden] = 1, 1
+	Menus.set(save)
+	open("Pets", "pets-again")
+	open("Pets", "pets-again")
+	Menus.tab("Book")
+	draw("book-new")
+	check(name .. ": ...what's come since they last looked is marked, and the book opens at it", body().Pet1:FindFirstChild("Name").Text == "Halo Lamb" and body().Pet1:FindFirstChild("New") ~= nil and body().Pet2:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") ~= nil and body().Shelf.Rare:FindFirstChild("New") == nil)
+	press(body().Shelf.Epic)
+	press(body().Shelf.Blessed)
+	check(name .. ": ...until it's been seen", body().Pet1:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") == nil)
+	save.found.lamb, save.found[hidden] = nil, nil
 	Menus.tab("Special")
 	draw("special")
 	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " -\n", 1, true) ~= nil)
@@ -335,9 +363,6 @@ for _, device in Draw.devices do
 	shelf:SetAttribute("money", 2)
 	shelf:SetAttribute("moneyTo", Load.clock + 5000 + 725)
 	open("Owner", "owner")
-	local function press(b)
-		Load.signalOf(b, "Activated"):Fire()
-	end
 	check(name .. ": owner: what's on says how long, and stops", string.match(body().Page.Party1.Line.Text, "^1%d:%d%d left$") ~= nil and body().Page.Party1.Go.Face.Does.Text == "Stop" and body().Page.Party2.Go.Face.Does.Text == "Start", body().Page.Party1.Line.Text)
 	press(body().Page.EggMythic)
 	press(body().Page.Drop)
