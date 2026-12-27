@@ -56,8 +56,7 @@ local function draw(n: Notice)
 	Look.round(f, if small then 14 else 20)
 	local edge: UIStroke? = nil
 	if top then
-		local from = Look.shadow(n.colour)
-		Look.shade(f, Palette.shade(from, -0.45), Palette.shade(from, -0.8))
+		Look.shade(f, Look.ends(n.colour, -0.45, -0.8))
 		edge = Look.edge(f, Palette.Rarity[top].glow, if small then 3.5 else 5)
 	else
 		Look.shade(f, Look.NIGHT, Look.NIGHTEST)

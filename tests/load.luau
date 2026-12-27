@@ -418,6 +418,21 @@ Load.services.ContentProvider = {
 Load.filter = function(text)
 	return text
 end
+-- (Taking a picture and sending it: `Load.captured` is what was asked for; `Load.capture` false, and it can't be done.)
+Load.captured, Load.capture = {}, true
+Load.services.CaptureService = {
+	CaptureScreenshot = function(_, ready)
+		table.insert(Load.captured, "shot")
+		if Load.capture then
+			ready("rbxtemp://1")
+		else
+			error("not here")
+		end
+	end,
+	PromptShareCapture = function(_, content, launch)
+		table.insert(Load.captured, "share " .. launch)
+	end,
+}
 Load.services.TextService = {
 	FilterStringAsync = function(_, text)
 		local safe = Load.filter(text)
@@ -547,6 +562,11 @@ local function run(m)
 		__keyed = keyed,
 		require = Load.module,
 		Random = Random,
+		Content = {
+			fromUri = function(uri)
+				return { Uri = uri }
+			end,
+		},
 		CFrame = Load.CFrame,
 		Instance = scripted,
 		Enum = roblox.Enum,

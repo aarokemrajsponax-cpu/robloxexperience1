@@ -3,7 +3,8 @@
 -- then bursts, and the pet is there. A little over two seconds, and a press skips ahead; then the
 -- camera goes back to where it came from. A Legendary one or finer takes its time, and each kind opens in
 -- its own way (Views/Films): the three finest on a stage of their own, with the screen going to one
--- colour on the way there and back. And a golden or starlit pet turns before your eyes.
+-- colour on the way there and back. And a golden or starlit pet turns before your eyes. A fine one has a
+-- button beside its card that sends a picture of it to somebody.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Effects = require(script.Parent.Parent.Fx.Effects)
+local Share = require(script.Parent.Parent.Fx.Share)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Look = require(script.Parent.Parent.UI.Look)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
@@ -22,6 +24,7 @@ local Films = require(script.Parent.Parent.Views.Films)
 local PetView = require(script.Parent.Parent.Views.PetView)
 
 local Reveal = {}
+Reveal.sharing = false -- a picture's being taken of it
 
 export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string? }
 
@@ -117,6 +120,13 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = "NEW!"
 	parts.new = new
+	-- (Beside the card, under a thumb: only for a pet somebody would want to show.)
+	local send = Look.button(g, "Share", UDim2.fromOffset(if small then 104 else 150, if small then 46 else 62), Palette.Blue, "Share", if small then 20 else 27, Reveal.share)
+	send.AnchorPoint = Vector2.new(0, 1)
+	send.Position = UDim2.new(0.5, wide / 2 + (if small then 10 else 18), 1, if small then -12 else -38)
+	send.ZIndex = 4
+	send.Visible = false
+	parts.share = send
 	if dark then
 		dark:Destroy()
 	end
@@ -216,7 +226,7 @@ end
 
 function Reveal.skip()
 	local r = running
-	if not r or r.veil then
+	if not r or r.veil or Reveal.sharing then
 		return
 	end
 	if r.age < r.bursts then
@@ -226,6 +236,25 @@ function Reveal.skip()
 	elseif r.age > r.bursts + (if r.fine then TURN else 0) + 0.7 then
 		r.over = true
 	end
+end
+
+-- A picture of it, to somebody: the card stays in it, and what can be pressed doesn't. (Where it can't
+-- be done the button's gone for good, and nobody presses it twice.)
+local shares = true
+function Reveal.share()
+	local r = running
+	if not r or r.veil or Reveal.sharing then
+		return
+	end
+	Reveal.sharing = true
+	Share.now(function()
+		parts.share.Visible, parts.go.Visible = false, false
+	end, function()
+		Reveal.sharing = false
+		parts.go.Visible = true
+	end, function(ok: boolean)
+		shares = shares and ok
+	end)
 end
 
 -- Everything of it off the screen and out of the world, at once.
@@ -250,6 +279,7 @@ local function clear()
 	parts.flash.BackgroundTransparency = 1
 	parts.veil.BackgroundTransparency = 1
 	parts.new.Visible = false
+	parts.share.Visible = false
 	Reveal.onDone(r.e)
 end
 local function finish(camera: Camera?)
@@ -319,7 +349,8 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	if not r or not gui then
 		return
 	end
-	r.age += dt
+	-- (It waits for a picture of it to be taken.)
+	r.age += if Reveal.sharing and r.age > r.bursts then 0 else dt
 	local e, t = r.e, r.age
 	local colour, glow = Look.rarity(e.rarity), Palette.Rarity[e.rarity].glow
 	local grand = Config.Rarities[e.rarity].show >= 1
@@ -410,7 +441,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 			PetView.pose(r.fine, r.frame * CFrame.new(0, -400, 0), now, 0)
 		end
 		parts.flash.BackgroundTransparency = 1
-		parts.card.Visible, parts.new.Visible, parts.foot.Visible = false, false, false
+		parts.card.Visible, parts.new.Visible, parts.foot.Visible, parts.share.Visible = false, false, false, false
 		return
 	end
 	egg = frame * CFrame.new(0, 5.4, 0)
@@ -480,6 +511,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	parts.card.Visible, parts.foot.Visible = s > 0.35, s > 0.35
 	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
 	parts.new.Visible = e.new and s > 0.7
+	parts.share.Visible = shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > (if fine then TURN else 0) + 1 and r.veil == nil
 	parts.go.TextTransparency = if s > 1.1 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
 	if r.over or s >= MOST + (if fine then TURN else 0) then
 		if not there then

@@ -392,8 +392,7 @@ local function book(w: Panel.Window)
 		b.Position = UDim2.fromOffset((k - 1) * (cw + gap), 0)
 		b.Parent = shelf
 		Look.round(b, 12)
-		local from = Look.shadow(colour)
-		Look.shade(b, Palette.shade(from, if on then -0.25 else -0.6), Palette.shade(from, if on then -0.55 else -0.82))
+		Look.shade(b, Look.ends(colour, if on then -0.25 else -0.6, if on then -0.55 else -0.82))
 		Look.edge(b, if on then Look.WHITE else colour, if on then 3 else 1.5)
 		local size = if w.small then 34 else 54
 		local egg = Look.box(b, "EggBox", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, if w.small then 0 else 3))

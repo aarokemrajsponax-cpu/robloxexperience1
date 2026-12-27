@@ -708,6 +708,34 @@ for _, device in Draw.devices do
 	Reveal.skip()
 	run(1.3)
 	check(name .. ": anyone in a hurry can skip the lot", over)
+	-- A picture of a fine one, to somebody.
+	local function send()
+		return Draw.on(gui, "Reveal").Share
+	end
+	check(name .. ": nobody's asked to show off an ordinary pet", not send().Visible)
+	over, t = false, 0
+	Reveal.start({ nest = 2, rarity = "Legendary", id = Economy.odds("Legendary")[1].id, uid = 13, new = true, out = true }, Plot.frame(1))
+	run(6)
+	check(name .. ": a fine one can be shared", send().Visible)
+	draw("reveal-share")
+	press(send())
+	local held, words = not send().Visible and not Draw.on(gui, "Reveal").Card.Go.Visible, Draw.on(gui, "Reveal").Card.Visible
+	Reveal.skip()
+	run(t + 5)
+	check(name .. ": ...the buttons out of the picture and the card in it, and it waits for it", held and words and not over and Reveal.running())
+	Load.clock += 0.2
+	Load.catchUp()
+	check(name .. ": ...then Roblox's own way of sending it", Load.captured[1] == "shot" and Load.captured[2] == "share hatch" and not Reveal.sharing, table.concat(Load.captured, ", "))
+	run(t + 0.1)
+	check(name .. ": ...and the button's back", send().Visible and Draw.on(gui, "Reveal").Card.Go.Visible)
+	Load.capture = false
+	press(send())
+	Load.clock += 0.2
+	Load.catchUp()
+	run(t + 0.1)
+	check(name .. ": ...but not where it can't be done", not send().Visible and not Reveal.sharing)
+	Reveal.skip()
+	run(t + 1)
 	-- ...and one that turns to gold.
 	over, t = false, 0
 	Reveal.start({ nest = 2, rarity = "Mythic", id = "phoenix", uid = 9, new = true, out = true, finish = "Gold" }, Plot.frame(1))
