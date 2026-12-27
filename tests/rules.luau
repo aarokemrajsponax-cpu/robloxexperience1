@@ -1105,12 +1105,13 @@ do
 
 	-- The whirlwind.
 	do
-		local m, s, events = stage("Petals", 4, { "Common", "Epic" })
+		local m, s, events = stage("Petals", 5, { "Common", "Epic" })
 		local about = Config.Surprises.Petals
 		local t = 5
 		local at = Surprise.at("Petals", 5, t)
 		m.bodies.f1.at, m.bodies.f2.at, m.bodies.f3.at, m.bodies.f4.at = at, at + Vector3.new(3, 0, 0), at + Vector3.new(0, 0, about.reach + 1), at + Vector3.new(0, 0, -2)
 		m.contest.fighters.f2.bubbleUntil = 1e9
+		m.bodies.f5.at, m.contest.fighters.f5.fresh = at + Vector3.new(1, 0, 1), true
 		m:press("f1", "grab", 101, 1)
 		m.things[2].at = at + Vector3.new(-2, 0, 0)
 		m.contest:grab("f1", 1, 101)
@@ -1126,6 +1127,7 @@ do
 		end
 		check("it throws whoever it touches, and nobody it doesn't", up.f1 and up.f4 and not up.f3)
 		check("...not through a bubble", not up.f2)
+		check("...and never somebody still learning, who may have come in half way through it", not up.f5)
 		check("...a good way, onto ground they can stand on, still holding what they had", (m.bodies.f1.lands or m.bodies.f1.at) ~= nil and m.contest.fighters.f1.holding == 1)
 		local blown = said(events, "blown")[1]
 		check("a cocoon on the ground goes too", blown and blown.object == 2 and flat(m.things[2].at - at).Magnitude > about.throw * 0.4 and math.abs(m.things[2].at.X) <= 80 and math.abs(m.things[2].at.Z) <= 80)
@@ -1137,7 +1139,7 @@ do
 	-- The falling stars.
 	do
 		Room.use("Observatory")
-		local m, s, events = stage("Stars", 3, { "Common" })
+		local m, s, events = stage("Stars", 4, { "Common" })
 		local pushed = {}
 		for id, body in m.bodies do
 			body.push = function(way, far)
@@ -1149,10 +1151,12 @@ do
 		local star = said(events, "star")[1]
 		check("a star marks its place before it lands", star and star.amount == Config.Surprises.Stars.wait and #m.danger == 1 and #said(events, "starLand") == 0)
 		m.bodies.f1.at, m.bodies.f2.at, m.bodies.f3.at = star.at + Vector3.new(2, 0, 0), star.at + Vector3.new(0, 0, 3), star.at + Vector3.new(0, 0, Config.Surprises.Stars.reach + 1)
+		m.bodies.f4.at, m.contest.fighters.f4.fresh = star.at + Vector3.new(-2, 0, 0), true
 		m.contest.objects[1].state, m.contest.objects[1].holder, m.contest.fighters.f2.holding = "held", "f2", 1
 		s:step(104 + Config.Surprises.Stars.wait)
 		m:settle()
 		check("...then pushes whoever stayed in it out of it, and nobody else", pushed.f1 and pushed.f1.way.X > 0.9 and pushed.f2 and not pushed.f3 and #said(events, "starLand") == 1)
+		check("...but not somebody still learning", not pushed.f4)
 		check("...half as far with a cocoon, and it's still theirs", pushed.f2.far * 2 == pushed.f1.far and m.contest.fighters.f2.holding == 1)
 		local n = 0
 		for k = 1, 200 do
