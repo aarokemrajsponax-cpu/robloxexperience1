@@ -23,6 +23,7 @@ local WAY = { Vector3.new(21, 1, -36), Vector3.new(14, 1, -39.5), Vector3.new(6.
 local SNEAK = 1.7 -- how long that takes him
 local PATIENCE = 14 -- and how long he stands there before he drops it
 local REACH = 15
+local GONE = 50 -- this far off, they've better things to do: he drops it there and then
 local LIFT = 0.24 -- out of his paws, and over their head...
 local HOLD = 1.05 -- ...for them to enjoy...
 local HOME = 0.7 -- ...and into its nest
@@ -107,6 +108,12 @@ function Bandit.near(at: Vector3): boolean
 	return spot ~= nil and ((spot - at) * Vector3.new(1, 0, 1)).Magnitude < REACH
 end
 
+-- Are they standing by the nest he took it from? (There's nothing in it to open.)
+function Bandit.empty(at: Vector3): boolean
+	local s = scene
+	return s ~= nil and ((s.frame * Plot.Nests[s.nest] - at) * Vector3.new(1, 0, 1)).Magnitude < 11
+end
+
 local function away(s: Scene, now: number, from: Vector3?)
 	s.from = s.egg.rig.root.CFrame.Position
 	local flat = if from then (s.spot.Position - from) * Vector3.new(1, 0, 1) else Vector3.zero
@@ -167,7 +174,7 @@ function Bandit.step(c: Now)
 			local to = (at - s.spot.Position) * Vector3.new(1, 0, 1)
 			local face = if to.Magnitude > 0.1 then CFrame.lookAt(s.spot.Position, s.spot.Position + to) else s.spot
 			s.spot = s.spot:Lerp(face, smooth(math.min(1, t / 0.25))) * CFrame.new(math.sin(now * 38) * 0.07, if t < 0.3 then math.sin(t / 0.3 * math.pi) * 1.3 else 0, 0)
-			if t > PATIENCE then
+			if t > PATIENCE or to.Magnitude > GONE then
 				away(s, now, nil)
 				s.stage = "home"
 				Bandit.onBack()

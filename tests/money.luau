@@ -24,8 +24,9 @@ local function rarityOf()
 	if random:NextNumber() < Config.Season.chance * 0.3 then
 		return "Frostlight"
 	end
-	-- (About one in five they win is the round's prize: everybody's after that one.)
-	local prize = random:NextNumber() < 0.2
+	-- (About one in five they win is the round's prize: everybody's after that one. In a Cocoon Storm
+	-- there are two of them.)
+	local prize = random:NextNumber() < 0.2 * (1 + (Config.Storm.prizes - 1) * Config.Storm.lasts / Config.Storm.every)
 	local order, all = {}, 0
 	for name, x in Config.Rarities do
 		all += if prize then x.prize or 0 else x.chance

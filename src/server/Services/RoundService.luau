@@ -31,6 +31,7 @@ local Things = require(script.Parent.Things)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Storm = require(ReplicatedStorage.Shared.Storm)
 local Surprise = require(ReplicatedStorage.Shared.Surprise)
 
 local R = Config.Round
@@ -103,6 +104,9 @@ RoundService.going = function(_player: Player): boolean
 end
 RoundService.season = function(): string? -- the season's cocoon, if the next round should have one
 	return nil
+end
+RoundService.storm = function(): boolean -- a Cocoon Storm is on
+	return Storm.ends(Workspace:GetServerTimeNow()) ~= nil
 end
 RoundService.special = function(): string? -- one the owner has asked for
 	return nil
@@ -512,6 +516,7 @@ local function rest(now: number)
 	end
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Twist", nil)
+	state:SetAttribute("Storm", nil)
 	enter("Break", now, howLong())
 end
 
@@ -696,8 +701,11 @@ local function look(now: number): boolean
 	local spots = shuffled(Room.Spots)
 	local rarities: { string } = {}
 	local plainest: number
-	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) + (if about then about.extra or 0 else 0) do
-		rarities[id] = rollThing(id == 1)
+	local storm = RoundService.storm()
+	state:SetAttribute("Storm", if storm then true else nil)
+	local more = math.max(if about then about.extra or 0 else 0, if storm then Config.Storm.extra else 0)
+	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) + more do
+		rarities[id] = rollThing(id <= (if storm then Config.Storm.prizes else 1))
 	end
 	-- (The first of them is the prize. It could be anywhere: right in the middle, the computer players
 	-- would be on it before anybody else got near. The season's takes the place of the plainest; so does

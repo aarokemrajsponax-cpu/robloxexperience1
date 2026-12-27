@@ -992,7 +992,7 @@ function SHOW.blows()
 	for _ = 1, 5 do
 		Effects.step(nil, 0.02)
 	end
-	for k, t in { 0.1, 0.2, 0.32 } do
+	for k, t in { 0.12, 0.3, 0.6 } do
 		local x = 4 + k * 8
 		local m = stand(8, x)
 		m:SetAttribute("Out", true)

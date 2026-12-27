@@ -286,8 +286,9 @@ local BENT = 0.045 -- how soon they're bent the whole way
 
 -- Knocked out: off their feet and flat on the ground, the way the blow sent them. (It waits for the blow
 -- to be seen to land, but not for long.)
-Poses.FALL = 0.3
+Poses.FALL = 0.6
 local WAIT = 0.22
+local UP = 8.5 -- studs into the air
 
 local function mix(a: number, b: number, t: number): number
 	return a + (b - a) * t
@@ -363,8 +364,9 @@ local function pose(model: Model, rig: Rig, dt: number)
 			local way = if knock and now - knock.at < 2 then root.CFrame:VectorToObjectSpace(knock.way) else Vector3.new(0, 0, 1)
 			local axis = Vector3.new(way.Z, 0, -way.X)
 			axis = if axis.Magnitude > 0.1 then axis.Unit else Vector3.new(1, 0, 0)
-			-- (Up off the ground first, then down hard, arms and legs left behind.)
-			turn(rig, "root", CFrame.new(0, math.sin(x * math.pi) * 1.3 - 2 * x * x, 0) * CFrame.fromAxisAngle(axis, math.rad(84) * x), true)
+			-- (Way up, head over heels once and most of the way to flat, and down hard on the spot they left:
+			-- only the picture of them flies, so nothing about where they are has to be put right.)
+			turn(rig, "root", CFrame.new(0, 4 * UP * x * (1 - x) - 2 * x * x, 0) * CFrame.fromAxisAngle(axis, math.rad(360 + 84) * x), true)
 			local loose = math.min(1, x * 2.5)
 			turn(rig, "right", aim(1.9, -1), true, loose)
 			turn(rig, "left", aim(1.9, 1), true, loose)

@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Shared = require(ReplicatedStorage.Shared.Party)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
+local Storm = require(ReplicatedStorage.Shared.Storm)
 
 local Party = {}
 Party.TIMES = { money = { 2, 3 }, luck = { 2, 5 } }
@@ -19,6 +20,7 @@ folder.Parent = ReplicatedStorage
 
 local drops: { string } = {} -- cocoons waiting to be put in a round
 local wait_ = 0
+local storm: boolean? = nil -- was there one when we last looked?
 
 local function apply()
 	local now = Workspace:GetServerTimeNow()
@@ -68,6 +70,13 @@ function Party.step(dt: number)
 	if wait_ >= 0.5 then
 		wait_ = 0
 		apply()
+		-- (A server that starts in the middle of one has nobody to tell: it's on their screens as they join.)
+		-- (A few seconds in: Vespera's gate opens on the hour as well, and she goes first.)
+		local ends = Storm.ends(Workspace:GetServerTimeNow() - 8)
+		if ends and storm == false then
+			Bases.news({ kind = "storm", to = ends })
+		end
+		storm = ends ~= nil
 	end
 end
 

@@ -152,6 +152,11 @@ for _, device in Draw.devices do
 
 	-- The big notice.
 	local Palette = Load.module("src/shared/Palette")
+	view({ party = { name = Load.module("src/shared/Config").Storm.name, line = "9:41 left", colour = Palette.Blue, cocoon = "Legendary" } })
+	draw("storm")
+	check(name .. ": a Cocoon Storm takes the season's place, with how long is left", home.Season.Face:FindFirstChild("Name").Text == "Cocoon Storm" and home.Season.Face.Line.Text == "9:41 left")
+	view({})
+	check(name .. ": ...and gives it back", home.Season.Face:FindFirstChild("Name").Text == "Winter Lights")
 	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 13,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
 	Herald.show({ title = "Frostlight cocoon!", line = "Limited: a pet you can only win in season.", colour = Palette.Rarity.Frostlight.main, cocoon = "Frostlight" })
 	Herald.home = true
@@ -823,7 +828,7 @@ for _, device in Draw.devices do
 	over, t = false, 0
 	Reveal.start({ nest = 1, rarity = "Blessed", id = "swan", uid = 12, new = true, out = false, finish = "Starlit" }, Plot.frame(1))
 	run(planned("Blessed", "swan", 12, "Starlit").burst + 1.6)
-	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, "1 in 15,000,000", 1, true) ~= nil, shown().Rarity.Text)
+	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, ever("swan", "Starlit"), 1, true) ~= nil and #ever("swan", "Starlit") >= 15, shown().Rarity.Text)
 	draw("reveal-longest")
 	Reveal.stop(camera)
 	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Film") == nil)

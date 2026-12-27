@@ -56,6 +56,8 @@ for _, d in Workspace:GetDescendants() do
 	end
 end
 check("...with the time until she wakes on the sign", signs["SHE RETURNS IN"] and next(signs, next(signs)) ~= nil)
+tick(3)
+check("somebody new who'd rather look round than chase the raccoon can: he drops it, and it's home", Workspace:FindFirstChild("Bandit") == nil and save().orin.snatched == true)
 check("standing before it: a way to ask about it", find("Home/Use").Visible and text("Home/Use/Face/Title") == "The sealed gate")
 use()
 tick(0.4)

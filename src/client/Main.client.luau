@@ -1572,6 +1572,7 @@ local function draw(dt: number)
 	view.surprise = surprise
 	view.say, view.hunted, view.huntedSide = Tension.line(now), danger, dangerSide
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
+	view.storm = state:GetAttribute("Storm") == true
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
 	Steady.run("The screen", Hud.update, view, dt)

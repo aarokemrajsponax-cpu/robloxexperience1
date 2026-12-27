@@ -417,6 +417,12 @@ local Config = {
 		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
 	} :: { [string]: Twist },
 
+	-- The Cocoon Storm (Shared/Storm): `lasts` seconds at the start of every `every`, by the clock, the same
+	-- on every server. Each round then has `prizes` good cocoons instead of one, and `extra` more in all
+	-- (not on top of a Full Nest's two: there have to be fewer than there are people). It's on the home
+	-- screen from `soon` seconds before.
+	Storm = { every = 3600, lasts = 600, soon = 900, prizes = 2, extra = 1, name = "Cocoon Storm", line = "Two great cocoons this round", icon = "Gift" },
+
 	-- Surprises: in some rounds something happens around half time. The server decides, says so a few
 	-- seconds before, and it's never in a new player's first rounds, never the same one twice running and
 	-- never in a round that has a Late Bloomer. (What each number is: `Surprise`, above.)

@@ -187,17 +187,20 @@ function Pets.finest(rarity: string?): boolean
 end
 
 -- How many of the cocoons there are in arenas are of this rarity, from 0 to 1: one in each round is the
--- prize, and the rest are ordinary ones. (As many as there are in a round between the emptiest and the fullest.)
+-- prize, and the rest are ordinary ones. (As many as there are in a round between the emptiest and the
+-- fullest; and a Cocoon Storm's share of the hour counts for what it adds.)
 function Pets.often(rarity: string): number
 	local R = Config.Round
-	local count = (R.least + R.most) / 2 * R.cocoonsPerFighter
+	local storm = Config.Storm.lasts / Config.Storm.every
+	local count = (R.least + R.most) / 2 * R.cocoonsPerFighter + Config.Storm.extra * storm
+	local good = 1 + (Config.Storm.prizes - 1) * storm
 	local all, prizes = 0, 0
 	for _, r in Config.Rarities do
 		all += r.chance
 		prizes += r.prize or 0
 	end
 	local r = Config.Rarities[rarity]
-	return (r.chance / all * (count - 1) + (r.prize or 0) / prizes) / count
+	return (r.chance / all * (count - good) + (r.prize or 0) / prizes * good) / count
 end
 
 -- One in how many cocoons is of this rarity.

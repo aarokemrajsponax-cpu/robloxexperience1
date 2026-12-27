@@ -11,7 +11,7 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
 on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
-There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (about 1 in 26,000); finding
+There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (about 1 in 25,000); finding
 every one of a kind is worth 5% more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
@@ -50,6 +50,11 @@ Legendary 32%, Mythic 13%, and 3 rounds in 100 something finer still (Celestial 
 and less after that. Both are columns of `Config.Rarities` (`prize`, `chance`), and every "1 in" the game
 shows counts both (`Pets.often`). It can be anywhere in the arena: in the middle, computer players got to it first
 nearly every time.
+
+**The Cocoon Storm.** For the first ten minutes of every hour, on every server at once, each round has two of
+those good cocoons and one more in all (`Config.Storm`; when it is comes from the clock alone, `src/shared/Storm.luau`).
+Everybody's told as it starts, the home screen counts down to it from a quarter of an hour before, and What's
+on says how long until the next. The odds on every screen count what it adds.
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
@@ -177,7 +182,12 @@ All the numbers are in `Config.Vespera`; `on = false` there takes the whole even
 Vespera's cousin, who took the other side: a moth who looks after new players. He's drawn on each
 player's own screen only, so everyone has him to themselves and nobody waits for a turn.
 
-- **The first minutes.** He meets a new player at the door and goes ahead of them to each thing: the
+- **The first seconds.** The doors open on a raccoon making off with the new player's cocoon, right in front
+  of them. One press snatches it back: over their head it goes, off he flies, and it's home in its nest,
+  ready to open. That's what the game's called, done about three and a half seconds after joining. It's all on
+  their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
+  to win or lose by it, and if they leave him to it he drops it.
+- **The first minutes.** Orin meets a new player at the door and goes ahead of them to each thing: the
   first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
   short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
   on the floor still do the showing. "Skip" skips all of it.
@@ -397,7 +407,8 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    plays by engaged players over 16. The current rules:
    https://create.roblox.com/docs/production/publishing/kids-and-select
 6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
-   new players get (the onboarding funnel: first cocoon, first round, first win...) and how many rounds are
+   new players get (the onboarding funnel: snatched it back, opened it, picked up their money, first round,
+   first win...), what comes of a look in each shop (funnels: looked in, pressed a price, bought it), how many rounds are
    won against each sort of rival (`RoundWon`), how many go home having beaten Vespera and which phase they
    got to (`VesperaBeaten`), and what players spend their money on (Economy). The step of the funnel where
    most people stop is the next thing to fix. It only counts in the published game, never in Studio.

@@ -57,6 +57,7 @@ export type View = {
 	steal: Steal?, -- the late steal that decided a cocoon, if there was one
 	told: { kind: string, who: string, n: number }?, -- who did best out of the round's surprise ("You", or a name)
 	over: boolean?, -- time's up, and the results are a moment away
+	storm: boolean?, -- it's a Cocoon Storm's round
 	twist: string?, -- what's different about this round (Config.Twists)
 	surprise: { kind: string, left: number? }?, -- what's happening in the middle of it (Config.Surprises), and how much of that is left, from 1 to 0
 	round: number?,
@@ -972,7 +973,9 @@ function Hud.update(v: View, step: number?)
 	end
 
 	-- What's different about this round.
-	local changed = if v.twist and not court then Config.Twists[v.twist] else nil
+	local storm = v.storm == true and not court
+	-- (The storm has the card to itself in a plain round. With a twist as well, it's told above the arena's name.)
+	local changed: { name: string, line: string, icon: string }? = if v.twist and not court then Config.Twists[v.twist] elseif storm then Config.Storm else nil
 	local now_ = if v.surprise and fighting and not court then Config.Surprises[v.surprise.kind] else nil
 	local beside = now_ or changed
 	parts.twist.Visible = beside ~= nil and (v.phase == "Look" or fighting)
@@ -998,7 +1001,7 @@ function Hud.update(v: View, step: number?)
 		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
 		local rung = Config.Skill.rungs[v.rivals or 0]
 		-- (Nobody's told theirs are the easy ones.)
-		parts.introRound.Text = "Round " .. (v.round or 1) .. (if rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
+		parts.introRound.Text = "Round " .. (v.round or 1) .. (if storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
 		parts.introPlace.Text = v.place.title
 		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil

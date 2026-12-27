@@ -29,7 +29,7 @@ export type View = {
 	goals: { done: number, of: number }?, -- the day's goals
 	shop: boolean?, -- there's something to buy for Robux
 	owner: boolean?, -- theirs is the game: a way into the owner's panel
-	party: { name: string, line: string, luck: boolean }?, -- the owner has something on: it takes the season's place
+	party: { name: string, line: string, colour: Color3, icon: string?, cocoon: string? }?, -- something's on for everyone: it takes the season's place
 	friends: number?, -- how many are here (nil: too soon to say anything)
 	boost: number?, -- what they're worth: 1.2 is a fifth more
 	season: { name: string, line: string, cocoon: string, colour: Color3 }?, -- what's on
@@ -552,8 +552,12 @@ function HomeHud.update(v: View, dt: number)
 		if parts.season:GetAttribute("Cocoon") ~= party.name then
 			parts.season:SetAttribute("Cocoon", party.name)
 			parts.seasonEgg:ClearAllChildren()
-			Hud.icon(parts.seasonEgg, if party.luck then "Star" else "Coin")
-			Look.paint(parts.season, if party.luck then Palette.Purple else Palette.Gold)
+			if party.cocoon then
+				Hud.eggIcon(parts.seasonEgg, party.cocoon)
+			else
+				Hud.icon(parts.seasonEgg, party.icon or "Star")
+			end
+			Look.paint(parts.season, party.colour)
 			parts.seasonName.Text = party.name
 		end
 		parts.seasonLine.Text = party.line

@@ -22,6 +22,7 @@ local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Storm = require(ReplicatedStorage.Shared.Storm)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
@@ -635,6 +636,13 @@ function NEWS.party(e)
 	local title = e.times .. (if money then "x money!" else "x luck!")
 	big(title, (if money then "Every pet earns more. " else "Golden and Starlit pets turn up more. ") .. for_, if money then Palette.Gold else Palette.Purple, { icon = if money then "Coin" else "Star" }, title .. " " .. for_)
 end
+function NEWS.storm(e)
+	if you and (you.save.step == 0 or you.save.step == 4) then
+		local title = Config.Storm.name .. "!"
+		local for_ = "Two great cocoons in every round for " .. math.max(1, math.floor((e.to - Workspace:GetServerTimeNow()) / 60 + 0.5)) .. " minutes!"
+		big(title, for_, Palette.Blue, { cocoon = "Legendary" }, title .. " " .. for_)
+	end
+end
 function NEWS.drop(e)
 	if Config.Rarities[e.rarity] then
 		local title = "Next round: " .. (if string.find(e.rarity, "^[AEIOU]") then "an " else "a ") .. e.rarity .. " cocoon!"
@@ -1032,12 +1040,26 @@ local function goalsDone(save: any, now: number): { done: number, of: number }
 end
 
 -- What the owner has on, for the chip over PLAY: money first, then luck, turn about if it's both.
-local function party(now: number): { name: string, line: string, luck: boolean }?
+type On = { name: string, line: string, colour: Color3, icon: string?, cocoon: string? }
+local function party(now: number, new: boolean): On?
+	local on: { On } = {}
 	local money, moneyTo = Party.running("money", now)
 	local luck, luckTo = Party.running("luck", now)
-	local lucky = luck > 1 and (money <= 1 or math.floor(now / 5) % 2 == 1)
-	local times, to = if lucky then luck else money, if lucky then luckTo else moneyTo
-	return if times > 1 then { name = times .. (if lucky then "x luck" else "x money"), line = Short.time(to - now) .. " left", luck = lucky } else nil
+	if money > 1 then
+		table.insert(on, { name = money .. "x money", line = Short.time(moneyTo - now) .. " left", colour = Palette.Gold, icon = "Coin" })
+	end
+	if luck > 1 then
+		table.insert(on, { name = luck .. "x luck", line = Short.time(luckTo - now) .. " left", colour = Palette.Purple, icon = "Star" })
+	end
+	if not new then
+		local ends, next_ = Storm.ends(now), Storm.next(now)
+		-- (Before it starts it takes turns with the season.)
+		if ends or (next_ - now <= Config.Storm.soon and #on == 0 and math.floor(now / 8) % 2 == 0) then
+			table.insert(on, { name = Config.Storm.name, line = if ends then Short.time(ends - now) .. " left" else "In " .. Short.time(next_ - now), colour = Palette.Blue, cocoon = "Legendary" })
+		end
+	end
+	-- (More than one: each for five seconds.)
+	return on[math.floor(now / 5) % math.max(1, #on) + 1]
 end
 
 -- `phase`: the round's, so that being in for another is forgotten when it starts.
@@ -1162,13 +1184,13 @@ function Home.step(now: number, dt: number, phase: string?)
 	if not Panel.current() then
 		Court.remind(now, y.save, big)
 	end
-	if at and Bandit.on() then
+	if at and Bandit.near(at) then
 		-- (Nothing else matters just now.)
 		local spot = at
-		here = if Bandit.near(at) then { title = "SNATCH IT BACK!", note = "", ready = true, rush = nil, act = function()
+		here = { title = "SNATCH IT BACK!", note = "", ready = true, rush = nil, act = function()
 			Bandit.snatch(spot)
-		end } else nil
-	elseif at and not training() then
+		end }
+	elseif at and not training() and not Bandit.empty(at) then
 		look(y, at, serverNow)
 	else
 		here = nil
@@ -1216,7 +1238,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,
 		owner = player:GetAttribute("Owner") ~= nil,
 		shop = Menus.selling(),
-		party = party(serverNow),
+		party = party(serverNow, y.save.step ~= 0 and y.save.step ~= 4),
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then

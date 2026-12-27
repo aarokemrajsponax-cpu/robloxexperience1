@@ -13,7 +13,7 @@ local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Swing = require(ReplicatedStorage.Shared.Swing)
 
 local C = Config.Contest
-local FALL = 1.1 -- seconds somebody knocked out stays where it happened: down they go, and up comes the silk
+local FALL = 1.35 -- seconds somebody knocked out stays where it happened: down they go, and up comes the silk
 local STEP = 0.1 -- seconds between beats
 local SEEN = 4 -- beats back that a swing can still count from (Body.late)
 local HELD = 3.5 -- studs: the most a hit moves somebody who's holding

@@ -43,10 +43,14 @@ Load.services.DataStoreService = {
 	end,
 }
 -- What's counted on Roblox's Analytics pages.
-local counted, spent = {}, {}
+local counted, spent, looked = {}, {}, {}
 Load.services.AnalyticsService = {
 	LogOnboardingFunnelStepEvent = function(_, who, k, name)
 		table.insert(counted, { who = who.Name, k = k, name = name })
+	end,
+	LogFunnelStepEvent = function(_, who, funnel, visit, step, name, fields)
+		table.insert(looked, { who = who.Name, funnel = funnel, visit = visit, step = step, name = name, item = fields and fields.CustomField01 })
+		error("Roblox is busy")
 	end,
 	LogEconomyEvent = function(_, who, flow, money, price, left, on, what)
 		table.insert(spent, { who = who.Name, flow = flow.Name, money = money, price = price, left = left, on = on, what = what })
@@ -677,6 +681,51 @@ do
 	check("Full Nest: two more cocoons, each in a place of its own", #Workspace.Cocoons:GetChildren() == 6)
 	over()
 	check("...and the twist goes with its round", Storage.Round:GetAttribute("Twist") == nil)
+	do
+		-- A Cocoon Storm.
+		local was = Round.storm
+		local function two()
+			local fine = 0
+			for _, thing in Round.peek().match.things do
+				fine += if Config.Rarities[thing.rarity].order >= Config.Rarities.Rare.order then 1 else 0
+			end
+			return fine >= Config.Storm.prizes
+		end
+		Round.storm = function()
+			return true
+		end
+		m = round(nil)
+		check("a Cocoon Storm: one more cocoon, and two good ones", #Workspace.Cocoons:GetChildren() == 4 + Config.Storm.extra and two() and Storage.Round:GetAttribute("Storm") == true, #Workspace.Cocoons:GetChildren())
+		over()
+		m = round("Nestful")
+		check("...never more than there are with a Full Nest", #Workspace.Cocoons:GetChildren() == 6 and two())
+		over()
+		Round.storm = was
+		check("...and it goes with its round", Storage.Round:GetAttribute("Storm") == nil)
+		local Storm, hour = Load.module("src/shared/Storm"), 3600 * 480000
+		do
+			-- (Told once, a few seconds in; and not again while it's on.)
+			local words = 0
+			local Bases_, Party_ = Load.module("src/server/Services/Bases"), Load.module("src/server/Services/Party")
+			local news, at = Bases_.news, hour - 2
+			Bases_.news = function(e)
+				words += if e.kind == "storm" and e.to == hour + 600 then 1 else 0
+			end
+			local ends = Storm.ends
+			Storm.ends = function()
+				return ends(at)
+			end
+			local before = 0
+			for k = 1, 40 do
+				at = hour - 10 + k -- (what Party asks about: eight seconds ago)
+				Party_.step(1)
+				before = if at < hour then words else before
+			end
+			Storm.ends, Bases_.news = ends, news
+			check("everybody's told as one starts, once", before == 0 and words == 1, before .. " " .. words)
+		end
+		check("on the hour, for ten minutes, by the clock", Storm.ends(hour) == hour + 600 and Storm.ends(hour + 599) == hour + 600 and Storm.ends(hour + 600) == nil and Storm.ends(hour - 1) == nil and Storm.next(hour - 1) == hour and Storm.next(hour) == hour + 3600)
+	end
 	m = round("Slippery")
 	untilPhase("Fight", 10)
 	local weak = m.contest:hold("p551") / m.contest.fighters.p551.stats.grip
@@ -777,8 +826,10 @@ do
 		-- (What every screen says about how rare they are: counted, a round at a time.)
 		local Pets, n, all = Load.module("src/shared/Pets"), {}, 0
 		for k = 1, 30000 do
-			for id = 1, math.floor((Config.Round.least + k % (Config.Round.most - Config.Round.least + 1)) * Config.Round.cocoonsPerFighter + 0.5) do
-				local name = Things.roll(dice, nil, id == 1)
+			-- (One round in six is a Cocoon Storm's.)
+			local storm = k // 3 % (Config.Storm.every / Config.Storm.lasts) == 0
+			for id = 1, math.floor((Config.Round.least + k % (Config.Round.most - Config.Round.least + 1)) * Config.Round.cocoonsPerFighter + 0.5) + (if storm then Config.Storm.extra else 0) do
+				local name = Things.roll(dice, nil, id <= (if storm then Config.Storm.prizes else 1))
 				n[name] = (n[name] or 0) + 1
 				all += 1
 			end
@@ -2128,6 +2179,10 @@ do
 	end
 	check("nothing's on sale until it has a product number", buy(ann, "Velvet") == 0)
 	Products.byId.Velvet.product, Products.byId.Emerald.product = 555001, 555002
+	table.clear(looked)
+	ask(ann, "looked", "Style")
+	ask(ann, "looked", "Bank")
+	ask(ann, "looked", {})
 	check("then Roblox's own window opens for it", buy(ann, "Velvet") == 1 and Load.prompts[1].product == 555001)
 	check("nothing else can be bought that way", buy(ann, "Royal") + buy(ann, "Halo") + buy(ann, "money") + buy(ann, 5) + buy(ann, { "Velvet" }) == 0)
 	tick(1)
@@ -2141,6 +2196,13 @@ do
 	Load.landing = true
 	Load.sent = {}
 	check("...it lands, and only then is it done", says(Market.ProcessReceipt(paid)) == "PurchaseGranted" and #a.receipts == 1 and #a.risk.bought == 1 and lastSent("Show") == nil)
+	do
+		local all = {}
+		for _, l in looked do
+			table.insert(all, l.funnel .. " " .. l.step .. " " .. l.name .. " " .. tostring(l.item) .. (if l.visit == looked[1].visit and #tostring(l.visit) > 8 then "" else " ?"))
+		end
+		check("a visit to the shop is counted for the owner: looked in, pressed a price, bought it, once each", table.concat(all, ", ") == "Shop - Style 1 Looked in nil, Shop - Style 2 Pressed a price Item - Velvet, Shop - Style 3 Bought it Item - Velvet", table.concat(all, ", "))
+	end
 	check("the same receipt again changes nothing", says(Market.ProcessReceipt(paid)) == "PurchaseGranted" and #a.receipts == 1)
 	check("what's theirs isn't sold to them twice", buy(ann, "Velvet") == 0)
 	check("somebody who's left, or a product nobody knows: Roblox keeps the receipt", says(Market.ProcessReceipt({ PlayerId = 9999, ProductId = 555001, PurchaseId = "r-2" })) == "NotProcessedYet" and says(Market.ProcessReceipt({ PlayerId = 801, ProductId = 1, PurchaseId = "r-3" })) == "NotProcessedYet" and says(Market.ProcessReceipt("x")) == "NotProcessedYet" and says(Market.ProcessReceipt({})) == "NotProcessedYet")

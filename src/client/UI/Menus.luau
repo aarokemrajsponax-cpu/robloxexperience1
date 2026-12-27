@@ -2134,6 +2134,7 @@ Menus.draw = function(anyway: boolean?)
 	end
 end
 
+local LOOKED: { [string]: boolean } = { Shop = true, Weapons = true, Abilities = true, Style = true }
 function Menus.open(name: string)
 	local menu = MENUS[name]
 	if not menu or not save then
@@ -2148,6 +2149,9 @@ function Menus.open(name: string)
 	table.clear(picked) -- (what they have on is what's up)
 	window = Panel.show(name, menu.title, menu.icon, menu.high, menu.across)
 	Menus.draw(true)
+	if LOOKED[name] then
+		Menus.ask("looked", name) -- (counted for the owner: Services/Track)
+	end
 end
 
 -- The same menu again, on the same page, after the screen has been put up afresh.

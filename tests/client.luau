@@ -488,7 +488,7 @@ me.health, me.bubbleUntil = 3, -1
 match.contest:harm("bot1", "p501", 20, 200, Load.clock, "Pan")
 match:settle()
 Load.server = false
-tick(0.7)
+tick(1) -- (up into the air, and down)
 local wraps = 0
 for _, m in Workspace:GetChildren() do
 	wraps += if m.Name == "Wrap" then 1 else 0

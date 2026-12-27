@@ -12,7 +12,7 @@ local Rig = require(script.Parent.Rig)
 local WrapView = {}
 local wraps: { [Model]: { model: Model, root: BasePart, seed: number, born: number } } = {}
 local since: { [Model]: number } = {}
-local BEAT = 0.52 -- (off their feet, and down)
+local BEAT = 0.84 -- (off their feet, and down)
 local UP = 0.4 -- and then it rolls upright, a little too far, and back
 
 local function build(): (Model, BasePart)

@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
 local Data = require(script.Parent.Data)
@@ -58,6 +59,8 @@ end
 
 local asked: { [Player]: number } = {}
 local paying: { [Player]: { [number]: number } } = {} -- by product number: paid for, its receipt still to come
+Shop.onPressed = function(_player: Player, _item: Products.Item) end -- (set by Services/Track) Roblox's window is opening for them
+Shop.onBought = function(_player: Player, _item: Products.Item) end -- (and this) it's paid for, and theirs
 Shop.HOLD = 60 -- seconds before something just paid for can be asked for again, if its receipt is slow
 
 -- They'd like to buy something: Roblox's own window opens, if it's all right.
@@ -93,6 +96,7 @@ function Shop.buy(player: Player, about: unknown)
 	if item.kind == "season" and name then
 		save.wanted = name
 	end
+	Steady.run("Counting", Shop.onPressed, player, item) -- (never in the way of buying)
 	task.spawn(function()
 		pcall(function()
 			MarketplaceService:PromptProductPurchase(player, item.product)
@@ -175,6 +179,7 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 			save.wanted = ""
 		end
 		Bases.grant(player, item, name)
+		Steady.run("Counting", Shop.onBought, player, item)
 		if paying[player] then
 			paying[player][info.ProductId] = nil
 		end

@@ -128,6 +128,10 @@ for _, device in Draw.devices do
 	local where = { title = "The Observatory", line = "An open middle, and long terraces above it" }
 	show("intro", { phase = "Look", left = 4.6, round = 4, rivals = 3, twist = "Charged", place = where, cocoons = cocoons() })
 	check(name .. ": a round begins: which one, where, and what's different", at("Intro").Visible and text("Intro/Round") == "Round 4   ·   Sharp rivals: +20% money" and text("Intro/Place") == "The Observatory" and at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Full Charge" and not at("Intro/Line").Visible and not at("Big").Visible)
+	show("intro-storm", { phase = "Look", left = 4.6, round = 6, storm = true, place = where })
+	check(name .. ": ...in a Cocoon Storm, that; and with a twist as well, both", at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Cocoon Storm" and text("Intro/Twist/Line") == "Two great cocoons this round")
+	show("intro-both", { phase = "Look", left = 4.6, round = 7, rivals = 3, storm = true, twist = "Charged", place = where })
+	check(name .. ": (both)", text("Intro/Round") == "Round 7   ·   Cocoon Storm!" and text("Intro/Twist/Name") == "Full Charge")
 	show("intro-plain", { phase = "Look", left = 4.6, round = 5, place = where })
 	check(name .. ": ...or a plain one, with a word about the place", text("Intro/Round") == "Round 5" and at("Intro/Line").Visible and not at("Intro/Twist").Visible and not at("Top/Clock/Twist").Visible)
 	Hud.update(view({ phase = "Look", left = 2.9, twist = "Charged", place = where }))
@@ -425,8 +429,13 @@ do
 	Poses.step(bot.model, 0.05)
 	Poses.knock("bot1", Vector3.new(1, 0, 0), 1, 0.1)
 	local flying = after(0.1)
+	local up = 0
+	for _ = 1, 6 do
+		after(0.05)
+		up = math.max(up, body().Position.Y - mid.Y)
+	end
 	local lying = after(0.4)
-	check("knocked out: off their feet and flat on the ground, the way they were hit", flying.X > 0.1 and lying.X > 0.95 and body().Position.Y < mid.Y - 1.5, tostring(lying) .. " " .. body().Position.Y)
+	check("knocked out: way up in the air, then flat on the ground, the way they were hit", flying.X > 0.1 and up > 6 and lying.X > 0.95 and body().Position.Y < mid.Y - 1.5, tostring(lying) .. " " .. body().Position.Y)
 	bot.model:SetAttribute("Out", false)
 	check("...and up again", after(0.2).Y > 0.99)
 	bot.model:SetAttribute("Asleep", true)

@@ -10,6 +10,7 @@ local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Storm = require(ReplicatedStorage.Shared.Storm)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Dress = require(script.Parent.Dress)
 local Hud = require(script.Parent.Hud)
@@ -136,6 +137,10 @@ local function current(w: Panel.Window, save: any, now: number)
 	-- What winning earns.
 	local top = y + high + (if w.small then 8 else 14)
 	words(w.body, "Won", string.format("Cocoons won this season: %d", r.won), if w.small then 15 else 21, x, top, wide, true)
+	-- (And what else is worth being here for, in the corner.)
+	local ends, next_ = Storm.ends(now), Storm.next(now)
+	local soon = words(w.body, "Storm", Config.Storm.name .. (if ends then ": on now!" else string.format(": in %d min", math.max(1, math.ceil((next_ - now) / 60)))), if w.small then 13 else 17, x, top + (if w.small then 1 else 2), wide, true, Palette.Sky)
+	soon.TextXAlignment = Enum.TextXAlignment.Right
 	local goals = Config.Season.goals
 	local gy = top + (if w.small then 24 else 34)
 	local gh = w.high - gy
