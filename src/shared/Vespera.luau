@@ -119,6 +119,7 @@ type Self = {
 	ids: number,
 	reach: number, -- how much of the floor is left
 	thrown: string?, -- who she last threw a light at
+	sure: boolean, -- the last blow is on its way to her, whatever happens to whoever struck it
 	missed: number, -- how many times the last of it hasn't been answered
 	said: { [string]: boolean }, -- what she only says once
 	events: { Event },
@@ -183,6 +184,7 @@ function Vespera.new(random: Random, level: string?, lost: number?): Vespera
 		ids = 0,
 		reach = Domain.RADIUS,
 		thrown = nil,
+		sure = false,
 		missed = 0,
 		said = {},
 		events = {},
@@ -832,6 +834,7 @@ local function sent(self: Vespera, h: Live, id: string, now: number)
 		end)
 		return
 	end
+	self.sure = final
 	if not final then
 		self.freeAt = math.max(self.freeAt, now + a.back + 0.2)
 	end
@@ -1150,6 +1153,9 @@ function Vespera.step(self: Vespera, now: number, dt: number, people: People)
 	for _, job in due do
 		job.act()
 	end
+	if (self.state :: string) == "won" then
+		return
+	end
 	glide(self, dt)
 	hazards(self, now)
 	moths(self, now, dt)
@@ -1160,7 +1166,7 @@ function Vespera.step(self: Vespera, now: number, dt: number, people: People)
 			return
 		end
 	end
-	if hopeless(self) or now - self.began > V.limit then
+	if not self.sure and (hopeless(self) or now - self.began > V.limit) then
 		finish(self, false)
 		return
 	end

@@ -154,6 +154,10 @@ for k = 1, E.attacks.Last.answers[1] do
 	check("and she throws it again: " .. k, h ~= nil and h.answers == E.attacks.Last.answers[1] - k + 1)
 	pass(h.lands - now)
 	check("a swing as it lands sends it back: " .. k, v:answer("p1", now) == "sent")
+	if k == E.attacks.Last.answers[1] then
+		-- (Struck, and knocked out for good before it gets there: it still gets there.)
+		people.p1.out, v.fighters.p1.lives = true, 0
+	end
 	pass(E.attacks.Light.back + 0.15)
 end
 check("the last of them beats her", v.state == "won" and v.health == 0 and find("over").ok == true)
