@@ -168,9 +168,24 @@ end
 ---------------------------------------------------------------------------------------------------
 part("joining")
 stand(Plot.Arrive)
-tick(9)
+-- (Somebody about as quick as most: a second to see it, and press.)
+local asked = nil
+for _ = 1, 8 * 20 do
+	tick(0.05)
+	if on("Home/Use") and text("Home/Use/Face/Title") == "SNATCH IT BACK!" then
+		asked = asked or Load.clock - start
+		if Load.clock - start > asked + 0.9 then
+			break
+		end
+	end
+end
+part("the snatch")
+Play.use()
+local took = Load.clock - start
+check(string.format("what the game's called, done %.1f seconds after joining", took), asked ~= nil and took < 5)
+tick(2.4)
 stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
-tick(6)
+tick(1.6)
 part("the first cocoon")
 use()
 tick(6)

@@ -25,11 +25,11 @@ export type Now = { pad: number, open: boolean, beaten: boolean }
 ---------------------------------------------------------------------------------------------------
 Book.LESSONS = {
 	hello = {
-		{ say = "Hey, you made it! I'm Orin. This base is all yours.", mood = "Happy", act = "Wave" },
-		{ say = "See that cocoon? There's a pet inside. Come on, let's open it!", mood = "Happy", act = "Point" },
+		{ say = "Hey! That raccoon's got your cocoon! Quick, snatch it back!", mood = "Happy", act = "Point" },
 	},
 	ready = {
-		{ say = "It's ready! Go on, open it!", mood = "Happy", act = "Cheer" },
+		{ say = "You got it back! I'm Orin, and this base is all yours.", mood = "Happy", act = "Cheer" },
+		{ say = "There's a pet inside that cocoon. Go on, open it!", mood = "Happy", act = "Point" },
 	},
 	pad = {
 		{ say = "Look at that! Pets live here with you, and they earn money all day.", mood = "Happy", act = "Cheer" },
@@ -361,7 +361,7 @@ Book.TIPS = {
 ---------------------------------------------------------------------------------------------------
 -- What the server remembers a player has heard: these names and no others.
 ---------------------------------------------------------------------------------------------------
-Book.NOTES = { woke = true, beaten = true, tour = true } :: { [string]: boolean }
+Book.NOTES = { woke = true, beaten = true, tour = true, snatched = true } :: { [string]: boolean }
 for name in Book.LESSONS do
 	Book.NOTES[name] = true
 end

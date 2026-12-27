@@ -1004,6 +1004,37 @@ function SHOW.blows()
 		end)
 	end
 end
+-- The raccoon with a new player's cocoon: AT seconds in, snatched SNATCH seconds in.
+function SHOW.bandit()
+	SHOW.base()
+	local Plot, Poses, Bandit = Load.module("src/shared/Plot"), Load.module("src/client/Controllers/Poses"), Load.module("src/client/Controllers/Bandit")
+	local Effects, Bodies = Load.module("src/client/Fx/Effects"), Load.module("src/server/Services/Bodies")
+	-- (A new player's: nothing on the stands, and only the first nest was ever full.)
+	for _, m in W:GetChildren() do
+		if m:IsA("Model") and (m.Name == "Cocoon" or m.Name == "Pet") or m.Name == "Shaft" then
+			m:Destroy()
+		end
+	end
+	local at, snatch = tonumber(process.env.AT or "2.4"), tonumber(process.env.SNATCH or "99")
+	local b = Bodies.bot("you", "You", W, nil, Load.module("src/shared/Config").Bots.cast[2])
+	b.body.place(Plot.Arrive, V.new(0, 0, -1))
+	local feet, started = Plot.Arrive + V.new(0, 3, 0), Load.clock
+	for n = 0, math.floor(at * 60) do
+		Load.clock = started + n / 60
+		posed(b.model, function()
+			Bandit.step({ now = Load.clock, frame = CF.new(), nest = 1, rarity = "Common", new = true, ready = true, at = feet, character = b.model })
+		end)
+		if n == math.floor(snatch * 60) then
+			Bandit.snatch(feet)
+		end
+		Effects.step(nil, 1 / 60)
+	end
+	for _, m in W.Bandit:GetChildren() do
+		for _ = 1, 3 do
+			settle(m)
+		end
+	end
+end
 -- One of the finer cocoons part way through opening: FILM=Secret AT=2.4 PET=raven. (The camera it would
 -- have then is printed: tools/view wants it told.)
 function SHOW.film()

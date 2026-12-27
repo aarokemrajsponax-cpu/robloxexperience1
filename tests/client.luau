@@ -21,6 +21,26 @@ check("a new player starts in their own base, behind shut doors", base == 1 and 
 tick(2.5)
 check("...the doors open on it", not find("Doors").Enabled and (played.ding or 0) == 1)
 check("the home screen is up and the fight screen isn't", find("Home").Enabled and not find("Fight").Enabled)
+-- The raccoon.
+local thief = Workspace:FindFirstChild("Bandit")
+check("the first thing there is: a raccoon in front of them, with their cocoon", thief ~= nil and string.find(find("Home/Goal/Text").Text, "Snatch it back") ~= nil and (function()
+	for _, m in Workspace.HomeModels:GetChildren() do
+		if m.Name == "Cocoon" and (m.PrimaryPart.CFrame.Position - Play.plot * Plot.Nests[1]).Magnitude < 8 then
+			return false
+		end
+	end
+	return true
+end)(), find("Home/Goal/Text").Text)
+tick(0.6)
+check("...and one button, that says what to do", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!")
+use()
+tick(0.4)
+check("...a press, and it's over their head, with the sound of a steal", (played.steal or 0) + (played.stealBell or 0) >= 1 and not find("Home/Use").Visible)
+tick(2.2)
+check("...then it's back in its nest, he's gone, and the server knows", Workspace:FindFirstChild("Bandit") == nil and save().orin.snatched == true)
+save().hatching[1].opens += 6 -- (it would be ready by now)
+Load.module("src/server/Services/Bases").touch(ava)
+tick(0.6)
 check("told what's happening: a cocoon is about to open", string.find(find("Home/Goal/Text").Text, "opens in 0:") ~= nil and find("Home/Nests/Egg1") ~= nil, find("Home/Goal/Text").Text)
 check("...and it's there, in its nest, with the arrow pointing at it", #Workspace.HomeModels:GetChildren() >= 1 and Workspace:FindFirstChild("Guide") ~= nil)
 check("no round runs with nobody in it", phase() == "Idle")

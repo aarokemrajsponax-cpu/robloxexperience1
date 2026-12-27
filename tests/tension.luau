@@ -149,6 +149,7 @@ local Plot = Load.module("src/shared/Plot")
 local ava, tick, find = Play.ava, Play.tick, Play.find
 Play.stand(Plot.Arrive)
 tick(9)
+Play.snatch()
 Play.stand(Plot.Nests[1] + V(-4, -0.6, 0))
 tick(6)
 Play.use()

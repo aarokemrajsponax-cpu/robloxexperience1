@@ -52,6 +52,7 @@ end
 
 Play.stand(Plot.Arrive)
 tick(9)
+Play.snatch()
 Play.stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
 tick(6)
 Play.use()

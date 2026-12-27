@@ -47,6 +47,7 @@ end
 
 Play.stand(Plot.Arrive)
 tick(9)
+Play.snatch()
 Play.stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
 tick(6)
 Play.use()
@@ -85,6 +86,7 @@ end
 local function put(id, at)
 	Load.server = true
 	match.bodies[id].still(true)
+	match.brains[id] = nil -- (somebody to hit, who won't hit back)
 	match.bodies[id].place(at, Vector3.new(0, 0, -1))
 	Load.server = false
 end

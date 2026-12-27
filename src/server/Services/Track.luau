@@ -17,8 +17,14 @@ Track.STEPS = {
 	{ "In the game", function(_: Data.Save): boolean
 		return true
 	end },
+	{ "Got their cocoon back", function(s: Data.Save): boolean
+		return s.orin.snatched == true or s.opened >= 1
+	end },
 	{ "Opened the first cocoon", function(s: Data.Save): boolean
 		return s.opened >= 1
+	end },
+	{ "Picked up their money", function(s: Data.Save): boolean
+		return s.step == 0 or s.step >= 3 or s.rides >= 1
 	end },
 	{ "Rode up to a round", function(s: Data.Save): boolean
 		return s.rides >= 1

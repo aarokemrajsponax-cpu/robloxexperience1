@@ -21,6 +21,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Steady = require(ReplicatedStorage.Shared.Steady)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
@@ -52,6 +53,7 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
+local Bandit = require(script.Parent.Bandit)
 local Court = require(script.Parent.Court)
 local Flight = require(script.Parent.Flight)
 local Orin = require(script.Parent.Orin)
@@ -825,7 +827,10 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			end
 		end
 	end
-	if s.step == 1 then
+	if Bandit.on() then
+		local spot = Bandit.spot()
+		return if spot then "He's got your cocoon! Snatch it back!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
+	elseif s.step == 1 then
 		local first = ready or s.hatching[1]
 		if first then
 			return if ready then "Open your first cocoon!" else "Your first cocoon opens in " .. Short.time(first.opens - serverNow), to(Plot.Nests[first.nest])
@@ -948,6 +953,13 @@ function Home.start(screen: Vector2, touch: boolean)
 	Reveal.onStart = function(e)
 		HomeView.hide("nest" .. e.nest, true)
 		HomeView.hide(tostring(e.uid), true)
+	end
+	Bandit.onBack = function()
+		if you then
+			you.save.orin.snatched = true
+			ask("orin", "snatched")
+			Orin.snatched()
+		end
 	end
 	Reveal.stand = function(e)
 		return if you then HomeView.stand(you.base, tostring(e.uid)) else nil
@@ -1097,6 +1109,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	if not home or not y then
 		Reveal.stop(camera)
+		Bandit.stop()
 		HomeHud.show(false)
 		Tour.left()
 		Trail.step(now, nil, {})
@@ -1110,6 +1123,16 @@ function Home.step(now: number, dt: number, phase: string?)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
 	local first = y.save.hatching[1]
+	Steady.run("The raccoon", Bandit.step, {
+		now = now,
+		frame = Plot.frame(y.base),
+		nest = if first then first.nest else nil,
+		rarity = if first then first.rarity else nil,
+		new = y.save.step == 1 and y.save.opened == 0 and not y.save.orin.snatched,
+		ready = arrived and not Doors.shutting() and not showing,
+		at = at,
+		character = player.Character,
+	})
 	Orin.home({
 		now = now,
 		dt = dt,
@@ -1118,7 +1141,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		at = at,
 		eye = if camera then camera.CFrame.Position else at or Vector3.zero,
 		pad = waiting,
-		ready = first ~= nil and first.opens <= serverNow,
+		ready = first ~= nil and first.opens <= serverNow and not Bandit.on(),
 		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil,
 		away = Tour.on(),
 	})
@@ -1139,7 +1162,13 @@ function Home.step(now: number, dt: number, phase: string?)
 	if not Panel.current() then
 		Court.remind(now, y.save, big)
 	end
-	if at and not training() then
+	if at and Bandit.on() then
+		-- (Nothing else matters just now.)
+		local spot = at
+		here = if Bandit.near(at) then { title = "SNATCH IT BACK!", note = "", ready = true, rush = nil, act = function()
+			Bandit.snatch(spot)
+		end } else nil
+	elseif at and not training() then
 		look(y, at, serverNow)
 	else
 		here = nil

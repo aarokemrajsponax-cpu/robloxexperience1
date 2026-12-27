@@ -200,6 +200,19 @@ function Orin.hush()
 	Talk.unslip()
 end
 
+-- They've got their cocoon back off the raccoon: there's no more shouting about it.
+function Orin.snatched()
+	note("hello")
+	for k = #queue, 1, -1 do
+		if queue[k].note == "hello" then
+			table.remove(queue, k)
+		end
+	end
+	if word and word.note == "hello" then
+		Orin.hush()
+	end
+end
+
 -- The next thing waiting to be said, when there's room for it.
 local roomAt = math.huge
 local function speak(dt: number, free: boolean)

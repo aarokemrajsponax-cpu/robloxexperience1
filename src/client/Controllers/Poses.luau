@@ -463,6 +463,15 @@ function Poses.cheer(model: Model, now: number)
 	end
 end
 
+-- Both arms up, holding something overhead (at home, where nobody's in a round). `much`: 0 to 1.
+function Poses.lift(model: Model, much: number)
+	local rig = Poses.watch(model)
+	if rig then
+		turn(rig, "right", aim(3.0, 0.22), true, much)
+		turn(rig, "left", aim(3.0, -0.22), true, much)
+	end
+end
+
 -- The copy a decoy leaves: running, on the spot it's moved along.
 function Poses.stride(model: Model, now: number)
 	local rig = Poses.watch(model)

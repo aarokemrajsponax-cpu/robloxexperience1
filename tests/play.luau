@@ -246,6 +246,19 @@ local function cut()
 	return #all, table.concat(all, "; ")
 end
 
+-- The very first thing anybody does: their cocoon, back off the raccoon who's making off with it.
+local function snatch(most)
+	for _ = 1, (most or 8) * 20 do
+		tick(0.05)
+		if find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!" then
+			use()
+			tick(2.6)
+			return true
+		end
+	end
+	return false
+end
+
 -- How long the client's frames took: on average, and the worst.
 local function times()
 	return total / frames, slowest
@@ -253,7 +266,7 @@ end
 
 return {
 	Load = Load, ava = ava, gui = gui, camera = camera, touch = touch, character = character, broken = broken, safely = safely,
-	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use,
+	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use, snatch = snatch,
 	come = come, base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
 		frame(dt)
 	end,

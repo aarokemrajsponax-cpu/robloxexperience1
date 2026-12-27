@@ -1452,7 +1452,7 @@ do
 			end
 		end
 		local s = homeOf(uma).save
-		local far = if s.opened == 0 then 1 elseif s.won == 0 then 3 else 4
+		local far = if s.opened == 0 then 1 elseif s.won == 0 then 5 else 6
 		local right = #steps == far and s.reached == far
 		for k, c in steps do
 			right = right and c.k == k
@@ -1461,7 +1461,7 @@ do
 		check("...and her round, by how good her rivals were, whatever Roblox says to it", #rounds == 1 and rounds[1].name == "RoundWon" and rounds[1].field == "Rivals - Fierce" and (rounds[1].value == 1) == (s.won > 0), #rounds)
 		s.opened, s.won = 2, 1
 		tick(2.5)
-		check("...several at once, if that's how it goes", s.reached == 7 and counted[#counted].name == "Fifteen rounds")
+		check("...several at once, if that's how it goes", s.reached == 9 and counted[#counted].name == "Fifteen rounds")
 	end
 	check("...somebody who came part-way isn't judged by it", homeOf(vic).save.skill == Config.Skill.start)
 	local told = false
