@@ -490,6 +490,36 @@ local Config = {
 
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,
+	-- And this many of one kind of cocoon's pets, handed over, become a cocoon of the next kind up: so the
+	-- finest can be worked towards, and not only hoped for.
+	Trade = 5,
+
+	-- Awards: things to have done once, counted by the server (Services/Awards) and paid there and then.
+	-- Some come with a Roblox badge as well (server/BadgeList). What each of them counts: Shared/Awards.
+	Awards = {
+		pay = 300, -- seconds of their income
+		least = 250, -- but never less than this
+		list = {
+			{ id = "Won", most = 1, name = "Got One!", line = "Win a cocoon", icon = "Gift" },
+			{ id = "Three", most = 3, name = "Three's Company", line = "Find 3 different pets", icon = "Paw" },
+			{ id = "Hands", most = 1, name = "Yoink!", line = "Take a cocoon right out of a rival's hands", icon = "Grab" },
+			{ id = "Sights", most = 3, name = "Seen the Sights", line = "Play a round in all three arenas", icon = "Lift" },
+			{ id = "Bonk", most = 25, name = "Bonk!", line = "Knock out 25 fighters", icon = "Skull" },
+			{ id = "Trade", most = 1, name = "Good Trade", line = "Trade five pets for a better cocoon", icon = "Gift" },
+			{ id = "Shiny", most = 1, name = "All That Glitters", line = "Own a golden or starlit pet", icon = "Star" },
+			{ id = "Last", most = 1, name = "At the Buzzer", line = "Steal a cocoon in the last 3 seconds, and win it", icon = "Target" },
+			{ id = "Fifteen", most = 15, name = "Pet Person", line = "Find 15 different pets", icon = "Paw" },
+			{ id = "Row", most = 3, name = "On a Roll", line = "Win a cocoon 3 rounds running", icon = "Crown" },
+			{ id = "Week", most = 7, name = "Regular", line = "Come back on 7 different days", icon = "Gift" },
+			{ id = "Queen", most = 1, name = "Vespera Who?", line = "Beat Vespera", icon = "Butterfly" },
+			{ id = "Star", most = 1, name = "Rising Star", line = "Evolve for the first time", icon = "Star" },
+			{ id = "Myth", most = 1, name = "Stuff of Myth", line = "Find a Mythic pet, or anything rarer", icon = "Gem" },
+			{ id = "Thief", most = 100, name = "Sticky Fingers", line = "Take 100 cocoons out of rivals' hands", icon = "Grab" },
+			{ id = "Hundred", most = 100, name = "Full Nests", line = "Win 100 cocoons", icon = "Crown" },
+			{ id = "Clean", most = 1, name = "Not a Scratch", line = "Beat Vespera without going down once", icon = "Butterfly" },
+			{ id = "Hidden", most = 1, name = "What Is THAT?", line = "Find a Secret, Ethereal or Blessed pet", icon = "Gem" },
+		} :: { { id: string, most: number, name: string, line: string, icon: string } },
+	},
 
 	-- Stars: with all four kinds of training at level 10, a player can evolve; at level 20, again; and so
 	-- on up to 100. It costs money, and everything their pets earn goes up for good.

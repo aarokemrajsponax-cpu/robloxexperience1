@@ -423,6 +423,43 @@ for _, device in Draw.devices do
 	press(body().Evolve)
 	check(name .. ": ...a press asks the server", asked[#asked][1] == "evolve")
 	save.levels, save.money = was, had
+	-- Awards.
+	save.awards, save.counts = { Won = true, Three = true, Bonk = true }, { Outs = 40, Snatch = 12, Oasis = 2, Garden = 1, Rows = 2 }
+	Menus.tab("Awards")
+	Menus.draw(true)
+	draw("awards")
+	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 18 done%. Each one pays %$") ~= nil, body().Foot.Text)
+	-- Trading up.
+	local traded = {}
+	for k = 1, 6 do
+		table.insert(save.pets, { uid = 950 + k, id = if k % 2 == 0 then "pup" else "bunny", level = 1 })
+		table.insert(traded, save.pets[#save.pets])
+	end
+	open("Pets", "pets-before")
+	Menus.tab("Trade")
+	draw("trade")
+	press(body().KindCommon)
+	draw("trade-common")
+	local before = #asked
+	press(body().Trade)
+	check(name .. ": trading up asks twice before five pets go", #asked == before and string.find(body().Trade.Face.Does.Text, "^Sure%?") ~= nil and string.find(body().Better.Kind.Text, "^Uncommon") ~= nil)
+	press(body().Trade)
+	local told = asked[#asked]
+	check(name .. ": ...and says which five", told[1] == "trade" and told[2].kind == "Common" and #told[2].pets == 5)
+	press(body().Going1)
+	press(body().Trade)
+	press(body().Trade)
+	check(name .. ": ...a pet that's pressed stays, and another goes instead", not table.find(asked[#asked][2].pets, told[2].pets[1]) or #asked == before + 1)
+	draw("trade-keep")
+	press(body().Undo)
+	press(body().KindMythic)
+	draw("trade-none")
+	press(body().Trade)
+	check(name .. ": ...and without five of a kind it says how many more", string.find(body().Trade.Face.Does.Text, "more Mythic pets? to go") ~= nil, body().Trade.Face.Does.Text)
+	for _, p in traded do
+		table.remove(save.pets, table.find(save.pets, p))
+	end
+	Menus.open("Pets") -- (open already: that shuts it)
 	-- Three alike.
 	local extra = {}
 	for k = 1, 2 do

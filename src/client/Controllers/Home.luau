@@ -9,6 +9,7 @@ local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Awards = require(ReplicatedStorage.Shared.Awards)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -359,6 +360,22 @@ function SHOW.fused(e)
 	Sounds.play("fanfare")
 	Toasts.show(string.format("Three became one %s!", Pets.title(e.id, e.finish)), Palette.Yellow, nil, 4)
 	Menus.pick(e.uid)
+end
+function SHOW.traded(e)
+	Herald.show({ first = true, title = "Good trade!", line = Short.one(e.cocoon, true) .. " cocoon for five pets. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4 })
+end
+-- Awards: one has its own name; several at once (from before there were any) are one notice.
+function SHOW.awards(e)
+	local a = Awards.byId[e.awards[1]]
+	local one = #e.awards == 1 and a
+	local title = if one then a.name else #e.awards .. " awards!"
+	local paid = "+" .. Short.money(e.amount)
+	if Home.atHome() then
+		Herald.show({ title = title, line = if one then a.line .. ". " .. paid else "For what you've done already. " .. paid, colour = Palette.Gold, icon = if one then a.icon else "Crown", sound = "fanfare", life = 5 })
+	else
+		Sounds.play("coins")
+		Toasts.show("Award: " .. title .. " " .. paid, Palette.Yellow, coin, 4)
+	end
 end
 function SHOW.evolved(e)
 	Panel.close(true)

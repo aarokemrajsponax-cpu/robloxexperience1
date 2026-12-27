@@ -780,6 +780,50 @@ do
 	ask(fay, "fuse", 706)
 	tick(1)
 	check("...and there it ends", #save.pets == 5)
+	-- Trading up.
+	save.pets, save.hatching, save.queue, save.buddy = {}, {}, {}, 801
+	for k = 1, 7 do
+		table.insert(save.pets, { uid = 800 + k, id = if k < 4 then "pup" else "tabby", level = if k == 5 then 6 else 1 })
+	end
+	table.insert(save.pets, { uid = 808, id = "pup", level = 1, finish = "Gold" })
+	table.insert(save.pets, { uid = 809, id = "fox", level = 1 })
+	local function traded(about: any): boolean
+		local pets = #save.pets
+		ask(fay, "trade", about)
+		tick(1)
+		return #save.pets < pets
+	end
+	check("a trade needs five that are theirs, of one kind, each named once: anything else does nothing", not traded(nil) and not traded("Common") and not traded({}) and not traded({ kind = "Common" })
+		and not traded({ kind = "Common", pets = "all" }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805 } }) and not traded({ kind = "Common", pets = { 802, 802, 802, 802, 802 } })
+		and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 999 } }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 809 } }) and not traded({ kind = "Uncommon", pets = { 802, 803, 804, 805, 806 } })
+		and not traded({ kind = "Blessed", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = "Dusk", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = 5, pets = { 0 / 0, 1 / 0, {}, true, "x" } }) and #save.queue + #save.hatching == 0)
+	check("...never a golden one, nor whoever's walking with them", not traded({ kind = "Common", pets = { 808, 803, 804, 805, 806 } }) and not traded({ kind = "Common", pets = { 801, 803, 804, 805, 806 } }))
+	local may = Economy.tradable(save.pets, save.buddy, "Common")
+	check("...spare ones are put forward first, and the best earner last", #may == 6 and may[6].uid == 805 and may[1].uid ~= 801)
+	check("five of a kind become a cocoon of the next", traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.pets == 4 and #save.hatching == 1 and save.hatching[1].rarity == "Uncommon" and save.counts.Trade == 1)
+	check("...and it can't be done twice with the same five", not traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.hatching == 1)
+	check("every kind on the ladder leads to the next, and the finest to nothing", Economy.nextKind("Common") == "Uncommon" and Economy.nextKind("Celestial") == "Secret" and Economy.nextKind("Ethereal") == "Blessed" and Economy.nextKind("Blessed") == nil and Economy.nextKind("Dusk") == nil and Economy.nextKind("Frostlight") == nil)
+	-- Awards.
+	local Awards, Given = Load.module("src/shared/Awards"), Load.module("src/server/Services/Awards")
+	Given.look(fay)
+	check("awards: a trade is one, paid once", save.awards.Trade == true and save.awards.Shiny == true and not save.awards.Star)
+	local had = save.money
+	Given.look(fay)
+	check("...and never again", save.money == had)
+	save.counts.Snatch, save.found = 99, {}
+	Given.played(fay, { outs = 30, won = 1, snatched = 1, lastSteals = 1 })
+	Given.look(fay)
+	check("...a round counts towards them", save.awards.Bonk and save.awards.Thief and save.awards.Hands and save.awards.Last and save.counts.Row == 1 and save.money >= had + 4 * Config.Awards.least)
+	Given.played(fay, { outs = 0, won = 1 })
+	Given.played(fay, { outs = 0, won = 0 })
+	Given.played(fay, { outs = 0, won = 1 })
+	check("...wins in a row start again after a round without one", save.counts.Row == 1 and save.counts.Rows == 2 and not save.awards.Row)
+	local whole = true
+	for _, a in Awards.list do
+		local n = Awards.done(Load.module("src/server/Services/Data").TEMPLATE, a.id)
+		whole = whole and n == 0 and #a.line <= 52 and #a.name <= 18
+	end
+	check("...somebody new has none of them, and each says in a line what it's for", whole)
 	-- Stars.
 	save.money = 1e9
 	ask(fay, "evolve")
@@ -1436,7 +1480,14 @@ do
 	Load.clock = Seasons.utc(2026, 9, 22) + 3600 - 5000
 	Load.sent = {}
 	tick(3)
-	check("on its big day everyone's given one", #save.hatching == 1 and save.hatching[1].rarity == "Harvest" and lastSent("Show").args[1].what == "day" and on:GetAttribute("Day") == true and on:GetAttribute("Chance") == 1)
+	check("on its big day everyone's given one", #save.hatching == 1 and save.hatching[1].rarity == "Harvest" and (function()
+		for _, x in Load.sent do
+			if x.name == "Show" and x.args[1].what == "day" then
+				return true
+			end
+		end
+		return false
+	end)() and on:GetAttribute("Day") == true and on:GetAttribute("Chance") == 1)
 	Load.sent = {}
 	quit(eve)
 	tick(1)
