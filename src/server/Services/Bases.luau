@@ -374,7 +374,7 @@ end
 local function feet(player: Player): Vector3?
 	local character = player.Character
 	local root = character and Bodies.rootOf(character)
-	return if root then root.CFrame.Position else nil
+	return if root then Bodies.spotOf(root) else nil
 end
 
 local function near(home: Home, spot: Vector3, within: number): boolean

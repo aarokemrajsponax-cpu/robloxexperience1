@@ -296,6 +296,25 @@ check("nobody can be anywhere but her floor", Domain.flat(here(ava)) < 90, tostr
 stand(ava, Vector3.new(0, 30, 20))
 tick(3)
 check("or stay up in the air", here(ava).Y < 5)
+-- Or be nowhere: a cheat's device can say its place isn't a number, and every distance from there is
+-- nonsense. She'd go looking for them and never be seen again.
+do
+	local good = v.at
+	tick(1.5, function()
+		for _, d in ava.Character:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CFrame = CFrame.new(0 / 0, 0 / 0, 0 / 0)
+			end
+		end
+		press(ava, "action")
+		v.goal = Domain.within(v.people.p501.at, 60)
+	end)
+	check("somebody who is nowhere doesn't take her with them", v.at.Magnitude < 100 and v.people.p501.at == v.people.p501.at, tostring(v.at))
+	v.goal, v.at = nil, good
+	stand(ava, Vector3.new(0, 0, 9))
+	tick(2.5)
+	check("...and stands on her floor again", Domain.flat(here(ava)) < 90, tostring(here(ava)))
+end
 -- A round in the arena goes on without touching them.
 local cat = join("Cat", 503)
 save(cat).money, save(cat).step = 2000, 0

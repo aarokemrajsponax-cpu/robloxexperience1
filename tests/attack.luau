@@ -180,6 +180,20 @@ do
 	end
 	feet = r.match.bodies.p901.feet()
 	check("walking out through the wall", me.holding == nil and math.abs(feet.Z) <= Room.SIZE / 2 + 0.5, feet.Z)
+	-- Nowhere at all: a place that isn't a number, which no distance can be measured from.
+	thing = give()
+	tick(0.5, function()
+		me.bubbleUntil = math.huge
+		if me.holding then
+			for _, d in eve.Character:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CFrame = CFrame.new(0 / 0, 0 / 0, 0 / 0)
+				end
+			end
+		end
+	end)
+	feet = r.match.bodies.p901.feet()
+	check("nobody can be nowhere: the cocoon falls, and she's back on the floor", me.holding == nil and feet == feet and (feet - Vector3.new(40, 0, 74)).Magnitude < 12, tostring(feet))
 	-- Honest ways to be high up.
 	thing = give()
 	local ok = true
