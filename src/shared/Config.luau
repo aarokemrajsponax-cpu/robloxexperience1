@@ -631,7 +631,7 @@ local Config = {
 		late = 1, -- joining a battle that's on is possible until the end of this phase
 		-- The battle.
 		health = { first = 2600, each = 2500 }, -- hers: for one, and for each one more
-		softer = { 0.78, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
+		softer = { 0.6, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
 		-- Each battle somebody has lost since they last won takes this much off that, up to `most`. (A group
 		-- gets what its luckiest has.)
 		mercy = { each = 0.15, most = 0.45 },
