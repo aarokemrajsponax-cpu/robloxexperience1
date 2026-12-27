@@ -63,6 +63,43 @@ function SHOW.zoo()
 		Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
 	end
 end
+-- Some pets, or all of them (LOOK_PETS="fox stag"), in a cell 20 wide each, by daylight. LOOK_FINISH: Gold or
+-- Starlit. LOOK_BLACK: only their shapes, without what goes round them, to tell them apart by.
+function SHOW.menagerie()
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local black, finish = process.env.LOOK_BLACK, process.env.LOOK_FINISH
+	local ids = {}
+	for id in string.gmatch(process.env.LOOK_PETS or "", "%a+") do
+		table.insert(ids, id)
+	end
+	if #ids == 0 then
+		for _, p in Pets.list do
+			table.insert(ids, p.id)
+		end
+	end
+	for k, id in ids do
+		if black then
+			Kit.block(W, "Back", V.new(19.9, 24, 1), CF.new(k * 20, 6, 9), Palette.White, { material = Load.roblox.Enum.Material.Neon })
+		else
+			Kit.cylinder(W, "Stand", 4.4, 0.6, CF.new(k * 20, -0.3, 0), Palette.SlateLight)
+			Kit.block(W, "Floor", V.new(20, 1, 18), CF.new(k * 20, -1.1, 0), Palette.Floor)
+			Kit.block(W, "Back", V.new(20, 24, 1), CF.new(k * 20, 6, 9), Palette.Lining)
+			Kit.block(W, "Side", V.new(1, 24, 20), CF.new(k * 20 + 9, 6, 0), Palette.Lining)
+		end
+		local b = Pet.build(id, CF.new(k * 20, if Pets.byId[id].look.float then 0.85 else 0, 0), W, finish)
+		if black then
+			for name, j in b.joints do
+				for _, limb in j.limbs do
+					if name == "aura" or name == "ring" or name == "orbit" then
+						limb.part:Destroy()
+					else
+						limb.part.Color, limb.part.Material, limb.part.Transparency, limb.part.Reflectance = rgb(0, 0, 0), Load.roblox.Enum.Material.Slate, 0, 0
+					end
+				end
+			end
+		end
+	end
+end
 -- Everything that's a thing of its own, each alone in a cell 40 wide, facing -Z, standing at the middle of it:
 -- cocoons at z 0, pets at 100, weapons at 200. (For tools/art: the pictures the game is sold with.)
 function SHOW.kit()
