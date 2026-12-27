@@ -72,6 +72,8 @@ local function put(kind: string, seed: number): Shown
 		if kind == "Moth" then
 			Kit.light(built.root, Models.GOLD, 1.6, 14)
 			tag(built.root, Config.Surprises.Moth.name, Palette.shade(Palette.Gold, 0.3), 3.6)
+		else
+			tag(built.root, Config.Surprises[kind].name, Palette.White, Models.RINGS * Models.TALL + 3)
 		end
 		s = { kind = kind, seed = seed, model = built.model, root = built.root, rig = Rig.bind(built.model, built.root, built.joints), line = nil }
 	end

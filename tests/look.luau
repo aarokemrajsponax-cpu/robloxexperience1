@@ -603,6 +603,40 @@ function SHOW.oasis()
 	Load.module("src/shared/Room").use("Oasis")
 	SHOW.arena()
 end
+-- An arena in the middle of its own weather: LOOK_MAP says which. (Where it is is printed.)
+function SHOW.weather()
+	local map = process.env.LOOK_MAP or "Garden"
+	Load.module("src/shared/Room").use(map)
+	SHOW.arena()
+	local Models, Surprise = Load.module("src/shared/Models/Surprises"), Load.module("src/shared/Surprise")
+	local kind = Surprise.for_(map)[3]
+	local Room = Load.module("src/shared/Room")
+	if kind == "Stars" then
+		for k, n in { 3, 6, 8 } do
+			local at = Room.Spots[n]
+			Models.mark(W, at, 12)
+			local star = Models.star()
+			local by = CF.new(at + V.new(6, 20 + k * 3, -4)) * CF.Angles(0, 0, -0.3) * star.root.CFrame:Inverse()
+			for _, p in star.model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CFrame = by * p.CFrame
+				end
+			end
+			star.model.Parent = W
+			print("star", at)
+		end
+	else
+		local at = Surprise.at(kind, 5, 9)
+		local built = Models.whirl(kind, 4.5)
+		for _, p in built.model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = CF.new(at) * p.CFrame
+			end
+		end
+		built.model.Parent = W
+		print("whirl", at)
+	end
+end
 function SHOW.dusk()
 	SHOW.floor(32, 16)
 	local Pet, Cocoon, Wings = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Wings")
