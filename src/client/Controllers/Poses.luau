@@ -73,6 +73,58 @@ Poses.SWINGS = {
 			{ t = 0.68, pitch = 0.9, yaw = 0.2, tip = 1.3, lean = 0, left = 0.95 },
 		},
 	},
+	-- Up behind the ear, and round with both hands.
+	Pillow = {
+		time = 0.38,
+		keys = {
+			{ t = 0.26, pitch = 2.5, yaw = -0.9, tip = -0.2, lean = -0.55, left = 2.4 },
+			{ t = 0.54, pitch = 1.4, yaw = 0.4, tip = 1.35, lean = 0.45, left = 1.3 },
+			{ t = 0.76, pitch = 1.1, yaw = 0.9, tip = 1.25, lean = 0.65, left = 1 },
+		},
+	},
+	-- By the tail, backhand, with a flick at the end of it.
+	Trout = {
+		time = 0.36,
+		keys = {
+			{ t = 0.24, pitch = 1.8, yaw = 1.0, tip = 0.3, lean = 0.5 },
+			{ t = 0.52, pitch = 1.5, yaw = -0.35, tip = 1.5, lean = -0.45 },
+			{ t = 0.74, pitch = 1.35, yaw = -0.8, tip = 1.7, lean = -0.6 },
+		},
+	},
+	Lolly = {
+		time = 0.4,
+		keys = {
+			{ t = 0.26, pitch = 2.8, yaw = -0.5, tip = -0.4, lean = -0.35 },
+			{ t = 0.52, pitch = 1.3, yaw = 0.2, tip = 1.3, lean = 0.3 },
+			{ t = 0.74, pitch = 1, yaw = 0.4, tip = 1.3, lean = 0.4 },
+		},
+	},
+	-- Dragged right round from behind. It takes the whole body to stop it.
+	Anchor = {
+		time = 0.6,
+		keys = {
+			{ t = 0.2, pitch = 1.2, yaw = -1.8, tip = 1.2, lean = -1, left = 1.1 },
+			{ t = 0.42, pitch = 1.5, yaw = 0.1, tip = 1.45, lean = 0.6, left = 1.4 },
+			{ t = 0.68, pitch = 1.3, yaw = 1.4, tip = 1.35, lean = 1.1, left = 1.2 },
+		},
+	},
+	-- A flick of the wrist.
+	Wand = {
+		time = 0.3,
+		keys = {
+			{ t = 0.24, pitch = 2.2, yaw = 0.35, tip = -0.3, lean = -0.15 },
+			{ t = 0.5, pitch = 1.55, yaw = -0.05, tip = 1.45, lean = 0.2 },
+			{ t = 0.78, pitch = 1.5, yaw = -0.1, tip = 1.4, lean = 0.15 },
+		},
+	},
+	Scepter = {
+		time = 0.42,
+		keys = {
+			{ t = 0.26, pitch = 1.7, yaw = -1.5, tip = 0.6, lean = -0.6 },
+			{ t = 0.54, pitch = 1.5, yaw = 0.5, tip = 1.4, lean = 0.55 },
+			{ t = 0.76, pitch = 1.35, yaw = 1.15, tip = 1.25, lean = 0.75 },
+		},
+	},
 	-- One long cut across, and through.
 	Moon = {
 		time = 0.32,
@@ -106,6 +158,11 @@ Poses.CASTS = {
 	Guard = { time = 0.6, pitch = 2.9, yaw = 0.25, lean = 0.1 },
 	Freeze = { time = 0.6, pitch = 1.55, yaw = 1.2, lean = -0.15 },
 	Glitch = { time = 0.5, pitch = 1.6, yaw = 0.35, lean = 0.2 },
+	Hop = { time = 0.45, pitch = 2.9, yaw = 0.7, lean = 0.2 },
+	Hook = { time = 0.4, pitch = 1.6, yaw = -0.25, lean = 0.25 },
+	Trap = { time = 0.45, pitch = 0.5, yaw = 0.3, lean = -0.6 },
+	Swap = { time = 0.45, pitch = 1.5, yaw = -0.7, lean = 0 },
+	Comet = { time = 0.7, pitch = 3, yaw = 0.35, lean = 0.2 },
 	-- (Not an ability: both hands out for a cocoon.)
 	Reach = { time = 0.75, pitch = 1.3, yaw = -0.2, lean = -0.22 },
 } :: { [string]: { time: number, pitch: number, yaw: number, lean: number } }

@@ -6,7 +6,7 @@ local Economy, Config, Pets = Load.module("src/shared/Economy"), Load.module("sr
 local E = Config.Economy
 local hours, players = tonumber(process.args[1]) or 3, tonumber(process.args[2]) or 200
 local random = Load.Random.new(7)
-local marks = { 5, 10, 20, 30, 60, 120, 180, 300 }
+local marks = { 5, 10, 20, 30, 60, 120, 180, 300, 600, 1200, 1800, 2400, 3600, 4800, 6000 }
 local sums, bought = {}, {}
 -- (What's sold for money, cheapest first.)
 local weapons = {}
@@ -39,7 +39,10 @@ local function rarityOf()
 	return "Common"
 end
 for _ = 1, players do
-	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {} }
+	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {}, stars = 0 }
+	local function income()
+		return Economy.income(s.pets, s.spaces, Economy.lift(s))
+	end
 	local t, uid, opening = 60, 1, {}
 	local at, dry = 1, 0
 	local function first(name)
@@ -53,12 +56,12 @@ for _ = 1, players do
 		s.money -= Economy.ride(s.rides, s.money)
 		s.rides += 1
 		local won = random:NextNumber() < 0.62
-		s.money += Economy.roundPay(E.pay.round + E.pay.second * math.min(E.pay.secondsMost, random:NextNumber(5, 60)) + (if won then E.pay.win else 0), Economy.income(s.pets, s.spaces))
+		s.money += Economy.roundPay(E.pay.round + E.pay.second * math.min(E.pay.secondsMost, random:NextNumber(5, 60)) + (if won then E.pay.win else 0), income())
 		if won then
 			local rarity = rarityOf()
 			table.insert(opening, { at = t + trip + Config.Rarities[rarity].open, rarity = rarity })
 		end
-		s.money += Economy.income(s.pets, s.spaces) * trip
+		s.money += income() * trip
 		t += trip
 		for k = #opening, 1, -1 do
 			if opening[k].at <= t then
@@ -66,6 +69,14 @@ for _ = 1, players do
 				table.insert(s.pets, { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1, finish = Pets.finish(random:NextNumber()) })
 				table.remove(opening, k)
 			end
+		end
+		-- (The ones that would never be on show are sold, as anybody would.)
+		if #s.pets > s.spaces + 12 then
+			local list = Economy.sorted(s.pets)
+			for k = s.spaces + 9, #list do
+				s.money += Economy.petSells(list[k])
+			end
+			s.pets = table.move(list, 1, s.spaces + 8, 1, {})
 		end
 		-- Spend: a stand if a pet is waiting for one, the best pets' levels, then training and weapons.
 		for _ = 1, 12 do
@@ -83,8 +94,22 @@ for _ = 1, players do
 			for k = 1, 4 do
 				local price = Economy.trainPrice(s.levels[k])
 				if price then
-					table.insert(options, { price, "training", function() s.levels[k] += 1 end })
+					table.insert(options, { price, "training", function()
+						s.levels[k] += 1
+						local gift = Economy.milestone(s.levels[k])
+						if gift then
+							table.insert(opening, { at = t + Config.Rarities[gift].open, rarity = gift })
+						end
+					end })
 				end
+			end
+			local all, most = Economy.trained(s.levels, s.stars)
+			local star = Economy.starPrice(s.stars)
+			if star and all >= most then
+				table.insert(options, { star, "star", function()
+					s.stars += 1
+					table.insert(opening, { at = t + 600, rarity = Config.Stars.gift })
+				end })
 			end
 			local w = weapons[s.weapons + 1]
 			if w then
@@ -124,7 +149,7 @@ for _ = 1, players do
 		end
 		if t >= 600 and t <= 3600 then
 			-- (Near: within two more trips like this one. Worth saving for: within three to fifteen.)
-			local earned = math.max(1, Economy.income(s.pets, s.spaces) * trip)
+			local earned = math.max(1, income() * trip)
 			local near, far = 0, 0
 			for _, o in left do
 				local trips = ((o[4] or o[1]) - s.money) / earned
@@ -158,7 +183,8 @@ for _ = 1, players do
 		while marks[at] and t >= marks[at] * 60 do
 			sums[at] = sums[at] or { income = {}, bought = 0, top = 0, n = 0 }
 			local m = sums[at]
-			table.insert(m.income, Economy.income(s.pets, s.spaces))
+			table.insert(m.income, income())
+			m.stars = (m.stars or 0) + s.stars
 			m.top += (s.levels[1] + s.levels[2] + s.levels[3] + s.levels[4]) / 4
 			m.pets = (m.pets or 0) + #s.pets
 			m.spaces = (m.spaces or 0) + s.spaces
@@ -176,7 +202,7 @@ for _ = 1, players do
 end
 for k, m in sums do
 	table.sort(m.income)
-	print(string.format("%3d min: income $%.1f/s typical ($%.1f to $%.1f), %.1f pets, %.1f stands, training level %.1f, %.1f weapons, %.1f abilities, %.1f styles", marks[k], m.income[#m.income // 2 + 1], m.income[#m.income // 10 + 1], m.income[#m.income * 9 // 10 + 1], m.pets / m.n, m.spaces / m.n, m.top / m.n, m.weapons / m.n, (m.abilities or 0) / m.n, (m.styles or 0) / m.n))
+	print(string.format("%3d min: income $%.1f/s typical ($%.1f to $%.1f), %.1f pets, %.1f stands, training level %.1f, %.1f weapons, %.1f abilities, %.1f styles, %.1f stars", marks[k], m.income[#m.income // 2 + 1], m.income[#m.income // 10 + 1], m.income[#m.income * 9 // 10 + 1], m.pets / m.n, m.spaces / m.n, m.top / m.n, m.weapons / m.n, (m.abilities or 0) / m.n, (m.styles or 0) / m.n, m.stars / m.n))
 end
 print(string.format("minutes 10 to 60: something bought after %d%% of trips (longest without: %d trips), something within two trips after %d%%, something to save for (three to fifteen) after %d%%", 100 * want.bought / want.trips, want.longest, 100 * want.near / want.trips, 100 * want.far / want.trips))
 for name, list in bought do

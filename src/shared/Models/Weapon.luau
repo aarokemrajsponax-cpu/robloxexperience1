@@ -145,6 +145,213 @@ function BUILD.Storm(m: Model, at: CFrame)
 	Kit.block(m, "Spike", Vector3.new(0.5, 0.5, 0.5), head * CFrame.new(0, 0.86, 0) * CFrame.Angles(math.rad(45), 0, math.rad(35)), Palette.Gold, { shine = 0.15 })
 end
 
+-- The Feather Pillow: plump, striped and piped, held by one corner, with a few feathers getting out.
+function BUILD.Pillow(m: Model, at: CFrame)
+	local cloth, stripe, piping = Color3.fromRGB(250, 248, 242), Color3.fromRGB(126, 178, 236), Color3.fromRGB(74, 122, 206)
+	Kit.egg(m, "Corner", Vector3.new(0.62, 1.7, 0.56), at * CFrame.new(0, 0.1, 0), cloth)
+	Kit.cylinder(m, "Tie", 0.74, 0.24, at * CFrame.new(0, 0.62, 0), piping, { shadow = false })
+	-- (Stood on that corner, as it's held.)
+	local mid = at * CFrame.new(0, 2.55, 0) * CFrame.Angles(0, 0, math.rad(45))
+	Kit.block(m, "Middle", Vector3.new(2.3, 2.3, 0.9), mid, cloth)
+	Kit.egg(m, "Plump", Vector3.new(2.75, 2.75, 1.62), mid, cloth)
+	for _, x in { -1, 1 } do
+		Kit.cylinder(m, "Side", 0.86, 2.3, mid * CFrame.new(x * 1.15, 0, 0), cloth)
+		Kit.cylinder(m, "Side", 0.86, 2.3, mid * CFrame.new(0, x * 1.15, 0) * CFrame.Angles(0, 0, math.rad(90)), cloth)
+		Kit.cylinder(m, "Piping", 0.17, 2.4, mid * CFrame.new(x * 1.58, 0, 0), piping, { shadow = false })
+		Kit.cylinder(m, "Piping", 0.17, 2.4, mid * CFrame.new(0, x * 1.58, 0) * CFrame.Angles(0, 0, math.rad(90)), piping, { shadow = false })
+		for _, y in { -1, 1 } do
+			Kit.egg(m, "Point", Vector3.new(0.9, 0.62, 0.6), mid * CFrame.new(x * 1.3, y * 1.3, 0) * CFrame.Angles(0, 0, x * y * math.rad(45)), cloth)
+			Kit.ball(m, "Bead", 0.3, mid * CFrame.new(x * 1.62, y * 1.62, 0), piping, { shadow = false })
+		end
+		-- Stripes down it, a wide one between two thin.
+		for _, z in { -1, 1 } do
+			Kit.egg(m, "Stripe", Vector3.new(0.4, 2.5, 0.16), mid * CFrame.new(x * 0.74, 0, z * 0.64) * CFrame.Angles(0, x * z * 0.42, 0), stripe, { shadow = false })
+			Kit.egg(m, "Line", Vector3.new(0.12, 2.3, 0.12), mid * CFrame.new(x * 0.4, 0, z * 0.78) * CFrame.Angles(0, x * z * 0.2, 0), stripe, { shadow = false })
+		end
+	end
+	for _, z in { -1, 1 } do
+		Kit.egg(m, "Dent", Vector3.new(0.6, 0.6, 0.14), mid * CFrame.new(0, 0, z * 0.8), Palette.shade(cloth, -0.1), { shadow = false })
+		Kit.ball(m, "Button", 0.34, mid * CFrame.new(0, 0, z * 0.84), piping, { shine = 0.1, shadow = false })
+	end
+	for _, f in { { 0.35, 4.75, 0.15, 0.5 }, { -0.5, 4.5, -0.1, -0.7 }, { 1.75, 3.5, 0.2, 1.1 } } do
+		local quill = at * CFrame.new(f[1], f[2], f[3]) * CFrame.Angles(0.2, f[4], f[4])
+		Kit.egg(m, "Feather", Vector3.new(0.26, 0.86, 0.08), quill, Palette.White, { shadow = false })
+		Kit.cylinder(m, "Quill", 0.05, 0.9, quill * CFrame.new(0, -0.08, 0), Palette.Cloud, { shadow = false })
+	end
+end
+
+-- The Flying Trout, by the tail. It isn't happy about it.
+function BUILD.Trout(m: Model, at: CFrame)
+	local back, side, belly, fin = Color3.fromRGB(28, 116, 128), Color3.fromRGB(72, 178, 176), Color3.fromRGB(255, 226, 204), Color3.fromRGB(255, 138, 92)
+	-- (Down the hand: the tail. Its nose is up at the end that lands; its back is behind.)
+	Kit.cylinder(m, "Root", 0.52, 1.5, at * CFrame.new(0, 0.2, 0), side, { shine = 0.1 })
+	for _, z in { -1, 1 } do
+		Kit.egg(m, "Tail", Vector3.new(0.2, 1.7, 0.8), at * CFrame.new(0, -1.0, z * 0.5) * CFrame.Angles(z * -0.6, 0, 0), fin, { shadow = false })
+		Kit.egg(m, "Ray", Vector3.new(0.24, 1.1, 0.16), at * CFrame.new(0, -0.95, z * 0.46) * CFrame.Angles(z * -0.6, 0, 0), Palette.shade(fin, -0.16), { shadow = false })
+	end
+	Kit.egg(m, "Body", Vector3.new(1.05, 3.9, 1.6), at * CFrame.new(0, 2.5, 0), side, { shine = 0.12 })
+	Kit.egg(m, "Back", Vector3.new(0.92, 3.7, 1.2), at * CFrame.new(0, 2.5, 0.3), back, { shine = 0.12 })
+	Kit.egg(m, "Belly", Vector3.new(0.94, 3.4, 1.16), at * CFrame.new(0, 2.5, -0.28), belly, { shine = 0.06 })
+	Kit.egg(m, "Head", Vector3.new(0.98, 1.6, 1.32), at * CFrame.new(0, 3.95, 0), back, { shine = 0.12 })
+	Kit.egg(m, "Chin", Vector3.new(0.86, 1.2, 0.9), at * CFrame.new(0, 3.98, -0.26), belly)
+	-- A wide open mouth.
+	Kit.egg(m, "Lip", Vector3.new(0.8, 0.36, 1.0), at * CFrame.new(0, 4.66, -0.02), fin, { shadow = false })
+	Kit.egg(m, "Mouth", Vector3.new(0.56, 0.32, 0.74), at * CFrame.new(0, 4.74, -0.02), Color3.fromRGB(110, 36, 52), { shadow = false })
+	Kit.egg(m, "Sail", Vector3.new(0.18, 1.5, 0.9), at * CFrame.new(0, 2.7, 0.92) * CFrame.Angles(-0.34, 0, 0), fin, { shadow = false })
+	Kit.egg(m, "Sail", Vector3.new(0.16, 0.7, 0.56), at * CFrame.new(0, 1.35, 0.6) * CFrame.Angles(-0.5, 0, 0), fin, { shadow = false })
+	Kit.egg(m, "Sail", Vector3.new(0.16, 0.8, 0.56), at * CFrame.new(0, 1.7, -0.74) * CFrame.Angles(0.6, 0, 0), fin, { shadow = false })
+	for _, x in { -1, 1 } do
+		Kit.ball(m, "Eye", 0.52, at * CFrame.new(x * 0.38, 4.12, -0.02), Palette.White, { shadow = false })
+		Kit.ball(m, "Pupil", 0.3, at * CFrame.new(x * 0.53, 4.16, -0.04), Palette.Ink, { shadow = false })
+		Kit.ball(m, "Glint", 0.11, at * CFrame.new(x * 0.65, 4.22, -0.1), Palette.White, { material = Enum.Material.Neon, shadow = false })
+		Kit.egg(m, "Gill", Vector3.new(0.12, 0.26, 0.96), at * CFrame.new(x * 0.47, 3.5, -0.04) * CFrame.Angles(0.2, 0, 0), Palette.shade(back, -0.2), { shadow = false })
+		Kit.egg(m, "Fin", Vector3.new(0.16, 1.1, 0.56), at * CFrame.new(x * 0.62, 2.72, -0.3) * CFrame.Angles(0.4, 0, x * 0.5), fin, { shadow = false })
+		for _, p in { { 2.9, 0.42 }, { 2.35, 0.24 }, { 1.85, 0.36 }, { 3.2, 0.12 }, { 1.5, 0.12 } } do
+			Kit.ball(m, "Spot", 0.2, at * CFrame.new(x * (0.47 - math.abs(p[1] - 2.5) * 0.06), p[1], p[2]), Color3.fromRGB(255, 214, 120), { shadow = false })
+		end
+	end
+end
+
+-- The Giant Lollipop: a swirl of sugar on a striped stick, with a bow.
+function BUILD.Lolly(m: Model, at: CFrame)
+	local pink, cream, berry = Color3.fromRGB(255, 104, 164), Color3.fromRGB(255, 246, 240), Color3.fromRGB(214, 44, 108)
+	Kit.cylinder(m, "Stick", 0.38, 3.2, at * CFrame.new(0, 0.55, 0), cream)
+	for k = 0, 6 do
+		Kit.cylinder(m, "Twist", 0.42, 0.18, at * CFrame.new(0, -0.8 + k * 0.42, 0) * CFrame.Angles(0.42, 0, 0), berry, { shadow = false })
+	end
+	local mid = at * CFrame.new(0, 3.25, 0)
+	local flat = mid * CFrame.Angles(math.rad(90), 0, 0)
+	Kit.cylinder(m, "Rim", 3.0, 0.62, flat, berry, { shine = 0.18 })
+	Kit.cylinder(m, "Sugar", 2.76, 0.74, flat, pink, { shine = 0.2 })
+	-- The swirl: five arms winding out from the middle, on both faces.
+	for _, z in { -1, 1 } do
+		for arm = 0, 4 do
+			for k = 0, 5 do
+				local out = 0.24 + k * 0.2
+				local a = arm / 5 * math.pi * 2 + k * 0.36 * z
+				Kit.egg(m, "Swirl", Vector3.new(0.2 + k * 0.05, 0.5, 0.12), mid * CFrame.new(math.cos(a) * out, math.sin(a) * out, z * 0.37) * CFrame.Angles(0, 0, a - math.rad(90) + z * 0.95), cream, { shine = 0.12, shadow = false })
+			end
+		end
+		Kit.cylinder(m, "Heart", 0.44, 0.14, mid * CFrame.new(0, 0, z * 0.38) * CFrame.Angles(math.rad(90), 0, 0), berry, { shine = 0.18, shadow = false })
+		Kit.egg(m, "Glint", Vector3.new(0.2, 0.82, 0.06), mid * CFrame.new(-0.86, 0.72, z * 0.4) * CFrame.Angles(0, 0, math.rad(-46)), Palette.White, { material = Enum.Material.Neon, fade = 0.25, shadow = false })
+		Kit.egg(m, "Bow", Vector3.new(0.92, 0.6, 0.4), at * CFrame.new(z * 0.48, 1.55, -0.2) * CFrame.Angles(0, 0, z * 0.32), Palette.Mint)
+		Kit.egg(m, "Tail", Vector3.new(0.28, 0.86, 0.14), at * CFrame.new(z * 0.28, 1.05, -0.24) * CFrame.Angles(0, 0, z * 0.36), Palette.shade(Palette.Mint, -0.14), { shadow = false })
+	end
+	Kit.ball(m, "Knot", 0.42, at * CFrame.new(0, 1.55, -0.24), Palette.shade(Palette.Mint, -0.1))
+end
+
+-- The Ship's Anchor, rope and all.
+function BUILD.Anchor(m: Model, at: CFrame)
+	local iron, dark, rope = Color3.fromRGB(76, 104, 148), Color3.fromRGB(46, 64, 100), Color3.fromRGB(226, 190, 132)
+	Kit.cylinder(m, "Shank", 0.5, 4.6, at * CFrame.new(0, 1.35, 0), iron, { shine = 0.14 })
+	for k = 0, 4 do
+		Kit.cylinder(m, "Rope", 0.72, 0.26, at * CFrame.new(0, -0.5 + k * 0.25, 0) * CFrame.Angles(0.1, 0, 0), if k % 2 == 0 then rope else Palette.shade(rope, -0.14), { shadow = false })
+	end
+	-- The ring at the top, down by the hand.
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		Kit.cylinder(m, "Ring", 0.2, 0.44, at * CFrame.new(math.cos(a) * 0.5, -1.35 + math.sin(a) * 0.5, 0) * CFrame.Angles(0, 0, a), Palette.Gold, { shine = 0.18, shadow = false })
+	end
+	-- The stock across it, with a gold ball at each end.
+	Kit.cylinder(m, "Stock", 0.42, 2.3, at * CFrame.new(0, 1.15, 0) * CFrame.Angles(0, 0, math.rad(90)), dark, { shine = 0.14 })
+	Kit.cylinder(m, "Collar", 0.76, 0.5, at * CFrame.new(0, 1.15, 0), Palette.Gold, { shine = 0.18 })
+	for _, x in { -1, 1 } do
+		Kit.ball(m, "Ball", 0.6, at * CFrame.new(x * 1.2, 1.15, 0), Palette.Gold, { shine = 0.18 })
+		-- An arm, curving up from the crown to a broad fluke.
+		for k = 0, 5 do
+			local a = math.rad(8 + k * 13)
+			Kit.cylinder(m, "Arm", 0.62 - k * 0.04, 0.52, at * CFrame.new(x * math.sin(a) * 1.75, 2.0 + math.cos(a) * 1.75, 0) * CFrame.Angles(0, 0, math.rad(90) - x * a), if k % 2 == 0 then iron else Palette.shade(iron, 0.06), { shine = 0.14 })
+		end
+		local tip = at * CFrame.new(x * 1.72, 2.12, 0) * CFrame.Angles(0, 0, x * math.rad(-14))
+		-- (An arrow's head, its point back down towards the hand.)
+		local o = tip.Position
+		local across, along = tip.RightVector * x, tip.UpVector
+		for _, s in { -1, 1 } do
+			Kit.triangle(m, "Fluke", o - along * 0.95, o + along * 0.35, o + across * s * 0.72 + along * 0.5, 0.42, if s > 0 then Color3.fromRGB(116, 148, 196) else Color3.fromRGB(94, 124, 172), { shine = 0.14 })
+		end
+		Kit.ball(m, "Barnacle", 0.26, at * CFrame.new(x * 0.9, 3.42, -0.24), Palette.Cream, { shadow = false })
+	end
+	Kit.egg(m, "Crown", Vector3.new(1.1, 0.8, 0.78), at * CFrame.new(0, 3.74, 0), iron, { shine = 0.14 })
+	-- A star on the crown.
+	for k = 0, 1 do
+		Kit.block(m, "Star", Vector3.new(0.34, 0.34, 0.9), at * CFrame.new(0, 3.72, 0) * CFrame.Angles(0, 0, k * math.rad(45)), Palette.Gold, { shine = 0.18, shadow = false })
+	end
+end
+
+-- A five-pointed star with cut faces: light on one side of every point, and shade on the other.
+local function star(m: Model, mid: CFrame, across: number, thick: number, light: Color3, shade: Color3, look: Kit.Look)
+	local r, inner = across / 2, across * 0.21
+	local function out(a: number, far: number): Vector3
+		return (mid * CFrame.new(math.sin(a) * far, math.cos(a) * far, 0)).Position
+	end
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		local step = math.pi / 5
+		Kit.triangle(m, "Star", mid.Position, out(a, r), out(a - step, inner), thick, light, look)
+		Kit.triangle(m, "Star", mid.Position, out(a, r), out(a + step, inner), thick, shade, look)
+	end
+end
+
+-- The Star Wand: a gold star in a ring of light, on a white and violet stem.
+function BUILD.Wand(m: Model, at: CFrame)
+	local violet, glow = Color3.fromRGB(150, 98, 232), Color3.fromRGB(255, 236, 150)
+	Kit.cylinder(m, "Stem", 0.3, 3.7, at * CFrame.new(0, 0.75, 0), Palette.White, { shine = 0.1 })
+	for k = 0, 6 do
+		Kit.cylinder(m, "Ribbon", 0.35, 0.15, at * CFrame.new(0, -0.7 + k * 0.44, 0) * CFrame.Angles(0.5, 0, 0), violet, { shadow = false })
+	end
+	Kit.ball(m, "Knob", 0.56, at * CFrame.new(0, -1.15, 0), Palette.Gold, { shine = 0.18 })
+	Kit.cylinder(m, "Collar", 0.56, 0.32, at * CFrame.new(0, 2.35, 0), Palette.Gold, { shine = 0.18 })
+	Kit.egg(m, "Leaf", Vector3.new(1.05, 0.34, 0.3), at * CFrame.new(-0.42, 2.45, 0) * CFrame.Angles(0, 0, -0.5), violet, { shadow = false })
+	Kit.egg(m, "Leaf", Vector3.new(1.05, 0.34, 0.3), at * CFrame.new(0.42, 2.45, 0) * CFrame.Angles(0, 0, 0.5), violet, { shadow = false })
+	local mid = at * CFrame.new(0, 3.75, 0)
+	star(m, mid, 2.7, 0.5, Color3.fromRGB(255, 224, 98), Color3.fromRGB(240, 172, 40), { shine = 0.12 })
+	star(m, mid, 1.5, 0.62, Color3.fromRGB(255, 246, 190), glow, { material = Enum.Material.Neon, shadow = false })
+	for k = 0, 17 do
+		local a = k / 18 * math.pi * 2
+		Kit.block(m, "Halo", Vector3.new(0.58, 0.09, 0.09), mid * CFrame.Angles(0, 0, a) * CFrame.new(0, 1.62, 0), glow, { material = Enum.Material.Neon, fade = 0.25, shadow = false })
+	end
+	for _, p in { { 1.6, 1.25, 0.42 }, { -1.75, 0.5, 0.3 }, { 1.45, -1.05, 0.26 }, { -1.3, 1.5, 0.24 } } do
+		local s = mid * CFrame.new(p[1], p[2], 0)
+		Kit.egg(m, "Spark", Vector3.new(p[3] * 0.3, p[3] * 1.5, p[3] * 0.3), s, Palette.White, { material = Enum.Material.Neon, shadow = false })
+		Kit.egg(m, "Spark", Vector3.new(p[3] * 1.1, p[3] * 0.3, p[3] * 0.3), s, Palette.White, { material = Enum.Material.Neon, shadow = false })
+	end
+end
+
+-- The Royal Scepter: a ruby the size of a fist, in a gold crown, on a shaft of midnight blue.
+function BUILD.Scepter(m: Model, at: CFrame)
+	local shaft, ruby, gold = Color3.fromRGB(52, 44, 110), Color3.fromRGB(226, 34, 74), { shine = 0.2 }
+	Kit.cylinder(m, "Shaft", 0.42, 3.9, at * CFrame.new(0, 0.75, 0), shaft, { shine = 0.08 })
+	for _, y in { -0.95, -0.35, 0.95, 1.7 } do
+		Kit.cylinder(m, "Band", 0.58, 0.18, at * CFrame.new(0, y, 0), Palette.Gold, gold)
+	end
+	Kit.egg(m, "Pommel", Vector3.new(0.72, 0.86, 0.72), at * CFrame.new(0, -1.4, 0), Palette.Gold, gold)
+	Kit.ball(m, "Pearl", 0.36, at * CFrame.new(0, -1.9, 0), Palette.White, { shine = 0.2, shadow = false })
+	-- (Little rubies let into the bands.)
+	for k = 0, 3 do
+		Kit.ball(m, "Stone", 0.2, at * CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(0, 1.7, -0.3), ruby, { shine = 0.2, shadow = false })
+	end
+	Kit.cylinder(m, "Cup", 0.86, 0.34, at * CFrame.new(0, 2.5, 0), Palette.Gold, gold)
+	Kit.cylinder(m, "Cup", 1.3, 0.3, at * CFrame.new(0, 2.76, 0), Palette.shade(Palette.Gold, -0.12), gold)
+	local mid = at * CFrame.new(0, 3.6, 0)
+	Kit.ball(m, "Glow", 1.16, mid, Color3.fromRGB(255, 96, 120), { material = Enum.Material.Neon, shadow = false })
+	Kit.ball(m, "Ruby", 1.52, mid, ruby, { shine = 0.3, fade = 0.22 })
+	Kit.egg(m, "Glint", Vector3.new(0.24, 0.42, 0.12), mid * CFrame.new(-0.34, 0.36, -0.6) * CFrame.Angles(0.4, 0.4, 0.5), Palette.White, { material = Enum.Material.Neon, shadow = false })
+	-- Six ribs up round it, meeting under a crown.
+	for k = 0, 5 do
+		local round = mid * CFrame.Angles(0, k / 6 * math.pi * 2, 0)
+		for s = 0, 5 do
+			local a = math.rad(-62 + s * 27)
+			Kit.block(m, "Rib", Vector3.new(0.15, 0.5, 0.17), round * CFrame.new(0, math.sin(a) * 0.92, -math.cos(a) * 0.9) * CFrame.Angles(a, 0, 0), Palette.Gold, gold)
+		end
+		Kit.wedge(m, "Point", Vector3.new(0.12, 0.52, 0.26), round * CFrame.new(0, 1.28, -0.42), Palette.Gold, gold)
+		Kit.ball(m, "Pearl", 0.19, round * CFrame.new(0, 1.6, -0.5), Palette.White, { shine = 0.2, shadow = false })
+	end
+	Kit.cylinder(m, "Crown", 0.98, 0.24, mid * CFrame.new(0, 1.0, 0), Palette.Gold, gold)
+	Kit.ball(m, "Cap", 0.62, mid * CFrame.new(0, 1.2, 0), ruby, { shine = 0.15 })
+	Kit.block(m, "Cross", Vector3.new(0.14, 0.62, 0.14), mid * CFrame.new(0, 1.78, 0), Palette.Gold, gold)
+	Kit.block(m, "Cross", Vector3.new(0.44, 0.14, 0.14), mid * CFrame.new(0, 1.84, 0), Palette.Gold, gold)
+end
+
 function Weapon.build(kind: string, at: CFrame, parent: Instance?): Model
 	local m = Kit.model(nil, "Weapon")
 	m:SetAttribute("Kind", kind)

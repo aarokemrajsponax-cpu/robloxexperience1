@@ -361,7 +361,7 @@ do
 	check("a spoiled save still opens", h ~= nil and #broke == 0, broke[1])
 	local s = h.save
 	local income = Economy.income(s.pets, s.spaces)
-	check("...with every number a real one", s.money == s.money and s.money >= 0 and s.earned >= 0 and s.spaces == E.spaces + #E.spacePrices and s.levels.speed == Config.TopLevel and s.levels.strength == 0 and s.levels.power == 0 and s.settings.music == 0.6 and s.settings.sounds == 1 and income == income)
+	check("...with every number a real one", s.money == s.money and s.money >= 0 and s.earned >= 0 and s.spaces == E.spaces + #E.spacePrices and s.levels.speed == 30 and s.levels.strength == 0 and s.levels.power == 0 and s.settings.music == 0.6 and s.settings.sounds == 1 and income == income)
 	local ids, twice = {}, false
 	for _, p in s.pets do
 		twice = twice or ids[p.uid] == true

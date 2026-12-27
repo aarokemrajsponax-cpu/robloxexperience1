@@ -16,6 +16,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
@@ -143,7 +144,7 @@ end
 
 -- What their pets earn a second, just now.
 local function earns(home: Home): number
-	return Economy.income(home.save.pets, home.save.spaces, home.save.stars) * home.boost * Bases.times
+	return Economy.income(home.save.pets, home.save.spaces, Economy.lift(home.save)) * home.boost * Bases.times
 end
 
 -- (Money changes many times a minute: then only the money is sent, not everything they own.)
@@ -319,7 +320,8 @@ local function hatch(home: Home, nest: number)
 			s.nextPet += 1
 			table.insert(s.pets, owned)
 			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
-			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish })
+			local have, all = Economy.set(s.found, h.rarity)
+			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
 			-- (The best ones, the whole server hears about.)
 			if Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
 				news({ kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
@@ -441,6 +443,11 @@ function ASK.train(home, kind)
 	Motion.placed(home.track, home.frame * at)
 	root.Anchored = true
 	character:SetAttribute("Training", kind)
+	-- (And so is what comes with it.)
+	local cocoon = Economy.milestone(level + 1)
+	if cocoon then
+		Bases.give(home.player, cocoon)
+	end
 	step(home, 4)
 	changed(home)
 end
@@ -490,23 +497,15 @@ function ASK.fuse(home, uid)
 	end
 	changed(home, true)
 end
--- A star: all of their training, and a good deal of money, for more from every pet for good.
+-- A star: enough of all four kinds of training, and a good deal of money, for more from every pet for good.
 function ASK.evolve(home)
 	local s = home.save
-	local all, most = Economy.trained(s.levels :: any)
+	local all, most = Economy.trained(s.levels :: any, s.stars)
 	local price = Economy.starPrice(s.stars)
 	if all < most or not price or not settled(home) or not spend(home, price) then
 		return
 	end
 	s.stars += 1
-	for name in s.levels :: any do
-		(s.levels :: any)[name] = 0
-	end
-	local character = home.player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.WalkSpeed = Bases.pace(home.player)
-	end
 	for name, style in Config.Styles do
 		if style.stars and s.stars >= style.stars then
 			Bases.award(home.player, name)
@@ -562,7 +561,7 @@ local function dress(home: Home)
 	end
 end
 
--- Buys an ability (it goes into a free slot), or puts one you have into slot 1 or 2.
+-- Buys an ability (it goes into a free slot), or puts one you have on a button.
 function ASK.ability(home, about)
 	local name = if type(about) == "table" then about.name else nil
 	local ability = if type(name) == "string" then Config.Abilities[name] else nil
@@ -584,10 +583,10 @@ function ASK.ability(home, about)
 		end
 	else
 		local slot = about.slot
-		if slot ~= 1 and slot ~= 2 then
+		if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Config.Slots then
 			return
 		end
-		-- (In the other slot already: the two change places. In this one: it's put away.)
+		-- (On another button already: the two change places. In this one: it's put away.)
 		local was = s.slots[slot]
 		for k = 1, Config.Slots do
 			if k ~= slot and s.slots[k] == name then
@@ -696,8 +695,7 @@ end
 -- How fast they walk on the island: a little faster the more they've trained.
 function Bases.pace(player: Player): number
 	local home = homes[player]
-	local level = if home then math.clamp(home.save.levels.speed, 0, Config.TopLevel) else 0
-	return E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * level / Config.TopLevel
+	return E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * Stats.far(if home then home.save.levels.speed else 0)
 end
 
 -- (Anybody off on a ride is free to walk where they get to, whatever their screen has said.)
@@ -781,7 +779,7 @@ local function opened(player: Player, save: Data.Save)
 		table.insert(save.hatching, { nest = 1, rarity = E.starter.rarity, opens = now + E.starter.open, of = E.starter.open })
 	else
 		local away = math.clamp(now - save.seen, 0, E.awayHours * 3600)
-		local made = Economy.income(save.pets, save.spaces, save.stars) * away * E.awayShare
+		local made = Economy.income(save.pets, save.spaces, Economy.lift(save)) * away * E.awayShare
 		if away > 120 and made >= 1 then
 			save.pad += made
 			show(player, "away", { seconds = now - save.seen, amount = made })
@@ -862,7 +860,9 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 				humanoid.WalkSpeed = Bases.pace(player)
 			end
 		end
-		show(player, "trained", { stat = t.kind, level = (s.levels :: any)[t.kind] })
+		-- (Every tenth level brings a cocoon.)
+		local level = (s.levels :: any)[t.kind]
+		show(player, "trained", { stat = t.kind, level = level, cocoon = Economy.milestone(level) })
 		changed(home, true)
 	end
 	if home.seen and now - home.saidAt >= 0.5 then

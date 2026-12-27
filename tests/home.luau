@@ -28,7 +28,7 @@ if process.args[2] == "sheets" then
 	local k = 0
 	for _, sheet in Load.module("src/shared/Art").sheets do
 		k += 1
-		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5 })[_]
+		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5, More = 6 })[_]
 	end
 end
 
@@ -48,7 +48,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -189,7 +189,11 @@ for _, device in Draw.devices do
 	for _, o in Economy.odds("Rare") do
 		total += o.chance
 	end
-	check(name .. ": the pet book: every rarity, with the odds of each pet", body():FindFirstChild("Celestial") ~= nil and body():FindFirstChild("Frostlight") == nil and body().Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Rare.Pet1.Odds.Text, "%%") ~= nil and math.abs(total - 1) < 1e-6)
+	check(name .. ": the pet book: every rarity, with the odds of each pet", body().Shelf:FindFirstChild("Celestial") ~= nil and body().Shelf:FindFirstChild("Frostlight") == nil and body().Shelf.Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Shelf.Rare.Pet5.Odds.Text, "^9%%$") ~= nil and math.abs(total - 1) < 1e-6)
+	check(name .. ": ...how many of each kind are found, and what finding them all does", body().Shelf.Common.Set.Text == "All found!" and body().Shelf.Rare.Set.Text == "3 of 5 found" and string.find(body().Foot.Line.Text, "5%% more, for good") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
+	Load.signalOf(body().Shelf.Epic.Pet2, "Activated"):Fire()
+	draw("book-picked")
+	check(name .. ": ...and a pet pressed says what it is, how likely and what it earns", body().Foot:FindFirstChild("Name").Text == "Dusk Stag" and string.find(body().Foot.Line.Text, "^28%% of Epic cocoons%. Earns %$") ~= nil, body().Foot.Line.Text)
 	Menus.tab("Special")
 	draw("special")
 	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " -\n", 1, true) ~= nil)
@@ -208,7 +212,7 @@ for _, device in Draw.devices do
 		return body().Stage.Get.Face.Does.Text
 	end
 	open("Weapons", "weapons")
-	check(name .. ": weapons: in hand, owned, for sale, and yours is the one that's up", tag("Glove") == "In hand" and tag("Bat") == "Yours" and tag("Pan") == "$250K" and body().Stage:FindFirstChild("Name").Text == Load.module("src/shared/Config").Weapons.Glove.name and does() == "In hand", tag("Pan"))
+	check(name .. ": weapons: in hand, owned, for sale, and yours is the one that's up", tag("Glove") == "In hand" and tag("Bat") == "Yours" and tag("Pan") == "$4.5M" and tag("Lolly") == "$900K" and body().Stage:FindFirstChild("Name").Text == Load.module("src/shared/Config").Weapons.Glove.name and does() == "In hand", tag("Pan"))
 	local quiet_ = #asked
 	Load.signalOf(body().Stage.Get, "Activated"):Fire()
 	check(name .. ": ...nothing to press for one that's in hand", #asked == quiet_)
@@ -216,14 +220,14 @@ for _, device in Draw.devices do
 	Load.signalOf(body().Stage.Get, "Activated"):Fire()
 	check(name .. ": ...another picked: big on the left, with a button to use it", body().Stage:FindFirstChild("Name").Text == Load.module("src/shared/Config").Weapons.Bat.name and does() == "Use it" and asked[#asked][1] == "weapon" and asked[#asked][2] == "Bat" and body().Stage:FindFirstChild("DamageBar") ~= nil)
 	open("Abilities", "abilities")
-	check(name .. ": abilities: what each costs, and which slot yours are in", tag("Decoy") == "$120K" and tag("Shield") == "Slot 1" and tag("Repel") == "Yours")
+	check(name .. ": abilities: what each costs, and which slot yours are in", tag("Decoy") == "$4M" and tag("Hop") == "$16K" and tag("Comet") == "$350M" and tag("Shield") == "Slot 1" and tag("Repel") == "Yours")
 	choose("Repel")
 	draw("abilities-owned")
-	check(name .. ": ...what it does, how often, and two places to put it", body().Stage:FindFirstChild("Get") == nil and body().Stage.Slot2.Face.Does.Text == "Slot 2" and body().Stage.Line.Text ~= "" and string.find(body().Stage.Often.Wait.Text, "^Every %d+s$") ~= nil)
+	check(name .. ": ...what it does, how often, and four places to put it", body().Stage:FindFirstChild("Get") == nil and body().Stage:FindFirstChild("Slot4") ~= nil and body().Stage:FindFirstChild("Slot5") == nil and body().Stage.Line.Text ~= "" and string.find(body().Stage.Often.Wait.Text, "^Every %d+s$") ~= nil)
 	Load.signalOf(body().Stage.Slot2, "Activated"):Fire()
 	choose("Decoy")
 	Load.signalOf(body().Stage.Get, "Activated"):Fire()
-	check(name .. ": ...a press asks for it", asked[#asked - 1][1] == "ability" and asked[#asked - 1][2].name == "Repel" and asked[#asked - 1][2].slot == 2 and asked[#asked][2].name == "Decoy" and does() == "Buy  $120K")
+	check(name .. ": ...a press asks for it", asked[#asked - 1][1] == "ability" and asked[#asked - 1][2].name == "Repel" and asked[#asked - 1][2].slot == 2 and asked[#asked][2].name == "Decoy" and does() == "Buy  $4M")
 	open("Style", "trails")
 	check(name .. ": trails: worn, owned, for sale", tag("Skyline") == "Wearing" and does() == "Take off" and tag("Mist") == "Yours" and tag("Royal") == "$500K")
 	choose("Royal")
@@ -401,17 +405,23 @@ for _, device in Draw.devices do
 	Menus.tab("Stars")
 	Menus.draw(true)
 	draw("stars")
-	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Title.Text == "Evolve to Star 2" and body().Evolve.Face.Does.Text == "Training: 6 of 40 levels" and body().Now.Star.Text == "Star 1 of 10" and body().Now.Lift.Text == "Pets earn +25%")
+	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Title.Text == "Evolve to Star 2" and body().Evolve.Face.Does.Text == "Training: 6 of 80 levels" and body().Now.Star.Text == "Star 1 of 10" and body().Now.Lift.Text == "Pets earn +25%")
 	press(body().Evolve)
 	check(name .. ": ...and pressing it then does nothing", asked[#asked][1] ~= "evolve")
 	local was, had = save.levels, save.money
-	save.levels, save.money = { speed = 10, strength = 10, power = 10, grip = 10 }, 9000000
+	save.levels, save.money = { speed = 20, strength = 20, power = 34, grip = 20 }, 9000000
 	Menus.draw(true)
 	draw("stars-ready")
+	check(name .. ": with the training done it's ready, and says you lose nothing by it", string.find(body().Evolve.Face.Does.Text, "^Evolve") ~= nil and (function()
+		for _, d in body():GetDescendants() do
+			if d:IsA("TextLabel") and d.Text == "You keep everything, training too." then
+				return true
+			end
+		end
+		return false
+	end)(), body().Evolve.Face.Does.Text)
 	press(body().Evolve)
-	check(name .. ": with everything trained it asks twice, and says what it costs you", asked[#asked][1] ~= "evolve" and string.find(body().Evolve.Face.Does.Text, "back to 0") ~= nil)
-	press(body().Evolve)
-	check(name .. ": ...then asks the server", asked[#asked][1] == "evolve")
+	check(name .. ": ...a press asks the server", asked[#asked][1] == "evolve")
 	save.levels, save.money = was, had
 	-- Three alike.
 	local extra = {}
@@ -469,7 +479,7 @@ for _, device in Draw.devices do
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
 	Menus.draw(true)
 	draw("shopOwned")
-	check(name .. ": on sale: at the price Roblox gives, and what's yours is ready to use", Menus.selling() and priced(body().Storm.GetStorm, "799") and priced(body().Freeze.GetFreeze, "1,499") and body().Moon.Use.Face.Does.Text == "Use it" and body().Guard.Slot2.Face.Does.Text == "Slot 2", body().Freeze.GetFreeze.Face.Does.Text)
+	check(name .. ": on sale: at the price Roblox gives, and what's yours is ready to use", Menus.selling() and priced(body().Storm.GetStorm, "799") and priced(body().Freeze.GetFreeze, "1,499") and body().Moon.Use.Face.Does.Text == "Use it" and body().Guard.Use.Face.Does.Text == "Use it", body().Freeze.GetFreeze.Face.Does.Text)
 	check(name .. ": ...each with its own picture", body().Storm.Art.Image == "rbxassetid://" .. Products.byId.Storm.picture and body().Moon.Art.Image ~= body().Storm.Art.Image)
 	Load.signalOf(body().Storm.GetStorm, "Activated"):Fire()
 	check(name .. ": ...a press asks the server", asked[#asked][1] == "buy" and asked[#asked][2] == "Storm")
@@ -508,7 +518,7 @@ for _, device in Draw.devices do
 	check(name .. ": ...nor more than the bag holds", body().Time1:FindFirstChild("GetTime1") ~= nil and body().Time5:FindFirstChild("GetTime5") == nil and body().Time5.Nothing.Face.Does.Text == "Bag's full")
 	save.extra = 3
 	Load.signalOf(body().Hatch.Odds, "Activated"):Fire()
-	check(name .. ": ...what's in a cocoon, and how likely, is a press away from it", Panel.current() == "Pets" and body():FindFirstChild("Celestial") ~= nil)
+	check(name .. ": ...what's in a cocoon, and how likely, is a press away from it", Panel.current() == "Pets" and body().Shelf:FindFirstChild("Celestial") ~= nil)
 	open("Shop")
 	Menus.rush = function()
 		return false
@@ -603,7 +613,7 @@ for _, device in Draw.devices do
 	check(name .. ": first the pet...", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Dawn Phoenix")
 	draw("reveal-plain")
 	run(5.2)
-	check(name .. ": ...then it turns to gold, and says how rare that is", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, "1 in 38,000", 1, true) ~= nil, Draw.on(gui, "Reveal").Card.Rarity.Text)
+	check(name .. ": ...then it turns to gold, and says how rare that is", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, "1 in 49,000", 1, true) ~= nil, Draw.on(gui, "Reveal").Card.Rarity.Text)
 	draw("reveal-gold")
 	run(14)
 	check(name .. ": ...and goes by itself", over and plain ~= nil)

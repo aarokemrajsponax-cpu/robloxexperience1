@@ -29,11 +29,12 @@ export type Save = {
 	queue: { string }, -- cocoons waiting for a nest
 	buddy: number, -- which pet walks with them (its uid; 0: their finest, -1: none)
 	levels: { speed: number, strength: number, power: number, grip: number },
+	road: number, -- which training their levels are counted in: 1, the one that goes to 100
 	spaces: number,
 	weapons: { [string]: boolean },
 	weapon: string,
 	abilities: { [string]: boolean },
-	slots: { string }, -- the two abilities in use ("" for none)
+	slots: { string }, -- the abilities in use, one to a button ("" for none)
 	extra: number, -- Extra Times they have
 	rush: number, -- Hatch Nows paid for and not used yet
 	wanted: string, -- the season's style they were last shown the price of ("" for none)
@@ -72,11 +73,12 @@ local TEMPLATE: Save = {
 	queue = {},
 	buddy = 0,
 	levels = { speed = 0, strength = 0, power = 0, grip = 0 },
+	road = 0,
 	spaces = Config.Economy.spaces,
 	weapons = { Bat = true },
 	weapon = "Bat",
 	abilities = {},
-	slots = { "", "" },
+	slots = { "", "", "", "" },
 	extra = 0,
 	rush = 0,
 	wanted = "",
@@ -177,6 +179,15 @@ local function tidy(save: Save)
 	save.skill = sound(save.skill, 0, 1, Config.Skill.start)
 	save.reached = whole(save.reached, 0, 100, 0)
 	save.spaces = whole(save.spaces, E.spaces, E.spaces + #E.spacePrices, E.spaces)
+	-- (Saved when training stopped at 10: what they paid for ten of those buys about thirty of these. And
+	-- nobody who has evolved is left short of the training their stars ask for.)
+	if save.road ~= 1 then
+		for name in TEMPLATE.levels do
+			local had = whole((save.levels :: any)[name], 0, 10, 0)
+			;(save.levels :: any)[name] = math.max(had * 3, whole(save.stars, 0, Config.Stars.most, 0) * Config.Stars.every)
+		end
+		save.road = 1
+	end
 	for name in TEMPLATE.levels do
 		(save.levels :: any)[name] = whole((save.levels :: any)[name], 0, Config.TopLevel, 0)
 	end

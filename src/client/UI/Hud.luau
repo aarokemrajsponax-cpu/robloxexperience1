@@ -37,7 +37,7 @@ export type View = {
 	out: number?, -- knocked out: seconds until you're back
 	cooldowns: { [string]: { left: number, of: number } }, -- by button: Hit, Shove, Boost
 	boosting: boolean,
-	abilities: { { name: string, left: number, of: number, on: boolean } }?, -- the two slots ("" for none)
+	abilities: { { name: string, left: number, of: number, on: boolean } }?, -- one to a button ("" for none)
 	power: { name: string, left: number }?,
 	caught: { name: string, left: number }?, -- somebody's Freeze or Glitch has you
 	extra: number?, -- Extra Times you have, while one can be used
@@ -78,9 +78,9 @@ local CARD = 380
 Hud.onButton = function(_name: string, _down: boolean) end
 
 -- What an ability's button says under it.
-local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch" }
+local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch", Hop = "Hop", Hook = "Grapple", Trap = "Trap", Swap = "Swap", Comet = "Comet" }
 -- And what the big one does.
-local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash" }
+local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash", Pillow = "Fluff", Trout = "Splat", Lolly = "Whack", Anchor = "Smash", Wand = "Zap", Scepter = "Bash" }
 
 local function clock(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))
@@ -428,8 +428,11 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		at("Hit", if small then 82 else 100, jump + 12, if small then 18 else 96, STRIKE)
 		at("Grab", if small then 66 else 80, if small then 20 else 66, if small then 104 else 222, Palette.Lime)
 		at("Boost", if small then 66 else 80, jump + (if small then 104 else 124), if small then 18 else 96, Palette.Sky)
-		at("Ability1", if small then 60 else 76, jump + (if small then 18 else 24), if small then 118 else 222, Palette.Purple)
-		at("Ability2", if small then 60 else 76, jump + (if small then 94 else 116), if small then 106 else 200, Palette.Purple)
+		-- (The four abilities go round the outside of those, in an arc.)
+		at("Ability1", if small then 56 else 74, jump + (if small then 16 else 22), if small then 112 else 218, Palette.Purple)
+		at("Ability2", if small then 56 else 74, jump + (if small then 82 else 108), if small then 108 else 208, Palette.Purple)
+		at("Ability3", if small then 56 else 74, jump + (if small then 148 else 194), if small then 92 else 182, Palette.Purple)
+		at("Ability4", if small then 56 else 74, jump + (if small then 178 else 214), if small then 26 else 96, Palette.Purple)
 	else
 		local keys = Look.box(g, "Keys", UDim2.new(1, 0, 0, 78), UDim2.new(0.5, 0, 1, -14))
 		keys.AnchorPoint = Vector2.new(0.5, 1)
@@ -441,7 +444,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		along.SortOrder = Enum.SortOrder.LayoutOrder
 		along.Parent = keys
 		parts.keys = keys
-		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", STRIKE }, { "Boost", "Q", Palette.Sky }, { "Ability1", "1", Palette.Purple }, { "Ability2", "2", Palette.Purple } } :: { { any } } do
+		for k, b in { { "Grab", "E", Palette.Lime }, { "Hit", "Click", STRIKE }, { "Boost", "Q", Palette.Sky }, { "Ability1", "1", Palette.Purple }, { "Ability2", "2", Palette.Purple }, { "Ability3", "3", Palette.Purple }, { "Ability4", "4", Palette.Purple } } :: { { any } } do
 			local made = button(keys, b[1], KEY, b[3], b[2])
 			made.LayoutOrder = k
 			parts.buttons[b[1]] = made

@@ -79,6 +79,69 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 			Kit.block(m, "Line", V(0.6, 0.18, 0.3), CF(1.0, k * 0.42, 0), P.White, S)
 		end
 	end,
+	Hop = function(m)
+		-- A spring under a pair of wings.
+		for k = 0, 3 do
+			Kit.cylinder(m, "Coil", 1.0 - k % 2 * 0.12, 0.17, CF(0, -0.95 + k * 0.28, 0) * A(0.24, 0, if k % 2 == 0 then 0.14 else -0.14), if k % 2 == 0 then P.Cloud else P.SlateLight, S)
+		end
+		Kit.egg(m, "Shoe", V(1.0, 0.72, 1.2), CF(0, 0.36, 0), P.Mint, S)
+		for _, s in { -1, 1 } do
+			for k = 0, 2 do
+				Kit.egg(m, "Feather", V(0.92 - k * 0.16, 0.34, 0.24), CF(s * (0.78 - k * 0.1), 0.78 - k * 0.27, 0) * A(0, 0, s * (0.62 - k * 0.26)), P.White, S)
+			end
+		end
+	end,
+	Hook = function(m)
+		-- A gold hook on the end of a rope.
+		for k = 0, 2 do
+			Kit.egg(m, "Rope", V(0.36, 0.5, 0.36), CF(0.6, 1.22 - k * 0.27, 0) * A(0, 0, 0.5), if k % 2 == 0 then P.Cream else P.shade(P.Cream, -0.16), S)
+		end
+		Kit.cylinder(m, "Collar", 0.56, 0.24, CF(0.6, 0.46, 0), P.Slate, S)
+		Kit.cylinder(m, "Shank", 0.34, 0.72, CF(0.6, 0.06, 0), P.Gold, S)
+		for k = 0, 11 do
+			local a = math.rad(-4 - k * 15)
+			Kit.ball(m, "Hook", 0.36 - k * 0.004, CF(-0.1 + math.cos(a) * 0.7, -0.36 + math.sin(a) * 0.7, 0), P.Gold, S)
+		end
+		Kit.egg(m, "Point", V(0.3, 0.9, 0.3), CF(-0.8, -0.02, 0), P.Gold, S)
+		Kit.egg(m, "Barb", V(0.24, 0.56, 0.26), CF(-0.6, 0.08, 0) * A(0, 0, 0.72), P.Yellow, S)
+	end,
+	Trap = function(m)
+		-- A pot of honey, running over.
+		Kit.egg(m, "Pot", V(1.8, 1.6, 1.4), CF(0, -0.35, 0), P.Orange, S)
+		Kit.cylinder(m, "Rim", 1.5, 0.34, CF(0, 0.42, 0) * A(0.24, 0, 0), P.shade(P.Orange, -0.16), S)
+		Kit.cylinder(m, "Honey", 1.26, 0.4, CF(0, 0.5, 0) * A(0.24, 0, 0), P.Yellow, { shine = 0.15 })
+		for k, d in { { -0.42, 0.72 }, { 0.02, 1.05 }, { 0.44, 0.56 } } do
+			Kit.egg(m, "Drip", V(0.38, d[2], 0.3), CF(d[1], 0.5 - d[2] * 0.42, -0.72 + math.abs(d[1]) * 0.24), if k == 2 then P.shade(P.Yellow, 0.24) else P.Yellow, { shine = 0.15 })
+		end
+		Kit.egg(m, "Glint", V(0.2, 0.42, 0.12), CF(-0.6, -0.24, -0.56) * A(0, 0, 0.3), P.White)
+	end,
+	Swap = function(m)
+		-- Two arrows, each chasing the other round.
+		for _, s in { -1, 1 } do
+			local c = if s < 0 then P.Pink else P.Sky
+			for k = 0, 4 do
+				local a = math.rad(24 + k * 27) + (if s < 0 then math.pi else 0)
+				Kit.block(m, "Arc", V(0.4, 0.52, 0.42), CF(math.cos(a) * 0.86, math.sin(a) * 0.86, 0) * A(0, 0, a), c, S)
+			end
+			local a = math.rad(156) + (if s < 0 then math.pi else 0)
+			local tip = CF(math.cos(a) * 0.86, math.sin(a) * 0.86, 0) * A(0, 0, a)
+			for _, x in { -1, 1 } do
+				Kit.wedge(m, "Head", V(0.44, 0.62, 0.52), tip * CF(x * 0.26, 0.2, 0) * A(0, x * math.rad(-90), 0), c, S)
+			end
+		end
+	end,
+	Comet = function(m)
+		-- Coming down from the top right, with its tail behind it.
+		local way = CF(0, 0, 0) * A(0, 0, math.rad(-42))
+		for k, t in { { 1.5, 1.9, P.Red }, { 1.2, 1.7, P.Orange }, { 0.8, 1.4, P.Yellow } } :: { { any } } do
+			Kit.egg(m, "Tail", V(t[1], t[2], 0.7 + k * 0.06), way * CF(0, 0.3 + (3 - k) * 0.16, 0.1 - k * 0.08), t[3], S)
+			Kit.egg(m, "Lick", V(t[1] * 0.4, t[2] * 0.76, 0.5 + k * 0.06), way * CF(0.36 - k * 0.3, 0.86 - k * 0.04, 0.1 - k * 0.08), t[3], S)
+		end
+		Kit.ball(m, "Rock", 1.12, way * CF(0, -0.56, -0.2), Color3.fromRGB(116, 76, 84), S)
+		for _, p in { V(-0.2, -0.42, -0.68), V(0.22, -0.72, -0.66), V(0.14, -0.3, -0.66) } do
+			Kit.egg(m, "Dent", V(0.26, 0.24, 0.14), way * CF(p), Color3.fromRGB(84, 52, 62))
+		end
+	end,
 	Decoy = function(m)
 		for k, x in { 0.4, -0.35 } do
 			local fade = if k == 1 then 0.55 else 0

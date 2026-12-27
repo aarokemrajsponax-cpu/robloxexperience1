@@ -10,12 +10,15 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 **Your base.** Everyone gets one of eight round an island. Cocoons open in the nests on the right (each
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
-on. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
+on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
+There are 47 pets, 31 of them in the seven ordinary kinds of cocoon; finding every one of a kind is worth 5%
+more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
 free, and so is any ride you can't afford). There are two arenas, taking turns: the **Garden** by day
-(white stone, hedges and gold) and the **Observatory** by night. Five weapons, health and knock-outs, a
+(white stone, hedges and gold) and the **Observatory** by night. Eleven weapons to buy with money and thirteen abilities (four
+at a time, each on its own button), health and knock-outs, a
 Boost button, high places, secret ways through, launch pads, moving platforms, power stations and a
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
 moment somebody else joins. Cocoons you win are in your nests when you get home.
@@ -49,11 +52,13 @@ A round pays for what you did in it, and more the more your pets earn.
 **Goals, fusing and stars.** Three goals a day, paid the moment they're
 done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
 finish) can be fused into one in the next finish: plain, golden, starlit. With all four kinds of training
-at the top a player can evolve, up to ten times: training starts again from 0, everything their pets earn
-goes up by a quarter for good, and a gold star shows beside their name. The robots in
-`tests/week.luau` reached the first star after about five days of an hour a day, and hadn't after a week of a
-quarter of an hour; all ten should last the keenest player over a month. The numbers are in `Config.Goals`,
-`Config.Fuse` and `Config.Stars`; the server's side is in `Services/Daily` and `Services/Bases`.
+at level 10 a player can evolve and get a star, at level 20 another, and so on up to ten at level 100. Nothing
+is lost by it: everything their pets earn goes up by a quarter for good, a Legendary cocoon comes with it, and
+a gold star shows beside their name. (Saves from when training stopped at 10 are carried over when they're
+opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 21 after
+three hours of play, 37 and two stars after ten, 63 after forty, 77 and six stars after a hundred. The numbers
+are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the server's side is in
+`Services/Daily` and `Services/Bases`.
 
 **Presents, and a bad run.** Every day somebody plays there's a present waiting at home, seven to a card:
 five cocoons, up to a Legendary, and two lots of money worth half an hour and an hour of what their pets
@@ -144,9 +149,10 @@ screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.lu
 ## The pictures in the menus
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
-(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into five sheets in
-`tools/art/publish`. They're uploaded, and their numbers are at the top of `src/shared/Art.luau`. If you
-draw one again:
+(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into six sheets in
+`tools/art/publish`. Five are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **The sixth,
+`sheet-more.png` (the new pets, weapons and abilities), is still to be uploaded**: until its number is there
+(`More`, in the same list) those show as small 3D models instead. To put one up, or draw one again:
 
 1. In Studio: **View** → **Asset Manager** → **Import**, and pick the sheet (as an image, not a decal),
    with the same owner as the game, or the game can't show it.

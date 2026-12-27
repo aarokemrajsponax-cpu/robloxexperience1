@@ -66,6 +66,25 @@ function PetView.make(id: string, parent: Instance?, finish: string?, how: How?)
 		e.Rate = 2 + show * 4
 		e.Parent = box
 		sparks = e
+		-- Its aura: a slow mist of light, rising off it.
+		if show >= 2 then
+			local mist = Instance.new("ParticleEmitter")
+			mist.Name = "Aura"
+			mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			mist.Color = ColorSequence.new(colour, Palette.Rarity[(Pets.byId[id] or Pets.list[1]).rarity].main)
+			mist.LightEmission = 1
+			mist.LightInfluence = 0
+			mist.Lifetime = NumberRange.new(1.2, 2)
+			mist.Speed = NumberRange.new(0.6, 1.4)
+			mist.SpreadAngle = Vector2.new(14, 14)
+			mist.Rotation = NumberRange.new(0, 360)
+			mist.RotSpeed = NumberRange.new(-24, 24)
+			mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2 * size), NumberSequenceKeypoint.new(0.5, 2.3 * size), NumberSequenceKeypoint.new(1, 1.4 * size) })
+			mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.86), NumberSequenceKeypoint.new(1, 1) })
+			mist.Rate = show * 2
+			mist.ZOffset = -1.5
+			mist.Parent = box
+		end
 	end
 	local rig = Rig.bind(built.model, built.root, joints)
 	built.model.Parent = parent
@@ -85,6 +104,7 @@ function PetView.pose(view: View, at: CFrame, now: number, joy: number?)
 	view.rig.root.CFrame = at * CFrame.new(0, up, 0)
 	-- (The ring stays on the ground while it hops.)
 	Rig.turn(view.rig, "ring", CFrame.new(0, -(up - view.float), 0) * CFrame.Angles(0, t * 0.5, 0))
+	Rig.turn(view.rig, "aura", CFrame.new(0, -(up - view.float) + math.sin(t * 2.6) * 0.1 - 0.05, 0) * CFrame.Angles(0, -t * 0.7, 0))
 	Rig.turn(view.rig, "shaft", CFrame.new(0, -up, 0))
 	Rig.turn(view.rig, "orbit", CFrame.new(0, math.sin(t * 1.4) * 0.12, 0) * CFrame.Angles(0, -t * 0.9, 0))
 	Rig.turn(view.rig, "halo", CFrame.new(0, math.sin(t * 1.9) * 0.08, 0) * CFrame.Angles(0, t * 0.7, 0))

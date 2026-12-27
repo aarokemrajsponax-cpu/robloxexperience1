@@ -30,6 +30,10 @@ local PLAIN = { colour = Color3.fromRGB(240, 244, 255), life = 0.12, fade = 0.62
 local SWEEPS: { [string]: typeof(PLAIN) } = {
 	Moon = { colour = Color3.fromRGB(176, 196, 255), life = 0.22, fade = 0.2, lit = 0.8 },
 	Storm = { colour = Color3.fromRGB(150, 206, 255), life = 0.2, fade = 0.25, lit = 0.8 },
+	Trout = { colour = Color3.fromRGB(150, 226, 232), life = 0.18, fade = 0.35, lit = 0.4 },
+	Lolly = { colour = Color3.fromRGB(255, 150, 196), life = 0.18, fade = 0.35, lit = 0.4 },
+	Wand = { colour = Color3.fromRGB(255, 232, 140), life = 0.26, fade = 0.2, lit = 0.8 },
+	Scepter = { colour = Color3.fromRGB(255, 206, 110), life = 0.24, fade = 0.25, lit = 0.7 },
 }
 local function sweep(kind: string, grip: BasePart, tip: BasePart, high: number): Trail
 	local about = SWEEPS[kind] or PLAIN

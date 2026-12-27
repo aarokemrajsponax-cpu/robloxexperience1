@@ -15,8 +15,13 @@ export type Stats = {
 	grab: number, -- seconds to pick something up
 }
 
+-- How far along a level is, 0 to 1: quick at first, then slower and slower.
+function Stats.far(level: number): number
+	return math.sqrt(math.clamp(level, 0, Config.TopLevel) / Config.TopLevel)
+end
+
 local function at(range: { number }, level: number): number
-	local t = math.clamp(level, 0, Config.TopLevel) / Config.TopLevel
+	local t = Stats.far(level)
 	return range[1] + (range[2] - range[1]) * t
 end
 

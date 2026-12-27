@@ -64,6 +64,7 @@ local fight: Vespera.Vespera? = nil
 local contest: Contest.Contest? = nil
 local helpers: { [string]: Helper } = {}
 local decoys: { [string]: Decoy } = {}
+local comets: { { who: string, at: Vector3, lands: number } } = {} -- on their way down
 local began, day = 0, 0
 local rules = { level = "Normal", double = false } -- for the next battle (the owner can change them)
 local using = rules -- and the one that's on
@@ -494,6 +495,7 @@ local function clear()
 	fight, contest = nil, nil
 	table.clear(helpers)
 	table.clear(decoys)
+	table.clear(comets)
 	markers:ClearAllChildren()
 	for _, name in { "Phase", "Health", "MostHealth", "Guard", "OpenTo", "State", "BloomsTo", "Bloom1", "Bloom2", "Bloom3", "Bloom4", "Reach", "Level", "Limit" } do
 		state:SetAttribute(name, nil)
@@ -742,6 +744,52 @@ end
 function USE.Guard(g, at, look, now)
 	helpers[g.id .. "!"] = { owner = g.id, kind = "Guard", at = at - look * 3, look = look, hitAt = now + 0.6, untilTime = now + (Config.Abilities.Guard.time or 0) }
 end
+function USE.Hop(g, at, look)
+	local v = fight
+	if v then
+		local far = Config.Abilities.Hop.reach or 0
+		g.body.fling(world(at), world(Domain.within(at + look * far, v.reach - 2)))
+	end
+end
+-- (Nobody to trade places with: they're simply somewhere else.)
+function USE.Swap(g, at, look, now)
+	local v, c = fight, contest
+	if v and c then
+		local to = Domain.within(at + look * 26, v.reach - 2)
+		g.body.place(world(to), look)
+		c:tell({ kind = "swapped", who = g.id, at = world(at), to = world(to) })
+	end
+end
+-- (The nearest of her moths, or her.)
+function USE.Hook(g, at, look, now)
+	local v, about = fight, Config.Abilities.Hook
+	if not v then
+		return
+	end
+	local best: number?, bestFar = nil, about.reach or 0
+	for id, m in v.moths do
+		local far = Domain.flat(m.at - at)
+		if far <= bestFar then
+			best, bestFar = id, far
+		end
+	end
+	if best then
+		v.moths[best].at = Domain.within(at + look * 4, v.reach - 2)
+		v:swat(g.id, best, about.blow or 0, now)
+	elseif v.up < 5 and Domain.flat(v.at - at) <= (about.reach or 0) + GIRTH then
+		land(g.id, 0, about.blow or 0, now)
+	end
+end
+function USE.Comet(g, at, look, now)
+	local v, c, about = fight, contest, Config.Abilities.Comet
+	if v and c then
+		local near = v.up < 5 and Domain.flat(v.at - at) <= (about.reach or 0) + GIRTH
+		local to = if near then v.at else Domain.within(at + look * 18, v.reach - 2)
+		to = Vector3.new(to.X, 0, to.Z)
+		table.insert(comets, { who = g.id, at = to, lands = now + (about.wait or 0) })
+		c:tell({ kind = "comet", who = g.id, at = world(to), amount = about.wait })
+	end
+end
 -- (There are no rivals here: her moths are stopped in the air, and she feels it herself.)
 local function hack(name: string)
 	local about = Config.Abilities[name]
@@ -751,8 +799,8 @@ local function hack(name: string)
 			return
 		end
 		for id, m in table.clone(v.moths) do
-			if Vector3.new(m.at.X - at.X, 0, m.at.Z - at.Z).Magnitude <= (about.reach or 0) then
-				m.biteAt = now + (about.time or 0) + 1
+			if Vector3.new(m.at.X - at.X, 0, m.at.Z - at.Z).Magnitude <= (if name == "Trap" then 16 else about.reach or 0) then
+				m.biteAt = now + (about.stick or about.time or 0) + 1
 				v:swat(g.id, id, about.blow or 0, now)
 			end
 		end
@@ -763,6 +811,7 @@ local function hack(name: string)
 end
 hack("Freeze")
 hack("Glitch")
+hack("Trap")
 
 local function press(player: Player, button: unknown, now: number)
 	local g = guests[Bodies.idOf(player)]
@@ -791,8 +840,8 @@ local function press(player: Player, button: unknown, now: number)
 		end
 	elseif button == "boost" then
 		c:boost(g.id, now)
-	elseif button == "ability1" or button == "ability2" then
-		local slot = if button == "ability1" then 1 else 2
+	elseif Contest.BUTTONS[button] then
+		local slot = Contest.BUTTONS[button]
 		local look = g.body.facing()
 		-- (Nothing to pull: it isn't used up.)
 		if c.fighters[g.id].slots[slot] == "Magnet" and next(v.drops) == nil then
@@ -811,6 +860,24 @@ local function company(now: number, dt: number)
 	local v = fight
 	if not v then
 		return
+	end
+	for k = #comets, 1, -1 do
+		local comet, c = comets[k], contest
+		if now >= comet.lands then
+			table.remove(comets, k)
+			local about = Config.Abilities.Comet
+			if c then
+				c:tell({ kind = "crash", who = comet.who, at = world(comet.at) })
+			end
+			for id, m in table.clone(v.moths) do
+				if Domain.flat(m.at - comet.at) <= (about.wide or 0) then
+					v:swat(comet.who, id, about.blow or 0, now)
+				end
+			end
+			if v.up < 5 and Domain.flat(v.at - comet.at) <= (about.wide or 0) + GIRTH then
+				land(comet.who, 0, about.blow or 0, now)
+			end
+		end
 	end
 	for key, h in helpers do
 		local about, id = Config.Abilities[h.kind or "Helper"], h.owner or key

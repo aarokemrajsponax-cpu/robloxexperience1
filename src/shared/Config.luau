@@ -22,6 +22,10 @@ export type Ability = {
 	run: number?,
 	rest: number?, -- whoever it has just been used on is safe from it for this long after
 	blow: number?, -- what it does to Vespera and her moths instead
+	cone: number?, -- it needs a rival in front: how squarely (1 is dead ahead)
+	stick: number?, -- how long a trap holds whoever steps in it
+	wait: number?, -- seconds before it lands...
+	wide: number?, -- ...on everyone within this
 	premium: boolean?, -- sold for Robux (Shared/Products), never for money
 }
 
@@ -93,13 +97,14 @@ local Config = {
 		carry = 1.18, -- and while holding: less, so a holder can still be caught
 	},
 
-	-- What each attribute is worth at level 0 and at the top level ------------------------------
-	TopLevel = 10,
+	-- What each attribute is worth at level 0 and at the top level. The first levels do the most: by
+	-- level 25 you're halfway there (Shared/Stats), so somebody new is never hopeless against somebody old.
+	TopLevel = 100,
 	Attributes = {
-		speed = { run = { 16, 17.6 } },
-		strength = { carry = { 0.72, 0.76 }, shove = { 8, 10 } },
-		power = { hit = { 1, 1.25 } }, -- times what a weapon does
-		grip = { grip = { 100, 125 }, grab = { 0.6, 0.45 } },
+		speed = { run = { 16, 18 } },
+		strength = { carry = { 0.72, 0.77 }, shove = { 8, 10.5 } },
+		power = { hit = { 1, 1.32 } }, -- times what a weapon does
+		grip = { grip = { 100, 132 }, grab = { 0.6, 0.42 } },
 	},
 
 
@@ -134,11 +139,25 @@ local Config = {
 			knock = 2.5,
 			targets = 1,
 		},
-		Slap = {
+		Pillow = {
 			order = 3,
+			name = "Feather Pillow",
+			line = "Fluffy. Shoves two rivals at once.",
+			price = 2500,
+			damage = 7,
+			grip = 17,
+			cooldown = 0.75,
+			lands = 0.14,
+			reach = 9.5,
+			cone = -0.05,
+			knock = 9,
+			targets = 2,
+		},
+		Slap = {
+			order = 4,
 			name = "Mega Slap",
 			line = "Slow. Sends a whole crowd flying.",
-			price = 5000,
+			price = 9000,
 			damage = 9,
 			grip = 21,
 			cooldown = 1.05,
@@ -148,11 +167,25 @@ local Config = {
 			knock = 15,
 			targets = 3,
 		},
+		Trout = {
+			order = 5,
+			name = "Flying Trout",
+			line = "A big wet slap, from a step further off.",
+			price = 40000,
+			damage = 10,
+			grip = 20,
+			cooldown = 0.8,
+			lands = 0.13,
+			reach = 11,
+			cone = 0.05,
+			knock = 8,
+			targets = 1,
+		},
 		Glove = {
-			order = 4,
+			order = 6,
 			name = "Spring Glove",
 			line = "Punches from far away.",
-			price = 40000,
+			price = 180000,
 			damage = 9,
 			grip = 21,
 			cooldown = 0.95,
@@ -162,11 +195,25 @@ local Config = {
 			knock = 9,
 			targets = 1,
 		},
+		Lolly = {
+			order = 7,
+			name = "Giant Lollipop",
+			line = "Sweet to look at. Not to be hit by.",
+			price = 900000,
+			damage = 13,
+			grip = 25,
+			cooldown = 0.87,
+			lands = 0.15,
+			reach = 10,
+			cone = 0.15,
+			knock = 7,
+			targets = 1,
+		},
 		Pan = {
-			order = 5,
+			order = 8,
 			name = "Pancake Pan",
 			line = "One huge bonk.",
-			price = 250000,
+			price = 4500000,
 			damage = 18,
 			grip = 35,
 			cooldown = 1.3,
@@ -176,10 +223,52 @@ local Config = {
 			knock = 8,
 			targets = 1,
 		},
+		Anchor = {
+			order = 9,
+			name = "Ship's Anchor",
+			line = "Very slow. Flattens two at a time.",
+			price = 22000000,
+			damage = 19,
+			grip = 38,
+			cooldown = 1.4,
+			lands = 0.24,
+			reach = 10,
+			cone = -0.1,
+			knock = 12,
+			targets = 2,
+		},
+		Wand = {
+			order = 10,
+			name = "Star Wand",
+			line = "Quick little zaps, from a long way off.",
+			price = 110000000,
+			damage = 9,
+			grip = 18,
+			cooldown = 0.65,
+			lands = 0.11,
+			reach = 12,
+			cone = 0.5,
+			knock = 5,
+			targets = 1,
+		},
+		Scepter = {
+			order = 11,
+			name = "Royal Scepter",
+			line = "Strong, wide, and very fancy.",
+			price = 500000000,
+			damage = 14,
+			grip = 28,
+			cooldown = 0.87,
+			lands = 0.15,
+			reach = 11.5,
+			cone = 0,
+			knock = 8,
+			targets = 2,
+		},
 		-- For Robux (Shared/Products): better than the rest on every count. Even so, it takes
 		-- two seconds of hits in a row to loosen anybody's hold.
 		Moon = {
-			order = 6,
+			order = 12,
 			name = "Moonblade",
 			line = "Fast, with a very long reach.",
 			price = 0,
@@ -194,7 +283,7 @@ local Config = {
 			targets = 2,
 		},
 		Storm = {
-			order = 7,
+			order = 13,
 			name = "Storm Hammer",
 			line = "Hits everyone in front of you, hard.",
 			price = 0,
@@ -226,24 +315,29 @@ local Config = {
 		},
 	},
 
-	-- Abilities: two at a time, each on its own clock. None of them wins a round alone. `time` is how
+	-- Abilities: four at a time, each on its own clock. None of them wins a round alone. `time` is how
 	-- long it lasts, `icon` its picture (Shared/Models/Icon).
-	Slots = 2,
+	Slots = 4,
 	Abilities = {
 		Dash = { order = 1, name = "Dash", line = "Leap forward. Shorter while you're carrying.", price = 300, cooldown = 12, reach = 20, carry = 11, icon = "Dash" },
-		Repel = { order = 2, name = "Repel Burst", line = "Throws everyone near you back.", price = 900, cooldown = 22, reach = 14, push = 15, damage = 5, grip = 22, icon = "Repel" },
-		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 2500, cooldown = 20, reach = 30, icon = "Magnet" },
-		Wind = { order = 4, name = "Second Wind", line = "Gives back health, and some grip.", price = 9000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
-		Shield = { order = 5, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 35000, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
-		Decoy = { order = 6, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 120000, cooldown = 26, time = 3, icon = "Decoy" },
-		Grip = { order = 7, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 400000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
-		Helper = { order = 8, name = "Helper Bot", line = "A little robot fights beside you.", price = 1200000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+		Repel = { order = 2, name = "Repel Burst", line = "Throws everyone near you back.", price = 1200, cooldown = 22, reach = 14, push = 15, damage = 5, grip = 22, icon = "Repel" },
+		Magnet = { order = 3, name = "Cocoon Magnet", line = "Pulls a free cocoon straight to you.", price = 5000, cooldown = 20, reach = 30, icon = "Magnet" },
+		Hop = { order = 4, name = "Sky Hop", line = "One huge jump, over walls and rivals.", price = 16000, cooldown = 18, reach = 34, carry = 20, icon = "Hop" },
+		Wind = { order = 5, name = "Second Wind", line = "Gives back health, and some grip.", price = 50000, cooldown = 26, health = 50, share = 0.25, icon = "Heal" },
+		Hook = { order = 6, name = "Grapple", line = "Yanks the rival in front of you over.", price = 150000, cooldown = 20, reach = 28, cone = 0.6, damage = 4, grip = 12, blow = 16, icon = "Hook" },
+		Shield = { order = 7, name = "Bubble Shield", line = "Soaks up the next two hits.", price = 450000, cooldown = 28, time = 4, hits = 2, icon = "Shield" },
+		Trap = { order = 8, name = "Honey Trap", line = "A rival who steps in it is stuck.", price = 1400000, cooldown = 24, time = 20, reach = 4.4, stick = 2, run = 0.12, blow = 10, icon = "Trap" },
+		Decoy = { order = 9, name = "Decoy", line = "A copy runs on while you fade from sight.", price = 4000000, cooldown = 26, time = 3, icon = "Decoy" },
+		Swap = { order = 10, name = "Switcheroo", line = "Trade places with the rival you're facing.", price = 12000000, cooldown = 24, reach = 46, cone = 0.45, icon = "Swap" },
+		Grip = { order = 11, name = "Iron Grip", line = "Hits loosen your hold half as much.", price = 36000000, cooldown = 28, time = 4, share = 0.5, icon = "Grip" },
+		Helper = { order = 12, name = "Helper Bot", line = "A little robot fights beside you.", price = 110000000, cooldown = 34, time = 9, reach = 26, damage = 4, grip = 9, every = 1.1, run = 21, icon = "Helper" },
+		Comet = { order = 13, name = "Comet Call", line = "A comet lands on the rival you're facing.", price = 350000000, cooldown = 32, reach = 34, cone = 0.35, wait = 1.1, wide = 9, push = 12, damage = 22, grip = 42, blow = 70, icon = "Comet" },
 		-- For Robux (Shared/Products). A shield stops a Freeze (a Glitch goes through it), and the bubble of
 		-- somebody just back in stops both. Neither works on the same fighter again for `rest` seconds after
 		-- it ends, or ever on anybody who's still learning the game. Ice breaks after `hits` hits.
-		Guard = { order = 9, name = "Bodyguard", line = "A knight fights beside you for 30 seconds.", price = 0, premium = true, cooldown = 55, time = 30, reach = 24, damage = 6, grip = 9, every = 1.2, run = 21, icon = "Guard" },
-		Glitch = { order = 10, name = "Glitch", line = "Slows rivals near you, stops their powers.", price = 0, premium = true, cooldown = 36, time = 5, reach = 24, run = 0.55, rest = 8, blow = 40, icon = "Glitch" },
-		Freeze = { order = 11, name = "Freeze", line = "Rivals near you turn to ice. Two hits break it.", price = 0, premium = true, cooldown = 45, time = 2.5, reach = 24, hits = 2, rest = 8, blow = 50, icon = "Freeze" },
+		Guard = { order = 14, name = "Bodyguard", line = "A knight fights beside you for 30 seconds.", price = 0, premium = true, cooldown = 55, time = 30, reach = 24, damage = 6, grip = 9, every = 1.2, run = 21, icon = "Guard" },
+		Glitch = { order = 15, name = "Glitch", line = "Slows rivals near you, stops their powers.", price = 0, premium = true, cooldown = 36, time = 5, reach = 24, run = 0.55, rest = 8, blow = 40, icon = "Glitch" },
+		Freeze = { order = 16, name = "Freeze", line = "Rivals near you turn to ice. Two hits break it.", price = 0, premium = true, cooldown = 45, time = 2.5, reach = 24, hits = 2, rest = 8, blow = 50, icon = "Freeze" },
 	} :: { [string]: Ability },
 
 	-- Extra Time, for Robux (Shared/Products): once a round, for everyone in it.
@@ -393,12 +487,13 @@ local Config = {
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,
 
-	-- Stars: with all four kinds of training at the top, a player can evolve. It costs money and sets
-	-- their training back to nothing, and everything their pets earn goes up for good.
+	-- Stars: with all four kinds of training at level 10, a player can evolve; at level 20, again; and so
+	-- on up to 100. It costs money, and everything their pets earn goes up for good.
 	Stars = {
 		most = 10,
-		price = 2500000, -- the first...
-		times = 2.2, -- ...and each after that costs this many times more
+		every = 10, -- levels of all four kinds, for each star
+		price = 100000, -- the first...
+		times = 4, -- ...and each after that costs this many times more
 		lift = 0.25, -- how much more pets earn for each star
 		gift = "Legendary", -- a cocoon with every one
 	},
@@ -453,11 +548,15 @@ local Config = {
 		ride = 50, -- the elevator to the arena
 		freeRides = 1, -- a new player's first
 		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10, pets = 30 }, -- for playing, holding, winning, and each thing you were best at (`pets`: and for each hundred of that, this many seconds of what their pets earn, so it never stops being worth it)
-		training = { 50, 150, 400, 1100, 3200, 10000, 32000, 100000, 320000, 1000000 }, -- each level
-		trainTime = 5, -- a workout
+		training = { first = 34, power = 1.8, times = 1.1 }, -- level n costs first * n ^ power * times ^ n (Economy.trainPrice)
+		trainTime = 3, -- a workout
+		trainLift = 0.005, -- and every level of any kind makes every pet earn this much more
+		setLift = 0.05, -- how much more, for good, for finding every pet of one kind of cocoon
+		-- A cocoon at every tenth level, of each kind.
+		milestones = { "Rare", "Rare", "Epic", "Epic", "Legendary", "Epic", "Legendary", "Legendary", "Legendary", "Mythic" },
 		spaces = 6, -- pets on show to start with
-		spacePrices = { 500, 1500, 4500, 14000, 45000, 140000, 420000, 1200000, 3500000, 10000000 },
-		petLevels = 5,
+		spacePrices = { 500, 1500, 4500, 14000, 45000, 140000, 420000, 1200000, 3500000, 10000000, 60000000, 400000000, 2500000000, 15000000000 },
+		petLevels = 10,
 		petStep = 0.25, -- each level adds this share of a pet's plain income
 		petUpgrade = 240, -- the first level costs this many seconds of its income, then twice as much each time
 		petSell = 120, -- sold for this many seconds of its income

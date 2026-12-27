@@ -789,15 +789,19 @@ do
 	save.money = Config.Stars.price - 1
 	ask(fay, "evolve")
 	tick(0.5)
-	check("...or without the money", save.stars == 0 and save.levels.speed == 10)
+	check("...or without the money", save.stars == 0)
 	save.money = Config.Stars.price + 5
 	local kept, income = #save.pets, Bases.earns(fay)
 	local cocoons = #save.hatching + #save.queue
 	ask(fay, "evolve")
 	tick(1)
-	check("a star: paid for, training back to nothing, everything else kept", save.stars == 1 and save.money < 1000 and save.levels.speed == 0 and save.levels.grip == 0 and #save.pets == kept)
+	check("a star: paid for, and everything kept, training too", save.stars == 1 and save.money < 1000 and save.levels.speed == 10 and save.levels.grip == 10 and #save.pets == kept)
 	check("...pets earn more for good, with a cocoon and a trail to show for it", math.abs(Bases.earns(fay) / income - 1.25) < 1e-6 and #save.hatching + #save.queue == cocoons + 1 and save.styles.Zenith == true)
 	check("...and everyone can see it", fay:GetAttribute("Stars") == 1)
+	save.money = 1e9
+	ask(fay, "evolve")
+	tick(1)
+	check("...the next asks for ten levels more of each", save.stars == 1 and Economy.starLevel(1) == 20 and Economy.starLevel(9) == 100)
 	check("each one costs more, and there's an end to them", Economy.starPrice(1) == math.ceil(Config.Stars.price * Config.Stars.times) and Economy.starPrice(Config.Stars.most) == nil)
 	quit(fay)
 	tick(1)
@@ -843,7 +847,7 @@ do
 	local money, run = save.money, cat.Character:FindFirstChildOfClass("Humanoid").WalkSpeed
 	ask(cat, "train", "speed")
 	tick(0.3)
-	check("training takes the price and starts a workout on the machine", save.money == money - E.training[1] and save.levels.speed == 1 and cat.Character:GetAttribute("Training") == "speed" and rootOf(cat.Character).Anchored)
+	check("training takes the price and starts a workout on the machine", save.money == money - Economy.trainPrice(0) and save.levels.speed == 1 and cat.Character:GetAttribute("Training") == "speed" and rootOf(cat.Character).Anchored)
 	ask(cat, "ride")
 	ask(cat, "train", "grip")
 	tick(1)
@@ -899,7 +903,7 @@ do
 	ask(cat, "weapon", "Bat")
 	ask(cat, "weapon", "Glove")
 	check("...then changing is free", save.weapon == "Glove" and save.money == money - Config.Weapons.Glove.price)
-	-- Abilities: bought once, two carried, and they change places.
+	-- Abilities: bought once, four carried, and they change places.
 	tick(2) -- (a few asks a second at most)
 	save.money = 1e6
 	ask(cat, "ability", { name = "Dash" })
@@ -908,13 +912,16 @@ do
 	local A = Config.Abilities
 	check("abilities are bought into the free slots", save.abilities.Dash and save.abilities.Repel and save.slots[1] == "Dash" and save.slots[2] == "Shield" and save.money == 1e6 - A.Dash.price - A.Shield.price - A.Repel.price)
 	ask(cat, "ability", { name = "Repel", slot = 1 })
-	ask(cat, "ability", { name = "Shield", slot = 1 })
-	check("...swapping slots is free, and nothing is in both", save.slots[1] == "Shield" and save.slots[2] == "Repel" and save.money == 1e6 - A.Dash.price - A.Shield.price - A.Repel.price)
+	local first = table.concat(save.slots, " ")
+	ask(cat, "ability", { name = "Shield", slot = 4 })
+	check("...swapping slots is free, and nothing is in both", first == "Repel Shield Dash " and table.concat(save.slots, " ") == "Repel  Dash Shield" and save.money == 1e6 - A.Dash.price - A.Shield.price - A.Repel.price, first .. " / " .. table.concat(save.slots, " "))
 	tick(2)
-	ask(cat, "ability", { name = "Shield", slot = 1 })
+	ask(cat, "ability", { name = "Repel", slot = 1 })
 	ask(cat, "ability", { name = "Dash", slot = "1" })
-	ask(cat, "ability", { name = "Dash", slot = 3 })
-	check("...one can be put away, and there's no third slot", save.slots[1] == "" and #save.slots == 2)
+	ask(cat, "ability", { name = "Dash", slot = 5 })
+	ask(cat, "ability", { name = "Dash", slot = 2.5 })
+	check("...one can be put away, and there are four slots, no more", table.concat(save.slots, " ") == "  Dash Shield" and #save.slots == 4, table.concat(save.slots, " "))
+	tick(2)
 	money = save.money
 	ask(cat, "style", "Skyline")
 	ask(cat, "style", "Orbit")
@@ -943,7 +950,7 @@ do
 	cat = join("Cat", 503)
 	tick(0.3)
 	save = homeOf(cat).save
-	income = Economy.income(save.pets, save.spaces)
+	income = Economy.income(save.pets, save.spaces, Economy.lift(save))
 	local made = income * E.awayShare * E.awayHours * hour
 	check("back after a day: pets earned a quarter, for eight hours at most", math.abs(save.pad - kept.pad - made) < income * 2, save.pad .. " " .. made)
 	check("...and the cocoons are ready", #save.hatching == 2 and save.hatching[1].opens < Workspace:GetServerTimeNow())
@@ -2151,7 +2158,11 @@ do
 		untilPhase("Fight", 60)
 		ask(lee, "home")
 		tick(2)
-		check(if new then "somebody new never comes home to nothing" else "...only somebody new", #s.hatching == (if new then 1 else 0), #s.hatching)
+		local his = 0
+		for _, h in s.hatching do
+			his += if h.rarity == "Common" then 1 else 0 -- (a season's own can turn up just then too)
+		end
+		check(if new then "somebody new never comes home to nothing" else "...only somebody new", his == (if new then 1 else 0), his)
 	end
 
 	-- HOME, pressed just as a round begins: home it is, with the fare back.

@@ -53,7 +53,7 @@ export type View = {
 	after: (id: number) -> number, -- how many others are already after an object
 	cross: (who: string) -> number, -- how many others mean to hit somebody back
 }
-export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | nil
+export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | "ability3" | "ability4" | nil
 export type Wish = { go: Vector3?, act: Act, object: number?, face: Vector3? }
 
 local HABITS: { Habit } = { "collector", "chaser", "patient" }
@@ -220,7 +220,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		end
 		for k, name in me.slots do
 			if want[name] and view.contest:readyAt(brain.id, k) <= now and now >= brain.actAt and brain.random:NextNumber() < Skill.blend(B.use, able) then
-				return if k == 1 then "ability1" else "ability2"
+				return ("ability" .. k) :: any
 			end
 		end
 		return nil
@@ -249,7 +249,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			end
 		end
 		local power = if nearest < 13
-			then ability({ Repel = nearest < 9, Shield = true, Grip = true, Decoy = true, Wind = me.health < 55, Dash = brain.fleeTo ~= nil, Helper = true, Guard = true, Freeze = nearest < 12, Glitch = nearest < 12 })
+			then ability({ Repel = nearest < 9, Shield = true, Grip = true, Decoy = true, Wind = me.health < 55, Dash = brain.fleeTo ~= nil, Helper = true, Guard = true, Freeze = nearest < 12, Glitch = nearest < 12, Hop = brain.fleeTo ~= nil, Trap = nearest > 4, Swap = nearest < 9, Comet = nearest > 6 })
 			else nil
 		if power and ready() then
 			local wish: Wish = { go = brain.fleeTo, act = power :: any }
@@ -347,7 +347,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local gap = (here - at).Magnitude
 	able = against(brain, view, object.holder)
 	if object.state == "held" then
-		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Guard = gap < 18, Freeze = gap < 20, Glitch = gap < 20, Shield = gap < 8 and me.health < 50, Wind = me.health < 50 })
+		local power = ability({ Dash = gap > 13 and gap < 26, Helper = gap < 18, Guard = gap < 18, Freeze = gap < 20, Glitch = gap < 20, Shield = gap < 8 and me.health < 50, Wind = me.health < 50, Hook = gap > 9 and gap < 26, Hop = gap > 22 and gap < 40, Comet = gap < 28, Swap = gap > 16 and gap < 40 })
 		if power and ready() then
 			local wish: Wish = { go = at, act = power :: any, face = at }
 			return wish
@@ -357,7 +357,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			return { go = at, act = "boost" }
 		end
 	elseif gap > 12 and gap < 28 and (object.lockout[brain.id] or 0) <= now and brain.random:NextNumber() < 0.3 then
-		local power = ability({ Magnet = true, Dash = gap < 24 })
+		local power = ability({ Magnet = true, Dash = gap < 24, Hop = gap > 18 })
 		if power and ready() then
 			local wish: Wish = { go = at, act = power :: any, face = at }
 			return wish

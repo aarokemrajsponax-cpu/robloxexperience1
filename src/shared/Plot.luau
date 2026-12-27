@@ -45,12 +45,13 @@ function Plot.stand(kind: string): (Vector3, Vector3)
 end
 Plot.Nests = { V(26, 2.6, -31), V(26, 2.6, -41), V(26, 2.6, -51), V(26, 2.6, -61) }
 
--- Where pets stand: three rows at the back, sixteen in all, best in front.
-Plot.Rows = { { z = -61, high = 1.2, count = 6 }, { z = -66.5, high = 4.4, count = 5 }, { z = -72, high = 7.6, count = 5 } }
+-- Where pets stand: three rows at the back, twenty in all, best in front.
+Plot.Rows = { { z = -61, high = 1.2, count = 6 }, { z = -66.5, high = 4.4, count = 7 }, { z = -72, high = 7.6, count = 7 } }
+Plot.APART = 6.3 -- between one stand and the next
 Plot.Spots = {} :: { Vector3 }
 for _, row in Plot.Rows do
 	for k = 1, row.count do
-		table.insert(Plot.Spots, V((k - (row.count + 1) / 2) * 6.6, Plot.FLOOR + row.high + 0.5, row.z))
+		table.insert(Plot.Spots, V((k - (row.count + 1) / 2) * Plot.APART, Plot.FLOOR + row.high + 0.5, row.z))
 	end
 end
 

@@ -315,6 +315,13 @@ function SHOW.trained(e)
 	Sounds.play("upgrade")
 	local name = Home.TRAINS[e.stat] or "strength"
 	Toasts.show(string.format("%s is now level %d!", string.upper(string.sub(name, 1, 1)) .. string.sub(name, 2), e.level), Palette.Lime)
+	if type(e.cocoon) == "string" then
+		-- (Every tenth level.)
+		Sounds.play("win")
+		Toasts.show(Short.one(e.cocoon, true) .. " cocoon for level " .. e.level .. "!", Look.rarity(e.cocoon), function(box)
+			Hud.eggIcon(box, e.cocoon)
+		end)
+	end
 	local root = rootOf()
 	if root then
 		Effects.ring(root.CFrame.Position - Vector3.new(0, 2.4, 0), Palette.Lime, 14, 0.5)
@@ -388,7 +395,7 @@ function SHOW.paid(e)
 		title, line = w.name .. " is yours!", "It's in your hand."
 	elseif item.kind == "ability" and a then
 		title, icon = a.name .. " is yours!", a.icon
-		line = if table.find(you and you.save.slots or {}, e.name) then "It's on one of your two buttons." else "Give it a button from the Robux shop."
+		line = if table.find(you and you.save.slots or {}, e.name) then "It's on one of your buttons." else "Give it a button from the Robux shop."
 	elseif item.kind == "time" then
 		local n = item.count or 1
 		title, icon = (if n == 1 then "An Extra Time" else n .. " Extra Times") .. "!", "Time"
@@ -861,6 +868,11 @@ function Home.start(screen: Vector2, touch: boolean)
 		HomeView.hide("nest" .. e.nest, false)
 		HomeView.hide(tostring(e.uid), false)
 		Orin.hatched(Pets.title(e.id, e.finish), Pets.show(e.id, e.finish) >= 2)
+		if e.set then
+			-- (The last of its kind they hadn't found.)
+			Sounds.play("win")
+			Toasts.show("Every " .. e.set .. " pet found! You earn " .. math.floor(Config.Economy.setLift * 100 + 0.5) .. "% more, for good.", Look.rarity(e.set), nil, 6)
+		end
 	end
 	Net.event("You").OnClientEvent:Connect(onYou)
 	Net.event("Show").OnClientEvent:Connect(function(e: any)

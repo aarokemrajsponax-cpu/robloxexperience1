@@ -216,7 +216,7 @@ end
 
 -- What this screen does about each thing the server says has happened (below).
 local ON: { [string]: (e: any, at: Vector3?, own: boolean) -> () } = {}
-local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper", Guard = "guard", Freeze = "freeze", Glitch = "glitch" }
+local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "magnet", Wind = "heal", Shield = "shield", Decoy = "decoy", Grip = "grip", Helper = "helper", Guard = "guard", Freeze = "freeze", Glitch = "glitch", Hop = "hop", Hook = "hook", Trap = "trap", Swap = "swap", Comet = "comet" }
 
 ---------------------------------------------------------------------------------------------------
 -- Buttons
@@ -224,7 +224,7 @@ local CASTS: { [string]: string } = { Dash = "dash", Repel = "repel", Magnet = "
 local function weapon(): any
 	return Config.Weapons[mine("Weapon") or "Bat"] or Config.Weapons.Bat
 end
-local HEAVY = { Pan = true, Slap = true, Storm = true }
+local HEAVY = { Pan = true, Slap = true, Storm = true, Anchor = true }
 local function flat(v: Vector3): Vector3?
 	local l = Vector3.new(v.X, 0, v.Z)
 	return if l.Magnitude > 0.05 then l.Unit else nil
@@ -384,6 +384,26 @@ local function boost()
 	end
 end
 
+-- Whether there's a rival in front, near enough. (The server looks for itself.)
+local function facing(reach: number, cone: number): boolean
+	local r = rootOf(player.Character)
+	if not r then
+		return false
+	end
+	local look = flat(r.CFrame.LookVector) or Vector3.new(0, 0, -1)
+	for _, m in Plates.fighters() do
+		local there = if m ~= player.Character and m:GetAttribute("Out") ~= true then rootOf(m) else nil
+		if there then
+			local gap = there.CFrame.Position - r.CFrame.Position
+			local far = Vector3.new(gap.X, 0, gap.Z)
+			if far.Magnitude <= reach + 2 and (far.Magnitude < 0.1 or far.Unit:Dot(look) >= cone - 0.06) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function ability(slot: number)
 	if not fighting() or not playing() or mine("Out") then
 		return
@@ -412,6 +432,11 @@ local function ability(slot: number)
 			return
 		end
 	end
+	local cone = Config.Abilities[name].cone
+	if (name == "Hook" or name == "Swap") and cone and not Court.inDomain() and not facing(Config.Abilities[name].reach or 0, cone) then
+		refuse("FACE A RIVAL!")
+		return
+	end
 	if os.clock() - (shown[name] or -math.huge) > 1 then
 		shown[name] = os.clock()
 		Poses.swing(me, name)
@@ -435,6 +460,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		ability(1)
 	elseif key == Enum.KeyCode.Two or key == Enum.KeyCode.ButtonR1 then
 		ability(2)
+	elseif key == Enum.KeyCode.Three or key == Enum.KeyCode.ButtonY then
+		ability(3)
+	elseif key == Enum.KeyCode.Four or key == Enum.KeyCode.ButtonB then
+		ability(4)
 	elseif key == Enum.KeyCode.T then
 		Hud.extra()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonR2 then
@@ -464,10 +493,10 @@ Hud.onButton = function(name: string, down: boolean)
 		grab(down)
 	elseif down and name == "Boost" then
 		boost()
-	elseif down and (name == "Ability1" or name == "Ability2") then
-		ability(if name == "Ability1" then 1 else 2)
-	elseif name == "Ability1" or name == "Ability2" then
-		return
+	elseif string.sub(name, 1, 7) == "Ability" then
+		if down then
+			ability(tonumber(string.sub(name, 8)) or 1)
+		end
 	elseif down then
 		action()
 	end
@@ -743,7 +772,7 @@ function ON.station(e, at, own)
 end
 
 -- An ability, used by anyone: how it looks and sounds the moment it goes off.
-local ICE, TEAL = Color3.fromRGB(150, 214, 255), Color3.fromRGB(110, 236, 226)
+local ICE, TEAL, HONEY = Color3.fromRGB(150, 214, 255), Color3.fromRGB(110, 236, 226), Color3.fromRGB(255, 184, 46)
 local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
 	Dash = function(e, at)
 		local reach = Config.Abilities.Dash.reach
@@ -791,6 +820,27 @@ local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
 	Guard = function(_, at)
 		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Gold, 13, 0.45)
 		Effects.sparkle(at, Palette.Violet, 16, 12, 0.7)
+	end,
+	Hop = function(_, at)
+		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.White, 12, 0.35)
+		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Mint, 18, 0.5)
+		Effects.streak(at - Vector3.new(0, 2, 0), at + Vector3.new(0, 9, 0), Palette.Mint, 1.4, 0.4)
+		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.White, Palette.Mint }, 10, 22, 0.5, 0.5)
+	end,
+	Hook = function(e, at)
+		local look = if typeof(e.look) == "Vector3" then e.look else Vector3.new(0, 0, -1)
+		Effects.streak(at, at + look * 10, Palette.Gold, 0.5, 0.2)
+	end,
+	Trap = function(_, at)
+		Effects.ring(at - Vector3.new(0, 2.7, 0), HONEY, 10, 0.4)
+		Effects.bits(at - Vector3.new(0, 1.6, 0), { HONEY, Palette.Yellow }, 9, 12, 0.6, 0.5)
+	end,
+	Swap = function(_, at)
+		Effects.ring(at, Palette.Pink, 8, 0.35, CFrame.Angles(math.rad(90), 0, 0))
+	end,
+	Comet = function(_, at)
+		Effects.streak(at + Vector3.new(0, 1, 0), at + Vector3.new(0, 26, 0), Palette.Orange, 0.8, 0.45)
+		Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 18, 14, 0.7)
 	end,
 	-- (How far it reached is drawn on the ground, so everyone can see who was near enough.)
 	Freeze = function(_, at, own)
@@ -861,6 +911,73 @@ function ON.ability(e, at, own)
 		if model then
 			AbilityView.copy(model, carriedBy(model), e.at, e.look, os.clock())
 		end
+	end
+end
+-- A line out, and somebody on the end of it.
+function ON.hooked(e, at, own)
+	local there = where(e.target)
+	if at and there then
+		local close = own or e.target == me
+		for k = 0, 1 do
+			Effects.streak(at, there, if k == 0 then Palette.Gold else Palette.White, 0.55 - k * 0.3, 0.3)
+		end
+		Effects.ring(there, Palette.Gold, 6, 0.25, CFrame.Angles(math.rad(90), 0, 0))
+		Effects.word("YOINK!", there + Vector3.new(0, 3.4, 0), Palette.Gold, if close then 32 else 22)
+		if e.target == me then
+			Effects.shake(0.4)
+		end
+	end
+end
+-- (Where each was, and where each is.)
+function ON.swapped(e, _, own)
+	local a, b = e.at, e.to
+	if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then
+		return
+	end
+	for _, p in { a, b } do
+		local up = p + Vector3.new(0, 3, 0)
+		Effects.column(p, Palette.Pink, 0.45)
+		Effects.ring(p + Vector3.new(0, 0.4, 0), Palette.White, 9, 0.35)
+		Effects.sparkle(up, Palette.Pink, 16, 14, 0.6)
+	end
+	Effects.streak(a + Vector3.new(0, 3, 0), b + Vector3.new(0, 3, 0), Palette.Pink, 0.7, 0.35)
+	if own or e.target == me then
+		Effects.punch(0.6)
+	end
+	if e.target == me then
+		Effects.word("SWAPPED!", b + Vector3.new(0, 7.5, 0), Palette.Pink, 30)
+		Sounds.play("swap")
+	end
+end
+function ON.snared(e, _, own)
+	local there = where(e.target)
+	if there then
+		local close = own or e.target == me
+		Effects.word("STUCK!", there + Vector3.new(0, 3.6, 0), HONEY, if close then 34 else 22)
+		Effects.bits(there - Vector3.new(0, 2, 0), { HONEY, Palette.Yellow }, 12, 16, 0.6, 0.6)
+		Sounds.play("snared", if close then nil else { at = there })
+	end
+end
+function ON.comet(e)
+	if typeof(e.at) == "Vector3" then
+		AbilityView.comet(e.at, os.clock(), tonumber(e.amount) or 1)
+	end
+end
+function ON.crash(e)
+	if typeof(e.at) ~= "Vector3" then
+		return
+	end
+	local at = e.at + Vector3.new(0, 1, 0)
+	local across = (Config.Abilities.Comet.wide or 9) * 2
+	Effects.dome(at, Palette.Orange, across, 0.4)
+	Effects.ring(at, Palette.Yellow, across, 0.45)
+	Effects.ring(at + Vector3.new(0, 0.6, 0), Palette.White, across * 0.7, 0.3)
+	Effects.column(at, Palette.Orange, 0.5)
+	Effects.bits(at, { Palette.Orange, Palette.Yellow, Palette.Red }, 18, 40, 0.8, 0.8)
+	Sounds.play("crash", { at = at })
+	local r = rootOf(player.Character)
+	if r then
+		Effects.shake(math.clamp(1 - (r.CFrame.Position - at).Magnitude / 60, 0, 0.8))
 	end
 end
 function ON.pulled(e)
@@ -1026,6 +1143,8 @@ local function gone(what: string, at: Vector3)
 		Effects.sparkle(at, Palette.Purple, 12, 12, 0.6)
 	elseif what == "Helper" or what == "Guard" then
 		Effects.sparkle(at, if what == "Guard" then Palette.Violet else Palette.Yellow, 14, 12, 0.6)
+	elseif what == "Trap" then
+		Effects.bits(at, { HONEY, Palette.Yellow }, 8, 12, 0.5, 0.5)
 	elseif what == "Freeze" then
 		Effects.bits(at, { ICE, Palette.White }, 14, 24, 0.6, 0.7)
 		Effects.sparkle(at, Palette.White, 12, 14, 0.6)

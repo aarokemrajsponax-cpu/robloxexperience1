@@ -196,7 +196,7 @@ local function showFighter(id: string, now: number)
 	end
 	set("Power", power)
 	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
-	for _, name in { "Shield", "Grip", "Decoy", "Freeze", "Glitch" } do
+	for _, name in { "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck" } do
 		set(name, clock(fighter.effects[name]))
 	end
 	for k = 1, Config.Slots do
@@ -209,15 +209,22 @@ end
 
 local function showHelpers()
 	local m = match
+	-- (And the traps on the floor, which stay where they're put.)
+	local all: { [string]: { owner: string?, kind: string?, at: Vector3, look: Vector3 } } = {}
+	if m then
+		for id, h in m.helpers do
+			all[id] = h
+		end
+		for id, t in m.traps do
+			all[id .. "?"] = { owner = id, kind = "Trap", at = t.at, look = Vector3.new(0, 0, -1) }
+		end
+	end
 	for _, p in helperFolder:GetChildren() do
-		if not m or not m.helpers[p.Name] then
+		if not all[p.Name] then
 			p:Destroy()
 		end
 	end
-	if not m then
-		return
-	end
-	for id, h in m.helpers do
+	for id, h in all do
 		local p = helperFolder:FindFirstChild(id)
 		if not p then
 			local new = Instance.new("Part")
@@ -850,7 +857,7 @@ local function watch(m: Match.Match, now: number)
 	end
 end
 
-local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, ability1 = true, ability2 = true }
+local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, ability1 = true, ability2 = true, ability3 = true, ability4 = true }
 function RoundService.press(player: Player, button: unknown, now: number)
 	local m = match
 	local id = Bodies.idOf(player)

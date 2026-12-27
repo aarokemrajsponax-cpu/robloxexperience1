@@ -55,31 +55,75 @@ function Economy.shown(pets: { Owned }, spaces: number): { Owned }
 	return table.move(list, 1, math.min(spaces, #list), 1, {})
 end
 
--- `stars`: how many times they've evolved, each worth a little more for good.
-function Economy.income(pets: { Owned }, spaces: number, stars: number?): number
+-- `more`: times everything they've done for good (Economy.lift).
+function Economy.income(pets: { Owned }, spaces: number, more: number?): number
 	local total, lift = 0, 0
 	for _, pet in Economy.shown(pets, spaces) do
 		total += Economy.petIncome(pet)
 		-- (A Monarch Butterfly lifts all of them, once.)
 		lift = if pet.id == "monarch" then Config.Vespera.lift else lift
 	end
-	return total * (1 + lift) * Economy.starLift(stars or 0)
+	return total * (1 + lift) * (more or 1)
+end
+-- Everything that makes every pet earn more, for good: training, and stars.
+function Economy.lift(save: any): number
+	return Economy.starLift(save.stars or 0) * Economy.trainLift(save.levels) * Economy.setLift(save.found)
+end
+
+-- The kinds of cocoon that are always about, commonest first; how many of a kind's pets have been
+-- found, out of how many; and what having found them all is worth, all the kinds together.
+Economy.RARITIES = {} :: { string }
+for name, r in Config.Rarities do
+	if not r.season and not r.event then
+		Economy.RARITIES[r.order] = name
+	end
+end
+function Economy.set(found: { [string]: number }, rarity: string): (number, number)
+	local have, all = 0, 0
+	for _, p in Pets.list do
+		if p.rarity == rarity then
+			all += 1
+			have += if found[p.id] then 1 else 0
+		end
+	end
+	return have, all
+end
+function Economy.setLift(found: { [string]: number }?): number
+	local lift = 1
+	for _, rarity in Economy.RARITIES do
+		local have, all = Economy.set(found or {}, rarity)
+		if have == all then
+			lift += E.setLift
+		end
+	end
+	return lift
+end
+function Economy.trainLift(levels: { [string]: number }): number
+	local all = 0
+	for _, level in levels do
+		all += level
+	end
+	return 1 + E.trainLift * all
 end
 
 function Economy.starLift(stars: number): number
 	return 1 + Config.Stars.lift * stars
 end
 
--- The next star's price, or nil with all of them; and whether their training is ready for it.
+-- The next star's price, or nil with all of them; and how much of the training for it is done: levels, out
+-- of how many. (Anything over what it asks for, of one kind, doesn't count for another.)
 function Economy.starPrice(stars: number): number?
 	local S = Config.Stars
 	return if stars >= S.most then nil else math.floor(S.price * S.times ^ stars)
 end
-function Economy.trained(levels: { [string]: number }): (number, number)
-	local all, most = 0, 0
+function Economy.starLevel(stars: number): number
+	return math.min(Config.TopLevel, Config.Stars.every * (stars + 1))
+end
+function Economy.trained(levels: { [string]: number }, stars: number): (number, number)
+	local all, most, each = 0, 0, Economy.starLevel(stars)
 	for _, level in levels do
-		all += level
-		most += Config.TopLevel
+		all += math.min(level, each)
+		most += each
 	end
 	return all, most
 end
@@ -108,8 +152,19 @@ function Economy.twins(pets: { Owned }, pet: Owned): { Owned }
 	return list
 end
 
+-- The next level's price, to two figures: 37, 140, 330... and nearly two billion for the hundredth.
 function Economy.trainPrice(level: number): number?
-	return E.training[level + 1]
+	if level >= Config.TopLevel then
+		return nil
+	end
+	local n, t = level + 1, E.training
+	local price = t.first * n ^ t.power * t.times ^ n
+	local unit = 10 ^ math.max(0, math.floor(math.log10(price)) - 1)
+	return math.floor(price / unit + 0.5) * unit
+end
+-- What cocoon reaching this level brings: one at every tenth.
+function Economy.milestone(level: number): string?
+	return if level > 0 and level % 10 == 0 then E.milestones[level // 10] else nil
 end
 
 function Economy.spacePrice(spaces: number): number?
@@ -156,8 +211,8 @@ function Economy.next(save: any): Next?
 			try((KINDS[kind] or kind) .. " level " .. level + 1, price, nil, kind)
 		end
 	end
-	-- (Everything trained to the top: a star is what's next.)
-	local all, most = Economy.trained(save.levels)
+	-- (Trained enough for a star: that's what's next.)
+	local all, most = Economy.trained(save.levels, save.stars or 0)
 	local star = Economy.starPrice(save.stars or 0)
 	if all >= most and star then
 		try("Star " .. (save.stars or 0) + 1, star, "Goals")

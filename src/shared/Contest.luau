@@ -21,6 +21,12 @@ local B = Config.Boost
 local Contest = {}
 Contest.__index = Contest
 
+-- The abilities' buttons, by what a screen sends for them.
+Contest.BUTTONS = {} :: { [string]: number }
+for k = 1, Config.Slots do
+	Contest.BUTTONS["ability" .. k] = k
+end
+
 export type Fighter = {
 	id: string,
 	stats: Stats.Stats,
@@ -67,6 +73,7 @@ export type Event = {
 	power: string?,
 	at: Vector3?,
 	look: Vector3?,
+	to: Vector3?,
 }
 
 type Self = {
@@ -185,6 +192,9 @@ function Contest.pace(self: Contest, id: string, now: number): number
 	if self:has(id, "Glitch", now) then
 		speed *= Config.Abilities.Glitch.run or 1
 	end
+	if self:has(id, "Stuck", now) then
+		speed *= Config.Abilities.Trap.run or 1
+	end
 	return if self:has(id, "Freeze", now) then 0 else speed
 end
 
@@ -302,6 +312,22 @@ local function safe(self: Contest, by: string?, target: string, now: number, wea
 		end
 	end
 	tell(self, { kind = "safe", who = by, target = target, weapon = weapon })
+	return true
+end
+
+-- (For what isn't a hit but is stopped by the same things.)
+Contest.parry = safe
+
+-- Into somebody's trap: held by the feet for a moment. (They can still swing, and use what they have.)
+-- Says if the trap is spent.
+function Contest.snare(self: Contest, by: string, target: string, now: number): boolean
+	local other = self.fighters[target]
+	if not other or other.outUntil or not self.open or self:has(target, "Stuck", now) then
+		return false
+	elseif not safe(self, by, target, now) then
+		other.effects.Stuck = now + (Config.Abilities.Trap.stick or 0)
+		tell(self, { kind = "snared", who = by, target = target })
+	end
 	return true
 end
 

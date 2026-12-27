@@ -3,7 +3,7 @@
 -- drawn once in 3D from the game's own models (tools/art/scenes/sheets.py) and packed into a few big
 -- pictures. A picture is smooth at any size on any phone; the little 3D views they replace are not.
 --
--- The five sheets are in tools/art/publish, uploaded to Roblox under the numbers below. For one that's 0,
+-- The sheets are in tools/art/publish, uploaded to Roblox under the numbers below. For one that's 0,
 -- or that Roblox won't hand over (Art.prepare), the little 3D views are used instead, so nothing is ever
 -- missing.
 
@@ -55,6 +55,18 @@ Art.sheets = {
 			"pet bat", "pet moose", "pet reindeer", "cocoon Gala", "cocoon Glacier",
 			"cocoon Sweetheart", "cocoon Clover", "cocoon Blossom", "cocoon Storm", "cocoon Tidal",
 			"cocoon Solar", "cocoon Meteor", "cocoon Harvest", "cocoon Haunted", "cocoon Amber",
+		},
+	},
+	-- (Everything that came after the first sheets.)
+	More = {
+		id = 0,
+		across = 5,
+		names = {
+			"pet piglet", "pet hamster", "pet penguin", "pet raccoon", "pet koala",
+			"pet redpanda", "pet lynx", "pet kitsune", "pet tiger", "pet pegasus",
+			"pet glacier", "pet qilin", "pet whale", "pet nova", "icon Hop",
+			"icon Hook", "icon Trap", "icon Swap", "icon Comet", "weapon Pillow",
+			"weapon Trout", "weapon Lolly", "weapon Anchor", "weapon Wand", "weapon Scepter",
 		},
 	},
 	-- What trails and auras are drawn with, over a picture of the player (client/UI/Dress). The ribbon,

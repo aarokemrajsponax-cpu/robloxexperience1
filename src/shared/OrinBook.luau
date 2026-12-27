@@ -81,7 +81,7 @@ Book.LESSONS = {
 	},
 	ability = {
 		{ say = "You can afford your first ability! They're tricks for the arena.", mood = "Happy", act = "Cheer" },
-		{ say = "You carry two at a time, and each needs a rest after you use it.", mood = "Calm", act = "Nod" },
+		{ say = "You carry four at a time, and each needs a rest after you use it.", mood = "Calm", act = "Nod" },
 	},
 	queue = {
 		{ say = "All four nests are full, so that one's waiting its turn. It'll start by itself.", mood = "Calm", act = "Nod" },
@@ -101,7 +101,7 @@ Book.TOUR = {
 	{ menu = "Pets", press = "Your pets live in here. Press it!", inside = "They earn all day. Level them up here!", at = "Picked/Upgrade" },
 	{ menu = "Goals", press = "Three little jobs, every day.", inside = "Do all three and win a cocoon!", at = "Gift" },
 	{ menu = "Weapons", press = "Time for a better weapon?", inside = "Pick one, then get it right here.", at = "Stage/Get" },
-	{ menu = "Abilities", press = "Tricks for the arena!", inside = "You can carry two of these at once.", at = "Shelf/Dash" },
+	{ menu = "Abilities", press = "Tricks for the arena!", inside = "You can carry four of these at once.", at = "Shelf/Dash" },
 	{ menu = "Style", press = "Trails and auras. So shiny!", inside = "That's you! They're just for looks.", at = "Stage/Art" },
 	{ menu = "Shop", press = "Extras, for Robux.", inside = "Just extras. You don't need them to win!" },
 } :: { { menu: string, press: string, inside: string?, at: string? } }
@@ -134,8 +134,8 @@ Book.TOPICS = {
 	{ id = "training", ask = "Training", lines = {
 		{ say = "Treadmill: you run faster. Pull-up bar: you carry faster and shove further.", mood = "Calm" },
 		{ say = "Punching bag: your weapon hits harder. Grip trainer: it's harder to knock a cocoon loose.", mood = "Calm" },
-		{ say = "Each goes up to level 10, and the first ones are cheap. Start there!", mood = "Wink" },
-		{ say = "All four at the top? Then you can evolve, and get your first star. Look under Goals.", mood = "Curious", act = "Think" },
+		{ say = "Each goes up to level 100, and every tenth level brings a cocoon!", mood = "Wink" },
+		{ say = "All four at level 10? Then you can evolve, and get your first star. Look under Goals.", mood = "Curious", act = "Think" },
 	} },
 	{ id = "elevator", ask = "The elevator", lines = {
 		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },
@@ -156,7 +156,7 @@ Book.TOPICS = {
 		{ say = "Three of the same? Fuse them. Three plain make a golden one, three golden a starlit one!", mood = "Wink", act = "Nod" },
 	} },
 	{ id = "abilities", ask = "Abilities", lines = {
-		{ say = "You can carry two. After you use one, it needs a rest before it works again.", mood = "Calm" },
+		{ say = "You can carry four. After you use one, it needs a rest before it works again.", mood = "Calm" },
 		{ say = "Try one that helps you grab and one that helps you hold. That's what I'd do.", mood = "Wink" },
 	} },
 } :: { Topic }
@@ -209,7 +209,7 @@ Book.STORY = {
 -- (Not part of the story: always there to ask.)
 Book.BEAT = {
 	{ say = "Maybe. But don't underestimate her. She's far stronger than she looks.", mood = "Worried", act = "Think", reply = "What should I do?" },
-	{ say = "Train first, bring two abilities, and bring people. She's hard to face alone.", mood = "Calm", reply = "Anything else?" },
+	{ say = "Train first, fill all four ability slots, and bring people. She's hard to face alone.", mood = "Calm", reply = "Anything else?" },
 	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point" },
 } :: { Line }
 Book.BEAT_OPEN = { say = "Her gate's open for another {left}. It costs {cost} to go in.", mood = "Worried", act = "Urgent" } :: Line
@@ -235,7 +235,7 @@ Book.EVENT = {
 		{ say = "That's her music. Are you going in? Be careful, okay?", mood = "Worried", act = "Urgent" },
 	},
 	gateShut = { { say = "It's quiet in there. She wakes in {in}.", mood = "Calm" } },
-	gateOpen = { { say = "She's awake. Have you got two abilities on you?", mood = "Worried", act = "Urgent" } },
+	gateOpen = { { say = "She's awake. Are all four ability slots full?", mood = "Worried", act = "Urgent" } },
 	firstBeat = {
 		{ say = "You did it. You actually did it!", mood = "Happy", act = "Cheer" },
 		{ say = "She'll be back tomorrow. But tonight the garden's quiet. Thank you.", mood = "Calm", act = "Nod" },
@@ -280,12 +280,15 @@ Book.PROUD = {
 	{ id = "pets10", need = 10, have = function(s)
 		return #s.pets
 	end, line = { say = "Ten pets! It's getting loud in here. I love it.", mood = "Happy", act = "Cheer" } },
-	{ id = "level5", need = 5, have = function(s)
+	{ id = "level5", need = 10, have = function(s)
 		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
-	end, line = { say = "Level five! That's halfway to the very top.", mood = "Happy", act = "Cheer" } },
+	end, line = { say = "Level ten! Every tenth level comes with a cocoon. Did you see?", mood = "Happy", act = "Cheer" } },
+	{ id = "level50", need = 50, have = function(s)
+		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
+	end, line = { say = "Level fifty! I had to look twice. That's halfway to the very top.", mood = "Happy", act = "Cheer" } },
 	{ id = "level10", need = Config.TopLevel, have = function(s)
 		return math.max(s.levels.speed, s.levels.strength, s.levels.power, s.levels.grip)
-	end, line = { say = "The top level! There's nothing left that machine can teach you.", mood = "Happy", act = "Cheer" } },
+	end, line = { say = "Level one hundred! There's nothing left that machine can teach you.", mood = "Happy", act = "Cheer" } },
 	{ id = "star1", need = 1, have = function(s)
 		return s.stars or 0
 	end, line = { say = "You evolved! I've only seen a handful of people do that. Look at you shine!", mood = "Happy", act = "Cheer" } },
@@ -318,9 +321,9 @@ Book.TIPS = {
 		return false
 	end, line = { say = "You've got three pets the same! Fuse them in the Pets menu for a finer one.", mood = "Happy", act = "Point" } },
 	{ id = "star", when = function(s)
-		local all, most = Economy.trained(s.levels)
+		local all, most = Economy.trained(s.levels, s.stars or 0)
 		return all >= most and Economy.starPrice(s.stars or 0) ~= nil
-	end, line = { say = "Your training's at the very top. You could evolve! It's under Goals.", mood = "Curious", act = "Think" } },
+	end, line = { say = "You've trained enough to evolve! It's under Goals.", mood = "Curious", act = "Think" } },
 	{ id = "cheap", when = function(s)
 		return (Economy.trainPrice(lowest(s)) or math.huge) <= s.money
 	end, line = { say = "You can afford some training. The low levels are the best value.", mood = "Wink", act = "Think" } },
@@ -330,7 +333,7 @@ Book.TIPS = {
 			n += 1
 		end
 		return n == 1
-	end, line = { say = "You've got room for a second ability. Two is a lot more than one!", mood = "Curious", act = "Think" } },
+	end, line = { say = "You've got room for more abilities. You can carry four at once!", mood = "Curious", act = "Think" } },
 	{ id = "grip", when = function(s)
 		return s.levels.grip == 0 and s.rides >= 3
 	end, line = { say = "Do cocoons keep getting knocked loose? Try the grip trainer.", mood = "Curious", act = "Think" } },

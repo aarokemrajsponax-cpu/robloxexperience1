@@ -21,7 +21,7 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 
 local Reveal = {}
 
-export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string? }
+export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string? }
 
 local CRACKS = { 0.75, 1.15, 1.5 }
 local BURST = 1.95

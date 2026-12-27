@@ -313,6 +313,12 @@ local HITS: { [string]: { words: { string }, colour: Color3, across: number, siz
 	Glove = { words = { "POW!", "BIFF!", "BOING!" }, colour = Palette.Sky, across = 7, size = 32 },
 	Moon = { words = { "SLASH!", "SWISH!", "SHING!" }, colour = Color3.fromRGB(176, 196, 255), across = 9, size = 36 },
 	Storm = { words = { "KRAK!", "BOOM!", "THOOM!" }, colour = Color3.fromRGB(150, 206, 255), across = 13, size = 42 },
+	Pillow = { words = { "FLOOF!", "POOF!", "FLUMP!" }, colour = Color3.fromRGB(196, 226, 255), across = 9, size = 32 },
+	Trout = { words = { "SPLAT!", "SLOSH!", "FISH!" }, colour = Color3.fromRGB(96, 214, 206), across = 8, size = 33 },
+	Lolly = { words = { "WHACK!", "CRUNCH!", "SWEET!" }, colour = Color3.fromRGB(255, 134, 186), across = 8, size = 34 },
+	Anchor = { words = { "KLONK!", "AHOY!", "THUNK!" }, colour = Color3.fromRGB(120, 170, 236), across = 12, size = 42 },
+	Wand = { words = { "ZAP!", "TWINKLE!", "PING!" }, colour = Color3.fromRGB(255, 226, 120), across = 7, size = 30 },
+	Scepter = { words = { "BOW!", "ROYAL!", "BASH!" }, colour = Color3.fromRGB(255, 200, 96), across = 10, size = 38 },
 	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40 },
 }
 Effects.hits = HITS

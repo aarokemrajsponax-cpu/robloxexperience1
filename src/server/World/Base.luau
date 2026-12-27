@@ -473,25 +473,25 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	-- The collection: three steps of stands, a lit wall behind them.
 	for n, row in Plot.Rows do
 		local z = row.z
-		local wide = (row.count * 6.6 + 3) / 2
+		local wide = (row.count * Plot.APART + 2) / 2
 		block("Tier", { -wide, wide }, { F, F + row.high }, { math.max(z - 2.8, H.back), z + 2.8 }, if n % 2 == 1 then Palette.Slate else Palette.SlateLight, { solid = true, shadow = false })
 		block("TierGlow", { -wide + 0.05, wide - 0.05 }, { F + row.high - 0.35, F + row.high - 0.05 }, { z + 2.7, z + 2.95 }, Palette.Glow, strip)
 	end
 	-- (Lit from behind, in a white frame.)
-	block("Shelves", { -20.6, 20.6 }, { F, F + 14 }, { H.back + 0.3, H.back + 0.6 }, shade(Palette.Violet, -0.35), { shadow = false })
-	block("Alcove", { -22.6, 22.6 }, { F + 14, F + 15.2 }, { H.back + 0.3, H.back + 1.7 }, Palette.Trim, { shadow = false })
-	block("AlcoveGlow", { -20.6, 20.6 }, { F + 13.6, F + 14 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
+	block("Shelves", { -25.6, 25.6 }, { F, F + 14 }, { H.back + 0.3, H.back + 0.6 }, shade(Palette.Violet, -0.35), { shadow = false })
+	block("Alcove", { -25.6, 25.6 }, { F + 14, F + 15.2 }, { H.back + 0.3, H.back + 1.7 }, Palette.Trim, { shadow = false })
+	block("AlcoveGlow", { -23.6, 23.6 }, { F + 13.6, F + 14 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
 	for _, s in { -1, 1 } do
-		Kit.cylinder(inside, "Alcove", 2.2, 13, at(s * 21.6, F + 7.5, H.back + 1.2), Palette.Trim, { shadow = false })
+		Kit.cylinder(inside, "Alcove", 2.2, 13, at(s * 24.6, F + 7.5, H.back + 1.2), Palette.Trim, { shadow = false })
 		for _, y in { 0.6, 13.6 } do
-			indoors("AlcoveBand", { s * 21.6 - 1.4, s * 21.6 + 1.4 }, { F + y - 0.6, F + y + 0.4 }, { H.back + 0.3, H.back + 2.6 }, Palette.Gold, { shine = 0.12, shadow = false })
+			indoors("AlcoveBand", { s * 24.6 - 1.4, s * 24.6 + 1.4 }, { F + y - 0.6, F + y + 0.4 }, { H.back + 0.3, H.back + 2.6 }, Palette.Gold, { shine = 0.12, shadow = false })
 		end
 		-- (Curtains drawn back from it, and a tall plant beside.)
 		for n = 0, 2 do
-			Kit.cylinder(inside, "Curtain", 1.3, 13.4, at(s * (19.6 - n * 0.9), F + 6.9, H.back + 0.9), shade(Palette.Violet, -0.12 - (n % 2) * 0.16), { shadow = false })
+			Kit.cylinder(inside, "Curtain", 1.3, 13.4, at(s * (22.6 - n * 0.9), F + 6.9, H.back + 0.9), shade(Palette.Violet, -0.12 - (n % 2) * 0.16), { shadow = false })
 		end
-		Scenery.plant(inside, at(s * 26.6, F, -72.6), 1.6)
-		block("AlcoveGlow", { s * 20.4 - 0.2, s * 20.4 + 0.2 }, { F, F + 13.6 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
+		Scenery.plant(inside, at(s * 29.4, F, -72.6), 1.5)
+		block("AlcoveGlow", { s * 23.4 - 0.2, s * 23.4 + 0.2 }, { F, F + 13.6 }, { H.back + 0.6, H.back + 1.3 }, Palette.Violet, strip)
 	end
 	-- (Small stars on the wall behind.)
 	for n = 1, 14 do
@@ -499,7 +499,7 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	end
 	for n, spot in Plot.Spots do
 		local c = at(spot.X, spot.Y, spot.Z)
-		local p = Kit.cylinder(m, "PetStand", 4.4, 0.6, c * CF(0, -0.25, 0), Palette.Trim, { shadow = false })
+		local p = Kit.cylinder(m, "PetStand", 4.4, 0.6, c * CF(0, -0.25, 0), shade(Palette.Violet, -0.5), { shadow = false })
 		p:SetAttribute("Spot", n)
 		Kit.cylinder(inside, "PetRim", 4.55, 0.16, c * CF(0, -0.08, 0), Palette.Gold, { shine = 0.12, shadow = false })
 		if n <= Plot.Rows[1].count then
@@ -515,8 +515,8 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 		{ name = "Title", text = "Cocoon Incubator", size = 56, y = 0.02, high = 0.58 },
 		{ name = "Sub", text = "Open several at once!", size = 32, colour = Palette.Warm, y = 0.58, high = 0.38 },
 	}, Palette.Warm)
-	block("NestFloor", { 21, 34 }, { F, F + 0.6 }, { -67, -25 }, Palette.SlateLight, { solid = true, shadow = false })
-	block("NestGlow", { 20.7, 21 }, { F, F + 0.65 }, { -67, -25 }, Palette.Violet, strip)
+	block("NestFloor", { 21, 34 }, { F, F + 0.6 }, { -63.4, -25 }, Palette.SlateLight, { solid = true, shadow = false })
+	block("NestGlow", { 20.7, 21 }, { F, F + 0.65 }, { -63.4, -25 }, Palette.Violet, strip)
 	for n, s in Plot.Stations do
 		station(m, inside, at(s.at.X, s.at.Y, s.at.Z), s.kind, n)
 	end

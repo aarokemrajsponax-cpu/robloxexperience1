@@ -252,6 +252,40 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 		end
 		stone("Spark", 0.42, 0.95, 1.5, 0.22, L.accent)
 		stone("Spark", -0.46, 1.3, 2.1, 0.17, L.accent)
+	elseif L.tail == "curl" then
+		for k = 0, 8 do
+			local a = k / 8 * math.pi * 3
+			egg("Tail", math.cos(a) * 0.2, 0.2 + math.sin(a) * 0.2, 0.02 + k * 0.05, 0.2, 0.2, 0.2, L.accent, SOFT)
+		end
+	elseif L.tail == "ringed" then
+		for k = 0, 6 do
+			local t = k / 6
+			local size = 0.62 + math.sin(t * 2.5) * 0.42
+			egg("Tail", math.sin(t * 2) * 0.3, 0.05 + t * 1.75, 0.35 + math.sin(t * 2.2) * 0.85, size, size * 0.72, size, if k == 6 then L.muzzle or mark elseif k % 2 == 1 then (if L.muzzle then L.accent else mark) else L.fur, nil, CFrame.Angles(math.rad(-40 + t * 60), 0, 0))
+		end
+	elseif L.tail == "kitsune" then
+		-- (A fan of soft tails, each dipped in light.)
+		local n = L.tails or 5
+		for i = 1, n do
+			local lean = (i - (n + 1) / 2) / ((n - 1) / 2)
+			local long = 1 - math.abs(lean) * 0.16
+			for k = 0, 5 do
+				local t = k / 5
+				local size = (0.42 + math.sin(0.35 + t * 2.3) * 0.5) * (if n > 5 then 0.84 else 1)
+				local out = (0.15 + t * 2.7) * long
+				local up = CFrame.Angles(0, 0, -lean * (if n > 5 then 1.32 else 1.05)) * CFrame.new(0, out, 0.3 + math.sin(t * 2.4) * 0.72 + (i % 2) * 0.16)
+				local colour = if k >= 4 then L.accent elseif k == 3 then L.fur:Lerp(L.accent, 0.55) else L.fur:Lerp(L.belly, (i % 2) * 0.3)
+				egg("Tail", up.X, up.Y, up.Z, if k == 5 then size * 0.62 else size, size * 1.35, size * 0.86, colour, if k == 5 then LIT elseif k == 4 then SOFT else nil, CFrame.Angles(0, 0, -lean * (if n > 5 then 1.32 else 1.05)))
+			end
+		end
+	elseif L.tail == "fluke" then
+		for k = 0, 2 do
+			egg("Tail", 0, k * 0.24, 0.3 + k * 0.52, 0.98 - k * 0.24, 0.86 - k * 0.2, 0.96, L.fur)
+		end
+		for _, side in { -1, 1 } do
+			egg("Fluke", side * 0.72, 0.86, 1.72, 1.7, 0.24, 0.9, L.fur:Lerp(L.accent, 0.25), METAL, CFrame.Angles(math.rad(-20), side * -0.5, side * 0.34))
+			egg("Fluke", side * 0.92, 0.95, 1.86, 1.2, 0.2, 0.46, L.accent, LIT, CFrame.Angles(math.rad(-20), side * -0.5, side * 0.34))
+		end
 	elseif L.tail == "dragon" then
 		for k = 0, 3 do
 			egg("Tail", 0, k * 0.1, 0.3 + k * 0.42, 0.8 - k * 0.15, 0.75 - k * 0.14, 0.75, L.fur)
@@ -290,6 +324,18 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 					bone("Bone", elbow, tip, 0.2, wings[1])
 				end
 				egg("Hook", elbow.X, elbow.Y + 0.2, elbow.Z, 0.2, 0.5, 0.2, L.accent, LIT)
+			elseif L.wing == "flipper" then
+				-- (Held out a little from the sides; a grand one's are long, with a lit edge.)
+				local long = if fine then 2.5 else 1.35
+				local turn = CFrame.new(side * 0.42, -0.42, -0.45) * CFrame.Angles(0, side * 0.35, side * (if fine then -1.75 else -2.45)) * CFrame.new(0, long * 0.42, 0)
+				local p = turn
+				egg("Flipper", p.X, p.Y, p.Z, if fine then 1.0 else 0.62, long, 0.26, wings[1], nil, turn.Rotation)
+				p = turn * CFrame.new(0, long * 0.06, -0.08)
+				egg("Flipper", p.X, p.Y, p.Z, if fine then 0.7 else 0.4, long * 0.8, 0.22, wings[2], SOFT, turn.Rotation)
+				if fine then
+					p = turn * CFrame.new(side * 0.4, long * 0.05, -0.04)
+					egg("Edge", p.X, p.Y, p.Z, 0.12, long * 0.74, 0.12, L.accent, LIT, turn.Rotation * CFrame.Angles(0, 0, side * -0.12))
+				end
 			elseif L.wing == "butterfly" then
 				-- (Swept back a little, so they frame the head from the front.)
 				local grand = pet.id == "monarch"
@@ -401,18 +447,24 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 		end
 	end
 	if L.marks == "mask" then
-		if pet.id == "panda" then
+		for _, x in { -0.45, 0.45 } do
+			egg("Mask", x, -0.12, -0.42, 1.0, 1.15, 1.2, mark, { shadow = false })
+		end
+	elseif L.marks == "patches" then
+		do
 			for _, x in { -0.52, 0.52 } do
 				egg("Patch", x, 0.02, -0.66, 0.78, 0.86, 0.6, mark, { shadow = false }, CFrame.Angles(0, 0, x * 0.5))
-			end
-		else
-			for _, x in { -0.45, 0.45 } do
-				egg("Mask", x, -0.12, -0.42, 1.0, 1.15, 1.2, mark, { shadow = false })
 			end
 		end
 	elseif L.marks == "stripes" then
 		for _, x in { -0.34, 0, 0.34 } do
 			egg("Stripe", x, 0.74, -0.42, 0.17, 0.5, 0.7, mark, { shadow = false }, CFrame.Angles(math.rad(-28), 0, 0))
+		end
+		-- (Two on each cheek.)
+		for _, side in { -1, 1 } do
+			for k = 0, 1 do
+				egg("Stripe", side * (1.1 - k * 0.03), 0.06 - k * 0.3, -0.36, 0.34, 0.14, 0.5, mark, { shadow = false }, CFrame.Angles(0, side * -0.3, side * (0.3 - k * 0.34)))
+			end
 		end
 	elseif L.marks == "rosettes" then
 		for _, s in { { 0.42, 0.8, -0.42 }, { -0.42, 0.8, -0.42 }, { 0, 0.92, -0.2 }, { 0.86, 0.46, -0.3 }, { -0.86, 0.46, -0.3 }, { 0.98, 0.0, -0.32 }, { -0.98, 0.0, -0.32 }, { 0.5, 0.86, 0.15 }, { -0.5, 0.86, 0.15 } } do
@@ -426,25 +478,36 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 	end
 
 	-- Snout.
+	local muzzle = L.muzzle or L.belly
 	if L.snout == "cat" then
 		for _, side in { -1, 1 } do
-			egg("Snout", side * 0.18, -0.4, -0.9, 0.48, 0.4, 0.44, L.belly, SOFT)
+			egg("Snout", side * 0.18, -0.4, -0.9, 0.48, 0.4, 0.44, muzzle, SOFT)
 		end
-		egg("Chin", 0, -0.56, -0.84, 0.36, 0.26, 0.34, L.belly, SOFT)
+		egg("Chin", 0, -0.56, -0.84, 0.36, 0.26, 0.34, muzzle, SOFT)
 		egg("Nose", 0, -0.24, -1.1, 0.24, 0.17, 0.15, noseOf(L), { shine = 0.08, shadow = false })
 	elseif L.snout == "big" then
-		egg("Snout", 0, -0.36, -0.86, 0.98, 0.68, 0.6, L.belly)
+		egg("Snout", 0, -0.36, -0.86, 0.98, 0.68, 0.6, muzzle)
 		egg("Nose", 0, -0.18, -1.13, 0.34, 0.24, 0.18, Palette.Ink)
 	elseif L.snout == "wolf" then
-		egg("Snout", 0, -0.32, -0.98, 0.74, 0.54, 0.92, L.belly)
+		egg("Snout", 0, -0.32, -0.98, 0.74, 0.54, 0.92, muzzle)
 		egg("Snout", 0, -0.14, -0.94, 0.5, 0.36, 0.86, L.fur)
 		egg("Nose", 0, -0.14, -1.38, 0.28, 0.2, 0.18, Palette.Ink, { shine = 0.1 })
+	elseif L.snout == "pig" then
+		egg("Snout", 0, -0.3, -1.0, 0.86, 0.62, 0.46, muzzle)
+		for _, side in { -1, 1 } do
+			egg("Nostril", side * 0.17, -0.27, -1.22, 0.15, 0.24, 0.1, Palette.shade(muzzle, -0.45), SOFT)
+			egg("Smile", side * 0.14, -0.68, -0.9, 0.3, 0.09, 0.12, Palette.shade(muzzle, -0.45), SOFT, CFrame.Angles(0, 0, side * 0.42))
+		end
+	elseif L.snout == "koala" then
+		egg("Snout", 0, -0.42, -0.84, 0.8, 0.5, 0.44, muzzle, SOFT)
+		egg("Nose", 0, -0.14, -1.06, 0.46, 0.72, 0.32, rgb(48, 54, 74), { shine = 0.1, shadow = false })
+		egg("Shine", -0.1, 0.02, -1.2, 0.12, 0.2, 0.08, rgb(150, 162, 190), SOFT)
 	elseif L.snout == "bill" then
 		egg("Bill", 0, -0.3, -1.12, 0.95, 0.26, 0.8, Palette.Orange)
 		egg("Bill", 0, -0.42, -1.06, 0.78, 0.2, 0.62, Palette.shade(Palette.Orange, -0.12))
 	elseif L.snout == "toucan" then
 		for k = 0, 4 do
-			egg("Bill", 0, -0.12 - k * k * 0.035, -1.0 - k * 0.34, 0.62 - k * 0.07, 0.86 - k * 0.1, 0.62, if k == 4 then Palette.Ink elseif k == 0 then L.belly else Palette.Orange:Lerp(Palette.Yellow, k / 4), { shine = 0.06 })
+			egg("Bill", 0, -0.12 - k * k * 0.035, -1.0 - k * 0.34, 0.62 - k * 0.07, 0.86 - k * 0.1, 0.62, if k == 4 then Palette.Ink elseif k == 0 then muzzle else Palette.Orange:Lerp(Palette.Yellow, k / 4), { shine = 0.06 })
 		end
 	elseif L.snout == "beak" then
 		egg("Beak", 0, -0.24, -1.02, 0.4, 0.42, 0.5, Palette.Yellow, nil, CFrame.Angles(math.rad(24), 0, 0))
@@ -485,11 +548,21 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 		if L.ears == "cat" then
 			egg("Ear", side * 0.12, 0.2, 0, 0.74, 1.15, 0.42, L.fur, nil, CFrame.Angles(0, 0, side * math.rad(-16)))
 			egg("Ear", side * 0.12, 0.16, -0.14, 0.42, 0.78, 0.26, inner, { shadow = false }, CFrame.Angles(0, 0, side * math.rad(-16)))
+		elseif L.ears == "tuft" then
+			-- (Tall and pointed, with a long dark tuft standing up from the tip.)
+			egg("Ear", side * 0.14, 0.24, 0, 0.74, 1.28, 0.42, L.fur, nil, CFrame.Angles(0, 0, side * math.rad(-18)))
+			egg("Ear", side * 0.14, 0.2, -0.14, 0.4, 0.86, 0.26, inner, LIT, CFrame.Angles(0, 0, side * math.rad(-18)))
+			egg("Tuft", side * 0.4, 1.0, 0.02, 0.18, 0.72, 0.18, mark, SOFT, CFrame.Angles(0, 0, side * math.rad(-22)))
+		elseif L.ears == "koala" then
+			egg("Ear", side * 0.42, -0.1, 0, 1.24, 1.2, 0.5, L.fur)
+			for k = -1, 1 do
+				egg("Ear", side * (0.5 + math.abs(k) * -0.06), -0.12 + k * 0.28, -0.18, 0.72, 0.4, 0.3, inner, SOFT, CFrame.Angles(0, 0, side * k * 0.5))
+			end
 		elseif L.ears == "bunny" then
 			egg("Ear", side * 0.1, 0.72, 0, 0.62, 1.95, 0.38, L.fur, nil, CFrame.Angles(0, 0, side * math.rad(-14)))
 			egg("Ear", side * 0.1, 0.7, -0.13, 0.34, 1.5, 0.24, inner, { shadow = false }, CFrame.Angles(0, 0, side * math.rad(-14)))
 		elseif L.ears == "round" then
-			egg("Ear", side * 0.14, 0.04, 0, 0.8, 0.8, 0.42, if L.marks == "mask" then mark else L.fur)
+			egg("Ear", side * 0.14, 0.04, 0, 0.8, 0.8, 0.42, if L.marks == "mask" or L.marks == "patches" then mark else L.fur)
 			egg("Ear", side * 0.14, 0.02, -0.13, 0.46, 0.46, 0.26, inner, { shadow = false })
 		elseif L.ears == "flop" then
 			egg("Ear", side * 0.42, -0.42, 0, 0.5, 1.15, 0.7, if L.marks == "spots" and pet.rarity == "Common" then mark else dark, nil, CFrame.Angles(0, 0, side * math.rad(24)))
@@ -587,6 +660,19 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 			end
 			egg("Bead", last.X, last.Y, last.Z, 0.26, 0.26, 0.26, L.accent, LIT)
 		end
+	elseif L.horns == "spout" then
+		-- (A little fountain of light, falling in stars.)
+		for k = 0, 2 do
+			egg("Spout", 0, 0.05 + k * 0.32, 0.1, 0.26 + k * 0.05, 0.5, 0.26 + k * 0.05, L.accent:Lerp(Palette.White, k * 0.25), { material = Neon, fade = 0.15, shadow = false })
+		end
+		for k = 0, 5 do
+			local a = k / 6 * math.pi * 2
+			for n = 0, 2 do
+				local t = n / 2
+				egg("Drop", math.sin(a) * (0.2 + t * 0.62), 1.02 + math.sin(0.5 + t * 2.2) * 0.4 - 0.14, 0.1 + math.cos(a) * (0.2 + t * 0.62), 0.24 - n * 0.03, 0.24 - n * 0.03, 0.24 - n * 0.03, L.accent:Lerp(Palette.White, 0.4), { material = Neon, fade = n * 0.18, shadow = false })
+			end
+			stone("Star", math.sin(a) * 0.98, 0.62, 0.1 + math.cos(a) * 0.98, 0.17, Palette.shade(Palette.Gold, 0.3))
+		end
 	elseif L.horns == "plume" then
 		for k = -1, 1 do
 			bone("Quill", Vector3.new(k * 0.12, -0.1, -0.1), Vector3.new(k * 0.42, 0.72 - math.abs(k) * 0.12, 0.12), 0.1, L.fur)
@@ -601,6 +687,11 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 			egg("Leaf", 0.55 + math.cos(a) * 0.24, 0.12 + math.sin(a) * 0.24, -0.52, 0.42, 0.42, 0.16, rgb(48, 150, 70), { shadow = false })
 		end
 		stone("Bead", 0.55, 0.12, -0.62, 0.15, Palette.Gold)
+	elseif L.top == "sprig" then
+		for k = -1, 1 do
+			egg("Leaf", 0.5 + k * 0.24, 0.14 + (1 - math.abs(k)) * 0.16, -0.42, 0.24, 0.66, 0.12, if k == 0 then Palette.shade(L.accent, 0.16) else L.accent, SOFT, CFrame.Angles(0, 0, -k * 0.75 - 0.2))
+		end
+		egg("Bud", 0.5, -0.1, -0.52, 0.24, 0.24, 0.2, rgb(255, 226, 150), SOFT)
 	elseif L.top == "flowers" then
 		for k = 0, 6 do
 			local a = (k / 7 + 0.07) * math.pi * 2
@@ -627,8 +718,18 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 		egg("Face", 0, 0.0, -0.47, 0.3, 0.09, 0.12, rgb(255, 226, 120), LIT)
 	end
 
-	-- Starlit: stars all over it.
-	if finish == "Starlit" then
+	if L.cloud then
+		current = joints.body
+		for n, p in { { -0.5, -0.5 }, { 0.5, -0.5 }, { -0.5, 0.55 }, { 0.5, 0.55 } } do
+			for k = 0, 2 do
+				local a = k * 2.1 + n
+				egg("Cloud", p[1] * 1.12 + math.sin(a) * 0.26, -1.0 - (k % 2) * 0.06, p[2] + math.cos(a) * 0.26, 0.62, 0.4, 0.62, if k == 1 then L.cloud else L.cloud:Lerp(Palette.White, 0.4), { fade = 0.12, shadow = false })
+			end
+		end
+	end
+
+	-- Starlit, or made of the night: stars all over it.
+	if finish == "Starlit" or L.sky then
 		current = joints.body
 		for _, p in { { 0.72, 0.42, -0.1 }, { -0.76, 0.3, 0.2 }, { 0.6, 0.5, 0.6 }, { -0.5, 0.62, 0.55 }, { 0.84, 0.0, 0.4 }, { -0.84, -0.05, 0.55 }, { 0.1, 0.8, 0.3 } } do
 			stone("Star", p[1], p[2], p[3], 0.13, Palette.White)
@@ -643,6 +744,30 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 	local lit = if tone then tone.lit elseif pet.rarity == "Celestial" then L.accent else about.glow
 	-- (What glows is its own colour, not nearly white.)
 	local ray = if tone then tone.lit else lit:Lerp(about.main, if pet.rarity == "Celestial" then 0 else 0.3)
+	-- (An Epic's is only a soft pool with a thin edge.)
+	if show == 1 and not finish then
+		joint("ring", CFrame.new(0, if L.float then -0.72 else 0.06, 0))
+		add(Kit.cylinder(m, "Pool", 3.8, 0.08, at * current.base, ray, { material = Neon, fade = 0.86, shadow = false }))
+		for _, p in Kit.ring(m, "Ring", 3.9, 0.07, 0.08, at * current.base, { ray }, 20, LIT) do
+			add(p)
+		end
+		joint("orbit", CFrame.new(0, 1.7, 0))
+		for k = 1, 3 do
+			local a = k / 3 * math.pi * 2
+			twinkle(math.sin(a) * 2.3, math.sin(k * 2.4) * 0.9, math.cos(a) * 2.3, 0.4, lit)
+		end
+	end
+	-- (Round the finest, tongues of light stand up from the ground and lick at the air.)
+	if show >= 3 then
+		joint("aura", CFrame.new(0, if L.float then -0.72 else 0.06, 0))
+		for k = 1, 14 do
+			local a = k / 14 * math.pi * 2
+			local tall = 1.15 + math.sin(k * 2.7) * 0.45
+			local cf = at * current.base * CFrame.Angles(0, a, 0) * CFrame.new(0, tall * 0.42, 2.02) * CFrame.Angles(math.rad(-9), 0, math.sin(k * 1.9) * 0.16)
+			add(Kit.egg(m, "Aura", Vector3.new(0.5, tall, 0.2), cf, about.main:Lerp(ray, 0.35), { material = Neon, fade = 0.62, shadow = false }))
+			add(Kit.egg(m, "Aura", Vector3.new(0.24, tall * 0.62, 0.14), cf * CFrame.new(0, -tall * 0.12, 0), ray, { material = Neon, fade = 0.35, shadow = false }))
+		end
+	end
 	if show >= 2 then
 		joint("ring", CFrame.new(0, if L.float then -0.72 else 0.06, 0))
 		add(Kit.cylinder(m, "Pool", 4.2, 0.09, at * current.base, ray, { material = Neon, fade = 0.9, shadow = false }))

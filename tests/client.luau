@@ -133,7 +133,7 @@ do
 	tick(0.3)
 end
 -- An ability and a trail, bought and used from here on.
-save().money = 1000000
+save().money = 10000000
 for _, x in { { "Abilities", "Shield" }, { "Abilities", "Decoy" }, { "Style", "Skyline" } } do
 	press("Home/Menus/" .. x[1])
 	tick(0.4)
@@ -196,14 +196,13 @@ do
 	check("three pets fused into a golden one, and there it is", #save().pets == #pets and save().pets[1].finish == "Gold" and string.find(find("Panel/Shade/Window/Body/Picked/Name").Text, "^Golden") ~= nil, find("Panel/Shade/Window/Body/Picked/Name").Text)
 	press("Panel/Shade/Window/Head/Close")
 	local levels, rich = save().levels, save().money
-	save().levels, save().money = { speed = 10, strength = 10, power = 10, grip = 10 }, config_.Stars.price
+	save().levels, save().money = { speed = 60, strength = 60, power = 60, grip = 60 }, config_.Stars.price
 	Load.module("src/server/Services/Bases").touch(ava)
 	tick(1)
 	press("Home/Menus/Goals")
 	tick(0.3)
 	press("Panel/Shade/Window/Head/TabStars")
 	tick(0.3)
-	press("Panel/Shade/Window/Body/Evolve")
 	press("Panel/Shade/Window/Body/Evolve")
 	tick(4)
 	check("evolved: the menu shuts, and it's said out loud", save().stars == 1 and find("Panel/Shade") == nil and ava:GetAttribute("Stars") == 1)
@@ -220,7 +219,7 @@ press("Panel/Shade/Window/Body/Shelf/Pan")
 tick(0.2)
 press("Panel/Shade/Window/Body/Stage/Get")
 tick(0.4)
-check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $250K more" and not save().weapons.Pan)
+check("something too dear says how much more it takes", find("Toasts/Toast/Text") ~= nil and find("Toasts/Toast/Text").Text == "You need $4.5M more" and not save().weapons.Pan)
 press("Panel/Shade/Window/Head/Close")
 
 -- The owner's panel: not for a player, then for the owner.
@@ -460,7 +459,7 @@ check("...then takes you home", ava:GetAttribute("Place") == "home" and find("Ho
 stand(Plot.Stations[1].at + Vector3.new(3, 0, 0))
 save().money = 500
 tick(0.6)
-check("a training machine, and what it costs", find("Home/Use/Face/Title").Text == "Train speed" and find("Home/Use/Face/Price").Text == "$50")
+check("a training machine, and what it costs", find("Home/Use/Face/Title").Text == "Train speed" and find("Home/Use/Face/Price").Text == Load.module("src/shared/Short").money(Load.module("src/shared/Economy").trainPrice(save().levels.speed)), find("Home/Use/Face/Price").Text)
 use()
 tick(1)
 check("a workout: on the machine, moving, and it can't be walked away from", ava.Character:GetAttribute("Training") == "speed" and ava.Character.HumanoidRootPart.Anchored and not find("Home/Use").Visible)
@@ -516,11 +515,12 @@ do
 	local Fetch = Load.roblox.Enum.AssetFetchStatus
 	local asked = Load.preloads
 	local sheets, all = 0, true
-	for _, sheet in Art.sheets do
+	for name, sheet in Art.sheets do
 		sheets += 1
-		all = all and sheet.id > 0 and asked["rbxassetid://" .. string.format("%d", sheet.id)] ~= nil
+		-- (The sixth is drawn, and waits for its number: Shared/Art.)
+		all = all and (name == "More" and sheet.id == 0) or all and sheet.id > 0 and asked["rbxassetid://" .. string.format("%d", sheet.id)] ~= nil
 	end
-	check("all five picture sheets are uploaded, and fetched before they're wanted", sheets == 5 and all)
+	check("the picture sheets are uploaded, and fetched before they're wanted", sheets == 6 and all)
 	stand(Plot.Arrive)
 	tick(1)
 	local function goals()

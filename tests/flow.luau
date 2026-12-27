@@ -352,14 +352,13 @@ do
 		Load.server = false
 	end
 	tick(8)
-	save().levels, save().money = { speed = 10, strength = 10, power = 10, grip = 10 }, Config.Stars.price
+	save().levels, save().money = { speed = 60, strength = 60, power = 60, grip = 60 }, Config.Stars.price
 	changed()
 	tick(1)
 	press("Home/Menus/Goals")
 	tick(0.5)
 	press("Panel/Shade/Window/Head/TabStars")
 	tick(0.5)
-	press("Panel/Shade/Window/Body/Evolve")
 	press("Panel/Shade/Window/Body/Evolve")
 	tick(9)
 end

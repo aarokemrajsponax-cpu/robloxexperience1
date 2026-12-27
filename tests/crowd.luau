@@ -14,8 +14,8 @@ if process.args[6] then -- (another nudge than the usual)
 	Config.Bots.lonely = { tonumber(process.args[6]), 200 }
 end
 local random = Load.Random.new(seed * 977)
-local WEAPONS = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
-local FREE = { "Dash", "Repel", "Magnet", "Wind", "Shield", "Decoy", "Grip", "Helper" }
+local WEAPONS = { "Bat", "Squeaker", "Pillow", "Slap", "Trout", "Glove", "Lolly", "Pan" }
+local FREE = { "Dash", "Repel", "Magnet", "Hop", "Wind", "Hook", "Shield", "Trap", "Decoy", "Swap" }
 local GROUPS = { 1, 1, 1, 1, 2, 2, 3, 4, 6 }
 local lines = {}
 for s = 1, servers do
@@ -29,14 +29,14 @@ for s = 1, servers do
 	end
 	for n = 1, ROUNDS do
 		local levels, weapons, slots, marks, drivers = {}, {}, {}, {}, {}
-		local train, brought, mean = math.min(10, math.floor(n / 3)), if n > 14 then 2 elseif n > 6 then 1 else 0, 0
+		local train, brought, mean = math.min(100, math.floor(n * 1.5)), if n > 14 then 3 elseif n > 6 then 1 else 0, 0
 		local total = math.max(6, size)
 		for k = 1, size do
 			local p = people[k]
 			p.skill = math.min(1, p.base + p.learns * n)
 			mean += p.level / size
 			marks[k] = if how == "adapt" then p.level else nil
-			levels[k], weapons[k], slots[k] = train, if n > 5 then WEAPONS[random:NextInteger(1, 5)] else "Bat", {}
+			levels[k], weapons[k], slots[k] = train, if n > 5 then WEAPONS[random:NextInteger(1, #WEAPONS)] else "Bat", {}
 			for b = 1, brought do
 				slots[k][b] = FREE[random:NextInteger(1, #FREE)]
 			end
@@ -50,7 +50,7 @@ for s = 1, servers do
 			drivers[k] = Person.new("f" .. k, p.skill, seed * 100000 + s * 1000 + n * 10 + k)
 		end
 		for k = size + 1, total do
-			levels[k], weapons[k], slots[k] = train, WEAPONS[random:NextInteger(1, 5)], {}
+			levels[k], weapons[k], slots[k] = train, WEAPONS[random:NextInteger(1, #WEAPONS)], {}
 			marks[k] = if how == "adapt" then mean else 0.5
 			for b = 1, brought do
 				slots[k][b] = FREE[random:NextInteger(1, #FREE)]

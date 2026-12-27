@@ -404,10 +404,15 @@ function SHOW.finishes()
 	end
 end
 function SHOW.weapons()
-	SHOW.floor(24, 16)
 	local Weapon = Load.module("src/shared/Models/Weapon")
-	for k, w in { "Bat", "Squeaker", "Slap", "Glove", "Pan" } do
-		Weapon.build(w, CF.new((k - 3) * 5.4, 1.6, 0) * CF.Angles(0, 0.35, 0), W)
+	Kit.block(W, "Back", V.new(60, 40, 1), CF.new(0, 4, 5), Palette.Deep)
+	local names = {}
+	for name, w in Load.module("src/shared/Config").Weapons do
+		names[w.order] = name
+	end
+	-- (Tipped a little, as they're shown in the shop.)
+	for k, w in names do
+		Weapon.build(w, CF.new(((k - 1) % 5 - 2) * -5.4, 7.4 - (k - 1) // 5 * 7.4, 0) * CF.Angles(0, 0.55, 0) * CF.Angles(0, 0, -0.12), W)
 	end
 end
 function SHOW.icons()
@@ -415,6 +420,10 @@ function SHOW.icons()
 	local names = {}
 	for n in Icon.names do table.insert(names, n) end
 	table.sort(names)
+	local only = process.args[3]
+	if only then
+		names = string.split(only, ",")
+	end
 	Kit.block(W, "Back", V.new(60, 30, 1), CF.new(0, 0, 4), Palette.Deep)
 	for k, n in names do
 		local f = Load.Instance.new("Folder")
@@ -673,7 +682,7 @@ function SHOW.base()
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
 	local Shaft, Palette_ = Load.module("src/client/Views/Shaft"), Load.module("src/shared/Palette")
-	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox" }
+	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "pegasus", "tiger", "kitsune" }
 	for k, at in Plot.Spots do
 		local id = best[k]
 		if id and Pets.byId[id] then

@@ -6,9 +6,9 @@ local N = tonumber(process.args[1]) or 60
 local cases = {
 	{ "six, all level 0", { 0, 0, 0, 0, 0, 0 } },
 	{ "eight, all level 0", { 0, 0, 0, 0, 0, 0, 0, 0 } },
-	{ "one new, seven maxed", { 0, 10, 10, 10, 10, 10, 10, 10 } },
-	{ "one maxed, seven new", { 10, 0, 0, 0, 0, 0, 0, 0 } },
-	{ "one new, seven half", { 0, 5, 5, 5, 5, 5, 5, 5 } },
+	{ "one new, seven maxed", { 0, 100, 100, 100, 100, 100, 100, 100 } },
+	{ "one maxed, seven new", { 100, 0, 0, 0, 0, 0, 0, 0 } },
+	{ "one new, seven half", { 0, 25, 25, 25, 25, 25, 25, 25 } },
 	{ "a weapon each", { 0, 0, 0, 0, 0 }, nil, { "Bat", "Squeaker", "Slap", "Glove", "Pan" } },
 	{ "all with two abilities", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Dash", "Shield" }, { "Repel", "Grip" }, { "Magnet", "Wind" }, { "Decoy", "Dash" }, { "Helper", "Shield" }, { "Grip", "Decoy" } } },
 	{ "two abilities, five none", { 0, 0, 0, 0, 0, 0 }, nil, nil, { { "Shield", "Grip" } } },
@@ -33,13 +33,27 @@ local cases = {
 	{ "a mix, one Slap", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Slap" }, mix = true },
 	{ "a mix, one Glove", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Glove" }, mix = true },
 	{ "a mix, one Squeaker", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Squeaker" }, mix = true },
+	{ "a mix, one Pillow", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Pillow" }, mix = true },
+	{ "a mix, one Trout", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Trout" }, mix = true },
+	{ "a mix, one Lolly", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Lolly" }, mix = true },
+	{ "a mix, one Anchor", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Anchor" }, mix = true },
+	{ "a mix, one Wand", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Wand" }, mix = true },
+	{ "a mix, one Scepter", { 0, 0, 0, 0, 0, 0 }, one = { weapon = "Scepter" }, mix = true },
+	{ "one Hop", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Hop" } } },
+	{ "one Hook", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Hook" } } },
+	{ "one Trap", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Trap" } } },
+	{ "one Swap", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Swap" } } },
+	{ "one Comet", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Comet" } } },
+	{ "one Repel", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Repel" } } },
+	{ "one Decoy", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Decoy" } } },
+	{ "four each, one four", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Comet", "Swap", "Trap", "Hook" } }, both = true },
 	-- (And against rivals who've two abilities each already, bought with the game's own money.)
 	{ "two each, one plain", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Shield", "Grip" } }, both = true },
 	{ "two each, one Freeze Guard", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Freeze", "Guard" } }, both = true },
 	{ "two each, one Glitch Shield", { 0, 0, 0, 0, 0, 0 }, one = { slots = { "Glitch", "Shield" } }, both = true },
 }
 local PAIRS = { { "Dash", "Shield" }, { "Repel", "Grip" }, { "Magnet", "Wind" }, { "Decoy", "Dash" }, { "Helper", "Shield" }, { "Grip", "Decoy" } }
-local MIX = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
+local MIX = { "Bat", "Squeaker", "Pillow", "Slap", "Trout", "Glove", "Lolly", "Pan", "Anchor", "Wand", "Scepter" }
 local which = tonumber(process.args[2])
 for c, case in cases do
 	if not which or which == c then
@@ -53,7 +67,7 @@ for c, case in cases do
 			if case.one then
 				weapons, slots = {}, {}
 				for k = 1, 6 do
-					weapons[k] = if k == who then case.one.weapon or "Bat" elseif case.mix then MIX[(s + k * 2) % 5 + 1] else "Bat"
+					weapons[k] = if k == who then case.one.weapon or "Bat" elseif case.mix then MIX[(s * 3 + k * 2) % #MIX + 1] else "Bat"
 					slots[k] = if k == who and case.one.slots then case.one.slots elseif case.both then PAIRS[(s + k) % #PAIRS + 1] else {}
 				end
 			end

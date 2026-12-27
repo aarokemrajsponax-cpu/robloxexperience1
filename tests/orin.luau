@@ -65,8 +65,8 @@ local function says(text)
 	return false
 end
 local E = Config.Economy
-check("what he says about the game is so: pets on show, nests, levels, the fare", says("room for six pets") and E.spaces == 6 and says("Four can open") and E.nests == 4 and says("level 10") and Config.TopLevel == 10 and says("$" .. E.ride .. ",") and says("first ride's free") and E.freeRides == 1)
-check("...grip, boost, friends, being away, two abilities", says("three seconds") and Config.Contest.regenWait == 3 and says("back in 12 seconds") and Config.Boost.cooldown == 12 and says("20% more") and Config.Friends.first == 0.2 and says("up to 8 hours") and E.awayHours == 8 and Config.Slots == 2 and says("last ten seconds") and Config.Round.finalTime == 10)
+check("what he says about the game is so: pets on show, nests, levels, the fare", says("room for six pets") and E.spaces == 6 and says("Four can open") and E.nests == 4 and says("level 100") and Config.TopLevel == 100 and says("every tenth level brings a cocoon") and says("All four at level 10") and Config.Stars.every == 10 and says("$" .. E.ride .. ",") and says("first ride's free") and E.freeRides == 1)
+check("...grip, boost, friends, being away, four abilities", says("three seconds") and Config.Contest.regenWait == 3 and says("back in 12 seconds") and Config.Boost.cooldown == 12 and says("20% more") and Config.Friends.first == 0.2 and says("up to 8 hours") and E.awayHours == 8 and says("four") and Config.Slots == 4 and says("last ten seconds") and Config.Round.finalTime == 10)
 
 -- The story.
 local save = { won = 0, opened = 0, vespera = { wins = 0 }, orin = {}, levels = { speed = 0, strength = 0, power = 0, grip = 0 }, pets = {}, abilities = {}, spaces = 6, money = 0, rides = 0 }

@@ -253,9 +253,15 @@ local function wish(r)
 		if not s.abilities[name] and not a.premium then
 			add("ability", a.price, function()
 				ask(r, "ability", { name = name })
-				if s.slots[1] ~= name and s.slots[2] ~= name then
-					-- (The newest goes in place of the older of the two.)
-					ask(r, "ability", { name = name, slot = if Config.Abilities[s.slots[1]].order < Config.Abilities[s.slots[2]].order then 1 else 2 })
+				if not table.find(s.slots, name) then
+					-- (The newest goes in place of the cheapest of the four.)
+					local least = 1
+					for k, had in s.slots do
+						if Config.Abilities[had].order < Config.Abilities[s.slots[least]].order then
+							least = k
+						end
+					end
+					ask(r, "ability", { name = name, slot = least })
 				end
 			end, a.name, true)
 		end
@@ -281,7 +287,7 @@ local function wish(r)
 			end, name, true)
 		end
 	end
-	local all, most = Economy.trained(s.levels)
+	local all, most = Economy.trained(s.levels, s.stars)
 	local star = Economy.starPrice(s.stars)
 	if all >= most and star then
 		add("star", star, function()
@@ -486,7 +492,10 @@ local function leave(r, why)
 		d.found += 1
 	end
 	d.hatching = #s.hatching + #s.queue
-	d.trained = Economy.trained(s.levels)
+	d.trained = 0
+	for _, level in s.levels do
+		d.trained += level
+	end
 	d.abilities, d.weapons = 0, 0
 	for name in s.abilities do
 		d.abilities += if Config.Abilities[name].premium then 0 else 1

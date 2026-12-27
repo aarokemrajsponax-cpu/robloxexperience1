@@ -15,7 +15,7 @@ local C = Config.Contest
 -- 1. Training
 ---------------------------------------------------------------------------------------------------
 do
-	local new, half, top = Stats.of(Stats.level(0)), Stats.of(Stats.level(5)), Stats.of(Stats.level(10))
+	local new, half, top = Stats.of(Stats.level(0)), Stats.of(Stats.level(Config.TopLevel / 4)), Stats.of(Stats.level(Config.TopLevel))
 	local want = { { new, new, 5 }, { new, half, 6 }, { new, top, 7 }, { half, new, 5 }, { half, half, 5 }, { half, top, 6 }, { top, new, 4 }, { top, half, 5 }, { top, top, 5 } }
 	local ok = true
 	for _, w in want do
@@ -23,7 +23,15 @@ do
 	end
 	check("hits to knock a cocoon loose are the blueprint's table, for every pairing", ok)
 	check("empty hands always beat full hands: the fastest holder is slower than a new player", top.run * top.carry < new.run - 2, top.run * top.carry)
-	check("training past the top level does nothing", Stats.of(Stats.level(99)).hit == top.hit)
+	check("training past the top level does nothing", Stats.of(Stats.level(9999)).hit == top.hit)
+	check("...and every level up to it does something, the first ones most", (function()
+		for k = 1, Config.TopLevel do
+			if Stats.of(Stats.level(k)).run <= Stats.of(Stats.level(k - 1)).run then
+				return false
+			end
+		end
+		return Stats.far(1) > 5 * (Stats.far(100) - Stats.far(99))
+	end)())
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -218,6 +226,7 @@ do
 		if w.premium then
 			continue
 		end
+		if (math.ceil(100 / w.damage) - 1) * w.cooldown < 6 then print(name, w.damage, w.cooldown) end
 		local n = Stats.of(Stats.level(0))
 		loosen[name] = (Stats.hitsToBreak(n, n, name) - 1) * w.cooldown
 		knock[name] = (math.ceil(100 / w.damage) - 1) * w.cooldown
@@ -342,6 +351,63 @@ do
 		ok = ok and (a.price > 0) ~= (a.premium == true) and a.cooldown >= 12 and a.line ~= "" and #a.line <= (if a.premium then 70 else 44)
 	end
 	check("every ability has a price (or is sold for Robux), a wait of its own and a line saying what it does", ok)
+
+	-- The five that came later.
+	m, b, events = stage({ { "Hop", "Hook" }, { "Shield" } }, { at(4), at(24), at(60) }, { at(5) })
+	c = m.contest
+	b[1].look = inward
+	m:press("f1", "ability1", 10)
+	local up = b[1].flying()
+	b[1].step(2)
+	local free = (b[1].at - at(4)).Magnitude
+	b[1].at = at(4)
+	m:press("f1", "grab", 40)
+	m:step(40.7, 0.1, 60)
+	m:press("f1", "ability1", 41)
+	b[1].step(2)
+	local full = (b[1].at - at(4)).Magnitude
+	check("Sky Hop: a huge jump ahead, and a shorter one with full hands", up and free > 26 and full > 12 and full < free - 6 and c.objects[1].holder == "f1", free .. " " .. full)
+	b[1].at = at(4)
+	local from = b[2].at
+	m:press("f1", "ability2", 42)
+	check("Grapple: pulls the rival in front right up to you", (b[2].at - at(4)).Magnitude < 7 and (from - at(4)).Magnitude > 15 and c.fighters.f2.health == 100 - A.Hook.damage)
+	m:press("f2", "ability1", 63)
+	b[2].at = at(24)
+	m:press("f1", "ability2", 63.1)
+	check("...a shield stops it", (b[2].at - at(24)).Magnitude < 0.01 and c.fighters.f2.health > 95)
+	b[1].look = -inward
+	m:press("f1", "ability2", 90)
+	check("...and it isn't used up with nobody in front", c:readyAt("f1", 2) <= 90)
+
+	m, b, events = stage({ { "Trap", "Swap" }, { "Dash" } }, { at(4), at(24), at(60) }, { at(25) })
+	c = m.contest
+	b[1].look = inward
+	m:press("f1", "ability1", 10)
+	m:step(10.1, 0.1, 60)
+	check("Honey Trap: lies where it was put, and doesn't stick whoever put it", m.traps.f1 ~= nil and c:pace("f1", 10.2) > 0.9 and not c:has("f1", "Stuck", 10.2))
+	b[1].at, b[2].at = at(12), at(5)
+	m:step(11, 0.1, 60)
+	check("...the first rival into it can hardly move, and then it's spent", c:has("f2", "Stuck", 11.1) and c:pace("f2", 11.1) < c:pace("f2", 30) * 0.3 and m.traps.f1 == nil)
+	check("...but they can still fight, and it lets go", c:canHit("f2", 11.1) and not c:has("f2", "Stuck", 11 + A.Trap.stick + 0.1))
+	b[1].at, b[2].at = at(4), at(24)
+	m:press("f2", "grab", 20)
+	m:step(20.7, 0.1, 60)
+	m:press("f1", "ability2", 21)
+	check("Switcheroo: the two of them change places, and each keeps what they hold", (b[1].at - at(24)).Magnitude < 1.5 and (b[2].at - at(4)).Magnitude < 1.5 and c.objects[1].holder == "f2")
+
+	m, b, events = stage({ { "Comet" }, { "Dash" } }, { at(4), at(24), at(60) })
+	c = m.contest
+	b[1].look = inward
+	m:press("f1", "ability1", 10)
+	m:step(10.5, 0.1, 60)
+	local early = c.fighters.f2.health
+	m:step(10 + A.Comet.wait + 0.05, 0.1, 60)
+	check("Comet Call: marks the ground first, then it lands", early == 100 and c.fighters.f2.health == 100 - A.Comet.damage and c.fighters.f3.health == 100 and #m.comets == 0)
+	m:press("f1", "ability1", 50)
+	b[2].at = at(24, 25)
+	local before_ = c.fighters.f2.health
+	m:step(50 + A.Comet.wait + 0.05, 0.1, 60)
+	check("...and whoever moved off the mark in time is fine", c.fighters.f2.health >= before_)
 
 	-- The hacker powers, and what stops them.
 	m, b = stage({ { "Freeze", "Glitch" }, { "Shield", "Dash" }, { "Dash" } }, { at(4), at(9), at(60) }, { at(10) })

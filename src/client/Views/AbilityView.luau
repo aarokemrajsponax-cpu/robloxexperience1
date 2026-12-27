@@ -1,7 +1,7 @@
 --!strict
 -- What abilities look like while they last: a bubble round whoever is shielded, bands of light round
 -- an iron grip, a faded fighter and the copy that runs on without them, the helper robots and
--- bodyguards; and the ice or the glitching round whoever a hacker power has caught.
+-- bodyguards, honey on the floor (and round the feet of whoever stepped in it), a comet coming down; and the ice or the glitching round whoever a hacker power has caught.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -22,6 +22,10 @@ local bubbles: { [Model]: { model: Model, root: BasePart, born: number } } = {}
 local bands: { [Model]: { model: Model, root: BasePart } } = {}
 local ices: { [Model]: { model: Model, root: BasePart, born: number } } = {}
 local glitches: { [Model]: { bits: { BasePart }, at: number } } = {}
+local stuck: { [Model]: { model: Model, root: BasePart } } = {}
+local traps: { [Instance]: { model: Model, owner: string, at: Vector3, born: number } } = {}
+type Comet = { model: Model, root: BasePart, ring: { BasePart }, at: Vector3, born: number, lands: number }
+local comets: { Comet } = {}
 local bots: { [Instance]: Bot } = {}
 local faded: { [Instance]: number } = {}
 AbilityView.copies = {} :: { Copy }
@@ -81,6 +85,79 @@ function AbilityView.ice(at: CFrame): (Model, BasePart)
 	end
 	Kit.egg(m, "Glint", Vector3.new(0.3, 2.2, 0.2), at * CFrame.new(-1.2, 1.1, -1.95) * CFrame.Angles(0, 0.2, 0.2), Palette.White, { fade = 0.2, shadow = false })
 	return m, core
+end
+
+local HONEY, AMBER = Color3.fromRGB(255, 186, 48), Color3.fromRGB(226, 130, 22)
+-- A pool of honey: a rim, a shine on it, and drips that have run out further than the rest. The owner's has
+-- a pale ring round it, so they know it from a rival's.
+function AbilityView.honey(at: Vector3, mine: boolean): Model
+	local m = Kit.model(nil, "Honey")
+	local reach = Config.Abilities.Trap.reach or 4
+	local flat = CFrame.new(at + Vector3.new(0, 0.1, 0))
+	Kit.cylinder(m, "Pool", reach * 1.7, 0.16, flat, AMBER, { shine = 0.1, shadow = false })
+	Kit.cylinder(m, "Top", reach * 1.46, 0.24, flat, HONEY, { shine = 0.18, shadow = false })
+	for k = 0, 8 do
+		local a = k / 9 * math.pi * 2
+		local out = reach * (0.8 + (k * 7 % 5) * 0.05)
+		Kit.egg(m, "Drip", Vector3.new(1.5 + k % 3 * 0.4, 0.34, 1.9), flat * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -out), if k % 2 == 0 then HONEY else AMBER, { shine = 0.18, shadow = false })
+	end
+	for k, p in { { 0.9, -0.6, 0.9 }, { -1.1, 0.5, 0.6 }, { 0.2, 1.3, 0.5 } } do
+		Kit.ball(m, "Bubble", p[3], flat * CFrame.new(p[1], 0.16, p[2]), if k == 1 then Color3.fromRGB(255, 226, 130) else HONEY, { shine = 0.25, fade = 0.15, shadow = false })
+	end
+	Kit.egg(m, "Glint", Vector3.new(1.8, 0.1, 0.5), flat * CFrame.new(-0.7, 0.2, -1.1) * CFrame.Angles(0, 0.5, 0), Palette.White, { material = Enum.Material.Neon, fade = 0.35, shadow = false })
+	if mine then
+		Kit.ring(m, "Mine", reach * 2, 0.16, 0.12, flat, { Color3.fromRGB(255, 236, 170) }, 18, { material = Enum.Material.Neon, fade = 0.3, shadow = false })
+	end
+	return m
+end
+local function boots(): (Model, BasePart)
+	local m = Kit.model(nil, "Stuck")
+	local core = Kit.cylinder(m, "Pool", 4.4, 0.3, CFrame.new(0, 0.1, 0), HONEY, { shine = 0.18, fade = 0.05, shadow = false })
+	for k = 0, 6 do
+		local a = k / 7 * math.pi * 2
+		Kit.egg(m, "Strand", Vector3.new(0.5, 2 + k % 3 * 0.5, 0.5), CFrame.Angles(0, a, 0) * CFrame.new(0, 0.8, -1.25) * CFrame.Angles(0.42, 0, 0), if k % 2 == 0 then HONEY else AMBER, { shine = 0.18, fade = 0.1, shadow = false })
+	end
+	return m, core
+end
+
+-- A comet: a burning rock with a long tail, and where it's going to land marked out on the ground.
+function AbilityView.comet(at: Vector3, now: number, wait: number)
+	local m = Kit.model(nil, "Comet")
+	local root = Kit.ball(m, "Rock", 3.4, CFrame.new(), Color3.fromRGB(94, 58, 62), { shadow = false })
+	Kit.ball(m, "Fire", 4.4, CFrame.new(0, 0.5, 0), Palette.Orange, { material = Enum.Material.Neon, fade = 0.45, shadow = false })
+	Kit.ball(m, "Heart", 2.6, CFrame.new(0, -0.7, 0), Color3.fromRGB(255, 232, 150), { material = Enum.Material.Neon, fade = 0.1, shadow = false })
+	for k = 0, 4 do
+		Kit.egg(m, "Tail", Vector3.new(3.4 - k * 0.6, 7, 3.4 - k * 0.6), CFrame.new(math.sin(k * 2) * 0.4, 3.4 + k * 3, math.cos(k * 2) * 0.4), if k < 2 then Color3.fromRGB(255, 214, 110) elseif k < 4 then Palette.Orange else Palette.Red, { material = Enum.Material.Neon, fade = 0.35 + k * 0.12, shadow = false })
+	end
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		Kit.block(m, "Chip", Vector3.new(0.7, 0.7, 0.7), CFrame.new(math.sin(a) * 1.7, math.cos(a * 2) * 0.8, math.cos(a) * 1.7) * CFrame.Angles(a, a, 0), Color3.fromRGB(70, 44, 52), { shadow = false })
+	end
+	Rig.bind(m, root, nil)
+	m.Parent = stage()
+	local wide = (Config.Abilities.Comet.wide or 9) * 2
+	local ring = Kit.ring(stage(), "CometMark", wide, 0.5, 0.16, CFrame.new(at + Vector3.new(0, 0.2, 0)), { Palette.Orange }, 24, { material = Enum.Material.Neon, fade = 0.1, shadow = false })
+	table.insert(ring, Kit.cylinder(stage(), "CometMark", wide, 0.12, CFrame.new(at + Vector3.new(0, 0.12, 0)), Palette.Red, { material = Enum.Material.Neon, fade = 0.75, shadow = false }) :: any)
+	table.insert(comets, { model = m, root = root :: BasePart, ring = ring :: any, at = at, born = now, lands = now + wait })
+end
+local FROM = Vector3.new(-26, 74, -18)
+local function fall(now: number)
+	for k = #comets, 1, -1 do
+		local c = comets[k]
+		local t = (now - c.born) / (c.lands - c.born)
+		if t >= 1 then
+			c.model:Destroy()
+			for _, p in c.ring do
+				p:Destroy()
+			end
+			table.remove(comets, k)
+		else
+			local at = c.at + FROM * (1 - t * t)
+			c.root.CFrame = CFrame.lookAt(at, at + Vector3.new(0, 0, -1), FROM.Unit) * CFrame.Angles(0, now * 7, 0)
+			-- (The mark fills in as it comes, and blinks at the last.)
+			c.ring[#c.ring].Transparency = 0.8 - t * 0.35 + (if t > 0.7 then math.sin(now * 40) * 0.12 else 0)
+		end
+	end
 end
 
 -- Shows or hides everything a model is made of, on this screen only.
@@ -185,6 +262,13 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			bands[m] = nil
 		end
 	end
+	for m, s in stuck do
+		if not here[m] or not on(m, "Stuck", serverNow) then
+			s.model:Destroy()
+			stuck[m] = nil
+		end
+	end
+	fall(now)
 	for m, i in ices do
 		if not here[m] or not on(m, "Freeze", serverNow) then
 			local at = i.root.CFrame.Position
@@ -250,6 +334,21 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			end
 			b.root.CFrame = CFrame.new(root.CFrame.Position + Vector3.new(0, 0.4, 0)) * CFrame.Angles(math.sin(now * 1.7) * 0.1, now * 0.6, math.sin(now * 2.3) * 0.1)
 		end
+		if on(m, "Stuck", serverNow) then
+			local s = stuck[m]
+			if not s then
+				local model, core = boots()
+				Rig.bind(model, core, nil)
+				model.Parent = stage()
+				s = { model = model, root = core }
+				stuck[m] = s
+			end
+			local foot = root.CFrame.Position
+			s.root.CFrame = CFrame.new(foot.X, (Room.ground(foot.X, foot.Z)) + 0.15, foot.Z) * CFrame.Angles(0, 0, math.rad(90))
+			if math.abs(s.root.CFrame.Position.Y - foot.Y) > 7 then
+				s.root.CFrame = CFrame.new(foot - Vector3.new(0, 2.8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			end
+		end
 		if on(m, "Grip", serverNow) then
 			local b = bands[m]
 			if not b then
@@ -312,6 +411,13 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 			end
 		end
 	end
+	for marker, t in traps do
+		if not table.find(markers, marker) then
+			popped("Trap", t.at)
+			t.model:Destroy()
+			traps[marker] = nil
+		end
+	end
 	for marker, b in bots do
 		if not table.find(markers, marker) then
 			popped(b.kind, b.at)
@@ -320,7 +426,14 @@ function AbilityView.step(now: number, dt: number, serverNow: number, me: string
 		end
 	end
 	for _, marker in markers do
-		do
+		if marker:GetAttribute("Kind") == "Trap" then
+			if not traps[marker] then
+				local owner, at = tostring(marker:GetAttribute("Owner")), marker.CFrame.Position
+				local model = AbilityView.honey(at, owner == me)
+				model.Parent = stage()
+				traps[marker] = { model = model, owner = owner, at = at, born = now }
+			end
+		else
 			local b = bots[marker]
 			local to = marker.CFrame.Position + Vector3.new(0, 2.6, 0)
 			if not b then
@@ -369,7 +482,18 @@ function AbilityView.clear()
 		end
 		glitches[m] = nil
 	end
-	for _, set in { bubbles, bands, ices } :: { any } do
+	for marker, t in traps do
+		t.model:Destroy()
+		traps[marker] = nil
+	end
+	for _, c in comets do
+		c.model:Destroy()
+		for _, p in c.ring do
+			p:Destroy()
+		end
+	end
+	table.clear(comets)
+	for _, set in { bubbles, bands, ices, stuck } :: { any } do
 		for m, b in set do
 			b.model:Destroy()
 			set[m] = nil

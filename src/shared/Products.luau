@@ -27,7 +27,7 @@ Products.list = {
 	-- Weapons: a good deal better than the ones money buys. Kept for good.
 	{ id = "Moon", kind = "weapon", gives = "Moon", product = 3752225002, robux = 599, picture = 114401093057633 },
 	{ id = "Storm", kind = "weapon", gives = "Storm", product = 3752225669, robux = 799, picture = 129504341779615 },
-	-- Hacker powers and the bodyguard: each fills one of the two ability slots. Kept for good.
+	-- Hacker powers and the bodyguard: each fills one of the four ability slots. Kept for good.
 	{ id = "Guard", kind = "ability", gives = "Guard", product = 3752225997, robux = 699, picture = 108263710243201 },
 	{ id = "Glitch", kind = "ability", gives = "Glitch", product = 3752226287, robux = 999, picture = 124288627765168 },
 	{ id = "Freeze", kind = "ability", gives = "Freeze", product = 3752226682, robux = 1499, picture = 137412465947914 },
