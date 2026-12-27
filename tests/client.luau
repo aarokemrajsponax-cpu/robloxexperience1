@@ -419,6 +419,49 @@ check("a sound for every one of them", (function()
 	end
 	return missing == ""
 end)())
+-- The round's surprises, each as the server would tell of it.
+do
+	local state = Storage.Round
+	local Surprise = Load.module("src/shared/Surprise")
+	local function on(kind, ago, object)
+		state:SetAttribute("Surprise", kind)
+		state:SetAttribute("SurpriseSeed", 5)
+		state:SetAttribute("SurpriseOn", object)
+		state:SetAttribute("SurpriseAt", if kind then Workspace:GetServerTimeNow() - ago else nil)
+		tick(0.2)
+	end
+	local function shown(name)
+		local all = Workspace:FindFirstChild("SurpriseModels")
+		return all and all:FindFirstChild(name)
+	end
+	on("Moth", 5)
+	local moth = shown("GoldenMoth")
+	local at = Surprise.at("Moth", 5, 5.2)
+	check("the golden moth's where the server has her, and the clock says how long for", moth ~= nil and ((moth.Root.CFrame.Position - at) * Vector3.new(1, 0, 1)).Magnitude < 2 and find("Fight/Top/Clock/Twist").Visible and find("Fight/Top/Clock/Twist/Name").Text == "Golden Moth" and math.abs(find("Fight/Top/Clock/Twist/Left").Size.X.Scale - (1 - 5.2 / Config.Surprises.Moth.time)) < 0.03)
+	on("Crown", 1, 2)
+	local crown = shown("Crown")
+	check("...the crown's over its cocoon, and she's gone", shown("GoldenMoth") == nil and crown ~= nil and (function()
+		for _, o in Workspace.Cocoons:GetChildren() do
+			if o:GetAttribute("Id") == 2 then
+				local gap = crown.Root.CFrame.Position - o.CFrame.Position
+				return gap.Y > 1 and gap.Y < 8 and math.abs(gap.X) < 2
+			end
+		end
+		return false
+	end)())
+	on("Petals", 5)
+	check("...the whirlwind", shown("Crown") == nil and shown("Whirl") ~= nil and find("Fight/Top/Clock/Twist/Name").Text == Config.Surprises.Petals.name)
+	on("Stars", 5)
+	Load.server = true
+	Storage.Remotes.Fight:FireAllClients({ kind = "star", at = Vector3.new(4, 0, 4), amount = 1.5 })
+	Load.server = false
+	tick(0.3)
+	local up = #Workspace.SurpriseModels:GetChildren()
+	tick(1.5)
+	check("...a star, with its mark under it, gone when it lands", up >= 2 and shown("Whirl") == nil and #Workspace.SurpriseModels:GetChildren() == 0, up .. " " .. #Workspace.SurpriseModels:GetChildren())
+	on(nil)
+	check("...and nothing at all when it's over", find("Fight/Top/Clock/Twist/Name").Text ~= Config.Surprises.Stars.name or not find("Fight/Top/Clock/Twist").Visible)
+end
 -- Out.
 Load.server = true
 me.health, me.bubbleUntil = 3, -1

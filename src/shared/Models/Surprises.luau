@@ -18,8 +18,9 @@ export type Built = { model: Model, root: BasePart, joints: { [string]: Joint } 
 
 Models.GOLD = rgb(255, 206, 84)
 Models.WIND = {
-	Petals = { rgb(250, 176, 206), rgb(255, 222, 234), rgb(226, 122, 168) },
-	Dust = { rgb(226, 200, 148), rgb(240, 222, 182), rgb(186, 148, 100) },
+	-- (Deeper than the trees and the sand behind them, or they'd be lost in front of them.)
+	Petals = { rgb(236, 96, 156), rgb(255, 170, 204), rgb(186, 44, 108) },
+	Dust = { rgb(198, 142, 78), rgb(232, 194, 132), rgb(132, 86, 44) },
 } :: { [string]: { Color3 } }
 Models.STAR = rgb(255, 226, 130)
 

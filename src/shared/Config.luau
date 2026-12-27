@@ -497,7 +497,7 @@ local Config = {
 			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1 },
 		} :: { Character },
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
-		nap = { 60, 70, 84 }, -- the sleepy one wakes with this many seconds left
+		nap = { 72, 78, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many
 		stalk = { 14, 22 }, -- until then it keeps this near whoever it means to rob, and no nearer
 		sly = 0.35, -- ...with this much more skill than it lets on
