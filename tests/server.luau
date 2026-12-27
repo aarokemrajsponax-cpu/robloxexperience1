@@ -39,7 +39,7 @@ Load.services.DataStoreService = {
 		}
 	end,
 	GetOrderedDataStore = function()
-		error("not here")
+		return Load.board or error("not here")
 	end,
 }
 -- What's counted on Roblox's Analytics pages.
@@ -1073,6 +1073,40 @@ do
 		home += if q:GetAttribute("Place") == "home" then 1 else 0
 	end
 	check("...and the player list shows it", p.leaderstats.Won.Value == save.won)
+	-- The board of everyone's wins, on a day when Roblox is too busy to write one of them down.
+	do
+		local sets, wins = {}, { ["777"] = 40 }
+		local other = crowd[2]
+		homeOf(other).save.won += 1
+		Load.board = {
+			SetAsync = function(_, key, value)
+				sets[key] = (sets[key] or 0) + 1
+				assert(key ~= tostring(other.UserId), "busy")
+				wins[key] = value
+			end,
+			GetSortedAsync = function()
+				local list = {}
+				for key, value in wins do
+					table.insert(list, { key = key, value = value })
+				end
+				table.sort(list, function(a, b)
+					return a.value > b.value
+				end)
+				return {
+					GetCurrentPage = function()
+						return list
+					end,
+				}
+			end,
+		}
+		tick(95)
+		local row = Workspace.Lobby.ShopLeaders.Board:FindFirstChild("Row1", true)
+		check("one player's wins that can't be written down don't cost everyone the board", string.find(row.Text, "40", 1, true) ~= nil and wins[tostring(p.UserId)] == save.won, row.Text)
+		local mine, theirs = sets[tostring(p.UserId)], sets[tostring(other.UserId)]
+		tick(95)
+		check("...what couldn't be is tried again, and what hasn't changed isn't", sets[tostring(p.UserId)] == mine and sets[tostring(other.UserId)] == theirs + 1, tostring(mine) .. " " .. tostring(theirs))
+		Load.board = nil
+	end
 	check("...and all come home afterwards", home == 8 and phase() == "Idle", home)
 	check("a round with nobody but people in it says nothing about how good anyone is", save.skill == Config.Skill.start and Storage.Round:GetAttribute("Rivals") == nil)
 	for _, q in crowd do
