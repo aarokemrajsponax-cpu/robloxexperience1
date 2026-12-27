@@ -74,7 +74,7 @@ do
 				return false
 			end
 		end
-		return Roll.luck("swan", "Starlit") == 3 and Roll.luck("pup", nil) == 0 and Roll.luck("lion", nil) == 1
+		return Roll.luck("swan", "Starlit") == 3 and Roll.luck("pup", nil) == 0 and Roll.luck("phoenix", nil) == 1
 	end)())
 end
 

@@ -186,13 +186,23 @@ function Pets.finest(rarity: string?): boolean
 	return r ~= nil and not r.season and not r.event and r.order >= Config.Rarities.Secret.order
 end
 
--- One in how many cocoons is of this rarity.
-function Pets.cocoonIn(rarity: string): number
-	local all = 0
+-- How many of the cocoons there are in arenas are of this rarity, from 0 to 1: one in each round is the
+-- prize, and the rest are ordinary ones. (As many as there are in a round between the emptiest and the fullest.)
+function Pets.often(rarity: string): number
+	local R = Config.Round
+	local count = (R.least + R.most) / 2 * R.cocoonsPerFighter
+	local all, prizes = 0, 0
 	for _, r in Config.Rarities do
 		all += r.chance
+		prizes += r.prize or 0
 	end
-	return all / math.max(1e-9, Config.Rarities[rarity].chance)
+	local r = Config.Rarities[rarity]
+	return (r.chance / all * (count - 1) + (r.prize or 0) / prizes) / count
+end
+
+-- One in how many cocoons is of this rarity.
+function Pets.cocoonIn(rarity: string): number
+	return 1 / math.max(1e-9, Pets.often(rarity))
 end
 
 -- One in how many cocoons that turn up in the arena has this inside, in this finish. (A season's
@@ -203,15 +213,12 @@ function Pets.oneIn(id: string, finish: string?): number?
 	if not pet or not r or r.chance <= 0 then
 		return nil
 	end
-	local total, all = 0, 0
+	local total = 0
 	for _, other in Pets.byRarity[pet.rarity] do
 		total += other.share
 	end
-	for _, other in Config.Rarities do
-		all += other.chance
-	end
 	local f = if finish then Config.Finishes[finish] else nil
-	return 1 / (r.chance / all * pet.share / total * (if f then f.chance / 100 else 1))
+	return 1 / (Pets.often(pet.rarity) * pet.share / total * (if f then f.chance / 100 else 1))
 end
 
 -- How much of a fuss is made of it, 0 to 4 (Config.Rarities): a finish counts for something too.

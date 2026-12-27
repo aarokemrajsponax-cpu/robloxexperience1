@@ -509,22 +509,24 @@ local Config = {
 		shiny = 0.5, -- how likely each of them is to go after a golden moth
 	},
 
-	-- Rarities: what a cocoon is worth. `open` is how long it takes to hatch, `income` what a plain
+	-- Rarities: what a cocoon is worth. `chance` is out of a hundred, for each ordinary cocoon in a
+	-- round. One in every round is the prize, with odds of its own (`prize`, out of a hundred): never
+	-- plainer than Rare, Legendary or better about half the time. `open` is how long it takes to hatch, `income` what a plain
 	-- pet from it earns a second, `show` how much of a fuss is made of it (0 none, 4 the most).
 	-- (Each season's own cocoon, and Vespera's, are added at the end of this file.)
 	Rarities = {
-		Common = { order = 1, chance = 58.8, open = 20, income = 1, show = 0 },
-		Uncommon = { order = 2, chance = 27, open = 45, income = 2.5, show = 0 },
-		Rare = { order = 3, chance = 10, open = 120, income = 6, show = 0 },
-		Epic = { order = 4, chance = 3, open = 300, income = 15, show = 1 },
-		Legendary = { order = 5, chance = 1, open = 600, income = 36, show = 2 },
-		Mythic = { order = 6, chance = 0.15, open = 1200, income = 90, show = 3 },
-		Celestial = { order = 7, chance = 0.05, open = 1800, income = 250, show = 4 },
+		Common = { order = 1, chance = 58.8, prize = 0, open = 20, income = 1, show = 0 },
+		Uncommon = { order = 2, chance = 27, prize = 0, open = 45, income = 2.5, show = 0 },
+		Rare = { order = 3, chance = 10, prize = 20, open = 120, income = 6, show = 0 },
+		Epic = { order = 4, chance = 3, prize = 32, open = 300, income = 15, show = 1 },
+		Legendary = { order = 5, chance = 1, prize = 32, open = 600, income = 36, show = 2 },
+		Mythic = { order = 6, chance = 0.15, prize = 13, open = 1200, income = 90, show = 3 },
+		Celestial = { order = 7, chance = 0.05, prize = 2.4, open = 1800, income = 250, show = 4 },
 		-- The three nobody's told about in advance. One in a round is news for the whole server.
-		Secret = { order = 8, chance = 0.03, open = 2400, income = 1000, show = 4 },
-		Ethereal = { order = 9, chance = 0.01, open = 3000, income = 3500, show = 4 },
-		Blessed = { order = 10, chance = 0.002, open = 3600, income = 12000, show = 4 },
-	} :: { [string]: { order: number, chance: number, open: number, income: number, show: number, season: string?, event: string? } },
+		Secret = { order = 8, chance = 0.03, prize = 0.5, open = 2400, income = 1000, show = 4 },
+		Ethereal = { order = 9, chance = 0.01, prize = 0.09, open = 3000, income = 3500, show = 4 },
+		Blessed = { order = 10, chance = 0.002, prize = 0.01, open = 3600, income = 12000, show = 4 },
+	} :: { [string]: { order: number, chance: number, prize: number?, open: number, income: number, show: number, season: string?, event: string? } },
 
 	-- Finishes: now and then a pet hatches in one. `chance` is out of a hundred, for every cocoon;
 	-- `worth` is times what the pet would earn.

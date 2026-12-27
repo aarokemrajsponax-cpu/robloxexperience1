@@ -11,7 +11,7 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
 on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
-There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (1 in 50,000); finding
+There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (about 1 in 26,000); finding
 every one of a kind is worth 5% more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
@@ -43,6 +43,13 @@ says so. It's `src/shared/Skill.luau` and `Config.Skill`; rounds with only peopl
 nothing. Somebody using a weapon or a power they bought for Robux gets to feel the difference first: the
 computer players only catch up beyond that (`Config.Skill.paid`). `tests/fair.luau` and `tests/crowd.luau`
 print how that works out for players of every sort.
+
+**The prize.** In every round one cocoon is always a good one, with odds of its own: Rare 20%, Epic 32%,
+Legendary 32%, Mythic 13%, and 3 rounds in 100 something finer still (Celestial 2.4%, Secret 0.5%, Ethereal
+0.09%, Blessed 0.01%). The others are ordinary: Common 58.8%, Uncommon 27%, Rare 10%, Epic 3%, Legendary 1%,
+and less after that. Both are columns of `Config.Rarities` (`prize`, `chance`), and every "1 in" the game
+shows counts both (`Pets.often`). It can be anywhere in the arena: in the middle, computer players got to it first
+nearly every time.
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
@@ -78,8 +85,8 @@ finish) can be fused into one in the next finish: plain, golden, starlit. With a
 at level 10 a player can evolve and get a star, at level 20 another, and so on up to ten at level 100. Nothing
 is lost by it: everything their pets earn goes up by a quarter for good, a Legendary cocoon comes with it, and
 a gold star shows beside their name. (Saves from when training stopped at 10 are carried over when they're
-opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 22 after
-three hours of play, 40 and two stars after ten, 66 after forty, 80 and six stars after a hundred. The numbers
+opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 28 after
+three hours of play, 50 and three stars after ten, 77 after forty, 96 and seven stars after a hundred. The numbers
 are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the server's side is in
 `Services/Daily` and `Services/Bases`.
 

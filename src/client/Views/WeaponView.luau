@@ -131,9 +131,12 @@ function WeaponView.pose(character: Model, h: Held, tip: number, reach: number, 
 	end
 end
 
+-- (Every frame, wherever this player is: whoever has stopped fighting, or gone home, has it taken out of
+-- their hand. Nobody asks after them any more, so `watch` never would.)
 function WeaponView.tidy()
-	for character in held do
-		if not character.Parent then
+	for character, h in held do
+		if not character.Parent or character:GetAttribute("Fighter") == nil or character:GetAttribute("Weapon") == nil then
+			h.model:Destroy()
 			held[character] = nil
 		end
 	end

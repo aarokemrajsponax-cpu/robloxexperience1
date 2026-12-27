@@ -108,6 +108,23 @@ function Plates.fighters(): { Model }
 	return out
 end
 
+-- Back at home: nobody has a name and a health bar over them, and nothing shines through the walls.
+function Plates.away()
+	for model, p in plates do
+		p.gui:Destroy()
+		plates[model] = nil
+	end
+	for part, t in tags do
+		-- (The cocoon's gone, and its tag with it: they're made afresh for the next round's.)
+		if part.Parent and t.gui.Parent then
+			t.gui.Enabled, t.glow.Enabled = false, false
+		else
+			tags[part] = nil
+		end
+	end
+	Plates.thief = nil
+end
+
 -- Whoever has just taken this player's cocoon: marked like that however long is left.
 Plates.thief = nil :: string?
 

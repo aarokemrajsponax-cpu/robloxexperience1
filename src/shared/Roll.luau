@@ -59,7 +59,7 @@ function Roll.luck(id: string, finish: string?): number
 	local inside = all / pet.share * (if f then 100 / f.chance else 1)
 	local ever = Pets.oneIn(id, finish) or 0
 	-- (A hair under each, for what adding up in fractions loses.)
-	return if inside >= 199 or ever >= 49900 then 3 elseif inside >= 39 or ever >= 4990 then 2 elseif inside >= 9.9 or ever >= 250 then 1 else 0
+	return if inside >= 199 or ever >= 9990 then 3 elseif inside >= 39 or ever >= 1000 then 2 elseif inside >= 9.9 or ever >= 100 then 1 else 0
 end
 
 -- `film`: how long its own opening takes from the moment its kind is named (Views/Films), if it has one;

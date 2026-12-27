@@ -1316,6 +1316,7 @@ local function court(now: number, dt: number, serverNow: number, camera: Camera?
 	view.court, view.bare = true, how.bare
 	view.phase = if Court.fighting() and not how.down then "Fight" else ""
 	view.left, view.playing = 0, playing()
+	view.say, view.hunted, view.huntedSide = nil, nil, nil -- (the arena's: this is the same table)
 	Hud.update(view, dt)
 end
 
@@ -1414,6 +1415,9 @@ local function draw(dt: number)
 	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
+		-- (Nothing of the last round comes along.)
+		Tension.reset()
+		Plates.thief = nil
 		Music.under = false
 		ArenaView.away()
 		Surprised.clear()
@@ -1421,6 +1425,9 @@ local function draw(dt: number)
 	end
 	if home then
 		AbilityView.clear()
+		Plates.away()
+		Steady.run("The wraps", WrapView.step, now, {})
+		grabbing, grabDown, reaching, wantGrab, wantHit = false, nil, nil, -math.huge, -math.huge
 		Effects.finale(0)
 		fov = if camera then camera.FieldOfView else 70
 		Steady.run("The music", Music.step, "base", dt)

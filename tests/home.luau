@@ -21,6 +21,14 @@ local Doors = Load.module("src/client/UI/Doors")
 local Reveal = Load.module("src/client/Controllers/Reveal")
 local Economy = Load.module("src/shared/Economy")
 local Pets = Load.module("src/shared/Pets")
+local Count = Load.module("src/shared/Short").count
+-- (The odds there really are, as they're written.)
+local function rare(kind)
+	return Count(Pets.cocoonIn(kind))
+end
+local function ever(id, finish)
+	return "1 in " .. Count(Pets.oneIn(id, finish))
+end
 local Plot = Load.module("src/shared/Plot")
 local dir = process.args[1]
 -- lune run tests/home.luau <folder> sheets: drawn as it'll be once every sheet is uploaded.
@@ -144,7 +152,7 @@ for _, device in Draw.devices do
 
 	-- The big notice.
 	local Palette = Load.module("src/shared/Palette")
-	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 330,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
+	Herald.show({ title = "Golden Eclipse Wolf", line = "SomebodyWithALongName just hatched one! 1 in 13,000", colour = Palette.Rarity.Celestial.main, pet = "eclipse", finish = "Gold" })
 	Herald.show({ title = "Frostlight cocoon!", line = "Limited: a pet you can only win in season.", colour = Palette.Rarity.Frostlight.main, cocoon = "Frostlight" })
 	Herald.home = true
 	Herald.step(1 / 30, true)
@@ -177,8 +185,8 @@ for _, device in Draw.devices do
 	end
 	check(name .. ": ...and is gone", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil)
 	-- (One of the three finest kinds: bigger, and up for longer.)
-	Herald.show({ title = "First Light Swan", line = "SomebodyWithALongName just hatched one! 1 in 140,000", colour = Palette.Rarity.Blessed.main, pet = "swan" })
-	Herald.show({ title = "A SECRET cocoon!", line = "1 in 3,300. Follow the light!", colour = Palette.Rarity.Secret.main, cocoon = "Secret" })
+	Herald.show({ title = "First Light Swan", line = "SomebodyWithALongName just hatched one! 1 in 75,000", colour = Palette.Rarity.Blessed.main, pet = "swan" })
+	Herald.show({ title = "A SECRET cocoon!", line = "1 in 730. Follow the light!", colour = Palette.Rarity.Secret.main, cocoon = "Secret" })
 	for _ = 1, 14 do
 		Herald.step(1 / 30)
 	end
@@ -225,7 +233,7 @@ for _, device in Draw.devices do
 	check(name .. ": ...all of them together, and what finding a whole kind does", string.find(body().Foot:FindFirstChild("Name").Text, "^%d+ of 37 pets found$") ~= nil and string.find(body().About.Gives.Text, "^Find %a+.*:\n%+5%% money, for good$") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
 	press(body().Shelf.Rare)
 	draw("book-rare")
-	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in 10 cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
+	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in " .. rare("Rare") .. " cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
 	press(body().Shelf.Epic)
 	draw("book-epic")
 	local hidden, at = "", 0
@@ -718,7 +726,7 @@ for _, device in Draw.devices do
 	run(0.5)
 	check(name .. ": the cocoon first: the plainest kind, and one in how many", words().Kind.Text == "COMMON" and words().Odds.Text == "1 in 2" and not Draw.on(gui, "Reveal").Card.Visible and Reveal.running())
 	run(first.own + 0.4)
-	check(name .. ": ...up to its own, with shapes inside", words().Kind.Text == "EPIC" and words().Odds.Text == "1 in 33" and Draw.on(gui, "Reveal").Shape.Visible, words().Odds.Text)
+	check(name .. ": ...up to its own, with shapes inside", words().Kind.Text == "EPIC" and words().Odds.Text == "1 in " .. rare("Epic") and Draw.on(gui, "Reveal").Shape.Visible, words().Odds.Text)
 	draw("reveal-roll")
 	run(first.burst + 1.4)
 	check(name .. ": then the pet: its name, how rare, what it earns, the odds", Draw.on(gui, "Reveal").Card.Visible and Draw.on(gui, "Reveal").Card.Name ~= "" and string.find(Draw.on(gui, "Reveal").Card.Income.Text, "a second") ~= nil and string.find(Draw.on(gui, "Reveal").Card.Odds.Text, "%%") ~= nil and Draw.on(gui, "Reveal").New.Visible)
@@ -773,10 +781,10 @@ for _, device in Draw.devices do
 	run(gold.own + 0.3)
 	check(name .. ": ...and then it's the one it is", words().Kind.Text == "MYTHIC" and words().Kind.TextTransparency == 0 and not Draw.on(gui, "Reveal").Card.Visible)
 	run(gold.burst - 0.05)
-	check(name .. ": ...golden, how lucky that is, and one in how many", Draw.on(gui, "Reveal").Stampfinish.Visible and Draw.on(gui, "Reveal").Stampfinish.Face.Words.Text == "GOLDEN  x2" and Draw.on(gui, "Reveal").Stampluck.Face.Words.Text == "MEGA LUCKY!" and words().Odds.Text == "1 in 49,000", words().Odds.Text)
+	check(name .. ": ...golden, how lucky that is, and one in how many", Draw.on(gui, "Reveal").Stampfinish.Visible and Draw.on(gui, "Reveal").Stampfinish.Face.Words.Text == "GOLDEN  x2" and Draw.on(gui, "Reveal").Stampluck.Face.Words.Text == "MEGA LUCKY!" and words().Odds.Text == ever("phoenix", "Gold"), words().Odds.Text)
 	draw("reveal-stamps")
 	run(gold.burst + 1.5)
-	check(name .. ": ...then the pet itself, already gold", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, "1 in 49,000", 1, true) ~= nil and not Draw.on(gui, "Reveal").Headline.Visible, Draw.on(gui, "Reveal").Card.Rarity.Text)
+	check(name .. ": ...then the pet itself, already gold", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, ever("phoenix", "Gold"), 1, true) ~= nil and not Draw.on(gui, "Reveal").Headline.Visible, Draw.on(gui, "Reveal").Card.Rarity.Text)
 	draw("reveal-gold")
 	run(gold.burst + 9)
 	check(name .. ": ...and goes by itself", over and not Reveal.running())
@@ -785,7 +793,7 @@ for _, device in Draw.devices do
 	local function shown()
 		return Draw.on(gui, "Reveal").Card
 	end
-	for _, x in { { "Secret", "kraken", "1 in 9,500" }, { "Ethereal", "manta", "1 in 15,000" }, { "Blessed", "swan", "1 in 140,000" } } do
+	for _, x in { { "Secret", "kraken", ever("kraken") }, { "Ethereal", "manta", ever("manta") }, { "Blessed", "swan", ever("swan") } } do
 		over, t = false, 0
 		camera.CFrame, camera.CameraType = CFrame.new(0, 10, 0), Load.roblox.Enum.CameraType.Custom
 		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 10, new = true, out = true }, Plot.frame(1))
@@ -815,7 +823,7 @@ for _, device in Draw.devices do
 	over, t = false, 0
 	Reveal.start({ nest = 1, rarity = "Blessed", id = "swan", uid = 12, new = true, out = false, finish = "Starlit" }, Plot.frame(1))
 	run(planned("Blessed", "swan", 12, "Starlit").burst + 1.6)
-	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, "1 in 29,000,000", 1, true) ~= nil, shown().Rarity.Text)
+	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, "1 in 15,000,000", 1, true) ~= nil, shown().Rarity.Text)
 	draw("reveal-longest")
 	Reveal.stop(camera)
 	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Film") == nil)

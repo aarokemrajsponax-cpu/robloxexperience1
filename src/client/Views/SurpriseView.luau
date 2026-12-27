@@ -159,7 +159,9 @@ function SurpriseView.step(now: number, serverNow: number, kind: string?, from: 
 		local line = s.line
 		if line and part then
 			local by = if t >= 0 and part:GetAttribute("State") == "held" then holder(part:GetAttribute("Holder")) else nil
-			line.Adornee = by
+			if by then
+				line.Adornee = by
+			end
 			line.Enabled = by ~= nil
 		end
 	elseif kind == "Moth" then

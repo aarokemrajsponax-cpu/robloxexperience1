@@ -588,11 +588,11 @@ local function surprised(m: Match.Match, now: number)
 	end
 end
 
--- One of the round's cocoons: finer, if this is a round for it.
-local function rollThing(): string
-	local best = Things.roll(random)
+-- One of the round's cocoons: finer, if this is a round for it. `prize`: the one that's always good.
+local function rollThing(prize: boolean): string
+	local best = Things.roll(random, nil, prize)
 	for _ = 2, if twist then Config.Twists[twist].rolls or 1 else 1 do
-		local other = Things.roll(random)
+		local other = Things.roll(random, nil, prize)
 		if Config.Rarities[other].order > Config.Rarities[best].order then
 			best = other
 		end
@@ -697,9 +697,11 @@ local function look(now: number): boolean
 	local rarities: { string } = {}
 	local plainest: number
 	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) + (if about then about.extra or 0 else 0) do
-		rarities[id] = rollThing()
+		rarities[id] = rollThing(id == 1)
 	end
-	-- (The season's takes the place of the plainest; so does one the owner has asked for.)
+	-- (The first of them is the prize. It could be anywhere: right in the middle, the computer players
+	-- would be on it before anybody else got near. The season's takes the place of the plainest; so does
+	-- one the owner has asked for.)
 	for _, extra in { RoundService.season, RoundService.special } do
 		plainest = 1
 		for id, rarity in rarities do

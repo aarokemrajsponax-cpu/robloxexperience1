@@ -638,6 +638,7 @@ do
 		close = close and math.abs((seen[name] or 0) / 30 - x.chance) < 3
 	end
 	check("after that they come as often as the guide says", close and plain > 0)
+	local finest = {} -- (the best cocoon in each of them)
 	local function round(which)
 		Round.roll = function()
 			return which
@@ -646,6 +647,11 @@ do
 		ask(gil, "ride")
 		tick(0.2)
 		untilPhase("Look", 20)
+		local best = 0
+		for _, thing in Round.peek().match.things do
+			best = math.max(best, Config.Rarities[thing.rarity].order)
+		end
+		table.insert(finest, best)
 		return Round.peek().match
 	end
 	local function over()
@@ -750,6 +756,39 @@ do
 		check("too late for an Extra Time by then: a steal at the end stays at the end", Config.Extra.least > Config.Contest.last)
 		Round.onReport = was
 		over()
+	end
+	do
+		local Things = Load.module("src/server/Services/Things")
+		local R, dice, came = Config.Rarities, Load.Random.new(11), {}
+		for _ = 1, 20000 do
+			local name = Things.roll(dice, nil, true)
+			came[name] = (came[name] or 0) + 1
+		end
+		local right, sum, ordinary, good = true, 0, 0, 0
+		for name, r in R do
+			sum += r.prize or 0
+			ordinary += r.chance
+			right = right and math.abs((came[name] or 0) / 200 - (r.prize or 0)) < 1
+			good += if r.order >= R.Legendary.order then r.prize or 0 else 0
+		end
+		check("the round's prize: as often as it says, never plainer than Rare, and Legendary or better about half the time", right and math.abs(sum - 100) < 1e-6 and not came.Common and not came.Uncommon and good > 40 and good < 55, good)
+		table.sort(finest)
+		check("...so there's a good one in every round there is", #finest >= 4 and finest[1] >= R.Rare.order, #finest .. " rounds")
+		-- (What every screen says about how rare they are: counted, a round at a time.)
+		local Pets, n, all = Load.module("src/shared/Pets"), {}, 0
+		for k = 1, 30000 do
+			for id = 1, math.floor((Config.Round.least + k % (Config.Round.most - Config.Round.least + 1)) * Config.Round.cocoonsPerFighter + 0.5) do
+				local name = Things.roll(dice, nil, id == 1)
+				n[name] = (n[name] or 0) + 1
+				all += 1
+			end
+		end
+		local off = nil
+		for _, name in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial" } do
+			local one = all / n[name] / Pets.cocoonIn(name)
+			off = if one < 0.88 or one > 1.12 then name .. " " .. one else off
+		end
+		check("...and the 1 in so many it says is what comes", off == nil, off)
 	end
 	Round.roll = plainly
 	-- What happens in the middle of some rounds.

@@ -70,17 +70,22 @@ function Things.clear()
 	folder:ClearAllChildren()
 end
 
--- A rarity, by the chances in Config. `least`: nothing plainer than this (by order).
-function Things.roll(random: Random, least: number?): string
+-- A rarity, by the chances in Config. `least`: nothing plainer than this (by order). `prize`: the one
+-- there is in every round, which has odds of its own.
+function Things.roll(random: Random, least: number?, prize: boolean?): string
 	local from = least or 0
+	local function chance(name: string): number
+		local r = Config.Rarities[name]
+		return if r.order < from then 0 elseif prize then r.prize or 0 else r.chance
+	end
 	local total = 0
-	for _, r in Config.Rarities do
-		total += if r.order >= from then r.chance else 0
+	for name in Config.Rarities do
+		total += chance(name)
 	end
 	local at = random:NextNumber() * total
 	local names: { string } = {}
 	for name, r in Config.Rarities do
-		if r.order >= from then
+		if r.order >= from and chance(name) > 0 then
 			table.insert(names, name)
 		end
 	end
@@ -88,7 +93,7 @@ function Things.roll(random: Random, least: number?): string
 		return Config.Rarities[a].order < Config.Rarities[b].order
 	end)
 	for _, name in names do
-		at -= Config.Rarities[name].chance
+		at -= chance(name)
 		if at < 0 then
 			return name
 		end
