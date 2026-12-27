@@ -685,6 +685,52 @@ do
 	check("out cold when the clock runs out: they're up and about for the results", out and gil.Character:GetAttribute("Out") == false and not rootOf(gil.Character).Anchored and gil.Character:GetAttribute("Health") == 100)
 	check("...and everyone's back to their own pace", math.abs(gil.Character:FindFirstChildOfClass("Humanoid").WalkSpeed - f.stats.run) < 1e-6)
 	over()
+	-- Stolen with next to nothing left.
+	do
+		local heard, was = nil, Round.onReport
+		Round.onReport = function(player, r)
+			heard = if player == gil then r else heard
+			was(player, r)
+		end
+		m = round(nil)
+		untilPhase("Fight", 10)
+		tick(Round.peek().endsAt - Load.clock - 1)
+		-- (The others stand still for it; one of them has just been made to drop a cocoon at Gil's feet.)
+		for id in m.contest.fighters do
+			if id ~= "p551" then
+				m.contest:give(id, "Freeze", math.huge)
+				m.contest.fighters[id].holding = nil
+			end
+		end
+		for _, o in m.contest.objects do
+			o.state, o.holder, o.last = "loose", nil, nil
+		end
+		local me, at = m.contest.fighters.p551, m.bodies.p551.feet()
+		me.outUntil, me.holding, me.health, me.effects = nil, nil, 100, {}
+		m.contest.objects[2].last, m.contest.objects[2].lockout = "bot2", {}
+		m.things[2].at, m.looseAt[2] = at, Load.clock
+		for id in m.things do
+			m.things[id].at = if id == 2 then at else Room.Spots[1] * 0 + Vector3.new(-80, 0, 80)
+		end
+		Load.sent = {}
+		press(gil, "grab")
+		untilPhase("Results", 5)
+		local r, called = lastSent("Results").args[1], 0
+		for _, s in Load.sent do
+			called += if s.name == "Fight" and s.args[1].kind == "lastSteal" and s.to == "all" then 1 else 0
+		end
+		check("stolen in the last seconds: everyone's told as it happens, and the results say it again", called == 1 and r.lastSteal ~= nil and r.lastSteal.who == "p551" and r.lastSteal.name == "Gil" and r.lastSteal.fromName == m.bodies.bot2.name and r.lastSteal.left > 0 and r.lastSteal.left < 1 and r.lastSteal.rarity == m.things[2].rarity, called)
+		local P = Config.Economy.pay
+		local base = P.round + math.floor(math.min(P.secondsMost, m.report.held.p551)) * P.second + P.win + P.steal
+		for _, b in r.best do
+			base += if b.who == "p551" then P.best else 0
+		end
+		check("...it pays a little", math.abs(r.pay.p551 - base) <= 1, r.pay.p551 .. " " .. base)
+		check("...and it's counted, for whoever gives out awards", heard ~= nil and heard.snatched == 1 and heard.lastSteals == 1 and heard.won == 1)
+		check("too late for an Extra Time by then: a steal at the end stays at the end", Config.Extra.least > Config.Contest.last)
+		Round.onReport = was
+		over()
+	end
 	Round.roll = plainly
 	quit(gil)
 	tick(1)

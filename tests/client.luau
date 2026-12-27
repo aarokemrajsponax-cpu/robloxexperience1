@@ -373,6 +373,8 @@ for _, who in { "p501", "bot1" } do
 		{ kind = "hacked", who = "bot2", target = who, power = "Glitch" },
 		{ kind = "hacked", who = who, target = "gone", power = "Freeze" },
 		{ kind = "extra", who = who, amount = 30 },
+		{ kind = "lastSteal", who = who, from = "bot2", name = "Ava", fromName = "Bot Taz", object = 1, amount = 0.4, power = "Epic" },
+		{ kind = "lastSteal", who = "gone", from = who, name = "Ben", fromName = "Ava", object = 1, amount = 1.2, power = "Common" },
 		{ kind = "ability", who = who, power = "Laser" },
 		{ kind = "ability", who = "gone", power = "Dash" },
 		{ kind = "something new", who = who },
@@ -402,7 +404,7 @@ safely("fling", Storage.Remotes.Fling.FireClient, Storage.Remotes.Fling, ava, Ve
 tick(1)
 check("a sound for every one of them", (function()
 	local missing = ""
-	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick", "dash", "repel", "magnet", "heal", "grip", "decoy", "helper", "guard", "freeze", "glitch", "swing_Moon", "hit_Storm" } do
+	for _, name in { "swing_Slap", "hit_Glove", "hit_Pan", "body", "out", "outSlide", "back", "pad", "portal", "station", "settle", "loose", "shieldEnd", "go", "tick", "dash", "repel", "magnet", "heal", "grip", "decoy", "helper", "guard", "freeze", "glitch", "swing_Moon", "hit_Storm", "lastSteal" } do
 		missing ..= if played[name] then "" else " " .. name
 	end
 	return missing == ""

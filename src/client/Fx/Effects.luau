@@ -12,6 +12,8 @@ local Look = require(script.Parent.Parent.UI.Look)
 
 local Effects = {}
 
+-- (The effects keep a clock of their own, so they can hang in the air for a moment: Effects.hush.)
+local clock = 0
 type Live = { born: number, life: number, step: (t: number) -> (), done: () -> () }
 local live: { Live } = {}
 local random = Random.new()
@@ -38,7 +40,7 @@ local function run(life: number, step: (t: number) -> (), done: () -> ())
 			oldest.done()
 		end
 	end
-	table.insert(live, { born = os.clock(), life = life, step = step, done = done })
+	table.insert(live, { born = clock, life = life, step = step, done = done })
 	step(0)
 end
 
@@ -280,10 +282,22 @@ function Effects.flare()
 	glare = if Effects.calm then 0 else 1
 end
 local WARM = Color3.fromRGB(255, 232, 204)
+-- The breath after something nobody will believe: for a third of a second the colour goes out of the
+-- world and everything drawn in it all but stops. (Nobody's own legs, arms or view do: only what's drawn.)
+local HUSH, CRAWL = 0.34, 0.12
+local hush = 0
+function Effects.hush()
+	hush = HUSH + 0.3
+end
+-- How fast what's drawn is moving: 1 as usual.
+function Effects.slow(): number
+	return if hush > 0.3 then CRAWL else 1
+end
 local function light(dt: number)
 	glare = math.max(0, glare - dt * 2.4)
+	hush = math.max(0, hush - dt)
 	local e = final
-	if grown <= 0 and glare <= 0 then
+	if grown <= 0 and glare <= 0 and hush <= 0 then
 		if e and e.Enabled then
 			e.Enabled = false
 		end
@@ -299,7 +313,8 @@ local function light(dt: number)
 	if e then
 		e.Enabled = true
 		e.Contrast = grown * 0.14
-		e.Saturation = grown * 0.16
+		-- (Out at once, and back over the time it takes to breathe in.)
+		e.Saturation = grown * 0.16 - math.min(1, hush / 0.3) * 0.75
 		e.TintColor = Palette.White:Lerp(WARM, grown)
 		e.Brightness = glare * glare * 0.22
 	end
@@ -331,9 +346,10 @@ end
 
 function Effects.step(camera: Camera?, dt: number)
 	local now = os.clock()
+	clock += dt * Effects.slow()
 	for i = #live, 1, -1 do
 		local e = live[i]
-		local t = (now - e.born) / e.life
+		local t = (clock - e.born) / e.life
 		if t >= 1 then
 			table.remove(live, i)
 			e.done()

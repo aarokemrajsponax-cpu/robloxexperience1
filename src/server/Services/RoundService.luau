@@ -79,8 +79,9 @@ end
 RoundService.setMap = function(name: string)
 	Room.use(name)
 end
--- What a player did in a round, as it ends (for the day's goals).
-export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number }
+-- What a player did in a round, as it ends (for the day's goals, and awards). `snatched`: cocoons they
+-- took straight out of somebody's hands; `lastSteals`: those taken in the last seconds, and won.
+export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number, snatched: number, lastSteals: number }
 RoundService.onReport = function(_player: Player, _report: Report) end
 -- Whether a player is still learning the game: their rounds are plain ones.
 RoundService.learning = function(_player: Player): boolean
@@ -759,13 +760,22 @@ local function finish(now: number)
 			end
 		end
 	end
+	-- A steal in the last seconds that stuck: a little extra, and the results say so.
+	local steals = m:lastSteals()
+	for _, s in steals do
+		if pay[s.who] then
+			pay[s.who] += P.steal
+		end
+	end
+	local top = steals[1]
+	local lastSteal = if top then { object = top.object, rarity = m.things[top.object].rarity, who = top.who, name = top.name, from = top.from, fromName = top.fromName, left = top.left } else nil
 	-- (Good rivals pay better: getting good is never a bad idea.)
 	local rung = Config.Skill.rungs[tonumber(state:GetAttribute("Rivals")) or 0]
 	local better = 1 + (if rung then rung.pay else 0)
 	for id, rider in riders do
 		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
-	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best })
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal })
 	local players, computers, others = 0, 0, -1
 	for _, body in m.bodies do
 		others += 1
@@ -775,12 +785,15 @@ local function finish(now: number)
 		players += 1
 		Steady.run("Pay", RoundService.onPay, rider.player, pay[rider.body.id])
 		local id = rider.body.id
-		local d, w, b = m.report.did[id], 0, 0
+		local d, w, b, late = m.report.did[id], 0, 0, 0
 		for _, x in wins do
 			w += if x.who == id then 1 else 0
 		end
 		for _, x in best do
 			b += if x.who == id then 1 else 0
+		end
+		for _, x in steals do
+			late += if x.who == id then 1 else 0
 		end
 		Steady.run("Goals", RoundService.onReport, rider.player, {
 			hits = if d then d.hits else 0,
@@ -789,6 +802,8 @@ local function finish(now: number)
 			held = m.report.held[id] or 0,
 			won = w,
 			best = b,
+			snatched = if d then d.snatched else 0,
+			lastSteals = late,
 		})
 		if d and rider.whole then
 			Steady.run("Skill", RoundService.onPlayed, rider.player, {
