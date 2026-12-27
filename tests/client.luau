@@ -574,10 +574,9 @@ do
 	local Fetch = Load.roblox.Enum.AssetFetchStatus
 	local asked = Load.preloads
 	local sheets, all = 0, true
-	for name, sheet in Art.sheets do
+	for _, sheet in Art.sheets do
 		sheets += 1
-		-- (Three are drawn, and wait for their numbers: Shared/Art.)
-		all = all and ((name == "Pets1" or name == "Pets2" or name == "More") and sheet.id == 0) or all and sheet.id > 0 and asked["rbxassetid://" .. string.format("%d", sheet.id)] ~= nil
+		all = all and sheet.id > 0 and asked["rbxassetid://" .. string.format("%d", sheet.id)] ~= nil
 	end
 	check("the picture sheets are uploaded, and fetched before they're wanted", sheets == 7 and all)
 	stand(Plot.Arrive)

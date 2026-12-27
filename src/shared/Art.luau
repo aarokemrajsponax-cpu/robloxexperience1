@@ -47,10 +47,9 @@ Art.sheets = {
 			"cocoon Solar", "cocoon Meteor", "cocoon Harvest", "cocoon Haunted", "cocoon Amber",
 		},
 	},
-	-- Every pet, the three finest cocoons, and the icons and weapons that came last: three pictures still to
-	-- be uploaded.
+	-- Every pet, the three finest cocoons, and the icons and weapons that came last.
 	Pets1 = {
-		id = 0,
+		id = 131189432151543,
 		across = 5,
 		names = {
 			"pet pup", "pet bunny", "pet tabby", "pet bear", "pet duck",
@@ -61,7 +60,7 @@ Art.sheets = {
 		},
 	},
 	Pets2 = {
-		id = 0,
+		id = 134541715530852,
 		across = 5,
 		names = {
 			"pet ram", "pet turtle", "pet toucan", "pet wolf", "pet squirrel",
@@ -72,7 +71,7 @@ Art.sheets = {
 		},
 	},
 	More = {
-		id = 0,
+		id = 120984862505144,
 		across = 5,
 		names = {
 			"pet jelly", "pet lamb", "pet swan", "icon Hop", "icon Hook",

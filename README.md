@@ -191,10 +191,8 @@ screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.lu
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
 (`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into seven sheets in
-`tools/art/publish`. Four are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **Three are
-still to be uploaded: `sheet-pets1.png`, `sheet-pets2.png` and `sheet-more.png`** (every pet as it looks now, and
-the newest cocoons, weapons and abilities). Until their numbers are there (`Pets1`, `Pets2` and `More`, in the same
-list) those show as small 3D models instead, which a phone finds harder to draw. To put one up, or draw one again:
+`tools/art/publish`. All seven are uploaded, and their numbers are at the top of `src/shared/Art.luau`. To put
+one up again after drawing it afresh:
 
 1. In Studio: **View** → **Asset Manager** → **Import**, and pick the sheet (as an image, not a decal),
    with the same owner as the game, or the game can't show it.
@@ -332,6 +330,14 @@ like the icon):
 | Pet Person | `badge-pets.png` | fifteen different pets | *to make* |
 | Rising Star | `badge-star.png` | evolving once | *to make* |
 | What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | *to make* |
+
+What the last five say on Roblox:
+
+- **At the Buzzer**: 3 seconds left. Their cocoon. Your cocoon now. Steal one right at the end and win it!
+- **All That Glitters**: Ooooh, shiny! Get a Golden or Starlit pet and make everybody jealous.
+- **Pet Person**: "I can stop whenever I want." Collect 15 different pets.
+- **Rising Star**: All that training paid off! Evolve for the first time and wear your star.
+- **What Is THAT?**: Nobody in the server has ever seen one of those. Hatch a Secret, Ethereal or Blessed pet.
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
 
