@@ -1282,6 +1282,7 @@ local ASK: { [string]: (player: Player) -> () } = {
 			-- (It comes back if they change their mind before it begins, as it always does.)
 			save.vespera.paid = E.cost
 			g.again = true
+			player:SetAttribute("Ready", true)
 			Bases.touch(player)
 		end
 	end,

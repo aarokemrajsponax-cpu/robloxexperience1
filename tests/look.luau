@@ -642,6 +642,43 @@ function SHOW.battle()
 		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
 	end
 end
+-- Vespera's stolen light on its way to somebody (LOOK_T: 0 as she takes it, 1 as it lands, more once it's been
+-- sent back), and with LOOK_OPEN her guard down, and the gold round her.
+function SHOW.light()
+	local Realm, Domain = Load.module("src/server/World/Realm"), Load.module("src/shared/Domain")
+	Realm.build(W)
+	local DomainView, HazardView = Load.module("src/client/Views/DomainView"), Load.module("src/client/Views/HazardView")
+	DomainView.still({})
+	W.DomainView.PalaceWings.Core.CFrame = CF.new(Domain.CENTRE + V.new(0, 66, -166))
+	settle(W.DomainView)
+	local late, open = tonumber(process.env.LOOK_T or "0.6"), process.env.LOOK_OPEN ~= nil
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local b = Monarch.build(nil)
+	local base = Domain.CENTRE + V.new(0, 1.5, -4)
+	MonarchView.still(b, if open then "Stunned" else "Light", if open then 0.6 else math.min(1, late), CF.new(base) * CF.Angles(0, math.pi, 0))
+	settle(b.model)
+	b.model.Parent = W
+	HazardView.source = function() return base + V.new(1.5, 12.5, 1) end
+	if open then
+		HazardView.invite(base, 0.4)
+	else
+		HazardView.add({ id = 1, kind = "Light", shape = "circle", at = V.new(-3, 0, 26), look = V.new(0, 0, 1), reach = 9, wide = 0, from = 0, lands = 2.4, ends = 2.65, damage = 10, answers = 1, n = 1 })
+		HazardView.step(math.min(1, late) * 2.4, function() return nil end)
+		if late > 1 then
+			HazardView.answered(1, 2.4, 0.6)
+			HazardView.step(2.4 + (late - 1) * 0.6, function() return nil end)
+		end
+	end
+	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
+	for k, at in if open then { V.new(-7, 0, 6), V.new(8, 0, 5) } else { V.new(-3, 0, 26), V.new(13, 0, 20) } do
+		local p = Bodies.bot("p" .. k, "Player", W, Palette.Team[k])
+		Bodies.place(p.model, Domain.CENTRE + at, V.new(-at.X, 0, -at.Z - 4))
+		Weapon.build(({ "Bat", "Pan" })[k], p.model:FindFirstChild("Right Arm").CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+	end
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+end
 function SHOW.worn()
 	SHOW.floor(32, 16)
 	local Style = Load.module("src/shared/Models/Style")

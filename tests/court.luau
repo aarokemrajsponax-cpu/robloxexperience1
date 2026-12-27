@@ -180,7 +180,7 @@ ask(ava, "ride")
 tick(1)
 check("no way into the arena out of a battle", not Round.isAboard(ava) and ava:GetAttribute("Place") == "domain" and save(ava).money == had)
 check("she's marked for every screen", Workspace.Court:FindFirstChild("Vespera") ~= nil)
-tick(4)
+tick(0.4)
 local v = Court.peek().fight
 check("phase one", v.phase == 1 and state:GetAttribute("Phase") == 1)
 -- (From here the test moves her: what she does is tests/boss.luau's to check.)

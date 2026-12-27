@@ -128,6 +128,8 @@ export type Vespera = typeof(setmetatable({} :: Self, Vespera))
 
 local LATE = 0.12 -- somebody's own screen is a little ahead of the server: the last step out counts
 local WAKE = 1.4 -- her coming in, for people in a hurry
+-- (For the screens: how long before a light lands a swing begins to count.)
+Vespera.EARLY = A.Light.early
 local HIGH = 13 -- up there, nobody reaches her
 
 local function flat(v: Vector3): Vector3
