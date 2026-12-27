@@ -71,7 +71,7 @@ for c, case in cases do
 					slots[k] = if k == who and case.one.slots then case.one.slots elseif case.both then PAIRS[(s + k) % #PAIRS + 1] else {}
 				end
 			end
-			Room.use(Room.ORDER[s % 2 + 1])
+			Room.use(Room.ORDER[s % #Room.ORDER + 1])
 			local won, match, bodies, slow = Arena.round({ seed = s, levels = case[2], waits = case[3], weapons = weapons, slots = slots, onEvent = case.one and function(e)
 				local f = "f" .. who
 				freed += if e.kind == "loose" and e.who == f then 1 else 0

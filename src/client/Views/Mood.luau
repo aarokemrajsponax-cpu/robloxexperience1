@@ -38,10 +38,11 @@ Mood.LIGHTS = {
 	Dawn = { time = 6.35, bright = 2.3, ambient = rgb(144, 124, 142), outdoor = rgb(166, 140, 152), top = rgb(255, 226, 190), exposure = 0.16, air = 0.28, haze = 1.6, airColour = rgb(244, 190, 178), airFade = rgb(176, 120, 170), tint = rgb(255, 250, 244), contrast = 0.09, bloom = 0.4 },
 	-- By the open gate, on the island.
 	Gate = { time = 17.75, bright = 2.0, ambient = rgb(108, 98, 140), outdoor = rgb(124, 112, 156), top = rgb(230, 200, 250), exposure = 0.1, air = 0.27, haze = 1.4, airColour = rgb(178, 150, 220), airFade = rgb(150, 116, 190), tint = rgb(252, 248, 255), contrast = 0.09, bloom = 0.36 },
-	-- The arenas: the Garden late in the afternoon, and the Observatory under the stars (lit well
-	-- enough that nobody has to look for a cocoon in the dark).
+	-- The arenas: the Garden late in the afternoon, the Observatory under the stars (lit well enough
+	-- that nobody has to look for a cocoon in the dark), and the Oasis with the sun going down.
 	Garden = { time = 15.6, bright = 2.7, ambient = rgb(120, 118, 128), outdoor = rgb(142, 138, 146), top = rgb(255, 236, 204), exposure = 0.12, air = 0.24, haze = 1.1, airColour = rgb(214, 218, 238), airFade = rgb(240, 226, 216), tint = rgb(255, 252, 246), contrast = 0.09, bloom = 0.3 },
 	Observatory = { time = 0.4, bright = 2.1, ambient = rgb(122, 124, 176), outdoor = rgb(134, 138, 194), top = rgb(206, 214, 255), exposure = 0.24, air = 0.22, haze = 0.9, airColour = rgb(112, 120, 190), airFade = rgb(70, 74, 140), tint = rgb(250, 250, 255), contrast = 0.1, bloom = 0.42 },
+	Oasis = { time = 16.9, bright = 2.5, ambient = rgb(134, 112, 122), outdoor = rgb(156, 128, 130), top = rgb(255, 218, 172), exposure = 0.1, air = 0.25, haze = 1.4, airColour = rgb(250, 206, 172), airFade = rgb(232, 152, 138), tint = rgb(255, 249, 240), contrast = 0.1, bloom = 0.32 },
 } :: { [string]: Light }
 
 local held = false -- an arena's light is up: the gate's keeps out of its way

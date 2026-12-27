@@ -377,9 +377,11 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	local feed = Look.box(g, "Feed", UDim2.fromOffset(if small then 214 else 330, 120), if small then UDim2.fromOffset(12, 106) else UDim2.new(0, 14, 0.44, 0))
 	parts.feed = feed
 
-	-- Health, and grip above it while you hold something: bottom middle.
+	-- Health, and grip above it while you hold something: bottom middle. (On a phone or tablet, a
+	-- little left of that: clear of the fourth ability's button.)
 	local wide = if small then 210 else 300
-	local you = Look.box(g, "You", UDim2.fromOffset(wide, 80), UDim2.new(0.5, 0, 1, if touch then (if small then -8 else -26) else -108))
+	local aside = if touch then math.min(0, screenWide / 2 - (if small then 337 else 466) - wide / 2) else 0
+	local you = Look.box(g, "You", UDim2.fromOffset(wide, 80), UDim2.new(0.5, aside, 1, if touch then (if small then -8 else -26) else -108))
 	you.AnchorPoint = Vector2.new(0.5, 1)
 	parts.you = you
 	local health, healthFill, healthLost = meter(you, "Health", wide, if small then 16 else 22)

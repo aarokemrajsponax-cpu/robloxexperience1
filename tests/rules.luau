@@ -517,12 +517,13 @@ for _, map in Room.ORDER do
 	check("every cocoon spot can be reached from every arrival", reach, stuck)
 	check("the furthest is under 18 seconds away", worst < 18, worst)
 	check("eight arrivals for eight fighters, and spots to spare", #Room.Arrivals >= Config.Round.most and #Room.Spots >= 8)
-	local wall = if map == "Garden" then Vector3.new(50, 0, 16) else Vector3.new(0, 0, 40)
+	local wall = ({ Garden = Vector3.new(50, 0, 16), Observatory = Vector3.new(0, 0, 40), Oasis = Vector3.new(64, 0, -28) })[map]
 	local safe = Nav.safe(wall.X, wall.Z)
 	local _, inWall = Room.ground(safe.X, safe.Z)
 	check("a cocoon that ends up inside a wall goes to the nearest clear floor", not inWall and (safe - wall).Magnitude < 14)
-	check("the tall walls hide people, and the low ones don't", map == "Garden" or (not Room.sees(Vector3.new(0, 0, 32), Vector3.new(0, 0, 46)) and Room.sees(Vector3.new(34, 0, 2), Vector3.new(44, 0, 2)) and not Room.sees(Vector3.new(-6, 4, 0), Vector3.new(6, 4, 0))))
+	check("the tall walls hide people, and the low ones don't", map ~= "Observatory" or (not Room.sees(Vector3.new(0, 0, 32), Vector3.new(0, 0, 46)) and Room.sees(Vector3.new(34, 0, 2), Vector3.new(44, 0, 2)) and not Room.sees(Vector3.new(-6, 4, 0), Vector3.new(6, 4, 0))))
 	check("the hedge hides people, but not through the secret gap, and fences don't", map ~= "Garden" or not Room.sees(Vector3.new(40, 0, 16), Vector3.new(62, 0, 16)) and Room.sees(Vector3.new(40, 0, 0), Vector3.new(62, 0, 0)) and Room.sees(Vector3.new(16, 0, -64), Vector3.new(16, 0, -52)))
+	check("a house hides whoever is behind it, and a crate doesn't", map ~= "Oasis" or not Room.sees(Vector3.new(54, 0, -28), Vector3.new(76, 0, -28)) and Room.sees(Vector3.new(78, 0, 4), Vector3.new(78, 0, 18)))
 	local lands = true
 	for _, pad in Room.Pads do
 		local h, shut = Room.ground(pad.to.X, pad.to.Z)
@@ -791,7 +792,7 @@ do
 		local won, took = 0, 0
 		for s = 1, 24 do
 			local p = Person.new("f1", 0.6, s)
-			Room.use(Room.ORDER[s % 2 + 1])
+			Room.use(Room.ORDER[s % #Room.ORDER + 1])
 			local wins, match = Arena.round({ seed = 400 + s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, drive = p.drive, level = level })
 			for _, who in wins do
 				won += if who == "f1" then 1 else 0

@@ -16,8 +16,9 @@ more money for good. The odds of each are in the Pet book. Everything is saved, 
 eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
-free, and so is any ride you can't afford). There are two arenas, taking turns: the **Garden** by day
-(white stone, hedges and gold) and the **Observatory** by night. Eleven weapons to buy with money and thirteen abilities (four
+free, and so is any ride you can't afford). There are three arenas, taking turns: the **Garden** by day
+(white stone, hedges and gold), the **Observatory** by night, and the **Oasis** at sunset (rooftops to run
+along, and lanes between them). Eleven weapons to buy with money and thirteen abilities (four
 at a time, each on its own button), health and knock-outs, a
 Boost button, high places, secret ways through, launch pads, moving platforms, power stations and a
 one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
@@ -55,8 +56,8 @@ finish) can be fused into one in the next finish: plain, golden, starlit. With a
 at level 10 a player can evolve and get a star, at level 20 another, and so on up to ten at level 100. Nothing
 is lost by it: everything their pets earn goes up by a quarter for good, a Legendary cocoon comes with it, and
 a gold star shows beside their name. (Saves from when training stopped at 10 are carried over when they're
-opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 21 after
-three hours of play, 37 and two stars after ten, 63 after forty, 77 and six stars after a hundred. The numbers
+opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 22 after
+three hours of play, 40 and two stars after ten, 66 after forty, 80 and six stars after a hundred. The numbers
 are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the server's side is in
 `Services/Daily` and `Services/Bases`.
 

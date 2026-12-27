@@ -13,7 +13,7 @@ local WEAPONS = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
 local Fair = {}
 -- One round: the person first, five computer players. What they did, how it scored, and whether it was close.
 function Fair.round(seed, skill, level, fresh, levels)
-	Room.use(Room.ORDER[seed % 2 + 1])
+	Room.use(Room.ORDER[seed % #Room.ORDER + 1])
 	local p = Person.new("f1", skill, seed)
 	local weapons = { "Bat" }
 	for k = 2, 6 do

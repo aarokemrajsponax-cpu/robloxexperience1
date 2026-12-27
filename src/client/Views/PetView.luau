@@ -16,7 +16,8 @@ PetView.calm = false -- (Settings: fewer sparks)
 export type View = { model: Model, rig: Rig.Rig, seed: number, id: string, finish: string?, float: number, size: number, sparks: ParticleEmitter?, rate: number }
 -- `lit`: with its light and sparks, if it's fine enough to have any. `shaft`: with a pillar of light
 -- this tall. `size`: times as big.
-export type How = { lit: boolean?, shaft: number?, size: number? }
+-- `plain`: without what goes round it and stands up from its ring (for the ones at the back).
+export type How = { lit: boolean?, shaft: number?, size: number?, plain: boolean? }
 
 -- The light a pet gives off.
 function PetView.glow(id: string, finish: string?): Color3
@@ -30,6 +31,17 @@ function PetView.make(id: string, parent: Instance?, finish: string?, how: How?)
 	local h: How = how or {}
 	local size = h.size or 1
 	local show, colour = Pets.show(id, finish), PetView.glow(id, finish)
+	if h.plain then
+		for _, name in { "aura", "orbit" } do
+			local j = built.joints[name]
+			if j then
+				for _, limb in j.limbs do
+					limb.part:Destroy()
+				end
+				built.joints[name] = nil
+			end
+		end
+	end
 	if size ~= 1 then
 		for _, d in built.model:GetDescendants() do
 			if d:IsA("BasePart") then

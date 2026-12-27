@@ -56,7 +56,7 @@ for s = 1, servers do
 				slots[k][b] = FREE[random:NextInteger(1, #FREE)]
 			end
 		end
-		Room.use(Room.ORDER[n % 2 + 1])
+		Room.use(Room.ORDER[n % #Room.ORDER + 1])
 		local begun = false
 		local runs, dull, quiet = {}, {}, {}
 		local won, match = Arena.round({ seed = seed * 10000 + s * 100 + n, levels = levels, weapons = weapons, slots = slots, people = size, level = marks,

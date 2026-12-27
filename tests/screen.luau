@@ -121,6 +121,23 @@ for _, device in Draw.devices do
 	check(name .. ": no abilities, no buttons for them", not button("Ability1").Visible and not button("Ability2").Visible)
 	show("abilities", { health = 88, weapon = "Glove", abilities = { { name = "Repel", left = 13.4, of = 22, on = false }, { name = "Shield", left = 25, of = 28, on = true } } })
 	check(name .. ": two abilities: what each is, how long until it's back, lit while it lasts", button("Ability1").Visible and button("Ability1").Does.Text == "Repel" and button("Ability1").Face.Wait.Text == "14" and button("Ability2").Face.Picture:GetAttribute("What") == "Shield" and button("Ability2").UIStroke.Thickness > button("Ability1").UIStroke.Thickness)
+	show("four", { health = 74, weapon = "Trout", abilities = { { name = "Hook", left = 0, of = 16, on = false }, { name = "Trap", left = 7.2, of = 24, on = false }, { name = "Swap", left = 0, of = 26, on = false }, { name = "Comet", left = 0, of = 34, on = false } } })
+	local clear = true
+	-- (On a touch screen each is a circle in the corner by its thumb; with keys they're in a row.)
+	local round = { "Ability1", "Ability2", "Ability3", "Ability4", "Boost", "Hit", "Grab" }
+	for k, one in round do
+		clear = clear and button(one).Visible
+		for n = k + 1, if touch then #round else 0 do
+			local a, b = button(one), button(round[n])
+			local function middle(o)
+				return Vector2.new(o.Position.X.Offset + (0.5 - o.AnchorPoint.X) * o.Size.X.Offset, o.Position.Y.Offset + (0.5 - o.AnchorPoint.Y) * o.Size.Y.Offset)
+			end
+			clear = clear and (middle(a) - middle(b)).Magnitude >= (a.Size.X.Offset + b.Size.X.Offset) / 2 + 2
+		end
+	end
+	check(name .. ": four abilities, four buttons, and none on top of another", clear)
+	local you, fourth = at("You"), button("Ability4")
+	check(name .. ": ...nor over the health bar", not touch or room.X / 2 + you.Position.X.Offset + you.Size.X.Offset / 2 <= room.X + fourth.Position.X.Offset - fourth.Size.X.Offset)
 	Hud.news("You", "Bot Zuzu", true)
 	Hud.news("Bot Pip", "Ava", false)
 	local crowd = cocoons()
@@ -353,7 +370,7 @@ do
 	end
 	for k = 1, 40 do
 		Arena.show(Room.ORDER[k % #Room.ORDER + 1])
-		state:SetAttribute("PortalUsed", k > 38)
+		state:SetAttribute("PortalUsed", k > 40 - #Room.ORDER) -- (the last time round each of them)
 		for n = 1, 7 do
 			ArenaView.step(k * 13.7 + n * 0.31, state, 0.03, false)
 		end

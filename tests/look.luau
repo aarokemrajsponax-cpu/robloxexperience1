@@ -460,6 +460,10 @@ function SHOW.observatory()
 	Room.use("Observatory")
 	SHOW.arena()
 end
+function SHOW.oasis()
+	Load.module("src/shared/Room").use("Oasis")
+	SHOW.arena()
+end
 function SHOW.dusk()
 	SHOW.floor(32, 16)
 	local Pet, Cocoon, Wings = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Wings")
@@ -689,7 +693,7 @@ function SHOW.base()
 			local finish = if k == 5 then "Gold" elseif k == 7 then "Starlit" else nil
 			Pet.build(id, CF.new(at) * CF.Angles(0, math.pi, 0), W, finish)
 			if Pets.show(id, finish) >= 2 then
-				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, 11), at)
+				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5), at)
 			end
 		end
 	end

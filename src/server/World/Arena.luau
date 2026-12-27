@@ -10,6 +10,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Gadgets = require(script.Parent.Gadgets)
 local Garden = require(script.Parent.Maps.Garden)
+local Oasis = require(script.Parent.Maps.Oasis)
 local Observatory = require(script.Parent.Maps.Observatory)
 local Scenery = require(script.Parent.Scenery)
 
@@ -19,7 +20,7 @@ local V, CF = Vector3.new, CFrame.new
 local shade = Palette.shade
 
 type Look = { build: (folder: Instance) -> (), theme: Gadgets.Theme }
-local LOOKS: { [string]: Look } = { Garden = Garden, Observatory = Observatory }
+local LOOKS: { [string]: Look } = { Garden = Garden, Observatory = Observatory, Oasis = Oasis }
 
 local store = Instance.new("Folder")
 store.Name = "Arenas"

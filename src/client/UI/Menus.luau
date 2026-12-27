@@ -1264,7 +1264,7 @@ local function guide(w: Panel.Window)
 		t.Position = UDim2.fromOffset(10, art + (if w.small then 32 else 42))
 		t.Size = UDim2.new(1, -20, 1, -art - (if w.small then 36 else 48))
 	end
-	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt is speed, purple is abilities. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Abilities: 1, 2     Let go: hold E", if w.small then 14 elseif Menus.touch then 18 else 19, w.high - foot + 8, true)
+	local t = words(w.body, "Keys", if Menus.touch then "The hand grabs, the weapon swings, the bolt is speed, purple is abilities. Hold the hand to let go." else "Grab: E     Swing: click     Boost: Q     Abilities: 1 to 4     Let go: hold E", if w.small then 14 elseif Menus.touch then 18 else 19, w.high - foot + 8, true)
 	t.Size = UDim2.new(1, 0, 0, foot - 6)
 end
 
@@ -1426,7 +1426,7 @@ local function stars(w: Panel.Window)
 		local b = bar(w.body, "Bar" .. k, across - (if w.small then 160 else 200), if w.small then 11 else 15, level / need, if level >= need then Palette.Lime else Palette.Sky)
 		b.AnchorPoint = Vector2.new(0, 0.5)
 		b.Position = UDim2.fromOffset(x0 + (if w.small then 104 else 134), top + (k - 0.5) * each)
-		local n = words(w.body, "Count" .. k, level .. "/" .. need, if w.small then 13 else 17, 0, true, Look.LILAC)
+		local n = words(w.body, "Count" .. k, math.min(level, need) .. "/" .. need, if w.small then 13 else 17, 0, true, Look.LILAC)
 		n.Position, n.Size, n.TextXAlignment = UDim2.fromOffset(x0 + across - 54, top + (k - 1) * each), UDim2.fromOffset(54, each), Enum.TextXAlignment.Right
 	end
 	local ready = all >= most

@@ -18,6 +18,13 @@
 --   Two star decks at the ends, behind a tall screen, with one ramp and one launch pad each
 --   A narrow way behind each terrace, for slipping round the back
 --   A portal in two corners, launch pads in the other two, and two moving platforms
+--
+-- The Oasis
+--   The middle     a spring on a low round terrace, between two long market roofs
+--   Two roofs to run along, reached by a stair, a launch pad, or hopping up the crates
+--   Two corner courts, each with a power station, and a moving platform from each to a roof's end
+--   Lanes: one either side of each roof, and one behind each house, where nobody can see you
+--   A portal at each end
 
 local Room = {}
 
@@ -198,8 +205,65 @@ Room.MAPS = {
 			Vector3.new(28, 0, 46),
 		}),
 	},
+	Oasis = {
+		title = "The Oasis",
+		line = "Rooftops to run along, and lanes between them",
+		Blocks = both({
+			{ x = 0, z = 0, w = 32, d = 24, h = 4, kind = "deck", look = "spring" },
+			{ x = 36, z = -20, w = 16, d = 56, h = 10, kind = "deck", look = "roof" },
+			{ x = 66, z = 64, w = 36, d = 32, h = 6, kind = "deck", look = "court" },
+			{ x = 64, z = -28, w = 8, d = 24, h = 14, kind = "wall", look = "house" },
+
+			-- Crates up the side of each roof, for whoever can hop.
+			{ x = 46, z = -12, w = 4, d = 8, h = 2.5, kind = "low", look = "hop" },
+			{ x = 46, z = -20, w = 4, d = 8, h = 5, kind = "low", look = "hop" },
+			{ x = 46, z = -28, w = 4, d = 8, h = 7.5, kind = "low", look = "hop" },
+
+			{ x = 0, z = -62, w = 16, d = 4, h = 3.5, kind = "low", look = "fence" },
+			{ x = 78, z = 10, w = 12, d = 4, h = 3.5, kind = "low", look = "fence" },
+			{ x = 14, z = -38, w = 4, d = 4, h = 12, kind = "wall", look = "palm" },
+			{ x = 54, z = 14, w = 4, d = 4, h = 12, kind = "wall", look = "palm" },
+			{ x = 26, z = -74, w = 4, d = 4, h = 12, kind = "wall", look = "palm" },
+		} :: { any }) :: { Block },
+		Ramps = both({
+			{ x = 0, z = 18, w = 16, d = 12, h = 4, base = 0, up = "-z" },
+			{ x = 36, z = 22, w = 16, d = 28, h = 10, base = 0, up = "-z" },
+			{ x = 64, z = 38, w = 16, d = 20, h = 6, base = 0, up = "+z" },
+			{ x = 38, z = 66, w = 20, d = 12, h = 6, base = 0, up = "+x" },
+		} :: { any }) :: { Ramp },
+		Pads = {
+			{ at = Vector3.new(64, 0, -56), to = Vector3.new(37, 10, -28) },
+			{ at = Vector3.new(-64, 0, 56), to = Vector3.new(-37, 10, 28) },
+			{ at = Vector3.new(22, 0, 48), to = Vector3.new(55, 6, 56) },
+			{ at = Vector3.new(-22, 0, -48), to = Vector3.new(-55, 6, -56) },
+		},
+		Portals = {
+			{ at = Vector3.new(0, 0, 82), look = Vector3.new(0, 0, -1) },
+			{ at = Vector3.new(0, 0, -82), look = Vector3.new(0, 0, 1) },
+		},
+		Stations = twice({ Vector3.new(66, 6, 64) }),
+		Movers = {
+			{ from = Vector3.new(36, 8, -54), to = Vector3.new(-42, 8, -54), time = 7 },
+			{ from = Vector3.new(-36, 8, 54), to = Vector3.new(42, 8, 54), time = 7 },
+		},
+		Arrivals = twice({
+			Vector3.new(24, 0, 80),
+			Vector3.new(84, 0, 28),
+			Vector3.new(58, 0, -80),
+			Vector3.new(82, 0, -54),
+		}),
+		Spots = twice({
+			Vector3.new(0, 4, 0),
+			Vector3.new(36, 10, -42),
+			Vector3.new(74, 6, 74),
+			Vector3.new(78, 0, -26),
+			Vector3.new(22, 0, -22),
+			Vector3.new(54, 0, -40),
+			Vector3.new(6, 0, 44),
+		}),
+	},
 } :: { [string]: Map }
-Room.ORDER = { "Garden", "Observatory" }
+Room.ORDER = { "Garden", "Observatory", "Oasis" }
 
 -- The one being used, and its numbers.
 Room.map = ""
