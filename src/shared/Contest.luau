@@ -74,6 +74,8 @@ export type Event = {
 	at: Vector3?,
 	look: Vector3?,
 	to: Vector3?,
+	name: string?, -- `who` and `from`, by name: either may have left by the time it's read
+	fromName: string?,
 }
 
 type Self = {

@@ -71,6 +71,7 @@ local wasAt: Vector3? = nil
 local pay: number? = nil
 local best: { any }? = nil
 local did: any = nil
+local steal: any = nil -- the late steal that decided a cocoon, for the results
 local streak, streakAt = 0, -math.huge -- knock-outs this round, and when the last was
 local fov = 70
 local tickAt = -1
@@ -697,6 +698,18 @@ function ON.grabbed(e, at, own)
 		Sounds.play("nope")
 	end
 end
+-- ...and with next to no time left. Everyone sees this one, wherever they are.
+function ON.lastSteal(e, at, own)
+	local rarity = tostring(e.power)
+	Hud.call({ left = tonumber(e.amount) or 0, who = if own then "You" else tostring(e.name), whom = if e.from == me then "You" else tostring(e.fromName), rarity = rarity })
+	Effects.hush()
+	Sounds.stop("steal")
+	Sounds.play("lastSteal")
+	if at then
+		Effects.column(at - Vector3.new(0, 3, 0), Look.rarity(rarity), 1.3)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 26, 0.6)
+	end
+end
 function ON.settled(_, _, own)
 	if own then
 		Sounds.play("settle")
@@ -1066,12 +1079,15 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			Effects.ring(at - Vector3.new(0, 2.5, 0), Look.rarity(w.rarity), 18, 0.7)
 		end
 	end
+	-- (A steal at the very end is read first.)
+	local s = m.lastSteal
 	due = {
-		at = os.clock() + TIME_UP,
+		at = os.clock() + math.max(TIME_UP, Hud.calling()),
 		show = function()
 			results, best = list, top
 			pay = if type(m.pay) == "table" then m.pay[me] else nil
 			did = if type(m.did) == "table" then m.did[me] else nil
+			steal = if type(s) == "table" then { left = s.left, who = if s.who == me then "You" else s.name, whom = if s.from == me then "You" else s.fromName, rarity = s.rarity } else nil
 			if won then
 				Sounds.play(if grand then "winBig" else "win")
 				local at = where(me)
@@ -1371,6 +1387,11 @@ local function draw(dt: number)
 	if type(grip) == "number" and grip <= 45 and phase == "Fight" and now >= beatAt then
 		beatAt = now + 0.45 + grip / 45 * 0.5
 		Sounds.play("beat", { pitch = 1.25 })
+	elseif phase == "Fight" and time <= Config.Round.finalTime and time > 0 and now >= beatAt then
+		-- (And everybody's, as the last ten run out.)
+		local near_ = 1 - time / Config.Round.finalTime
+		beatAt = now + 1 - near_ * 0.55
+		Sounds.play("beat", { pitch = 1 + near_ * 0.25, volume = 0.5 + near_ * 0.5 })
 	end
 	-- (Held down long enough: put it down.)
 	local since = grabDown
@@ -1411,7 +1432,7 @@ local function draw(dt: number)
 	view.extra = if you and phase == "Fight" and playing() and extra == nil and time >= Config.Extra.least then you.save.extra else nil
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
-	view.best, view.did = best, did
+	view.best, view.did, view.steal = best, did, steal
 	view.staying = if results then staying() else nil
 	view.ready, view.here = tonumber(state:GetAttribute("Ready")), tonumber(state:GetAttribute("Here"))
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
@@ -1448,7 +1469,7 @@ RunService.Stepped:Connect(function(_: number, dt: number)
 		for _, model in Plates.fighters() do
 			-- (In ice, whatever they were doing stops where it was.)
 			local iced = model:GetAttribute("Freeze")
-			Steady.run("The poses", Poses.step, model, if type(iced) == "number" and iced > serverNow then 0 else dt)
+			Steady.run("The poses", Poses.step, model, if type(iced) == "number" and iced > serverNow then 0 else dt * Effects.slow())
 			if done and model:GetAttribute("Holding") ~= nil then
 				Poses.cheer(model, os.clock())
 			end

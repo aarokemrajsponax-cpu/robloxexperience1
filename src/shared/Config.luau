@@ -78,6 +78,8 @@ local Config = {
 		shoveReach = 9,
 		early = 0.12, -- a swing this much too soon still counts (connections stutter)
 		height = 9, -- how far above or below a hit still lands
+		snatch = 3, -- picked up this soon after it was knocked loose, it came out of somebody's hands
+		last = 3, -- a steal with this little left is the biggest thing that happens in a round
 	},
 
 	-- Health ----------------------------------------------------------------------------------
@@ -588,7 +590,7 @@ local Config = {
 	Economy = {
 		ride = 50, -- the elevator to the arena
 		freeRides = 1, -- a new player's first
-		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10, pets = 30 }, -- for playing, holding, winning, and each thing you were best at (`pets`: and for each hundred of that, this many seconds of what their pets earn, so it never stops being worth it)
+		pay = { round = 15, second = 1, secondsMost = 45, win = 40, best = 10, steal = 15, pets = 30 }, -- for playing, holding, winning, each thing you were best at, and a last-second steal that stuck (`pets`: and for each hundred of that, this many seconds of what their pets earn, so it never stops being worth it)
 		training = { first = 34, power = 1.8, times = 1.1 }, -- level n costs first * n ^ power * times ^ n (Economy.trainPrice)
 		trainTime = 3, -- a workout
 		trainLift = 0.005, -- and every level of any kind makes every pet earn this much more
@@ -631,7 +633,7 @@ local Config = {
 		late = 1, -- joining a battle that's on is possible until the end of this phase
 		-- The battle.
 		health = { first = 2600, each = 2500 }, -- hers: for one, and for each one more
-		softer = { 0.78, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
+		softer = { 0.6, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
 		-- Each battle somebody has lost since they last won takes this much off that, up to `most`. (A group
 		-- gets what its luckiest has.)
 		mercy = { each = 0.15, most = 0.45 },

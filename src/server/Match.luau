@@ -45,8 +45,11 @@ export type Report = {
 	held: { [string]: number }, -- seconds each fighter held something
 	hitsOn: { [string]: number },
 	outs: { [string]: number },
-	did: { [string]: { hits: number, outs: number, grabs: number, swings: number } }, -- what each fighter did to others
+	-- What each fighter did to others. (`snatched`: cocoons that came straight out of somebody's hands.)
+	did: { [string]: { hits: number, outs: number, grabs: number, swings: number, snatched: number } },
 }
+-- A cocoon that changed hands in the last seconds, and how many were left.
+export type Steal = { object: number, who: string, name: string, from: string, fromName: string, left: number }
 
 type Helper = { owner: string?, kind: string?, at: Vector3, untilTime: number, hitAt: number, look: Vector3 }
 type Decoy = { at: Vector3, look: Vector3, untilTime: number }
@@ -76,6 +79,10 @@ type Self = {
 	comets: { Comet }, -- on their way down
 	random: Random,
 	report: Report,
+	clock: number, -- when this beat is, and how long was left in it
+	left: number,
+	looseAt: { [number]: number }, -- when each object last came out of somebody's hands
+	steals: { [number]: Steal }, -- the last late steal of each object
 	onEvent: (event: Contest.Event) -> (),
 }
 export type Match = typeof(setmetatable({} :: Self, Match))
@@ -116,6 +123,10 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		comets = {},
 		random = random,
 		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {}, did = {} },
+		clock = 0,
+		left = math.huge,
+		looseAt = {},
+		steals = {},
 		onEvent = onEvent,
 	} :: Self, Match)
 	for _, at in Room.Stations do
@@ -141,7 +152,7 @@ function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: numb
 	self.report.held[body.id] = 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
-	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0 }
+	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0, snatched = 0 }
 	if body.bot then
 		self.brains[body.id] = BotBrain.new(body.id, k, self.random, level)
 	end
@@ -586,6 +597,25 @@ local function carry(self: Match, id: string)
 	end
 end
 
+-- Somebody has just picked up what somebody else had. Straight out of their hands, it's counted; and
+-- with next to no time left, everyone hears about it.
+local function stolen(self: Match, event: Contest.Event)
+	local who, from, object = event.who, event.from, event.object
+	local did = if who then self.report.did[who] else nil
+	if not who or not from or not object or not did then
+		return
+	end
+	if self.clock - (self.looseAt[object] or -math.huge) <= C.snatch then
+		did.snatched += 1
+	end
+	if self.left <= C.last then
+		local a, b = self.bodies[who], self.bodies[from]
+		local steal: Steal = { object = object, who = who, name = if a then a.name else "", from = from, fromName = if b then b.name else "", left = math.max(0.1, math.floor(self.left * 10 + 0.5) / 10) }
+		self.steals[object] = steal
+		self.onEvent({ kind = "lastSteal", who = who, from = from, name = steal.name, fromName = steal.fromName, object = object, amount = steal.left, power = self.things[object].rarity })
+	end
+end
+
 -- What the rules decided, carried out: where a loose object lies, and how fast everyone goes.
 function Match.settle(self: Match)
 	for _, event in self.contest:take() do
@@ -595,6 +625,7 @@ function Match.settle(self: Match)
 			if feet then
 				self.things[event.object].at = Nav.safe(feet.X, feet.Z)
 			end
+			self.looseAt[event.object] = self.clock
 		elseif event.kind == "grabbed" and event.object then
 			self.report.grabs[event.object] = (self.report.grabs[event.object] or 0) + 1
 		end
@@ -605,6 +636,9 @@ function Match.settle(self: Match)
 			did.grabs += if event.kind == "grabbed" then 1 else 0
 		end
 		self.onEvent(event)
+		if event.kind == "grabbed" and event.from then
+			stolen(self, event)
+		end
 		-- Knocked out: held where they were hit for a moment, so everyone sees it land; then wrapped
 		-- up at the quietest edge of the arena until they're ready.
 		local target = event.target
@@ -753,6 +787,7 @@ end
 -- A beat: pick-ups finishing, grip coming back, and the computer players' turns.
 function Match.step(self: Match, now: number, dt: number, left: number)
 	self.planned = 0
+	self.clock, self.left = now, left
 	self.contest:step(now, dt)
 	if self.contest.open then
 		company(self, now, dt)
@@ -837,6 +872,22 @@ function Match.finish(self: Match): { [number]: string }
 	self:settle()
 	self.report.won = won
 	return won
+end
+
+-- The late steals that stuck: whoever took it still had it at zero. The one everybody will be talking
+-- about is first (the latest; and of two in the same beat, the finer cocoon).
+function Match.lastSteals(self: Match): { Steal }
+	local list: { Steal } = {}
+	for object, steal in self.steals do
+		if self.report.won[object] == steal.who then
+			table.insert(list, steal)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = Config.Rarities[self.things[a.object].rarity].order, Config.Rarities[self.things[b.object].rarity].order
+		return if a.left ~= b.left then a.left < b.left elseif ra ~= rb then ra > rb else a.object < b.object
+	end)
+	return list
 end
 
 return Match
