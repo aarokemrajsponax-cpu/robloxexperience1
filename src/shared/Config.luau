@@ -664,6 +664,7 @@ local Config = {
 		slack = 16, -- and this many studs, for lag and falls
 		shut = 1.5, -- someone caught moving too fast can't grab for this long
 		quiet = 0.6, -- after the game moves someone, before it looks where they are
+		late = 2, -- and for this long, still being where they were is a slow connection, not running
 		fresh = 2, -- and after they get a new body
 		airMost = 2.2, -- longer than any jump or fall lasts
 		strikes = 3, -- caught this many times...

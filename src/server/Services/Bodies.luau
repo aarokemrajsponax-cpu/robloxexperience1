@@ -78,8 +78,9 @@ function Bodies.idOf(player: Player): string
 	return "p" .. player.UserId
 end
 
--- `onPush` and `onPlace` tell the movement check what the game itself did to them.
-function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPlace: (at: Vector3) -> ()): Match.Body
+-- `onPush` and `onPlace` tell the movement check what the game itself did to them (`from`: where they
+-- were when it put them somewhere).
+function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPlace: (at: Vector3, from: Vector3?) -> ()): Match.Body
 	local body: Match.Body
 	local flyUntil = -math.huge
 	body = {
@@ -122,7 +123,7 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 		place = function(at: Vector3, look: Vector3)
 			local character = player.Character
 			if character then
-				onPlace(at)
+				onPlace(at, body.feet())
 				Bodies.place(character, at, look)
 			end
 		end,

@@ -325,8 +325,8 @@ local function place(rider: Rider)
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		end
+		Motion.placed(rider.track, rider.home, rider.body.feet())
 		Bodies.place(character, rider.home, -rider.home)
-		Motion.placed(rider.track, rider.home)
 	end
 end
 
@@ -370,8 +370,8 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	local track = Motion.new()
 	local body = Bodies.ofPlayer(player, function(distance: number)
 		Motion.pushed(track, distance)
-	end, function(at: Vector3)
-		Motion.placed(track, at)
+	end, function(at: Vector3, from: Vector3?)
+		Motion.placed(track, at, from)
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider

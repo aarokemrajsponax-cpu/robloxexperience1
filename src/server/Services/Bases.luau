@@ -439,8 +439,8 @@ function ASK.train(home, kind)
 	levels[kind] = level + 1
 	home.training = { kind = kind, ends = os.clock() + E.trainTime }
 	local at, into = Plot.stand(kind)
+	Motion.placed(home.track, home.frame * at, feet(home.player))
 	Bodies.place(character, home.frame * at, home.frame:VectorToWorldSpace(into))
-	Motion.placed(home.track, home.frame * at)
 	root.Anchored = true
 	character:SetAttribute("Training", kind)
 	-- (And so is what comes with it.)
@@ -728,8 +728,8 @@ function Bases.arrive(player: Player)
 	end)
 	-- (Held still until their screen has the island: it's a lot to send, and until then there's no floor.)
 	root.Anchored = home.frozen or not home.landed
+	Motion.placed(home.track, at, feet(player))
 	Bodies.place(character, at, home.frame.LookVector)
-	Motion.placed(home.track, at)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.WalkSpeed = Bases.pace(player)
@@ -1018,8 +1018,8 @@ function Bases.put(player: Player, at: Vector3): boolean
 	if not home or not character or player:GetAttribute("Place") ~= "home" or home.training or Bases.leaving(player) then
 		return false
 	end
+	Motion.placed(home.track, at, feet(player))
 	Bodies.place(character, at, Vector3.new(-1, 0, 0))
-	Motion.placed(home.track, at)
 	return true
 end
 -- Holds somebody still, or lets them go.

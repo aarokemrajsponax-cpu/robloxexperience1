@@ -362,8 +362,8 @@ local function come(player: Player)
 		id = id,
 		body = Bodies.ofPlayer(player, function(distance: number)
 			Motion.pushed(track, distance)
-		end, function(at: Vector3)
-			Motion.placed(track, at)
+		end, function(at: Vector3, from: Vector3?)
+			Motion.placed(track, at, from)
 		end),
 		track = track,
 		arrived = false,

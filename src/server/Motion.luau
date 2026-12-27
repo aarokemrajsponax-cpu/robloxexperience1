@@ -20,17 +20,21 @@ export type Track = {
 	extra: number,
 	run: number, -- their speed when last looked at
 	quiet: number, -- just put somewhere by the game: their device may not know it until then
+	was: { t: number, at: Vector3, to: Vector3 }?, -- when that was, where they were, and where they were put
 	shutUntil: number,
 	caught: { number }, -- when they were caught, lately
 }
 
 function Motion.new(): Track
-	return { points = {}, good = nil, floor = nil, upSince = nil, extra = 0, run = 0, quiet = -math.huge, shutUntil = -math.huge, caught = {} }
+	return { points = {}, good = nil, floor = nil, upSince = nil, extra = 0, run = 0, quiet = -math.huge, was = nil, shutUntil = -math.huge, caught = {} }
 end
 
--- The game moved them itself: start afresh, from there.
-function Motion.placed(track: Track, at: Vector3)
+-- The game moved them itself: start afresh, from there. `from`: where they were, if that's known.
+function Motion.placed(track: Track, at: Vector3, from: Vector3?)
 	local now = os.clock()
+	local last = track.points[#track.points]
+	local was = from or (if last then last.at else nil)
+	track.was = if was then { t = now, at = was, to = at } else nil
 	track.points = { { t = now, at = at, may = 0 } }
 	track.quiet = now + M.quiet
 	track.good = at
@@ -43,7 +47,21 @@ end
 function Motion.pause(track: Track)
 	track.points = {}
 	track.quiet = os.clock() + M.fresh
+	track.was = nil
 	track.upSince = nil
+end
+
+-- On a slow connection their device can go on saying where they were for a good while after the game
+-- has put them somewhere else. So for `late` seconds, being no further from the old place than legs
+-- could have taken them isn't running: they just haven't heard.
+local function unheard(track: Track, now: number, at: Vector3, run: number): boolean
+	local was = track.was
+	if not was or now - was.t > M.late then
+		track.was = nil
+		return false
+	end
+	local gap = Vector3.new(at.X - was.at.X, 0, at.Z - was.at.Z).Magnitude
+	return gap <= M.slack + run * M.allowance * (now - was.t)
 end
 
 -- Caught. True if it keeps happening: then it isn't their connection.
@@ -78,6 +96,10 @@ function Motion.grounded(track: Track, now: number, at: Vector3, flying: boolean
 	local where = ground or ARENA
 	local footing = where.footing(at.X, at.Z)
 	local outside = where.outside(at)
+	local was = track.was
+	if outside and was and where.outside(was.at) and unheard(track, now, at, track.run) then
+		return true -- (they've come from somewhere else altogether: the island, say)
+	end
 	if at.Y - footing <= 3 and not outside then
 		track.upSince = nil
 		track.floor = where.within(at)
@@ -108,7 +130,8 @@ function Motion.sample(track: Track, now: number, at: Vector3, run: number): boo
 	local points = track.points
 	-- (Added up as it goes: a boost that's just run out still explains the ground it covered.)
 	local before = points[#points]
-	local may = if before then before.may + math.max(run, track.run) * (now - before.t) else 0
+	local legs = math.max(run, track.run)
+	local may = if before then before.may + legs * (now - before.t) else 0
 	track.run = run
 	table.insert(points, { t = now, at = at, may = may })
 	while #points > 2 and now - points[1].t > M.window do
@@ -126,6 +149,12 @@ function Motion.sample(track: Track, now: number, at: Vector3, run: number): boo
 		last -= 1
 	end
 	if tooFar(points[1]) or tooFar(points[last]) then
+		if unheard(track, now, at, legs) then
+			-- (It counts for nothing, and nobody grabs from a place they've left.)
+			table.remove(points)
+			track.shutUntil = math.max(track.shutUntil, now + M.quiet / 2)
+			return true
+		end
 		track.points = { { t = now, at = at, may = 0 } }
 		track.shutUntil = now + M.shut
 		return false

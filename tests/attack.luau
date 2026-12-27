@@ -189,6 +189,29 @@ do
 		ok = ok and me.holding == thing.id
 	end
 	check("riding a platform, the crown's edge and the high garden are all fine", ok)
+	-- Put somewhere by the game (a portal, a Switcheroo) on a bad connection: for a second their own
+	-- device goes on saying they're where they were.
+	local noted = Guard.notes(eve).speed or 0
+	local old = Vector3.new(40, 0, 74)
+	r.riders.p901.body.place(old, Vector3.new(0, 0, -1))
+	tick(2.5)
+	local new = Room.Portals[1].at + Room.Portals[1].look * 7
+	r.riders.p901.body.place(new, Vector3.new(0, 0, -1))
+	tick(1.2, function()
+		me.bubbleUntil = math.huge
+		put(eve, old)
+	end)
+	local kept = me.holding == thing.id
+	put(eve, new)
+	tick(1)
+	check("through a portal with a second's delay: they keep their cocoon, and nobody notes it", (new - old).Magnitude > 40 and kept and me.holding == thing.id and (Guard.notes(eve).speed or 0) == noted)
+	r.riders.p901.body.place(old, Vector3.new(0, 0, -1))
+	tick(3, function()
+		me.bubbleUntil = math.huge
+		put(eve, new)
+	end)
+	check("...but not somebody who simply won't be moved", me.holding == nil and (Guard.notes(eve).speed or 0) > noted)
+	thing = give()
 	-- No body: nothing to hit.
 	local legs = eve.Character:FindFirstChildOfClass("Humanoid")
 	legs.Health = 0
