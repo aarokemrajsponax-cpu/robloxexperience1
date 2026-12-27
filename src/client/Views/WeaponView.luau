@@ -20,7 +20,7 @@ function WeaponView.gripOf(character: Model): (BasePart?, CFrame)
 	end
 	local arm = character:FindFirstChild("Right Arm")
 	if arm and arm:IsA("BasePart") then
-		return arm, CFrame.new(0, -1, 0)
+		return arm, CFrame.new(0, -arm.Size.Y / 2, 0)
 	end
 	return nil, CFrame.new()
 end

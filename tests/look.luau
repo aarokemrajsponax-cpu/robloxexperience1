@@ -438,12 +438,49 @@ function SHOW.bots()
 	SHOW.floor(24, 16)
 	local Bodies = Load.module("src/server/Services/Bodies")
 	local Weapon = Load.module("src/shared/Models/Weapon")
-	for k = 1, 5 do
-		local b = Bodies.bot("b" .. k, Load.module("src/shared/Config").Bots.names[k], W, Palette.Team[k])
-		Bodies.place(b.model, V.new((k - 3) * 6, 0, 0), V.new(0.4, 0, -1))
+	-- (Each as they come, and one from behind.)
+	for k, who in Load.module("src/shared/Config").Bots.cast do
+		local b = Bodies.bot("b" .. k, who.name, W, nil, who)
+		Bodies.place(b.model, V.new((k - 4.5) * 5.4, 0, 0), V.new(0.35, 0, -1))
 		local arm = b.model:FindFirstChild("Right Arm")
-		Weapon.build(({ "Bat", "Squeaker", "Slap", "Glove", "Pan" })[k], arm.CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+		Weapon.build(who.weapon or ({ "Bat", "Squeaker", "Slap", "Glove", "Pan", "Pillow", "Lolly" })[k], arm.CFrame * CF.new(0, -arm.Size.Y / 2, 0) * CF.Angles(math.rad(-90), 0, 0), W)
 	end
+end
+-- The round's surprises: the moth, the crown on a cocoon somebody's carrying, both whirlwinds, and a star on its way down.
+function SHOW.surprises()
+	SHOW.floor(48, 24)
+	local Models = Load.module("src/shared/Models/Surprises")
+	local Style = Load.module("src/shared/Models/Style")
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local function put(built, at)
+		-- (Everything turns with its root in the game; here it's only moved there.)
+		local by = at * built.root.CFrame:Inverse()
+		for _, p in built.model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = by * p.CFrame
+			end
+		end
+		built.model.Parent = W
+	end
+	-- (Her wings half way up.)
+	local moth = Models.moth()
+	for name, turn in { wingL = -0.7, wingR = 0.7 } do
+		local j = moth.joints[name]
+		for _, p in j.parts do
+			p.CFrame = j.base * CF.Angles(0, 0, turn) * j.base:Inverse() * p.CFrame
+		end
+	end
+	put(moth, CF.new(-26, 4.4, -4) * CF.Angles(0.12, 0.5, 0))
+	local cast = Load.module("src/shared/Config").Bots.cast
+	local b = Bodies.bot("b1", cast[2].name, W, nil, cast[2])
+	Bodies.place(b.model, V.new(-13, 0, 0), V.new(0.3, 0, -1))
+	Cocoon.build("Epic", CF.new(-13, 8.6, 0), W)
+	Style.crown(W, CF.new(-13, 11.7, 0), 3)
+	put(Models.whirl("Petals", 4.5), CF.new(1, 0, 0))
+	put(Models.whirl("Dust", 4.5), CF.new(15, 0, 0))
+	put(Models.star(), CF.new(31, 11, 0) * CF.Angles(0, 0, -0.3))
+	Models.mark(W, V.new(29, 0, 0), 12)
 end
 function SHOW.arena()
 	local Room = Load.module("src/shared/Room")
@@ -712,6 +749,74 @@ function SHOW.reveal()
 	end
 	Pet.build("lion", CF.new(Plot.Nests[1] + V.new(0, 2.9, 0)) * CF.Angles(0, math.pi / 2, 0), W)
 end
+-- Moves a body's parts to where its joints have been turned to.
+local function posed(model, does)
+	local list = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("Motor6D") then
+			d.Transform = CF.new()
+			table.insert(list, d)
+		end
+	end
+	does()
+	-- (The trunk first, then what hangs from it.)
+	table.sort(list, function(x, y)
+		return x.Part0.Name == "HumanoidRootPart" and y.Part0.Name ~= "HumanoidRootPart"
+	end)
+	for _, j in list do
+		local new = j.Part0.CFrame * j.C0 * j.Transform * j.C1:Inverse()
+		local from = j.Part1.CFrame
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d ~= j.Part1 and d:FindFirstChildOfClass("Weld") and d:FindFirstChildOfClass("Weld").Part0 == j.Part1 then
+				d.CFrame = new * from:Inverse() * d.CFrame
+			end
+		end
+		j.Part1.CFrame = new
+	end
+end
+-- One of the cast asleep; one hit by a trout, a pillow and a pan; and one going down, moment by moment.
+function SHOW.blows()
+	SHOW.floor(60, 20)
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local Poses = Load.module("src/client/Controllers/Poses")
+	local Effects = Load.module("src/client/Fx/Effects")
+	local cast = Load.module("src/shared/Config").Bots.cast
+	local function stand(k, x, look)
+		local b = Bodies.bot("b" .. x, cast[k].name, W, nil, cast[k])
+		Bodies.place(b.model, V.new(x, 0, 0), look or V.new(0, 0, -1))
+		b.model:SetAttribute("Fighter", "b" .. x)
+		return b.model
+	end
+	local fig = stand(5, -34, V.new(-0.4, 0, -1))
+	fig:SetAttribute("Asleep", true)
+	posed(fig, function()
+		Poses.step(fig, 0.05)
+	end)
+	for k, w in { "Trout", "Pillow", "Pan" } do
+		local x = -30 + k * 10
+		local m = stand(k, x)
+		posed(m, function()
+			Poses.knock("b" .. x, V.new(-1, 0, 0), 1, 0.1)
+			Load.clock += 0.06
+			Poses.step(m, 0.05)
+		end)
+		Effects.hit(w, V.new(x + 0.8, 3.4, 0), true)
+	end
+	for _ = 1, 5 do
+		Effects.step(nil, 0.02)
+	end
+	for k, t in { 0.1, 0.2, 0.32 } do
+		local x = 4 + k * 8
+		local m = stand(8, x)
+		m:SetAttribute("Out", true)
+		posed(m, function()
+			Poses.knock("b" .. x, V.new(-1, 0, 0), 1, 0)
+			Poses.step(m, 0.05)
+			Load.clock += t
+			Poses.step(m, 0.05)
+		end)
+	end
+end
 -- A workout on each machine, as Poses moves it.
 function SHOW.train()
 	SHOW.base()
@@ -722,28 +827,9 @@ function SHOW.train()
 		local b = Bodies.bot("b" .. k, "Bot", W, Palette.Team[k])
 		local at, into = Plot.stand(s.kind)
 		Bodies.place(b.model, at, into)
-		local list = {}
-		for _, d in b.model:GetDescendants() do
-			if d:IsA("Motor6D") then
-				d.Transform = CF.new()
-				table.insert(list, d)
-			end
-		end
-		Poses.train(b.model, s.kind, ({ 0.1, 0.45, 0.17, 0.4 })[k])
-		-- (The trunk first, then what hangs from it.)
-		table.sort(list, function(x, y)
-			return x.Part0.Name == "HumanoidRootPart" and y.Part0.Name ~= "HumanoidRootPart"
+		posed(b.model, function()
+			Poses.train(b.model, s.kind, ({ 0.1, 0.45, 0.17, 0.4 })[k])
 		end)
-		for _, j in list do
-			local new = j.Part0.CFrame * j.C0 * j.Transform * j.C1:Inverse()
-			local from = j.Part1.CFrame
-			for _, d in b.model:GetDescendants() do
-				if d:IsA("BasePart") and d ~= j.Part1 and d:FindFirstChildOfClass("Weld") and d:FindFirstChildOfClass("Weld").Part0 == j.Part1 then
-					d.CFrame = new * from:Inverse() * d.CFrame
-				end
-			end
-			j.Part1.CFrame = new
-		end
 	end
 end
 function SHOW.lobby()

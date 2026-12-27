@@ -320,28 +320,112 @@ local function light(dt: number)
 	end
 end
 
+-- Drops of water: flung further than bricks, round, and gone where they land.
+local function drops(at: Vector3, count: number)
+	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
+		local s = random:NextNumber(0.3, 0.62)
+		local p = Kit.ball(home(), "Drop", s, CFrame.new(at), if k % 3 == 0 then Palette.White else Color3.fromRGB(122, 214, 232), { shadow = false, shine = 0.3 })
+		local a = random:NextNumber(0, math.pi * 2)
+		local v = Vector3.new(math.cos(a), random:NextNumber(0.7, 1.5), math.sin(a)) * random:NextNumber(11, 19)
+		run(0.6, function(t)
+			local s_ = t * 0.6
+			p.CFrame = CFrame.new(at + v * s_ - Vector3.new(0, 44 * s_ * s_, 0))
+			-- (Long while it's quick, the way drops are.)
+			p.Size = Vector3.new(s, s * (1.5 - t * 0.6), s) * (1 - t * t * 0.9)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+-- Feathers: out in a puff, and then they take their time.
+local function feathers(at: Vector3, count: number)
+	for _ = 1, if Effects.calm then math.ceil(count / 3) else count do
+		local p = Kit.egg(home(), "Feather", Vector3.new(0.34, 0.07, 0.95), CFrame.new(at), Palette.White, { shadow = false })
+		local a, spin, long = random:NextNumber(0, math.pi * 2), random:NextNumber(-3, 3), random:NextNumber(0.9, 1.4)
+		local way = Vector3.new(math.cos(a), random:NextNumber(0.5, 1.2), math.sin(a)) * random:NextNumber(2.4, 4.2)
+		run(long, function(t)
+			local puff = out(math.min(1, t * 2.2))
+			local sway = math.sin(t * 9 + a) * 0.5 * t
+			p.CFrame = CFrame.new(at + way * puff + Vector3.new(sway, -3.4 * t * t, 0)) * CFrame.Angles(math.sin(t * 9 + a) * 0.6, a + spin * t, 0)
+			p.Transparency = math.clamp((t - 0.7) / 0.3, 0, 1)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+-- Something heavy shakes the dust out of the ground: puffs of it, rolling outward.
+function Effects.dust(ground: Vector3, across: number)
+	for k = 1, if Effects.calm then 2 else 5 do
+		local a = k * 1.257 + random:NextNumber(0, 0.6)
+		local way = Vector3.new(math.cos(a), 0, math.sin(a))
+		local p = Kit.ball(home(), "Dust", 1, CFrame.new(ground), Palette.Cream, { fade = 0.25, shadow = false })
+		run(0.42, function(t)
+			local w = 0.7 + 1.5 * out(t)
+			p.Size = Vector3.new(w, w * 0.7, w)
+			p.CFrame = CFrame.new(ground + way * (across * 0.42 * out(t)) + Vector3.new(0, 0.35 + 0.5 * t, 0))
+			p.Transparency = 0.25 + 0.75 * t
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+
+-- Where a blow met them: a few short rays flying out of the spot, facing whoever's looking. (They leave
+-- the middle clear, so you can still see who it was.)
+function Effects.burst(at: Vector3, colour: Color3, across: number, rays: number)
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else at + Vector3.new(0, 4, 10)
+	local face = CFrame.lookAt(at, if (eye - at).Magnitude > 0.5 then eye else at + Vector3.new(0, 0, 1))
+	local start = random:NextNumber(0, math.pi)
+	for k = 1, rays do
+		local a = start + (k + random:NextNumber(-0.18, 0.18)) * math.pi * 2 / rays
+		local long = across * 0.5 * (if k % 2 == 0 then 0.7 else 1) * random:NextNumber(0.85, 1.1)
+		local along = face * CFrame.Angles(0, 0, a)
+		local p = Kit.egg(home(), "Ray", Vector3.new(0.5, 0.5, 0.3), along, if k % 2 == 0 then Palette.White else colour, { material = Enum.Material.Neon, shadow = false })
+		run(0.22, function(t)
+			local x = out(t)
+			-- (From just outside them: the far end runs out, and the near end catches up with it.)
+			local far, near = 1.1 + long * x, 1.1 + long * t * t
+			p.Size = Vector3.new(0.62 * (1 - t) + 0.06, math.max(0.1, far - near) * 1.15, 0.3)
+			p.CFrame = along * CFrame.new(0, (far + near) / 2, 0.6)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+
 -- What a hit from each weapon looks like.
-local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number } } = {
+local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number, like: string? } } = {
 	Bat = { words = { "BONK!", "THWACK!", "WHAM!" }, colour = Palette.Orange, across = 7, size = 30 },
 	Squeaker = { words = { "SQUEAK!", "SQUIK!", "EEK!" }, colour = Palette.White, across = 4.5, size = 24 },
-	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Yellow, across = 11, size = 38 },
+	Slap = { words = { "SLAP!", "SMACK!", "WHAPP!" }, colour = Palette.Yellow, across = 11, size = 38, like = "thud" },
 	Glove = { words = { "POW!", "BIFF!", "BOING!" }, colour = Palette.Sky, across = 7, size = 32 },
 	Moon = { words = { "SLASH!", "SWISH!", "SHING!" }, colour = Color3.fromRGB(176, 196, 255), across = 9, size = 36 },
-	Storm = { words = { "KRAK!", "BOOM!", "THOOM!" }, colour = Color3.fromRGB(150, 206, 255), across = 13, size = 42 },
-	Pillow = { words = { "FLOOF!", "POOF!", "FLUMP!" }, colour = Color3.fromRGB(196, 226, 255), across = 9, size = 32 },
-	Trout = { words = { "SPLAT!", "SLOSH!", "FISH!" }, colour = Color3.fromRGB(96, 214, 206), across = 8, size = 33 },
+	Storm = { words = { "KRAK!", "BOOM!", "THOOM!" }, colour = Color3.fromRGB(150, 206, 255), across = 13, size = 42, like = "thud" },
+	Pillow = { words = { "FLOOF!", "POOF!", "FLUMP!" }, colour = Color3.fromRGB(196, 226, 255), across = 9, size = 32, like = "feathers" },
+	Trout = { words = { "SPLAT!", "SLOSH!", "FISH!" }, colour = Color3.fromRGB(96, 214, 206), across = 8, size = 33, like = "drops" },
 	Lolly = { words = { "WHACK!", "CRUNCH!", "SWEET!" }, colour = Color3.fromRGB(255, 134, 186), across = 8, size = 34 },
-	Anchor = { words = { "KLONK!", "AHOY!", "THUNK!" }, colour = Color3.fromRGB(120, 170, 236), across = 12, size = 42 },
+	Anchor = { words = { "KLONK!", "AHOY!", "THUNK!" }, colour = Color3.fromRGB(120, 170, 236), across = 12, size = 42, like = "thud" },
 	Wand = { words = { "ZAP!", "TWINKLE!", "PING!" }, colour = Color3.fromRGB(255, 226, 120), across = 7, size = 30 },
 	Scepter = { words = { "BOW!", "ROYAL!", "BASH!" }, colour = Color3.fromRGB(255, 200, 96), across = 10, size = 38 },
-	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40 },
+	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40, like = "thud" },
 }
 Effects.hits = HITS
 function Effects.hit(weapon: string, at: Vector3, close: boolean)
 	local h = HITS[weapon] or HITS.Bat
 	Effects.word(h.words[random:NextInteger(1, #h.words)], at + Vector3.new(0, 2.6, 0), h.colour, h.size)
-	Effects.ring(at, h.colour, h.across, 0.28, CFrame.Angles(math.rad(random:NextNumber(50, 90)), random:NextNumber(0, 6), 0))
-	Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if close then 6 else 3, 20, 0.45, 0.5)
+	Effects.burst(at, h.colour, h.across, if close and not Effects.calm then 7 else 5)
+	local many = if close then 7 else 3
+	if h.like == "drops" then
+		drops(at, many)
+	elseif h.like == "feathers" then
+		feathers(at, many)
+	else
+		Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.45, 0.5)
+		if h.like == "thud" and close then
+			Effects.dust(at - Vector3.new(0, 2.7, 0), h.across)
+		end
+	end
 end
 
 function Effects.step(camera: Camera?, dt: number)

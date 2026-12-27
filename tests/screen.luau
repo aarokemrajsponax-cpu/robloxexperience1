@@ -222,6 +222,29 @@ for _, device in Draw.devices do
 			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
 		end
 		check(name .. ": ...then it's gone", not at("Call").Visible and Hud.calling() == 0)
+		-- Nobody robbed at the end: the same band, for whoever kept the finest one.
+		local function kept(shot, who, rarity)
+			Hud.kept(who, rarity)
+			for _ = 1, 15 do
+				Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
+			end
+			if dir then
+				Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
+			end
+		end
+		kept("kept", "You", "Legendary")
+		check(name .. ": time's up, and you kept one", text("Call/Words/Title") == "YOU KEPT IT!" and text("Call/Words/Line") == "The Legendary cocoon is yours!" and not at("Big").Visible)
+		Hud.kept("Bot Mo", "Common")
+		check(name .. ": ...and nothing talks over what's being read", text("Call/Words/Title") == "YOU KEPT IT!")
+		for _ = 1, 60 do
+			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
+		end
+		kept("kept-other", "SomebodyWithALongName", "Epic")
+		egg = at("Call/Words/Art")
+		check(name .. ": ...or somebody else did, all of it on the screen", text("Call/Words/Title") == "TIME'S UP!" and text("Call/Words/Line") == "SomebodyWithALongName kept the Epic cocoon!" and room.X / 2 + egg.Position.X.Offset - egg.Size.X.Offset > 0)
+		for _ = 1, 60 do
+			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
+		end
 		show("won-steal", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = wins, steal = { left = 0.4, who = "You", whom = "Bot Mo", rarity = "Epic" }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
 		check(name .. ": the results say it again", text("Results/Title") == "STOLEN AT 0.4!" and text("Results/Sub") == "Straight out of Bot Mo's hands." and not at("Results/Steal"))
 		show("lost-steal", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = wins2, steal = { left = 0.7, who = "SomebodyWithALongName", whom = "You", rarity = "Epic" }, did = { hits = 3, outs = 0, held = 21 }, best = { { kind = "held", name = "Bot Pip", mine = false, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Bot Mo", mine = false, n = 2 } } })
@@ -231,6 +254,18 @@ for _, device in Draw.devices do
 	end
 	show("teach", { teach = true })
 	check(name .. ": somebody to hit, and never swung: told how", string.find(text("Top/Line"), "swing") ~= nil)
+	-- The round's surprise: beside the clock while it's on, and a word about it at the end.
+	show("moth", { left = 44, twist = "Slippery", surprise = { kind = "Moth", left = 0.6 }, cocoons = cocoons(1) })
+	check(name .. ": a surprise takes the twist's place beside the clock, and shows how long it has to go", text("Top/Clock/Twist/Name") == Config.Surprises.Moth.name and math.abs(at("Top/Clock/Twist/Left").Size.X.Scale - 0.6) < 0.01)
+	show("crown", { left = 30, surprise = { kind = "Crown" }, cocoons = cocoons(1) })
+	check(name .. ": ...the crown stays till the end, so it has no time to show", text("Top/Clock/Twist/Name") == Config.Surprises.Crown.name and at("Top/Clock/Twist/Left").Size.X.Scale == 0)
+	show("moth-over", { left = 24, twist = "Slippery", cocoons = cocoons(1) })
+	check(name .. ": ...and when it's over the twist comes back", text("Top/Clock/Twist/Name") == Config.Twists.Slippery.name and at("Top/Clock/Twist/Left").Size.X.Scale == 0)
+	show("won-moth", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	check(name .. ": the results say who did best out of it", text("Results/Steal/Said") == "You hit the golden moth most: 9!", text("Results/Steal/Said"))
+	show("lost-crown", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Crown", who = "SomebodyWithLongName", n = 15 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	show("saw-long", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), steal = { left = 1.2, who = "SomebodyWithLongName", whom = "SomebodyWithLongNamm", rarity = "Rare" }, told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	check(name .. ": ...but a steal at the end comes first", string.find(text("Results/Steal/Said"), "robbed") ~= nil)
 	show("dropped", { cocoons = { { id = 1, rarity = "Rare", state = "loose", mine = false, last = "Bot Zuzu" }, { id = 2, rarity = "Common", state = "loose", mine = false, last = "Ava", lastMine = true } } })
 	check(name .. ": dropped: it says who'd win it", text("Top/Cocoons/Cocoon1/Who") == "Last: Bot Zuzu" and text("Top/Cocoons/Cocoon2/Who") == "Last: you")
 	show("frozen", { caught = { name = "Freeze", left = 1.6 }, extra = 2, twist = "Rush" })
@@ -345,6 +380,38 @@ do
 	end
 	right = arm("Right Shoulder") * down
 	check("put down: the weapon's back in hand, held out in front", bot.model:FindFirstChild("Weapon") ~= nil and right.Y < mid.Y + 0.6 and right.Z < mid.Z - 0.4, tostring(right))
+	-- Hit: bent the way it sends them, held there a blink, and back. Knocked out: flat on the ground.
+	local trunk = torso.Parent.HumanoidRootPart
+	local function body()
+		local j = trunk:FindFirstChild("RootJoint")
+		return trunk.CFrame * j.C0 * j.Transform * j.C1:Inverse()
+	end
+	local function after(seconds)
+		for _ = 1, 10 do
+			Load.clock += seconds / 10
+			Poses.step(bot.model, seconds / 10)
+		end
+		return body().UpVector
+	end
+	Load.clock += 1
+	Poses.knock("bot1", Vector3.new(1, 0, 0), 1, 0.1)
+	local bent = after(0.06).X
+	local stuck = after(0.07).X
+	check("a hit bends whoever it met the way it's going, and holds them there for a blink", bent > 0.4 and math.abs(stuck - bent) < 0.05 and after(0.5).X < 0.01, bent .. " " .. stuck)
+	bot.model:SetAttribute("Out", true)
+	Poses.step(bot.model, 0.05)
+	Poses.knock("bot1", Vector3.new(1, 0, 0), 1, 0.1)
+	local flying = after(0.1)
+	local lying = after(0.4)
+	check("knocked out: off their feet and flat on the ground, the way they were hit", flying.X > 0.1 and lying.X > 0.95 and body().Position.Y < mid.Y - 1.5, tostring(lying) .. " " .. body().Position.Y)
+	bot.model:SetAttribute("Out", false)
+	check("...and up again", after(0.2).Y > 0.99)
+	bot.model:SetAttribute("Asleep", true)
+	after(0.2)
+	local lap = arm("Right Hip") * down
+	check("asleep: sitting on the ground, legs out in front", body().Position.Y < mid.Y - 1.4 and lap.Z < body().Position.Z - 0.8 and body().UpVector.Y > 0.9, tostring(lap))
+	bot.model:SetAttribute("Asleep", nil)
+	check("...and awake it's on its feet", after(0.2).Y > 0.99 and body().Position.Y > mid.Y - 0.1)
 	-- Every swing, by where the end of the weapon goes.
 	local moves = {}
 	for name, w in Config.Weapons do

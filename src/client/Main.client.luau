@@ -26,6 +26,8 @@ local Court = require(Controllers:WaitForChild("Court")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
+local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
+local Winner = require(Controllers:WaitForChild("Winner")) :: any
 local Near = require(Views:WaitForChild("Near")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
@@ -71,6 +73,7 @@ local pay: number? = nil
 local best: { any }? = nil
 local did: any = nil
 local steal: any = nil -- the late steal that decided a cocoon, for the results
+local told: any = nil -- and who did best out of the round's surprise
 local streak, streakAt = 0, -math.huge -- knock-outs this round, and when the last was
 local fov = 70
 local tickAt = -1
@@ -244,7 +247,7 @@ local function feel(kind: string, id: string, there: Vector3)
 	Poses.stop(me, if heavy then 0.1 else 0.05)
 	if way then
 		Effects.kick(way, if heavy then 0.42 else 0.22)
-		Poses.knock(id, way, if heavy then 1 else 0.7)
+		Poses.knock(id, way, if heavy then 1 else 0.7, if heavy then 0.1 else 0.05)
 	end
 	local model = modelOf(id)
 	if model then
@@ -317,7 +320,7 @@ end
 local function toLand(): number
 	return math.max(0, weapon().lands - (os.clock() - hitAt))
 end
-Court.landing = toLand
+Court.landing, Surprised.landing, Surprised.modelOf = toLand, toLand, modelOf
 -- Asks for the cocoon beside them, if there is one. True once it has.
 local function reach(now: number): boolean
 	if reaching or now - askedAt < 0.3 or not near() then
@@ -552,7 +555,7 @@ function ON.hurt(e, at, own)
 			end
 		end
 		if way and not (about and own) then
-			Poses.knock(id, way, math.clamp(much / 16, 0.45, 1))
+			Poses.knock(id, way, math.clamp(much / 16, 0.45, 1), if HEAVY[kind] then 0.1 elseif about then 0.05 else 0)
 		end
 		if type(e.object) == "number" and e.power ~= "firm" then
 			CocoonView.jolt(e.object)
@@ -588,6 +591,15 @@ function ON.safe(e)
 	end
 end
 local STREAKS = { "KO!", "DOUBLE KO!", "TRIPLE KO!", "UNSTOPPABLE!" }
+-- (A computer player that's asleep says so.)
+local snored: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function snore(model: Model, now: number)
+	local r = rootOf(model)
+	if r and now - (snored[model] or -math.huge) > 1.3 then
+		snored[model] = now
+		Effects.word("z", r.CFrame.Position + Vector3.new(0.9, 2.2, 0), Palette.Lilac, 26)
+	end
+end
 local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck: Model?)
 	local close = own or e.target == me
 	if fell and struck and fell ~= struck and not e.court then
@@ -609,6 +621,8 @@ local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck:
 		Effects.word(word, there + Vector3.new(0, 4, 0), Palette.Yellow, if own and streak > 1 then 58 else 46)
 		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
 		Effects.sparkle(there, Palette.Yellow, 14, 18, 0.7)
+		-- (And down they come.)
+		task.delay(Poses.FALL, Effects.dust, there - Vector3.new(0, 2.7, 0), 13)
 	end
 	Sounds.play("out", if close then nil else { at = there })
 	task.delay(0.22, Sounds.play, "outSlide", if close then nil else { at = there })
@@ -1023,6 +1037,9 @@ function ON.bonk(e, _, own)
 	end
 end
 
+for kind, does in Surprised.on do
+	ON[kind] = does
+end
 Net.event("Fight").OnClientEvent:Connect(function(e: any)
 	-- (Nobody at home needs to hear the fight, and Vespera's is another one altogether.)
 	if not Home.atHome() and type(e) == "table" and ON[e.kind] and (e.court == true) == Court.inDomain() then
@@ -1076,8 +1093,33 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			Effects.ring(at - Vector3.new(0, 2.5, 0), Look.rarity(w.rarity), 18, 0.7)
 		end
 	end
+	-- (Everyone looks at one of them: this player, if they've kept one; or whoever kept the finest.)
+	local star: any = nil
+	for _, w in m.wins do
+		local better = star == nil or (w.who == me and star.who ~= me) or (star.who ~= me and Config.Rarities[w.rarity].order > Config.Rarities[star.rarity].order)
+		if w.who and better and where(w.who) then
+			star = w
+		end
+	end
+	local camera, body = Workspace.CurrentCamera, if star then rootOf(modelOf(star.who)) else nil
+	if star then
+		Hud.kept(if star.who == me then "You" else tostring(star.name), star.rarity)
+		if camera and body and playing() and not Effects.calm then
+			Winner.begin(body, os.clock(), camera)
+		end
+	end
+	if won then
+		task.delay(0.3, function()
+			local at = where(me)
+			if at and not Home.atHome() then
+				Sounds.play(if grand then "winBig" else "win")
+				Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
+				Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
+			end
+		end)
+	end
 	-- (A steal at the very end is read first.)
-	local s = m.lastSteal
+	local s, x = m.lastSteal, m.surprise
 	due = {
 		at = os.clock() + math.max(TIME_UP, Hud.calling()),
 		show = function()
@@ -1085,14 +1127,8 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			pay = if type(m.pay) == "table" then m.pay[me] else nil
 			did = if type(m.did) == "table" then m.did[me] else nil
 			steal = if type(s) == "table" then { left = s.left, who = if s.who == me then "You" else s.name, whom = if s.from == me then "You" else s.fromName, rarity = s.rarity } else nil
-			if won then
-				Sounds.play(if grand then "winBig" else "win")
-				local at = where(me)
-				if at then
-					Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
-					Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
-				end
-			elseif playing() then
+			told = if type(x) == "table" then { kind = x.kind, who = if x.who == me then "You" else x.name, n = x.n } else nil
+			if not won and playing() then
 				Sounds.play("lose")
 			end
 		end,
@@ -1298,6 +1334,8 @@ local function draw(dt: number)
 	if home or Court.inDomain() then
 		Music.under = false
 		ArenaView.away()
+		Surprised.clear()
+		Winner.stop(camera)
 	end
 	if home then
 		AbilityView.clear()
@@ -1316,6 +1354,10 @@ local function draw(dt: number)
 	Steady.run("The cocoons", CocoonView.step, now)
 	Steady.run("The arena", ArenaView.step, now, state, dt, Effects.calm)
 	Steady.run("The wraps", WrapView.step, now, Plates.fighters())
+	local surprise = nil
+	Steady.run("The surprise", function()
+		surprise = Surprised.step(now, serverNow, state, Effects.calm)
+	end)
 	if type(phase) ~= "string" or type(ends) ~= "number" then
 		return
 	end
@@ -1353,6 +1395,7 @@ local function draw(dt: number)
 	if phase ~= "Results" and phase ~= "Fight" then
 		results = nil
 	end
+	Steady.run("The winner", Winner.step, now, camera)
 	local own = held()
 	local you = Home.you()
 	Steady.run("Orin", Orin.away, now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
@@ -1419,11 +1462,12 @@ local function draw(dt: number)
 	view.extra = if you and phase == "Fight" and playing() and extra == nil and time >= Config.Extra.least then you.save.extra else nil
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
-	view.best, view.did, view.steal = best, did, steal
+	view.best, view.did, view.steal, view.told = best, did, steal, told
 	view.staying = if results then staying() else nil
 	view.ready, view.here = tonumber(state:GetAttribute("Ready")), tonumber(state:GetAttribute("Here"))
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
 	view.voted = player:GetAttribute("Voted") == true
+	view.surprise = surprise
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
@@ -1459,6 +1503,8 @@ RunService.Stepped:Connect(function(_: number, dt: number)
 			Steady.run("The poses", Poses.step, model, if type(iced) == "number" and iced > serverNow then 0 else dt * Effects.slow())
 			if done and model:GetAttribute("Holding") ~= nil then
 				Poses.cheer(model, os.clock())
+			elseif model:GetAttribute("Asleep") == true then
+				snore(model, os.clock())
 			end
 		end
 		for _, c in AbilityView.copies do

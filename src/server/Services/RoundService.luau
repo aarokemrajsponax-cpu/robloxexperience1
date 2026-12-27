@@ -21,16 +21,17 @@ local Contest = require(ReplicatedStorage.Shared.Contest)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Guard = require(script.Parent.Parent.Guard)
 local Match = require(script.Parent.Parent.Match)
+local Surprises = require(script.Parent.Parent.Surprises)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Surprise = require(ReplicatedStorage.Shared.Surprise)
 
 local R = Config.Round
 local BEAT = 0.1
@@ -52,6 +53,9 @@ local match: Match.Match? = nil
 local twist: string? = nil -- this round's (Config.Twists)
 local lastTwist: string? = nil
 local lateDone = false
+local coming: string? = nil -- the surprise this round will have (Config.Surprises), until it's told...
+local surprise: Surprises.Surprises? = nil -- ...and while it's on
+local lastSurprise: string? = nil
 local seenOff = false -- whoever isn't staying has been told to go
 local riders: { [string]: Rider } = {} -- the players in this round
 local bots: { [string]: Bodies.Bot } = {}
@@ -197,6 +201,8 @@ local function showFighter(id: string, now: number)
 	end
 	set("Power", power)
 	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
+	local brain = m.brains[id]
+	set("Asleep", if brain and brain.asleep then true else nil)
 	for _, name in { "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck" } do
 		set(name, clock(fighter.effects[name]))
 	end
@@ -279,7 +285,7 @@ local function onEvent(event: Contest.Event)
 	elseif event.kind == "loose" and event.object and event.from then
 		Things.lay(parts[event.object], m.things[event.object].at)
 		markHolding(event.from, nil)
-	elseif event.kind == "pulled" and event.object then
+	elseif (event.kind == "pulled" or event.kind == "blown") and event.object then
 		Things.lay(parts[event.object], m.things[event.object].at)
 	end
 	if event.object and event.kind ~= "pad" and event.kind ~= "portal" and event.kind ~= "station" then
@@ -289,6 +295,19 @@ local function onEvent(event: Contest.Event)
 		showArena(os.clock())
 	end
 	Net.event("Fight"):FireAllClients(event)
+	if surprise then
+		surprise:heard(event)
+	end
+end
+
+-- The surprise that's on, for every screen. (`Surprise`, when it begins by the server's clock, the number
+-- its way is worked out from, and which cocoon it's about. Nothing: there isn't one.)
+local function showSurprise(now: number)
+	local s = if surprise and not surprise.done then surprise else nil
+	state:SetAttribute("Surprise", if s then s.kind else nil)
+	state:SetAttribute("SurpriseAt", if s then serverTime() + s.from - now else nil)
+	state:SetAttribute("SurpriseSeed", if s then s.seed else nil)
+	state:SetAttribute("SurpriseOn", if s then s.object else nil)
 end
 
 -- Up to eight players: whoever has waited longest goes first.
@@ -414,7 +433,8 @@ local function clear()
 	end
 	bots, riders, parts = {}, {}, {}
 	Things.clear()
-	match = nil
+	match, surprise, coming = nil, nil, nil
+	showSurprise(0)
 	showHelpers()
 end
 
@@ -529,6 +549,45 @@ RoundService.roll = function(chosen: { Player }): string?
 	return nil
 end
 
+-- And what will happen in the middle of it, if anything: not while somebody in it is still learning, not
+-- in a round with a late cocoon to go for, and never the same thing twice running.
+RoundService.surprise = function(chosen: { Player }, with: string?): string?
+	for _, player in chosen do
+		if RoundService.learning(player) then
+			return nil
+		end
+	end
+	if (with and Config.Twists[with].at) or random:NextNumber() * 100 >= Config.Surprise.chance then
+		return nil
+	end
+	local names = Surprise.for_(Room.map)
+	local last = table.find(names, lastSurprise or "")
+	if last then
+		table.remove(names, last)
+	end
+	return names[random:NextInteger(1, #names)]
+end
+
+-- Around half time: it's told, and a moment later it begins.
+local function surprised(m: Match.Match, now: number)
+	local kind = coming
+	if kind and endsAt - now <= Config.Surprise.at then
+		coming = nil
+		for _, fighter in m.contest.fighters do
+			if fighter.fresh then
+				return -- (somebody still learning has joined since)
+			end
+		end
+		surprise = Surprises.new(kind, m, random:NextInteger(1, 99999), now + Config.Surprise.warn, random)
+		showSurprise(now)
+	end
+	-- (Once it's over it's kept, for what it pays.)
+	local s = surprise
+	if s and not s.done and not s:step(now) then
+		showSurprise(now)
+	end
+end
+
 -- One of the round's cocoons: finer, if this is a round for it.
 local function rollThing(): string
 	local best = Things.roll(random)
@@ -572,6 +631,18 @@ local function bloom(m: Match.Match)
 	end
 end
 
+-- Who turns up to fill a round this time: the thief always, and the others by turns.
+local function cast(count: number): { number }
+	local out: { number }, rest_: { number } = {}, {}
+	for k, c in Config.Bots.cast do
+		table.insert(if c.way == "thief" then out else rest_, k)
+	end
+	for _, k in shuffled(rest_) do
+		table.insert(out, k)
+	end
+	return shuffled(table.move(out, 1, math.min(#out, math.max(0, count)), 1, {}))
+end
+
 local function look(now: number): boolean
 	clear()
 	local chosen = choose()
@@ -583,6 +654,8 @@ local function look(now: number): boolean
 	match = m
 	twist = RoundService.roll(chosen)
 	lastTwist, lateDone = twist, false
+	coming = RoundService.surprise(chosen, twist)
+	lastSurprise = coming or lastSurprise
 	local about = if twist then Config.Twists[twist] else nil
 	if about then
 		m.contest.run, m.contest.grip, m.contest.wait = about.run or 1, about.grip or 1, about.wait or 1
@@ -609,13 +682,14 @@ local function look(now: number): boolean
 	-- (And about as good. Against each player they're as good as that player; this is for each other.)
 	local rung = if #chosen < R.least then Skill.rung(level) else nil
 	state:SetAttribute("Rivals", rung)
-	for k = 1, math.max(0, R.least - #chosen) do
+	for k, who in cast(R.least - #chosen) do
 		local id = "bot" .. k
-		local bot = Bodies.bot(id, Config.Bots.names[k], botFolder, Palette.Team[(number + k) % #Palette.Team + 1])
+		local character = Config.Bots.cast[who]
+		local bot = Bodies.bot(id, character.name, botFolder, nil, character)
 		bots[id] = bot
 		local home = arrivals[#chosen + k]
 		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, levels, k, anyWeapon(), anySlots(math.floor(brought + 0.5)), level)
+		m:addFighter(bot.body, levels, who, character.weapon or anyWeapon(), anySlots(math.floor(brought + 0.5)), level)
 		arm(m, id)
 	end
 	local fighters = math.max(#chosen, R.least)
@@ -767,6 +841,18 @@ local function finish(now: number)
 			pay[s.who] += P.steal
 		end
 	end
+	-- And what the round's surprise was worth to each of them.
+	local extra: { [string]: number }, about: Surprises.Told? = {}, nil
+	local s = surprise
+	if s then
+		extra, about = s:finish(won)
+		showSurprise(now)
+	end
+	for id, amount in extra do
+		if pay[id] then
+			pay[id] += amount
+		end
+	end
 	local top = steals[1]
 	local lastSteal = if top then { object = top.object, rarity = m.things[top.object].rarity, who = top.who, name = top.name, from = top.from, fromName = top.fromName, left = top.left } else nil
 	-- (Good rivals pay better: getting good is never a bad idea.)
@@ -775,7 +861,7 @@ local function finish(now: number)
 	for id, rider in riders do
 		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
-	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal })
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
 	local players, computers, others = 0, 0, -1
 	for _, body in m.bodies do
 		others += 1
@@ -1111,6 +1197,7 @@ function RoundService.step(now: number, dt: number)
 		-- (Each on its own: whatever goes wrong in one, the clock still runs out and somebody wins.)
 		Steady.run("Watch", watch, m, now)
 		Steady.run("Bloom", bloom, m)
+		Steady.run("Surprise", surprised, m, now)
 		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))
 		Steady.run("Screens", showAll, m, now)
 		if now >= endsAt then

@@ -6,6 +6,7 @@ local Arena = require("./arena")
 local Person = require("./person")
 local Room = Load.module("src/shared/Room")
 local Skill = Load.module("src/shared/Skill")
+local Surprise = Load.module("src/shared/Surprise")
 local Config = Load.module("src/shared/Config")
 local process, fs, serde = require("@lune/process"), require("@lune/fs"), require("@lune/serde")
 local seed, servers, how, file = tonumber(process.args[1]), tonumber(process.args[2]), process.args[3], process.args[4]
@@ -14,6 +15,7 @@ if process.args[6] then -- (another nudge than the usual)
 	Config.Bots.lonely = { tonumber(process.args[6]), 200 }
 end
 local random = Load.Random.new(seed * 977)
+local chance = Load.Random.new(seed * 977 + 1) -- (its own, so the people are the same with or without surprises)
 local WEAPONS = { "Bat", "Squeaker", "Pillow", "Slap", "Trout", "Glove", "Lolly", "Pan" }
 local FREE = { "Dash", "Repel", "Magnet", "Hop", "Wind", "Hook", "Shield", "Trap", "Decoy", "Swap" }
 local GROUPS = { 1, 1, 1, 1, 2, 2, 3, 4, 6 }
@@ -59,7 +61,10 @@ for s = 1, servers do
 		Room.use(Room.ORDER[n % #Room.ORDER + 1])
 		local begun = false
 		local runs, dull, quiet = {}, {}, {}
-		local won, match = Arena.round({ seed = seed * 10000 + s * 100 + n, levels = levels, weapons = weapons, slots = slots, people = size, level = marks,
+		-- (As often as in the game, and never in anybody's first rounds.)
+		local could = Surprise.for_(Room.map)
+		local surprise = if n > 3 and chance:NextNumber() * 100 < Config.Surprise.chance then could[chance:NextInteger(1, #could)] else nil
+		local won, match = Arena.round({ seed = seed * 10000 + s * 100 + n, levels = levels, weapons = weapons, slots = slots, people = size, level = marks, surprise = surprise,
 			drive = function(m, bodies, now, left)
 				if not begun then
 					begun = true

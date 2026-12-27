@@ -806,7 +806,7 @@ do
 end
 do
 	local wins, total, objects, stuck, twice, bad = 0, 0, 0, 0, 0, 0
-	local idle = 0 -- seconds computer players have stood on one spot, after the first four
+	local idle = 0 -- seconds computer players have stood on one spot, after the first four (but for the two whose way that is)
 	local hits = { 0, 0 }
 	local N = 24
 	for s = 1, N do
@@ -817,7 +817,9 @@ do
 			watch = function(m, all)
 				for _, body in all do
 					local was = since[body.id]
-					if not was or (was.at - body.at).Magnitude > 1 then
+					local brain = m.brains[body.id]
+					local meant = brain.asleep or (brain.who.way == "high" and m.contest.fighters[body.id].holding)
+					if not was or meant or (was.at - body.at).Magnitude > 1 then
 						since[body.id] = { at = body.at, for_ = 0 }
 					else
 						was.for_ += 0.05
@@ -843,12 +845,12 @@ do
 				total += 1
 				twice += if seen[won[id]] then 1 else 0
 				seen[won[id]] = true
-				wins += if won[id] == "f1" then 1 else 0
+				wins += if won[id] == "f2" then 1 else 0
 			end
 		end
 		for k, b in bodies do
 			stuck += b.stuck
-			hits[if k == 1 then 1 else 2] += match.report.hitsOn[b.id]
+			hits[if k == 2 then 1 else 2] += match.report.hitsOn[b.id]
 		end
 	end
 	check("six fighters, four cocoons, every round", objects == N * 4)
@@ -915,6 +917,359 @@ do
 	local hard, sore = play(1)
 	Room.use("Garden")
 	check("the best computer players are a good deal harder to beat than the worst", easy >= hard + 4 and sore > soft * 1.3, easy .. " and " .. hard .. " of 24; hit " .. soft .. " and " .. sore)
+end
+
+---------------------------------------------------------------------------------------------------
+-- What happens in the middle of a round
+---------------------------------------------------------------------------------------------------
+do
+	local Match = Load.module("src/server/Match")
+	local Surprise = Load.module("src/shared/Surprise")
+	local Surprises = Load.module("src/server/Surprises")
+	local function flat(v)
+		return Vector3.new(v.X, 0, v.Z)
+	end
+	-- Where they go.
+	local out, fast, steep, under, close = 0, 0, 0, 0, true
+	for _, map in Room.ORDER do
+		Room.use(map)
+		for _, kind in Surprise.for_(map) do
+			local about = Config.Surprises[kind]
+			for seed = 1, if about.run then 12 else 0 do
+				local was = nil
+				for k = 0, about.time * 10 do
+					local at = Surprise.at(kind, seed * 911, k / 10)
+					out = math.max(out, math.abs(at.X), math.abs(at.Z))
+					under = math.max(under, Room.ground(at.X, at.Z) - at.Y)
+					if was then
+						fast = math.max(fast, flat(at - was).Magnitude * 10 - about.run)
+						steep = math.max(steep, math.abs(at.Y - was.Y) * 10)
+					end
+					was = at
+				end
+			end
+		end
+		close = close and #Surprise.for_(map) == 3
+	end
+	check("a moth or a whirlwind keeps inside the arena, over the ground, at one easy pace", out < 86 and under < 1.5 and fast < 0.2 and steep < 18, string.format("%.1f out, %.2f under, %.2f too fast, %.1f steep", out, under, fast, steep))
+	check("each arena has the moth, the crown and some weather of its own", close and table.find(Surprise.for_("Oasis"), "Dust") ~= nil and table.find(Surprise.for_("Oasis"), "Petals") == nil)
+	Room.use("Garden")
+	check("the same number is the same way, wherever it's worked out", (Surprise.at("Moth", 77, 6) - Surprise.at("Moth", 77, 6)).Magnitude == 0 and (Surprise.at("Moth", 77, 6) - Surprise.at("Moth", 78, 6)).Magnitude > 1)
+
+	local function stage(kind, count, things, seed)
+		local events = {}
+		local s = nil
+		local m = Match.new(Load.Random.new(5), function(e)
+			table.insert(events, e)
+			if s then
+				s:heard(e)
+			end
+		end)
+		for k = 1, count do
+			m:addFighter(Arena.body("f" .. k, false, Vector3.new(-40 + k * 6, 0, 60)), Stats.level(0), k)
+			m.contest.fighters["f" .. k].bubbleUntil = -1
+		end
+		for k, rarity in things do
+			m:addThing({ id = k, rarity = rarity, at = Vector3.new(-60, 0, -60 + k * 8) })
+		end
+		m:open()
+		m:step(100, 0.1, 50)
+		s = Surprises.new(kind, m, seed or 5, 104, Load.Random.new(3))
+		return m, s, events
+	end
+	local function said(events, kind)
+		local list = {}
+		for _, e in events do
+			if e.kind == kind then
+				table.insert(list, e)
+			end
+		end
+		return list
+	end
+
+	-- The moth.
+	do
+		local m, s, events = stage("Moth", 2, { "Common" })
+		local about = Config.Surprises.Moth
+		-- (`who` stands right in front of it, looking at it, and swings.)
+		local function swat(who, now)
+			local at = Surprise.at("Moth", 5, now - s.from)
+			local body = m.bodies[who]
+			body.at = at + Vector3.new(0, 0, 1)
+			body.look = Vector3.new(0, 0, -1)
+			m.bodies[if who == "f1" then "f2" else "f1"].at = Vector3.new(-80, 0, 80)
+			s:step(now)
+			m:press(who, "action", now)
+		end
+		s:step(102)
+		check("nobody can hit the moth before it's there", m.prize == nil and (function()
+			swat("f1", 104.1)
+			return s.hits.f1 == nil
+		end)())
+		for k = 1, about.most + 3 do
+			swat("f1", 104.5 + k * 0.75)
+		end
+		for k = 1, 2 do
+			swat("f2", 114.6 + k * 0.75)
+		end
+		local hits = said(events, "mothHit")
+		check("hits on it are counted, and everyone's told where", s.hits.f1 == about.most + 3 and s.hits.f2 == 2 and #hits == about.most + 5 and hits[1].at.Y > 1 and hits[1].amount == 1, #hits)
+		check("...so many of them pay, and the rest don't", s.pay.f1 == about.most * about.coin and s.pay.f2 == 2 * about.coin and hits[about.most].power == "coin" and hits[about.most + 1].power == nil)
+		check("...and the computer players can see it to go after", m.prize ~= nil)
+		check("then it's gone: whoever hit it most gets the extra, once", s:step(120) == false and s:step(121) == false and #said(events, "mothOver") == 1 and said(events, "mothOver")[1].who == "f1" and s.pay.f1 == about.most * about.coin + about.best and m.prize == nil and m.swung == nil)
+		local pay, told = s:finish({})
+		check("...and the results can say so", pay.f1 == about.most * about.coin + about.best and told.kind == "Moth" and told.who == "f1" and told.n == about.most + 3)
+		-- Hit it most, and gone home since.
+		m, s, events = stage("Moth", 2, { "Common" })
+		swat("f1", 106)
+		m:removeFighter("f1", 107)
+		s:step(108)
+		s:step(125)
+		check("whoever hit it most may have left: nothing breaks, and their name's still there", said(events, "mothOver")[1].name == "f1")
+	end
+
+	-- The crown.
+	do
+		local m, s, events = stage("Crown", 3, { "Common", "Epic", "Rare" })
+		check("the crown goes on the finest cocoon in the arena", s.object == 2)
+		local now = 104.5
+		local function rob(thief, from)
+			local there = m.things[2].at
+			if from then
+				m.contest:harm(thief, from, 0, 999, now, "Bat")
+				m:settle()
+				there = m.things[2].at
+			end
+			m.bodies[thief].at = there + Vector3.new(2, 0, 0)
+			m.contest.objects[2].lockout[thief] = nil
+			m:press(thief, "grab", now + 0.1, 2)
+			m:step(now + 0.8, 0.1, 40)
+			s:step(now + 0.8)
+			now += 3
+			m.contest.objects[2].grabbedAt = -math.huge
+			for _, f in m.contest.fighters do
+				f.outUntil, f.health = nil, 100
+			end
+		end
+		s:step(now)
+		rob("f1")
+		check("picking it up off the ground is no theft", m.contest.objects[2].holder == "f1" and (s.pay.f1 or 0) == 0 and m.crowned == 2)
+		rob("f2", "f1")
+		rob("f1", "f2")
+		rob("f2", "f1")
+		local coin, best = Config.Surprises.Crown.coin, Config.Surprises.Crown.best
+		check("taking it from somebody pays, once to each thief", s.pay.f1 == coin and s.pay.f2 == coin and #said(events, "crowned") == 3 and said(events, "crowned")[1].amount == coin and said(events, "crowned")[3].amount == 0, tostring(s.pay.f1) .. " " .. tostring(s.pay.f2))
+		local pay, told = s:finish({ [2] = "f2", [1] = "f3" })
+		check("...and whoever has it at the end gets the most", pay.f2 == coin + best and pay.f1 == coin and pay.f3 == nil and told.kind == "Crown" and told.who == "f2" and told.n == best)
+		m, s = stage("Crown", 1, { "Epic" })
+		local _, nobody = s:finish({ [1] = "f1" })
+		check("...unless the round was over before it landed", nobody == nil)
+	end
+
+	-- The whirlwind.
+	do
+		local m, s, events = stage("Petals", 4, { "Common", "Epic" })
+		local about = Config.Surprises.Petals
+		local t = 5
+		local at = Surprise.at("Petals", 5, t)
+		m.bodies.f1.at, m.bodies.f2.at, m.bodies.f3.at, m.bodies.f4.at = at, at + Vector3.new(3, 0, 0), at + Vector3.new(0, 0, about.reach + 1), at + Vector3.new(0, 0, -2)
+		m.contest.fighters.f2.bubbleUntil = 1e9
+		m:press("f1", "grab", 101, 1)
+		m.things[2].at = at + Vector3.new(-2, 0, 0)
+		m.contest:grab("f1", 1, 101)
+		m.contest:step(102, 0.1)
+		m.contest.objects[1].state, m.contest.objects[1].holder, m.contest.fighters.f1.holding = "held", "f1", 1
+		s:step(104.2)
+		check("the whirlwind takes a moment to get going", #said(events, "whirled") == 0)
+		s:step(s.from + t)
+		m:settle()
+		local up = {}
+		for _, e in said(events, "whirled") do
+			up[e.who] = true
+		end
+		check("it throws whoever it touches, and nobody it doesn't", up.f1 and up.f4 and not up.f3)
+		check("...not through a bubble", not up.f2)
+		check("...a good way, onto ground they can stand on, still holding what they had", (m.bodies.f1.lands or m.bodies.f1.at) ~= nil and m.contest.fighters.f1.holding == 1)
+		local blown = said(events, "blown")[1]
+		check("a cocoon on the ground goes too", blown and blown.object == 2 and flat(m.things[2].at - at).Magnitude > about.throw * 0.4 and math.abs(m.things[2].at.X) <= 80 and math.abs(m.things[2].at.Z) <= 80)
+		check("...and the computer players can see it coming", #m.danger == 1)
+		s:step(200)
+		check("when it's gone nobody goes on running from it", #m.danger == 0 and s.done)
+	end
+
+	-- The falling stars.
+	do
+		Room.use("Observatory")
+		local m, s, events = stage("Stars", 3, { "Common" })
+		local pushed = {}
+		for id, body in m.bodies do
+			body.push = function(way, far)
+				pushed[id] = { way = way, far = far }
+			end
+		end
+		s:step(104)
+		m:settle()
+		local star = said(events, "star")[1]
+		check("a star marks its place before it lands", star and star.amount == Config.Surprises.Stars.wait and #m.danger == 1 and #said(events, "starLand") == 0)
+		m.bodies.f1.at, m.bodies.f2.at, m.bodies.f3.at = star.at + Vector3.new(2, 0, 0), star.at + Vector3.new(0, 0, 3), star.at + Vector3.new(0, 0, Config.Surprises.Stars.reach + 1)
+		m.contest.objects[1].state, m.contest.objects[1].holder, m.contest.fighters.f2.holding = "held", "f2", 1
+		s:step(104 + Config.Surprises.Stars.wait)
+		m:settle()
+		check("...then pushes whoever stayed in it out of it, and nobody else", pushed.f1 and pushed.f1.way.X > 0.9 and pushed.f2 and not pushed.f3 and #said(events, "starLand") == 1)
+		check("...half as far with a cocoon, and it's still theirs", pushed.f2.far * 2 == pushed.f1.far and m.contest.fighters.f2.holding == 1)
+		local n = 0
+		for k = 1, 200 do
+			if not s:step(105.5 + k / 10) then
+				break
+			end
+			n = math.max(n, #m.danger)
+		end
+		m:settle()
+		check("...and never more than three at once, all down before it's over", n <= 3 and #said(events, "star") == #said(events, "starLand") and #m.danger == 0, n .. ", " .. #said(events, "star"))
+		Room.use("Garden")
+	end
+
+	-- Whole rounds with each of them: still a proper round.
+	local objects, kept, bad, seen = 0, 0, 0, { hit = 0, up = 0, dodged = 0 }
+	for s = 1, 12 do
+		Room.use(Room.ORDER[s % #Room.ORDER + 1])
+		local names = Surprise.for_(Room.map)
+		local won, m = Arena.round({ seed = 700 + s, levels = { 0, 0, 0, 0, 0, 0 }, surprise = names[s % 3 + 1] })
+		for id in m.things do
+			objects += 1
+			kept += if won[id] then 1 else 0
+		end
+		for _, amount in m.paid or {} do
+			bad += if amount > Config.Surprises.Moth.most * Config.Surprises.Moth.coin + Config.Surprises.Moth.best then 1 else 0
+			seen.hit += 1
+		end
+	end
+	Room.use("Garden")
+	check("a round with a surprise in it still ends with its cocoons won, and none pays a fortune", kept / objects > 0.85 and bad == 0 and seen.hit > 0, kept .. " of " .. objects)
+end
+
+---------------------------------------------------------------------------------------------------
+-- The cast: each computer player has something only it does
+---------------------------------------------------------------------------------------------------
+do
+	local BotBrain = Load.module("src/shared/BotBrain")
+	local cast, names, looks = Config.Bots.cast, {}, {}
+	local fine = #cast >= 7
+	for _, who in cast do
+		fine = fine and string.sub(who.name, 1, 4) == "Bot " and not names[who.name] and not looks[who.look] and (who.weapon == nil or Config.Weapons[who.weapon] ~= nil)
+		names[who.name], looks[who.look] = true, true
+	end
+	check("every one of the cast says it's a bot, and no two look alike", fine and names["Bot Kevin"])
+	local function known(name)
+		for k, who in cast do
+			if who.name == name then
+				return k
+			end
+		end
+		return 0
+	end
+	-- One of them on the floor with two others: f1 has a Rare, f2 has an Epic, and there's a Common going spare.
+	local function world(name, left)
+		local c = Contest.new(function()
+			return true
+		end)
+		local at = { me = Vector3.new(30, 0, 0), f1 = Vector3.new(30, 0, 10), f2 = Vector3.new(30, 0, -40) } -- (a clear stretch of floor)
+		for id in at do
+			c:addFighter(id, Stats.of(Stats.level(0)), "Bat")
+			c.fighters[id].bubbleUntil = -1
+		end
+		local worth = { 1, 3, 5 }
+		for k = 1, 3 do
+			c:addObject(k)
+		end
+		c.open = true
+		c.objects[2].state, c.objects[2].holder, c.fighters.f1.holding = "held", "f1", 2
+		c.objects[3].state, c.objects[3].holder, c.fighters.f2.holding = "held", "f2", 3
+		local spare = Vector3.new(44, 0, 0)
+		local v = {
+			now = 100,
+			left = left,
+			contest = c,
+			where = function(id)
+				return at[id]
+			end,
+			objectAt = function(id)
+				return if id == 1 then spare elseif id == 2 then at.f1 else at.f2
+			end,
+			worth = function(id)
+				return worth[id]
+			end,
+			after = function()
+				return 0
+			end,
+			cross = function()
+				return 0
+			end,
+			danger = {},
+		}
+		return BotBrain.new("me", known(name), Load.Random.new(4), 0.5), v, at, c
+	end
+	-- Fig.
+	local b, v, _, c = world("Bot Fig", 88)
+	local still = BotBrain.think(b, v)
+	check("Fig is asleep to begin with", b.asleep and still.go == nil and still.act == nil)
+	v.now = 101
+	c.fighters.me.hurtAt, c.fighters.me.hurtBy = 101, "f1"
+	BotBrain.think(b, v)
+	check("...hit it, and it's up and after you", not b.asleep and b.foe == "f1")
+	b, v = world("Bot Fig", Config.Bots.nap[1] - 1)
+	BotBrain.think(b, v)
+	check("...and it gets up by itself before it's too late", not b.asleep)
+	-- Kevin.
+	local after = { early = 0, late = 0, struck = 0 }
+	for seed = 1, 30 do
+		b, v = world("Bot Kevin", 50)
+		b.random = Load.Random.new(seed)
+		BotBrain.think(b, v)
+		b, v = world("Bot Kevin", Config.Bots.pounce[1] - 1)
+		b.random = Load.Random.new(seed)
+		BotBrain.think(b, v)
+		after.late += if b.target == 3 then 1 else 0
+	end
+	check("Kevin goes for whoever has the best one when the end's near", after.late >= 27, after.late .. " of 30")
+	local at
+	b, v, at, c = world("Bot Kevin", 50)
+	b.target, b.thinkAt, b.dartAt = 3, 200, 200
+	at.me = Vector3.new(30, 0, -22)
+	local wish = BotBrain.think(b, v)
+	check("...until then it only watches, from close by", b.watching and wish.act == nil and wish.go == nil and wish.face ~= nil)
+	b, v, at, c = world("Bot Kevin", Config.Bots.pounce[1] - 1)
+	c.objects[1].state, c.objects[1].holder, c.fighters.me.holding = "held", "me", 1
+	v.now = 130
+	check("...and it drops a plain cocoon to go and steal a better one", BotBrain.think(b, v).act == "drop")
+	v.left = 3
+	check("...but not with no time left to do it in", BotBrain.think(b, v).act ~= "drop")
+	-- Zuzu.
+	b, v, at, c = world("Bot Zuzu", 60)
+	at.f1, at.f2 = Vector3.new(80, 0, 80), Vector3.new(-80, 0, 80)
+	c.objects[1].state, c.objects[1].holder, c.fighters.me.holding = "held", "me", 1
+	local top = -math.huge
+	for _, spot in Room.Spots do
+		top = math.max(top, spot.Y)
+	end
+	wish = BotBrain.think(b, v)
+	check("Zuzu takes a cocoon somewhere high up", wish.go and wish.go.Y > top * 0.6, wish.go and wish.go.Y .. " of " .. top)
+	-- Everyone.
+	local off, lured = 0, 0
+	for k, who in cast do
+		b, v, at = world(who.name, 40)
+		b.asleep = false
+		at.f1 = Vector3.new(30, 0, 60)
+		v.danger = { { at = Vector3.new(30, 0, -1), reach = 6 } }
+		wish = BotBrain.think(b, v)
+		off += if wish.go and wish.go.Z > 4 then 1 else 0
+		v.danger, v.prize = {}, Vector3.new(30, 0, 12)
+		b.lured = true
+		wish = BotBrain.think(b, v)
+		lured += if wish.go and (wish.go - v.prize).Magnitude < 8 then 1 else 0
+	end
+	check("all of them get off ground that something's about to land on", off == #cast, off)
+	check("...and go for the golden moth if they fancy it", lured == #cast, lured)
 end
 
 ---------------------------------------------------------------------------------------------------
