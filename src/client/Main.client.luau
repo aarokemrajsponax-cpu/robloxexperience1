@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Art = require(Shared:WaitForChild("Art")) :: any
 local Config = require(Shared:WaitForChild("Config")) :: any
 local Net = require(Shared:WaitForChild("Net")) :: any
 local Palette = require(Shared:WaitForChild("Palette")) :: any
@@ -83,6 +84,7 @@ Look.sounds = function(): number
 	return Sounds.count
 end
 Sounds.prepare()
+Art.prepare()
 
 local function rootOf(model: Instance?): BasePart?
 	local r = model and model:FindFirstChild("HumanoidRootPart")
@@ -989,10 +991,12 @@ putUp(true)
 clear:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	resized = os.clock()
 end)
--- The window has a new size, and has stopped changing: every screen is put up again to fit it.
+-- The window has a new size, and has stopped changing: every screen is put up again to fit it. (Or a
+-- sheet of pictures didn't come, and they're put up again without it.)
+local lost = 0
 local function refit(now: number)
-	if now - resized > 0.3 and (room() - fitted).Magnitude > 4 and room().Y > 120 and Home.calm() then
-		fitted = room()
+	if now - resized > 0.3 and ((room() - fitted).Magnitude > 4 or Art.lost ~= lost) and room().Y > 120 and Home.calm() then
+		fitted, lost = room(), Art.lost
 		putUp(false)
 	end
 end

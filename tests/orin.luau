@@ -171,6 +171,20 @@ for _, device in Draw.devices do
 	Talk.show(worst.say, "Curious", { { text = "What does that mean?" } })
 	run(4)
 	draw("longest")
+	-- Everything he opens with, over as many answers as there can be: his words keep their size, and all of
+	-- it stays on the screen.
+	local on = true
+	local openers = { Book.GREET_OPEN, Book.GREET_WON, Book.MORE, Book.ABOUT_HER, Book.HELP }
+	for _, l in Book.GREET do
+		table.insert(openers, l)
+	end
+	for _, l in openers do
+		Talk.show(l.say, l.mood, { { text = "Help me out" }, { text = "Vespera" }, { text = "Orin's story" }, { text = "Show me round" }, { text = "A tip, please" }, { text = "Bye!" } }, true)
+		run(0.2)
+		draw(if l == Book.GREET_WON then "greetlong" else "greet")
+		on = on and card.Size.Y.Offset + 40 <= room.Y
+	end
+	check(name .. ": whatever he opens with, it all fits on the screen", on, room.Y)
 	Talk.hide()
 	run(1)
 	check(name .. ": and he's gone when you close it", not card.Visible)

@@ -510,6 +510,40 @@ do
 		other:SetAttribute(name, was[i])
 	end
 end
+-- The picture sheets: fetched at the start, and done without when Roblox won't hand one over.
+do
+	local Art = Load.module("src/shared/Art")
+	local Fetch = Load.roblox.Enum.AssetFetchStatus
+	local asked = Load.preloads
+	local sheets, all = 0, true
+	for _, sheet in Art.sheets do
+		sheets += 1
+		all = all and sheet.id > 0 and asked["rbxassetid://" .. string.format("%d", sheet.id)] ~= nil
+	end
+	check("all five picture sheets are uploaded, and fetched before they're wanted", sheets == 5 and all)
+	stand(Plot.Arrive)
+	tick(1)
+	local function goals()
+		return find("Home/Menus/Goals"):FindFirstChild("Icon", true)
+	end
+	local icons = "rbxassetid://" .. string.format("%d", Art.sheets.Icons.id)
+	check("the buttons show them", goals() and goals().ClassName == "ImageLabel" and goals().Image == icons, goals() and goals().ClassName)
+	for id, done in asked do
+		if id ~= icons then
+			done(id, Fetch.Success)
+		end
+	end
+	tick(0.5)
+	check("...and nothing changes when they come", goals().ClassName == "ImageLabel" and Art.lost == 0)
+	asked[icons](icons, Fetch.Failure)
+	tick(1)
+	check("one that never comes: small 3D models in its place, not blank squares", Art.lost == 1 and goals() and goals().ClassName == "ViewportFrame" and Art.has("weapon Bat") and not Art.has("icon Coin"), goals() and goals().ClassName)
+	press("Home/Menus/Goals")
+	tick(0.4)
+	check("...and every menu still opens", find("Panel/Shade/Window/Body/Goal1") ~= nil)
+	press("Panel/Shade/Window/Head/Close")
+	tick(0.3)
+end
 do
 	local n, which = Play.cut()
 	check("no words cut off anywhere on the way, and none that had to go tiny to fit", n == 0, which)

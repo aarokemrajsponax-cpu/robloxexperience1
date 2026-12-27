@@ -359,6 +359,17 @@ Load.services = {
 		end,
 	},
 }
+-- What's been asked for ahead of time: pictures by their number, and `done(id, status)` to say how it went.
+Load.preloads = {}
+Load.services.ContentProvider = {
+	PreloadAsync = function(_, list, done)
+		for _, i in list do
+			if i.ClassName == "ImageLabel" then
+				Load.preloads[i.Image] = done
+			end
+		end
+	end,
+}
 -- Roblox's text filter, and word passed between servers.
 Load.filter = function(text)
 	return text

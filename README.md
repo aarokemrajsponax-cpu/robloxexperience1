@@ -145,14 +145,15 @@ screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.lu
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
 (`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into five sheets in
-`tools/art/publish`. To use them:
+`tools/art/publish`. They're uploaded, and their numbers are at the top of `src/shared/Art.luau`. If you
+draw one again:
 
-1. In Studio: **View** → **Asset Manager** → **Import**, and pick `sheet-icons.png`, `sheet-gear.png`,
-   `sheet-petsa.png`, `sheet-petsb.png` and `sheet-style.png` (as images, not decals).
-2. Right-click each one there → **Copy Asset ID**, and put it as that sheet's `id` at the top of
-   `src/shared/Art.luau`.
+1. In Studio: **View** → **Asset Manager** → **Import**, and pick the sheet (as an image, not a decal),
+   with the same owner as the game, or the game can't show it.
+2. Right-click it there → **Copy Asset ID**, and put it as that sheet's `id` in `src/shared/Art.luau`.
 
-Until a sheet has its number, small live 3D models are shown in its place, so nothing is ever missing.
+If Roblox won't hand one over, Studio's Output says which, and small live 3D models are shown in its
+place, so nothing is ever missing.
 
 While Roblox's own menu is open (which is how anybody leaves), "YOU EARN MONEY FROM PETS OFFLINE" runs
 across the empty strip along the top: `src/client/UI/Goodbye.luau`.

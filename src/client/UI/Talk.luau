@@ -193,7 +193,12 @@ function Talk.show(say: string, mood: string?, choices: { Choice }, back: boolea
 	local gap = 8
 	local one = #choices == 1
 	local rows = if one then 1 else 2
-	b.words.Size = UDim2.new(1, -M.left - (if small then 26 else 34), 0, M.high - (if small then 22 else 36) - rows * (M.button + gap))
+	-- (Two rows of answers leave a phone room for one line of words: with more to say, the card's taller.)
+	local room, pads, line = M.wide - M.left - (if small then 26 else 34), (if small then 22 else 36) + rows * (M.button + gap), M.text * 1.2
+	local lines = math.ceil(letters(say) * M.text * 0.58 / room)
+	local high = math.max(M.high, math.ceil(pads + lines * line))
+	b.frame.Size = UDim2.fromOffset(M.wide, high)
+	b.words.Size = UDim2.fromOffset(room, high - pads)
 	local cw = (wide - gap * 2) / 3
 	for k, c in choices do
 		-- (A long answer gets a wide button.)

@@ -3,8 +3,11 @@
 -- drawn once in 3D from the game's own models (tools/art/scenes/sheets.py) and packed into a few big
 -- pictures. A picture is smooth at any size on any phone; the little 3D views they replace are not.
 --
--- The five sheets are in tools/art/publish. Upload each to Roblox and put its number here. At 0 the
--- little 3D views are used instead, so nothing is ever missing.
+-- The five sheets are in tools/art/publish, uploaded to Roblox under the numbers below. For one that's 0,
+-- or that Roblox won't hand over (Art.prepare), the little 3D views are used instead, so nothing is ever
+-- missing.
+
+local ContentProvider = game:GetService("ContentProvider")
 
 local Art = {}
 
@@ -12,7 +15,7 @@ export type Sheet = { id: number, across: number, names: { string }, wide: { [st
 
 Art.sheets = {
 	Icons = {
-		id = 0,
+		id = 85625057846986,
 		across = 6,
 		names = {
 			"icon Paw", "icon Target", "icon Boost", "icon Hat", "icon Gem", "icon Cog",
@@ -24,7 +27,7 @@ Art.sheets = {
 		},
 	},
 	Gear = {
-		id = 0,
+		id = 109170710847292,
 		across = 4,
 		names = {
 			"weapon Bat", "weapon Squeaker", "weapon Slap", "weapon Glove",
@@ -34,7 +37,7 @@ Art.sheets = {
 		},
 	},
 	PetsA = {
-		id = 0,
+		id = 77740443909523,
 		across = 5,
 		names = {
 			"pet pup", "pet bunny", "pet tabby", "pet bear", "pet duck",
@@ -45,7 +48,7 @@ Art.sheets = {
 		},
 	},
 	PetsB = {
-		id = 0,
+		id = 117170256034521,
 		across = 5,
 		names = {
 			"pet ram", "pet turtle", "pet toucan", "pet wolf", "pet squirrel",
@@ -58,7 +61,7 @@ Art.sheets = {
 	-- the ring, the spark, the glow and the motes are white, to be given a style's own colours. (The top
 	-- row holds the wide ones: `wide`.)
 	Style = {
-		id = 0,
+		id = 71785450509022,
 		across = 5,
 		names = {
 			"", "", "", "", "",
@@ -82,6 +85,31 @@ for _, sheet in Art.sheets do
 	end
 	for name, r in (sheet.wide or {}) :: { [string]: { number } } do
 		where[name] = { sheet = sheet, at = Vector2.new(r[1], r[2]), size = Vector2.new(r[3], r[4]) }
+	end
+end
+
+-- Fetches the sheets ahead of time, so that no menu opens with its pictures still to come. One that
+-- Roblox won't hand over (still being looked at, say, or not shared with the game) is done without from
+-- then on; `Art.lost` counts them, for whoever has screens to put up again.
+Art.lost = 0
+function Art.prepare()
+	for name, sheet in Art.sheets do
+		if sheet.id > 0 then
+			local i = Instance.new("ImageLabel")
+			i.Image = "rbxassetid://" .. string.format("%d", sheet.id)
+			task.spawn(function()
+				pcall(function()
+					ContentProvider:PreloadAsync({ i }, function(_id: string, status: Enum.AssetFetchStatus)
+						if status == Enum.AssetFetchStatus.Failure and sheet.id > 0 then
+							warn("The picture sheet " .. name .. " (" .. string.format("%d", sheet.id) .. ") didn't load: small 3D models are shown in its place.")
+							sheet.id = 0
+							Art.lost += 1
+						end
+					end)
+				end)
+				i:Destroy()
+			end)
+		end
 	end
 end
 
