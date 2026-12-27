@@ -608,6 +608,15 @@ do
 		fine = Motion.sample(swift, k / 10, Vector3.new(x, 0, 0), run) and fine
 	end
 	check("a boost that ends as you grab a cocoon isn't cheating", fine)
+	-- Riding a platform for half a minute explains the ground a platform covers, and nothing more.
+	local rider, start = Motion.new(), 100
+	ok = true
+	for k = 1, 300 do
+		Motion.pushed(rider, 2)
+		ok = Motion.sample(rider, start + k / 10, Vector3.new(24 * math.sin(k / 16), 8, 0), 16) and ok
+	end
+	check("riding a platform is fine, for as long as they like", ok)
+	check("...but isn't saved up for a leap across the arena", not Motion.sample(rider, start + 30.1, Vector3.new(-130, 0, 60), 16))
 	-- Put across the room by a portal, with a device that takes a while to hear of it: until it does it
 	-- goes on running where it was, and then it's suddenly there.
 	local function sent(hears, stays)

@@ -17,7 +17,8 @@ export type Track = {
 	good: Vector3?, -- where they last honestly were
 	floor: Vector3?, -- where they last had something under their feet
 	upSince: number?, -- in the air since then
-	extra: number,
+	shoved: number, -- by the game, since they were last looked at
+	shoves: { { t: number, far: number } }, -- and lately
 	run: number, -- their speed when last looked at
 	quiet: number, -- just put somewhere by the game: their device may not know it until then
 	was: { t: number, at: Vector3, to: Vector3 }?, -- when that was, where they were, and where they were put
@@ -26,7 +27,7 @@ export type Track = {
 }
 
 function Motion.new(): Track
-	return { points = {}, good = nil, floor = nil, upSince = nil, extra = 0, run = 0, quiet = -math.huge, was = nil, shutUntil = -math.huge, caught = {} }
+	return { points = {}, good = nil, floor = nil, upSince = nil, shoved = 0, shoves = {}, run = 0, quiet = -math.huge, was = nil, shutUntil = -math.huge, caught = {} }
 end
 
 -- The game moved them itself: start afresh, from there. `from`: where they were, if that's known.
@@ -40,7 +41,7 @@ function Motion.placed(track: Track, at: Vector3, from: Vector3?)
 	track.good = at
 	track.floor = at
 	track.upSince = nil
-	track.extra = 0
+	track.shoved, track.shoves = 0, {}
 end
 
 -- Their old body has gone and a new one is on its way: where it first appears says nothing about them.
@@ -119,7 +120,7 @@ end
 
 -- A shove took them this far.
 function Motion.pushed(track: Track, distance: number)
-	track.extra += distance
+	track.shoved += distance
 end
 
 -- Where they are now. False if nobody could have got there on foot.
@@ -136,11 +137,23 @@ function Motion.sample(track: Track, now: number, at: Vector3, run: number): boo
 	table.insert(points, { t = now, at = at, may = may })
 	while #points > 2 and now - points[1].t > M.window do
 		table.remove(points, 1)
-		track.extra = math.max(0, track.extra - 1)
+	end
+	-- (A shove explains the ground it covered and is then forgotten: it can't be saved up for a leap.)
+	local extra = 0
+	if track.shoved > 0 then
+		table.insert(track.shoves, { t = now, far = track.shoved })
+		track.shoved = 0
+	end
+	for k = #track.shoves, 1, -1 do
+		if now - track.shoves[k].t > M.window + M.late then
+			table.remove(track.shoves, k)
+		else
+			extra += track.shoves[k].far
+		end
 	end
 	local function tooFar(from: Point): boolean
 		local gap = Vector3.new(at.X - from.at.X, 0, at.Z - from.at.Z).Magnitude
-		return gap > (may - from.may) * M.allowance + M.slack + track.extra
+		return gap > (may - from.may) * M.allowance + M.slack + extra
 	end
 	-- (Since the window began, and since the last place they were seen to stand: if their screen
 	-- froze there a while, they've that long to have walked.)
