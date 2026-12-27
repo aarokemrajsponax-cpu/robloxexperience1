@@ -597,9 +597,10 @@ local Config = {
 		softer = { 0.78, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
 		-- Each battle somebody has lost since they last won takes this much off that, up to `most`. (A group
 		-- gets what its luckiest has.)
-		mercy = { each = 0.12, most = 0.36 },
+		mercy = { each = 0.15, most = 0.45 },
 		edges = { 0.66, 0.33 }, -- where the second and third phases begin
 		last = 0.08, -- and her last stand
+		near = 0.12, -- this close to it, no more moonblooms before it
 		limit = 720, -- seconds, then night takes the Domain back
 		enter = 7.4, -- seconds of her coming in,
 		film = 5.4, -- the first of them a film (people who have seen it can skip it)
@@ -620,7 +621,7 @@ local Config = {
 		glide = { 11, 13, 16 },
 		attacks = {
 			-- (For whoever stands beside her longer than `near`, and not again for `rest`.)
-			Slash = { warn = { 0.95, 0.9, 0.85 }, damage = 22, reach = 14, push = 12, near = 3.4, rest = { 13, 11, 10 } },
+			Slash = { warn = { 0.95, 0.9, 0.85 }, damage = 22, reach = 14, push = 12, near = 3.4, rest = { 19, 16, 14 } },
 			Petals = { warn = { 1.6, 1.4, 1.25 }, damage = 18, reach = 6.5, waves = { 2, 3, 3 } },
 			Gust = { warn = { 1.6, 1.4, 1.3 }, damage = 15, reach = 52, angle = 36, push = 24, waves = { 1, 2, 2 } },
 			Ring = { warn = { 1.3, 1.2, 1.1 }, damage = 16, speed = 30, waves = { 1, 2, 3 }, every = 1.35 },

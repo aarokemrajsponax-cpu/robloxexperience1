@@ -748,6 +748,7 @@ local function enter(self: Vespera, phase: number)
 		end
 	end
 	self.high = 0
+	self.slashAt = self.now -- (they've only just been let at her)
 	self.speed = V.glide[phase]
 	self.freeAt = self.now + 1
 	self.bloomAt = if phase == 2 then self.now + 6 elseif phase == 3 then self.now + 48 else math.huge
@@ -1198,7 +1199,9 @@ function Vespera.step(self: Vespera, now: number, dt: number, people: People)
 			enter(self, self.phase + 1)
 		elseif self.state == "fight" and #standing(self) > 0 then
 			self.high = 0
-			if now >= self.bloomAt and self.up < 1 then
+			-- (Not right before the last of it, which is blooms again.)
+			local ending = self.phase == 3 and self.health < self.most * (V.last + V.near)
+			if now >= self.bloomAt and self.up < 1 and not ending then
 				grow(self, false)
 				return
 			end

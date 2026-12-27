@@ -169,7 +169,7 @@ local function only(name, n_, phase)
 	table.clear(heard)
 	v.bag = { name }
 	v.phase = if phase then phase elseif name == "Dive" or name == "Storm" then 3 elseif name == "Beams" or name == "Mark" or name == "Thorns" then 2 else 1
-	v.jobs, v.goal = {}, nil
+	v.jobs, v.goal, v.slashAt = {}, nil, -math.huge
 	v.freeAt = now
 	for _, f in v.fighters do f.near = 0 end
 end
@@ -281,6 +281,28 @@ for _ = 1, 45 do
 	pass(0.1)
 end
 check("standing right beside her doesn't last", find("act", "Slash") ~= nil)
+table.clear(heard)
+v.jobs, v.freeAt = {}, now
+for _ = 1, 100 do
+	people.p1.at = v.at + V.new(0, 0, 5)
+	pass(0.1)
+end
+check("but it isn't all she does about it", find("act", "Slash") == nil and find("act") ~= nil)
+set(1)
+pass(E.enter + 0.1)
+for _ = 1, 40 do
+	people.p1.at = v.at + V.new(0, 0, 5)
+	pass(0.1)
+end
+check("and never the first thing", find("act", "Petals") ~= nil and find("act", "Slash") == nil)
+-- (Two lots of moonblooms, one straight after the other, would be a chore.)
+for _, near_ in { true, false } do
+	only("Petals", 1, 3)
+	v.health = v.most * (E.last + (if near_ then E.near / 2 else E.near * 1.5))
+	v.bloomAt = now
+	pass(0.2)
+	check(if near_ then "no blooms right before the last of them" else "though there are before that", (v.state == "blooms") ~= near_)
+end
 -- Hidden by a copy: she looks where the copy is.
 only("Petals")
 people.p1.at, people.p1.seems = V.new(0, 0, 30), V.new(30, 0, 0)

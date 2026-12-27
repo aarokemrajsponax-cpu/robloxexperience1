@@ -535,6 +535,7 @@ function SHOW.poses()
 		{ nil, 0 }, { "Enter", 0.68 }, { "Slash", 0.85 }, { "Slash", 1 }, { "Petals", 0.6 }, { "Gust", 0.88 }, { "Gust", 1 }, { "Ring", 0.85 },
 		{ "Ring", 1 }, { "Brood", 0.35 }, { "Beams", 0.5 }, { "Mark", 1 }, { "Thorns", 0.9 }, { "Dive", 1 }, { "Storm", 0.1 }, { "Guard", 1 },
 		{ "Eclipse", 1 }, { "Rage", 0.6 }, { "Rage", 0.7 }, { "Fall", 0.35 }, { "Fall", 1 }, { "Triumph", 0.6 }, { "Tired", 1 }, { "Stunned", 1 },
+		{ "Light", 0.14 }, { "Light", 0.34 }, { "Light", 0.42 }, { "Light", 1 }, { "Return", 0.1 }, { "Return", 0.22 }, { "Wake", 0.02 }, { "Wake", 0.4 },
 	}
 	for k, p in list do
 		local x, y = ((k - 1) % 8 - 3.5) * 26, (2 - (k - 1) // 8) * 24
