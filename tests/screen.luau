@@ -179,6 +179,7 @@ for _, device in Draw.devices do
 	show("out", { health = 0, out = 1.9 })
 	check(name .. ": knocked out: said plainly, with how long until you're back, and no buttons that do nothing", at("Out").Visible and text("Out/Soon") == "Back in 2" and (if touch then not at("Hit").Visible else not at("Keys").Visible))
 	local wins = { { rarity = "Epic", name = "Ava", mine = true }, { rarity = "Rare", name = "Bot Zuzu", mine = false }, { rarity = "Uncommon", name = "Bot Taz", mine = false }, { rarity = "Common", mine = false } }
+	local wins2 = { { rarity = "Epic", name = "SomebodyWithALongName", mine = false }, wins[2], wins[3], wins[3], wins[4] }
 	show("won", { phase = "Results", left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
 	check(name .. ": who was best at what, and what you did", text("Results/Best1/What") == "Longest hold" and text("Results/Best1/Who") == "You  34 s" and text("Results/Best2/Who") == "Bot Zuzu  15" and text("Results/Did") == "Held on 34 s   ·   12 hits   ·   2 knock-outs" and text("Results/Pay") == "+$92", text("Results/Did"))
 	check(name .. ": you won, and what everyone else got", at("Results").Visible and text("Results/Title") == "You won a cocoon!" and text("Results/Sub") == "Epic. There's a pet inside." and text("Results/Win1/Who") == "You" and text("Results/Win4/Who") == "Nobody" and not at("Big").Visible)
@@ -192,6 +193,42 @@ for _, device in Draw.devices do
 	check(name .. ": ...and only \"so close\" if you had one", text("Results/Title") == "So close!" and text("Results/Sub") == "Whoever held it last, at zero, keeps it.")
 	show("staying", close)
 	check(name .. ": who else is staying, before you choose", text("Results/Sub") == "SomebodyWithALongName is staying!")
+	-- A cocoon stolen in the last seconds: a band right across, then the results say it again.
+	do
+		local function call(shot, steal, over)
+			Hud.call(steal)
+			for _ = 1, 9 do
+				Hud.update(view(over), 1 / 30)
+			end
+			if dir then
+				Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-" .. shot .. ".json")
+			end
+		end
+		call("steal", { left = 0.4, who = "Bot Kevin", whom = "SomebodyWithALongName", rarity = "Legendary" }, { left = 0.2, cocoons = cocoons(1) })
+		check(name .. ": stolen with 0.4 left: the biggest words on the screen, with both names", at("Call").Visible and text("Call/Words/Title") == "STOLEN AT 0.4!" and text("Call/Words/Line") == "Bot Kevin took it from SomebodyWithALongName!" and not at("Big").Visible and text("Top/Clock/Time") == "0.2", text("Call/Words/Line"))
+		local egg = at("Call/Words/Art")
+		check(name .. ": ...and the cocoon beside them, all on the screen", room.X / 2 + egg.Position.X.Offset - egg.Size.X.Offset > 0)
+		-- (Another at the same moment: the one this player is in, or the finer.)
+		Hud.call({ left = 0.4, who = "Bot Kevin", whom = "Bot Pip", rarity = "Legendary" })
+		Hud.call({ left = 0.4, who = "Bot Mo", whom = "Bot Fig", rarity = "Common" })
+		check(name .. ": two at once: the finer one is told", string.find(text("Call/Words/Line"), "Kevin") ~= nil)
+		Hud.call({ left = 0.4, who = "Bot Mo", whom = "You", rarity = "Common" })
+		check(name .. ": ...unless the other is yours", text("Call/Words/Line") == "Bot Mo took it from you!")
+		for _ = 1, 9 do
+			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
+		end
+		check(name .. ": time's up: the call is read to the end first", at("Call").Visible and not at("Big").Visible and Hud.calling() > 0)
+		for _ = 1, 60 do
+			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
+		end
+		check(name .. ": ...then it's gone", not at("Call").Visible and Hud.calling() == 0)
+		show("won-steal", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = wins, steal = { left = 0.4, who = "You", whom = "Bot Mo", rarity = "Epic" }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
+		check(name .. ": the results say it again", text("Results/Title") == "STOLEN AT 0.4!" and text("Results/Sub") == "Straight out of Bot Mo's hands." and not at("Results/Steal"))
+		show("lost-steal", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = wins2, steal = { left = 0.7, who = "SomebodyWithALongName", whom = "You", rarity = "Epic" }, did = { hits = 3, outs = 0, held = 21 }, best = { { kind = "held", name = "Bot Pip", mine = false, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Bot Mo", mine = false, n = 2 } } })
+		check(name .. ": ...to whoever it was taken from, too", text("Results/Title") == "Robbed at 0.7!" and text("Results/Sub") == "Next round, get it back.")
+		show("saw-steal", { phase = "Results", left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, steal = { left = 1.2, who = "Bot Kevin", whom = "SomebodyWithALongName", rarity = "Rare" }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+		check(name .. ": ...and to everyone who only watched", text("Results/Steal/Said") == "Bot Kevin robbed SomebodyWithALongName at 1.2!")
+	end
 	show("teach", { teach = true })
 	check(name .. ": somebody to hit, and never swung: told how", string.find(text("Top/Line"), "swing") ~= nil)
 	show("dropped", { cocoons = { { id = 1, rarity = "Rare", state = "loose", mine = false, last = "Bot Zuzu" }, { id = 2, rarity = "Common", state = "loose", mine = false, last = "Ava", lastMine = true } } })

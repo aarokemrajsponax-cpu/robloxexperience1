@@ -695,6 +695,116 @@ do
 	check("a pick-up says when it starts, how long it takes, and why it stopped", count(events, "reaching") == 2 and count(events, "fumbled", "hit") == 1 and count(events, "fumbled", "far") == 1, count(events, "reaching") .. " " .. count(events, "fumbled"))
 end
 do
+	-- Taken out of somebody's hands, and with next to no time left.
+	local Match = Load.module("src/server/Match")
+	local function stage(count, things)
+		local events = {}
+		local m = Match.new(Load.Random.new(5), function(e)
+			table.insert(events, e)
+		end)
+		local bodies = {}
+		for k = 1, count do
+			bodies[k] = Arena.body("f" .. k, false, Vector3.new(30, 0, (k - 1) * 3))
+			m:addFighter(bodies[k], Stats.level(0), k)
+			m.contest.fighters["f" .. k].bubbleUntil = -1
+		end
+		for k, rarity in things do
+			m:addThing({ id = k, rarity = rarity, at = Vector3.new(31, 0, (k - 1) * 3) })
+		end
+		m:open()
+		return m, events
+	end
+	-- (`who` has it; `by` shakes it loose and `thief` picks it up, done with `left` to go.)
+	local function rob(m, object, who, by, thief, left)
+		local now = 200 - left
+		if m.contest.objects[object].holder ~= who then
+			m:press(who, "grab", now - 5, object)
+			m:step(now - 4, 0.1, left + 4)
+		end
+		m:step(now - 0.8, 0.1, left + 0.8)
+		m.contest:harm(by, who, 0, 999, now - 0.7, "Bat")
+		m:settle()
+		m:press(thief, "grab", now - 0.65, object)
+		m:step(now, 0.1, left)
+	end
+	local function said(events)
+		local list = {}
+		for _, e in events do
+			if e.kind == "lastSteal" then
+				table.insert(list, e)
+			end
+		end
+		return list
+	end
+	local m, events = stage(3, { "Epic" })
+	rob(m, 1, "f1", "f2", "f2", 20)
+	check("a cocoon straight out of somebody's hands is counted...", m.report.did.f2.snatched == 1 and m.report.did.f1.snatched == 0)
+	check("...but with twenty seconds left it isn't a last-second steal", #said(events) == 0 and m.contest.objects[1].holder == "f2")
+	rob(m, 1, "f2", "f1", "f3", 0.4)
+	local e = said(events)[1]
+	check("with 0.4 left it is, whoever shook it loose: everyone's told who, from whom, and when", #said(events) == 1 and e.who == "f3" and e.from == "f2" and e.name == "f3" and e.fromName == "f2" and e.amount == 0.4 and e.power == "Epic", e and e.amount)
+	m:step(200, 0.1, 0)
+	m:finish()
+	local late = m:lastSteals()
+	check("...and still theirs at zero: it stuck", #late == 1 and late[1].who == "f3" and late[1].left == 0.4)
+	-- Taken, and then lost again before zero: only the last one counts.
+	m, events = stage(3, { "Epic" })
+	rob(m, 1, "f1", "f2", "f2", 2.9)
+	m.contest.objects[1].grabbedAt = -math.huge
+	rob(m, 1, "f2", "f3", "f3", 0.5)
+	m:step(200, 0.1, 0)
+	m:finish()
+	late = m:lastSteals()
+	check("stolen twice at the end: both are called, only the second one stuck", #said(events) == 2 and #late == 1 and late[1].who == "f3")
+	-- The thief is gone before zero.
+	m = stage(2, { "Epic" })
+	rob(m, 1, "f1", "f2", "f2", 0.6)
+	m:removeFighter("f2", 199.8)
+	m:step(200, 0.1, 0)
+	local won = m:finish()
+	check("a thief who leaves with it wins nothing, and stole nothing", won[1] == nil and #m:lastSteals() == 0)
+	-- Whoever it was taken from is gone before zero.
+	m = stage(2, { "Epic" })
+	rob(m, 1, "f1", "f2", "f2", 0.6)
+	m:removeFighter("f1", 199.8)
+	m:step(200, 0.1, 0)
+	won = m:finish()
+	late = m:lastSteals()
+	check("...and if whoever they robbed leaves, their name's still there to say", won[1] == "f2" and #late == 1 and late[1].fromName == "f1")
+	-- Two in the same beat.
+	m, events = stage(4, { "Common", "Epic" })
+	m:press("f1", "grab", 190, 1)
+	m:press("f2", "grab", 190, 2)
+	m:step(191, 0.1, 9)
+	for _, who in { "f1", "f2" } do
+		m.contest:harm("f3", who, 0, 999, 199, "Bat")
+	end
+	m:settle()
+	m:press("f3", "grab", 199.05, 1)
+	m:press("f4", "grab", 199.05, 2)
+	m:step(199.7, 0.1, 0.3)
+	m:step(200, 0.1, 0)
+	m:finish()
+	late = m:lastSteals()
+	check("two in the same beat: both count, and the finer cocoon is the one to talk about", #said(events) == 2 and #late == 2 and late[1].who == "f4" and late[1].object == 2 and late[2].who == "f3")
+	-- Put down on purpose, or left lying: nobody was robbed.
+	m, events = stage(2, { "Epic" })
+	m:press("f1", "grab", 190, 1)
+	m:step(191, 0.1, 9)
+	m:press("f1", "drop", 199)
+	m:press("f2", "grab", 199.05, 1)
+	m:step(199.7, 0.1, 0.3)
+	check("picking up what somebody put down is no steal", m.contest.objects[1].holder == "f2" and #said(events) == 0 and m.report.did.f2.snatched == 0)
+	m, events = stage(2, { "Epic" })
+	m:press("f1", "grab", 180, 1)
+	m:step(181, 0.1, 19)
+	m.contest:harm("f2", "f1", 0, 999, 183, "Bat")
+	m:step(183.1, 0.1, 17)
+	m:press("f2", "grab", 190, 1)
+	m:step(190.7, 0.1, 9.3)
+	check("...and one that has lain there a while wasn't in anybody's hands", m.contest.objects[1].holder == "f2" and m.report.did.f2.snatched == 0)
+end
+do
 	local wins, total, objects, stuck, twice, bad = 0, 0, 0, 0, 0, 0
 	local idle = 0 -- seconds computer players have stood on one spot, after the first four
 	local hits = { 0, 0 }
