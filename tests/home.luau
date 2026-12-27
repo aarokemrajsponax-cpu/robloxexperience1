@@ -23,12 +23,12 @@ local Economy = Load.module("src/shared/Economy")
 local Pets = Load.module("src/shared/Pets")
 local Plot = Load.module("src/shared/Plot")
 local dir = process.args[1]
--- lune run tests/home.luau <folder> sheets: drawn as it'll be once the five sheets are uploaded.
+-- lune run tests/home.luau <folder> sheets: drawn as it'll be once every sheet is uploaded.
 if process.args[2] == "sheets" then
 	local k = 0
 	for _, sheet in Load.module("src/shared/Art").sheets do
 		k += 1
-		sheet.id = ({ Icons = 1, Gear = 2, PetsA = 3, PetsB = 4, Style = 5, More = 6 })[_] or 0
+		sheet.id = ({ Icons = 1, Gear = 2, Season = 4, Style = 5, Pets1 = 7, Pets2 = 8, More = 9 })[_]
 	end
 end
 
@@ -48,7 +48,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -153,6 +153,7 @@ for _, device in Draw.devices do
 	end
 	draw("herald")
 	local n = Draw.on(gui, "Herald").Notice
+	local usual = n.Size.Y.Offset
 	local wide = n.Size.X.Offset - n.Title.Position.X.Offset - 14
 	check(name .. ": ...then says who has what, all of it on the card", n.Title.Text == "Golden Eclipse Wolf" and Look.wide(n.Title.Text, n.Title.TextSize, true) <= wide + 1 and Look.wide(n.Line.Text, n.Line.TextSize) <= wide * (n.Line.Size.Y.Offset // n.Line.TextSize) and n.Line.TextSize >= 12, n.Line.TextSize .. " " .. wide)
 	for _ = 1, 80 do
@@ -164,6 +165,22 @@ for _, device in Draw.devices do
 		Herald.step(1 / 30)
 	end
 	check(name .. ": ...and is gone", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil)
+	-- (One of the three finest kinds: bigger, and up for longer.)
+	Herald.show({ title = "First Light Swan", line = "SomebodyWithALongName just hatched one! 1 in 140,000", colour = Palette.Rarity.Blessed.main, pet = "swan" })
+	Herald.show({ title = "A SECRET cocoon!", line = "1 in 3,300. Follow the light!", colour = Palette.Rarity.Secret.main, cocoon = "Secret" })
+	for _ = 1, 14 do
+		Herald.step(1 / 30)
+	end
+	draw("herald-pet")
+	local tall = Draw.on(gui, "Herald").Notice.Size.Y.Offset
+	for _ = 1, 100 do
+		Herald.step(1 / 30)
+	end
+	draw("herald-secret")
+	check(name .. ": a Secret one is told as well, and bigger", Draw.on(gui, "Herald").Notice.Title.Text == "A SECRET cocoon!" and tall > usual, tall .. " " .. usual)
+	for _ = 1, 200 do
+		Herald.step(1 / 30)
+	end
 
 	-- Menus.
 	Menus.touch = touch
@@ -178,6 +195,9 @@ for _, device in Draw.devices do
 	local function body()
 		return Draw.on(gui, "Panel").Shade.Window.Body
 	end
+	local function press(b)
+		Load.signalOf(b, "Activated"):Fire()
+	end
 	open("Pets", "pets")
 	local best = Economy.sorted(save.pets)[1]
 	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.title(best.id, best.finish))
@@ -189,11 +209,36 @@ for _, device in Draw.devices do
 	for _, o in Economy.odds("Rare") do
 		total += o.chance
 	end
-	check(name .. ": the pet book: every rarity, with the odds of each pet", body().Shelf:FindFirstChild("Celestial") ~= nil and body().Shelf:FindFirstChild("Frostlight") == nil and body().Shelf.Mythic.Chance.Text:sub(1, 8) == "1 in 667" and string.find(body().Shelf.Rare.Pet5.Odds.Text, "^9%%$") ~= nil and math.abs(total - 1) < 1e-6)
-	check(name .. ": ...how many of each kind are found, and what finding them all does", body().Shelf.Common.Set.Text == "All found!" and body().Shelf.Rare.Set.Text == "3 of 5 found" and string.find(body().Foot.Line.Text, "5%% more, for good") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
-	Load.signalOf(body().Shelf.Epic.Pet2, "Activated"):Fire()
-	draw("book-picked")
-	check(name .. ": ...and a pet pressed says what it is, how likely and what it earns", body().Foot:FindFirstChild("Name").Text == "Dusk Stag" and string.find(body().Foot.Line.Text, "^28%% of Epic cocoons%. Earns %$") ~= nil, body().Foot.Line.Text)
+	local shelf = body().Shelf
+	check(name .. ": the pet book: every kind of cocoon on the island, and how far along each is", shelf:FindFirstChild("Blessed") ~= nil and shelf:FindFirstChild("Frostlight") == nil and shelf.Common.Set.Text == "5 of 5" and shelf.Rare.Set.Text == "3 of 5" and shelf.Secret.Set.Text == "1 of 2" and math.abs(total - 1) < 1e-6)
+	check(name .. ": ...all of them together, and what finding a whole kind does", string.find(body().Foot:FindFirstChild("Name").Text, "^%d+ of 37 pets found$") ~= nil and string.find(body().About.Gives.Text, "^Find %a+.*:\n%+5%% money, for good$") ~= nil and math.abs(Economy.setLift(save.found) - 1.05) < 1e-9 and Economy.setLift(nil) == 1)
+	press(body().Shelf.Rare)
+	draw("book-rare")
+	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in 10 cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
+	press(body().Shelf.Epic)
+	draw("book-epic")
+	local hidden, at = "", 0
+	for k, o in Economy.odds("Epic") do
+		if not save.found[o.id] then
+			hidden, at = o.id, k
+		end
+	end
+	local shape = body()["Pet" .. at]
+	check(name .. ": ...what isn't found yet is a dark shape, with its chance and what it earns all the same", shape:FindFirstChild("Name").Text == "???" and string.find(shape.Odds.Text, "^%d+%% chance$") ~= nil and string.find(shape.Income.Text, "^%$") ~= nil)
+	press(body().Shelf.Blessed)
+	draw("book-blessed")
+	check(name .. ": ...and the rarest of all, with its real odds", string.find(body().About.Chance.Text, "^1 in %d%d,000 cocoons$") ~= nil and body().Pet1.Odds.Text == "65% chance", body().About.Chance.Text)
+	save.found.lamb, save.found[hidden] = 1, 1
+	Menus.set(save)
+	open("Pets", "pets-again")
+	open("Pets", "pets-again")
+	Menus.tab("Book")
+	draw("book-new")
+	check(name .. ": ...what's come since they last looked is marked, and the book opens at it", body().Pet1:FindFirstChild("Name").Text == "Halo Lamb" and body().Pet1:FindFirstChild("New") ~= nil and body().Pet2:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") ~= nil and body().Shelf.Rare:FindFirstChild("New") == nil)
+	press(body().Shelf.Epic)
+	press(body().Shelf.Blessed)
+	check(name .. ": ...until it's been seen", body().Pet1:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") == nil)
+	save.found.lamb, save.found[hidden] = nil, nil
 	Menus.tab("Special")
 	draw("special")
 	check(name .. ": ...and a page for the ones that only come with a season, or from Vespera: all of them, and when", body():FindFirstChild("Special16") ~= nil and body():FindFirstChild("Special17") == nil and body().Special1.When.Text == "On now!" and string.find(body().Special16.When.Text, "%%") ~= nil and string.find(body().Special2.When.Text, " -\n", 1, true) ~= nil)
@@ -335,9 +380,6 @@ for _, device in Draw.devices do
 	shelf:SetAttribute("money", 2)
 	shelf:SetAttribute("moneyTo", Load.clock + 5000 + 725)
 	open("Owner", "owner")
-	local function press(b)
-		Load.signalOf(b, "Activated"):Fire()
-	end
 	check(name .. ": owner: what's on says how long, and stops", string.match(body().Page.Party1.Line.Text, "^1%d:%d%d left$") ~= nil and body().Page.Party1.Go.Face.Does.Text == "Stop" and body().Page.Party2.Go.Face.Does.Text == "Start", body().Page.Party1.Line.Text)
 	press(body().Page.EggMythic)
 	press(body().Page.Drop)
@@ -402,10 +444,22 @@ for _, device in Draw.devices do
 	end)())
 	check(name .. ": ...with no hurry, and nothing lost by missing one", string.find(body().Foot.Text, "Miss a day and you lose nothing") ~= nil)
 	save.presents = { day = 20811, got = 3 }
+	check(name .. ": no button for messages where Roblox wouldn't ask", body():FindFirstChild("Remind") == nil)
+	do
+		local pressed = 0
+		Menus.reminds, Menus.onRemind = true, function()
+			pressed += 1
+		end
+		Menus.draw(true)
+		draw("presents-remind")
+		press(body().Remind)
+		check(name .. ": ...where it would, one press asks for it", pressed == 1)
+		Menus.reminds = false
+	end
 	Menus.tab("Stars")
 	Menus.draw(true)
 	draw("stars")
-	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Title.Text == "Evolve to Star 2" and body().Evolve.Face.Does.Text == "Training: 6 of 80 levels" and body().Now.Star.Text == "Star 1 of 10" and body().Now.Lift.Text == "Pets earn +25%")
+	check(name .. ": stars: what the next one gives, what it takes, and that it isn't time yet", body().Brings.Text == "Star 2 brings" and body().Evolve.Face.Does.Text == "Training: 6 of 80 levels" and body().BringsNote.Text == "Now: +25%" and body().Asks.Text == "Train to level 20" and body().Kind1.Count.Text == "2/20" and body().Gift.What.Text == "Legendary")
 	press(body().Evolve)
 	check(name .. ": ...and pressing it then does nothing", asked[#asked][1] ~= "evolve")
 	local was, had = save.levels, save.money
@@ -413,16 +467,60 @@ for _, device in Draw.devices do
 	Menus.draw(true)
 	draw("stars-ready")
 	check(name .. ": with the training done it's ready, and says you lose nothing by it", string.find(body().Evolve.Face.Does.Text, "^Evolve") ~= nil and (function()
-		for _, d in body():GetDescendants() do
-			if d:IsA("TextLabel") and d.Text == "You keep everything, training too." then
-				return true
-			end
-		end
-		return false
+		return body().AsksNote.Text == "You keep it all"
 	end)(), body().Evolve.Face.Does.Text)
 	press(body().Evolve)
 	check(name .. ": ...a press asks the server", asked[#asked][1] == "evolve")
-	save.levels, save.money = was, had
+	save.money = 100
+	Menus.draw(true)
+	draw("stars-poor")
+	check(name .. ": ...trained but short of the money, it says how short", string.find(body().Evolve.Face.Does.Text, "^Evolve: %$100 / ") ~= nil, body().Evolve.Face.Does.Text)
+	save.levels, save.money, save.stars = was, had, 2
+	Menus.draw(true)
+	draw("stars-wear")
+	check(name .. ": ...and what there is to wear at the next one is there with the rest", body().Wear.What.Text == "Nova")
+	save.stars = 10
+	Menus.draw(true)
+	draw("stars-all")
+	check(name .. ": ...and with all ten there's nothing more to ask", body():FindFirstChild("Evolve") == nil and body().Title.Text == "Every star there is!")
+	save.stars = 1
+	-- Awards.
+	save.awards, save.counts = { Won = true, Three = true, Bonk = true }, { Outs = 40, Snatch = 12, Oasis = 2, Garden = 1, Rows = 2 }
+	Menus.tab("Awards")
+	Menus.draw(true)
+	draw("awards")
+	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 18 done%. Each one pays %$") ~= nil, body().Foot.Text)
+	-- Trading up.
+	local traded = {}
+	for k = 1, 6 do
+		table.insert(save.pets, { uid = 950 + k, id = if k % 2 == 0 then "pup" else "bunny", level = 1 })
+		table.insert(traded, save.pets[#save.pets])
+	end
+	open("Pets", "pets-before")
+	Menus.tab("Trade")
+	draw("trade")
+	press(body().KindCommon)
+	draw("trade-common")
+	local before = #asked
+	press(body().Trade)
+	check(name .. ": trading up asks twice before five pets go", #asked == before and string.find(body().Trade.Face.Does.Text, "^Sure%?") ~= nil and string.find(body().Better.Kind.Text, "^Uncommon") ~= nil)
+	press(body().Trade)
+	local told = asked[#asked]
+	check(name .. ": ...and says which five", told[1] == "trade" and told[2].kind == "Common" and #told[2].pets == 5)
+	press(body().Going1)
+	press(body().Trade)
+	press(body().Trade)
+	check(name .. ": ...a pet that's pressed stays, and another goes instead", not table.find(asked[#asked][2].pets, told[2].pets[1]) or #asked == before + 1)
+	draw("trade-keep")
+	press(body().Undo)
+	press(body().KindMythic)
+	draw("trade-none")
+	press(body().Trade)
+	check(name .. ": ...and without five of a kind it says how many more", string.find(body().Trade.Face.Does.Text, "more Mythic pets? to go") ~= nil, body().Trade.Face.Does.Text)
+	for _, p in traded do
+		table.remove(save.pets, table.find(save.pets, p))
+	end
+	Menus.open("Pets") -- (open already: that shuts it)
 	-- Three alike.
 	local extra = {}
 	for k = 1, 2 do
@@ -467,7 +565,7 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
@@ -500,6 +598,13 @@ for _, device in Draw.devices do
 	end
 	Menus.draw(true)
 	draw("shopBoosts")
+	Load.signalOf(body().Auto.GetAuto, "Activated"):Fire()
+	check(name .. ": money that collects itself, at the price Roblox gives", asked[#asked][1] == "buy" and asked[#asked][2] == "Auto" and priced(body().Auto.GetAuto, "249"))
+	save.auto = true
+	Menus.draw(true)
+	draw("shopAuto")
+	Load.signalOf(body().Auto.Nothing, "Activated"):Fire()
+	check(name .. ": ...theirs: it's on, and can't be bought twice", #asked == 0 or asked[#asked][2] ~= "Auto" or body().Auto:FindFirstChild("GetAuto") == nil)
 	Load.signalOf(body().Time5.GetTime5, "Activated"):Fire()
 	Load.signalOf(body().Hatch.GetHatch, "Activated"):Fire()
 	check(name .. ": boosts: more time, and an end to the wait, at the price Roblox gives", asked[#asked - 1][2] == "Time5" and asked[#asked][1] == "buy" and asked[#asked][2] == "Hatch" and priced(body().Hatch.GetHatch, "59") and string.find(body().Bag.Hatch.Wait.Text, "8:32", 1, true) ~= nil, body().Bag.Hatch.Wait.Text)
@@ -603,6 +708,34 @@ for _, device in Draw.devices do
 	Reveal.skip()
 	run(1.3)
 	check(name .. ": anyone in a hurry can skip the lot", over)
+	-- A picture of a fine one, to somebody.
+	local function send()
+		return Draw.on(gui, "Reveal").Share
+	end
+	check(name .. ": nobody's asked to show off an ordinary pet", not send().Visible)
+	over, t = false, 0
+	Reveal.start({ nest = 2, rarity = "Legendary", id = Economy.odds("Legendary")[1].id, uid = 13, new = true, out = true }, Plot.frame(1))
+	run(6)
+	check(name .. ": a fine one can be shared", send().Visible)
+	draw("reveal-share")
+	press(send())
+	local held, words = not send().Visible and not Draw.on(gui, "Reveal").Card.Go.Visible, Draw.on(gui, "Reveal").Card.Visible
+	Reveal.skip()
+	run(t + 5)
+	check(name .. ": ...the buttons out of the picture and the card in it, and it waits for it", held and words and not over and Reveal.running())
+	Load.clock += 0.2
+	Load.catchUp()
+	check(name .. ": ...then Roblox's own way of sending it", Load.captured[1] == "shot" and Load.captured[2] == "share hatch" and not Reveal.sharing, table.concat(Load.captured, ", "))
+	run(t + 0.1)
+	check(name .. ": ...and the button's back", send().Visible and Draw.on(gui, "Reveal").Card.Go.Visible)
+	Load.capture = false
+	press(send())
+	Load.clock += 0.2
+	Load.catchUp()
+	run(t + 0.1)
+	check(name .. ": ...but not where it can't be done", not send().Visible and not Reveal.sharing)
+	Reveal.skip()
+	run(t + 1)
 	-- ...and one that turns to gold.
 	over, t = false, 0
 	Reveal.start({ nest = 2, rarity = "Mythic", id = "phoenix", uid = 9, new = true, out = true, finish = "Gold" }, Plot.frame(1))
@@ -617,6 +750,44 @@ for _, device in Draw.devices do
 	draw("reveal-gold")
 	run(14)
 	check(name .. ": ...and goes by itself", over and plain ~= nil)
+	-- The three finest: on a stage of their own, far under the island, and back again.
+	local Films, Workspace = Load.module("src/client/Views/Films"), Load.dm:GetService("Workspace")
+	local function shown()
+		return Draw.on(gui, "Reveal").Card
+	end
+	for _, x in { { "Secret", "kraken", "1 in 9,500" }, { "Ethereal", "manta", "1 in 15,000" }, { "Blessed", "swan", "1 in 140,000" } } do
+		over, t = false, 0
+		camera.CFrame, camera.CameraType = CFrame.new(0, 10, 0), Load.roblox.Enum.CameraType.Custom
+		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 10, new = true, out = true }, Plot.frame(1))
+		run(0.3)
+		local near = camera.CFrame.Position.Y > 0 and not Reveal.away()
+		run(2)
+		check(name .. ": " .. x[1] .. ": the screen goes, and it's somewhere else altogether", near and Reveal.away() and camera.CFrame.Position.Y < 20 - Films.DEEP and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1 and not shown().Visible)
+		run(Films.list[x[1]].burst + 1.2)
+		check(name .. ": ...the pet, and how rare it really is", shown().Visible and string.find(shown().Rarity.Text, x[3], 1, true) ~= nil, shown().Rarity.Text)
+		draw("reveal-" .. string.lower(x[1]))
+		Reveal.skip()
+		run(t + 1.2)
+		local home = Workspace:FindFirstChild("HomeModels") or Workspace
+		check(name .. ": ...and home again, with nothing left behind", over and not Reveal.running() and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01 and home:FindFirstChild("Film") == nil and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1)
+		-- (Skipped all the way, from before it's even got there.)
+		over, t = false, 0
+		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 11, new = false, out = true, finish = "Starlit" }, Plot.frame(1))
+		run(0.15)
+		for _ = 1, 3 do
+			Reveal.skip()
+			run(t + 0.9)
+		end
+		check(name .. ": ...and all of it can be skipped", over and home:FindFirstChild("Film") == nil)
+	end
+	-- (Its name and its odds at their longest.)
+	over, t = false, 0
+	Reveal.start({ nest = 1, rarity = "Blessed", id = "swan", uid = 12, new = true, out = false, finish = "Starlit" }, Plot.frame(1))
+	run(8.4)
+	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, "1 in 29,000,000", 1, true) ~= nil, shown().Rarity.Text)
+	draw("reveal-longest")
+	Reveal.stop(camera)
+	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Film") == nil)
 
 	Doors.shut("GOING UP", true)
 	for _ = 1, 30 do

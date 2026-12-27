@@ -210,7 +210,8 @@ Book.STORY = {
 Book.BEAT = {
 	{ say = "Maybe. But don't underestimate her. She's far stronger than she looks.", mood = "Worried", act = "Think", reply = "What should I do?" },
 	{ say = "Train first, fill all four ability slots, and bring people. She's hard to face alone.", mood = "Calm", reply = "Anything else?" },
-	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point" },
+	{ say = "Pink on the floor means move. Gold means stand in it, together.", mood = "Calm", act = "Point", reply = "And if she takes my light?" },
+	{ say = "Swing just as it comes back at you. It was never hers.", mood = "Happy", act = "Cheer" },
 } :: { Line }
 Book.BEAT_OPEN = { say = "Her gate's open for another {left}. It costs {cost} to go in.", mood = "Worried", act = "Urgent" } :: Line
 Book.BEAT_SHUT = { say = "Her gate's sealed. It opens at {opens}, in {in}.", mood = "Calm" } :: Line
@@ -320,6 +321,7 @@ Book.TIPS = {
 		end
 		return false
 	end, line = { say = "You've got three pets the same! Fuse them in the Pets menu for a finer one.", mood = "Happy", act = "Point" } },
+	{ id = "trade", when = Economy.spares, line = { say = "Five spare pets of a kind? Trade them up for a better cocoon! It's in the Pets menu.", mood = "Happy", act = "Point" } },
 	{ id = "star", when = function(s)
 		local all, most = Economy.trained(s.levels, s.stars or 0)
 		return all >= most and Economy.starPrice(s.stars or 0) ~= nil

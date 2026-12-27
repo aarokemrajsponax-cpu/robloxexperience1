@@ -56,10 +56,9 @@ local function pet(parent: Instance, id: string, finish: string?): GuiObject
 	if drawn then
 		return drawn
 	end
-	local back = if Pets.show(id, finish) >= 2 then 1.2 else 1
-	return Look.model(parent, "Pet", function(world)
+	return Pet.frame(Look.model(parent, "Pet", function(world)
 		Pet.build(id, CFrame.new(), world, finish)
-	end, Vector3.new(-2.6 * back, 2.7, -9.4 * back), Vector3.new(0, 1.85, 0), 27)
+	end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), 27))
 end
 
 local function style(parent: Instance, s: Seasons.Season, wide: number, high: number)

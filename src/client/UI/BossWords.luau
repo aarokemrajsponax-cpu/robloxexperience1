@@ -20,7 +20,12 @@ BossWords.CALLS = {
 	Storm = { name = "Starfall", todo = "Dodge the circles!" },
 	Guard = { name = "Moonlit Guard", todo = "Light the moonblooms: stand in the gold!", good = true },
 	Eclipse = { name = "Eclipse", todo = "Light every moonbloom before the moon goes out!", good = true },
+	Light = { name = "Stolen Light", todo = "Swing as it lands on you!", good = true },
+	Last = { name = "The Last Light", todo = "Send it back to finish her!", good = true },
 } :: { [string]: Call }
+-- (A light that's after somebody else; and one she has thrown back again.)
+BossWords.BESIDE = { name = "Stolen Light", todo = "Get beside them and swing!", good = true } :: Call
+BossWords.RETURN = { name = "She sends it back", todo = "Swing again!", good = true } :: Call
 -- (Alone, there's nobody to share it with.)
 BossWords.ALONE = { name = "Shared Sorrow", todo = "Boost out of it, or shield!" } :: Call
 
@@ -30,6 +35,8 @@ BossWords.SAY = {
 	Phase3 = { "Enough. See what a crown is really made of.", "No more dancing.", "Go home, and tell my cousin I was right!" },
 	Blooms = { "My garden opens for no one but me.", "You can't touch the moon, little lights." },
 	Last = { "If I fall, the night falls with me!" },
+	Answered = { "You threw it back? Nobody throws it back!", "That light was mine!" },
+	Final = { "Then have it. Have all of it!" },
 	Stunned = { "How... how dare you!", "My flowers... they turned to you?" },
 	Fall = { "Beautiful. You were beautiful. Until tomorrow..." },
 	Triumph = { "Sleep, little lights. I'll be here tomorrow." },

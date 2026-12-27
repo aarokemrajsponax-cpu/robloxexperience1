@@ -183,7 +183,7 @@ def kit(kind, name, look=None, into=None, skip=None):
             if len(w) == 3 and w[1].isdigit():
                 _names[(w[0], w[2])] = int(w[1])
     k = _names[(kind, name)]
-    cx, cz = k * 40, {'cocoon': 0, 'pet': 100, 'weapon': 200}[kind]
+    cx, cz = k * 40, {'cocoon': 0, 'pet': 100, 'weapon': 200, 'icon': 300, 'golden': 400}[kind]
     root = empty(name, into=into)
     back = Matrix.Translation(Vector((-cx, cz, 0)))
     for p in _kit:

@@ -11,8 +11,8 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
 on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
-There are 47 pets, 31 of them in the seven ordinary kinds of cocoon; finding every one of a kind is worth 5%
-more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
+There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (1 in 50,000); finding
+every one of a kind is worth 5% more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
@@ -68,8 +68,18 @@ under Goals; the numbers are `Config.Presents`, the server's side `Services/Pres
 without winning anything, and Orin has a Common cocoon for them (`Config.Economy.unlucky`). Nothing in
 either is ever sold for Robux.
 
-**Abilities.** Eight of them, bought with the game's money and two carried at a time: Dash, Repel Burst,
-Cocoon Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip and Helper Bot. Each has its own cooldown,
+**Trading up.** Five pets of one kind of cocoon can be handed over for a cocoon of the next kind up, in the
+Pets menu: so the finest are something to work towards, and never only luck. The pets that would be missed
+least are put forward first, a pet that's pressed stays, and golden ones, starlit ones and the one walking
+with its owner can't go (the server checks all of it). `Config.Trade`, `Economy.tradable`.
+
+**Awards.** Eighteen things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
+arenas, evolving. The server counts them (`Services/Awards`, `Shared/Awards`) and pays each one the moment
+it's done, five minutes of what their pets earn. Which there are and what they pay: `Config.Awards`. Five of
+them can bring a Roblox badge too: see `src/server/BadgeList.luau`.
+
+**Abilities.** Thirteen of them for the game's money, and four carried at a time: Dash, Repel Burst, Cocoon
+Magnet, Second Wind, Bubble Shield, Decoy, Iron Grip, Helper Bot and five more. Each has its own cooldown,
 look and sound, and computer players get as many as the players in the round have. The trails and
 auras are only for looks. All of it is in the menus on the left and at the stalls on the island.
 
@@ -106,7 +116,12 @@ dusk. Everyone's told five minutes before and when it opens.
 - **The battle** is in the Monarch's Domain, a garden and palace a long way from the island. Three phases:
   the Awakening, the Monarch's Challenge and the Final Showdown, where the outside of the floor falls
   away. Every attack is drawn on the floor before it lands. Moonblooms have to be lit to break her guard,
-  and a friend who's down can be helped up. Her health grows with the group.
+  and a friend who's down can be helped up. Her health grows with the group, and she's gentler on
+  somebody who comes alone. She opens with an entrance of seven seconds that anyone can skip.
+- **Stolen light.** Some of what she throws can be hit straight back at her: a swing at the right moment
+  returns it, and enough of it drops her guard, when everything hits her twice as hard.
+- **After a loss** the next try is easier, a little each time up to nearly half, until you win; the card at
+  the end says who did what.
 - **The first win each day** always gives a Dusk cocoon, 10 moondust and money, with a 6% chance of the
   Monarch Wings and 3% of the Crown of Vespera. A Dusk cocoon has an 8% chance of the Monarch Butterfly.
   All three can also be bought with moondust (60, 90 and 120), so nobody has to be lucky. Every chance is
@@ -150,10 +165,11 @@ screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.lu
 ## The pictures in the menus
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
-(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into six sheets in
-`tools/art/publish`. Five are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **The sixth,
-`sheet-more.png` (the new pets, weapons and abilities), is still to be uploaded**: until its number is there
-(`More`, in the same list) those show as small 3D models instead. To put one up, or draw one again:
+(`tools/art/scenes/sheets.py`, `tools/art/putsheets.py`; no AI pictures) and packed into seven sheets in
+`tools/art/publish`. Four are uploaded, and their numbers are at the top of `src/shared/Art.luau`. **Three are
+still to be uploaded: `sheet-pets1.png`, `sheet-pets2.png` and `sheet-more.png`** (every pet as it looks now, and
+the newest cocoons, weapons and abilities). Until their numbers are there (`Pets1`, `Pets2` and `More`, in the same
+list) those show as small 3D models instead, which a phone finds harder to draw. To put one up, or draw one again:
 
 1. In Studio: **View** → **Asset Manager** → **Import**, and pick the sheet (as an image, not a decal),
    with the same owner as the game, or the game can't show it.
@@ -202,6 +218,7 @@ Everything below is on sale. To put another on sale:
 | `Freeze` | **Freeze**: rivals near you turn to ice | 1,499 |
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
+| `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. *Not made on Roblox yet* | 249 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -210,11 +227,12 @@ given away: the server hands it over only for a paid receipt, to the owner like 
 Roblox's own window opens as a test and takes no Robux.)
 
 **These make the game partly pay-to-win**: the weapons and powers really are better. What keeps rounds
-playable for everyone else: the powers take up the same two buttons as any ability; ice breaks after two
+playable for everyone else: the powers take up one of the same four buttons as any ability; ice breaks after two
 hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or while they're still
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
-and `Config.Extra`. Money and cocoons are never sold. Hatch Now only shortens the
+and `Config.Extra`. Money and cocoons are never sold. Auto Collect only saves the walk: it's the same money
+the pad would have given. Hatch Now only shortens the
 wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
 it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService). It's offered
 only when the longest wait is a minute or more. (`Config.Rush`)
@@ -237,7 +255,7 @@ only when the longest wait is a minute or more. (`Config.Rush`)
 | Grab a cocoon | E | Grab | X |
 | Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
 | Boost | Q | Boost | L2 |
-| Abilities | 1 and 2 | The two purple buttons | L1 and R1 |
+| Abilities | 1 to 4 | The purple buttons | L1, R1, Y and B |
 | Put it down | Hold E | Hold the Grab button | Hold X |
 | At home: open, train, use, talk | E | Tap the button that appears | X |
 | Orin's answers | Click, or 1 to 6 | Tap | D-pad, then X; B goes back |
@@ -275,7 +293,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 
 ## Badges
 
-Four, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
+Nine, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
 like the icon):
 
 | Name | Picture | Given for | Its number |
@@ -284,12 +302,30 @@ like the icon):
 | First Pet | `badge-first-pet.png` | the first pet out of a cocoon | 1123467532666642 |
 | First Rumble | `badge-first-battle.png` | the first ride up to a round | 925704233398013 |
 | Vespera Who? | `badge-vespera.png` | beating Vespera | 3168383747057682 |
+| At the Buzzer | `badge-buzzer.png` | taking a cocoon in the last three seconds | *to make* |
+| All That Glitters | `badge-shiny.png` | a Golden or Starlit pet | *to make* |
+| Pet Person | `badge-pets.png` | fifteen different pets | *to make* |
+| Rising Star | `badge-star.png` | evolving once | *to make* |
+| What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | *to make* |
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
 
 Make one in the Creator Dashboard (the game → **Engagement** → **Badges**; five a day are free), then put its
 number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Whoever has already done it
 gets it next time they join. `Services/Badges` gives them out. They only work in the published game.
+
+## A message that brings players back
+
+Eight hours after they've gone (all the time pets earn for while their owner's away), Roblox can tell a
+player *Your Masked Raven has been earning money while you were away. Come and get it!* Only players who press
+**Remind me to collect** (Goals → Presents) and then say yes in Roblox's own window get one, and Roblox only
+asks people of 13 and over. It's off, with no button, until you've done this once:
+
+1. create.roblox.com → the game → **Engagement** → **Notifications** → **Create a Notification String**:
+   `Your {pet} has been earning money while you were away. Come and get it!` Then **⋯** → **Copy Asset ID**,
+   and put it in `Config.Remind.message`. (Roblox wants 100 visits first.)
+2. In Studio: **Toolbox** → Creator Store → Packages → **Open Cloud** (made by Roblox). Drag it into
+   `ServerScriptService`, and publish.
 
 ## Putting it out as a new game
 
@@ -315,7 +351,9 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    https://create.roblox.com/docs/production/publishing/kids-and-select
 6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
    new players get (the onboarding funnel: first cocoon, first round, first win...) and how many rounds are
-   won against each sort of rival (`RoundWon`). It only counts in the published game, never in Studio.
+   won against each sort of rival (`RoundWon`), how many go home having beaten Vespera and which phase they
+   got to (`VesperaBeaten`), and what players spend their money on (Economy). The step of the funnel where
+   most people stop is the next thing to fix. It only counts in the published game, never in Studio.
 
 The icon and thumbnails are 3D renders of the game's own cocoons and arenas, with people built and posed for
 them (no AI pictures). `bash tools/art/scenes/render.sh hero` draws one again; change a scene to make a new
@@ -332,7 +370,7 @@ that's how the game knows whose owner panel to open.
 | --- | --- |
 | `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
-| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
+| `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 

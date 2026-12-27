@@ -27,6 +27,27 @@ local LIST: { Badge } = {
 	{ id = "Vespera", badge = 3168383747057682, done = function(save)
 		return save.vespera.wins >= 1
 	end },
+	-- These go with five of the game's own awards (Shared/Awards), and wait for their numbers.
+	-- "At the Buzzer"  badge-buzzer.png
+	{ id = "Buzzer", badge = 0, done = function(save)
+		return save.awards.Last == true
+	end },
+	-- "All That Glitters"  badge-shiny.png
+	{ id = "Shiny", badge = 0, done = function(save)
+		return save.awards.Shiny == true
+	end },
+	-- "Pet Person"  badge-pets.png
+	{ id = "Pets", badge = 0, done = function(save)
+		return save.awards.Fifteen == true
+	end },
+	-- "Rising Star"  badge-star.png
+	{ id = "Star", badge = 0, done = function(save)
+		return save.awards.Star == true
+	end },
+	-- "What Is THAT?"  badge-secret.png
+	{ id = "Secret", badge = 0, done = function(save)
+		return save.awards.Hidden == true
+	end },
 }
 
 return LIST

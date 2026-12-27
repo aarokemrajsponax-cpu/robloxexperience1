@@ -574,7 +574,8 @@ local function notice(at: Vector3, ready: boolean)
 			lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
 			wonAt = nil
 		end
-		if s.money >= (Economy.trainPrice(0) or 0) then
+		local _, price = Economy.easiest(s.levels)
+		if s.money >= (price or math.huge) then
 			lesson("train")
 		end
 		return

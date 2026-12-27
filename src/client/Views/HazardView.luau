@@ -64,6 +64,9 @@ local function disc(p: BasePart, at: Vector3, across: number, y: number)
 end
 
 export type Hazard = Vespera.Hazard
+-- (A light that has been sent back: when that was, and how long it takes to reach her.)
+type Sent = { at: number, time: number }
+local sent: { [number]: Sent } = {}
 type Shown = {
 	h: Hazard,
 	step: (now: number, t: number) -> (), -- `t`: 0 as it shows, 1 as it lands, more after
@@ -335,12 +338,94 @@ function DRAW.ring(h, use, y)
 	end, 0
 end
 
+-- A light she has taken and thrown: a star on its way to somebody, a ring round their feet, and another
+-- closing on it. When the two meet, it lands: that's when to swing. (Gold: it's somewhere to be.)
+local FEET, FAR = 4.4, 17
+HazardView.source = function(): Vector3 -- (where it comes from. Set by Controllers/Court)
+	return world(V(0, 12, 0))
+end
+function DRAW.light(h, use, y)
+	local inner, shine = use("disc", GOLD, 0.8), use("petal", GOLD, 0.6)
+	local star = use("petal", WHITE, 0)
+	local rays, still, moving, trail = {}, {}, {}, {}
+	for k = 1, 4 do
+		rays[k] = use("bar", GOLD_, 0.1)
+		trail[k] = use("petal", GOLD, 0.3)
+	end
+	for k = 1, 16 do
+		still[k] = use("bar", GOLD, 0.1)
+		moving[k] = use("bar", GOLD_, 0.2)
+	end
+	-- (She takes it first, and then she throws it. One she has caught goes straight back.)
+	local thrown = if (h.n or 1) > 1 then 0.2 else 0.42
+	local early = Vespera.EARLY
+	local function round(list: { BasePart }, at: Vector3, far: number, thick: number, high: number, fade: number, colour: Color3, now: number)
+		local long = 2 * math.pi * far / #list * 0.7
+		for k, p in list do
+			local a = k / #list * math.pi * 2 + now * 0.8
+			p.Size = V(long, 0.12, thick)
+			p.CFrame = CF(at + V(math.sin(a) * far, high, math.cos(a) * far)) * A(0, a, 0)
+			p.Transparency, p.Color = fade, colour
+		end
+	end
+	local function burn(at: Vector3, size: number, now: number, fade: number)
+		star.Size, star.CFrame, star.Transparency = V(size, size, size), CF(at), fade
+		local wide = size * (1.7 + math.sin(now * 22) * 0.15)
+		shine.Size, shine.CFrame, shine.Transparency = V(wide, wide, wide), CF(at), 0.62 + fade * 0.38
+		for k, p in rays do
+			p.Size = V(size * 0.16, size * (if k % 2 == 0 then 4.4 else 3), size * 0.16)
+			p.CFrame = CF(at) * A(now * 2 + k * 0.8, now * 1.3 + k * math.pi / 4, k * math.pi / 4)
+			p.Transparency = 0.15 + fade * 0.85
+		end
+	end
+	return function(now, t)
+		local chest, from = world(h.at) + V(0, 3, 0), HazardView.source()
+		local back = sent[h.id]
+		local at, size, fade = chest, 2.2, 0
+		if back then
+			local x = math.clamp((now - back.at) / back.time, 0, 1)
+			at = chest:Lerp(from - V(0, 4.5, 0), x * x) + V(0, math.sin(x * math.pi) * 5, 0)
+			size = 3
+		elseif t < thrown then
+			at, size = from, 0.4 + 2.2 * t / thrown
+		else
+			local x = math.min(1, (t - thrown) / (1 - thrown))
+			at = from:Lerp(chest, x) + V(0, math.sin(x * math.pi) * 6, 0)
+			-- (It waits on them for as long as a swing still counts.)
+			fade = if t > 1 then math.clamp((now - h.ends) / 0.3, 0, 1) else 0
+		end
+		burn(at, size, now, fade)
+		for k, p in trail do
+			-- (What it leaves behind: each a little further back along the way it came.)
+			local on = back ~= nil or (t >= thrown and t < 1)
+			local s = size * (0.8 - k * 0.15)
+			p.Size = V(s, s, s)
+			p.CFrame = CF(at + (if back then chest - from else from - chest).Unit * k * 1.5)
+			p.Transparency = if on then 0.3 + k * 0.14 else 1
+		end
+		local soon = h.lands - now
+		if back or t > 1 and soon < -0.25 then
+			inner.Transparency = 1
+			for k = 1, 16 do
+				still[k].Transparency, moving[k].Transparency = 1, 1
+			end
+			return
+		end
+		local floor = world(h.at)
+		local ready = soon <= early
+		disc(inner, floor, FEET * 2, y)
+		inner.Color, inner.Transparency = if ready then WHITE else GOLD, if ready then 0.35 else 0.82
+		round(still, floor, FEET, if ready then 0.9 else 0.5, y + 0.05, 0.05, if ready then WHITE else GOLD, 0)
+		round(moving, floor, FEET + (FAR - FEET) * math.max(0, 1 - t), 0.7, y + 0.08, if t < 1 then 0.1 + 0.5 * (1 - t) else 1, GOLD_, now)
+	end, function() end, 0.35
+end
+
 ---------------------------------------------------------------------------------------------------
 -- All of them
 ---------------------------------------------------------------------------------------------------
 -- (`edge` belongs to the floor itself: Views/DomainView.)
 function HazardView.add(h: Hazard)
-	local draw = if h.share then DRAW.share else DRAW[h.shape]
+	local draw = if h.answers then DRAW.light elseif h.share then DRAW.share else DRAW[h.shape]
 	if not draw or shown[h.id] then
 		return
 	end
@@ -361,6 +446,7 @@ end
 
 local function drop(id: number)
 	local s = shown[id]
+	sent[id] = nil
 	if s then
 		shown[id] = nil
 		for _, p in s.parts do
@@ -369,10 +455,61 @@ local function drop(id: number)
 	end
 end
 
--- She's stopped: whatever hadn't landed never will.
+-- She's stopped: whatever hadn't landed never will. (A light on its way back to her still gets there.)
 function HazardView.hush()
 	for id in shown do
-		drop(id)
+		if not sent[id] then
+			drop(id)
+		end
+	end
+end
+
+-- Somebody has sent a light back: it's there in this long.
+function HazardView.answered(id: number, now: number, time: number)
+	if shown[id] then
+		sent[id] = { at = now, time = math.max(0.1, time) }
+	end
+end
+-- Nobody did. Returns where it was.
+function HazardView.unanswered(id: number): Vector3?
+	local s = shown[id]
+	local at = if s then world(s.h.at) else nil
+	drop(id)
+	return at
+end
+
+-- Her guard is down: a gold ring round her, as far as a swing reaches, with bars running in to it. (`at`: nil
+-- when it isn't.)
+local INVITE, EDGE = 13, 22
+local asked: { { any } } = {}
+function HazardView.invite(at: Vector3?, now: number)
+	if not at then
+		for _, p in asked do
+			put(p[1], p[2])
+		end
+		table.clear(asked)
+		return
+	end
+	if #asked == 0 then
+		asked[1] = { "disc", take("disc", GOLD, 0.8) }
+		for k = 2, 1 + EDGE + 4 do
+			asked[k] = { "bar", take("bar", GOLD, 0.1) }
+		end
+	end
+	local floor = V(at.X, Domain.CENTRE.Y, at.Z)
+	local pulse = 0.5 + 0.5 * math.sin(now * 9)
+	disc(asked[1][2], floor, INVITE * 2, FLOOR)
+	asked[1][2].Transparency = 0.76 + pulse * 0.1
+	for k = 2, #asked do
+		local p = asked[k][2]
+		local own = k <= 1 + EDGE
+		-- (The edge goes round; the other four run in from outside it.)
+		local a = if own then k / EDGE * math.pi * 2 + now * 0.5 else k * math.pi / 2 + math.pi / 4
+		local s = (now * 1.5) % 1
+		local far = if own then INVITE else INVITE + 7 - s * 6
+		p.Size = if own then V(2 * math.pi * INVITE / EDGE * 0.7, 0.14, 0.6 + pulse * 0.3) else V(4.2, 0.2, 1.1)
+		p.CFrame = CF(floor + V(math.sin(a) * far, FLOOR + 0.08, math.cos(a) * far)) * A(0, a, 0)
+		p.Transparency = if own then 0.08 else 0.1 + s * 0.8
 	end
 end
 
@@ -383,7 +520,7 @@ HazardView.onLand = function(_h: Hazard) end
 function HazardView.step(now: number, whereIs: (string) -> Vector3?)
 	for id, s in shown do
 		local h = s.h
-		if h.who and now < h.lands then
+		if h.who and now < (if h.answers then h.ends else h.lands) and not sent[id] then
 			local at = whereIs(h.who)
 			if at then
 				h.at = V(at.X - Domain.CENTRE.X, 0, at.Z - Domain.CENTRE.Z)
@@ -394,7 +531,8 @@ function HazardView.step(now: number, whereIs: (string) -> Vector3?)
 			s.land()
 			HazardView.onLand(h)
 		end
-		if now >= h.ends + s.tail and now >= h.lands + s.tail then
+		local back = sent[id]
+		if back and now >= back.at + back.time or not back and now >= h.ends + s.tail and now >= h.lands + s.tail then
 			drop(id)
 		else
 			s.step(now, if h.lands > h.from then math.max(0, (now - h.from) / (h.lands - h.from)) else 1)
@@ -408,7 +546,7 @@ function HazardView.over(at: Vector3, now: number): Hazard?
 	local best: Hazard? = nil
 	for _, s in shown do
 		local h = s.h
-		if now < h.ends and h.shape ~= "ring" and Vespera.inside(h, here, now) and (not best or h.lands < best.lands) then
+		if now < h.ends and h.damage > 0 and not h.answers and h.shape ~= "ring" and Vespera.inside(h, here, now) and (not best or h.lands < best.lands) then
 			best = h
 		end
 	end
@@ -425,6 +563,8 @@ end
 
 function HazardView.clear()
 	table.clear(shown)
+	table.clear(sent)
+	table.clear(asked)
 	for _, list in spare do
 		table.clear(list)
 	end

@@ -13,7 +13,7 @@
 
 export type Item = {
 	id: string,
-	kind: string, -- "weapon", "ability", "time", "hatch", "season" or "style"
+	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
 	product: number,
@@ -36,6 +36,10 @@ Products.list = {
 	{ id = "Time5", kind = "time", count = 5, product = 3752227523, robux = 199, picture = 75489680275636 },
 	-- Every cocoon in their nests is ready at once. Used up, once a time.
 	{ id = "Hatch", kind = "hatch", product = 3752299437, robux = 59, picture = 96568964140830 },
+	-- What their pets earn comes to them by itself, with no walk to the pad. The same money, no more of
+	-- it: only the errand is gone. Kept for good. (Not made on Roblox yet, so it isn't on sale: its
+	-- picture is tools/art/products/12 Auto Collect.png.)
+	{ id = "Auto", kind = "auto", product = 0, robux = 249, picture = 0 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
 	{ id = "Season", kind = "season", product = 3752228045, robux = 249, picture = 138635847636530 },

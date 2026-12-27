@@ -19,8 +19,8 @@ end
 function SHOW.cocoons()
 	SHOW.floor(48, 16)
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
-	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial" } do
-		Cocoon.build(r, CF.new((k - 4) * 7.4, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
+	for k, r in { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed" } do
+		Cocoon.build(r, CF.new((k - 5.5) * 7.4, 3.6, 0) * CF.Angles(0, 0.25, 0), W)
 	end
 end
 function SHOW.limited()
@@ -63,12 +63,67 @@ function SHOW.zoo()
 		Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
 	end
 end
+-- Some pets, or all of them (LOOK_PETS="fox stag"), in a cell 20 wide each, by daylight. LOOK_FINISH: Gold or
+-- Starlit. LOOK_BLACK: only their shapes, without what goes round them, to tell them apart by. LOOK_JOY
+-- (0 at rest, 0.7 running, 1 delighted): each as PetView moves it, a twelfth of a second on from the one before.
+function SHOW.menagerie()
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local black, finish, joy = process.env.LOOK_BLACK, process.env.LOOK_FINISH, tonumber(process.env.LOOK_JOY or "")
+	local ids = {}
+	for id in string.gmatch(process.env.LOOK_PETS or "", "%a+") do
+		table.insert(ids, id)
+	end
+	if #ids == 0 then
+		for _, p in Pets.list do
+			table.insert(ids, p.id)
+		end
+	end
+	for k, id in ids do
+		if black then
+			Kit.block(W, "Back", V.new(19.9, 24, 1), CF.new(k * 20, 6, 9), Palette.White, { material = Load.roblox.Enum.Material.Neon })
+		else
+			Kit.cylinder(W, "Stand", 4.4, 0.6, CF.new(k * 20, -0.3, 0), Palette.SlateLight)
+			Kit.block(W, "Floor", V.new(20, 1, 18), CF.new(k * 20, -1.1, 0), Palette.Floor)
+			Kit.block(W, "Back", V.new(20, 24, 1), CF.new(k * 20, 6, 9), Palette.Lining)
+			Kit.block(W, "Side", V.new(1, 24, 20), CF.new(k * 20 + 9, 6, 0), Palette.Lining)
+		end
+		if joy then
+			local PetView = Load.module("src/client/Views/PetView")
+			local view = PetView.make(id, W, finish)
+			view.seed = 0
+			for n = 0, 60 do
+				PetView.pose(view, CF.new(k * 20, 0, 0), 2 + k / 12 + (n - 60) / 60, joy)
+			end
+			-- (Nothing here works the welds, so they're worked out by hand: the root's first.)
+			for pass = 1, 2 do
+				for _, w in view.model:GetDescendants() do
+					if w:IsA("Weld") and (w.Part0 == view.rig.root) == (pass == 1) then
+						w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+					end
+				end
+			end
+			continue
+		end
+		local b = Pet.build(id, CF.new(k * 20, if Pets.byId[id].look.float then 0.85 else 0, 0), W, finish)
+		if black then
+			for name, j in b.joints do
+				for _, limb in j.limbs do
+					if name == "aura" or name == "ring" or name == "orbit" or name == "rays" or (name == "halo" and id ~= "lamb") then
+						limb.part:Destroy()
+					else
+						limb.part.Color, limb.part.Material, limb.part.Transparency, limb.part.Reflectance = rgb(0, 0, 0), Load.roblox.Enum.Material.Slate, 0, 0
+					end
+				end
+			end
+		end
+	end
+end
 -- Everything that's a thing of its own, each alone in a cell 40 wide, facing -Z, standing at the middle of it:
 -- cocoons at z 0, pets at 100, weapons at 200. (For tools/art: the pictures the game is sold with.)
 function SHOW.kit()
 	local Cocoon, Pet, Weapon = Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Weapon")
 	local stdio = require("@lune/stdio")
-	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk", "Secret", "Ethereal", "Blessed" }
 	for _, s in Load.module("src/shared/SeasonList") do
 		table.insert(list, s.cocoon)
 	end
@@ -85,6 +140,21 @@ function SHOW.kit()
 			Weapon.build(w, CF.new(k * 40, 0, 200), W)
 			stdio.ewrite("weapon " .. k .. " " .. w .. "\n")
 		end
+	end
+	for k, name in { "Time", "Grab", "Star", "Crown" } do
+		local f = Load.Instance.new("Folder")
+		f.Parent = W
+		Load.module("src/shared/Models/Icon").build(name, f)
+		for _, p in f:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = CF.new(k * 40, 0, 300) * p.CFrame
+			end
+		end
+		stdio.ewrite("icon " .. k .. " " .. name .. "\n")
+	end
+	for k, id in { "fox", "lion" } do
+		Pet.build(id, CF.new(k * 40, 0, 400), W, "Gold")
+		stdio.ewrite("golden " .. k .. " " .. id .. "\n")
 	end
 end
 -- Everything on the picture sheets (Shared/Art), each alone in a cell 40 wide. (For tools/art/scenes/sheets.py.)
@@ -145,7 +215,7 @@ end
 -- Every cocoon, one at a time.
 function SHOW.gems()
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
-	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Dusk" }
+	local list = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed", "Dusk" }
 	for _, s in Load.module("src/shared/SeasonList") do
 		table.insert(list, s.cocoon)
 	end
@@ -153,6 +223,16 @@ function SHOW.gems()
 		Kit.block(W, "Floor", V.new(18, 1, 18), CF.new(k * 20, -0.5, 0), Palette.SlateLight, { studs = "T" })
 		Kit.block(W, "Back", V.new(18, 20, 1), CF.new(k * 20, 9, 9), Palette.Slate)
 		Cocoon.build(r, CF.new(k * 20, 3.8, 0) * CF.Angles(0, 0.25, 0), W)
+	end
+end
+-- The grandest six, two rows: from the front, and turned a third of the way round.
+function SHOW.grand()
+	SHOW.floor(48, 40)
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	for k, r in { "Legendary", "Mythic", "Celestial", "Secret", "Ethereal", "Blessed" } do
+		for row = 0, 1 do
+			Cocoon.build(r, CF.new((3.5 - k) * 11, 3.6, row * 24) * CF.Angles(0, 0.3 + row * 2.1, 0), W)
+		end
 	end
 end
 -- What's sold for Robux, one to a picture (tools/art/products.py puts each on its background).
@@ -283,6 +363,28 @@ function SHOW.products()
 			Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(0.2 * s, 1.24 * s, 0) * slab, layer[3], look)
 			Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(-0.2 * s, -1.24 * s, 0) * CF.Angles(0, 0, rad(180)) * slab, layer[3], look)
 			Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, layer[3], look)
+		end
+	end
+	-- 12: a pup with its paws out, and the money coming to it by itself.
+	do
+		local Pet, Icon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Icon")
+		local pup = Load.Instance.new("Folder")
+		pup.Parent = W
+		Pet.build("pup", at(12) * CF.new(0, 0, 0) * CF.Angles(0, 0.12, 0), pup)
+		for k = 0, 8 do
+			local a = k / 9 * math.pi * 2 + 0.35
+			local near = if k % 3 == 0 then 0.8 elseif k % 3 == 1 then 1 else 1.18
+			local f = Load.Instance.new("Folder")
+			f.Parent = W
+			Icon.build("Coin", f)
+			local size = 0.26 + near * 0.12
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					local c = p.CFrame
+					p.Size *= size
+					p.CFrame = at(12) * CF.new(math.cos(a) * 2.25 * near, 2.0 + math.sin(a) * 2.0 * near, -0.6 - (k % 2) * 0.8) * CF.Angles(0.2 * math.sin(k), 0.55 * math.cos(k * 2.1), 0.3 * math.sin(k * 1.7)) * CF.new(c.Position * size) * c.Rotation
+				end
+			end
 		end
 	end
 	for _, c in { { 6, 0.08, green.colour }, { 5, 0.08, green.to } } do
@@ -572,6 +674,7 @@ function SHOW.poses()
 		{ nil, 0 }, { "Enter", 0.68 }, { "Slash", 0.85 }, { "Slash", 1 }, { "Petals", 0.6 }, { "Gust", 0.88 }, { "Gust", 1 }, { "Ring", 0.85 },
 		{ "Ring", 1 }, { "Brood", 0.35 }, { "Beams", 0.5 }, { "Mark", 1 }, { "Thorns", 0.9 }, { "Dive", 1 }, { "Storm", 0.1 }, { "Guard", 1 },
 		{ "Eclipse", 1 }, { "Rage", 0.6 }, { "Rage", 0.7 }, { "Fall", 0.35 }, { "Fall", 1 }, { "Triumph", 0.6 }, { "Tired", 1 }, { "Stunned", 1 },
+		{ "Light", 0.14 }, { "Light", 0.34 }, { "Light", 0.42 }, { "Light", 1 }, { "Return", 0.1 }, { "Return", 0.22 }, { "Wake", 0.02 }, { "Wake", 0.4 },
 	}
 	for k, p in list do
 		local x, y = ((k - 1) % 8 - 3.5) * 26, (2 - (k - 1) // 8) * 24
@@ -679,6 +782,56 @@ function SHOW.battle()
 		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
 	end
 end
+-- Vespera's stolen light on its way to somebody (LOOK_T: 0 as she takes it, 1 as it lands, more once it's been
+-- sent back), and with LOOK_OPEN her guard down, and the gold round her. LOOK_FINAL: the last one, with every
+-- moonbloom lit. LOOK_BOTH: two attacks at once.
+function SHOW.light()
+	local Realm, Domain = Load.module("src/server/World/Realm"), Load.module("src/shared/Domain")
+	Realm.build(W)
+	local DomainView, HazardView = Load.module("src/client/Views/DomainView"), Load.module("src/client/Views/HazardView")
+	DomainView.still({})
+	W.DomainView.PalaceWings.Core.CFrame = CF.new(Domain.CENTRE + V.new(0, 66, -166))
+	settle(W.DomainView)
+	local late, open = tonumber(process.env.LOOK_T or "0.6"), process.env.LOOK_OPEN ~= nil
+	local final, both = process.env.LOOK_FINAL ~= nil, process.env.LOOK_BOTH ~= nil
+	if final then
+		DomainView.still({ 100, 100, 100, 100, 100, 100, 100, 100 })
+		settle(W.DomainView)
+	end
+	local MonarchView, Monarch = Load.module("src/client/Views/MonarchView"), Load.module("src/shared/Models/Monarch")
+	local b = Monarch.build(nil)
+	local base = Domain.CENTRE + V.new(0, 1.5, -4)
+	MonarchView.still(b, if open then "Stunned" else "Light", if open then 0.6 else math.min(1, late), CF.new(base) * CF.Angles(0, math.pi, 0))
+	settle(b.model)
+	b.model.Parent = W
+	HazardView.source = function() return base + V.new(1.5, 12.5, 1) end
+	if open then
+		HazardView.invite(base, 0.4)
+	elseif both then
+		-- (Phase three's worst: a ring going out with petals coming down.)
+		HazardView.add({ id = 1, kind = "Ring", shape = "ring", at = V.new(0, 0, -4), look = V.new(0, 0, 1), reach = 100, wide = 0, speed = 30, from = 0, lands = 1, ends = 5, damage = 10 })
+		for k, at in { V.new(-3, 0, 26), V.new(13, 0, 20), V.new(-20, 0, 12) } do
+			HazardView.add({ id = 1 + k, kind = "Petals", shape = "circle", at = at, look = V.new(0, 0, 1), reach = 6.5, wide = 0, from = 0.6, lands = 2, ends = 2.4, damage = 10 })
+		end
+		HazardView.step(late * 2, function() return nil end)
+	else
+		HazardView.add({ id = 1, kind = "Light", shape = "circle", at = V.new(-3, 0, 26), look = V.new(0, 0, 1), reach = 9, wide = 0, from = 0, lands = 2.4, ends = 2.65, damage = 10, answers = 1, n = 1 })
+		HazardView.step(math.min(1, late) * 2.4, function() return nil end)
+		if late > 1 then
+			HazardView.answered(1, 2.4, 0.6)
+			HazardView.step(2.4 + (late - 1) * 0.6, function() return nil end)
+		end
+	end
+	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
+	for k, at in if open then { V.new(-7, 0, 6), V.new(8, 0, 5) } else { V.new(-3, 0, 26), V.new(13, 0, 20) } do
+		local p = Bodies.bot("p" .. k, "Player", W, Palette.Team[k])
+		Bodies.place(p.model, Domain.CENTRE + at, V.new(-at.X, 0, -at.Z - 4))
+		Weapon.build(({ "Bat", "Pan" })[k], p.model:FindFirstChild("Right Arm").CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+	end
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - Domain.CENTRE end
+	end
+end
 function SHOW.worn()
 	SHOW.floor(32, 16)
 	local Style = Load.module("src/shared/Models/Style")
@@ -723,14 +876,14 @@ function SHOW.base()
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
 	local Shaft, Palette_ = Load.module("src/client/Views/Shaft"), Load.module("src/shared/Palette")
-	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "pegasus", "tiger", "kitsune" }
+	local best = { "swan", "lamb", "manta", "unicorn", "lion", "dragon", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "kraken", "raven", "jelly" }
 	for k, at in Plot.Spots do
 		local id = best[k]
 		if id and Pets.byId[id] then
 			local finish = if k == 5 then "Gold" elseif k == 7 then "Starlit" else nil
-			Pet.build(id, CF.new(at) * CF.Angles(0, math.pi, 0), W, finish)
+			Pet.build(id, CF.new(at + V.new(0, if Pets.byId[id].look.float then 0.85 else 0, 0)) * CF.Angles(0, math.pi, 0), W, finish)
 			if Pets.show(id, finish) >= 2 then
-				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5), at)
+				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5, true), at - V.new(0, 0, 1.7))
 			end
 		end
 	end
@@ -815,6 +968,55 @@ function SHOW.blows()
 			Load.clock += t
 			Poses.step(m, 0.05)
 		end)
+	end
+end
+-- One of the finer cocoons part way through opening: FILM=Secret AT=2.4 PET=raven. (The camera it would
+-- have then is printed: tools/view wants it told.)
+function SHOW.film()
+	local Films = Load.module("src/client/Views/Films")
+	local CocoonView, PetView = Load.module("src/client/Views/CocoonView"), Load.module("src/client/Views/PetView")
+	local kind, at = process.env.FILM or "Secret", tonumber(process.env.AT or "3")
+	local film = Films.list[kind]
+	if not film.away then
+		SHOW.floor(48, 48)
+	end
+	local cocoon = CocoonView.make(kind, W)
+	local pet = PetView.make(process.env.PET or "lion", W, nil, { lit = true })
+	local set = Films.make(kind, CF.new(0, 0, 0), W, cocoon, pet)
+	pet.seed, cocoon.seed = 0, 0
+	local cue = 1
+	for n = 0, math.floor(at * 30) do
+		local t = n / 30
+		while film.cues[cue] and t >= film.cues[cue].at do
+			film.cues[cue].act(set)
+			cue += 1
+		end
+		if t < film.burst then
+			film.move(set, t, t)
+			PetView.pose(pet, CF.new(0, -400, 0), t, 0)
+		else
+			if not set.opened then
+				set.opened = true
+				film.open(set)
+			end
+			PetView.pose(pet, film.after(set, t - film.burst, t), t, 0)
+		end
+	end
+	for _ = 1, 3 do -- (from the root out: a joint's first part, then what hangs from that)
+		settle(cocoon.built.model)
+		settle(pet.model)
+	end
+	local round, close, high, look = 18 - math.min(at, 8) * 3.5, 10.6, 4.7, 1
+	if film.eye then
+		round, close, high, look = film.eye(at)
+		high, look = high - 2.9, look - 2.9
+	end
+	local a = math.rad(round)
+	-- (Rotating (-close, high, 0) about the upright.)
+	print(string.format("CAM [%.3f,%.3f,%.3f] [0,%.3f,0]", -close * math.cos(a), high, close * math.sin(a), look))
+	local fx = W:FindFirstChild("Effects")
+	if fx then
+		fx:Destroy()
 	end
 end
 -- A workout on each machine, as Poses moves it.
@@ -923,5 +1125,5 @@ for _, b in W:GetDescendants() do
 		end
 	end
 end
-local night = what == "observatory"
+local night = what == "observatory" or process.env.NIGHT ~= nil
 require("../tools/view/export")(W, if night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

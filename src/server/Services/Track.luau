@@ -1,7 +1,8 @@
 --!strict
 -- What the owner can see on Roblox's own Analytics pages (Creator Hub): how far new players get before they
--- leave, and how often rounds are won against each sort of computer player. Only counts, sent to Roblox and
--- nobody else, and only from the published game: Studio can't send any.
+-- leave, how often rounds are won against each sort of computer player, how fights with Vespera go, and what
+-- money is spent on. Only counts, sent to Roblox and nobody else, and only from the published game: Studio
+-- can't send any.
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
@@ -50,6 +51,18 @@ end
 -- One round, for somebody who was in all of it. `rivals`: the name of a step of Config.Skill.rungs, or nil.
 function Track.round(player: Player, won: number, rivals: string?)
 	send("LogCustomEvent", player, "RoundWon", math.min(1, won), { CustomField01 = "Rivals - " .. (rivals or "People only") })
+end
+
+-- One go at Vespera: beaten or not, and how far they got.
+function Track.vespera(player: Player, won: boolean, phase: number)
+	send("LogCustomEvent", player, "VesperaBeaten", if won then 1 else 0, { CustomField01 = "Phase - " .. phase })
+end
+
+-- What money goes on: the price, what sort of thing, and which one.
+Bases.onSpent = function(player: Player, price: number, on: string, what: string, left: number)
+	if price > 0 then
+		send("LogEconomyEvent", player, Enum.AnalyticsEconomyFlowType.Sink, "Money", price, left, on, what)
+	end
 end
 
 local wait_ = 0

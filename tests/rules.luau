@@ -608,6 +608,43 @@ do
 		fine = Motion.sample(swift, k / 10, Vector3.new(x, 0, 0), run) and fine
 	end
 	check("a boost that ends as you grab a cocoon isn't cheating", fine)
+	-- Riding a platform for half a minute explains the ground a platform covers, and nothing more.
+	local rider, start = Motion.new(), 100
+	ok = true
+	for k = 1, 300 do
+		Motion.pushed(rider, 2)
+		ok = Motion.sample(rider, start + k / 10, Vector3.new(24 * math.sin(k / 16), 8, 0), 16) and ok
+	end
+	check("riding a platform is fine, for as long as they like", ok)
+	check("...but isn't saved up for a leap across the arena", not Motion.sample(rider, start + 30.1, Vector3.new(-130, 0, 60), 16))
+	-- Put across the room by a portal, with a device that takes a while to hear of it: until it does it
+	-- goes on running where it was, and then it's suddenly there.
+	local function sent(hears, stays)
+		local slow, good, at, start = Motion.new(), true, 0, Load.clock
+		for k = 1, 20 do
+			at = k * 1.76
+			good = Motion.sample(slow, start + k / 10, Vector3.new(at, 0, 0), 17.6) and good
+		end
+		Load.clock = start + 2
+		Motion.placed(slow, Vector3.new(0, 0, 90), Vector3.new(at, 0, 0))
+		for k = 1, 40 do
+			local t = k / 10
+			local here = if t < hears then Vector3.new(at + (if stays then 0 else t * 17.6), 0, 0) else Vector3.new(0, 0, 90 + (t - hears) * 17.6)
+			good = Motion.sample(slow, start + 2 + t, here, 17.6) and good
+			if t == 1 then
+				check("...and can't grab anything from a place they've left (" .. hears .. ")", slow.shutUntil > start + 3 == (hears > 1))
+			end
+		end
+		Load.clock = start + 6
+		return good
+	end
+	check("a portal with a good connection is fine", sent(0.3))
+	check("...and with a bad one, a second and a half behind", sent(1.5))
+	check("staying where they were for good isn't their connection", not sent(99, true))
+	-- (Anywhere but the old place or the new one is still running too fast.)
+	local third = Motion.new()
+	Motion.placed(third, Vector3.new(0, 0, 90), Vector3.new(0, 0, 0))
+	check("nor is turning up somewhere else altogether", not Motion.sample(third, Load.clock + 0.7, Vector3.new(-90, 0, -60), 17.6))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1305,6 +1342,39 @@ do
 	local from, to = Seasons.when("gala", Seasons.utc(2026, 12, 25))
 	check("the last season of the year runs into the first of the next", Seasons.at(Seasons.utc(2026, 12, 31) + 86399).season.id == "winter" and Seasons.at(Seasons.utc(2027, 1, 1)).key == "gala2027" and from == Seasons.utc(2027, 1, 1) and to == Seasons.utc(2027, 1, 16))
 	check("how long is left, in words", Seasons.left(6.8 * 86400) == "6 days" and Seasons.left(30 * 3600) == "30 hours" and Seasons.left(119) == "2 minutes" and Seasons.left(20) == "1 minute")
+end
+-- Every pet has a body of its own, stands on the floor (or floats clear of it), and isn't too much to draw.
+do
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local Body, Finest = Load.module("src/shared/Models/PetBody"), Load.module("src/shared/Models/PetFinest")
+	local AROUND = { ring = true, aura = true, orbit = true, halo = true, rays = true }
+	local plain, sunk, heavy = {}, {}, {}
+	for _, p in Pets.list do
+		if not (Body[p.id] or Finest[p.id]) then
+			table.insert(plain, p.id)
+		end
+		local built = Pet.build(p.id, Load.CFrame.new(), nil)
+		local low, count = math.huge, 0
+		for name, joint in built.joints do
+			for _, limb in joint.limbs do
+				count += 1
+				local cf, s = limb.part.CFrame, limb.part.Size / 2
+				if not AROUND[name] then
+					low = math.min(low, cf.Position.Y - math.sqrt((cf.RightVector.Y * s.X) ^ 2 + (cf.UpVector.Y * s.Y) ^ 2 + (cf.LookVector.Y * s.Z) ^ 2))
+				end
+			end
+		end
+		if low < -0.12 and not p.look.float or low < -0.8 or low > 0.3 and not p.look.float then
+			table.insert(sunk, string.format("%s %.2f", p.id, low))
+		end
+		if count > (if Pets.show(p.id, nil) < 1 then 60 else 180) then
+			table.insert(heavy, p.id .. " " .. count)
+		end
+		built.model:Destroy()
+	end
+	check("every pet has a body of its own", #plain == 0, table.concat(plain, ", "))
+	check("...with its feet on the floor, or well off it", #sunk == 0, table.concat(sunk, ", "))
+	check("...and no more parts than a base full of them can bear", #heavy == 0, table.concat(heavy, ", "))
 end
 -- One part of the game breaking stops only that part, and isn't said sixty times a second.
 do

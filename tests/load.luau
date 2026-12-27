@@ -20,6 +20,20 @@ local function mark(inst)
 	return id
 end
 local waiting, busy = {}, false
+-- Nothing here takes any time, unless a test sets Load.waits: then task.wait really waits (until Load.catchUp
+-- finds it due), and whatever happens meanwhile happens in between, as it can on Roblox.
+Load.waits = false
+local threads = setmetatable({}, { __mode = "k" })
+local function thread(fn)
+	local co = coroutine.create(fn)
+	threads[co] = true
+	return function(...)
+		local ok, err = coroutine.resume(co, ...)
+		if not ok then
+			error(err, 0)
+		end
+	end
+end
 function Load.signal()
 	local s = { list = {} }
 	function s.Connect(_, fn)
@@ -44,7 +58,7 @@ function Load.signal()
 		while #waiting > 0 do
 			local w = table.remove(waiting, 1)
 			if w.c.live then
-				local ok, err = pcall(w.c.fn, table.unpack(w.args, 1, w.args.n))
+				local ok, err = pcall(if Load.waits then thread(w.c.fn) else w.c.fn, table.unpack(w.args, 1, w.args.n))
 				if not ok then
 					busy = false
 					table.clear(waiting)
@@ -404,6 +418,21 @@ Load.services.ContentProvider = {
 Load.filter = function(text)
 	return text
 end
+-- (Taking a picture and sending it: `Load.captured` is what was asked for; `Load.capture` false, and it can't be done.)
+Load.captured, Load.capture = {}, true
+Load.services.CaptureService = {
+	CaptureScreenshot = function(_, ready)
+		table.insert(Load.captured, "shot")
+		if Load.capture then
+			ready("rbxtemp://1")
+		else
+			error("not here")
+		end
+	end,
+	PromptShareCapture = function(_, content, launch)
+		table.insert(Load.captured, "share " .. launch)
+	end,
+}
 Load.services.TextService = {
 	FilterStringAsync = function(_, text)
 		local safe = Load.filter(text)
@@ -533,6 +562,11 @@ local function run(m)
 		__keyed = keyed,
 		require = Load.module,
 		Random = Random,
+		Content = {
+			fromUri = function(uri)
+				return { Uri = uri }
+			end,
+		},
 		CFrame = Load.CFrame,
 		Instance = scripted,
 		Enum = roblox.Enum,
@@ -542,6 +576,16 @@ local function run(m)
 			end,
 		},
 		PhysicalProperties = roblox.PhysicalProperties,
+		-- (Written out as the number it was made from.)
+		DateTime = {
+			fromUnixTimestamp = function(n)
+				return {
+					ToIsoDate = function()
+						return n
+					end,
+				}
+			end,
+		},
 		os = setmetatable({
 			clock = function()
 				return Load.clock
@@ -549,10 +593,25 @@ local function run(m)
 		}, { __index = os }),
 		task = {
 			spawn = function(fn, ...)
-				coroutine.wrap(fn)(...)
+				(if Load.waits then thread(fn) else coroutine.wrap(fn))(...)
 			end,
-			wait = function()
-				return 0
+			wait = function(seconds)
+				local co = coroutine.running()
+				if not Load.waits or not threads[co] then
+					return 0
+				end
+				local from = Load.clock
+				table.insert(Load.later, {
+					at = from + math.max(seconds or 0, 1 / 60),
+					fn = function()
+						local ok, err = coroutine.resume(co, Load.clock - from)
+						if not ok then
+							error(err, 0)
+						end
+					end,
+					args = {},
+				})
+				return coroutine.yield()
 			end,
 			defer = function(fn, ...)
 				fn(...)
@@ -568,6 +627,14 @@ local function run(m)
 	}
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do
 		env[name] = roblox[name]
+	end
+	-- (Lune's own keep only the first of two: a card that goes from light to dark was drawn all light.)
+	for name, Key in { ColorSequence = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequenceKeypoint } do
+		env[name] = {
+			new = function(a, b)
+				return roblox[name].new(if b == nil then a else { Key.new(0, a), Key.new(1, b) })
+			end,
+		}
 	end
 	return luau.load(source(path), { debugName = path, environment = env })()
 end

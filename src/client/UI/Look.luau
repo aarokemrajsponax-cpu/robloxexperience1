@@ -250,9 +250,19 @@ function Look.shade(parent: Instance, from: Color3, to: Color3, turn: number?): 
 	return g
 end
 
+-- A colour's two ends, for white words to stand on: `top` and `foot` are how much darker each is. (Cream
+-- made darker is the colour of mud. The one warm pale colour there is, Blessed's, is a sunrise instead:
+-- peach coming down to rose.)
+local PEACH, ROSE = Color3.fromRGB(248, 160, 98), Color3.fromRGB(206, 74, 126)
+function Look.ends(colour: Color3, top: number, foot: number): (Color3, Color3)
+	if colour.R > 0.8 and colour.G > 0.8 and colour.B < 0.8 then
+		return Palette.shade(PEACH, top * 0.55), Palette.shade(ROSE, foot * 0.7)
+	end
+	return Palette.shade(colour, top), Palette.shade(colour, foot)
+end
 -- A card in one colour, deep enough for white words: lighter at the top.
 function Look.deep(parent: Instance, colour: Color3): UIGradient
-	return Look.shade(parent, Palette.shade(colour, -0.3), Palette.shade(colour, -0.74))
+	return Look.shade(parent, Look.ends(colour, -0.3, -0.74))
 end
 
 function Look.box(parent: Instance, name: string, size: UDim2, at: UDim2?, colour: Color3?, fade: number?): Frame

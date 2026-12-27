@@ -6,7 +6,7 @@
 --   Idle     nobody's there
 --   Gather   someone has gone in: the group waits on the garden terrace for others
 --   Fight    she comes in, and it goes on until she's beaten or nobody can get up
---   Won, Lost  who got what, then everyone goes home
+--   Won, Lost  who got what, then everyone goes home, or back to the terrace to face her again
 --
 -- One battle at a time on a server. What every screen needs is kept in attributes: on
 -- ReplicatedStorage.Vespera, on each fighter's character (Health, Out, Lives, Help and the rest), and
@@ -30,10 +30,10 @@ local Bases = require(script.Parent.Bases)
 local Bodies = require(script.Parent.Bodies)
 local Lift = require(script.Parent.Lift)
 local RoundService = require(script.Parent.RoundService)
+local Track = require(script.Parent.Track)
 
 local E = Config.Vespera
 local BEAT = 0.1
-local HOLD = 6 -- held still for this much of her coming in
 local GIRTH = 4 -- how thick she is, for a weapon's reach
 
 local Court = {}
@@ -47,6 +47,9 @@ type Guest = {
 	arrived: boolean, -- through the gate, and here
 	fighting: boolean,
 	ready: boolean,
+	seen: boolean, -- has watched her come in before
+	skipped: boolean, -- and doesn't want to again
+	again: boolean, -- has paid to go straight into another
 	last: Vector3, -- where they were last seen (from the middle of the floor)
 	presses: number,
 	pressAt: number,
@@ -78,7 +81,7 @@ local beat, slow = 0, 1
 -- Set by Main: the outside of the floor falls away, or is whole again.
 Court.onFloor = function(_reach: number) end
 
-local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot1Ready", "Slot2Ready", "Lives", "Help", "Rises" }
+local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Lives", "Help", "Rises" }
 
 local state = Instance.new("Folder")
 state.Name = "Vespera"
@@ -249,6 +252,9 @@ local function join(g: Guest, k: number, n: number, now: number)
 	local save = Bases.saveOf(g.player)
 	if save then
 		save.vespera.paid = 0 -- (spent: the battle is on)
+		g.seen, g.skipped = save.vespera.seen > 0, false
+		g.player:SetAttribute("Seen", if g.seen then true else nil)
+		save.vespera.seen += 1
 		Bases.touch(g.player)
 	end
 	c:addFighter(g.id, Stats.of(RoundService.levels(g.player)), RoundService.weapon(g.player), RoundService.slots(g.player))
@@ -297,6 +303,7 @@ local function strip(player: Player)
 		end
 	end
 	player:SetAttribute("Ready", nil)
+	player:SetAttribute("Seen", nil)
 end
 
 -- Their entry again, and told so.
@@ -352,7 +359,7 @@ local function come(player: Player)
 	if not ok then
 		Bases.show(player, "vespera", { what = why })
 		return
-	elseif not Bases.charge(player, E.cost) then
+	elseif not Bases.charge(player, E.cost, "Vespera") then
 		return -- (told what they're short of)
 	end
 	save.vespera.paid = E.cost
@@ -362,13 +369,16 @@ local function come(player: Player)
 		id = id,
 		body = Bodies.ofPlayer(player, function(distance: number)
 			Motion.pushed(track, distance)
-		end, function(at: Vector3)
-			Motion.placed(track, at)
+		end, function(at: Vector3, from: Vector3?)
+			Motion.placed(track, at, from)
 		end),
 		track = track,
 		arrived = false,
 		fighting = false,
 		ready = false,
+		seen = false,
+		skipped = false,
+		again = false,
 		last = Domain.Terrace.at,
 		presses = Config.Movement.presses,
 		pressAt = os.clock(),
@@ -452,7 +462,10 @@ local function finish(won: boolean, now: number)
 	for id, f in v.fighters do
 		local g = guests[id]
 		if g then
-			table.insert(list, { who = g.player.UserId, name = g.player.DisplayName, points = math.floor(f.points + 0.5) })
+			table.insert(list, {
+				who = g.player.UserId, name = g.player.DisplayName, points = math.floor(f.points + 0.5),
+				dealt = math.floor(f.dealt + 0.5), blooms = f.bloomed, saved = f.saved, answered = f.answered, falls = f.falls,
+			})
 		end
 	end
 	table.sort(list, function(a, b)
@@ -460,6 +473,9 @@ local function finish(won: boolean, now: number)
 	end)
 	for id, g in guests do
 		local got: { [string]: any } = {}
+		if g.fighting then
+			Track.vespera(g.player, won, v:reached())
+		end
 		if g.fighting and v:earned(id) then
 			if won then
 				got = reward(g.player, seconds)
@@ -468,7 +484,21 @@ local function finish(won: boolean, now: number)
 				Bases.pay(g.player, got.money)
 			end
 			got.earned = true
+			local save = Bases.saveOf(g.player)
+			if save then
+				-- (Lost before: she's a little gentler next time. Won: she isn't.)
+				local mine = save.vespera
+				mine.tries = if won then 0 else mine.tries + 1
+				got.gentler = not won and #list == 1 and (mine.tries - 1) * E.mercy.each < E.mercy.most - 1e-6
+				if won and v:flawless(id) then
+					mine.flawless += 1
+					got.flawless = true
+				end
+				Bases.touch(g.player)
+			end
 		end
+		got.left = v.health / math.max(1, v.most)
+		got.cost = E.cost
 		got.kind, got.won, got.seconds, got.list, got.phase = "result", won, seconds, list, v:reached()
 		if g.arrived then
 			Net.event("Boss"):FireClient(g.player, got)
@@ -507,13 +537,12 @@ local function start(now: number)
 	clear()
 	using = table.clone(rules)
 	rules = { level = "Normal", double = false }
-	local v = Vespera.new(random, using.level)
 	local c = Contest.new(function(): boolean
 		return false
 	end)
 	c.mend = E.regen
 	c.open = true
-	fight, contest = v, c
+	contest = c
 	began, day = now, Eastern.window(clock()).day
 	local list: { Guest } = {}
 	for _, g in guests do
@@ -524,6 +553,13 @@ local function start(now: number)
 	table.sort(list, function(a, b)
 		return a.id < b.id
 	end)
+	local tries = math.huge -- (what whoever has lost the least to her has lost)
+	for _, g in list do
+		local save = Bases.saveOf(g.player)
+		tries = math.min(tries, if save then save.vespera.tries else 0)
+	end
+	local v = Vespera.new(random, using.level, tries)
+	fight = v
 	enter("Fight", now, E.limit)
 	set(state, "Level", using.level)
 	set(state, "Limit", clock() + E.limit)
@@ -531,8 +567,26 @@ local function start(now: number)
 		join(g, k, #list, now)
 		g.body.still(true)
 	end
-	held = now + HOLD
+	held = now + E.film
 	v:begin(now)
+end
+
+-- Whoever wants to face her again, straight back to the terrace: they've paid, and they're ready.
+local function regather(now: number)
+	clear()
+	enter("Gather", now, E.gather)
+	local n = 0
+	for _, g in guests do
+		if g.again then
+			n += 1
+			g.again, g.fighting, g.ready = false, false, true
+			strip(g.player)
+			g.player:SetAttribute("Ready", true)
+			g.body.still(false)
+			arm(g)
+			put(g, Domain.wait_(n), Vector3.new(0, 0, -1))
+		end
+	end
 end
 
 -- Knocked out: down where they are, until a friend or their own strength gets them up.
@@ -834,6 +888,7 @@ local function press(player: Player, button: unknown, now: number)
 		if c:canHit(g.id, now) and now >= g.track.shutUntil then
 			local fighter = c.fighters[g.id]
 			c:hit(g.id, {}, now)
+			v:answer(g.id, now)
 			for _, target in reached(g, at) do
 				land(g.id, target, Config.Weapons[fighter.weapon].damage * fighter.stats.hit, now)
 			end
@@ -1000,7 +1055,7 @@ local function publish(now: number)
 			set(model, "Out", fighter.outUntil ~= nil)
 			set(model, "Lives", f.lives)
 			set(model, "Help", if fighter.outUntil and f.help > 0 then math.floor(f.help * 100) else nil)
-			set(model, "Rises", if fighter.outUntil and f.lives > 0 and f.outAt then at(f.outAt + E.back) else nil)
+			set(model, "Rises", if fighter.outUntil and f.lives > 0 and f.outAt then at(f.outAt + v:back()) else nil)
 			set(model, "Bubble", at(fighter.bubbleUntil))
 			set(model, "Boost", at(fighter.boostAt + Config.Boost.time))
 			set(model, "BoostReady", at(fighter.boostAt + Config.Boost.cooldown))
@@ -1090,12 +1145,21 @@ function Court.step(now: number, dt: number)
 		pass(now)
 		publish(now)
 	end
-	if (stage == "Won" or stage == "Lost") and now >= endsAt then
+	local again = many(function(g)
+		return g.again
+	end)
+	if (stage == "Won" or stage == "Lost") and (now >= endsAt or again == many()) then
 		for _, g in table.clone(guests) do
-			Court.leave(g.player)
+			if not g.again then
+				Court.leave(g.player)
+			end
 		end
-		-- (A moment for the doors; then there's nobody here, and it's Idle.)
-		endsAt = now + 5
+		if again > 0 then
+			regather(now)
+		else
+			-- (A moment for the doors; then there's nobody here, and it's Idle.)
+			endsAt = now + 5
+		end
 	end
 end
 
@@ -1195,6 +1259,37 @@ local ASK: { [string]: (player: Player) -> () } = {
 		end
 	end,
 	call = call,
+	skip = function(player: Player)
+		local g, v, now = guests[Bodies.idOf(player)], fight, os.clock()
+		if g and g.fighting and g.seen and v and stage == "Fight" then
+			g.skipped = true
+			-- (She doesn't hurry past somebody who's still watching.)
+			if many(function(o)
+				return o.fighting and not o.skipped
+			end) == 0 and now < held then
+				held = now
+				v:hurry(now)
+				pass(now)
+			end
+		end
+	end,
+	again = function(player: Player)
+		local g = guests[Bodies.idOf(player)]
+		if not g or not g.arrived or g.again or (stage ~= "Won" and stage ~= "Lost") or Lift.moving(player) then
+			return
+		elseif not Court.isOpen() then
+			Bases.show(player, "vespera", { what = "shut" })
+			return
+		end
+		local save = Bases.saveOf(player)
+		if save and Bases.charge(player, E.cost, "Vespera") then
+			-- (It comes back if they change their mind before it begins, as it always does.)
+			save.vespera.paid = E.cost
+			g.again = true
+			player:SetAttribute("Ready", true)
+			Bases.touch(player)
+		end
+	end,
 }
 
 function Court.ask(player: Player, about: unknown)
@@ -1234,13 +1329,14 @@ function Court.start()
 				return
 			end
 			Motion.pause(guests[id].track)
+			local last = guests[id].last -- (kept: until it's moved, the new body is back on the island)
 			character:WaitForChild("HumanoidRootPart", 10)
 			character:WaitForChild("Humanoid", 10)
 			task.wait()
 			local g = guests[id]
 			if g and player.Character == character then
 				arm(g)
-				put(g, g.last, Vector3.new(0, 0, -1))
+				put(g, last, Vector3.new(0, 0, -1))
 				g.body.still(g.fighting and not alive(id) and stage == "Fight")
 			end
 		end)

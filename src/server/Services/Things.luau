@@ -61,8 +61,9 @@ function Things.carry(p: BasePart, model: Model)
 	weld.Part0 = root
 	weld.Part1 = p
 	weld.C0 = offset
-	weld.Parent = p
+	-- (Let go of first: joined while it's still held in place, it would hold whoever's carrying it too.)
 	p.Anchored = false
+	weld.Parent = p
 end
 
 function Things.clear()

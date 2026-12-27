@@ -55,13 +55,27 @@ local function flatLook(root: BasePart): Vector3
 	return if level.Magnitude > 0.01 then level.Unit else Vector3.new(0, 0, -1)
 end
 
+-- Where a body is, by its middle. A cheat's device can say that its place isn't a number, or is without
+-- end, and then nothing measured from it means anything: that's far below the floor, where it's found at once.
+local NOWHERE = Vector3.new(0, -1000, 0)
+local function spotOf(root: BasePart): Vector3
+	local at = root.CFrame.Position
+	return if at.Magnitude < 1e6 then at else NOWHERE
+end
+Bodies.spotOf = spotOf
+
 function Bodies.place(model: Model, at: Vector3, look: Vector3)
 	local root = rootOf(model)
 	if not root then
 		return
 	end
 	local stand = at + Vector3.new(0, rise(model, root) + 0.2, 0)
-	model:PivotTo(CFrame.lookAt(stand, stand + Vector3.new(look.X, 0, look.Z)) * root.CFrame:ToObjectSpace(model:GetPivot()))
+	local to = CFrame.lookAt(stand, stand + Vector3.new(look.X, 0, look.Z))
+	if spotOf(root) == NOWHERE then
+		root.CFrame = to -- (the rest hangs from it)
+	else
+		model:PivotTo(to * root.CFrame:ToObjectSpace(model:GetPivot()))
+	end
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
@@ -78,8 +92,9 @@ function Bodies.idOf(player: Player): string
 	return "p" .. player.UserId
 end
 
--- `onPush` and `onPlace` tell the movement check what the game itself did to them.
-function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPlace: (at: Vector3) -> ()): Match.Body
+-- `onPush` and `onPlace` tell the movement check what the game itself did to them (`from`: where they
+-- were when it put them somewhere).
+function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPlace: (at: Vector3, from: Vector3?) -> ()): Match.Body
 	local body: Match.Body
 	local flyUntil = -math.huge
 	body = {
@@ -93,7 +108,7 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 			if not character or not root or not humanoid or humanoid.Health <= 0 then
 				return nil
 			end
-			return root.CFrame.Position - Vector3.new(0, rise(character, root), 0)
+			return spotOf(root) - Vector3.new(0, rise(character, root), 0)
 		end,
 		facing = function(): Vector3
 			local root = rootOf(player.Character)
@@ -122,7 +137,7 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 		place = function(at: Vector3, look: Vector3)
 			local character = player.Character
 			if character then
-				onPlace(at)
+				onPlace(at, body.feet())
 				Bodies.place(character, at, look)
 			end
 		end,

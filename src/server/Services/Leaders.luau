@@ -55,13 +55,20 @@ function Leaders.write(board: Instance?, rows: { Row })
 	end
 end
 
+-- (What was last written down for whoever is here: only what's new is written again.)
+local wrote: { [Player]: number } = {}
+
 local function everywhere(): { Row }?
 	local ok, rows = pcall(function()
 		local store = DataStoreService:GetOrderedDataStore(STORE)
 		for _, player in Players:GetPlayers() do
 			local save = Bases.saveOf(player)
-			if save and save.won > 0 then
-				store:SetAsync(tostring(player.UserId), save.won)
+			local won = if save then save.won else 0
+			-- (Each on its own: Roblox being too busy for one of them doesn't cost everyone the board.)
+			if won > 0 and wrote[player] ~= won and pcall(function()
+				store:SetAsync(tostring(player.UserId), won)
+			end) and Players:GetPlayerByUserId(player.UserId) == player then
+				wrote[player] = won
 			end
 		end
 		local list: { Row } = {}
@@ -82,6 +89,9 @@ function Leaders.start(lobby: Instance)
 		task.delay(EVERY, again)
 	end
 	task.delay(5, again)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		wrote[player] = nil
+	end)
 end
 
 return Leaders
