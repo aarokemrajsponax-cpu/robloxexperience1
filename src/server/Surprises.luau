@@ -133,6 +133,13 @@ function Surprises.heard(self: Surprises, event: Contest.Event)
 	end
 end
 
+-- Whether it can move somebody just now. (Never anyone still learning: no surprise begins with one of them in
+-- the round, but they can ride up in the middle of it.)
+local function can(m: Match.Match, id: string): boolean
+	local fighter, body = m.contest.fighters[id], m.bodies[id]
+	return fighter ~= nil and not fighter.fresh and not fighter.outUntil and not m.iced[id] and not body.flying()
+end
+
 -- The whirlwind: anyone it touches goes up in the air and comes down somewhere else, still holding what
 -- they had. A cocoon on the ground goes too.
 local function whirl(self: Surprises, now: number, t: number)
@@ -148,8 +155,7 @@ local function whirl(self: Surprises, now: number, t: number)
 		return Nav.safe(math.clamp(at.X + math.cos(turn) * far, -78, 78), math.clamp(at.Z + math.sin(turn) * far, -78, 78))
 	end
 	for id, body in m.bodies do
-		local fighter = m.contest.fighters[id]
-		local feet = if fighter and not fighter.outUntil and not m.iced[id] and not body.flying() then body.feet() else nil
+		local feet = if can(m, id) then body.feet() else nil
 		if feet and now >= (self.again[id] or 0) and level(feet - at).Magnitude <= reach and math.abs(feet.Y - at.Y) <= HEIGHT then
 			self.again[id] = now + (about.every or 3)
 			if not m.contest:parry(nil, id, now) then
@@ -207,7 +213,7 @@ local function shower(self: Surprises, now: number, t: number)
 		m.contest:tell({ kind = "starLand", at = star.at })
 		for id, body in m.bodies do
 			local fighter = m.contest.fighters[id]
-			local feet = if fighter and not fighter.outUntil and not m.iced[id] and not body.flying() then body.feet() else nil
+			local feet = if can(m, id) then body.feet() else nil
 			local gap = if feet then level(feet - star.at) else nil
 			if feet and gap and gap.Magnitude <= wide and math.abs(feet.Y - star.at.Y) <= HEIGHT and not m.contest:parry(nil, id, now) then
 				-- (Half as far with a cocoon: nobody's carried to safety by one.)

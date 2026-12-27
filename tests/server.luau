@@ -968,6 +968,15 @@ do
 	check("five of a kind become a cocoon of the next", traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.pets == 4 and #save.hatching == 1 and save.hatching[1].rarity == "Uncommon" and save.counts.Trade == 1)
 	check("...and it can't be done twice with the same five", not traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.hatching == 1)
 	check("every kind on the ladder leads to the next, and the finest to nothing", Economy.nextKind("Common") == "Uncommon" and Economy.nextKind("Celestial") == "Secret" and Economy.nextKind("Ethereal") == "Blessed" and Economy.nextKind("Blessed") == nil and Economy.nextKind("Dusk") == nil and Economy.nextKind("Frostlight") == nil)
+	do
+		local pets, hatching, queue, buddy = save.pets, save.hatching, save.queue, save.buddy
+		save.pets, save.hatching, save.queue, save.buddy = {}, {}, {}, -1
+		for k = 1, 5 do
+			table.insert(save.pets, { uid = 820 + k, id = "tabby", level = 1 })
+		end
+		check("...nor by somebody who'd have no pet left", not traded({ kind = "Common", pets = { 821, 822, 823, 824, 825 } }) and #save.pets == 5 and #save.hatching + #save.queue == 0)
+		save.pets, save.hatching, save.queue, save.buddy = pets, hatching, queue, buddy
+	end
 	-- Awards.
 	local Awards, Given = Load.module("src/shared/Awards"), Load.module("src/server/Services/Awards")
 	Given.look(fay)
