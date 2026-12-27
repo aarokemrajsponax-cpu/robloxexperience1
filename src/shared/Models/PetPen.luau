@@ -20,7 +20,6 @@ export type Pen = {
 	finish: string?,
 	joints: { [string]: Joint },
 	gait: string, -- how it gets about (client/Views/PetView)
-	top: number, -- how high it reaches, ears and all
 	fur: Color3,
 	dark: Color3, -- the fur in shade
 	mark: Color3,
@@ -74,7 +73,7 @@ function PetPen.new(m: Model, at: CFrame, pet: Pets.Pet, finish: string?, whole:
 	local tone = if finish then TONES[finish] else nil
 	local about = Palette.Rarity[pet.rarity]
 	local dark = Palette.shade(L.fur, -0.22)
-	local P = { pet = pet, look = L, show = Pets.show(pet.id, finish), finish = finish, joints = {}, gait = "waddle", top = 0, fur = L.fur, dark = dark, mark = L.mark or dark, lit = if tone then tone.lit else L.accent } :: Pen
+	local P = { pet = pet, look = L, show = Pets.show(pet.id, finish), finish = finish, joints = {}, gait = "waddle", fur = L.fur, dark = dark, mark = L.mark or dark, lit = if tone then tone.lit else L.accent } :: Pen
 	local current: Joint
 	local size = whole
 	function P.joint(name, base, s)

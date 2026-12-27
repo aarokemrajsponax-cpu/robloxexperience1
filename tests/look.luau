@@ -64,10 +64,11 @@ function SHOW.zoo()
 	end
 end
 -- Some pets, or all of them (LOOK_PETS="fox stag"), in a cell 20 wide each, by daylight. LOOK_FINISH: Gold or
--- Starlit. LOOK_BLACK: only their shapes, without what goes round them, to tell them apart by.
+-- Starlit. LOOK_BLACK: only their shapes, without what goes round them, to tell them apart by. LOOK_JOY
+-- (0 at rest, 0.7 running, 1 delighted): each as PetView moves it, a twelfth of a second on from the one before.
 function SHOW.menagerie()
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
-	local black, finish = process.env.LOOK_BLACK, process.env.LOOK_FINISH
+	local black, finish, joy = process.env.LOOK_BLACK, process.env.LOOK_FINISH, tonumber(process.env.LOOK_JOY or "")
 	local ids = {}
 	for id in string.gmatch(process.env.LOOK_PETS or "", "%a+") do
 		table.insert(ids, id)
@@ -85,6 +86,23 @@ function SHOW.menagerie()
 			Kit.block(W, "Floor", V.new(20, 1, 18), CF.new(k * 20, -1.1, 0), Palette.Floor)
 			Kit.block(W, "Back", V.new(20, 24, 1), CF.new(k * 20, 6, 9), Palette.Lining)
 			Kit.block(W, "Side", V.new(1, 24, 20), CF.new(k * 20 + 9, 6, 0), Palette.Lining)
+		end
+		if joy then
+			local PetView = Load.module("src/client/Views/PetView")
+			local view = PetView.make(id, W, finish)
+			view.seed = 0
+			for n = 0, 60 do
+				PetView.pose(view, CF.new(k * 20, 0, 0), 2 + k / 12 + (n - 60) / 60, joy)
+			end
+			-- (Nothing here works the welds, so they're worked out by hand: the root's first.)
+			for pass = 1, 2 do
+				for _, w in view.model:GetDescendants() do
+					if w:IsA("Weld") and (w.Part0 == view.rig.root) == (pass == 1) then
+						w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+					end
+				end
+			end
+			continue
 		end
 		local b = Pet.build(id, CF.new(k * 20, if Pets.byId[id].look.float then 0.85 else 0, 0), W, finish)
 		if black then

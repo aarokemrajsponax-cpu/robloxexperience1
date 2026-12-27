@@ -18,8 +18,8 @@ local Pet = {}
 
 export type Limb = PetPen.Limb
 export type Joint = PetPen.Joint
--- `gait`: how it gets about.
-export type Built = { model: Model, root: Part, joints: { [string]: Joint }, gait: string }
+-- `gait`: how it gets about. `top`: how high it reaches, from the middle of its feet.
+export type Built = { model: Model, root: Part, joints: { [string]: Joint }, gait: string, top: number }
 
 function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): Built
 	local pet = Pets.byId[id] or Pets.list[1]
@@ -32,11 +32,17 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 	local P = PetPen.new(m, at, pet, finish, whole)
 	local plan = PetBody[pet.id] or PetFinest[pet.id] or PetBody.pup
 	plan(P)
+	local top = 0
+	for _, joint in P.joints do
+		for _, limb in joint.limbs do
+			top = math.max(top, limb.part.CFrame.Position.Y - at.Position.Y + math.max(limb.part.Size.Y, limb.part.Size.X) * 0.4)
+		end
+	end
 	PetAura.build(P, whole)
 	if parent then
 		m.Parent = parent
 	end
-	return { model = m, root = root, joints = P.joints, gait = P.gait }
+	return { model = m, root = root, joints = P.joints, gait = P.gait, top = top }
 end
 
 -- Puts a pet at `at`, with each joint turned by `pose` (a joint it doesn't name stays as built).

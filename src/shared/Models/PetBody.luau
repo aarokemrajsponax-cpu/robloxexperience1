@@ -555,7 +555,7 @@ function plans.dragon(P)
 		for k = -1, 1 do
 			P.egg("Claw", side * 0.14 + k * 0.2, -0.52, -1.32, 0.16, 0.18, 0.32, L.claws or Palette.White, METAL)
 		end
-		PetLimbs.leather(P, side, CF(side * 0.5, 2.2, 0.6), 0.86, 12)
+		PetLimbs.leather(P, side, CF(side * 0.5, 2.3, 0.6), 0.74, 16)
 	end
 	P.joint("tail", CF(0, 0.5, 1.1))
 	local line = curve(V(0, 0, 0), V(0, -0.5, 1.8), V(2.4, -0.4, 1.6), V(2.1, 0.0, -0.4), 6)
@@ -808,7 +808,7 @@ function plans.nova(P)
 		P.egg("Foot", side * 0.1, -0.32, -0.76, 0.42, 0.32, 0.62, L.accent, LIT)
 	end
 	P.joint("tail", CF(0, 0.95, 0.9))
-	PetLimbs.tails(P, 9, 2.6, 1.9)
+	PetLimbs.tails(P, 9, 2.5, 1.7)
 	PetFace.build(P, CF(0, 2.7, -0.4), 0.96, "dog")
 end
 
@@ -1172,7 +1172,7 @@ function plans.bat(P)
 		for k = -1, 1, 2 do
 			P.egg("Claw", k * 0.08, -0.26, -0.14, 0.1, 0.14, 0.2, L.claws or Palette.White, METAL)
 		end
-		PetLimbs.leather(P, side, CF(side * 0.42, 1.5, 0.3), 0.84, 8)
+		PetLimbs.leather(P, side, CF(side * 0.42, 1.5, 0.3), 0.8, 14)
 	end
 	PetFace.build(P, CF(0, 2.24, -0.14), 1.04)
 	P.on("head")
