@@ -67,6 +67,7 @@ local alert = false
 local staying = false -- in for another round
 local began = os.clock()
 local arrived = false
+local landed, told = false, false -- the world's here; and the server knows, so they can walk
 local SLOWEST = 110 -- seconds a save can take to open; the server has said so by then if it won't
 local looked = 0
 local showMe: string? = nil -- the machine they asked to be shown the way to (GO, on the line that says what's next)
@@ -969,14 +970,21 @@ function Home.step(now: number, dt: number, phase: string?)
 	local home = Home.atHome()
 	local y = you
 	local root = rootOf()
+	if not landed then
+		landed = Workspace:FindFirstChild("Lobby") ~= nil and Workspace:FindFirstChild("Arena") ~= nil and Workspace:FindFirstChild("Cocoons") ~= nil
+	elseif y and not told then
+		told = true
+		ask("landed")
+	end
 	if not arrived then
 		local gone = now - began
-		if (y and root and player:GetAttribute("Place") ~= nil and gone > 1.2) or gone > (if y then 8 else SLOWEST) then
+		if (y and landed and root and player:GetAttribute("Place") ~= nil and gone > 1.2) or gone > (if y and landed then 8 else SLOWEST) then
 			arrived = true
 			Doors.open()
-		elseif not y and gone > 4 then
-			-- (They've just left another server, and it's still putting their things away.)
-			Doors.wait("OPENING YOUR BASE")
+		elseif gone > 4 and not (y and landed) then
+			-- (The island's still on its way; or they've just left another server, and it's still putting
+			-- their things away.)
+			Doors.wait(if y then "LOADING THE ISLAND" else "OPENING YOUR BASE")
 		end
 	end
 	local running = Seasons.running(serverNow)

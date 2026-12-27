@@ -95,6 +95,21 @@ roblox.implementProperty("BasePart", "Position", function(p)
 end, function() end)
 
 Load.catchUp() -- (their save opens)
+-- (`Load.late`: the world is still on its way when the client starts. `Play.come()` brings it.)
+local coming = {}
+local bots = Workspace.ComputerPlayers
+for _, name in if Load.late then { "Lobby", "Arena", "Cocoons", "ComputerPlayers", "Helpers", "Domain", "ArenaStand", "Court" } else {} do
+	local m = Workspace:FindFirstChild(name)
+	if m then
+		m.Parent = nil
+		table.insert(coming, m)
+	end
+end
+local function come()
+	for _, m in coming do
+		m.Parent = Workspace
+	end
+end
 Load.server = false
 local ok, err = pcall(Load.module, "src/client/Main")
 check("the client starts", ok, err)
@@ -120,7 +135,7 @@ local shy = {}
 local function tick(seconds, each)
 	for _ = 1, math.floor(seconds * 20 + 0.5) do
 		Load.clock += 0.05
-		for _, model in Workspace.ComputerPlayers:GetChildren() do
+		for _, model in bots:GetChildren() do
 			local h, root = model:FindFirstChildOfClass("Humanoid"), model:FindFirstChild("HumanoidRootPart")
 			local to = Load.walks[Load.mark(h)]
 			if to and not root.Anchored then
@@ -239,7 +254,7 @@ end
 return {
 	Load = Load, ava = ava, gui = gui, camera = camera, touch = touch, character = character, broken = broken, safely = safely,
 	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use,
-	base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
+	come = come, base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
 		frame(dt)
 	end,
 }

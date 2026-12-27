@@ -288,6 +288,7 @@ end
 do
 	local sam = join("Sam", 904)
 	tick(1)
+	ask(sam, "landed")
 	ask(sam, "skip")
 	local s = homeOf(sam).save
 	s.money, s.rides, s.earned = 200, 5, 0

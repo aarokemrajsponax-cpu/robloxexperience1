@@ -75,6 +75,11 @@ local counts = { rides = 0, enters = 0, quits = 0, fights = 0, won = 0, lost = 0
 
 local function live(s)
 	local p = s.player
+	-- (Their screen says when the island's there, as a real one does.)
+	if not s.landed and Bases.saveOf(p) then
+		s.landed = true
+		ask(p, "landed")
+	end
 	local place = p:GetAttribute("Place")
 	local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 	-- About: at a run, never faster than anybody could.

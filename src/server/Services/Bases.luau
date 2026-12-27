@@ -41,7 +41,9 @@ type Home = {
 	padAt: number, -- the pad can pay out again
 	paidAt: number, -- when it last did
 	boost: number, -- how much more their pets earn, for friends being here
-	frozen: boolean, -- held still by the owner
+	frozen: boolean,
+	landed: boolean, -- their screen has the island, so there's a floor under them
+	came: number, -- held still by the owner
 	backAt: number, -- when they can next be taken straight back to their base
 	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
@@ -387,6 +389,7 @@ local function settled(home: Home): boolean
 	return home.player:GetAttribute("Place") == "home" and home.training == nil and not home.frozen and not Bases.leaving(home.player) and os.clock() >= home.track.shutUntil
 end
 
+local LANDING = 45 -- seconds anybody is held still at most, waiting for their screen to get the island
 local ASK: { [string]: (home: Home, about: any) -> () } = {}
 
 function ASK.ride(home)
@@ -619,6 +622,20 @@ function ASK.style(home, name)
 	dress(home)
 	changed(home)
 end
+-- Their screen has the island now: they can walk.
+local function land(home: Home)
+	if home.landed then
+		return
+	end
+	home.landed = true
+	local root = Bodies.rootOf(home.player.Character)
+	if root and home.player:GetAttribute("Place") == "home" and home.training == nil and not home.frozen then
+		root.Anchored = false
+	end
+end
+function ASK.landed(home)
+	land(home)
+end
 -- Their screen has missed something.
 function ASK.all(home)
 	changed(home)
@@ -683,6 +700,13 @@ function Bases.pace(player: Player): number
 	return E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * level / Config.TopLevel
 end
 
+-- (Anybody off on a ride is free to walk where they get to, whatever their screen has said.)
+function Bases.land(player: Player)
+	local home = homes[player]
+	if home then
+		land(home)
+	end
+end
 -- Puts a player in their base, looking in at their pets.
 function Bases.arrive(player: Player)
 	local home, character = homes[player], player.Character
@@ -704,7 +728,8 @@ function Bases.arrive(player: Player)
 			p:RequestStreamAroundAsync(at, 3)
 		end)
 	end)
-	root.Anchored = home.frozen
+	-- (Held still until their screen has the island: it's a lot to send, and until then there's no floor.)
+	root.Anchored = home.frozen or not home.landed
 	Bodies.place(character, at, home.frame.LookVector)
 	Motion.placed(home.track, at)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -742,6 +767,8 @@ local function opened(player: Player, save: Data.Save)
 		boost = 1,
 		unlucky = 0,
 		frozen = false,
+		landed = false,
+		came = os.clock(),
 		free = false,
 		backAt = 0,
 	}
@@ -798,6 +825,9 @@ end
 -- One base's share of a beat.
 local function keep(player: Player, home: Home, now: number, passed: number)
 	local s = home.save
+	if now - home.came > LANDING then
+		land(home)
+	end
 	local income = earns(home)
 	local most = Economy.padMost(income)
 	if s.pad < most then

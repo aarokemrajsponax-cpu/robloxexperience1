@@ -47,7 +47,6 @@ local C = Config.Contest
 local player = Players.LocalPlayer
 local me = "p" .. player.UserId
 local state = ReplicatedStorage:WaitForChild("Round")
-local cocoons = Workspace:WaitForChild("Cocoons")
 local press = Net.event("Press") :: RemoteEvent
 
 local DROP_HOLD = 0.5 -- hold the grab button this long to put a cocoon down
@@ -120,13 +119,22 @@ local function where(id: unknown): Vector3?
 	local r = rootOf(modelOf(id))
 	return if r then r.CFrame.Position else nil
 end
+-- The cocoons there are. (They come with the rest of the world, which is a lot to send and can be a while
+-- after the player. Nothing here waits for it: the loading doors are up long before.)
+local place: Instance? = nil
+local function cocoons(): { any }
+	if not place or not place.Parent then
+		place = Workspace:FindFirstChild("Cocoons")
+	end
+	return if place then place:GetChildren() else {}
+end
 -- The cocoon drawn over somebody's head.
 local function carriedBy(model: Model): Model?
 	local id = model:GetAttribute("Holding")
 	if id == nil then
 		return nil
 	end
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:GetAttribute("Id") == id then
 			return CocoonView.modelOf(o)
 		end
@@ -134,7 +142,7 @@ local function carriedBy(model: Model): Model?
 	return nil
 end
 local function held(): BasePart?
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:IsA("BasePart") and o:GetAttribute("Holder") == me then
 			return o
 		end
@@ -154,7 +162,7 @@ local function near(also: boolean?): BasePart?
 	end
 	local now = os.clock()
 	local best: BasePart?, bestFar = nil, C.grabReach - 0.3
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and (also or (slippery[o:GetAttribute("Id")] or -math.huge) <= now) then
 			local far = farFrom(r, o)
 			if far <= bestFar then
@@ -343,7 +351,7 @@ local function grab(down: boolean)
 		return
 	end
 	local free, taken = math.huge, math.huge
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if r and o:IsA("BasePart") then
 			if o:GetAttribute("State") == "held" then
 				taken = math.min(taken, (o.CFrame.Position - Vector3.new(0, 7, 0) - r.CFrame.Position).Magnitude)
@@ -393,7 +401,7 @@ local function ability(slot: number)
 	if name == "Magnet" then
 		local r = rootOf(player.Character)
 		local any = r ~= nil and Court.inDomain() and Court.nectar(r.CFrame.Position, Config.Abilities.Magnet.reach)
-		for _, o in cocoons:GetChildren() do
+		for _, o in cocoons() do
 			if r and o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and not Court.inDomain() then
 				local gap = o.CFrame.Position - r.CFrame.Position
 				any = any or Vector3.new(gap.X, 0, gap.Z).Magnitude <= Config.Abilities.Magnet.reach
@@ -631,7 +639,7 @@ function ON.fumbled(e, at, own)
 end
 function ON.grabbed(e, at, own)
 	local rarity = nil
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:GetAttribute("Id") == e.object then
 			rarity = o:GetAttribute("Rarity")
 		end
@@ -856,7 +864,7 @@ function ON.ability(e, at, own)
 	end
 end
 function ON.pulled(e)
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:IsA("BasePart") and o:GetAttribute("Id") == e.object then
 			local to = where(e.who)
 			local drawn = CocoonView.modelOf(o)
@@ -1027,7 +1035,7 @@ end
 -- A round has just begun: is there something special in it?
 local function rareHere()
 	local best: string? = nil
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		local rarity = o:GetAttribute("Rarity")
 		local about = if type(rarity) == "string" then Config.Rarities[rarity] else nil
 		if about and about.show >= 2 and (not best or about.order > Config.Rarities[best].order) then
@@ -1110,7 +1118,7 @@ end
 local slots: { any } = {}
 local function chips(): { any }
 	local n = 0
-	for _, o in cocoons:GetChildren() do
+	for _, o in cocoons() do
 		if o:IsA("BasePart") then
 			n += 1
 			local s = slots[n] or {}

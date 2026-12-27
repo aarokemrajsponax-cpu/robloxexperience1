@@ -18,6 +18,7 @@ local moving: { [Player]: boolean } = {}
 local owed: { [Player]: number } = {} -- fares taken, and the doors not shut yet
 
 local function take(player: Player, to: string, arrive: () -> (), at: Vector3?)
+	Bases.land(player)
 	moving[player] = true
 	Bases.show(player, "lift", { to = to })
 	task.spawn(function()
