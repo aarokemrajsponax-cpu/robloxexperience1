@@ -474,6 +474,7 @@ local Config = {
 			Hits = { group = 2, most = 25, line = "Land 25 hits", icon = "Shove" },
 			Outs = { group = 2, most = 4, line = "Knock out 4 fighters", icon = "Skull" },
 			Hold = { group = 2, most = 60, line = "Hold cocoons for 60 seconds", icon = "Grip" },
+			Snatch = { group = 2, most = 5, line = "Steal 5 cocoons from rivals", icon = "Grab" },
 			Win = { group = 3, most = 2, line = "Win 2 cocoons", icon = "Crown" },
 			Best = { group = 3, most = 2, line = "Be the best at something twice", icon = "Star" },
 		} :: { [string]: { group: number, most: number, line: string, icon: string } },

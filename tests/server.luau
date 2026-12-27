@@ -271,6 +271,17 @@ local function lastSent(name)
 	end
 	return nil
 end
+-- What the server has told a screen about itself, by kind, since `from` (an index into Load.sent).
+local function shownSince(kind, from)
+	local list = {}
+	for i = from, #Load.sent do
+		local s = Load.sent[i]
+		if s.name == "Show" and s.args[1].kind == kind then
+			table.insert(list, s.args[1])
+		end
+	end
+	return list
+end
 local function phase()
 	return Storage.Round:GetAttribute("Phase")
 end
@@ -774,6 +785,22 @@ do
 		end
 	end
 	check("...and only for the day's own three", save.money == before + Config.Goals.least)
+	-- (Every kind there is, is counted by something: a goal nobody could ever do is worse than none.)
+	do
+		local counted = {}
+		local real, counts = Daily.count, table.clone(save.counts)
+		Daily.count = function(_, kind)
+			counted[kind] = true
+		end
+		Load.module("src/server/Services/RoundService").onReport(p, { hits = 1, outs = 1, grabs = 1, held = 1, won = 1, best = 1, snatched = 1, lastSteals = 0 })
+		Load.module("src/server/Services/Bases").onHatch(p)
+		Daily.count, save.counts = real, counts
+		local all = true
+		for name in Config.Goals.list do
+			all = all and counted[name] == true
+		end
+		check("...and there's something counting every kind of goal", all)
+	end
 	Daily.count(fay, picks[2], 1000)
 	Daily.count(fay, picks[3], 1000)
 	check("all three: a cocoon as well", #save.hatching + #save.queue == eggs + 1 and save.hatching[#save.hatching].rarity == Config.Goals.gift and save.goals.gift)
@@ -1079,9 +1106,10 @@ do
 	ask(dan, "style", "Snowfall")
 	check("a trail that's earned can't be bought, or had for nothing", save.styles.Halo == nil and save.styles.Champion == nil and save.styles.Snowfall == nil and save.money == 1e9)
 	save.won = 99
+	local from = #Load.sent + 1
 	Bases.won(dan)
 	tick(0.5)
-	check("a hundred wins earn it", save.styles.Champion == true and save.styles.Halo == nil and lastSent("Show").args[1].kind == "earned")
+	check("a hundred wins earn it", save.styles.Champion == true and save.styles.Halo == nil and #shownSince("earned", from) == 1)
 	-- Everybody hears about a fine one.
 	table.clear(Load.sent)
 	table.insert(save.hatching, { nest = 4, rarity = "Celestial", opens = 0, of = 5 })
@@ -1152,11 +1180,19 @@ do
 	end
 	local rarity = match.things[1].rarity
 	local before, cocoons = save.money, #save.hatching
+	local from = #Load.sent + 1
 	untilPhase("Results", 5)
 	tick(0.3)
 	local pay = lastSent("Results").args[1].pay[id]
+	-- (An award or a goal of the day's that this round finished is paid as well, in the same breath.)
+	local besides = 0
+	for _, kind in { "awards", "goal" } do
+		for _, e in shownSince(kind, from) do
+			besides += e.amount or 0
+		end
+	end
 	check("a round pays more the more your pets earn, so it's always worth something", Economy.roundPay(100, 0) == 100 and Economy.roundPay(100, 50) == 100 + 50 * Config.Economy.pay.pets and Economy.roundPay(50, 50) * 2 == Economy.roundPay(100, 50))
-	check("whoever is holding one at zero wins it: it's in their incubator at once, and they're paid", save.won >= 1 and #save.hatching == cocoons + 1 and save.hatching[#save.hatching].rarity == rarity and save.money == before + pay and pay >= Config.Economy.pay.round + Config.Economy.pay.win, save.won .. " " .. #save.hatching .. " " .. tostring(pay))
+	check("whoever is holding one at zero wins it: it's in their incubator at once, and they're paid", save.won >= 1 and #save.hatching == cocoons + 1 and save.hatching[#save.hatching].rarity == rarity and save.money == before + pay + besides and pay >= Config.Economy.pay.round + Config.Economy.pay.win, save.won .. " " .. #save.hatching .. " " .. tostring(pay))
 	tick(Config.Round.resultsTime + 1)
 	local home = 0
 	for _, q in crowd do

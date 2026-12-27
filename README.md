@@ -116,7 +116,12 @@ dusk. Everyone's told five minutes before and when it opens.
 - **The battle** is in the Monarch's Domain, a garden and palace a long way from the island. Three phases:
   the Awakening, the Monarch's Challenge and the Final Showdown, where the outside of the floor falls
   away. Every attack is drawn on the floor before it lands. Moonblooms have to be lit to break her guard,
-  and a friend who's down can be helped up. Her health grows with the group.
+  and a friend who's down can be helped up. Her health grows with the group, and she's gentler on
+  somebody who comes alone. She opens with an entrance of seven seconds that anyone can skip.
+- **Stolen light.** Some of what she throws can be hit straight back at her: a swing at the right moment
+  returns it, and enough of it drops her guard, when everything hits her twice as hard.
+- **After a loss** the next try is easier, a little each time up to nearly half, until you win; the card at
+  the end says who did what.
 - **The first win each day** always gives a Dusk cocoon, 10 moondust and money, with a 6% chance of the
   Monarch Wings and 3% of the Crown of Vespera. A Dusk cocoon has an 8% chance of the Monarch Butterfly.
   All three can also be bought with moondust (60, 90 and 120), so nobody has to be lucky. Every chance is
