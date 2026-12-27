@@ -63,6 +63,61 @@ function SHOW.zoo()
 		Pet.build(p.id, CF.new(k * 20, if p.look.float then 0.85 else 0.05, 0) * CF.Angles(0, 0.4, 0), W)
 	end
 end
+-- Some pets, or all of them (LOOK_PETS="fox stag"), in a cell 20 wide each, by daylight. LOOK_FINISH: Gold or
+-- Starlit. LOOK_BLACK: only their shapes, without what goes round them, to tell them apart by. LOOK_JOY
+-- (0 at rest, 0.7 running, 1 delighted): each as PetView moves it, a twelfth of a second on from the one before.
+function SHOW.menagerie()
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local black, finish, joy = process.env.LOOK_BLACK, process.env.LOOK_FINISH, tonumber(process.env.LOOK_JOY or "")
+	local ids = {}
+	for id in string.gmatch(process.env.LOOK_PETS or "", "%a+") do
+		table.insert(ids, id)
+	end
+	if #ids == 0 then
+		for _, p in Pets.list do
+			table.insert(ids, p.id)
+		end
+	end
+	for k, id in ids do
+		if black then
+			Kit.block(W, "Back", V.new(19.9, 24, 1), CF.new(k * 20, 6, 9), Palette.White, { material = Load.roblox.Enum.Material.Neon })
+		else
+			Kit.cylinder(W, "Stand", 4.4, 0.6, CF.new(k * 20, -0.3, 0), Palette.SlateLight)
+			Kit.block(W, "Floor", V.new(20, 1, 18), CF.new(k * 20, -1.1, 0), Palette.Floor)
+			Kit.block(W, "Back", V.new(20, 24, 1), CF.new(k * 20, 6, 9), Palette.Lining)
+			Kit.block(W, "Side", V.new(1, 24, 20), CF.new(k * 20 + 9, 6, 0), Palette.Lining)
+		end
+		if joy then
+			local PetView = Load.module("src/client/Views/PetView")
+			local view = PetView.make(id, W, finish)
+			view.seed = 0
+			for n = 0, 60 do
+				PetView.pose(view, CF.new(k * 20, 0, 0), 2 + k / 12 + (n - 60) / 60, joy)
+			end
+			-- (Nothing here works the welds, so they're worked out by hand: the root's first.)
+			for pass = 1, 2 do
+				for _, w in view.model:GetDescendants() do
+					if w:IsA("Weld") and (w.Part0 == view.rig.root) == (pass == 1) then
+						w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+					end
+				end
+			end
+			continue
+		end
+		local b = Pet.build(id, CF.new(k * 20, if Pets.byId[id].look.float then 0.85 else 0, 0), W, finish)
+		if black then
+			for name, j in b.joints do
+				for _, limb in j.limbs do
+					if name == "aura" or name == "ring" or name == "orbit" or name == "rays" or (name == "halo" and id ~= "lamb") then
+						limb.part:Destroy()
+					else
+						limb.part.Color, limb.part.Material, limb.part.Transparency, limb.part.Reflectance = rgb(0, 0, 0), Load.roblox.Enum.Material.Slate, 0, 0
+					end
+				end
+			end
+		end
+	end
+end
 -- Everything that's a thing of its own, each alone in a cell 40 wide, facing -Z, standing at the middle of it:
 -- cocoons at z 0, pets at 100, weapons at 200. (For tools/art: the pictures the game is sold with.)
 function SHOW.kit()
@@ -784,14 +839,14 @@ function SHOW.base()
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
 	local Shaft, Palette_ = Load.module("src/client/Views/Shaft"), Load.module("src/shared/Palette")
-	local best = { "unicorn", "eclipse", "dragon", "phoenix", "lion", "griffin", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "pegasus", "tiger", "kitsune" }
+	local best = { "swan", "lamb", "manta", "unicorn", "lion", "dragon", "stag", "panther", "owl", "panda", "bear", "duck", "fox", "whale", "nova", "qilin", "glacier", "kraken", "raven", "jelly" }
 	for k, at in Plot.Spots do
 		local id = best[k]
 		if id and Pets.byId[id] then
 			local finish = if k == 5 then "Gold" elseif k == 7 then "Starlit" else nil
-			Pet.build(id, CF.new(at) * CF.Angles(0, math.pi, 0), W, finish)
+			Pet.build(id, CF.new(at + V.new(0, if Pets.byId[id].look.float then 0.85 else 0, 0)) * CF.Angles(0, math.pi, 0), W, finish)
 			if Pets.show(id, finish) >= 2 then
-				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5), at)
+				Shaft.move(Shaft.make(W, Palette_.Rarity[Pets.byId[id].rarity].glow, 2.2 + Pets.show(id, finish) * 0.3, if k > 13 then 11 else 5.5, true), at - V.new(0, 0, 1.7))
 			end
 		end
 	end

@@ -132,7 +132,7 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 	end
 	if shaft and about and about.show >= 2 then
 		local top = Pets.finest(rarity)
-		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, if top then 7 else 3 + about.show * 0.5, shaft, top)
+		view.shaft = Shaft.make(built.model, Palette.Rarity[rarity].glow, if top then 7 else 3 + about.show * 0.5, shaft, if top then "strong" else nil)
 	end
 	built.model.Parent = parent
 	return view
