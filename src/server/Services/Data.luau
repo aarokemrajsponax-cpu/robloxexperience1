@@ -37,6 +37,9 @@ export type Save = {
 	slots: { string }, -- the abilities in use, one to a button ("" for none)
 	extra: number, -- Extra Times they have
 	rush: number, -- Hatch Nows paid for and not used yet
+	remind: boolean, -- they've asked for a message once they've been gone a while (Services/Remind)
+	remindAt: number, -- when the last one was set for
+	auto: boolean, -- the pad's money comes to them by itself (Auto Collect)
 	wanted: string, -- the season's style they were last shown the price of ("" for none)
 	styles: { [string]: boolean },
 	trail: string,
@@ -48,7 +51,7 @@ export type Save = {
 	risk: { places: { { code: string, at: number } }, bought: { number }, pausedTo: number }, -- (Services/Risk)
 	wings: string, -- worn on the back, and on the head ("" for none)
 	crown: string,
-	vespera: { paid: number, dust: number, wins: number, best: number, day: number, extra: number }, -- (Services/Court)
+	vespera: { paid: number, dust: number, wins: number, best: number, day: number, extra: number, flawless: number, seen: number, tries: number }, -- (Services/Court)
 	won: number,
 	opened: number,
 	rides: number,
@@ -83,6 +86,9 @@ local TEMPLATE: Save = {
 	slots = { "", "", "", "" },
 	extra = 0,
 	rush = 0,
+	auto = false,
+	remind = false,
+	remindAt = 0,
 	wanted = "",
 	styles = {},
 	trail = "",
@@ -97,7 +103,7 @@ local TEMPLATE: Save = {
 	-- `paid`: for a battle that hasn't begun, theirs again if it never does. `dust`: moondust. `best`:
 	-- their quickest win, in seconds. `day`: the last of her days they were rewarded for, and how many
 	-- more times they've won that same day.
-	vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 },
+	vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0, flawless = 0, seen = 0, tries = 0 },
 	won = 0,
 	opened = 0,
 	rides = 0,
@@ -200,6 +206,9 @@ local function tidy(save: Save)
 	end
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
+	save.auto = save.auto == true
+	save.remind = save.remind == true
+	save.remindAt = whole(save.remindAt, 0, 1e11, 0)
 	local wanted = Config.Styles[save.wanted]
 	save.wanted = if wanted and wanted.premium and wanted.season then save.wanted else ""
 	save.stars = whole(save.stars, 0, Config.Stars.most, 0)
@@ -321,7 +330,7 @@ local function tidy(save: Save)
 	local hers = save.vespera
 	hers.paid = sound(hers.paid, 0, 1e7, 0)
 	hers.best = sound(hers.best, 0, 1e5, 0)
-	for _, name in { "dust", "wins", "day", "extra" } do
+	for _, name in { "dust", "wins", "day", "extra", "flawless", "seen", "tries" } do
 		(hers :: any)[name] = whole((hers :: any)[name], 0, 1e9, 0)
 	end
 	save.weapons.Bat = true

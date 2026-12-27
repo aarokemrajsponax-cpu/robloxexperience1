@@ -55,6 +55,7 @@ local KEEN = 0.7 -- and a grab goes on being wanted for this long: press on the 
 local shoveAt, hitAt = -math.huge, -math.huge
 local wantHit, wantGrab, askedAt = -math.huge, -math.huge, -math.huge -- pressed, and not done yet
 local grabbing = false -- the grab button is down
+local grabFinger: InputObject? = nil -- the finger that's on it
 local settling = -math.huge -- just picked one up: a click meant for the swing before isn't a shove
 local reaching: number? = nil -- picking one up, until about then
 local slippery: { [number]: number } = {} -- cocoons just lost, by id: when this player can have them again
@@ -471,12 +472,13 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 	end
 end)
 UserInputService.InputEnded:Connect(function(input: InputObject)
-	-- (A finger can slide off the button before it lifts.)
-	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX or input.UserInputType == Enum.UserInputType.Touch then
+	-- (A finger can slide off the button before it lifts. Any other finger lifting is nothing to do with it.)
+	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX or (grabFinger ~= nil and input == grabFinger) then
+		grabFinger = nil
 		grab(false)
 	end
 end)
-Hud.onButton = function(name: string, down: boolean)
+Hud.onButton = function(name: string, down: boolean, finger: InputObject?)
 	if name == "Again" then
 		Home.again()
 	elseif name == "Home" then
@@ -490,6 +492,7 @@ Hud.onButton = function(name: string, down: boolean)
 	elseif name == "Start" then
 		press:FireServer("start")
 	elseif name == "Grab" then
+		grabFinger = if down then finger else nil
 		grab(down)
 	elseif down and name == "Boost" then
 		boost()

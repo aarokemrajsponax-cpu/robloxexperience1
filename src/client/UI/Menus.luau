@@ -1205,6 +1205,7 @@ local POSTER: { [string]: Color3 } = {
 	Time1 = Color3.fromRGB(30, 88, 56),
 	Time5 = Color3.fromRGB(126, 70, 20),
 	Hatch = Color3.fromRGB(56, 28, 148),
+	Auto = Color3.fromRGB(122, 72, 16),
 	Velvet = Color3.fromRGB(100, 24, 56),
 	Emerald = Color3.fromRGB(20, 80, 54),
 }
@@ -1295,10 +1296,21 @@ local function powers(w: Panel.Window)
 	posters(w, list)
 end
 
--- What's used up: more time in a round, and no more waiting for a cocoon.
+-- What makes life easier: money that collects itself, more time in a round, no more waiting for a cocoon.
 local function boosts(w: Panel.Window)
 	local cw, ch, gap, y = sizes(w)
 	local list: { Poster } = {}
+	local auto = Products.byId.Auto
+	if save.auto or offered(auto) then
+		table.insert(list, {
+			id = "Auto",
+			title = "Auto Collect",
+			line = "Pet money comes to you. No walk to the pad!",
+			art = auto.picture,
+			lit = save.auto,
+			presses = { if save.auto then dull("It's on") else get(auto) },
+		})
+	end
 	for _, item in Products.list do
 		if item.kind == "time" and offered(item) then
 			local count = item.count or 1
@@ -1337,7 +1349,8 @@ local function boosts(w: Panel.Window)
 	-- What they have already, in the room that's left.
 	local x = #list * (cw + gap)
 	local bag = card(w.body, "Bag", x, y, w.wide - x, ch)
-	local t = words(bag, "Title", "Your boosts", if w.small then 20 else 27, if w.small then 8 else 12, true)
+	local narrow = #list == FIVE - 1 -- (a card's room: what each one says goes under its picture)
+	local t = words(bag, "Title", if narrow then "Yours" else "Your boosts", if w.small then 20 else 27, if w.small then 8 else 12, true)
 	Look.outline(t, 2.5)
 	local rows: { { any } } = { { "Time", "Extra Time", if save.extra > 0 then "You have " .. save.extra else "None yet", if save.extra > 0 then "Press the clock's button in a round." else "One works in each round." } }
 	if rushing then
@@ -1348,9 +1361,30 @@ local function boosts(w: Panel.Window)
 	for k, r in rows do
 		local f = Look.box(bag, r[1], UDim2.new(1, -20, 0, high), UDim2.fromOffset(10, head + (k - 1) * (high + 7)), Look.INK, 0.6)
 		Look.round(f, 12)
+		local use = r[1] == "Hatch" and save.rush > 0 and left >= Config.Rush.use
+		local function press(size: UDim2): GuiObject
+			return Look.button(f, "UseHatch", size, Palette.Lime, "Use it", 17, function()
+				Menus.ask("rush")
+			end)
+		end
+		if narrow then
+			local tall = if w.small then 18 else 24
+			local art = high - (if use then 46 else tall) - tall - 6
+			local box = Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0.5, -art / 2, 0, 3))
+			Hud.icon(box, r[1])
+			local n = words(f, "Name", r[2], if w.small then 14 else 19, art + 3, true, Look.WHITE)
+			n.Size = UDim2.new(1, 0, 0, tall)
+			if use then
+				local b = press(UDim2.new(1, -8, 0, 44))
+				b.AnchorPoint, b.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -3)
+			else
+				local s = words(f, "Wait", r[3], if w.small then 12.5 else 16, art + 3 + tall, true, Palette.Yellow)
+				s.Size = UDim2.new(1, 0, 0, tall)
+			end
+			continue
+		end
 		local art = math.min(high - 10, w.wide * 0.1)
 		Hud.icon(Look.box(f, "IconBox", UDim2.fromOffset(art, art), UDim2.new(0, 5, 0.5, -art / 2)), r[1])
-		local use = r[1] == "Hatch" and save.rush > 0 and left >= Config.Rush.use
 		for n, p in { { "Name", r[2], if w.small then 16 else 22, true, Look.WHITE }, { "Wait", r[3], if w.small then 14 else 18, true, Palette.Yellow }, { "Line", r[4], if w.small then 12.5 else 15, false, Look.LILAC } } :: { { any } } do
 			local at = high / 2 + (n - 2) * (if w.small then 21 else 28) - (if w.small then 10 else 13) + (if r[4] == "" then (if w.small then 10 else 14) else 0)
 			local s = words(f, p[1], p[2], p[3], 0, p[4], p[5])
@@ -1358,9 +1392,7 @@ local function boosts(w: Panel.Window)
 			s.Position, s.Size = UDim2.fromOffset(art + 14, at), UDim2.new(1, -art - 22 - (if use then 92 else 0), 0, if w.small then 20 else 26)
 		end
 		if use then
-			local b = Look.button(f, "UseHatch", UDim2.fromOffset(84, 46), Palette.Lime, "Use it", 17, function()
-				Menus.ask("rush")
-			end)
+			local b = press(UDim2.fromOffset(84, 46))
 			b.AnchorPoint, b.Position = Vector2.new(1, 0.5), UDim2.new(1, -8, 0.5, 0)
 		end
 	end
@@ -1438,7 +1470,7 @@ end
 
 -- Whether there's a shop to show this player: something on sale, or bought already.
 function Menus.selling(): boolean
-	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
+	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
 end
 local function shop(w: Panel.Window)
 	tabs(w, { { "Mine", "Powers" }, { "Boosts", "Boosts" }, { "Looks", "Looks" } })
@@ -1550,11 +1582,15 @@ local function today(w: Panel.Window)
 end
 
 -- The presents: seven days to a card, the last of them twice as wide.
+-- Set by Controllers/Home: whether Roblox would let this player ask for a message when they've been gone
+-- a while, and asking it.
+Menus.reminds = false
+Menus.onRemind = function() end
 local function presents(w: Panel.Window)
 	local now, kept = Workspace:GetServerTimeNow(), save.presents
 	local due, ticked = Presents.due(kept, now), Presents.ticked(kept, now)
 	local gap = if w.small then 7 else 10
-	local foot = if w.small then 24 else 34
+	local foot = if Menus.reminds then (if w.small then 48 else 62) else (if w.small then 24 else 34)
 	local cw, ch = (w.wide - gap * 3) / 4, (w.high - foot - gap * 2) / 2
 	for k, present in Config.Presents do
 		local got, next_ = k <= ticked, k == ticked + 1
@@ -1580,7 +1616,16 @@ local function presents(w: Panel.Window)
 			Hud.icon(box, "Coin")
 		end
 	end
-	words(w.body, "Foot", "One a day, whenever you play. Miss a day and you lose nothing.", if w.small then 14 else 18, w.high - foot + (if w.small then 3 else 6), true, Look.SOFT)
+	local t = words(w.body, "Foot", "One a day, whenever you play. Miss a day and you lose nothing.", if w.small then 14 else 18, w.high - foot + (if w.small then 3 else 6), true, Look.SOFT)
+	if Menus.reminds then
+		local across, tall = if w.small then 236 else 330, if w.small then 44 else 54
+		local b = Look.button(w.body, "Remind", UDim2.fromOffset(across, tall), Palette.Blue, "Remind me to collect", if w.small then 14.5 else 20, function()
+			Menus.onRemind()
+		end)
+		b.AnchorPoint, b.Position = Vector2.new(1, 1), UDim2.new(1, 0, 0, w.high)
+		t.Position, t.Size, t.TextXAlignment = UDim2.fromOffset(4, w.high - tall), UDim2.fromOffset(w.wide - across - 16, tall), Enum.TextXAlignment.Left
+		wrap(t)
+	end
 end
 
 local KINDS: { { string } } = { { "speed", "Speed" }, { "strength", "Strength" }, { "power", "Hitting power" }, { "grip", "Grip" } }

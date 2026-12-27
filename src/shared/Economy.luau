@@ -164,6 +164,19 @@ function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Own
 	return list
 end
 
+-- Whether they've five to trade that aren't on show, earning.
+function Economy.spares(save: any): boolean
+	if #save.pets < save.spaces + Config.Trade then
+		return false
+	end
+	for _, rarity in Economy.RARITIES do
+		if #Economy.tradable(save.pets, save.buddy or 0, rarity) >= Config.Trade then
+			return true
+		end
+	end
+	return false
+end
+
 -- The finish after this one: plain, golden, starlit, and then no more.
 function Economy.finer(finish: string?): string?
 	local order = if finish then Config.Finishes[finish].order else 0
@@ -197,6 +210,17 @@ function Economy.trainPrice(level: number): number?
 	local price = t.first * n ^ t.power * t.times ^ n
 	local unit = 10 ^ math.max(0, math.floor(math.log10(price)) - 1)
 	return math.floor(price / unit + 0.5) * unit
+end
+-- The machine whose next level costs least: where someone new is sent for their first.
+function Economy.easiest(levels: { [string]: number }): (string?, number?)
+	local kind, least = nil :: string?, nil :: number?
+	for _, name in { "speed", "strength", "power", "grip" } do
+		local price = Economy.trainPrice(levels[name] or 0)
+		if price and (not least or price < least) then
+			kind, least = name, price
+		end
+	end
+	return kind, least
 end
 -- What cocoon reaching this level brings: one at every tenth.
 function Economy.milestone(level: number): string?

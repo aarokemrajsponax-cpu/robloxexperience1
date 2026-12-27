@@ -75,7 +75,8 @@ local KEY = 68
 local CARD = 380
 
 -- Set by Main: a button on the screen was pressed or let go.
-Hud.onButton = function(_name: string, _down: boolean) end
+-- (`finger`: which one, on a touch screen.)
+Hud.onButton = function(_name: string, _down: boolean, _finger: InputObject?) end
 
 -- What an ability's button says under it.
 local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch", Hop = "Hop", Hook = "Grapple", Trap = "Trap", Swap = "Swap", Comet = "Comet" }
@@ -179,13 +180,13 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	b.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			face.Position = UDim2.fromOffset(0, 4)
-			Hud.onButton(name, true)
+			Hud.onButton(name, true, input)
 		end
 	end)
 	b.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			face.Position = UDim2.new()
-			Hud.onButton(name, false)
+			Hud.onButton(name, false, input)
 		end
 	end)
 	return b

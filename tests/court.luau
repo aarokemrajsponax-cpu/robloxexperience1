@@ -155,6 +155,20 @@ ask(ava, "vespera", "enter")
 ask(ben, "vespera", "enter")
 tick(1.2)
 check("two in the group", state:GetAttribute("Count") == 2)
+-- One of them resets their character. The new body appears on the island, and it's a moment before it
+-- can be moved: time enough to be seen there.
+do
+	local island = Load.module("src/shared/Plot").CENTRE
+	Load.waits = true
+	Load.signalOf(ben, "CharacterRemoving"):Fire(ben.Character)
+	ben.Character = character("Ben")
+	ben.Character:PivotTo(CFrame.new(island + Vector3.new(0, 3, 0)))
+	Load.signalOf(ben, "CharacterAdded"):Fire(ben.Character)
+	tick(0.1)
+	Load.waits = false
+	tick(3)
+	check("resetting while they gather puts them back with the group", ben:GetAttribute("Place") == "domain" and (here(ben) - Domain.Terrace.at).Magnitude < 40, tostring(here(ben)))
+end
 ask(ava, "vespera", "ready")
 tick(0.3)
 check("one ready: still waiting", state:GetAttribute("Ready") == 1 and state:GetAttribute("EndsAt") - (Load.clock + 5000) > E.ready + 1 and ava:GetAttribute("Ready") == true)
@@ -169,6 +183,9 @@ check("she's as strong as two", state:GetAttribute("MostHealth") == E.health.fir
 check("they stand on her floor, held while she comes in", here(ava).Magnitude < 50 and root(ava).Anchored)
 check("their health is over their heads", ava.Character:GetAttribute("Health") == 100 and ava.Character:GetAttribute("Lives") == E.lives and ava.Character:GetAttribute("Fighter") == "p501")
 press(ava, "action")
+ask(ava, "vespera", "skip")
+tick(0.3)
+check("the first time, nobody skips it", root(ava).Anchored and Court.peek().fight.state == "enter" and ava:GetAttribute("Seen") == nil)
 tick(6)
 check("then let go", not root(ava).Anchored)
 -- (A cheater's device could ask for the arena from in here.)
@@ -177,7 +194,7 @@ ask(ava, "ride")
 tick(1)
 check("no way into the arena out of a battle", not Round.isAboard(ava) and ava:GetAttribute("Place") == "domain" and save(ava).money == had)
 check("she's marked for every screen", Workspace.Court:FindFirstChild("Vespera") ~= nil)
-tick(4)
+tick(0.4)
 local v = Court.peek().fight
 check("phase one", v.phase == 1 and state:GetAttribute("Phase") == 1)
 -- (From here the test moves her: what she does is tests/boss.luau's to check.)
@@ -282,6 +299,25 @@ check("nobody can be anywhere but her floor", Domain.flat(here(ava)) < 90, tostr
 stand(ava, Vector3.new(0, 30, 20))
 tick(3)
 check("or stay up in the air", here(ava).Y < 5)
+-- Or be nowhere: a cheat's device can say its place isn't a number, and every distance from there is
+-- nonsense. She'd go looking for them and never be seen again.
+do
+	local good = v.at
+	tick(1.5, function()
+		for _, d in ava.Character:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CFrame = CFrame.new(0 / 0, 0 / 0, 0 / 0)
+			end
+		end
+		press(ava, "action")
+		v.goal = Domain.within(v.people.p501.at, 60)
+	end)
+	check("somebody who is nowhere doesn't take her with them", v.at.Magnitude < 100 and v.people.p501.at == v.people.p501.at, tostring(v.at))
+	v.goal, v.at = nil, good
+	stand(ava, Vector3.new(0, 0, 9))
+	tick(2.5)
+	check("...and stands on her floor again", Domain.flat(here(ava)) < 90, tostring(here(ava)))
+end
 -- A round in the arena goes on without touching them.
 local cat = join("Cat", 503)
 save(cat).money, save(cat).step = 2000, 0
@@ -338,11 +374,38 @@ for _, b in table.clone(v.blooms) do
 	stand(ben, Vector3.new(0, 0, 0))
 	tick(0.3)
 end
+check("everything's lit, and it isn't over", state:GetAttribute("Stage") == "Fight" and state:GetAttribute("State") == "final", tostring(state:GetAttribute("State")))
+-- The last of her light: a swing as it lands, by the ordinary button, sends it back.
+local function light()
+	for _, h in v.hazards do
+		if h.answers and not h.done then return h end
+	end
+	return nil
+end
+local sentBack, thrown = 0, 0
+for _ = 1, 200 do
+	local h = light()
+	if state:GetAttribute("Stage") ~= "Fight" then break end
+	stand(ava, Vector3.new(0, 0, 30))
+	stand(ben, Vector3.new(4, 0, 30))
+	tick(0.1)
+	if h and Load.clock >= h.lands - 0.1 and thrown ~= h.id then
+		thrown = h.id
+		press(ava, "action")
+		sentBack += if h.done then 1 else 0
+	end
+end
+check("sent back by the server's own clock", sentBack == E.attacks.Last.answers[2] and v.fighters.p501.answered == sentBack, sentBack)
 check("she's beaten", state:GetAttribute("Stage") == "Won", tostring(state:GetAttribute("Stage")))
 local mine = save(ava).vespera
 check("beating her is worth her cocoon, moondust and money, for certain", #save(ava).queue + #save(ava).hatching == cocoons + 1 and mine.dust >= E.reward.dust and save(ava).money >= rich + E.reward.money.least and mine.wins == 1 and mine.day == 20260909, mine.dust)
 local got = sent("Boss", "result", mark)
 check("everyone is told what they got", got ~= nil and got.won == true and #got.list == 2)
+local own = nil
+for _, r in got.list do if r.who == 501 then own = r end end
+check("and what each of them did", own.dealt > 0 and own.blooms >= 1 and own.answered == sentBack and own.saved >= 1 and own.falls == 0, own.blooms .. " " .. own.saved)
+check("never down: it's kept", mine.flawless == 1 and got.left ~= nil)
+check("and somebody who fell didn't do that", save(ben).vespera.flawless == 0)
 check("doing nothing gets nothing", save(ben).vespera.wins == 0 and save(ben).vespera.dust == 0 and save(ben).money == bens)
 check("the whole server hears", sent("News", "beaten", mark) ~= nil)
 tick(E.results + 2)
@@ -380,9 +443,38 @@ v.fighters.p501.lives = 0
 strike("p501", 999)
 tick(0.3)
 check("lost: some of the entry back", state:GetAttribute("Stage") == "Lost" and save(ava).money == wealth - E.cost + math.floor(E.cost * E.tried[1]), save(ava).money - wealth)
+local told = sent("Boss", "result")
+check("told how much of her was left, and that she'll be gentler", told.won == false and told.left > 0.9 and told.gentler == true and told.cost == E.cost and mine.tries == 1)
+-- Straight back in.
+wealth = save(ava).money
+local battles = mine.seen
+ask(ava, "vespera", "again")
+ask(ava, "vespera", "again")
+tick(0.2)
+check("again: the entry once, and back to the terrace", save(ava).money == wealth - E.cost and mine.paid == E.cost and state:GetAttribute("Stage") == "Gather" and ava:GetAttribute("Place") == "domain" and (here(ava) - Domain.Terrace.at).Magnitude < 30, tostring(state:GetAttribute("Stage")))
+check("on their feet, with nothing left of the last one", ava.Character:GetAttribute("Out") == nil and not root(ava).Anchored and Court.peek().fight == nil and ava:GetAttribute("Ready") == true)
+tick(E.ready + 0.4)
+v = Court.peek().fight
+check("and in she comes, a little gentler", state:GetAttribute("Stage") == "Fight" and mine.paid == 0 and math.abs(v:bite() - E.softer[1] * (1 - E.mercy.each)) < 1e-9 and mine.seen == battles + 1)
+check("someone who has seen it can skip it", ava:GetAttribute("Seen") == true and root(ava).Anchored)
+ask(ava, "vespera", "skip")
+tick(0.3)
+check("let go at once", not root(ava).Anchored)
+tick(1.6)
+check("and it has begun", v.phase == 1 and v.state == "fight")
+v.fighters.p501.points = 1e6
+v.fighters.p501.lives = 0
+v.guard = false
+strike("p501", 999)
+tick(0.3)
+check("lost again: gentler still", state:GetAttribute("Stage") == "Lost" and mine.tries == 2)
+-- Changing your mind before it begins.
+wealth = save(ava).money
+ask(ava, "vespera", "again")
+tick(0.3)
 ask(ava, "home")
 tick(1)
-check("the home button works from here too", ava:GetAttribute("Place") == "home")
+check("the home button works from here too, and the entry comes back", ava:GetAttribute("Place") == "home" and save(ava).money == wealth and mine.paid == 0)
 tick(1)
 -- The next day: everything again.
 Load.clock = at(27, 1)
@@ -390,6 +482,7 @@ tick(1.5)
 queue = #save(ava).queue + #save(ava).hatching
 battle(ava)
 win()
+check("winning ends her mercy", mine.tries == 0)
 check("the next day it's all there to win again", mine.day == 20260910 and mine.extra == 0 and #save(ava).queue + #save(ava).hatching > queue - 3 and mine.dust > dust + 5)
 
 -- The treasury ---------------------------------------------------------------------------------------

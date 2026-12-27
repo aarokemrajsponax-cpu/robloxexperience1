@@ -1,5 +1,6 @@
 -- How a player's money grows, as a model: rounds, cocoons, pets and spending on whatever pays back
--- soonest, over some hours. A model, not real players. lune run tests/money.luau [hours] [players]
+-- soonest, over some hours. A model, not real players. lune run tests/money.luau [hours] [players] [keep]
+-- (keep: nobody trades pets up, to see what trading does.)
 local Load = require("./load")
 local process = require("@lune/process")
 local Economy, Config, Pets = Load.module("src/shared/Economy"), Load.module("src/shared/Config"), Load.module("src/shared/Pets")
@@ -69,6 +70,24 @@ for _ = 1, players do
 				uid += 1
 				table.insert(s.pets, { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1, finish = Pets.finish(random:NextNumber()) })
 				table.remove(opening, k)
+			end
+		end
+		-- Five that aren't on show go for a cocoon of the next kind.
+		local again = process.args[3] ~= "keep"
+		while again do
+			again = false
+			for _, rarity in Economy.RARITIES do
+				local list = Economy.tradable(s.pets, 0, rarity)
+				if #s.pets >= s.spaces + Config.Trade and #list >= Config.Trade then
+					for k = 1, Config.Trade do
+						table.remove(s.pets, table.find(s.pets, list[k]))
+					end
+					local better = Economy.nextKind(rarity)
+					table.insert(opening, { at = t + Config.Rarities[better].open, rarity = better })
+					first("trade for " .. better)
+					again = true
+					break
+				end
 			end
 		end
 		-- (The ones that would never be on show are sold, as anybody would.)

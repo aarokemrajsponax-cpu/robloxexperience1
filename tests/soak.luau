@@ -15,6 +15,7 @@ local seed, minutes = tonumber(process.args[1] or "1"), tonumber(process.args[2]
 local random = Load.Random.new(seed)
 Load.clock = Seasons.utc(2026, 9, 9) + 9 * 3600 - 5000 -- (five in the morning in New York)
 Load.kicked = {}
+Load.waits = true -- (a new body takes a moment, and everything else goes on during it)
 Load.module("src/server/Main")
 local Bases = Load.module("src/server/Services/Bases")
 local Court = Load.module("src/server/Services/Court")
@@ -69,7 +70,7 @@ local function any(list)
 	return list[random:NextInteger(1, #list)]
 end
 
-local JUNK = { 0 / 0, 1e308, -1, "", "enter", "leave", "ready", "call", {}, { buy = 1 }, { buy = 0 / 0 }, { buy = "1" }, { buy = { 1 } }, { act = "vespera", what = "open", minutes = 60 }, string.rep("x", 5000), true }
+local JUNK = { 0 / 0, 1e308, -1, "", "enter", "leave", "ready", "call", "skip", "again", {}, { buy = 1 }, { buy = 0 / 0 }, { buy = "1" }, { buy = { 1 } }, { act = "vespera", what = "open", minutes = 60 }, string.rep("x", 5000), true }
 local HOME = { "ride", "ride", "vespera", "vespera", "vespera", "all", "train", "open", "sellPet", "upgradePet", "weapon", "ability", "style", "space", "skip", "buddy", "home", "again", "owner", "setting", "code", "zzz" }
 local counts = { rides = 0, enters = 0, quits = 0, fights = 0, won = 0, lost = 0, resets = 0 }
 
@@ -126,7 +127,7 @@ local function live(s)
 		ask(p, what, about)
 	elseif place == "domain" and state:GetAttribute("Stage") == "Gather" and dice < 0.36 then
 		ask(p, "vespera", "ready")
-	elseif dice > 0.99985 and p.Character then
+	elseif dice > (if place == "domain" and state:GetAttribute("Stage") ~= "Fight" then 0.997 else 0.99985) and p.Character then
 		-- (They reset their character: Roblox makes them a new one.)
 		counts.resets += 1
 		p.Character:Destroy()
@@ -191,7 +192,9 @@ local function look()
 			local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 			if root then
 				local at = root.CFrame.Position - Domain.CENTRE
-				must("...and on her side of the sky", at.Magnitude < 400, at)
+				-- (A new body appears on the island, and is moved a moment later.)
+				s.astray = if at.Magnitude < 400 then 0 else (s.astray or 0) + 1
+				must("...and on her side of the sky", s.astray < 2, at)
 			end
 		end
 	end

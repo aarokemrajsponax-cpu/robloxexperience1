@@ -350,6 +350,8 @@ local Config = {
 	-- Hatch Now, for Robux: every cocoon in their nests is ready at once. It isn't offered for a wait
 	-- shorter than `least` seconds, and one already paid for isn't used up on less than `use`.
 	Rush = { least = 60, use = 30, most = 20 },
+	-- Auto Collect, for Robux: what's on the pad comes to them every so many seconds, wherever they are.
+	Auto = { every = 5 },
 
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
@@ -488,6 +490,11 @@ local Config = {
 		{ cocoon = "Legendary" },
 	} :: { { cocoon: string?, minutes: number?, least: number? } },
 
+	-- A message from Roblox to a player who's asked for one, this long after they've gone: their pets have
+	-- earned all they can. `message`: the notification string's Asset ID (Services/Remind says how to make
+	-- it). Without it there's no such button and nothing's ever sent.
+	Remind = { message = "", after = 8 * 3600 },
+
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,
 	-- And this many of one kind of cocoon's pets, handed over, become a cocoon of the next kind up: so the
@@ -623,16 +630,24 @@ local Config = {
 		ready = 4, -- ...or this long, once everyone in it is ready
 		late = 1, -- joining a battle that's on is possible until the end of this phase
 		-- The battle.
-		health = { first = 2300, each = 2150 }, -- hers: for one, and for each one more
-		softer = { 0.62, 0.78, 0.9, 1 }, -- how hard she hits one, two, three, and four or more
+		health = { first = 2600, each = 2500 }, -- hers: for one, and for each one more
+		softer = { 0.78, 0.95, 1.08, 1.2 }, -- how hard she hits one, two, three, and four or more
+		-- Each battle somebody has lost since they last won takes this much off that, up to `most`. (A group
+		-- gets what its luckiest has.)
+		mercy = { each = 0.15, most = 0.45 },
 		edges = { 0.66, 0.33 }, -- where the second and third phases begin
 		last = 0.08, -- and her last stand
+		near = 0.12, -- this close to it, no more moonblooms before it
 		limit = 720, -- seconds, then night takes the Domain back
+		enter = 7.4, -- seconds of her coming in,
+		film = 5.4, -- the first of them a film (people who have seen it can skip it)
+		turn = 3.8, -- and of her changing, between one phase and the next
 		results = 16,
 		-- The fallen: how many times you can get up by yourself, how long that takes, and how long it
 		-- takes a friend standing over you (which costs you nothing).
 		lives = 3,
 		back = 9,
+		alone = 5, -- ...or this long with nobody there to wait for
 		rescue = 2.2,
 		reach = 8,
 		regen = 0.3, -- health comes back this much as fast as in the arena
@@ -642,7 +657,8 @@ local Config = {
 		rest = { 2.3, 1.7, 1.3 },
 		glide = { 11, 13, 16 },
 		attacks = {
-			Slash = { warn = { 0.95, 0.9, 0.85 }, damage = 22, reach = 14, push = 12 },
+			-- (For whoever stands beside her longer than `near`, and not again for `rest`.)
+			Slash = { warn = { 0.95, 0.9, 0.85 }, damage = 22, reach = 14, push = 12, near = 3.4, rest = { 19, 16, 14 } },
 			Petals = { warn = { 1.6, 1.4, 1.25 }, damage = 18, reach = 6.5, waves = { 2, 3, 3 } },
 			Gust = { warn = { 1.6, 1.4, 1.3 }, damage = 15, reach = 52, angle = 36, push = 24, waves = { 1, 2, 2 } },
 			Ring = { warn = { 1.3, 1.2, 1.1 }, damage = 16, speed = 30, waves = { 1, 2, 3 }, every = 1.35 },
@@ -653,9 +669,17 @@ local Config = {
 			Dive = { warn = { 1.25, 1.25, 1.15 }, damage = 22, wide = 12, push = 14, waves = { 2, 2, 3 } },
 			Storm = { warn = { 1.4, 1.4, 1.25 }, damage = 16, reach = 5.6, waves = { 5, 5, 7 }, every = 0.85 },
 			Blooms = { time = 24, charge = 2.4, reach = 7.5, damage = 40 },
+			-- Somebody's light, taken and thrown back at them. A swing as it lands sends it to her; she returns it
+			-- (`again`: how long that shows), and after `answers` of them it's her it hits: `blow` of her health,
+			-- and her guard. A swing counts from `early` before it lands until `late` after. From phase `strict`
+			-- on, one within `soon` of it but too early has missed its chance.
+			Light = { warn = { 2.4, 2.2, 2.0 }, damage = 20, reach = 9, answers = { 1, 2, 3 }, again = { 1.5, 1.4, 1.25 }, back = 0.6, early = 0.42, late = 0.25, soon = 1, strict = 2, blow = 0.03 },
 			Eclipse = { time = 28, charge = 2.4, reach = 7.5, damage = 50, heals = 0.07 },
+			-- The last of it: all the light she has. The same as Light, but she throws it until it's answered, and
+			-- waits a little longer for a swing (`kinder`) each time it wasn't. `answers`: alone, and together.
+			Last = { warn = 2.3, damage = 14, answers = { 2, 3 }, again = 1.4, rest = 1.3, kinder = 0.12 },
 		},
-		open = 1.5, -- times the damage while her guard is down
+		open = 2, -- times the damage while her guard is down
 		down = 3.4, -- seconds of that after a big attack
 		stun = 6.5, -- and after the blooms are lit
 		-- What it's worth. Once a day (her day, from one opening to the next) for certain:
@@ -694,6 +718,7 @@ local Config = {
 		slack = 16, -- and this many studs, for lag and falls
 		shut = 1.5, -- someone caught moving too fast can't grab for this long
 		quiet = 0.6, -- after the game moves someone, before it looks where they are
+		late = 2, -- and for this long, still being where they were is a slow connection, not running
 		fresh = 2, -- and after they get a new body
 		airMost = 2.2, -- longer than any jump or fall lasts
 		strikes = 3, -- caught this many times...

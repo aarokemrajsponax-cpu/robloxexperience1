@@ -608,6 +608,43 @@ do
 		fine = Motion.sample(swift, k / 10, Vector3.new(x, 0, 0), run) and fine
 	end
 	check("a boost that ends as you grab a cocoon isn't cheating", fine)
+	-- Riding a platform for half a minute explains the ground a platform covers, and nothing more.
+	local rider, start = Motion.new(), 100
+	ok = true
+	for k = 1, 300 do
+		Motion.pushed(rider, 2)
+		ok = Motion.sample(rider, start + k / 10, Vector3.new(24 * math.sin(k / 16), 8, 0), 16) and ok
+	end
+	check("riding a platform is fine, for as long as they like", ok)
+	check("...but isn't saved up for a leap across the arena", not Motion.sample(rider, start + 30.1, Vector3.new(-130, 0, 60), 16))
+	-- Put across the room by a portal, with a device that takes a while to hear of it: until it does it
+	-- goes on running where it was, and then it's suddenly there.
+	local function sent(hears, stays)
+		local slow, good, at, start = Motion.new(), true, 0, Load.clock
+		for k = 1, 20 do
+			at = k * 1.76
+			good = Motion.sample(slow, start + k / 10, Vector3.new(at, 0, 0), 17.6) and good
+		end
+		Load.clock = start + 2
+		Motion.placed(slow, Vector3.new(0, 0, 90), Vector3.new(at, 0, 0))
+		for k = 1, 40 do
+			local t = k / 10
+			local here = if t < hears then Vector3.new(at + (if stays then 0 else t * 17.6), 0, 0) else Vector3.new(0, 0, 90 + (t - hears) * 17.6)
+			good = Motion.sample(slow, start + 2 + t, here, 17.6) and good
+			if t == 1 then
+				check("...and can't grab anything from a place they've left (" .. hears .. ")", slow.shutUntil > start + 3 == (hears > 1))
+			end
+		end
+		Load.clock = start + 6
+		return good
+	end
+	check("a portal with a good connection is fine", sent(0.3))
+	check("...and with a bad one, a second and a half behind", sent(1.5))
+	check("staying where they were for good isn't their connection", not sent(99, true))
+	-- (Anywhere but the old place or the new one is still running too fast.)
+	local third = Motion.new()
+	Motion.placed(third, Vector3.new(0, 0, 90), Vector3.new(0, 0, 0))
+	check("nor is turning up somewhere else altogether", not Motion.sample(third, Load.clock + 0.7, Vector3.new(-90, 0, -60), 17.6))
 end
 
 ---------------------------------------------------------------------------------------------------
