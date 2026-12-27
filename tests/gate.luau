@@ -374,6 +374,11 @@ for _ = 1, 400 do
 	end)
 end
 check("a light comes at them, is drawn, and says what to do", drawn == 1 and said ~= nil and rules.missed == 1, tostring(said) .. " " .. drawn)
+do
+	-- (What's drawn is used again and again, so what's there now is the most there has been.)
+	local parts = #Workspace.Hazards:GetChildren()
+	check("everything she's thrown so far, light on a phone: under 260 parts", parts > 0 and parts < 260, parts)
+end
 check("sent back with the ordinary button, until it hits her", rules.fighters.p501.answered == Config.Vespera.attacks.Last.answers[2], rules.fighters.p501.answered)
 check("she falls: the film again", state:GetAttribute("Stage") == "Won" and camera.CameraType.Name == "Scriptable" and (played.herFall or 0) == 1 and find("Boss/Ending") == nil)
 do

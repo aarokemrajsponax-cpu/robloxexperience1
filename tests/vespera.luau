@@ -34,7 +34,46 @@ do
 	end
 	check("she has something to say at each turn", said)
 end
-local _ = Vespera
+
+-- A crowded floor: her beams and a ring, petals falling, a light on its way and the gold round her. (A whole battle is
+-- counted in gate.luau.)
+do
+	local HazardView = Load.module("src/client/Views/HazardView")
+	local V3 = Load.roblox.Vector3
+	local A = Config.Vespera.attacks
+	local id = 0
+	local function add(h)
+		id += 1
+		h.id, h.from, h.lands, h.damage, h.look, h.wide = id, 0, 1, 10, h.look or V3.new(0, 0, 1), h.wide or 0
+		h.ends = h.ends or 9
+		HazardView.add(h)
+	end
+	for k = 1, 4 do
+		add({ kind = "Beams", shape = "line", at = V3.new(0, 0, 0), look = V3.new(math.sin(k), 0, math.cos(k)), reach = 84, wide = 4, turn = 0.5 })
+	end
+	for k = 1, Vespera.ALSO[3].Beams.times + 8 do
+		add({ kind = "Petals", shape = "circle", at = V3.new(k * 5 - 30, 0, 20), reach = A.Petals.reach })
+	end
+	add({ kind = "Ring", shape = "ring", at = V3.new(0, 0, 0), reach = 100, speed = 30 })
+	add({ kind = "Light", shape = "circle", at = V3.new(0, 0, 30), reach = A.Light.reach, answers = 3, n = 1 })
+	HazardView.source = function() return V3.new(0, 12, 0) end
+	HazardView.invite(Load.module("src/shared/Domain").CENTRE, 0.5)
+	for t = 0, 20 do
+		HazardView.step(t / 10, function() return nil end)
+	end
+	local folder = Load.dm:GetService("Workspace").Hazards
+	local most = #folder:GetChildren()
+	check("a crowded floor: under 260 parts", most > 0 and most < 260, most)
+	-- And again: used over again, not made anew.
+	HazardView.invite(nil, 1)
+	HazardView.step(30, function() return nil end)
+	local left = HazardView.count()
+	add({ kind = "Light", shape = "circle", at = V3.new(0, 0, 30), reach = A.Light.reach, answers = 3, n = 1 })
+	HazardView.invite(Load.module("src/shared/Domain").CENTRE, 0.5)
+	check("...all used again", left == 0 and #folder:GetChildren() == most, #folder:GetChildren() .. " " .. most)
+	HazardView.clear()
+	check("...and nothing left", HazardView.count() == 0 and Load.dm:GetService("Workspace"):FindFirstChild("Hazards") == nil)
+end
 
 for _, device in Draw.devices do
 	local name, w, h, touch = device[1], device[2], device[3], device[4]
