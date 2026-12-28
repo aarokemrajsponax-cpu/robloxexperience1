@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
+local Data = require(script.Parent.Data)
 local Codes = require(script.Parent.Codes)
 local Court = require(script.Parent.Court)
 local Party = require(script.Parent.Party)
@@ -348,6 +349,14 @@ function ACT.power(player, about)
 	return true, ""
 end
 
+-- The start of the game again, on a pretend save, the next time they join.
+function ACT.fresh(player, about)
+	if type(about.value) ~= "boolean" then
+		return false, "That can't be done."
+	end
+	return Data.asNew(player, about.value), "Your save isn't open just now."
+end
+
 -- Somebody on this server, by their UserId. Owners can't be moved, frozen or thrown out.
 local function other(about: any): Player?
 	local id = about.id
@@ -481,7 +490,7 @@ local function state(player: Player): { [string]: any }
 	for _, c in Codes.all() do
 		table.insert(codes, { code = c.code, money = c.def.money, cocoon = c.def.cocoon, most = c.def.most, left = if c.def.ends then c.def.ends - now else nil, own = c.own })
 	end
-	return { people = people, codes = codes, powers = powers[player] or plain(), forced = Season.isForced(), drops = Party.waiting(), banned = banned }
+	return { people = people, codes = codes, powers = powers[player] or plain(), fresh = Data.isNext(player), trying = Data.trying(player), forced = Season.isForced(), drops = Party.waiting(), banned = banned }
 end
 
 local working: { [Player]: boolean } = {}

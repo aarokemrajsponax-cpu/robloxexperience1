@@ -5,6 +5,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local Bases = require(script.Parent.Bases)
+local Data = require(script.Parent.Data)
 
 local Leaders = {}
 
@@ -65,7 +66,7 @@ local function everywhere(): { Row }?
 			local save = Bases.saveOf(player)
 			local won = if save then save.won else 0
 			-- (Each on its own: Roblox being too busy for one of them doesn't cost everyone the board.)
-			if won > 0 and wrote[player] ~= won and pcall(function()
+			if won > 0 and wrote[player] ~= won and not Data.trying(player) and pcall(function()
 				store:SetAsync(tostring(player.UserId), won)
 			end) and Players:GetPlayerByUserId(player.UserId) == player then
 				wrote[player] = won

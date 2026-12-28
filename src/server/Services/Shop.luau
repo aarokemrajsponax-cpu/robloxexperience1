@@ -71,6 +71,11 @@ function Shop.buy(player: Player, about: unknown)
 	if not item or not save then
 		return
 	end
+	if Data.trying(player) then
+		-- (It would be paid for, and gone with the pretend save.)
+		Bases.show(player, "no", { why = "Not while you're trying the start" })
+		return
+	end
 	if item.product <= 0 or (item.kind == "hatch" and player:GetAttribute("Rush") ~= true) then
 		return -- (not on sale: for nobody, and never for nothing)
 	end
@@ -158,7 +163,7 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 	if not item then
 		warn("[Shop] Somebody bought product " .. info.ProductId .. ", which isn't in Shared/Products. Roblox will offer the receipt again.")
 		return LATER
-	elseif not player or id == "" or #id > 100 then
+	elseif not player or id == "" or #id > 100 or Data.trying(player) then
 		return LATER
 	end
 	local save = saveFor(player)

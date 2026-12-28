@@ -29,6 +29,7 @@ export type View = {
 	goals: { done: number, of: number }?, -- the day's goals
 	shop: boolean?, -- there's something to buy for Robux
 	owner: boolean?, -- theirs is the game: a way into the owner's panel
+	trying: boolean?, -- the owner, on a pretend save (server/Services/Data)
 	party: { name: string, line: string, colour: Color3, icon: string?, cocoon: string? }?, -- something's on for everyone: it takes the season's place
 	friends: number?, -- how many are here (nil: too soon to say anything)
 	boost: number?, -- what they're worth: 1.2 is a fifth more
@@ -241,6 +242,15 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	crown.Visible = false
 	Hud.icon(Look.box(front, "IconBox", UDim2.fromScale(1, 1)), "Crown")
 	parts.owner = crown
+	-- (So the owner never wonders where everything went.)
+	parts.trying = Look.text(g, "Trying", if small then 13 else 16, true, Look.LILAC)
+	parts.trying.Text = "New player test. Your real save is safe!"
+	parts.trying.TextXAlignment = Enum.TextXAlignment.Left
+	parts.trying.AnchorPoint = Vector2.new(0, 1)
+	parts.trying.Position = UDim2.new(0, 4, 1, 0)
+	parts.trying.Size = UDim2.fromOffset(if small then 280 else 360, 22)
+	parts.trying.Visible = false
+	Look.outline(parts.trying, 2)
 
 	-- Friends, under it.
 	local fh = if small then 44 else 52
@@ -535,6 +545,7 @@ function HomeHud.update(v: View, dt: number)
 	end
 	parts.base.Visible = v.away == true
 	parts.owner.Visible = v.owner == true
+	parts.trying.Visible = v.trying == true
 	local from = if small then 14 else 22
 	local row: { any } = if v.owner then { parts.owner, corners[1], corners[2] } else corners
 	for _, b in row do

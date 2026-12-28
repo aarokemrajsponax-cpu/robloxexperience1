@@ -244,6 +244,10 @@ right. It opens:
   an undo for bans made on this server). A name goes orange when the server has seen moves that can't be
   done by playing, or a country that keeps changing.
 - **Powers:** fly, speed, jump, size, invisible. On the island only: rounds stay fair.
+- **New player test** (under Powers): turn it on, then stop and press Play again (or rejoin), and the game starts
+  as it does for somebody brand new, raccoon and all. It's a pretend save that's never written down; your own is
+  kept as it was, and it's back the time after. On the pretend one nothing can be bought for Robux, and nothing
+  goes on the TOP PLAYERS board or the Analytics pages. Tested by `tests/again.luau`.
 - **Speak:** a message across everyone's screen, after Roblox's text filter.
 - **Codes** and **Seasons:** make or end a code; try any season on this server.
 

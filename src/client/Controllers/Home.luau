@@ -1238,6 +1238,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,
 		owner = player:GetAttribute("Owner") ~= nil,
 		shop = Menus.selling(),
+		trying = player:GetAttribute("Trying") == true,
 		party = party(serverNow, y.save.step ~= 0 and y.save.step ~= 4),
 		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)

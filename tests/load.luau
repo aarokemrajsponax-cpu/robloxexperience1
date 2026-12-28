@@ -656,7 +656,18 @@ Load.landing = true -- (whether what's saved really gets written down)
 Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 	DataStoreState = "Access",
 	New = function(_, template)
-		return {
+		local store
+		store = {
+			-- (Never written down: Load.saves hasn't got it.)
+			Mock = {
+				StartSessionAsync = function(_, key)
+					local profile = store:StartSessionAsync(key)
+					function profile.EndSession()
+						profile.live = false
+					end
+					return profile
+				end,
+			},
 			StartSessionAsync = function(_, key)
 				local profile = { live = true, Data = copy(Load.saves[key] or template), OnSessionEnd = Load.signal() }
 				Load.profiles[key] = profile
@@ -684,6 +695,7 @@ Load.cache["src/server/Vendor/ProfileStore.luau"] = {
 				return profile
 			end,
 		}
+		return store
 	end,
 }
 

@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local CodeList = require(script.Parent.Parent.CodeList)
 local Bases = require(script.Parent.Bases)
+local Data = require(script.Parent.Data)
 
 local Codes = {}
 Codes.TRIES = 8 -- a minute
@@ -101,7 +102,7 @@ function Codes.redeem(player: Player, raw: unknown)
 	elseif not open(def) then
 		return say(false, "That code has ended.")
 	end
-	if def.most then
+	if def.most and not Data.trying(player) then
 		busy[player] = true
 		local got = take(code, def.most)
 		busy[player] = nil

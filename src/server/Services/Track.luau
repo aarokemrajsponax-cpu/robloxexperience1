@@ -46,11 +46,11 @@ Track.STEPS = {
 	end },
 } :: { { any } }
 
-local function send(what: string, ...: any)
-	if RunService:IsStudio() then
+local function send(what: string, player: Player, ...: any)
+	if RunService:IsStudio() or Data.trying(player) then
 		return
 	end
-	local args = { ... }
+	local args: { any } = { player, ... }
 	-- (Counting is never worth stopping anything for.)
 	pcall(function()
 		(AnalyticsService :: any)[what](AnalyticsService, table.unpack(args))

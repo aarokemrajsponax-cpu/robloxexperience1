@@ -37,6 +37,7 @@ export type Save = {
 	slots: { string }, -- the abilities in use, one to a button ("" for none)
 	extra: number, -- Extra Times they have
 	rush: number, -- Hatch Nows paid for and not used yet
+	fresh: boolean, -- (the owner's) the next time they join, they're somebody new: Data.asNew
 	remind: boolean, -- they've asked for a message once they've been gone a while (Services/Remind)
 	remindAt: number, -- when the last one was set for
 	auto: boolean, -- the pad's money comes to them by itself (Auto Collect)
@@ -87,6 +88,7 @@ local TEMPLATE: Save = {
 	extra = 0,
 	rush = 0,
 	auto = false,
+	fresh = false,
 	remind = false,
 	remindAt = 0,
 	wanted = "",
@@ -120,10 +122,13 @@ local TEMPLATE: Save = {
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
-Data.PRIVATE = { "codes", "receipts", "risk", "wanted", "skill", "reached" }
+Data.PRIVATE = { "codes", "receipts", "risk", "wanted", "skill", "reached", "fresh" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
+-- The owner trying the start of the game out: their own save, open but left alone, while they play on a
+-- pretend one that's never written down.
+local aside: { [Player]: any } = {}
 
 -- Set by Bases: a player's save has just been opened, or is about to be put away.
 Data.onOpen = function(_player: Player, _save: Save) end
@@ -132,6 +137,26 @@ Data.onClose = function(_player: Player, _save: Save) end
 function Data.of(player: Player): Save?
 	local profile = active[player]
 	return if profile and profile:IsActive() then profile.Data else nil
+end
+
+-- Are they playing on a pretend save? (Nothing they do then may count anywhere else.)
+function Data.trying(player: Player): boolean
+	return aside[player] ~= nil
+end
+
+-- Start as somebody new the next time they join (once), with their own save kept for the time after.
+function Data.asNew(player: Player, on: boolean): boolean
+	local own = aside[player] or active[player]
+	if not own or not own:IsActive() then
+		return false
+	end
+	own.Data.fresh = on
+	own:Save() -- (there and then: Studio is often stopped a moment later)
+	return true
+end
+function Data.isNext(player: Player): boolean
+	local own = aside[player] or active[player]
+	return own ~= nil and own.Data.fresh == true
 end
 
 -- Waits until a purchase's number is in what has really been written down, not just in memory: true
@@ -208,6 +233,7 @@ local function tidy(save: Save)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
 	save.auto = save.auto == true
 	save.remind = save.remind == true
+	save.fresh = save.fresh == true
 	save.remindAt = whole(save.remindAt, 0, 1e11, 0)
 	local wanted = Config.Styles[save.wanted]
 	save.wanted = if wanted and wanted.premium and wanted.season then save.wanted else ""
@@ -346,8 +372,14 @@ local function close(player: Player)
 		Steady.run("Leaving", Data.onClose, player, profile.Data)
 		profile:EndSession()
 	end
+	local own = aside[player]
+	if own then
+		aside[player] = nil
+		own:EndSession()
+	end
 end
 
+local tries = 0
 local function open(player: Player)
 	local began = os.clock()
 	local profile: any = nil
@@ -364,11 +396,13 @@ local function open(player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	profile.OnSessionEnd:Connect(function()
+	local own = profile
+	own.OnSessionEnd:Connect(function()
 		-- (Lost to another server: their base here is free again.)
-		if active[player] == profile then
-			active[player] = nil
-			Steady.run("Leaving", Data.onClose, player, profile.Data)
+		local playing = active[player]
+		if playing and (playing == own or aside[player] == own) then
+			active[player], aside[player] = nil, nil
+			Steady.run("Leaving", Data.onClose, player, playing.Data)
 		end
 		-- (Not when it's this server closing: Roblox tells them that itself.)
 		if here(player) and not ProfileStore.IsClosing then
@@ -379,6 +413,29 @@ local function open(player: Player)
 		profile:EndSession()
 		return
 	end
+	if own.Data.fresh == true then
+		-- (Asked for once, so it's for once.)
+		own.Data.fresh = false
+		own:Save()
+		tries += 1
+		Steady.run("Save", function()
+			local pretend = (store :: any).Mock:StartSessionAsync("try" .. tries .. "-" .. player.UserId, {
+				Cancel = function()
+					return not here(player)
+				end,
+			})
+			if pretend then
+				pretend:Reconcile()
+				aside[player], profile = own, pretend
+			end
+		end)
+		if not here(player) then
+			close(player)
+			own:EndSession()
+			return
+		end
+	end
+	player:SetAttribute("Trying", if aside[player] then true else nil)
 	local fine = Steady.run("Save", function()
 		tidy(profile.Data)
 		active[player] = profile
