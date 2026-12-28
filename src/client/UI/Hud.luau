@@ -61,6 +61,7 @@ export type View = {
 	twist: string?, -- what's different about this round (Config.Twists)
 	surprise: { kind: string, left: number? }?, -- what's happening in the middle of it (Config.Surprises), and how much of that is left, from 1 to 0
 	round: number?,
+	comeback: number?, -- how much stronger they are this round, in hundredths, for having lost and lost
 	rivals: number?, -- how good the computer players are: a step of Config.Skill.rungs
 	place: { title: string, line: string }?, -- the arena it's in
 	say: { text: string, hot: boolean }?, -- something worth knowing just now (Controllers/Tension)
@@ -1001,7 +1002,7 @@ function Hud.update(v: View, step: number?)
 		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
 		local rung = Config.Skill.rungs[v.rivals or 0]
 		-- (Nobody's told theirs are the easy ones.)
-		parts.introRound.Text = "Round " .. (v.round or 1) .. (if storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
+		parts.introRound.Text = "Round " .. (v.round or 1) .. (if storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif v.comeback then string.format("   ·   COMEBACK! You're %d%% stronger", v.comeback) elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
 		parts.introPlace.Text = v.place.title
 		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil

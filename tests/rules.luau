@@ -34,6 +34,36 @@ do
 	end)())
 end
 
+-- A comeback: somebody who has lost and lost holds on tighter and knocks cocoons loose sooner. It hurts no more.
+do
+	local W = Config.Comeback
+	local function blows(whose)
+		local c = Contest.new(function()
+			return true
+		end)
+		for _, id in { "a", "b" } do
+			c:addFighter(id, Stats.of(Stats.level(0)), "Bat")
+			c.fighters[id].comeback = whose[id]
+		end
+		c:addObject(1)
+		c.open = true
+		c:grab("a", 1, 0)
+		c:step(0.7, 0.1)
+		local n, now = 0, 3
+		while c.objects[1].holder == "a" and n < 40 do
+			c:hit("b", { "a" }, now)
+			n += 1
+			now += 1
+		end
+		return n, c.fighters.a.health
+	end
+	local plain, health = blows({})
+	local held, hit = blows({ a = W.first }), blows({ b = W.first })
+	check("somebody making a comeback is harder to take one off, and takes them sooner", held > plain and hit < plain and hit >= 2, plain .. " " .. held .. " " .. hit)
+	check("...and with nothing lost it's as it always was", (blows({ a = 0, b = 0 })) == plain and health > 0)
+	check("...it grows with every loss, and stops", W.from >= 2 and W.first > 0 and W.most > W.first)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- 2. Holding, losing and winning
 ---------------------------------------------------------------------------------------------------

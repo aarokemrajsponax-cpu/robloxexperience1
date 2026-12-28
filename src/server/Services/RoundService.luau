@@ -97,6 +97,10 @@ RoundService.onReport = function(_player: Player, _report: Report) end
 RoundService.learning = function(_player: Player): boolean
 	return false
 end
+-- How much help somebody gets with a round, for having won nothing lately (Config.Comeback).
+RoundService.comeback = function(_player: Player): number
+	return 0
+end
 -- How good somebody is at this, from 0 to 1, and what they did in a round they played all of (`share`:
 -- how many of the others were computer players). The computer players are matched to it (Shared/Skill).
 RoundService.skill = function(_player: Player): number
@@ -210,6 +214,8 @@ local function showFighter(id: string, now: number)
 	end
 	set("Power", power)
 	set("PowerEnds", if power then clock(fighter.effects[power]) else nil)
+	local help = fighter.comeback or 0
+	set("Comeback", if help > 0 then math.floor(help * Config.Comeback.stronger * 100 + 0.5) else nil)
 	local brain = m.brains[id]
 	set("Asleep", if brain and brain.asleep then true else nil)
 	for _, name in { "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck" } do
@@ -406,6 +412,7 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	riders[body.id] = rider
 	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player), RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
+	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
 	local ticket = aboard[player]
 	if ticket then
 		ticket.paid = 0

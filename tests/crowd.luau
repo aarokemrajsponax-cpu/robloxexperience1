@@ -26,13 +26,13 @@ for s = 1, servers do
 	for k = 1, size do
 		-- (Most are middling or worse; a few are very good.)
 		local base = math.clamp((random:NextNumber() + random:NextNumber() + random:NextNumber()) / 3 * 1.1 - 0.1, 0.05, 0.95)
-		people[k] = { id = seed * 1000 + s * 10 + k, base = base, learns = random:NextNumber(0.002, 0.015), level = Config.Skill.start,
+		people[k] = { id = seed * 1000 + s * 10 + k, base = base, learns = random:NextNumber(0.002, 0.015), level = Config.Skill.start, slump = 0, ever = false,
 			paid = random:NextNumber() < 0.08 and random:NextInteger(1, 3) or 0 }
 	end
 	for n = 1, ROUNDS do
 		local levels, weapons, slots, marks, drivers = {}, {}, {}, {}, {}
 		local train, brought, mean = math.min(100, math.floor(n * 1.5)), if n > 14 then 3 elseif n > 6 then 1 else 0, 0
-		local total = math.max(6, size)
+		local total = if size >= Config.Round.enough then size else math.max(if n <= 3 then Config.Round.gentle else Config.Round.least, size)
 		for k = 1, size do
 			local p = people[k]
 			p.skill = math.min(1, p.base + p.learns * n)
@@ -70,6 +70,10 @@ for s = 1, servers do
 					begun = true
 					for k = 1, size do
 						m.contest.fighters["f" .. k].fresh = n <= 3
+						-- (As Bases.comeback has it.)
+						local W, p = Config.Comeback, people[k]
+						local from = if p.ever then W.from else 1
+						m.contest.fighters["f" .. k].comeback = if p.slump >= from then math.min(W.most, W.first + (p.slump - from) * W.more) else 0
 						if how ~= "adapt" then
 							m.contest.fighters["f" .. k].skill = nil
 						end
@@ -110,6 +114,7 @@ for s = 1, servers do
 			local did = { won = mine, held = match.report.held[id], swings = d.swings, hits = d.hits, took = match.report.hitsOn[id], outs = match.report.outs[id], grabs = d.grabs }
 			local score = Skill.score(did)
 			table.insert(lines, serde.encode("json", { who = p.id, n = n, size = size, skill = p.skill, base = p.base, paid = p.paid, level = if how == "adapt" then p.level else 0.5, won = mine, held = did.held, swings = did.swings, hits = did.hits, took = did.took, outs = did.outs, quiet = quiet[k] or 0, dull = dull[k] or 0, late = saved, lostLate = lostLate, kos = d.outs }))
+			p.slump, p.ever = if mine > 0 then 0 else p.slump + 1, p.ever or mine > 0
 			if score and size < total then
 				p.level = Skill.after(p.level, score, (total - size) / (total - 1))
 			end

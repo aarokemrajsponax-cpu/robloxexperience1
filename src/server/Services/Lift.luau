@@ -111,6 +111,7 @@ function Lift.start()
 		-- (Their first few rounds, however slowly they take the first steps.)
 		return save ~= nil and save.step > 0 and save.rides <= Config.Economy.learning
 	end
+	RoundService.comeback = Bases.comeback
 	RoundService.skill = function(player: Player): number
 		local save = Bases.saveOf(player)
 		return if save then save.skill else Config.Skill.start

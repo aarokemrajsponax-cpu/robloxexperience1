@@ -67,6 +67,13 @@ with a cocoon (`Config.Boost`). Three knock-outs without going down and a fighte
 everybody to see, until somebody stops them (`Config.Contest.fire`). Whoever holds a cocoon can shove
 everyone near them away: that's what throws you back when you run in on one, and it says SHOVE! when it does.
 
+**Comebacks.** Nobody should lose all evening. Two rounds running with nothing won (one, for somebody who has
+never won), and they're 75% stronger in the next: their grip, and how much each hit loosens somebody else's.
+It says COMEBACK! as the round begins, goes up with every loss after that and ends with a win, and the
+computer players give them the room they give a beginner (`Config.Comeback`). In `tests/crowd.luau`, weak
+players alone against computer players went from eight lost running, at worst, to three. Between real people in
+a full server it hardly shows: nobody there is told to go easy.
+
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
 one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
@@ -294,7 +301,7 @@ Everything below is on sale once its line has its number. To put another on sale
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
-| `Pack` | **Starter Pack**: three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
+| `Pack` | **Pioneer Pet Pack** (the starter pack): three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -384,8 +391,8 @@ like the icon):
 | Pet Person | `badge-pets.png` | fifteen different pets | 597264415483710 |
 | Rising Star | `badge-star.png` | evolving once | 1126935072840059 |
 | What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | 2419735516228269 |
-| Raccoon Justice | `badge-justice.png` | snatching the first cocoon back off the raccoon | not made yet |
-| Too Hot to Handle | `badge-fire.png` | three knock-outs in a round without going down | not made yet |
+| Raccoon Justice | `badge-justice.png` | snatching the first cocoon back off the raccoon | 2964801750163800 |
+| Too Hot to Handle | `badge-fire.png` | three knock-outs in a round without going down | 1987571696067359 |
 
 What the last seven say on Roblox:
 

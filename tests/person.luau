@@ -43,6 +43,8 @@ function Person.new(id, skill, seed)
 		local here = body.feet()
 		p.started = p.started or now + r:NextNumber(0.4, 1) + miss * r:NextNumber(0, 3.5)
 		if me.outUntil or now < p.started or body.flying() then
+			-- (Come down somewhere else, they look where they are; not back to the pad for another go.)
+			p.path = nil
 			body.walk(nil, nil)
 			return
 		end

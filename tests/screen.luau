@@ -132,6 +132,8 @@ for _, device in Draw.devices do
 	check(name .. ": ...in a Cocoon Storm, that; and with a twist as well, both", at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Cocoon Storm" and text("Intro/Twist/Line") == "Two great cocoons this round")
 	show("intro-both", { phase = "Look", left = 4.6, round = 7, rivals = 3, storm = true, twist = "Charged", place = where })
 	check(name .. ": (both)", text("Intro/Round") == "Round 7   ·   Cocoon Storm!" and text("Intro/Twist/Name") == "Full Charge")
+	show("intro-comeback", { phase = "Look", left = 4.6, round = 9, rivals = 3, comeback = 75, place = where })
+	check(name .. ": ...somebody who's lost and lost is told what they've got for it", text("Intro/Round") == "Round 9   ·   COMEBACK! You're 75% stronger")
 	show("intro-plain", { phase = "Look", left = 4.6, round = 5, place = where })
 	check(name .. ": ...or a plain one, with a word about the place", text("Intro/Round") == "Round 5" and at("Intro/Line").Visible and not at("Intro/Twist").Visible and not at("Top/Clock/Twist").Visible)
 	Hud.update(view({ phase = "Look", left = 2.9, twist = "Charged", place = where }))

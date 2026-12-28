@@ -659,6 +659,7 @@ for _, device in Draw.devices do
 	local card = body():FindFirstChild("Pack")
 	Load.signalOf(card.GetPack, "Activated"):Fire()
 	check(name .. ": the Starter Pack comes first, its three things shown, at the price Roblox gives", card ~= nil and priced(card.GetPack, "199") and card:FindFirstChild("Hero") ~= nil and card:FindFirstChild("Part3") ~= nil and card:FindFirstChild("Part4") == nil and asked[#asked][2] == "Pack")
+	check(name .. ": ...by the name Roblox asks them to pay for", card.Name == "Pack" and card:FindFirstChild("Name") ~= nil and card:FindFirstChild("Name").Text == Products.byId.Pack.title, card:FindFirstChild("Name") and card:FindFirstChild("Name").Text)
 	-- What's in it says so in the menus it'll turn up in, and leads there. It isn't sold by itself.
 	Panel.close()
 	open("Weapons")

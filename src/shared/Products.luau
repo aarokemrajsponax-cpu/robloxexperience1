@@ -16,7 +16,8 @@ export type Item = {
 	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "pack", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
-	with: { { kind: string, gives: string } }?, -- what's in it (the Starter Pack)
+	with: { { kind: string, gives: string } }?, -- what's in it (a pack)
+	title: string?, -- a pack's name, the same as its product's on Roblox
 	product: number,
 	robux: number,
 	picture: number,
@@ -42,7 +43,7 @@ Products.list = {
 	{ id = "Auto", kind = "auto", product = 3753631805, robux = 249, picture = 112700672925901 },
 	-- The raccoon who robbed them on their first day, on their side now: Bandit himself, his bag of loot
 	-- for a weapon, and a scarf like his. None of it is to be had any other way. Once each, kept for good.
-	{ id = "Pack", kind = "pack", with = { { kind = "style", gives = "Bandit" }, { kind = "weapon", gives = "Loot" }, { kind = "style", gives = "Scarf" } }, product = 0, robux = 199, picture = 0 },
+	{ id = "Pack", kind = "pack", title = "Pioneer Pet Pack", with = { { kind = "style", gives = "Bandit" }, { kind = "weapon", gives = "Loot" }, { kind = "style", gives = "Scarf" } }, product = 3754493378, robux = 199, picture = 103653602149774 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
 	{ id = "Season", kind = "season", product = 3752228045, robux = 249, picture = 138635847636530 },

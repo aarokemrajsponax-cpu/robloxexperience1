@@ -36,7 +36,8 @@ type Home = {
 	track: Motion.Track, -- how they've been moving round the island
 	seen: boolean, -- something everyone can see has changed
 	training: { kind: string, ends: number }?,
-	unlucky: number, -- rounds played in a row without winning anything
+	unlucky: number, -- rounds played in a row without winning anything, since Orin last had something for them
+	slump: number, -- ...and since they last won
 	asks: { left: number, at: number },
 	saidAt: number,
 	padAt: number, -- the pad can pay out again
@@ -289,11 +290,23 @@ function Bases.lost(player: Player, tried: number)
 		return
 	end
 	home.unlucky += 1
+	home.slump += 1
 	if home.unlucky >= U.rounds then
 		home.unlucky = 0
 		Bases.give(player, U.cocoon, true)
 		show(player, "gift", { from = "Orin", cocoon = U.cocoon, tough = U.rounds })
 	end
+end
+
+-- How much help they should have with the next round: none, till they've lost a couple running. (One, for
+-- somebody who has never won.)
+function Bases.comeback(player: Player): number
+	local home, W = homes[player], Config.Comeback
+	local from = if home and home.save.won == 0 then 1 else W.from
+	if not home or home.slump < from then
+		return 0
+	end
+	return math.min(W.most, W.first + (home.slump - from) * W.more)
 end
 
 local function step(home: Home, done: number)
@@ -811,6 +824,7 @@ local function opened(player: Player, save: Data.Save)
 		paidAt = -math.huge,
 		boost = 1,
 		unlucky = 0,
+		slump = 0,
 		frozen = false,
 		landed = false,
 		came = os.clock(),
@@ -1132,7 +1146,7 @@ end
 function Bases.won(player: Player)
 	local home = homes[player]
 	if home then
-		home.unlucky = 0
+		home.unlucky, home.slump = 0, 0
 		home.save.won += 1
 		for name, style in Config.Styles do
 			if style.won and home.save.won >= style.won then

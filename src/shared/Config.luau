@@ -482,6 +482,15 @@ local Config = {
 		},
 	},
 
+	-- A comeback --------------------------------------------------------------------------------
+	-- Losing round after round is what makes people leave, and somebody small loses to nearly everybody. So
+	-- whoever has won nothing `from` rounds running (one, if they've never won at all) gets some help with the
+	-- next: `first` of it, `more` with every loss after that, up to `most`. For each 1 of it computer players
+	-- give them as much room as they give a beginner (Bots.easy, slower, room), and against everybody they're
+	-- `stronger`: their grip, and how much each hit loosens somebody else's (it hurts no more than it did).
+	-- They're told so as the round begins. A win ends it.
+	Comeback = { from = 2, first = 1.5, more = 1.5, most = 6, stronger = 0.5 },
+
 	-- Computer players ------------------------------------------------------------------------
 	Bots = {
 		react = { 0.3, 0.7 }, -- how long they take to act on what they see
@@ -491,6 +500,7 @@ local Config = {
 		lateJoin = 22, -- the patient kind only goes for held cocoons with this many seconds left
 		easy = 18, -- a cocoon looks this many studs further away while somebody still learning has it...
 		slower = 1.5, -- ...and they're this many times slower to swing again at them
+		room = 1.25, -- the most of that for somebody who's losing and losing (Comeback): left quite alone, there's no fight in it
 		-- What being good at it changes (Shared/Skill): at the worst, in the middle, and at the best.
 		wait = { 2.1, 1, 0.4 }, -- times how long they take to act
 		slip = { 2.4, 1, 0.25 }, -- times how often a swing is made too far away

@@ -2945,6 +2945,34 @@ do
 	quit(mia)
 	tick(1)
 
+	-- ...and some help with the next round: more with every loss, and gone with a win.
+	do
+		local W = Config.Comeback
+		local ivo = join("Ivo", 5152)
+		tick(3)
+		local s = homeOf(ivo).save
+		s.won = 0
+		check("nobody gets help they don't need", Bases.comeback(ivo) == 0)
+		Bases.lost(ivo, U.tried - 1)
+		check("...nor for standing about", Bases.comeback(ivo) == 0)
+		Bases.lost(ivo, 20)
+		check("never won and lost one: help with the next", Bases.comeback(ivo) == W.first)
+		s.won = 3
+		check("...somebody who has won before has to lose a couple", Bases.comeback(ivo) == 0)
+		Bases.lost(ivo, 20)
+		check("......and then they get it as well", Bases.comeback(ivo) == W.first)
+		Bases.lost(ivo, 20)
+		check("...more of it the longer it goes on (Orin's cocoon doesn't end it)", Bases.comeback(ivo) == W.first + W.more)
+		for _ = 1, 20 do
+			Bases.lost(ivo, 20)
+		end
+		check("...up to a point", Bases.comeback(ivo) == W.most)
+		Bases.won(ivo)
+		check("...and a win is the end of it", Bases.comeback(ivo) == 0)
+		quit(ivo)
+		tick(1)
+	end
+
 	-- A message once they've been gone a while, for whoever asked for one.
 	do
 		local Remind = Load.module("src/server/Services/Remind")

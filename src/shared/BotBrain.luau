@@ -97,12 +97,17 @@ local function flat(a: Vector3, b: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
+-- How much room somebody gets: those in their first rounds, and those who can't win one just now.
+local function room(them: Contest.Fighter?): number
+	return if not them then 0 else math.clamp(them.comeback or 0, if them.fresh then 1 else 0, B.room)
+end
+
 -- How good it is against somebody: as good as they are, if they're a person.
 local function against(brain: Brain, view: View, who: string?): number
 	local them = if who then view.contest.fighters[who] else nil
 	local able = them and them.skill or brain.level
 	-- (The thief has been saving itself up for this.)
-	local sly = brain.who.way == "thief" and view.left <= Skill.blend(B.pounce, brain.level) and not (them and them.fresh)
+	local sly = brain.who.way == "thief" and view.left <= Skill.blend(B.pounce, brain.level) and room(them) == 0
 	return if sly then math.min(1, able + B.sly) else able
 end
 
@@ -143,10 +148,10 @@ local function pick(brain: Brain, view: View, here: Vector3): number?
 			score += if brain.who.habit == "chaser" then -10 elseif brain.who.habit == "patient" and not late then 60 elseif late then 0 else 25
 			-- (Somebody in their first rounds is left alone a little longer.)
 			local holder = if object.holder then view.contest.fighters[object.holder] else nil
-			score += (if holder and holder.fresh then B.easy else 0) + (if holder and holder.skill then Skill.blend(B.shy, able) else 0)
+			score += B.easy * room(holder) + (if holder and holder.skill then Skill.blend(B.shy, able) else 0)
 			-- (...but nobody's left with nothing to do: the longer it's been quiet round them, the likelier it is.)
 			score -= if holder and holder.calm then math.min(B.lonely[2], math.max(0, holder.calm - Skill.blend(B.calm, able)) * B.lonely[1]) else 0
-			if id == fancy and not (holder and holder.fresh) then
+			if id == fancy and room(holder) == 0 then
 				score -= if way == "leader" then 30 elseif way == "fussy" then 45 elseif pouncing then (if view.left > B.settle then 90 else 25) else 0
 			end
 		elseif id == fancy then
@@ -319,7 +324,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			local better = finest(view, anyones)
 			local theirs = if better then view.contest.fighters[view.contest.objects[better].holder or ""] else nil
 			local near = better ~= nil and flat(here, view.objectAt(better)) < B.stalk[2] * 2
-			if better and near and better ~= me.holding and theirs and not theirs.fresh and view.worth(better) > view.worth(me.holding) and ready() then
+			if better and near and better ~= me.holding and theirs and room(theirs) == 0 and view.worth(better) > view.worth(me.holding) and ready() then
 				return { act = "drop" }
 			end
 		end
@@ -363,9 +368,18 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			-- (Nobody near: it wanders off somewhere quieter, stopping to look back at whoever's closest.)
 			local to = brain.strollTo
 			if brain.who.way == "high" then
-				-- (Up to the highest place it knows, and there it stays.)
+				-- (Up to the highest place it knows, and there it stays: a few steps this way, a few that, with
+				-- an eye on whoever's closest. Stock still for a minute, it looks as if it's stopped working.)
 				local top = perch(here)
-				return if flat(here, top) > 3 then { go = top } else { face = nearAt }
+				if flat(here, top) > 6 then
+					brain.strollTo = nil
+					return { go = top }
+				elseif now >= brain.restUntil then
+					brain.strollTo = beside(top, brain.random:NextNumber(0, math.pi * 2), brain.random:NextNumber(1.5, 4))
+					brain.restUntil = now + brain.random:NextNumber(1.6, 3.4)
+				end
+				to = brain.strollTo
+				return { go = if to and flat(here, to) > 1.2 then to else nil, face = nearAt }
 			elseif now >= brain.restUntil then
 				local turn = brain.random:NextNumber(0, math.pi * 2)
 				brain.strollTo = nil
@@ -413,7 +427,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			end
 		end
 		local reach = weapon.reach - 1.5 + (if brain.random:NextNumber() < brain.who.slip * Skill.blend(B.slip, able) then 4 else 0)
-		if gap < reach and math.abs(here.Y - at.Y) < Config.Contest.height and now - me.hitAt >= weapon.cooldown and view.contest.open and ready(if them and them.fresh then B.slower else 1) then
+		if gap < reach and math.abs(here.Y - at.Y) < Config.Contest.height and now - me.hitAt >= weapon.cooldown and view.contest.open and ready(1 + (B.slower - 1) * room(them)) then
 			return { go = go, act = "hit", face = at }
 		end
 		return { go = go, face = at }
@@ -421,7 +435,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 
 	-- Hit by somebody a moment ago, for no good reason: some of them hit back. (One at a time.)
 	local by = me.hurtBy
-	if by and now - me.hurtAt < 0.25 and now >= brain.foeAgain and view.cross(by) == 0 and brain.random:NextNumber() < brain.who.cross * Skill.blend(B.spite, against(brain, view, by)) * (if view.contest.fighters[by] and view.contest.fighters[by].fresh then 0.4 else 1) then
+	if by and now - me.hurtAt < 0.25 and now >= brain.foeAgain and view.cross(by) == 0 and brain.random:NextNumber() < brain.who.cross * Skill.blend(B.spite, against(brain, view, by)) * (if room(view.contest.fighters[by]) > 0 then 0.4 else 1) then
 		brain.foe = by
 		local brawl = brain.who.way == "brawl"
 		brain.foeUntil = now + brain.random:NextNumber(1.4, 2.8) * (if brawl then 1.8 else 1)
@@ -495,7 +509,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 		-- (Somebody's already picking it up: a brawler knocks them off it. Nobody who's still learning.)
 		if brain.who.habit == "chaser" then
 			for id, other in view.contest.fighters do
-				local p = if id ~= brain.id and not other.fresh and other.pending and other.pending.object == target then view.where(id) else nil
+				local p = if id ~= brain.id and room(other) == 0 and other.pending and other.pending.object == target then view.where(id) else nil
 				if p and flat(here, p) < weapon.reach then
 					return strike(id, p)
 				end

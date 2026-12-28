@@ -49,11 +49,11 @@ local LIST: { Badge } = {
 		return save.awards.Hidden == true
 	end },
 	-- "Raccoon Justice"  badge-justice.png  (They got their first cocoon back off the raccoon.)
-	{ id = "Justice", badge = 0, done = function(save)
+	{ id = "Justice", badge = 2964801750163800, done = function(save)
 		return save.orin.snatched == true
 	end },
 	-- "Too Hot to Handle"  badge-fire.png  (An award too.)
-	{ id = "Fire", badge = 0, done = function(save)
+	{ id = "Fire", badge = 1987571696067359, done = function(save)
 		return save.awards.Fire == true
 	end },
 }

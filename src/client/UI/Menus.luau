@@ -940,7 +940,7 @@ local function weapons(w: Panel.Window)
 		elseif save.weapons[name] then
 			state, tag = "own", "Yours"
 		elseif item and item.kind == "pack" then
-			state, tag = "pack", "Starter Pack"
+			state, tag = "pack", "Pet Pack"
 		elseif item then
 			state, tag = "robux", cost(item)
 		end
@@ -1160,7 +1160,7 @@ local function styles(w: Panel.Window)
 		elseif x.stars then
 			tag, how[name] = "Star " .. x.stars, "Reach Star " .. x.stars .. " to earn it."
 		elseif item and item.kind == "pack" then
-			state, tag, how[name] = "pack", "Starter Pack", "Only in the Starter Pack."
+			state, tag, how[name] = "pack", "Pet Pack", "Only in the " .. (item.title :: string) .. "."
 		elseif item then
 			state, tag, how[name] = "robux", cost(item), if x.season then "Only sold this season." else "Always here for you."
 		elseif x.season then
@@ -1522,7 +1522,7 @@ local function dealsPage(w: Panel.Window)
 	local pad = if small then 10 else 16
 	local x, wide = left + (if small then 2 else 6), w.wide - left - pad - (if small then 2 else 6)
 	local title, line = if small then 27 else 42, if small then 14.5 else 20
-	local t = words(f, "Name", "Starter Pack", title, 0, true, Palette.Yellow)
+	local t = words(f, "Name", item.title :: string, title, 0, true, Palette.Yellow)
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.Position, t.Size = UDim2.fromOffset(x, if small then 6 else 14), UDim2.fromOffset(wide, title + 6)
 	Look.outline(t, if small then 3 else 4)

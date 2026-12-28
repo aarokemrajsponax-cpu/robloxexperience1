@@ -85,6 +85,13 @@ Bodies.place = function(model, at, look)
 		byModel[model.Name].place(at, look)
 	else
 		place(model, at, look)
+		-- (A real player's body is their character. Here the one that walks has to be told, or whoever hops into
+		-- a round that's on stands inside whatever is in the very middle until it's over.)
+		for player, b in byPlayer do
+			if player.Character == model and walkers[b.id] == b then
+				b.place(at, look)
+			end
+		end
 	end
 end
 Bodies.ofPlayer = function(player, onPush, onPlace)
@@ -849,6 +856,12 @@ if file then
 	end
 	fs.writeFile(file, serde.encode("json", out))
 end
+local sold = { abilities = 0, weapons = 0 }
+for name, list in { abilities = Config.Abilities, weapons = Config.Weapons } do
+	for _, x in list do
+		sold[name] += if x.premium then 0 else 1
+	end
+end
 for _, r in robots do
 	print(string.format("\n%s (%s)", r.who.name, r.who.sort))
 	for _, d in r.days do
@@ -857,8 +870,8 @@ for _, r in robots do
 		end
 		print(string.format("  day %d: %2.0f min in %d visits, mood %+5.1f (%.0f good, %.0f bad). %d rounds, %d won, held %.0f s, out %d, %d lost at the death, %d losses running. Time: fights %.0f%%, home %.0f%%, results %.0f%%, waiting %.0f%% (longest %.0f s), boss %.0f%%",
 			d.day, d.minutes, d.sessions, d.mood, d.good, d.bad, d.rounds, d.won, d.held / math.max(1, d.rounds), d.outs, d.late, d.lostMost, share("fight"), share("home"), share("results"), share("waiting"), d.waitMost, share("boss")))
-		print(string.format("         opened %d, fused %d, bought %d (%d spent), goals %d of 3%s; income %.1f/s, money %d, %d pets, %d kinds, training %d/40, abilities %d/8, weapons %d/5, stars %d, %d things left to buy; %.1f min the longest without anything good; line of %d",
-			d.hatched, d.fused, d.bought, d.spent, d.goals, if d.allGoals then ", all" else "", d.income, d.money, d.pets, d.found, d.trained, d.abilities, d.weapons, d.stars, d.left, d.dry / 60, d.queued))
+		print(string.format("         opened %d, fused %d, bought %d (%d spent), goals %d of 3%s; income %.1f/s, money %d, %d pets, %d kinds, training %d, abilities %d/%d, weapons %d/%d, stars %d, %d things left to buy; %.1f min the longest without anything good; line of %d",
+			d.hatched, d.fused, d.bought, d.spent, d.goals, if d.allGoals then ", all" else "", d.income, d.money, d.pets, d.found, d.trained, d.abilities, sold.abilities, d.weapons, sold.weapons, d.stars, d.left, d.dry / 60, d.queued))
 	end
 	if many == 1 then
 		for _, d in r.days do

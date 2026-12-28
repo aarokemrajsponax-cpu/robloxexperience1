@@ -47,6 +47,7 @@ export type Fighter = {
 	skill: number?, -- how good they are (Shared/Skill): people only
 	calm: number?, -- people only: seconds they've been holding one with nobody about
 	fresh: boolean?, -- still learning the game: the hacker powers leave them alone
+	comeback: number?, -- how much help they get, for having lost and lost (Config.Comeback)
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
@@ -200,10 +201,15 @@ function Contest.pace(self: Contest, id: string, now: number): number
 	return if self:has(id, "Freeze", now) then 0 else speed
 end
 
+-- How much stronger somebody is for having lost and lost: what they hold, and what they knock loose.
+local function stronger(fighter: Fighter): number
+	return 1 + Config.Comeback.stronger * (fighter.comeback or 0)
+end
+
 -- How tight a fighter's grip is when they've just taken hold.
 function Contest.hold(self: Contest, id: string): number
 	local fighter = self.fighters[id]
-	return if fighter then fighter.stats.grip * self.grip else 1
+	return if fighter then fighter.stats.grip * self.grip * stronger(fighter) else 1
 end
 
 -- When their boost is ready again (in the past: now).
@@ -431,7 +437,7 @@ function Contest.hit(self: Contest, id: string, targets: { string }, now: number
 			break
 		end
 		if target ~= id then
-			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power, now, fighter.weapon)
+			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power * stronger(fighter), now, fighter.weapon)
 		end
 	end
 	return did
