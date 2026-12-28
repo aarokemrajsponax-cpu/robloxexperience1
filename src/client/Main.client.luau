@@ -276,7 +276,7 @@ end
 local function sent(kind: string, id: string): number
 	local about, model = Config.Weapons[kind], modelOf(id)
 	local knock = if about then about.knock else 0
-	return if model and model:GetAttribute("Holding") ~= nil then knock / 2 else knock
+	return if model and model:GetAttribute("Holding") ~= nil then math.min(knock / 2, C.heldKnock) else knock
 end
 -- Their heels, across the floor.
 local function skid(id: string, far: number)

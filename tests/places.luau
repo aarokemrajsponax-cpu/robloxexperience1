@@ -9,7 +9,7 @@ local Round = Load.module("src/server/Services/RoundService")
 local Config = Load.module("src/shared/Config")
 local Plot = Load.module("src/shared/Plot")
 local Tension = Load.module("src/client/Controllers/Tension")
-local ava, tick, find = Play.ava, Play.tick, Play.find
+local ava, tick, find, camera = Play.ava, Play.tick, Play.find, Play.camera
 
 -- Somebody else who's here, a fighter to look at: Ben, dressed by hand as the server would.
 local ben = Instance.new("Player")
@@ -151,15 +151,47 @@ server(function()
 	contest:harm("bot1", "p501", 500, 500, Load.clock, "Storm")
 	match:settle()
 end)
-tick(1.2)
+tick(0.7)
+local copies = Workspace:FindFirstChild("Ragdolls")
+check("knocked out: over they go, and the camera with them", copies ~= nil and #copies:GetChildren() == 1 and camera.CameraSubject ~= ava.Character.Humanoid)
+tick(1.1)
+check("...then in silk, and themselves again", #copies:GetChildren() == 0 and camera.CameraSubject == ava.Character.Humanoid)
 check("knocked out: in silk", count("Wrap") >= 1 and ava.Character:GetAttribute("Out") == true, count("Wrap"))
 leave()
 clean("leaving while knocked out")
+
+-- Gone in the middle of the tumble, and on fire.
+match, contest, me = up()
+server(function()
+	for k = 1, 3 do
+		contest.fighters.bot1.bubbleUntil = -1
+		contest.fighters.bot1.outUntil = nil
+		contest.fighters.bot1.health = 100
+		contest:harm("p501", "bot1", 500, 500, Load.clock + k / 100, "Storm")
+		match:settle()
+	end
+end)
+tick(0.6)
+local rootNow = ava.Character.HumanoidRootPart
+check("three down without falling: on fire", rootNow:FindFirstChild("Hot") ~= nil)
+server(function()
+	me.bubbleUntil = -1
+	contest:harm("bot2", "p501", 500, 500, Load.clock, "Storm")
+	match:settle()
+end)
+tick(0.4)
+check("...till they go down themselves", rootNow:FindFirstChild("Hot") == nil and #copies:GetChildren() >= 1)
+leave()
+tick(0.3)
+clean("leaving in the middle of a tumble")
+check("...with nobody left lying about, and the camera on them", #copies:GetChildren() == 0 and camera.CameraSubject == ava.Character.Humanoid)
 
 -- With a cocoon, and somebody after it.
 match, contest, me = up()
 local id = next(match.things)
 server(function()
+	-- (Nobody else after it, for now.)
+	table.clear(match.brains)
 	contest:drop(contest.objects[id].holder or "", Load.clock)
 	match.bodies.p501.place(match:objectAt(id), Vector3.new(0, 0, 1))
 end)

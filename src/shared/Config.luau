@@ -119,6 +119,7 @@ local Config = {
 		shoveCooldown = 6,
 		shoveReach = 9,
 		early = 0.12, -- a swing this much too soon still counts (connections stutter)
+		heldKnock = 3.5, -- studs: the most a hit moves somebody who's holding
 		height = 9, -- how far above or below a hit still lands
 		fire = 3, -- this many knocked out without going down, and a fighter's on fire
 		snatch = 3, -- picked up this soon after it was knocked loose, it came out of somebody's hands

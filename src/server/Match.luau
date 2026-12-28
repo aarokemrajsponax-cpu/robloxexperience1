@@ -16,7 +16,6 @@ local C = Config.Contest
 local FALL = 1.35 -- seconds somebody knocked out stays where it happened: down they go, and up comes the silk
 local STEP = 0.1 -- seconds between beats
 local SEEN = 4 -- beats back that a swing can still count from (Body.late)
-local HELD = 3.5 -- studs: the most a hit moves somebody who's holding
 local WAITS = 0.3 -- a swing pressed this much too soon is made as soon as it can be
 
 local Match = {}
@@ -570,7 +569,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 					if result == "hurt" or result == "loose" then
 						-- (A holder is knocked half as far, and never very far: a hit shouldn't carry them to safety.)
 						local gap = level(at - feet)
-						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), if held[target] then math.min(weapon.knock / 2, HELD) else weapon.knock, weapon.lands)
+						there.push(if gap.Magnitude > 0.1 then gap.Unit else body.facing(), if held[target] then math.min(weapon.knock / 2, Config.Contest.heldKnock) else weapon.knock, weapon.lands)
 					end
 				end
 			end

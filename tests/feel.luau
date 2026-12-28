@@ -132,14 +132,23 @@ check("...but one much too soon is let go", #times("swing_Bat", from) == 1, said
 -- Picking up
 ---------------------------------------------------------------------------------------------------
 clear()
-local id, spot = nil, nil
+-- (One with sixteen level studs to walk up to it, from one side or another.)
+local Ground = Load.module("src/shared/Room")
+local id, floor, inward = nil, nil, nil
 for k, o in contest.objects do
-	if o.state ~= "held" and (not id or k < id) then
-		id, spot = k, match:objectAt(k)
+	local at = match:objectAt(k)
+	for turn = 0, 23 do
+		local way = Vector3.new(math.cos(turn * math.pi / 12), 0, math.sin(turn * math.pi / 12))
+		local level = o.state ~= "held"
+		for far = 0, 16 do
+			local high, shut = Ground.ground(at.X + way.X * far, at.Z + way.Z * far)
+			level = level and not shut and math.abs(high - at.Y) < 0.5
+		end
+		if level and (not id or k < id) then
+			id, floor, inward = k, at, way
+		end
 	end
 end
-local floor = Vector3.new(spot.X, spot.Y - 1.5, spot.Z)
-local inward = if floor.Magnitude > 1 then Vector3.new(-floor.X, 0, -floor.Z).Unit else Vector3.new(0, 0, 1)
 local function stand(far)
 	Load.server = true
 	match.bodies.p501.place(floor + inward * far, -inward)

@@ -137,9 +137,13 @@ local function make(character: Model, root: BasePart, way: Vector3, much: number
 		return nil
 	end
 	local parts: { BasePart } = {}
+	local loose: { BasePart } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			local real = limb(d, model)
+			if d.Anchored and not real and d.Name ~= "HumanoidRootPart" then
+				table.insert(loose, d) -- (what only floats round them: an aura's gems, wings)
+			end
 			d.CanCollide, d.CanTouch, d.CanQuery = real, false, false
 			d.Massless = not real
 			d.LocalTransparencyModifier = 0
@@ -149,6 +153,9 @@ local function make(character: Model, root: BasePart, way: Vector3, much: number
 			end
 			d.Anchored = false
 		end
+	end
+	for _, d in loose do
+		d:Destroy()
 	end
 	local folder = Workspace:FindFirstChild("Ragdolls")
 	if not folder then
