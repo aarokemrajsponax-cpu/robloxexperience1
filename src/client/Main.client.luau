@@ -83,6 +83,14 @@ local tickAt = -1
 local rareAt: number? = nil -- when to say there's something special in this round
 local wasPhase = ""
 
+-- (Somebody who goes in the middle of a round goes in a puff, not between one frame and the next.)
+Plates.gone = function(at: Vector3)
+	if wasPhase == "Fight" then
+		Effects.dust(at - Vector3.new(0, 2.6, 0), 9)
+		Effects.sparkle(at, Palette.White, 14, 12, 0.5)
+	end
+end
+
 Look.sound = function(name: string)
 	Sounds.play(name)
 end
@@ -696,7 +704,8 @@ local function heat(who: string, whom: string, there: Vector3?)
 	hot[who] = (hot[who] or 0) + 1
 	local model, at = modelOf(who), where(who)
 	local r = rootOf(model)
-	if hot[who] == HOT and r and at then
+	local lit = flames[who]
+	if hot[who] >= HOT and r and at and not (lit and lit:IsDescendantOf(r)) then
 		local fire = Instance.new("Fire")
 		fire.Name = "Hot"
 		fire.Color, fire.SecondaryColor = Palette.Orange, Palette.Red
@@ -1576,6 +1585,7 @@ local function draw(dt: number)
 	elseif Court.inDomain() then
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		chill()
+		Steady.run("The falls", Ragdoll.step, now)
 		Effects.finale(0)
 		Steady.run("Orin", Orin.away, now, dt, nil, false, false)
 		Steady.run("The battle", court, now, dt, serverNow, camera)

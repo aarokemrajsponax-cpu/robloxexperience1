@@ -58,6 +58,14 @@ those good cocoons and one more in all (`Config.Storm`; when it is comes from th
 Everybody's told as it starts, the home screen counts down to it from a quarter of an hour before, and What's
 on says how long until the next. The odds on every screen count what it adds.
 
+**Blows that land.** A hit sends somebody off fast and slower and slower till their legs have the ground
+again, exactly as far as before, and a hard one takes them off their feet (`src/shared/Push.luau`). Bodies
+give way and spring back, a wall stops them with a thud and dust, and one hit after another is counted.
+Knocked out, they go loose at every joint and tumble (`src/client/Views/Ragdoll.luau`: a copy, on each screen,
+gone when the real one is wrapped up). Three knock-outs without going down and a fighter's **on fire**, for
+everybody to see, until somebody stops them (`Config.Contest.fire`). Whoever holds a cocoon can shove
+everyone near them away: that's what throws you back when you run in on one, and it says SHOVE! when it does.
+
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
 one that lands late. The chances are in the Guide and in `Config.Twists`. The results show who held
@@ -121,9 +129,9 @@ Pets menu: so the finest are something to work towards, and never only luck. The
 least are put forward first, a pet that's pressed stays, and golden ones, starlit ones and the one walking
 with its owner can't go (the server checks all of it). `Config.Trade`, `Economy.tradable`.
 
-**Awards.** Eighteen things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
+**Awards.** Nineteen things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
 arenas, evolving. The server counts them (`Services/Awards`, `Shared/Awards`) and pays each one the moment
-it's done, five minutes of what their pets earn. Which there are and what they pay: `Config.Awards`. Five of
+it's done, five minutes of what their pets earn. Which there are and what they pay: `Config.Awards`. Six of
 them can bring a Roblox badge too: see `src/server/BadgeList.luau`.
 
 **Abilities.** Thirteen of them for the game's money, and four carried at a time: Dash, Repel Burst, Cocoon
@@ -135,6 +143,9 @@ auras are only for looks. All of it is in the menus on the left and at the stall
 pet, trail or aura, weather and look for the island. Winning in a season earns its rewards (3, 15 and 40
 cocoons), and on its special day the season's cocoon is in every round. The season's button over PLAY
 shows it all, and the whole year. The dates are in `src/shared/SeasonList.luau`.
+
+**Pets that notice you.** Every pet breathes, blinks, wags and gets about in its own way; and when somebody
+comes near, it turns its head to them and jumps up at the first sight of them (`src/client/Views/PetView.luau`).
 
 **Friends.** Each friend on your server makes your pets earn more (20% for the first, 10% for each after,
 50% at most), and there's a button to invite them.
@@ -184,9 +195,11 @@ All the numbers are in `Config.Vespera`; `on = false` there takes the whole even
 Vespera's cousin, who took the other side: a moth who looks after new players. He's drawn on each
 player's own screen only, so everyone has him to themselves and nobody waits for a turn.
 
-- **The first seconds.** The doors open on a raccoon making off with the new player's cocoon, right in front
-  of them. One press snatches it back: over their head it goes, off he flies, and it's home in its nest,
-  ready to open. That's what the game's called, done about three and a half seconds after joining. It's all on
+- **The first seconds.** The doors open on a short film, not quite three seconds: the lights drop, a raccoon
+  crashes in through the skylight, his name comes up (BANDIT RACCOON, COCOON THIEF), and he comes straight at
+  the camera with the new player's cocoon and skids to a stop in front of them, caught. One press snatches it
+  back: over their head it goes, out by the skylight he flies, and it's home in its nest, ready to open.
+  That's what the game's called, done about five seconds after joining. It's all on
   their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
   to win or lose by it, and if they leave him to it he drops it.
 - **The first minutes.** Orin meets a new player at the door and goes ahead of them to each thing: the
@@ -274,6 +287,8 @@ Everything below is on sale. To put another on sale:
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
+| `Pack` | **Starter Pack**: the Velvet Trail, the Emerald Aura and 5 Extra Times together. One each, and only for somebody who has neither of the two to wear | 249 |
+| `Warm` | **Warm Nests**: every cocoon hatches in half the time. Kept for good | 399 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -287,10 +302,11 @@ hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
 and `Config.Extra`. Money and cocoons are never sold. Auto Collect only saves the walk: it's the same money
-the pad would have given. Hatch Now only shortens the
-wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
-it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService). It's offered
-only when the longest wait is a minute or more. (`Config.Rush`)
+the pad would have given. Hatch Now and Warm Nests only shorten the
+wait for cocoons a player already has, and never change what comes out. Because that is a matter of luck,
+they stay hidden wherever Roblox says paid random items aren't allowed (its PolicyService). Hatch Now is offered
+only when the longest wait is a minute or more. (`Config.Rush`, `Config.Warm`) The pack says what its three
+things cost one by one only when Roblox has given every price and it really is more.
 
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.
@@ -348,7 +364,7 @@ To test with more people on one computer: **Test** tab → **Clients and Servers
 
 ## Badges
 
-Nine, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
+Eleven, each a gold medal with its picture in `tools/art/publish` (512 x 512, drawn from the game's own models
 like the icon):
 
 | Name | Picture | Given for | Its number |
@@ -362,14 +378,18 @@ like the icon):
 | Pet Person | `badge-pets.png` | fifteen different pets | 597264415483710 |
 | Rising Star | `badge-star.png` | evolving once | 1126935072840059 |
 | What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | 2419735516228269 |
+| Raccoon Justice | `badge-justice.png` | snatching the first cocoon back off the raccoon | not made yet |
+| Too Hot to Handle | `badge-fire.png` | three knock-outs in a round without going down | not made yet |
 
-What the last five say on Roblox:
+What the last seven say on Roblox:
 
 - **At the Buzzer**: 3 seconds left. Their cocoon. Your cocoon now. Steal one right at the end and win it!
 - **All That Glitters**: Ooooh, shiny! Get a Golden or Starlit pet and make everybody jealous.
 - **Pet Person**: "I can stop whenever I want." Collect 15 different pets.
 - **Rising Star**: All that training paid off! Evolve for the first time and wear your star.
 - **What Is THAT?**: Nobody in the server has ever seen one of those. Hatch a Secret, Ethereal or Blessed pet.
+- **Raccoon Justice**: He had ONE job: steal your cocoon. He failed. Snatch it back off the Bandit Raccoon!
+- **Too Hot to Handle**: Somebody call the fire department! Knock out 3 fighters in one round without going down.
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
 

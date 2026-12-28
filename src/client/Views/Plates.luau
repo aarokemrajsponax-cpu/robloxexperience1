@@ -11,7 +11,7 @@ local THIEF = Color3.fromRGB(255, 120, 104)
 
 local Plates = {}
 
-type Plate = { gui: BillboardGui, name: TextLabel, star: Frame, count: TextLabel, health: Frame, grip: Frame, gripBack: Frame, shown: number }
+type Plate = { gui: BillboardGui, name: TextLabel, star: Frame, count: TextLabel, health: Frame, grip: Frame, gripBack: Frame, shown: number, at: Vector3 }
 type Tag = { gui: BillboardGui, name: TextLabel, glow: Highlight }
 local plates: { [Model]: Plate } = {}
 local tags: { [BasePart]: Tag } = {}
@@ -52,7 +52,7 @@ local function plateFor(model: Model, root: BasePart): Plate
 	count.Size = UDim2.fromScale(1, 1)
 	local _, health = bar(gui, "Health", 22, 8)
 	local gripBack, grip = bar(gui, "Grip", 33, 6)
-	local p: Plate = { gui = gui, name = name, star = star, count = count, health = health, grip = grip, gripBack = gripBack, shown = 1 }
+	local p: Plate = { gui = gui, name = name, star = star, count = count, health = health, grip = grip, gripBack = gripBack, shown = 1, at = root.CFrame.Position }
 	plates[model] = p
 	return p
 end
@@ -127,6 +127,8 @@ end
 
 -- Whoever has just taken this player's cocoon: marked like that however long is left.
 Plates.thief = nil :: string?
+-- Told where somebody last was, when they've gone altogether.
+Plates.gone = nil :: ((at: Vector3) -> ())?
 
 -- `me`: this player's fighter id. `near`: a cocoon they could pick up. `final`: the last ten
 -- seconds, when every holder is marked through walls.
@@ -156,14 +158,19 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 	end
 	for model in plates do
 		if not model.Parent or model:GetAttribute("Fighter") == nil then
-			plates[model].gui:Destroy()
+			local last = plates[model]
+			last.gui:Destroy()
 			plates[model] = nil
+			if not model.Parent and Plates.gone then
+				Plates.gone(last.at)
+			end
 		end
 	end
 	for _, model in Plates.fighters() do
 		local root = model:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			local plate = plateFor(model, root)
+			plate.at = root.CFrame.Position
 			local mine = model:GetAttribute("Fighter") == me
 			local out = model:GetAttribute("Out") == true
 			-- (Your own is on your screen already; and a decoy is no use with your name over your head.)

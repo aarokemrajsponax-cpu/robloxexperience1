@@ -1,5 +1,5 @@
 """The badges: a round medal each, gold round enamel, with somebody (or something) from the game standing out of it.
-python badge.py welcome|pet|arena|vespera|buzzer|shiny|pets|star|secret size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
+python badge.py welcome|pet|arena|vespera|buzzer|shiny|pets|star|secret|justice|fire size spp   ->  out/badge_<which>.exr, and out/badge_<which>_medal.exr with nobody on it"""
 import sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 which, size, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); sys.argv = sys.argv[:1]
@@ -13,7 +13,8 @@ on = S.on
 # (enamel, its darker beams, its edge)
 COLOURS = {'welcome': ('#56bbff', '#2e97f2', '#1450b4'), 'pet': ('#ffa3bd', '#fb7ea3', '#bf3470'), 'arena': ('#8f56f4', '#6c30dc', '#34108a'),
     'vespera': ('#3fdcc0', '#17b39c', '#0a5f63'), 'buzzer': ('#ffa23a', '#fb7f16', '#a83c08'), 'shiny': ('#3d63e6', '#2546c4', '#101f70'),
-    'pets': ('#7fdc55', '#55bd35', '#1f6a20'), 'star': ('#ff6a60', '#ec4143', '#8c1530'), 'secret': ('#4a3a78', '#33265a', '#140c2c')}
+    'pets': ('#7fdc55', '#55bd35', '#1f6a20'), 'star': ('#ff6a60', '#ec4143', '#8c1530'), 'secret': ('#4a3a78', '#33265a', '#140c2c'),
+    'justice': ('#ffd34e', '#fbb51c', '#b06a06'), 'fire': ('#5a3aa8', '#43268c', '#1e0f4c')}
 light_, dark_, edge_ = (hexc(c) for c in COLOURS[which])
 def spun(profile, name, n=160):
     """A shape turned about the way we look: profile [(from the middle, toward us)…]."""
@@ -114,6 +115,24 @@ elif which == 'secret':
     put_in('cocoon', 'Secret', 0.5, 0.500, 12.2, 3.75, math.pi - 0.12)
     point(on(0.5, 0.45, 13.2), 220, (0.62, 0.30, 1.0), 0.8)
     stars([(0.185, 0.330, 0.17, 0.3), (0.822, 0.300, 0.22, -0.2), (0.850, 0.600, 0.13, 0.1)], plain((206, 160, 255), 'Neon', 0, 0, glow=2.4))
+elif which == 'justice':
+    # The thief, caught, and what he took.
+    put_in('pet', 'raccoon', 0.545, 0.500, 12.7, 3.7, math.pi - 0.30)
+    put_in('cocoon', 'Common', 0.245, 0.655, 11.9, 1.75, math.pi, 0.14)
+    stars([(0.205, 0.300, 0.20, 0.3), (0.330, 0.175, 0.13, -0.2)], plain((255, 252, 236), 'Neon', 0, 0, glow=1.6))
+elif which == 'fire':
+    # A bat in a fire that isn't going out.
+    def flame(q):
+        half = [(0.0, 1.30), (0.16, 0.98), (0.40, 0.66), (0.52, 0.34), (0.58, 0.62), (0.80, 0.24), (0.86, -0.18), (0.76, -0.58), (0.48, -0.86), (0.0, -0.98)]
+        other = [(-0.42, -0.88), (-0.74, -0.60), (-0.88, -0.18), (-0.80, 0.20), (-0.66, 0.66), (-0.48, 0.30), (-0.34, 0.62), (-0.18, 0.86)]
+        points = half + other
+        for _ in range(3): # (its corners rounded off)
+            points = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(points, points[1:] + points[:1]) for t in (0.25, 0.75)]
+        return [(x * q, y * q) for x, y in points]
+    for q, y, d, c, e, g in ((2.05, 0.52, 13.1, (1.0, 0.24, 0.05), (1.0, 0.42, 0.10), 0.5), (1.45, 0.60, 12.85, (1.0, 0.52, 0.06), (1.0, 0.72, 0.2), 0.7), (0.92, 0.68, 12.6, (1.0, 0.84, 0.3), (1.0, 0.95, 0.6), 0.9)):
+        bit(flat(flame(q), q * 0.22, q * 0.09), inlit(c, e, g, 0.0, 0.2, 0.6), 0.5, y, d, 0.0, (0.06, 0.10))
+    put_in('weapon', 'Bat', 0.5, 0.515, 11.7, 4.0, 0.35, 0.62)
+    point(on(0.5, 0.6, 12.9), 160, (1.0, 0.5, 0.15), 0.8)
 elif which == 'vespera':
     # The queen herself, wings wide behind her. (Her wings are their own size here: in the game they're four times as wide as she is.)
     parts = read('queen')['parts']

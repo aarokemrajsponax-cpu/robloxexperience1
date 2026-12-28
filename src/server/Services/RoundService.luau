@@ -673,9 +673,16 @@ local function addBot(m: Match.Match, home: Vector3)
 	arm(m, id)
 end
 
+local function dropBot(m: Match.Match, id: string, now: number)
+	m:removeFighter(id, now)
+	bots[id].model:Destroy()
+	bots[id] = nil
+end
+
 -- Somebody's gone home, or one more cocoon has come: there are always people with empty hands to come
--- for the ones who have something.
-local function fill(m: Match.Match)
+-- for the ones who have something. And with enough real people in it, whichever computer players aren't
+-- needed for that go, one by one, as soon as their hands are empty.
+local function fill(m: Match.Match, now: number)
 	local fighters, people, things = 0, 0, 0
 	for id in m.contest.fighters do
 		fighters += 1
@@ -687,6 +694,14 @@ local function fill(m: Match.Match)
 	if fighters < math.min(R.most, things + (if people >= R.enough then 1 else R.spare)) then
 		addBot(m, m:quietest())
 		tally()
+	elseif people >= R.enough and fighters > things + 1 then
+		for id in bots do
+			if not m.contest.fighters[id].holding then
+				dropBot(m, id, now)
+				tally()
+				break
+			end
+		end
 	end
 end
 
@@ -800,9 +815,7 @@ local function joinIn(player: Player, now: number): boolean
 		end
 	end
 	if spare then
-		m:removeFighter(spare, now)
-		bots[spare].model:Destroy()
-		bots[spare] = nil
+		dropBot(m, spare, now)
 	elseif n >= R.most then
 		return false
 	end
@@ -1265,7 +1278,7 @@ function RoundService.step(now: number, dt: number)
 		Steady.run("Watch", watch, m, now)
 		Steady.run("Bloom", bloom, m)
 		if endsAt - now > R.finalTime then
-			Steady.run("Fill", fill, m) -- (nobody new in the countdown)
+			Steady.run("Fill", fill, m, now) -- (nobody new in the countdown)
 		end
 		Steady.run("Surprise", surprised, m, now)
 		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))

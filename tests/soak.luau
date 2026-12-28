@@ -22,6 +22,10 @@ local Court = Load.module("src/server/Services/Court")
 local Lift = Load.module("src/server/Services/Lift")
 local Round = Load.module("src/server/Services/RoundService")
 local state = Storage.Vespera
+local Products = Load.module("src/shared/Products")
+for k, item in Products.list do
+	item.product = 7000 + k
+end
 local E = Config.Vespera
 
 local function character(name)
@@ -72,7 +76,7 @@ end
 
 local JUNK = { 0 / 0, 1e308, -1, "", "enter", "leave", "ready", "call", "skip", "again", {}, { buy = 1 }, { buy = 0 / 0 }, { buy = "1" }, { buy = { 1 } }, { act = "vespera", what = "open", minutes = 60 }, string.rep("x", 5000), true }
 local HOME = { "ride", "ride", "vespera", "vespera", "vespera", "all", "train", "open", "sellPet", "upgradePet", "weapon", "ability", "style", "space", "skip", "buddy", "home", "again", "owner", "setting", "code", "zzz" }
-local counts = { rides = 0, enters = 0, quits = 0, fights = 0, won = 0, lost = 0, resets = 0 }
+local counts = { rides = 0, enters = 0, quits = 0, fights = 0, won = 0, lost = 0, resets = 0, paid = 0 }
 
 local function live(s)
 	local p = s.player
@@ -125,6 +129,12 @@ local function live(s)
 			about = "enter"
 		end
 		ask(p, what, about)
+	elseif dice < 0.3306 then
+		-- (Paid for with Robux: anything there is, anywhere, whatever they have already.)
+		local item = any(Products.list)
+		counts.paid += 1
+		ask(p, "buy", item.id)
+		Load.services.MarketplaceService.ProcessReceipt({ PlayerId = p.UserId, ProductId = item.product, PurchaseId = "soak-" .. counts.paid })
 	elseif place == "domain" and state:GetAttribute("Stage") == "Gather" and dice < 0.36 then
 		ask(p, "vespera", "ready")
 	elseif dice > (if place == "domain" and state:GetAttribute("Stage") ~= "Fight" then 0.997 else 0.99985) and p.Character then
@@ -142,10 +152,40 @@ local function must(what, ok, about)
 		wrong[what] = string.format("at %.1f: %s", Load.clock % 10000, tostring(about))
 	end
 end
+-- In a round: always somebody with empty hands, and no computer players among a crowd of real ones.
+local short, crowded = 0, 0
+local rounds = { looks = 0, full = 0, fewest = math.huge }
+local function fair()
+	local r = Round.peek()
+	local m = r.match
+	if r.phase ~= "Fight" or not m or r.endsAt - Load.clock <= Config.Round.finalTime + 1 then
+		short, crowded = 0, 0
+		return
+	end
+	local people, fighters, things = 0, 0, 0
+	local idle = 0
+	for id, f in m.contest.fighters do
+		fighters += 1
+		people += if r.riders[id] then 1 else 0
+		idle += if r.riders[id] or f.holding then 0 else 1
+	end
+	for _ in m.things do
+		things += 1
+	end
+	rounds.looks += 1
+	rounds.full += if people >= Config.Round.enough then 1 else 0
+	rounds.fewest = math.min(rounds.fewest, fighters - things)
+	-- (Somebody has just gone: it's put right a moment later.)
+	short = if things < fighters then 0 else short + 1
+	must("always fewer cocoons than fighters", short < 5, things .. " for " .. fighters)
+	crowded = if people >= Config.Round.enough and idle > 0 and fighters > things + 1 then crowded + 1 else 0
+	must("no computer players in a round full of people", crowded < 5, people .. " people, " .. fighters .. " fighters, " .. things .. " cocoons")
+end
 local dust = {}
 local lastStage = "Idle"
 local miscounted, deserted = 0, 0
 local function look()
+	fair()
 	local peek = Court.peek()
 	local n = 0
 	for id, g in peek.guests do
@@ -172,6 +212,10 @@ local function look()
 		local place = p:GetAttribute("Place")
 		if save then
 			must("money is always a number, and never less than nothing", save.money == save.money and save.money >= 0 and save.money < 1e12, save.money)
+			must("no more Extra Times or Hatch Nows than there's room for", save.extra >= 0 and save.extra <= Config.Extra.most and save.rush >= 0 and save.rush <= Config.Rush.most, save.extra .. " " .. save.rush)
+			for _, h in save.hatching do
+				must("a cocoon's wait is a real one", h.of > 0 and h.opens == h.opens and h.opens - Load.clock - 5000 <= h.of + 1, h.of .. " " .. (h.opens - Load.clock - 5000))
+			end
 			must("an entry is only owed to somebody who's in", save.vespera.paid == 0 or guest ~= nil, save.vespera.paid)
 			must("...and never twice", save.vespera.paid <= E.cost, save.vespera.paid)
 			must("one big reward a day, and five little ones", save.vespera.dust <= E.reward.dust + E.again.most * E.again.dust, save.vespera.dust)
@@ -266,4 +310,5 @@ end
 check(string.format("%d minutes: %d battles (%d won, %d lost), %d left the game, %d respawned, and everything that must be true was", minutes, counts.fights, counts.won, counts.lost, counts.quits, counts.resets), next(wrong) == nil and counts.fights > 2)
 check("the server keeps up", took / steps < 0.02, string.format("%.1f ms a step, %.0f at worst", took / steps * 1000, slowest * 1000))
 print(string.format("%d battles (%d won, %d lost), %d rides, %d left the game, %d respawned; %.0f s, %.2f ms a step, %.0f ms at worst", counts.fights, counts.won, counts.lost, counts.rides, counts.quits, counts.resets, took, took / steps * 1000, slowest * 1000))
+print(string.format("%d looks at a round, %d with five or more real people; at the tightest, %s more fighters than cocoons", rounds.looks, rounds.full, tostring(rounds.fewest)))
 Load.done()
