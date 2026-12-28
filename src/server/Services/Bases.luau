@@ -39,6 +39,7 @@ type Home = {
 	unlucky: number, -- rounds played in a row without winning anything, since Orin last had something for them
 	slump: number, -- ...and since they last won
 	asks: { left: number, at: number },
+	phone: { game: string, from: number, cuddled: number }, -- what they're playing on it, since when; and when a pet last loved it
 	saidAt: number,
 	padAt: number, -- the pad can pay out again
 	paidAt: number, -- when it last did
@@ -193,6 +194,14 @@ local function tally(player: Player, save: Data.Save)
 		won.Value = save.won
 	end
 	player:SetAttribute("Stars", if save.stars > 0 then save.stars else nil)
+end
+
+-- And everybody's phone shows who has the best of its games here.
+local function bests(home: Home)
+	for name in Config.Phone.games do
+		local n = (home.save.phone :: any)[name]
+		home.player:SetAttribute("Best_" .. name, if n > 0 then n else nil)
+	end
 end
 
 local function give(home: Home, amount: number)
@@ -728,6 +737,35 @@ function ASK.orin(home, about)
 	end
 end
 
+-- The While You Wait phone: a game begun, or how one went. (Their device plays it, so it's their device's
+-- word; but not for more than there has been time for. It's worth nothing but having done it.)
+function ASK.phone(home, about)
+	if type(about) ~= "table" then
+		return
+	end
+	local p, now = home.phone, os.clock()
+	local begin, what, n = about.begin, about.what, about.n
+	if type(begin) == "string" and Config.Phone.games[begin] then
+		p.game, p.from = begin, now
+	elseif what == "cuddles" then
+		if now - p.cuddled >= Config.Phone.cuddle then
+			p.cuddled = now
+			home.save.phone.cuddles = math.min(Config.Phone.most, home.save.phone.cuddles + 1)
+			changed(home)
+		end
+	elseif type(what) == "string" and what == p.game and type(n) == "number" and n == n and n % 1 == 0 then
+		local about_ = Config.Phone.games[what]
+		local could = (math.floor((now - p.from) / about_.gap) + 2) * about_.each
+		p.game = ""
+		local kept = home.save.phone :: any
+		if n > kept[what] and n <= math.min(could, Config.Phone.most) then
+			kept[what] = n
+			bests(home)
+			changed(home)
+		end
+	end
+end
+
 function Bases.ask(player: Player, what: unknown, about: unknown)
 	local home = homes[player]
 	local act = if type(what) == "string" then ASK[what] else nil
@@ -819,6 +857,7 @@ local function opened(player: Player, save: Data.Save)
 		track = Motion.new(),
 		seen = true,
 		asks = { left = 8, at = os.clock() },
+		phone = { game = "", from = 0, cuddled = -math.huge },
 		saidAt = 0,
 		padAt = 0,
 		paidAt = -math.huge,
@@ -834,6 +873,7 @@ local function opened(player: Player, save: Data.Save)
 	homes[player] = home
 	player:SetAttribute("Base", k)
 	tally(player, save)
+	bests(home)
 	local now = clock()
 	if save.seen == 0 then
 		-- Someone new: a cocoon already opening, and almost ready.

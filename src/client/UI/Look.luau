@@ -98,6 +98,11 @@ local function lines(text: string, size: number, show: boolean?, room: number): 
 	return count, widest
 end
 
+-- (For a page that's one thing under another: how high words of TextSize `size` stand, that wide.)
+function Look.tall(text: string, size: number, show: boolean?, room: number): number
+	return (lines(text, size, show, room)) * size
+end
+
 -- The room something has on the screen, worked out from the sizes it and what it's in were given (so that
 -- it's right while a window is still popping open). nil: it's not on a screen.
 local function room(o: Instance): Vector2?
@@ -373,6 +378,31 @@ function Look.button(parent: Instance, name: string, size: UDim2, colour: Color3
 	t.Text = text
 	Look.outline(t, if high > 24 then 3 else 2)
 	return b, t
+end
+
+-- A heart, `size` across: two rounds and a square on its corner. (A letter for one comes out as whatever the
+-- phone it's on thinks a heart looks like.)
+function Look.heart(parent: Instance, name: string, size: number, colour: Color3): Frame
+	local h = Look.box(parent, name, UDim2.fromOffset(size, size))
+	h.AnchorPoint = Vector2.new(0.5, 0.5)
+	local a = 1 / 1.71
+	for k, at in { Vector2.new(0, 0.03), Vector2.new(-a * 0.354, 0.03 - a * 0.354), Vector2.new(a * 0.354, 0.03 - a * 0.354) } do
+		local p = Look.box(h, "Bit" .. k, UDim2.fromScale(a, a), UDim2.fromScale(0.5 + at.X, 0.5 + at.Y), colour)
+		p.AnchorPoint = Vector2.new(0.5, 0.5)
+		if k == 1 then
+			p.Rotation = 45
+		else
+			Look.round(p, -1)
+		end
+	end
+	return h
+end
+function Look.tint(heart: Frame, colour: Color3)
+	for _, p in heart:GetChildren() do
+		if p:IsA("Frame") then
+			p.BackgroundColor3 = colour
+		end
+	end
 end
 
 -- Roblox's own mark for Robux, in front of a price on a button.

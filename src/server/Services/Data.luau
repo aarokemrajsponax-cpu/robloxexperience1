@@ -65,6 +65,7 @@ export type Save = {
 	presents: Presents.Kept, -- the days' presents
 	counts: { [string]: number }, -- things done, ever (Shared/Awards)
 	awards: { [string]: boolean }, -- the ones they've had
+	phone: { flaps: number, dunks: number, cuddles: number }, -- their best on the While You Wait phone, and how many times a pet has loved it
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
 	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
@@ -120,6 +121,7 @@ local TEMPLATE: Save = {
 	presents = { day = 0, got = 0 },
 	counts = {},
 	awards = {},
+	phone = { flaps = 0, dunks = 0, cuddles = 0 },
 	step = 1,
 	orin = {},
 	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
@@ -266,6 +268,9 @@ local function tidy(save: Save)
 		else
 			save.counts[name] = nil
 		end
+	end
+	for name in TEMPLATE.phone do
+		(save.phone :: any)[name] = whole((save.phone :: any)[name], 0, Config.Phone.most, 0)
 	end
 	for name, had in save.awards do
 		if had ~= true or not Awards.byId[name] then

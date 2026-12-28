@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local Handset = require(script.Parent.Parent.Phone.Handset)
 
 local HomeHud = {}
 
@@ -26,6 +27,7 @@ export type View = {
 	stars: number?, -- the first few minutes: how many of the five things to do they've done (nil: past all that)
 	simple: boolean?, -- the first few minutes: only the menus that are any use yet
 	prompt: Prompt?,
+	phone: boolean?, -- the While You Wait phone can be had out
 	away: boolean?, -- far enough from their own base to want taking back to it
 	alert: boolean, -- something new in the pets menu
 	goals: { done: number, of: number }?, -- the day's goals
@@ -53,7 +55,7 @@ local shown = 0 -- the money as drawn, catching up with the real thing (kept whe
 local bump, promptAge, promptWas = 0, 1, ""
 local readyAge = 0
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base", "Phone".
 HomeHud.onButton = function(_name: string) end
 
 local function pop(t: number): number
@@ -151,10 +153,28 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		end
 		parts[m[1]] = b
 	end
-	-- Straight back to your base: under them, or on a phone beside them. Only there when you're away.
+	-- The While You Wait phone, under them (or beside them, on a real one); and past that...
 	local rows = if small then 2 else 3
+	local phone, lit_ = Look.brick(column, "Phone", UDim2.fromOffset(if small then size else size * 2 + gap, if small then tall else 54), Look.VIOLET, push("Phone"))
+	phone.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down - 6)
+	phone.Visible = false
+	local tall_ = Look.box(lit_, "GlyphBox", UDim2.fromOffset(if small then 50 else 46, if small then 46 else 46), if small then UDim2.new(0.5, 0, 0, -11) else UDim2.new(0, 4, 0.5, 0))
+	tall_.AnchorPoint = if small then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
+	Handset.glyph(tall_, if small then 44 else 46)
+	local called = Look.text(lit_, "Does", if small then 14.5 else 20, true)
+	called.Text = "Phone"
+	if small then
+		called.AnchorPoint = Vector2.new(0.5, 1)
+		called.Size, called.Position, called.ZIndex = UDim2.new(1, 0, 0, 20), UDim2.new(0.5, 0, 1, 4), 3
+	else
+		called.TextXAlignment = Enum.TextXAlignment.Left
+		called.Position, called.Size = UDim2.fromOffset(53, 0), UDim2.new(1, -56, 1, 0)
+	end
+	Look.outline(called, 2.5)
+	parts.Phone = phone
+	-- ...straight back to your base. Only there when you're away.
 	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then tall else 54), Palette.Blue, push("Base"))
-	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down - 6)
+	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 58)
 	back.Visible = false
 	if small then
 		local box = Look.box(front_, "IconBox", UDim2.fromOffset(50, 50), UDim2.new(0.5, 0, 0, -13))
@@ -652,6 +672,8 @@ function HomeHud.update(v: View, dt: number)
 		m.button.Visible = not simple or m.first
 	end
 	parts.base.Visible = v.away == true
+	-- (On a real phone there's only room for one of the two.)
+	parts.Phone.Visible = v.phone == true and not (small and v.away == true)
 	parts.owner.Visible = v.owner == true
 	parts.trying.Visible = v.trying == true
 	local from = if small then 14 else 22

@@ -493,11 +493,19 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
         src = os.path.join(PICTURES, node["picture"] + ".png")
         if os.path.exists(src):
             side = int(round(min(W, H)))
-            pic = Image.open(src).convert("RGBA").resize((side, side), Image.LANCZOS)
+            pic = Image.open(src).convert("RGBA")
+            pw, ph = side, side
+            if node.get("aspect"):
+                # (Drawn square, with this much of it to be seen.)
+                a, s = W / H, pic.width
+                cw, ch = (s * a, s) if a < 1 else (s, s / a)
+                pic = pic.crop((int((s - cw) / 2), int((s - ch) / 2), int((s + cw) / 2), int((s + ch) / 2)))
+                pw, ph = int(round(W)), int(round(H))
+            pic = pic.resize((pw, ph), Image.LANCZOS)
             a = np.array(pic).astype(np.float32)
             a[..., :3] *= np.array(node.get("tint", [1, 1, 1]))
             a[..., 3] *= (1 - node.get("pictureT", 0)) * amul
-            layer.alpha_composite(Image.fromarray(a.astype(np.uint8), "RGBA"), (int(round(X + (W - side) / 2)), int(round(Y + (H - side) / 2))))
+            layer.alpha_composite(Image.fromarray(a.astype(np.uint8), "RGBA"), (int(round(X + (W - pw) / 2)), int(round(Y + (H - ph) / 2))))
     if node["class"] == "ImageLabel" and node.get("image") and node.get("imageT", 0) < 1 and W >= 2 and H >= 2:
         pic = picture(node["image"])
         if pic is not None:

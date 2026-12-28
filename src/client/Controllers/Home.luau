@@ -56,6 +56,7 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
+local Handset = require(script.Parent.Parent.Phone.Handset)
 local Bandit = require(script.Parent.Bandit)
 local Court = require(script.Parent.Court)
 local Flight = require(script.Parent.Flight)
@@ -80,6 +81,7 @@ local looked = 0
 local showMe: string? = nil -- the machine they asked to be shown the way to (GO, on the line that says what's next)
 local go: (() -> ())? = nil -- what GO does just now
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
+local free = false -- to have the phone out (Home.phone)
 local spare = false -- they've five pets to trade up (worked out when their things change: it's too slow for every frame)
 
 Home.TRAINS = { speed = "speed", strength = "strength", power = "hitting power", grip = "grip" } :: { [string]: string }
@@ -90,6 +92,16 @@ end
 Menus.ask = ask
 GateMenu.ask = ask
 Court.ask = ask
+Handset.ask = ask
+Handset.save = function(): any
+	return if you then you.save else nil
+end
+Handset.calm = function(): boolean
+	return Effects.calm
+end
+Handset.onOpen = function()
+	Panel.close(true)
+end
 
 function Home.atHome(): boolean
 	local place = player:GetAttribute("Place")
@@ -239,6 +251,8 @@ HomeHud.onButton = function(name: string)
 		if you and not training() then
 			ask(if you.save.rush > 0 then "rush" else "buy", if you.save.rush > 0 then nil else "Hatch")
 		end
+	elseif name == "Phone" then
+		Handset.open()
 	elseif name == "Friends" then
 		invite()
 	elseif name == "Owner" then
@@ -610,6 +624,7 @@ end
 local NEWS: { [string]: (e: any) -> () } = {}
 function NEWS.hatched(e)
 	local pet = Pets.byId[e.id]
+	Handset.news(e) -- (it's on Petstagram already)
 	if not pet or e.who == player.UserId then
 		return -- (their own screen is showing it to them)
 	end
@@ -941,6 +956,7 @@ local function mount(screen: Vector2, touch: boolean)
 	Herald.mount(parent, screen)
 	Doors.mount(parent)
 	Goodbye.mount(parent)
+	Handset.mount(parent, screen, touch)
 end
 -- The window has another size: the same screens again, to fit it, with the same menu open.
 function Home.fit(screen: Vector2, touch: boolean)
@@ -959,7 +975,7 @@ function Home.calm(): boolean
 end
 -- Is something open that reaches into the corners?
 function Home.reading(): boolean
-	return Panel.current() ~= nil or Orin.chatting() or Court.ended()
+	return Panel.current() ~= nil or Orin.chatting() or Court.ended() or (Handset.on() and math.min(Look.room.X, Look.room.Y) < 500)
 end
 
 function Home.start(screen: Vector2, touch: boolean)
@@ -1024,6 +1040,11 @@ function Home.start(screen: Vector2, touch: boolean)
 		staying = false
 		if arrived then
 			Doors.open()
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
+		if not taken then
+			Handset.key(input.KeyCode, free)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
@@ -1190,7 +1211,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		eye = if camera then camera.CFrame.Position else at or Vector3.zero,
 		pad = waiting,
 		ready = first ~= nil and first.opens <= serverNow and not Bandit.on(),
-		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil,
+		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil or Handset.on(),
 		away = Tour.on(),
 	})
 	HomeHud.show(not showing)
@@ -1199,7 +1220,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		dt = dt,
 		save = y.save,
 		me = player.UserId,
-		busy = showing or not arrived or Doors.shutting() or Doors.covered() or training() or Orin.chatting() or not HomeHud.button("Pets"),
+		busy = showing or not arrived or Doors.shutting() or Doors.covered() or training() or Orin.chatting() or Handset.on() or not HomeHud.button("Pets"),
 		quiet = Orin.quiet() and not Herald.busy(),
 		from = if camera then onScreen(camera, OrinView.at()) else nil,
 	})
@@ -1264,6 +1285,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		stars = stars,
 		simple = y.save.step ~= 0 and y.save.step ~= 4,
 		prompt = p,
+		phone = y.save.step == 0 or y.save.step == 4,
 		away = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -44)) > 60,
 		alert = alert,
 		goals = goalsDone(y.save, serverNow),
@@ -1279,6 +1301,26 @@ function Home.step(now: number, dt: number, phase: string?)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.FieldOfView += (70 - camera.FieldOfView) * math.min(1, dt * 7)
 	end
+end
+
+-- The While You Wait phone: at home whenever they like, once the first few minutes are over; and in the arena
+-- between rounds, or while there's one on that they're not in. It never stays out over anything that matters.
+-- `left`: how long this phase of the round has; `playing`: they're in it.
+function Home.phone(now: number, dt: number, phase: string?, left: number, playing: boolean)
+	local home, y = Home.atHome(), you
+	local clear = arrived and y ~= nil and not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Panel.current() and not Court.inDomain()
+	local wait: number? = nil
+	if not y or not clear then
+		free = false
+	elseif home then
+		free = (y.save.step == 0 or y.save.step == 4) and not Orin.chatting() and not training() and not Bandit.on() and not Bandit.filming()
+		local others = Home.waiting(Workspace:GetServerTimeNow())
+		wait = if others and not others.on then others.left else nil
+	else
+		free = phase == "Break" or not playing
+		wait = if phase == "Break" then left else nil
+	end
+	Handset.step(now, dt, { free = free, button = not home, left = wait, aside = home })
 end
 
 -- Workouts, for everyone near enough to be drawn.

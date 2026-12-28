@@ -146,7 +146,7 @@ for _, device in Draw.devices do
 	check(name .. ": money, income, cocoons and their time", home.Money.Amount.Text == "$12.4K" and home.Money.Income.Text == "+$38 a second" and home.Nests.Egg1.Time.Text == "Open!" and home.Nests.Egg3.Time.Text == "8:32")
 	check(name .. ": ...what a machine costs, and no line when there's nothing to say", home.Use.Face.Price.Text == "$150" and not home.Goal.Visible and home.Menus.Pets.Dot.Visible)
 	check(name .. ": at home there's no button to go home, and nothing to pay for by a machine", not home.Menus.Base.Visible and not home.Rush.Visible)
-	view({ away = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Hatch now: 59 Robux" } })
+	view({ away = true, phone = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Hatch now: 59 Robux" } })
 	draw("wait")
 	local pressed_ = {}
 	HomeHud.onButton = function(what)

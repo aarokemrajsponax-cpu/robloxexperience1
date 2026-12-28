@@ -1557,6 +1557,7 @@ local function draw(dt: number)
 	local ends = state:GetAttribute("EndsAt")
 	Steady.run("Fitting the screen", refit, now)
 	Steady.run("Home", Home.step, now, dt, phase)
+	Steady.run("The phone", Home.phone, now, dt, phase, if type(ends) == "number" then math.max(0, ends - serverNow) else 0, playing())
 	if not touch then
 		Around.quiet(Home.reading())
 	end

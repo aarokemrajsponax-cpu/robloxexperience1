@@ -89,7 +89,7 @@ for class, names in
 		Sound = { "Ended", "Loaded" },
 		RemoteEvent = { "OnServerEvent", "OnClientEvent" },
 		TextBox = { "FocusLost", "Focused" },
-		TextButton = { "InputBegan", "InputEnded", "Activated", "MouseEnter", "MouseLeave" },
+		TextButton = { "InputBegan", "InputEnded", "InputChanged", "Activated", "MouseEnter", "MouseLeave" },
 	}
 do
 	for _, name in names do
@@ -400,6 +400,16 @@ Load.services = {
 			item:Destroy()
 		end,
 	},
+}
+-- Keys that something has taken for itself, by its name.
+Load.bound = {}
+Load.services.ContextActionService = {
+	BindActionAtPriority = function(_, name, act, _touch, _priority, ...)
+		Load.bound[name] = { act = act, keys = { ... } }
+	end,
+	UnbindAction = function(_, name)
+		Load.bound[name] = nil
+	end,
 }
 -- What's been asked for ahead of time: pictures by their number, and `done(id, status)` to say how it went.
 Load.preloads = {}

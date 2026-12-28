@@ -69,10 +69,18 @@ everyone near them away: that's what throws you back when you run in on one, and
 
 **Comebacks.** Nobody should lose all evening. Two rounds running with nothing won (one, for somebody who has
 never won), and they're 75% stronger in the next: their grip, and how much each hit loosens somebody else's.
-It says COMEBACK! as the round begins, goes up with every loss after that and ends with a win, and the
+It says COMEBACK! as the round begins, goes up with every loss after that to 150% at most (too little to be worth
+losing on purpose for) and ends with a win, and the
 computer players give them the room they give a beginner (`Config.Comeback`). In `tests/crowd.luau`, weak
 players alone against computer players went from eight lost running, at worst, to three. Between real people in
 a full server it hardly shows: nobody there is told to go easy.
+
+**The While You Wait phone** (`src/client/Phone/`). Between rounds, while watching one, or at home once the
+tutorial's over: the Phone button (or P). Pet Flaps (fly a pet through the trees), Pet Dunks (drop it through the
+hoops), Petstagram (18 short films, tips, and what's just been hatched in this server) and Cuddle (stroke a pet:
+its fur bends, it leans in, purrs, and has a favourite spot). It puts itself away when a round begins, and a game
+waits where it was left. Nothing on it costs or pays anything; the server keeps bests (`save.phone`) and turns away
+scores there wasn't time for (`Config.Phone`). `tests/phone.luau` plays all of it on six screens.
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare

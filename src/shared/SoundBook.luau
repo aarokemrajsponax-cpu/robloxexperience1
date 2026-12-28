@@ -102,6 +102,9 @@ local SoundBook: { [string]: Sound } = {
 	notice = { pitch = 1, spread = 0, takes = { { id = 15675043410, from = 0.00, to = 0.75, volume = 0.42 } } },
 	nope = { pitch = 1, spread = 0, takes = { { id = 17208372272, from = 0.00, to = 1.26, volume = 0.34 } } },
 	upgrade = { duck = 0.35, pitch = 1, spread = 0, takes = { { id = 1839901334, from = 0.04, to = 2.80, volume = 0.40 } }, with = { { id = 9116421639, from = 0.01, to = 0.60, volume = 0.58 } } },
+	flap = { pitch = 1.1, spread = 0.1, takes = { { id = 9120778367, from = 0.02, to = 0.30, volume = 2.60 }, { id = 9120779837, from = 0.06, to = 0.36, volume = 1.50 }, { id = 9120778936, from = 0.01, to = 0.28, volume = 2.60 } } },
+	swish = { climb = 6, pitch = 1, spread = 0, takes = { { id = 9113342764, from = 1.00, to = 1.95, volume = 2.20, fade = 0.3 } } },
+	purr = { pitch = 1, spread = 0, takes = { { id = 112421421889283, from = 19.00, to = 31.00, volume = 1.00 } } }, -- (a real cat's)
 	ding = { pitch = 1, spread = 0, takes = { { id = 9119642644, from = 0.01, to = 2.81, volume = 5.00 } } },
 	doors = { pitch = 1, spread = 0, takes = { { id = 9114305290, from = 0.57, to = 2.83, volume = 1.14 } } },
 	winBig = { duck = 0.85, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 9.85, volume = 0.52, fade = 0.5 } }, with = { { id = 9120975204, from = 0.40, to = 6.40, volume = 0.46 } } },

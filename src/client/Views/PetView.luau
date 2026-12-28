@@ -198,6 +198,20 @@ local GAITS: { [string]: Gait } = {
 	swirl = { step = 3, bob = 0.14, lean = 0.12 },
 }
 
+-- Holds its wings this far up (below nought: down), for one that's being flown by hand. (For client/Phone.)
+function PetView.flap(view: View, lift: number)
+	local g = GAITS[view.gait] or GAITS.waddle
+	if view.rig.joints.wingL then
+		if g.turn then
+			Rig.turn(view.rig, "wingL", CFrame.Angles(0, lift * 0.8, 0))
+			Rig.turn(view.rig, "wingR", CFrame.Angles(0, -lift * 0.8, 0))
+		else
+			Rig.turn(view.rig, "wingL", CFrame.Angles(0, 0, -math.max(lift, -0.35)))
+			Rig.turn(view.rig, "wingR", CFrame.Angles(0, 0, math.max(lift, -0.35)))
+		end
+	end
+end
+
 -- `at`: where its feet are, and which way it faces. `joy`: 0 at rest, up to 0.7 on the go (0.7 is a run), and
 -- 1 jumping about. `you`: somebody's face, for it to look up at once they're near.
 local NOTICE, TURN = 15, 2 -- how near, and how far round it can see

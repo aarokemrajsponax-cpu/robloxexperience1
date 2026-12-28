@@ -29,7 +29,10 @@ local function picture(inst)
 	end
 	local key = table.concat(say, "|")
 	if not views[key] then
-		table.insert(order, { world = world:Clone(), camera = camera.CFrame, fov = camera.FieldOfView })
+		-- (Every one's drawn square: a wide one with that much more to see, for render.py to cut to its shape.)
+		local wide = inst:GetAttribute("Aspect") or 1
+		local fov = math.deg(2 * math.atan(math.tan(math.rad(camera.FieldOfView / 2)) * math.max(1, wide)))
+		table.insert(order, { world = world:Clone(), camera = camera.CFrame, fov = fov })
 		views[key] = "view" .. #order
 	end
 	return views[key]
@@ -51,6 +54,7 @@ local function dump(inst)
 		n.auto = inst.AutomaticSize.Name
 		if inst:IsA("ViewportFrame") then
 			n.picture = picture(inst)
+			n.aspect = inst:GetAttribute("Aspect")
 			n.pictureT = inst.ImageTransparency
 			n.tint = colour(inst.ImageColor3)
 		end

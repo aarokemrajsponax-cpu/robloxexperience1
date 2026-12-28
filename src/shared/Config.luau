@@ -488,8 +488,21 @@ local Config = {
 	-- next: `first` of it, `more` with every loss after that, up to `most`. For each 1 of it computer players
 	-- give them as much room as they give a beginner (Bots.easy, slower, room), and against everybody they're
 	-- `stronger`: their grip, and how much each hit loosens somebody else's (it hurts no more than it did).
-	-- They're told so as the round begins. A win ends it.
-	Comeback = { from = 2, first = 1.5, more = 1.5, most = 6, stronger = 0.5 },
+	-- They're told so as the round begins. A win ends it. (`most` keeps it to 150% stronger: enough to win one,
+	-- and too little to be worth losing on purpose for.)
+	Comeback = { from = 2, first = 1.5, more = 1.5, most = 3, stronger = 0.5 },
+
+	-- The While You Wait phone (client Phone/). For fun: nothing on it is paid for, and it pays nothing. The
+	-- server keeps each player's best, and won't have a score there can't have been time for: at least `gap`
+	-- seconds from one tree (or hoop) to the next, each worth `each` at the very most.
+	Phone = {
+		games = {
+			flaps = { gap = 1.15, each = 1 },
+			dunks = { gap = 1.25, each = 6 },
+		} :: { [string]: { gap: number, each: number } },
+		cuddle = 7, -- seconds it takes, at the very least, to win one of them over
+		most = 99999,
+	},
 
 	-- Computer players ------------------------------------------------------------------------
 	Bots = {

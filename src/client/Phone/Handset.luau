@@ -1,0 +1,663 @@
+--!strict
+-- The While You Wait phone: something to do until the next round. It slides up over the game with one of your
+-- pets on its first page and four things to open, and puts itself away the moment there's a round to play.
+-- Nothing on it is paid for, and nothing on it pays: it's for fun, and it keeps your best.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Kit = require(ReplicatedStorage.Shared.Kit)
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Hud = require(script.Parent.Parent.UI.Hud)
+local Look = require(script.Parent.Parent.UI.Look)
+local Menus = require(script.Parent.Parent.UI.Menus)
+local Cuddle = require(script.Parent.Cuddle)
+local Dunks = require(script.Parent.Dunks)
+local Flaps = require(script.Parent.Flaps)
+local Gram = require(script.Parent.Gram)
+local Host = require(script.Parent.Host)
+local Set = require(script.Parent.Set)
+
+local player = Players.LocalPlayer
+local Handset = {}
+
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local rgb = Color3.fromRGB
+local PINK = rgb(255, 92, 122)
+local GO = 0.3 -- seconds to slide up
+local BAR = 46 -- the top of its screen, which the apps leave alone
+local BEZEL = 10
+local SOFT: Kit.Look = { shadow = false }
+
+-- Set by Controllers/Home.
+Handset.ask = function(_what: string, _about: any) end
+Handset.save = function(): any
+	return nil
+end
+Handset.calm = function(): boolean
+	return false
+end
+Handset.onOpen = function() end
+
+local APPS: { { name: string, app: Host.App, colour: Color3, best: string? } } = {
+	{ name = "Pet Flaps", app = Flaps, colour = rgb(66, 156, 232), best = "flaps" },
+	{ name = "Pet Dunks", app = Dunks, colour = rgb(240, 134, 58), best = "dunks" },
+	{ name = "Petstagram", app = Gram :: any, colour = Look.VIOLET },
+	{ name = "Cuddle", app = Cuddle :: any, colour = PINK },
+}
+
+local gui: ScreenGui? = nil
+local stage: GuiBase2d? = nil
+local room = Vector2.new(1280, 662)
+local touch, small = false, false
+local size = Vector2.zero -- of its screen
+local parts: { [string]: any } = {}
+local on, age = false, 9 -- up (or on its way), and since when
+local current: { name: string, app: Host.App, page: Frame, host: Host.Host }? = nil
+local wall: { set: Set.Scene, pet: Set.Puppet, mine: Host.Mine }? = nil
+local chosen: Host.Mine? = nil
+local bests: { [string]: number } = {} -- as this device knows them: the server's catch up
+local bound = false
+local spot = Vector3.zero -- where the pet stands on the first page
+local wiggle = 0
+local said = ""
+
+-- Whose it is ------------------------------------------------------------------------------------------
+
+local FINISH: { [string]: number } = { Gold = 1, Starlit = 2 }
+local LENT: Host.Mine = { id = "pup", finish = nil, uid = 0, level = 1 }
+local listed: { of: any, count: number, list: { Host.Mine } }? = nil
+-- One of each sort, the finest first.
+local function mine(): { Host.Mine }
+	local save = Handset.save()
+	local pets = if type(save) == "table" then save.pets else nil
+	if type(pets) ~= "table" or #pets == 0 then
+		return { LENT }
+	end
+	if listed and listed.of == pets and listed.count == #pets then
+		return listed.list
+	end
+	local seen: { [string]: Host.Mine }, list: { Host.Mine } = {}, {}
+	for _, p in pets do
+		if Pets.byId[p.id] then
+			local key = p.id .. (p.finish or "")
+			local had = seen[key]
+			if not had then
+				local one: Host.Mine = { id = p.id, finish = p.finish, uid = p.uid, level = p.level or 1 }
+				seen[key] = one
+				table.insert(list, one)
+			elseif (p.level or 1) > had.level then
+				had.uid, had.level = p.uid, p.level
+			end
+		end
+	end
+	local function worth(one: Host.Mine): number
+		local rarity = Config.Rarities[Pets.byId[one.id].rarity]
+		return (if rarity then rarity.order else 0) * 10 + (if one.finish then FINISH[one.finish] or 1 else 0)
+	end
+	table.sort(list, function(a, b)
+		local x, y = worth(a), worth(b)
+		return if x ~= y then x > y else a.id < b.id
+	end)
+	if #list == 0 then
+		list = { LENT }
+	end
+	listed = { of = pets, count = #pets, list = list }
+	return list
+end
+-- The one they last played with; or whoever walks with them.
+local function favourite(): Host.Mine
+	local list = mine()
+	local c = chosen
+	if c then
+		for _, one in list do
+			if one.id == c.id and one.finish == c.finish then
+				return one
+			end
+		end
+	end
+	local save = Handset.save()
+	if type(save) == "table" and type(save.pets) == "table" and (save.buddy or 0) > 0 then
+		for _, p in save.pets do
+			if p.uid == save.buddy then
+				for _, one in list do
+					if one.id == p.id and one.finish == p.finish then
+						return one
+					end
+				end
+			end
+		end
+	end
+	return list[1]
+end
+local function skin(): Color3
+	local character = player.Character
+	if character then
+		for _, name in { "RightHand", "RightLowerArm", "Right Arm" } do
+			local p = character:FindFirstChild(name)
+			if p and p:IsA("BasePart") then
+				return p.Color
+			end
+		end
+	end
+	return rgb(234, 184, 146)
+end
+local function best(what: string): number
+	local save = Handset.save()
+	local kept = if type(save) == "table" and type(save.phone) == "table" then tonumber(save.phone[what]) else nil
+	return math.max(kept or 0, bests[what] or 0)
+end
+-- Who else in this server has the best at it.
+local function rival(what: string): (string?, number)
+	local who, most = nil :: string?, 0
+	for _, p in Players:GetPlayers() do
+		local n = p:GetAttribute("Best_" .. what)
+		if p ~= player and type(n) == "number" and n > most then
+			who, most = p.DisplayName, n
+		end
+	end
+	return who, most
+end
+
+local function lend(page: Frame): Host.Host
+	return {
+		screen = page,
+		size = size,
+		wide = small,
+		touch = touch,
+		skin = skin(),
+		calm = Handset.calm,
+		pets = mine,
+		pet = favourite,
+		choose = function(one: Host.Mine)
+			chosen = one
+		end,
+		pic = function(parent: Instance, id: string, finish: string?): GuiObject
+			return Menus.pet(parent, id, false, finish) :: any
+		end,
+		icon = function(parent: Instance, name: string)
+			Hud.icon(parent, name)
+		end,
+		best = best,
+		rival = rival,
+		begin = function(what: string)
+			Handset.ask("phone", { begin = what })
+		end,
+		score = function(what: string, n: number): boolean
+			if what == "cuddles" then
+				bests[what] = best(what) + n
+				Handset.ask("phone", { what = what, n = n })
+				return true
+			end
+			local new = n > best(what)
+			if new then
+				bests[what] = n
+				Handset.ask("phone", { what = what, n = n })
+			end
+			return new
+		end,
+		sound = function(name: string, how: any?)
+			Sounds.play(name, how)
+		end,
+		loop = function(name: string, parent: Instance): Sound
+			return Sounds.loop(name, parent)
+		end,
+	}
+end
+
+-- What it looks like -----------------------------------------------------------------------------------
+
+-- The picture on the button that opens it: a little phone, lit, with a paw on it.
+function Handset.glyph(parent: Instance, high: number)
+	local body = Look.box(parent, "Glyph", UDim2.fromOffset(high * 0.58, high), UDim2.fromScale(0.5, 0.5), Look.NIGHTEST)
+	body.AnchorPoint = Vector2.new(0.5, 0.5)
+	body.Rotation = 9
+	Look.round(body, math.floor(high * 0.13))
+	Look.edge(body, Look.WHITE, math.max(1.5, high * 0.045))
+	local lit = Look.box(body, "Lit", UDim2.new(1, -high * 0.12, 1, -high * 0.2), UDim2.fromScale(0.5, 0.5), Look.WHITE)
+	lit.AnchorPoint = Vector2.new(0.5, 0.5)
+	Look.round(lit, math.floor(high * 0.07))
+	Look.shade(lit, rgb(255, 214, 160), PINK)
+	local paw = Look.box(lit, "IconBox", UDim2.fromOffset(high * 0.44, high * 0.44), UDim2.fromScale(0.5, 0.5))
+	paw.AnchorPoint = Vector2.new(0.5, 0.5)
+	Hud.icon(paw, "Paw")
+end
+
+-- What's on each app's tile.
+local DRAW: { [string]: (f: Frame, w: number) -> () } = {}
+local function stump(f: Frame, w: number, y: number, up: boolean)
+	local trunk = Look.box(f, "Trunk", UDim2.fromScale(0.1, 0.5), UDim2.fromScale(0.76, y), Palette.Wood)
+	trunk.AnchorPoint = Vector2.new(0.5, if up then 0 else 1)
+	for _, c in { { 0.76, 0.3, 0 }, { 0.65, 0.2, 0.05 }, { 0.87, 0.2, 0.05 } } do
+		local leaf = Look.box(f, "Leaf", UDim2.fromOffset(w * c[2] * 1.15, w * c[2] * 1.15), UDim2.fromScale(c[1], y + (if up then c[3] else -c[3])), if c[2] > 0.25 then rgb(98, 196, 92) else rgb(72, 168, 80))
+		leaf.AnchorPoint = Vector2.new(0.5, 0.5)
+		Look.round(leaf, -1)
+	end
+end
+local function face(f: Frame, id: string, w: number, x: number, y: number)
+	local box = Look.box(f, "PetBox", UDim2.fromOffset(w, w), UDim2.fromScale(x, y))
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.ZIndex = 3
+	Menus.pet(box, id)
+end
+DRAW["Pet Flaps"] = function(f, w)
+	stump(f, w, 0.74, true)
+	stump(f, w, 0.2, false)
+	face(f, "duck", w * 0.62, 0.36, 0.5)
+end
+DRAW["Pet Dunks"] = function(f, w)
+	face(f, "hamster", w * 0.6, 0.5, 0.35)
+	for k = -2, 2 do
+		local cord = Look.box(f, "Net", UDim2.fromOffset(math.max(2, w * 0.03), w * 0.24), UDim2.fromScale(0.5 + k * 0.1, 0.8), Look.WHITE, 0.1)
+		cord.AnchorPoint = Vector2.new(0.5, 0.5)
+		cord.Rotation = k * 11
+		cord.ZIndex = 4
+	end
+	local hoop = Look.box(f, "Hoop", UDim2.fromOffset(w * 0.6, w * 0.07), UDim2.fromScale(0.5, 0.69), rgb(214, 48, 44))
+	hoop.AnchorPoint = Vector2.new(0.5, 0.5)
+	hoop.ZIndex = 5
+	Look.round(hoop, -1)
+	Look.edge(hoop, Look.INK, 1.5)
+end
+DRAW.Petstagram = function(f, w)
+	-- (A camera, with a paw for a lens.)
+	local body = Look.box(f, "Camera", UDim2.fromScale(0.7, 0.54), UDim2.fromScale(0.5, 0.54), Look.WHITE)
+	body.AnchorPoint = Vector2.new(0.5, 0.5)
+	Look.round(body, math.floor(w * 0.13))
+	local bump = Look.box(f, "Bump", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.5, 0.25), Look.WHITE)
+	bump.AnchorPoint = Vector2.new(0.5, 0.5)
+	Look.round(bump, math.floor(w * 0.05))
+	local lens = Look.box(body, "Lens", UDim2.fromOffset(w * 0.44, w * 0.44), UDim2.fromScale(0.5, 0.5), Look.VIOLET)
+	lens.AnchorPoint = Vector2.new(0.5, 0.5)
+	Look.round(lens, -1)
+	local paw = Look.box(lens, "IconBox", UDim2.fromScale(0.86, 0.86), UDim2.fromScale(0.5, 0.5))
+	paw.AnchorPoint = Vector2.new(0.5, 0.5)
+	Hud.icon(paw, "Paw")
+end
+DRAW.Cuddle = function(f, w)
+	local h = Look.heart(f, "Heart", w * 0.78, Look.WHITE)
+	h.Position = UDim2.fromScale(0.5, 0.54)
+	face(f, "bunny", w * 0.5, 0.5, 0.48)
+end
+
+local function release()
+	if bound then
+		bound = false
+		ContextActionService:UnbindAction("PhonePlay")
+	end
+end
+-- (Space plays the game on the phone, rather than making them jump: only while there's one to play.)
+local function take()
+	if bound or touch then
+		return
+	end
+	bound = true
+	ContextActionService:BindActionAtPriority("PhonePlay", function(_: string, state: Enum.UserInputState, _: InputObject): Enum.ContextActionResult?
+		local c = current
+		if not on or not c or not c.app.key or UserInputService:GetFocusedTextBox() then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			c.app.key()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.Up, Enum.KeyCode.ButtonA)
+end
+
+local function unwall()
+	if wall then
+		Set.away(wall.set)
+		wall = nil
+	end
+end
+local function quit()
+	local c = current
+	if c then
+		current = nil
+		c.app.close()
+		c.page:Destroy()
+	end
+	release()
+end
+
+local open: (name: string) -> ()
+-- Its first page: the clock, one of their pets on a hill, and what there is to do.
+local function front()
+	quit()
+	unwall()
+	local screen = parts.screen :: Frame
+	local old = screen:FindFirstChild("Front")
+	if old then
+		old:Destroy()
+	end
+	local page = Look.box(screen, "Front", UDim2.fromScale(1, 1), nil, Look.WHITE)
+	page.ClipsDescendants = true
+	Look.shade(page, rgb(92, 74, 190), rgb(255, 178, 150))
+	parts.front, parts.back.Visible = page, false
+	-- (On its side, the pet has the left of it to itself.)
+	local w = math.floor(size.X * 0.46)
+	local s = Set.scene(page, "Wall", 24, size.X / size.Y)
+	s.frame.Ambient = Color3.fromRGB(190, 176, 200)
+	s.frame.LightColor = Color3.fromRGB(255, 238, 214)
+	s.frame.LightDirection = V(0.5, -1, -0.8)
+	local high = if small then 5.4 else 9.2
+	Kit.egg(s.world, "Hill", V(40, 7, 15), CF(0, -3.4, 0), rgb(122, 98, 214), SOFT)
+	Kit.egg(s.world, "Hill", V(24, 9, 8), CF(-7, -3.4, 9), rgb(104, 84, 196), SOFT)
+	Kit.egg(s.world, "Hill", V(26, 11, 8), CF(9, -3.8, 11), rgb(98, 80, 188), SOFT)
+	local far = Set.back(high, 24)
+	spot = if small then V(0.27 * high * size.X / size.Y, 0, 0) else Vector3.zero
+	s.camera.CFrame = CFrame.lookAt(V(0, 3.2, -far), V(0, if small then 1.5 else 1.5, 0))
+	local one = favourite()
+	local m = Set.measure(one.id)
+	local tall = 3.1 / math.max(m.top, m.across * 1.7)
+	local pet = Set.pet(s.world, one.id, one.finish, tall)
+	wall = { set = s, pet = pet, mine = one }
+
+	local left = if small then w else 0
+	local across = size.X - left
+	local title = Look.text(page, "Title", if small then 20 else 24, true)
+	title.Text = "While You Wait"
+	title.Position = UDim2.fromOffset(left, if small then 50 else 58)
+	title.Size = UDim2.fromOffset(across, 28)
+	Look.outline(title, 2.5)
+	parts.clock = Look.text(page, "Clock", if small then 40 else 62, true)
+	parts.clock.Position = UDim2.fromOffset(left, if small then 74 else 84)
+	parts.clock.Size = UDim2.fromOffset(across, if small then 42 else 62)
+	Look.outline(parts.clock, if small then 3 else 4)
+	parts.until_ = Look.text(page, "Until", if small then 14 else 17, true, Look.CREAM)
+	parts.until_.Position = UDim2.fromOffset(left, if small then 114 else 144)
+	parts.until_.Size = UDim2.fromOffset(across, 22)
+	Look.outline(parts.until_, 2)
+
+	-- What there is to do, across the foot of it.
+	local tile = if small then 62 else 68
+	local cell = (across - 12) / #APPS
+	local top = if small then 154 else size.Y - tile - 62
+	local tray = Look.box(page, "Tray", UDim2.fromOffset(across - 12, tile + (if small then 48 else 54)), UDim2.fromOffset(left + 6, top - 8), Look.NIGHTEST, 0.4)
+	Look.round(tray, 18)
+	for k, a in APPS do
+		local x, y = left + 6 + (k - 0.5) * cell, top
+		local b, plate = Look.brick(page, a.name, UDim2.fromOffset(tile, tile), a.colour, function()
+			open(a.name)
+		end)
+		b.AnchorPoint = Vector2.new(0.5, 0)
+		b.Position = UDim2.fromOffset(x, y + 4)
+		local art = Look.box(plate, "Art", UDim2.fromScale(1, 1))
+		art.ClipsDescendants = true
+		DRAW[a.name](art, tile)
+		local t = Look.text(page, "Name" .. k, if small then 13 else 14, true)
+		t.Text = a.name
+		t.Position = UDim2.fromOffset(x - cell / 2, y + tile + 7)
+		t.Size = UDim2.fromOffset(cell, if small then 17 else 18)
+		Look.outline(t, 2)
+		local n = if a.best then best(a.best) else if a.name == "Cuddle" then best("cuddles") else 0
+		if n > 0 then
+			local score = Look.text(page, "Best" .. k, 12, true, Palette.Yellow)
+			score.Text = if a.best then "Best " .. n else n .. (if n == 1 then " cuddle" else " cuddles")
+			score.Position = UDim2.fromOffset(x - cell / 2, y + tile + (if small then 22 else 24))
+			score.Size = UDim2.fromOffset(cell, if small then 16 else 18)
+			Look.outline(score, 2)
+		end
+	end
+end
+
+function open(name: string)
+	for _, a in APPS do
+		if a.name == name then
+			quit()
+			unwall()
+			if parts.front then
+				parts.front:Destroy()
+				parts.front, parts.clock, parts.until_ = nil, nil, nil
+			end
+			local page = Look.box(parts.screen, "Page", UDim2.fromScale(1, 1), nil, Look.NIGHTEST)
+			page.ClipsDescendants = true
+			local host = lend(page)
+			current = { name = name, app = a.app, page = page, host = host }
+			a.app.open(host)
+			parts.back.Visible = true
+			if a.app.key then
+				take()
+			end
+		end
+	end
+end
+
+local function clock(left: number): string
+	local s = math.max(0, math.ceil(left))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- Up and down ------------------------------------------------------------------------------------------
+
+local function build()
+	local g = stage :: GuiBase2d
+	small = math.min(room.X, room.Y) < 500
+	local high = if small then room.Y - 58 - 6 else math.min(640, room.Y - 58 - 24)
+	local wide = if small then math.min(660, room.X - 24) else 370
+	size = Vector2.new(wide - BEZEL * 2, high - BEZEL * 2)
+	local body = Instance.new("TextButton") -- (so a press on it doesn't go through to the game)
+	body.Name = "Phone"
+	body.Text = ""
+	body.AutoButtonColor = false
+	body.BorderSizePixel = 0
+	body.BackgroundColor3 = Look.INK
+	body.Size = UDim2.fromOffset(wide, high)
+	body.AnchorPoint = Vector2.new(if small then 0.5 else 1, 0.5)
+	body.Visible = false
+	body.Parent = g
+	Look.round(body, 34)
+	Look.edge(body, Look.VIOLET, 4)
+	parts.body = body
+	local screen = Look.box(body, "Screen", UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(BEZEL, BEZEL), Look.NIGHTEST)
+	screen.ClipsDescendants = true
+	parts.screen = screen
+	-- (Its rounded corners are drawn over the top: nothing can be cut to a curve.)
+	local rim = Look.box(body, "Rim", UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(BEZEL, BEZEL))
+	rim.ZIndex = 8
+	Look.round(rim, 25)
+	Look.edge(rim, Look.INK, BEZEL)
+
+	local bar = Look.box(body, "Bar", UDim2.fromOffset(size.X, BAR), UDim2.fromOffset(BEZEL, BEZEL))
+	bar.ZIndex = 9
+	local back = Look.button(bar, "Back", UDim2.fromOffset(46, 44), Look.VIOLET, "<", 24, function()
+		front()
+	end)
+	back.Position = UDim2.fromOffset(5, 4)
+	back.Visible = false
+	parts.back = back
+	local cross = Look.button(bar, "Close", UDim2.fromOffset(46, 44), Look.BAD, "X", 20, function()
+		Handset.close()
+	end)
+	cross.AnchorPoint = Vector2.new(1, 0)
+	cross.Position = UDim2.new(1, -5, 0, 4)
+	local pill = Look.box(bar, "Pill", UDim2.fromOffset(112, 26), UDim2.new(1, -58, 0, 12), Look.INK, 0.2)
+	pill.AnchorPoint = Vector2.new(1, 0)
+	pill.Visible = false
+	Look.round(pill, -1)
+	parts.pill = pill
+	parts.pillText = Look.text(pill, "When", 14, true)
+	parts.pillText.Size = UDim2.fromScale(1, 1)
+
+	-- What opens it, while they're up in the arena with nothing to do. (At home it's one of HomeHud's.)
+	local b, plate = Look.brick(g, "OpenPhone", UDim2.fromOffset(if small then 64 else 84, if small then 78 else 104), Look.VIOLET, function()
+		Handset.open()
+	end)
+	b.AnchorPoint = Vector2.new(1, 0.5)
+	b.Position = UDim2.new(1, if small then -14 else -22, 0.5, if small then -34 else -30)
+	b.Visible = false
+	local box = Look.box(plate, "GlyphBox", UDim2.new(1, 0, 1, if small then -20 else -26))
+	Handset.glyph(box, if small then 46 else 64)
+	local t = Look.text(plate, "Does", if small then 14 else 18, true)
+	t.Text = "Phone"
+	t.AnchorPoint = Vector2.new(0, 1)
+	t.Position = UDim2.new(0, 0, 1, if small then -1 else -2)
+	t.Size = UDim2.new(1, 0, 0, if small then 19 else 24)
+	Look.outline(t, 2.5)
+	parts.button, parts.buttonScale = b, Instance.new("UIScale")
+	parts.buttonScale.Parent = b
+end
+
+function Handset.mount(parent: Instance, screen: Vector2, isTouch: boolean)
+	local was, doing = on, if current then current.name else nil
+	quit()
+	unwall()
+	if gui then
+		gui:Destroy()
+	end
+	table.clear(parts)
+	room, touch = screen, isTouch
+	on, age, said = false, 9, ""
+	gui, stage = Look.gui(parent, "Phone", 18)
+	build()
+	if was then
+		Handset.open(doing)
+		age = 9
+	end
+end
+
+function Handset.on(): boolean
+	return on
+end
+-- `doing`: straight to one of its apps. Left in the middle of a game, it's still there.
+function Handset.open(doing: string?)
+	if on or not stage then
+		return
+	end
+	on, age = true, 0
+	Handset.onOpen()
+	parts.body.Visible = true
+	Sounds.play("open")
+	if doing then
+		open(doing)
+	elseif not current then
+		front()
+	elseif current.app.key then
+		take()
+	end
+end
+function Handset.close(quiet: boolean?)
+	if not on then
+		return
+	end
+	on, age = false, 0
+	release()
+	local c = current
+	if c and c.app.pause then
+		c.app.pause()
+	end
+	if quiet ~= true then
+		Sounds.play("close")
+	end
+end
+
+function Handset.news(e: any)
+	Gram.news(e)
+end
+
+export type View = {
+	free: boolean, -- there's nothing else they should be doing
+	button: boolean, -- draw what opens it (they're in the arena)
+	left: number?, -- seconds until a round they could play begins
+	aside: boolean?, -- at home: PLAY and the rest are down the right
+}
+function Handset.step(now: number, dt: number, v: View)
+	if not gui then
+		return
+	end
+	if on and not v.free then
+		Handset.close(true)
+	end
+	-- What opens it: a shake now and then, so it's noticed.
+	local b = parts.button :: GuiObject
+	b.Visible = v.button and v.free and not on
+	if b.Visible then
+		wiggle = (wiggle + dt) % 6
+		b.Rotation = if wiggle < 0.6 and not Handset.calm() then math.sin(wiggle * 32) * 5 * (1 - wiggle / 0.6) else 0
+	else
+		wiggle = 0
+	end
+	local body = parts.body :: GuiObject
+	if not on and age > GO then
+		if body.Visible then
+			body.Visible = false
+			-- (Only a game they're in the middle of is worth keeping.)
+			local c = current
+			local peek = if c then (c.app :: any).peek else nil
+			if not (c and c.app.pause and peek and peek().state == "held") then
+				quit()
+				unwall()
+				if parts.front then
+					parts.front:Destroy()
+					parts.front, parts.clock, parts.until_ = nil, nil, nil
+				end
+				parts.back.Visible = false
+			end
+		end
+		return
+	end
+	age += dt
+	local x = math.clamp(age / GO, 0, 1)
+	local out = if on then (1 - x) ^ 3 else x * x
+	body.Position = UDim2.new(if small then 0.5 else 1, if small then 0 elseif v.aside then -262 else -26, 0.5, out * (room.Y + 60))
+	if not on then
+		return
+	end
+
+	local left = v.left
+	local text = if left then "Round in " .. clock(left) else ""
+	if text ~= said then
+		said = text
+		parts.pillText.Text = text
+		parts.pill.Size = UDim2.fromOffset(math.ceil(Look.wide(text, 14, true)) + 20, 26)
+	end
+	parts.pill.Visible = left ~= nil and current ~= nil
+	local soon = left ~= nil and left < 6
+	parts.pillText.TextColor3 = if soon and now % 0.6 < 0.3 then Palette.Yellow else Look.WHITE
+	if parts.clock then
+		parts.clock.Text = if left then clock(left) else ""
+		parts.until_.Text = if left then "until the next round" else "Pick something to do!"
+		parts.until_.Position = UDim2.fromOffset(parts.until_.Position.X.Offset, if left then (if small then 114 else 144) else (if small then 80 else 90))
+	end
+	local w = wall
+	if w then
+		local hop = math.max(0, math.sin(now * 5.2)) * (if now % 7 < 1.2 and not Handset.calm() then 0.55 else 0)
+		Set.pose(w.pet, CF(spot.X, hop, 0) * A(0, math.sin(now * 0.35) * 0.22, 0), now, if hop > 0 then 1 else 0.4, w.set.camera.CFrame.Position)
+		Set.shut(w.pet, if (now * 0.31) % 1 < 0.035 then 1 else 0)
+	end
+	local c = current
+	if c then
+		c.app.step(now, dt)
+	end
+end
+
+-- (A key nobody else wanted.) True: it was the phone's.
+function Handset.key(key: Enum.KeyCode, can: boolean): boolean
+	if key == Enum.KeyCode.P then
+		if on then
+			Handset.close()
+			return true
+		elseif can then
+			Handset.open()
+			return true
+		end
+	elseif on and (key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace) then
+		if current then
+			front()
+		else
+			Handset.close()
+		end
+		return true
+	end
+	return false
+end
+
+function Handset.peek()
+	return { on = on, current = current, parts = parts, open = open, front = front, size = size, bound = bound, best = best, mine = mine, favourite = favourite }
+end
+
+return Handset

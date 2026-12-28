@@ -164,6 +164,16 @@ local function sound(key: string, name: string, take: SoundBook.Take, at: Vector
 	return s
 end
 
+-- One that goes on and on, for whoever wants it to turn up and down and to put away. (Client/Phone: a purr.)
+function Sounds.loop(name: string, parent: Instance): Sound
+	local take = SoundBook[name].takes[1]
+	local s = make(name, take, parent)
+	s.LoopRegion = NumberRange.new(take.from, take.to)
+	s.Looped = true
+	s.Volume = 0
+	return s
+end
+
 -- Cut short: something that was leading up to what has now happened.
 function Sounds.stop(name: string)
 	for k = 1, #SoundBook[name].takes do
