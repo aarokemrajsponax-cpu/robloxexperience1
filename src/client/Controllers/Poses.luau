@@ -17,6 +17,9 @@ type Rig = {
 	hold: number, -- 0 empty-handed, 1 weapon up
 	outAt: number?, -- when they were knocked out...
 	fellAt: number?, -- ...and when they went over
+	tilt: Vector3, -- how far over the whole of them is: which way round, times how much
+	sway: Vector3, -- ...and how fast that's changing
+	felt: number, -- the last blow to have moved them
 	laid: { [string]: { under: CFrame, left: CFrame, beat: number } }, -- joints turned on top of what the character was doing
 	beat: number,
 }
@@ -206,12 +209,16 @@ function Poses.watch(model: Model): Rig?
 			leftHip = all[if classic then "Left Hip" else "LeftHip"],
 			waist = all[if classic then "RootJoint" else "Waist"],
 			root = all[if classic then "RootJoint" else "Root"],
+			neck = all.Neck,
 		},
 		raise = 0,
 		step = 0,
 		hold = 0,
 		outAt = nil,
 		fellAt = nil,
+		tilt = Vector3.zero,
+		sway = Vector3.zero,
+		felt = 0,
 		laid = {},
 		beat = 0,
 	}
@@ -281,8 +288,11 @@ end
 function Poses.knock(fighter: string, way: Vector3, much: number, stop: number?)
 	knocks[fighter] = { at = os.clock(), way = way, much = much, stop = stop or 0 }
 end
-local ROCK = 0.32 -- seconds of that
-local BENT = 0.045 -- how soon they're bent the whole way
+-- A body is a weight on a spring: hit, it goes over, comes back too far, and settles; and it leans the way
+-- it's running, and rocks as it stops.
+local SPRING, DRAG = 210, 12.5
+local LEAN = 0.1 -- how far over, at a run
+local BENT = 0.045 -- how soon a blow has them bent
 
 -- Knocked out: off their feet and flat on the ground, the way the blow sent them. (It waits for the blow
 -- to be seen to land, but not for long.)
@@ -410,7 +420,8 @@ local function pose(model: Model, rig: Rig, dt: number)
 		if t < 1 then
 			local key = Poses.keyAt(how, t)
 			turn(rig, "right", aim(key.pitch, key.yaw), true)
-			turn(rig, "waist", CFrame.Angles(0, key.lean, 0), rig.computer)
+			-- (And their weight goes into it.)
+			turn(rig, "waist", CFrame.Angles(-math.sin(t * math.pi) * math.min(0.34, how.time * 0.55), key.lean, 0), rig.computer)
 			if key.left then
 				turn(rig, "left", aim(key.left, -0.35), true)
 			end
@@ -431,6 +442,46 @@ local function pose(model: Model, rig: Rig, dt: number)
 	end
 end
 
+-- (All of it in the world's own directions: they can turn round while it's going on.)
+local function rock(model: Model, rig: Rig, root: BasePart, dt: number)
+	local now = os.clock()
+	local fighter = model:GetAttribute("Fighter")
+	local knock = if type(fighter) == "string" then knocks[fighter] else nil
+	if knock and knock.at ~= rig.felt then
+		rig.felt = knock.at
+		if now - knock.at < 0.3 then
+			local axis = Vector3.new(knock.way.Z, 0, -knock.way.X)
+			rig.tilt += axis * 0.2 * knock.much
+			rig.sway += axis * 12.5 * knock.much
+		end
+	end
+	local v = root.AssemblyLinearVelocity
+	local run = Vector3.new(v.Z, 0, -v.X) / 16
+	local want = (if run.Magnitude > 1.4 then run.Unit * 1.4 else run) * LEAN
+	-- (Bent, and stuck to what hit them for a blink.)
+	local since = if knock then now - knock.at else math.huge
+	if not knock or since < BENT or since >= BENT + knock.stop then
+		local many = math.clamp(math.ceil(dt * 120), 1, 10)
+		local step = math.min(dt, 0.1) / many
+		for _ = 1, many do
+			rig.sway += ((want - rig.tilt) * SPRING - rig.sway * DRAG) * step
+			rig.tilt += rig.sway * step
+		end
+	end
+	local tilt = root.CFrame:VectorToObjectSpace(rig.tilt)
+	if tilt.Magnitude > 0.008 then
+		turn(rig, "waist", CFrame.fromAxisAngle(tilt.Unit, math.min(tilt.Magnitude, 0.95)), false)
+	end
+	-- (A head and an empty hand come along after the rest.)
+	local loose = root.CFrame:VectorToObjectSpace(rig.tilt - want)
+	if loose.Magnitude > 0.05 then
+		turn(rig, "neck", CFrame.fromAxisAngle(loose.Unit, -0.55 * math.min(loose.Magnitude, 0.8)), false)
+		if rig.raise <= 0 then
+			turn(rig, "left", CFrame.fromAxisAngle(loose.Unit, -1.5 * math.min(loose.Magnitude, 0.8)), false)
+		end
+	end
+end
+
 function Poses.step(model: Model, dt: number)
 	local rig = Poses.watch(model)
 	if not rig then
@@ -438,18 +489,11 @@ function Poses.step(model: Model, dt: number)
 	end
 	rig.beat += 1
 	pose(model, rig, dt)
-	-- Rocked by a blow: the whole upper body goes the way it was sent, and comes back.
-	local fighter = model:GetAttribute("Fighter")
-	local knock = if type(fighter) == "string" then knocks[fighter] else nil
 	local root = model:FindFirstChild("HumanoidRootPart")
-	local since = if knock then os.clock() - knock.at else 0
-	local t = if knock then (since - math.clamp(since - BENT, 0, knock.stop)) / ROCK else 1
-	if knock and t < 1 and root and root:IsA("BasePart") and model:GetAttribute("Out") ~= true then
-		local way = root.CFrame:VectorToObjectSpace(knock.way)
-		local axis = Vector3.new(way.Z, 0, -way.X)
-		if axis.Magnitude > 0.1 then
-			turn(rig, "waist", CFrame.fromAxisAngle(axis.Unit, knock.much * 0.62 * math.min(1, t * ROCK / BENT) * (1 - t) ^ 1.5), false)
-		end
+	if root and root:IsA("BasePart") and model:GetAttribute("Out") ~= true and model:GetAttribute("Asleep") ~= true then
+		rock(model, rig, root, dt)
+	else
+		rig.tilt, rig.sway = Vector3.zero, Vector3.zero
 	end
 	settle(rig)
 end

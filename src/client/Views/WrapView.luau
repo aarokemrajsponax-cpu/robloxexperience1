@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Effects = require(script.Parent.Parent.Fx.Effects)
+local Ragdoll = require(script.Parent.Ragdoll)
 local Rig = require(script.Parent.Rig)
 
 local WrapView = {}
@@ -49,7 +50,7 @@ function WrapView.step(now: number, fighters: { Model })
 			local from = since[character] or now
 			since[character] = from
 			if not w then
-				if now - from < BEAT then
+				if now - from < BEAT or Ragdoll.on(character) then
 					continue
 				end
 				Effects.sparkle(root.CFrame.Position, Palette.White, 18, 14, 0.5)

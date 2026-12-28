@@ -549,6 +549,12 @@ local scripted = {
 		local made = Instance.new(class, ...)
 		if class == "ScreenGui" then
 			made.AbsoluteSize = roblox.Vector2.new(Load.view.X, Load.view.Y - 58)
+		elseif class == "Motor6D" then
+			made.Transform = roblox.CFrame.new()
+		elseif class == "Part" then
+			made.AssemblyLinearVelocity = roblox.Vector3.zero
+		elseif class == "Humanoid" then
+			made.MoveDirection = roblox.Vector3.zero
 		end
 		return made
 	end,

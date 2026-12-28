@@ -424,7 +424,7 @@ do
 	Poses.knock("bot1", Vector3.new(1, 0, 0), 1, 0.1)
 	local bent = after(0.06).X
 	local stuck = after(0.07).X
-	check("a hit bends whoever it met the way it's going, and holds them there for a blink", bent > 0.4 and math.abs(stuck - bent) < 0.05 and after(0.5).X < 0.01, bent .. " " .. stuck)
+	check("a hit bends whoever it met the way it's going, and holds them there for a blink", bent > 0.4 and math.abs(stuck - bent) < 0.05 and math.abs(after(0.7).X) < 0.04, bent .. " " .. stuck)
 	bot.model:SetAttribute("Out", true)
 	Poses.step(bot.model, 0.05)
 	Poses.knock("bot1", Vector3.new(1, 0, 0), 1, 0.1)
@@ -438,6 +438,46 @@ do
 	check("knocked out: way up in the air, then flat on the ground, the way they were hit", flying.X > 0.1 and up > 6 and lying.X > 0.95 and body().Position.Y < mid.Y - 1.5, tostring(lying) .. " " .. body().Position.Y)
 	bot.model:SetAttribute("Out", false)
 	check("...and up again", after(0.2).Y > 0.99)
+	-- ...and for real: a loose copy of them, sent flying, while they themselves are out of sight.
+	do
+		local Ragdoll = Load.module("src/client/Views/Ragdoll")
+		local world = Load.dm:GetService("Workspace")
+		local arm_ = bot.model:FindFirstChild("Right Arm")
+		bot.model:SetAttribute("Out", true)
+		local did = Ragdoll.drop(bot.model, Vector3.new(1, 0, 0), 1)
+		local copy = world:FindFirstChild("Ragdolls") and world.Ragdolls:GetChildren()[1]
+		local loose, stiff, held = 0, 0, 0
+		for _, d in if copy then copy:GetDescendants() else {} do
+			loose += if d:IsA("BallSocketConstraint") and d.Attachment0 and d.Attachment1 then 1 else 0
+			stiff += if d:IsA("Motor6D") then 1 else 0
+			held += if d:IsA("BasePart") and d.Anchored then 1 else 0
+		end
+		check("knocked out: a copy with every joint loose goes flying the way of the blow", did and copy ~= nil and loose == 5 and stiff == 0 and held == 0 and copy.Torso.AssemblyLinearVelocity.X > 30 and copy.Torso.AssemblyLinearVelocity.Y > 20 and copy.Torso.CanCollide and not copy.HumanoidRootPart.CanCollide, loose .. " " .. stiff .. " " .. held)
+		check("...and they're out of sight till it's over", arm_.LocalTransparencyModifier == 1 and Ragdoll.on(bot.model) and not Ragdoll.drop(bot.model, Vector3.new(1, 0, 0), 1))
+		Load.clock += 0.5
+		Ragdoll.step(Load.clock)
+		check("...it lasts", Ragdoll.on(bot.model))
+		bot.model.HumanoidRootPart.CFrame += Vector3.new(20, 0, 0)
+		Ragdoll.step(Load.clock)
+		check("...carried off to the edge: it's gone, and there they are", not Ragdoll.on(bot.model) and arm_.LocalTransparencyModifier == 0 and #world.Ragdolls:GetChildren() == 0)
+		bot.model.HumanoidRootPart.CFrame -= Vector3.new(20, 0, 0)
+		bot.model:SetAttribute("Out", false)
+		after(0.2)
+	end
+	-- A push: off fast, slower and slower, and just as far as it says.
+	do
+		local Push = Load.module("src/shared/Push")
+		local fine, seen = true, ""
+		for _, far in { 2.5, 6, 9, 15 } do
+			local gone, long = 0, Push.time(far)
+			for k = 1, 1000 do
+				gone += Push.speed(far, (k - 0.5) / 1000 * long) * long / 1000
+			end
+			seen ..= string.format("%g: %.2f in %.2f s from %d. ", far, gone, long, Push.speed(far, 0))
+			fine = fine and math.abs(gone - far) < 0.05 and Push.speed(far, long) == 0 and math.abs(Push.gone(far, long / 2) - far * (1 - 0.5 ^ 2.5)) < 0.01
+		end
+		check("a push goes as far as it says, and slows to a stop", fine and Push.lift(2.5) == 0 and Push.lift(15) == 30, seen)
+	end
 	bot.model:SetAttribute("Asleep", true)
 	after(0.2)
 	local lap = arm("Right Hip") * down

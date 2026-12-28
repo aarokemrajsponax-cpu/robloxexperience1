@@ -36,6 +36,7 @@ local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
 local StyleView = require(Views:WaitForChild("StyleView")) :: any
 local Plates = require(Views:WaitForChild("Plates")) :: any
 local WrapView = require(Views:WaitForChild("WrapView")) :: any
+local Ragdoll = require(Views:WaitForChild("Ragdoll")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
 local Music = require(Fx:WaitForChild("Music")) :: any
 local Sounds = require(Fx:WaitForChild("Sounds")) :: any
@@ -238,14 +239,64 @@ local function flat(v: Vector3): Vector3?
 	local l = Vector3.new(v.X, 0, v.Z)
 	return if l.Magnitude > 0.05 then l.Unit else nil
 end
+-- One blow after another, without being hit: the sound climbs, and it's counted.
+local combo, comboAt = 0, -math.huge
+-- Sent into something solid: they meet it as hard as they were going. `far`: how far the blow sends them.
+local function slam(id: string, there: Vector3, way: Vector3, far: number, close: boolean)
+	local feet = there - Vector3.new(0, 2.9, 0)
+	for d = 1.5, far + 1.5, 0.5 do
+		local x, z = feet.X + way.X * d, feet.Z + way.Z * d
+		local y, shut = Room.ground(x, z)
+		if shut or y > feet.Y + 2.5 then
+			task.delay(0.05 + d / 55, function()
+				local at = Vector3.new(x, there.Y, z)
+				Effects.burst(at, Palette.White, 10, 6)
+				Effects.ring(at - way * 0.4, Palette.White, 9, 0.28, CFrame.lookAt(Vector3.zero, way) * CFrame.Angles(math.rad(90), 0, 0))
+				Effects.dust(at - Vector3.new(way.X, 2.7, way.Z), 8)
+				Effects.bits(at - way, { Palette.Cloud, Palette.White, Palette.Cream }, if close then 7 else 3, 17, 0.45, 0.9)
+				Sounds.play("landBoom", { at = at, volume = if close then 0.75 else 0.4, pitch = 1.15 })
+				Poses.knock(id, -way, 0.75)
+				if close then
+					Effects.shake(0.45)
+				end
+			end)
+			return
+		end
+	end
+end
+-- How far a blow sends them. (The server's own sum: Match.press.)
+local function sent(kind: string, id: string): number
+	local about, model = Config.Weapons[kind], modelOf(id)
+	local knock = if about then about.knock else 0
+	return if model and model:GetAttribute("Holding") ~= nil then knock / 2 else knock
+end
+-- Their heels, across the floor.
+local function skid(id: string, far: number)
+	if far < 5 then
+		return
+	end
+	for k = 1, 3 do
+		task.delay(k * 0.075, function()
+			local at = where(id)
+			if at then
+				Effects.dust(at - Vector3.new(0, 2.7, 0), 3 + far * 0.2)
+			end
+		end)
+	end
+end
 -- A blow of this player's, meeting somebody: everything about it but the number.
 local function feel(kind: string, id: string, there: Vector3)
 	felt[id] = os.clock()
 	local heavy = HEAVY[kind] == true
 	local here = where(me)
 	local way = if here then flat(there - here) else nil
+	combo = if os.clock() - comboAt < 2.4 then combo + 1 else 1
+	comboAt = os.clock()
+	if combo >= 3 then
+		Effects.word(combo .. " HITS!", there + Vector3.new(0, 5.2, 0), Palette.Yellow, 26 + math.min(combo, 12) * 2)
+	end
 	Effects.hit(kind, there, true)
-	Sounds.play("hit_" .. kind)
+	Sounds.play("hit_" .. kind, { pitch = 1 + math.min(combo - 1, 8) * 0.035 })
 	Sounds.play("body", { pitch = if heavy then 0.85 else 1 })
 	Effects.shake(if heavy then 0.55 else 0.3)
 	Effects.punch(if heavy then 0.9 else 0.55)
@@ -253,6 +304,8 @@ local function feel(kind: string, id: string, there: Vector3)
 	if way then
 		Effects.kick(way, if heavy then 0.42 else 0.22)
 		Poses.knock(id, way, if heavy then 1 else 0.7, if heavy then 0.1 else 0.05)
+		slam(id, there, way, sent(kind, id), true)
+		skid(id, sent(kind, id))
 	end
 	local model = modelOf(id)
 	if model then
@@ -563,6 +616,12 @@ function ON.hurt(e, at, own)
 		end
 		if way and not (about and own) then
 			Poses.knock(id, way, math.clamp(much / 16, 0.45, 1), if HEAVY[kind] then 0.1 elseif about then 0.05 else 0)
+			if about and e.court ~= true then
+				slam(id, there, way, sent(kind, id), close)
+				if close then
+					skid(id, sent(kind, id))
+				end
+			end
 		end
 		if type(e.object) == "number" and e.power ~= "firm" then
 			CocoonView.jolt(e.object)
@@ -576,6 +635,7 @@ function ON.hurt(e, at, own)
 			end
 		end
 		if to then
+			combo = 0
 			-- (Which side it came from: on the screen, on the ground, and in the camera.)
 			local camera, r = Workspace.CurrentCamera, rootOf(player.Character)
 			Effects.shake(0.45)
@@ -608,8 +668,60 @@ local function snore(model: Model, now: number)
 		Effects.word("z", r.CFrame.Position + Vector3.new(0.9, 2.2, 0), Palette.Lilac, 26)
 	end
 end
+-- Three knock-outs without going down, and they're on fire, on everybody's screen: the one to beat. It goes
+-- out when somebody does.
+local HOT = 3
+local hot: { [string]: number } = {}
+local flames: { [string]: Fire } = {}
+local function cool(id: string)
+	hot[id] = nil
+	if flames[id] then
+		flames[id]:Destroy()
+		flames[id] = nil
+	end
+end
+local function chill()
+	if next(hot) then
+		for id in table.clone(hot) do
+			cool(id)
+		end
+	end
+end
+local function heat(who: string, whom: string, there: Vector3?)
+	if (hot[whom] or 0) >= HOT and there then
+		Effects.word("SHUT DOWN!", there + Vector3.new(0, 7, 0), Palette.Sky, if who == me then 50 else 34)
+		Sounds.play("shieldEnd", if who == me then nil else { at = there })
+	end
+	cool(whom)
+	hot[who] = (hot[who] or 0) + 1
+	local model, at = modelOf(who), where(who)
+	local r = rootOf(model)
+	if hot[who] == HOT and r and at then
+		local fire = Instance.new("Fire")
+		fire.Name = "Hot"
+		fire.Color, fire.SecondaryColor = Palette.Orange, Palette.Red
+		fire.Size, fire.Heat = 6, 9
+		fire.Parent = r
+		flames[who] = fire
+		Effects.word("ON FIRE!", at + Vector3.new(0, 6.6, 0), Palette.Orange, if who == me then 60 else 38)
+		Effects.column(at - Vector3.new(0, 3, 0), Palette.Orange, 0.8)
+		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Orange, 18, 0.45)
+		Sounds.play("boost", if who == me then nil else { at = at })
+		if who == me then
+			Effects.punch(1)
+			Effects.shake(0.5)
+		end
+	end
+end
 local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck: Model?)
 	local close = own or e.target == me
+	if e.court ~= true then
+		if e.who and e.who ~= e.target then
+			heat(tostring(e.who), tostring(e.target), there)
+		else
+			cool(tostring(e.target))
+		end
+	end
 	if fell and struck and fell ~= struck and not e.court then
 		Hud.news(if own then "You" else nameOf(struck), if e.target == me then "You" else nameOf(fell), close)
 	end
@@ -625,6 +737,8 @@ local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck:
 				Sounds.play("settle", { pitch = 0.9 + 0.12 * math.min(streak, 5) })
 			end
 			Effects.punch(0.8)
+			Effects.hush()
+			Effects.ring(there, Palette.Yellow, 22, 0.4)
 		end
 		Effects.word(word, there + Vector3.new(0, 4, 0), Palette.Yellow, if own and streak > 1 then 58 else 46)
 		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
@@ -640,6 +754,18 @@ function ON.out(e, _, own)
 	local there = where(e.target) or where(e.who)
 	-- (The blow first, then what came of it.)
 	local wait = (landing[tostring(e.target)] or 0) - os.clock()
+	-- (Every joint of them, loose. In Vespera's Domain they lie where they fell.)
+	if e.court ~= true then
+		task.delay(math.max(0, wait), function()
+			local fell, by, at = modelOf(e.target), if e.who ~= e.target then where(e.who) else nil, where(e.target)
+			local r = rootOf(player.Character)
+			if fell and at and fell:GetAttribute("Lives") == nil and (own or e.target == me or (r and (r.CFrame.Position - at).Magnitude < 90)) then
+				local way = (if by then flat(at - by) else nil) or Vector3.new(0, 0, 1)
+				local striker = if by then modelOf(e.who) else nil
+				Ragdoll.drop(fell, way, if striker and HEAVY[tostring(striker:GetAttribute("Weapon"))] then 1 else 0.55)
+			end
+		end)
+	end
 	if wait > -0.05 then
 		task.delay(math.max(0, wait) + 0.1, fall, e, there, own, modelOf(e.target), modelOf(e.who))
 	else
@@ -663,6 +789,18 @@ function ON.shove(e, at, own)
 		Effects.ring(at - Vector3.new(0, 1.6, 0), Palette.White, C.shoveReach * 2.2, 0.4)
 		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.Sky, C.shoveReach * 1.6, 0.34)
 		Sounds.play("shove", if own then nil else { at = at })
+		-- (Theirs, and it's got you: said, so nobody wonders what sent them flying.)
+		local r = if own then nil else rootOf(player.Character)
+		local gap = if r then r.CFrame.Position - at else Vector3.zero
+		if r and not mine("Out") and gap.Magnitude <= C.shoveReach + 1 then
+			local way = flat(gap)
+			Effects.word("SHOVE!", at + Vector3.new(0, 4.4, 0), Palette.Sky, 40)
+			Effects.shake(0.4)
+			if way then
+				Effects.kick(way, 0.4)
+				Poses.knock(me, way, 0.8)
+			end
+		end
 	end
 end
 -- Somebody has begun to pick one up; or was, and isn't.
@@ -1426,15 +1564,18 @@ local function draw(dt: number)
 	if home then
 		AbilityView.clear()
 		Plates.away()
+		Steady.run("The falls", Ragdoll.step, now)
 		Steady.run("The wraps", WrapView.step, now, {})
 		grabbing, grabDown, reaching, wantGrab, wantHit = false, nil, nil, -math.huge, -math.huge
 		Effects.finale(0)
 		fov = if camera then camera.FieldOfView else 70
 		Steady.run("The music", Music.step, "base", dt)
 		wasPhase, results, due, rareAt = "", nil, nil, nil
+		chill()
 		return
 	elseif Court.inDomain() then
 		wasPhase, results, due, rareAt = "", nil, nil, nil
+		chill()
 		Effects.finale(0)
 		Steady.run("Orin", Orin.away, now, dt, nil, false, false)
 		Steady.run("The battle", court, now, dt, serverNow, camera)
@@ -1442,6 +1583,7 @@ local function draw(dt: number)
 	end
 	Steady.run("The cocoons", CocoonView.step, now)
 	Steady.run("The arena", ArenaView.step, now, state, dt, Effects.calm)
+	Steady.run("The falls", Ragdoll.step, now)
 	Steady.run("The wraps", WrapView.step, now, Plates.fighters())
 	local surprise = nil
 	Steady.run("The surprise", function()
@@ -1454,6 +1596,7 @@ local function draw(dt: number)
 	if phase ~= wasPhase then
 		if phase == "Look" then
 			streak, streakAt = 0, -math.huge
+			chill()
 			due = nil
 			table.clear(landing)
 			table.clear(felt)
@@ -1464,6 +1607,8 @@ local function draw(dt: number)
 		end
 		if phase == "Fight" and wasPhase == "Look" then
 			Sounds.play("go")
+		elseif phase ~= "Fight" then
+			chill()
 		end
 		wasPhase = phase
 	end

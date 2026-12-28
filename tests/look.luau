@@ -1004,7 +1004,8 @@ function SHOW.blows()
 		end)
 	end
 end
--- The raccoon with a new player's cocoon: AT seconds in, snatched SNATCH seconds in.
+-- The raccoon with a new player's cocoon: AT seconds in, snatched SNATCH seconds in. (The camera it has then is
+-- printed: tools/view wants it told.)
 function SHOW.bandit()
 	SHOW.base()
 	local Plot, Poses, Bandit = Load.module("src/shared/Plot"), Load.module("src/client/Controllers/Poses"), Load.module("src/client/Controllers/Bandit")
@@ -1019,15 +1020,21 @@ function SHOW.bandit()
 	local b = Bodies.bot("you", "You", W, nil, Load.module("src/shared/Config").Bots.cast[2])
 	b.body.place(Plot.Arrive, V.new(0, 0, -1))
 	local feet, started = Plot.Arrive + V.new(0, 3, 0), Load.clock
+	local camera = Load.Instance.new("Camera")
+	camera.CFrame, camera.FieldOfView = CF.lookAt(feet + V.new(0, 5.5, 13), feet + V.new(0, 1.5, 0)), 70
 	for n = 0, math.floor(at * 60) do
 		Load.clock = started + n / 60
 		posed(b.model, function()
-			Bandit.step({ now = Load.clock, frame = CF.new(), nest = 1, rarity = "Common", new = true, ready = true, at = feet, character = b.model })
+			Bandit.step({ now = Load.clock, frame = CF.new(), nest = 1, rarity = "Common", new = true, ready = true, at = feet, character = b.model, camera = camera })
 		end)
 		if n == math.floor(snatch * 60) then
 			Bandit.snatch(feet)
 		end
 		Effects.step(nil, 1 / 60)
+	end
+	do
+		local p, l = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 10
+		print(string.format("EYE %.2f,%.2f,%.2f %.2f,%.2f,%.2f %.1f", p.X, p.Y, p.Z, l.X, l.Y, l.Z, camera.FieldOfView))
 	end
 	for _, m in W.Bandit:GetChildren() do
 		for _ = 1, 3 do

@@ -933,7 +933,7 @@ function Home.fit(screen: Vector2, touch: boolean)
 end
 -- Is nothing going on that would be cut off by that?
 function Home.calm(): boolean
-	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Orin.chatting() and not Court.inDomain()
+	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not Orin.chatting() and not Court.inDomain()
 end
 -- Is something open that reaches into the corners?
 function Home.reading(): boolean
@@ -1154,7 +1154,10 @@ function Home.step(now: number, dt: number, phase: string?)
 		ready = arrived and not Doors.shutting() and not showing,
 		at = at,
 		character = player.Character,
+		camera = camera,
+		gui = player:FindFirstChild("PlayerGui"),
 	})
+	showing = showing or Bandit.filming()
 	Orin.home({
 		now = now,
 		dt = dt,

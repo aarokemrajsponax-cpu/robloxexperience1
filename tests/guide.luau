@@ -103,7 +103,7 @@ end
 ---------------------------------------------------------------------------------------------------
 stand(Plot.Arrive)
 check("he says nothing while the doors are shut", slip() == "")
-tick(3.2)
+tick(5.4)
 check("the doors open, and there he is in your hall, close by", OrinView.at() ~= nil and gap(ava.Character.HumanoidRootPart.CFrame.Position) < 14, gap(ava.Character.HumanoidRootPart.CFrame.Position))
 check("...and shouts what to do, in a small slip that covers nothing", has(slip(), "snatch it back") and find("Home").Enabled and not find("Talk"):FindFirstChild("Card"))
 check("the server remembers he's said it", save().orin.hello == true)

@@ -180,6 +180,8 @@ function Effects.streak(from: Vector3, to: Vector3, colour: Color3, thick: numbe
 end
 
 -- Bits flying out: small bricks, tumbling and falling.
+-- (They fall to the floor somebody's standing on, and bounce there, once.)
+local FLOOR = 2.8
 function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: number, size: number?, life: number?)
 	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
 		local s = (size or 0.5) * random:NextNumber(0.7, 1.3)
@@ -188,9 +190,16 @@ function Effects.bits(at: Vector3, colours: { Color3 }, count: number, speed: nu
 		local v = Vector3.new(math.cos(a), up, math.sin(a)) * speed * random:NextNumber(0.6, 1.1)
 		local spin = Vector3.new(random:NextNumber(-9, 9), random:NextNumber(-9, 9), random:NextNumber(-9, 9))
 		local long = (life or 0.7) * random:NextNumber(0.8, 1.2)
+		local down = (v.Y + math.sqrt(v.Y * v.Y + 136 * FLOOR)) / 68
+		local again = (68 * down - v.Y) * 0.42
 		run(long, function(t)
 			local s_ = t * long
-			p.CFrame = CFrame.new(at + v * s_ - Vector3.new(0, 34 * s_ * s_, 0)) * CFrame.Angles(spin.X * s_, spin.Y * s_, spin.Z * s_)
+			local high, far = v.Y * s_ - 34 * s_ * s_, s_
+			if s_ > down then
+				local x = s_ - down
+				high, far = math.max(0, again * x - 34 * x * x) - FLOOR, down + x * 0.45
+			end
+			p.CFrame = CFrame.new(at + Vector3.new(v.X * far, high, v.Z * far)) * CFrame.Angles(spin.X * far, spin.Y * far, spin.Z * far)
 			local size_ = math.max(0.02, s * (1 - t * t))
 			p.Size = Vector3.new(size_, size_, size_)
 		end, function()
@@ -332,11 +341,18 @@ end
 function Effects.slow(): number
 	return if hush > 0.3 then CRAWL else 1
 end
+-- Somebody's up to no good: the lights go down (0 to 1), and come up again by themselves once it's 0.
+local gloom, dim = 0, 0
+local NIGHT = Color3.fromRGB(196, 200, 255)
+function Effects.gloom(much: number)
+	gloom = if Effects.calm then much * 0.4 else much
+end
 local function light(dt: number)
 	glare = math.max(0, glare - dt * 2.4)
 	hush = math.max(0, hush - dt)
+	dim += math.clamp(gloom - dim, -dt * 3, dt * 6)
 	local e = final
-	if grown <= 0 and glare <= 0 and hush <= 0 then
+	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 then
 		if e and e.Enabled then
 			e.Enabled = false
 		end
@@ -351,11 +367,11 @@ local function light(dt: number)
 	end
 	if e then
 		e.Enabled = true
-		e.Contrast = grown * 0.14
+		e.Contrast = grown * 0.14 + dim * 0.2
 		-- (Out at once, and back over the time it takes to breathe in.)
 		e.Saturation = grown * 0.16 - math.min(1, hush / 0.3) * 0.75
-		e.TintColor = Palette.White:Lerp(WARM, grown)
-		e.Brightness = glare * glare * 0.22
+		e.TintColor = Palette.White:Lerp(WARM, grown):Lerp(NIGHT, dim)
+		e.Brightness = glare * glare * 0.22 - dim * 0.13
 	end
 end
 
@@ -433,6 +449,22 @@ function Effects.burst(at: Vector3, colour: Color3, across: number, rays: number
 	end
 end
 
+-- The very moment of it: white, and gone before you've seen it.
+function Effects.spark(at: Vector3, across: number)
+	local p = Kit.ball(home(), "Spark", 1, CFrame.new(at), Palette.White, { material = Enum.Material.Neon, shadow = false })
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness = WARM, across * 1.6, 4
+	lamp.Parent = p
+	run(0.1, function(t)
+		local w = across * (0.2 + 0.16 * t)
+		p.Size = Vector3.new(w, w, w)
+		p.Transparency = 0.1 + 0.9 * t * t
+		lamp.Brightness = 4 * (1 - t)
+	end, function()
+		p:Destroy()
+	end)
+end
+
 -- What a hit from each weapon looks like.
 local HITS: { [string]: { words: { string }, colour: Color3, across: number, size: number, like: string? } } = {
 	Bat = { words = { "BONK!", "THWACK!", "WHAM!" }, colour = Palette.Orange, across = 7, size = 30 },
@@ -452,7 +484,11 @@ local HITS: { [string]: { words: { string }, colour: Color3, across: number, siz
 Effects.hits = HITS
 function Effects.hit(weapon: string, at: Vector3, close: boolean)
 	local h = HITS[weapon] or HITS.Bat
-	Effects.word(h.words[random:NextInteger(1, #h.words)], at + Vector3.new(0, 2.6, 0), h.colour, h.size)
+	-- (A word for the big ones, and now and then: the blow itself says the rest.)
+	if h.like == "thud" or random:NextNumber() < 0.28 then
+		Effects.word(h.words[random:NextInteger(1, #h.words)], at + Vector3.new(0, 2.6, 0), h.colour, h.size)
+	end
+	Effects.spark(at, h.across)
 	Effects.burst(at, h.colour, h.across, if close and not Effects.calm then 7 else 5)
 	local many = if close then 7 else 3
 	if h.like == "drops" then
@@ -460,7 +496,7 @@ function Effects.hit(weapon: string, at: Vector3, close: boolean)
 	elseif h.like == "feathers" then
 		feathers(at, many)
 	else
-		Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.45, 0.5)
+		Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.42, 0.85)
 		if h.like == "thud" and close then
 			Effects.dust(at - Vector3.new(0, 2.7, 0), h.across)
 		end

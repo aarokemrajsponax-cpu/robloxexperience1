@@ -18,6 +18,7 @@ local Panel = Load.module("src/client/UI/Panel")
 local Toasts = Load.module("src/client/UI/Toasts")
 local Herald = Load.module("src/client/UI/Herald")
 local Doors = Load.module("src/client/UI/Doors")
+local Caper = Load.module("src/client/UI/Caper")
 local Reveal = Load.module("src/client/Controllers/Reveal")
 local Economy = Load.module("src/shared/Economy")
 local Pets = Load.module("src/shared/Pets")
@@ -155,6 +156,34 @@ for _, device in Draw.devices do
 	view({ party = { name = Load.module("src/shared/Config").Storm.name, line = "9:41 left", colour = Palette.Blue, cocoon = "Legendary" } })
 	draw("storm")
 	check(name .. ": a Cocoon Storm takes the season's place, with how long is left", home.Season.Face:FindFirstChild("Name").Text == "Cocoon Storm" and home.Season.Face.Line.Text == "9:41 left")
+	-- The raccoon's name, over the film of him.
+	do
+		gui.Home.Enabled = false
+		Caper.mount(gui, Vector2.new(w, h))
+		Caper.edges(true)
+		Caper.name()
+		for _ = 1, 20 do
+			Caper.step(1 / 60)
+		end
+		draw("caper")
+		local over = gui.Caper
+		local card = Draw.on(gui, "Caper").Card
+		check(name .. ": the raccoon's name is on the screen whole, between the black edges", card.Visible and card.UIScale.Scale == 1 and card.Position.X.Offset + card.Size.X.Offset <= size.X and card:FindFirstChild("Name").TextSize >= 40, card.Size.X.Offset .. " of " .. size.X)
+		Caper.unname()
+		Caper.edges(false)
+		for _ = 1, 30 do
+			Caper.step(1 / 60)
+		end
+		check(name .. ": ...and all of it goes again", not card.Visible and Draw.on(gui, "Caper").Top.Size.Y.Scale == 0)
+		Caper.rush(1)
+		for _ = 1, 5 do
+			Caper.step(1 / 60)
+		end
+		draw("rush")
+		Caper.clear()
+		check(name .. ": ...and nothing's left of it", over.Parent == nil)
+		gui.Home.Enabled = true
+	end
 	view({ trying = true, simple = true, season = false, nests = { { rarity = "Common", left = 0 } } })
 	draw("trying")
 	view({})

@@ -20,9 +20,15 @@ local base, stand, save, safely = Play.base, Play.stand, Play.save, Play.safely
 check("a new player starts in their own base, behind shut doors", base == 1 and ava:GetAttribute("Place") == "home" and find("Doors").Enabled)
 tick(2.5)
 check("...the doors open on it", not find("Doors").Enabled and (played.ding or 0) == 1)
-check("the home screen is up and the fight screen isn't", find("Home").Enabled and not find("Fight").Enabled)
--- The raccoon.
+-- The raccoon: a film of him first, and nothing else on the screen.
 local thief = Workspace:FindFirstChild("Bandit")
+local camera = Workspace.CurrentCamera
+check("...on a raccoon coming in after their cocoon: a film, with nothing to press", thief ~= nil and camera.CameraType == Load.roblox.Enum.CameraType.Scriptable and find("Caper") ~= nil and not find("Home").Enabled and (played.comet or 0) == 1)
+tick(0.35)
+check("...he has it, and his name's on the screen", find("Caper/Card").Visible and find("Caper/Card/Name").Text == "BANDIT RACCOON" and (played.landBoom or 0) >= 1)
+tick(2.4)
+check("...and in under three and a half seconds the camera's theirs again, and the screen", camera.CameraType == Load.roblox.Enum.CameraType.Custom and not find("Caper/Card").Visible and camera.FieldOfView < 72, camera.FieldOfView)
+check("the home screen is up and the fight screen isn't", find("Home").Enabled and not find("Fight").Enabled)
 check("the first thing there is: a raccoon in front of them, with their cocoon", thief ~= nil and string.find(find("Home/Goal/Text").Text, "Snatch it back") ~= nil and (function()
 	for _, m in Workspace.HomeModels:GetChildren() do
 		if m.Name == "Cocoon" and (m.PrimaryPart.CFrame.Position - Play.plot * Plot.Nests[1]).Magnitude < 8 then
@@ -488,14 +494,38 @@ me.health, me.bubbleUntil = 3, -1
 match.contest:harm("bot1", "p501", 20, 200, Load.clock, "Pan")
 match:settle()
 Load.server = false
-tick(1) -- (up into the air, and down)
+tick(0.6)
+do
+	local copies = Workspace:FindFirstChild("Ragdolls")
+	local copy = copies and copies:GetChildren()[1]
+	check("knocked out: off they go, every joint loose, with the view going along", copy ~= nil and copy:FindFirstChildWhichIsA("BallSocketConstraint", true) ~= nil and camera.CameraSubject ~= nil and camera.CameraSubject:IsDescendantOf(copy), copy)
+end
+tick(1) -- (up into the air, and down; then carried off to the edge)
+check("...and their own body back", #Workspace.Ragdolls:GetChildren() == 0 and camera.CameraSubject == ava.Character.Humanoid)
 local wraps = 0
 for _, m in Workspace:GetChildren() do
 	wraps += if m.Name == "Wrap" then 1 else 0
 end
-check("knocked out: told so, how long for, and wrapped in silk", find("Fight/Out").Visible and find("Fight/Out/Soon").Text == "Back in 2" and wraps >= 1, find("Fight/Out/Soon").Text .. " " .. wraps)
+check("knocked out: told so, how long for, and wrapped in silk", find("Fight/Out").Visible and (find("Fight/Out/Soon").Text == "Back in 2" or find("Fight/Out/Soon").Text == "Back in 1") and wraps >= 1, find("Fight/Out/Soon").Text .. " " .. wraps)
 tick(3)
 check("...and back", not find("Fight/Out").Visible)
+-- Three in a row, and they're on fire; and out it goes.
+do
+	local function out(who, target)
+		Load.server = true
+		Storage.Remotes.Fight:FireAllClients({ kind = "out", who = who, target = target })
+		Load.server = false
+		tick(0.15)
+	end
+	local root = ava.Character.HumanoidRootPart
+	out("p501", "bot1")
+	out("p501", "bot2")
+	local early = root:FindFirstChild("Hot")
+	out("p501", "bot3")
+	check("three knock-outs without going down: on fire", early == nil and root:FindFirstChild("Hot") ~= nil)
+	out("bot1", "p501")
+	check("...until somebody puts them out", root:FindFirstChild("Hot") == nil)
+end
 check("the round ends", untilPhase("Results", 100))
 tick(0.3)
 check("...time's up: who kept the finest one, before anything else", find("Fight/Call").Visible and (find("Fight/Call/Words/Title").Text == "TIME'S UP!" or find("Fight/Call/Words/Title").Text == "YOU KEPT IT!") and not find("Fight/Results").Visible, find("Fight/Call/Words/Title").Text)

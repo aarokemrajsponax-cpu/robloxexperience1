@@ -105,7 +105,10 @@ function Winner.step(now: number, camera: Camera?)
 	local high = s.high + (HIGH - s.high) * x
 	local at = s.root.CFrame.Position
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(at + Vector3.new(math.cos(a) * far, high, math.sin(a) * far), at + Vector3.new(0, s.up * x, 0))
+	local eye = at + Vector3.new(math.cos(a) * far, high, math.sin(a) * far)
+	-- (On its way round, and as they move about: over whatever's in the way, never in it.)
+	local under = Room.ground(eye.X, eye.Z)
+	camera.CFrame = CFrame.lookAt(Vector3.new(eye.X, math.max(eye.Y, under + 1.8), eye.Z), at + Vector3.new(0, s.up * x, 0))
 end
 
 return Winner
