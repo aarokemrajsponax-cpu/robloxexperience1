@@ -475,6 +475,10 @@ function SHOW.paid(e)
 		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
 	elseif item.kind == "auto" then
 		title, line, icon, colour = "Auto Collect is yours!", "Your pets' money comes straight to you now.", "Coin", Palette.Gold
+	elseif item.kind == "warm" then
+		title, line, icon, colour = "Warm Nests are yours!", "Every cocoon hatches twice as fast from now on.", "Hatch", Palette.Orange
+	elseif item.kind == "pack" then
+		title, line, icon, colour = "The Starter Pack is yours!", "You're wearing it, and there are 5 Extra Times in your bag.", "Gift", Palette.Violet
 	elseif s then
 		title, line, icon, colour = s.name .. " is yours!", "You're wearing it.", "Hat", s.colour
 	end

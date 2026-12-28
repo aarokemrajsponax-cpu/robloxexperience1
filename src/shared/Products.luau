@@ -8,14 +8,15 @@
 -- At 0 a thing isn't on sale and nobody sees it. Nothing here is ever free, for anybody, the owner too.
 -- `robux` is only a price to start from: what anybody really pays is what you set on Roblox.
 -- `picture`: the product's own picture on Roblox, drawn big on its card in the shop.
--- Money and cocoons are never sold. Hatch Now only shortens the wait for cocoons a player already has:
--- what comes out is as it always was.
+-- Money and cocoons are never sold. Hatch Now and Warm Nests only shorten the wait for cocoons a player
+-- already has: what comes out is as it always was.
 
 export type Item = {
 	id: string,
-	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "season" or "style"
+	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "warm", "pack", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
+	with: { string }?, -- the styles that come in it (the Starter Pack)
 	product: number,
 	robux: number,
 	picture: number,
@@ -39,6 +40,11 @@ Products.list = {
 	-- What their pets earn comes to them by itself, with no walk to the pad. The same money, no more of
 	-- it: only the errand is gone. Kept for good.
 	{ id = "Auto", kind = "auto", product = 3753631805, robux = 249, picture = 112700672925901 },
+	-- Every cocoon hatches in half the time, from now on. Kept for good. (It has Hatch Now's picture.)
+	{ id = "Warm", kind = "warm", product = 0, robux = 399, picture = 96568964140830 },
+	-- Things sold one by one below and above, together for less. Once each, and only for somebody who has
+	-- neither of the two styles yet: nobody pays for a thing twice.
+	{ id = "Pack", kind = "pack", with = { "Velvet", "Emerald" }, count = 5, product = 0, robux = 249, picture = 75489680275636 },
 	-- The season's own trail or aura: whichever is on sale the day it's bought. One number does all
 	-- thirteen (Shared/SeasonList). Kept for good.
 	{ id = "Season", kind = "season", product = 3752228045, robux = 249, picture = 138635847636530 },

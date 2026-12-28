@@ -670,7 +670,7 @@ local function snore(model: Model, now: number)
 end
 -- Three knock-outs without going down, and they're on fire, on everybody's screen: the one to beat. It goes
 -- out when somebody does.
-local HOT = 3
+local HOT = Config.Contest.fire
 local hot: { [string]: number } = {}
 local flames: { [string]: Fire } = {}
 local function cool(id: string)

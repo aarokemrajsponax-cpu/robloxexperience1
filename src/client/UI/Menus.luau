@@ -1216,6 +1216,8 @@ local POSTER: { [string]: Color3 } = {
 	Auto = Color3.fromRGB(122, 72, 16),
 	Velvet = Color3.fromRGB(100, 24, 56),
 	Emerald = Color3.fromRGB(20, 80, 54),
+	Warm = Color3.fromRGB(128, 48, 24),
+	Pack = Color3.fromRGB(74, 30, 128),
 }
 type Poster = { id: string, title: string, line: string, art: number, lit: boolean?, presses: { Press } }
 -- (`Look.room` in a window: five fit side by side on any screen, and never taller than they need be.)
@@ -1476,13 +1478,108 @@ local function looks(w: Panel.Window)
 	end
 end
 
+-- What's on the first page, if there's anything for them there: a few things together for less, and nests
+-- that hatch twice as fast.
+local function deals(): (boolean, boolean)
+	local pack, warm = Products.byId.Pack, Products.byId.Warm
+	local clear = not save.pack and save.extra + (pack.count or 0) <= Config.Extra.most
+	for _, style in pack.with or ({} :: { string }) do
+		clear = clear and not save.styles[style]
+	end
+	return clear and offered(pack), save.warm or (offered(warm) and Menus.rush())
+end
+local function dealsPage(w: Panel.Window)
+	local has, warm = deals()
+	local _, ch, gap, y = sizes(w)
+	local wide = (w.wide - gap) / 2
+	local small = w.small
+	local x = if has and warm then 0 else (w.wide - wide) / 2
+	-- (Pictures along the top, then what it is, then the price.)
+	local bh, pad = if small then 48 else 58, if small then 8 else 12
+	local high = ch - bh - pad - (if small then 72 else 98)
+	local function big(id: string, title: string, line: string, lit: boolean, press: Press): (Frame, Frame)
+		local colour = POSTER[id]
+		local f = Look.box(w.body, id, UDim2.fromOffset(wide, ch), UDim2.fromOffset(x, y), colour)
+		Look.round(f, 16)
+		Look.edge(f, if lit then Palette.Lime else Palette.Gold, if lit then 4 else 3)
+		local top = Look.box(f, "Top", UDim2.fromOffset(wide - pad * 2, high - pad), UDim2.fromOffset(pad, pad), colour, 1)
+		local t = words(f, "Name", title, if small then 25 else 34, high + 2, true)
+		t.Size = UDim2.new(1, 0, 0, if small then 30 else 40)
+		Look.outline(t, if small then 3 else 3.5)
+		local l = words(f, "Line", line, if small then 14 else 18, 0, false)
+		wrap(l)
+		l.Position, l.Size = UDim2.fromOffset(10, high + (if small then 33 else 44)), UDim2.fromOffset(wide - 20, if small then 34 else 46)
+		presses(f, { press }, wide, bh, pad, if small then 25 else 33)
+		x += wide + gap
+		return f, top
+	end
+	if has then
+		local item = Products.byId.Pack
+		-- (What they'd come to one by one is said only when Roblox has given every price, and it's more.)
+		local alone: number? = 0
+		for _, o in { Products.selling("style", "Velvet"), Products.selling("style", "Emerald"), Products.byId.Time5 } :: { any } do
+			local price = if offered(o) then Menus.robux(o.product) else nil
+			alone = if alone and price then alone + price else nil
+		end
+		local now = Menus.robux(item.product)
+		local line = if alone and now and alone > now then "One by one: " .. exact(alone) .. " Robux. Together: " .. exact(now) .. "!" else "All three in one go. One pack each!"
+		local _, top = big("Pack", "Starter Pack", line, false, get(item))
+		local three = {
+			{ Products.selling("style", "Velvet"), Config.Styles.Velvet.name .. " Trail" },
+			{ Products.selling("style", "Emerald"), Config.Styles.Emerald.name .. " Aura" },
+			{ Products.byId.Time5, (item.count or 0) .. " Extra Times" },
+		} :: { { any } }
+		local inner = 8
+		local each = (wide - pad * 2 - inner * 2) / 3
+		local name = if small then 20 else 26
+		for k, o in three do
+			local b = Look.box(top, "Part" .. k, UDim2.fromOffset(each, high - pad), UDim2.fromOffset((k - 1) * (each + inner), 0), Palette.shade(POSTER.Pack, 0.12))
+			Look.round(b, 12)
+			local i = Art.whole(b, "Art", o[1].picture)
+			i.Size = UDim2.new(1, 0, 1, -name)
+			Look.round(i, 12)
+			local t = words(b, "Name", o[2], if small then 13 else 17, 0, true)
+			t.Position, t.Size = UDim2.new(0, 2, 1, -name), UDim2.new(1, -4, 0, name)
+		end
+	end
+	if warm then
+		local item = Products.byId.Warm
+		local f, top = big("Warm", "Warm Nests", "Every cocoon hatches in half the time. For good!", save.warm, if save.warm then dull("They're warm") else get(item))
+		local side = math.min(high - pad, (wide - pad * 2) * 0.56)
+		local i = Art.whole(top, "Art", item.picture)
+		i.Size = UDim2.new(0, side, 1, 0)
+		Look.round(i, 12)
+		local t = words(top, "Twice", "2x", if small then 58 else 84, 0, true, Palette.Yellow)
+		t.Position, t.Size = UDim2.new(0, side, 0.5, if small then -46 else -66), UDim2.new(1, -side, 0, if small then 58 else 84)
+		Look.outline(t, if small then 4 else 5)
+		local s = words(top, "Faster", "FASTER", if small then 23 else 32, 0, true)
+		s.Position, s.Size = UDim2.new(0, side, 0.5, if small then 12 else 20), UDim2.new(1, -side, 0, if small then 28 else 38)
+		Look.outline(s, if small then 3 else 3.5)
+		-- (What's in a cocoon is up to chance: what each can hold is a press away, as it is for Hatch Now.)
+		local b = Look.button(f, "Odds", UDim2.fromOffset(if small then 58 else 72, if small then 44 else 46), Look.VIOLET, "Odds", if small then 14 else 18, function()
+			Menus.open("Pets")
+			Menus.tab("Book")
+		end)
+		b.AnchorPoint, b.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 8)
+	end
+end
+
 -- Whether there's a shop to show this player: something on sale, or bought already.
 function Menus.selling(): boolean
-	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
+	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or save.warm or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
 end
 local function shop(w: Panel.Window)
-	tabs(w, { { "Mine", "Powers" }, { "Boosts", "Boosts" }, { "Looks", "Looks" } })
-	if tab == "Looks" then
+	local pages = { { "Mine", "Powers" }, { "Boosts", "Boosts" }, { "Looks", "Looks" } }
+	local has, warm = deals()
+	if has or warm then
+		table.insert(pages, 1, { "Deals", "Deals" })
+	elseif tab == "Deals" then
+		tab = "Mine"
+	end
+	tabs(w, pages)
+	if tab == "Deals" then
+		dealsPage(w)
+	elseif tab == "Looks" then
 		looks(w)
 	elseif tab == "Boosts" then
 		boosts(w)
@@ -2003,7 +2100,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		across = 1080, -- (five posters side by side)
 		draw = shop,
 		of = function()
-			local bits = { tab, save.weapon, table.concat(save.slots, " "), save.trail, save.aura, save.extra, Seasons.running(Workspace:GetServerTimeNow()).key } :: { any }
+			local bits = { tab, save.weapon, table.concat(save.slots, " "), save.trail, save.aura, save.extra, tostring(save.warm), tostring(save.pack), Seasons.running(Workspace:GetServerTimeNow()).key } :: { any }
 			for _, item in Products.list do
 				table.insert(bits, cost(item))
 				local name = item.gives or ""
@@ -2145,6 +2242,10 @@ function Menus.open(name: string)
 		return
 	end
 	tab, page, rolled = "Mine", 1, 0
+	if name == "Shop" then
+		local has, warm = deals()
+		tab = if has or (warm and not save.warm) then "Deals" else "Mine"
+	end
 	bookKind, freshOn = "", ""
 	table.clear(picked) -- (what they have on is what's up)
 	window = Panel.show(name, menu.title, menu.icon, menu.high, menu.across)

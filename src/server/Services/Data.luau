@@ -41,6 +41,8 @@ export type Save = {
 	remind: boolean, -- they've asked for a message once they've been gone a while (Services/Remind)
 	remindAt: number, -- when the last one was set for
 	auto: boolean, -- the pad's money comes to them by itself (Auto Collect)
+	warm: boolean, -- their cocoons hatch in half the time (Warm Nests)
+	pack: boolean, -- they've had the Starter Pack
 	wanted: string, -- the season's style they were last shown the price of ("" for none)
 	styles: { [string]: boolean },
 	trail: string,
@@ -88,6 +90,8 @@ local TEMPLATE: Save = {
 	extra = 0,
 	rush = 0,
 	auto = false,
+	warm = false,
+	pack = false,
 	fresh = false,
 	remind = false,
 	remindAt = 0,
@@ -232,6 +236,8 @@ local function tidy(save: Save)
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
 	save.auto = save.auto == true
+	save.warm = save.warm == true
+	save.pack = save.pack == true
 	save.remind = save.remind == true
 	save.fresh = save.fresh == true
 	save.remindAt = whole(save.remindAt, 0, 1e11, 0)

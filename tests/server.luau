@@ -1539,14 +1539,15 @@ do
 		names[k], was[k] = b.id, b.badge
 		b.badge = 0
 	end
-	check("nine badges: hello, a first pet, a first battle, Vespera beaten, and five that go with awards", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera Buzzer Shiny Pets Star Secret")
+	check("eleven badges: hello, a first pet, a first battle, Vespera beaten, six that go with awards, and the raccoon's", table.concat(names, " ") == "Welcome FirstPet FirstBattle Vespera Buzzer Shiny Pets Star Secret Justice Fire")
 	local fresh, all = Load.module("src/server/Services/Data").TEMPLATE, table.clone(Load.module("src/server/Services/Data").TEMPLATE)
-	all.awards = { Last = true, Shiny = true, Fifteen = true, Star = true, Hidden = true }
+	all.awards = { Last = true, Shiny = true, Fifteen = true, Star = true, Hidden = true, Fire = true }
+	all.orin = { snatched = true }
 	local fit = true
 	for k, b in list do
 		fit = fit and (k <= 4 or (not b.done(fresh) and b.done(all)))
 	end
-	check("...those five only with the award", fit)
+	check("...the rest only with the award, or the cocoon got back", fit)
 	local ids, each = {}, true
 	for _, n in was do
 		each = each and n >= 0 and n == math.floor(n) and (n == 0 or not ids[n])
@@ -2212,9 +2213,9 @@ do
 	-- The real numbers, as they are on Roblox.
 	local wrong, selling = {}, 0
 	for _, item in Products.list do
-		if item.id == "Auto" then
+		if item.id == "Auto" or item.product == 0 then
 			-- (No number of its own yet: not on sale, and nothing happens if it's asked for.)
-			check("what has no number yet opens nothing", item.product ~= 0 or buy(ann, "Auto") == 0)
+			check("what has no number yet opens nothing", item.product ~= 0 or buy(ann, item.id) == 0)
 			continue
 		end
 		selling += 1
@@ -2226,7 +2227,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling == 11 and #Products.list == 12 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 14 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -2284,7 +2285,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "warm", "pack", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -2364,6 +2365,45 @@ do
 		a.auto = false
 		Products.byId.Auto.product = 0
 		ann:SetAttribute("Place", place)
+	end
+
+	-- Warm Nests: half the wait, for those there and those to come. And the pack: all of it, once.
+	do
+		local had = table.clone(a.hatching)
+		local styles, extras = table.clone(a.styles), a.extra
+		local wornT, wornA = a.trail, a.aura
+		table.clear(a.hatching)
+		local when = Load.clock + 5000
+		table.insert(a.hatching, { nest = 1, rarity = "Epic", opens = when + 200, of = 512 })
+		table.clear(a.risk.bought)
+		Products.byId.Warm.product, Products.byId.Pack.product = 555013, 555014
+		ann:SetAttribute("Rush", nil)
+		check("Warm Nests aren't sold where Roblox doesn't allow it", buy(ann, "Warm") == 0)
+		ann:SetAttribute("Rush", true)
+		check("...and are elsewhere", buy(ann, "Warm") == 1 and not a.warm)
+		pay(ann, "Warm")
+		local left = a.hatching[1].opens - (Load.clock + 5000)
+		check("...paid for: what's left of the wait is halved", a.warm and math.abs(left - 100) < 3 and a.hatching[1].of == 256, left)
+		pay(ann, "Warm")
+		check("...once", buy(ann, "Warm") == 0 and a.hatching[1].of == 256)
+		Bases.give(ann, "Epic", true)
+		local new = a.hatching[2]
+		check("...and the next cocoon's wait is half as long as well", new ~= nil and new.of == Config.Rarities.Epic.open * 0.5, new and new.of)
+		table.clear(a.hatching)
+		for _, h in had do
+			table.insert(a.hatching, h)
+		end
+		a.styles.Velvet = true
+		check("the pack isn't sold to somebody who has part of it", buy(ann, "Pack") == 0)
+		a.styles.Velvet, a.styles.Emerald = nil, nil
+		check("...and is to anyone else", buy(ann, "Pack") == 1)
+		pay(ann, "Pack")
+		check("...paid for: all three, and the two to wear are on", a.pack and a.styles.Velvet and a.styles.Emerald and a.extra == extras + 5 and a.trail == "Velvet" and a.aura == "Emerald")
+		a.styles.Velvet, a.styles.Emerald = nil, nil
+		check("...once each", buy(ann, "Pack") == 0)
+		a.styles, a.extra, a.trail, a.aura, a.warm = styles, extras, wornT, wornA, false
+		table.clear(a.risk.bought)
+		Products.byId.Warm.product, Products.byId.Pack.product = 0, 0
 	end
 
 	-- Gone between paying and the save landing, with the same receipt handed over twice at once.

@@ -120,6 +120,7 @@ local Config = {
 		shoveReach = 9,
 		early = 0.12, -- a swing this much too soon still counts (connections stutter)
 		height = 9, -- how far above or below a hit still lands
+		fire = 3, -- this many knocked out without going down, and a fighter's on fire
 		snatch = 3, -- picked up this soon after it was knocked loose, it came out of somebody's hands
 		last = 3, -- a steal with this little left is the biggest thing that happens in a round
 	},
@@ -396,6 +397,8 @@ local Config = {
 	Rush = { least = 60, use = 30, most = 20 },
 	-- Auto Collect, for Robux: what's on the pad comes to them every so many seconds, wherever they are.
 	Auto = { every = 5 },
+	-- Warm Nests, for Robux: how long a cocoon takes then, as a share of what it would have.
+	Warm = { share = 0.5 },
 
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
@@ -613,6 +616,7 @@ local Config = {
 			{ id = "Hands", most = 1, name = "Yoink!", line = "Take a cocoon right out of a rival's hands", icon = "Grab" },
 			{ id = "Sights", most = 3, name = "Seen the Sights", line = "Play a round in all three arenas", icon = "Lift" },
 			{ id = "Bonk", most = 25, name = "Bonk!", line = "Knock out 25 fighters", icon = "Skull" },
+			{ id = "Fire", most = 1, name = "Too Hot to Handle", line = "Knock out 3 fighters in a round without going down", icon = "Bolt" },
 			{ id = "Trade", most = 1, name = "Good Trade", line = "Trade five pets for a better cocoon", icon = "Gift" },
 			{ id = "Shiny", most = 1, name = "All That Glitters", line = "Own a golden or starlit pet", icon = "Star" },
 			{ id = "Last", most = 1, name = "At the Buzzer", line = "Steal a cocoon in the last 3 seconds, and win it", icon = "Target" },

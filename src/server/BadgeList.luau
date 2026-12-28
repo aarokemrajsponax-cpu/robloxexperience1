@@ -27,7 +27,7 @@ local LIST: { Badge } = {
 	{ id = "Vespera", badge = 3168383747057682, done = function(save)
 		return save.vespera.wins >= 1
 	end },
-	-- These go with five of the game's own awards (Shared/Awards).
+	-- These next five go with awards of the game's own (Shared/Awards).
 	-- "At the Buzzer"  badge-buzzer.png
 	{ id = "Buzzer", badge = 1940411845469475, done = function(save)
 		return save.awards.Last == true
@@ -47,6 +47,14 @@ local LIST: { Badge } = {
 	-- "What Is THAT?"  badge-secret.png
 	{ id = "Secret", badge = 2419735516228269, done = function(save)
 		return save.awards.Hidden == true
+	end },
+	-- "Raccoon Justice"  badge-justice.png  (They got their first cocoon back off the raccoon.)
+	{ id = "Justice", badge = 0, done = function(save)
+		return save.orin.snatched == true
+	end },
+	-- "Too Hot to Handle"  badge-fire.png  (An award too.)
+	{ id = "Fire", badge = 0, done = function(save)
+		return save.awards.Fire == true
 	end },
 }
 

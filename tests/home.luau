@@ -547,7 +547,7 @@ for _, device in Draw.devices do
 	Menus.tab("Awards")
 	Menus.draw(true)
 	draw("awards")
-	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 18 done%. Each one pays %$") ~= nil, body().Foot.Text)
+	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 19 done%. Each one pays %$") ~= nil, body().Foot.Text)
 	-- Trading up.
 	local traded = {}
 	for k = 1, 6 do
@@ -627,14 +627,35 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 399, 249, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
 	Menus.robux = function(product)
 		return price[product - 900]
 	end
+	-- The first page: the pack, and warm nests where Roblox allows them.
+	Panel.close()
+	open("Shop")
 	Menus.draw(true)
+	local alone = body():FindFirstChild("Pack") ~= nil and body():FindFirstChild("Warm") == nil
+	Menus.rush = function()
+		return true
+	end
+	Menus.draw(true)
+	draw("shopDeals")
+	Load.signalOf(body().Pack.GetPack, "Activated"):Fire()
+	Load.signalOf(body().Warm.GetWarm, "Activated"):Fire()
+	check(name .. ": deals come first, at the prices Roblox gives, with what they'd come to one by one", alone and priced(body().Pack.GetPack, "249") and priced(body().Warm.GetWarm, "399") and body().Pack.Line.Text == "One by one: 447 Robux. Together: 249!" and asked[#asked - 1][2] == "Pack" and asked[#asked][2] == "Warm", body().Pack.Line.Text)
+	save.warm, save.styles.Velvet = true, true
+	Menus.draw(true)
+	check(name .. ": ...the pack's gone for anyone who has half of it, and nests are warmed once", body():FindFirstChild("Pack") == nil and body().Warm:FindFirstChild("GetWarm") == nil and body().Warm.Nothing.Face.Does.Text == "They're warm")
+	draw("shopWarm")
+	save.warm, save.styles.Velvet = false, nil
+	Menus.rush = function()
+		return false
+	end
+	Menus.tab("Mine")
 	draw("shop")
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
 	Menus.draw(true)

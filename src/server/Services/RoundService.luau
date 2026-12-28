@@ -89,8 +89,9 @@ RoundService.setMap = function(name: string)
 	Room.use(name)
 end
 -- What a player did in a round, as it ends (for the day's goals, and awards). `snatched`: cocoons they
--- took straight out of somebody's hands; `lastSteals`: those taken in the last seconds, and won.
-export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number, snatched: number, lastSteals: number }
+-- took straight out of somebody's hands; `lastSteals`: those taken in the last seconds, and won; `fires`:
+-- times they were on fire.
+export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number, snatched: number, lastSteals: number, fires: number }
 RoundService.onReport = function(_player: Player, _report: Report) end
 -- Whether a player is still learning the game: their rounds are plain ones.
 RoundService.learning = function(_player: Player): boolean
@@ -939,6 +940,7 @@ local function finish(now: number)
 			best = b,
 			snatched = if d then d.snatched else 0,
 			lastSteals = late,
+			fires = if d then d.fires else 0,
 		})
 		if d and rider.whole then
 			Steady.run("Skill", RoundService.onPlayed, rider.player, {

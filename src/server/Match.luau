@@ -45,8 +45,9 @@ export type Report = {
 	held: { [string]: number }, -- seconds each fighter held something
 	hitsOn: { [string]: number },
 	outs: { [string]: number },
-	-- What each fighter did to others. (`snatched`: cocoons that came straight out of somebody's hands.)
-	did: { [string]: { hits: number, outs: number, grabs: number, swings: number, snatched: number } },
+	-- What each fighter did to others. (`snatched`: cocoons that came straight out of somebody's hands. `run`:
+	-- knocked out since they last went down themselves; `fires`: times that set them on fire.)
+	did: { [string]: { hits: number, outs: number, grabs: number, swings: number, snatched: number, run: number, fires: number } },
 }
 -- A cocoon that changed hands in the last seconds, and how many were left.
 export type Steal = { object: number, who: string, name: string, from: string, fromName: string, left: number }
@@ -170,7 +171,7 @@ function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: numb
 	self.report.held[body.id] = 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
-	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0, snatched = 0 }
+	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0, snatched = 0, run = 0, fires = 0 }
 	if body.bot then
 		self.brains[body.id] = BotBrain.new(body.id, k, self.random, level)
 	end
@@ -672,6 +673,10 @@ function Match.settle(self: Match)
 			did.hits += if event.kind == "hurt" then 1 else 0
 			did.outs += if event.kind == "out" then 1 else 0
 			did.grabs += if event.kind == "grabbed" then 1 else 0
+			if event.kind == "out" and event.target ~= event.who then
+				did.run += 1
+				did.fires += if did.run == C.fire then 1 else 0
+			end
 		end
 		self.onEvent(event)
 		if event.kind == "grabbed" and event.from then
@@ -682,6 +687,7 @@ function Match.settle(self: Match)
 		local target = event.target
 		if event.kind == "out" and target and self.bodies[target] then
 			self.report.outs[target] += 1
+			self.report.did[target].run = 0
 			-- (A hard round: the computer players ease off them till the end of it.)
 			local them = self.contest.fighters[target]
 			them.skill = if them.skill then math.max(0, them.skill - Config.Skill.mercy) else nil

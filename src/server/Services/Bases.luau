@@ -241,7 +241,7 @@ local function fill(home: Home)
 		local rarity = table.remove(s.queue, 1) :: string
 		for n = 1, E.nests do
 			if not used[n] then
-				local of = Config.Rarities[rarity].open
+				local of = Config.Rarities[rarity].open * (if s.warm then Config.Warm.share else 1)
 				table.insert(s.hatching, { nest = n, rarity = rarity, opens = clock() + of, of = of })
 				break
 			end
@@ -1006,6 +1006,25 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 	elseif item.kind == "auto" then
 		s.auto = true
 		home.padAt = 0
+	elseif item.kind == "warm" then
+		-- (The ones there already warm up too: what's left of their wait is halved.)
+		if not s.warm then
+			s.warm = true
+			local now = clock()
+			for _, h in s.hatching do
+				h.opens = now + math.max(0, h.opens - now) * Config.Warm.share
+				h.of *= Config.Warm.share
+			end
+		end
+	elseif item.kind == "pack" then
+		s.pack = true
+		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 0))
+		local worn: any = s
+		for _, style in item.with or ({} :: { string }) do
+			s.styles[style] = true
+			worn[Config.Styles[style].kind] = style
+		end
+		dress(home)
 	elseif name and Config.Styles[name] then
 		s.styles[name] = true
 		local worn: any = s

@@ -26,6 +26,7 @@ function Awards.played(player: Player, r: { [string]: number })
 	end
 	Awards.count(player, "Outs", r.outs or 0)
 	Awards.count(player, "Snatch", r.snatched or 0)
+	Awards.count(player, "Fire", r.fires or 0)
 	Awards.count(player, "LastSteal", r.lastSteals or 0)
 	Awards.count(player, Room.map, 1)
 	save.counts.Row = if (r.won or 0) > 0 then (save.counts.Row or 0) + 1 else 0

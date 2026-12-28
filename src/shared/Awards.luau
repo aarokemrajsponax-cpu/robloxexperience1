@@ -18,7 +18,7 @@ end
 -- What a save counts for them (`counts`): cocoons taken out of a rival's hands, ones stolen at the very
 -- end and kept, fighters knocked out, five pets traded, rounds in each arena, and rounds won one after
 -- another: how many now, and the most there have been.
-Awards.COUNTS = { Snatch = true, LastSteal = true, Outs = true, Trade = true, Garden = true, Observatory = true, Oasis = true, Row = true, Rows = true }
+Awards.COUNTS = { Snatch = true, LastSteal = true, Outs = true, Fire = true, Trade = true, Garden = true, Observatory = true, Oasis = true, Row = true, Rows = true }
 
 local function found(save: any, order: number?): number
 	local n = 0
@@ -47,6 +47,9 @@ local COUNT: { [string]: (save: any, counts: { [string]: number }) -> number } =
 	end,
 	Bonk = function(_, counts)
 		return counts.Outs or 0
+	end,
+	Fire = function(_, counts)
+		return counts.Fire or 0
 	end,
 	Trade = function(_, counts)
 		return counts.Trade or 0
