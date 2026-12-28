@@ -87,6 +87,15 @@ Poses.SWINGS = {
 			{ t = 0.76, pitch = 1.1, yaw = 0.9, tip = 1.25, lean = 0.65, left = 1 },
 		},
 	},
+	-- Over the shoulder, and round: the bag gets there a moment after the arm does.
+	Loot = {
+		time = 0.4,
+		keys = {
+			{ t = 0.2, pitch = 2.7, yaw = -0.7, tip = -0.9, lean = -0.5, left = 1.6 },
+			{ t = 0.43, pitch = 1.45, yaw = 0.25, tip = 1.2, lean = 0.4, left = 1.2 },
+			{ t = 0.76, pitch = 1.1, yaw = 0.7, tip = 1.6, lean = 0.6, left = 0.9 },
+		},
+	},
 	-- By the tail, backhand, with a flick at the end of it.
 	Trout = {
 		time = 0.36,

@@ -99,7 +99,7 @@ Hud.onButton = function(_name: string, _down: boolean, _finger: InputObject?) en
 -- What an ability's button says under it.
 local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch", Hop = "Hop", Hook = "Grapple", Trap = "Trap", Swap = "Swap", Comet = "Comet" }
 -- And what the big one does.
-local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash", Pillow = "Fluff", Trout = "Splat", Lolly = "Whack", Anchor = "Smash", Wand = "Zap", Scepter = "Bash" }
+local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash", Pillow = "Fluff", Trout = "Splat", Lolly = "Whack", Anchor = "Smash", Wand = "Zap", Scepter = "Bash", Loot = "Bonk" }
 
 local function clock(seconds: number, final: boolean): string
 	-- (The last ten go by in tenths: that's what a steal is measured in.)

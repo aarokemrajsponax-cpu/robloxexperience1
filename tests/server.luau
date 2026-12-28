@@ -2227,7 +2227,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 14 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 13 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -2285,7 +2285,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "warm", "pack", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "pack", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -2367,43 +2367,34 @@ do
 		ann:SetAttribute("Place", place)
 	end
 
-	-- Warm Nests: half the wait, for those there and those to come. And the pack: all of it, once.
+	-- The Starter Pack: Bandit, his loot and his scarf, which nobody can have any other way. Once.
 	do
-		local had = table.clone(a.hatching)
-		local styles, extras = table.clone(a.styles), a.extra
-		local wornT, wornA = a.trail, a.aura
-		table.clear(a.hatching)
-		local when = Load.clock + 5000
-		table.insert(a.hatching, { nest = 1, rarity = "Epic", opens = when + 200, of = 512 })
+		local styles, weapons = table.clone(a.styles), table.clone(a.weapons)
+		local trail, weapon = a.trail, a.weapon
 		table.clear(a.risk.bought)
-		Products.byId.Warm.product, Products.byId.Pack.product = 555013, 555014
-		ann:SetAttribute("Rush", nil)
-		check("Warm Nests aren't sold where Roblox doesn't allow it", buy(ann, "Warm") == 0)
-		ann:SetAttribute("Rush", true)
-		check("...and are elsewhere", buy(ann, "Warm") == 1 and not a.warm)
-		pay(ann, "Warm")
-		local left = a.hatching[1].opens - (Load.clock + 5000)
-		check("...paid for: what's left of the wait is halved", a.warm and math.abs(left - 100) < 3 and a.hatching[1].of == 256, left)
-		pay(ann, "Warm")
-		check("...once", buy(ann, "Warm") == 0 and a.hatching[1].of == 256)
-		Bases.give(ann, "Epic", true)
-		local new = a.hatching[2]
-		check("...and the next cocoon's wait is half as long as well", new ~= nil and new.of == Config.Rarities.Epic.open * 0.5, new and new.of)
-		table.clear(a.hatching)
-		for _, h in had do
-			table.insert(a.hatching, h)
+		local money = a.money
+		a.money = 1e12
+		for _, about in { { "style", "Bandit" }, { "style", "Scarf" }, { "weapon", "Loot" } } do
+			ask(ann, about[1], about[2])
 		end
-		a.styles.Velvet = true
-		check("the pack isn't sold to somebody who has part of it", buy(ann, "Pack") == 0)
-		a.styles.Velvet, a.styles.Emerald = nil, nil
-		check("...and is to anyone else", buy(ann, "Pack") == 1)
+		check("what's in the pack can't be had for money", a.money == 1e12 and a.styles.Bandit == nil and a.styles.Scarf == nil and a.weapons.Loot == nil and a.sidekick == "" and ann:GetAttribute("Sidekick") == nil)
+		a.money = money
+		Products.byId.Pack.product = 0
+		local early = buy(ann, "Pack")
+		check("...and nobody has it before it's on sale", early == 0)
+		Products.byId.Pack.product = 555014
+		check("...and it is, to anyone who hasn't", buy(ann, "Pack") == 1 and not a.pack)
 		pay(ann, "Pack")
-		check("...paid for: all three, and the two to wear are on", a.pack and a.styles.Velvet and a.styles.Emerald and a.extra == extras + 5 and a.trail == "Velvet" and a.aura == "Emerald")
-		a.styles.Velvet, a.styles.Emerald = nil, nil
+		check("...paid for: all three, and on", a.pack and a.styles.Bandit and a.styles.Scarf and a.weapons.Loot and a.sidekick == "Bandit" and a.trail == "Scarf" and a.weapon == "Loot" and ann:GetAttribute("Sidekick") == "Bandit" and ann.Character:GetAttribute("Trail") == "Scarf")
 		check("...once each", buy(ann, "Pack") == 0)
-		a.styles, a.extra, a.trail, a.aura, a.warm = styles, extras, wornT, wornA, false
+		ask(ann, "style", "Bandit")
+		check("...he goes home when he's told", a.sidekick == "" and a.styles.Bandit and ann:GetAttribute("Sidekick") == nil)
+		ask(ann, "style", "Bandit")
+		check("...and comes back", a.sidekick == "Bandit" and ann:GetAttribute("Sidekick") == "Bandit")
+		a.styles, a.weapons, a.trail, a.weapon, a.sidekick, a.pack = styles, weapons, trail, weapon, "", false
+		Bases.dress(ann)
 		table.clear(a.risk.bought)
-		Products.byId.Warm.product, Products.byId.Pack.product = 0, 0
+		Products.byId.Pack.product = 0
 	end
 
 	-- Gone between paying and the save landing, with the same receipt handed over twice at once.

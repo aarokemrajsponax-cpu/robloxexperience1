@@ -61,8 +61,9 @@ on says how long until the next. The odds on every screen count what it adds.
 **Blows that land.** A hit sends somebody off fast and slower and slower till their legs have the ground
 again, exactly as far as before, and a hard one takes them off their feet (`src/shared/Push.luau`). Bodies
 give way and spring back, a wall stops them with a thud and dust, and one hit after another is counted.
-Knocked out, they go loose at every joint and tumble (`src/client/Views/Ragdoll.luau`: a copy, on each screen,
-gone when the real one is wrapped up). Three knock-outs without going down and a fighter's **on fire**, for
+Knocked out, they go soft and flop over, no more than that (`src/client/Views/Ragdoll.luau`: a copy, on each
+screen, gone when the real one is wrapped up). Boost is three seconds of really running: 1.7 times as fast, 1.38
+with a cocoon (`Config.Boost`). Three knock-outs without going down and a fighter's **on fire**, for
 everybody to see, until somebody stops them (`Config.Contest.fire`). Whoever holds a cocoon can shove
 everyone near them away: that's what throws you back when you run in on one, and it says SHOVE! when it does.
 
@@ -206,6 +207,12 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
   short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
   on the floor still do the showing. "Skip" skips all of it.
+- **Five stars.** Everything a new player does for the first time is made a fuss of (`src/client/Controllers/Cheer.luau`):
+  the cocoon snatched back, the first pet, the first money, the first round, the first workout. Each has a burst
+  of its own where they stand, Orin loops the loop, and a star flies up into a row of five over the goal line,
+  each a note higher than the last. At the end of the row sits what it's for: a Rare cocoon, which the server
+  puts in their base when the fifth thing's done (`Config.Economy.firstPrize`; once, and not for skipping).
+  Little lights float over the way to each place and pop as they're run through (`src/client/Views/Trail.luau`).
 - **Round the buttons.** Once the first workout's done he flies onto the screen itself and shows them the
   six buttons down the left, one at a time: a purple border beats round it, they press it, and in the menu
   he points at the one thing in there that matters. A few words each, "Skip" all the way, and he leaves by
@@ -270,7 +277,7 @@ The server checks who's asking every time. In Studio, whoever presses Play sees 
 
 ## Selling things for Robux
 
-Everything below is on sale. To put another on sale:
+Everything below is on sale once its line has its number. To put another on sale:
 
 1. On create.roblox.com: your experience → **Monetization** → **Developer Products** → make one, with a
    name, a picture and the price you want. (There's a picture for each in `tools/art/products`, 512 x 512,
@@ -287,8 +294,7 @@ Everything below is on sale. To put another on sale:
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
-| `Pack` | **Starter Pack**: the Velvet Trail, the Emerald Aura and 5 Extra Times together. One each, and only for somebody who has neither of the two to wear | 249 |
-| `Warm` | **Warm Nests**: every cocoon hatches in half the time. Kept for good | 399 |
+| `Pack` | **Starter Pack**: three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
@@ -302,11 +308,11 @@ hits; a shield stops a Freeze; nobody can be caught twice running (8 seconds) or
 learning; the best weapon still needs two seconds of hits to loosen a grip; Extra Time works once a round,
 never in the last 12 seconds, and for everybody. The numbers are in `Config.Weapons`, `Config.Abilities`
 and `Config.Extra`. Money and cocoons are never sold. Auto Collect only saves the walk: it's the same money
-the pad would have given. Hatch Now and Warm Nests only shorten the
-wait for cocoons a player already has, and never change what comes out. Because that is a matter of luck,
-they stay hidden wherever Roblox says paid random items aren't allowed (its PolicyService). Hatch Now is offered
-only when the longest wait is a minute or more. (`Config.Rush`, `Config.Warm`) The pack says what its three
-things cost one by one only when Roblox has given every price and it really is more.
+the pad would have given. Hatch Now only ends the
+wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
+it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService), and it's offered
+only when the longest wait is a minute or more. (`Config.Rush`) The gold bits from the Loot Bag are only
+to look at: there's no money in them.
 
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.

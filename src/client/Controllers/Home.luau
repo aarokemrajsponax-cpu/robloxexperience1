@@ -41,6 +41,8 @@ local Panel = require(script.Parent.Parent.UI.Panel)
 local Pointer = require(script.Parent.Parent.UI.Pointer)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
+local Cheer = require(script.Parent.Cheer)
+local SidekickView = require(script.Parent.Parent.Views.SidekickView)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
 local Butterflies = require(script.Parent.Parent.Views.Butterflies)
 local CrownTag = require(script.Parent.Parent.Views.CrownTag)
@@ -224,6 +226,7 @@ HomeHud.onButton = function(name: string)
 	elseif name == "Skip" then
 		ask("skip")
 		Orin.skip()
+		Cheer.skip()
 	elseif name == "Go" then
 		if go and not training() and not Doors.shutting() then
 			go()
@@ -475,10 +478,8 @@ function SHOW.paid(e)
 		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
 	elseif item.kind == "auto" then
 		title, line, icon, colour = "Auto Collect is yours!", "Your pets' money comes straight to you now.", "Coin", Palette.Gold
-	elseif item.kind == "warm" then
-		title, line, icon, colour = "Warm Nests are yours!", "Every cocoon hatches twice as fast from now on.", "Hatch", Palette.Orange
 	elseif item.kind == "pack" then
-		title, line, icon, colour = "The Starter Pack is yours!", "You're wearing it, and there are 5 Extra Times in your bag.", "Gift", Palette.Violet
+		title, line, icon, colour = "Bandit is on your side!", "Loot Bag in your hand, his scarf round your neck.", "Gift", Palette.Red
 	elseif s then
 		title, line, icon, colour = s.name .. " is yours!", "You're wearing it.", "Hat", s.colour
 	end
@@ -509,8 +510,19 @@ function SHOW.friend(e)
 	Sounds.play("upgrade")
 	Toasts.show(string.format("%s is here: your pets earn %d%% more!", e.name, math.floor((e.boost - 1) * 100 + 0.5)), Palette.Mint, nil, 5)
 end
+-- All five of a new player's stars: their cocoon's in its nest already, and is told of as the last star lands.
+local promised: any = nil
+Cheer.full = function()
+	local e = promised
+	if e then
+		promised = nil
+		Herald.show({ first = true, title = "ALL FIVE STARS!", line = "Orin's present: " .. Short.one(e.cocoon, true) .. " cocoon!", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
+	end
+end
 function SHOW.gift(e)
-	if e.cocoon then
+	if e.stars then
+		promised = e
+	elseif e.cocoon then
 		Herald.show({ title = "A gift from " .. e.from .. "!", line = (if e.tough then "For " .. e.tough .. " tough rounds: " .. Short.one(e.cocoon) else Short.one(e.cocoon, true)) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
 	else
 		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", sound = "fanfare", life = 5 })
@@ -913,6 +925,12 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Every frame
 ---------------------------------------------------------------------------------------------------
+-- (A light on a new player's way goes out as they run through it, each a note higher than the last.)
+Trail.pop = function(at: Vector3, k: number)
+	Sounds.play("pop", { pitch = 0.9 + math.min(k, 12) * 0.08 })
+	Effects.sparkle(at, Palette.Yellow, 7, 9, 0.45)
+end
+
 local function mount(screen: Vector2, touch: boolean)
 	local parent = player:WaitForChild("PlayerGui")
 	HomeHud.unmount()
@@ -1104,6 +1122,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	Herald.home = Home.atHome()
 	Herald.step(dt, Reveal.running() or Panel.current() ~= nil)
 	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
+	SidekickView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then
 		staying = false
 	end
@@ -1207,7 +1226,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	if Doors.shutting() then
 		line, stops, go = nil, {}, nil -- (on their way: the next thing to do is said when they're there)
 	end
-	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops)
+	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops, y.save.step ~= 0 and not Bandit.on())
 	-- (A cocoon that finishes while you're elsewhere says so, once.)
 	local nests: { { rarity: string, left: number } } = {}
 	for _, h in y.save.hatching do
@@ -1225,6 +1244,13 @@ function Home.step(now: number, dt: number, phase: string?)
 		return a.left < b.left
 	end)
 	local p = if Panel.current() or Orin.chatting() then nil else here
+	local stars = Cheer.step({
+		now = now,
+		save = y.save,
+		at = at,
+		from = if camera then onScreen(camera, at) else nil,
+		free = arrived and not Doors.shutting() and not Doors.covered() and not Panel.current() and not training() and not Bandit.on(),
+	})
 	HomeHud.update({
 		money = math.floor(y.save.money),
 		income = y.income,
@@ -1235,6 +1261,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		goal = line,
 		canGo = go ~= nil,
 		canSkip = y.save.step ~= 0,
+		stars = stars,
 		simple = y.save.step ~= 0 and y.save.step ~= 4,
 		prompt = p,
 		away = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -44)) > 60,

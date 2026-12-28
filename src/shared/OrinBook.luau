@@ -25,47 +25,47 @@ export type Now = { pad: number, open: boolean, beaten: boolean }
 ---------------------------------------------------------------------------------------------------
 Book.LESSONS = {
 	hello = {
-		{ say = "Hey! That raccoon's got your cocoon! Quick, snatch it back!", mood = "Happy", act = "Point" },
+		{ say = "HEY! That raccoon's got your cocoon! Quick, snatch it back!", mood = "Happy", act = "Urgent" },
 	},
 	ready = {
-		{ say = "You got it back! I'm Orin, and this base is all yours.", mood = "Happy", act = "Cheer" },
-		{ say = "There's a pet inside that cocoon. Go on, open it!", mood = "Happy", act = "Point" },
+		{ say = "YES! You got him! I'm Orin, and this whole base is YOURS.", mood = "Happy", act = "Cheer" },
+		{ say = "Look, it's wiggling! Something wants out. Open it!", mood = "Happy", act = "Point" },
 	},
 	pad = {
-		{ say = "Look at that! Pets live here with you, and they earn money all day.", mood = "Happy", act = "Cheer" },
-		{ say = "It lands on the glowing pad outside. Step on it to pick it up!", mood = "Happy", act = "Point" },
+		{ say = "WOW! That's your very own pet, and it makes money all day!", mood = "Happy", act = "Cheer" },
+		{ say = "See the glowing pad outside? Go and jump on it!", mood = "Happy", act = "Point" },
 	},
 	lift = {
-		{ say = "Now for the fun part. The elevator goes up to the arena.", mood = "Happy", act = "Nod" },
-		{ say = "Win a cocoon up there and you get another pet. Your first ride's free!", mood = "Wink", act = "Point" },
+		{ say = "Cha-ching! Two more stars, and I've got a present for you.", mood = "Wink", act = "Cheer" },
+		{ say = "Now the best bit: the ARENA! Win a cocoon, get another pet. This ride's free!", mood = "Happy", act = "Point" },
 	},
 	arena = {
-		{ say = "It's me, Orin! Pick a cocoon. Whoever's holding it at zero keeps it!", mood = "Happy" },
+		{ say = "It's me, Orin! Grab a cocoon. Whoever's holding it at zero KEEPS it!", mood = "Happy" },
 	},
 	swing = {
-		{ say = "Somebody's got one? Swing at them, and they'll drop it!", mood = "Happy" },
+		{ say = "Somebody's got one? Bonk them, and they'll drop it!", mood = "Happy" },
 	},
 	held = {
-		{ say = "You've got it! Keep moving, and don't let them hit you!", mood = "Happy" },
+		{ say = "You've got it! RUN! Don't let them hit you!", mood = "Happy" },
 	},
 	backWon = {
-		{ say = "You WON one! It's already in your base, opening by itself.", mood = "Happy", act = "Cheer" },
-		{ say = "Four can open at once, and rarer ones take longer. Worth the wait!", mood = "Wink", act = "Nod" },
+		{ say = "YOU WON ONE! It's in your base already, opening by itself.", mood = "Happy", act = "Cheer" },
+		{ say = "One star to go! Let's make you stronger.", mood = "Wink", act = "Point" },
 	},
 	backLost = {
-		{ say = "Good try! Nearly everyone drops their first one.", mood = "Happy", act = "Nod" },
-		{ say = "You still got paid for playing. Let's use it to get stronger!", mood = "Wink", act = "Point" },
+		{ say = "Ooh, so close! Nearly everyone drops their first one.", mood = "Happy", act = "Nod" },
+		{ say = "And you got paid! One star to go: let's make you stronger.", mood = "Wink", act = "Point" },
 	},
 	backNone = {
 		{ say = "Good try! Next time, grab one early and run with it.", mood = "Happy", act = "Nod" },
-		{ say = "And you got paid for playing. Let's spend it on getting stronger!", mood = "Wink", act = "Point" },
+		{ say = "You still got paid! Let's spend it. Stronger is star number five!", mood = "Wink", act = "Point" },
 	},
 	train = {
 		{ say = "Pick any machine! Treadmill: speed. Bar: carrying. Bag: hitting. Grip trainer: holding on.", mood = "Happy", act = "Point" },
 	},
-	-- (Then he shows them round the buttons: TOUR.)
+	-- (All five stars, and his present's in their base. Then he shows them round the buttons: TOUR.)
 	done = {
-		{ say = "Feel that? You're stronger already! And look, you've got new buttons.", mood = "Happy", act = "Cheer" },
+		{ say = "FIVE STARS! That present's all yours. And look: you've got new buttons!", mood = "Happy", act = "Cheer" },
 	},
 	-- (For somebody who was here before the tour was.)
 	buttons = {
@@ -135,7 +135,7 @@ Book.TOPICS = {
 		{ say = "Treadmill: you run faster. Pull-up bar: you carry faster and shove further.", mood = "Calm" },
 		{ say = "Punching bag: your weapon hits harder. Grip trainer: it's harder to knock a cocoon loose.", mood = "Calm" },
 		{ say = "Each goes up to level 100, and every tenth level brings a cocoon!", mood = "Wink" },
-		{ say = "All four at level 10? Then you can evolve, and get your first star. Look under Goals.", mood = "Curious", act = "Think" },
+		{ say = "All four at level 10? Then you can evolve, and all your pets earn more. Look under Goals.", mood = "Curious", act = "Think" },
 	} },
 	{ id = "elevator", ask = "The elevator", lines = {
 		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },

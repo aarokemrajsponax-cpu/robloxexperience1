@@ -408,6 +408,23 @@ local function feathers(at: Vector3, count: number)
 		end)
 	end
 end
+-- Gold bits, spinning as they fly. (To look at. There's no money in it.)
+local function coins(at: Vector3, count: number)
+	for k = 1, if Effects.calm then math.ceil(count / 3) else count do
+		local p = Kit.cylinder(home(), "Coin", 0.62, 0.12, CFrame.new(at), if k % 3 == 0 then Palette.Yellow else Palette.Gold, { shadow = false, shine = 0.2 })
+		local a = random:NextNumber(0, math.pi * 2)
+		local v = Vector3.new(math.cos(a), random:NextNumber(0.9, 1.7), math.sin(a)) * random:NextNumber(9, 15)
+		local spin = random:NextNumber(14, 26)
+		run(0.8, function(t)
+			local s_ = t * 0.8
+			p.CFrame = CFrame.new(at + v * s_ - Vector3.new(0, 34 * s_ * s_, 0)) * CFrame.Angles(spin * s_, a, 0)
+			p.Transparency = math.clamp((t - 0.75) / 0.25, 0, 1)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+Effects.coins = coins
 -- Something heavy shakes the dust out of the ground: puffs of it, rolling outward.
 function Effects.dust(ground: Vector3, across: number)
 	for k = 1, if Effects.calm then 2 else 5 do
@@ -479,6 +496,7 @@ local HITS: { [string]: { words: { string }, colour: Color3, across: number, siz
 	Anchor = { words = { "KLONK!", "AHOY!", "THUNK!" }, colour = Color3.fromRGB(120, 170, 236), across = 12, size = 42, like = "thud" },
 	Wand = { words = { "ZAP!", "TWINKLE!", "PING!" }, colour = Color3.fromRGB(255, 226, 120), across = 7, size = 30 },
 	Scepter = { words = { "BOW!", "ROYAL!", "BASH!" }, colour = Color3.fromRGB(255, 200, 96), across = 10, size = 38 },
+	Loot = { words = { "KA-CHING!", "CLINK!", "FWUMP!" }, colour = Palette.Gold, across = 9, size = 34, like = "coins" },
 	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40, like = "thud" },
 }
 Effects.hits = HITS
@@ -495,6 +513,8 @@ function Effects.hit(weapon: string, at: Vector3, close: boolean)
 		drops(at, many)
 	elseif h.like == "feathers" then
 		feathers(at, many)
+	elseif h.like == "coins" then
+		coins(at, many + 2)
 	else
 		Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.42, 0.85)
 		if h.like == "thud" and close then

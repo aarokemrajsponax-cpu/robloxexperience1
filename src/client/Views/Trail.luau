@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Trail = {}
 
 local COUNT, GAP = 9, 4.2
+local LIGHTS, APART = 16, 6.5 -- the little lights over the way, and how far apart
 local folder: Folder? = nil
 local marks: { { BasePart } } = {}
 local over: { BasePart } = {}
@@ -40,14 +41,80 @@ local function build()
 	over = { piece(f, Vector3.new(0.9, 2.8, 0.9)), piece(f, Vector3.new(0.8, 2.2, 0.8)), piece(f, Vector3.new(0.8, 2.2, 0.8)) }
 end
 
--- From `at`, through each of `stops` in turn. No stops: no arrow.
-function Trail.step(now: number, at: Vector3?, stops: { Vector3 })
+-- A new player's way there has little lights over it, that go out one by one as they run through them.
+-- (Set by Controllers/Home: what's seen and heard as one does; `k`: how many that makes, on this way.)
+Trail.pop = function(_at: Vector3, _k: number) end
+local lights: { { part: Part, at: Vector3, on: boolean } } = {}
+local to: Vector3? = nil -- where the ones that are out lead
+local popped = 0
+local function lay(at: Vector3, stops: { Vector3 })
+	for _, l in lights do
+		l.part:Destroy()
+	end
+	table.clear(lights)
+	popped, to = 0, stops[#stops]
+	local from, left = at, APART
+	for _, stop in stops do
+		local way = stop - from
+		local long = way.Magnitude
+		while left < long and #lights < LIGHTS do
+			local spot = from + way.Unit * left + Vector3.new(0, 1.9, 0)
+			local p = piece(folder :: Folder, Vector3.new(0.75, 0.75, 0.75))
+			p.Name = "Light"
+			table.insert(lights, { part = p, at = spot, on = true })
+			left += APART
+		end
+		left -= long
+		from = stop
+	end
+end
+local function shine(now: number, at: Vector3?, stops: { Vector3 }, on: boolean)
+	if not at or not on or #stops == 0 then
+		if #lights > 0 or to then
+			for _, l in lights do
+				l.part:Destroy()
+			end
+			table.clear(lights)
+			to = nil
+		end
+		return
+	end
+	-- (Somewhere else to go, or they've wandered well off it: laid out again from here.)
+	local near = math.huge
+	for _, l in lights do
+		if l.on then
+			near = math.min(near, (l.at - at).Magnitude)
+		end
+	end
+	local last = stops[#stops]
+	if not to or (to - last).Magnitude > 1 or (near < math.huge and near > 45) then
+		lay(at, stops)
+	end
+	for k, l in lights do
+		if not l.on then
+			continue
+		end
+		if ((l.at - at) * Vector3.new(1, 0.4, 1)).Magnitude < 4 then
+			l.on = false
+			l.part.Transparency = 1
+			popped += 1
+			Trail.pop(l.at, popped)
+		else
+			l.part.Transparency = 0
+			l.part.CFrame = CFrame.new(l.at + Vector3.new(0, math.sin(now * 3.4 - k * 0.7) * 0.28, 0)) * CFrame.Angles(now * 1.8, now * 2.3 + k, math.rad(45))
+		end
+	end
+end
+
+-- From `at`, through each of `stops` in turn. No stops: no arrow. `lit`: with lights over it.
+function Trail.step(now: number, at: Vector3?, stops: { Vector3 }, lit: boolean?)
 	if not folder then
 		if #stops == 0 then
 			return
 		end
 		build()
 	end
+	shine(now, at, stops, lit == true)
 	local shown = 0
 	if at and #stops > 0 then
 		local along = 2.5 + (now * 5) % GAP -- how far along the whole way the next mark goes

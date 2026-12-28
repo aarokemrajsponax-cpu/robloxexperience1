@@ -101,30 +101,77 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The first minutes
 ---------------------------------------------------------------------------------------------------
+-- How many of the five stars at the top are lit (nil: there's no row of them).
+local function stars()
+	local row = find("Home/Stars")
+	if not row or not row.Visible then
+		return nil
+	end
+	local n = 0
+	for k = 1, 5 do
+		n += if row["Star" .. k].Lit.Visible then 1 else 0
+	end
+	return n
+end
+-- (The most lights that went out one after another on one way.)
+local Trail = Load.module("src/client/Views/Trail")
+local popped, pop_ = 0, Trail.pop
+Trail.pop = function(at, k)
+	popped += 1
+	pop_(at, k)
+end
+local function lights()
+	local n = 0
+	for _, d in (Workspace:FindFirstChild("Guide") or Workspace):GetChildren() do
+		n += if d.Name == "Light" and d.Transparency == 0 then 1 else 0
+	end
+	return n
+end
 stand(Plot.Arrive)
 check("he says nothing while the doors are shut", slip() == "")
 tick(5.4)
 check("the doors open, and there he is in your hall, close by", OrinView.at() ~= nil and gap(ava.Character.HumanoidRootPart.CFrame.Position) < 14, gap(ava.Character.HumanoidRootPart.CFrame.Position))
 check("...and shouts what to do, in a small slip that covers nothing", has(slip(), "snatch it back") and find("Home").Enabled and not find("Talk"):FindFirstChild("Card"))
 check("the server remembers he's said it", save().orin.hello == true)
+check("a row of five empty stars, with what they're for at the end of it", stars() == 0 and find("Home/Stars/Prize/Egg") ~= nil, stars())
 Play.snatch()
 check("...no more of that once they have", not has(slip(), "snatch it back"), slip())
+tick(1.5)
+check("snatched back: that's the first star", stars() == 1, stars())
 local said = listen(14)
-check("...then who he is and what's next, and goes to stand by the cocoon", has(said, "I'm Orin") and has(said, "open it") and gap(frame * Plot.Nests[1]) < 12, said)
+check("...then who he is and what's next, and goes to stand by the cocoon", has(said, "I'm Orin") and has(said, "Open it") and gap(frame * Plot.Nests[1]) < 12, said)
 stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
-check("he says it once", select(2, string.gsub(said, "open it", "")) == 1 and listen(5) == "", said)
+check("he says it once", select(2, string.gsub(said, "Open it", "")) == 1 and listen(5) == "", said)
 check("standing by the cocoon, the button is still the cocoon's", find("Home/Use/Face/Title").Text == "Open Common cocoon")
 use()
 tick(3)
 check("while it opens he keeps quiet", slip() == "" and find("Reveal").Enabled)
 press("Reveal/Next")
 said = listen(16)
-check("then: what pets are for, and where the money is", has(said, "earn money") and has(said, "glowing pad"), said)
+check("then: what pets are for, and where the money is", has(said, "makes money") and has(said, "glowing pad"), said)
 check("...from beside the pad", gap(frame * Plot.Pad) < 13)
+check("opened: the second star, and little lights all the way to the pad", stars() == 2 and lights() >= 3, tostring(stars()) .. " " .. lights())
+do
+	-- (Run it, as they would: along the way they mark, through the door.)
+	popped = 0
+	local all, y = lights(), ava.Character.HumanoidRootPart.CFrame.Position.Y
+	for _, d in Workspace.Guide:GetChildren() do
+		if d.Name == "Light" and d.Transparency == 0 and popped < all - 1 then
+			local to = d.CFrame.Position
+			local from = ava.Character.HumanoidRootPart.CFrame.Position
+			for k = 1, 6 do
+				island(from:Lerp(Vector3.new(to.X, y, to.Z), k / 6))
+				tick(0.05)
+			end
+		end
+	end
+	check("...that go out as they're run through", popped >= all - 2 and lights() <= 2, popped .. " of " .. all .. ", " .. lights() .. " left")
+end
 stand(Plot.Pad)
-tick(1)
+tick(2)
+check("on the pad: the third", stars() == 3, stars())
 said = listen(18)
-check("then: the elevator, and that the first ride's free", has(said, "elevator") and has(said, "free"), said)
+check("then: the arena, and that the first ride's free", has(said, "ARENA") and has(said, "free"), said)
 island(frame * Vector3.new(0, 0, 40))
 tick(4)
 check("he leads the way there", gap(Plot.CENTRE) < 45, gap(Plot.CENTRE))
@@ -137,7 +184,7 @@ for _ = 1, 60 do
 	tick(0.25)
 	said ..= " " .. slip()
 end
-check("...he tells you how a round works, from the side of the screen", has(said, "Pick a cocoon") and has(said, "at zero") and has(said, "Swing at them") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
+check("...he tells you how a round works, from the side of the screen", has(said, "Grab a cocoon") and has(said, "at zero") and has(said, "Bonk them") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
 local match = Round.peek().match
 check("(a round is on)", match ~= nil)
 Load.server = true
@@ -173,19 +220,41 @@ if ava:GetAttribute("Place") ~= "home" then
 end
 tick(3)
 check("home again", ava:GetAttribute("Place") == "home")
+tick(2)
+check("been up and played: the fourth", stars() == 4, stars())
 save().money = 500
 -- (They'd found the treadmill by themselves already: they're shown to a machine that costs less.)
 save().levels.speed = 1
 changed()
 said = listen(30)
-check("he's pleased, and says where it went", has(said, "You WON one") and has(said, "Four can open"), said)
+check("he's pleased, and says where it went", has(said, "YOU WON ONE") and has(said, "in your base already"), said)
 check("...and what the four machines do", has(said, "Treadmill: speed") and has(said, "Grip trainer"), said)
 check("...standing by them", gap(frame * Plot.Stations[1].at) < 12, gap(frame * Plot.Stations[1].at))
 stand(Plot.Stations[4].at + Vector3.new(4, 0, 0))
 tick(0.5)
+local rares = 0
+local function rare()
+	local n = 0
+	for _, h in save().hatching do
+		n += if h.rarity == Config.Economy.firstPrize then 1 else 0
+	end
+	for _, q in save().queue do
+		n += if q == Config.Economy.firstPrize then 1 else 0
+	end
+	return n
+end
+rares = rare()
 use()
+tick(1)
+check("while they work out, the last star waits", stars() == 4, stars())
+tick(3.6)
+check("stronger: all five, still up to be seen", stars() == 5, stars())
+check("...and Orin's present is in their base, once", rare() == rares + 1, rare() - rares)
+tick(0.6)
+check("...and said, big", find("Herald") ~= nil and find("Herald/Notice/Title") ~= nil and find("Herald/Notice/Title").Text == "ALL FIVE STARS!")
 said = listen(30)
-check("a workout done, and that's the lot: he says so", save().step == 0 and has(said, "stronger already") and has(said, "new buttons"), said)
+check("...then the row's put away", stars() == nil, stars())
+check("a workout done, and that's the lot: he says so", save().step == 0 and has(said, "FIVE STARS") and has(said, "new buttons"), said)
 check("all of it is saved", save().orin.done and save().orin.train and save().orin.arena and save().orin.pad)
 
 ---------------------------------------------------------------------------------------------------

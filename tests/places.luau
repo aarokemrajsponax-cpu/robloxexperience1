@@ -8,6 +8,8 @@ local Workspace = Load.dm:GetService("Workspace")
 local Round = Load.module("src/server/Services/RoundService")
 local Config = Load.module("src/shared/Config")
 local Plot = Load.module("src/shared/Plot")
+local Products = Load.module("src/shared/Products")
+local SidekickView = Load.module("src/client/Views/SidekickView")
 local Tension = Load.module("src/client/Controllers/Tension")
 local ava, tick, find, camera = Play.ava, Play.tick, Play.find, Play.camera
 
@@ -218,8 +220,59 @@ leave()
 tick(1)
 clean("leaving while frozen")
 
+-- Bandit, once he's theirs (the Starter Pack): he drops in beside them, on the other side from their pet, keeps
+-- up with them, flips when they get hold of a cocoon, and goes when he's sent.
+local function at()
+	return ava.Character.HumanoidRootPart.CFrame.Position
+end
+-- (He's only drawn when he's near enough to see.)
+local function near()
+	Workspace.CurrentCamera.CFrame = CFrame.lookAt(at() + Vector3.new(0, 8, 14), at())
+end
+local function theirs()
+	local h = SidekickView.peek(ava)
+	return h, if h then (h.at - at()) * Vector3.new(1, 0, 1) else nil
+end
+check("nobody has him who hasn't got the pack", theirs() == nil and Workspace:FindFirstChild("Sidekicks") == nil)
+Play.stand(Plot.Arrive)
+near()
+tick(0.2)
+server(function()
+	Load.module("src/server/Services/Bases").grant(ava, Products.byId.Pack)
+end)
+tick(0.2)
+local h, gap = theirs()
+check("the pack: he drops in out of the air", h ~= nil and h.came > 0 and h.view.rig.root.CFrame.Position.Y > at().Y + 2, h and (tostring(h.came) .. " " .. tostring(h.view.rig.root.CFrame.Position) .. " " .. tostring(at())))
+tick(2)
+h, gap = theirs()
+check("...lands beside them", h.came == 0 and gap.Magnitude < 7 and math.abs(h.view.rig.root.CFrame.Position.Y - at().Y) < 5, tostring(gap))
+check("...with his scarf on, and theirs round their neck", count("ScarfEnd") >= 10 and ava.Character:FindFirstChild("StyleScarf") ~= nil, count("ScarfEnd"))
+Play.stand(Plot.Arrive + Vector3.new(0, 0, 14))
+near()
+tick(1.5)
+local _, after = theirs()
+check("...keeps up", after.Magnitude < 7, tostring(after))
+tick(8)
+check("...and plays with his coin when they stand still", h.toss > 0, h.toss)
+before = worn()
+
 -- And back up again afterwards: everything as it should be.
 match, contest, me = up()
 check("back in a round: one weapon, not two", weapons(ava.Character) == 1, weapons(ava.Character))
+near()
+tick(1)
+near()
+tick(0.1)
+h = theirs()
+local flips = h and h.flip
+ava.Character:SetAttribute("Holding", "Rare")
+tick(0.2)
+check("...he's there in the arena too, and flips when they get one", h ~= nil and h.flip > flips and count("Bandit") == 1, count("Bandit"))
+ava.Character:SetAttribute("Holding", nil)
+tick(0.2)
+check("...the Loot Bag's in their hand", ava.Character:GetAttribute("Weapon") == "Loot" and weapons(ava.Character) == 1, tostring(ava.Character:GetAttribute("Weapon")))
+ava:SetAttribute("Sidekick", nil)
+tick(0.2)
+check("...and he goes when he's sent home, all of him", theirs() == nil and count("Bandit") == 0)
 check("nothing broke, on any frame", next(Play.broken) == nil)
 Load.done()

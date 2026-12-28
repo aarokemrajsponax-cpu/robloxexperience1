@@ -41,7 +41,6 @@ export type Save = {
 	remind: boolean, -- they've asked for a message once they've been gone a while (Services/Remind)
 	remindAt: number, -- when the last one was set for
 	auto: boolean, -- the pad's money comes to them by itself (Auto Collect)
-	warm: boolean, -- their cocoons hatch in half the time (Warm Nests)
 	pack: boolean, -- they've had the Starter Pack
 	wanted: string, -- the season's style they were last shown the price of ("" for none)
 	styles: { [string]: boolean },
@@ -54,6 +53,7 @@ export type Save = {
 	risk: { places: { { code: string, at: number } }, bought: { number }, pausedTo: number }, -- (Services/Risk)
 	wings: string, -- worn on the back, and on the head ("" for none)
 	crown: string,
+	sidekick: string, -- who's running along beside them ("" for nobody)
 	vespera: { paid: number, dust: number, wins: number, best: number, day: number, extra: number, flawless: number, seen: number, tries: number }, -- (Services/Court)
 	won: number,
 	opened: number,
@@ -90,7 +90,6 @@ local TEMPLATE: Save = {
 	extra = 0,
 	rush = 0,
 	auto = false,
-	warm = false,
 	pack = false,
 	fresh = false,
 	remind = false,
@@ -106,6 +105,7 @@ local TEMPLATE: Save = {
 	risk = { places = {}, bought = {}, pausedTo = 0 },
 	wings = "",
 	crown = "",
+	sidekick = "",
 	-- `paid`: for a battle that hasn't begun, theirs again if it never does. `dust`: moondust. `best`:
 	-- their quickest win, in seconds. `day`: the last of her days they were rewarded for, and how many
 	-- more times they've won that same day.
@@ -236,7 +236,6 @@ local function tidy(save: Save)
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
 	save.auto = save.auto == true
-	save.warm = save.warm == true
 	save.pack = save.pack == true
 	save.remind = save.remind == true
 	save.fresh = save.fresh == true
@@ -352,7 +351,7 @@ local function tidy(save: Save)
 		end
 	end
 	risk.pausedTo = sound(risk.pausedTo, 0, 1e12, 0)
-	for _, kind in { "trail", "aura", "wings", "crown" } do
+	for _, kind in { "trail", "aura", "wings", "crown", "sidekick" } do
 		local name = (save :: any)[kind]
 		local style = Config.Styles[name]
 		if not style or style.kind ~= kind or not save.styles[name] then

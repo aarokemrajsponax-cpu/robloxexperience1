@@ -7,7 +7,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Effects = require(script.Parent.Parent.Fx.Effects)
@@ -19,7 +18,8 @@ local CocoonView = require(script.Parent.Parent.Views.CocoonView)
 local HomeView = require(script.Parent.Parent.Views.HomeView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local Rays = require(script.Parent.Parent.Views.Rays)
-local Rig = require(script.Parent.Parent.Views.Rig)
+local Scarf = require(script.Parent.Parent.Views.Scarf)
+local SidekickView = require(script.Parent.Parent.Views.SidekickView)
 local Poses = require(script.Parent.Poses)
 
 local Bandit = {}
@@ -42,7 +42,6 @@ local HOME = 0.7 -- ...and into its nest
 local FLY = 0.8 -- how long he takes to leave by the way he came in
 local SIZE = 2
 
-type Link = { part: BasePart, at: Vector3 }
 type Scene = {
 	stage: "film" | "caught" | "mine" | "home",
 	at: number, -- when that began
@@ -58,9 +57,8 @@ type Scene = {
 	last: Vector3, -- where he was a moment ago
 	puff: number, -- when he last left a mark on the ground, or in the air
 	rays: Rays.Rays?,
-	scarf: { Link }, -- the end of it, a link at a time
+	scarf: Scarf.Scarf, -- the end of it
 	seen: number, -- the last frame
-	neck: Vector3, -- where his scarf was tied, then
 	mark: BillboardGui?,
 	folder: Folder,
 }
@@ -81,62 +79,22 @@ local function along(frame: CFrame, x: number): CFrame
 end
 
 -- What makes him the one and only: eyebrows that mean it, and a red scarf.
-local SCARF, LINK = Color3.fromRGB(232, 58, 70), 0.95
-local function dress(him: PetView.View, folder: Instance): { Link }
-	local joints = him.rig.joints
-	local head = if joints.head then joints.head.weld.Part1 else nil
-	local body = if joints.body then joints.body.weld.Part1 else nil
-	local from = him.rig.root.CFrame
-	local function on(to: Instance?, p: BasePart)
-		if to and to:IsA("BasePart") then
-			Rig.hang(to, p)
-		else
-			p:Destroy()
-		end
-	end
-	-- (These instead of his own small ones.)
-	for _, d in him.model:GetDescendants() do
-		if d:IsA("BasePart") and d.Name == "Brow" then
-			d.Transparency = 1
-		end
-	end
-	for side = -1, 1, 2 do
-		on(head, Kit.block(him.model, "Brow", Vector3.new(0.74, 0.2, 0.2) * SIZE, from * CFrame.new(Vector3.new(side * 0.5, 2.98, -1.22) * SIZE) * CFrame.Angles(0.2, side * -0.28, side * 0.42), Color3.fromRGB(44, 46, 60), { shadow = false }))
-	end
-	on(body, Kit.egg(him.model, "Scarf", Vector3.new(1.72, 0.5, 1.66) * SIZE, from * CFrame.new(Vector3.new(0, 1.78, -0.02) * SIZE), SCARF, { shadow = false }))
-	on(body, Kit.ball(him.model, "Knot", 0.46 * SIZE, from * CFrame.new(Vector3.new(0.5, 1.78, 0.72) * SIZE), SCARF, { shadow = false }))
+local function dress(him: PetView.View, folder: Instance): Scarf.Scarf
+	SidekickView.dress(him, SIZE)
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Brightness, lamp.Range = Palette.Yellow, 2.2, 16
 	lamp.Parent = him.rig.root
-	local links: { Link } = {}
-	for k = 1, 5 do
-		table.insert(links, { part = Kit.block(folder, "ScarfEnd", Vector3.new(0.9 - k * 0.07, 0.12, LINK * 1.12), CFrame.new(0, -440, 0), Palette.shade(SCARF, if k % 2 == 0 then 0.1 else 0), { shadow = false }) :: BasePart, at = Vector3.zero })
-	end
-	return links
+	return Scarf.make(folder, SIZE / 2, 5)
 end
 
 -- It follows him, a link behind a link, and hangs down when he stops.
 local function flutter(s: Scene, now: number, dt: number)
 	local him = s.him
-	if not him then
-		for _, link in s.scarf do
-			link.part.Transparency = 1
-		end
-		return
-	end
-	local root = him.rig.root.CFrame
-	local before = root * (Vector3.new(0.86, 1.82, 0.4) * SIZE)
-	-- (The faster he goes, the higher it streams.)
-	local fast = math.min(1, (before - s.neck).Magnitude / math.max(dt, 1e-3) / 25)
-	s.neck = before
-	for k, link in s.scarf do
-		local at = if link.at == Vector3.zero then before + root.LookVector * -LINK * k else link.at
-		at += Vector3.new(0, (fast * 16 - 9) * dt, 0) + root.LookVector * (-5 * dt) + root.RightVector * (math.sin(now * 13 - k * 1.1) * 2.2 * dt * k)
-		local gap = at - before
-		at = before + (if gap.Magnitude > 0.05 then gap.Unit else -root.LookVector) * LINK
-		link.at = at
-		link.part.CFrame = CFrame.lookAt(before:Lerp(at, 0.5), at)
-		before = at
+	if him then
+		local root = him.rig.root.CFrame
+		Scarf.step(s.scarf, root, root * (Vector3.new(0.86, 1.82, 0.4) * SIZE), now, dt)
+	else
+		Scarf.hide(s.scarf)
 	end
 end
 
@@ -200,7 +158,7 @@ local function begin(c: any)
 	end
 	scene = {
 		stage = "film", at = now + PART, frame = frame, nest = nest, him = him, egg = egg, from = frame * (Plot.Nests[nest] + Vector3.new(0, 2.4, 0)), spot = frame * CFrame.new(GLASS),
-		beat = 0, eye = eye, stood = at, last = frame * GLASS, puff = now, seen = now, neck = frame * GLASS, mark = gui, folder = folder, scarf = scarf,
+		beat = 0, eye = eye, stood = at, last = frame * GLASS, puff = now, seen = now, mark = gui, folder = folder, scarf = scarf,
 	}
 	Effects.gloom(1)
 	Sounds.play("comet")

@@ -1,6 +1,6 @@
 --!strict
--- Knocked out, for real: every joint goes loose, and the blow sends them tumbling over whatever's in the
--- way. It's a copy of them, on this screen only. The character itself stays where the game has it, out of
+-- Knocked out: every joint goes a little loose, and they flop over where they stand. Only a flop: nobody
+-- is thrown about. It's a copy of them, on this screen only. The character itself stays where the game has it, out of
 -- sight, until it's carried off to the edge and wrapped in silk (Views/WrapView).
 
 local Players = game:GetService("Players")
@@ -25,17 +25,17 @@ type Body = {
 local bodies: { [Model]: Body } = {}
 
 local MOST = 3 -- at once
-local LONG = 1.8 -- seconds, at the most
+local LONG = 1.5 -- seconds, at the most
 
 -- How far each joint bends, in degrees. (By what's in its name: the old bodies and the new ones.)
-local BENDS: { [string]: number } = { Neck = 45, Waist = 28, Shoulder = 110, Elbow = 80, Wrist = 35, Hip = 80, Knee = 75, Ankle = 30 }
+local BENDS: { [string]: number } = { Neck = 20, Waist = 14, Shoulder = 55, Elbow = 45, Wrist = 15, Hip = 40, Knee = 45, Ankle = 12 }
 local function bend(name: string): number
 	for part, much in BENDS do
 		if string.find(name, part, 1, true) then
 			return much
 		end
 	end
-	return 60
+	return 35
 end
 
 local function socket(name: string, a: Attachment, b: Attachment, parent: Instance)
@@ -45,7 +45,7 @@ local function socket(name: string, a: Attachment, b: Attachment, parent: Instan
 	s.LimitsEnabled = true
 	s.UpperAngle = bend(name)
 	s.TwistLimitsEnabled = true
-	s.TwistLowerAngle, s.TwistUpperAngle = -40, 40
+	s.TwistLowerAngle, s.TwistUpperAngle = -15, 15
 	s.Parent = parent
 end
 
@@ -165,11 +165,11 @@ local function make(character: Model, root: BasePart, way: Vector3, much: number
 		folder = new
 	end
 	model.Parent = folder
-	-- The blow: the middle of them goes first, and takes the rest along, head over heels.
-	local go = way * (26 + 22 * much) + Vector3.new(0, 26 + 12 * much, 0)
-	local over = Vector3.new(way.Z, 0, -way.X) * (7 + 6 * much) + Vector3.new(0, (math.random() - 0.5) * 9, 0)
+	-- The blow: a nudge, enough to tip them over backwards and no more.
+	local go = way * (6 + 4 * much) + Vector3.new(0, 5 + 2 * much, 0)
+	local over = Vector3.new(way.Z, 0, -way.X) * (2.2 + 0.8 * much)
 	for _, p in parts do
-		p.AssemblyLinearVelocity = go * (if p == middle or p.Name == "Head" then 1.12 else 0.92) + over:Cross(p.CFrame.Position - middle.CFrame.Position)
+		p.AssemblyLinearVelocity = go + over:Cross(p.CFrame.Position - middle.CFrame.Position)
 		p.AssemblyAngularVelocity = over
 	end
 	made = nil
@@ -227,8 +227,7 @@ local function finish(character: Model, b: Body)
 	end
 	local at = b.middle.CFrame.Position
 	if at.Y > -40 then
-		Effects.sparkle(at, Palette.White, 20, 14, 0.5)
-		Effects.dust(at - Vector3.new(0, 0.8, 0), 7)
+		Effects.sparkle(at, Palette.White, 14, 10, 0.5)
 	end
 	if b.own then
 		local camera, humanoid = Workspace.CurrentCamera, character:FindFirstChildOfClass("Humanoid")
@@ -249,19 +248,15 @@ function Ragdoll.step(now: number)
 		for _, p in b.hid do
 			p.LocalTransparencyModifier = 1
 		end
-		-- (Stopped dead by something: heard, and seen, as hard as it was.)
+		-- (Landing: a soft thump and a puff, once or twice.)
 		local v = b.middle.AssemblyLinearVelocity
 		local lost = (b.speed - v).Magnitude
 		b.speed = v
-		if lost > 16 and now - b.thud > 0.14 and now - b.born > 0.08 then
+		if lost > 9 and now - b.thud > 0.4 and now - b.born > 0.12 then
 			b.thud = now
-			local at, hard = b.middle.CFrame.Position, math.clamp(lost / 55, 0.3, 1)
-			Effects.dust(at - Vector3.new(0, 0.9, 0), 5 + 7 * hard)
-			Effects.bits(at - Vector3.new(0, 0.6, 0), { Palette.Cream, Palette.White }, math.ceil(4 * hard), 13, 0.4, 0.5)
-			Sounds.play("body", { at = at, pitch = 0.95 - 0.25 * hard, volume = 0.6 + 0.6 * hard })
-			if b.own then
-				Effects.shake(0.55 * hard)
-			end
+			local at, hard = b.middle.CFrame.Position, math.clamp(lost / 40, 0.25, 0.6)
+			Effects.dust(at - Vector3.new(0, 0.9, 0), 4 + 4 * hard)
+			Sounds.play("body", { at = at, pitch = 1.05, volume = 0.35 + 0.4 * hard })
 		end
 	end
 end

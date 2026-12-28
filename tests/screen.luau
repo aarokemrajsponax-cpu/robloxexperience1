@@ -452,7 +452,7 @@ do
 			stiff += if d:IsA("Motor6D") then 1 else 0
 			held += if d:IsA("BasePart") and d.Anchored then 1 else 0
 		end
-		check("knocked out: a copy with every joint loose goes flying the way of the blow", did and copy ~= nil and loose == 5 and stiff == 0 and held == 0 and copy.Torso.AssemblyLinearVelocity.X > 30 and copy.Torso.AssemblyLinearVelocity.Y > 20 and copy.Torso.CanCollide and not copy.HumanoidRootPart.CanCollide, loose .. " " .. stiff .. " " .. held)
+		check("knocked out: a copy with every joint loose tips over the way of the blow, and only gently", did and copy ~= nil and loose == 5 and stiff == 0 and held == 0 and copy.Torso.AssemblyLinearVelocity.X > 4 and copy.Torso.AssemblyLinearVelocity.X < 14 and copy.Torso.AssemblyLinearVelocity.Y < 10 and copy.Torso.CanCollide and not copy.HumanoidRootPart.CanCollide, loose .. " " .. stiff .. " " .. held)
 		check("...and they're out of sight till it's over", arm_.LocalTransparencyModifier == 1 and Ragdoll.on(bot.model) and not Ragdoll.drop(bot.model, Vector3.new(1, 0, 0), 1))
 		Load.clock += 0.5
 		Ragdoll.step(Load.clock)

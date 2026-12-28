@@ -352,6 +352,42 @@ function BUILD.Scepter(m: Model, at: CFrame)
 	Kit.block(m, "Cross", Vector3.new(0.44, 0.14, 0.14), mid * CFrame.new(0, 1.84, 0), Palette.Gold, gold)
 end
 
+-- The Loot Bag, out of the Starter Pack: a sack of Bandit's takings, swung by its neck.
+function BUILD.Loot(m: Model, at: CFrame)
+	local cloth, dark, red = Color3.fromRGB(204, 158, 104), Color3.fromRGB(158, 112, 66), Color3.fromRGB(232, 58, 70)
+	local gold: Kit.Look = { shine = 0.18, shadow = false }
+	-- (The gathered end, in the hand.)
+	Kit.egg(m, "Frill", Vector3.new(1.0, 0.7, 0.8), at * CFrame.new(0, -0.7, 0), dark, { shadow = false })
+	Kit.cylinder(m, "Neck", 0.6, 1.5, at * CFrame.new(0, 0.1, 0), cloth)
+	-- (Tied with a bit of his scarf.)
+	Kit.cylinder(m, "Tie", 0.86, 0.34, at * CFrame.new(0, 0.86, 0), red, { shadow = false })
+	Kit.ball(m, "Knot", 0.46, at * CFrame.new(0, 0.86, -0.42), red, { shadow = false })
+	for _, x in { -1, 1 } do
+		Kit.egg(m, "Tie", Vector3.new(0.3, 0.86, 0.16), at * CFrame.new(x * 0.3, 0.56, -0.5) * CFrame.Angles(0, 0, x * 0.55), red, { shadow = false })
+	end
+	Kit.egg(m, "Shoulder", Vector3.new(1.7, 1.6, 1.5), at * CFrame.new(0, 1.7, 0), cloth)
+	Kit.egg(m, "Sack", Vector3.new(2.9, 2.9, 2.5), at * CFrame.new(0, 2.95, 0), cloth)
+	-- (Lumpy: there's a lot in it.)
+	for _, p in { { 0.9, 3.6, 0.2, 1.5 }, { -0.86, 3.5, -0.1, 1.6 }, { 0.1, 3.95, 0.1, 1.5 }, { -0.5, 2.5, 0.6, 1.5 } } do
+		Kit.ball(m, "Lump", p[4], at * CFrame.new(p[1], p[2], p[3]), cloth)
+	end
+	for k = -1, 1 do
+		Kit.egg(m, "Fold", Vector3.new(0.12, 1.3, 0.2), at * CFrame.new(k * 0.42, 1.62, -0.7 + math.abs(k) * 0.1) * CFrame.Angles(-0.34, 0, k * -0.22), dark, { shadow = false })
+	end
+	for _, z in { -1, 1 } do
+		-- A coin on the front, and one on the back.
+		local face = at * CFrame.new(0, 2.95, z * 1.2) * CFrame.Angles(math.rad(90), 0, 0)
+		Kit.cylinder(m, "Mark", 1.36, 0.16, face, Palette.shade(Palette.Gold, -0.14), gold)
+		Kit.cylinder(m, "Mark", 1.08, 0.24, face, Palette.Gold, gold)
+		Kit.block(m, "Stud", Vector3.new(0.4, 0.4, 0.34), at * CFrame.new(0, 2.95, z * 1.2) * CFrame.Angles(0, 0, math.rad(45)), Palette.shade(Palette.Gold, 0.4), gold)
+	end
+	-- A patch, and a hole he should have patched.
+	Kit.block(m, "Patch", Vector3.new(0.12, 0.8, 0.8), at * CFrame.new(1.36, 2.7, 0) * CFrame.Angles(0.3, 0, -0.1), Color3.fromRGB(92, 128, 176), { shadow = false })
+	for k, p in { { -1.34, 3.34, -0.3 }, { -1.46, 3.0, 0.12 }, { -1.3, 3.66, 0.2 } } do
+		Kit.cylinder(m, "Coin", 0.62, 0.14, at * CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(k * 0.7, 0.4, 0.5 + k * 0.5), Palette.Gold, gold)
+	end
+end
+
 function Weapon.build(kind: string, at: CFrame, parent: Instance?): Model
 	local m = Kit.model(nil, "Weapon")
 	m:SetAttribute("Kind", kind)

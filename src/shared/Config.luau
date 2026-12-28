@@ -138,9 +138,9 @@ local Config = {
 	-- The Boost button --------------------------------------------------------------------------
 	Boost = {
 		cooldown = 12,
-		time = 2.5,
-		run = 1.45, -- times your speed with empty hands
-		carry = 1.18, -- and while holding: less, so a holder can still be caught
+		time = 3,
+		run = 1.7, -- times your speed with empty hands
+		carry = 1.38, -- and while holding: less, so a holder can still be caught
 	},
 
 	-- What each attribute is worth at level 0 and at the top level. The first levels do the most: by
@@ -343,6 +343,22 @@ local Config = {
 			knock = 14,
 			targets = 4,
 		},
+		-- Only in the Starter Pack: a little better than the Slugger, and well short of the two above.
+		Loot = {
+			order = 14,
+			name = "Loot Bag",
+			line = "Bonks two at once. Gold bits fly everywhere!",
+			price = 0,
+			premium = true,
+			damage = 10,
+			grip = 21,
+			cooldown = 0.72,
+			lands = 0.14,
+			reach = 10,
+			cone = 0,
+			knock = 9,
+			targets = 2,
+		},
 	} :: {
 		[string]: {
 			order: number,
@@ -398,8 +414,6 @@ local Config = {
 	Rush = { least = 60, use = 30, most = 20 },
 	-- Auto Collect, for Robux: what's on the pad comes to them every so many seconds, wherever they are.
 	Auto = { every = 5 },
-	-- Warm Nests, for Robux: how long a cocoon takes then, as a share of what it would have.
-	Warm = { share = 0.5 },
 
 	-- Things in the arena -----------------------------------------------------------------------
 	Arena = {
@@ -678,7 +692,10 @@ local Config = {
 		-- For Robux, and only for show (Shared/Products). Each season has one too (Shared/SeasonList).
 		Velvet = { order = 7, kind = "trail", name = "Velvet", price = 0, premium = true, colour = Color3.fromRGB(240, 128, 160), to = Color3.fromRGB(120, 18, 52) },
 		Emerald = { order = 7, kind = "aura", name = "Emerald", price = 0, premium = true, colour = Color3.fromRGB(120, 236, 176), to = Color3.fromRGB(14, 120, 82) },
-	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, stars: number?, season: string?, premium: boolean?, event: string? } },
+		-- Only in the Starter Pack: the raccoon himself, and a scarf like his. (`cloth`: the real thing, not light.)
+		Scarf = { order = 7.5, kind = "trail", name = "Bandit's Scarf", price = 0, premium = true, cloth = true, colour = Color3.fromRGB(232, 58, 70), to = Color3.fromRGB(120, 22, 40) },
+		Bandit = { order = 1, kind = "sidekick", name = "Bandit", price = 0, premium = true, colour = Color3.fromRGB(150, 164, 190), to = Color3.fromRGB(52, 58, 88) },
+	} :: { [string]: { order: number, kind: string, name: string, price: number, colour: Color3, to: Color3, won: number?, stars: number?, season: string?, premium: boolean?, event: string?, cloth: boolean? } },
 
 	-- Robux prices follow where a player is (Roblox sees to that). An account that seems to jump
 	-- between countries for a better one can't start a new purchase for a while (Services/Risk).
@@ -716,6 +733,7 @@ local Config = {
 		petsMost = 300, -- in a collection
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
+		firstPrize = "Rare", -- the cocoon Orin gives them for doing all five of the first things there are to do
 		unlucky = { rounds = 3, tried = 4, cocoon = "Common" }, -- this many rounds running with nothing won, having made `tried` swings and grabs in each: Orin has one of these for them
 		learning = 3, -- a new player's first rounds, plain ones, until they've done their first training
 		backWait = 3, -- seconds between two trips straight back to your base

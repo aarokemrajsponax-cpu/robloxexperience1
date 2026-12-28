@@ -4,6 +4,7 @@
 -- only what it's given, like Hud.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Hud = require(script.Parent.Hud)
@@ -22,6 +23,7 @@ export type View = {
 	goal: string?,
 	canSkip: boolean,
 	canGo: boolean?, -- there's somewhere to go for it
+	stars: number?, -- the first few minutes: how many of the five things to do they've done (nil: past all that)
 	simple: boolean?, -- the first few minutes: only the menus that are any use yet
 	prompt: Prompt?,
 	away: boolean?, -- far enough from their own base to want taking back to it
@@ -44,12 +46,20 @@ local parts: { [string]: any } = {}
 local menus: { [string]: { first: boolean, button: GuiObject } } = {}
 local corners: { GuiObject } = {} -- the small ones, top right
 local touch, small = false, false
+local across_ = 1280 -- how wide it all is
+local STARS = 5
+local goalAge, goalWas = 9, "" -- (a new thing to do gives the line a jump)
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
 local readyAge = 0
 
 -- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base".
 HomeHud.onButton = function(_name: string) end
+
+local function pop(t: number): number
+	local x = math.clamp(t, 0, 1) - 1
+	return 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2
+end
 
 local function push(name: string): () -> ()
 	return function()
@@ -60,6 +70,7 @@ end
 function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	touch = isTouch
 	small = math.min(screen.X, screen.Y) < 500
+	across_ = screen.X / Look.scale
 	local own, g = Look.gui(parent, "Home", 6)
 	gui, stage = own, g
 
@@ -296,6 +307,8 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.round(goal, -1)
 	Look.edge(goal, Look.LILAC, 2, 0.35)
 	parts.goal = goal
+	parts.goalScale = Instance.new("UIScale")
+	parts.goalScale.Parent = goal
 	parts.goalText = Look.text(goal, "Text", if small then 16 else 22, true)
 	parts.goalText.TextXAlignment = Enum.TextXAlignment.Left
 	parts.goalText.Position = UDim2.fromOffset(if small then 14 else 18, 0)
@@ -336,6 +349,31 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	skip.Parent = goal
 	skip.Activated:Connect(push("Skip"))
 	parts.skip = skip
+
+	-- A new player's five stars, over it, and what's at the end of the row.
+	local star, prize = if small then 25 else 36, if small then 34 else 50
+	local row = Look.box(g, "Stars", UDim2.fromOffset(star * STARS + prize + (if small then 14 else 24), if small then 32 else 46), UDim2.new(0.5, 0, 0, if small then 9 else 14), Look.INK, 0.12)
+	row.AnchorPoint = Vector2.new(0.5, 0)
+	Look.round(row, -1)
+	Look.edge(row, Palette.Gold, 2, 0.2)
+	parts.stars, parts.star = row, {}
+	for k = 1, STARS do
+		local box = Look.box(row, "Star" .. k, UDim2.fromOffset(star, star), UDim2.new(0, (if small then 6 else 10) + (k - 0.5) * star, 0.5, 0), Look.WHITE, 1)
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		-- (Where it goes, until there's one there.)
+		local hole = Look.box(box, "Hole", UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.29, 0.29), Look.LILAC, 0.55)
+		Look.round(hole, -1)
+		local lit = Look.box(box, "Lit", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
+		Hud.icon(lit, "Star")
+		local scale = Instance.new("UIScale")
+		scale.Parent = box
+		parts.star[k] = { box = box, hole = hole, lit = lit, scale = scale, age = 9 }
+	end
+	local gift = Look.box(row, "Prize", UDim2.fromOffset(prize, prize), UDim2.new(1, if small then -2 else -4, 0.5, if small then -2 else -3), Look.WHITE, 1)
+	gift.AnchorPoint = Vector2.new(1, 0.5)
+	Hud.eggIcon(gift, Config.Economy.firstPrize)
+	parts.prizeScale = Instance.new("UIScale")
+	parts.prizeScale.Parent = gift
 
 	-- What you're standing by, bottom middle.
 	local use = Look.brick(g, "Use", UDim2.fromOffset(if small then 300 else 380, if small then 50 else 64), Palette.Blue, push("Use"))
@@ -425,6 +463,73 @@ local function fly(dt: number)
 	end
 end
 
+-- A star, out of the world (`from`: on the screen) and into the row; `land`: when it gets there.
+type Star = { box: Frame, from: Vector2, k: number, age: number, land: (() -> ())? }
+local star: Star? = nil
+local SOAR = 0.62
+local function lit()
+	local s = star
+	if s then
+		star = nil
+		s.box:Destroy()
+		local slot = parts.star and parts.star[s.k]
+		if slot then
+			slot.age = 0
+		end
+		if s.land then
+			s.land()
+		end
+	end
+end
+function HomeHud.star(from: Vector2, k: number, land: (() -> ())?)
+	lit() -- (the one before it, if it's still on its way)
+	local g = stage
+	if not gui or not g then
+		if land then
+			land()
+		end
+		return
+	end
+	local size = if small then 84 else 124
+	from /= Look.scale
+	local f = Look.box(g, "FlyingStar", UDim2.fromOffset(size, size), UDim2.fromOffset(from.X, from.Y), Look.WHITE, 1)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.ZIndex = 22
+	Hud.icon(f, "Star")
+	star = { box = f, from = from, k = k, age = 0, land = land }
+end
+local function soar(dt: number, count: number?)
+	local s = star
+	if s then
+		s.age += dt
+		local t = math.clamp(s.age / SOAR, 0, 1)
+		local slot, row = parts.star[s.k].box :: Frame, parts.stars :: Frame
+		local to = Vector2.new(across_ / 2 - row.Size.X.Offset / 2 + slot.Position.X.Offset, row.Position.Y.Offset + row.Size.Y.Offset / 2)
+		-- (It swells where it starts, then goes, over the top and faster and faster.)
+		local go = math.clamp((t - 0.28) / 0.72, 0, 1)
+		local at = s.from:Lerp(to, go * go) + Vector2.new(0, -50) * math.sin(go * math.pi)
+		local size = if small then 84 else 124
+		local big = if t < 0.28 then pop(t / 0.28) else 1 + (slot.Size.X.Offset / size - 1) * go * go
+		s.box.Position = UDim2.fromOffset(at.X, at.Y)
+		s.box.Size = UDim2.fromOffset(size * big, size * big)
+		s.box.Rotation = go * go * 360
+		if t >= 1 then
+			lit()
+		end
+	end
+	parts.stars.Visible = count ~= nil
+	for k, x in parts.star do
+		x.age += dt
+		local on = k <= (count or 0) and not (star and (star :: Star).k == k)
+		x.lit.Visible, x.hole.Visible = on, not on
+		-- (Lands big, and settles.)
+		x.scale.Scale = if x.age < 0.4 then 1 + 0.9 * (1 - x.age / 0.4) ^ 2 else 1
+	end
+	-- (The last star, and what it's for jumps for joy.)
+	local last = parts.star[STARS].age
+	parts.prizeScale.Scale = if last < 2.4 then 1 + math.abs(math.sin(last * 6)) * 0.35 else 1 + math.max(0, math.sin(bump * 2.2)) ^ 6 * 0.08
+end
+
 -- One of the buttons, by its name, if it's there to be pressed.
 function HomeHud.button(name: string): GuiObject?
 	local b: GuiObject? = parts[name] or (if name == "Play" and stage then stage:FindFirstChild("Play") :: GuiObject? else nil)
@@ -435,11 +540,6 @@ function HomeHud.show(on: boolean)
 	if gui then
 		gui.Enabled = on
 	end
-end
-
-local function pop(t: number): number
-	local x = math.clamp(t, 0, 1) - 1
-	return 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2
 end
 
 local function egg(k: number): Frame
@@ -487,7 +587,7 @@ function HomeHud.update(v: View, dt: number)
 			f = egg(k)
 		end
 		if f then
-			f.Visible = n ~= nil
+			f.Visible = n ~= nil and (k <= 2 or v.stars == nil) -- (the stars have the room of any more)
 			if n then
 				if f:GetAttribute("Rarity") ~= n.rarity then
 					f:SetAttribute("Rarity", n.rarity)
@@ -525,10 +625,18 @@ function HomeHud.update(v: View, dt: number)
 		parts.readyScale.Scale = math.max(0.1, pop(readyAge / 0.25))
 	end
 	parts.playScale.Scale = 1 + math.max(0, math.sin(bump * 2.6)) ^ 4 * 0.05
+	soar(dt, v.stars)
 	parts.goal.Visible = v.goal ~= nil
 	parts.skip.Visible = v.canSkip
 	parts.go.Visible, parts.goTag.Visible = v.canGo == true, v.canGo == true
 	local line = v.goal or ""
+	-- (Numbers counting along in it aren't a new thing to do.)
+	local about = string.gsub(line, "[%d:.%$KMBT]+", "")
+	goalAge += dt
+	if about ~= goalWas then
+		goalAge, goalWas = 0, about
+	end
+	parts.goalScale.Scale = if goalAge < 0.35 then 1 + 0.16 * math.sin(goalAge / 0.35 * math.pi) else 1
 	local ends = if v.canGo then (if small then 60 else 78) elseif v.canSkip then (if small then 50 else 64) else (if small then 14 else 18)
 	if parts.goalText.Text ~= line or parts.goalEnds ~= ends then
 		-- (As wide as what it says.)
@@ -624,6 +732,7 @@ end
 
 function HomeHud.unmount()
 	table.clear(flying)
+	lit()
 	if gui then
 		gui:Destroy()
 		gui, stage = nil, nil

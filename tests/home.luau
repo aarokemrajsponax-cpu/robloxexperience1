@@ -105,7 +105,7 @@ for _, device in Draw.devices do
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
 		}
 		for k, x in over do
-			v[k] = x
+			v[k] = x or nil
 		end
 		for _ = 1, 60 do
 			HomeHud.update(v, 1 / 30)
@@ -116,6 +116,23 @@ for _, device in Draw.devices do
 	check(name .. ": the cocoon beside them says how long", home.Use.Visible and home.Use.Face.Title.Text == "Common cocoon" and home.Use.Face.Price.Text == "0:07")
 	check(name .. ": ...and only the menus that are any use yet", home.Menus.Pets.Visible and home.Menus.Guide.Visible and home.Menus.Settings.Visible and not home.Menus:FindFirstChild("Style").Visible and not home.Menus.Goals.Visible and not home.Menus.Weapons.Visible)
 	draw("first")
+	view({ nests = { { rarity = "Common", left = 7 } }, money = 60, income = 1, fare = 0, goal = "Your pet makes money. Step on the pad!", canSkip = true, simple = true, stars = 2, season = false, friends = false, event = false })
+	draw("stars-2")
+	check(name .. ": the first minutes: five stars and a cocoon over the line, two of them lit", home.Stars.Visible and home.Stars.Star2.Lit.Visible and not home.Stars.Star3.Lit.Visible and home.Stars.Star3.Hole.Visible and home.Stars.Size.Y.Offset + home.Stars.Position.Y.Offset <= home.Goal.Position.Y.Offset + 1)
+	local rang = false
+	HomeHud.star(Load.roblox.Vector2.new(w / 2, h / 2), 3, function()
+		rang = true
+	end)
+	local three = { nests = { { rarity = "Common", left = 7 }, { rarity = "Rare", left = 70 }, { rarity = "Common", left = 9 } }, waiting = 0, alert = false, money = 60, income = 1, fare = 0, goal = "Press PLAY to win another cocoon!", canSkip = true, simple = true, stars = 3 }
+	for _ = 1, 9 do
+		HomeHud.update(three, 1 / 30)
+	end
+	draw("stars-fly")
+	check(name .. ": ...a third on its way isn't lit until it's there", not rang and not home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") ~= nil and not home.Nests.Egg3.Visible)
+	for _ = 1, 30 do
+		HomeHud.update(three, 1 / 30)
+	end
+	check(name .. ": ...and then it is", rang and home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") == nil)
 	check(name .. ": ...nowhere to be taken for it yet", not home.Goal.Go.Visible and not home.Goal.GoTag.Visible)
 	view({ goal = "Slap Hand: $450 / $2.5K", ready = { n = 3, of = 8, left = 44.2 } })
 	check(name .. ": three up there waiting: how many, and how long there is to join them", home.Ready.Visible and home.Ready.Who.Text == "3 of 8 ready" and home.Ready.When.Text == "Starts in 0:45")
@@ -627,34 +644,54 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 399, 249, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 199, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
 	Menus.robux = function(product)
 		return price[product - 900]
 	end
-	-- The first page: the pack, and warm nests where Roblox allows them.
+	-- The first page: the Starter Pack, with everything in it to be seen before the price.
 	Panel.close()
 	open("Shop")
 	Menus.draw(true)
-	local alone = body():FindFirstChild("Pack") ~= nil and body():FindFirstChild("Warm") == nil
-	Menus.rush = function()
-		return true
-	end
-	Menus.draw(true)
 	draw("shopDeals")
-	Load.signalOf(body().Pack.GetPack, "Activated"):Fire()
-	Load.signalOf(body().Warm.GetWarm, "Activated"):Fire()
-	check(name .. ": deals come first, at the prices Roblox gives, with what they'd come to one by one", alone and priced(body().Pack.GetPack, "249") and priced(body().Warm.GetWarm, "399") and body().Pack.Line.Text == "One by one: 447 Robux. Together: 249!" and asked[#asked - 1][2] == "Pack" and asked[#asked][2] == "Warm", body().Pack.Line.Text)
-	save.warm, save.styles.Velvet = true, true
-	Menus.draw(true)
-	check(name .. ": ...the pack's gone for anyone who has half of it, and nests are warmed once", body():FindFirstChild("Pack") == nil and body().Warm:FindFirstChild("GetWarm") == nil and body().Warm.Nothing.Face.Does.Text == "They're warm")
-	draw("shopWarm")
-	save.warm, save.styles.Velvet = false, nil
-	Menus.rush = function()
-		return false
+	local card = body():FindFirstChild("Pack")
+	Load.signalOf(card.GetPack, "Activated"):Fire()
+	check(name .. ": the Starter Pack comes first, its three things shown, at the price Roblox gives", card ~= nil and priced(card.GetPack, "199") and card:FindFirstChild("Hero") ~= nil and card:FindFirstChild("Part3") ~= nil and card:FindFirstChild("Part4") == nil and asked[#asked][2] == "Pack")
+	-- What's in it says so in the menus it'll turn up in, and leads there. It isn't sold by itself.
+	Panel.close()
+	open("Weapons")
+	press(body():FindFirstChild("Loot", true))
+	draw("weaponsLoot")
+	local before = #asked
+	press(body():FindFirstChild("SeePack", true) or body():FindFirstChild("Get", true))
+	for _ = 1, 20 do
+		Panel.step(1 / 30)
 	end
+	check(name .. ": ...the Loot Bag's place in Weapons leads to the pack, and asks for nothing", asked[#asked][1] ~= "buy" and asked[#asked][1] ~= "weapon" and #asked <= before + 1 and Panel.current() == "Shop" and body():FindFirstChild("Pack") ~= nil, tostring(asked[#asked][1]))
+	Panel.close()
+	open("Style")
+	press(body():FindFirstChild("Scarf", true))
+	draw("styleScarf")
+	Menus.tab("Wings")
+	press(body():FindFirstChild("Bandit", true))
+	draw("styleBandit")
+	Panel.close()
+	open("Shop")
+	save.pack, save.styles.Bandit, save.styles.Scarf, save.weapons.Loot, save.sidekick = true, true, true, true, "Bandit"
+	Menus.draw(true)
+	check(name .. ": ...and it's gone from the shop once it's theirs", body():FindFirstChild("Pack") == nil and body():FindFirstChild("Moon") ~= nil)
+	Panel.close()
+	open("Style")
+	Menus.tab("Wings")
+	press(body():FindFirstChild("Bandit", true))
+	draw("styleBanditMine")
+	press(body():FindFirstChild("Get", true))
+	check(name .. ": ...he can be sent home, like anything else that's worn", asked[#asked][1] == "style" and asked[#asked][2] == "Bandit")
+	save.pack, save.styles.Bandit, save.styles.Scarf, save.weapons.Loot, save.sidekick = false, nil, nil, nil, ""
+	Panel.close()
+	open("Shop")
 	Menus.tab("Mine")
 	draw("shop")
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true

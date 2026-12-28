@@ -34,6 +34,7 @@ local SWEEPS: { [string]: typeof(PLAIN) } = {
 	Lolly = { colour = Color3.fromRGB(255, 150, 196), life = 0.18, fade = 0.35, lit = 0.4 },
 	Wand = { colour = Color3.fromRGB(255, 232, 140), life = 0.26, fade = 0.2, lit = 0.8 },
 	Scepter = { colour = Color3.fromRGB(255, 206, 110), life = 0.24, fade = 0.25, lit = 0.7 },
+	Loot = { colour = Color3.fromRGB(255, 214, 110), life = 0.2, fade = 0.35, lit = 0.5 },
 }
 local function sweep(kind: string, grip: BasePart, tip: BasePart, high: number): Trail
 	local about = SWEEPS[kind] or PLAIN

@@ -747,6 +747,17 @@ local function get(item: Products.Item): Press
 		end,
 	}
 end
+-- For what only comes in the Starter Pack: its page, where all that's in it can be seen.
+local function inPack(): Press
+	return {
+		name = "SeePack",
+		text = "See the pack",
+		colour = Palette.Lime,
+		press = function()
+			Menus.open("Shop")
+		end,
+	}
+end
 local function dull(text: string): Press
 	return {
 		name = "Nothing",
@@ -801,7 +812,7 @@ end
 -- `state`: "on" (in use), "own", "cash" (there's money for it), "short" (there isn't), "robux", or "earn".
 type Pick = { name: string, title: string, tone: Color3, state: string, tag: string, picture: (box: Frame, w: number, h: number) -> () }
 local picked: { [string]: string } = {} -- in each menu
-local TAG: { [string]: Color3 } = { on = Color3.fromRGB(140, 240, 120), cash = Color3.fromRGB(255, 214, 96), short = Color3.fromRGB(206, 188, 140) }
+local TAG: { [string]: Color3 } = { pack = Color3.fromRGB(255, 176, 170), on = Color3.fromRGB(140, 240, 120), cash = Color3.fromRGB(255, 214, 96), short = Color3.fromRGB(206, 188, 140) }
 local function shelf(w: Panel.Window, list: { Pick }, cols: number, high: number): (Frame, Pick, number)
 	local key = w.name .. tab
 	local current = list[1]
@@ -906,6 +917,7 @@ local WEAPON: { [string]: Color3 } = {
 	Scepter = Color3.fromRGB(150, 40, 74),
 	Moon = Color3.fromRGB(98, 104, 220),
 	Storm = Color3.fromRGB(46, 104, 196),
+	Loot = Color3.fromRGB(178, 112, 40),
 }
 local BARS: { { any } } = { { "Damage", Palette.Red }, { "Steal", Palette.Orange }, { "Speed", Palette.Yellow }, { "Reach", Palette.Sky } }
 local function weapons(w: Panel.Window)
@@ -927,6 +939,8 @@ local function weapons(w: Panel.Window)
 			state, tag = "on", "In hand"
 		elseif save.weapons[name] then
 			state, tag = "own", "Yours"
+		elseif item and item.kind == "pack" then
+			state, tag = "pack", "Starter Pack"
 		elseif item then
 			state, tag = "robux", cost(item)
 		end
@@ -966,6 +980,8 @@ local function weapons(w: Panel.Window)
 	local press: Press
 	if o.state == "robux" and item then
 		press = get(item)
+	elseif o.state == "pack" then
+		press = inPack()
 	else
 		press = {
 			name = "Get",
@@ -1107,7 +1123,7 @@ local function styleList(kind: string): { string }
 	local season = Seasons.running(Workspace:GetServerTimeNow()).season
 	local list: { string } = {}
 	for name, x in Config.Styles do
-		local fits = x.kind == kind or (kind == "wings" and x.kind == "crown")
+		local fits = x.kind == kind or (kind == "wings" and (x.kind == "crown" or x.kind == "sidekick"))
 		if fits and (not x.season or save.styles[name] or x.season == season.id) and (not x.premium or save.styles[name] or offered(seller(name))) then
 			table.insert(list, name)
 		end
@@ -1123,8 +1139,8 @@ end
 local function styles(w: Panel.Window)
 	local kind = if tab == "Auras" then "aura" elseif tab == "Wings" then "wings" else "trail"
 	local names = { { "Mine", "Trails" }, { "Auras", "Auras" } }
-	if Config.Vespera.on or save.styles.MonarchWings or save.styles.VesperaCrown then
-		table.insert(names, { "Wings", "Wings" })
+	if #styleList("wings") > 0 and (Config.Vespera.on or save.styles.MonarchWings or save.styles.VesperaCrown or save.styles.Bandit) then
+		table.insert(names, { "Wings", if table.find(styleList("wings"), "Bandit") then "Extras" else "Wings" })
 	end
 	tabs(w, names)
 	local running = Seasons.running(Workspace:GetServerTimeNow())
@@ -1143,6 +1159,8 @@ local function styles(w: Panel.Window)
 			tag, how[name] = n .. "/" .. x.won .. " wins", string.format("Win %d rounds to earn it. You've won %d.", x.won, n)
 		elseif x.stars then
 			tag, how[name] = "Star " .. x.stars, "Reach Star " .. x.stars .. " to earn it."
+		elseif item and item.kind == "pack" then
+			state, tag, how[name] = "pack", "Starter Pack", "Only in the Starter Pack."
 		elseif item then
 			state, tag, how[name] = "robux", cost(item), if x.season then "Only sold this season." else "Always here for you."
 		elseif x.season then
@@ -1183,6 +1201,9 @@ local function styles(w: Panel.Window)
 	if o.state == "robux" and item then
 		press = get(item)
 		press.name = "Get"
+	elseif o.state == "pack" then
+		press = inPack()
+		press.name = "Get"
 	elseif o.state == "earn" then
 		press = dull(o.tag)
 		press.name = "Get"
@@ -1216,8 +1237,7 @@ local POSTER: { [string]: Color3 } = {
 	Auto = Color3.fromRGB(122, 72, 16),
 	Velvet = Color3.fromRGB(100, 24, 56),
 	Emerald = Color3.fromRGB(20, 80, 54),
-	Warm = Color3.fromRGB(128, 48, 24),
-	Pack = Color3.fromRGB(74, 30, 128),
+	Pack = Color3.fromRGB(104, 26, 44),
 }
 type Poster = { id: string, title: string, line: string, art: number, lit: boolean?, presses: { Press } }
 -- (`Look.room` in a window: five fit side by side on any screen, and never taller than they need be.)
@@ -1478,100 +1498,96 @@ local function looks(w: Panel.Window)
 	end
 end
 
--- What's on the first page, if there's anything for them there: a few things together for less, and nests
--- that hatch twice as fast.
-local function deals(): (boolean, boolean)
-	local pack, warm = Products.byId.Pack, Products.byId.Warm
-	local clear = not save.pack and save.extra + (pack.count or 0) <= Config.Extra.most
-	for _, style in pack.with or ({} :: { string }) do
-		clear = clear and not save.styles[style]
-	end
-	return clear and offered(pack), save.warm or (offered(warm) and Menus.rush())
+-- What's on the first page, if there's anything for them there: the Starter Pack, until it's theirs.
+local function deals(): boolean
+	return not save.pack and offered(Products.byId.Pack)
 end
 local function dealsPage(w: Panel.Window)
-	local has, warm = deals()
-	local _, ch, gap, y = sizes(w)
-	local wide = (w.wide - gap) / 2
-	local small = w.small
-	local x = if has and warm then 0 else (w.wide - wide) / 2
-	-- (Pictures along the top, then what it is, then the price.)
-	local bh, pad = if small then 48 else 58, if small then 8 else 12
-	local high = ch - bh - pad - (if small then 72 else 98)
-	local function big(id: string, title: string, line: string, lit: boolean, press: Press): (Frame, Frame)
-		local colour = POSTER[id]
-		local f = Look.box(w.body, id, UDim2.fromOffset(wide, ch), UDim2.fromOffset(x, y), colour)
-		Look.round(f, 16)
-		Look.edge(f, if lit then Palette.Lime else Palette.Gold, if lit then 4 else 3)
-		local top = Look.box(f, "Top", UDim2.fromOffset(wide - pad * 2, high - pad), UDim2.fromOffset(pad, pad), colour, 1)
-		local t = words(f, "Name", title, if small then 25 else 34, high + 2, true)
-		t.Size = UDim2.new(1, 0, 0, if small then 30 else 40)
-		Look.outline(t, if small then 3 else 3.5)
-		local l = words(f, "Line", line, if small then 14 else 18, 0, false)
-		wrap(l)
-		l.Position, l.Size = UDim2.fromOffset(10, high + (if small then 33 else 44)), UDim2.fromOffset(wide - 20, if small then 34 else 46)
-		presses(f, { press }, wide, bh, pad, if small then 25 else 33)
-		x += wide + gap
-		return f, top
+	local _, ch, _, y = sizes(w)
+	local item, small = Products.byId.Pack, w.small
+	local colour = POSTER.Pack
+	local f = Look.box(w.body, "Pack", UDim2.fromOffset(w.wide, ch), UDim2.fromOffset(0, y), Look.WHITE)
+	Look.round(f, 16)
+	Look.shade(f, Color3.fromRGB(196, 58, 62), colour, 60)
+	Look.edge(f, Palette.Gold, 3.5)
+	-- Him, with his loot, across the left of it...
+	local left = math.floor(w.wide * 0.4)
+	local hero = Look.box(f, "Hero", UDim2.fromOffset(left, ch), nil, Look.WHITE, 1)
+	hero.ClipsDescendants = true
+	local v = Dress.bandit(hero, true)
+	v.AnchorPoint = Vector2.new(0.5, 0.5)
+	local across = math.min(left, ch) * 1.06
+	v.Size, v.Position = UDim2.fromOffset(across, across), UDim2.fromScale(0.5, 0.5)
+	-- ...and on the right what he's saying, the three things, and the price.
+	local pad = if small then 10 else 16
+	local x, wide = left + (if small then 2 else 6), w.wide - left - pad - (if small then 2 else 6)
+	local title, line = if small then 27 else 42, if small then 14.5 else 20
+	local t = words(f, "Name", "Starter Pack", title, 0, true, Palette.Yellow)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Position, t.Size = UDim2.fromOffset(x, if small then 6 else 14), UDim2.fromOffset(wide, title + 6)
+	Look.outline(t, if small then 3 else 4)
+	local l = words(f, "Line", "He robbed you. Now he's on YOUR side!", line, 0, true, Look.WHITE)
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Position, l.Size = UDim2.fromOffset(x, (if small then 12 else 20) + title), UDim2.fromOffset(wide, line + 8)
+	Look.outline(l, 2)
+	local bh = if small then 46 else 60
+	local top = title + line + (if small then 24 else 40)
+	local high = ch - top - bh - pad - (if small then 8 else 14)
+	local gap = if small then 7 else 12
+	local each = (wide - gap * 2) / 3
+	local name, says = if small then 19 else 26, if small then 29 else 40
+	for k, o in {
+		{
+			"Bandit",
+			"Goes everywhere with you",
+			function(box: Frame)
+				return Dress.bandit(box)
+			end,
+		},
+		{
+			Config.Weapons.Loot.name,
+			"Bonks two at once",
+			function(box: Frame)
+				return Hud.weaponIcon(box, "Loot")
+			end,
+		},
+		{
+			Config.Styles.Scarf.name,
+			"Flies out behind you",
+			function(box: Frame)
+				return Dress.scarf(box)
+			end,
+		},
+	} :: { { any } } do
+		local b = Look.box(f, "Part" .. k, UDim2.fromOffset(each, high), UDim2.fromOffset(x + (k - 1) * (each + gap), top), Look.INK, 0.55)
+		Look.round(b, 12)
+		local art = math.min(each, high - name - says - 2)
+		local box = Look.box(b, "Art", UDim2.fromOffset(art, art), UDim2.new(0.5, -art / 2, 0, 2), Look.WHITE, 1)
+		o[3](box).Size = UDim2.fromScale(1, 1)
+		local n = words(b, "Name", o[1], if small then 14 else 20, 0, true)
+		n.Position, n.Size = UDim2.new(0, 2, 1, -name - says), UDim2.new(1, -4, 0, name)
+		local s = words(b, "Says", o[2], if small then 12 else 15, 0, false)
+		wrap(s)
+		s.Position, s.Size = UDim2.new(0, 4, 1, -says), UDim2.new(1, -8, 0, says - 3)
 	end
-	if has then
-		local item = Products.byId.Pack
-		-- (What they'd come to one by one is said only when Roblox has given every price, and it's more.)
-		local alone: number? = 0
-		for _, o in { Products.selling("style", "Velvet"), Products.selling("style", "Emerald"), Products.byId.Time5 } :: { any } do
-			local price = if offered(o) then Menus.robux(o.product) else nil
-			alone = if alone and price then alone + price else nil
-		end
-		local now = Menus.robux(item.product)
-		local line = if alone and now and alone > now then "One by one: " .. exact(alone) .. " Robux. Together: " .. exact(now) .. "!" else "All three in one go. One pack each!"
-		local _, top = big("Pack", "Starter Pack", line, false, get(item))
-		local three = {
-			{ Products.selling("style", "Velvet"), Config.Styles.Velvet.name .. " Trail" },
-			{ Products.selling("style", "Emerald"), Config.Styles.Emerald.name .. " Aura" },
-			{ Products.byId.Time5, (item.count or 0) .. " Extra Times" },
-		} :: { { any } }
-		local inner = 8
-		local each = (wide - pad * 2 - inner * 2) / 3
-		local name = if small then 20 else 26
-		for k, o in three do
-			local b = Look.box(top, "Part" .. k, UDim2.fromOffset(each, high - pad), UDim2.fromOffset((k - 1) * (each + inner), 0), Palette.shade(POSTER.Pack, 0.12))
-			Look.round(b, 12)
-			local i = Art.whole(b, "Art", o[1].picture)
-			i.Size = UDim2.new(1, 0, 1, -name)
-			Look.round(i, 12)
-			local t = words(b, "Name", o[2], if small then 13 else 17, 0, true)
-			t.Position, t.Size = UDim2.new(0, 2, 1, -name), UDim2.new(1, -4, 0, name)
-		end
-	end
-	if warm then
-		local item = Products.byId.Warm
-		local f, top = big("Warm", "Warm Nests", "Every cocoon hatches in half the time. For good!", save.warm, if save.warm then dull("They're warm") else get(item))
-		local side = math.min(high - pad, (wide - pad * 2) * 0.56)
-		local i = Art.whole(top, "Art", item.picture)
-		i.Size = UDim2.new(0, side, 1, 0)
-		Look.round(i, 12)
-		local t = words(top, "Twice", "2x", if small then 58 else 84, 0, true, Palette.Yellow)
-		t.Position, t.Size = UDim2.new(0, side, 0.5, if small then -46 else -66), UDim2.new(1, -side, 0, if small then 58 else 84)
-		Look.outline(t, if small then 4 else 5)
-		local s = words(top, "Faster", "FASTER", if small then 23 else 32, 0, true)
-		s.Position, s.Size = UDim2.new(0, side, 0.5, if small then 12 else 20), UDim2.new(1, -side, 0, if small then 28 else 38)
-		Look.outline(s, if small then 3 else 3.5)
-		-- (What's in a cocoon is up to chance: what each can hold is a press away, as it is for Hatch Now.)
-		local b = Look.button(f, "Odds", UDim2.fromOffset(if small then 58 else 72, if small then 44 else 46), Look.VIOLET, "Odds", if small then 14 else 18, function()
-			Menus.open("Pets")
-			Menus.tab("Book")
-		end)
-		b.AnchorPoint, b.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 8)
-	end
+	local b, price = Look.button(f, "GetPack", UDim2.fromOffset(if small then 150 else 220, bh), Palette.Lime, cost(item), if small then 25 else 34, get(item).press)
+	b.Position = UDim2.fromOffset(x, ch - bh - pad)
+	Look.robux(price)
+	-- (True: none of the three is sold, won or given anywhere else.)
+	local only = words(f, "Only", "Only in this pack. Yours for good!", if small then 13 else 17, 0, true, Look.WHITE)
+	wrap(only)
+	only.TextXAlignment = Enum.TextXAlignment.Left
+	local from = x + (if small then 160 else 236)
+	only.Position, only.Size = UDim2.fromOffset(from, ch - bh - pad), UDim2.fromOffset(w.wide - from - pad, bh)
 end
 
 -- Whether there's a shop to show this player: something on sale, or bought already.
 function Menus.selling(): boolean
-	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or save.warm or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
+	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
 end
 local function shop(w: Panel.Window)
 	local pages = { { "Mine", "Powers" }, { "Boosts", "Boosts" }, { "Looks", "Looks" } }
-	local has, warm = deals()
-	if has or warm then
+	if deals() then
 		table.insert(pages, 1, { "Deals", "Deals" })
 	elseif tab == "Deals" then
 		tab = "Mine"
@@ -2100,7 +2116,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		across = 1080, -- (five posters side by side)
 		draw = shop,
 		of = function()
-			local bits = { tab, save.weapon, table.concat(save.slots, " "), save.trail, save.aura, save.extra, tostring(save.warm), tostring(save.pack), Seasons.running(Workspace:GetServerTimeNow()).key } :: { any }
+			local bits = { tab, save.weapon, table.concat(save.slots, " "), save.trail, save.aura, save.extra, tostring(save.pack), Seasons.running(Workspace:GetServerTimeNow()).key } :: { any }
 			for _, item in Products.list do
 				table.insert(bits, cost(item))
 				local name = item.gives or ""
@@ -2138,7 +2154,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		high = 520,
 		draw = styles,
 		of = function()
-			local bits = { tab, page, save.trail, save.aura, save.wings, save.crown, save.won } :: { any }
+			local bits = { tab, page, save.trail, save.aura, save.wings, save.crown, save.sidekick or "", save.won } :: { any }
 			for name, x in Config.Styles do
 				table.insert(bits, name .. tostring(save.styles[name]) .. tostring(save.money >= x.price) .. (if x.premium then cost(seller(name) :: Products.Item) else ""))
 			end
@@ -2242,9 +2258,8 @@ function Menus.open(name: string)
 		return
 	end
 	tab, page, rolled = "Mine", 1, 0
-	if name == "Shop" then
-		local has, warm = deals()
-		tab = if has or (warm and not save.warm) then "Deals" else "Mine"
+	if name == "Shop" and deals() then
+		tab = "Deals"
 	end
 	bookKind, freshOn = "", ""
 	table.clear(picked) -- (what they have on is what's up)

@@ -206,7 +206,7 @@ do
 	check("knocked out while holding: it falls, still theirs until someone takes it", c.fighters.a.outUntil ~= nil and c.objects[1].state == "loose" and c:winnerOf(1) == "a" and c.fighters.a.holding == nil)
 	-- The boost.
 	local walk = c:pace("b", 30)
-	check("the boost makes you faster, for a moment", c:boost("b", 30) and c:pace("b", 31) > walk * 1.4 and c:pace("b", 32.6) == walk)
+	check("the boost makes you faster, for a moment", c:boost("b", 30) and c:pace("b", 32.9) > walk * 1.6 and c:pace("b", 33.1) == walk)
 	check("...and then has to recharge", c:boost("b", 41.9) == false and c:boost("b", 42.1) == true)
 	take("b", 2, 50)
 	c.fighters.b.boostAt = -100
@@ -939,7 +939,7 @@ do
 	local Person = require("./person")
 	local function play(level)
 		local won, took = 0, 0
-		for s = 1, 24 do
+		for s = 1, 40 do
 			local p = Person.new("f1", 0.6, s)
 			Room.use(Room.ORDER[s % #Room.ORDER + 1])
 			local wins, match = Arena.round({ seed = 400 + s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, drive = p.drive, level = level })
@@ -953,7 +953,7 @@ do
 	local easy, soft = play(0)
 	local hard, sore = play(1)
 	Room.use("Garden")
-	check("the best computer players are a good deal harder to beat than the worst", easy >= hard + 4 and sore > soft * 1.3, easy .. " and " .. hard .. " of 24; hit " .. soft .. " and " .. sore)
+	check("the best computer players are a good deal harder to beat than the worst", easy >= hard * 1.4 and sore > soft * 1.3, easy .. " and " .. hard .. " of 40; hit " .. soft .. " and " .. sore)
 end
 
 ---------------------------------------------------------------------------------------------------

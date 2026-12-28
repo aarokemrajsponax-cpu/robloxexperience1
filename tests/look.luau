@@ -157,6 +157,56 @@ function SHOW.kit()
 		stdio.ewrite("golden " .. k .. " " .. id .. "\n")
 	end
 end
+-- What's in the thumbnails (tools/art/scenes), caught in the middle of moving: each alone in a cell 40 wide.
+function SHOW.thumbs()
+	local Pet, Bandit, Weapon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Bandit"), Load.module("src/shared/Models/Weapon")
+	local stdio = require("@lune/stdio")
+	local A, n = CF.Angles, 0
+	local function cell(kind, name)
+		n += 1
+		stdio.ewrite(kind .. " " .. n .. " " .. name .. "\n")
+		return CF.new(n * 40, 0, 0)
+	end
+	-- Bandit: flat out with something over his head; and with his arms down, as he stands about.
+	for _, how in { "run", "stand" } do
+		local at = cell("bandit", how)
+		local b = Pet.build("raccoon", at, W)
+		local _, _ = Bandit.wear(b.model, at, 1)
+		if how == "run" then
+			Pet.pose(b, at, { legBL = A(-1.25, 0, 0), legBR = A(1.1, 0, 0), armL = A(-2.5, 0, 0.35), armR = A(-2.5, 0, -0.35), tail = A(0.25, 0.3, 0) })
+			Bandit.streamer(b.model, at * CF.new(0.5, 1.82, 0.72) * A(0, -1.05, 0.22), 3.4, 0.86)
+			Bandit.streamer(b.model, at * CF.new(0.35, 1.7, 0.72) * A(0, -1.5, -0.05), 2.6, 0.7)
+		end
+	end
+	-- Pets running at you: corner to corner, or bounding, wings wide.
+	for k, id in { "lion", "tiger", "dragon", "unicorn", "penguin", "pup", "panda", "axolotl", "fox", "kraken", "phoenix", "wolf", "bunny", "redpanda", "kitsune", "griffin", "piglet", "duck", "hamster", "koala" } do
+		local at = cell("run", id)
+		local b = Pet.build(id, at, W)
+		local s = if k % 2 == 0 then 1 else -1
+		Pet.pose(b, at, {
+			legFL = A(-0.62 * s, 0, 0), legBR = A(-0.55 * s, 0, 0), legFR = A(0.62 * s, 0, 0), legBL = A(0.55 * s, 0, 0),
+			armL = A(-0.9 * s, 0, 0.2), armR = A(0.9 * s, 0, -0.2), tail = A(0.2, 0.25 * s, 0),
+			wingL = A(0, 0, -0.45), wingR = A(0, 0, 0.45), earL = A(0.15, 0, 0.12), earR = A(0.15, 0, -0.12),
+		})
+	end
+	for _, w in { "Bat", "Pan", "Trout", "Squeaker", "Pillow", "Slap", "Lolly", "Glove", "Anchor", "Moon", "Storm", "Loot" } do
+		Weapon.build(w, cell("weapon", w), W)
+	end
+	for _, id in { "lion", "dragon", "fox" } do
+		Pet.build(id, cell("golden", id), W, "Gold")
+	end
+	for _, name in { "Coin", "Crown", "Star" } do
+		local f = Load.Instance.new("Folder")
+		f.Parent = W
+		local at = cell("icon", name)
+		Load.module("src/shared/Models/Icon").build(name, f)
+		for _, p in f:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = at * p.CFrame
+			end
+		end
+	end
+end
 -- Everything on the picture sheets (Shared/Art), each alone in a cell 40 wide. (For tools/art/scenes/sheets.py.)
 function SHOW.sheet()
 	local Models = "src/shared/Models/"
@@ -365,6 +415,8 @@ function SHOW.products()
 			Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, layer[3], look)
 		end
 	end
+	-- 13: the raccoon, his loot and his scarf.
+	Load.module("src/shared/Models/Bandit").show(W, at(13) * CF.Angles(0, 0.12, 0), true)
 	-- 12: a pup with its paws out, and the money coming to it by itself.
 	do
 		local Pet, Icon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Icon")
@@ -504,6 +556,98 @@ function SHOW.finishes()
 			Pet.build(id, CF.new((k - 3.5) * 7.4, 0.85, row * 9 - 16) * CF.Angles(0, 0.35, 0), W, if finish == "none" then nil else finish)
 		end
 	end
+end
+-- A new player's way out to the pad, lights over it; and the moment they get there.
+function SHOW.way()
+	SHOW.base()
+	local Plot, Trail, Effects = Load.module("src/shared/Plot"), Load.module("src/client/Views/Trail"), Load.module("src/client/Fx/Effects")
+	local Bodies, Pal = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Palette")
+	local b = Bodies.bot("you", "You", W, nil, Load.module("src/shared/Config").Bots.cast[2])
+	local there = process.env.THERE ~= nil
+	local at = if there then Plot.Pad else Plot.Arrive + V.new(0, 0, 4)
+	b.body.place(at, V.new(0, 0, 1))
+	if there then
+		local up = at + V.new(0, 3, 0)
+		Effects.ring(at + V.new(0, 0.4, 0), Pal.Gold, 22, 0.55)
+		Effects.sparkle(up, Pal.Gold, 36, 18, 1)
+		Effects.coins(up, 14)
+		for _ = 1, 7 do
+			Load.clock += 0.04
+			Effects.step(nil, 0.04)
+		end
+	else
+		local stops = { V.new(0, Plot.FLOOR, Plot.HALL.front - 3), V.new(0, 0, Plot.HALL.front + 9), Plot.Pad }
+		for f = 1, 3 do
+			Trail.step(2 + f * 0.05, at + V.new(0, 0.4, 0), stops, true)
+		end
+	end
+	local out = Load.dm:GetService("Workspace")
+	for _, name in { "Guide", "Effects" } do
+		local f = out:FindFirstChild(name)
+		if f then
+			f.Parent = W
+		end
+	end
+end
+-- Somebody with the Starter Pack on, running (then standing about): his scarf round their neck, him beside them.
+function SHOW.pals()
+	SHOW.floor(60, 40)
+	local Bodies = Load.module("src/server/Services/Bodies")
+	local StyleView, SidekickView, WeaponView = Load.module("src/client/Views/StyleView"), Load.module("src/client/Views/SidekickView"), Load.module("src/client/Views/WeaponView")
+	local cast = Load.module("src/shared/Config").Bots.cast
+	local all = {}
+	for k, x in { -7, 7 } do
+		local b = Bodies.bot("pal" .. k, "Pal", W, nil, cast[k + 1])
+		local p = Load.Instance.new("Player")
+		p.Name, p.UserId, p.Character = "Pal" .. k, 900 + k, b.model
+		p:SetAttribute("Sidekick", "Bandit")
+		b.model:SetAttribute("Trail", "Scarf")
+		b.model:SetAttribute("Weapon", "Loot")
+		b.model:SetAttribute("Fighter", "pal" .. k)
+		table.insert(Load.players, p)
+		table.insert(all, { model = b.model, x = x, run = k == 1 })
+	end
+	for f = 1, 60 do
+		Load.clock += 1 / 30
+		for _, a in all do
+			local z = if a.run then 24 - f / 30 * 24 * 0.9 * 0.55 else 0
+			Bodies.place(a.model, V.new(a.x, 0, z), if a.run then V.new(0.35, 0, -1) else V.new(-0.3, 0, -1))
+		end
+		StyleView.step(f / 30, V.new(0, 5, -14))
+		SidekickView.step(f / 30, 1 / 30, V.new(0, 5, -14), false)
+	end
+	for _, a in all do
+		local h = WeaponView.watch(a.model)
+		if h then
+			WeaponView.pose(a.model, h, 0.5, 0)
+		end
+	end
+	-- (Nothing holds welded things together here but this.)
+	for _ = 1, 8 do
+		for _, d in W.Parent:GetDescendants() do
+			if d.ClassName == "Weld" and d.Part0 and d.Part1 then
+				d.Part1.CFrame = d.Part0.CFrame * d.C0 * d.C1:Inverse()
+			end
+		end
+	end
+	local extra = W.Parent and W.Parent:FindFirstChild("Sidekicks") or Load.dm:GetService("Workspace"):FindFirstChild("Sidekicks")
+	if extra and extra.Parent ~= W then
+		extra.Parent = W
+	end
+end
+-- Bandit, with his loot, and what else is in the Starter Pack.
+function SHOW.pack()
+	SHOW.floor(40, 24)
+	local Bandit, Weapon = Load.module("src/shared/Models/Bandit"), Load.module("src/shared/Models/Weapon")
+	Bandit.show(W, CF.new(-7, 0.85, 0) * CF.Angles(0, 0.12, 0), true)
+	Bandit.show(W, CF.new(1, 0.85, 0) * CF.Angles(0, 0.5, 0))
+	Weapon.build("Loot", CF.new(6, 2.4, 0) * CF.Angles(0, 0.4, 0) * CF.Angles(0, 0, -0.2), W)
+	local f = Load.Instance.new("Folder")
+	Bandit.scarf(f)
+	for _, d in f:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = CF.new(11, 4, 0) * d.CFrame end
+	end
+	f.Parent = W
 end
 function SHOW.weapons()
 	local Weapon = Load.module("src/shared/Models/Weapon")

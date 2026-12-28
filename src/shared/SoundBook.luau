@@ -28,6 +28,8 @@ local SoundBook: { [string]: Sound } = {
 	hit_Pan = { climb = 1.6, pitch = 1, spread = 0.04, takes = { { id = 9125782644, from = 0.00, to = 0.50, volume = 0.87 }, { id = 9125781216, from = 0.00, to = 0.71, volume = 0.88 }, { id = 9125782020, from = 0.00, to = 0.62, volume = 1.15 } }, with = { { id = 9117969717, from = 0.01, to = 0.36, volume = 0.38 } } },
 	swing_Pillow = { pitch = 0.85, spread = 0.08, takes = { { id = 9126046512, from = 0.03, to = 0.59, volume = 0.80 } } },
 	hit_Pillow = { climb = 1.6, pitch = 1, spread = 0.06, takes = { { id = 9117373366, from = 0.56, to = 1.04, volume = 0.45 } }, with = { { id = 9113487875, from = 0.00, to = 0.40, volume = 1.20 } } },
+	swing_Loot = { pitch = 0.95, spread = 0.07, takes = { { id = 9126284289, from = 0.18, to = 0.71, volume = 1.20 } } },
+	hit_Loot = { climb = 1.6, pitch = 1, spread = 0.06, takes = { { id = 9113850111, from = 0.00, to = 0.60, volume = 0.70 } }, with = { { id = 9113487875, from = 0.00, to = 0.40, volume = 1.10 } } },
 	swing_Trout = { pitch = 1.15, spread = 0.08, takes = { { id = 9126046512, from = 0.03, to = 0.59, volume = 1.00 } } },
 	hit_Trout = { climb = 1.6, pitch = 1, spread = 0.06, takes = { { id = 9120648335, from = 0.00, to = 0.50, volume = 1.60 }, { id = 9120647263, from = 0.00, to = 0.50, volume = 1.60 }, { id = 9120642985, from = 0.00, to = 0.50, volume = 1.30 }, { id = 9120647610, from = 0.00, to = 0.50, volume = 1.35 } }, with = { { id = 9117969584, from = 0.00, to = 0.30, volume = 0.36 } } },
 	swing_Lolly = { pitch = 1, spread = 0.08, takes = { { id = 9113305311, from = 0.01, to = 0.47, volume = 0.77 }, { id = 9113305333, from = 0.01, to = 0.47, volume = 0.77 } } },

@@ -1411,17 +1411,29 @@ local function rareHere(finest: boolean)
 end
 
 -- This player's own health and buttons, wherever they're fighting.
+local rushed = 0
 local function gear(now: number, dt: number, serverNow: number, camera: Camera?): { [string]: any }
 	local boosting = left("Boost", serverNow) > 0
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
 		-- (The view widens with speed.)
-		local want = if boosting then 82 elseif mine("Power") == "Zoom" then 77 else 70
-		fov += (want - fov) * math.min(1, dt * 7)
+		local want = if boosting then 86 elseif mine("Power") == "Zoom" then 77 else 70
+		fov += (want - fov) * math.min(1, dt * (if boosting then 11 else 6))
 		camera.FieldOfView = fov - Effects.punched(dt)
 	end
 	local r = rootOf(player.Character)
 	if boosting and r and math.random() < dt * 26 then
 		Effects.bits(r.CFrame.Position - Vector3.new(0, 2, 0), { Palette.Yellow, Palette.Orange }, 1, 6, 0.4, 0.35)
+	end
+	if boosting and r and not Effects.calm and now - rushed > 0.07 then
+		-- (Wind going past on either side, while they're really moving.)
+		rushed = now
+		local v = r.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+		if v.Magnitude > 12 then
+			local along = v.Unit
+			local side = Vector3.new(-along.Z, 0, along.X) * (if math.random() < 0.5 then -1 else 1) * (2.4 + math.random() * 2)
+			local at = r.CFrame.Position + side + along * 5 + Vector3.new(0, math.random() * 4 - 1.6, 0)
+			Effects.streak(at, at - along * 7, Palette.White, 0.12, 0.22)
+		end
 	end
 	local health = mine("Health")
 	local kit = {}

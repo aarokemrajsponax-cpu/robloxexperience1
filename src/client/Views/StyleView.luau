@@ -4,11 +4,13 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Bandit = require(ReplicatedStorage.Shared.Models.Bandit)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Wings = require(ReplicatedStorage.Shared.Models.Wings)
 local Rig = require(script.Parent.Rig)
+local Scarf = require(script.Parent.Scarf)
 
 local StyleView = {}
 
@@ -31,6 +33,7 @@ type Worn = {
 	dust: ParticleEmitter?, -- what falls from them
 	flock: { Rig.Rig }, -- and the butterflies that go with them
 	head: BasePart?, -- their crown
+	scarf: { wrap: Part, tail: Scarf.Scarf }?, -- a real one, round the neck
 }
 
 local FAR = 130
@@ -133,9 +136,20 @@ local function wing(w: Worn, model: Model, name: string)
 end
 
 local function put(model: Model, root: BasePart, trail: string, aura: string, wings: string, crown: string): Worn
-	local w: Worn = { trail = trail, aura = aura, wings = wings, hat = crown, back = nil, dust = nil, flock = {}, head = nil, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, floor = nil, trailing = nil, shards = {}, pieces = {} }
+	local w: Worn = { trail = trail, aura = aura, wings = wings, hat = crown, back = nil, dust = nil, flock = {}, head = nil, root = root, made = {}, emitter = nil, rate = 0, crown = nil, halo = nil, floor = nil, trailing = nil, shards = {}, pieces = {}, scarf = nil }
 	local t = Config.Styles[trail]
-	if t then
+	if t and t.cloth then
+		local m = Kit.model(model, "StyleScarf")
+		local core = Kit.block(m, "Core", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), t.colour, { fade = 1, shadow = false })
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2
+			Kit.egg(m, "Wrap", Vector3.new(0.66, 0.6, 0.56), CFrame.Angles(0, a, 0) * CFrame.new(0, math.sin(a * 2) * 0.04, -0.78), Bandit.link(k), { shadow = false })
+		end
+		Kit.ball(m, "Knot", 0.58, CFrame.new(0.46, -0.04, 0.78), t.colour, { shadow = false })
+		Rig.bind(m, core, nil)
+		w.scarf = { wrap = core, tail = Scarf.make(m, 0.82, 5) }
+		table.insert(w.made, m)
+	elseif t then
 		local ends: { Attachment } = {}
 		for k, y in { 0.9, -1.5 } do
 			local a = Instance.new("Attachment")
@@ -270,7 +284,10 @@ local function put(model: Model, root: BasePart, trail: string, aura: string, wi
 	return w
 end
 
+local last = 0
 function StyleView.step(now: number, eye: Vector3)
+	local dt = math.clamp(now - last, 0, 0.1)
+	last = now
 	for model, w in worn do
 		if not model.Parent or not w.root.Parent then
 			strip(model)
@@ -317,6 +334,18 @@ function StyleView.step(now: number, eye: Vector3)
 			local high = math.sin(now * 1.3 + k * 1.9) * 1.5
 			local here_ = at + Vector3.new(math.cos(turn) * 2.7, if hidden then -60 else high, math.sin(turn) * 2.7)
 			p.CFrame = CFrame.new(here_) * CFrame.Angles(0, -turn + math.pi / 2, math.sin(now * 1.7 + k) * 0.5)
+		end
+		local scarf = w.scarf
+		if scarf then
+			local chest = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+			local on = if chest and chest:IsA("BasePart") then chest.CFrame * CFrame.new(0, chest.Size.Y / 2 + 0.06, 0) else root.CFrame * CFrame.new(0, 1, 0)
+			if hidden then
+				scarf.wrap.CFrame = on * CFrame.new(0, -60, 0)
+				Scarf.hide(scarf.tail)
+			else
+				scarf.wrap.CFrame = on
+				Scarf.step(scarf.tail, root.CFrame, on * Vector3.new(0.5, -0.06, 0.92), now, dt)
+			end
 		end
 		if w.back then
 			-- (Folded back and slow while they stand; wide and quick when they run.)

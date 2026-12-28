@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Art = require(ReplicatedStorage.Shared.Art)
+local Bandit = require(ReplicatedStorage.Shared.Models.Bandit)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Style = require(ReplicatedStorage.Shared.Models.Style)
@@ -98,10 +99,27 @@ local function streaks(parent: Instance, name: string, x: number, y: number, w: 
 	end
 end
 
+-- What's in the Starter Pack is always drawn in 3D: the raccoon, and the scarf. (Used on the Deals page too.)
+function Dress.bandit(parent: Instance, loot: boolean?): ViewportFrame
+	return Look.model(parent, "Bandit", function(world)
+		Bandit.show(world, CFrame.Angles(0, if loot then 0.12 else 0.35, 0), loot)
+	end, if loot then Vector3.new(0.6, 3.1, -16) else Vector3.new(0.35, 2.4, -10), if loot then Vector3.new(0.6, 2.4, 0) else Vector3.new(0.35, 1.85, 0), 26)
+end
+function Dress.scarf(parent: Instance): ViewportFrame
+	return Look.model(parent, "Scarf", function(world)
+		Bandit.scarf(world)
+	end, Vector3.new(0.5, 1.0, -7.4), Vector3.new(0.5, 0, 0), 26)
+end
+
 -- The small one, filling a box `w` by `h`.
 function Dress.tile(parent: Instance, name: string, w: number, h: number)
 	local s = Config.Styles[name]
 	local size = math.min(w, h)
+	if s.kind == "sidekick" or s.cloth then
+		local v = if s.cloth then Dress.scarf(parent) else Dress.bandit(parent)
+		v.Size = UDim2.fromScale(1, 1)
+		return
+	end
 	if not Art.has("style Ribbon") then
 		if s.kind == "trail" then
 			streaks(parent, name, 0.5, 0.5, w * 0.84, size * 0.72, -12, 2)
@@ -142,7 +160,7 @@ function Dress.stage(parent: Instance, name: string, w: number, h: number)
 	local s = Config.Styles[name]
 	local drawn = Art.has("style Ribbon")
 	local trail = s.kind == "trail"
-	local x = if trail then 0.3 else 0.5
+	local x = if trail or s.kind == "sidekick" then 0.3 else 0.5
 	local you = Instance.new("ImageLabel")
 	you.Name = "You"
 	you.BackgroundTransparency = 1
@@ -152,6 +170,20 @@ function Dress.stage(parent: Instance, name: string, w: number, h: number)
 	you.ScaleType = Enum.ScaleType.Fit
 	you.ZIndex = 5
 	you.Image = string.format("rbxthumb://type=Avatar&id=%d&w=420&h=420", math.max(1, Dress.me))
+	if s.kind == "sidekick" or s.cloth then
+		-- (You, and him or it beside you.)
+		if drawn then
+			glow(parent, 0.5, h * 1.9, h * 1.35, Palette.shade(s.colour, 0.1), 0.45)
+		end
+		local v = if s.cloth then Dress.scarf(parent) else Dress.bandit(parent)
+		v.AnchorPoint = Vector2.new(0.5, 0.5)
+		-- (On a narrow card, no bigger than there's room for beside you.)
+		local size = math.min(h * 0.86, w * 0.66)
+		v.Size, v.Position = UDim2.fromOffset(size, size), UDim2.new(1, -size * 0.5, 0.56, 0)
+		v.ZIndex = 4
+		you.Parent = parent
+		return
+	end
 	if not drawn then
 		if trail then
 			streaks(parent, name, 0.64, 0.5, w * 0.66, h * 0.62, -6, 4)

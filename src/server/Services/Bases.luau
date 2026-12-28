@@ -241,7 +241,7 @@ local function fill(home: Home)
 		local rarity = table.remove(s.queue, 1) :: string
 		for n = 1, E.nests do
 			if not used[n] then
-				local of = Config.Rarities[rarity].open * (if s.warm then Config.Warm.share else 1)
+				local of = Config.Rarities[rarity].open
 				table.insert(s.hatching, { nest = n, rarity = rarity, opens = clock() + of, of = of })
 				break
 			end
@@ -301,6 +301,11 @@ local function step(home: Home, done: number)
 	if home.save.step == done then
 		home.save.step = if done >= 4 then 0 else done + 1
 		changed(home)
+		if done >= 4 then
+			-- (All five stars, seen through to the end: what Orin promised them. There's no way back to here, so it's once.)
+			Bases.give(home.player, E.firstPrize, true)
+			show(home.player, "gift", { from = "Orin", cocoon = E.firstPrize, stars = true })
+		end
 	end
 end
 
@@ -585,8 +590,10 @@ function ASK.weapon(home, name)
 	home.save.weapon = name
 	changed(home)
 end
--- Trails, auras, wings and crowns are worn on the character, for everyone to see.
+-- Trails, auras, wings and crowns are worn on the character, for everyone to see. (A sidekick is his own
+-- raccoon: he goes with the player.)
 local function dress(home: Home)
+	home.player:SetAttribute("Sidekick", if home.save.sidekick ~= "" then home.save.sidekick else nil)
 	local character = home.player.Character
 	if character then
 		character:SetAttribute("Trail", if home.save.trail ~= "" then home.save.trail else nil)
@@ -855,6 +862,7 @@ local function closed(player: Player, save: Data.Save)
 				f:SetAttribute(name, nil)
 			end
 			player:SetAttribute("Buddy", nil)
+			player:SetAttribute("Sidekick", nil)
 		end
 		word(modelOf(home.k), "Owner", "Name", "Free base")
 		word(modelOf(home.k), "Owner", "Money", "")
@@ -1006,23 +1014,17 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 	elseif item.kind == "auto" then
 		s.auto = true
 		home.padAt = 0
-	elseif item.kind == "warm" then
-		-- (The ones there already warm up too: what's left of their wait is halved.)
-		if not s.warm then
-			s.warm = true
-			local now = clock()
-			for _, h in s.hatching do
-				h.opens = now + math.max(0, h.opens - now) * Config.Warm.share
-				h.of *= Config.Warm.share
-			end
-		end
 	elseif item.kind == "pack" then
 		s.pack = true
-		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 0))
 		local worn: any = s
-		for _, style in item.with or ({} :: { string }) do
-			s.styles[style] = true
-			worn[Config.Styles[style].kind] = style
+		for _, x in item.with or ({} :: { { kind: string, gives: string } }) do
+			if x.kind == "weapon" then
+				s.weapons[x.gives] = true
+				s.weapon = x.gives
+			else
+				s.styles[x.gives] = true
+				worn[Config.Styles[x.gives].kind] = x.gives
+			end
 		end
 		dress(home)
 	elseif name and Config.Styles[name] then
