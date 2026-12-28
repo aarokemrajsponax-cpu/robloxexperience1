@@ -33,6 +33,9 @@ export type View = {
 	last: number, -- when it was last moved
 	roll: number, -- (the panda's: how far over it is)
 	moved: boolean, -- its legs aren't where they rest
+	heed: number, -- how far it has turned to look at you, 0 to 1...
+	aim: Vector2, -- ...where you are from its nose (across, up)...
+	glad: number, -- ...and when it last jumped up at seeing you
 }
 -- `lit`: with its light and sparks, if it's fine enough to have any. `shaft`: with a pillar of light
 -- this tall. `size`: times as big.
@@ -149,7 +152,7 @@ function PetView.make(id: string, parent: Instance?, finish: string?, how: How?)
 	return {
 		model = built.model, rig = rig, seed = math.random() * 20, id = id, finish = finish, float = if about and about.look.float then 0.85 * size else 0, size = size, sparks = sparks, rate = 2 + show * 4,
 		gait = built.gait, top = built.top * size, wag = if wide > 1 then 0.4 else 1, blink = (if built.joints.eyes then built.joints.eyes.size else 1) * 0.36 * size,
-		head = head, neck = if rig.joints.head then rig.joints.head.base else nil, sways = sways, last = 0, roll = 0, moved = true,
+		head = head, neck = if rig.joints.head then rig.joints.head.base else nil, sways = sways, last = 0, roll = 0, moved = true, heed = 0, aim = Vector2.zero, glad = -math.huge,
 	}
 end
 
@@ -196,8 +199,9 @@ local GAITS: { [string]: Gait } = {
 }
 
 -- `at`: where its feet are, and which way it faces. `joy`: 0 at rest, up to 0.7 on the go (0.7 is a run), and
--- 1 jumping about.
-function PetView.pose(view: View, at: CFrame, now: number, joy: number?)
+-- 1 jumping about. `you`: somebody's face, for it to look up at once they're near.
+local NOTICE, TURN = 15, 2 -- how near, and how far round it can see
+function PetView.pose(view: View, at: CFrame, now: number, joy: number?, you: Vector3?)
 	local rig = view.rig
 	local joints = rig.joints
 	local g = GAITS[view.gait] or GAITS.waddle
@@ -210,6 +214,28 @@ function PetView.pose(view: View, at: CFrame, now: number, joy: number?)
 	local whim = (t * 0.062) % 1
 	if whim < 0.08 and walk < 0.1 then
 		happy = math.max(happy, sin(whim / 0.08 * math.pi) * 0.75)
+	end
+	-- (Somebody's there: it turns to them, and the first it sees of them it jumps up.)
+	local seen = 0
+	if you then
+		local p = at:PointToObjectSpace(you)
+		local flat = math.sqrt(p.X * p.X + p.Z * p.Z)
+		local across = math.atan2(-p.X, -p.Z)
+		if flat < NOTICE * math.max(1, view.size) and flat > 0.5 and math.abs(across) < TURN then
+			seen = 1
+			local want = Vector2.new(math.clamp(across, -1.05, 1.05), math.clamp(math.atan2(p.Y - view.top * 0.7, flat), -0.35, 0.5))
+			view.aim = if view.heed < 0.05 then want else view.aim:Lerp(want, math.min(1, dt * 7))
+			if view.heed < 0.05 and now - view.glad > 20 then
+				view.glad = now
+				if view.sparks then
+					view.sparks:Emit(if PetView.calm then 3 else 10)
+				end
+			end
+		end
+	end
+	view.heed += (seen - view.heed) * math.min(1, dt * 5)
+	if now - view.glad < 0.95 and walk < 0.1 then
+		happy = math.max(happy, sin((now - view.glad) / 0.95 * math.pi))
 	end
 	if view.sparks then
 		view.sparks.Rate = if PetView.calm then view.rate / 3 else view.rate
@@ -233,6 +259,8 @@ function PetView.pose(view: View, at: CFrame, now: number, joy: number?)
 	local from, to = math.noise(math.floor(beat) * 7.13, view.seed) * 1.3, math.noise(math.floor(beat + 1) * 7.13, view.seed) * 1.3
 	local x = math.clamp((beat % 1) * 5, 0, 1)
 	local look = (from + (to - from) * x * x * (3 - 2 * x)) * (1 - math.max(walk, happy) * 0.7)
+	local raise = view.aim.Y * view.heed * (1 - walk)
+	look += (view.aim.X - look) * view.heed * (1 - walk)
 	local neck = view.neck
 	-- (No neck to speak of: the whole of it turns.)
 	local face = if neck then 0 else look * 0.45
@@ -256,8 +284,8 @@ function PetView.pose(view: View, at: CFrame, now: number, joy: number?)
 
 	-- Everything on the head turns about the head's own middle.
 	if neck then
-		local nod = breath * 0.03 - hop * 0.14 - pitch * 0.6
-		local about = neck * CFrame.Angles(nod, look, sin(t * 0.9) * 0.05 - tip * 0.7) * neck:Inverse()
+		local nod = breath * 0.03 - hop * 0.14 - pitch * 0.6 + raise
+		local about = neck * CFrame.Angles(nod, look, sin(t * 0.9) * 0.05 * (1 + view.heed * 1.6) - tip * 0.7) * neck:Inverse()
 		for _, joint in view.head do
 			joint.weld.C0 = about * joint.base
 		end

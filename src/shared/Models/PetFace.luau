@@ -468,6 +468,39 @@ function PetFace.eyes(P: PetPen.Pen, at: CFrame, size: number, apart: number)
 	end
 end
 
+-- What makes a face of it, and not just a ball with eyes on: brows, soft fur at the cheeks and a tuft between
+-- the ears. (`soft`: what kind of snout has fur round it. Birds, fish and dragons don't.)
+local FURRY: { [string]: boolean } = { cat = true, big = true, wolf = true, fox = true, koala = true, lamb = true, deer = true }
+-- (Each its own temper: how its brows lean. Up in the middle is a dear; down in the middle means business.)
+local BROWS: { [string]: number } = { panther = -0.34, lion = -0.2, tiger = -0.26, stag = -0.12, wolf = -0.28, dragon = -0.36, glacier = -0.2, griffin = -0.3, eclipse = -0.24, nova = -0.12, raven = -0.3, kraken = -0.3, qilin = -0.16, leopard = -0.22, ram = -0.2, raccoon = -0.22, fox = -0.12 }
+local function fluff(P: PetPen.Pen, S: Shape, bird: boolean)
+	local L, egg = P.look, P.egg
+	local fair = PetPen.light(L.fur)
+	local top = S.eyes.Y + 0.5
+	if L.snout ~= "horse" then
+		local lean = BROWS[P.pet.id] or 0.2
+		-- (On a dark face they're lighter than it, so they still show.)
+		local hair = if fair < 0.3 then shade(L.fur, 0.3) else shade(L.fur, -0.42)
+		for _, side in { -1, 1 } do
+			egg("Brow", side * S.eyes.X * 0.98, top, S.eyes.Z + (if bird then 0.12 else 0.08), 0.34, 0.11, 0.16, hair, SOFT, A(rad(-20), side * -0.42, side * -lean))
+		end
+	end
+	if L.snout and FURRY[L.snout] and not L.ruff then
+		-- (Two soft points a side, sweeping down and back.)
+		local tone = if L.muzzle or L.belly then L.fur:Lerp(L.muzzle or L.belly, 0.3) else L.fur
+		for _, side in { -1, 1 } do
+			for k = 0, 1 do
+				egg("Cheek", side * (S.head.X * 0.48 - k * 0.07), -0.32 - k * 0.24, -0.02 - k * 0.08, 0.74 - k * 0.12, 0.3, 0.54, tone, SOFT, A(0, side * 0.3, side * (-0.36 - k * 0.3)))
+			end
+		end
+	end
+	if not L.tuft and not L.horns and not L.top and not L.gem and L.marks ~= "stripes" and L.marks ~= "rosettes" and (bird or L.snout and FURRY[L.snout]) then
+		for k = -1, 1 do
+			egg("Tuft", k * 0.15, S.head.Y / 2 + 0.02 - math.abs(k) * 0.07, -0.16, 0.2, 0.46 - math.abs(k) * 0.12, 0.22, shade(L.fur, 0.08), SOFT, A(rad(-24), 0, -k * 0.6))
+		end
+	end
+end
+
 function PetFace.blush(P: PetPen.Pen, x: number, y: number, z: number)
 	local fair = PetPen.light(P.look.fur) > 0.35
 	for _, side in { -1, 1 } do
@@ -499,6 +532,7 @@ function PetFace.build(P: PetPen.Pen, at: CFrame, size: number, shape: string?)
 		PetFace.blush(P, S.head.X * 0.41, -0.34, -S.head.Z * 0.33)
 	end
 	snout(P, if shape == "flat" then 0.22 else 0)
+	fluff(P, S, shape == "bird")
 	PetFace.eyes(P, at * CF(V(0, S.eyes.Y, S.eyes.Z) * size), size, S.eyes.X)
 	if L.ears ~= "none" then
 		for _, side in { -1, 1 } do

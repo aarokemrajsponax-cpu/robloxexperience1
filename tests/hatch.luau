@@ -14,6 +14,40 @@ local function planned(pet, uid, finish)
 	return Roll.plan(pet.rarity, pet.id, uid, finish, film and film.burst, film ~= nil and film.away)
 end
 
+-- A pet looks up at whoever comes near, and jumps up at the first sight of them; and nobody there, or
+-- somebody a long way off, is nothing to it.
+do
+	local PetView = Load.module("src/client/Views/PetView")
+	local wrong = {}
+	for _, id in { "pup", "tabby", "owl", "axolotl", "whale", "jelly", "dragon", "nova" } do
+		local view = PetView.make(id, Workspace)
+		local at, now = CFrame.new(40, 0, 0), 100
+		local function go(seconds, you)
+			local jumped = 0
+			for _ = 1, seconds * 30 do
+				now += 1 / 30
+				PetView.pose(view, at, now, 0, you)
+				jumped = math.max(jumped, now - view.glad)
+			end
+			local j = view.rig.joints.head
+			local facing = if view.neck and j then (at * j.weld.C0).LookVector else view.rig.root.CFrame.LookVector
+			return math.atan2(-facing.X, -facing.Z)
+		end
+		go(1, Vector3.new(40, 3, -40))
+		local alone = view.heed
+		-- (Ahead of it and to its left.)
+		local left = go(2, Vector3.new(36, 5, -6))
+		local met, first = view.heed, view.glad
+		local right = go(2, Vector3.new(44, 5, -6))
+		go(3, nil)
+		if alone > 0.01 or met < 0.95 or first < 0 or view.heed > 0.01 or left < right + 0.25 or view.glad ~= first then
+			table.insert(wrong, string.format("%s %.2f %.2f %.2f %.2f", id, alone, met, left, right))
+		end
+		view.model:Destroy()
+	end
+	check("a pet turns to look at whoever comes near, and leaves off when they've gone", #wrong == 0, table.concat(wrong, ", "))
+end
+
 -- The plan.
 do
 	local finer, down, wrong, early, longest, other = nil, nil, nil, nil, 0, nil

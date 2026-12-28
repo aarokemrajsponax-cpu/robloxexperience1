@@ -183,13 +183,15 @@ local function pad(own: number?, waiting: number?)
 	end
 end
 
--- `own`: your base's number. `waiting`: the money on your pad.
-function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number?, waiting: number?)
+-- `own`: your base's number. `waiting`: the money on your pad. `you`: where you are, for the pets near you to
+-- look up at.
+function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number?, waiting: number?, you: Vector3?)
 	local shelf = ReplicatedStorage:FindFirstChild("Homes")
 	if not shelf then
 		return
 	end
 	pad(own, waiting)
+	local face = if you then you + Vector3.new(0, 1.5, 0) else nil
 	for k = 1, Plot.COUNT do
 		local data = shelf:FindFirstChild("Home" .. k)
 		local frame = Plot.frame(k)
@@ -213,7 +215,7 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 				-- (Pets a long way off keep still.)
 				if lively or not p.view.model:GetAttribute("Placed") or out then
 					local at = frame * CFrame.new(spot) * CFrame.Angles(0, math.pi, 0)
-					PetView.pose(p.view, if out then at * CFrame.new(0, -400, 0) else at, now, 0)
+					PetView.pose(p.view, if out then at * CFrame.new(0, -400, 0) else at, now, 0, if out then nil else face)
 					p.view.model:SetAttribute("Placed", if out then nil else true)
 				end
 			end

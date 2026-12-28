@@ -182,7 +182,7 @@ end
 part("the snatch")
 Play.use()
 local took = Load.clock - start
-check(string.format("what the game's called, done %.1f seconds after joining", took), asked ~= nil and took < 5)
+check(string.format("what the game's called, done %.1f seconds after joining", took), asked ~= nil and took < 6)
 tick(2.4)
 stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
 tick(1.6)

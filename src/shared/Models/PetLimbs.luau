@@ -49,6 +49,12 @@ function PetLimbs.leg(P: Pen, name: string, hip: Vector3, a: number, b: number, 
 			P.egg("Claw", k * s.X * 0.28, ankle.Y - s.Y * 0.16, ankle.Z - s.Z * 0.62, 0.13, 0.15, 0.26, P.look.claws :: Color3, METAL)
 		end
 	end
+	if foot.look == nil and not P.look.claws and string.sub(name, 4, 4) == "F" then
+		-- (Toes.)
+		for _, x in { -0.17, 0.17 } do
+			P.egg("Toe", x * s.X, ankle.Y - s.Y * 0.04, ankle.Z - s.Z * 0.62, 0.05, s.Y * 0.5, 0.1, shade(foot.colour, -0.34), SOFT)
+		end
+	end
 	if P.look.cloud then
 		-- (It walks on a little cloud of its own.)
 		for k = 0, 1 do

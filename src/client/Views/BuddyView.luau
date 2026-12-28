@@ -142,7 +142,7 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 			-- (In a fight with Vespera, no names in the way.)
 			b.tag.Enabled = player:GetAttribute("Place") ~= "domain"
 		end
-		PetView.pose(b.view, CFrame.new(b.at) * CFrame.Angles(0, b.face, 0), now, b.joy)
+		PetView.pose(b.view, CFrame.new(b.at) * CFrame.Angles(0, b.face, 0), now, b.joy, at.Position + Vector3.new(0, 1.5, 0))
 	end
 	for player in buddies do
 		if not seen[player] then

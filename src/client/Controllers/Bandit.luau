@@ -94,6 +94,12 @@ local function dress(him: PetView.View, folder: Instance): { Link }
 			p:Destroy()
 		end
 	end
+	-- (These instead of his own small ones.)
+	for _, d in him.model:GetDescendants() do
+		if d:IsA("BasePart") and d.Name == "Brow" then
+			d.Transparency = 1
+		end
+	end
 	for side = -1, 1, 2 do
 		on(head, Kit.block(him.model, "Brow", Vector3.new(0.74, 0.2, 0.2) * SIZE, from * CFrame.new(Vector3.new(side * 0.5, 2.98, -1.22) * SIZE) * CFrame.Angles(0.2, side * -0.28, side * 0.42), Color3.fromRGB(44, 46, 60), { shadow = false }))
 	end

@@ -1140,7 +1140,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	local at = if root then root.CFrame.Position else nil
 	LobbyView.step(now)
 	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
-	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting))
+	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting), at)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
