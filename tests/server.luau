@@ -314,8 +314,8 @@ do
 	for _ in r.match.things do
 		things += 1
 	end
-	check("...filled to six with five computer players, over four cocoons", fighters == 6 and bots == 5 and things == 4)
-	check("the screen is told so", Storage.Round:GetAttribute("Fighters") == 6 and Storage.Round:GetAttribute("Players") == 1)
+	check("...filled to seven with six computer players, over four cocoons", fighters == 7 and bots == 6 and things == 4)
+	check("the screen is told so", Storage.Round:GetAttribute("Fighters") == 7 and Storage.Round:GetAttribute("Players") == 1)
 	local apart = true
 	local spots = {}
 	for _, b in r.match.bodies do
@@ -505,7 +505,7 @@ do
 	end
 	check("...the finest first, each with its winner's name", named and order)
 	local said = table.concat(Load.printed, "\n")
-	check("the Output says how the round went, for the test", string.find(said, "[Round 1] 1 player(s), 5 computer player(s).", 1, true) ~= nil and string.find(said, "Ava: won", 1, true) ~= nil)
+	check("the Output says how the round went, for the test", string.find(said, "[Round 1] 1 player(s), 6 computer player(s).", 1, true) ~= nil and string.find(said, "Ava: won", 1, true) ~= nil)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -550,7 +550,7 @@ do
 		end
 	end
 	check("the next round comes by itself, in the other arena", Round.peek().number == 2 and Room.map == "Observatory" and Storage.Round:GetAttribute("Map") == "Observatory" and Workspace.Arena:GetAttribute("Map") == "Observatory")
-	check("...and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 5)
+	check("...and the last one is cleared away", phase() == "Look" and Round.peek().number == 2 and #Workspace.Cocoons:GetChildren() == 4 and #Workspace.ComputerPlayers:GetChildren() == 6)
 	tick(14)
 	local ben = join("Ben", 502)
 	tick(0.5)
@@ -564,7 +564,7 @@ do
 		bots += if b.bot then 1 else 0
 	end
 	local feet = r.match.bodies.p502 and r.match.bodies.p502.feet()
-	check("...rides up mid-round, and takes a computer player's place at once", phase() == "Fight" and fighters == 6 and bots == 4 and feet ~= nil and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and #Workspace.ComputerPlayers:GetChildren() == 4)
+	check("...rides up mid-round, and takes a computer player's place at once", phase() == "Fight" and fighters == 7 and bots == 5 and feet ~= nil and math.max(math.abs(feet.X), math.abs(feet.Z)) > 60 and #Workspace.ComputerPlayers:GetChildren() == 5)
 	check("...with everything a fighter has", ben.Character:GetAttribute("Fighter") == "p502" and Storage.Round:GetAttribute("Players") == 2 and r.match.contest.fighters.p502 ~= nil)
 	tick(3)
 	ask(ben, "home")
@@ -678,7 +678,7 @@ do
 	end
 	check("the same one never comes twice running, and that makes no more plain rounds than the guide says", again == 0 and math.abs(none / 30 - (100 - sum)) < 4, none / 30)
 	m = round("Nestful")
-	check("Full Nest: two more cocoons, each in a place of its own", #Workspace.Cocoons:GetChildren() == 6)
+	check("Full Nest: one more cocoon, each in a place of its own, and still fewer than there are fighters", #Workspace.Cocoons:GetChildren() == 5 and #Workspace.ComputerPlayers:GetChildren() == 6)
 	over()
 	check("...and the twist goes with its round", Storage.Round:GetAttribute("Twist") == nil)
 	do
@@ -698,7 +698,7 @@ do
 		check("a Cocoon Storm: one more cocoon, and two good ones", #Workspace.Cocoons:GetChildren() == 4 + Config.Storm.extra and two() and Storage.Round:GetAttribute("Storm") == true, #Workspace.Cocoons:GetChildren())
 		over()
 		m = round("Nestful")
-		check("...never more than there are with a Full Nest", #Workspace.Cocoons:GetChildren() == 6 and two())
+		check("...never more than there are with a Full Nest", #Workspace.Cocoons:GetChildren() == 5 and two())
 		over()
 		Round.storm = was
 		check("...and it goes with its round", Storage.Round:GetAttribute("Storm") == nil)
@@ -1676,9 +1676,9 @@ do
 	tick(0.2)
 	check("alone up there, and ready to go: it starts", near(3) and eight[1]:GetAttribute("Voted") == true, left())
 	untilPhase("Fight", 12)
-	check("...against five computer players, and at home they're told there's room", state:GetAttribute("Players") == 1 and state:GetAttribute("Bots") == 5 and eight[1]:GetAttribute("Voted") == nil)
+	check("...against six computer players, and at home they're told there's room", state:GetAttribute("Players") == 1 and state:GetAttribute("Bots") == 6 and eight[1]:GetAttribute("Voted") == nil)
 	ride(2)
-	check("...so somebody jumps in", state:GetAttribute("Players") == 2 and state:GetAttribute("Bots") == 4 and Round.peek().riders.p672 ~= nil)
+	check("...so somebody jumps in", state:GetAttribute("Players") == 2 and state:GetAttribute("Bots") == 5 and Round.peek().riders.p672 ~= nil)
 	-- (Nobody has to stand and watch while there's a place, computer players or none.)
 	for k = 3, 8 do
 		ride(k)
@@ -1730,6 +1730,61 @@ do
 	ride(1)
 	check("somebody new to the game isn't left standing there: straight in", near(3) or left() < 3, left())
 	home()
+	homeOf(eight[1]).save.step, homeOf(eight[1]).save.rides = 0, 9
+	-- However many play, and whoever goes home half way: always more people than cocoons.
+	do
+		local function count()
+			local fighters, people, things = 0, 0, 0
+			for id in Round.peek().match.contest.fighters do
+				fighters += 1
+				people += if Round.peek().riders[id] then 1 else 0
+			end
+			for _ in Round.peek().match.things do
+				things += 1
+			end
+			return fighters, people, things
+		end
+		local least, wrong = math.huge, nil
+		for people = 1, 8 do
+			for _, new in { false, true } do
+				local fighters, things = Round.sizes(people, new)
+				least = math.min(least, fighters - things)
+				wrong = if fighters < people or fighters > 8 or (people >= 5 and fighters ~= people) then people else wrong
+			end
+		end
+		check("whoever turns up, at least two of them start with empty hands; five or more and it's all real people", least >= 2 and wrong == nil, least)
+		untilPhase("Idle", 20)
+		local roll = Round.roll
+		for _, twist in { "none", "Nestful", "Late" } do
+			Round.roll = function()
+				return if twist == "none" then nil else twist
+			end
+			ride(1, 2, 3, 4, 5, 6)
+			for k = 1, 6 do
+				press(eight[k], "start")
+			end
+			untilPhase("Look", 12)
+			local fighters, people = count()
+			check(twist .. ": six of them, and not one computer player", fighters == 6 and people == 6 and state:GetAttribute("Bots") == 0, fighters .. " " .. people)
+			untilPhase("Fight", 12)
+			local fewest, most = math.huge, 0
+			for k = 6, 2, -1 do
+				ask(eight[k], "home")
+				for _ = 1, 90 do
+					tick(0.1)
+					if phase() == "Fight" then
+						local n, _, things = count()
+						fewest, most = math.min(fewest, n - things), math.max(most, n)
+					end
+				end
+			end
+			check("...five go home one after another: there are never as many cocoons as fighters", fewest >= 0 and select(1, count()) > select(3, count()) and most <= 8, fewest)
+			check("...because somebody else turns up at once", state:GetAttribute("Bots") > 0 and #Workspace.ComputerPlayers:GetChildren() == state:GetAttribute("Bots"))
+			home()
+			untilPhase("Idle", 20)
+		end
+		Round.roll = roll
+	end
 	for _, p in eight do
 		quit(p)
 	end

@@ -21,8 +21,10 @@ free, and so is any ride you can't afford). There are three arenas, taking turns
 along, and lanes between them). Eleven weapons to buy with money and thirteen abilities (four
 at a time, each on its own button), health and knock-outs, a
 Boost button, high places, secret ways through, launch pads, moving platforms, power stations and a
-one-use portal. One player is enough: computer players fill every round to six, and one steps aside the
-moment somebody else joins. Cocoons you win are in your nests when you get home.
+one-use portal. There are always fewer cocoons than people after them (four
+for seven, five for eight), and it stays so when somebody goes home half way. One player is enough:
+computer players fill a quiet round to seven, one steps aside the moment somebody else joins, and with five
+real people or more there are none. Cocoons you win are in your nests when you get home.
 
 **Waiting for each other.** A round waits by how much of the server has ridden up for it: one of eight,
 1:30; half, 0:45; everybody, 3 seconds. The clock drops as more arrive and never goes back up. Beside PLAY,

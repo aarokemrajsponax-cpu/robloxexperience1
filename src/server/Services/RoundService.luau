@@ -6,7 +6,7 @@
 --   Look     everyone is placed round the edge; they can move and see the cocoons, not grab
 --   Fight    90 seconds. The last holder of each cocoon at zero wins it
 --   Results  who won what
--- One player is enough: computer players fill every round to six, and one steps aside the moment
+-- One player is enough: computer players fill a quiet round to seven, and one steps aside the moment
 -- another player arrives.
 --
 -- What every screen needs to know is kept in attributes: on ReplicatedStorage.Round, on each cocoon
@@ -56,6 +56,10 @@ local lastTwist: string? = nil
 local lateDone = false
 local coming: string? = nil -- the surprise this round will have (Config.Surprises), until it's told...
 local surprise: Surprises.Surprises? = nil -- ...and while it's on
+-- The computer players of this round: how trained, how armed and how good they are, who's still to come
+-- if another is wanted, and how many there have been.
+type Crew = { levels: Stats.Levels, brought: number, level: number, waiting: { number }, count: number }
+local crew: Crew? = nil
 local lastSurprise: string? = nil
 local seenOff = false -- whoever isn't staying has been told to go
 local riders: { [string]: Rider } = {} -- the players in this round
@@ -437,7 +441,7 @@ local function clear()
 	end
 	bots, riders, parts = {}, {}, {}
 	Things.clear()
-	match, surprise, coming = nil, nil, nil
+	match, surprise, coming, crew = nil, nil, nil, nil
 	showSurprise(0)
 	showHelpers()
 end
@@ -636,16 +640,53 @@ local function bloom(m: Match.Match)
 	end
 end
 
--- Who turns up to fill a round this time: the thief always, and the others by turns.
-local function cast(count: number): { number }
+-- Who turns up to fill a round this time, in order: the thief always, and the others by turns.
+local function cast(): { number }
 	local out: { number }, rest_: { number } = {}, {}
 	for k, c in Config.Bots.cast do
 		table.insert(if c.way == "thief" then out else rest_, k)
 	end
-	for _, k in shuffled(rest_) do
-		table.insert(out, k)
+	return table.move(shuffled(rest_), 1, #rest_, #out + 1, out)
+end
+
+-- How many fight in a round with this many people in it, over how many cocoons. (Somebody still learning
+-- in it: one fewer to fight, and as many to go for.)
+function RoundService.sizes(people: number, learning: boolean): (number, number)
+	local n = if people >= R.enough then people else R.least
+	return if people < R.enough and learning then R.gentle else n, math.floor(n * R.cocoonsPerFighter + 0.5)
+end
+
+local function addBot(m: Match.Match, home: Vector3)
+	local c = crew
+	if not c then
+		return
 	end
-	return shuffled(table.move(out, 1, math.min(#out, math.max(0, count)), 1, {}))
+	local who = table.remove(c.waiting, 1) or random:NextInteger(1, #Config.Bots.cast)
+	c.count += 1
+	local id = "bot" .. c.count
+	local character = Config.Bots.cast[who]
+	local bot = Bodies.bot(id, character.name, botFolder, nil, character)
+	bots[id] = bot
+	Bodies.place(bot.model, home, -home)
+	m:addFighter(bot.body, c.levels, who, character.weapon or anyWeapon(), anySlots(c.brought), c.level)
+	arm(m, id)
+end
+
+-- Somebody's gone home, or one more cocoon has come: there are always people with empty hands to come
+-- for the ones who have something.
+local function fill(m: Match.Match)
+	local fighters, people, things = 0, 0, 0
+	for id in m.contest.fighters do
+		fighters += 1
+		people += if riders[id] then 1 else 0
+	end
+	for _ in m.things do
+		things += 1
+	end
+	if fighters < math.min(R.most, things + (if people >= R.enough then 1 else R.spare)) then
+		addBot(m, m:quietest())
+		tally()
+	end
 end
 
 local function look(now: number): boolean
@@ -671,6 +712,11 @@ local function look(now: number): boolean
 		seat(m, player, arrivals[k], k, true)
 	end
 	-- Computer players fill the rest, trained the same as the players they meet.
+	local learning = false
+	for _, player in chosen do
+		learning = learning or RoundService.learning(player)
+	end
+	local fighters, things = RoundService.sizes(#chosen, learning)
 	local levels: Stats.Levels = { speed = 0, strength = 0, power = 0, grip = 0 }
 	local brought, level = 0, 0
 	for _, player in chosen do
@@ -685,26 +731,19 @@ local function look(now: number): boolean
 		levels.grip += theirs.grip / #chosen
 	end
 	-- (And about as good. Against each player they're as good as that player; this is for each other.)
-	local rung = if #chosen < R.least then Skill.rung(level) else nil
+	local rung = if #chosen < fighters then Skill.rung(level) else nil
 	state:SetAttribute("Rivals", rung)
-	for k, who in cast(R.least - #chosen) do
-		local id = "bot" .. k
-		local character = Config.Bots.cast[who]
-		local bot = Bodies.bot(id, character.name, botFolder, nil, character)
-		bots[id] = bot
-		local home = arrivals[#chosen + k]
-		Bodies.place(bot.model, home, -home)
-		m:addFighter(bot.body, levels, who, character.weapon or anyWeapon(), anySlots(math.floor(brought + 0.5)), level)
-		arm(m, id)
+	crew = { levels = levels, brought = math.floor(brought + 0.5), level = level, waiting = cast(), count = 0 }
+	for k = #chosen + 1, fighters do
+		addBot(m, arrivals[k])
 	end
-	local fighters = math.max(#chosen, R.least)
 	local spots = shuffled(Room.Spots)
 	local rarities: { string } = {}
 	local plainest: number
 	local storm = RoundService.storm()
 	state:SetAttribute("Storm", if storm then true else nil)
 	local more = math.max(if about then about.extra or 0 else 0, if storm then Config.Storm.extra else 0)
-	for id = 1, math.floor(fighters * R.cocoonsPerFighter + 0.5) + more do
+	for id = 1, math.min(things + more, fighters - 1) do
 		rarities[id] = rollThing(id <= (if storm then Config.Storm.prizes else 1))
 	end
 	-- (The first of them is the prize. It could be anywhere: right in the middle, the computer players
@@ -1223,6 +1262,9 @@ function RoundService.step(now: number, dt: number)
 		-- (Each on its own: whatever goes wrong in one, the clock still runs out and somebody wins.)
 		Steady.run("Watch", watch, m, now)
 		Steady.run("Bloom", bloom, m)
+		if endsAt - now > R.finalTime then
+			Steady.run("Fill", fill, m) -- (nobody new in the countdown)
+		end
 		Steady.run("Surprise", surprised, m, now)
 		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))
 		Steady.run("Screens", showAll, m, now)

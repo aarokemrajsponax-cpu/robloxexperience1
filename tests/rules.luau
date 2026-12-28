@@ -850,7 +850,7 @@ do
 		local since = {}
 		local won, match, bodies = Arena.round({
 			seed = s,
-			levels = { 0, 0, 0, 0, 0, 0 },
+			levels = table.create(Config.Round.least, 0),
 			watch = function(m, all)
 				for _, body in all do
 					local was = since[body.id]
@@ -890,7 +890,7 @@ do
 			hits[if k == 2 then 1 else 2] += match.report.hitsOn[b.id]
 		end
 	end
-	check("six fighters, four cocoons, every round", objects == N * 4)
+	check("seven fighters, four cocoons, every round", objects == N * 4)
 	check("at every moment, one holder a cocoon and one cocoon a holder", bad == 0, bad)
 	check("nobody ever wins two in a round", twice == 0)
 	check("cocoons nearly always end up with someone", total / objects > 0.93, total / objects)

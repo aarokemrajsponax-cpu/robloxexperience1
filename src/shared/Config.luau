@@ -95,9 +95,15 @@ local Config = {
 		rushTime = 20, -- with this much left everyone's Boost is ready again, whoever they are
 		resultsTime = 9,
 		most = 8, -- fighters in a round
-		least = 6, -- computer players fill the round to this many
+		-- There are always fewer cocoons than people after one, or half the round has nobody to fight. Seven
+		-- for four is where everybody's busy and most still win (tests/fair.luau: with six for four, whoever
+		-- had one was left alone for half the round).
+		least = 7, -- computer players fill a round to this many...
+		gentle = 6, -- ...or this many, while somebody in it is still learning...
+		enough = 5, -- ...and with this many real ones there are no computer players at all
+		spare = 2, -- somebody goes home half way: never fewer empty hands than this (one, if it's all real people)
 		joinIn = 20, -- someone arriving with more than this left goes straight in, while there's room
-		cocoonsPerFighter = 0.625, -- 6 fighters: 4 cocoons. 8 fighters: 5
+		cocoonsPerFighter = 0.575, -- 5 or 6 fighters: 3 cocoons. 7: 4. 8: 5
 	},
 
 	-- Taking and keeping a cocoon --------------------------------------------------------------
@@ -413,13 +419,13 @@ local Config = {
 		Slippery = { order = 2, chance = 14, name = "Butterfingers", line = "Every grip is weaker", icon = "Grab", grip = 0.65 },
 		Charged = { order = 3, chance = 14, name = "Full Charge", line = "Boosts and abilities come back twice as fast", icon = "Mighty", wait = 0.5 },
 		Lucky = { order = 4, chance = 10, name = "Lucky Round", line = "Each cocoon rolled twice, finer one kept", icon = "Star", rolls = 2 },
-		Nestful = { order = 5, chance = 10, name = "Full Nest", line = "Two more cocoons to go for", icon = "Butterfly", extra = 2 },
+		Nestful = { order = 5, chance = 10, name = "Full Nest", line = "One more cocoon to go for", icon = "Butterfly", extra = 1 },
 		Late = { order = 6, chance = 8, name = "Late Bloomer", line = "A fine cocoon appears at half time", icon = "Bloom", at = 45, least = 3 },
 	} :: { [string]: Twist },
 
 	-- The Cocoon Storm (Shared/Storm): `lasts` seconds at the start of every `every`, by the clock, the same
 	-- on every server. Each round then has `prizes` good cocoons instead of one, and `extra` more in all
-	-- (not on top of a Full Nest's two: there have to be fewer than there are people). It's on the home
+	-- (not on top of a Full Nest's: there have to be fewer than there are people). It's on the home
 	-- screen from `soon` seconds before.
 	Storm = { every = 3600, lasts = 600, soon = 900, prizes = 2, extra = 1, name = "Cocoon Storm", line = "Two great cocoons this round", icon = "Gift" },
 
