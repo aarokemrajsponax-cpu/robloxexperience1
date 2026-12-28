@@ -426,9 +426,10 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    `tools/art/publish`, in the [Creator Dashboard](https://create.roblox.com/dashboard/creations) → the
    game → **Configurations** → **Places** → the start place (the one with a star):
    - **Icon**: `icon.png` → **Image** → **Change** → **Save Changes**.
-   - **Thumbnails**: in **Home Page**, **Edit active thumbnails** → upload all four, all **Active** →
-     **Save changes** → **Start** (Roblox then shows each person the one they're likeliest to play from).
-     Then in **Experience Detail Page** put them in the order you like.
+   - **Thumbnails**: in **Home Page**, **Edit active thumbnails** → upload `thumbnail1` to `thumbnail5`,
+     all **Active** (five is the most there can be) → **Save changes** → **Start**. Roblox then shows each
+     person the one they're likeliest to play from, and after a few hours a table there says how each is
+     doing: swap out whichever does worst. Then in **Experience Detail Page** put them in the order you like.
 3. Set the two **Game Settings** above, and play that copy on a computer and on a phone.
 4. Make the developer products in *this* experience and put their numbers in `src/shared/Products.luau`.
 5. Release it (**File** → **Publish** again). Roblox's rules at the end of 2026: the owner's account has
@@ -446,8 +447,9 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    most people stop is the next thing to fix. It only counts in the published game, never in Studio.
 
 The icon and thumbnails are 3D renders of the game's own cocoons and arenas, with people built and posed for
-them (no AI pictures). `bash tools/art/scenes/render.sh hero` (or `chase`, `reach`, `hatch`) draws one again; change a scene to make a new
-one for an update or a season.
+them (no AI pictures). `bash tools/art/scenes/render.sh getaway` (or `bonk`, `split`, `boss`, `stampede`)
+draws one again; change a scene to make a new one for an update or a season. They're five different ideas,
+colours and casts on purpose: a new one shouldn't look like any that's already up.
 
 These belong to an experience, not to the code, so they're new each time: saves, visits, badges, and
 products. Everything sold for Robux stays hidden until its line in `src/shared/Products.luau` has a

@@ -161,7 +161,7 @@ end
 function SHOW.thumbs()
 	local Pet, Bandit, Weapon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Models/Bandit"), Load.module("src/shared/Models/Weapon")
 	local stdio = require("@lune/stdio")
-	local A, n = CF.Angles, 0
+	local A, n, ARM = CF.Angles, 0, 2.3
 	local function cell(kind, name)
 		n += 1
 		stdio.ewrite(kind .. " " .. n .. " " .. name .. "\n")
@@ -173,9 +173,9 @@ function SHOW.thumbs()
 		local b = Pet.build("raccoon", at, W)
 		local _, _ = Bandit.wear(b.model, at, 1)
 		if how == "run" then
-			Pet.pose(b, at, { legBL = A(-1.25, 0, 0), legBR = A(1.1, 0, 0), armL = A(-2.5, 0, 0.35), armR = A(-2.5, 0, -0.35), tail = A(0.25, 0.3, 0) })
-			Bandit.streamer(b.model, at * CF.new(0.5, 1.82, 0.72) * A(0, -1.05, 0.22), 3.4, 0.86)
-			Bandit.streamer(b.model, at * CF.new(0.35, 1.7, 0.72) * A(0, -1.5, -0.05), 2.6, 0.7)
+			Pet.pose(b, at, { legBL = A(-1.25, 0, 0), legBR = A(1.1, 0, 0), armL = A(0, 0, ARM), armR = A(0, 0, -ARM), tail = A(0.25, 0.3, 0) })
+			Bandit.streamer(b.model, at * CF.new(0.6, 1.82, 0.6) * A(0, -0.45, 0.30), 3.6, 0.95)
+			Bandit.streamer(b.model, at * CF.new(0.5, 1.7, 0.6) * A(0, -0.7, -0.02), 2.7, 0.75)
 		end
 	end
 	-- Pets running at you: corner to corner, or bounding, wings wide.

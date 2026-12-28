@@ -14,9 +14,10 @@ def posed(name, spec, pose):
     q = dict(pose)
     p = Person(name, spec, q.pop('at'), q.pop('turn', None), q.pop('chest', (0, 0, 0)), q.pop('size', 1.0))
     p.head(face=q.pop('face'), **q.pop('head', {}))
+    p.hands = {}
     for side in 'LR':
         a = q.pop('arm' + side, None)
-        if a: p.arm(side, **a)
+        if a: p.hands[side] = p.arm(side, **a)
         l = q.pop('leg' + side, None)
         if l: p.leg(side, **l)
     p.more = q
@@ -46,7 +47,8 @@ def blue(**pose):
 def pink(**pose):
     k = cloth(hexc('#ff7fb2'))
     p = posed('pink', base(skin=hexc('#fbd9bd'), top=W, arm=W, cuff=k, legs=cloth(hexc('#5a4a8a')), shoe=plastic(hexc('#ff7fb2')), shoe_mark=plastic(hexc('#ffffff'))), pose)
-    hoodie(p, W, k, k, GOLD, heart(0.42), k)
+    plain = p.more.get('plain')
+    hoodie(p, W, k, k, GOLD, None if plain else heart(0.42), k, pocket=not plain)
     twintails(p, hairy(hexc('#c23a80'), hexc('#ffa9cf')), GOLD, p.more.get('wind', (0, 0, 0)), **p.more.get('tails', {}))
     return p
 def ninja(**pose):

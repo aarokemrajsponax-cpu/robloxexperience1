@@ -96,6 +96,18 @@ F.cry = (b = '#6b4a14', iris = BL, k = [0.5, -0.1]) => {
     + brow(424, 190, 184, 268, 14, 50, b) + brow(576, 190, 816, 268, 14, 50, b)
     + mouth('M 326 860 C 318 700, 400 640, 500 640 C 600 640, 682 700, 674 860 C 640 906, 596 872, 556 892 C 520 908, 480 908, 444 892 C 404 872, 360 906, 326 860 Z', { deep: [500, 780, 110, 70], tongue: [500, 900, 116, 70], teeth: 'M 300 600 H 700 V 706 Q 500 742 300 706 Z' });
 };
+// A frying pan, just now.
+F.bonk = (b = '#6b4a14') => { const s = (x, l) => `<path d="M ${x - l * 96} 318 L ${x + l * 92} 440 L ${x - l * 96} 548" fill="none" stroke="${INK}" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return s(300, 1) + s(700, -1) + brow(410, 262, 196, 190, 10, 50, b) + brow(590, 262, 804, 190, 10, 50, b)
+    + mouth('M 300 668 Q 372 618 440 664 Q 500 702 566 654 Q 640 616 704 676 Q 760 800 690 884 Q 600 948 500 930 Q 392 948 312 880 Q 244 800 300 668 Z', { deep: [500, 800, 130, 80], teeth: 'M 260 600 H 470 V 742 H 402 V 700 H 380 V 742 H 260 Z M 540 600 H 740 V 740 H 540 Z', tongue: [520, 930, 150, 96] }); };
+// Nothing's going right.
+F.sad = (b = '#241826', iris = BR, k = [0.1, 0.45]) => eye({ x: 312, y: 452, w: 246, h: 296, iris, look: k, size: 0.74, tall: 0.74, top: 0.16, slant: 0.16, lash: -1 }) + eye({ x: 688, y: 452, w: 246, h: 296, iris, look: k, size: 0.74, tall: 0.74, top: 0.16, slant: 0.16 })
+  + brow(420, 196, 178, 284, 12, 46, b) + brow(580, 196, 822, 284, 12, 46, b)
+  + `<path d="M 386 806 Q 440 716 500 722 Q 566 716 616 806" fill="none" stroke="${INK}" stroke-width="34" stroke-linecap="round"/><path d="M 446 846 Q 500 826 556 846" fill="none" stroke="${INK}" stroke-width="14" stroke-linecap="round" opacity="0.45"/>`
+  + `<path d="M 788 588 C 812 650, 838 684, 838 726 A 48 48 0 0 1 742 726 C 742 684, 766 650, 788 588 Z" fill="#8fdcff" stroke="${INK}" stroke-width="13"/><ellipse cx="772" cy="716" rx="12" ry="20" fill="#fff" opacity="0.9"/>`;
+// Everything is. (Dark glasses go over the eyes.)
+F.rich = (b = '#241826') => brow(410, 214, 180, 200, 40, 48, b) + brow(590, 170, 826, 132, 44, 48, b)
+  + mouth('M 262 690 Q 520 770 764 652 Q 784 868 548 884 Q 322 896 262 690 Z', { teeth: 'M 220 600 H 800 V 940 H 220 Z', lines: 'M 250 800 Q 520 850 780 760 M 372 690 V 900 M 462 700 V 900 M 552 700 V 900 M 642 680 V 900' });
 module.exports = { F, V, AM, BL, GR, PK, TE, RD, BR };
 if (require.main === module) (async () => {
   const b = await chromium.launch(), pg = await b.newPage({ viewport: { width: 1000, height: 1000 } });
@@ -103,6 +115,7 @@ if (require.main === module) (async () => {
     yikes: F.yikes(), smug: F.smug(), whoop: F.whoop('#7a2408', AM), grit: F.grit('#6b4a14', BL), starry: F.starry(), derp: F.derp(), ninja: F.ninja(), gasp: F.gasp(),
     // (In the hero shot, everybody's eyes are on it.)
     grit_r: F.grit('#6b4a14', BL, [0.62, -0.12], 0.06), ninja_l: F.ninja(undefined, RD, [-0.7, -0.05], 0.06), starry_d: F.starry(undefined, PK, [0.75, 0.55]), whoop_d: F.whoop('#7a2408', AM, [-0.7, 0.55]), yikes_u: F.yikes(undefined, V, [0.05, -0.85]), smug_u: F.smug(undefined, V, [0.2, -0.3]),
+    bonk: F.bonk(), sad: F.sad(), rich: F.rich(), whoop_dl: F.whoop('#7a1f56', PK, [0.65, 0.25]), sad_l: F.sad(undefined, BR, [-0.5, 0.5]),
     wink: F.wink(), loot: F.whoop('#2b1a2e', ['#3a1590', '#8a45f0', '#ffc43a'], [0.34, 0.10]), cry: F.cry(), smug_l: F.smug(undefined, V, [-0.6, 0.05]), whoop_r: F.whoop('#7a2408', AM, [0.7, -0.1]), starry_r: F.starry(undefined, PK, [0.6, 0.1]), ninja_u: F.ninja(undefined, RD, [0, -0.75], 0.04), wow_r: F.whoop('#2b1a2e', V, [0.55, -0.15]), gasp_l: F.gasp(undefined, TE, [-0.4, 0.4]), wow_u: F.whoop('#2b1a2e', V, [0.05, -0.62]), whoop_l: F.whoop('#7a2408', AM, [-0.6, -0.2]), ninja_r: F.ninja(undefined, RD, [0.6, 0.1], 0.06), starry_l: F.starry(undefined, PK, [-0.55, -0.05]), whoop_u: F.whoop('#7a2408', AM, [-0.25, -0.7]),
   };
   for (const [n, d] of Object.entries(list)) {

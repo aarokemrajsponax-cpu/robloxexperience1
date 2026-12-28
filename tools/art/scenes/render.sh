@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Draws the game's icon or one of its thumbnails again, from the game's own models (Blender, no Studio needed).
 #
-#   bash tools/art/scenes/render.sh icon|hero|chase|reach|hatch|badges [quick]
+#   bash tools/art/scenes/render.sh icon|getaway|bonk|split|boss|stampede|badges [quick]
 #
+# getaway   the raccoon off with a cocoon, everybody after him      bonk   a frying pan, a face
+# split     level 1, level 100                                      boss   one small person and Vespera
+# stampede  pets, all coming this way
 # badges  the eleven badges, one after another (or only the ones named after `quick` or "")
-# hero  everybody leaping at the one who has it      chase  the getaway
-# reach everybody going for the same cocoon          hatch  a pet bursting out of its cocoon
+# hero|chase|reach|hatch: the first four thumbnails, no longer used
 # quick  small and rough, to try something out
 #
 # Needs lune, node with playwright, and a Python 3.11 with bpy (Blender 4.5), numpy, scipy and pillow:
 #   PY=/path/to/python LUNE=/path/to/lune bash tools/art/scenes/render.sh hero
 # What it makes is in tools/art/out (not kept in git); the finished ones are in tools/art/publish.
 set -euo pipefail
-what=${1:?icon, hero, chase, reach, hatch or badges}; quick=${2:-}
+what=${1:?icon, getaway, bonk, split, boss, stampede or badges}; quick=${2:-}
 cd "$(dirname "$0")"
 root=$(cd ../../.. && pwd); PY=${PY:-python3}; LUNE=${LUNE:-lune}
 mkdir -p ../out ../json ../faces
@@ -35,6 +37,18 @@ if [ "$what" = badges ]; then
 	done
 	exit
 fi
+case $what in getaway|bonk|split|boss|stampede)
+	if [ ! -f ../json/thumbs.txt ]; then
+		(cd "$root" && "$LUNE" run tests/look.luau thumbs tools/art/json/thumbs.json 2> tools/art/json/thumbs.txt)
+		for a in oasis queen; do (cd "$root" && "$LUNE" run tests/look.luau $a tools/art/json/$a.json); done
+	fi
+	if [ -n "$quick" ]; then big="960 540 6"; else big="2560 1440 48"; fi
+	if [ "$what" = split ]; then SIDE=left "$PY" split.py $n $big; SIDE=right "$PY" split.py $n $big; fi
+	"$PY" "$what.py" $n $big
+	# (Drawn bigger than it's wanted, for clean edges.)
+	"$PY" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').resize((1920, 1080), Image.LANCZOS).save(sys.argv[2])" ../out/${what}_$n.png ../out/$what.png
+	echo "tools/art/out/$what.png"; exit ;;
+esac
 if [ -n "$quick" ]; then big="960 540 6"; back="640 360 6"; put="960 540"; else big="2560 1440 64"; back="1920 1080 40"; put="1920 1080"; fi
 "$PY" "$what.py" $n $big
 case $what in
