@@ -410,6 +410,24 @@ do
 	for _ = 1, 20 do
 		Poses.step(bot.model, 0.05)
 	end
+	do
+		-- (Mastered: bands round the handle to begin with, and from Gold on, all of it in its metal.)
+		local plain = bot.model.Weapon
+		local wood = plain.Tip.Color
+		bot.model:SetAttribute("Mastery", 1)
+		Weapons.watch(bot.model)
+		local bronze = bot.model.Weapon
+		local banded = bronze ~= plain and plain.Parent == nil and bronze:FindFirstChild("Band") ~= nil and bronze.Tip.Color == wood and bronze:FindFirstChild("Glitter", true) == nil
+		bot.model:SetAttribute("Mastery", 3)
+		local h = Weapons.watch(bot.model)
+		local gold = bot.model.Weapon
+		local hue = gold.Tip.Color:ToHSV()
+		local want = Config.Mastery.ranks[3].colour:ToHSV()
+		check("a mastered weapon shows it in their hand", banded and h.rank == 3 and gold.Tip.Color ~= wood and math.abs(hue - want) < 0.02 and gold:FindFirstChild("Glitter", true) ~= nil and gold.Band.Anchored == false and Weapons.watch(bot.model) == h)
+		bot.model:SetAttribute("Mastery", nil)
+		Weapons.watch(bot.model)
+		check("...and it's plain again for anybody who hasn't", bot.model.Weapon:FindFirstChild("Band") == nil and bot.model.Weapon.Tip.Color == wood)
+	end
 	right = arm("Right Shoulder") * down
 	check("put down: the weapon's back in hand, held out in front", bot.model:FindFirstChild("Weapon") ~= nil and right.Y < mid.Y + 0.6 and right.Z < mid.Z - 0.4, tostring(right))
 	-- Hit: bent the way it sends them, held there a blink, and back. Knocked out: flat on the ground.

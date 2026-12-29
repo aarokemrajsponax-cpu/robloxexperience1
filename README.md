@@ -137,6 +137,22 @@ three hours of play, 50 and three stars after ten, 77 after forty, 96 and seven 
 are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the server's side is in
 `Services/Daily` and `Services/Bases`.
 
+**For the people who play for hours.** Three things with no end in sight, on pages that were there already, and
+none of it for sale:
+- *Extra goals.* Once the day's three are done there's one more, and after it another, for as long as anybody
+  likes: thirteen kinds in turn, each paying a minute of income, and every fifth a cocoon up to a Legendary. One
+  can be swapped for the next, once till another's been finished. (`Config.MoreGoals`, `Goals.more`, `Services/Daily`.)
+- *Weapon mastery.* Hits, knockouts and cocoons won with a weapon fill its bar: Bronze, Silver, Gold, Diamond,
+  Master. It never makes a weapon hit any harder. It shows in their hand, for everybody: bands of the metal round
+  the handle and a streak in its colour, and from Gold on the whole weapon turns to it and glitters. Each rank pays
+  a little and makes their pets earn 1% more for good. A weapon that was only lent can't be mastered.
+  (`Config.Mastery`, `Shared/Mastery`, `Models/Weapon`, `Views/WeaponView`.)
+- *Golden and starlit pages.* The Pet Book keeps which pets somebody has ever had golden and starlit, hatched or
+  fused. Every new one pays, and a whole kind in gold is worth 5% more money for good, and again in starlit.
+  (`save.shine`, `Economy.setLift`; older saves start with what they own.)
+
+With all three, `tests/money.luau` has somebody at training level 82 after thirty hours; without them (`plain`), 78.
+
 **Presents, and a bad run.** Every day somebody plays there's a present waiting at home, seven to a card:
 five cocoons, up to a Legendary, and two lots of money worth half an hour and an hour of what their pets
 earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
@@ -161,7 +177,7 @@ Pets menu: so the finest are something to work towards, and never only luck. The
 least are put forward first, a pet that's pressed stays, and golden ones, starlit ones and the one walking
 with its owner can't go (the server checks all of it). `Config.Trade`, `Economy.tradable`.
 
-**Awards.** Nineteen things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
+**Awards.** Twenty-three things to have done once, under Goals: winning, stealing, collecting, Vespera, the three
 arenas, evolving. The server counts them (`Services/Awards`, `Shared/Awards`) and pays each one the moment
 it's done, five minutes of what their pets earn. Which there are and what they pay: `Config.Awards`. Six of
 them can bring a Roblox badge too: see `src/server/BadgeList.luau`.

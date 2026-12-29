@@ -56,6 +56,30 @@ function Goals.list(kept: Kept?, userId: number, now: number): { Goal }
 	return list
 end
 
+-- The one after the day's three (Config.MoreGoals). `n`: how many they've been past, done or swapped; `did`: how
+-- far along this one is; `done`: how many they've finished, ever; `swap`: they've swapped since the last.
+export type More = { n: number, did: number, done: number, swap: boolean }
+local M = Config.MoreGoals
+function Goals.more(more: More, userId: number): Goal
+	local g = M.list[(more.n + userId) % #M.list + 1]
+	return { kind = g.kind, line = g.line, icon = g.icon, most = g.most, did = math.min(g.most, math.floor(more.did)), paid = false }
+end
+function Goals.morePay(income: number): number
+	return math.ceil(math.max(Config.Goals.least, income * M.pay))
+end
+-- What finishing that many brings with it, if it's one that does; and the next that does: what, and how many more.
+function Goals.gift(done: number): string?
+	return if done > 0 and done % M.every == 0 then M.gifts[(done // M.every - 1) % #M.gifts + 1] else nil
+end
+function Goals.toGift(done: number): (string, number)
+	local left = M.every - done % M.every
+	return Goals.gift(done + left) :: string, left
+end
+-- Whether the day's own are all done, so this one counts.
+function Goals.over(kept: Kept?, now: number): boolean
+	return kept ~= nil and kept.day == Goals.day(now) and kept.gift
+end
+
 function Goals.pay(income: number): number
 	return math.ceil(math.max(G.least, income * G.pay))
 end

@@ -41,7 +41,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
@@ -84,6 +84,10 @@ end
 RoundService.weapon = function(_player: Player): string
 	return "Bat"
 end
+-- What rank they've got to with a weapon (Shared/Mastery).
+RoundService.mastery = function(_player: Player, _weapon: string): number
+	return 0
+end
 RoundService.slots = function(_player: Player): { string }
 	return {}
 end
@@ -97,7 +101,7 @@ end
 -- What a player did in a round, as it ends (for the day's goals, and awards). `snatched`: cocoons they
 -- took straight out of somebody's hands; `lastSteals`: those taken in the last seconds, and won; `fires`:
 -- times they were on fire.
-export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number, snatched: number, lastSteals: number, fires: number }
+export type Report = { hits: number, outs: number, grabs: number, held: number, won: number, best: number, snatched: number, lastSteals: number, fires: number, finer: number, downs: number, weapon: string }
 RoundService.onReport = function(_player: Player, _report: Report) end
 -- Whether a player is still learning the game: their rounds are plain ones.
 RoundService.learning = function(_player: Player): boolean
@@ -439,7 +443,9 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	arm(m, body.id)
 	local model = Bodies.modelOf(body.id, bots)
 	if model then
+		local rank = RoundService.mastery(player, weapon)
 		model:SetAttribute("Trying", lent)
+		model:SetAttribute("Mastery", if rank > 0 then rank else nil)
 	end
 end
 
@@ -966,8 +972,10 @@ local function finish(now: number)
 		Steady.run("Pay", RoundService.onPay, rider.player, pay[rider.body.id])
 		local id = rider.body.id
 		local d, w, b, late = m.report.did[id], 0, 0, 0
+		local fine = 0
 		for _, x in wins do
 			w += if x.who == id then 1 else 0
+			fine += if x.who == id and Config.Rarities[x.rarity].order >= Config.Rarities.Rare.order then 1 else 0
 		end
 		for _, x in best do
 			b += if x.who == id then 1 else 0
@@ -985,6 +993,9 @@ local function finish(now: number)
 			snatched = if d then d.snatched else 0,
 			lastSteals = late,
 			fires = if d then d.fires else 0,
+			finer = fine,
+			downs = m.report.outs[id] or 0,
+			weapon = m.contest.fighters[id].weapon,
 		})
 		if d and rider.whole then
 			Steady.run("Skill", RoundService.onPlayed, rider.player, {

@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Bases = require(script.Parent.Bases)
@@ -113,6 +114,10 @@ function Lift.start()
 		-- (It's the only time they'll have it: so not in a round that's half over.)
 		lent[player] = if whole then Bases.lend(player) else nil
 		return lent[player]
+	end
+	RoundService.mastery = function(player: Player, weapon: string): number
+		local save = Bases.saveOf(player)
+		return if save and save.weapons[weapon] then Mastery.rank(save.mastery[weapon]) else 0
 	end
 	RoundService.slots = function(player: Player)
 		local save = Bases.saveOf(player)

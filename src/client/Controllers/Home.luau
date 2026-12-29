@@ -32,6 +32,7 @@ local Herald = require(script.Parent.Parent.UI.Herald)
 local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Runaway = require(ReplicatedStorage.Shared.Runaway)
@@ -293,7 +294,7 @@ local function road(y: You): (Road.Stop?, number, string)
 end
 
 -- For a round's results: how far it is to what's next on the road; or once that's been walked, the one of the
--- day's three goals nearest to done.
+-- day's goals nearest to done, or their next rank with their weapon if that's nearer.
 function Home.toward(): { line: string, icon: string, did: number, most: number, pay: string, cocoon: string? }?
 	local y = you
 	if not y then
@@ -304,10 +305,21 @@ function Home.toward(): { line: string, icon: string, did: number, most: number,
 		return { line = "Cocoon Road: " .. what, icon = "Gift", did = steps, most = stop.at, pay = "", cocoon = stop.cocoon }
 	end
 	local best, far = nil, -1
-	for _, g in Goals.list(y.save.goals, player.UserId, Workspace:GetServerTimeNow()) do
+	local now = Workspace:GetServerTimeNow()
+	-- (With the three done, the one after them. And the next rank with the weapon they've in hand.)
+	local over = Goals.over(y.save.goals, now)
+	local list: { Goals.Goal } = if over then { Goals.more(y.save.more, player.UserId) } else Goals.list(y.save.goals, player.UserId, now)
+	local arms = y.save.weapon
+	local points = y.save.mastery[arms] or 0
+	local rank, share = Mastery.next(points)
+	if rank and share > 0 then
+		far = share
+		best = { line = Config.Weapons[arms].name .. ": " .. rank.name .. " rank", icon = arms, did = points, most = rank.at, pay = Short.money(math.max(Config.Goals.least, (y.income or 0) * Config.Mastery.pay)) }
+	end
+	for _, g in list do
 		if not g.paid and g.did / g.most > far then
 			far = g.did / g.most
-			best = { line = g.line, icon = g.icon, did = g.did, most = g.most, pay = Short.money(Goals.pay(y.income or 0)) }
+			best = { line = g.line, icon = g.icon, did = g.did, most = g.most, pay = Short.money(if over then Goals.morePay(y.income or 0) else Goals.pay(y.income or 0)) }
 		end
 	end
 	return best
@@ -444,7 +456,30 @@ function SHOW.goal(e)
 	end
 end
 function SHOW.goals(e)
-	Herald.show({ title = "All three goals done!", line = Short.one(e.cocoon, true) .. " cocoon for you. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
+	Herald.show({ title = "All three goals done!", line = Short.one(e.cocoon, true) .. " cocoon is at home. Extra goals are open now!", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
+end
+-- One of the goals after the day's three; a rank with a weapon; a golden or starlit pet that's new to the book.
+function SHOW.more(e)
+	if e.cocoon then
+		Herald.show({ title = "Extra goal done!", line = Short.one(e.cocoon, true) .. " cocoon and " .. Short.money(e.amount) .. ". Next: " .. e.next, colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 4.5 })
+	else
+		Sounds.play("coins")
+		Toasts.show(string.format("%s: done! +%s", e.line, Short.money(e.amount)), Palette.Lime, coin, 3.5)
+	end
+end
+function SHOW.mastery(e)
+	local rank, weapon = Mastery.about(e.rank), Config.Weapons[e.weapon]
+	if rank and weapon then
+		Herald.show({ title = rank.name .. " with the " .. weapon.name .. "!", line = "+" .. Short.money(e.amount) .. ", and your pets earn " .. math.floor(Config.Mastery.lift * 100 + 0.5) .. "% more, for good.", colour = rank.colour, icon = e.weapon, sound = "fanfare", life = 5 })
+	end
+end
+function SHOW.stamp(e)
+	local finish = Config.Finishes[e.finish]
+	if e.page then
+		Herald.show({ first = true, title = "Every " .. e.page .. " pet, " .. string.lower(finish.name) .. "!", line = "You earn " .. math.floor(Config.Economy.setLift * 100 + 0.5) .. "% more, for good. +" .. Short.money(e.amount), colour = Look.rarity(e.page), cocoon = e.page, sound = "winBig", life = 6 })
+	else
+		Toasts.show(finish.name .. " " .. Pets.byId[e.id].name .. ": new in your Pet Book! +" .. Short.money(e.amount), Palette.Yellow, coin, 4)
+	end
 end
 function SHOW.fused(e)
 	Sounds.play("fanfare")
@@ -665,7 +700,7 @@ function SHOW.staying()
 end
 
 -- News that waits while a cocoon is opening: nothing talks over that. One at a time after it.
-local LATER: { [string]: boolean } = { goal = true, goals = true, road = true, earned = true, friend = true, gift = true, present = true, season = true, away = true }
+local LATER: { [string]: boolean } = { goal = true, goals = true, more = true, mastery = true, stamp = true, road = true, earned = true, friend = true, gift = true, present = true, season = true, away = true }
 local later: { any } = {}
 local laterAt = 0
 local function catchUp(now: number)

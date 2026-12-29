@@ -49,6 +49,9 @@ export type Save = {
 	trail: string,
 	aura: string,
 	found: { [string]: number }, -- how many of each pet have hatched
+	shine: { [string]: { [string]: boolean } }, -- the ones they've ever had golden, and starlit
+	mastery: { [string]: number }, -- how much they've done with each weapon (Shared/Mastery)
+	more: Goals.More, -- the goal after the day's three
 	seasons: { [string]: { won: number, got: number, day: boolean, told: boolean } }, -- by season and year
 	codes: { [string]: number }, -- codes used, and when
 	receipts: { string }, -- Robux purchases already handed over
@@ -107,6 +110,9 @@ local TEMPLATE: Save = {
 	trail = "",
 	aura = "",
 	found = {},
+	shine = { Gold = {}, Starlit = {} },
+	mastery = {},
+	more = { n = 0, did = 0, done = 0, swap = false },
 	seasons = {},
 	codes = {},
 	receipts = {},
@@ -272,6 +278,32 @@ local function tidy(save: Save)
 			goals.paid[name] = nil
 		end
 	end
+	local more = save.more
+	more.n, more.done = whole(more.n, 0, 1e9, 0), whole(more.done, 0, 1e9, 0)
+	more.did = sound(more.did, 0, 1e4, 0)
+	more.swap = more.swap == true
+	for name, points in save.mastery do
+		if Config.Weapons[name] then
+			save.mastery[name] = whole(points, 0, 1e9, 0)
+		else
+			save.mastery[name] = nil
+		end
+	end
+	local Pets = require(ReplicatedStorage.Shared.Pets)
+	-- (And the ones they had before the book kept count.)
+	for finish in TEMPLATE.shine do
+		save.shine[finish] = if type(save.shine[finish]) == "table" then save.shine[finish] else {}
+		for id, had in save.shine[finish] do
+			if had ~= true or not Pets.byId[id] then
+				save.shine[finish][id] = nil
+			end
+		end
+	end
+	for _, pet in save.pets do
+		if pet.finish and save.shine[pet.finish] then
+			save.shine[pet.finish][pet.id] = true
+		end
+	end
 	save.presents.day, save.presents.got = whole(save.presents.day, 0, 1e6, 0), whole(save.presents.got, 0, 1e6, 0)
 	save.walk.day, save.walk.steps = whole(save.walk.day, 0, 1e6, 0), whole(save.walk.steps, 0, Road.LONG, 0)
 	save.runaway.day, save.runaway.got = whole(save.runaway.day, 0, 1e6, 0), whole(save.runaway.got, 0, 1e3, 0)
@@ -299,7 +331,6 @@ local function tidy(save: Save)
 			save.orin[name] = nil
 		end
 	end
-	local Pets = require(ReplicatedStorage.Shared.Pets)
 	local used: { [number]: boolean } = {}
 	local last = 0
 	for k = #save.pets, 1, -1 do

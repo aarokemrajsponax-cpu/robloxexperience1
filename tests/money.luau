@@ -1,8 +1,9 @@
 -- How a player's money grows, as a model: rounds, cocoons, pets and spending on whatever pays back
 -- soonest, over some hours. A model, not real players. lune run tests/money.luau [hours] [players] [keep]
--- (keep: nobody trades pets up, to see what trading does.)
+-- (keep: nobody trades pets up, to see what trading does. plain: without extra goals, mastery and the book.)
 local Load = require("./load")
 local process = require("@lune/process")
+local Goals, Mastery = Load.module("src/shared/Goals"), Load.module("src/shared/Mastery")
 local Economy, Config, Pets = Load.module("src/shared/Economy"), Load.module("src/shared/Config"), Load.module("src/shared/Pets")
 local E = Config.Economy
 local hours, players = tonumber(process.args[1]) or 3, tonumber(process.args[2]) or 200
@@ -10,10 +11,11 @@ local random = Load.Random.new(7)
 local marks = { 5, 10, 20, 30, 60, 120, 180, 300, 600, 1200, 1800, 2400, 3600, 4800, 6000 }
 local sums, bought = {}, {}
 -- (What's sold for money, cheapest first.)
-local weapons = {}
-for _, w in Config.Weapons do
+local weapons, arms = {}, {}
+for name, w in Config.Weapons do
 	if not w.premium then
 		table.insert(weapons, w.price)
+		arms[w.order] = name
 	end
 end
 table.sort(weapons)
@@ -44,7 +46,8 @@ local function rarityOf()
 	return "Common"
 end
 for _ = 1, players do
-	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {}, stars = 0 }
+	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {}, stars = 0, found = {}, shine = { Gold = {}, Starlit = {} }, mastery = {}, extra = 0 }
+	local late = process.args[3] ~= "plain"
 	local function income()
 		return Economy.income(s.pets, s.spaces, Economy.lift(s))
 	end
@@ -68,10 +71,36 @@ for _ = 1, players do
 		end
 		s.money += income() * trip
 		t += trip
+		if late then
+			-- (An extra goal every three or four rounds: the day's own three come first. And a round's worth of
+			-- mastery with whichever weapon they've got to.)
+			if random:NextNumber() < 0.28 then
+				s.extra += 1
+				s.money += Goals.morePay(income())
+				local gift = Goals.gift(s.extra)
+				if gift then
+					table.insert(opening, { at = t + Config.Rarities[gift].open, rarity = gift })
+				end
+			end
+			local with = arms[math.min(#arms, s.weapons)]
+			local was = Mastery.rank(s.mastery[with])
+			s.mastery[with] = (s.mastery[with] or 0) + Mastery.gain(with, 12, 1, if won then 1 else 0)
+			if Mastery.rank(s.mastery[with]) > was then
+				s.money += income() * Config.Mastery.pay
+			end
+		end
 		for k = #opening, 1, -1 do
 			if opening[k].at <= t then
 				uid += 1
-				table.insert(s.pets, { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1, finish = Pets.finish(random:NextNumber()) })
+				local new = { uid = uid, id = Pets.inside(opening[k].rarity, random:NextNumber()).id, level = 1, finish = Pets.finish(random:NextNumber()) }
+				table.insert(s.pets, new)
+				s.found[new.id] = 1
+				if late then
+					if new.finish and not s.shine[new.finish][new.id] then
+						s.shine[new.finish][new.id] = true
+						s.money += income() * E.stampPay
+					end
+				end
 				table.remove(opening, k)
 			end
 		end

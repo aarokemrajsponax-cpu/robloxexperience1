@@ -81,7 +81,7 @@ local beat, slow = 0, 1
 -- Set by Main: the outside of the floor falls away, or is whole again.
 Court.onFloor = function(_reach: number) end
 
-local MARKS = { "Fighter", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Lives", "Help", "Rises" }
+local MARKS = { "Fighter", "Weapon", "Mastery", "Health", "Out", "Bubble", "Boost", "BoostReady", "Shield", "Grip", "Decoy", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Lives", "Help", "Rises" }
 
 local state = Instance.new("Folder")
 state.Name = "Vespera"
@@ -231,7 +231,10 @@ local function arm(g: Guest)
 	if character then
 		Bases.dress(g.player)
 		character:SetAttribute("Fighter", g.id)
-		character:SetAttribute("Weapon", if fighter then fighter.weapon else RoundService.weapon(g.player))
+		local weapon = if fighter then fighter.weapon else RoundService.weapon(g.player)
+		local rank = RoundService.mastery(g.player, weapon)
+		character:SetAttribute("Weapon", weapon)
+		character:SetAttribute("Mastery", if rank > 0 then rank else nil)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None

@@ -623,6 +623,49 @@ local Config = {
 		} :: { [string]: { group: number, most: number, line: string, icon: string } },
 	},
 
+	-- And once those three are done there's always one more, for as long as anybody likes: one at a time, in this
+	-- order, never the same twice running. It keeps for another day, and can be swapped for the next (once, till
+	-- one's been finished). Each pays that many seconds of income, and every fifth brings one of `gifts`, in turn.
+	MoreGoals = {
+		pay = 60,
+		every = 5,
+		gifts = { "Rare", "Epic", "Rare", "Legendary" },
+		list = {
+			{ kind = "Win", most = 3, line = "Win 3 cocoons", icon = "Crown" },
+			{ kind = "Snatch", most = 6, line = "Steal 6 cocoons from rivals", icon = "Grab" },
+			{ kind = "Hold", most = 150, line = "Hold cocoons for 150 seconds", icon = "Grip" },
+			{ kind = "Row", most = 2, line = "Win 2 rounds in a row", icon = "Star" },
+			{ kind = "Outs", most = 8, line = "Knock out 8 fighters", icon = "Skull" },
+			{ kind = "Finer", most = 1, line = "Win a Rare cocoon, or better", icon = "Gem" },
+			{ kind = "Play", most = 4, line = "Play 4 rounds", icon = "Lift" },
+			{ kind = "Clean", most = 1, line = "Win without getting knocked out", icon = "Shield" },
+			{ kind = "Hits", most = 70, line = "Land 70 hits", icon = "Shove" },
+			{ kind = "Best", most = 3, line = "Be the best at something 3 times", icon = "Star" },
+			{ kind = "Open", most = 4, line = "Open 4 cocoons", icon = "Gift" },
+			{ kind = "Fire", most = 1, line = "Knock out 3 without going down", icon = "Boost" },
+			{ kind = "Grab", most = 15, line = "Grab 15 cocoons", icon = "Grab" },
+		} :: { { kind: string, most: number, line: string, icon: string } },
+	},
+
+	-- Weapon mastery: what a hit (of the first bat's kind), a knockout and a cocoon won with a weapon are worth,
+	-- and how much it takes for each rank (about 3 rounds, 12, 30, 80 and 190). It never makes a weapon any
+	-- stronger: it shows in their hand, pays `pay` seconds of income, and every rank of every weapon makes all
+	-- their pets earn `lift` more, for good.
+	Mastery = {
+		hit = 1,
+		out = 5,
+		win = 10,
+		pay = 180,
+		lift = 0.01,
+		ranks = {
+			{ name = "Bronze", at = 100, colour = Color3.fromRGB(214, 138, 88) },
+			{ name = "Silver", at = 400, colour = Color3.fromRGB(206, 216, 236) },
+			{ name = "Gold", at = 1000, colour = Color3.fromRGB(255, 204, 72) },
+			{ name = "Diamond", at = 2500, colour = Color3.fromRGB(126, 226, 255) },
+			{ name = "Master", at = 6000, colour = Color3.fromRGB(196, 130, 255) },
+		} :: { { name: string, at: number, colour: Color3 } },
+	},
+
 	-- A present for every day somebody comes back: seven to a card, then a fresh card. A day missed costs
 	-- nothing, the next one waits for them. A cocoon, or `minutes` of what their pets earn (never less than
 	-- `least`).
@@ -710,6 +753,10 @@ local Config = {
 			{ id = "Thief", most = 100, name = "Sticky Fingers", line = "Take 100 cocoons out of rivals' hands", icon = "Grab" },
 			{ id = "Hundred", most = 100, name = "Full Nests", line = "Win 100 cocoons", icon = "Crown" },
 			{ id = "Clean", most = 1, name = "Not a Scratch", line = "Beat Vespera without going down once", icon = "Butterfly" },
+			{ id = "Touch", most = 10, name = "Golden Touch", line = "Get 10 golden pets in your book", icon = "Star" },
+			{ id = "Handy", most = 5, name = "Good With Anything", line = "Reach Bronze with 5 weapons", icon = "Mighty" },
+			{ id = "Master", most = 1, name = "One With the Bat", line = "Reach Master with any weapon", icon = "Mighty" },
+			{ id = "Over", most = 25, name = "Overtime", line = "Finish 25 extra goals", icon = "Target" },
 			{ id = "Hidden", most = 1, name = "What Is THAT?", line = "Find a Secret, Ethereal or Blessed pet", icon = "Gem" },
 		} :: { { id: string, most: number, name: string, line: string, icon: string } },
 	},
@@ -781,7 +828,8 @@ local Config = {
 		training = { first = 34, power = 1.8, times = 1.1 }, -- level n costs first * n ^ power * times ^ n (Economy.trainPrice)
 		trainTime = 3, -- a workout
 		trainLift = 0.005, -- and every level of any kind makes every pet earn this much more
-		setLift = 0.05, -- how much more, for good, for finding every pet of one kind of cocoon
+		setLift = 0.05, -- how much more, for good, for finding every pet of one kind of cocoon; again for every one of them golden, and again starlit
+		stampPay = 120, -- seconds of income for a golden or starlit pet that's new to the book
 		-- A cocoon at every tenth level, of each kind.
 		milestones = { "Rare", "Rare", "Epic", "Epic", "Legendary", "Epic", "Legendary", "Legendary", "Legendary", "Mythic" },
 		spaces = 6, -- pets on show to start with

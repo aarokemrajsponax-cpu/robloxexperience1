@@ -64,7 +64,7 @@ end
 local FEEL = {
 	won = 5, wonRare = 9, lost = -2, robbed = -4, streak = -3, out = -0.6, hatchNew = 5, hatchOld = 0.8, finish = 6, hatchRare = 9,
 	level = 2, bought = 3.5, bigBought = 6, goal = 3, goals = 6, wait = -0.05, away = 3, awayNothing = -1.5, ready = 2, full = -1.5,
-	broke = -2, nothing = -5, boss = 9, bossLost = -3, season = 4, gift = 5, star = 15, stuck = -4,
+	broke = -2, nothing = -5, boss = 9, bossLost = -3, season = 4, gift = 5, star = 15, stuck = -4, more = 3, rank = 5, stamp = 2, page = 9,
 }
 
 ---------------------------------------------------------------------------------------------------
@@ -610,6 +610,19 @@ local function heard()
 					elseif kind == "goals" then
 						r.today.allGoals = true
 						note(r, "goals", 1, "all three goals: a " .. about.cocoon .. " cocoon")
+					elseif kind == "more" then
+						r.today.extra = (r.today.extra or 0) + 1
+						r.today.from.goals = (r.today.from.goals or 0) + about.amount
+						note(r, "more", if about.cocoon then 2 else 1, "extra goal: " .. about.line .. " (" .. about.amount .. ")" .. (if about.cocoon then " and a " .. about.cocoon .. " cocoon" else ""))
+					elseif kind == "mastery" then
+						first(r, about.weapon .. " rank " .. about.rank)
+						note(r, "rank", 1, "rank " .. about.rank .. " with the " .. about.weapon)
+					elseif kind == "stamp" then
+						first(r, about.finish .. " " .. about.id)
+						note(r, "stamp", 1, "a " .. about.finish .. " " .. about.id .. " for the book")
+						if about.page then
+							note(r, "page", 1, "every " .. about.page .. " pet " .. about.finish)
+						end
 					elseif kind == "gift" then
 						note(r, "gift", if about.tough then 0.7 else 1, if about.tough then "Orin's cocoon, for " .. about.tough .. " lost in a row" else "Orin's cocoon, for a first defeat")
 					elseif kind == "season" then

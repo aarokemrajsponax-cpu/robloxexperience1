@@ -974,18 +974,131 @@ do
 		Daily.count = function(_, kind)
 			counted[kind] = true
 		end
-		Load.module("src/server/Services/RoundService").onReport(p, { hits = 1, outs = 1, grabs = 1, held = 1, won = 1, best = 1, snatched = 1, lastSteals = 0 })
+		Load.module("src/server/Services/RoundService").onReport(p, { hits = 1, outs = 1, grabs = 1, held = 1, won = 1, best = 1, snatched = 1, lastSteals = 0, fires = 1, finer = 1, downs = 0, weapon = "Bat" })
 		Load.module("src/server/Services/Bases").onHatch(p)
 		Daily.count, save.counts = real, counts
 		local all = true
 		for name in Config.Goals.list do
 			all = all and counted[name] == true
 		end
+		for _, g in Config.MoreGoals.list do
+			all = all and counted[g.kind] == true
+		end
 		check("...and there's something counting every kind of goal", all)
 	end
 	Daily.count(fay, picks[2], 1000)
 	Daily.count(fay, picks[3], 1000)
 	check("all three: a cocoon as well", #save.hatching + #save.queue == eggs + 1 and save.hatching[#save.hatching].rarity == Config.Goals.gift and save.goals.gift)
+	do
+		-- After the three: one more, always.
+		local More, said, show, S = Config.MoreGoals, {}, Bases.show, save.more
+		Bases.show = function(player, kind, e)
+			table.insert(said, { kind = kind, e = e })
+			return show(player, kind, e)
+		end
+		local varied, kinds = true, {}
+		for n = 0, #More.list do
+			local g, after = Goals.more({ n = n, did = 0, done = 0, swap = false }, 561), Goals.more({ n = n + 1, did = 0, done = 0, swap = false }, 561)
+			varied = varied and g.kind ~= after.kind
+			kinds[g.kind] = true
+		end
+		local n = 0
+		for _ in kinds do
+			n += 1
+		end
+		check("extra goals: a dozen and more kinds, never the same twice running", varied and n == #More.list and n >= 12, n)
+		local g = Goals.more(S, 561)
+		for _, x in More.list do
+			if x.kind ~= g.kind then
+				Daily.count(fay, x.kind, 1)
+				break
+			end
+		end
+		check("...only the one it is now counts", S.did == 0 and S.n == 0)
+		local cash = save.money
+		Daily.count(fay, g.kind, 0.5)
+		check("...a bit at a time", S.did == 0.5 and #said == 0)
+		Daily.count(fay, g.kind, 1000)
+		check("...paid when it's done, and there's the next", save.money == cash + Goals.morePay(Bases.earns(fay)) and S.done == 1 and S.n == 1 and S.did == 0 and said[1].kind == "more" and said[1].e.cocoon == nil and Goals.more(S, 561).kind ~= g.kind)
+		-- (Another instead: once, till they've finished one.)
+		local function ask(what)
+			Load.clock += 1
+			Load.signalOf(Storage.Remotes.Ask, "OnServerEvent"):Fire(fay, what)
+		end
+		ask("swap")
+		check("...it can be swapped", S.n == 2 and S.swap and S.done == 1)
+		ask("swap")
+		check("...but not round and round till it's an easy one", S.n == 2)
+		local had, got = #save.hatching + #save.queue, {}
+		for _ = 1, More.every * #More.gifts - 1 do
+			Daily.count(fay, Goals.more(S, 561).kind, 1000)
+		end
+		for _, x in said do
+			if x.kind == "more" and x.e.cocoon then
+				table.insert(got, x.e.cocoon)
+			end
+		end
+		check("...and every fifth brings a cocoon", table.concat(got, " ") == table.concat(More.gifts, " ") and #save.hatching + #save.queue == had + #More.gifts and not S.swap, table.concat(got, " "))
+		check("...said beforehand just as it comes", Goals.gift(5) == More.gifts[1] and select(2, Goals.toGift(5)) == 5 and Goals.toGift(9) == More.gifts[2] and select(2, Goals.toGift(9)) == 1 and Goals.gift(4) == nil and Goals.gift(5 * #More.gifts + 5) == More.gifts[1])
+		-- (Two running: it's however many it is, not one more each time.)
+		while Goals.more(S, 561).kind ~= "Row" do
+			S.n += 1
+		end
+		S.did = 0
+		Daily.count(fay, "Row", 1)
+		Daily.count(fay, "Row", 0)
+		Daily.count(fay, "Row", 1)
+		check("...a run that's broken starts again", S.did == 1 and Goals.more(S, 561).kind == "Row")
+		-- Weapon mastery.
+		local Mastery = Load.module("src/shared/Mastery")
+		table.clear(said)
+		save.mastery, S.did = {}, 0
+		local lift = Economy.lift(save)
+		local r = { hits = 10, outs = 2, grabs = 1, held = 1, won = 1, best = 0, snatched = 0, lastSteals = 0, fires = 0, finer = 0, downs = 0, weapon = "Bat" }
+		Daily.used(fay, r)
+		check("mastery: hits, knockouts and wins with a weapon count for it", save.mastery.Bat == Mastery.gain("Bat", 10, 2, 1) and save.mastery.Bat == 30 and #said == 0, save.mastery.Bat)
+		save.mastery.Bat = Config.Mastery.ranks[1].at - 1
+		cash = save.money
+		Daily.used(fay, r)
+		check("...at a rank: money, word of it, and every pet earns more for good", said[1] ~= nil and said[1].kind == "mastery" and said[1].e.rank == 1 and save.money == cash + said[1].e.amount and math.abs(Economy.lift(save) / lift - (1 + Config.Mastery.lift)) < 1e-9)
+		local Round = Load.module("src/server/Services/RoundService")
+		check("...and it's seen on the weapon in their hand", Round.mastery(fay, "Bat") == 1 and Round.mastery(fay, "Pillow") == 0)
+		r.weapon = "Storm"
+		Daily.used(fay, r)
+		check("...one that was only lent isn't theirs to master", save.mastery.Storm == nil)
+		local quick, slow = Mastery.gain("Squeaker", 20, 0, 0), Mastery.gain("Anchor", 20, 0, 0)
+		check("...and a hit's worth what it does", quick < slow and Mastery.rank(6000) == Mastery.MOST and Mastery.next(6000) == nil and Mastery.rank(nil) == 0)
+		-- The book: golden and starlit.
+		local from = #Load.sent + 1
+		local function stamps()
+			local list = {}
+			for k = from, #Load.sent do
+				local x = Load.sent[k]
+				if x.name == "Show" and x.to == fay and x.args[1].kind == "stamp" then
+					table.insert(list, x.args[1])
+				end
+			end
+			return list
+		end
+		save.shine = { Gold = {}, Starlit = {} }
+		cash = save.money
+		Bases.addPet(fay, "pup", "Gold")
+		check("a golden pet goes in the book, with something for it", save.shine.Gold.pup and #stamps() == 1 and stamps()[1].page == nil and save.money == cash + stamps()[1].amount)
+		Bases.addPet(fay, "pup", "Gold")
+		Bases.addPet(fay, "pup")
+		check("...once", #stamps() == 1)
+		local before2 = Economy.setLift(save.found, save.shine)
+		for _, o in Economy.odds("Common") do
+			if o.id ~= "pup" then
+				save.shine.Gold[o.id] = true
+			end
+		end
+		save.shine.Gold.pup = nil
+		Bases.addPet(fay, "pup", "Gold")
+		check("...and the whole page of them golden: 5% more, for good", stamps()[2].page == "Common" and math.abs(Economy.setLift(save.found, save.shine) - before2 - Config.Economy.setLift) < 1e-9)
+		Bases.show = show
+		save.shine, save.mastery, save.more = { Gold = {}, Starlit = {} }, {}, { n = 0, did = 0, done = 0, swap = false }
+	end
 	do
 		-- The Cocoon Road: a round's a step, a win's two, and what's passed is theirs, once.
 		local Road, S = Load.module("src/shared/Road"), Config.Road.stops
@@ -1001,7 +1114,7 @@ do
 		local real = Daily.count
 		Daily.count = function() end
 		local function round(won, did)
-			report(fay, { hits = if did == false then 0 else 3, outs = 0, grabs = if did == false then 0 else 2, held = 0, won = won, best = 0, snatched = 0, lastSteals = 0, fires = 0 })
+			report(fay, { hits = if did == false then 0 else 3, outs = 0, grabs = if did == false then 0 else 2, held = 0, won = won, best = 0, snatched = 0, lastSteals = 0, fires = 0, finer = 0, downs = 0, weapon = "Bat" })
 		end
 		local function steps()
 			return Road.steps(save.walk, Load.clock + 5000)
@@ -1328,10 +1441,26 @@ do
 	table.insert(Load.saves["504"].hatching, { nest = 3, rarity = "Cosmic", opens = 0, of = 5 })
 	Load.saves["504"].pets[1].finish = "Rainbow"
 	Load.saves["504"].buddy = "all of them"
+	Load.saves["504"].shine = { Gold = { nobody = true, fox = 7 }, Starlit = {} }
+	Load.saves["504"].mastery = { Bat = -4, Nothing = 9, Slap = 0 / 0, Pillow = 450.7 }
+	Load.saves["504"].more = { n = -1, did = 0 / 0, done = 2.5, swap = "yes" }
 	local dan = join("Dan", 504)
 	tick(1)
 	save = homeOf(dan).save
 	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and save.slots[1] == "" and save.slots[2] == "" and save.trail == "" and save.pets[1].finish == nil and save.buddy == 0 and #save.pets == #kept.pets and #save.hatching == 2)
+	check("...and so does nonsense in the book, the weapons and the goals", next(save.shine.Gold) == nil and save.mastery.Nothing == nil and save.mastery.Bat == 0 and save.mastery.Slap == 0 and save.mastery.Pillow == 450 and save.more.n == 0 and save.more.did == 0 and save.more.done == 2 and save.more.swap == false, tostring(save.mastery.Pillow) .. " " .. save.more.done)
+	do
+		-- (And one from before there was any of that: what they have in gold is in the book already.)
+		local old = Load.copy(kept)
+		old.shine, old.mastery, old.more = nil, nil, nil
+		old.pets[1].finish = "Starlit"
+		Load.saves["577"] = old
+		local ned = join("Ned", 577)
+		tick(1)
+		local had = homeOf(ned).save
+		check("an older save opens with its golden and starlit pets in the book", had.shine.Starlit[old.pets[1].id] == true and next(had.shine.Gold) == nil and next(had.mastery) == nil and had.more.done == 0)
+		quit(ned)
+	end
 	-- Pets in a finish, who walks with them, and what isn't for sale.
 	table.insert(save.pets, { uid = 201, id = "dragon", level = 1, finish = "Gold" })
 	table.insert(save.pets, { uid = 202, id = "dragon", level = 1 })

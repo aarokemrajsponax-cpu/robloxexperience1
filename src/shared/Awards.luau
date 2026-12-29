@@ -3,6 +3,7 @@
 -- Config.Awards. The server gives them (Services/Awards); the screen shows how far along each one is.
 
 local Config = require(script.Parent.Config)
+local Mastery = require(script.Parent.Mastery)
 local Pets = require(script.Parent.Pets)
 
 local Awards = {}
@@ -91,6 +92,31 @@ local COUNT: { [string]: (save: any, counts: { [string]: number }) -> number } =
 	end,
 	Clean = function(save)
 		return save.vespera.flawless or 0
+	end,
+	Touch = function(save)
+		local n = 0
+		for id in if save.shine then save.shine.Gold else {} do
+			n += if Pets.byId[id] then 1 else 0
+		end
+		return n
+	end,
+	Handy = function(save)
+		local n = 0
+		for _, points in save.mastery or {} do
+			n += if Mastery.rank(points) > 0 then 1 else 0
+		end
+		return n
+	end,
+	Master = function(save)
+		for _, points in save.mastery or {} do
+			if Mastery.rank(points) == Mastery.MOST then
+				return 1
+			end
+		end
+		return 0
+	end,
+	Over = function(save)
+		return if save.more then save.more.done else 0
 	end,
 	Hidden = function(save)
 		return found(save, Config.Rarities.Secret.order)

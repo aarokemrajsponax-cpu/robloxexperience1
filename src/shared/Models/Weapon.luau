@@ -3,6 +3,7 @@
 -- `at`, and the weapon points up its Y axis (forward, -Z, is the way it hits).
 
 local Kit = require(script.Parent.Parent.Kit)
+local Mastery = require(script.Parent.Parent.Mastery)
 local Palette = require(script.Parent.Parent.Palette)
 
 local Weapon = {}
@@ -388,12 +389,36 @@ function BUILD.Loot(m: Model, at: CFrame)
 	end
 end
 
-function Weapon.build(kind: string, at: CFrame, parent: Instance?): Model
+-- What mastering it does to a weapon (Shared/Mastery): two bands of the rank's metal round the handle; and from
+-- Gold on, the whole of it is that metal, light where it was light and dark where it was dark.
+local function master(m: Model, at: CFrame, rank: number)
+	local about = Mastery.about(rank)
+	if not about then
+		return
+	end
+	local h, s = about.colour:ToHSV()
+	if rank >= 3 then
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 0.5 then
+				local _, _, light = p.Color:ToHSV()
+				p.Color = Color3.fromHSV(h, math.min(1, s * (1.2 - light * 0.4)), 0.35 + light * 0.65)
+				p.Reflectance = math.max(p.Reflectance, 0.12)
+			end
+		end
+	end
+	for k = 0, 1 do
+		Kit.cylinder(m, "Band", 0.6, 0.18, at * CFrame.new(0, 0.4 + k * 0.3, 0), about.colour, { shine = 0.2, shadow = false })
+	end
+end
+
+-- `rank`: how well whoever's holding it has mastered it, if they have.
+function Weapon.build(kind: string, at: CFrame, parent: Instance?, rank: number?): Model
 	local m = Kit.model(nil, "Weapon")
 	m:SetAttribute("Kind", kind)
 	local grip = Kit.block(m, "Grip", Vector3.new(0.3, 0.3, 0.3), at, Palette.White, { fade = 1, shadow = false })
 	m.PrimaryPart = grip;
 	(BUILD[kind] or BUILD.Bat)(m, at)
+	master(m, at, rank or 0)
 	if parent then
 		m.Parent = parent
 	end

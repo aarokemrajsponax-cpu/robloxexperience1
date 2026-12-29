@@ -3,11 +3,12 @@
 -- full), and Poses turns it at the wrist through a swing.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 
 local WeaponView = {}
 
-export type Held = { model: Model, kind: string, wrist: Weld, stretch: { { weld: Weld, base: CFrame, share: number } }, sweep: Trail }
+export type Held = { model: Model, kind: string, rank: number, wrist: Weld, stretch: { { weld: Weld, base: CFrame, share: number } }, sweep: Trail }
 
 local held: { [Model]: Held } = {}
 
@@ -36,8 +37,35 @@ local SWEEPS: { [string]: typeof(PLAIN) } = {
 	Scepter = { colour = Color3.fromRGB(255, 206, 110), life = 0.24, fade = 0.25, lit = 0.7 },
 	Loot = { colour = Color3.fromRGB(255, 214, 110), life = 0.2, fade = 0.35, lit = 0.5 },
 }
-local function sweep(kind: string, grip: BasePart, tip: BasePart, high: number): Trail
+-- (And from Gold on it glitters, more with every rank.)
+local function glitter(grip: BasePart, tip: BasePart, high: number, rank: number)
+	local about = Mastery.about(rank)
+	if not about or rank < 3 then
+		return
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "Glitter"
+	a.Position = Vector3.new(0, if tip == grip then high * 0.75 else 0, 0)
+	a.Parent = tip
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Glitter"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(about.colour)
+	e.LightEmission = 0.7
+	e.Rate = 2 + (rank - 3) * 3
+	e.Lifetime = NumberRange.new(0.5, 0.9)
+	e.Speed = NumberRange.new(0.2, 0.8)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.34), NumberSequenceKeypoint.new(1, 0) })
+	e.Parent = a
+end
+
+local function sweep(kind: string, rank: number, grip: BasePart, tip: BasePart, high: number): Trail
 	local about = SWEEPS[kind] or PLAIN
+	local good = Mastery.about(rank)
+	if good then
+		about = { colour = good.colour, life = math.max(about.life, 0.14 + rank * 0.02), fade = math.min(about.fade, 0.45 - rank * 0.05), lit = math.max(about.lit, 0.3 + rank * 0.1) }
+	end
 	local low, top = Instance.new("Attachment"), Instance.new("Attachment")
 	low.Position = Vector3.new(0, 1.2, 0)
 	low.Parent = grip
@@ -59,15 +87,26 @@ end
 
 local STRETCH = { Coil = true, Cuff = true, Fist = true, Knuckles = true, Thumb = true }
 
-local function arm(character: Model, kind: string): Held?
+local function arm(character: Model, kind: string, rank: number): Held?
 	local hand, at = WeaponView.gripOf(character)
 	if not hand then
 		return nil
 	end
-	local model = Weapon.build(kind, CFrame.new(), nil)
+	local model = Weapon.build(kind, CFrame.new(), nil, rank)
 	local grip = model.PrimaryPart :: BasePart
 	local wrist, stretch = Instance.new("Weld"), {} :: { { weld: Weld, base: CFrame, share: number } }
 	local tip, high = grip, 1.6
+	for _, p in model:GetDescendants() do
+		-- (Its far end: the glove's is on the glove, which leaves the rest behind.)
+		if p:IsA("BasePart") and p ~= grip then
+			if kind == "Glove" then
+				tip, high = if p.Name == "Fist" then p else tip, 0.8
+			else
+				high = math.max(high, p.CFrame.Position.Y + 0.3)
+			end
+		end
+	end
+	glitter(grip, tip, high, rank)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p ~= grip then
 			local w = Instance.new("Weld")
@@ -76,12 +115,6 @@ local function arm(character: Model, kind: string): Held?
 			w.Parent = p
 			p.Massless = true
 			p.Anchored = false
-			-- (Its far end: the glove's is on the glove, which leaves the rest behind.)
-			if kind == "Glove" then
-				tip, high = if p.Name == "Fist" then p else tip, 0.8
-			else
-				high = math.max(high, p.CFrame.Position.Y + 0.3)
-			end
 			if kind == "Glove" and STRETCH[p.Name] then
 				local y = p.CFrame.Position.Y
 				table.insert(stretch, { weld = w, base = p.CFrame, share = if p.Name == "Coil" then math.clamp((y - 1.4) / 1.4, 0.1, 0.9) else 1 })
@@ -94,23 +127,24 @@ local function arm(character: Model, kind: string): Held?
 	wrist.Part0, wrist.Part1 = hand, grip
 	wrist.C0 = at * HOLD
 	wrist.Parent = grip
-	local streak = sweep(kind, grip, tip, high)
+	local streak = sweep(kind, rank, grip, tip, high)
 	model.Parent = character
-	return { model = model, kind = kind, wrist = wrist, stretch = stretch, sweep = streak }
+	return { model = model, kind = kind, rank = rank, wrist = wrist, stretch = stretch, sweep = streak }
 end
 
 -- The weapon this character should have in hand, made or taken away as needed.
 function WeaponView.watch(character: Model): Held?
 	local kind = character:GetAttribute("Weapon")
 	local want = if type(kind) == "string" and character:GetAttribute("Holding") == nil and character:GetAttribute("Out") ~= true then kind else nil
+	local rank = tonumber(character:GetAttribute("Mastery")) or 0
 	local h: Held? = held[character]
-	if h and (h.kind ~= want or h.model.Parent ~= character) then
+	if h and (h.kind ~= want or h.rank ~= rank or h.model.Parent ~= character) then
 		h.model:Destroy()
 		held[character] = nil
 		h = nil
 	end
 	if want and not h then
-		local new = arm(character, want)
+		local new = arm(character, want, rank)
 		if new then
 			held[character] = new
 		end

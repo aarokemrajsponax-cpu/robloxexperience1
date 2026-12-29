@@ -332,6 +332,22 @@ local function step(home: Home, done: number)
 	end
 end
 
+-- A golden or a starlit pet, however it was come by: the first time, it goes in the book, with something for it;
+-- and with every one of its kind there, their pets earn more for good.
+local function stamp(home: Home, id: string, finish: string?)
+	local s = home.save
+	local page = if finish then s.shine[finish] else nil
+	if not page or page[id] then
+		return
+	end
+	page[id] = true
+	local rarity = Pets.byId[id].rarity
+	local have, all = Economy.set(page, rarity)
+	local paid = math.ceil(earns(home) * E.stampPay)
+	Bases.pay(home.player, paid)
+	show(home.player, "stamp", { id = id, finish = finish, amount = paid, page = if have == all and table.find(Economy.RARITIES, rarity) then rarity else nil })
+end
+
 local function hatch(home: Home, nest: number)
 	local s = home.save
 	for k, h in s.hatching do
@@ -355,6 +371,7 @@ local function hatch(home: Home, nest: number)
 			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
 			local have, all = Economy.set(s.found, h.rarity)
 			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
+			stamp(home, pet.id, finish)
 			-- (The best ones, the whole server hears about.)
 			if Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
 				news({ kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
@@ -525,6 +542,7 @@ function ASK.fuse(home, uid)
 	end
 	pet.finish = finish
 	show(home.player, "fused", { id = pet.id, uid = pet.uid, finish = finish })
+	stamp(home, pet.id, finish)
 	if Pets.show(pet.id, finish) >= 3 then
 		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
 	end
@@ -1142,6 +1160,7 @@ function Bases.addPet(player: Player, id: string, finish: string?)
 		s.found[id] = (s.found[id] or 0) + 1
 		table.insert(s.pets, { uid = s.nextPet, id = id, level = 1, finish = finish })
 		s.nextPet += 1
+		stamp(home, id, finish)
 		changed(home, true)
 	end
 end

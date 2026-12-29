@@ -686,6 +686,16 @@ function SHOW.weapons()
 		Weapon.build(w, CF.new(((k - 1) % 5 - 2) * -5.4, 7.4 - (k - 1) // 5 * 7.4, 0) * CF.Angles(0, 0.55, 0) * CF.Angles(0, 0, -0.12), W)
 	end
 end
+-- (Every rank of mastery, bare to Master, on five that couldn't be less alike.)
+function SHOW.mastered()
+	local Weapon = Load.module("src/shared/Models/Weapon")
+	Kit.block(W, "Back", V.new(60, 60, 1), CF.new(0, 0, 5), Palette.Deep)
+	for k, name in { "Bat", "Pillow", "Glove", "Anchor", "Scepter" } do
+		for rank = 0, 5 do
+			Weapon.build(name, CF.new((rank - 2.5) * -4.2, (3 - k) * 6.6 - 2, 0) * CF.Angles(0, 0.55, 0) * CF.Angles(0, 0, -0.12), W, rank)
+		end
+	end
+end
 function SHOW.icons()
 	local Icon = Load.module("src/shared/Models/Icon")
 	local names = {}

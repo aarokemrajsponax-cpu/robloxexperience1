@@ -3,6 +3,7 @@
 -- screens, which show it.
 
 local Config = require(script.Parent.Config)
+local Mastery = require(script.Parent.Mastery)
 local Pets = require(script.Parent.Pets)
 
 local E = Config.Economy
@@ -65,9 +66,9 @@ function Economy.income(pets: { Owned }, spaces: number, more: number?): number
 	end
 	return total * (1 + lift) * (more or 1)
 end
--- Everything that makes every pet earn more, for good: training, and stars.
+-- Everything that makes every pet earn more, for good: training, stars, the pages of the book, and mastery.
 function Economy.lift(save: any): number
-	return Economy.starLift(save.stars or 0) * Economy.trainLift(save.levels) * Economy.setLift(save.found)
+	return Economy.starLift(save.stars or 0) * Economy.trainLift(save.levels) * Economy.setLift(save.found, save.shine) * Mastery.lift(save.mastery)
 end
 
 -- The kinds of cocoon that are always about, commonest first; how many of a kind's pets have been
@@ -78,7 +79,8 @@ for name, r in Config.Rarities do
 		Economy.RARITIES[r.order] = name
 	end
 end
-function Economy.set(found: { [string]: number }, rarity: string): (number, number)
+-- (`found`: or the ones they've had golden, or starlit.)
+function Economy.set(found: { [string]: any }, rarity: string): (number, number)
 	local have, all = 0, 0
 	for _, p in Pets.list do
 		if p.rarity == rarity then
@@ -88,12 +90,14 @@ function Economy.set(found: { [string]: number }, rarity: string): (number, numb
 	end
 	return have, all
 end
-function Economy.setLift(found: { [string]: number }?): number
+function Economy.setLift(found: { [string]: number }?, shine: { [string]: { [string]: boolean } }?): number
 	local lift = 1
-	for _, rarity in Economy.RARITIES do
-		local have, all = Economy.set(found or {}, rarity)
-		if have == all then
-			lift += E.setLift
+	for _, page in { found or {}, if shine then shine.Gold else {}, if shine then shine.Starlit else {} } :: { any } do
+		for _, rarity in Economy.RARITIES do
+			local have, all = Economy.set(page, rarity)
+			if have == all then
+				lift += E.setLift
+			end
 		end
 	end
 	return lift

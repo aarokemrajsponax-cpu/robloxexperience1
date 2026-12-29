@@ -57,7 +57,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	tries = {}, trying = "", triedAt = 0, found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	tries = {}, trying = "", triedAt = 0, found = found, shine = { Gold = { [pets[2].id] = true }, Starlit = {} }, mastery = { Bat = 460, Glove = 1700 }, more = { n = 0, did = 0, done = 0, swap = false }, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -302,6 +302,23 @@ for _, device in Draw.devices do
 	press(body().Shelf.Rare)
 	draw("book-rare")
 	check(name .. ": ...a kind pressed: how rare it is, and the odds of each pet", body().About.Chance.Text == "1 in " .. rare("Rare") .. " cocoons" and body().Pet5.Odds.Text == "9% chance" and body():FindFirstChild("Pet6") == nil)
+	do
+		-- The common ones, all found: what's next is all of them golden.
+		local gold = save.shine.Gold
+		save.shine.Gold = { fox = true }
+		for _, o in Economy.odds("Common") do
+			save.shine.Gold[o.id] = true
+		end
+		local last = Economy.odds("Common")[4].id
+		save.shine.Gold[last] = nil
+		save.shine.Starlit = { [last] = true }
+		press(body().Shelf.Common)
+		draw("book-stamps")
+		check(name .. ": ...and which of them they've had golden and starlit, and what the lot is worth", body().About.Gives.Text == "Get all 5 golden (4):\n+5% money, for good" and body().Pet1.Gold.BackgroundTransparency == 0 and body().Pet4.Gold.BackgroundTransparency > 0 and body().Pet4.Starlit.BackgroundTransparency == 0 and string.find(body().Foot.GoldOdds.Text, "^%d+ of 37") ~= nil, body().About.Gives.Text .. " / " .. body().Foot.GoldOdds.Text)
+		save.shine.Gold[last] = true
+		check(name .. ": ...which it is, once it's done", math.abs(Economy.setLift(save.found, save.shine) - 1.1) < 1e-9)
+		save.shine = { Gold = gold, Starlit = {} }
+	end
 	press(body().Shelf.Epic)
 	draw("book-epic")
 	local hidden, at = "", 0
@@ -344,6 +361,7 @@ for _, device in Draw.devices do
 		return body().Stage.Get.Face.Does.Text
 	end
 	open("Weapons", "weapons")
+	check(name .. ": how good they are with the one in hand, and what's next", body().Stage.Good.Rank.Text == "Gold" and body().Stage.Good.Far.Text == "Diamond  1,700/2,500" and body().Shelf.Glove.Medal.Number.Text == "3" and body().Shelf.Bat.Medal.Number.Text == "2" and body().Shelf.Trout:FindFirstChild("Medal") == nil, body().Stage.Good.Far.Text)
 	check(name .. ": weapons: in hand, owned, for sale, and yours is the one that's up", tag("Glove") == "In hand" and tag("Bat") == "Yours" and tag("Pan") == "$4.5M" and tag("Lolly") == "$900K" and body().Stage:FindFirstChild("Name").Text == Load.module("src/shared/Config").Weapons.Glove.name and does() == "In hand", tag("Pan"))
 	local quiet_ = #asked
 	Load.signalOf(body().Stage.Get, "Activated"):Fire()
@@ -522,6 +540,26 @@ for _, device in Draw.devices do
 	check(name .. ": the day's three goals: what, how far along, and what each pays", #list == 3 and body().Goal1.Line.Text == list[1].line and body().Goal1.Count.Text == list[1].did .. "/" .. list[1].most and string.find(body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text, "+$6.84K", 1, true) ~= nil, body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text)
 	check(name .. ": ...what all three bring, and when they change, with no threat in it", string.find(body().Gift.Line1.Text, "Rare cocoon") ~= nil and string.find(body().Gift.Line2.Text, "Missing a day costs nothing") ~= nil)
 	do
+		-- All three done: what comes after them.
+		local kept, day = save.goals, Goals.day(Load.clock + 5000)
+		save.goals = { day = day, did = {}, paid = {}, gift = true }
+		for _, g in list do
+			save.goals.did[g.kind], save.goals.paid[g.kind] = g.most, true
+		end
+		save.more = { n = 8, did = 41, done = 9, swap = false }
+		Menus.draw(true)
+		draw("goals-extra")
+		check(name .. ": all three done: an extra goal, and what it's towards", body().Goal3.Pay.Text == "Done!" and body().More.Title.Text == "Extra goal 10" and body().More.Line.Text == "Land 70 hits" and body().More.Count.Text == "41/70" and body().Gift.Line1.Text == "Finish this one for an Epic cocoon", body().Gift.Line1.Text)
+		press(body().More.Swap)
+		check(name .. ": ...and it can be swapped for another", asked[#asked][1] == "swap")
+		save.more = { n = 10, did = 0, done = 10, swap = true }
+		Menus.draw(true)
+		draw("goals-extra-2")
+		check(name .. ": ...always another after it, swapped once till one's finished", not body().More.Swap.Visible and body().More.Title.Text == "Extra goal 11" and body().Gift.Line1.Text == "5 more goals for a Rare cocoon", body().Gift.Line1.Text)
+		save.goals, save.more = kept, { n = 0, did = 0, done = 0, swap = false }
+		Menus.draw(true)
+	end
+	do
 		-- The Cocoon Road: not begun, on the way, and walked.
 		local Road = Load.module("src/shared/Road")
 		local day = Goals.day(Load.clock + 5000)
@@ -607,7 +645,7 @@ for _, device in Draw.devices do
 	Menus.tab("Awards")
 	Menus.draw(true)
 	draw("awards")
-	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 19 done%. Each one pays %$") ~= nil, body().Foot.Text)
+	check(name .. ": awards: what each is, how far along, and the ones they've had marked", body().Shelf.Thief.Count.Text == "12/100" and body().Shelf.Sights.Count.Text == "2/3" and body().Shelf.Bonk.Done.Text == "Done!" and string.find(body().Foot.Text, "^3 of 23 done%. Each one pays %$") ~= nil, body().Foot.Text)
 	-- Trading up.
 	local traded = {}
 	for k = 1, 6 do

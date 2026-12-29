@@ -1,17 +1,67 @@
 --!strict
--- The day's three goals (Shared/Goals) and its Cocoon Road (Shared/Road), counted by the server from what
--- it saw happen, and paid the moment they're done: there's nothing to claim, so nothing to forget.
+-- The day's three goals and the ones after them (Shared/Goals), its Cocoon Road (Shared/Road) and weapon mastery
+-- (Shared/Mastery), counted by the server from what it saw happen, and paid the moment they're done: there's nothing to claim, so nothing to forget.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Awards = require(script.Parent.Awards)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
 
 local Daily = {}
+
+-- The one after the day's three. (Winning two running isn't added up: it's however many it is now.)
+local function more(player: Player, kind: string, much: number)
+	local save = Bases.saveOf(player)
+	local goal = if save then Goals.more(save.more, player.UserId) else nil
+	if not save or not goal or goal.kind ~= kind then
+		return
+	end
+	local m = save.more
+	m.did = math.min(goal.most, if kind == "Row" then much else m.did + much)
+	if m.did >= goal.most then
+		m.n, m.did, m.done, m.swap = m.n + 1, 0, m.done + 1, false
+		local pay = Goals.morePay(Bases.earns(player))
+		Bases.pay(player, pay)
+		local gift = Goals.gift(m.done)
+		if gift then
+			Bases.give(player, gift, true)
+		end
+		Bases.show(player, "more", { line = goal.line, amount = pay, cocoon = gift, next = Goals.more(m, player.UserId).line })
+	end
+	Bases.touch(player)
+end
+-- Another one instead, if it isn't to their liking: once, till they've finished one. (Or they'd go round to the
+-- quickest every time.) What they'd done of it goes with it.
+function Daily.swap(player: Player)
+	local save = Bases.saveOf(player)
+	if save and not save.more.swap and Goals.over(save.goals, Workspace:GetServerTimeNow()) then
+		save.more.n, save.more.did, save.more.swap = save.more.n + 1, 0, true
+		Bases.touch(player)
+	end
+end
+
+-- What a round did for the weapon they had in it. (One that was lent isn't theirs to get good with.)
+function Daily.used(player: Player, r: RoundService.Report)
+	local save = Bases.saveOf(player)
+	local points = Mastery.gain(r.weapon, r.hits, r.outs, r.won)
+	if not save or not save.weapons[r.weapon] or points <= 0 then
+		return
+	end
+	local was = Mastery.rank(save.mastery[r.weapon])
+	save.mastery[r.weapon] = (save.mastery[r.weapon] or 0) + points
+	local is = Mastery.rank(save.mastery[r.weapon])
+	if is > was then
+		local pay = math.ceil(math.max(Config.Goals.least, Bases.earns(player) * Config.Mastery.pay))
+		Bases.pay(player, pay)
+		Bases.show(player, "mastery", { weapon = r.weapon, rank = is, amount = pay })
+	end
+	Bases.touch(player)
+end
 
 function Daily.count(player: Player, kind: string, much: number)
 	local save = Bases.saveOf(player)
@@ -21,7 +71,10 @@ function Daily.count(player: Player, kind: string, much: number)
 	local now = Workspace:GetServerTimeNow()
 	local day = Goals.day(now)
 	local picks = Goals.picks(player.UserId, day)
-	if not table.find(picks, kind) then
+	if Goals.over(save.goals, now) then
+		more(player, kind, much)
+		return
+	elseif not table.find(picks, kind) then
 		return
 	end
 	if save.goals.day ~= day then
@@ -94,11 +147,18 @@ function Daily.start()
 		Daily.count(player, "Snatch", r.snatched)
 		Daily.count(player, "Win", r.won)
 		Daily.count(player, "Best", r.best)
+		Daily.count(player, "Finer", r.finer)
+		Daily.count(player, "Fire", r.fires)
+		Daily.count(player, "Clean", if r.won > 0 and r.downs == 0 then 1 else 0)
 		Awards.played(player, r)
+		local save = Bases.saveOf(player)
+		Daily.count(player, "Row", if save then save.counts.Row or 0 else 0)
+		Daily.used(player, r)
 	end
 	Bases.onHatch = function(player: Player)
 		Daily.count(player, "Open", 1)
 	end
+	Bases.more.swap = Daily.swap
 end
 
 return Daily

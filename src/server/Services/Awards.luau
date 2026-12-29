@@ -19,7 +19,7 @@ function Awards.count(player: Player, kind: string, much: number)
 end
 
 -- A round they played, as it ends. (`snatched` and `lastSteals`: Services/RoundService counts them.)
-function Awards.played(player: Player, r: { [string]: number })
+function Awards.played(player: Player, r: { [string]: any })
 	local save = Bases.saveOf(player)
 	if not save then
 		return
