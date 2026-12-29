@@ -523,31 +523,30 @@ for _, device in Draw.devices do
 	check(name .. ": ...what all three bring, and when they change, with no threat in it", string.find(body().Gift.Line1.Text, "Rare cocoon") ~= nil and string.find(body().Gift.Line2.Text, "Missing a day costs nothing") ~= nil)
 	do
 		-- The Cocoon Road: not begun, on the way, and walked.
-		local Road, Look_ = Load.module("src/shared/Road"), Look
+		local Road = Load.module("src/shared/Road")
 		local day = Goals.day(Load.clock + 5000)
 		Menus.tab("Road")
 		save.walk = { day = day - 1, steps = 9 }
 		Menus.draw(true)
-		check(name .. ": the Cocoon Road: a new day, a new one, with everything on it still to come", string.find(body().Foot.Text, "^0 of 12") ~= nil and body().Field.What3.Text == "Uncommon" and body().Field.What9.Text == "Rare" and body().Field.What12.Text == "Epic" and string.sub(body().Field.What1.Text, 1, 1) == "$", body().Foot.Text)
+		check(name .. ": the Cocoon Road: a new day, a new one, with everything on it still to come", body().Count.Text == "0 of 12 steps" and not body().Gone.Visible and body().Stop3.What.Text == "Uncommon" and body().Stop9.What.Text == "Rare" and body().Stop12.What.Text == "Epic" and string.sub(body().Stop1.What.Text, 1, 1) == "$" and body().Stop1.Far.Text == "1 step to go", body().Count.Text)
 		draw("road-new")
 		save.walk = { day = day, steps = 7 }
 		Menus.draw(true)
 		draw("road")
-		local walker, step = body().Field.Walker, body().Field.Step7
-		check(name .. ": ...what they've had is ticked off, and their pet's on the step they've got to", body().Field.What6.Text == "Yours!" and body().Field.What9.Text == "Rare" and math.abs(walker.Position.X.Offset - step.Position.X.Offset) < 1 and step.BackgroundColor3 == Load.module("src/shared/Palette").Yellow)
-		local out = nil
-		for _, d in body().Field:GetChildren() do
-			if d:IsA("TextLabel") or d.Name == "Walker" or string.find(d.Name, "^Art") then
-				local x, y = d.Position.X.Offset - d.Size.X.Offset * d.AnchorPoint.X, d.Position.Y.Offset - d.Size.Y.Offset * d.AnchorPoint.Y
-				if (d:IsA("TextLabel") and (Look_.wide(d.Text, d.TextSize, true) / 2 > math.min(d.Position.X.Offset, body().Field.Size.X.Offset - d.Position.X.Offset)) or not d:IsA("TextLabel") and (x < -8 or x + d.Size.X.Offset > body().Field.Size.X.Offset + 8)) or y < -4 or y + d.Size.Y.Offset > body().Field.Size.Y.Offset + 2 then
-					out = d.Name .. " " .. x .. " " .. y
-				end
+		local gold = Load.module("src/shared/Palette").Gold
+		check(name .. ": ...what they've had is ticked off, and the line's filled as far as they've got", body().Stop6.Far.Text == "Yours" and body().Stop9.Far.Text == "2 steps to go" and math.abs(body().Gone.Size.X.Offset - body().Step7.Position.X.Offset) < 1 and body().Step7.BackgroundColor3 == gold and body().Step8.BackgroundColor3 ~= gold)
+		local out, before = nil, 0
+		for k = 1, Road.LONG do
+			local x, half = body()["Step" .. k].Position.X.Offset, body()["Step" .. k].Size.X.Offset / 2
+			if x - half < before or x + half > body().Stop12.Position.X.Offset + body().Stop12.Size.X.Offset then
+				out = k .. " at " .. x
 			end
+			before = x + half
 		end
-		check(name .. ": ...all of it inside its field", out == nil, out)
+		check(name .. ": ...a notch for every step, none on top of another", out == nil, out)
 		save.walk = { day = day, steps = Road.LONG }
 		Menus.draw(true)
-		check(name .. ": ...and at the end it says so", string.find(body().Foot.Text, "walked it all") ~= nil)
+		check(name .. ": ...and at the end it says so", body().Count.Text == "All 12 steps done" and body().Stop12.Far.Text == "Yours")
 		save.walk = { day = 0, steps = 0 }
 	end
 	Menus.tab("Presents")

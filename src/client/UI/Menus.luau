@@ -25,6 +25,7 @@ local Storm = require(ReplicatedStorage.Shared.Storm)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local Skin = require(script.Parent.Parent.Phone.Skin)
 local OwnerPanel = require(script.Parent.OwnerPanel)
 local Panel = require(script.Parent.Panel)
 
@@ -1764,90 +1765,85 @@ local function today(w: Panel.Window)
 	end
 end
 
--- The Cocoon Road: twelve stones, out along the top and back along the bottom, with what's waiting standing
--- on its stones, and the pet that's walking with them on the one they've got to.
-local GRASS, GRASS_DARK = Color3.fromRGB(104, 196, 92), Color3.fromRGB(58, 142, 74)
-local SAND, STONE_, STONE_LIT = Color3.fromRGB(240, 214, 150), Color3.fromRGB(214, 206, 226), Palette.Yellow
+-- The Cocoon Road: a card for each thing there is to get on it, and one line under them all that fills up
+-- as they go, with a notch in it for every step.
 local function road(w: Panel.Window)
 	local now = Workspace:GetServerTimeNow()
 	local steps = Road.steps(save.walk, now)
 	local small = w.small
-	local head, foot = if small then 26 else 38, if small then 24 else 34
-	local top = words(w.body, "Head", "Play a round: 1 step. Win a cocoon: 2 steps!", if small then 17 else 24, 0, true)
-	top.Size = UDim2.new(1, 0, 0, head)
-	Look.outline(top, 2.5)
-	local high = w.high - head - foot
-	local field = Look.box(w.body, "Field", UDim2.fromOffset(w.wide, high), UDim2.fromOffset(0, head), Look.WHITE)
-	Look.round(field, 18)
-	Look.shade(field, GRASS, GRASS_DARK)
-	Look.edge(field, Look.INK, 3)
-	local across = Road.LONG / 2
-	local cell, row = w.wide / (across + 0.5), high / 2
-	local wide = math.min(row * 0.3, if small then 40 else 58) -- the road's own width
-	-- Where each step is: its middle, on the field.
-	local function at(k: number): Vector2
-		local n, line = if k <= across then k else Road.LONG + 1 - k, if k <= across then 0 else 1
-		return Vector2.new((n - 0.08) * cell, (line + 0.68) * row)
-	end
-	-- The road: a dark edge under it, then its sand.
-	for pass, x in { { 12, Color3.fromRGB(44, 106, 66) }, { 0, SAND } } :: { { any } } do
-		local grow = x[1]
-		local a, b = at(1), at(across)
-		for line = 0, 1 do
-			local y = (line + 0.68) * row
-			local from = if line == 0 then -cell else a.X - wide / 2
-			local f = Look.box(field, "Way" .. pass, UDim2.fromOffset(b.X - from + wide / 2 + grow, wide + grow), UDim2.fromOffset(from - (if line == 0 then 0 else grow / 2), y - (wide + grow) / 2), x[2])
-			Look.round(f, -1)
-		end
-		local f = Look.box(field, "Bend" .. pass, UDim2.fromOffset(wide + grow, row + wide + grow), UDim2.fromOffset(b.X - (wide + grow) / 2, 0.68 * row - (wide + grow) / 2), x[2])
-		Look.round(f, -1)
-	end
-	field.ClipsDescendants = true
-	local stops: { [number]: Road.Stop } = {}
-	for _, stop in Config.Road.stops do
-		stops[stop.at] = stop
-	end
+	local head, foot, line = if small then 32 else 50, if small then 24 else 36, if small then 38 else 58
+	local stops = Config.Road.stops
 	local next_ = Road.next(steps)
+
+	local count = Skin.text(w.body, "Count", if small then 20 else 30, "ExtraBold")
+	count.TextXAlignment = Enum.TextXAlignment.Left
+	count.Position, count.Size = UDim2.fromOffset(4, 0), UDim2.new(0.6, 0, 0, head - (if small then 6 else 10))
+	count.Text = if next_ then steps .. " of " .. Road.LONG .. " steps" else "All " .. Road.LONG .. " steps done"
+	local clock = Skin.text(w.body, "Left", if small then 14 else 18, "SemiBold", Look.SOFT)
+	clock.TextXAlignment = Enum.TextXAlignment.Right
+	clock.Position, clock.Size = UDim2.new(0.4, 0, 0, 0), UDim2.new(0.6, -4, 0, head - (if small then 6 else 10))
+	clock.Text = "New road in " .. hours(Goals.left(now))
+	local how = Skin.text(w.body, "Foot", if small then 14 else 18, "SemiBold", Look.SOFT)
+	how.Position, how.Size = UDim2.fromOffset(0, w.high - foot + (if small then 2 else 6)), UDim2.new(1, 0, 0, foot - (if small then 2 else 6))
+	how.Text = "Play a round: " .. Config.Road.round .. " step.  Win a cocoon: " .. Config.Road.round + Config.Road.win .. " steps."
+
+	local gap = if small then 8 else 14
+	local cw, ch = (w.wide - gap * (#stops - 1)) / #stops, w.high - head - foot - line
+	local y = head + ch + line / 2 + (if small then 1 else 2)
+	-- How far across a step is: each card has its own under the middle of it, and the rest are spread between.
+	local function at(step: number): number
+		local before, x = 0, 0
+		for k, stop in stops do
+			local middle = (k - 1) * (cw + gap) + cw / 2
+			if step <= stop.at then
+				return x + (middle - x) * (step - before) / (stop.at - before)
+			end
+			before, x = stop.at, middle
+		end
+		return x
+	end
+	local thick = if small then 6 else 8
+	local track = Look.box(w.body, "Track", UDim2.fromOffset(at(Road.LONG), thick), UDim2.fromOffset(0, y - thick / 2), QUIET)
+	Look.round(track, -1)
+	local gone = Look.box(w.body, "Gone", UDim2.fromOffset(at(steps), thick), UDim2.fromOffset(0, y - thick / 2), Palette.Gold)
+	gone.ZIndex, gone.Visible = 2, steps > 0
+	Look.round(gone, -1)
+	local big = {}
+	for _, stop in stops do
+		big[stop.at] = true
+	end
 	for k = 1, Road.LONG do
-		local p, stop = at(k), stops[k]
-		local been = k <= steps
-		local size = wide * (if stop then 0.94 else 0.62)
-		local s = Look.box(field, "Step" .. k, UDim2.fromOffset(size, size), UDim2.fromOffset(p.X, p.Y), if been then STONE_LIT else STONE_)
-		s.AnchorPoint = Vector2.new(0.5, 0.5)
-		s.ZIndex = 3
+		local size = if big[k] then (if small then 26 else 38) else (if small then 12 else 16)
+		local s = Look.box(w.body, "Step" .. k, UDim2.fromOffset(size, size), UDim2.fromOffset(at(k), y), if k <= steps then Palette.Gold else QUIET)
+		s.AnchorPoint, s.ZIndex = Vector2.new(0.5, 0.5), 3
 		Look.round(s, -1)
-		Look.edge(s, Look.INK, if stop then 3 else 2)
-		if stop then
-			-- (What's waiting there; once it's been had, only a ghost of it.)
-			local art = row * 0.62
-			local box = Look.box(field, "Art" .. k, UDim2.fromOffset(art, art), UDim2.fromOffset(p.X, p.Y + wide * 0.12))
-			box.AnchorPoint, box.ZIndex = Vector2.new(0.5, 1), 5
-			local drawn = (if stop.cocoon then Hud.eggIcon(box, stop.cocoon) else Hud.icon(box, "Coin")) :: any
-			drawn.ZIndex = 5
-			if been then
-				drawn.ImageTransparency = 0.55
-			end
-			local name = words(field, "What" .. k, if been then "Yours!" elseif stop.cocoon then stop.cocoon else Short.money(Road.pay(stop, Menus.income)), if small then 14 else 19, 0, true, if been then Look.bright(Palette.Lime) elseif stop.cocoon then Look.bright(Look.rarity(stop.cocoon)) else Palette.Yellow)
-			name.Size = UDim2.fromOffset(cell * 1.5, if small then 18 else 24)
-			name.AnchorPoint, name.Position, name.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(p.X, p.Y + wide * 0.52), 6
-			Look.outline(name, if small then 2.5 else 3)
-			if stop == next_ then
-				local glow = Look.edge(s, Palette.Lime, 4)
-				glow.Name = "Next"
-			end
+		Look.edge(s, Look.NIGHTEST, if small then 3 else 4)
+		if big[k] then
+			local n = Skin.text(s, "Number", if small then 14 else 18, "ExtraBold", if k <= steps then Look.NIGHTEST else Look.WHITE)
+			n.Size, n.ZIndex, n.Text = UDim2.fromScale(1, 1), 4, tostring(k)
 		end
 	end
-	-- Whoever's walking with them, on the step they've got to (or about to take the first).
-	local with = Economy.buddy(save.pets, save.buddy or 0)
-	local here = if steps > 0 then at(steps) else at(1) - Vector2.new(cell * 0.56, 0)
-	local art = row * 0.56
-	local box = Look.box(field, "Walker", UDim2.fromOffset(art, art), UDim2.fromOffset(here.X, here.Y + wide * 0.3))
-	box.AnchorPoint, box.ZIndex = Vector2.new(0.5, 1), 8
-	local drawn: any = if with then pet(box, with.id, nil, with.finish) else Hud.icon(box, "Paw")
-	drawn.ZIndex = 8
-	local left = hours(Goals.left(now))
-	local t = words(w.body, "Foot", if steps >= Road.LONG then "You walked it all! A new road in " .. left .. "." else steps .. " of " .. Road.LONG .. " steps. A new road every day: this one ends in " .. left .. ".", if small then 14 else 18, w.high - foot + (if small then 3 else 7), true, Look.SOFT)
-	t.Size = UDim2.new(1, 0, 0, if small then 18 else 24)
+	for k, stop in stops do
+		local been = stop.at <= steps
+		local colour = if stop.cocoon then Look.rarity(stop.cocoon) else Palette.Gold
+		local f = card(w.body, "Stop" .. stop.at, (k - 1) * (cw + gap), head, cw, ch, if stop == next_ then Look.WHITE else nil, if stop == next_ then (if small then 2.5 else 3) else nil)
+		Look.shade(f, Look.NIGHT:Lerp(colour, if been then 0.04 else 0.2), Look.NIGHTEST)
+		local size, under = if small then 15 else 21, if small then 13 else 16
+		local what = Skin.text(f, "What", size, "ExtraBold", if been then Look.SOFT else Look.bright(colour))
+		what.Position, what.Size = UDim2.new(0, 2, 1, -(size + under + (if small then 14 else 24))), UDim2.new(1, -4, 0, size + 4)
+		what.Text = if stop.cocoon then stop.cocoon else Short.money(Road.pay(stop, Menus.income))
+		local far = Skin.text(f, "Far", under, "SemiBold", if stop == next_ then Look.WHITE else Look.SOFT)
+		far.Position, far.Size = UDim2.new(0, 2, 1, -(under + (if small then 8 else 14))), UDim2.new(1, -4, 0, under + 4)
+		far.Text = if been then "Yours" elseif stop.at - steps == 1 then "1 step to go" else stop.at - steps .. " steps to go"
+		local room = ch - size - under - (if small then 22 else 42)
+		local art = math.min(room, cw * 0.8)
+		local box = Look.box(f, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(cw / 2, (if small then 6 else 12) + room / 2))
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		local drawn = (if stop.cocoon then Hud.eggIcon(box, stop.cocoon) else Hud.icon(box, "Coin")) :: any
+		if been then
+			drawn.ImageTransparency = 0.6
+		end
+	end
 end
 
 -- The presents: seven days to a card, the last of them twice as wide.

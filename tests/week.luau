@@ -1,11 +1,11 @@
--- A week in the lives of robots: the real server, day after day, played by stand-ins for eight very
+-- A week in the lives of robots: the real server, day after day, played by stand-ins for very
 -- different people. They leave and come back (so saves, money made while away, the day's goals, seasons
 -- and Vespera's hours are the real thing), fight through the real buttons (tests/person.luau), do what
 -- there is to do at home, and note everything a person would feel: waits, defeats, new pets, having
 -- nothing to buy, having a reason to come back.
 -- What happens to them is measured. How much each thing pleases or annoys is a guess (FEEL, below), so
 -- this is for finding what's wrong and seeing whether a change helps, not for promising anything.
---   lune run tests/week.luau [seed] [how many: 1 to 8] [days] [who: a number, for one of them alone] [a file for the numbers]
+--   lune run tests/week.luau [seed] [how many: 1 to 8] [days] [who: a number, or several with commas: only them] [a file for the numbers]
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local fs = require("@lune/fs")
@@ -27,13 +27,14 @@ local Arena = require("./arena")
 local Siege = require("./siege")
 
 local seed, many, days = tonumber(process.args[1] or "1"), tonumber(process.args[2] or "1"), tonumber(process.args[3] or "7")
-local only, file = tonumber(process.args[4] or "0"), process.args[5]
+local only, file = process.args[4] or "0", process.args[5]
 local random = Load.Random.new(seed * 977 + 5)
 
 ---------------------------------------------------------------------------------------------------
 -- The people. `skill`: at the start, and as good as they'll get. `minutes`: how long they'd like to play
 -- at a time, and `visits` how often in a day. `patience`: seconds of waiting before it grates. `bored`:
--- how fast the same thing over again wears off. `purse`: Robux they'd be allowed in a week.
+-- how fast the same thing over again wears off. `purse`: Robux they'd be allowed in a week. `style`: how they
+-- fight, if not like everybody (tests/person.luau). `gap`: they only turn up every so many days.
 ---------------------------------------------------------------------------------------------------
 local PEOPLE = {
 	{ name = "Milo", sort = "nine, on a phone, never read anything", skill = { 0.2, 0.45 }, minutes = 14, visits = 1.4, patience = 12, bored = 1.2, purse = 0, likes = { "ability", "train", "space" } },
@@ -44,9 +45,19 @@ local PEOPLE = {
 	{ name = "Bea", sort = "wants to look good", skill = { 0.35, 0.6 }, minutes = 18, visits = 1.5, patience = 18, bored = 0.9, purse = 260, likes = { "style", "train", "space" } },
 	{ name = "Kai", sort = "has birthday Robux", skill = { 0.45, 0.7 }, minutes = 26, visits = 1.8, patience = 14, bored = 0.9, purse = 1000, likes = { "weapon", "ability", "train" } },
 	{ name = "Zed", sort = "has played everything, hard to please", skill = { 0.85, 1 }, minutes = 20, visits = 1.2, patience = 8, bored = 1.6, purse = 0, likes = { "ability", "weapon", "train" } },
+	{ name = "Nana", sort = "sixty-six, playing it with the grandchildren, has never held a controller", skill = { 0.05, 0.25 }, minutes = 12, visits = 1, patience = 40, bored = 0.5, purse = 0, likes = { "pet", "space", "train" } },
+	{ name = "Vee", sort = "streams it: one long go, and something had better be happening", skill = { 0.6, 0.8 }, minutes = 95, visits = 1, patience = 6, bored = 1.5, purse = 400, likes = { "weapon", "ability", "space" } },
+	{ name = "Rex", sort = "only there to spoil it for somebody", skill = { 0.7, 0.9 }, minutes = 20, visits = 1.5, patience = 10, bored = 1, purse = 0, likes = { "weapon", "ability" }, style = "griefer" },
+	{ name = "Sol", sort = "four minutes at the bus stop, four times a day", skill = { 0.4, 0.6 }, minutes = 4, visits = 4, patience = 8, bored = 0.9, purse = 0, likes = { "train", "space" } },
+	{ name = "Ash", sort = "turns up every third day, and has forgotten how it goes", skill = { 0.35, 0.55 }, minutes = 20, visits = 1, patience = 15, bored = 1, purse = 0, likes = { "train", "weapon" }, gap = 3 },
+	{ name = "Ivy", sort = "doesn't like fighting: runs, and never hits anybody", skill = { 0.4, 0.6 }, minutes = 18, visits = 1.5, patience = 20, bored = 0.8, purse = 0, likes = { "pet", "space", "style" }, style = "runner" },
 }
-if only > 0 then
-	PEOPLE = { PEOPLE[only] }
+if only ~= "0" then
+	local list = {}
+	for _, k in string.split(only, ",") do
+		table.insert(list, PEOPLE[tonumber(k)])
+	end
+	PEOPLE = list
 end
 
 -- How each thing feels, the first time. The same thing again within a few minutes counts for less and less.
@@ -639,7 +650,15 @@ local function think(r)
 			tellTime(r, "fight", 0.1)
 			if not r.inRound then
 				r.inRound = true
-				r.person = Person.new(id, skillOf(r), seed * 31 + r.rounds * 7 + r.k)
+				-- (Somebody who's after one person picks the youngest there is.)
+				local mark, least = nil, math.huge
+				for _, other in if r.who.style == "griefer" then robots else {} do
+					local them = other ~= r and other.player and Bodies.idOf(other.player)
+					if them and peek.riders[them] and other.who.skill[1] < least then
+						mark, least = them, other.who.skill[1]
+					end
+				end
+				r.person = Person.new(id, skillOf(r), seed * 31 + r.rounds * 7 + r.k, r.who.style, mark)
 			end
 			local m = peek.match
 			local proxy = setmetatable({ press = function(_, _, button)
@@ -809,7 +828,7 @@ for day = 1, days do
 		r.days[day] = r.today
 		-- When they turn up: together after school, and some again in the evening.
 		local visits = math.floor(r.who.visits + random:NextNumber())
-		for v = 1, math.max(1, visits) do
+		for v = 1, if (day - 1) % (r.who.gap or 1) == 0 then math.max(1, visits) else 0 do
 			table.insert(plan, { r = r, at = midnight + 20.5 * 3600 + (v - 1) * 7200 + (if many > 1 then random:NextNumber(0, 420) else 0) })
 		end
 	end
@@ -871,7 +890,7 @@ for _, r in robots do
 		print(string.format("  day %d: %2.0f min in %d visits, mood %+5.1f (%.0f good, %.0f bad). %d rounds, %d won, held %.0f s, out %d, %d lost at the death, %d losses running. Time: fights %.0f%%, home %.0f%%, results %.0f%%, waiting %.0f%% (longest %.0f s), boss %.0f%%",
 			d.day, d.minutes, d.sessions, d.mood, d.good, d.bad, d.rounds, d.won, d.held / math.max(1, d.rounds), d.outs, d.late, d.lostMost, share("fight"), share("home"), share("results"), share("waiting"), d.waitMost, share("boss")))
 		print(string.format("         opened %d, fused %d, bought %d (%d spent), goals %d of 3%s; income %.1f/s, money %d, %d pets, %d kinds, training %d, abilities %d/%d, weapons %d/%d, stars %d, %d things left to buy; %.1f min the longest without anything good; line of %d",
-			d.hatched, d.fused, d.bought, d.spent, d.goals, if d.allGoals then ", all" else "", d.income, d.money, d.pets, d.found, d.trained, d.abilities, sold.abilities, d.weapons, sold.weapons, d.stars, d.left, d.dry / 60, d.queued))
+			d.hatched, d.fused, d.bought, d.spent, d.goals, if d.allGoals then ", all" else "", d.income or 0, d.money or 0, d.pets or 0, d.found or 0, d.trained or 0, d.abilities or 0, sold.abilities, d.weapons or 0, sold.weapons, d.stars or 0, d.left or 0, d.dry / 60, d.queued))
 	end
 	if many == 1 then
 		for _, d in r.days do

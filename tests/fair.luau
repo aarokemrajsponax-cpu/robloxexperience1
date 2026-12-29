@@ -10,13 +10,14 @@ local process = require("@lune/process")
 local how, N, SKILL, LEVEL = process.args[1] or "climb", tonumber(process.args[2]) or 30, tonumber(process.args[3]), tonumber(process.args[4])
 -- (To try other rounds: FIGHTERS and OBJECTS in the environment.)
 local FIGHTERS = tonumber(process.env.FIGHTERS) or Config.Round.least
-local WEAPONS = { "Bat", "Squeaker", "Slap", "Glove", "Pan" }
+local WEAPONS = { "Bat", "Squeaker", "Slap", "Pillow", "Slap" } -- (what they bring against somebody with the first one)
 
 local Fair = {}
 -- One round: the person first, the rest computer players. What they did, how it scored, and whether it was close.
+-- (STYLE in the environment: how they play, as in tests/person.luau.)
 function Fair.round(seed, skill, level, fresh, levels)
 	Room.use(Room.ORDER[seed % #Room.ORDER + 1])
-	local p = Person.new("f1", skill, seed)
+	local p = Person.new("f1", skill, seed, process.env.STYLE)
 	local weapons = { "Bat" }
 	for k = 2, FIGHTERS do
 		weapons[k] = WEAPONS[(seed * 3 + k * 7) % 5 + 1]

@@ -44,7 +44,9 @@ with a cocoon, somebody soon comes for it. Good ones pay up to half as much agai
 says so. It's `src/shared/Skill.luau` and `Config.Skill`; rounds with only people in them count for
 nothing. Somebody using a weapon or a power they bought for Robux gets to feel the difference first: the
 computer players only catch up beyond that (`Config.Skill.paid`). `tests/fair.luau` and `tests/crowd.luau`
-print how that works out for players of every sort.
+print how that works out for players of every sort, and `tests/versus.luau` does it for people against people:
+every level of skill, way of playing, weapon and amount of training in the same rounds. The computer players hit
+with nothing much finer than the best weapon anybody in the round has in hand (`Config.Bots.arms`).
 
 **The prize.** In every round one cocoon is always a good one, with odds of its own: Rare 20%, Epic 32%,
 Legendary 32%, Mythic 13%, and 3 rounds in 100 something finer still (Celestial 2.4%, Secret 0.5%, Ethereal
@@ -77,14 +79,16 @@ a full server it hardly shows: nobody there is told to go easy.
 
 **The While You Wait phone** (`src/client/Phone/`). Between rounds, while watching one, or at home once the
 tutorial's over: the Phone button (or P). Pet Flaps (fly a pet through the trees), Pet Dunks (drop it through the
-hoops), Petstagram (18 short films, tips, and what's just been hatched in this server) and Cuddle (stroke a pet:
+hoops), Petstagram (18 photos that sit still till they're tapped, and then play what happened next; tips; and
+what's just been hatched in this server) and Cuddle (stroke a pet:
 its fur bends, it leans in, purrs, and has a favourite spot). It puts itself away when a round begins, and a game
 waits where it was left. Nothing on it costs or pays anything; the server keeps bests (`save.phone`) and turns away
 scores there wasn't time for (`Config.Phone`). `tests/phone.luau` plays all of it on six screens. Between rounds,
-until they've opened it, an arrow points at its button: "Play while you wait!"
+until they've opened it, an arrow points at its button: "Play while you wait!" It looks like a phone, not like the
+rest of the game's menus: near-black, thin icons, no outlines (`Skin.luau`), and pets with real fur (`Fur.luau`).
 
-**Cocoon Road** (Goals, `src/shared/Road.luau`). Twelve stones, new every day. A round played is a step, and a
-cocoon won is two. Along it wait money, an Uncommon, more money, a Rare, and an Epic at the end (about eight rounds
+**Cocoon Road** (Goals, `src/shared/Road.luau`). Twelve steps, new every day: five prizes in a row, and
+one line under them that fills up. A round played is a step, and a cocoon won is two. Along it wait money, an Uncommon, more money, a Rare, and an Epic at the end (about eight rounds
 in all). The results card says how far it is to the next thing. A round stood through isn't a step, and nothing's
 lost by missing a day. (`Config.Road`)
 

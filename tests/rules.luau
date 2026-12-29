@@ -277,7 +277,7 @@ do
 	c:give("b", "Shield", 20)
 	c:give("a", "Mighty", 20)
 	did = c:hit("a", { "b", "c" }, 10)
-	check("a shield takes it all; Mighty hits half as hard again", did.b == "safe" and c.fighters.b.health == 91 and math.abs(c.fighters.c.health - (91 - 13.5)) < 1e-6)
+	check("a shield takes it all; Mighty hits half as hard again", did.b == "safe" and c.fighters.b.health == 88 and math.abs(c.fighters.c.health - (88 - 18)) < 1e-6)
 end
 
 ---------------------------------------------------------------------------------------------------

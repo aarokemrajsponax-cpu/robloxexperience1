@@ -58,7 +58,7 @@ local coming: string? = nil -- the surprise this round will have (Config.Surpris
 local surprise: Surprises.Surprises? = nil -- ...and while it's on
 -- The computer players of this round: how trained, how armed and how good they are, who's still to come
 -- if another is wanted, and how many there have been.
-type Crew = { levels: Stats.Levels, brought: number, level: number, waiting: { number }, count: number }
+type Crew = { levels: Stats.Levels, brought: number, level: number, waiting: { number }, count: number, arms: number }
 local crew: Crew? = nil
 local lastSurprise: string? = nil
 local seenOff = false -- whoever isn't staying has been told to go
@@ -385,11 +385,21 @@ local function anySlots(count: number): { string }
 	return out
 end
 
--- (Computer players: a different weapon every round.)
-local function anyWeapon(): string
+-- (Computer players: a different weapon every round, and nothing much finer than the people they meet have:
+-- see Config.Bots.arms.)
+function RoundService.arms(theirs: { string }): number
+	local A = Config.Bots.arms
+	local most = A.least
+	for _, name in theirs do
+		local w = Config.Weapons[name]
+		most = math.max(most, if w.premium then A.bought else w.order + A.over)
+	end
+	return most
+end
+local function anyWeapon(most: number): string
 	local names = {}
 	for name, w in Config.Weapons do
-		if not w.premium then
+		if not w.premium and w.order <= most then
 			table.insert(names, name)
 		end
 	end
@@ -685,7 +695,7 @@ local function addBot(m: Match.Match, home: Vector3)
 	local bot = Bodies.bot(id, character.name, botFolder, nil, character)
 	bots[id] = bot
 	Bodies.place(bot.model, home, -home)
-	m:addFighter(bot.body, c.levels, who, character.weapon or anyWeapon(), anySlots(c.brought), c.level)
+	m:addFighter(bot.body, c.levels, who, character.weapon or anyWeapon(c.arms), anySlots(c.brought), c.level)
 	arm(m, id)
 end
 
@@ -751,7 +761,9 @@ local function look(now: number): boolean
 	local fighters, things = RoundService.sizes(#chosen, learning)
 	local levels: Stats.Levels = { speed = 0, strength = 0, power = 0, grip = 0 }
 	local brought, level = 0, 0
+	local arms: { string } = {}
 	for _, player in chosen do
+		table.insert(arms, RoundService.weapon(player))
 		level += RoundService.skill(player) / #chosen
 		for _, name in RoundService.slots(player) do
 			brought += if name ~= "" then 1 / #chosen else 0
@@ -765,7 +777,7 @@ local function look(now: number): boolean
 	-- (And about as good. Against each player they're as good as that player; this is for each other.)
 	local rung = if #chosen < fighters then Skill.rung(level) else nil
 	state:SetAttribute("Rivals", rung)
-	crew = { levels = levels, brought = math.floor(brought + 0.5), level = level, waiting = cast(), count = 0 }
+	crew = { levels = levels, brought = math.floor(brought + 0.5), level = level, waiting = cast(), count = 0, arms = RoundService.arms(arms) }
 	for k = #chosen + 1, fighters do
 		addBot(m, arrivals[k])
 	end

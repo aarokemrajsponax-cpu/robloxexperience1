@@ -1797,6 +1797,8 @@ do
 			end
 		end
 		check("whoever turns up, at least two of them start with empty hands; five or more and it's all real people", least >= 2 and wrong == nil, least)
+		local W = Config.Weapons
+		check("the computer players hit with nothing much finer than whoever they meet", Round.arms({ "Bat" }) == 4 and Round.arms({ "Bat", "Lolly" }) == W.Lolly.order + 1 and Round.arms({ "Storm" }) == 6 and Round.arms({ "Storm", "Anchor" }) == W.Anchor.order + 1)
 		untilPhase("Idle", 20)
 		local roll = Round.roll
 		for _, twist in { "none", "Nestful", "Late" } do

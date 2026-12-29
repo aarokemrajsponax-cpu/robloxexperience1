@@ -16,7 +16,16 @@ local function flat(a, b)
 end
 
 -- What plays body `id` in Arena.round({ people = 1, drive = Person.new(...).drive }).
-function Person.new(id, skill, seed)
+-- `style`: a way of playing, for when it's not just anybody (tests/versus.luau).
+--   away      put the phone down
+--   runner    never hits anybody: takes one off the floor and runs
+--   brawler   only goes for cocoons somebody's holding
+--   vulture   hangs about till the last 25 seconds, and then goes for whoever's losing theirs
+--   camper    takes the nearest one and stands still with it
+--   masher    presses the hit button all the time, whatever's in front of them
+--   griefer   follows `mark` round and hits them, and doesn't care about cocoons
+--   friend    leaves `mark`'s cocoon alone, and goes for whoever's hitting them
+function Person.new(id, skill, seed, style, mark)
 	local r = Load.Random.new(seed * 131 + 7)
 	local miss = 1 - skill
 	local p = {
@@ -47,6 +56,45 @@ function Person.new(id, skill, seed)
 			p.path = nil
 			body.walk(nil, nil)
 			return
+		end
+		if style == "away" then
+			return
+		elseif style == "masher" and now >= p.swingAt and not me.holding then
+			p.swingAt = now + 0.2
+			match:press(id, "action", now)
+		elseif style == "camper" and me.holding then
+			body.walk(nil, nil)
+			for _, there in match.bodies do
+				local d = flat(here, there.feet()).Magnitude
+				if d > 0.1 and d < 8 and now - me.shoveAt > Config.Contest.shoveCooldown and r:NextNumber() < 0.02 + 0.12 * skill then
+					match:press(id, "action", now)
+				end
+			end
+			return
+		elseif style == "griefer" or style == "friend" then
+			-- Whoever it is they're after: their mark, or whoever's nearest to their friend.
+			local after = if style == "griefer" then mark else nil
+			if style == "friend" and not me.holding and match.contest.fighters[mark].holding then
+				local near = 14
+				for other, there in match.bodies do
+					local far = if other ~= id and other ~= mark and not match.contest.fighters[other].outUntil then flat(match.bodies[mark].feet(), there.feet()).Magnitude else math.huge
+					if far < near then
+						after, near = other, far
+					end
+				end
+			end
+			if after then
+				local gap = if match.bodies[after] then flat(here, match.bodies[after].feet()) else Vector3.new(0, 0, 99)
+				local weapon = Config.Weapons[me.weapon]
+				go(body, if gap.Magnitude > 3 then match.bodies[after].feet() else nil)
+				if gap.Magnitude < weapon.reach and now >= p.swingAt and not match.contest.fighters[after].outUntil then
+					p.swingAt = now + weapon.cooldown + miss * r:NextNumber(0, 0.6)
+					local a = math.atan2(gap.X, gap.Z) + r:NextNumber(-1, 1) * miss * 1.5
+					body.look = Vector3.new(math.sin(a), 0, math.cos(a))
+					match:press(id, "action", now)
+				end
+				return
+			end
 		end
 		-- (How many are after them: for the numbers, not for them.)
 		if me.holding then
@@ -134,6 +182,9 @@ function Person.new(id, skill, seed)
 					-- (Somebody good goes for whoever's already losing theirs.)
 					far -= (1 - o.grip / math.max(1, o.maxGrip)) * 40 * skill
 				end
+				if style == "brawler" and o.state ~= "held" or style == "runner" and o.state == "held" or style == "vulture" and left > 25 or style == "friend" and o.holder == mark then
+					far += 1000
+				end
 				if far < bestFar then
 					best, bestFar = object, far
 				end
@@ -141,7 +192,13 @@ function Person.new(id, skill, seed)
 			if best ~= p.target then
 				p.grabAt = nil
 			end
-			p.target = best
+			p.target, p.loath = best, bestFar > 900
+		end
+		if p.loath then
+			-- (Nothing they'd want: they wander over that way, and stop short of it.)
+			local to = match:objectAt(p.target)
+			go(body, if flat(here, to).Magnitude > 22 then to else nil)
+			return
 		end
 		local o = match.contest.objects[p.target]
 		local at = match:objectAt(p.target)
