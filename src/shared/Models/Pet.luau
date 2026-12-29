@@ -4,13 +4,15 @@
 -- (Models/PetAura). Its moving parts are handed back by name, so a screen can trot it, flap its wings, wag
 -- its tail and blink its eyes (client/Views/PetView).
 --
--- A pet can come in a finish: Gold (cast in it from nose to tail) or Starlit (night blue, full of stars).
+-- A pet can come in a finish: Gold (cast in it from nose to tail) or Starlit (night blue, full of stars); and
+-- one of the owner's shows can leave a mutation on it (Models/PetMutation). `coat` says both (Pets.coat).
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 local PetAura = require(script.Parent.PetAura)
 local PetBody = require(script.Parent.PetBody)
 local PetFinest = require(script.Parent.PetFinest)
+local PetMutation = require(script.Parent.PetMutation)
 local PetPen = require(script.Parent.PetPen)
 local Pets = require(script.Parent.Parent.Pets)
 
@@ -21,15 +23,15 @@ export type Joint = PetPen.Joint
 -- `gait`: how it gets about. `top`: how high it reaches, from the middle of its feet.
 export type Built = { model: Model, root: Part, joints: { [string]: Joint }, gait: string, top: number }
 
-function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): Built
+function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Built
 	local pet = Pets.byId[id] or Pets.list[1]
 	local m = Kit.model(nil, "Pet")
 	m:SetAttribute("Pet", pet.id)
-	m:SetAttribute("Finish", finish)
+	m:SetAttribute("Finish", coat)
 	local root = Kit.block(m, "Root", Vector3.new(1, 1, 1), at, Palette.White, { fade = 1, shadow = false })
 	m.PrimaryPart = root
 	local whole = pet.look.size or 1
-	local P = PetPen.new(m, at, pet, finish, whole)
+	local P = PetPen.new(m, at, pet, coat, whole)
 	local plan = PetBody[pet.id] or PetFinest[pet.id] or PetBody.pup
 	plan(P)
 	local top = 0
@@ -39,6 +41,7 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, finish: string?): 
 		end
 	end
 	PetAura.build(P, whole)
+	PetMutation.build(P)
 	if parent then
 		m.Parent = parent
 	end

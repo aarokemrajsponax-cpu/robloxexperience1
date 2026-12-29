@@ -809,7 +809,8 @@ function NEWS.drop(e)
 	end
 end
 function NEWS.say(e)
-	big(e.name, e.text, Palette.Gold, { icon = "Crown" }, e.name .. ": " .. e.text)
+	-- (Wherever they are, on the card that's only the owner's.)
+	Herald.show({ title = e.name, line = e.text, colour = Palette.Gold, life = 4.5, first = true, say = { who = Config.Owner.userId, name = e.name, text = e.text } })
 end
 function NEWS.here(e)
 	if e.who ~= player.UserId then

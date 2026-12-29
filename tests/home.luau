@@ -269,6 +269,30 @@ for _, device in Draw.devices do
 		Herald.step(1 / 30)
 	end
 
+	-- The owner speaks: their own card, all of it on there however long, and heard out.
+	for k, x in { { "Tyler", "Hey everyone!" }, { "Tyler", "ADMIN ABUSE starts in five minutes. Get back to your base and put your very best pets out!" }, { "ANameOfTwentyLetters", "MEGA ABUSE IS NOW ON EVERY SERVER! MOLTEN, FROZEN AND COSMIC PETS FOR ABSOLUTELY EVERYONE" } } do
+		Herald.show({ title = x[1], line = x[2], colour = Palette.Gold, life = 4.5, first = true, say = { who = 1, name = x[1], text = x[2] } })
+		for _ = 1, 20 do
+			Herald.step(1 / 30)
+		end
+		if k == 2 then
+			draw("say-early")
+		end
+		local card = Draw.on(gui, "Herald").Decree
+		check(name .. ": what the owner says comes out letter by letter", card.Words.MaxVisibleGraphemes >= 0 and card.Words.MaxVisibleGraphemes < #x[2], card.Words.MaxVisibleGraphemes)
+		Herald.show({ title = "Something else", line = "It can wait.", colour = Palette.Blue })
+		for _ = 1, 100 do
+			Herald.step(1 / 30)
+		end
+		draw("say" .. k)
+		local w, r = card.Words, card.Words.Size
+		check(name .. ": ...and it's all there, on the card, before the next notice", w.MaxVisibleGraphemes == -1 and card.Parent ~= nil and Look.tall(w.Text, w.TextSize, true, r.X.Offset) <= r.Y.Offset + 1 and w.Position.Y.Offset + r.Y.Offset <= card.Size.Y.Offset, w.TextSize .. " " .. Look.tall(w.Text, w.TextSize, true, r.X.Offset) .. " " .. r.Y.Offset)
+		check(name .. ": ...with their name and what they are clear of the edge", card.Owner.Position.X.Offset + card.Owner.Size.X.Offset <= card.Size.X.Offset - 8 and Look.wide(card.Who.Text, card.Who.TextSize, true) <= card.Who.Size.X.Offset, card.Owner.Position.X.Offset)
+		for _ = 1, 260 do
+			Herald.step(1 / 30)
+		end
+	end
+
 	-- Menus.
 	Menus.touch = touch
 	Menus.set(save)

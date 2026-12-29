@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Decree = require(script.Parent.Decree)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 
@@ -13,8 +14,8 @@ local Herald = {}
 
 -- `pet` (in `finish`), `cocoon` or `icon`: its picture. `first`: ahead of any
 -- that are waiting. (A Secret, Ethereal or Blessed one is told bigger, in its own colour and for longer:
--- most days there won't be one.)
-export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, first: boolean? }
+-- most days there won't be one.) `say`: it's the owner speaking, on a card of their own (Decree).
+export type Notice = { title: string, line: string?, colour: Color3, pet: string?, finish: string?, cocoon: string?, icon: string?, life: number?, sound: string?, first: boolean?, say: Decree.Said? }
 
 local gui: ScreenGui? = nil
 local stage: GuiBase2d? = nil
@@ -24,7 +25,7 @@ local across_ = 1280
 -- Set by Home: at home there are menu buttons down the left and PLAY down the right, and it stands between them.
 Herald.home = false
 local queue: { Notice } = {}
-local now_: { frame: Frame, scale: UIScale, shine: Frame, edge: UIStroke?, age: number, life: number, foot: number }? = nil
+local now_: { frame: Frame, scale: UIScale, shine: Frame?, edge: UIStroke?, age: number, life: number, foot: number, step: ((age: number) -> ())? }? = nil
 local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
@@ -56,6 +57,16 @@ local function draw(n: Notice)
 	local wide = if beside then math.min(wide, to - from) else wide
 	-- (In the middle of the screen if there's room.)
 	middle = if beside then math.clamp(across_ / 2, from + wide / 2, to - wide / 2) - across_ / 2 else 0
+	local say = n.say
+	if say then
+		-- (Room for the crown over its top edge.)
+		local y = if small then 118 else 166
+		local card = Decree.make(g, say, math.min(across_ - 24, if beside then math.max(wide, math.min(to - from, 760)) elseif small then 460 else 760), small)
+		card.frame.Position = UDim2.new(0.5, middle, 0, y)
+		Look.sound(n.sound or "notice")
+		now_ = { frame = card.frame, scale = card.scale, shine = nil, edge = nil, age = 0, life = (n.life or 4) + card.takes, foot = y + card.high, step = card.step }
+		return
+	end
 	-- (Two rows for a line that would have to be tiny on one.)
 	local room = wide - (if n.pet or n.cocoon or n.icon then (if small then 80 else 132) else 16) - 16
 	local rows = if n.line and room / (#n.line * 0.54) < (if small then 14 else 18) then 2 else 1
@@ -172,7 +183,8 @@ function Herald.step(dt: number, hold: boolean?)
 	end
 	if n then
 		n.age += dt
-		local life = if #queue > 0 then math.min(n.life, 2.6) else n.life
+		-- (The owner is heard out.)
+		local life = if #queue > 0 and not n.step then math.min(n.life, 2.6) else n.life
 		if n.age >= life then
 			n.frame:Destroy()
 			now_ = nil
@@ -184,7 +196,12 @@ function Herald.step(dt: number, hold: boolean?)
 				-- (Its edge breathes, slowly.)
 				n.edge.Transparency = 0.22 - 0.22 * math.cos(n.age * 3)
 			end
-			n.shine.Position = UDim2.fromScale(-0.3 + math.clamp((n.age - 0.3) / 0.9, 0, 1) * 1.6, -0.5)
+			if n.shine then
+				n.shine.Position = UDim2.fromScale(-0.3 + math.clamp((n.age - 0.3) / 0.9, 0, 1) * 1.6, -0.5)
+			end
+			if n.step then
+				n.step(n.age)
+			end
 		end
 	elseif #queue > 0 then
 		local next_ = table.remove(queue, 1)

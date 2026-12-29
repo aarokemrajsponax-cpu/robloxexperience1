@@ -85,4 +85,12 @@ function Palette.shade(c: Color3, by: number): Color3
 	return if by < 0 then c:Lerp(Palette.Ink, -by) else c:Lerp(Palette.White, by)
 end
 
+-- What each mutation looks like (Config.Mutations): one colour to each.
+Palette.Mutation = {
+	Shocked = { main = Color3.fromRGB(255, 214, 40), glow = Color3.fromRGB(255, 240, 120) },
+	Frozen = { main = Color3.fromRGB(116, 200, 255), glow = Color3.fromRGB(206, 242, 255) },
+	Molten = { main = Color3.fromRGB(255, 106, 26), glow = Color3.fromRGB(255, 190, 70) },
+	Cosmic = { main = Color3.fromRGB(196, 84, 255), glow = Color3.fromRGB(255, 176, 244) },
+} :: { [string]: { main: Color3, glow: Color3 } }
+
 return Palette

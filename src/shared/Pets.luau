@@ -165,13 +165,28 @@ function Pets.finish(roll: number, luck: number?): string?
 	return nil
 end
 
--- "Ember Fox", "Golden Ember Fox".
-function Pets.title(id: string, finish: string?): string
+-- What a pet has on, in one word: its finish, its mutation ("Gold", "+Molten", "Gold+Molten"), or nil. It's what
+-- everything that draws or names a pet is given; and the two of them, out of that word again.
+function Pets.coat(pet: { finish: string?, mutation: string? }): string?
+	return if pet.mutation then (pet.finish or "") .. "+" .. pet.mutation else pet.finish
+end
+function Pets.split(coat: string?): (string?, string?)
+	if not coat or coat == "" then
+		return nil, nil
+	end
+	local finish, mutation = string.match(coat, "^(%a*)%+?(%a*)$")
+	return if finish and Config.Finishes[finish] then finish else nil, if mutation and Config.Mutations[mutation] then mutation else nil
+end
+
+-- "Ember Fox", "Golden Ember Fox", "Molten Golden Ember Fox".
+function Pets.title(id: string, coat: string?): string
 	local pet = Pets.byId[id]
+	local finish, mutation = Pets.split(coat)
 	local f = if finish then Config.Finishes[finish] else nil
 	local name = if pet then pet.name else "Pet"
 	-- (Never "Golden Golden Griffin".)
-	return if f then f.name .. " " .. (string.gsub(name, "^Golden ", "")) else name
+	local full = if f then f.name .. " " .. (string.gsub(name, "^Golden ", "")) else name
+	return if mutation then mutation .. " " .. full else full
 end
 
 -- "Legendary", for a season's own pets "Limited", for Vespera's "Event".
@@ -210,7 +225,8 @@ end
 
 -- One in how many cocoons that turn up in the arena has this inside, in this finish. (A season's
 -- own cocoon isn't in that draw: nil.)
-function Pets.oneIn(id: string, finish: string?): number?
+function Pets.oneIn(id: string, coat: string?): number?
+	local finish = Pets.split(coat)
 	local pet = Pets.byId[id]
 	local r = if pet then Config.Rarities[pet.rarity] else nil
 	if not pet or not r or r.chance <= 0 then
@@ -224,11 +240,12 @@ function Pets.oneIn(id: string, finish: string?): number?
 	return 1 / (Pets.often(pet.rarity) * pet.share / total * (if f then f.chance / 100 else 1))
 end
 
--- How much of a fuss is made of it, 0 to 4 (Config.Rarities): a finish counts for something too.
-function Pets.show(id: string, finish: string?): number
+-- How much of a fuss is made of it, 0 to 4 (Config.Rarities): what it has on counts for something too.
+function Pets.show(id: string, coat: string?): number
 	local pet = Pets.byId[id]
+	local finish, mutation = Pets.split(coat)
 	local base = if pet then Config.Rarities[pet.rarity].show else 0
-	return math.max(base, if finish == "Starlit" then 3 elseif finish == "Gold" then 1 else 0)
+	return math.max(base, if finish == "Starlit" then 3 elseif finish == "Gold" then 1 else 0, if mutation then 1 else 0)
 end
 
 return Pets

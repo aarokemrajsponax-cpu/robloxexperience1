@@ -197,7 +197,7 @@ local function mine(w: Panel.Window)
 			local rarity = Look.rarity(Pets.byId[p.id].rarity)
 			Look.deep(b, rarity)
 			Look.edge(b, if current and p.uid == current.uid then Look.WHITE else Palette.shade(rarity, 0.3), if current and p.uid == current.uid then 4 else 2.5)
-			pet(Look.box(b, "Art", UDim2.new(1, 0, 1, if w.small then -10 else -14), nil), p.id, false, p.finish)
+			pet(Look.box(b, "Art", UDim2.new(1, 0, 1, if w.small then -10 else -14), nil), p.id, false, Pets.coat(p))
 			local t = words(b, "Earns", Short.money(Economy.petIncome(p)) .. "/s", if w.small then 14 else 17, 0, true, Look.WHITE)
 			t.AnchorPoint = Vector2.new(0, 1)
 			t.Position = UDim2.new(0, 0, 1, -3)
@@ -265,7 +265,7 @@ local function mine(w: Panel.Window)
 	rim.Color = colour
 	local artHigh = w.high - (if w.small then 164 else 226)
 	Look.deep(d, colour)
-	pet(Look.box(d, "Art", UDim2.fromOffset(side, artHigh), UDim2.fromOffset(0, 4)), current.id, false, current.finish)
+	pet(Look.box(d, "Art", UDim2.fromOffset(side, artHigh), UDim2.fromOffset(0, 4)), current.id, false, Pets.coat(current))
 	-- Which one walks with you.
 	local with = Economy.buddy(save.pets, save.buddy or 0)
 	local out = with ~= nil and with.uid == current.uid
@@ -294,14 +294,17 @@ local function mine(w: Panel.Window)
 				line.Text = Config.Fuse .. " become 1 " .. Pets.title(current.id, finer)
 				line.TextColor3 = Palette.Yellow
 				-- (Said before it's done: one fine pet can earn less than three plain ones, if there's room for all three.)
-				local level, before = current.level, Economy.petIncome(current)
+				local level, before, best = current.level, Economy.petIncome(current), current.mutation
 				for k, other in Economy.twins(save.pets, current) do
 					if k < Config.Fuse then
 						level = math.max(level, other.level)
 						before += Economy.petIncome(other)
+						if other.mutation and (not best or Config.Mutations[other.mutation].order > Config.Mutations[best].order) then
+							best = other.mutation
+						end
 					end
 				end
-				local after = Economy.petIncome({ uid = current.uid, id = current.id, level = level, finish = finer } :: any)
+				local after = Economy.petIncome({ uid = current.uid, id = current.id, level = level, finish = finer, mutation = best } :: any)
 				local sums = (d :: any).Rarity
 				sums.Text = Config.Fuse .. " earn " .. Short.money(before) .. "/s, it earns " .. Short.money(after) .. "/s"
 			end
@@ -309,7 +312,7 @@ local function mine(w: Panel.Window)
 		fuse.AnchorPoint = Vector2.new(1, 0)
 		fuse.Position = UDim2.new(1, -8, 0, 8)
 	end
-	local title = Pets.title(current.id, current.finish)
+	local title = Pets.title(current.id, Pets.coat(current))
 	words(d, "Name", title, math.min(if w.small then 18 else 24, math.floor((side - 12) / (#title * 0.54))), artHigh, true)
 	words(d, "Rarity", Pets.tier(about.rarity) .. "  ·  Level " .. current.level .. " of " .. E.petLevels, if w.small then 13 else 16, artHigh + (if w.small then 21 else 29), true)
 	words(d, "Income", Short.money(Economy.petIncome(current)) .. " a second", if w.small then 16 else 20, artHigh + (if w.small then 38 else 52), true, GREEN)

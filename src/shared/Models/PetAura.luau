@@ -345,8 +345,8 @@ function PetAura.build(P: Pen, whole: number)
 	end
 	local about = Palette.Rarity[P.pet.rarity]
 	local suits: Suits = SUITS[P.pet.id] or { on = "ring", round = "star" }
-	local lit = if P.finish then P.lit else suits.light or P.lit
-	local main = if P.finish then P.lit else about.main
+	local lit = if P.finish or P.mutation then P.lit else suits.light or P.lit
+	local main = if P.finish or P.mutation then P.lit else about.main
 	-- (The same size round every pet, so it always fits a stand.)
 	P.joint("ring", CF(0, (if P.look.float then -0.78 else 0.06) / whole, 0), 1 / whole)
 	GROUND[suits.on](P, lit, main)

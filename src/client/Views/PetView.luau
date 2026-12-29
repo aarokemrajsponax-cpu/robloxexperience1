@@ -44,8 +44,9 @@ export type View = {
 export type How = { lit: boolean?, shaft: number?, soft: boolean?, size: number?, plain: boolean? }
 
 -- The light a pet gives off.
-function PetView.glow(id: string, finish: string?): Color3
-	local f = if finish == "Gold" then Palette.Yellow elseif finish == "Starlit" then Color3.fromRGB(170, 196, 255) else nil
+function PetView.glow(id: string, coat: string?): Color3
+	local finish, mutation = Pets.split(coat)
+	local f = if mutation then Palette.Mutation[mutation].main elseif finish == "Gold" then Palette.Yellow elseif finish == "Starlit" then Color3.fromRGB(170, 196, 255) else nil
 	local pet = Pets.byId[id]
 	return f or (if pet then Palette.Rarity[pet.rarity].glow else Palette.White)
 end
@@ -293,6 +294,7 @@ function PetView.pose(view: View, at: CFrame, now: number, joy: number?, you: Ve
 		put(joints.shaft, level, STILL)
 		put(joints.orbit, level * CFrame.new(0, up + sin(t * 1.4) * 0.12, 0), CFrame.Angles(0, -t * 0.9, 0))
 	end
+	Rig.turn(rig, "coat", CFrame.new(0, sin(t * 1.4) * 0.1, 0) * CFrame.Angles(0, t * 0.8, 0))
 	Rig.turn(rig, "halo", CFrame.new(0, sin(t * 1.9) * 0.08, 0) * CFrame.Angles(0, t * 0.5, 0))
 	Rig.turn(rig, "body", CFrame.new(0, breath * 0.025 * view.size, 0))
 

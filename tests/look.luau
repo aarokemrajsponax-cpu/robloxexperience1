@@ -582,6 +582,20 @@ function SHOW.finishes()
 		end
 	end
 end
+-- The owner's crown.
+function SHOW.crown()
+	Load.module("src/shared/Models/Crown").build(CF.new(), W)
+end
+-- The mutations, on the same six; and over gold and starlight.
+function SHOW.mutations()
+	SHOW.floor(56, 60)
+	local Pet = Load.module("src/shared/Models/Pet")
+	for row, coat in { "+Shocked", "+Frozen", "+Molten", "+Cosmic", "Gold+Molten", "Starlit+Cosmic" } do
+		for k, id in { "pup", "fox", "panda", "lion", "dragon", "unicorn" } do
+			Pet.build(id, CF.new((k - 3.5) * 7.4, 0.85, row * 9 - 30) * CF.Angles(0, 0.35, 0), W, coat)
+		end
+	end
+end
 -- A new player's way out to the pad, lights over it; and the moment they get there.
 function SHOW.way()
 	SHOW.base()

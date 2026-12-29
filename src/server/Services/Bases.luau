@@ -132,10 +132,10 @@ local function publish(home: Home)
 	end
 	local pets, nests = {}, {}
 	for _, pet in Economy.shown(home.save.pets, home.save.spaces) do
-		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level .. ":" .. (pet.finish or ""))
+		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level .. ":" .. (Pets.coat(pet) or ""))
 	end
 	local buddy = Economy.buddy(home.save.pets, home.save.buddy)
-	home.player:SetAttribute("Buddy", if buddy then buddy.id .. ":" .. (buddy.finish or "") .. ":" .. buddy.uid else nil)
+	home.player:SetAttribute("Buddy", if buddy then buddy.id .. ":" .. (Pets.coat(buddy) or "") .. ":" .. buddy.uid else nil)
 	for _, h in home.save.hatching do
 		table.insert(nests, h.nest .. ":" .. h.rarity .. ":" .. math.floor(h.opens * 10) / 10 .. ":" .. h.of)
 	end
@@ -520,7 +520,7 @@ function ASK.sellPet(home, uid)
 		changed(home, true)
 	end
 end
--- Three alike become one in the next finish. It keeps the most any of them had learnt.
+-- Three alike become one in the next finish. It keeps the most any of them had learnt, and the best mutation.
 function ASK.fuse(home, uid)
 	local pet = petOf(home, uid)
 	local finish = pet and Economy.finer(pet.finish)
@@ -535,13 +535,16 @@ function ASK.fuse(home, uid)
 	for k = 1, Config.Fuse - 1 do
 		local other = twins[k]
 		pet.level = math.max(pet.level, other.level)
+		if other.mutation and Economy.takes(pet, other.mutation) then
+			pet.mutation = other.mutation
+		end
 		if s.buddy == other.uid then
 			s.buddy = pet.uid
 		end
 		table.remove(s.pets, table.find(s.pets, other) :: number)
 	end
 	pet.finish = finish
-	show(home.player, "fused", { id = pet.id, uid = pet.uid, finish = finish })
+	show(home.player, "fused", { id = pet.id, uid = pet.uid, finish = Pets.coat(pet) })
 	stamp(home, pet.id, finish)
 	if Pets.show(pet.id, finish) >= 3 then
 		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })

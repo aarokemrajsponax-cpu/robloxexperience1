@@ -592,6 +592,16 @@ local Config = {
 		Starlit = { order = 2, chance = 0.5, worth = 5, name = "Starlit" },
 	} :: { [string]: { order: number, chance: number, worth: number, name: string } },
 
+	-- Mutations: what the owner's shows leave on a pet (Config.Shows): they aren't hatched, and never sold.
+	-- `worth` is times what the pet would earn, on top of its finish. A pet has one, and only a better one
+	-- takes its place.
+	Mutations = {
+		Shocked = { order = 1, worth = 1.25 },
+		Frozen = { order = 2, worth = 1.5 },
+		Molten = { order = 3, worth = 2 },
+		Cosmic = { order = 4, worth = 3 },
+	} :: { [string]: { order: number, worth: number } },
+
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever
 	-- owns the experience on Roblox.) It goes by the UserId: a name can be taken by someone else.
 	Owner = { userId = 11988396018, name = "Tyler" },

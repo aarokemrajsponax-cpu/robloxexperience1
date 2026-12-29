@@ -1187,6 +1187,12 @@ do
 	ask(fay, "fuse", 706)
 	tick(1)
 	check("...and there it ends", #save.pets == 5)
+	-- (What a show left on them.)
+	save.pets = { { uid = 721, id = "pup", level = 1, mutation = "Frozen" }, { uid = 722, id = "pup", level = 1, mutation = "Cosmic" }, { uid = 723, id = "pup", level = 1 } }
+	ask(fay, "fuse", 721)
+	tick(1)
+	check("three fused keep the best mutation of the three", #save.pets == 1 and save.pets[1].mutation == "Cosmic" and save.pets[1].finish == "Gold" and string.find(fay:GetAttribute("Buddy") or "", "Gold+Cosmic", 1, true) ~= nil, fay:GetAttribute("Buddy"))
+	save.pets = { { uid = 706, id = "pup", level = 1, finish = "Starlit" } }
 	-- Trading up.
 	save.pets, save.hatching, save.queue, save.buddy = {}, {}, {}, 801
 	for k = 1, 7 do
@@ -1194,6 +1200,7 @@ do
 	end
 	table.insert(save.pets, { uid = 808, id = "pup", level = 1, finish = "Gold" })
 	table.insert(save.pets, { uid = 809, id = "fox", level = 1 })
+	table.insert(save.pets, { uid = 810, id = "pup", level = 1, mutation = "Shocked" })
 	local function traded(about: any): boolean
 		local pets = #save.pets
 		ask(fay, "trade", about)
@@ -1204,11 +1211,11 @@ do
 		and not traded({ kind = "Common", pets = "all" }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805 } }) and not traded({ kind = "Common", pets = { 802, 802, 802, 802, 802 } })
 		and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 999 } }) and not traded({ kind = "Common", pets = { 802, 803, 804, 805, 809 } }) and not traded({ kind = "Uncommon", pets = { 802, 803, 804, 805, 806 } })
 		and not traded({ kind = "Blessed", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = "Dusk", pets = { 802, 803, 804, 805, 806 } }) and not traded({ kind = 5, pets = { 0 / 0, 1 / 0, {}, true, "x" } }) and #save.queue + #save.hatching == 0)
-	check("...never a golden one, nor whoever's walking with them", not traded({ kind = "Common", pets = { 808, 803, 804, 805, 806 } }) and not traded({ kind = "Common", pets = { 801, 803, 804, 805, 806 } }))
+	check("...never a golden or a mutated one, nor whoever's walking with them", not traded({ kind = "Common", pets = { 810, 803, 804, 805, 806 } }) and not traded({ kind = "Common", pets = { 808, 803, 804, 805, 806 } }) and not traded({ kind = "Common", pets = { 801, 803, 804, 805, 806 } }))
 	local may = Economy.tradable(save.pets, save.buddy, "Common")
 	check("...spare ones are put forward first, and the best earner last", #may == 6 and may[6].uid == 805 and may[1].uid ~= 801)
-	check("five of a kind become a cocoon of the next", traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.pets == 4 and #save.hatching == 1 and save.hatching[1].rarity == "Uncommon" and save.counts.Trade == 1)
-	check("...and it can't be done twice with the same five", not traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.hatching == 1)
+	check("five of a kind become a cocoon of the next", traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and #save.pets == 5 and #save.hatching == 1 and save.hatching[1].rarity == "Uncommon" and save.counts.Trade == 1)
+	check("...and it can't be done twice with the same five", not traded({ kind = "Common", pets = { 802, 803, 804, 806, 807 } }) and save.counts.Trade == 1)
 	check("every kind on the ladder leads to the next, and the finest to nothing", Economy.nextKind("Common") == "Uncommon" and Economy.nextKind("Celestial") == "Secret" and Economy.nextKind("Ethereal") == "Blessed" and Economy.nextKind("Blessed") == nil and Economy.nextKind("Dusk") == nil and Economy.nextKind("Frostlight") == nil)
 	do
 		local pets, hatching, queue, buddy = save.pets, save.hatching, save.queue, save.buddy
@@ -1441,6 +1448,7 @@ do
 	table.insert(Load.saves["504"].pets, { uid = 99, id = "mammoth", level = 3 })
 	table.insert(Load.saves["504"].hatching, { nest = 3, rarity = "Cosmic", opens = 0, of = 5 })
 	Load.saves["504"].pets[1].finish = "Rainbow"
+	Load.saves["504"].pets[1].mutation = "Radioactive"
 	Load.saves["504"].buddy = "all of them"
 	Load.saves["504"].shine = { Gold = { nobody = true, fox = 7 }, Starlit = {} }
 	Load.saves["504"].mastery = { Bat = -4, Nothing = 9, Slap = 0 / 0, Pillow = 450.7 }
@@ -1468,6 +1476,17 @@ do
 	check("a golden pet earns twice as much", Economy.petIncome(save.pets[#save.pets - 1]) == 2 * Economy.petIncome(save.pets[#save.pets]))
 	ask(dan, "buddy", 202)
 	tick(1)
+	do
+		local plain = save.pets[#save.pets]
+		local before, whole = Economy.petIncome(plain), true
+		for name, m in Config.Mutations do
+			plain.mutation = name
+			whole = whole and math.abs(Economy.petIncome(plain) / before - m.worth) < 0.01
+		end
+		plain.mutation = "Molten"
+		check("a mutated pet earns as much more as its mutation says, and only a better one takes its place", whole and Economy.takes(plain, "Cosmic") and not Economy.takes(plain, "Molten") and not Economy.takes(plain, "Shocked") and not Economy.takes(plain, "Rainbow"))
+		plain.mutation = nil
+	end
 	check("the pet you pick walks with you", dan:GetAttribute("Buddy") == "dragon::202")
 	ask(dan, "buddy", 202)
 	tick(1)

@@ -9,7 +9,7 @@ local Pets = require(script.Parent.Pets)
 local E = Config.Economy
 local Economy = {}
 
-export type Owned = { uid: number, id: string, level: number, finish: string? }
+export type Owned = { uid: number, id: string, level: number, finish: string?, mutation: string? }
 export type Hatching = { nest: number, rarity: string, opens: number, of: number }
 
 -- Seconds till the last of these is ready.
@@ -21,10 +21,20 @@ function Economy.longest(hatching: { Hatching }, now: number): number
 	return left
 end
 
--- What a pet earns at level 1: a golden one twice as much, a starlit one five times.
+-- What a pet earns at level 1: a golden one twice as much, a starlit one five times, and more again for a
+-- mutation. (`finish` can say both: Pets.coat.)
 local function plain(pet: Owned): number
-	local f = if pet.finish then Config.Finishes[pet.finish] else nil
-	return Pets.income(pet.id) * (if f then f.worth else 1)
+	local finish, coat = Pets.split(pet.finish)
+	local f = if finish then Config.Finishes[finish] else nil
+	local mutation = pet.mutation or coat
+	local m = if mutation then Config.Mutations[mutation] else nil
+	return Pets.income(pet.id) * (if f then f.worth else 1) * (if m then m.worth else 1)
+end
+-- Would it take this mutation? Only one that's better than what it has.
+function Economy.takes(pet: Owned, mutation: string): boolean
+	local has = if pet.mutation then Config.Mutations[pet.mutation] else nil
+	local new = Config.Mutations[mutation]
+	return new ~= nil and (has == nil or new.order > has.order)
 end
 
 -- Money a second.
@@ -154,7 +164,7 @@ function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Own
 			spare[pet.uid] = true
 		end
 		had[pet.id] = true
-		if Pets.byId[pet.id].rarity == rarity and not pet.finish and pet ~= with then
+		if Pets.byId[pet.id].rarity == rarity and not pet.finish and not pet.mutation and pet ~= with then
 			table.insert(list, pet)
 		end
 	end

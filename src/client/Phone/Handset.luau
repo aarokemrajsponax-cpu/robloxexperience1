@@ -86,10 +86,11 @@ local function mine(): { Host.Mine }
 	local seen: { [string]: Host.Mine }, list: { Host.Mine } = {}, {}
 	for _, p in pets do
 		if Pets.byId[p.id] then
-			local key = p.id .. (p.finish or "")
+			local coat = Pets.coat(p)
+			local key = p.id .. (coat or "")
 			local had = seen[key]
 			if not had then
-				local one: Host.Mine = { id = p.id, finish = p.finish, uid = p.uid, level = p.level or 1 }
+				local one: Host.Mine = { id = p.id, finish = coat, uid = p.uid, level = p.level or 1 }
 				seen[key] = one
 				table.insert(list, one)
 			elseif (p.level or 1) > had.level then
@@ -99,7 +100,7 @@ local function mine(): { Host.Mine }
 	end
 	local function worth(one: Host.Mine): number
 		local rarity = Config.Rarities[Pets.byId[one.id].rarity]
-		return (if rarity then rarity.order else 0) * 10 + (if one.finish then FINISH[one.finish] or 1 else 0)
+		return (if rarity then rarity.order else 0) * 10 + (if one.finish then FINISH[(Pets.split(one.finish)) or ""] or 1 else 0)
 	end
 	table.sort(list, function(a, b)
 		local x, y = worth(a), worth(b)
@@ -127,7 +128,7 @@ local function favourite(): Host.Mine
 		for _, p in save.pets do
 			if p.uid == save.buddy then
 				for _, one in list do
-					if one.id == p.id and one.finish == p.finish then
+					if one.id == p.id and one.finish == Pets.coat(p) then
 						return one
 					end
 				end

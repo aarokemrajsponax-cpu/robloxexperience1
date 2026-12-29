@@ -18,6 +18,7 @@ export type Pen = {
 	look: Pets.Look,
 	show: number, -- how much of a fuss is made of it, 0 to 4
 	finish: string?,
+	mutation: string?,
 	joints: { [string]: Joint },
 	gait: string, -- how it gets about (client/Views/PetView)
 	fur: Color3,
@@ -64,16 +65,26 @@ local TONES: { [string]: { plain: { Color3 }, lit: Color3, shine: number } } = {
 	Starlit = { plain = { rgb(16, 18, 44), rgb(34, 40, 92), rgb(66, 80, 156), rgb(150, 170, 232) }, lit = rgb(206, 226, 255), shine = 0.08 },
 }
 PetPen.TONES = TONES
+-- And what each mutation does, over the top of that: the same, but only so far (`much`).
+local MUTATED: { [string]: { plain: { Color3 }, lit: Color3, shine: number, much: number } } = {
+	Shocked = { plain = { rgb(12, 14, 40), rgb(26, 30, 88), rgb(50, 58, 146), rgb(140, 152, 236) }, lit = rgb(255, 226, 64), shine = 0, much = 0.88 },
+	Frozen = { plain = { rgb(18, 62, 140), rgb(42, 118, 212), rgb(96, 178, 246), rgb(196, 234, 255) }, lit = rgb(170, 230, 255), shine = 0.14, much = 0.88 },
+	Molten = { plain = { rgb(12, 7, 10), rgb(26, 14, 18), rgb(46, 24, 26), rgb(96, 44, 34) }, lit = rgb(255, 128, 30), shine = 0, much = 0.93 },
+	Cosmic = { plain = { rgb(20, 8, 46), rgb(56, 22, 108), rgb(112, 52, 184), rgb(212, 158, 255) }, lit = rgb(255, 160, 242), shine = 0.05, much = 0.82 },
+}
+PetPen.MUTATED = MUTATED
 -- (These keep their own colour in any finish.)
-local KEEP = { Eye = true, Glint = true, Pupil = true, Star = true }
+local KEEP = { Eye = true, Glint = true, Pupil = true, Star = true, Bolt = true, Ice = true, Crack = true, Flame = true, Orbit = true, World = true }
 
 -- `whole`: how big the pet is, against what it's drawn at.
-function PetPen.new(m: Model, at: CFrame, pet: Pets.Pet, finish: string?, whole: number): Pen
+function PetPen.new(m: Model, at: CFrame, pet: Pets.Pet, coat: string?, whole: number): Pen
 	local L = pet.look
+	local finish, mutation = Pets.split(coat)
+	local change = if mutation then MUTATED[mutation] else nil
 	local tone = if finish then TONES[finish] else nil
 	local about = Palette.Rarity[pet.rarity]
 	local dark = Palette.shade(L.fur, -0.22)
-	local P = { pet = pet, look = L, show = Pets.show(pet.id, finish), finish = finish, joints = {}, gait = "waddle", fur = L.fur, dark = dark, mark = L.mark or dark, lit = if tone then tone.lit else L.accent } :: Pen
+	local P = { pet = pet, look = L, show = Pets.show(pet.id, finish), finish = finish, mutation = mutation, joints = {}, gait = "waddle", fur = L.fur, dark = dark, mark = L.mark or dark, lit = if change then change.lit elseif tone then tone.lit else L.accent } :: Pen
 	local current: Joint
 	local size = whole
 	function P.joint(name, base, s)
@@ -93,6 +104,14 @@ function PetPen.new(m: Model, at: CFrame, pet: Pets.Pet, finish: string?, whole:
 			else
 				p.Color = between(tone.plain, light(p.Color) ^ 0.8)
 				p.Reflectance = math.max(p.Reflectance, tone.shine)
+			end
+		end
+		if change and not KEEP[p.Name] then
+			if p.Material == Neon then
+				p.Color = change.lit
+			else
+				p.Color = p.Color:Lerp(between(change.plain, light(p.Color) ^ 0.8), change.much)
+				p.Reflectance = math.max(p.Reflectance, change.shine)
 			end
 		end
 		table.insert(current.limbs, { part = p, offset = (at * current.base):Inverse() * p.CFrame })
