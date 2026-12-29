@@ -57,7 +57,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	tries = {}, trying = "", triedAt = 0, found = found, shine = { Gold = { [pets[2].id] = true }, Starlit = {} }, mastery = { Bat = 460, Glove = 1700 }, more = { n = 0, did = 0, done = 0, swap = false }, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	tries = {}, trying = "", triedAt = 0, found = found, shine = { Gold = { [pets[2].id] = true }, Starlit = {} }, mastery = { Bat = 460, Glove = 1700 }, more = { n = 0, did = 0, done = 0, swap = 0 }, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -546,17 +546,17 @@ for _, device in Draw.devices do
 		for _, g in list do
 			save.goals.did[g.kind], save.goals.paid[g.kind] = g.most, true
 		end
-		save.more = { n = 8, did = 41, done = 9, swap = false }
+		save.more = { n = 8, did = 41, done = 9, swap = 0 }
 		Menus.draw(true)
 		draw("goals-extra")
 		check(name .. ": all three done: an extra goal, and what it's towards", body().Goal3.Pay.Text == "Done!" and body().More.Title.Text == "Extra goal 10" and body().More.Line.Text == "Land 70 hits" and body().More.Count.Text == "41/70" and body().Gift.Line1.Text == "Finish this one for an Epic cocoon", body().Gift.Line1.Text)
 		press(body().More.Swap)
 		check(name .. ": ...and it can be swapped for another", asked[#asked][1] == "swap")
-		save.more = { n = 10, did = 0, done = 10, swap = true }
+		save.more = { n = 10, did = 0, done = 10, swap = day }
 		Menus.draw(true)
 		draw("goals-extra-2")
 		check(name .. ": ...always another after it, swapped once till one's finished", not body().More.Swap.Visible and body().More.Title.Text == "Extra goal 11" and body().Gift.Line1.Text == "5 more goals for a Rare cocoon", body().Gift.Line1.Text)
-		save.goals, save.more = kept, { n = 0, did = 0, done = 0, swap = false }
+		save.goals, save.more = kept, { n = 0, did = 0, done = 0, swap = 0 }
 		Menus.draw(true)
 	end
 	do

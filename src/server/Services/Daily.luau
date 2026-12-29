@@ -24,7 +24,7 @@ local function more(player: Player, kind: string, much: number)
 	local m = save.more
 	m.did = math.min(goal.most, if kind == "Row" then much else m.did + much)
 	if m.did >= goal.most then
-		m.n, m.did, m.done, m.swap = m.n + 1, 0, m.done + 1, false
+		m.n, m.did, m.done, m.swap = m.n + 1, 0, m.done + 1, 0
 		local pay = Goals.morePay(Bases.earns(player))
 		Bases.pay(player, pay)
 		local gift = Goals.gift(m.done)
@@ -35,12 +35,13 @@ local function more(player: Player, kind: string, much: number)
 	end
 	Bases.touch(player)
 end
--- Another one instead, if it isn't to their liking: once, till they've finished one. (Or they'd go round to the
--- quickest every time.) What they'd done of it goes with it.
+-- Another one instead, if it isn't to their liking: once a day, and again once they've finished one. What they'd
+-- done of it goes with it.
 function Daily.swap(player: Player)
 	local save = Bases.saveOf(player)
-	if save and not save.more.swap and Goals.over(save.goals, Workspace:GetServerTimeNow()) then
-		save.more.n, save.more.did, save.more.swap = save.more.n + 1, 0, true
+	local now = Workspace:GetServerTimeNow()
+	if save and Goals.swaps(save.more, now) and Goals.over(save.goals, now) then
+		save.more.n, save.more.did, save.more.swap = save.more.n + 1, 0, Goals.day(now)
 		Bases.touch(player)
 	end
 end
@@ -135,11 +136,11 @@ end
 
 function Daily.start()
 	RoundService.onReport = function(player: Player, r: RoundService.Report)
-		-- (A round stood through with both hands in your pockets isn't a step.)
+		-- (A round stood through with both hands in your pockets isn't a step, or a round played.)
 		if r.grabs > 0 or r.hits > 0 or r.held > 0 then
 			Daily.walk(player, Config.Road.round + (if r.won > 0 then Config.Road.win else 0))
+			Daily.count(player, "Play", 1)
 		end
-		Daily.count(player, "Play", 1)
 		Daily.count(player, "Grab", r.grabs)
 		Daily.count(player, "Hits", r.hits)
 		Daily.count(player, "Outs", r.outs)
@@ -148,7 +149,7 @@ function Daily.start()
 		Daily.count(player, "Win", r.won)
 		Daily.count(player, "Best", r.best)
 		Daily.count(player, "Finer", r.finer)
-		Daily.count(player, "Fire", r.fires)
+		Daily.count(player, "Double", if r.outs >= 2 then 1 else 0)
 		Daily.count(player, "Clean", if r.won > 0 and r.downs == 0 then 1 else 0)
 		Awards.played(player, r)
 		local save = Bases.saveOf(player)

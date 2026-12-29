@@ -57,8 +57,9 @@ function Goals.list(kept: Kept?, userId: number, now: number): { Goal }
 end
 
 -- The one after the day's three (Config.MoreGoals). `n`: how many they've been past, done or swapped; `did`: how
--- far along this one is; `done`: how many they've finished, ever; `swap`: they've swapped since the last.
-export type More = { n: number, did: number, done: number, swap: boolean }
+-- far along this one is; `done`: how many they've finished, ever; `swap`: the day they last
+-- swapped one, or 0 if they've finished one since.
+export type More = { n: number, did: number, done: number, swap: number }
 local M = Config.MoreGoals
 function Goals.more(more: More, userId: number): Goal
 	local g = M.list[(more.n + userId) % #M.list + 1]
@@ -74,6 +75,10 @@ end
 function Goals.toGift(done: number): (string, number)
 	local left = M.every - done % M.every
 	return Goals.gift(done + left) :: string, left
+end
+-- Whether this one can be swapped for the next. (Not round and round, till it's an easy one.)
+function Goals.swaps(more: More, now: number): boolean
+	return more.swap ~= Goals.day(now)
 end
 -- Whether the day's own are all done, so this one counts.
 function Goals.over(kept: Kept?, now: number): boolean

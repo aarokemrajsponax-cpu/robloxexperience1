@@ -974,7 +974,7 @@ do
 		Daily.count = function(_, kind)
 			counted[kind] = true
 		end
-		Load.module("src/server/Services/RoundService").onReport(p, { hits = 1, outs = 1, grabs = 1, held = 1, won = 1, best = 1, snatched = 1, lastSteals = 0, fires = 1, finer = 1, downs = 0, weapon = "Bat" })
+		Load.module("src/server/Services/RoundService").onReport(p, { hits = 1, outs = 2, grabs = 1, held = 1, won = 1, best = 1, snatched = 1, lastSteals = 0, fires = 1, finer = 1, downs = 0, weapon = "Bat" })
 		Load.module("src/server/Services/Bases").onHatch(p)
 		Daily.count, save.counts = real, counts
 		local all = true
@@ -998,7 +998,7 @@ do
 		end
 		local varied, kinds = true, {}
 		for n = 0, #More.list do
-			local g, after = Goals.more({ n = n, did = 0, done = 0, swap = false }, 561), Goals.more({ n = n + 1, did = 0, done = 0, swap = false }, 561)
+			local g, after = Goals.more({ n = n, did = 0, done = 0, swap = 0 }, 561), Goals.more({ n = n + 1, did = 0, done = 0, swap = 0 }, 561)
 			varied = varied and g.kind ~= after.kind
 			kinds[g.kind] = true
 		end
@@ -1026,9 +1026,10 @@ do
 			Load.signalOf(Storage.Remotes.Ask, "OnServerEvent"):Fire(fay, what)
 		end
 		ask("swap")
-		check("...it can be swapped", S.n == 2 and S.swap and S.done == 1)
+		check("...it can be swapped", S.n == 2 and not Goals.swaps(S, now) and S.done == 1)
 		ask("swap")
 		check("...but not round and round till it's an easy one", S.n == 2)
+		check("...and again the day after, so nobody's stuck with one", Goals.swaps(S, now + 86400))
 		local had, got = #save.hatching + #save.queue, {}
 		for _ = 1, More.every * #More.gifts - 1 do
 			Daily.count(fay, Goals.more(S, 561).kind, 1000)
@@ -1038,7 +1039,7 @@ do
 				table.insert(got, x.e.cocoon)
 			end
 		end
-		check("...and every fifth brings a cocoon", table.concat(got, " ") == table.concat(More.gifts, " ") and #save.hatching + #save.queue == had + #More.gifts and not S.swap, table.concat(got, " "))
+		check("...and every fifth brings a cocoon", table.concat(got, " ") == table.concat(More.gifts, " ") and #save.hatching + #save.queue == had + #More.gifts and Goals.swaps(S, now), table.concat(got, " "))
 		check("...said beforehand just as it comes", Goals.gift(5) == More.gifts[1] and select(2, Goals.toGift(5)) == 5 and Goals.toGift(9) == More.gifts[2] and select(2, Goals.toGift(9)) == 1 and Goals.gift(4) == nil and Goals.gift(5 * #More.gifts + 5) == More.gifts[1])
 		-- (Two running: it's however many it is, not one more each time.)
 		while Goals.more(S, 561).kind ~= "Row" do
@@ -1097,7 +1098,7 @@ do
 		Bases.addPet(fay, "pup", "Gold")
 		check("...and the whole page of them golden: 5% more, for good", stamps()[2].page == "Common" and math.abs(Economy.setLift(save.found, save.shine) - before2 - Config.Economy.setLift) < 1e-9)
 		Bases.show = show
-		save.shine, save.mastery, save.more = { Gold = {}, Starlit = {} }, {}, { n = 0, did = 0, done = 0, swap = false }
+		save.shine, save.mastery, save.more = { Gold = {}, Starlit = {} }, {}, { n = 0, did = 0, done = 0, swap = 0 }
 	end
 	do
 		-- The Cocoon Road: a round's a step, a win's two, and what's passed is theirs, once.
@@ -1448,7 +1449,7 @@ do
 	tick(1)
 	save = homeOf(dan).save
 	check("a save holding something that's gone from the game still opens", save.weapon == "Bat" and save.slots[1] == "" and save.slots[2] == "" and save.trail == "" and save.pets[1].finish == nil and save.buddy == 0 and #save.pets == #kept.pets and #save.hatching == 2)
-	check("...and so does nonsense in the book, the weapons and the goals", next(save.shine.Gold) == nil and save.mastery.Nothing == nil and save.mastery.Bat == 0 and save.mastery.Slap == 0 and save.mastery.Pillow == 450 and save.more.n == 0 and save.more.did == 0 and save.more.done == 2 and save.more.swap == false, tostring(save.mastery.Pillow) .. " " .. save.more.done)
+	check("...and so does nonsense in the book, the weapons and the goals", next(save.shine.Gold) == nil and save.mastery.Nothing == nil and save.mastery.Bat == 0 and save.mastery.Slap == 0 and save.mastery.Pillow == 450 and save.more.n == 0 and save.more.did == 0 and save.more.done == 2 and save.more.swap == 0, tostring(save.mastery.Pillow) .. " " .. save.more.done)
 	do
 		-- (And one from before there was any of that: what they have in gold is in the book already.)
 		local old = Load.copy(kept)

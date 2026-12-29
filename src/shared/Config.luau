@@ -624,8 +624,8 @@ local Config = {
 	},
 
 	-- And once those three are done there's always one more, for as long as anybody likes: one at a time, in this
-	-- order, never the same twice running. It keeps for another day, and can be swapped for the next (once, till
-	-- one's been finished). Each pays that many seconds of income, and every fifth brings one of `gifts`, in turn.
+	-- order, never the same twice running. It keeps for another day, and can be swapped for the next: once a day, and
+	-- again each time one's been finished. (None of them is hard: whoever's stuck on one would stop looking.) Each pays that many seconds of income, and every fifth brings one of `gifts`, in turn.
 	MoreGoals = {
 		pay = 60,
 		every = 5,
@@ -642,7 +642,7 @@ local Config = {
 			{ kind = "Hits", most = 70, line = "Land 70 hits", icon = "Shove" },
 			{ kind = "Best", most = 3, line = "Be the best at something 3 times", icon = "Star" },
 			{ kind = "Open", most = 4, line = "Open 4 cocoons", icon = "Gift" },
-			{ kind = "Fire", most = 1, line = "Knock out 3 without going down", icon = "Boost" },
+			{ kind = "Double", most = 1, line = "Knock out 2 in one round", icon = "Boost" },
 			{ kind = "Grab", most = 15, line = "Grab 15 cocoons", icon = "Grab" },
 		} :: { { kind: string, most: number, line: string, icon: string } },
 	},

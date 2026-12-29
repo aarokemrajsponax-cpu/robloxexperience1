@@ -1797,6 +1797,7 @@ local function overtime(w: Panel.Window, list: { Goals.Goal }, now: number)
 	end
 	local more = save.more
 	local g = Goals.more(more, Menus.me)
+	local swaps = Goals.swaps(more, now)
 	local y, high = row + gap, w.high - row - foot - gap * 2
 	local f = card(w.body, "More", 0, y, w.wide, high, Palette.Sky, 3)
 	Look.deep(f, Palette.Sky)
@@ -1822,16 +1823,16 @@ local function overtime(w: Panel.Window, list: { Goals.Goal }, now: number)
 	n.Position, n.Size = UDim2.fromOffset(left + long - (if w.small then 58 else 88), mid + (if w.small then 3 else 4)), UDim2.fromOffset(if w.small then 60 else 90, if w.small then 22 else 30)
 	Look.outline(n, 2)
 	local pay = words(f, "Pay", "+" .. Short.money(Goals.morePay(Menus.income)), if w.small then 20 else 30, 0, true, GREEN)
-	pay.Position, pay.Size = UDim2.new(1, -right + 8, 0, mid - (if more.swap then (if w.small then 13 else 19) elseif w.small then 36 else 56)), UDim2.fromOffset(right - 16, if w.small then 26 else 38)
+	pay.Position, pay.Size = UDim2.new(1, -right + 8, 0, mid - (if not swaps then (if w.small then 13 else 19) elseif w.small then 36 else 56)), UDim2.fromOffset(right - 16, if w.small then 26 else 38)
 	Look.outline(pay, 2)
-	-- (Not one they fancy: the next instead, once till they've finished one.)
+	-- (Not one they fancy: the next instead.)
 	local sw, sh = right - (if w.small then 24 else 44), if w.small then 44 else 46
 	local swap = Look.button(f, "Swap", UDim2.fromOffset(sw, sh), Palette.StoneDark, "Swap", if w.small then 15 else 21, function()
 		Look.sound("click")
 		Menus.ask("swap")
 	end)
 	swap.Position = UDim2.new(1, -right + (right - sw) / 2, 0, mid)
-	swap.Visible = not more.swap
+	swap.Visible = swaps
 	-- What's coming, and how many more.
 	local gift, togo = Goals.toGift(more.done)
 	local colour = Look.rarity(gift)

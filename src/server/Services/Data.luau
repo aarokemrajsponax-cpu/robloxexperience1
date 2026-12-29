@@ -112,7 +112,7 @@ local TEMPLATE: Save = {
 	found = {},
 	shine = { Gold = {}, Starlit = {} },
 	mastery = {},
-	more = { n = 0, did = 0, done = 0, swap = false },
+	more = { n = 0, did = 0, done = 0, swap = 0 },
 	seasons = {},
 	codes = {},
 	receipts = {},
@@ -281,7 +281,7 @@ local function tidy(save: Save)
 	local more = save.more
 	more.n, more.done = whole(more.n, 0, 1e9, 0), whole(more.done, 0, 1e9, 0)
 	more.did = sound(more.did, 0, 1e4, 0)
-	more.swap = more.swap == true
+	more.swap = whole(more.swap, 0, 1e6, 0)
 	for name, points in save.mastery do
 		if Config.Weapons[name] then
 			save.mastery[name] = whole(points, 0, 1e9, 0)

@@ -141,7 +141,7 @@ are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the s
 none of it for sale:
 - *Extra goals.* Once the day's three are done there's one more, and after it another, for as long as anybody
   likes: thirteen kinds in turn, each paying a minute of income, and every fifth a cocoon up to a Legendary. One
-  can be swapped for the next, once till another's been finished. (`Config.MoreGoals`, `Goals.more`, `Services/Daily`.)
+  can be swapped for the next, once a day and again after each that's finished. (`Config.MoreGoals`, `Goals.more`, `Services/Daily`.)
 - *Weapon mastery.* Hits, knockouts and cocoons won with a weapon fill its bar: Bronze, Silver, Gold, Diamond,
   Master. It never makes a weapon hit any harder. It shows in their hand, for everybody: bands of the metal round
   the handle and a streak in its colour, and from Gold on the whole weapon turns to it and glitters. Each rank pays
