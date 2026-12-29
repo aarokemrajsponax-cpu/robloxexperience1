@@ -613,11 +613,11 @@ function ASK.weapon(home, name)
 	home.save.weapon = name
 	changed(home)
 end
--- A weapon that's sold for Robux, for their next round only.
+-- A weapon or a power that's sold for Robux, for their next round only. Each of them once, ever.
 function ASK.try(home, name)
 	if type(name) == "string" and Try.can(home.save, name) then
 		home.save.trying = name
-		show(home.player, "try", { weapon = name })
+		show(home.player, "try", { thing = name })
 		changed(home)
 	end
 end
@@ -633,7 +633,7 @@ function Bases.lend(player: Player): string?
 	s.tries[name] = true
 	s.triedAt = s.rides
 	changed(home)
-	return if s.weapons[name] then nil else name
+	return if Try.owns(s, name) then nil else name
 end
 -- Trails, auras, wings and crowns are worn on the character, for everyone to see. (A sidekick is his own
 -- raccoon: he goes with the player.)

@@ -651,10 +651,11 @@ local Config = {
 		} :: { { at: number, cocoon: string?, minutes: number?, least: number? } },
 	},
 
-	-- Try before you buy: each of the two great weapons sold for Robux can be had for one round, once, by
-	-- anybody who's been up `rides` times. It's never theirs: it goes back when the round ends. The next one's
-	-- to try `rest` rides later. (`on = false`: nobody's offered one.)
-	Try = { on = true, rides = 3, rest = 5, weapons = { "Storm", "Moon" } },
+	-- Try before you buy: each of these, sold for Robux, can be had for ONE round, ONCE EVER, by anybody who's
+	-- been up `rides` times. It's never theirs: it goes back when the round ends. The next one's to try `rest`
+	-- rides later, and they're offered in this order. (`on = false`: nobody's offered one. Nothing else that's
+	-- sold for Robux is ever free: not to try, not to keep.)
+	Try = { on = true, rides = 3, rest = 5, things = { "Storm", "Guard", "Moon", "Glitch", "Freeze" } },
 
 	-- The Runaway: every so often a cocoon gets loose on the island and runs for it, round and round the road
 	-- (Shared/Runaway). Anybody who touches it tags it, for a few coins, and it's off again like a rocket; and

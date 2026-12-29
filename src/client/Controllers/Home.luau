@@ -535,15 +535,13 @@ end
 -- (Something they asked for that can't be, and why.)
 -- One round with a weapon that's sold for Robux: it's coming, and it's been.
 function SHOW.try(e)
-	local w = Config.Weapons[e.weapon]
-	if w then
-		Herald.show({ title = w.name .. ": yours to try!", line = "For your next round. Press PLAY!", colour = Palette.Blue, icon = "Gift", sound = "register", life = 4.5, first = true })
+	if type(e.thing) == "string" then
+		Herald.show({ title = Try.name(e.thing) .. ": yours to try!", line = "One round only. Press PLAY!", colour = Palette.Blue, icon = "Gift", sound = "register", life = 4.5, first = true })
 	end
 end
 function SHOW.tried(e)
-	local w = Config.Weapons[e.weapon]
-	if w then
-		Toasts.show("Hope you liked the " .. w.name .. "! It's in the Robux shop if you want one.", Palette.Blue, nil, 5)
+	if type(e.thing) == "string" then
+		Toasts.show("Hope you liked the " .. Try.name(e.thing) .. "! It's in the Robux shop if you want one.", Palette.Blue, nil, 5)
 	end
 end
 function SHOW.no(e)
@@ -1011,7 +1009,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	local lend = Try.offer(s)
 	offeredAt = offeredAt or (if lend then os.clock() else nil)
 	if lend and offeredAt and os.clock() - offeredAt < OFFER then
-		return "Free try: " .. Config.Weapons[lend].name .. " for one round!", {}, function()
+		return "Free try: " .. Try.name(lend) .. " for one round!", {}, function()
 			Menus.open("Shop")
 			Menus.tab("Mine")
 		end

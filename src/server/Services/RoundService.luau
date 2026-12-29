@@ -33,6 +33,7 @@ local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Storm = require(ReplicatedStorage.Shared.Storm)
 local Surprise = require(ReplicatedStorage.Shared.Surprise)
+local Try = require(ReplicatedStorage.Shared.Try)
 
 local R = Config.Round
 local BEAT = 0.1
@@ -75,8 +76,9 @@ local aboard: { [Player]: { paid: number, again: boolean, vote: boolean } } = {}
 RoundService.levels = function(_player: Player): Stats.Levels
 	return Stats.level(0)
 end
--- A weapon they've been lent for this round alone (Shared/Try); nil: none. Asked once, as it begins.
-RoundService.lend = function(_player: Player): string?
+-- What they've been lent for this round alone (Shared/Try); nil: nothing. Asked once, as they go in.
+-- (`whole`: they're there from the start of it.)
+RoundService.lend = function(_player: Player, _whole: boolean): string?
 	return nil
 end
 RoundService.weapon = function(_player: Player): string
@@ -424,8 +426,9 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
-	local lent = RoundService.lend(player)
-	m:addFighter(body, RoundService.levels(player), k, lent or RoundService.weapon(player), RoundService.slots(player), RoundService.skill(player))
+	local lent = RoundService.lend(player, whole)
+	local weapon, slots = Try.with(lent, RoundService.weapon(player), RoundService.slots(player))
+	m:addFighter(body, RoundService.levels(player), k, weapon, slots, RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
 	local ticket = aboard[player]

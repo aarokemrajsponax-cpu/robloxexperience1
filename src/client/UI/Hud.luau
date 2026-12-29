@@ -11,6 +11,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Icon = require(ReplicatedStorage.Shared.Models.Icon)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Try = require(ReplicatedStorage.Shared.Try)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Look = require(script.Parent.Look)
 
@@ -61,7 +62,7 @@ export type View = {
 	twist: string?, -- what's different about this round (Config.Twists)
 	surprise: { kind: string, left: number? }?, -- what's happening in the middle of it (Config.Surprises), and how much of that is left, from 1 to 0
 	round: number?,
-	trying: string?, -- the weapon sold for Robux they're trying, this round only
+	trying: string?, -- what's sold for Robux that they're trying, this round only
 	comeback: number?, -- how much stronger they are this round, in hundredths, for having lost and lost
 	rivals: number?, -- how good the computer players are: a step of Config.Skill.rungs
 	place: { title: string, line: string }?, -- the arena it's in
@@ -983,7 +984,7 @@ function Hud.update(v: View, step: number?)
 	-- (The storm has the card to itself in a plain round. With a twist as well, it's told above the arena's name.)
 	local changed: { name: string, line: string, icon: string }? = if v.twist and not court then Config.Twists[v.twist] elseif storm then Config.Storm else nil
 	local now_ = if v.surprise and fighting and not court then Config.Surprises[v.surprise.kind] else nil
-	local lent = if v.trying and not court then Config.Weapons[v.trying] else nil
+	local lent = v.trying ~= nil and not court
 	local beside = now_ or changed or (if lent then { name = "Free try", icon = "Gift" } else nil)
 	parts.twist.Visible = beside ~= nil and (v.phase == "Look" or fighting)
 	parts.twistLeft.Size = UDim2.fromScale(if now_ and v.surprise then v.surprise.left or 0 else 0, 1)
@@ -1008,7 +1009,7 @@ function Hud.update(v: View, step: number?)
 		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
 		local rung = Config.Skill.rungs[v.rivals or 0]
 		-- (Nobody's told theirs are the easy ones.)
-		parts.introRound.Text = "Round " .. (v.round or 1) .. (if lent then "   ·   FREE TRY: " .. lent.name .. ", this round only" elseif storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif v.comeback then string.format("   ·   COMEBACK! You're %d%% stronger", v.comeback) elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
+		parts.introRound.Text = "Round " .. (v.round or 1) .. (if lent then "   ·   FREE TRY: " .. Try.name(v.trying :: string) .. ", this round only" elseif storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif v.comeback then string.format("   ·   COMEBACK! You're %d%% stronger", v.comeback) elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
 		parts.introPlace.Text = v.place.title
 		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil

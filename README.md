@@ -331,12 +331,16 @@ Everything below is on sale once its line has its number. To put another on sale
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
-**One round to try.** Anybody who's played three rounds can take the Storm Hammer for one round, free, and the
-Moonblade five rounds later: once each, ever. It goes back when the round ends, and the screen says so from the
-start. To switch it off, set `Config.Try.on` to `false`. The Pioneer Pet Pack isn't shown to anybody before
-they've played their first round.
+**One round to try.** Anybody who's played three rounds can take one of the five things that are sold for
+fighting with (Storm Hammer, Bodyguard, Moonblade, Glitch, Freeze) for one round, free, and another every five
+rounds. **One round each, once each, ever**: it's written in their save, so leaving, coming back, playing for
+months or earning stars never brings one back (`src/shared/Try.luau`, `tests/trying.luau`). A power goes on a
+free button, or the last one. It goes back when the round ends, and the screen says so from the start. Somebody
+who hops into a round that's half over keeps theirs for a whole one. Everything else that's sold can't be tried
+at all. To switch it off, set `Config.Try.on` to `false`; to take one away, take its name out of
+`Config.Try.things`. The Pioneer Pet Pack isn't shown to anybody before they've played their first round.
 
-Until a line has its number, nobody sees it and nobody can have it. Apart from that one round, nothing that's sold
+Until a line has its number, nobody sees it and nobody can have it. Apart from those single rounds, nothing that's sold
 for Robux is ever given away: the server hands it over only for a paid receipt, to the owner like anybody else. (In Studio,
 Roblox's own window opens as a test and takes no Robux.)
 

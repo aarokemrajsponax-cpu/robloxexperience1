@@ -2366,7 +2366,7 @@ do
 		ask(ann, "try", "Storm")
 		check("a try: not before they've had a few rounds with their own", a.trying == "" and Try.offer(a) == nil)
 		a.rides = Config.Try.rides
-		for _, what in { "Loot", "Pan", "Bat", 5, "Freeze", "nothing" } do
+		for _, what in { "Loot", "Pan", "Bat", "Dash", "Auto", "Hatch", "Time1", "Velvet", "Bandit", 5, "nothing" } do
 			tick(0.4)
 			ask(ann, "try", what)
 		end
@@ -2377,7 +2377,7 @@ do
 		tick(1)
 		ask(ann, "try", "Moon")
 		check("...one at a time", a.trying == "Storm")
-		check("...lent as it begins, and that was the once", Lift.lend(ann) == "Storm" and a.trying == "" and a.tries.Storm == true and Lift.lend(ann) == nil and Lift.weapon(ann) == held)
+		check("...lent as it begins, and that was the once", Lift.lend(ann, false) == nil and a.trying == "Storm" and Lift.lend(ann, true) == "Storm" and a.trying == "" and a.tries.Storm == true and Lift.lend(ann, true) == nil and Lift.weapon(ann) == held)
 		tick(1)
 		ask(ann, "try", "Storm")
 		ask(ann, "try", "Moon")
@@ -2385,12 +2385,42 @@ do
 		a.rides += Config.Try.rest
 		tick(1)
 		ask(ann, "try", "Moon")
-		check("......then that one, once, as well", a.trying == "Moon" and Lift.lend(ann) == "Moon" and Try.offer(a) == nil)
+		check("......then that one, once, as well", a.trying == "Moon" and Lift.lend(ann, true) == "Moon" and Try.offer(a) == nil)
+		-- (And the three powers, the same way.)
+		local fine, slots = true, table.clone(a.slots)
+		for _, what in { "Guard", "Glitch", "Freeze" } do
+			a.rides += Config.Try.rest
+			fine = fine and Try.offer(a) == what
+			tick(1)
+			ask(ann, "try", what)
+			fine = fine and a.trying == what and Lift.lend(ann, true) == what and a.trying == "" and Lift.lend(ann, true) == nil
+			tick(1)
+			ask(ann, "try", what)
+			fine = fine and a.trying == "" and not a.abilities[what]
+			for k = 1, Config.Slots do
+				fine = fine and a.slots[k] == slots[k]
+			end
+		end
+		check("...the powers too: each once, and never theirs", fine)
+		a.rides += 100000
+		a.stars += 1
+		for _, what in Config.Try.things do
+			tick(1)
+			ask(ann, "try", what)
+			fine = fine and a.trying == "" and not Try.can(a, what)
+		end
+		a.stars -= 1
+		check("...and not one of them ever again, however long they play or how many stars they have", fine and Try.offer(a) == nil)
+		local w1, s1 = Try.with("Freeze", "Pan", { "Dash", "", "Hop", "" })
+		local w2, s2 = Try.with("Freeze", "Pan", { "Dash", "Wind", "Hop", "Trap" })
+		local w3, s3 = Try.with("Moon", "Pan", { "Dash", "", "", "" })
+		local w4, s4 = Try.with(nil, "Pan", { "Dash", "", "", "" })
+		check("...a power goes on a free button, or the last one; a weapon in place of theirs", w1 == "Pan" and s1[2] == "Freeze" and s1[4] == "" and w2 == "Pan" and s2[4] == "Freeze" and s2[1] == "Dash" and w3 == "Moon" and s3[1] == "Dash" and s3[2] == "" and w4 == "Pan" and s4[2] == "")
 		a.trying = "Storm"
 		a.weapons.Storm = true
-		check("...bought in the meantime: it's their own they fight with", Lift.lend(ann) == nil)
+		check("...bought in the meantime: it's their own they fight with", Lift.lend(ann, true) == nil)
 		a.weapons.Storm = nil
-		check("...none of it is kept", not a.weapons.Moon and not a.weapons.Storm and a.weapon == held)
+		check("...none of it is kept", not a.weapons.Moon and not a.weapons.Storm and a.weapon == held and next(a.abilities) == nil)
 		a.step, a.rides, a.tries, a.trying, a.triedAt = step, rides, {}, "", 0
 		tick(1)
 	end

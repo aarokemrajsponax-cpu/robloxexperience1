@@ -772,7 +772,7 @@ local function dull(text: string): Press
 		end,
 	}
 end
--- One round with a weapon that's sold for Robux, if they've still got that to come. (nil: they haven't.)
+-- One round with something that's sold for Robux, if they've still got that to come. (nil: they haven't.)
 local function tryIt(name: string, wide: boolean?): Press?
 	if save.trying == name then
 		return dull(if wide then "Next round!" else "Next up!")
@@ -1126,7 +1126,8 @@ local function abilities(w: Panel.Window)
 	local item = if x.premium then Products.selling("ability", o.name) else nil
 	local paid = if item then get(item) else dull("")
 	paid.name = "Get"
-	presses(stage, if save.abilities[o.name] then slots(o.name) elseif item then { paid } else {
+	local try = if item and not save.abilities[o.name] then tryIt(o.name, true) else nil
+	presses(stage, if save.abilities[o.name] then slots(o.name) elseif item then (if try then { try, paid } else { paid }) else {
 		{
 			name = "Get",
 			text = "Buy  " .. Short.money(x.price),
@@ -1135,7 +1136,7 @@ local function abilities(w: Panel.Window)
 				Menus.ask("ability", { name = o.name })
 			end,
 		},
-	}, side, bh, pad, if w.small then 20 else 27)
+	}, side, bh, pad, if try then (if w.small then 16 else 21) else (if w.small then 20 else 27))
 end
 
 -- The ones for sale, dearest last, then the ones that are earned: by winning, and in season (only
@@ -1346,7 +1347,9 @@ local function powers(w: Panel.Window)
 			local x = Config.Abilities[name]
 			local own = save.abilities[name] == true
 			if own or offered(item) then
-				table.insert(list, { id = item.id, title = x.name, line = x.line, art = item.picture, lit = table.find(save.slots, name) ~= nil, presses = { if own then uses(name) else get(item) } })
+				local try = if own then nil else tryIt(name)
+				local press = if own then uses(name) else get(item)
+				table.insert(list, { id = item.id, title = x.name, line = x.line, art = item.picture, lit = table.find(save.slots, name) ~= nil, presses = if try then { try, press } else { press } })
 			end
 		end
 	end

@@ -42,7 +42,7 @@ function Lift.moving(player: Player): boolean
 	return moving[player] == true
 end
 
-local lent: { [Player]: string? } = {} -- the weapon they're trying, this round
+local lent: { [Player]: string? } = {} -- what they're trying, this round
 local tried: { [Player]: string? } = {} -- and one they've tried, till they're home to hear about it
 
 local function goHome(player: Player)
@@ -54,7 +54,7 @@ local function goHome(player: Player)
 		Bases.refund(player, back)
 		Bases.arrive(player)
 		if tried[player] then
-			Bases.show(player, "tried", { weapon = tried[player] })
+			Bases.show(player, "tried", { thing = tried[player] })
 			tried[player] = nil
 		end
 		if back == 0 then -- (they were in a round, not just waiting for one)
@@ -109,8 +109,9 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		return if save then save.weapon else "Bat"
 	end
-	RoundService.lend = function(player: Player)
-		lent[player] = Bases.lend(player)
+	RoundService.lend = function(player: Player, whole: boolean)
+		-- (It's the only time they'll have it: so not in a round that's half over.)
+		lent[player] = if whole then Bases.lend(player) else nil
 		return lent[player]
 	end
 	RoundService.slots = function(player: Player)
@@ -130,7 +131,7 @@ function Lift.start()
 	RoundService.onPlayed = function(player: Player, did: Skill.Did, share: number, rivals: string?)
 		local save, score = Bases.saveOf(player), Skill.score(did)
 		if save and score and share > 0 then
-			local paid = Config.Weapons[lent[player] or save.weapon].premium == true
+			local paid = lent[player] ~= nil or Config.Weapons[save.weapon].premium == true
 			for _, name in save.slots do
 				paid = paid or (name ~= "" and Config.Abilities[name].premium == true)
 			end

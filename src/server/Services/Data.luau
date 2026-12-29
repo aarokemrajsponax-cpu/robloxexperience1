@@ -12,6 +12,7 @@ local Presents = require(ReplicatedStorage.Shared.Presents)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Try = require(ReplicatedStorage.Shared.Try)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
 
 local Data = {}
@@ -66,7 +67,7 @@ export type Save = {
 	presents: Presents.Kept, -- the days' presents
 	walk: Road.Kept, -- how far along today's Cocoon Road they are
 	runaway: { day: number, got: number }, -- runaway cocoons caught that day
-	tries: { [string]: boolean }, -- the weapons sold for Robux they've had their one round with (Shared/Try)
+	tries: { [string]: boolean }, -- what's sold for Robux that they've had their one round with (Shared/Try)
 	trying: string, -- the one that's theirs for the next round; "": none
 	triedAt: number, -- how many rides they'd had when they last did
 	counts: { [string]: number }, -- things done, ever (Shared/Awards)
@@ -383,7 +384,7 @@ local function tidy(save: Save)
 		(hers :: any)[name] = whole((hers :: any)[name], 0, 1e9, 0)
 	end
 	save.triedAt = whole(save.triedAt, 0, 1e9, 0)
-	if not Config.Weapons[save.trying] or save.weapons[save.trying] or not Config.Try.on then
+	if not Try.kind(save.trying) or Try.owns(save, save.trying) then
 		save.trying = ""
 	end
 	save.weapons.Bat = true
