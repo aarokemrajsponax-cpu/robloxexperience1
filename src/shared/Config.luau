@@ -602,6 +602,48 @@ local Config = {
 		Cosmic = { order = 4, worth = 3 },
 	} :: { [string]: { order: number, worth: number } },
 
+	-- The owner's shows, over the island, on every server at once if they like (Shared/Shows works out what
+	-- happens when; Services/Shows does it). An `act` is one kind of sky: in most of them what comes down can
+	-- mutate a pet. One lands on every base in each act, on a pet that would be better for it; and the lights
+	-- on the ground say where more will land: whoever's standing in one then has it for their best pet.
+	Shows = {
+		star = "Orin", -- who starts them, in the few seconds before (client/Controllers/ShowScene)
+		intro = 9, -- how long that is...
+		beat = 4, -- ...and when in it the sky changes
+		outro = 6,
+		waits = { 0, 60, 300 }, -- it can be said beforehand
+		act = 34, -- how long each lasts, in a show of several; and by itself:
+		alone = 56,
+		light = 8, -- a light on the ground is there so long before it's struck...
+		reach = 8, -- ...and it's enough to be this near the middle
+		apart = 10.5, -- from one lot of lights to the next
+		coins = 80,
+		coin = 3, -- seconds of what their pets earn, for each coin caught...
+		coinLeast = 12, -- ...but never less than this
+		coinReach = 5.5,
+		coinStays = 8,
+		instead = 45, -- (nobody's pet would be better for it: so many seconds' money)
+		Acts = {
+			Thunder = { order = 1, name = "Thunderstorm", mutation = "Shocked", colour = Color3.fromRGB(255, 214, 40), line = "Lightning makes pets Shocked!" },
+			Blizzard = { order = 2, name = "Blizzard", mutation = "Frozen", colour = Color3.fromRGB(116, 200, 255), line = "Falling ice makes pets Frozen!" },
+			Meteors = { order = 3, name = "Meteor Shower", mutation = "Molten", colour = Color3.fromRGB(255, 106, 26), line = "Meteors make pets Molten!" },
+			Galaxy = { order = 4, name = "Galaxy", mutation = "Cosmic", colour = Color3.fromRGB(196, 84, 255), line = "Starlight makes pets Cosmic!" },
+			Gold = { order = 5, name = "Gold Rain", colour = Color3.fromRGB(255, 194, 46), line = "It's raining money. Run and grab it!" },
+			Chaos = { order = 6, name = "Everything at once", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
+		},
+		-- (`acts`: "?" is one of the first three, never the same one twice. `money`, `luck`: times as much, for
+		-- `boost` minutes from the start. `lights`: how many at a time. `gift`: a cocoon for everyone at the end.)
+		List = {
+			Admin = { order = 1, name = "ADMIN ABUSE", acts = { "?", "?", "Gold", "Galaxy" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 60, 84), line = "Two storms, gold rain and a galaxy. 2x money and luck for 10 minutes." },
+			Mega = { order = 2, name = "MEGA ABUSE", acts = { "?", "?", "?", "Gold", "Galaxy", "Chaos" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 194, 46), line = "Every storm there is, then all of them at once. 3x money, 5x luck, and a cocoon for everyone." },
+			Thunder = { order = 3, name = "THUNDERSTORM", acts = { "Thunder" }, lights = 3 },
+			Blizzard = { order = 4, name = "BLIZZARD", acts = { "Blizzard" }, lights = 3 },
+			Meteors = { order = 5, name = "METEOR SHOWER", acts = { "Meteors" }, lights = 3 },
+			Galaxy = { order = 6, name = "GALAXY", acts = { "Galaxy" }, lights = 3 },
+			Gold = { order = 7, name = "GOLD RAIN", acts = { "Gold" }, lights = 0 },
+		} :: { [string]: { order: number, name: string, acts: { string }, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string? } },
+	},
+
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever
 	-- owns the experience on Roblox.) It goes by the UserId: a name can be taken by someone else.
 	Owner = { userId = 11988396018, name = "Tyler" },

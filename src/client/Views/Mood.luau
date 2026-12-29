@@ -43,9 +43,18 @@ Mood.LIGHTS = {
 	Garden = { time = 15.6, bright = 2.7, ambient = rgb(120, 118, 128), outdoor = rgb(142, 138, 146), top = rgb(255, 236, 204), exposure = 0.12, air = 0.24, haze = 1.1, airColour = rgb(214, 218, 238), airFade = rgb(240, 226, 216), tint = rgb(255, 252, 246), contrast = 0.09, bloom = 0.3 },
 	Observatory = { time = 0.4, bright = 2.1, ambient = rgb(122, 124, 176), outdoor = rgb(134, 138, 194), top = rgb(206, 214, 255), exposure = 0.24, air = 0.22, haze = 0.9, airColour = rgb(112, 120, 190), airFade = rgb(70, 74, 140), tint = rgb(250, 250, 255), contrast = 0.1, bloom = 0.42 },
 	Oasis = { time = 16.9, bright = 2.5, ambient = rgb(134, 112, 122), outdoor = rgb(156, 128, 130), top = rgb(255, 218, 172), exposure = 0.1, air = 0.25, haze = 1.4, airColour = rgb(250, 206, 172), airFade = rgb(232, 152, 138), tint = rgb(255, 249, 240), contrast = 0.1, bloom = 0.32 },
+	-- The owner's shows (Views/ShowView). Dark enough for what falls to be the brightest thing there is, and
+	-- never so dark that anybody loses their way.
+	Thunder = { time = 18.3, bright = 1.35, ambient = rgb(78, 84, 122), outdoor = rgb(88, 96, 140), top = rgb(176, 190, 255), exposure = 0.02, air = 0.36, haze = 2.2, airColour = rgb(84, 94, 142), airFade = rgb(44, 48, 86), tint = rgb(240, 244, 255), contrast = 0.15, bloom = 0.5 },
+	Blizzard = { time = 7.2, bright = 1.9, ambient = rgb(122, 150, 186), outdoor = rgb(138, 170, 206), top = rgb(206, 236, 255), exposure = 0.06, air = 0.42, haze = 2.4, airColour = rgb(170, 208, 238), airFade = rgb(116, 164, 216), tint = rgb(236, 247, 255), contrast = 0.08, bloom = 0.4 },
+	Meteors = { time = 18.1, bright = 1.7, ambient = rgb(126, 78, 82), outdoor = rgb(146, 88, 86), top = rgb(255, 168, 112), exposure = 0.03, air = 0.36, haze = 2.4, airColour = rgb(206, 92, 62), airFade = rgb(104, 30, 40), tint = rgb(255, 240, 230), contrast = 0.15, bloom = 0.5 },
+	Galaxy = { time = 0.3, bright = 1.8, ambient = rgb(104, 88, 166), outdoor = rgb(116, 98, 184), top = rgb(212, 186, 255), exposure = 0.14, air = 0.22, haze = 0.8, airColour = rgb(96, 70, 176), airFade = rgb(48, 32, 112), tint = rgb(248, 242, 255), contrast = 0.13, bloom = 0.55 },
+	Gold = { time = 16.7, bright = 2.7, ambient = rgb(146, 122, 92), outdoor = rgb(168, 138, 98), top = rgb(255, 222, 150), exposure = 0.1, air = 0.28, haze = 1.7, airColour = rgb(255, 214, 132), airFade = rgb(246, 170, 84), tint = rgb(255, 248, 228), contrast = 0.1, bloom = 0.42 },
+	Chaos = { time = 0.5, bright = 1.6, ambient = rgb(124, 68, 104), outdoor = rgb(142, 74, 112), top = rgb(255, 150, 170), exposure = 0.05, air = 0.34, haze = 2, airColour = rgb(156, 44, 84), airFade = rgb(66, 16, 60), tint = rgb(255, 238, 242), contrast = 0.17, bloom = 0.55 },
 } :: { [string]: Light }
 
 local held = false -- an arena's light is up: the gate's keeps out of its way
+local over = false -- one of the owner's shows is on: so does it then
 local own: Light? = nil -- the island's
 local now_: Light? = nil -- as it is; nil when it's the island's
 local flash = 0
@@ -123,7 +132,7 @@ end
 
 -- The island's light, with `much` (0 to 1) of another in it.
 function Mood.blend(name: string, much: number)
-	if held then
+	if held or over then
 		return
 	end
 	if much <= 0.004 then
@@ -136,6 +145,28 @@ function Mood.blend(name: string, much: number)
 	own = mine
 	now_ = mix(mine, Mood.LIGHTS[name], much)
 	write(now_ :: Light, 0)
+end
+
+-- A show's light over the island, for as long as it's on; nil once it isn't, and the island's own comes back.
+function Mood.show(name: string?, dt: number)
+	if name then
+		over = true
+		Mood.to(name, dt, 1.5)
+	elseif over then
+		local mine, from = own, now_
+		if mine and from and math.abs(from.bright - mine.bright) + math.abs(from.air - mine.air) * 4 > 0.03 then
+			now_ = mix(from, mine, 1 - math.exp(-dt * 1.6))
+			flash = math.max(0, flash - dt * 2.4)
+			write(now_ :: Light, flash)
+		else
+			over = false
+			Mood.back()
+		end
+	end
+end
+-- They've gone somewhere that has its own.
+function Mood.leave()
+	over = false
 end
 
 -- An arena's light for as long as this player is up there; nil when they aren't.

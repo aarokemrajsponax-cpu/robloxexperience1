@@ -20,6 +20,7 @@ local Court = require(script.Parent.Court)
 local Party = require(script.Parent.Party)
 local Risk = require(script.Parent.Risk)
 local Season = require(script.Parent.Season)
+local Shows = require(script.Parent.Shows)
 
 local Owner = {}
 
@@ -80,6 +81,12 @@ function HEAR.say(m)
 	if type(m.text) == "string" and type(m.name) == "string" then
 		Bases.news({ kind = "say", text = string.sub(m.text, 1, 400), name = string.sub(m.name, 1, 60) })
 	end
+end
+function HEAR.show(m)
+	Shows.begin(m.id, m.at, m.seed)
+end
+function HEAR.showStop()
+	Shows.stop()
 end
 function HEAR.codes()
 	Codes.refresh()
@@ -243,6 +250,29 @@ function ACT.drop(_player, about)
 	end
 	local ok, why = act({ act = "drop", rarity = about.rarity }, about.all == true)
 	return ok, if ok then "It'll be in the next round." else why
+end
+
+-- One of the shows, now or in a while. Every server works out the same one from its seed.
+function ACT.show(_player, about)
+	if type(about.id) ~= "string" or not Config.Shows.List[about.id] then
+		return false, "Pick a show first."
+	elseif not table.find(Config.Shows.waits, about.wait) then
+		return false, "Start it when?"
+	elseif Shows.on() then
+		return false, "One's on already. Stop it first."
+	end
+	local at, seed = Workspace:GetServerTimeNow() + about.wait + 0.5, math.random(1, 1e7)
+	local ok, why = act({ act = "show", id = about.id, at = at, seed = seed }, about.all == true)
+	if about.all == true then
+		Shows.remember(about.id, at, seed)
+	end
+	return ok, if ok then (if about.wait > 0 then "Everyone's been told. It starts by itself." else "Here we go!") else why
+end
+function ACT.showStop(_player, about)
+	local on = Shows.on()
+	local ok, why = act({ act = "showStop" }, about.all == true)
+	Shows.forget()
+	return ok, if not on then "Nothing was on here." elseif ok then "Stopped." else why
 end
 
 local SAID = {

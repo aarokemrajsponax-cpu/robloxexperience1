@@ -173,7 +173,7 @@ local function gate()
 	set(state, "Next", rules.level)
 	set(state, "Double", rules.double)
 	if wasOpen == false and open then
-		Bases.news({ kind = "vespera", what = "open" })
+		Bases.news({ kind = "vespera", what = "open", owner = f ~= nil })
 	elseif not open and w.next - now <= E.soon and toldSoon ~= w.next and not f then
 		toldSoon = w.next
 		Bases.news({ kind = "vespera", what = "soon", at = w.next })

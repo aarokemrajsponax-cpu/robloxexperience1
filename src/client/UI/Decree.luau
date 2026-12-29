@@ -23,14 +23,15 @@ local function gold(o: Instance): UIGradient
 end
 -- The size words can be, up to `big`, to stand in so many rows.
 local function fits(text: string, big: number, least: number, room: number, rows: number): (number, number)
+	local n = rows
 	for size = big, least, -1 do
-		local tall = Look.tall(text, math.floor(size * 1.1 + 0.5), true, room)
-		local n = math.floor(tall / math.floor(size * 1.1 + 0.5) + 0.5)
+		local line = math.floor(size * 1.1 + 0.5)
+		n = math.floor(Look.tall(text, line, true, room) / line + 0.5)
 		if n <= rows then
 			return size, n
 		end
 	end
-	return least, rows
+	return least, n -- (and as many as it takes, if it's that long)
 end
 
 -- `wide`: how much room there is. `small`: on a phone. (It hangs from the middle of its top edge.)

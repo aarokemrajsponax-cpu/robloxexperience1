@@ -85,6 +85,70 @@ local ACTS: { [string]: Act } = {
 		{ 0.95, { rise = 0.35, rf = 0.9, ro = 0.5, lf = 0.9, lo = 0.5, lean = 0.3, nod = 0.28, fold = 0.12, lift = 0.32, legs = 0.25, beat = 0.34, speed = 26, feel = 0.35 } },
 		{ 1.35, { rise = 0.2, rf = 1.2, ro = 0.35, lf = 1.2, lo = 0.35, lean = 0.34, nod = 0.2, fold = 0.12, lift = 0.3, legs = 0.25, beat = 0.34, speed = 26, feel = 0.4 } },
 	}),
+	-- What he does to start one of the owner's shows. In every one of them it happens 1.5 seconds in.
+	Slam = act(4.6, {
+		{ 0.3, { rise = -0.3, rf = -0.5, lf = -0.5, ro = 0.3, lo = 0.3, lean = 0.24, nod = 0.1, fold = 0.75, legs = 0.2, beat = 0.05 } },
+		{ 0.95, { rise = 1.5, rf = 2.85, lf = 2.85, ro = 0.1, lo = 0.1, lean = -0.26, nod = 0.2, fold = 0.06, lift = 0.34, kick = 0.3, legs = 0.3, beat = 0.34, speed = 26, feel = 0.3 } },
+		{ 1.36, { rise = 1.75, rf = 3.0, lf = 3.0, ro = 0.1, lo = 0.1, lean = -0.3, nod = 0.14, fold = 0.04, lift = 0.36, kick = 0.3, legs = 0.34, beat = 0.34, speed = 26, feel = 0.4 } },
+		{ 1.5, { rise = -0.15, rf = 1.02, lf = 1.02, ro = -0.12, lo = -0.12, lean = 0.5, nod = -0.1, fold = 0.8, lift = 0.1, legs = 0.5, beat = 0.05, speed = 20, feel = -0.6 } },
+		{ 2.1, { rise = -0.1, rf = 1.0, lf = 1.0, ro = -0.1, lo = -0.1, lean = 0.44, nod = 0.1, fold = 0.5, legs = 0.4, beat = 0.1, feel = -0.2 } },
+		{ 2.7, { rise = 1.1, rf = 0.4, lf = 0.4, ro = 2.3, lo = 2.3, nod = 0.24, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 18, feel = 0.2 } },
+		{ 4.3, { rise = 1.0, rf = 0.4, lf = 0.4, ro = 2.4, lo = 2.4, nod = 0.24, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 14, feel = 0.2 } },
+	}),
+	-- Both hands on it, a lean back, and down it comes.
+	Pull = act(4.6, {
+		{ 0.6, { rise = 0.6, rf = 2.35, lf = 2.35, ro = -0.14, lo = -0.14, lean = 0.12, nod = 0.2, fold = 0.3, beat = 0.3, speed = 12 } },
+		{ 1.25, { rise = 0.7, rf = 2.4, lf = 2.4, ro = -0.14, lo = -0.14, lean = -0.06, nod = 0.22, fold = 0.12, lift = 0.24, beat = 0.34, speed = 24, legs = 0.3 } },
+		{ 1.5, { rise = -0.2, rf = 1.2, lf = 1.2, ro = -0.14, lo = -0.14, lean = -0.22, nod = -0.16, fold = 0.7, legs = -0.3, kick = 0.16, beat = 0.1, feel = -0.5 } },
+		{ 2.1, { rise = -0.15, rf = 1.15, lf = 1.15, ro = -0.12, lo = -0.12, lean = -0.18, nod = 0.1, fold = 0.5, legs = -0.2, beat = 0.14 } },
+		{ 2.7, { rise = 1.0, rf = 0.4, lf = 0.4, ro = 2.3, lo = 2.3, nod = 0.26, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 18 } },
+		{ 4.3, { rise = 0.9, rf = 0.4, lf = 0.4, ro = 2.4, lo = 2.4, nod = 0.26, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 14 } },
+	}),
+	-- A careful reach, and then well out of the way with his arms over his head.
+	Spark = act(4.6, {
+		{ 0.35, { rf = 1.3, ro = 0, lf = -0.2, lo = 0.5, lean = 0.4, nod = -0.2, fold = 0.6, legs = 0.2, beat = 0.1 } },
+		{ 0.7, { rf = 1.34, ro = 0, lf = -0.2, lo = 0.5, lean = 0.42, nod = -0.2, fold = 0.6, legs = 0.2, beat = 0.1 } },
+		{ 1.05, { rise = 0.5, rf = 2.2, ro = 0.8, lf = 2.2, lo = 0.8, lean = -0.4, nod = 0.1, fold = 0.2, legs = -0.2, beat = 0.34, speed = 26, feel = -0.4 } },
+		{ 1.5, { rise = 0.2, rf = 2.5, ro = 0.7, lf = 2.5, lo = 0.7, lean = -0.44, nod = -0.2, fold = 0.75, legs = -0.1, beat = 0.05, feel = -0.6 } },
+		{ 2.0, { rise = 0.3, rf = 1.2, ro = 0.5, lf = 0.3, lo = 0.4, lean = -0.2, nod = 0.5, fold = 0.3, beat = 0.2 } },
+		{ 2.7, { rise = 1.0, rf = 2.6, ro = 0.3, lf = 0.3, lo = 0.5, nod = 0.44, lean = -0.16, fold = 0.08, lift = 0.26, beat = 0.34, speed = 18 } },
+		{ 4.3, { rise = 0.9, rf = 2.6, ro = 0.3, lf = 0.3, lo = 0.5, nod = 0.4, lean = -0.16, fold = 0.08, lift = 0.26, beat = 0.34, speed = 14 } },
+	}),
+	Shake = act(4.6, {
+		{ 0.2, { rf = 1.2, lf = 1.2, ro = 0.3, lo = 0.3, nod = -0.12, fold = 0.3 } },
+		{ 0.4, { rise = 0.4, roll = 0.2, rf = 1.4, lf = 1.2, ro = 0.3, lo = 0.3, nod = -0.1, fold = 0.2, speed = 16 } },
+		{ 0.6, { rise = 0.1, roll = -0.2, rf = 1.15, lf = 1.4, ro = 0.3, lo = 0.3, nod = -0.1, fold = 0.2, speed = 16 } },
+		{ 0.8, { rise = 0.5, roll = 0.24, rf = 1.45, lf = 1.2, ro = 0.3, lo = 0.3, nod = -0.1, fold = 0.2, speed = 20 } },
+		{ 1.0, { rise = 0.1, roll = -0.24, rf = 1.15, lf = 1.45, ro = 0.3, lo = 0.3, nod = -0.1, fold = 0.2, speed = 20 } },
+		{ 1.2, { rise = 0.4, roll = 0.1, rf = 1.5, lf = 1.4, ro = 0.3, lo = 0.3, nod = 0, fold = 0.2, speed = 22 } },
+		{ 1.5, { rise = 1.3, rf = 2.8, lf = 2.8, ro = 0.3, lo = 0.3, nod = 0.4, lean = -0.12, fold = 0.06, lift = 0.3, beat = 0.34, speed = 22 } },
+		{ 4.3, { rise = 1.2, rf = 2.8, lf = 2.8, ro = 0.3, lo = 0.3, nod = 0.4, lean = -0.12, fold = 0.06, lift = 0.3, beat = 0.34, speed = 14 } },
+	}),
+	Tug = act(4.6, {
+		{ 0.6, { rise = 0.9, rf = 2.9, ro = 0.3, lf = 0.2, lo = 0.5, nod = 0.3, fold = 0.12, lift = 0.24, beat = 0.34, speed = 18 } },
+		{ 1.3, { rise = 1.05, rf = 2.95, ro = 0.3, lf = 0.2, lo = 0.6, nod = 0.34, face = 0.14, fold = 0.1, lift = 0.26, beat = 0.34, speed = 18 } },
+		{ 1.5, { rise = -0.4, rf = 2.6, ro = 0.3, lf = -0.2, lo = 0.7, nod = 0.05, lean = 0.1, fold = 0.7, legs = 0.4, beat = 0.06 } },
+		{ 2.1, { rise = 0.1, rf = 1.4, ro = 0.4, lf = 0.1, lo = 0.4, nod = 0.46, fold = 0.3 } },
+		{ 2.8, { rise = 0.9, rf = 0.4, lf = 0.4, ro = 2.0, lo = 2.0, nod = 0.46, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 12 } },
+		{ 4.3, { rise = 0.9, rf = 0.4, lf = 0.4, ro = 2.0, lo = 2.0, nod = 0.46, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 10 } },
+	}),
+	Twist = act(4.6, {
+		{ 0.2, { rf = 1.8, ro = 0.1, lf = 1.2, lo = 0.1, roll = 0.1, lean = 0.16, fold = 0.4 } },
+		{ 0.6, { rf = 1.2, ro = 0.1, lf = 1.8, lo = 0.1, roll = -0.24, lean = 0.2, fold = 0.5, legs = 0.2 } },
+		{ 0.85, { rf = 1.8, ro = 0.1, lf = 1.2, lo = 0.1, roll = 0.24, lean = 0.2, fold = 0.4, legs = 0.2 } },
+		{ 1.3, { rf = 1.1, ro = 0.1, lf = 1.9, lo = 0.1, roll = -0.3, lean = 0.24, fold = 0.6, legs = 0.3 } },
+		{ 1.5, { rise = 0.5, rf = 0.6, lf = 0.6, ro = 1.5, lo = 1.5, nod = 0.2, lean = -0.24, fold = 0.1, lift = 0.24, beat = 0.34, speed = 22 } },
+		{ 2.4, { rise = 1.0, rf = 0.4, lf = 0.4, ro = 2.4, lo = 2.4, nod = 0.24, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 18 } },
+		{ 4.3, { rise = 0.9, rf = 0.4, lf = 0.4, ro = 2.3, lo = 2.3, nod = 0.24, lean = -0.12, fold = 0.08, lift = 0.26, beat = 0.34, speed = 14 } },
+	}),
+	-- His hands to his chest; and what's in them, let go.
+	Release = act(5.6, {
+		{ 0.5, { rf = 1.5, lf = 1.5, ro = -0.6, lo = -0.6, nod = -0.3, lean = 0.1, fold = 0.7, lift = -0.1, beat = 0.05, speed = 3 } },
+		{ 1.2, { rise = 0.3, rf = 1.52, lf = 1.52, ro = -0.62, lo = -0.62, nod = -0.34, lean = 0.12, fold = 0.75, lift = -0.1, beat = 0.05, speed = 3 } },
+		{ 1.5, { rise = 0.8, rf = 1.8, lf = 1.8, ro = 0.5, lo = 0.5, nod = 0.24, lean = -0.1, fold = 0.1, lift = 0.26, beat = 0.3, speed = 12 } },
+		{ 2.6, { rise = 0.9, rf = 1.6, lf = 1.6, ro = 0.8, lo = 0.8, nod = 0.36, lean = -0.1, fold = 0.1, lift = 0.28, beat = 0.3, speed = 9 } },
+		{ 5.3, { rise = 0.7, rf = 0.4, lf = 0.4, ro = 1.8, lo = 1.8, nod = 0.4, lean = -0.12, fold = 0.08, lift = 0.28, beat = 0.3, speed = 9 } },
+	}),
 	Nod = act(0.95, { { 0.18, { nod = -0.3, lean = 0.05 } }, { 0.36, { nod = 0.08 } }, { 0.56, { nod = -0.26, lean = 0.04 } }, { 0.78, { nod = 0.04 } } }),
 }
 OrinView.ACTS = ACTS
@@ -200,6 +264,40 @@ function OrinView.still(built: Orin.Built, name: string?, t: number, at: CFrame)
 	for k, part in p.parts do
 		part.CFrame = p.to[k]
 	end
+end
+
+-- Another of him, for a scene (Controllers/ShowScene), held moment by moment however the scene says.
+export type Actor = {
+	model: Model,
+	play: (act: string?, t: number, at: CFrame, now: number) -> CFrame,
+	face: (mood: string, talking: boolean, now: number) -> (),
+}
+function OrinView.actor(parent: Instance): Actor
+	local built = Orin.build(parent)
+	local p = puppet(built)
+	local beat, was, shown = 0, 0, ""
+	return {
+		model = built.model,
+		play = function(name, t, at, now)
+			local rest = idle(now)
+			local a = if name then ACTS[name] else nil
+			local q = if name == "Fly" then pose(FLY) elseif a and t >= 0 and t < a.long then along(a, t, rest) else rest
+			beat += math.clamp(now - was, 0, 0.1) * q.speed
+			was = now
+			local root = set(p, q, at, beat, now)
+			Workspace:BulkMoveTo(p.parts, p.to, Enum.BulkMoveMode.FireCFrameChanged)
+			return root
+		end,
+		face = function(mood, talking, now)
+			local say = talking and now % 0.24 < 0.12
+			local shut = not talking and now % 3.7 < 0.13
+			local key = mood .. tostring(say) .. tostring(shut)
+			if key ~= shown then
+				shown = key
+				Orin.mood(built, mood, shut, say)
+			end
+		end,
+	}
 end
 
 ---------------------------------------------------------------------------------------------------

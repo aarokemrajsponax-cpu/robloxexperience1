@@ -1455,10 +1455,109 @@ function SHOW.orinfaces()
 	end
 	Kit.block(W, "Back", V.new(80, 30, 1), CF.new(0, 0, 8), rgb(58, 44, 104), { shadow = false })
 end
+-- One of the owner's shows over the island: LOOK_SKY says which sky, LOOK_T how far into it (seconds).
+local sky: any = nil
+function SHOW.show()
+	SHOW.lobby()
+	local Base = Load.module("src/server/World/Base")
+	local Plot = Load.module("src/shared/Plot")
+	local ShowView = Load.module("src/client/Views/ShowView")
+	local Shows = Load.module("src/shared/Shows")
+	Load.module("src/server/World/Sky").set()
+	for k = 1, Plot.COUNT do
+		Base.build(W, Plot.frame(k), k)
+	end
+	local kind = process.env.LOOK_SKY or "Thunder"
+	local plan
+	if kind == "Chaos" then
+		plan = Shows.plan("Mega", 4)
+	else
+		plan = Shows.plan(kind, 7)
+	end
+	local act = plan.acts[#plan.acts]
+	local want = act.from + tonumber(process.env.LOOK_T or "12")
+	local eye = Plot.CENTRE + V.new(0, 5, 70)
+	-- (Up to the moment, so that everything that should be on its way is.)
+	local t = want - 6
+	while t < want do
+		t += 0.05
+		ShowView.step(t, 0.05, plan, t, eye, eye)
+	end
+	local first = act.lights[1]
+	print("a light at", first and (first.spot - Plot.CENTRE), "seconds", want)
+	sky = Load.module("src/client/Views/Mood").LIGHTS[kind]
+end
+-- Orin on his stage: LOOK_PROP says what with, LOOK_T how long since it happened (before: less than nothing).
+function SHOW.stage()
+	local StageView, OrinView = Load.module("src/client/Views/StageView"), Load.module("src/client/Views/OrinView")
+	local t = tonumber(process.env.LOOK_T or "0.1")
+	local prop = process.env.LOOK_PROP or "Button"
+	local at = StageView.FRAME
+	local stage = StageView.make(W, prop)
+	stage.step(t, false)
+	local acts = { Button = "Slam", Mega = "Slam", Lever = "Pull", Rocket = "Spark", Globe = "Shake", Cord = "Tug", Tap = "Twist" }
+	local him = OrinView.actor(W)
+	him.play(acts[prop], t + 1.5, at * (if prop == "Mega" then CF.new(0, 0, 1) else CF.new()), 1)
+	him.face(if t < 0 then "Curious" else "Happy", false, 1)
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CFrame = d.CFrame - at.Position
+		end
+	end
+end
+-- A whole scene as it's filmed: LOOK_SCENE which (a show, or Gate), LOOK_T when in it. Where the camera is goes to
+-- the file LOOK_CAM names.
+function SHOW.scene()
+	SHOW.lobby()
+	local Base, Plot = Load.module("src/server/World/Base"), Load.module("src/shared/Plot")
+	local ShowView, Shows = Load.module("src/client/Views/ShowView"), Load.module("src/shared/Shows")
+	local ShowScene, Mood = Load.module("src/client/Controllers/ShowScene"), Load.module("src/client/Views/Mood")
+	Load.module("src/server/World/Sky").set()
+	for k = 1, Plot.COUNT do
+		Base.build(W, Plot.frame(k), k)
+	end
+	local id, want = process.env.LOOK_SCENE or "Admin", tonumber(process.env.LOOK_T or "1")
+	local plan = if id ~= "Gate" then Shows.plan(id, 4) else nil
+	local at = Plot.CENTRE + V.new(0, 5, 70)
+	local camera = { CFrame = CF.new(at), CameraType = "Custom", FieldOfView = 70 }
+	if id == "Gate" then
+		Load.module("src/server/World/Gate").build(W.Lobby)
+		ShowScene.step({ now = 99, plan = nil, t = 0, free = true, at = at, camera = camera })
+		ShowScene.gate()
+		local GateView = Load.module("src/client/Views/GateView")
+		GateView.still(math.clamp((want - 5) / 2.6, 0, 1))
+		W.GateView.GateWings.Core.CFrame = GateView.FRAME
+		settle(W.GateView)
+	end
+	local t = 0
+	while t < want do
+		ShowScene.step({ now = 100 + t, plan = plan, t = if plan then t else 0, free = true, at = at, camera = camera })
+		ShowView.step(100 + t, 1 / 30, plan, t, at, camera.CFrame.Position)
+		t += 1 / 30
+	end
+	local p, l = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 20
+	require("@lune/fs").writeFile(process.env.LOOK_CAM, string.format('[{"name":"p","pos":[%f,%f,%f],"look":[%f,%f,%f],"fov":%f,"shadows":true,"bloom":0.35}]', p.X, p.Y, p.Z, l.X, l.Y, l.Z, camera.FieldOfView))
+	if plan and want > 4.4 then
+		sky = Mood.LIGHTS[plan.acts[1].kind]
+	end
+end
 SHOW[what]()
 -- (The picture maker knows parts only: a beam is drawn as a stack of thin sheets, seen from the front.)
 for _, b in W:GetDescendants() do
-	if b:IsA("Beam") and b.Parent.Name == "Rays" then
+	local dim = 1
+	if b:IsA("Beam") then
+		local ok, bright = pcall(function()
+			return b.Brightness
+		end)
+		dim = if ok and type(bright) == "number" then math.min(1, bright) else 1
+	end
+	if b:IsA("Beam") and (b.Parent.Name == "Rays" and b.Parent.Parent.Name == "Gold") then
+		local a, way = b.Parent.CFrame.Position, b.Attachment1.Position
+		for k = 0, 11 do
+			local t = (k + 0.5) / 12
+			Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, 0.01, way.Magnitude / 12), CF.lookAt(a + way * t, a + way * (t + 0.1), V.new(0, 0, 1)), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = 1 - (0.5 - 0.5 * t) * 0.6 * dim, shadow = false })
+		end
+	elseif b:IsA("Beam") and b.Parent.Name == "Rays" then
 		-- (One that leans any way it likes, and faces the camera.)
 		if b.Enabled then
 			local turned = b.Parent.CFrame
@@ -1481,9 +1580,9 @@ for _, b in W:GetDescendants() do
 					see = x.Value + (y.Value - x.Value) * (t - x.Time) / (y.Time - x.Time)
 				end
 			end
-			Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, high / 16, 0.01), CF.new(from + V.new(0, t * high, 0)), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
+			Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, high / 16, 0.01), CF.new(from + V.new(0, t * high, 0)), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = 1 - (1 - see) * dim, shadow = false })
 		end
 	end
 end
 local night = what == "observatory" or process.env.NIGHT ~= nil
-require("../tools/view/export")(W, if night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)
+require("../tools/view/export")(W, if sky then { ClockTime = sky.time, Brightness = sky.bright, Ambient = sky.ambient:Lerp(rgb(0, 0, 0), 0.35), OutdoorAmbient = sky.outdoor, ExposureCompensation = sky.exposure - 0.35, sky = sky } elseif night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)

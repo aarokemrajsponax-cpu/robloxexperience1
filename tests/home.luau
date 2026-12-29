@@ -19,6 +19,7 @@ local Toasts = Load.module("src/client/UI/Toasts")
 local Herald = Load.module("src/client/UI/Herald")
 local Doors = Load.module("src/client/UI/Doors")
 local Caper = Load.module("src/client/UI/Caper")
+local Billing = Load.module("src/client/UI/Billing")
 local Reveal = Load.module("src/client/Controllers/Reveal")
 local Economy = Load.module("src/shared/Economy")
 local Pets = Load.module("src/shared/Pets")
@@ -188,6 +189,50 @@ for _, device in Draw.devices do
 	view({ party = { name = Load.module("src/shared/Config").Storm.name, line = "9:41 left", colour = Palette.Blue, cocoon = "Legendary" } })
 	draw("storm")
 	check(name .. ": a Cocoon Storm takes the season's place, with how long is left", home.Season.Face:FindFirstChild("Name").Text == "Cocoon Storm" and home.Season.Face.Line.Text == "9:41 left")
+	-- The owner's shows: what Orin says, every name there is slammed on, and the way out.
+	do
+		gui.Home.Enabled = false
+		Billing.mount(gui, size)
+		Billing.edges(true)
+		local function wait_(seconds)
+			for _ = 1, seconds * 60 do
+				Billing.step(1 / 60)
+			end
+		end
+		Billing.say("What goes up...")
+		wait_(1)
+		draw("showSay")
+		Billing.say(nil)
+		local Shows_, wide = Load.module("src/shared/Config").Shows, nil
+		local function off(shot)
+			draw(shot)
+			local card = gui.Billing:FindFirstChild("Title", true)
+			for _, t in { card:FindFirstChild("Name"), card.Tag.Line } do
+				local need = Look.wide(t.Text, t.TextSize, true) * card.UIScale.Scale
+				if need > size.X - 30 or t.TextSize > 100 or (t.Name == "Line" and need > card.Tag.Size.X.Offset * card.UIScale.Scale - 6) then
+					wide = shot .. ": " .. need .. " of " .. size.X .. " at " .. t.TextSize
+				end
+			end
+		end
+		for id, about in Shows_.List do
+			local first = Shows_.Acts[about.acts[1]]
+			Billing.title(about.name, if about.money then about.money .. "x MONEY, " .. about.luck .. "x LUCK, MUTATED PETS" else first.line, about.colour or first.colour)
+			wait_(0.9)
+			off("show" .. id)
+		end
+		Billing.edges(false)
+		wait_(0.5)
+		for id, about in Shows_.Acts do
+			Billing.title(string.upper(about.name), about.line, about.colour, true)
+			wait_(0.9)
+			off("act" .. id)
+		end
+		check(name .. ": every show's name and line fits across the screen", wide == nil, wide)
+		wait_(4)
+		check(name .. ": ...and goes again, black edges and all", not Billing.busy() and Draw.on(gui, "Billing").Top.Size.Y.Scale == 0 and not gui.Billing:FindFirstChild("Skip", true).Visible)
+		gui.Billing:Destroy()
+		gui.Home.Enabled = true
+	end
 	-- The raccoon's name, over the film of him.
 	do
 		gui.Home.Enabled = false

@@ -30,6 +30,11 @@ local LISTS: { [string]: { Track } } = {
 	fury = { { id = 1836220908, volume = 1.58, to = 69 }, { id = 1836220889, volume = 1.56, to = 57 }, { id = 1836220882, volume = 2.8, to = 64 } },
 	dawn = { { id = 1836009208, volume = 0.26 } }, -- (she's beaten: the sun's out)
 	dust = { { id = 1836220882, volume = 1.4, to = 64 } },
+	-- The owner's shows, while one's on over the island.
+	tempest = { { id = 1841708244, volume = 0.286, from = 68 } }, -- The Final Battle
+	snowfall = { { id = 137108836673204, volume = 0.38, from = 24 } }, -- Dance of the Sugar Plum Fairy (Trailerized)
+	cosmos = { { id = 1835713365, volume = 0.315 } }, -- Dark Waltz
+	rush = { { id = 1837560230, volume = 0.24 } }, -- Classic Chase
 }
 -- (If a place's own song can't be had, one from the same library.)
 local SPARE: { [string]: Track } = {
@@ -42,6 +47,10 @@ local SPARE: { [string]: Track } = {
 	fury = { id = 1841708244, volume = 0.286, from = 68 }, -- The Final Battle
 	dawn = { id = 134473226821955, volume = 0.56 }, -- Victorious Journey
 	dust = { id = 1836980150, volume = 0.51 }, -- Into Dust
+	tempest = { id = 1846368080, volume = 0.268 }, -- Stadium Rave (A)
+	snowfall = { id = 1837211641, volume = 0.33 }, -- The Enchanted Forest
+	cosmos = { id = 1837211641, volume = 0.33 }, -- The Enchanted Forest
+	rush = { id = 1846368080, volume = 0.268 }, -- Stadium Rave (A)
 }
 
 local group = Instance.new("SoundGroup")

@@ -26,6 +26,7 @@ local FAR = 420 -- beyond this it's left as it is
 
 GateView.FRAME = Plot.around(Domain.GATE.turn, Domain.GATE.far)
 local MID = GateView.FRAME * CF(0, 20.5, -2)
+GateView.MID = MID
 
 type Part = { part: BasePart, asleep: Color3, awake: Color3 }
 local folder: Folder? = nil
@@ -151,6 +152,17 @@ local function clock(seconds: number): string
 end
 GateView.clock = clock
 
+-- It stays shut this many seconds more, whatever it should be: Orin's about to open it (Controllers/ShowScene).
+local heldTo = 0
+-- How far open it is on this screen, 0 to 1.
+function GateView.open(): number
+	return open
+end
+function GateView.hold(seconds: number)
+	heldTo = os.clock() + seconds
+	open = 0
+end
+
 function GateView.step(now: number, dt: number, serverNow: number, at: Vector3?, state: Instance)
 	if not folder then
 		make()
@@ -160,7 +172,7 @@ function GateView.step(now: number, dt: number, serverNow: number, at: Vector3?,
 		gather()
 		drawn = -1
 	end
-	local want = state:GetAttribute("Open") == true
+	local want = state:GetAttribute("Open") == true and os.clock() >= heldTo
 	local s = seen
 	local away = if at then (at - MID.Position).Magnitude else math.huge
 	if first and state:GetAttribute("Opens") ~= nil then

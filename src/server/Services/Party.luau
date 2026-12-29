@@ -34,8 +34,8 @@ local function apply()
 	end
 end
 
--- `times` as much `kind` until `to` (1: off).
-function Party.set(kind: unknown, times: unknown, to: unknown): boolean
+-- `times` as much `kind` until `to` (1: off). `quiet`: it's been said already.
+function Party.set(kind: unknown, times: unknown, to: unknown, quiet: boolean?): boolean
 	local now = Workspace:GetServerTimeNow()
 	local list = if kind == "money" or kind == "luck" then (Party.TIMES :: any)[kind] else nil
 	if not list or type(times) ~= "number" or type(to) ~= "number" or to ~= to then
@@ -46,7 +46,7 @@ function Party.set(kind: unknown, times: unknown, to: unknown): boolean
 	folder:SetAttribute(kind :: string, times)
 	folder:SetAttribute(kind :: string .. "To", if times == 1 then 0 else to)
 	apply()
-	if times > 1 then
+	if times > 1 and not quiet then
 		Bases.news({ kind = "party", what = kind, times = times, to = to })
 	end
 	return true

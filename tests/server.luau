@@ -2238,6 +2238,8 @@ do
 		{ act = "vespera", what = "open", minutes = 60 },
 		{ act = "vespera", what = "next", level = "Gentle", double = true },
 		{ act = "vespera", what = "stop" },
+		{ act = "show", id = "Mega", wait = 0 },
+		{ act = "showStop" },
 	}
 	local before, fakes = e.save.money, homeOf(fake).save.money
 	local none = true
@@ -2328,6 +2330,108 @@ do
 	tick(1)
 	ask(tyler, "home")
 	tick(3)
+
+	-- The shows: everyone's screen and every server from one number, and what they leave behind worked out here.
+	do
+		local Shows, Shared = Load.module("src/server/Services/Shows"), Load.module("src/shared/Shows")
+		local kept: any = nil
+		Shows.memory = function()
+			return { SetAsync = function(_, _, value)
+				kept = value
+			end, GetAsync = function()
+				return kept
+			end, RemoveAsync = function()
+				kept = nil
+			end }
+		end
+		local party = Storage.Party
+		check("no show that isn't on the list, or at a time that isn't", not want({ act = "show", id = "Fireworks", wait = 0 }).ok and not want({ act = "show", id = "Admin", wait = 7 }).ok and not want({ act = "show", id = "Admin" }).ok and not Shows.begin("Admin", 0 / 0, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow() + 1e6, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow(), 2.5) and party:GetAttribute("Show") == nil)
+		Load.passed = {}
+		check("Admin Abuse, everywhere, in a minute", want({ act = "show", id = "Admin", wait = 60, all = true }).ok and party:GetAttribute("Show") == "Admin" and #Load.passed == 1 and Load.passed[1].message.seed == party:GetAttribute("ShowSeed") and kept.id == "Admin")
+		check("...and only one at a time", not want({ act = "show", id = "Mega", wait = 0 }).ok)
+		local plan, t = Shared.now(Workspace:GetServerTimeNow())
+		check("...with everyone's money left as it is till it begins", t < -55 and Bases.times == 1)
+		-- (Eve: three pets on show, and standing in a light. The owner has one that nothing could improve.)
+		local was, had = e.save.pets, h.save.pets
+		e.save.pets = { { uid = 9001, id = "pup", level = 1 }, { uid = 9002, id = "dragon", level = 1 }, { uid = 9003, id = "fox", level = 1 } }
+		h.save.pets = { { uid = 9004, id = "pup", level = 1, mutation = "Cosmic" } }
+		local act = plan.acts[1]
+		local light = act.lights[1]
+		local start = Workspace:GetServerTimeNow() - t
+		local function to(at)
+			Load.clock += start + at - Workspace:GetServerTimeNow()
+		end
+		to(light.lands - 1)
+		local mine = act.bases[e.k].at
+		local first = Config.Shows.Acts[act.kind].mutation
+		tick(0.3)
+		local struck = 0
+		for _, p in e.save.pets do
+			struck += if p.mutation then 1 else 0
+		end
+		check("it's on: twice the money, and what was meant for a base by now has landed there, on one pet", party:GetAttribute("money") == 2 and party:GetAttribute("luck") == 2 and struck == (if mine <= light.lands - 0.7 then 1 else 0), struck)
+		e.save.pets[1].mutation, e.save.pets[2].mutation, e.save.pets[3].mutation = nil, nil, nil
+		act.bases[e.k].at = -1
+		Load.sent = {}
+		h.save.money = 0
+		rootOf(eve.Character).CFrame = CFrame.new(light.spot + Vector3.new(2, 3, 0))
+		tick(1.2)
+		check("whoever stands in a light when it's struck has it for their best pet", e.save.pets[2].mutation == first and e.save.pets[1].mutation == nil and e.save.pets[3].mutation == nil)
+		local said = nil
+		for _, s in Load.sent do
+			if s.name == "News" and s.args[1].kind == "struck" and s.args[1].who == eve.UserId then
+				said = s.args[1]
+			end
+		end
+		check("...and everyone sees it", said ~= nil and said.uid == 9002 and said.base == e.k and said.mutation == first)
+		tick(1)
+		check("...once", e.save.pets[1].mutation == nil and e.save.pets[3].mutation == nil)
+		-- The money.
+		local gold = plan.acts[3]
+		local coin = gold.coins[1]
+		to(coin.at - 0.5)
+		tick(0.2)
+		rootOf(eve.Character).CFrame = CFrame.new(coin.spot + Vector3.new(0, 3, 0))
+		Load.sent = {}
+		tick(1.4)
+		local caught = 0
+		for _, s in Load.sent do
+			caught += if s.name == "Show" and s.args[1].kind == "caught" and s.args[1].n == 1 and s.to == eve then 1 else 0
+		end
+		check("a coin caught is paid, once", caught == 1, caught)
+		check("a pet that's better already is left as it is, and there's money instead", h.save.pets[1].mutation == "Cosmic")
+		to(plan.ends - 0.4)
+		tick(0.2)
+		to(plan.over + 1)
+		tick(0.5)
+		check("then it's over, and the money and luck go on for their ten minutes", Shared.now(Workspace:GetServerTimeNow()) == nil and party:GetAttribute("money") == 2 and party:GetAttribute("moneyTo") > Workspace:GetServerTimeNow() + 300)
+		check("every pet of theirs a storm could reach has at most one, and the last kind is the best", (function()
+			local n = 0
+			for _, p in e.save.pets do
+				n += if p.mutation == "Cosmic" then 1 else 0
+			end
+			return n >= 1
+		end)())
+		-- A Mega Abuse, stopped; and one a new server walks in on.
+		local queue = #e.save.queue + #e.save.hatching
+		check("Mega Abuse, here and now", want({ act = "show", id = "Mega", wait = 0 }).ok and party:GetAttribute("Show") == "Mega")
+		plan, t = Shared.now(Workspace:GetServerTimeNow())
+		check("...is all of them, and then all at once", #plan.acts == 6 and plan.acts[4].kind == "Gold" and plan.acts[5].kind == "Galaxy" and plan.acts[6].kind == "Chaos" and plan.acts[1].kind ~= plan.acts[2].kind and plan.acts[2].kind ~= plan.acts[3].kind and plan.acts[1].kind ~= plan.acts[3].kind)
+		start = Workspace:GetServerTimeNow() - t
+		to(plan.ends + 0.2)
+		tick(0.4)
+		check("...with a cocoon for everyone at the end", #e.save.queue + #e.save.hatching == queue + 1)
+		check("...and stops when it's told to, with what it put on", want({ act = "showStop", all = true }).ok and party:GetAttribute("Show") == nil and party:GetAttribute("money") == 1 and kept == nil)
+		kept = { id = "Thunder", at = Workspace:GetServerTimeNow() - 20, seed = 77 }
+		Shows.start()
+		tick(0.2)
+		check("a server that starts in the middle of one joins in", party:GetAttribute("Show") == "Thunder" and party:GetAttribute("ShowSeed") == 77)
+		Shows.stop()
+		kept = nil
+		e.save.pets, h.save.pets = was, had
+		Load.sent = {}
+		tick(1)
+	end
 
 	-- A word to everyone.
 	local filter = Load.filter

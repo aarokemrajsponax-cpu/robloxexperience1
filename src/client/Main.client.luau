@@ -1597,7 +1597,7 @@ local function draw(dt: number)
 		grabbing, grabDown, reaching, wantGrab, wantHit = false, nil, nil, -math.huge, -math.huge
 		Effects.finale(0)
 		fov = if camera then camera.FieldOfView else 70
-		Steady.run("The music", Music.step, "base", dt)
+		Steady.run("The music", Music.step, Home.music(), dt)
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		chill()
 		return

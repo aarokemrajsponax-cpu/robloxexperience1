@@ -1231,6 +1231,33 @@ function Bases.players(): { Player }
 	return list
 end
 
+-- One of the owner's shows has landed on one of their pets: the best on show that would be better for it, or
+-- (`any`, from 0 to 1) whichever that is of all of those. nil: there's none.
+function Bases.mutate(player: Player, mutation: string, any: number?): Economy.Owned?
+	local home = homes[player]
+	if not home or not Config.Mutations[mutation] then
+		return nil
+	end
+	local may: { Economy.Owned } = {}
+	for _, pet in Economy.shown(home.save.pets, home.save.spaces) do
+		if Economy.takes(pet, mutation) then
+			table.insert(may, pet)
+		end
+	end
+	local pet = may[if any then math.min(#may, math.floor(any * #may) + 1) else 1]
+	if pet then
+		pet.mutation = mutation
+		show(player, "mutated", { id = pet.id, uid = pet.uid, coat = Pets.coat(pet), mutation = mutation })
+		changed(home, true)
+	end
+	return pet
+end
+-- Which base is theirs.
+function Bases.at(player: Player): number?
+	local home = homes[player]
+	return if home then home.k else nil
+end
+
 function Bases.won(player: Player)
 	local home = homes[player]
 	if home then

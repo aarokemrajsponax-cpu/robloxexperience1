@@ -20,6 +20,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
+local Shows = require(ReplicatedStorage.Shared.Shows)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Storm = require(ReplicatedStorage.Shared.Storm)
@@ -29,6 +30,7 @@ local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
+local Billing = require(script.Parent.Parent.UI.Billing)
 local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
@@ -58,6 +60,7 @@ local HomeView = require(script.Parent.Parent.Views.HomeView)
 local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
+local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
@@ -69,6 +72,7 @@ local Orin = require(script.Parent.Orin)
 local Tour = require(script.Parent.Tour)
 local Poses = require(script.Parent.Poses)
 local Reveal = require(script.Parent.Reveal)
+local ShowScene = require(script.Parent.ShowScene)
 
 local player = Players.LocalPlayer
 local Home = {}
@@ -663,6 +667,34 @@ function SHOW.code(e)
 	Calendar.say(e)
 	Menus.draw()
 end
+-- One of their pets has been struck in a show: it's something else now.
+function SHOW.mutated(e)
+	local pet, about = Pets.byId[e.id], Config.Mutations[e.mutation]
+	if not pet or not about then
+		return
+	end
+	local title = Pets.title(e.id, e.coat) .. "!"
+	local colour = Palette.Mutation[e.mutation].main
+	if Home.atHome() then
+		Herald.show({ title = title, line = "It makes " .. about.worth .. "x the money now.", colour = colour, pet = e.id, finish = e.coat, life = 3.6, sound = "revealBig" })
+	else
+		Toasts.show("The show made one of your pets " .. e.mutation .. "!", Palette.shade(colour, 0.3), nil, 5)
+	end
+end
+function SHOW.struckMoney(e)
+	Toasts.show("Struck! +$" .. Short.money(e.amount), Palette.Gold)
+	Sounds.play("coins")
+end
+-- A coin from the gold rain.
+function SHOW.caught(e)
+	local root = rootOf()
+	local at = if root then root.CFrame.Position else nil
+	ShowView.caught(e.n, at)
+	if at then
+		Effects.word("+$" .. Short.money(e.amount), at + Vector3.new(0, 4, 0), Palette.Gold, 32)
+	end
+	Sounds.play("ding")
+end
 function SHOW.paused()
 	Sounds.play("nope")
 	Toasts.show("Buying is paused on this account for a day. What you already have is safe.", Palette.Gold, nil, 5)
@@ -808,6 +840,28 @@ function NEWS.drop(e)
 		big(title, "One is in the arena for whoever can hold on to it.", Look.rarity(e.rarity), { cocoon = e.rarity }, title)
 	end
 end
+-- One of the owner's shows, on its way or on.
+function NEWS.show(e)
+	local about = Config.Shows.List[e.id]
+	if not about then
+		return
+	end
+	local wait = e.at - Workspace:GetServerTimeNow()
+	local first = Config.Shows.Acts[about.acts[1]]
+	local colour = about.colour or (if first then first.colour else Palette.Gold)
+	if wait > 5 then
+		local title = about.name .. " in " .. (if wait > 90 then math.floor(wait / 60 + 0.5) .. " minutes!" else "a minute!")
+		big(title, about.line or (if first then first.line else ""), colour, { icon = "Star" }, title)
+	elseif not Home.atHome() then
+		Toasts.show(about.name .. " has started on the island!", Palette.shade(colour, 0.3), nil, 6)
+	end
+end
+-- Something from it has landed on a pet, theirs or somebody else's.
+function NEWS.struck(e)
+	if Home.atHome() then
+		ShowView.struck(e.sky, e.base, HomeView.stand(e.base, tostring(e.uid)), os.clock())
+	end
+end
 function NEWS.say(e)
 	-- (Wherever they are, on the card that's only the owner's.)
 	Herald.show({ title = e.name, line = e.text, colour = Palette.Gold, life = 4.5, first = true, say = { who = Config.Owner.userId, name = e.name, text = e.text } })
@@ -818,6 +872,10 @@ function NEWS.here(e)
 	end
 end
 function NEWS.vespera(e)
+	-- (Opened by the owner: Orin does it, and it says so itself. Anybody busy hears of it the usual way.)
+	if e.what == "open" and e.owner and ShowScene.gate() then
+		return
+	end
 	Court.news(e, big)
 	if Home.atHome() then
 		Orin.news(e)
@@ -1113,6 +1171,7 @@ local function mount(screen: Vector2, touch: boolean)
 	Doors.mount(parent)
 	Goodbye.mount(parent)
 	Handset.mount(parent, screen, touch)
+	Billing.mount(parent, screen)
 end
 -- The window has another size: the same screens again, to fit it, with the same menu open.
 function Home.fit(screen: Vector2, touch: boolean)
@@ -1127,7 +1186,14 @@ function Home.fit(screen: Vector2, touch: boolean)
 end
 -- Is nothing going on that would be cut off by that?
 function Home.calm(): boolean
-	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not Orin.chatting() and not Court.inDomain()
+	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not ShowScene.filming() and not Orin.chatting() and not Court.inDomain()
+end
+-- What's to be playing at home: a show has its own.
+local TUNES = { Thunder = "tempest", Meteors = "tempest", Chaos = "tempest", Blizzard = "snowfall", Galaxy = "cosmos", Gold = "rush" }
+function Home.music(): string
+	local plan, t = Shows.now(Workspace:GetServerTimeNow())
+	local kind = if plan and t >= Config.Shows.beat and t < plan.ends and not Court.inDomain() then ShowView.kind(plan, t) else nil
+	return if kind then TUNES[kind] or "base" else "base"
 end
 -- Is something open that reaches into the corners?
 function Home.reading(): boolean
@@ -1245,8 +1311,16 @@ end
 
 -- What the owner has on, for the chip over PLAY: money first, then luck, turn about if it's both.
 type On = { name: string, line: string, colour: Color3, icon: string?, cocoon: string? }
+local S = Config.Shows
 local function party(now: number, new: boolean): On?
 	local on: { On } = {}
+	local plan, t = Shows.now(now)
+	if plan and t < 0 then
+		return { name = plan.name, line = "Starts in " .. Short.time(-t), colour = S.List[plan.id].colour or S.Acts[plan.acts[1].kind].colour, icon = "Star" }
+	elseif plan and t < plan.ends then
+		local act = Shows.act(plan, t) or plan.acts[1]
+		return { name = S.Acts[act.kind].name, line = Short.time(math.max(0, act.to - t)) .. " left", colour = S.Acts[act.kind].colour, icon = if act.kind == "Gold" then "Coin" else "Star" }
+	end
 	local money, moneyTo = Party.running("money", now)
 	local luck, luckTo = Party.running("luck", now)
 	if money > 1 then
@@ -1302,7 +1376,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		end
 	end
 	Herald.home = Home.atHome()
-	Herald.step(dt, Reveal.running() or Panel.current() ~= nil)
+	Herald.step(dt, Reveal.running() or ShowScene.filming() or Panel.current() ~= nil)
 	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	SidekickView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then
@@ -1329,14 +1403,24 @@ function Home.step(now: number, dt: number, phase: string?)
 		end
 	end
 	local running = Seasons.running(serverNow)
+	-- One of the owner's shows, if there's one on. (Up in the arena, or in her garden, it can't be seen.)
+	local plan, showT = Shows.now(serverNow)
+	local outside = home and not Court.inDomain()
+	Billing.step(dt)
+	if outside then
+		Steady.run("The show", ShowView.step, now, dt, plan, showT, if root then root.CFrame.Position else nil, if camera then camera.CFrame.Position else Vector3.zero)
+	else
+		ShowView.clear()
+	end
 	-- (Her garden has a sky of its own.)
-	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() or Reveal.away() then nil else running.season)
+	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() or Reveal.away() then nil else ShowView.air() or running.season)
 	if not Court.inDomain() then
-		Court.away(now, dt, serverNow, if root then root.CFrame.Position else nil, home, camera)
+		Court.away(now, dt, serverNow, if ShowScene.filming() and camera then camera.CFrame.Position elseif root then root.CFrame.Position else nil, home, camera)
 	end
 	if not home or not y then
 		Reveal.stop(camera)
 		Bandit.stop()
+		ShowScene.stop(camera)
 		HomeHud.show(false)
 		RunawayView.step(now, dt, serverNow, nil)
 		Tour.left()
@@ -1365,6 +1449,20 @@ function Home.step(now: number, dt: number, phase: string?)
 		gui = player:FindFirstChild("PlayerGui"),
 	})
 	showing = showing or Bandit.filming()
+	-- (Nobody's own things are cut off by it: not a menu, a chat, a machine, or somebody's first minutes.)
+	if not outside then
+		ShowScene.stop(camera)
+	end
+	Steady.run("The show's scene", ShowScene.step, {
+		now = now,
+		plan = plan,
+		t = showT,
+		free = arrived and outside and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and not Tour.on() and (y.save.step == 0 or y.save.step == 4),
+		at = at,
+		camera = camera,
+		gui = player:FindFirstChild("PlayerGui"),
+	})
+	showing = showing or ShowScene.filming()
 	Orin.home({
 		now = now,
 		dt = dt,
@@ -1407,6 +1505,20 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	local line, stops, act = goal(y, at, serverNow)
 	go = act
+	local now_ = if plan and y.save.step == 0 then Shows.act(plan, showT) else nil
+	if now_ and at and not Bandit.on() then
+		-- (There's nothing better to be doing.)
+		local light = ShowView.nearest(at, showT)
+		local what = Config.Shows.Acts[now_.kind]
+		go = nil
+		if light and #now_.lights > 0 then
+			local into = Config.Shows.Acts[light.kind].mutation
+			line = if flat(at, light.spot) <= Config.Shows.reach then "Stay in the light!" else "Stand in a light! It makes a pet " .. tostring(into)
+			stops = if flat(at, light.spot) <= Config.Shows.reach then {} else way(Plot.frame(y.base), at, light.spot)
+		else
+			line, stops = what.line, {}
+		end
+	end
 	if Doors.shutting() then
 		line, stops, go = nil, {}, nil -- (on their way: the next thing to do is said when they're there)
 	end

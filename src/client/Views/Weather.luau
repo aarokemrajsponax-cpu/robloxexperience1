@@ -23,6 +23,11 @@ local AIR: { [string]: Air } = {
 	stars = { rate = 7, life = 1.6, fall = 26, drift = 9, size = 0.8, glow = 1, thin = 1.4 },
 	bubbles = { rate = 12, life = 6, fall = 2.6, drift = 0.8, size = 0.5, glow = 0.5, below = true },
 	spirits = { rate = 9, life = 6, fall = 2, drift = 1.2, size = 0.7, glow = 1, below = true },
+	-- (Only in the owner's shows.)
+	downpour = { rate = 220, life = 0.8, fall = 62, drift = 8, size = 0.55, glow = 0.25, thin = 3, white = true },
+	blizzard = { rate = 190, life = 3, fall = 13, drift = 15, size = 0.44, glow = 0.4, white = true },
+	gold = { rate = 34, life = 4, fall = 5, drift = 1.2, size = 0.6, glow = 1 },
+	cinders = { rate = 40, life = 4, fall = 4, drift = 3, size = 0.5, glow = 1, below = true },
 	embers = { rate = 14, life = 5, fall = 2.4, drift = 1.2, size = 0.36, glow = 1, below = true },
 }
 local MANY = 22 -- petals or leaves

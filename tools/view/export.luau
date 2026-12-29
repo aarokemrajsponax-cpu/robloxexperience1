@@ -135,6 +135,7 @@ return function(workspace, lighting, path)
 		ambient = rgb(lighting.Ambient),
 		outdoor = rgb(lighting.OutdoorAmbient),
 		exposure = lighting.ExposureCompensation,
+		sky = if lighting.sky then { air = rgb(lighting.sky.airColour), fade = rgb(lighting.sky.airFade), top = rgb(lighting.sky.top), thick = lighting.sky.air } else nil,
 	}
 	fs.writeFile(path, serde.encode("json", out))
 	print(("exported %d parts, %d lights, %d surface guis to %s"):format(#out.parts, #out.lights, #out.guis, path))

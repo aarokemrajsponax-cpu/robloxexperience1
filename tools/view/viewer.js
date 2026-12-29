@@ -274,7 +274,32 @@ async function build() {
 	// overhead to a pale (or, near sunset, warm) horizon, the sun where the clock puts it, sky light
 	// from above and haze into the distance. (Night keeps the dark backdrop and the moon.)
 	const clock = L.clock ?? 0;
-	if (clock >= 6 && clock <= 19) {
+	if (L.sky) {
+		// (A light of the game's own, from Views/Mood: the air's colour at the horizon, its fade overhead.)
+		const [low, high, sunny] = [srgb(L.sky.air), srgb(L.sky.fade), srgb(L.sky.top)];
+		const c = document.createElement("canvas");
+		c.width = 2; c.height = 256;
+		const g = c.getContext("2d");
+		const grad = g.createLinearGradient(0, 0, 0, 256);
+		grad.addColorStop(0, "#" + high.clone().multiplyScalar(0.55).getHexString());
+		grad.addColorStop(0.45, "#" + high.getHexString());
+		grad.addColorStop(0.72, "#" + low.getHexString());
+		grad.addColorStop(1, "#" + low.clone().multiplyScalar(0.8).getHexString());
+		g.fillStyle = grad; g.fillRect(0, 0, 2, 256);
+		const tex = new THREE.CanvasTexture(c);
+		tex.colorSpace = THREE.SRGBColorSpace;
+		scene.background = tex;
+		scene.fog = new THREE.Fog(low, 160, 300 / L.sky.thick);
+		const sun = new THREE.DirectionalLight(sunny, L.brightness * 0.62);
+		sun.position.set(-160, 330, 220);
+		sun.castShadow = true;
+		sun.shadow.mapSize.set(4096, 4096);
+		const ssc = sun.shadow.camera;
+		ssc.left = -320; ssc.right = 320; ssc.top = 320; ssc.bottom = -320; ssc.near = 1; ssc.far = 1400;
+		sun.shadow.bias = -0.0006;
+		scene.add(sun, sun.target);
+		moon.intensity = 0;
+	} else if (clock >= 6 && clock <= 19) {
 		const golden = Math.max(0, 1 - Math.min(Math.abs(clock - 18), Math.abs(clock - 6.5)) / 2.2);
 		const top = new THREE.Color().setRGB(0.16, 0.36, 0.72);
 		const horizon = new THREE.Color().setRGB(0.78, 0.86, 0.95).lerp(new THREE.Color(1.0, 0.72, 0.5), golden);

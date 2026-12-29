@@ -75,10 +75,16 @@ local function fill(k: number, data: Instance): Home
 			local uid, id, level = bits[1], bits[2], tonumber(bits[3]) or 1
 			local finish = if bits[4] and bits[4] ~= "" then bits[4] else nil
 			local shown = spare[uid]
-			spare[uid] = nil :: any
+			local key = id .. (finish or "")
+			if shown and shown.key ~= key then
+				-- (Fused, or something has fallen on it: it looks different now.)
+				shown = nil :: any
+			else
+				spare[uid] = nil :: any
+			end
 			if not shown then
 				-- (Tall light only at the back, where it has no pet behind it to wash out.)
-				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 }), uid = uid, key = id, income = 0 }
+				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 }), uid = uid, key = key, income = 0 }
 			end
 			shown.income = Economy.petIncome({ uid = 0, id = id, level = level, finish = finish })
 			home.pets[n] = shown
