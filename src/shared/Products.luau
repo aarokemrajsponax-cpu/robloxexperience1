@@ -13,7 +13,7 @@
 
 export type Item = {
 	id: string,
-	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "pack", "season" or "style"
+	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "storm", "pack", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
 	with: { { kind: string, gives: string } }?, -- what's in it (a pack)
@@ -41,6 +41,9 @@ Products.list = {
 	-- What their pets earn comes to them by itself, with no walk to the pad. The same money, no more of
 	-- it: only the errand is gone. Kept for good.
 	{ id = "Auto", kind = "auto", product = 3753631805, robux = 249, picture = 112700672925901 },
+	-- Ten minutes of Cocoon Storm, for everybody in the server, and everybody's told who called it. Used up,
+	-- once a time. What it does is what the one every hour does: more to fight for, for whoever wins it.
+	{ id = "Call", kind = "storm", product = 0, robux = 149, picture = 0 },
 	-- The raccoon who robbed them on their first day, on their side now: Bandit himself, his bag of loot
 	-- for a weapon, and a scarf like his. None of it is to be had any other way. Once each, kept for good.
 	{ id = "Pack", kind = "pack", title = "Pioneer Pet Pack", with = { { kind = "style", gives = "Bandit" }, { kind = "weapon", gives = "Loot" }, { kind = "style", gives = "Scarf" } }, product = 3754493378, robux = 199, picture = 103653602149774 },

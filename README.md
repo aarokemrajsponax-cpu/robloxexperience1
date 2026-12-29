@@ -80,7 +80,19 @@ tutorial's over: the Phone button (or P). Pet Flaps (fly a pet through the trees
 hoops), Petstagram (18 short films, tips, and what's just been hatched in this server) and Cuddle (stroke a pet:
 its fur bends, it leans in, purrs, and has a favourite spot). It puts itself away when a round begins, and a game
 waits where it was left. Nothing on it costs or pays anything; the server keeps bests (`save.phone`) and turns away
-scores there wasn't time for (`Config.Phone`). `tests/phone.luau` plays all of it on six screens.
+scores there wasn't time for (`Config.Phone`). `tests/phone.luau` plays all of it on six screens. Between rounds,
+until they've opened it, an arrow points at its button: "Play while you wait!"
+
+**Cocoon Road** (Goals, `src/shared/Road.luau`). Twelve stones, new every day. A round played is a step, and a
+cocoon won is two. Along it wait money, an Uncommon, more money, a Rare, and an Epic at the end (about eight rounds
+in all). The results card says how far it is to the next thing. A round stood through isn't a step, and nothing's
+lost by missing a day. (`Config.Road`)
+
+**The runaway cocoon** (`src/shared/Runaway.luau`). Every five minutes one gets loose on the island and runs for
+it, in red trainers, for a minute. Touch it and it's tagged, for a few coins, and it's off again; three tags catch it
+(two more for each other person about, up to nine), and whoever makes the last tag keeps it. Five a day are
+theirs, and after that it pays money. Where it is is worked out from the clock on every screen, and a tag is the
+server's word alone. (`Config.Runaway`, `tests/runaway.luau`)
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
@@ -221,7 +233,8 @@ player's own screen only, so everyone has him to themselves and nobody waits for
 - **The first minutes.** Orin meets a new player at the door and goes ahead of them to each thing: the
   first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
   short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
-  on the floor still do the showing. "Skip" skips all of it.
+  on the floor still do the showing. "Skip" skips all of it. Talk to him while that lasts and he asks one thing:
+  what do you want to know?
 - **Five stars.** Everything a new player does for the first time is made a fuss of (`src/client/Controllers/Cheer.luau`):
   the cocoon snatched back, the first pet, the first money, the first round, the first workout. Each has a burst
   of its own where they stand, Orin loops the loop, and a star flies up into a row of five over the goal line,
@@ -309,12 +322,18 @@ Everything below is on sale once its line has its number. To put another on sale
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
+| `Call` | **Cocoon Storm**: ten minutes of it for the whole server, and everybody's told who started it. The same storm as the one every hour: two great cocoons a round, and one more in all, for whoever wins them. **No number yet, so nobody sees it** | 149 |
 | `Pack` | **Pioneer Pet Pack** (the starter pack): three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
 
-Until a line has its number, nobody sees it and nobody can have it. Nothing that's sold for Robux is ever
-given away: the server hands it over only for a paid receipt, to the owner like anybody else. (In Studio,
+**One round to try.** Anybody who's played three rounds can take the Storm Hammer for one round, free, and the
+Moonblade five rounds later: once each, ever. It goes back when the round ends, and the screen says so from the
+start. To switch it off, set `Config.Try.on` to `false`. The Pioneer Pet Pack isn't shown to anybody before
+they've played their first round.
+
+Until a line has its number, nobody sees it and nobody can have it. Apart from that one round, nothing that's sold
+for Robux is ever given away: the server hands it over only for a paid receipt, to the owner like anybody else. (In Studio,
 Roblox's own window opens as a test and takes no Robux.)
 
 **These make the game partly pay-to-win**: the weapons and powers really are better. What keeps rounds
@@ -325,7 +344,7 @@ never in the last 12 seconds, and for everybody. The numbers are in `Config.Weap
 and `Config.Extra`. Money and cocoons are never sold. Auto Collect only saves the walk: it's the same money
 the pad would have given. Hatch Now only ends the
 wait for cocoons a player already has, and never changes what comes out. Because that is a matter of luck,
-it stays hidden wherever Roblox says paid random items aren't allowed (its PolicyService), and it's offered
+it stays hidden (and so does the Cocoon Storm) wherever Roblox says paid random items aren't allowed (its PolicyService), and it's offered
 only when the longest wait is a minute or more. (`Config.Rush`) The gold bits from the Loot Bag are only
 to look at: there's no money in them.
 

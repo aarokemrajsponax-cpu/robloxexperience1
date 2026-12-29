@@ -2270,7 +2270,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 13 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 14 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -2328,7 +2328,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "pack", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "storm", "pack", "season", "style" }, item.kind) then
 				return false
 			end
 		end
@@ -2355,6 +2355,42 @@ do
 	check("...or bought before it's on sale", buy(ann, "Moon") + buy(ann, "Freeze") + buy(ann, "Time1") + buy(ann, "Season") == 0 and not a.weapons.Moon and a.extra == 0)
 	for k, item in Products.list do
 		item.product = 700000 + k
+	end
+	do
+		-- One round with one, before anybody pays: lent, once, and never theirs.
+		local Try, Lift = Load.module("src/shared/Try"), Load.module("src/server/Services/RoundService")
+		local step, rides, held = a.step, a.rides, a.weapon
+		a.step, a.rides, a.tries, a.trying, a.triedAt = 0, Config.Try.rides - 1, {}, "", 0
+		ask(ann, "try", "Storm")
+		check("a try: not before they've had a few rounds with their own", a.trying == "" and Try.offer(a) == nil)
+		a.rides = Config.Try.rides
+		for _, what in { "Loot", "Pan", "Bat", 5, "Freeze", "nothing" } do
+			tick(0.4)
+			ask(ann, "try", what)
+		end
+		check("...nor of anything else that's sold, or not for sale", a.trying == "")
+		tick(1)
+		ask(ann, "try", "Storm")
+		check("...asked for: theirs for the next round, and only that", a.trying == "Storm" and not a.weapons.Storm and a.weapon == held)
+		tick(1)
+		ask(ann, "try", "Moon")
+		check("...one at a time", a.trying == "Storm")
+		check("...lent as it begins, and that was the once", Lift.lend(ann) == "Storm" and a.trying == "" and a.tries.Storm == true and Lift.lend(ann) == nil and Lift.weapon(ann) == held)
+		tick(1)
+		ask(ann, "try", "Storm")
+		ask(ann, "try", "Moon")
+		check("...not again, and the other not for a few more rounds", a.trying == "")
+		a.rides += Config.Try.rest
+		tick(1)
+		ask(ann, "try", "Moon")
+		check("......then that one, once, as well", a.trying == "Moon" and Lift.lend(ann) == "Moon" and Try.offer(a) == nil)
+		a.trying = "Storm"
+		a.weapons.Storm = true
+		check("...bought in the meantime: it's their own they fight with", Lift.lend(ann) == nil)
+		a.weapons.Storm = nil
+		check("...none of it is kept", not a.weapons.Moon and not a.weapons.Storm and a.weapon == held)
+		a.step, a.rides, a.tries, a.trying, a.triedAt = step, rides, {}, "", 0
+		tick(1)
 	end
 	check("a weapon: paid for, theirs, and in hand", buy(ann, "Moon") == 1 and Load.prompts[1].product == Products.byId.Moon.product and pay(ann, "Moon") == "PurchaseGranted" and a.weapons.Moon and a.weapon == "Moon" and lastSent("Show").args[1].kind == "paid")
 	check("a power: theirs, and on a free button", pay(ann, "Freeze") == "PurchaseGranted" and a.abilities.Freeze and a.slots[1] == "Freeze" and pay(ann, "Guard") == "PurchaseGranted" and a.slots[2] == "Guard" and pay(ann, "Glitch") == "PurchaseGranted" and a.abilities.Glitch and a.slots[1] == "Freeze" and a.slots[2] == "Guard")
@@ -2505,11 +2541,61 @@ do
 		tick(3)
 		homeOf(kim).save.hatching = { { nest = 1, rarity = "Epic", opens = Load.clock + 9000, of = 300 } }
 		check("where paying towards a surprise isn't allowed, it isn't offered", kim:GetAttribute("Rush") == nil and ann:GetAttribute("Rush") == true and buy(kim, "Hatch") == 0)
+		check("...nor a Cocoon Storm", buy(kim, "Call") == 0)
 		quit(kim)
 		Load.restricted = function()
 			return false
 		end
 		tick(1)
+		-- A Cocoon Storm, called for the whole server.
+		do
+			local Storm, S = Load.module("src/shared/Storm"), Config.Storm
+			local folder = Storage.Party
+			local function now()
+				return Load.clock + 5000
+			end
+			-- (Somewhere in the hour when there isn't one, and none's near.)
+			Load.clock += (S.lasts + 900 - now() % S.every) % S.every
+			tick(1)
+			local from, money, eggs = #Load.sent + 1, a.money, #a.hatching + #a.queue
+			check("no storm: one can be called", Storm.ends(now()) == nil and buy(ann, "Call") == 1)
+			check("...paid for, it's on for ten minutes, for everyone", pay(ann, "Call") == "PurchaseGranted" and math.abs(Storm.ends(now()) - now() - S.lasts) < 1 and a.money == money and #a.hatching + #a.queue == eggs)
+			local heard = 0
+			for k = from, #Load.sent do
+				local e = Load.sent[k].args and Load.sent[k].args[1]
+				if type(e) == "table" and e.kind == "called" and e.name == ann.DisplayName then
+					heard += 1
+				end
+			end
+			tick(2)
+			local twice = 0
+			for k = from, #Load.sent do
+				local e = Load.sent[k].args and Load.sent[k].args[1]
+				if type(e) == "table" and e.kind == "storm" then
+					twice += 1
+				end
+			end
+			check("...everybody's told who, and told once", heard >= 1 and twice == 0, heard .. " " .. twice)
+			local ends = Storm.ends(now())
+			pay(ann, "Call")
+			check("...another goes on the end of it", math.abs(Storm.ends(now()) - ends - S.lasts) < 1)
+			folder:SetAttribute("StormTo", now() + S.most + 5)
+			tick(61)
+			folder:SetAttribute("StormTo", now() + S.most + 5)
+			check("...and nobody's sold one there's no room for", buy(ann, "Call") == 0)
+			folder:SetAttribute("StormTo", now() - 1)
+			check("...over, it's over; the hour's own still comes", Storm.ends(now()) == nil or now() % S.every < S.lasts)
+			check("......and the two together last till the later", (function()
+				local hour = now() - now() % S.every + S.every
+				folder:SetAttribute("StormTo", hour + 60)
+				local long = math.abs(Storm.ends(hour + 10) - hour - S.lasts) < 0.01
+				-- (Lune keeps a number set here to the nearest couple of minutes, this far from 1970.)
+				folder:SetAttribute("StormTo", hour + S.lasts + 300)
+				local longer = Storm.ends(hour + 10) > hour + S.lasts + 100
+				folder:SetAttribute("StormTo", nil)
+				return long and longer
+			end)())
+		end
 		nests()
 	end
 
@@ -3013,6 +3099,39 @@ do
 		Bases.won(ivo)
 		check("...and a win is the end of it", Bases.comeback(ivo) == 0)
 		quit(ivo)
+		tick(1)
+	end
+
+	-- The phone's scores: their own device's word, but no more than there's been time for.
+	do
+		local pia = join("Pia", 5160)
+		tick(3)
+		local P, kept = Config.Phone, homeOf(pia).save.phone
+		ask(pia, "phone", { what = "flaps", n = 5 })
+		check("phone: a score with no game begun isn't one", kept.flaps == 0)
+		ask(pia, "phone", { begin = "flaps" })
+		tick(12)
+		ask(pia, "phone", { what = "flaps", n = 9 })
+		check("...one there was time for is kept", kept.flaps == 9, kept.flaps)
+		ask(pia, "phone", { begin = "dunks" })
+		tick(3)
+		ask(pia, "phone", { what = "dunks", n = 5000 })
+		ask(pia, "phone", { what = "flaps", n = 40 })
+		check("...one there wasn't time for isn't, nor another game's", kept.dunks == 0 and kept.flaps == 9)
+		for _, n in { 0 / 0, math.huge, -5, 3.5, "9" } do
+			tick(1)
+			ask(pia, "phone", { begin = "flaps" })
+			tick(12)
+			ask(pia, "phone", { what = "flaps", n = n })
+		end
+		check("...nor nonsense", kept.flaps == 9)
+		tick(P.cuddle + 1)
+		for _ = 1, 6 do
+			ask(pia, "phone", { what = "cuddles" })
+			tick(0.3)
+		end
+		check("...a pet's won over once in the time it takes, however often it's said", kept.cuddles == 1, kept.cuddles)
+		quit(pia)
 		tick(1)
 	end
 

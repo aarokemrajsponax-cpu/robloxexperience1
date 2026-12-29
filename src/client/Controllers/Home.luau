@@ -33,6 +33,7 @@ local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Road = require(ReplicatedStorage.Shared.Road)
+local Try = require(ReplicatedStorage.Shared.Try)
 local Runaway = require(ReplicatedStorage.Shared.Runaway)
 local Goodbye = require(script.Parent.Parent.UI.Goodbye)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
@@ -85,6 +86,8 @@ local showMe: string? = nil -- the machine they asked to be shown the way to (GO
 local go: (() -> ())? = nil -- what GO does just now
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
 local free = false -- to have the phone out (Home.phone)
+local OFFER = 45 -- seconds a free try is on the goal line for, once a visit
+local offeredAt: number? = nil
 local spare = false -- they've five pets to trade up (worked out when their things change: it's too slow for every frame)
 
 Home.TRAINS = { speed = "speed", strength = "strength", power = "hitting power", grip = "grip" } :: { [string]: string }
@@ -508,6 +511,8 @@ function SHOW.paid(e)
 		icon = "Hatch"
 		title = if e.used then "Ready to open!" else "Hatch Now is yours!"
 		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
+	elseif item.kind == "storm" then
+		return -- (told with everybody else)
 	elseif item.kind == "auto" then
 		title, line, icon, colour = "Auto Collect is yours!", "Your pets' money comes straight to you now.", "Coin", Palette.Gold
 	elseif item.kind == "pack" then
@@ -528,6 +533,19 @@ function SHOW.base()
 	Sounds.play("click")
 end
 -- (Something they asked for that can't be, and why.)
+-- One round with a weapon that's sold for Robux: it's coming, and it's been.
+function SHOW.try(e)
+	local w = Config.Weapons[e.weapon]
+	if w then
+		Herald.show({ title = w.name .. ": yours to try!", line = "For your next round. Press PLAY!", colour = Palette.Blue, icon = "Gift", sound = "register", life = 4.5, first = true })
+	end
+end
+function SHOW.tried(e)
+	local w = Config.Weapons[e.weapon]
+	if w then
+		Toasts.show("Hope you liked the " .. w.name .. "! It's in the Robux shop if you want one.", Palette.Blue, nil, 5)
+	end
+end
 function SHOW.no(e)
 	Sounds.play("nope")
 	Toasts.show(tostring(e.why) .. ".", Palette.Red)
@@ -741,6 +759,14 @@ function NEWS.storm(e)
 		local title = Config.Storm.name .. "!"
 		local for_ = "Two great cocoons in every round for " .. math.max(1, math.floor((e.to - Workspace:GetServerTimeNow()) / 60 + 0.5)) .. " minutes!"
 		big(title, for_, Palette.Blue, { cocoon = "Legendary" }, title .. " " .. for_)
+	end
+end
+-- Somebody's called one for the whole server.
+function NEWS.called(e)
+	if you and (you.save.step == 0 or you.save.step == 4) then
+		local title = (if e.who == player.UserId then "You" else e.name) .. " started a Cocoon Storm!"
+		local for_ = "Two great cocoons in every round for " .. math.max(1, math.floor((e.to - Workspace:GetServerTimeNow()) / 60 + 0.5)) .. " minutes, for everyone here!"
+		big(title, for_, Palette.Blue, { cocoon = "Legendary" }, title)
 	end
 end
 function NEWS.drop(e)
@@ -978,6 +1004,16 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		return "Five spare pets? Trade them up!", {}, function()
 			Menus.open("Pets")
 			Menus.tab("Trade")
+		end
+	end
+	-- (A round with something special, once they've had a few with what they've got. Said for a while each
+	-- visit, and then it's only in the shop.)
+	local lend = Try.offer(s)
+	offeredAt = offeredAt or (if lend then os.clock() else nil)
+	if lend and offeredAt and os.clock() - offeredAt < OFFER then
+		return "Free try: " .. Config.Weapons[lend].name .. " for one round!", {}, function()
+			Menus.open("Shop")
+			Menus.tab("Mine")
 		end
 	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)

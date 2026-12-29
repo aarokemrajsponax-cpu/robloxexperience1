@@ -415,6 +415,31 @@ function SHOW.products()
 			Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, layer[3], look)
 		end
 	end
+	-- 14: a storm cloud with a bolt through it, and two great cocoons coming down out of it.
+	do
+		local sky = at(14)
+		for i, b in { { 0, 5.5, 0, 3.6 }, { -2.1, 5.1, 0.1, 2.7 }, { 2.1, 5.2, 0.1, 2.8 }, { -1.0, 6.3, 0.4, 2.6 }, { 1.2, 6.5, 0.4, 2.5 }, { -3.3, 4.8, 0.2, 1.7 }, { 3.3, 4.9, 0.2, 1.8 } } do
+			Kit.ball(W, "Cloud", b[4], sky * CF.new(b[1], b[2], b[3]), if i % 2 == 0 then RGB(196, 212, 248) else RGB(224, 234, 255), { shine = 0.02 })
+		end
+		local slab, bolt = CF.Angles(0, rad(90), 0), sky * CF.new(0.05, 2.1, -1.9) * CF.Angles(0, 0.3, -0.1)
+		local s, look = 0.8, { material = NEON, shadow = false }
+		Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(0.2 * s, 1.24 * s, 0) * slab, RGB(255, 208, 40), look)
+		Kit.wedge(W, "Bolt", V.new(0.7, 2.7, 1.8) * s, bolt * CF.new(-0.2 * s, -1.24 * s, 0) * CF.Angles(0, 0, rad(180)) * slab, RGB(255, 208, 40), look)
+		Kit.block(W, "Bolt", V.new(2.2, 0.5, 0.7) * s, bolt, RGB(255, 208, 40), look)
+		for k, rarity in { "Legendary", "Epic" } do
+			local side = if k == 1 then -1 else 1
+			local f = Load.Instance.new("Folder")
+			f.Parent = W
+			Cocoon.build(rarity, CF.new(), f)
+			for _, p in f:GetDescendants() do
+				if p:IsA("BasePart") then
+					local c = p.CFrame
+					p.Size *= 0.74
+					p.CFrame = sky * CF.new(side * 2.1, 1.75 - (k - 1) * 0.35, -0.5) * CF.Angles(0, side * -0.2, side * -0.2) * CF.new(c.Position * 0.74) * c.Rotation
+				end
+			end
+		end
+	end
 	-- 13: the raccoon, his loot and his scarf.
 	Load.module("src/shared/Models/Bandit").show(W, at(13) * CF.Angles(0, 0.12, 0), true)
 	-- 12: a pup with its paws out, and the money coming to it by itself.

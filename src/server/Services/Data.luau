@@ -66,6 +66,9 @@ export type Save = {
 	presents: Presents.Kept, -- the days' presents
 	walk: Road.Kept, -- how far along today's Cocoon Road they are
 	runaway: { day: number, got: number }, -- runaway cocoons caught that day
+	tries: { [string]: boolean }, -- the weapons sold for Robux they've had their one round with (Shared/Try)
+	trying: string, -- the one that's theirs for the next round; "": none
+	triedAt: number, -- how many rides they'd had when they last did
 	counts: { [string]: number }, -- things done, ever (Shared/Awards)
 	awards: { [string]: boolean }, -- the ones they've had
 	phone: { flaps: number, dunks: number, cuddles: number }, -- their best on the While You Wait phone, and how many times a pet has loved it
@@ -124,6 +127,9 @@ local TEMPLATE: Save = {
 	presents = { day = 0, got = 0 },
 	walk = { day = 0, steps = 0 },
 	runaway = { day = 0, got = 0 },
+	tries = {},
+	trying = "",
+	triedAt = 0,
 	counts = {},
 	awards = {},
 	phone = { flaps = 0, dunks = 0, cuddles = 0 },
@@ -375,6 +381,10 @@ local function tidy(save: Save)
 	hers.best = sound(hers.best, 0, 1e5, 0)
 	for _, name in { "dust", "wins", "day", "extra", "flawless", "seen", "tries" } do
 		(hers :: any)[name] = whole((hers :: any)[name], 0, 1e9, 0)
+	end
+	save.triedAt = whole(save.triedAt, 0, 1e9, 0)
+	if not Config.Weapons[save.trying] or save.weapons[save.trying] or not Config.Try.on then
+		save.trying = ""
 	end
 	save.weapons.Bat = true
 	if not Config.Weapons[save.weapon] or not save.weapons[save.weapon] then

@@ -2,7 +2,7 @@
 src/shared/Products.luau: the model out of the game (tests/look.luau, scene "products"), on a
 background of its own colour. Roblox rounds them off, so everything that matters is inside the circle.
 
-    python3 tools/art/products.py <folder of prod-1.png ... prod-13.png> <folder to write to>
+    python3 tools/art/products.py <folder of prod-1.png ... prod-14.png> <folder to write to>
 """
 import os
 import sys
@@ -28,6 +28,7 @@ LIST = [
     (10, "Emerald Aura", (50, 176, 122), (8, 58, 52), (170, 255, 212), None, 0.98, (0, 0)),
     (11, "Hatch Now", (152, 104, 236), (38, 20, 96), (255, 236, 160), None, 1.0, (0, 0)),
     (12, "Auto Collect", (246, 176, 70), (126, 58, 14), (255, 240, 176), None, 1.0, (0, 0)),
+    (14, "Cocoon Storm", (84, 122, 220), (18, 26, 84), (190, 216, 255), None, 1.0, (0, 0)),
     (13, "Starter Pack", (222, 72, 74), (84, 16, 40), (255, 222, 140), None, 1.0, (0, 0)),
 ]
 
@@ -171,4 +172,6 @@ def make(folder, to, k, name, mid, corner, glow, words, big, moved):
 if __name__ == "__main__":
     os.makedirs(sys.argv[2], exist_ok=True)
     for row in LIST:
+        if not os.path.exists(os.path.join(sys.argv[1], f"prod-{row[0]}.png")):
+            continue  # (only the ones that have been drawn again)
         make(sys.argv[1], sys.argv[2], *row)

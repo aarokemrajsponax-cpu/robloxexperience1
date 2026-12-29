@@ -1,6 +1,6 @@
 --!strict
 -- What's sold for Robux (Shared/Products says what, and at which product number): two weapons, three
--- powers, Extra Time, Hatch Now, things to wear, and the Starter Pack. Never money, and never cocoons.
+-- powers, Extra Time, Hatch Now, a Cocoon Storm, things to wear, and the Starter Pack. Never money, and never cocoons.
 --
 -- A purchase becomes a thing in one place, here, from the receipt Roblox's servers hand to ours. It's
 -- safe to be handed the same receipt any number of times: its number is kept in the player's save, in
@@ -16,6 +16,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Storm = require(ReplicatedStorage.Shared.Storm)
 local Guard = require(script.Parent.Parent.Guard)
 local Bases = require(script.Parent.Bases)
 local Data = require(script.Parent.Data)
@@ -48,6 +49,9 @@ local function owned(item: Products.Item, save: Data.Save, name: string?): boole
 	elseif item.kind == "hatch" then
 		-- (Nothing with a wait worth paying for, or one paid for already.)
 		return save.rush > 0 or Economy.longest(save.hatching, Workspace:GetServerTimeNow()) < Config.Rush.least
+	elseif item.kind == "storm" then
+		local now = Workspace:GetServerTimeNow()
+		return (Storm.ends(now) or now) - now > Config.Storm.most
 	elseif item.kind == "auto" then
 		return save.auto
 	elseif item.kind == "pack" then
@@ -78,7 +82,7 @@ function Shop.buy(player: Player, about: unknown)
 		Bases.show(player, "no", { why = "Not while you're trying the start" })
 		return
 	end
-	if item.product <= 0 or (item.kind == "hatch" and player:GetAttribute("Rush") ~= true) then
+	if item.product <= 0 or ((item.kind == "hatch" or item.kind == "storm") and player:GetAttribute("Rush") ~= true) then
 		return -- (not on sale: for nobody, and never for nothing)
 	end
 	local name = if item.kind == "season" then season() else item.gives
@@ -112,7 +116,7 @@ function Shop.buy(player: Player, about: unknown)
 end
 
 -- A pet is a surprise, and a few countries don't let anybody pay towards one. Roblox knows which: there
--- (or if it can't say) Hatch Now isn't offered.
+-- (or if it can't say) Hatch Now isn't offered, and nor is a Cocoon Storm.
 local function allowed(player: Player)
 	local ok, policy = pcall(function()
 		return (PolicyService :: any):GetPolicyInfoForPlayerAsync(player)
@@ -174,7 +178,7 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 	end
 	if not table.find(save.receipts, id) then
 		local name = thing(item, save)
-		if item.kind ~= "time" and item.kind ~= "hatch" and owned(item, save, name) then
+		if item.kind ~= "time" and item.kind ~= "hatch" and item.kind ~= "storm" and owned(item, save, name) then
 			-- (Shouldn't happen: the button's gone once it's theirs. The owner can put it right.)
 			warn("[Shop] " .. player.Name .. " paid twice for " .. tostring(name) .. " (" .. id .. ").")
 		end

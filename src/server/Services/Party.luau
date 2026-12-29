@@ -80,7 +80,17 @@ function Party.step(dt: number)
 	end
 end
 
+-- Somebody has paid for a Cocoon Storm: it's for everyone, from now, or on top of the one that's on.
+function Party.call(player: Player)
+	local now = Workspace:GetServerTimeNow()
+	local to = (Storm.ends(now) or now) + Config.Storm.lasts
+	folder:SetAttribute("StormTo", to)
+	storm = true
+	Bases.news({ kind = "called", who = player.UserId, name = player.DisplayName, to = to })
+end
+
 function Party.start()
+	Bases.onStorm = Party.call
 	RoundService.special = function(): string?
 		return table.remove(drops, 1)
 	end

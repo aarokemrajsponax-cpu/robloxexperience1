@@ -40,7 +40,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
@@ -74,6 +74,10 @@ local aboard: { [Player]: { paid: number, again: boolean, vote: boolean } } = {}
 -- What the rest of the game does for a round. (Main joins them up.)
 RoundService.levels = function(_player: Player): Stats.Levels
 	return Stats.level(0)
+end
+-- A weapon they've been lent for this round alone (Shared/Try); nil: none. Asked once, as it begins.
+RoundService.lend = function(_player: Player): string?
+	return nil
 end
 RoundService.weapon = function(_player: Player): string
 	return "Bat"
@@ -410,7 +414,8 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
-	m:addFighter(body, RoundService.levels(player), k, RoundService.weapon(player), RoundService.slots(player), RoundService.skill(player))
+	local lent = RoundService.lend(player)
+	m:addFighter(body, RoundService.levels(player), k, lent or RoundService.weapon(player), RoundService.slots(player), RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
 	local ticket = aboard[player]
@@ -419,6 +424,10 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	end
 	place(rider)
 	arm(m, body.id)
+	local model = Bodies.modelOf(body.id, bots)
+	if model then
+		model:SetAttribute("Trying", lent)
+	end
 end
 
 local function shuffled<T>(list: { T }): { T }

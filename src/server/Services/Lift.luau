@@ -42,6 +42,9 @@ function Lift.moving(player: Player): boolean
 	return moving[player] == true
 end
 
+local lent: { [Player]: string? } = {} -- the weapon they're trying, this round
+local tried: { [Player]: string? } = {} -- and one they've tried, till they're home to hear about it
+
 local function goHome(player: Player)
 	if moving[player] or not RoundService.isAboard(player) then
 		return
@@ -50,6 +53,10 @@ local function goHome(player: Player)
 		local back = RoundService.leave(player)
 		Bases.refund(player, back)
 		Bases.arrive(player)
+		if tried[player] then
+			Bases.show(player, "tried", { weapon = tried[player] })
+			tried[player] = nil
+		end
 		if back == 0 then -- (they were in a round, not just waiting for one)
 			Bases.console(player)
 		end
@@ -90,7 +97,7 @@ function Lift.start()
 	RoundService.onQuit = Bases.refund
 	Bases.onClosed = function(player: Player): number
 		local back = owed[player] or 0
-		owed[player] = nil
+		owed[player], lent[player], tried[player] = nil, nil, nil
 		return back + RoundService.leave(player)
 	end
 	RoundService.going = Lift.moving
@@ -101,6 +108,10 @@ function Lift.start()
 	RoundService.weapon = function(player: Player)
 		local save = Bases.saveOf(player)
 		return if save then save.weapon else "Bat"
+	end
+	RoundService.lend = function(player: Player)
+		lent[player] = Bases.lend(player)
+		return lent[player]
 	end
 	RoundService.slots = function(player: Player)
 		local save = Bases.saveOf(player)
@@ -119,12 +130,13 @@ function Lift.start()
 	RoundService.onPlayed = function(player: Player, did: Skill.Did, share: number, rivals: string?)
 		local save, score = Bases.saveOf(player), Skill.score(did)
 		if save and score and share > 0 then
-			local paid = Config.Weapons[save.weapon].premium == true
+			local paid = Config.Weapons[lent[player] or save.weapon].premium == true
 			for _, name in save.slots do
 				paid = paid or (name ~= "" and Config.Abilities[name].premium == true)
 			end
 			save.skill = Skill.after(save.skill, score, share, paid)
 		end
+		tried[player] = lent[player] or tried[player]
 		if did.won == 0 then
 			Bases.lost(player, did.swings + did.grabs)
 		end

@@ -445,7 +445,8 @@ local Config = {
 	-- on every server. Each round then has `prizes` good cocoons instead of one, and `extra` more in all
 	-- (not on top of a Full Nest's: there have to be fewer than there are people). It's on the home
 	-- screen from `soon` seconds before.
-	Storm = { every = 3600, lasts = 600, soon = 900, prizes = 2, extra = 1, name = "Cocoon Storm", line = "Two great cocoons this round", icon = "Gift" },
+	-- (`most`: how far ahead one can be made to last by people calling more of them, Shared/Products.)
+	Storm = { every = 3600, lasts = 600, most = 3000, soon = 900, prizes = 2, extra = 1, name = "Cocoon Storm", line = "Two great cocoons this round", icon = "Gift" },
 
 	-- Surprises: in some rounds something happens around half time. The server decides, says so a few
 	-- seconds before, and it's never in a new player's first rounds, never the same one twice running and
@@ -646,6 +647,11 @@ local Config = {
 			{ at = 12, cocoon = "Epic" },
 		} :: { { at: number, cocoon: string?, minutes: number?, least: number? } },
 	},
+
+	-- Try before you buy: each of the two great weapons sold for Robux can be had for one round, once, by
+	-- anybody who's been up `rides` times. It's never theirs: it goes back when the round ends. The next one's
+	-- to try `rest` rides later. (`on = false`: nobody's offered one.)
+	Try = { on = true, rides = 3, rest = 5, weapons = { "Storm", "Moon" } },
 
 	-- The Runaway: every so often a cocoon gets loose on the island and runs for it, round and round the road
 	-- (Shared/Runaway). Anybody who touches it tags it, for a few coins, and it's off again like a rocket; and

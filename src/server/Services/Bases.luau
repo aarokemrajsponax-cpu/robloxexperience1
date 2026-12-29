@@ -18,6 +18,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
+local Try = require(ReplicatedStorage.Shared.Try)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
@@ -612,6 +613,28 @@ function ASK.weapon(home, name)
 	home.save.weapon = name
 	changed(home)
 end
+-- A weapon that's sold for Robux, for their next round only.
+function ASK.try(home, name)
+	if type(name) == "string" and Try.can(home.save, name) then
+		home.save.trying = name
+		show(home.player, "try", { weapon = name })
+		changed(home)
+	end
+end
+-- (The round's beginning: it's lent, and this was their one time.)
+function Bases.lend(player: Player): string?
+	local home = homes[player]
+	local s = home and home.save
+	local name = if s then s.trying else ""
+	if not home or not s or name == "" then
+		return nil
+	end
+	s.trying = ""
+	s.tries[name] = true
+	s.triedAt = s.rides
+	changed(home)
+	return if s.weapons[name] then nil else name
+end
 -- Trails, auras, wings and crowns are worn on the character, for everyone to see. (A sidekick is his own
 -- raccoon: he goes with the player.)
 local function dress(home: Home)
@@ -1039,6 +1062,7 @@ function Bases.award(player: Player, name: string, quiet: boolean?)
 end
 
 -- Something paid for with Robux (Services/Shop): theirs, and put straight to use if there's room.
+Bases.onStorm = function(_player: Player) end -- (set by Services/Party) they've paid for a Cocoon Storm
 function Bases.grant(player: Player, item: Products.Item, name: string?)
 	local home = homes[player]
 	if not home then
@@ -1065,6 +1089,8 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
 		s.rush = math.min(Config.Rush.most, s.rush + 1)
 		used = hurry(home)
+	elseif item.kind == "storm" then
+		Bases.onStorm(player)
 	elseif item.kind == "auto" then
 		s.auto = true
 		home.padAt = 0

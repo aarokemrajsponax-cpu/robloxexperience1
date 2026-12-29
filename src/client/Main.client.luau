@@ -1748,7 +1748,7 @@ local function draw(dt: number)
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.storm = state:GetAttribute("Storm") == true
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
-	view.comeback = mine("Comeback")
+	view.comeback, view.trying = mine("Comeback"), mine("Trying")
 	view.place = Room.MAPS[tostring(state:GetAttribute("Map"))]
 	Steady.run("The screen", Hud.update, view, dt)
 end

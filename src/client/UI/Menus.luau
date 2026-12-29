@@ -21,6 +21,8 @@ local GateMenu = require(script.Parent.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Presents = require(ReplicatedStorage.Shared.Presents)
 local Road = require(ReplicatedStorage.Shared.Road)
+local Storm = require(ReplicatedStorage.Shared.Storm)
+local Try = require(ReplicatedStorage.Shared.Try)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local OwnerPanel = require(script.Parent.OwnerPanel)
@@ -769,6 +771,22 @@ local function dull(text: string): Press
 		end,
 	}
 end
+-- One round with a weapon that's sold for Robux, if they've still got that to come. (nil: they haven't.)
+local function tryIt(name: string, wide: boolean?): Press?
+	if save.trying == name then
+		return dull(if wide then "Next round!" else "Next up!")
+	elseif not Try.can(save, name) then
+		return nil
+	end
+	return {
+		name = "Try" .. name,
+		text = if wide then "Try it free" else "Try free",
+		colour = Palette.Blue,
+		press = function()
+			Menus.ask("try", name)
+		end,
+	}
+end
 -- One button, or two side by side, along the foot of a card.
 local function presses(f: Frame, list: { Press }, wide: number, high: number, pad: number, size: number)
 	local gap = if #list > 2 then 6 else 8
@@ -996,7 +1014,8 @@ local function weapons(w: Panel.Window)
 		}
 	end
 	press.name = "Get"
-	presses(stage, { press }, side, bh, pad, if w.small then 20 else 27)
+	local try = tryIt(o.name, true)
+	presses(stage, if try then { try, press } else { press }, side, bh, pad, if try then (if w.small then 16 else 21) else (if w.small then 20 else 27))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1236,6 +1255,7 @@ local POSTER: { [string]: Color3 } = {
 	Time5 = Color3.fromRGB(126, 70, 20),
 	Hatch = Color3.fromRGB(56, 28, 148),
 	Auto = Color3.fromRGB(122, 72, 16),
+	Call = Color3.fromRGB(28, 46, 112),
 	Velvet = Color3.fromRGB(100, 24, 56),
 	Emerald = Color3.fromRGB(20, 80, 54),
 	Pack = Color3.fromRGB(104, 26, 44),
@@ -1265,7 +1285,12 @@ local function poster(w: Panel.Window, o: Poster, x: number): Frame
 	local line = if w.small then 31 else 42
 	local name = if w.small then 23 else 30
 	local high = ch - bh - pad - line - name - (if w.small then 3 else 6)
-	Look.round(Art.whole(f, "Art", o.art), 16);
+	if o.art > 0 then
+		Look.round(Art.whole(f, "Art", o.art), 16)
+	else
+		-- (No picture of its own yet.)
+		Hud.icon(Look.box(f, "Art", UDim2.fromScale(1, 1)), "Gift")
+	end;
 	(f :: any).Art.Size = UDim2.fromOffset(cw, high + 8)
 	dusk(f, colour, UDim2.fromOffset(cw, 34), UDim2.fromOffset(0, high - 25), 90)
 	local t = words(f, "Name", o.title, if w.small then 18.5 else 25, 0, true)
@@ -1294,26 +1319,26 @@ local function powers(w: Panel.Window)
 			local own = save.weapons[name] == true
 			if own or offered(item) then
 				local using = save.weapon == name
+				local press: Press = if own
+					then {
+						name = "Use",
+						text = if using then "In hand" else "Use it",
+						colour = if using then Palette.StoneDark else Palette.Blue,
+						press = function()
+							if not using then
+								Menus.ask("weapon", name)
+							end
+						end,
+					}
+					else get(item)
+				local try = if own then nil else tryIt(name)
 				table.insert(list, {
 					id = item.id,
 					title = x.name,
 					line = x.line,
 					art = item.picture,
 					lit = using,
-					presses = {
-						if own
-							then {
-								name = "Use",
-								text = if using then "In hand" else "Use it",
-								colour = if using then Palette.StoneDark else Palette.Blue,
-								press = function()
-									if not using then
-										Menus.ask("weapon", name)
-									end
-								end,
-							}
-							else get(item),
-					},
+					presses = if try then { try, press } else { press },
 				})
 			end
 		elseif item.kind == "ability" then
@@ -1366,6 +1391,38 @@ local function boosts(w: Panel.Window)
 			presses = { if left < Config.Rush.least then dull("None waiting") else get(item) },
 		})
 	end
+	local call = Products.byId.Call
+	if offered(call) and Menus.rush() then
+		local now = Workspace:GetServerTimeNow()
+		table.insert(list, 1, {
+			id = "Call",
+			title = "Cocoon Storm",
+			line = "10 minutes for everyone: two great cocoons a round!",
+			art = call.picture,
+			presses = { if (Storm.ends(now) or now) - now > Config.Storm.most then dull("It's on!") else get(call) },
+		})
+	end
+	-- (All five, and there's no room beside them for what's theirs already: that's said on each instead.)
+	local full = #list >= FIVE
+	if full then
+		for _, o in list do
+			if o.id == "Time1" and save.extra > 0 then
+				o.line = "You have " .. save.extra .. ". Press the clock's button in a round."
+			elseif o.id == "Hatch" and save.rush > 0 then
+				o.line = "You have " .. save.rush .. ", for when a cocoon is waiting."
+				if left >= Config.Rush.use then
+					o.presses = { {
+						name = "UseHatch",
+						text = "Use it",
+						colour = Palette.Lime,
+						press = function()
+							Menus.ask("rush")
+						end,
+					} }
+				end
+			end
+		end
+	end
 	for k, o in list do
 		local f = poster(w, o, (k - 1) * (cw + gap))
 		if o.id == "Hatch" then
@@ -1376,6 +1433,9 @@ local function boosts(w: Panel.Window)
 			end)
 			b.AnchorPoint, b.Position = Vector2.new(1, 0), UDim2.new(1, -5, 0, 5)
 		end
+	end
+	if full then
+		return
 	end
 	-- What they have already, in the room that's left.
 	local x = #list * (cw + gap)
@@ -1499,9 +1559,10 @@ local function looks(w: Panel.Window)
 	end
 end
 
--- What's on the first page, if there's anything for them there: the Starter Pack, until it's theirs.
+-- What's on the first page, if there's anything for them there: the Starter Pack, until it's theirs. (Not
+-- before they've played a round: nobody's sold anything for a game they haven't seen.)
 local function deals(): boolean
-	return not save.pack and offered(Products.byId.Pack)
+	return not save.pack and save.rides >= 1 and offered(Products.byId.Pack)
 end
 local function dealsPage(w: Panel.Window)
 	local _, ch, _, y = sizes(w)

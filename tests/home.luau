@@ -57,7 +57,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	tries = {}, trying = "", triedAt = 0, found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -688,10 +688,12 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 199, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 149, 199, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
+	local calling = Products.byId.Call.product
+	Products.byId.Call.product = 0 -- (till its own test, below)
 	Menus.robux = function(product)
 		return price[product - 900]
 	end
@@ -739,6 +741,31 @@ for _, device in Draw.devices do
 	open("Shop")
 	Menus.tab("Mine")
 	draw("shop")
+	-- One round with a hammer or a blade, before paying for either.
+	do
+		local rides, step = save.rides, save.step
+		save.rides, save.step, save.tries, save.trying, save.triedAt = 3, 0, {}, "", 0
+		Menus.draw(true)
+		draw("shopTry")
+		local try = body().Storm:FindFirstChild("TryStorm")
+		check(name .. ": ...a free round with it beside the price, once they've had a few", try ~= nil and body().Storm.GetStorm ~= nil and body().Freeze:FindFirstChild("TryFreeze") == nil)
+		Load.signalOf(try, "Activated"):Fire()
+		check(name .. ": ......asked for", asked[#asked][1] == "try" and asked[#asked][2] == "Storm")
+		save.trying = "Storm"
+		Menus.draw(true)
+		draw("shopTrying")
+		check(name .. ": ......it's their next round's, and the other has to wait", body().Storm.Nothing.Face.Does.Text == "Next up!" and body().Moon:FindFirstChild("TryMoon") == nil)
+		Panel.close()
+		open("Weapons")
+		save.trying = ""
+		press(body():FindFirstChild("Storm", true))
+		draw("weaponsTry")
+		check(name .. ": ......and in Weapons as well", body():FindFirstChild("TryStorm", true) ~= nil)
+		save.rides, save.step = rides, step
+		Panel.close()
+		open("Shop")
+		Menus.tab("Mine")
+	end
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
 	Menus.draw(true)
 	draw("shopOwned")
@@ -787,6 +814,19 @@ for _, device in Draw.devices do
 	Menus.draw(true)
 	check(name .. ": ...nor more than the bag holds", body().Time1:FindFirstChild("GetTime1") ~= nil and body().Time5:FindFirstChild("GetTime5") == nil and body().Time5.Nothing.Face.Does.Text == "Bag's full")
 	save.extra = 3
+	-- A Cocoon Storm for the whole server, once it's on sale: then the page is full, and what's theirs is said on each.
+	do
+		Products.byId.Call.product = calling
+		save.rush, save.hatching = 1, { { nest = 1, rarity = "Epic", opens = Load.clock + 5000 + 512, of = 512 } }
+		Menus.draw(true)
+		draw("shopStorm")
+		check(name .. ": a Cocoon Storm first, at the price Roblox gives", body():FindFirstChild("Call") ~= nil and priced(body().Call.GetCall, "149") and body():FindFirstChild("Bag") == nil)
+		Load.signalOf(body().Hatch.UseHatch, "Activated"):Fire()
+		check(name .. ": ...what they've paid for already is used from its own card", asked[#asked][1] == "rush" and string.find(body().Time1.Line.Text, "You have 3", 1, true) ~= nil)
+		save.rush, save.hatching = 0, {}
+		Products.byId.Call.product = 0
+		Menus.draw(true)
+	end
 	Load.signalOf(body().Hatch.Odds, "Activated"):Fire()
 	check(name .. ": ...what's in a cocoon, and how likely, is a press away from it", Panel.current() == "Pets" and body().Shelf:FindFirstChild("Celestial") ~= nil)
 	open("Shop")
