@@ -62,7 +62,7 @@ type On = {
 local on: On? = nil
 local seen = "" -- the last one they've had, or been too busy for
 local filmed = false -- and whether they saw it
-local could = false -- could one start just now?
+local gateElse = function() end
 local gateAt: number? = nil -- somebody has opened the gate, and this is when
 
 local function smooth(x: number): number
@@ -76,6 +76,7 @@ local function finish(camera: Camera?, at: Vector3?)
 		return
 	end
 	on = nil
+	OrinView.elsewhere = false
 	local eye = o.eye
 	if camera and eye then
 		camera.CFrame = if at and o.stood then eye + (at - o.stood) else eye
@@ -127,6 +128,7 @@ local function begin(id: string, began: number, c: Now)
 		high = 0, trail = 0,
 	}
 	folder.Parent = Workspace
+	OrinView.elsewhere = STARS[S.star] == OrinView.actor
 	camera.CameraType = Enum.CameraType.Scriptable
 	Billing.edges(true)
 	Billing.fade(1, 0)
@@ -142,13 +144,11 @@ local function begin(id: string, began: number, c: Now)
 	end
 end
 
--- The owner has opened Vespera's gate. Says whether they'll be shown it: not if they're in the middle of something.
-function ShowScene.gate(): boolean
-	if on or not could then
-		return false
-	end
-	gateAt = os.clock()
-	return true
+-- The owner has opened Vespera's gate. `otherwise`: what to do if they're in the middle of something, and can't
+-- be shown it. (It's given a moment: the owner's own panel is only just closing.)
+function ShowScene.gate(otherwise: () -> ())
+	gateAt, gateElse = os.clock(), otherwise
+	GateView.hold(0.6)
 end
 -- Is the camera ours just now?
 function ShowScene.filming(): boolean
@@ -159,7 +159,10 @@ function ShowScene.stop(camera: Camera?)
 		finish(camera, nil)
 		Billing.clear()
 	end
-	gateAt = nil
+	if gateAt then
+		gateAt = nil
+		gateElse()
+	end
 end
 
 local function once(o: On, name: string): boolean
@@ -229,14 +232,16 @@ end
 function ShowScene.step(c: Now)
 	local plan = c.plan
 	local now = c.now
-	could = c.free and on == nil
 	local gate = gateAt
 	if gate then
 		-- (Straight away or not at all: it isn't kept for later.)
-		gateAt = nil
 		if c.free and not on then
+			gateAt = nil
 			GateView.hold(BEAT + 1)
 			begin("Gate", now, c)
+		elseif os.clock() - gate > 0.4 then
+			gateAt = nil
+			gateElse()
 		end
 	elseif plan and c.t >= 0 and not on then
 		local key = plan.id .. math.floor(now - c.t + 0.5)

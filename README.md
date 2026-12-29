@@ -238,6 +238,34 @@ All the numbers are in `Config.Vespera`; `on = false` there takes the whole even
 `src/shared/Vespera.luau`, the server's side in `src/server/Services/Court.luau`, and the screen's in
 `src/client/Controllers/Court.luau`.
 
+## The owner's shows
+
+What the owner starts from their panel, for everyone on the island (this server or all of them; now, or in one or
+five minutes, with a notice first so people can come back for it):
+
+| Show | What's in it |
+| --- | --- |
+| **Admin Abuse** | Two storms, gold rain and a galaxy. 2x money and luck for 10 minutes |
+| **Mega Abuse** | All three storms, gold rain, a galaxy, then everything at once. 3x money and 5x luck for 15 minutes, and an Epic cocoon for everybody at the end |
+| **Thunderstorm, Blizzard, Meteor Shower, Galaxy, Gold Rain** | One of them by itself |
+
+- **Mutations.** A storm drops lights to stand in: whoever is still in one when it's struck has one of their pets
+  changed for good. It also strikes a pet in every base now and then, whoever's there. Shocked pets earn 1.25x,
+  Frozen 1.5x, Molten 2x and Cosmic 3x (`Config.Mutations`), and a better one takes the place of a worse one, never the
+  other way round. Nothing here is sold for Robux, and none of it ever takes anything away.
+- **Gold rain** drops coins to run through, each worth a few seconds of what that player's pets earn.
+- **Orin starts every one of them**, in a scene of nine seconds: a button marked DO NOT PRESS, a much bigger one, a
+  lever, a snow globe with the island in it, a rocket, the sun's own light cord, or a golden tap. The sky changes as he
+  does it. When the owner opens Vespera's gate by hand, he wakes it. Anybody can SKIP, and nobody is taken away from a
+  menu, a cocoon opening, a chat, a round or their first minutes: they get the show without the scene.
+- **Somebody else could do it instead of him**, the owner's own avatar say: put how they're built and moved in `STARS`
+  in `src/client/Controllers/ShowScene.luau`, and their name in `Config.Shows.star`.
+
+What happens when is worked out from one number in `src/shared/Shows.luau`, so every screen and the server agree. The
+server (`src/server/Services/Shows.luau`) decides what's struck and what's caught from where people are. The sky is
+`src/client/Views/ShowView.luau`, what falls out of it `src/client/Fx/Strikes.luau`, the stage and what's on it
+`src/client/Views/StageView.luau`, and the titles `src/client/UI/Billing.luau`. Tested by `tests/shows.luau`.
+
 ## Orin
 
 Vespera's cousin, who took the other side: a moth who looks after new players. He's drawn on each
@@ -305,7 +333,9 @@ across the empty strip along the top: `src/client/UI/Goodbye.luau`.
 Tyler (UserId 11988396018, in `Config.Owner`), and whoever owns the experience, see a crown at the top
 right. It opens:
 
-- **Events:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
+- **Shows:** Admin Abuse, Mega Abuse, or any sky by itself (see The owner's shows), and a way to stop what's on. For
+  every server at once it asks twice.
+- **Boosts:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
   one for everybody. On this server or on all of them.
 - **Vespera:** open her gate now or close it, make the next battle gentler, harder or worth twice as
   much, tell everyone about it, or stop a battle and send everyone home with their entry back. The daily
@@ -318,7 +348,8 @@ right. It opens:
   as it does for somebody brand new, raccoon and all. It's a pretend save that's never written down; your own is
   kept as it was, and it's back the time after. On the pretend one nothing can be bought for Robux, and nothing
   goes on the TOP PLAYERS board or the Analytics pages. Tested by `tests/again.luau`.
-- **Speak:** a message across everyone's screen, after Roblox's text filter.
+- **Speak:** a message on a card of your own, with your face and a crown, after Roblox's text filter. You see it as
+  they will while you type, and there are a few lines ready to press.
 - **Codes** and **Seasons:** make or end a code; try any season on this server.
 
 The server checks who's asking every time. In Studio, whoever presses Play sees the panel, to test it.

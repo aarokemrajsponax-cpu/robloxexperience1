@@ -261,7 +261,7 @@ function ACT.show(_player, about)
 	elseif Shows.on() then
 		return false, "One's on already. Stop it first."
 	end
-	local at, seed = Workspace:GetServerTimeNow() + about.wait + 0.5, math.random(1, 1e7)
+	local at, seed = Workspace:GetServerTimeNow() + about.wait + (if about.all == true then 2.5 else 1), math.random(1, 1e7)
 	local ok, why = act({ act = "show", id = about.id, at = at, seed = seed }, about.all == true)
 	if about.all == true then
 		Shows.remember(about.id, at, seed)

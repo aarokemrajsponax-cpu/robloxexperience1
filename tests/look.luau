@@ -1523,7 +1523,7 @@ function SHOW.scene()
 	if id == "Gate" then
 		Load.module("src/server/World/Gate").build(W.Lobby)
 		ShowScene.step({ now = 99, plan = nil, t = 0, free = true, at = at, camera = camera })
-		ShowScene.gate()
+		ShowScene.gate(function() end)
 		local GateView = Load.module("src/client/Views/GateView")
 		GateView.still(math.clamp((want - 5) / 2.6, 0, 1))
 		W.GateView.GateWings.Core.CFrame = GateView.FRAME

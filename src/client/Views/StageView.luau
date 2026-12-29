@@ -378,6 +378,18 @@ function PROPS.Tap(m, f)
 	end
 end
 
+-- One of them by itself, for a picture (UI/OwnerPanel). (No words on a sign show up in one of those.)
+function StageView.prop(parent: Instance, prop: string)
+	local m = Kit.model(nil, "Prop")
+	PROPS[prop](m, CF())(-3, false)
+	for _, d in m:GetChildren() do
+		if string.sub(d.Name, 1, 4) == "Sign" or d.Name == "Pole" or d.Name == "Siren" then
+			d:Destroy()
+		end
+	end
+	m.Parent = parent
+end
+
 export type Stage = { model: Model, step: (t: number, hit: boolean) -> () }
 -- `t`: seconds from the moment it happens. `hit`: this is that moment.
 function StageView.make(parent: Instance, prop: string): Stage

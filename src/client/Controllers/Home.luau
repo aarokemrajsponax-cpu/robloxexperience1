@@ -235,8 +235,13 @@ Menus.robux = function(product: number): number?
 end
 
 local pressed: string? = nil
+OwnerPanel.me = { who = player.UserId, name = player.DisplayName }
 OwnerPanel.ask = function(about: { [string]: any })
 	pressed = if about.act ~= "look" then about.act else pressed
+	-- (Something to watch: the panel's out of the way of it.)
+	if (about.act == "show" and about.wait == 0) or (about.act == "vespera" and about.what == "open") then
+		Panel.close()
+	end
 	ask("owner", about)
 end
 OwnerPanel.redraw = function()
@@ -873,7 +878,10 @@ function NEWS.here(e)
 end
 function NEWS.vespera(e)
 	-- (Opened by the owner: Orin does it, and it says so itself. Anybody busy hears of it the usual way.)
-	if e.what == "open" and e.owner and ShowScene.gate() then
+	if e.what == "open" and e.owner and Home.atHome() and not Court.inDomain() then
+		ShowScene.gate(function()
+			Court.news(e, big)
+		end)
 		return
 	end
 	Court.news(e, big)

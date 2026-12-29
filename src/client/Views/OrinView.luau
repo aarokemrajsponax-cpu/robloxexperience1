@@ -409,12 +409,14 @@ function OrinView.clear()
 	end
 end
 
+-- True while he's in a scene somewhere else (Controllers/ShowScene): there's only the one of him.
+OrinView.elsewhere = false
 function OrinView.step(now: number, dt: number, eye: Vector3, to: Vector3?)
 	local h = him
 	if not h then
 		return
 	end
-	if (h.spot - eye).Magnitude > FAR then
+	if OrinView.elsewhere or (h.spot - eye).Magnitude > FAR then
 		if h.model.Parent then
 			h.model.Parent = nil
 		end

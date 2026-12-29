@@ -1,16 +1,20 @@
 --!strict
--- The owner's panel: events, the people here, powers, a word to everyone, codes, and the seasons.
+-- The owner's panel: shows, boosts, the people here, powers, a word to everyone, codes, and the seasons.
 -- It only asks. The server checks who's asking every time (Services/Owner), so for anyone else these
 -- buttons would do nothing, however they got them on their screen.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Shows = require(ReplicatedStorage.Shared.Shows)
+local StageView = require(script.Parent.Parent.Views.StageView)
 local BossHud = require(script.Parent.BossHud)
+local Decree = require(script.Parent.Decree)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
@@ -20,12 +24,22 @@ local OwnerPanel = {}
 -- Set by Controllers/Home.
 OwnerPanel.ask = function(_about: { [string]: any }) end
 OwnerPanel.redraw = function() end
+OwnerPanel.me = { who = 1, name = "Tyler" }
 
-local PAGES = { "Events", "People", "Powers", "Speak", "Codes", "Seasons" }
+type Page = { name: string, says: string, icon: string }
+local PAGES: { Page } = {
+	{ name = "Shows", says = "Shows", icon = "Star" },
+	{ name = "Events", says = "Boosts", icon = "Coin" },
+	{ name = "People", says = "People", icon = "Friends" },
+	{ name = "Powers", says = "Powers", icon = "Mighty" },
+	{ name = "Speak", says = "Speak", icon = "Crown" },
+	{ name = "Codes", says = "Codes", icon = "Gift" },
+	{ name = "Seasons", says = "Seasons", icon = "Time" },
+}
 if Config.Vespera.on then
-	table.insert(PAGES, 2, "Vespera")
+	table.insert(PAGES, 3, { name = "Vespera", says = "Vespera", icon = "Butterfly" })
 end
-local page = "Events"
+local page = "Shows"
 local state: any = nil -- what the server last said
 local version = 0
 local seen = "" -- what the People page was drawn from
@@ -36,9 +50,11 @@ local person: number? = nil
 local sure: string? = nil -- a button that wants pressing twice
 local word = ""
 local gateLong = 60
+local wait = 0 -- how long until a show starts
 local code = { name = "", cash = "", days = 7, most = 0, cocoon = false }
 
-local GREY = Color3.fromRGB(96, 88, 158)
+local GREY = Color3.fromRGB(74, 66, 122)
+local DARK = Color3.fromRGB(56, 49, 98)
 
 local function again()
 	version += 1
@@ -64,8 +80,8 @@ end
 local function card(parent: Instance, name: string, x: number, y: number, w: number, h: number, edge: Color3?): Frame
 	local f = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Look.WHITE)
 	Look.round(f, 12)
-	Look.shade(f, Color3.fromRGB(80, 68, 150), Color3.fromRGB(46, 37, 96))
-	Look.edge(f, edge or Color3.fromRGB(122, 108, 200), if edge then 3.5 else 2)
+	Look.shade(f, Color3.fromRGB(48, 41, 88), Color3.fromRGB(30, 25, 60))
+	Look.edge(f, edge or Color3.fromRGB(88, 78, 144), if edge then 3 else 1.5)
 	return f
 end
 
@@ -133,7 +149,10 @@ local function eggs(parent: Instance, x: number, y: number, w: number, h: number
 end
 
 local function field(parent: Instance, name: string, x: number, y: number, w: number, h: number, hint: string, text: string, most: number, change: (string) -> ()): TextBox
-	local plate = card(parent, name, x, y, w, h, Palette.Blue)
+	-- (Ink on something pale, like anywhere else there's something to write.)
+	local plate = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Color3.fromRGB(240, 236, 250))
+	Look.round(plate, 12)
+	Look.edge(plate, Color3.fromRGB(150, 138, 206), 2.5)
 	local box = Instance.new("TextBox")
 	box.Name = "Box"
 	box.BackgroundTransparency = 1
@@ -143,7 +162,7 @@ local function field(parent: Instance, name: string, x: number, y: number, w: nu
 	box.TextSize = math.min(20, h * 0.42)
 	box.TextColor3 = Look.INK
 	box.PlaceholderText = hint
-	box.PlaceholderColor3 = Color3.fromRGB(150, 156, 178)
+	box.PlaceholderColor3 = Color3.fromRGB(128, 122, 158)
 	box.TextXAlignment = Enum.TextXAlignment.Left
 	box.ClearTextOnFocus = false
 	box.Text = text
@@ -163,6 +182,166 @@ local HERE: { { any } } = { { "This server", false }, { "Every server", true } }
 -- Pages
 ---------------------------------------------------------------------------------------------------
 local DRAW: { [string]: (f: Frame, w: number, h: number, small: boolean) -> () } = {}
+
+-- What's pictured on each show: what Orin uses, or what it does to a pet.
+local PICTURE: { [string]: { prop: string?, pet: string? } } = {
+	Admin = { prop = "Button" }, Mega = { prop = "Mega" },
+	Thunder = { pet = "fox" }, Blizzard = { pet = "owl" }, Meteors = { pet = "dragon" }, Galaxy = { pet = "whale" },
+}
+local function picture(parent: Instance, id: string)
+	local about, first = PICTURE[id], Config.Shows.Acts[Config.Shows.List[id].acts[1]]
+	local pet = about and about.pet
+	if about and about.prop then
+		local prop, big = about.prop, id == "Mega"
+		Look.model(parent, "Picture", function(world)
+			StageView.prop(world, prop)
+		end, if big then Vector3.new(-6, 9.5, -19) else Vector3.new(-4, 6.6, -13.6), if big then Vector3.new(0, 1.7, -3.4) else Vector3.new(0, 1.35, -2.4), 26)
+	elseif pet and first then
+		Pet.frame(Look.model(parent, "Picture", function(world)
+			Pet.build(pet, CFrame.new(), world, "+" .. tostring(first.mutation))
+		end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), 23))
+	else
+		Hud.icon(parent, "Coin")
+	end
+end
+
+-- The owner's shows: the two big ones, and any sky by itself. Now, or once everybody's had time to come back.
+function DRAW.Shows(f, w, h, small)
+	local gap = if small then 7 else 12
+	local row = if small then 32 else 44
+	local now = Workspace:GetServerTimeNow()
+	local plan, t = Shows.now(now)
+	local on = if plan and t < plan.ends then plan else nil
+	if on then
+		-- (What's on, and a way to stop it.)
+		local act, which = Shows.act(on, t), 0
+		for k, a in on.acts do
+			which = if a == act then k else which
+		end
+		local says = on.name .. (if t < 0 then ": starts in " .. (if -t > 60 then math.ceil(-t / 60) .. " min" else "less than a minute")
+			elseif act and #on.acts > 1 then ": " .. Config.Shows.Acts[act.kind].name .. " (" .. which .. " of " .. #on.acts .. ")" else " is on now")
+		local status = card(f, "Status", 0, 0, w * 0.5 - gap, row, Palette.Lime)
+		local size = math.min(if small then 13 else 17, math.floor((w * 0.5 - gap - 24) / (#says * 0.58)))
+		local s = words(status, "What", says, size, 12, 0, w * 0.5 - gap - 20, true)
+		s.Size = UDim2.new(1, -20, 1, 0)
+		choose(f, "Where", w * 0.5, 0, w * 0.32 - gap, row, HERE, all, function(v)
+			all = v
+		end)
+		careful(f, "Stop", w * 0.82, 0, w * 0.18, row, Look.BAD, "Stop it", function()
+			ask({ act = "showStop", all = all })
+		end)
+	else
+		choose(f, "Where", 0, 0, w * 0.42, row, HERE, all, function(v)
+			all = v
+		end)
+		choose(f, "Wait", w * 0.42 + gap, 0, w * 0.58 - gap, row, { { "Now", 0 }, { "In 1 minute", 60 }, { "In 5 minutes", 300 } } :: { { any } }, wait, function(v)
+			wait = v
+		end)
+	end
+	local start = if wait == 0 then "START" elseif wait == 60 then "START in 1 min" else "START in 5 min"
+	local function go(parent: Instance, id: string, x: number, y: number, kw: number, kh: number, long: boolean)
+		local text = if long then start else "Start"
+		if on then
+			key(parent, "Go", x, y, kw, kh, DARK, if on.id == id then "On now" else text, function() end)
+			return
+		end
+		local function doIt()
+			ask({ act = "show", id = id, wait = wait, all = all })
+		end
+		-- (Every server there is hears of it: that's worth a second press.)
+		if all then
+			key(parent, "Go", x, y, kw, kh, if sure == "Show" .. id then Look.BAD else Palette.Lime, if sure == "Show" .. id then "Sure?" else text, function()
+				if sure == "Show" .. id then
+					doIt()
+				else
+					sure = "Show" .. id
+				end
+				again()
+			end)
+		else
+			key(parent, "Go", x, y, kw, kh, Palette.Lime, text, doIt)
+		end
+	end
+	local top = row + gap
+	local foot = math.floor((h - top - gap) * (if small then 0.47 else 0.45))
+	local bh = h - top - gap - foot
+	local half = (w - gap) / 2
+	local kh = if small then 32 else 46
+	for k, id in { "Admin", "Mega" } do
+		local about = Config.Shows.List[id]
+		local colour = about.colour or Palette.Gold
+		local c = Look.box(f, id, UDim2.fromOffset(half, bh), UDim2.fromOffset((k - 1) * (half + gap), top), Look.WHITE)
+		Look.round(c, 14)
+		Look.shade(c, Palette.shade(colour, -0.5), Palette.shade(colour, -0.8))
+		Look.edge(c, colour, if small then 2 else 3)
+		local clip = Look.box(c, "Clip", UDim2.fromScale(1, 1))
+		clip.ClipsDescendants = true
+		Look.round(clip, 14)
+		local side = math.min(bh * 1.05, half * 0.5)
+		local mid = UDim2.new(1, -side * 0.5 + (if small then 2 else 4), 0.5, 0)
+		local beams = Look.beams(clip, "Beams", side * 2.4, mid, colour, 7)
+		for _, b in beams:GetChildren() do
+			if b:IsA("Frame") then
+				b.BackgroundTransparency = 0.6
+			end
+		end
+		local box = Look.box(clip, "PictureBox", UDim2.fromOffset(side, side), mid)
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		picture(box, id)
+		local pad = if small then 9 else 16
+		local room = half - side * 0.94 - pad
+		local size = math.min(if small then 18 else 32, math.floor((room - 4) / math.max(1, Look.wide(about.name, 110, true)) * 100))
+		local name = words(c, "Name", about.name, size, pad, if small then 5 else 12, room, true)
+		Look.outline(name, if small then 2.5 else 4)
+		local ls = if small then 12 else 17
+		local line = words(c, "Line", (about.money or 1) .. "x money and " .. (about.luck or 1) .. "x luck for " .. (about.boost or 0) .. " min" .. (if small then "" else ". " .. #about.acts .. " parts" .. (if about.gift then ", and " .. (if string.find(about.gift, "^[AEIOU]") then "an " else "a ") .. about.gift .. " cocoon for everyone." else ".")), ls, pad, size + (if small then 12 else 24), room, false, Look.WHITE)
+		line.TextWrapped = true
+		line.TextYAlignment = Enum.TextYAlignment.Top
+		line.Size = UDim2.fromOffset(room, bh - kh - size - (if small then 20 else 44))
+		go(c, id, pad, bh - kh - (if small then 7 else 14), math.min(room, if small then 150 else 200), kh, true)
+	end
+	local names = {}
+	for id, about in Config.Shows.List do
+		if #about.acts == 1 then
+			table.insert(names, id)
+		end
+	end
+	table.sort(names, function(a, b)
+		return Config.Shows.List[a].order < Config.Shows.List[b].order
+	end)
+	local cw = (w - gap * (#names - 1)) / #names
+	for k, id in names do
+		local act = Config.Shows.Acts[Config.Shows.List[id].acts[1]]
+		local c = card(f, id, (k - 1) * (cw + gap), top + bh + gap, cw, foot, if on and on.id == id then Palette.Lime else nil)
+		local ks, ns = if small then 28 else 38, if small then 13 else 18
+		local under = if act.mutation then "Makes pets " .. act.mutation else "Coins to catch"
+		local us = math.min(if small then 12 else 14, math.floor((cw - 8) / (#under * 0.5)))
+		-- (On a phone, the picture says it by itself.)
+		local size = math.min(cw - 8, foot - ks - ns - (if small then 16 else us + 30))
+		if size > 26 then
+			local glow = Look.beams(c, "Beams", size * 1.5, UDim2.new(0.5, 0, 0, (if small then 3 else 6) + size / 2), act.colour, 6)
+			for _, b in glow:GetChildren() do
+				if b:IsA("Frame") then
+					b.BackgroundTransparency = 0.45
+				end
+			end
+			local disc = Look.box(c, "Disc", UDim2.fromOffset(size * 0.86, size * 0.86), UDim2.new(0.5, 0, 0, (if small then 3 else 6) + size / 2), act.colour, 0.55)
+			disc.AnchorPoint = Vector2.new(0.5, 0.5)
+			Look.round(disc, size)
+			local box = Look.box(c, "PictureBox", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, if small then 3 else 6))
+			box.AnchorPoint = Vector2.new(0.5, 0)
+			picture(box, id)
+		end
+		local y = foot - ks - (if small then 6 else 9)
+		local n = words(c, "Name", act.name, math.min(ns, math.floor((cw - 8) / (#act.name * 0.6))), 4, y - ns - (if small then 7 else us + 14), cw - 8, true, Palette.shade(act.colour, 0.35))
+		n.TextXAlignment = Enum.TextXAlignment.Center
+		if not small then
+			local l = words(c, "Line", under, us, 4, y - us - 8, cw - 8, false, Look.LILAC)
+			l.TextXAlignment = Enum.TextXAlignment.Center
+		end
+		go(c, id, 7, y, cw - 14, ks, false)
+	end
+end
 
 function DRAW.Events(f, w, h, small)
 	local gap = if small then 8 else 14
@@ -190,8 +369,9 @@ function DRAW.Events(f, w, h, small)
 		l.TextXAlignment = Enum.TextXAlignment.Center
 		local room = ch - bh - 68
 		if room > 40 and not small then
-			local box = Look.box(c, "IconBox", UDim2.fromOffset(room, room), UDim2.new(0.5, 0, 0, 58))
-			box.AnchorPoint = Vector2.new(0.5, 0)
+			local across = math.min(room - 22, cw - 50)
+			local box = Look.box(c, "IconBox", UDim2.fromOffset(across, across), UDim2.new(0.5, 0, 0, 64 + room / 2))
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
 			Hud.icon(box, if x[1] == "money" then "Coin" else "Star")
 		end
 		key(c, "Go", 8, ch - bh - 8, cw - 16, bh, if on then Look.BAD else Palette.Lime, if on then "Stop" else "Start", function()
@@ -243,7 +423,7 @@ function DRAW.Vespera(f, w, h, small)
 	local step = bh + (if small then 5 else 9)
 	local function plate(name: string, k: number, title: string, note: string, picture: string, keys: number): Frame
 		local c = card(f, name, (k - 1) * (cw + gap), top, cw, ch)
-		words(c, "Name", title, head, pad, if small then 3 else 10, cw - pad * 2, true, Palette.Purple)
+		words(c, "Name", title, head, pad, if small then 3 else 10, cw - pad * 2, true)
 		local n = words(c, "Note", note, line, pad, (if small then 6 else 16) + head + 4, cw - pad * 2, false, Look.LILAC)
 		n.TextWrapped = true
 		n.TextYAlignment = Enum.TextYAlignment.Top
@@ -434,23 +614,65 @@ function DRAW.Powers(f, w, h, small)
 	words(f, "Foot", under, if small then 12 else 16, 2, h - foot + 2, w, false, Look.LILAC)
 end
 
+-- Ready to go, for whoever's busy running a show.
+local LINES = { "Admin Abuse starts soon. Stay here!", "Mega Abuse in 5 minutes. Bring your friends!", "Vespera's gate is open. Come and fight!", "Thank you all for playing!" }
+
 function DRAW.Speak(f, w, h, small)
-	local row = if small then 40 else 56
-	words(f, "Title", "Say something to everyone", if small then 18 else 26, 2, 0, w, true)
-	local top = if small then 32 else 48
-	field(f, "Word", 0, top, w, row, "Type it here", word, 90, function(t)
-		word = t
+	local row = if small then 34 else 50
+	local gap = if small then 6 else 12
+	-- What they'll all see, as it's typed.
+	local below = row * 2 + gap * 3 + (if small then 28 else 38) + (if small then 14 else 22)
+	local room = h - below
+	local stage = Look.box(f, "Preview", UDim2.fromOffset(w, room), nil, Look.WHITE)
+	Look.round(stage, 14)
+	Look.shade(stage, Color3.fromRGB(120, 176, 226), Color3.fromRGB(86, 148, 96)) -- (over the island, as good as)
+	Look.edge(stage, Color3.fromRGB(88, 78, 144), 1.5)
+	stage.ClipsDescendants = true
+	local shown: Decree.Card? = nil
+	local function show()
+		local old = shown
+		if old then
+			old.frame:Destroy()
+		end
+		local across = math.min(w - 24, if small then 460 else 640)
+		local said = { who = OwnerPanel.me.who, name = OwnerPanel.me.name, text = if string.find(word, "%S") then word else "Your words go here." }
+		local new = Decree.make(stage, said, across, small)
+		local high = new.frame.Size.Y.Offset + (if small then 20 else 44) -- (the crown stands out of the top of it)
+		new.step(60)
+		new.scale.Scale = math.min(1, (room - 8) / high)
+		new.frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		new.frame.Position = UDim2.new(0.5, 0, 0.5, if small then 5 else 12)
+		shown = new
+	end
+	show()
+	local y = room + gap
+	field(f, "Word", 0, y, w, row, "Say something to everyone", word, 90, function(t)
+		if t ~= word then
+			word = t
+			show()
+		end
 	end)
-	local y = top + row + (if small then 10 else 18)
-	choose(f, "Where", 0, y, w * 0.6, row, HERE, all, function(v)
+	y += row + gap
+	local lh = if small then 28 else 38
+	local lw = (w - gap * (#LINES - 1)) / #LINES
+	for k, line in LINES do
+		local says = string.match(line, "^[^%.]+") or line
+		says = ({ "Admin Abuse soon", "Mega Abuse in 5", "Gate's open", "Thank you" })[k] or says
+		key(f, "Line" .. k, (k - 1) * (lw + gap), y, lw, lh, DARK, says, function()
+			word = line
+			again()
+		end)
+	end
+	y += lh + gap
+	choose(f, "Where", 0, y, w * 0.56, row, HERE, all, function(v)
 		all = v
 	end)
-	key(f, "Say", w * 0.6 + 14, y, w * 0.4 - 14, row, Palette.Lime, "Say it", function()
+	key(f, "Say", w * 0.56 + gap, y, w * 0.44 - gap, row, Palette.Lime, "Say it", function()
 		if string.find(word, "%S") then
 			ask({ act = "say", text = word, all = all })
 		end
 	end)
-	words(f, "Foot", "It goes through Roblox's text filter first, then across the top of their screens.", if small then 12 else 16, 2, y + row + (if small then 8 else 14), w, false, Look.LILAC)
+	words(f, "Foot", "Roblox's text filter reads it first.", if small then 12 else 14, 2, h - (if small then 14 else 20), w, false, Look.LILAC)
 end
 
 function DRAW.Codes(f, w, h, small)
@@ -554,8 +776,10 @@ function OwnerPanel.draw(w: Panel.Window)
 	local nav = if small then 108 else 156
 	local gap = if small then 5 else 9
 	local nh = math.min((w.high - gap * (#PAGES - 1)) / #PAGES, 66)
-	for k, name in PAGES do
-		local b = Look.button(w.body, "Page" .. name, UDim2.fromOffset(nav, nh), if page == name then Palette.Gold else Palette.Purple, name, if small then 15 else 21, function()
+	for k, p in PAGES do
+		local name, on = p.name, page == p.name
+		local size = if small then 14 else 20
+		local b, t = Look.button(w.body, "Page" .. name, UDim2.fromOffset(nav, nh), if on then Palette.Gold else DARK, p.says, size, function()
 			page, sure = name, nil
 			if name == "People" or name == "Codes" then
 				OwnerPanel.ask({ act = "look" })
@@ -563,6 +787,14 @@ function OwnerPanel.draw(w: Panel.Window)
 			again()
 		end)
 		b.Position = UDim2.fromOffset(0, (k - 1) * (nh + gap))
+		-- (Its picture first, and the word after it.)
+		local side = math.min(nh - (if small then 9 else 14), 40)
+		local box = Look.box(t.Parent :: Instance, "IconBox", UDim2.fromOffset(side, side), UDim2.new(0, if small then 6 else 10, 0.5, 0))
+		box.AnchorPoint = Vector2.new(0, 0.5)
+		Hud.icon(box, p.icon)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Position = UDim2.fromOffset(side + (if small then 11 else 18), 0)
+		t.Size = UDim2.new(1, -side - (if small then 13 else 22), 1, 0)
 	end
 	local x = nav + (if small then 12 else 20)
 	local f = Look.box(w.body, "Page", UDim2.fromOffset(w.wide - x, w.high), UDim2.fromOffset(x, 0))
@@ -580,6 +812,11 @@ function OwnerPanel.of(): string
 	local _, money = Party.running("money", now)
 	local _, luck = Party.running("luck", now)
 	-- (Never under somebody's fingers while they type.)
+	if page == "Shows" then
+		local plan, t = Shows.now(now)
+		local act = if plan then Shows.act(plan, t) else nil
+		return page .. version .. (if plan and t < plan.ends then plan.id .. (if act then act.from else math.min(0, math.floor(t / 60))) else "")
+	end
 	local live = page == "Events" and (math.ceil(math.max(0, money - now) / 60) .. "/" .. math.ceil(math.max(0, luck - now) / 60)) or ""
 	if page == "Vespera" then
 		local at: any = ReplicatedStorage:FindFirstChild("Vespera")
