@@ -1,7 +1,7 @@
 -- Not a test: people against people. Rounds with no computer players in them (or few), and somebody
 -- different in every body: how good they are, how they play, what they hit with and how trained they are.
 -- For finding out who always wins, who never does, and who can spoil it for the rest.
---   lune run tests/versus.luau skill|style|weapon|levels|grief|friends|away|first [rounds] [seed]
+--   lune run tests/versus.luau skill|style|weapon|against|levels|grief|friends|away|first [rounds] [seed]
 -- The people are stand-ins (tests/person.luau). What happens to them is measured; whether they'd mind isn't.
 local process = require("@lune/process")
 local Load = require("./load")
@@ -121,6 +121,16 @@ elseif how == "weapon" then
 		play(SEED + s, who)
 	end
 	tell("Eight weapons, in the hands of eight people as good as each other")
+elseif how == "against" then
+	-- Four with the first bat, four with something else (the fourth argument): much the surest way to tell.
+	for s = 1, N do
+		local who = {}
+		for k = 1, 8 do
+			table.insert(who, { name = if k % 2 == 0 then "Bat" else process.args[4], weapon = if k % 2 == 0 then "Bat" else process.args[4], skill = 0.6 })
+		end
+		play(SEED + s, who)
+	end
+	tell("The first bat against one other weapon")
 elseif how == "levels" then
 	for s = 1, N do
 		local who = {}

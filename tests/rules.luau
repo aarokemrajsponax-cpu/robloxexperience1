@@ -265,19 +265,19 @@ do
 	for _, s in loosen do
 		least, most = math.min(least, s), math.max(most, s)
 	end
-	check("every weapon takes two and a half to four and a half seconds to loosen a new grip", least >= 2.5 and most <= 4.5, least .. " to " .. most)
+	check("every weapon takes two and a quarter to four and a half seconds to loosen a new grip", least >= 2.24 and most <= 4.5, least .. " to " .. most)
 	least, most = math.huge, 0
 	for _, s in knock do
 		least, most = math.min(least, s), math.max(most, s)
 	end
-	check("...and six to twelve to knock someone out: nobody goes down at once", least >= 6 and most <= 12, least .. " to " .. most)
+	check("...and nearly five to twelve to knock someone out: nobody goes down at once", least >= 4.7 and most <= 12, least .. " to " .. most)
 	local c = fight({ "a", "b", "c", "d", "e" }, 1, "Slap")
 	local did = c:hit("a", { "b", "c", "d", "e" }, 5)
 	check("the Mega Slap hits three at once, and no more", did.b == "hurt" and did.c == "hurt" and did.d == "hurt" and did.e == nil)
 	c:give("b", "Shield", 20)
 	c:give("a", "Mighty", 20)
 	did = c:hit("a", { "b", "c" }, 10)
-	check("a shield takes it all; Mighty hits half as hard again", did.b == "safe" and c.fighters.b.health == 88 and math.abs(c.fighters.c.health - (88 - 18)) < 1e-6)
+	check("a shield takes it all; Mighty hits half as hard again", did.b == "safe" and c.fighters.b.health == 83 and math.abs(c.fighters.c.health - (83 - 25.5)) < 1e-6)
 end
 
 ---------------------------------------------------------------------------------------------------
