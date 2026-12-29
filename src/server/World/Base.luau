@@ -116,11 +116,11 @@ end
 
 local function nest(parent: Instance, inside: Instance, c: CFrame, k: number)
 	local m = Kit.model(parent, "Nest" .. k)
-	Kit.cylinder(m, "Foot", 6.4, 0.7, c * CF(0, 0.35, 0), Palette.Slate, { shadow = false })
-	Kit.cylinder(m, "FootGlow", 6.7, 0.3, c * CF(0, 0.2, 0), Palette.Violet, { material = Neon, shadow = false })
+	-- (Ten of them in eight houses: as few pieces as look right, and only the stand itself is there from afar.)
+	Kit.cylinder(inside, "Foot", 6.4, 0.7, c * CF(0, 0.35, 0), Palette.Slate, { shadow = false })
 	Kit.cylinder(m, "Stand", 4.2, 2.2, c * CF(0, 1.5, 0), Palette.Trim, { solid = true, shadow = false })
-	Kit.cylinder(m, "StandRim", 4.9, 0.36, c * CF(0, 2.45, 0), Palette.Gold, { shine = 0.12, shadow = false })
-	Kit.cylinder(m, "Cushion", 4.4, 0.34, c * CF(0, 2.72, 0), shade(Palette.Violet, -0.5), { shadow = false })
+	Kit.cylinder(inside, "StandRim", 4.9, 0.36, c * CF(0, 2.45, 0), Palette.Gold, { shine = 0.12, shadow = false })
+	Kit.cylinder(inside, "Cushion", 4.4, 0.34, c * CF(0, 2.72, 0), shade(Palette.Violet, -0.5), { shadow = false })
 	if Plot.raised(k) then
 		-- (The wall behind each is a lit niche.)
 		Scenery.niche(inside, c * CF(3.6, -0.6, 0) * A(0, math.rad(90), 0), 5.6, 9.4, Palette.Violet, shade(Palette.Violet, -0.55))

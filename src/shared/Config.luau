@@ -632,6 +632,39 @@ local Config = {
 		{ cocoon = "Legendary" },
 	} :: { { cocoon: string?, minutes: number?, least: number? } },
 
+	-- The Cocoon Road: a new one every day (it turns when the goals do). Every round played is a step along it,
+	-- and winning a cocoon one more; at some of the steps there's something waiting. It ends: about eight
+	-- rounds, and it's walked for the day. Nothing's lost by leaving it half way.
+	Road = {
+		round = 1,
+		win = 1,
+		stops = {
+			{ at = 1, minutes = 3, least = 150 },
+			{ at = 3, cocoon = "Uncommon" },
+			{ at = 6, minutes = 10, least = 800 },
+			{ at = 9, cocoon = "Rare" },
+			{ at = 12, cocoon = "Epic" },
+		} :: { { at: number, cocoon: string?, minutes: number?, least: number? } },
+	},
+
+	-- The Runaway: every so often a cocoon gets loose on the island and runs for it, round and round the road
+	-- (Shared/Runaway). Anybody who touches it tags it, for a few coins, and it's off again like a rocket; and
+	-- whoever makes the last tag keeps it. `at`: seconds into every `every`, by the clock, clear of the Storm.
+	Runaway = {
+		on = true,
+		every = 300,
+		at = 100,
+		lasts = 60,
+		speed = 15, -- studs a second (nobody's slower than 20 on the island)
+		dash = { speed = 36, time = 1.1 }, -- and right after a tag, when it can't be tagged
+		reach = 6.5,
+		tags = { first = 3, each = 2, most = 9 }, -- to catch it: with one person about, for each one more, and at most
+		coin = { seconds = 20, least = 25, most = 5 }, -- for a tag: this much of what their pets earn, for so many tags each
+		kinds = { { "Common", 46 }, { "Uncommon", 34 }, { "Rare", 16 }, { "Epic", 4 } } :: { { any } }, -- what it is, of a hundred
+		day = 5, -- this many a day are theirs to keep; after that the last tag pays...
+		instead = { minutes = 4, least = 400 }, -- ...so many minutes of what their pets earn
+	},
+
 	-- A message from Roblox to a player who's asked for one, this long after they've gone: their pets have
 	-- earned all they can. `message`: the notification string's Asset ID (Services/Remind says how to make
 	-- it). Without it there's no such button and nothing's ever sent.

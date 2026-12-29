@@ -32,6 +32,8 @@ local Herald = require(script.Parent.Parent.UI.Herald)
 local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Road = require(ReplicatedStorage.Shared.Road)
+local Runaway = require(ReplicatedStorage.Shared.Runaway)
 local Goodbye = require(script.Parent.Parent.UI.Goodbye)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
@@ -44,6 +46,7 @@ local BuddyView = require(script.Parent.Parent.Views.BuddyView)
 local Cheer = require(script.Parent.Cheer)
 local SidekickView = require(script.Parent.Parent.Views.SidekickView)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
+local RunawayView = require(script.Parent.Parent.Views.RunawayView)
 local Butterflies = require(script.Parent.Parent.Views.Butterflies)
 local CrownTag = require(script.Parent.Parent.Views.CrownTag)
 local DomainView = require(script.Parent.Parent.Views.DomainView)
@@ -276,12 +279,26 @@ function Home.use()
 	end
 end
 
--- Straight back to your own base.
--- The one of the day's three nearest to done, of those that aren't: for a round's results.
-function Home.toward(): { line: string, icon: string, did: number, most: number, pay: string }?
+-- What's next on the Cocoon Road, and how many steps off. nil: walked to the end, or still learning.
+local function road(y: You): (Road.Stop?, number, string)
+	local steps = Road.steps(y.save.walk, Workspace:GetServerTimeNow())
+	local stop = Road.next(steps)
+	if not stop then
+		return nil, steps, ""
+	end
+	return stop, steps, if stop.cocoon then stop.cocoon .. " cocoon" else Short.money(Road.pay(stop, y.income or 0))
+end
+
+-- For a round's results: how far it is to what's next on the road; or once that's been walked, the one of the
+-- day's three goals nearest to done.
+function Home.toward(): { line: string, icon: string, did: number, most: number, pay: string, cocoon: string? }?
 	local y = you
 	if not y then
 		return nil
+	end
+	local stop, steps, what = road(y)
+	if stop then
+		return { line = "Cocoon Road: " .. what, icon = "Gift", did = steps, most = stop.at, pay = "", cocoon = stop.cocoon }
 	end
 	local best, far = nil, -1
 	for _, g in Goals.list(y.save.goals, player.UserId, Workspace:GetServerTimeNow()) do
@@ -293,6 +310,7 @@ function Home.toward(): { line: string, icon: string, did: number, most: number,
 	return best
 end
 
+-- Straight back to your own base.
 function Home.toBase()
 	if you and Home.atHome() and not training() and not Doors.shutting() and not Reveal.running() then
 		Panel.close()
@@ -555,6 +573,28 @@ function SHOW.present(e)
 		life = 6,
 	})
 end
+function SHOW.road(e)
+	Herald.show({
+		title = if e.last then "You walked it all!" else "Cocoon Road!",
+		line = (if e.cocoon then Short.one(e.cocoon, true) .. " cocoon was waiting there." else Short.money(e.money) .. " was waiting there.") .. (if e.last then " A new road tomorrow!" else ""),
+		colour = if e.cocoon then Look.rarity(e.cocoon) else Palette.Gold,
+		cocoon = e.cocoon,
+		icon = if e.cocoon then nil else "Coin",
+		sound = "fanfare",
+		life = 4.5,
+	})
+end
+-- You tagged the runaway.
+function SHOW.tag(e)
+	Sounds.play("hook", { pitch = 1.1 + math.random() * 0.15 })
+	local at = RunawayView.where
+	if at then
+		Effects.word(if e.left > 0 then "TAG!" else "GOTCHA!", at + Vector3.new(0, 7.4, 0), Palette.Yellow)
+	end
+	if e.amount then
+		Toasts.show("+" .. Short.money(e.amount) .. (if e.left > 0 then "  Tagged! " .. e.left .. " more to catch it" else "  Tagged!"), Palette.shade(Palette.Gold, 0.35), nil, 2)
+	end
+end
 function SHOW.owner(e)
 	local own = pressed ~= nil
 	if own and e.text ~= "" then
@@ -609,7 +649,7 @@ function SHOW.staying()
 end
 
 -- News that waits while a cocoon is opening: nothing talks over that. One at a time after it.
-local LATER: { [string]: boolean } = { goal = true, goals = true, earned = true, friend = true, gift = true, present = true, season = true, away = true }
+local LATER: { [string]: boolean } = { goal = true, goals = true, road = true, earned = true, friend = true, gift = true, present = true, season = true, away = true }
 local later: { any } = {}
 local laterAt = 0
 local function catchUp(now: number)
@@ -659,6 +699,35 @@ end
 function NEWS.won(e)
 	if e.who ~= player.UserId and Config.Rarities[e.rarity] and (Home.atHome() or Pets.finest(e.rarity)) then
 		Herald.show({ title = e.rarity .. " cocoon won!", line = e.name .. " held on to it.", colour = Look.rarity(e.rarity), cocoon = e.rarity })
+	end
+end
+-- (The runaway: for whoever's on the island. Nobody in a round, or still learning, hears of it.)
+local function chasing(): boolean
+	return Home.atHome() and you ~= nil and you.save.step == 0
+end
+function NEWS.runaway(e)
+	if chasing() and Config.Rarities[e.rarity] then
+		Herald.show({ title = "A cocoon got loose!", line = "Run outside and tag it! The last tag keeps it.", colour = Look.rarity(e.rarity), cocoon = e.rarity, life = 4.5, sound = "notice", first = true })
+	end
+end
+function NEWS.caught(e)
+	if not Config.Rarities[e.rarity] then
+		return
+	end
+	RunawayView.caught(e.rarity)
+	if e.who == player.UserId then
+		Herald.show({
+			title = "You caught it!",
+			line = if e.money then "That's today's five cocoons, so here's " .. Short.money(e.money) .. "!" else "The " .. e.rarity .. " cocoon is yours. It's in a nest at home!",
+			colour = Look.rarity(e.rarity), cocoon = e.rarity, life = 5, sound = "fanfare", first = true,
+		})
+	elseif chasing() then
+		Toasts.show(e.name .. " caught the runaway cocoon!", Palette.shade(Look.rarity(e.rarity), 0.3))
+	end
+end
+function NEWS.gone(_e)
+	if chasing() then
+		Toasts.show("It got away! Another one will turn up soon.", Palette.Blue)
 	end
 end
 function NEWS.party(e)
@@ -869,6 +938,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			end
 		end
 	end
+	local loose = if s.step == 0 then Runaway.on(serverNow) else nil
 	if Bandit.on() then
 		local spot = Bandit.spot()
 		return if spot then "He's got your cocoon! Snatch it back!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
@@ -884,6 +954,10 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			return "Ride up and win another cocoon!", {}
 		end
 		return "Press PLAY to win another cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
+	elseif loose then
+		-- (While it lasts it comes first: everything else will still be there in a minute.)
+		local where = RunawayView.where
+		return string.format("Tag the runaway cocoon! %s  %s", if loose.left == 1 then "Last tag!" else loose.left .. " tags left", Short.time(loose.ends - serverNow)), if at and where and flat(at, where) > 14 then way(frame, at, where) else {}
 	elseif machine then
 		return "Get stronger: use a training machine!", to(machine + Vector3.new(4, 0, 0))
 	elseif ready then
@@ -912,6 +986,15 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		local has = math.floor(s.money)
 		if has < next_.price then
 			showMe = nil
+			-- (And when it's only a step or two to what's next on the road, that first.)
+			local stop, steps, what = road(y)
+			if stop and stop.at - steps <= 2 then
+				local n = stop.at - steps
+				return string.format("%s: %s!", if n == 1 then "1 more round" else n .. " steps to go", if stop.cocoon then Short.one(what) else what), {}, function()
+					Menus.open("Goals")
+					Menus.tab("Road")
+				end
+			end
 			return string.format("%s: %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
 		end
 		local menu, kind = next_.menu, next_.train
@@ -1185,12 +1268,14 @@ function Home.step(now: number, dt: number, phase: string?)
 		Reveal.stop(camera)
 		Bandit.stop()
 		HomeHud.show(false)
+		RunawayView.step(now, dt, serverNow, nil)
 		Tour.left()
 		Trail.step(now, nil, {})
 		return
 	end
 	local at = if root then root.CFrame.Position else nil
 	LobbyView.step(now)
+	Steady.run("The runaway", RunawayView.step, now, dt, serverNow, if camera then camera.CFrame.Position else at)
 	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
 	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting), at)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)

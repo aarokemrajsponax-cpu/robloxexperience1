@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Presents = require(ReplicatedStorage.Shared.Presents)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
@@ -63,6 +64,8 @@ export type Save = {
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
 	presents: Presents.Kept, -- the days' presents
+	walk: Road.Kept, -- how far along today's Cocoon Road they are
+	runaway: { day: number, got: number }, -- runaway cocoons caught that day
 	counts: { [string]: number }, -- things done, ever (Shared/Awards)
 	awards: { [string]: boolean }, -- the ones they've had
 	phone: { flaps: number, dunks: number, cuddles: number }, -- their best on the While You Wait phone, and how many times a pet has loved it
@@ -119,6 +122,8 @@ local TEMPLATE: Save = {
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
 	presents = { day = 0, got = 0 },
+	walk = { day = 0, steps = 0 },
+	runaway = { day = 0, got = 0 },
 	counts = {},
 	awards = {},
 	phone = { flaps = 0, dunks = 0, cuddles = 0 },
@@ -261,6 +266,8 @@ local function tidy(save: Save)
 		end
 	end
 	save.presents.day, save.presents.got = whole(save.presents.day, 0, 1e6, 0), whole(save.presents.got, 0, 1e6, 0)
+	save.walk.day, save.walk.steps = whole(save.walk.day, 0, 1e6, 0), whole(save.walk.steps, 0, Road.LONG, 0)
+	save.runaway.day, save.runaway.got = whole(save.runaway.day, 0, 1e6, 0), whole(save.runaway.got, 0, 1e3, 0)
 	local Awards = require(ReplicatedStorage.Shared.Awards)
 	for name, count in save.counts do
 		if Awards.COUNTS[name] then

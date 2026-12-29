@@ -20,6 +20,7 @@ local Dress = require(script.Parent.Dress)
 local GateMenu = require(script.Parent.GateMenu)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Presents = require(ReplicatedStorage.Shared.Presents)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local OwnerPanel = require(script.Parent.OwnerPanel)
@@ -128,7 +129,7 @@ local GREEN = Color3.fromRGB(140, 240, 120) -- money coming in
 local QUIET = Color3.fromRGB(66, 48, 146) -- a page of a menu that isn't the one you're on
 local function tabs(w: Panel.Window, names: { { string } })
 	-- (Four of them: a little narrower, so there's still room for the name of the menu and the money.)
-	local wide, high = if w.small then 108 elseif #names > 3 then 118 else 142, Panel.key(w.small)
+	local wide, high = if w.small then (if #names > 4 then 92 else 108) elseif #names > 4 then 96 elseif #names > 3 then 118 else 142, Panel.key(w.small)
 	for k, n in names do
 		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(wide, high), if tab == n[1] then Palette.Yellow else QUIET, n[2], if w.small then 15 else 19, function()
 			tab, page, rolled = n[1], 1, 0
@@ -1614,7 +1615,7 @@ local function guide(w: Panel.Window)
 	for k, s in {
 		{ "Lift", "Ride up", "Press PLAY. More players, faster start! Or press START NOW to fight bots.", Palette.Sky },
 		{ "Grab", "Grab a cocoon", "Be the last to hold it when the clock hits zero.", Palette.Lime },
-		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Four can open at once.", Palette.Purple },
+		{ "Paw", "Open it at home", "Every cocoon has a pet inside. Ten can open at once.", Palette.Purple },
 		{ "Coin", "Grow", "Pets earn money for training, weapons and abilities.", Palette.Gold },
 	} :: { { any } } do
 		local f = card(w.body, "Step" .. k, (k - 1) * (cw + gap), 0, cw, w.high - foot, s[4], 3)
@@ -1700,6 +1701,92 @@ local function today(w: Panel.Window)
 		t.Size = UDim2.new(1, -foot - 34, 0, line[2] + 6)
 		Look.outline(t, 2)
 	end
+end
+
+-- The Cocoon Road: twelve stones, out along the top and back along the bottom, with what's waiting standing
+-- on its stones, and the pet that's walking with them on the one they've got to.
+local GRASS, GRASS_DARK = Color3.fromRGB(104, 196, 92), Color3.fromRGB(58, 142, 74)
+local SAND, STONE_, STONE_LIT = Color3.fromRGB(240, 214, 150), Color3.fromRGB(214, 206, 226), Palette.Yellow
+local function road(w: Panel.Window)
+	local now = Workspace:GetServerTimeNow()
+	local steps = Road.steps(save.walk, now)
+	local small = w.small
+	local head, foot = if small then 26 else 38, if small then 24 else 34
+	local top = words(w.body, "Head", "Play a round: 1 step. Win a cocoon: 2 steps!", if small then 17 else 24, 0, true)
+	top.Size = UDim2.new(1, 0, 0, head)
+	Look.outline(top, 2.5)
+	local high = w.high - head - foot
+	local field = Look.box(w.body, "Field", UDim2.fromOffset(w.wide, high), UDim2.fromOffset(0, head), Look.WHITE)
+	Look.round(field, 18)
+	Look.shade(field, GRASS, GRASS_DARK)
+	Look.edge(field, Look.INK, 3)
+	local across = Road.LONG / 2
+	local cell, row = w.wide / (across + 0.5), high / 2
+	local wide = math.min(row * 0.3, if small then 40 else 58) -- the road's own width
+	-- Where each step is: its middle, on the field.
+	local function at(k: number): Vector2
+		local n, line = if k <= across then k else Road.LONG + 1 - k, if k <= across then 0 else 1
+		return Vector2.new((n - 0.08) * cell, (line + 0.68) * row)
+	end
+	-- The road: a dark edge under it, then its sand.
+	for pass, x in { { 12, Color3.fromRGB(44, 106, 66) }, { 0, SAND } } :: { { any } } do
+		local grow = x[1]
+		local a, b = at(1), at(across)
+		for line = 0, 1 do
+			local y = (line + 0.68) * row
+			local from = if line == 0 then -cell else a.X - wide / 2
+			local f = Look.box(field, "Way" .. pass, UDim2.fromOffset(b.X - from + wide / 2 + grow, wide + grow), UDim2.fromOffset(from - (if line == 0 then 0 else grow / 2), y - (wide + grow) / 2), x[2])
+			Look.round(f, -1)
+		end
+		local f = Look.box(field, "Bend" .. pass, UDim2.fromOffset(wide + grow, row + wide + grow), UDim2.fromOffset(b.X - (wide + grow) / 2, 0.68 * row - (wide + grow) / 2), x[2])
+		Look.round(f, -1)
+	end
+	field.ClipsDescendants = true
+	local stops: { [number]: Road.Stop } = {}
+	for _, stop in Config.Road.stops do
+		stops[stop.at] = stop
+	end
+	local next_ = Road.next(steps)
+	for k = 1, Road.LONG do
+		local p, stop = at(k), stops[k]
+		local been = k <= steps
+		local size = wide * (if stop then 0.94 else 0.62)
+		local s = Look.box(field, "Step" .. k, UDim2.fromOffset(size, size), UDim2.fromOffset(p.X, p.Y), if been then STONE_LIT else STONE_)
+		s.AnchorPoint = Vector2.new(0.5, 0.5)
+		s.ZIndex = 3
+		Look.round(s, -1)
+		Look.edge(s, Look.INK, if stop then 3 else 2)
+		if stop then
+			-- (What's waiting there; once it's been had, only a ghost of it.)
+			local art = row * 0.62
+			local box = Look.box(field, "Art" .. k, UDim2.fromOffset(art, art), UDim2.fromOffset(p.X, p.Y + wide * 0.12))
+			box.AnchorPoint, box.ZIndex = Vector2.new(0.5, 1), 5
+			local drawn = (if stop.cocoon then Hud.eggIcon(box, stop.cocoon) else Hud.icon(box, "Coin")) :: any
+			drawn.ZIndex = 5
+			if been then
+				drawn.ImageTransparency = 0.55
+			end
+			local name = words(field, "What" .. k, if been then "Yours!" elseif stop.cocoon then stop.cocoon else Short.money(Road.pay(stop, Menus.income)), if small then 14 else 19, 0, true, if been then Look.bright(Palette.Lime) elseif stop.cocoon then Look.bright(Look.rarity(stop.cocoon)) else Palette.Yellow)
+			name.Size = UDim2.fromOffset(cell * 1.5, if small then 18 else 24)
+			name.AnchorPoint, name.Position, name.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(p.X, p.Y + wide * 0.52), 6
+			Look.outline(name, if small then 2.5 else 3)
+			if stop == next_ then
+				local glow = Look.edge(s, Palette.Lime, 4)
+				glow.Name = "Next"
+			end
+		end
+	end
+	-- Whoever's walking with them, on the step they've got to (or about to take the first).
+	local with = Economy.buddy(save.pets, save.buddy or 0)
+	local here = if steps > 0 then at(steps) else at(1) - Vector2.new(cell * 0.56, 0)
+	local art = row * 0.56
+	local box = Look.box(field, "Walker", UDim2.fromOffset(art, art), UDim2.fromOffset(here.X, here.Y + wide * 0.3))
+	box.AnchorPoint, box.ZIndex = Vector2.new(0.5, 1), 8
+	local drawn: any = if with then pet(box, with.id, nil, with.finish) else Hud.icon(box, "Paw")
+	drawn.ZIndex = 8
+	local left = hours(Goals.left(now))
+	local t = words(w.body, "Foot", if steps >= Road.LONG then "You walked it all! A new road in " .. left .. "." else steps .. " of " .. Road.LONG .. " steps. A new road every day: this one ends in " .. left .. ".", if small then 14 else 18, w.high - foot + (if small then 3 else 7), true, Look.SOFT)
+	t.Size = UDim2.new(1, 0, 0, if small then 18 else 24)
 end
 
 -- The presents: seven days to a card, the last of them twice as wide.
@@ -2179,8 +2266,10 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		spends = true,
 		high = 500,
 		draw = function(w)
-			tabs(w, { { "Mine", "Today" }, { "Presents", "Presents" }, { "Awards", "Awards" }, { "Stars", "Stars" } })
-			if tab == "Stars" then
+			tabs(w, { { "Mine", "Today" }, { "Road", "Road" }, { "Presents", "Presents" }, { "Awards", "Awards" }, { "Stars", "Stars" } })
+			if tab == "Road" then
+				road(w)
+			elseif tab == "Stars" then
 				stars(w)
 			elseif tab == "Awards" then
 				awards(w)
@@ -2191,7 +2280,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 			end
 		end,
 		of = function()
-			local bits = { tab, tostring(save.stars), tostring(math.floor(Goals.left(Workspace:GetServerTimeNow()) / 60)), save.presents.day .. " " .. save.presents.got }
+			local bits = { tab, tostring(save.stars), tostring(math.floor(Goals.left(Workspace:GetServerTimeNow()) / 60)), save.presents.day .. " " .. save.presents.got, tostring(Road.steps(save.walk, Workspace:GetServerTimeNow())) }
 			for _, g in Goals.list(save.goals, Menus.me, Workspace:GetServerTimeNow()) do
 				table.insert(bits, g.kind .. g.did .. tostring(g.paid))
 			end

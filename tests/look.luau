@@ -1186,6 +1186,23 @@ function SHOW.bandit()
 		end
 	end
 end
+-- The runaway cocoon, one of each kind it can be, in full flight along the road.
+function SHOW.runaway()
+	SHOW.lobby()
+	local Runaway, RunawayView = Load.module("src/shared/Runaway"), Load.module("src/client/Views/RunawayView")
+	for k, rarity in { "Common", "Uncommon", "Rare", "Epic" } do
+		local h = RunawayView.make(rarity)
+		h.turn = 26 - k * 5
+		for _ = 1, 2 do
+			RunawayView.pose(h, Runaway.at(h.turn, 1), 1.7 + k * 0.31, 100, (k - 1) / 3)
+		end
+		for _, m in h.folder:GetChildren() do
+			settle(m)
+		end
+	end
+	local a, b = Runaway.at(16, 1), Runaway.at(21, 1)
+	print("AT", a.Position, a.LookVector, b.Position)
+end
 -- One of the finer cocoons part way through opening: FILM=Secret AT=2.4 PET=raven. (The camera it would
 -- have then is printed: tools/view wants it told.)
 function SHOW.film()

@@ -265,7 +265,10 @@ function Scenery.sign(parent: Instance, name: string, size: Vector3, at: CFrame,
 	local edge = frame or Palette.Warm
 	local thick = size.Z
 	Kit.block(parent, "SignFrame", V(size.X + 0.7, size.Y + 0.7, thick * 0.8), at, edge, { material = Neon, shadow = false })
-	Kit.block(parent, "SignBack", V(size.X + 1.3, size.Y + 1.3, thick * 0.6), at, Palette.Trim, { shadow = false })
+	-- (A little label does without the rim round the outside.)
+	if size.X >= 4 then
+		Kit.block(parent, "SignBack", V(size.X + 1.3, size.Y + 1.3, thick * 0.6), at, Palette.Trim, { shadow = false })
+	end
 	local board = Kit.block(parent, name, size + V(0, 0, 0.2), at, face or Palette.Ink, { shadow = false })
 	-- (A gold pin at each corner of the bigger ones.)
 	if size.X >= 6 then

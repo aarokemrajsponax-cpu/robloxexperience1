@@ -21,7 +21,7 @@ export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
 -- The goal of the day's that's nearest to done (and what it pays): so a round nobody won was still for something.
-export type Toward = { line: string, icon: string, did: number, most: number, pay: string }
+export type Toward = { line: string, icon: string, did: number, most: number, pay: string, cocoon: string? }
 -- A cocoon taken with next to no time left: who by and who from (either of them "You").
 export type Steal = { left: number, who: string, whom: string, rarity: string }
 export type View = {
@@ -858,7 +858,11 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 		local f = Look.box(card, "Toward", UDim2.fromOffset(wide, tall), UDim2.fromOffset(if small then 14 else 20, if small then 164 else y + 38), Look.WHITE, 0.9)
 		Look.round(f, 12)
 		local art = Look.box(f, "IconBox", UDim2.fromOffset(tall - 8, tall - 8), UDim2.fromOffset(4, 4))
-		icon(art, toward.icon)
+		if toward.cocoon then
+			eggIcon(art, toward.cocoon)
+		else
+			icon(art, toward.icon)
+		end
 		-- (What it is, right across; how far along it is under that, with what it pays.)
 		local left, foot = tall + 2, if small then 21 else 28
 		local what = Look.text(f, "Line", math.min(if small then 14 else 17, math.floor((wide - left - 8) / (#toward.line * 0.54))), true)
@@ -869,7 +873,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 		local pay = Look.text(f, "Pay", if small then 14 else 17, true, Look.bright(Palette.Lime))
 		pay.Position, pay.Size = UDim2.new(1, if small then -66 else -82, 0, foot), UDim2.fromOffset(if small then 58 else 74, if small then 19 else 22)
 		pay.TextXAlignment = Enum.TextXAlignment.Right
-		pay.Text = if done then "Done!" else "+" .. toward.pay
+		pay.Text = if done then "Done!" elseif toward.pay == "" then "" else "+" .. toward.pay
 		local n = Look.text(f, "Count", if small then 13 else 16, true, Look.LILAC)
 		n.Position, n.Size = UDim2.new(1, if small then -112 else -140, 0, foot), UDim2.fromOffset(if small then 44 else 54, if small then 19 else 22)
 		n.Text = toward.did .. "/" .. toward.most

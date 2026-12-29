@@ -986,6 +986,44 @@ do
 	Daily.count(fay, picks[2], 1000)
 	Daily.count(fay, picks[3], 1000)
 	check("all three: a cocoon as well", #save.hatching + #save.queue == eggs + 1 and save.hatching[#save.hatching].rarity == Config.Goals.gift and save.goals.gift)
+	do
+		-- The Cocoon Road: a round's a step, a win's two, and what's passed is theirs, once.
+		local Road, S = Load.module("src/shared/Road"), Config.Road.stops
+		local said = {}
+		local show = Bases.show
+		Bases.show = function(player, kind, e)
+			if kind == "road" then
+				table.insert(said, e)
+			end
+			return show(player, kind, e)
+		end
+		local report = Load.module("src/server/Services/RoundService").onReport
+		local real = Daily.count
+		Daily.count = function() end
+		local function round(won, did)
+			report(fay, { hits = if did == false then 0 else 3, outs = 0, grabs = if did == false then 0 else 2, held = 0, won = won, best = 0, snatched = 0, lastSteals = 0, fires = 0 })
+		end
+		local function steps()
+			return Road.steps(save.walk, Load.clock + 5000)
+		end
+		local counts, awards = table.clone(save.counts), table.clone(save.awards)
+		save.walk = { day = 0, steps = 0 }
+		local cash, had = save.money, #save.hatching + #save.queue
+		round(0, false)
+		check("the road: a round stood through isn't a step", steps() == 0 and #said == 0)
+		round(0)
+		check("...one played is, and the first pays there and then", steps() == 1 and #said == 1 and said[1].money == Road.pay(S[1], Bases.earns(fay)) and save.money == cash + said[1].money, steps())
+		round(1)
+		check("...one won is two, and the cocoon waiting there is theirs", steps() == 3 and #said == 2 and said[2].cocoon == S[2].cocoon and #save.hatching + #save.queue == had + 1, steps())
+		for _ = 1, 9 do
+			round(1)
+		end
+		check("...it has an end: all of it once, and nothing more that day", steps() == Road.LONG and #said == #S and said[#S].last and #save.hatching + #save.queue == had + 3, steps() .. " " .. #said)
+		check("...and the next one starts the day after", Road.steps(save.walk, Load.clock + 5000 + 86400) == 0 and Road.next(0).at == S[1].at)
+		check("...a real evening: about eight rounds, with half of them won", Road.LONG / 1.5 >= 6 and Road.LONG / 1.5 <= 9)
+		Bases.show, Daily.count = show, real
+		save.counts, save.awards = counts, awards
+	end
 	save.goals.day -= 1
 	Daily.count(fay, picks[1], 1)
 	check("a new day starts from nothing", save.goals.did[picks[1]] == 1 and not save.goals.paid[picks[1]] and not save.goals.gift)
@@ -1388,6 +1426,8 @@ do
 		match.contest.fighters[id].holding = 1
 	end
 	local rarity = match.things[1].rarity
+	-- (Today's road walked already: that's paid as well, and has its own test.)
+	save.walk = { day = Load.module("src/shared/Goals").day(Load.clock + 5000), steps = 12 }
 	local before, cocoons = save.money, #save.hatching
 	local from = #Load.sent + 1
 	untilPhase("Results", 5)

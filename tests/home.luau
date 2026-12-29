@@ -57,7 +57,7 @@ end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	found = found, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -521,6 +521,35 @@ for _, device in Draw.devices do
 	local list = Goals.list(save.goals, 0, Load.clock + 5000)
 	check(name .. ": the day's three goals: what, how far along, and what each pays", #list == 3 and body().Goal1.Line.Text == list[1].line and body().Goal1.Count.Text == list[1].did .. "/" .. list[1].most and string.find(body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text, "+$6.84K", 1, true) ~= nil, body().Goal1.Pay.Text .. body().Goal2.Pay.Text .. body().Goal3.Pay.Text)
 	check(name .. ": ...what all three bring, and when they change, with no threat in it", string.find(body().Gift.Line1.Text, "Rare cocoon") ~= nil and string.find(body().Gift.Line2.Text, "Missing a day costs nothing") ~= nil)
+	do
+		-- The Cocoon Road: not begun, on the way, and walked.
+		local Road, Look_ = Load.module("src/shared/Road"), Look
+		local day = Goals.day(Load.clock + 5000)
+		Menus.tab("Road")
+		save.walk = { day = day - 1, steps = 9 }
+		Menus.draw(true)
+		check(name .. ": the Cocoon Road: a new day, a new one, with everything on it still to come", string.find(body().Foot.Text, "^0 of 12") ~= nil and body().Field.What3.Text == "Uncommon" and body().Field.What9.Text == "Rare" and body().Field.What12.Text == "Epic" and string.sub(body().Field.What1.Text, 1, 1) == "$", body().Foot.Text)
+		draw("road-new")
+		save.walk = { day = day, steps = 7 }
+		Menus.draw(true)
+		draw("road")
+		local walker, step = body().Field.Walker, body().Field.Step7
+		check(name .. ": ...what they've had is ticked off, and their pet's on the step they've got to", body().Field.What6.Text == "Yours!" and body().Field.What9.Text == "Rare" and math.abs(walker.Position.X.Offset - step.Position.X.Offset) < 1 and step.BackgroundColor3 == Load.module("src/shared/Palette").Yellow)
+		local out = nil
+		for _, d in body().Field:GetChildren() do
+			if d:IsA("TextLabel") or d.Name == "Walker" or string.find(d.Name, "^Art") then
+				local x, y = d.Position.X.Offset - d.Size.X.Offset * d.AnchorPoint.X, d.Position.Y.Offset - d.Size.Y.Offset * d.AnchorPoint.Y
+				if (d:IsA("TextLabel") and (Look_.wide(d.Text, d.TextSize, true) / 2 > math.min(d.Position.X.Offset, body().Field.Size.X.Offset - d.Position.X.Offset)) or not d:IsA("TextLabel") and (x < -8 or x + d.Size.X.Offset > body().Field.Size.X.Offset + 8)) or y < -4 or y + d.Size.Y.Offset > body().Field.Size.Y.Offset + 2 then
+					out = d.Name .. " " .. x .. " " .. y
+				end
+			end
+		end
+		check(name .. ": ...all of it inside its field", out == nil, out)
+		save.walk = { day = day, steps = Road.LONG }
+		Menus.draw(true)
+		check(name .. ": ...and at the end it says so", string.find(body().Foot.Text, "walked it all") ~= nil)
+		save.walk = { day = 0, steps = 0 }
+	end
 	Menus.tab("Presents")
 	Menus.draw(true)
 	draw("presents")

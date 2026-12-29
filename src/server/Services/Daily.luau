@@ -1,11 +1,12 @@
 --!strict
--- The day's three goals (Shared/Goals), counted by the server from what it saw happen, and paid the
--- moment they're done: there's nothing to claim, so nothing to forget.
+-- The day's three goals (Shared/Goals) and its Cocoon Road (Shared/Road), counted by the server from what
+-- it saw happen, and paid the moment they're done: there's nothing to claim, so nothing to forget.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Awards = require(script.Parent.Awards)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
@@ -50,8 +51,41 @@ function Daily.count(player: Player, kind: string, much: number)
 	Bases.touch(player)
 end
 
+-- So many steps along today's road: whatever they pass is theirs.
+function Daily.walk(player: Player, steps: number)
+	local save = Bases.saveOf(player)
+	if not save or steps <= 0 then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	local was = Road.steps(save.walk, now)
+	local is = math.min(Road.LONG, was + steps)
+	if is == was then
+		return
+	end
+	-- (Written down before anything's given, so it can't be had twice.)
+	save.walk.day, save.walk.steps = Goals.day(now), is
+	for k, stop in Config.Road.stops do
+		if stop.at > was and stop.at <= is then
+			local money: number? = nil
+			if stop.cocoon then
+				Bases.give(player, stop.cocoon, true)
+			else
+				money = Road.pay(stop, Bases.earns(player))
+				Bases.pay(player, money :: number)
+			end
+			Bases.show(player, "road", { n = k, cocoon = stop.cocoon, money = money, last = k == #Config.Road.stops })
+		end
+	end
+	Bases.touch(player)
+end
+
 function Daily.start()
 	RoundService.onReport = function(player: Player, r: RoundService.Report)
+		-- (A round stood through with both hands in your pockets isn't a step.)
+		if r.grabs > 0 or r.hits > 0 or r.held > 0 then
+			Daily.walk(player, Config.Road.round + (if r.won > 0 then Config.Road.win else 0))
+		end
 		Daily.count(player, "Play", 1)
 		Daily.count(player, "Grab", r.grabs)
 		Daily.count(player, "Hits", r.hits)
