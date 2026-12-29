@@ -578,10 +578,10 @@ function DRAW.People(f, w, h, small)
 end
 
 function DRAW.Powers(f, w, h, small)
-	local p = if state then state.powers else { fly = false, run = 1, jump = 1, size = 1, hidden = false }
+	local p = if state then state.powers else { fly = false, run = 1, jump = 1, size = 1, hidden = false, aura = "Off" }
 	local gap = if small then 6 else 12
 	local foot = if small then 18 else 30
-	local rh = (h - foot - gap * 5) / 6
+	local rh = (h - foot - gap * 6) / 7
 	local OFF: { { any } } = { { "Off", false }, { "On", true } }
 	local TIMES: { { any } } = { { "1x", 1 }, { "2x", 2 }, { "4x", 4 } }
 	for k, x in {
@@ -589,14 +589,15 @@ function DRAW.Powers(f, w, h, small)
 		{ "run", "Speed", TIMES },
 		{ "jump", "Jump", TIMES },
 		{ "size", "Size", { { "Half", 0.5 }, { "1x", 1 }, { "2x", 2 }, { "4x", 4 } } :: { { any } } },
+		{ "aura", "Aura", { { "Off", "Off" }, { "Storm", "Storm" }, { "Ice", "Ice" }, { "Fire", "Fire" }, { "Cosmic", "Cosmic" }, { "Gold", "Royal" } } :: { { any } } },
 		{ "hidden", "Invisible", OFF },
 		{ "fresh", "New player test", OFF },
 	} :: { { any } } do
 		local c = card(f, x[1], 0, (k - 1) * (rh + gap), w, rh)
 		local size = if small then 17 else 24
 		words(c, "Name", x[2], size, 16, rh / 2 - size / 2 - 3, w * 0.35, true)
-		local cw = math.min(w * 0.6, #x[3] * (if small then 84 else 104))
-		local kh = rh - (if small then 8 else 16)
+		local cw = math.min(w * (if #x[3] > 4 then 0.74 else 0.6), #x[3] * (if small then 84 else 104))
+		local kh = rh - (if small then 3 else 16)
 		if x[1] == "fresh" then
 			choose(c, "Pick", w - cw - 10, (rh - kh) / 2, cw, kh, x[3], state ~= nil and state.fresh == true, function(v)
 				ask({ act = "fresh", value = v })

@@ -198,7 +198,7 @@ comes near, it turns its head to them and jumps up at the first sight of them (`
 **Friends.** Each friend on your server makes your pets earn more (20% for the first, 10% for each after,
 50% at most), and there's a button to invite them.
 
-**Codes.** Typed in under the season's button. `HATCH` and `TYLER7` are in `src/server/CodeList.luau`
+**Codes.** The gold button on the left, with a ticket on it, opens a window of its own to type one in. `HATCH` and `TYLER7` are in `src/server/CodeList.luau`
 (which never reaches a player's device), every season has its own (`WINTER26`, then `GALA27`...), and the
 owner can make more while playing.
 
@@ -254,10 +254,22 @@ five minutes, with a notice first so people can come back for it):
   Frozen 1.5x, Molten 2x and Cosmic 3x (`Config.Mutations`), and a better one takes the place of a worse one, never the
   other way round. Nothing here is sold for Robux, and none of it ever takes anything away.
 - **Gold rain** drops coins to run through, each worth a few seconds of what that player's pets earn.
-- **Orin starts every one of them**, in a scene of nine seconds: a button marked DO NOT PRESS, a much bigger one, a
-  lever, a snow globe with the island in it, a rocket, the sun's own light cord, or a golden tap. The sky changes as he
-  does it. When the owner opens Vespera's gate by hand, he wakes it. Anybody can SKIP, and nobody is taken away from a
+- **A giant comes with every sky**, as tall as a mountain: a Storm Lion wading round the island, a Frost Dragon, a Fire
+  Dragon, a Star Whale swimming overhead, a Golden Hamster whose every hop shakes the ground; and at the end of a Mega
+  Abuse, four of them at once. Each comes up behind the houses and roars, and whatever lands on a light comes out of its
+  mouth (`src/client/Views/TitanView.luau`).
+- **Everybody lights up.** Out on the island each player has the sky's own aura while it lasts, and the owner one nearly
+  twice the size (`src/client/Views/AuraView.luau`). The owner can have any of the five whenever they like, from Powers,
+  and goes up in gold when they speak.
+- **It throws you about.** One coming down beside you sends you up in the air; under the galaxy a jump goes three times
+  as high and takes its time coming down. A show that's been announced is counted in for its last five seconds, and a big
+  one ends in fireworks.
+- **Orin starts every one of them**, in a scene of twelve seconds: a button marked DO NOT PRESS, a much bigger one, a
+  lever, a snow globe with the island in it, a rocket, the sun's own light cord, or a golden tap. First he gathers it all
+  up, with the ground coming loose round him; the sky changes as he does it; and the giant says hello. When the owner opens Vespera's gate by hand, he wakes it. Anybody can SKIP, and nobody is taken away from a
   menu, a cocoon opening, a chat, a round or their first minutes: they get the show without the scene.
+- **With the calm setting** nothing shakes, nobody is thrown, the lines and the hard flash are left out, and there's far
+  less of everything in the air.
 - **Somebody else could do it instead of him**, the owner's own avatar say: put how they're built and moved in `STARS`
   in `src/client/Controllers/ShowScene.luau`, and their name in `Config.Shows.star`.
 

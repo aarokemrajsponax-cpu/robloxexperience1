@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local Effects = require(script.Parent.Parent.Fx.Effects)
 local Handset = require(script.Parent.Parent.Phone.Handset)
 
 local HomeHud = {}
@@ -55,7 +56,7 @@ local shown = 0 -- the money as drawn, catching up with the real thing (kept whe
 local bump, promptAge, promptWas = 0, 1, ""
 local readyAge = 0
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base", "Phone".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base", "Phone", "Codes".
 HomeHud.onButton = function(_name: string) end
 
 local function pop(t: number): number
@@ -160,10 +161,44 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		end
 		parts[m[1]] = b
 	end
-	-- The While You Wait phone, under them (or beside them, on a real one); and past that...
+	-- Codes: the one gold button of them all, with a ticket on it, so nobody has to go looking.
 	local rows = if small then 2 else 3
+	local codes, gold = Look.brick(column, "Codes", UDim2.fromOffset(if small then size else size * 2 + gap, if small then tall else 58), Palette.Gold, push("Codes"))
+	codes.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under) else UDim2.fromOffset(12, under + rows * down - 6)
+	local clip = Look.box(gold, "Clip", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), Look.WHITE, 1)
+	clip.ClipsDescendants = true
+	local sheen = Look.box(clip, "Sheen", UDim2.new(0, if small then 16 else 30, 2, 0), UDim2.fromScale(-0.4, 0.5), Look.WHITE, 0.35)
+	sheen.AnchorPoint, sheen.Rotation = Vector2.new(0.5, 0.5), 22
+	parts.sheen = sheen
+	local art = if small then 46 else 58
+	local ticket = Look.box(gold, "Ticket", UDim2.fromOffset(art, art * 0.6), if small then UDim2.fromScale(0.5, 0.2) else UDim2.new(0, 42, 0.5, -1), Color3.fromRGB(255, 250, 232))
+	ticket.AnchorPoint, ticket.Rotation, ticket.ZIndex = Vector2.new(0.5, 0.5), -12, 2
+	Look.round(ticket, 6)
+	Look.edge(ticket, Look.INK, if small then 2 else 2.5)
+	-- (Torn off along a line of holes, with a star on the big end.)
+	for k = 0, 4 do
+		local hole = Look.box(ticket, "Hole", UDim2.fromScale(0.055, 0.1), UDim2.fromScale(0.7, 0.1 + k * 0.2), Palette.shade(Palette.Gold, 0.72))
+		hole.AnchorPoint, hole.ZIndex = Vector2.new(0.5, 0.5), 3
+		Look.round(hole, -1)
+	end
+	local stamp = Look.box(ticket, "IconBox", UDim2.fromOffset(art * 0.5, art * 0.5), UDim2.fromScale(0.35, 0.5))
+	stamp.AnchorPoint, stamp.ZIndex = Vector2.new(0.5, 0.5), 3
+	Hud.icon(stamp, "Star")
+	parts.ticket = ticket
+	local says = Look.text(gold, "Does", if small then 14.5 else 25, true)
+	says.Text, says.ZIndex = "Codes", 3
+	if small then
+		says.AnchorPoint = Vector2.new(0.5, 1)
+		says.Size, says.Position = UDim2.new(1, 0, 0, 20), UDim2.new(0.5, 0, 1, 4)
+	else
+		says.TextXAlignment = Enum.TextXAlignment.Left
+		says.Position, says.Size = UDim2.fromOffset(80, 0), UDim2.new(1, -82, 1, 0)
+	end
+	Look.outline(says, if small then 2.5 else 3)
+	parts.Codes = codes
+	-- The While You Wait phone, under it; and past that...
 	local phone, lit_ = Look.brick(column, "Phone", UDim2.fromOffset(if small then size else size * 2 + gap, if small then tall else 54), Look.VIOLET, push("Phone"))
-	phone.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down - 6)
+	phone.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 62)
 	phone.Visible = false
 	local tall_ = Look.box(lit_, "GlyphBox", UDim2.fromOffset(if small then 50 else 46, if small then 46 else 46), if small then UDim2.new(0.5, 0, 0, -11) else UDim2.new(0, 4, 0.5, 0))
 	tall_.AnchorPoint = if small then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
@@ -181,7 +216,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.Phone = phone
 	-- ...straight back to your base. Only there when you're away.
 	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then tall else 54), Palette.Blue, push("Base"))
-	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 58)
+	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 126)
 	back.Visible = false
 	if small then
 		local box = Look.box(front_, "IconBox", UDim2.fromOffset(50, 50), UDim2.new(0.5, 0, 0, -13))
@@ -681,6 +716,11 @@ function HomeHud.update(v: View, dt: number)
 	for _, m in menus do
 		m.button.Visible = not simple or m.first
 	end
+	parts.Codes.Visible = not simple
+	-- (A light over it, and a little shake of the ticket, every few seconds.)
+	local beat = bump % 4.2
+	parts.sheen.Position = UDim2.fromScale(if Effects.calm then -0.5 else -0.4 + math.min(1, beat / 0.75) * 1.9, 0.5)
+	parts.ticket.Rotation = -12 + (if beat < 0.9 and not Effects.calm then math.sin(beat * 24) * 11 * (1 - beat / 0.9) else 0)
 	parts.base.Visible = v.away == true
 	-- (On a real phone there's only room for one of the two.)
 	parts.Phone.Visible = v.phone == true and not (small and v.away == true)

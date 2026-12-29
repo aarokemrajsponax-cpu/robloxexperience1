@@ -17,6 +17,7 @@ local Strikes = require(script.Parent.Parent.Fx.Strikes)
 local Look = require(script.Parent.Parent.UI.Look)
 local Mood = require(script.Parent.Mood)
 local Shaft = require(script.Parent.Shaft)
+local TitanView = require(script.Parent.TitanView)
 
 local S = Config.Shows
 local ShowView = {}
@@ -163,7 +164,7 @@ local function spiral(add: any, at: Vector3, wide: number, count: number)
 end
 
 function SKY.Thunder(add)
-	clouds(add, { rgb(70, 76, 110), rgb(86, 92, 130), rgb(56, 60, 92) }, 21, 142, 66, 0, 0.035)
+	clouds(add, { rgb(70, 76, 110), rgb(86, 92, 130), rgb(56, 60, 92) }, 21, 184, 70, 0, 0.035)
 end
 function SKY.Blizzard(add)
 	clouds(add, { rgb(206, 228, 246), rgb(180, 210, 236), rgb(226, 240, 252) }, 12, 176, 58, 0, 0.05)
@@ -471,6 +472,7 @@ end
 function ShowView.clear()
 	quiet()
 	Strikes.clear()
+	TitanView.clear()
 	for _, s in skies do
 		s.folder:Destroy()
 	end
@@ -510,6 +512,7 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	end
 	Mood.show(want, dt)
 	turn(now, dt)
+	TitanView.step(now, plan, t, eye)
 	if not plan then
 		if playing ~= "" then
 			playing = ""
@@ -548,6 +551,7 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 			local falls = Strikes.falls(light.kind)
 			if light.lands - falls > from and light.lands - falls <= t then
 				Strikes.add(light.kind, light.spot, now + (light.lands - t))
+				TitanView.fire(light.kind, light.spot)
 			end
 		end
 		for _, l in act.loose do

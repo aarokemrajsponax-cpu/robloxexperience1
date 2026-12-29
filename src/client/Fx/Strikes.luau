@@ -338,6 +338,9 @@ function Strikes.falls(kind: string): number
 	return KINDS[kind].falls
 end
 
+-- (Set by Controllers/Home: something big has come down there.)
+Strikes.onLand = function(_at: Vector3) end
+
 local seed = 0
 -- `lands`: when, by the same clock Strikes.step is given. `small`: indoors, on one pet.
 function Strikes.add(kind: string, at: Vector3, lands: number, small: boolean?)
@@ -378,6 +381,9 @@ function Strikes.step(clock: number, eye: Vector3)
 				s.landed = true
 				if t < 0.6 then
 					s.kind.land(s.at, math.clamp(1 - (s.at - eye).Magnitude / 170, 0, 1), s.small)
+					if not s.small then
+						Strikes.onLand(s.at)
+					end
 				end
 			end
 		end

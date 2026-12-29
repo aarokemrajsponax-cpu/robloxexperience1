@@ -608,9 +608,9 @@ local Config = {
 	-- on the ground say where more will land: whoever's standing in one then has it for their best pet.
 	Shows = {
 		star = "Orin", -- who starts them, in the few seconds before (client/Controllers/ShowScene)
-		intro = 9, -- how long that is...
-		beat = 4, -- ...and when in it the sky changes
-		outro = 6,
+		intro = 12.4, -- how long that is...
+		beat = 5, -- ...and when in it the sky changes
+		outro = 8,
 		waits = { 0, 60, 300 }, -- it can be said beforehand
 		act = 34, -- how long each lasts, in a show of several; and by itself:
 		alone = 56,

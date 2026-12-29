@@ -172,7 +172,9 @@ for _, device in Draw.devices do
 	Load.signalOf(home.Rush, "Activated"):Fire()
 	Load.signalOf(home.Goal.Go, "Activated"):Fire()
 	check(name .. ": away from it there is, and by a cocoon with a wait, a way to end it at Roblox's price", home.Menus.Base.Visible and home.Rush.Face.Does.Text == "Hatch now: 59 Robux" and pressed_[1] == "Base" and pressed_[2] == "Rush" and pressed_[3] == "Go")
-	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true, away = true })
+	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true, away = true, phone = true })
+	Load.signalOf(home.Menus.Codes, "Activated"):Fire()
+	check(name .. ": codes have a button of their own, on the left with the rest", home.Menus.Codes.Visible and pressed_[#pressed_] == "Codes" and home.Menus.Codes.Position.X.Offset < 260 and home.Menus.Codes.Size.X.Offset >= 58)
 	Toasts.show("Speed is now level 3!", Load.module("src/shared/Palette").Lime)
 	for _ = 1, 12 do
 		Toasts.step(1 / 30)
@@ -478,7 +480,7 @@ for _, device in Draw.devices do
 	open("Calendar", "calendar")
 	local on = body()
 	check(name .. ": what's on: the pet, how long is left, what winning earns", on.Hero.Name ~= "" and on.Left.Text.Text == "6 days left" and on.Title.Text == "Winter Lights" and on.Goal1.Bar.Text.Text == "Yours!" and on.Goal2.Bar.Text.Text == "9 / 15 wins" and on.Goal3.Bar.Text.Text == "9 / 40 wins", on.Left.Text.Text .. " " .. on.Goal2.Bar.Text.Text)
-	Menus.tab("Codes")
+	open("Codes", "calendar-codes")
 	local Calendar = Load.module("src/client/UI/Calendar")
 	local sent = nil
 	Calendar.onCode = function(code)
@@ -491,6 +493,7 @@ for _, device in Draw.devices do
 	Menus.draw()
 	draw("codes")
 	check(name .. ": a code goes to the server as it was typed, and the answer comes back", sent == "hatch" and body().Answer.Got.Text == "A Rare cocoon. It's at home." and body().Plate.Box.Text == "")
+	open("Calendar", "calendar-year")
 	Menus.tab("Year")
 	draw("year")
 	check(name .. ": the whole year, with dates, starting from now", #body():GetChildren() == 13 and body().winter.When.Text == "Dec 1 to Dec 31" and body().winter.Now.Text == "On now!" and body().gala.When.Text == "Jan 1 to Jan 15" and body().gala.Now.Text == "Next: in 6 days", body().gala.Now.Text)
@@ -543,7 +546,7 @@ for _, device in Draw.devices do
 	OwnerPanel.set({
 		people = people,
 		codes = { { code = "HATCH", cocoon = "Rare", own = false }, { code = "TYLER7", money = 777, own = false }, { code = "WINTER26", cocoon = "Frostlight", own = false }, { code = "PARTYTIME", money = 5000, cocoon = "Epic", left = 86400 * 6.5, own = true } },
-		powers = { fly = true, run = 2, jump = 1, size = 1, hidden = false },
+		powers = { fly = true, run = 2, jump = 1, size = 1, hidden = false, aura = "Storm" },
 		forced = true,
 		drops = 0,
 		banned = { { id = 9, name = "Somebody" } },

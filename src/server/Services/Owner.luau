@@ -148,7 +148,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Powers: only in the lobby and the bases, never in a round
 ---------------------------------------------------------------------------------------------------
-type Powers = { fly: boolean, run: number, jump: number, size: number, hidden: boolean }
+type Powers = { fly: boolean, run: number, jump: number, size: number, hidden: boolean, aura: string }
 local powers: { [Player]: Powers } = {}
 local CHOICES: { [string]: { any } } = {
 	fly = { false, true },
@@ -156,13 +156,18 @@ local CHOICES: { [string]: { any } } = {
 	run = { 1, 2, 4 },
 	jump = { 1, 2, 4 },
 	size = { 0.5, 1, 2, 4 },
+	aura = { "Off", "Storm", "Ice", "Fire", "Cosmic", "Royal" },
 }
 
 local function plain(): Powers
-	return { fly = false, run = 1, jump = 1, size = 1, hidden = false }
+	return { fly = false, run = 1, jump = 1, size = 1, hidden = false, aura = "Off" }
+end
+-- (An aura's only for the look of it: with nothing else on, they move like anybody.)
+local function moves(p: Powers): boolean
+	return p.fly or p.hidden or p.run ~= 1 or p.jump ~= 1 or p.size ~= 1
 end
 local function isPlain(p: Powers): boolean
-	return not p.fly and not p.hidden and p.run == 1 and p.jump == 1 and p.size == 1
+	return p.aura == "Off" and not p.fly and not p.hidden and p.run == 1 and p.jump == 1 and p.size == 1
 end
 
 local function hide(character: Model, on: boolean)
@@ -199,7 +204,8 @@ local function wear(player: Player)
 	end
 	player:SetAttribute("Fly", if p.fly then true else nil)
 	player:SetAttribute("Hidden", if p.hidden then true else nil)
-	Bases.free(player, home and not isPlain(p))
+	player:SetAttribute("BigAura", if p.aura ~= "Off" then p.aura else nil)
+	Bases.free(player, home and moves(p))
 	pcall(function()
 		character:ScaleTo(p.size)
 	end)
@@ -588,6 +594,7 @@ function Owner.start()
 				powers[player] = nil
 				player:SetAttribute("Fly", nil)
 				player:SetAttribute("Hidden", nil)
+				player:SetAttribute("BigAura", nil)
 				Bases.free(player, false)
 			end
 		end)

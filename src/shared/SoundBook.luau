@@ -132,6 +132,9 @@ local SoundBook: { [string]: Sound } = {
 	landPetal = { pitch = 1.2, spread = 0.1, takes = { { id = 9114464690, from = 0.01, to = 0.71, volume = 0.72 }, { id = 9114465041, from = 0.01, to = 0.51, volume = 0.47 } } },
 	landBoom = { pitch = 1, spread = 0.05, takes = { { id = 9126009582, from = 0.00, to = 1.37, volume = 2.11 }, { id = 9126009541, from = 0.00, to = 1.46, volume = 1.46 }, { id = 9126009589, from = 0.00, to = 1.63, volume = 2.04 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.49 } } },
 	landLight = { pitch = 1.1, spread = 0.08, takes = { { id = 9116233551, from = 0.42, to = 1.57, volume = 0.47 }, { id = 9116235979, from = 0.38, to = 1.05, volume = 0.61 } } },
+	-- The giants in the owner's shows: a very deep lion, with something bigger under it.
+	titanRoar = { duck = 0.6, pitch = 1, spread = 0, takes = { { id = 9116308749, from = 2.30, to = 4.60, volume = 1.15 }, { id = 9116309319, from = 2.20, to = 4.45, volume = 1.15 }, { id = 9116309497, from = 1.40, to = 4.60, volume = 0.95 } }, with = { { id = 9113980319, from = 0.11, to = 1.90, volume = 1.70, pitch = 0.8 }, { id = 9126009582, from = 0.00, to = 1.37, volume = 1.60, pitch = 0.6 } } },
+	siren = { duck = 0.4, pitch = 1, spread = 0, takes = { { id = 9113073796, from = 1.60, to = 6.60, volume = 0.55, fade = 1.2 } } },
 	crumble = { pitch = 0.9, spread = 0.03, takes = { { id = 9114221862, from = 0.08, to = 2.68, volume = 1.51 } } },
 	bloomWake = { pitch = 1, spread = 0.03, takes = { { id = 9116420641, from = 1.25, to = 3.57, volume = 1.12 } } },
 	bloomLit = { pitch = 1.25, spread = 0.02, takes = { { id = 9125641284, from = 0.32, to = 2.28, volume = 2.64 } } },

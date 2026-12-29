@@ -213,7 +213,8 @@ local function year(w: Panel.Window, save: any, now: number)
 	end
 end
 
-local function codes(w: Panel.Window)
+-- Somewhere to type a code. (A window of its own: the gold button on the left opens it.)
+function Calendar.codes(w: Panel.Window)
 	local high = if w.small then 46 else 64
 	local wide = math.min(w.wide, if w.small then 520 else 620)
 	local x = (w.wide - wide) / 2
@@ -283,9 +284,7 @@ local function codes(w: Panel.Window)
 end
 
 function Calendar.draw(w: Panel.Window, tab: string, save: any, now: number)
-	if tab == "Codes" then
-		codes(w)
-	elseif tab == "Year" then
+	if tab == "Year" then
 		year(w, save, now)
 	else
 		current(w, save, now)

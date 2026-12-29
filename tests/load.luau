@@ -154,6 +154,10 @@ local function travel(fn, ...)
 		fn(...)
 	end
 end
+-- (What somebody's legs are up to: Load.legs says, if a test wants them jumping.)
+roblox.implementMethod("Humanoid", "GetState", function()
+	return Load.legs or roblox.Enum.HumanoidStateType.Running
+end)
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
 	table.insert(Load.sent, { to = "all", name = inst.Name, args = { wire(inst.Name, ...) } })
 	if Load.hear then -- (set by tests/play.luau: a client listening)

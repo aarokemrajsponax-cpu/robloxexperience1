@@ -85,6 +85,13 @@ local ACTS: { [string]: Act } = {
 		{ 0.95, { rise = 0.35, rf = 0.9, ro = 0.5, lf = 0.9, lo = 0.5, lean = 0.3, nod = 0.28, fold = 0.12, lift = 0.32, legs = 0.25, beat = 0.34, speed = 26, feel = 0.35 } },
 		{ 1.35, { rise = 0.2, rf = 1.2, ro = 0.35, lf = 1.2, lo = 0.35, lean = 0.34, nod = 0.2, fold = 0.12, lift = 0.3, legs = 0.25, beat = 0.34, speed = 26, feel = 0.4 } },
 	}),
+	-- Down low with his fists at his sides, gathering it all up; and higher and higher as it comes.
+	Power = act(2.6, {
+		{ 0.3, { rise = -0.35, rf = 0.5, lf = 0.5, ro = 0.5, lo = 0.5, lean = 0.4, nod = -0.3, fold = 0.85, lift = -0.2, legs = 0.35, beat = 0.05, speed = 4, feel = -0.4 } },
+		{ 0.8, { rise = 0.1, rf = -0.3, lf = -0.3, ro = 0.85, lo = 0.85, lean = 0.12, nod = -0.05, fold = 0.2, lift = 0.1, legs = 0.2, kick = 0.2, beat = 0.14, speed = 30, feel = 0.2 } },
+		{ 1.3, { rise = 0.9, rf = -0.35, lf = -0.35, ro = 1.0, lo = 1.0, lean = -0.12, nod = 0.24, fold = 0.04, lift = 0.36, legs = 0.24, kick = 0.24, beat = 0.16, speed = 44, feel = 0.5 } },
+		{ 2.3, { rise = 1.5, rf = -0.4, lf = -0.4, ro = 1.15, lo = 1.15, lean = -0.2, nod = 0.34, fold = 0.02, lift = 0.4, legs = 0.28, kick = 0.26, beat = 0.18, speed = 52, feel = 0.6 } },
+	}),
 	-- What he does to start one of the owner's shows. In every one of them it happens 1.5 seconds in.
 	Slam = act(4.6, {
 		{ 0.3, { rise = -0.3, rf = -0.5, lf = -0.5, ro = 0.3, lo = 0.3, lean = 0.24, nod = 0.1, fold = 0.75, legs = 0.2, beat = 0.05 } },

@@ -23,6 +23,10 @@ local card: Card? = nil
 type Words = { frame: Frame, text: TextLabel, said: string, age: number }
 local words: Words? = nil
 local random = Random.new(8)
+Billing.calm = false
+-- The lines of a comic, all rushing at the middle of it.
+type Rush = { frame: Frame, lines: { Frame }, left: number, long: number, much: number, turned: number }
+local rush: Rush? = nil
 Billing.onSkip = function() end -- (set by ShowScene)
 
 -- (`screen`: how much room there is, as Look.fit gives it.)
@@ -30,7 +34,7 @@ function Billing.mount(parent: Instance, screen: Vector2)
 	if gui then
 		gui:Destroy()
 	end
-	card, words = nil, nil
+	card, words, rush = nil, nil, nil
 	shut, want, fade, fadeTo = 0, 0, 0, 0
 	local g, s = Look.gui(parent, "Billing", 42, true)
 	gui, stage = g, s
@@ -66,6 +70,31 @@ function Billing.fade(to: number, seconds: number)
 	if seconds <= 0 then
 		fade = to
 	end
+end
+
+-- `seconds` of them; `much`: how far in they come (1: nearly to the middle).
+function Billing.lines(seconds: number, colour: Color3, much: number?)
+	if not gui or Billing.calm then
+		return
+	end
+	local old = rush
+	if old then
+		old.frame:Destroy()
+	end
+	local f = Look.box(stage, "Rush", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
+	f.ZIndex = 2
+	local list = {}
+	for k = 1, if small then 20 else 30 do
+		local holder = Look.box(f, "Way", UDim2.fromOffset(2, 2), UDim2.fromScale(0.5, 0.5), Look.WHITE, 1)
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		local line = Look.box(holder, "Line", UDim2.fromOffset(10, 10), nil, if k % 3 == 0 then colour else Look.WHITE)
+		line.AnchorPoint = Vector2.new(0, 0.5)
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0.05) })
+		g.Parent = line
+		table.insert(list, holder)
+	end
+	rush = { frame = f, lines = list, left = seconds, long = seconds, much = much or 0.6, turned = -1 }
 end
 
 -- What he's saying: his name, and the words as he gets to them. nil: nothing.
@@ -156,6 +185,11 @@ function Billing.clear()
 		w.frame:Destroy()
 	end
 	card, words = nil, nil
+	local r = rush
+	if r then
+		r.frame:Destroy()
+		rush = nil
+	end
 	Billing.edges(false)
 end
 
@@ -169,6 +203,30 @@ function Billing.step(dt: number)
 	fade += math.clamp(fadeTo - fade, -dt / fadeIn, dt / fadeIn)
 	dark.BackgroundTransparency = 1 - fade
 	dark.Visible = fade > 0.01
+	local r = rush
+	if r then
+		r.left -= dt
+		if r.left <= 0 then
+			r.frame:Destroy()
+			rush = nil
+		else
+			-- (A new lot of them every so often: that's what makes them rush.)
+			local n = math.floor((r.long - r.left) * 18)
+			if n ~= r.turned then
+				r.turned = n
+				local half = math.sqrt(wide * wide + high * high) / 2
+				local off = math.min(1, r.left / 0.25)
+				for k, holder in r.lines do
+					local a = (k + random:NextNumber(-0.45, 0.45)) / #r.lines * 360
+					local from = half * (1 - r.much * off * random:NextNumber(0.5, 1))
+					holder.Rotation = a
+					local line = holder:GetChildren()[1] :: Frame
+					line.Position = UDim2.new(0, from, 0.5, 0)
+					line.Size = UDim2.fromOffset(half * 1.05 - from, random:NextNumber(3, if small then 8 else 15) * off)
+				end
+			end
+		end
+	end
 	local w = words
 	if w then
 		w.age += dt

@@ -27,6 +27,15 @@ local GateView, Billing = Load.module("src/client/Views/GateView"), Load.module(
 local Motion, Bases = Load.module("src/server/Motion"), Load.module("src/server/Services/Bases")
 local ava, camera, tick, find, press, save = Play.ava, Play.camera, Play.tick, Play.find, Play.press, Play.save
 local B = Config.Shows.beat
+local TitanView, AuraView = Load.module("src/client/Views/TitanView"), Load.module("src/client/Views/AuraView")
+local Strikes, Effects = Load.module("src/client/Fx/Strikes"), Load.module("src/client/Fx/Effects")
+local function auras()
+	local f, n = Workspace:FindFirstChild("Auras"), 0
+	for _ in if f then f:GetChildren() else {} do
+		n += 1
+	end
+	return n
+end
 local function put(at)
 	ava.Character:PivotTo(Load.CFrame.new(at + Vector3.new(0, 3, 0)))
 	Motion.placed(Bases.peek().homes[ava].track, at)
@@ -71,10 +80,14 @@ check("...he says what he's up to", find("Billing"):FindFirstChild("Words", true
 check("...and the sky's as it was till he's done it", ShowView.air() == nil)
 tick(B - 1.4 + 0.5 + 0.5)
 check("he pulls the lever: the sky turns, there and then", ShowView.air() ~= nil)
-tick(1.4)
+local giant = nil
+tick(TitanView.ROARS - 0.3)
+giant = TitanView.list()[1]
+check("...and something as big as a mountain comes up behind the island, and roars", giant ~= nil and giant.kind == "Thunder" and giant.roared and giant.view.top > 100 and find("Billing"):FindFirstChild("Rush", true) ~= nil, giant and giant.view.top)
+tick(0.7)
 check("...and what it's called lands on the screen", words() == "THUNDERSTORM" or words() == Config.Shows.List.Thunder.name, words())
 tick(3.4)
-check("nine seconds, and the camera's their own again, where they were", not ShowScene.filming() and camera.CameraType.Name == "Custom" and find("Home").Enabled and Workspace:FindFirstChild("ShowScene") == nil and (camera.CFrame.Position - stood).Magnitude < 1, tostring((camera.CFrame.Position - stood).Magnitude))
+check("a dozen seconds, and the camera's their own again, where they were", not ShowScene.filming() and camera.CameraType.Name == "Custom" and find("Home").Enabled and Workspace:FindFirstChild("ShowScene") == nil and (camera.CFrame.Position - stood).Magnitude < 1, tostring((camera.CFrame.Position - stood).Magnitude))
 tick(3.4)
 local plan, t = now()
 local light = nil
@@ -96,9 +109,16 @@ local function mutated()
 	return n
 end
 local before = mutated()
+check("...lit up by it, like everybody out there", auras() == 1, auras())
+local fired = -math.huge
+while select(2, now()) < light.lands + 0.02 do
+	tick(0.1)
+end
+fired = giant.fired
 while select(2, now()) < light.lands + 0.6 do
 	tick(0.1)
 end
+check("...what lands in the light comes out of the giant's mouth", fired > 0 and Load.clock - fired < 3, Load.clock - fired)
 check("they stood in it: struck, and a pet of theirs is Shocked for good", mutated() == before + 1 and (save().pets[1].mutation or save().pets[2].mutation or save().pets[3].mutation) == "Shocked", mutated())
 tick(1)
 local said = nil
@@ -110,6 +130,7 @@ end
 check("...and they're told which", said ~= nil)
 Server.stop()
 tick(3)
+check("...and the giant's gone, and everybody's aura", #TitanView.list() == 0 and auras() == 0, #TitanView.list() .. " " .. auras())
 check("the owner stops it: the sky, the card and the line are all as they were", ShowView.air() == nil and now() == nil and find("Home/Goal/Text").Text ~= "Stay in the light!" and not string.find(find("Home/Goal/Text").Text, "light", 1, true))
 
 -- Out of it at once.
@@ -132,7 +153,7 @@ begin("Gold", 12)
 tick(2)
 check("...it's left alone: no scene, and the menu's still there", not ShowScene.filming() and Panel.current() == "Pets" and camera.CameraType.Name == "Custom")
 Panel.close()
-tick(9)
+tick(12)
 check("...but the gold rains on them like anybody", ShowView.air() ~= nil and Shows.act(now()).kind == "Gold")
 check("...with the line to say so, and music of its own", find("Home/Goal/Text").Text == Config.Shows.Acts.Gold.line and Home.music() == "rush", find("Home/Goal/Text").Text)
 local money, falls = save().earned, nil
@@ -157,11 +178,11 @@ tick(0.3)
 press("Home/Owner")
 tick(0.4)
 press("Panel/Shade/Window/Body/Page/Admin/Go")
-tick(1.9)
+tick(2.2)
 check("the owner presses START: their panel's out of the way, and it begins", Panel.current() == nil and ShowScene.filming() and now() ~= nil and now().id == "Admin")
-tick(5)
+tick(B + TitanView.ROARS + 2.4 - 2.2)
 check("...ADMIN ABUSE across the screen", words() == "ADMIN ABUSE", words())
-tick(4.5)
+tick(4)
 check("...and as it starts, it's twice the money", Bases.times == 2, Bases.times)
 press("Home/Owner")
 tick(0.4)
@@ -185,8 +206,57 @@ tick(B - 1.2)
 check("...and it waits for him", GateView.open() == 0 and Storage.Vespera:GetAttribute("Open") == true, GateView.open())
 tick(4)
 check("...she's awake", words() == "SHE'S AWAKE!" and GateView.open() > 0.3, words() .. " " .. GateView.open())
-tick(4.5)
+tick(3.5)
 check("...and they're back", not ShowScene.filming() and camera.CameraType.Name == "Custom" and find("Home").Enabled)
+
+-- What the storms do to whoever's near: thrown about, and next to no weight under the galaxy.
+local root = ava.Character.HumanoidRootPart
+put(Plot.CENTRE + Vector3.new(40, 0.4, 20))
+tick(0.4)
+root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+Strikes.onLand(Plot.CENTRE + Vector3.new(80, 0.4, 20))
+check("one a long way off does nothing to them", root.AssemblyLinearVelocity.Magnitude < 1)
+Strikes.onLand(Plot.CENTRE + Vector3.new(44, 0.4, 20))
+local thrown = root.AssemblyLinearVelocity
+check("...and one beside them throws them up, and only a little way along", thrown.Y > 40 and Vector3.new(thrown.X, 0, thrown.Z).Magnitude < 12, tostring(thrown))
+root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+Strikes.onLand(Plot.CENTRE + Vector3.new(44, 27, 20))
+check("...not if it only hit the roof over them", root.AssemblyLinearVelocity.Magnitude < 1)
+Effects.calm = true
+Strikes.onLand(Plot.CENTRE + Vector3.new(44, 0.4, 20))
+check("...but not with the calm setting", root.AssemblyLinearVelocity.Magnitude < 1)
+Effects.calm = false
+tick(1)
+local heavy = Workspace.Gravity
+Server.begin("Galaxy", Workspace:GetServerTimeNow() - Config.Shows.intro - 1, 4)
+tick(1)
+check("under the galaxy they weigh next to nothing", Workspace.Gravity < heavy / 2, Workspace.Gravity)
+root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+Load.legs = Load.roblox.Enum.HumanoidStateType.Jumping
+tick(0.05)
+check("...and a jump takes them right up", root.AssemblyLinearVelocity.Y > 40, tostring(root.AssemblyLinearVelocity))
+Load.legs = nil
+Server.stop()
+tick(1.5)
+check("...and as much as ever after it", Workspace.Gravity == heavy, Workspace.Gravity)
+
+-- Said beforehand: the last five seconds, out loud. And the owner's own aura.
+begin("Gold", 12)
+Server.stop()
+tick(1)
+Server.begin("Mega", Workspace:GetServerTimeNow() + 5.6, 4)
+tick(1.2)
+check("a show that's been announced is counted in", words() == "5", words())
+tick(2)
+check("...every second of it", words() == "3", words())
+Server.stop()
+tick(3.5)
+ava:SetAttribute("BigAura", "Fire")
+tick(0.5)
+check("the owner's own aura, whenever they like", auras() == 1)
+ava:SetAttribute("BigAura", nil)
+tick(0.3)
+check("...and off again", auras() == 0)
 local n, all = Play.cut()
 check("no words cut off anywhere", n == 0, all)
 Load.done()

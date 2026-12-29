@@ -2320,6 +2320,7 @@ do
 
 	-- Powers.
 	check("flying, fast and four times the size", want({ act = "power", what = "fly", value = true }).ok and want({ act = "power", what = "run", value = 4 }).ok and tyler:GetAttribute("Fly") == true and h.free)
+	check("an aura of their own, and only one there is", want({ act = "power", what = "aura", value = "Fire" }).ok and tyler:GetAttribute("BigAura") == "Fire" and not want({ act = "power", what = "aura", value = "Rainbow" }).ok and tyler:GetAttribute("BigAura") == "Fire")
 	check("...only what's on the list", not want({ act = "power", what = "run", value = 400 }).ok and not want({ act = "power", what = "power", value = true }).ok)
 	tick(1)
 	ask(tyler, "ride")

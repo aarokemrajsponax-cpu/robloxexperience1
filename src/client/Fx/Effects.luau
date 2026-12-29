@@ -150,6 +150,26 @@ function Effects.ring(at: Vector3, colour: Color3, across: number, life: number?
 	end)
 end
 
+-- A great hoop, open in the middle, spreading out: over the whole island, or at you out of something's mouth.
+function Effects.hoop(at: Vector3, colour: Color3, across: number, life: number, way: CFrame?)
+	local cf = CFrame.new(at) * (way or CFrame.new())
+	local count = if Effects.calm then 14 else 26
+	local bars = Kit.ring(home(), "Hoop", 1, 0.3, 0.3, cf, { colour }, count, { material = Enum.Material.Neon, shadow = false })
+	run(life, function(k)
+		local w = math.max(1, across * out(k))
+		local thick = across * 0.022 * (1 - k) + 0.1
+		for n, p in bars do
+			p.Size = Vector3.new(math.pi * w / count * 1.08, thick * 0.5, thick)
+			p.CFrame = cf * CFrame.Angles(0, (n - 1) / count * math.pi * 2, 0) * CFrame.new(0, 0, w / 2)
+			p.Transparency = 0.15 + 0.85 * k * k
+		end
+	end, function()
+		for _, p in bars do
+			p:Destroy()
+		end
+	end)
+end
+
 -- A dome that swells and is gone.
 function Effects.dome(at: Vector3, colour: Color3, across: number, life: number?)
 	local p = Kit.ball(home(), "Dome", 1, CFrame.new(at), colour, { material = Enum.Material.Neon, fade = 0.5, shadow = false })
@@ -283,6 +303,14 @@ function Effects.shake(strength: number)
 	end
 end
 
+-- And on and on, dying away over so many seconds.
+local rumble, rumbles, lasts = 0, 0, 1
+function Effects.rumble(strength: number, seconds: number)
+	if not Effects.calm then
+		rumble, rumbles, lasts = math.min(1.4, strength), seconds, seconds
+	end
+end
+
 -- The camera knocked a little one way, and straight back: along your swing as it lands, or away from
 -- whoever just hit you.
 local kick = Vector3.zero
@@ -330,6 +358,13 @@ function Effects.flare()
 	glare = if Effects.calm then 0 else 1
 end
 local WARM = Color3.fromRGB(255, 232, 204)
+-- The biggest there is, like a page of a comic: for an instant no colour at all, hard black and white; then
+-- all one colour; then the world again. (Once, never over and over; and only the colour with the calm setting.)
+local BLOW = 0.55
+local blow, blown = 0, Palette.White
+function Effects.impact(colour: Color3)
+	blow, blown = if Effects.calm then BLOW - 0.2 else BLOW, colour
+end
 -- The breath after something nobody will believe: for a third of a second the colour goes out of the
 -- world and everything drawn in it all but stops. (Nobody's own legs, arms or view do: only what's drawn.)
 local HUSH, CRAWL = 0.34, 0.12
@@ -352,7 +387,8 @@ local function light(dt: number)
 	hush = math.max(0, hush - dt)
 	dim += math.clamp(gloom - dim, -dt * 3, dt * 6)
 	local e = final
-	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 then
+	blow = math.max(0, blow - dt)
+	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 and blow <= 0 then
 		if e and e.Enabled then
 			e.Enabled = false
 		end
@@ -372,6 +408,19 @@ local function light(dt: number)
 		e.Saturation = grown * 0.16 - math.min(1, hush / 0.3) * 0.75
 		e.TintColor = Palette.White:Lerp(WARM, grown):Lerp(NIGHT, dim)
 		e.Brightness = glare * glare * 0.22 - dim * 0.13
+		if blow > 0 then
+			local t = BLOW - blow
+			if t < 0.09 then
+				e.Saturation, e.Contrast, e.Brightness = -1, 1.6, -0.08
+			else
+				local k = 1 - math.clamp((t - 0.09) / (BLOW - 0.09), 0, 1)
+				k *= k
+				e.TintColor = e.TintColor:Lerp(blown, 0.85 * k)
+				e.Contrast += 0.5 * k
+				e.Brightness += 0.14 * k
+				e.Saturation += 0.4 * k
+			end
+		end
 	end
 end
 
@@ -466,6 +515,28 @@ function Effects.burst(at: Vector3, colour: Color3, across: number, rays: number
 	end
 end
 
+-- A firework, opening: a ball of sparks that hang there, and then fall.
+function Effects.firework(at: Vector3, colour: Color3)
+	Effects.dome(at, Palette.White, 9, 0.2)
+	local count = if Effects.calm then 8 else 16
+	for k = 1, count do
+		-- (Evenly, all over a ball.)
+		local y = 1 - (k - 0.5) / count * 2
+		local r, a = math.sqrt(1 - y * y), k * 2.39996
+		local way = Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
+		local p = Kit.block(home(), "Fire", Vector3.new(0.9, 0.9, 5), CFrame.lookAt(at, at + way), if k % 4 == 0 then Palette.White else colour, { material = Enum.Material.Neon, shadow = false })
+		run(1.7, function(t)
+			local spot = at + way * 32 * out(math.min(1, t * 1.5)) - Vector3.new(0, 26 * t * t, 0)
+			local s = 1 - t
+			p.Size = Vector3.new(1.1 * s + 0.05, 1.1 * s + 0.05, 5 * s * s + 0.2)
+			p.CFrame = CFrame.lookAt(spot, spot + way - Vector3.new(0, t * 1.4, 0))
+			p.Transparency = math.clamp((t - 0.6) / 0.4, 0, 1)
+		end, function()
+			p:Destroy()
+		end)
+	end
+end
+
 -- The very moment of it: white, and gone before you've seen it.
 function Effects.spark(at: Vector3, across: number)
 	local p = Kit.ball(home(), "Spark", 1, CFrame.new(at), Palette.White, { material = Enum.Material.Neon, shadow = false })
@@ -535,6 +606,10 @@ function Effects.step(camera: Camera?, dt: number)
 		else
 			e.step(t)
 		end
+	end
+	if rumbles > 0 then
+		rumbles -= dt
+		shake = math.max(shake, rumble * math.clamp(rumbles / lasts, 0, 1))
 	end
 	if camera and shake > 0.01 then
 		-- (A quick smooth sway, side to side and up and down: never a roll, so the ground stays level.)

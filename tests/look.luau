@@ -1482,6 +1482,21 @@ function SHOW.show()
 	while t < want do
 		t += 0.05
 		ShowView.step(t, 0.05, plan, t, eye, eye)
+		Load.module("src/client/Fx/Effects").step(nil, 0.05)
+	end
+	-- (Some people, lit up by it; the one in the middle is the owner.)
+	local Bodies, AuraView = Load.module("src/server/Services/Bodies"), Load.module("src/client/Views/AuraView")
+	for k = 1, tonumber(process.env.LOOK_PEOPLE or "5") do
+		local x = (k - 3) * 9
+		local at = Plot.CENTRE + V.new(x, 0.4, 44 + math.abs(k - 3) * 4)
+		local b = Bodies.bot("look" .. k, "Bot", W, Palette.Team[k])
+		Bodies.place(b.model, at, V.new(0, 0, 1))
+		local own = if kind == "Chaos" then ({ "Storm", "Ice", "Royal", "Fire", "Cosmic" })[k] else AuraView.OF[kind]
+		AuraView.make(W, own, if k == 3 then 1.75 else 1, k == 3).step(at, want, 1)
+	end
+	if W:FindFirstChild("Giants") then
+		settle(W.Giants)
+		settle(W.Giants)
 	end
 	local first = act.lights[1]
 	print("a light at", first and (first.spot - Plot.CENTRE), "seconds", want)
@@ -1533,11 +1548,17 @@ function SHOW.scene()
 	while t < want do
 		ShowScene.step({ now = 100 + t, plan = plan, t = if plan then t else 0, free = true, at = at, camera = camera })
 		ShowView.step(100 + t, 1 / 30, plan, t, at, camera.CFrame.Position)
+		Load.module("src/client/Fx/Effects").step(nil, 1 / 30)
 		t += 1 / 30
+		Load.clock += 1 / 30
+	end
+	if W:FindFirstChild("Giants") then
+		settle(W.Giants)
+		settle(W.Giants)
 	end
 	local p, l = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 20
 	require("@lune/fs").writeFile(process.env.LOOK_CAM, string.format('[{"name":"p","pos":[%f,%f,%f],"look":[%f,%f,%f],"fov":%f,"shadows":true,"bloom":0.35}]', p.X, p.Y, p.Z, l.X, l.Y, l.Z, camera.FieldOfView))
-	if plan and want > 4.4 then
+	if plan and want > 5.4 then
 		sky = Mood.LIGHTS[plan.acts[1].kind]
 	end
 end
@@ -1568,6 +1589,23 @@ for _, b in W:GetDescendants() do
 				local see = 0.42 + 0.58 * t
 				Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, (c - a).Magnitude / 12, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(-turned.LookVector), up, -turned.LookVector), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
 			end
+		end
+	elseif b:IsA("Beam") and b.Name == "Flame" then
+		-- (A tongue of somebody's aura: from one point to another, however it leans.)
+		local at = b.Parent.CFrame
+		local a, c = at * b.Attachment0.Position, at * b.Attachment1.Position
+		local up = (c - a).Unit
+		local keys = b.Transparency.Keypoints
+		for k = 0, 7 do
+			local t, see = (k + 0.5) / 8, 1
+			for n = 1, #keys - 1 do
+				local x, y = keys[n], keys[n + 1]
+				if t >= x.Time and t <= y.Time then
+					see = x.Value + (y.Value - x.Value) * (t - x.Time) / (y.Time - x.Time)
+				end
+			end
+			local colour = b.Color.Keypoints[1].Value:Lerp(b.Color.Keypoints[#b.Color.Keypoints].Value, t)
+			Kit.block(W, "Beam", V.new(math.max(0.02, b.Width0 + (b.Width1 - b.Width0) * t), (c - a).Magnitude / 8, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(V.new(0, 0, 1)).Unit, up), colour, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
 		end
 	elseif b:IsA("Beam") then
 		local from, high = b.Attachment0.Parent.CFrame.Position, b.Attachment1.Position.Y - b.Attachment0.Position.Y

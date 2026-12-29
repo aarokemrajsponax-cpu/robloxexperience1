@@ -85,7 +85,7 @@ function Shows.plan(id: string, seed: number): Plan?
 			local t = act.from + 1.2
 			while t < act.to - 1.5 do
 				table.insert(act.loose, { at = t, spot = out(random:NextNumber(0, math.pi * 2), random:NextNumber(52, 92)), kind = of() })
-				t += random:NextNumber(0.7, 1.9)
+				t += random:NextNumber(0.55, 1.4)
 			end
 		else
 			local count = math.floor(S.coins * long / S.act)

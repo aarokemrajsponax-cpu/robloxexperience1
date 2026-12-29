@@ -62,6 +62,9 @@ local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
+local AuraView = require(script.Parent.Parent.Views.AuraView)
+local Strikes = require(script.Parent.Parent.Fx.Strikes)
+local Push = require(ReplicatedStorage.Shared.Push)
 local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
 local Handset = require(script.Parent.Parent.Phone.Handset)
@@ -140,6 +143,8 @@ local function apply(s: any)
 	Music.group.Volume = s.music
 	Sounds.group.Volume = s.sounds
 	Effects.calm = s.calm
+	AuraView.calm = s.calm
+	Billing.calm = s.calm
 	StyleView.calm = s.calm
 	PetView.calm = s.calm
 	CocoonView.calm = s.calm
@@ -870,6 +875,19 @@ end
 function NEWS.say(e)
 	-- (Wherever they are, on the card that's only the owner's.)
 	Herald.show({ title = e.name, line = e.text, colour = Palette.Gold, life = 4.5, first = true, say = { who = Config.Owner.userId, name = e.name, text = e.text } })
+	-- (And if they're here, they go up in gold as they say it.)
+	for _, p in Players:GetPlayers() do
+		local model = p.Character
+		local root = model and model:FindFirstChild("HumanoidRootPart")
+		if p:GetAttribute("Owner") and p:GetAttribute("Place") == "home" and p:GetAttribute("Hidden") ~= true and Home.atHome() and root and root:IsA("BasePart") then
+			AuraView.burst(p.UserId, "Royal", 9)
+			local foot = root.CFrame.Position - Vector3.new(0, 2.7, 0)
+			Effects.ring(foot, Palette.Gold, 60, 0.8)
+			Effects.ring(foot, Palette.White, 38, 0.5)
+			Effects.dome(foot, Palette.Gold, 26, 0.45)
+			Effects.shake(0.5)
+		end
+	end
 end
 function NEWS.here(e)
 	if e.who ~= player.UserId then
@@ -1196,6 +1214,48 @@ end
 function Home.calm(): boolean
 	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not ShowScene.filming() and not Orin.chatting() and not Court.inDomain()
 end
+-- One of the storm's has come down near them: off their feet, and up.
+local THROWN = 13 -- studs from the middle of it
+Strikes.onLand = function(at: Vector3)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or root.Anchored or Effects.calm or not Home.atHome() or not Home.calm() or Panel.current() or Handset.on() or training() or player:GetAttribute("Fly") then
+		return
+	end
+	local gap = root.CFrame.Position - at
+	local out = Vector3.new(gap.X, 0, gap.Z)
+	-- (On the same floor as them: not through the roof of their base.)
+	if out.Magnitude < THROWN and math.abs(gap.Y) < 9 then
+		local much = 1 - out.Magnitude / THROWN * 0.45
+		local away = if out.Magnitude > 0.3 then out.Unit else Vector3.new(0, 0, 1)
+		Push.fling(root, away * 9 * much + Vector3.new(0, 74 * much * (if Workspace.Gravity < 150 then 0.7 else 1), 0), 0.65)
+		Billing.lines(0.4, Palette.White, 0.35)
+		Effects.punch(0.8)
+		Sounds.play("hop", { volume = 0.9 })
+	end
+end
+-- Under the galaxy (and in the last of a Mega Abuse) everybody weighs next to nothing.
+local GRAVITY = Workspace.Gravity
+local FLOAT, HOP = 0.36, 58
+local floating, hopped = false, false
+local function float(on: boolean, root: BasePart?)
+	if on ~= floating then
+		floating = on
+		Workspace.Gravity = if on then GRAVITY * FLOAT else GRAVITY
+	end
+	if not on or not root then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local up = humanoid ~= nil and humanoid:GetState() == Enum.HumanoidStateType.Jumping
+	if up and not hopped then
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, HOP), v.Z)
+		Effects.ring(root.CFrame.Position - Vector3.new(0, 2.6, 0), Palette.Mutation.Cosmic.glow, 12, 0.5)
+	end
+	hopped = up
+end
 -- What's to be playing at home: a show has its own.
 local TUNES = { Thunder = "tempest", Meteors = "tempest", Chaos = "tempest", Blizzard = "snowfall", Galaxy = "cosmos", Gold = "rush" }
 function Home.music(): string
@@ -1210,6 +1270,7 @@ end
 
 function Home.start(screen: Vector2, touch: boolean)
 	local parent = player:WaitForChild("PlayerGui")
+	AuraView.most = if touch then 5 else 10
 	mount(screen, touch)
 	Doors.onOpen = function()
 		Sounds.play("ding")
@@ -1417,8 +1478,13 @@ function Home.step(now: number, dt: number, phase: string?)
 	Billing.step(dt)
 	if outside then
 		Steady.run("The show", ShowView.step, now, dt, plan, showT, if root then root.CFrame.Position else nil, if camera then camera.CFrame.Position else Vector3.zero)
+		local sky = if plan then ShowView.kind(plan, showT) else nil
+		float((sky == "Galaxy" or sky == "Chaos") and player:GetAttribute("Fly") ~= true, root)
+		Steady.run("The auras", AuraView.step, now, dt, sky, if camera then camera.CFrame.Position else Vector3.zero)
 	else
 		ShowView.clear()
+		AuraView.clear()
+		float(false, nil)
 	end
 	-- (Her garden has a sky of its own.)
 	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() or Reveal.away() then nil else ShowView.air() or running.season)
