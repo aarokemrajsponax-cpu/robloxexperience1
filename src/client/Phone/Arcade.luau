@@ -3,10 +3,10 @@
 -- (Phone/Flaps, Phone/Dunks) only says what's in its world and how it moves.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local Host = require(script.Parent.Host)
+local Skin = require(script.Parent.Skin)
 
 local Arcade = {}
 
@@ -61,7 +61,7 @@ function Arcade.app(name: string, spec: Spec): Host.App
 		parts.who.Text = Pets.title(mine.id, mine.finish)
 		for _, t in tiles do
 			local on = t.mine.id == mine.id and t.mine.finish == mine.finish
-			t.edge.Color, t.edge.Thickness = if on then Palette.Yellow else Look.INK, if on then 3.5 else 2
+			t.edge.Color, t.edge.Thickness = if on then Skin.WHITE else Skin.LINE, if on then 2.5 else 1
 		end
 		if state == "over" then
 			local best = h.best(spec.name)
@@ -124,47 +124,46 @@ function Arcade.app(name: string, spec: Spec): Host.App
 			end
 		end)
 
-		parts.score = Look.text(h.screen, "Score", if small then 44 else 66, true)
+		parts.score = Skin.text(h.screen, "Score", if small then 46 else 68, "ExtraBold")
 		parts.score.Position = UDim2.fromOffset(0, if small then 30 else 48)
 		parts.score.Size = UDim2.new(1, 0, 0, if small then 54 else 80)
-		Look.outline(parts.score, if small then 3 else 4.5)
-		local t = Look.text(h.screen, "Shout", if small then 28 else 38, true)
+		Skin.over(parts.score, 2.5)
+		local t = Skin.text(h.screen, "Shout", if small then 28 else 36, "ExtraBold")
 		t.AnchorPoint = Vector2.new(0.5, 0.5)
 		t.Position = UDim2.fromScale(0.5, if small then 0.42 else 0.3)
 		t.Size = UDim2.new(1, 0, 0, 60)
 		t.Visible = false
-		Look.outline(t, 3)
+		Skin.over(t, 2.5)
 		local scale = Instance.new("UIScale")
 		scale.Parent = t
 		shout = { t = t, scale = scale, age = 9 }
-		parts.hint = Look.text(h.screen, "Hint", if small then 20 else 24, true)
+		parts.hint = Skin.text(h.screen, "Hint", if small then 19 else 22, "ExtraBold")
 		parts.hint.AnchorPoint = Vector2.new(0.5, 0.5)
 		parts.hint.Position = UDim2.fromScale(0.5, if small then 0.28 else 0.24)
 		parts.hint.Size = UDim2.new(1, -20, 0, 34)
-		Look.outline(parts.hint, 2.5)
+		Skin.over(parts.hint)
 
 		-- How it went.
-		local card = Look.box(h.screen, "Card", UDim2.fromOffset(if small then 300 else 262, if small then 104 else 150), UDim2.new(0.5, 0, 0, if small then 92 else 150), Look.NIGHTEST, 0.08)
+		local card = Look.box(h.screen, "Card", UDim2.fromOffset(if small then 300 else 262, if small then 104 else 150), UDim2.new(0.5, 0, 0, if small then 92 else 150), Skin.CARD, 0.06)
 		card.AnchorPoint = Vector2.new(0.5, 0)
-		Look.round(card, 18)
-		Look.edge(card, Look.WHITE, 2.5, 0.1)
+		Look.round(card, 22)
 		parts.card = card
-		parts.best = Look.text(card, "Best", if small then 18 else 23, true, Palette.Yellow)
+		parts.best = Skin.text(card, "Best", if small then 18 else 22, "ExtraBold")
 		parts.best.Position = UDim2.fromOffset(0, if small then 5 else 12)
 		parts.best.Size = UDim2.new(1, 0, 0, if small then 24 else 30)
-		parts.rival = Look.text(card, "Rival", if small then 14 else 16, true, Look.LILAC)
+		parts.rival = Skin.text(card, "Rival", if small then 14 else 15, "SemiBold", Skin.GREY)
 		parts.rival.Position = UDim2.fromOffset(8, if small then 29 else 43)
 		parts.rival.Size = UDim2.new(1, -16, 0, 22)
-		local again = Look.button(card, "Again", UDim2.fromOffset(if small then 168 else 190, if small then 44 else 58), Palette.Lime, "AGAIN", if small then 21 else 28, start)
+		local again = Skin.pill(card, "Again", UDim2.fromOffset(if small then 180 else 214, if small then 44 else 52), Skin.BLUE, "Play again", if small then 17 else 19, start)
 		again.AnchorPoint = Vector2.new(0.5, 1)
-		again.Position = UDim2.new(0.5, 0, 1, if small then -6 else -12)
+		again.Position = UDim2.new(0.5, 0, 1, if small then -7 else -16)
 
 		-- Who's playing.
 		local tile = if small then 50 else 62
-		local pick = Look.box(h.screen, "Pick", UDim2.new(1, 0, 0, tile + (if small then 34 else 46)), UDim2.fromScale(0, 1), Look.NIGHTEST, 0.3)
+		local pick = Look.box(h.screen, "Pick", UDim2.new(1, 0, 0, tile + (if small then 38 else 56)), UDim2.fromScale(0, 1), Skin.BLACK, 0.4)
 		pick.AnchorPoint = Vector2.new(0, 1)
 		parts.pick = pick
-		parts.who = Look.text(pick, "Who", if small then 15 else 18, true)
+		parts.who = Skin.text(pick, "Who", if small then 15 else 16, "ExtraBold")
 		parts.who.Position = UDim2.fromOffset(0, if small then 2 else 5)
 		parts.who.Size = UDim2.new(1, 0, 0, if small then 20 else 26)
 		local row = Instance.new("ScrollingFrame")
@@ -187,13 +186,13 @@ function Arcade.app(name: string, spec: Spec): Host.App
 			b.Text = ""
 			b.AutoButtonColor = false
 			b.BorderSizePixel = 0
-			b.BackgroundColor3 = Look.rarity((Pets.byId[one.id] or Pets.list[1]).rarity):Lerp(Look.NIGHTEST, 0.45)
+			b.BackgroundColor3 = Look.rarity((Pets.byId[one.id] or Pets.list[1]).rarity):Lerp(Skin.CARD, 0.72)
 			b.Size = UDim2.fromOffset(tile, tile)
 			b.Position = UDim2.fromOffset(10 + (k - 1) * (tile + 8), 4)
 			b.Parent = row
 			Look.round(b, 14)
 			h.pic(b, one.id, one.finish)
-			table.insert(tiles, { button = b, edge = Look.edge(b, Look.INK, 2), mine = one })
+			table.insert(tiles, { button = b, edge = Look.edge(b, Skin.LINE, 1), mine = one })
 			b.Activated:Connect(function()
 				h.choose(one)
 				h.sound("pop")
@@ -221,7 +220,7 @@ function Arcade.app(name: string, spec: Spec): Host.App
 			state, since = "over", 0
 			local first = h.best(spec.name) == 0
 			if h.score(spec.name, score) and not first then
-				say("NEW BEST!", Palette.Yellow)
+				say("New best!", Skin.AMBER)
 				h.sound("settle", { pitch = 1.2 })
 			end
 			draw()
@@ -230,11 +229,11 @@ function Arcade.app(name: string, spec: Spec): Host.App
 		if s and s.age < 1.2 then
 			s.age += dt
 			local x = math.min(1, s.age / 0.16)
-			s.scale.Scale = 0.5 + 0.5 * x + math.sin(x * math.pi) * 0.25
+			s.scale.Scale = 0.8 + 0.2 * x
 			s.t.TextTransparency = math.clamp((s.age - 0.7) / 0.4, 0, 1)
 			local stroke = s.t:FindFirstChildOfClass("UIStroke")
 			if stroke then
-				stroke.Transparency = s.t.TextTransparency
+				stroke.Transparency = 0.72 + 0.28 * s.t.TextTransparency
 			end
 			s.t.Visible = s.age < 1.15
 		end

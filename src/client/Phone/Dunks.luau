@@ -9,6 +9,7 @@ local Look = require(script.Parent.Parent.UI.Look)
 local Arcade = require(script.Parent.Arcade)
 local Host = require(script.Parent.Host)
 local Set = require(script.Parent.Set)
+local Skin = require(script.Parent.Skin)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -42,19 +43,23 @@ local Dunks: any = Arcade.app("Pet Dunks", {
 		local across = high * aspect
 		-- (An indoor court at night, lit warm: nothing like the wood next door.)
 		local wall = Look.box(back, "Hall", UDim2.fromScale(1, 1), nil, Look.WHITE)
-		Look.shade(wall, rgb(46, 40, 98), rgb(240, 150, 110))
+		Look.shade(wall, rgb(20, 20, 28), rgb(78, 66, 70))
+		-- (The lights over the stands, out of focus.)
+		for k = 0, 4 do
+			Skin.blur(back, "Lamp", host.size.Y, UDim.new(0.1 + k * 0.2, 0), 0.3 + (k % 2) * 0.035, 0.055, rgb(255, 236, 206), 0.45, host.touch)
+		end
 		local set = Set.scene(back, "Court", FOV, aspect)
-		set.frame.Ambient = Color3.fromRGB(180, 168, 188)
+		set.frame.Ambient, set.frame.LightColor = rgb(146, 140, 148), rgb(255, 238, 214)
 		local world = set.world
 		local far = Set.back(high, FOV)
 		local random = Random.new()
 
-		local floor = Kit.block(world, "Floor", V(across * 3, GROUND, 12), CF(), rgb(214, 150, 92), SOFT)
+		local floor = Kit.block(world, "Floor", V(across * 3, GROUND, 12), CF(), rgb(178, 130, 86), SOFT)
 		local line = Kit.block(world, "Line", V(across * 3, 0.06, 0.4), CF(), Palette.White, SOFT)
 		-- The stands: rows of heads and ears against the lights, going by slowly, that hop when it's a swish.
 		local crowd: { { parts: { BasePart }, offs: { CFrame }, x: number, y: number, z: number, hop: number } } = {}
 		local reach = across * 1.6 + 8
-		local COATS = { rgb(58, 40, 88), rgb(82, 54, 108), rgb(112, 72, 126) }
+		local COATS = { rgb(30, 28, 36), rgb(42, 39, 48), rgb(56, 51, 60) }
 		local seats = math.floor(reach / 2.7)
 		for row = 0, 2 do
 			for k = 0, seats - 1 do
@@ -101,7 +106,7 @@ local Dunks: any = Arcade.app("Pet Dunks", {
 		local function lay(h: Hoop)
 			-- (`swing`: how long since something went through it, which is how far its net is thrown out.)
 			local s = math.max(0, 1 - h.swing / 0.5)
-			local colour = if h.done then Look.VIOLET elseif row >= 2 and not h.done then Palette.Yellow else Palette.Orange
+			local colour = if h.done then rgb(120, 112, 118) elseif row >= 2 then Skin.AMBER else rgb(220, 92, 44)
 			for n, part in h.rim do
 				local a0, a1 = (n - 1) / SIDES * math.pi * 2, n / SIDES * math.pi * 2
 				local p0 = V(h.x + math.cos(a0) * h.wide, h.y, math.sin(a0) * h.wide)

@@ -177,6 +177,27 @@ for _, device in Draw.devices do
 	peek().open("Petstagram")
 	run(0.5)
 	shot("gram")
+	-- (A photo's a photo: nothing in it moves till it's tapped. Then what happened next; and then it's a photo again.)
+	local first = peek().current.app.peek().items[1]
+	local function where()
+		local all = {}
+		for _, d in first.stage:GetDescendants() do
+			if d:IsA("BasePart") then
+				local p = d.CFrame.Position
+				table.insert(all, string.format("%.3f %.3f %.3f", p.X, p.Y, p.Z))
+			end
+		end
+		return table.concat(all, ",")
+	end
+	run(1.5)
+	local before = where()
+	run(0.5)
+	check(name .. ": a photo sits still", first.grown and first.play.Visible and where() == before, first.grown)
+	Load.signalOf(first.stage.Press, "Activated"):Fire()
+	run(0.7)
+	check(name .. ": ...till it's tapped, and then it plays", first.rolling and not first.play.Visible and where() ~= before)
+	run(first.playing.long)
+	check(name .. ": ...once, and it's a photo again", not first.rolling and first.play.Visible and where() == before)
 	local feed = peek().current.page.Feed
 	local y, n = 0, 1
 	while y < feed.CanvasSize.Y.Offset - feed.Size.Y.Offset and n < 60 do
@@ -279,9 +300,18 @@ for kind in if only == "" or only == "desktop" then Clips.films else {} do
 	page.Size = roblox.UDim2.fromOffset(300, 300)
 	local film = Clips.play(kind, page, 1, { id = "fox" }, false)
 	local ok, why = pcall(function()
-		for i = 1, math.ceil(film.long * 2.2 * 30) do
-			film.step(i / 30, 1 / 30)
+		local tries = 0
+		while not film.grow() do
+			tries += 1
+			assert(tries < 4000, "its fur never stops growing")
 		end
+		local over = false
+		for i = 1, math.ceil(film.long * 1.1 * 30) do
+			over = film.step(i / 30, 1 / 30) or over
+		end
+		assert(over, "it never ends")
+		film.still()
+		assert(Clips.snaps[kind], "nobody's taken its photo")
 	end)
 	check("the film " .. kind .. " plays through", ok, why)
 	film.stop()

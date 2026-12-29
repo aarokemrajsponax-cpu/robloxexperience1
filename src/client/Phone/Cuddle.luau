@@ -9,15 +9,21 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local PetView = require(script.Parent.Parent.Views.PetView)
+local Clips = require(script.Parent.Clips)
+local Fur = require(script.Parent.Fur)
 local Host = require(script.Parent.Host)
 local Set = require(script.Parent.Set)
+local Skin = require(script.Parent.Skin)
 
 local Cuddle: any = { name = "Cuddle" }
+
+type Hair = Fur.Hair
+type Feel = Fur.Feel
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local SOFT: Kit.Look = { shadow = false }
-local sin, cos, abs, clamp, pi = math.sin, math.cos, math.abs, math.clamp, math.pi
+local sin, abs, clamp, pi = math.sin, math.abs, math.clamp, math.pi
 
 local FOV = 24
 local TALL = 3.6 -- how high they sit
@@ -25,10 +31,6 @@ local HAIRS = { 330, 220 } -- on a computer, and on a phone or tablet
 local REACH = 0.62 -- how far round the hand the fur feels it
 local PINK = rgb(255, 92, 122)
 
--- (No fur on these: scales, skin, shell, light.)
-local BARE: { [string]: boolean } = { whale = true, kraken = true, manta = true, jelly = true, axolotl = true, dragon = true, glacier = true, turtle = true, qilin = true, piglet = true }
--- What fur grows on, by the name of the part.
-local FURRY: { [string]: boolean } = { Head = true, Cheeks = true, Body = true, Belly = true, Breast = true, Shoulder = true, Mask = true, Patch = true, Stripe = true, Spot = true, Neck = true, Down = true, Ruff = true, Wool = true, Mane = true }
 -- What a hand feels, that is; the rest (eyes, whiskers, what's floating round it) it goes through.
 local AIR: { [string]: boolean } = { Whisker = true, Aura = true, Light = true, Lash = true, Glint = true, Lid = true, Feeler = true, Flame = true, Aurora = true, Cloud = true, Star = true }
 
@@ -36,8 +38,6 @@ local AIR: { [string]: boolean } = { Whisker = true, Aura = true, Light = true, 
 local SPOTS = { "top", "cheek", "chin", "ears", "belly", "back" }
 local CALLED: { [string]: string } = { top = "head scratches", cheek = "cheek rubs", chin = "chin scratches", ears = "ear rubs", belly = "belly rubs", back = "back rubs" }
 
-type Hair = { part: BasePart, on: BasePart, rest: CFrame, long: number, lift: number, side: number, up: number, vs: number, vu: number, ruffle: number }
-type Feel = { part: BasePart, joint: string }
 type Touch = { part: BasePart, joint: string, at: Vector3, normal: Vector3, zone: string }
 
 local host: Host.Host? = nil
@@ -86,36 +86,8 @@ local function favourite(mine: Host.Mine): string
 	return there[(n + mine.uid) % #there + 1]
 end
 
--- Rays, and what they hit --------------------------------------------------------------------------------
+-- Where it's touched ------------------------------------------------------------------------------------
 
--- Everything on it is an egg of some sort: where a ray first meets one, and which way that faces.
-local function meet(p: BasePart, from: Vector3, way: Vector3): (number?, Vector3?)
-	local cf, r = p.CFrame, p.Size / 2
-	local o, d = cf:PointToObjectSpace(from) / r, cf:VectorToObjectSpace(way) / r
-	local a, b, c = d:Dot(d), 2 * o:Dot(d), o:Dot(o) - 1
-	local under = b * b - 4 * a * c
-	if under < 0 then
-		return nil, nil
-	end
-	local t = (-b - math.sqrt(under)) / (2 * a)
-	if t < 0 then
-		return nil, nil
-	end
-	local at = o + d * t
-	return t, cf:VectorToWorldSpace(at / r).Unit
-end
-local function cast(list: { Feel }, from: Vector3, way: Vector3): (Feel?, Vector3, Vector3)
-	local best, found, normal = math.huge, nil :: Feel?, V(0, 1, 0)
-	for _, f in list do
-		if f.part.Transparency < 0.5 then
-			local t, n = meet(f.part, from, way)
-			if t and n and t < best then
-				best, found, normal = t, f, n
-			end
-		end
-	end
-	return found, if found then from + way * best else from, normal
-end
 local function ray(x: number, y: number): (Vector3, Vector3)
 	local s = set :: Set.Scene
 	local cf = s.camera.CFrame
@@ -151,89 +123,11 @@ local function zoneOf(f: Feel, at: Vector3): string
 end
 local function under(x: number, y: number): Touch?
 	local from, way = ray(x, y)
-	local f, at, normal = cast(feels, from, way)
+	local f, at, normal = Fur.cast(feels, from, way)
 	return if f then { part = f.part, joint = f.joint, at = at, normal = normal, zone = zoneOf(f, at) } else nil
 end
 
 -- What it's made of --------------------------------------------------------------------------------------
-
-local function grow(world: Instance, p: Set.Puppet, id: string, many: number)
-	table.clear(hairs)
-	if BARE[id] then
-		return
-	end
-	local root = p.view.rig.root.CFrame
-	local neck = p.view.neck or CF(0, 1.9 * size, 0)
-	local face = (root * neck).Position + V(0, -0.25, -1.1) * size
-	local bird = false
-	for _, f in feels do
-		bird = bird or f.part.Name == "Beak" or f.part.Name == "Bill"
-	end
-	local random = Random.new(7)
-	-- (Nothing hangs in its eyes, or over its nose.)
-	Set.shut(p, 0)
-	local keep: { { at: Vector3, r: Vector3 } } = {}
-	local eyes = p.eyes
-	if eyes then
-		for _, e in eyes.parts do
-			if e.part.Name == "Eye" then
-				table.insert(keep, { at = (root * eyes.weld.C0 * CF(e.mid)).Position, r = V(e.size.X * 0.62, e.size.Y * 0.6, 1) })
-			end
-		end
-	end
-	for _, d in p.view.model:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name == "Nose" or d.Name == "Blush" or d.Name == "Brow" or d.Name == "Tongue" or d.Name == "Beak") then
-			table.insert(keep, { at = d.CFrame.Position, r = V(d.Size.X * 0.6, d.Size.Y * 0.7, 1) })
-		end
-	end
-	local function covers(at: Vector3): boolean
-		for _, k in keep do
-			local d = (at - k.at) / k.r
-			if d.X * d.X + d.Y * d.Y < 1 and at.Z < k.at.Z + 0.6 * size then
-				return true
-			end
-		end
-		return false
-	end
-	-- (Rays in from all round the front of it: wherever one lands on fur there's a hair, the colour of what it
-	-- landed on, so markings are markings in the fur too.)
-	local function round(middle: Vector3, tries: number, most: number)
-		local got = 0
-		for k = 0, tries - 1 do
-			local y = 1 - (k + 0.5) / tries * 1.86
-			local a = k * 2.399963
-			local r = math.sqrt(1 - y * y)
-			local way = V(cos(a) * r, y, sin(a) * r)
-			if way.Z < 0.34 and got < most then
-				local from = middle + way * 4 * size
-				local f, at, n = cast(feels, from, -way)
-				if f and FURRY[f.part.Name] and f.part.Material ~= Enum.Material.Neon then
-					-- (A stripe's only a line on it: its hair lies the way the rest of it does.)
-					if f.part.Name == "Stripe" or f.part.Name == "Spot" or f.part.Name == "Patch" then
-						n = (n + way * 2.5).Unit
-					end
-					-- (Away from the nose, and down.)
-					local g = (at - face) * 0.55 + V(0, -0.8, 0.12) * size
-					g = g - n * g:Dot(n)
-					if g.Magnitude > 0.05 then
-						local long = (if bird then 0.3 else 0.36) * random:NextNumber(0.85, 1.2) * size
-						if covers(at) or covers(at + g.Unit * long * 0.45) or covers(at + g.Unit * long * 0.85) then
-							continue
-						end
-						local tone = f.part.Color
-						local light = random:NextNumber(-0.035, 0.06)
-						local part: BasePart = Kit.egg(world, "Hair", V((if bird then 0.19 else 0.085) * size, 0.05 * size, long), CF(), Palette.shade(tone, light), SOFT)
-						local rest = f.part.CFrame:ToObjectSpace(CFrame.lookAt(at, at + g.Unit, n))
-						table.insert(hairs, { part = part, on = f.part, rest = rest, long = long, lift = random:NextNumber(0.03, 0.12), side = 0, up = 0, vs = 0, vu = 0, ruffle = random:NextNumber(-0.12, 0.12) })
-						got += 1
-					end
-				end
-			end
-		end
-	end
-	round((root * neck).Position, math.floor(many * 1.6), math.floor(many * 0.62))
-	round(root.Position + V(0, p.view.top * 0.3, 0), math.floor(many * 1.5), math.floor(many * 0.42))
-end
 
 -- The player's own hand: palm down on -Y, fingers along -Z.
 local function handOf(world: Instance, skin: Color3)
@@ -257,8 +151,8 @@ local function handOf(world: Instance, skin: Color3)
 	add("Wrist", V(0.68, 0.52, 1.1), CF(0, 0.27, 1.18) * A(-0.14, 0, 0), skin)
 	local arm_: BasePart = Kit.cylinder(m, "Arm", 0.56, 2.1, CF(), skin, SOFT)
 	table.insert(h.palm, { part = arm_, off = CF(0, 0.52, 2.2) * A(-0.22, 0, 0) * A(0, pi / 2, 0) })
-	add("Cuff", V(1.02, 0.9, 0.62), CF(0, 0.7, 3.02) * A(-0.22, 0, 0), Palette.shade(Look.VIOLET, 0.2))
-	add("Sleeve", V(1.16, 1.02, 3.4), CF(0, 1.02, 4.5) * A(-0.22, 0, 0), Look.VIOLET)
+	add("Cuff", V(1.02, 0.9, 0.62), CF(0, 0.7, 3.02) * A(-0.22, 0, 0), rgb(92, 98, 118))
+	add("Sleeve", V(1.16, 1.02, 3.4), CF(0, 1.02, 4.5) * A(-0.22, 0, 0), rgb(70, 76, 96))
 	for k = 1, 4 do
 		local x = -0.34 + (k - 1) * 0.225
 		local long = ({ 0.3, 0.36, 0.34, 0.27 })[k]
@@ -375,7 +269,7 @@ local function settle(h: Host.Host)
 	end
 	-- (Built facing away, and posed facing us: hairs are put in where they stand when it faces away.)
 	Set.pose(p, CF(), 0, 0)
-	grow(p.view.model, p, mine.id, HAIRS[if h.touch then 2 else 1])
+	hairs = Fur.grow(p.view.model, p, feels, mine.id, HAIRS[if h.touch then 2 else 1], size)
 	Set.pose(p, A(0, pi, 0), 0, 0)
 	state.joy, state.calm, state.shut, state.roll, state.rolled, state.love, state.full, state.asleep, state.boops, state.idle, state.time = 0, 0, 0, 0, false, 0, false, false, 0, 0, 0
 	table.clear(state.rubbed)
@@ -443,49 +337,46 @@ function Cuddle.open(h: Host.Host)
 	local back = Look.box(h.screen, "Room", UDim2.fromScale(1, 1), nil, Look.WHITE)
 	Look.shade(back, rgb(86, 62, 104), rgb(238, 178, 142))
 	-- (A lamp, somewhere behind it, out of focus.)
-	for k, g in { { 0.16, 0.24, 0.52, 0.86 }, { 0.16, 0.24, 0.3, 0.8 }, { 0.86, 0.16, 0.3, 0.9 }, { 0.92, 0.42, 0.2, 0.92 } } do
-		local side = h.size.Y * g[3]
-		local glow = Look.box(back, "Glow" .. k, UDim2.fromOffset(side, side), UDim2.fromScale(g[1], g[2]), rgb(255, 224, 178), g[4])
-		glow.AnchorPoint = Vector2.new(0.5, 0.5)
-		Look.round(glow, -1)
+	for k, g in { { 0.16, 0.24, 0.5, 0.62 }, { 0.16, 0.24, 0.24, 0.55 }, { 0.86, 0.16, 0.26, 0.72 }, { 0.92, 0.42, 0.18, 0.76 } } do
+		Skin.blur(back, "Glow" .. k, h.size.Y, UDim.new(g[1], 0), g[2], g[3], rgb(255, 224, 178), g[4], h.touch)
 	end
 	local s = Set.scene(back, "Lap", FOV, h.size.X / h.size.Y)
 	s.frame.Ambient = Color3.fromRGB(176, 160, 172)
 	s.frame.LightColor = Color3.fromRGB(255, 236, 210)
 	s.frame.LightDirection = V(0.6, -1, -0.9)
 	set = s
+	Clips.lens(back)
 	-- A cushion, with a seam and four buttons, sunk where it's sat on.
-	Kit.egg(s.world, "Cushion", V(8.6, 1.9, 5.4), CF(0, -0.8, 0), rgb(150, 118, 196), SOFT)
-	Kit.egg(s.world, "Seam", V(8.75, 0.26, 5.52), CF(0, -0.78, 0), rgb(196, 168, 230), SOFT)
-	Kit.egg(s.world, "Dent", V(3.6, 0.3, 2.8), CF(0, 0.05, 0.1), rgb(126, 96, 174), SOFT)
+	Kit.egg(s.world, "Cushion", V(8.6, 1.9, 5.4), CF(0, -0.8, 0), rgb(122, 108, 134), SOFT)
+	Kit.egg(s.world, "Seam", V(8.75, 0.26, 5.52), CF(0, -0.78, 0), rgb(150, 136, 160), SOFT)
+	Kit.egg(s.world, "Dent", V(3.6, 0.3, 2.8), CF(0, 0.05, 0.1), rgb(100, 88, 112), SOFT)
 	hand = handOf(s.world, h.skin)
 	poseHand(CF(0, -60, 0), 0.2, 0, 0)
 	press_ = Kit.egg(s.world, "Press", V(0.8, 0.16, 1), CF(0, -60, 0), rgb(40, 20, 44), { shadow = false, fade = 0.75 })
 	frame()
 
-	parts.who = Look.text(h.screen, "Who", if small then 20 else 24, true)
+	parts.who = Skin.text(h.screen, "Who", if small then 19 else 22, "ExtraBold")
 	parts.who.Position = if small then UDim2.fromOffset(12, 50) else UDim2.fromOffset(0, 48)
 	parts.who.Size = if small then UDim2.fromOffset(176, 26) else UDim2.new(1, 0, 0, 28)
-	Look.outline(parts.who, 2.5)
+	Skin.over(parts.who)
 	-- How it's going: a heart that fills up.
-	local bar = Look.box(h.screen, "Bar", UDim2.fromOffset(if small then 150 else 180, 14), if small then UDim2.fromOffset(100, 80) else UDim2.new(0.5, 0, 0, 78), Look.NIGHTEST, 0.25)
+	local bar = Look.box(h.screen, "Bar", UDim2.fromOffset(if small then 150 else 180, 6), if small then UDim2.fromOffset(100, 80) else UDim2.new(0.5, 0, 0, 80), Skin.WHITE, 0.72)
 	bar.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(bar, -1)
-	Look.edge(bar, Look.WHITE, 2)
 	parts.fill = Look.box(bar, "Fill", UDim2.fromScale(0, 1), nil, PINK)
 	Look.round(parts.fill, -1)
-	parts.hint = Look.text(h.screen, "Hint", if small then 14 else 16, true)
+	parts.hint = Skin.text(h.screen, "Hint", if small then 14 else 15, "Bold")
 	parts.hint.AnchorPoint = Vector2.new(0.5, 1)
 	parts.hint.Position = if small then UDim2.new(0.5, 0, 1, -8) else UDim2.new(0.5, 0, 1, -26)
 	parts.hint.Size = UDim2.new(1, -136, 0, 24)
-	Look.outline(parts.hint, 2)
-	parts.say = Look.text(h.screen, "Say", if small then 26 else 32, true)
+	Skin.over(parts.hint, 1.5)
+	parts.say = Skin.text(h.screen, "Say", if small then 24 else 28, "ExtraBold")
 	parts.say.AnchorPoint = Vector2.new(0.5, 0.5)
 	parts.say.Position = UDim2.fromScale(0.5, if small then 0.8 else 0.86)
 	parts.say.Size = UDim2.new(1, -10, 0, 44)
 	parts.say.Visible = false
 	parts.sayAge = 9
-	Look.outline(parts.say, 3)
+	Skin.over(parts.say)
 	table.clear(hearts)
 	for k = 1, 8 do
 		local t = Look.heart(h.screen, "Heart" .. k, 26, PINK)
@@ -547,7 +438,7 @@ function Cuddle.open(h: Host.Host)
 			settle(h)
 		end
 		for _, side in { -1, 1 } do
-			local b = Look.button(h.screen, if side < 0 then "Before" else "After", UDim2.fromOffset(48, 48), Look.VIOLET, if side < 0 then "<" else ">", 24, function()
+			local b = Skin.key(h.screen, if side < 0 then "Before" else "After", if side < 0 then "back" else "next", function()
 				go(side)
 			end)
 			b.AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 1)
@@ -588,7 +479,7 @@ local function feel(t: Touch, speed: number, dt: number)
 		parts.hint.Text = "Loves " .. CALLED[zone]
 		h.sound("settle", { pitch = 1.25, volume = 0.6 })
 	end
-	if zone == "belly" and not state.rolled and (state.rubbed.belly or 0) > 1.3 and not BARE[mine.id] then
+	if zone == "belly" and not state.rolled and (state.rubbed.belly or 0) > 1.3 and not Fur.BARE[mine.id] then
 		-- It rolls right over, to have all of it done.
 		state.rolled = true
 		h.sound("land", { volume = 0.35 })
@@ -831,14 +722,14 @@ function Cuddle.step(now: number, dt_: number)
 		parts.say.TextTransparency = clamp((x - 1.1) / 0.45, 0, 1)
 		local stroke_ = parts.say:FindFirstChildOfClass("UIStroke")
 		if stroke_ then
-			stroke_.Transparency = parts.say.TextTransparency
+			stroke_.Transparency = 0.72 + 0.28 * parts.say.TextTransparency
 		end
 		parts.say.Visible = x < 1.55
 	elseif state.asleep then
 		parts.say.Text, parts.say.TextTransparency, parts.say.Visible = "zzz", 0.25, true
 		local stroke_ = parts.say:FindFirstChildOfClass("UIStroke")
 		if stroke_ then
-			stroke_.Transparency = 0.25
+			stroke_.Transparency = 0.8
 		end
 	else
 		parts.say.Visible = false

@@ -1,18 +1,18 @@
 --!strict
--- Petstagram: what the pets, and the people who think they are pets, have been up to. A page of posts to
--- scroll through, each with a little film (Phone/Clips) that plays while it's the one being looked at. All of
--- it is written here, but for what's just happened to somebody in this server, which goes on top.
+-- Petstagram: what the pets, and the people who think they are pets, have been up to. A page of photos to
+-- scroll through (Phone/Clips), that sit still until one's tapped, and then show what happened next. All of it
+-- is written here, but for what's just happened to somebody in this server, which goes on top.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local Clips = require(script.Parent.Clips)
 local Host = require(script.Parent.Host)
+local Skin = require(script.Parent.Skin)
 
 local Gram: any = { name = "Petstagram" }
 
-local PINK = Color3.fromRGB(255, 92, 122)
+local BAR = 48
 
 -- `who`: who posted it. `face`: a pet's picture, or an icon's. `film`: Phone/Clips. `star`: whose film it is,
 -- if it isn't one of the player's own. {pet}: that one's name.
@@ -44,7 +44,8 @@ local NEWEST = 3
 local liked: { [Post]: boolean } = {}
 local page = 0 -- how far down they'd got
 
-type Item = { post: Post, at: number, high: number, box: Frame, stage: Frame, wide: number, heart: Frame, by: TextLabel, big: Frame, popped: number, last: number, playing: Clips.Playing? }
+-- (`grown`: its fur's all there. `rolling`: they've tapped it, and it's playing.)
+type Item = { post: Post, at: number, high: number, box: Frame, stage: Frame, wide: number, heart: Frame, hollow: Frame, by: TextLabel, big: Frame, play: Frame, popped: number, last: number, playing: Clips.Playing?, grown: boolean, rolling: boolean }
 local host: Host.Host? = nil
 local items: { Item } = {}
 local list: ScrollingFrame? = nil
@@ -63,7 +64,8 @@ end
 
 local function like(item: Item, on: boolean)
 	liked[item.post] = on
-	Look.tint(item.heart, if on then PINK else Look.FADED)
+	Look.tint(item.heart, if on then Skin.RED else Skin.WHITE)
+	item.hollow.Visible = not on
 	item.by.Text = likedBy(item.post)
 	if on then
 		item.popped = 0
@@ -74,57 +76,49 @@ local function like(item: Item, on: boolean)
 	end
 end
 
--- Words that take as many lines as they need. Returns how high they came out.
-local function para(parent: Instance, name: string, text: string, size: number, x: number, y: number, room: number, colour: Color3): number
-	local t = Look.text(parent, name, size, false, colour)
-	t.TextWrapped = true
-	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.TextYAlignment = Enum.TextYAlignment.Top
-	t.Text = text
-	local high = Look.tall(text, t.TextSize, false, room - 4) + 2
-	t.Position = UDim2.fromOffset(x, y)
-	t.Size = UDim2.fromOffset(room, high)
-	return high
+local function roll(item: Item, on: boolean)
+	item.rolling = on
+	item.play.Visible = not on
+	if not on and item.playing then
+		item.playing.still()
+	end
 end
 
 local function build(h: Host.Host, post: Post, k: number, y: number): Item
 	local wide = h.size.X
 	local small = h.wide
 	local box = Look.box(list :: any, "Post" .. k, UDim2.fromOffset(wide, 10), UDim2.fromOffset(0, y))
-	local pad = 10
-	-- On its side there's the film, and what's said beside it; standing up, one under the other.
-	local film = if small then Vector2.new(math.floor(wide * 0.5), h.size.Y - 58) else Vector2.new(wide, math.floor(wide * 0.86))
+	local pad = 12
+	-- On its side there's the photo, and what's said beside it; standing up, one under the other.
+	local film = if small then Vector2.new(math.floor(wide * 0.5), h.size.Y - BAR - 10) else Vector2.new(wide, math.floor(wide * 1.06))
 	local x, room = if small then film.X + 14 else pad, if small then wide - film.X - 26 else wide - pad * 2
 	local at = 0
 
 	-- Who.
-	local size = if small then 36 else 40
-	local face = Look.box(box, "Face", UDim2.fromOffset(size, size), UDim2.fromOffset(x, at + 4), if post.tip then Look.VIOLET else Palette.Pink)
+	local size = 36
+	local face = Look.box(box, "Face", UDim2.fromOffset(size, size), UDim2.fromOffset(x, at + 8), Skin.LINE)
 	Look.round(face, -1)
-	Look.edge(face, Look.WHITE, 2)
 	local pic: string? = if post.face == "own" then starOf(post).id else (if Pets.byId[post.face] then post.face else nil)
 	if pic then
 		h.pic(face, pic, if post.face == "own" then starOf(post).finish else nil)
 	else
 		h.icon(face, post.face)
 	end
-	local name = Look.text(box, "Who", if small then 15 else 16, true)
+	local name = Skin.text(box, "Who", 15, "ExtraBold")
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.Position = UDim2.fromOffset(x + size + 9, at + 4)
+	name.Position = UDim2.fromOffset(x + size + 10, at + 7)
 	name.Size = UDim2.fromOffset(room - size - 12, 20)
 	name.Text = post.who
-	local kind = Look.text(box, "Kind", 13, true, if post.news then Palette.Yellow elseif post.tip then Palette.Yellow else Look.LILAC)
+	local kind = Skin.text(box, "Kind", 13, "Medium", if post.news or post.tip then Skin.AMBER else Skin.GREY)
 	kind.TextXAlignment = Enum.TextXAlignment.Left
-	kind.Position = UDim2.fromOffset(x + size + 9, at + 23)
+	kind.Position = UDim2.fromOffset(x + size + 10, at + 26)
 	kind.Size = UDim2.fromOffset(room - size - 12, 17)
-	kind.Text = if post.news then "Just now, in this server" elseif post.tip then "Tip" elseif post.film == "tug" or post.film == "trout" or post.film == "chase" then "Cocoon fight" else "Snatch Island"
-	at += size + 10
+	kind.Text = if post.news then "Just now, in this server" elseif post.tip then "Tip" elseif post.film == "tug" or post.film == "trout" or post.film == "chase" then "The arena" else "Snatch Island"
+	at += size + 16
 
-	local stage = Look.box(box, "Stage", UDim2.fromOffset(film.X, film.Y), if small then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, at), Look.NIGHTEST)
+	local stage = Look.box(box, "Stage", UDim2.fromOffset(film.X, film.Y), if small then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, at), Skin.CARD)
 	stage.ClipsDescendants = true
-	if small then
-		Look.round(stage, 14)
-	else
+	if not small then
 		at += film.Y
 	end
 	local item: Item
@@ -136,18 +130,27 @@ local function build(h: Host.Host, post: Post, k: number, y: number): Item
 	press.Size = UDim2.fromScale(1, 1)
 	press.ZIndex = 4
 	press.Parent = stage
-	-- (Twice, quickly: they like it.)
+	-- (Once, and it plays, or stops. Twice, quickly: they like it.)
 	press.Activated:Connect(function()
 		local now = os.clock()
 		if now - item.last < 0.4 then
 			like(item, true)
 			item.last = 0
+			if not item.rolling then
+				roll(item, true)
+			end
 		else
 			item.last = now
+			roll(item, not item.rolling)
 		end
 	end)
-	local big = Look.heart(stage, "Big", 96, Look.WHITE)
-	big.Position = UDim2.fromScale(0.5, 0.52)
+	local play = Look.box(stage, "Play", UDim2.fromOffset(34, 34), UDim2.new(1, -10, 1, -10), Skin.BLACK, 0.45)
+	play.AnchorPoint = Vector2.new(1, 1)
+	play.ZIndex = 3
+	Look.round(play, -1)
+	Skin.mark(play, "play", 14)
+	local big = Look.heart(stage, "Big", 96, Skin.WHITE)
+	big.Position = UDim2.fromScale(0.5, 0.5)
 	big.ZIndex = 5
 	big.Visible = false
 
@@ -157,33 +160,34 @@ local function build(h: Host.Host, post: Post, k: number, y: number): Item
 	love.AutoButtonColor = false
 	love.BackgroundTransparency = 1
 	love.Size = UDim2.fromOffset(46, 44)
-	love.Position = UDim2.fromOffset(x - 6, at)
+	love.Position = UDim2.fromOffset(x - 10, at)
 	love.Parent = box
-	local heart = Look.heart(love, "Heart", 30, Look.FADED)
+	local heart = Look.heart(love, "Heart", 30, Skin.WHITE)
 	heart.Position = UDim2.fromScale(0.5, 0.5)
-	local by = Look.text(box, "By", 14, true)
+	-- (Only the line of one, until they like it.)
+	local hollow = Look.heart(love, "Hollow", 23, Skin.BLACK)
+	hollow.Position = UDim2.fromScale(0.5, 0.5)
+	hollow.ZIndex = 2
+	local by = Skin.text(box, "By", 14, "Bold")
 	by.TextXAlignment = Enum.TextXAlignment.Left
-	by.Position = UDim2.fromOffset(x + 42, at + 10)
-	by.Size = UDim2.fromOffset(room - 44, 24)
-	at += if small then 42 else 44
+	by.Position = UDim2.fromOffset(x + 38, at + 10)
+	by.Size = UDim2.fromOffset(room - 40, 24)
+	at += 44
 
-	at += para(box, "Says", fill(post.says, post), if small then 15 else 17, x, at, room, Look.WHITE) + 5
+	at += Skin.said(box, "Says", post.who, fill(post.says, post), 15, x, at, room) + 6
 	for n, r in post.replies do
-		local tag = Look.text(box, "Name" .. n, 13, true, Look.LILAC)
-		tag.TextXAlignment = Enum.TextXAlignment.Left
-		tag.Position = UDim2.fromOffset(x, at)
-		tag.Size = UDim2.fromOffset(room, 18)
-		tag.Text = fill(r[1], post)
-		at += 17
-		at += para(box, "Reply" .. n, fill(r[2], post), 14, x, at, room, Look.SOFT) + 4
+		at += Skin.said(box, "Reply" .. n, fill(r[1], post), fill(r[2], post), 14, x, at, room, Skin.GREY) + 5
 	end
-	local high = if small then math.max(film.Y, at) + 12 else at + 16
+	local high = if small then math.max(film.Y, at) + 10 else at + 12
+	local line = Look.box(box, "Under", UDim2.fromOffset(wide, 1), UDim2.fromOffset(0, high - 1), Skin.LINE)
+	line.Visible = not small
 	box.Size = UDim2.fromOffset(wide, high)
-	item = { post = post, at = y, high = high, box = box, stage = stage, wide = film.X / film.Y, heart = heart, by = by, big = big, popped = 9, last = 0, playing = nil }
+	item = { post = post, at = y, high = high, box = box, stage = stage, wide = film.X / film.Y, heart = heart, hollow = hollow, by = by, big = big, play = play, popped = 9, last = 0, playing = nil, grown = false, rolling = false }
 	love.Activated:Connect(function()
 		like(item, liked[post] ~= true)
 	end)
-	Look.tint(heart, if liked[post] then PINK else Look.FADED)
+	Look.tint(heart, if liked[post] then Skin.RED else Skin.WHITE)
+	hollow.Visible = not liked[post]
 	by.Text = likedBy(post)
 	return item
 end
@@ -219,21 +223,19 @@ end
 
 function Gram.open(h: Host.Host)
 	host = h
-	local small = h.wide
-	local back = Look.box(h.screen, "Back", UDim2.fromScale(1, 1), nil, Look.NIGHT)
-	Look.shade(back, Color3.fromRGB(52, 40, 104), Look.NIGHTEST)
+	Look.box(h.screen, "Back", UDim2.fromScale(1, 1), nil, Skin.BLACK)
 	-- (Its name goes beside the way back, in what the phone keeps for that.)
-	local title = Look.text(h.screen, "Title", if small then 22 else 24, true)
+	local title = Skin.text(h.screen, "Title", 21, "ExtraBold")
 	title.Text = "Petstagram"
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Position = UDim2.fromOffset(58, 0)
-	title.Size = UDim2.fromOffset(160, 46)
+	title.Position = UDim2.fromOffset(54, 2)
+	title.Size = UDim2.fromOffset(130, 46)
 	local s = Instance.new("ScrollingFrame")
 	s.Name = "Feed"
 	s.BackgroundTransparency = 1
 	s.BorderSizePixel = 0
-	s.Position = UDim2.fromOffset(0, 48)
-	s.Size = UDim2.new(1, 0, 1, -48)
+	s.Position = UDim2.fromOffset(0, BAR)
+	s.Size = UDim2.new(1, 0, 1, -BAR)
 	s.ScrollingDirection = Enum.ScrollingDirection.Y
 	s.ScrollBarThickness = 0
 	s.Parent = h.screen
@@ -248,7 +250,7 @@ local function looking(): Item?
 	if not h or not s then
 		return nil
 	end
-	local middle = s.CanvasPosition.Y + (h.size.Y - 48) * 0.42
+	local middle = s.CanvasPosition.Y + (h.size.Y - BAR) * 0.42
 	for _, item in items do
 		if middle < item.at + item.high then
 			return item
@@ -266,18 +268,37 @@ function Gram.step(now: number, dt: number)
 	local on = looking()
 	local top, foot = page - 40, page + h.size.Y
 	for _, item in items do
-		-- (A film's put together as it comes up, and taken down once it's gone by.)
-		local near = item.at + item.high > top and item.at < foot
+		-- (A photo's put together before it comes up, and taken down once it's gone by.)
+		local near = item.at + item.high > top and item.at < foot + 260
 		if near and not item.playing then
-			item.playing = Clips.play(item.post.film, item.stage, item.wide, starOf(item.post), h.wide)
+			item.playing = Clips.play(item.post.film, item.stage, item.wide, starOf(item.post), h.wide, h.touch)
+			item.grown = false
 			break -- (one a frame)
-		elseif not near and item.playing and (item.at > foot + 500 or item.at + item.high < top - 500) then
+		elseif not near and item.playing and (item.at > foot + 700 or item.at + item.high < top - 500) then
 			item.playing.stop()
 			item.playing = nil
+			roll(item, false)
 		end
 	end
-	if on and on.playing then
-		on.playing.step(now, dt)
+	-- (A fiftieth of a second is a frame dropped: this has a tenth of that, on the one they're looking at first.)
+	local began = os.clock()
+	local function grow(item: Item)
+		local p = item.playing
+		while p and not item.grown and os.clock() - began < 0.002 do
+			item.grown = p.grow()
+		end
+	end
+	if on then
+		grow(on)
+	end
+	for _, item in items do
+		grow(item)
+		local p = item.playing
+		if item.rolling and p then
+			if item ~= on or p.step(now, dt) then
+				roll(item, false)
+			end
+		end
 	end
 	for _, item in items do
 		if item.popped < 0.8 then

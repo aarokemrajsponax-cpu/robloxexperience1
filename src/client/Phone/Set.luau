@@ -9,6 +9,9 @@ local PetView = require(script.Parent.Parent.Views.PetView)
 
 local Set = {}
 
+-- (Told of each pet there is in something as it's put in: Phone/Clips, which gives them their fur.)
+Set.met = nil :: ((p: any) -> ())?
+
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local SOFT: Kit.Look = { shadow = false }
 
@@ -72,6 +75,7 @@ end
 type Hung = { part: BasePart, weld: Weld, back: CFrame, on: number } -- (`on`: which of the first it hangs from)
 type Feather = { part: BasePart, side: number, off: CFrame }
 export type Puppet = {
+	id: string,
 	view: PetView.View,
 	size: number,
 	first: { Hung }, -- what hangs from its middle...
@@ -98,7 +102,7 @@ end
 function Set.pet(world: Instance, id: string, finish: string?, size: number, wings: boolean?, bare: boolean?): Puppet
 	local view = PetView.make(id, nil, finish, { size = size, plain = true })
 	local root = view.rig.root
-	local p: Puppet = { view = view, size = size, first = {}, second = {}, at = {}, feathers = {}, spot = Vector3.zero, beat = 9 }
+	local p: Puppet = { id = id, view = view, size = size, first = {}, second = {}, at = {}, feathers = {}, spot = Vector3.zero, beat = 9 }
 	local welds: { Weld } = {}
 	if wings or bare then
 		-- (What's drawn on the ground round the finest ones doesn't go flying with them, or roll over.)
@@ -147,6 +151,9 @@ function Set.pet(world: Instance, id: string, finish: string?, size: number, win
 		end
 	end
 	view.model.Parent = world
+	if Set.met then
+		Set.met(p)
+	end
 	return p
 end
 

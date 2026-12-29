@@ -9,6 +9,7 @@ local Look = require(script.Parent.Parent.UI.Look)
 local Arcade = require(script.Parent.Arcade)
 local Host = require(script.Parent.Host)
 local Set = require(script.Parent.Set)
+local Skin = require(script.Parent.Skin)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -27,10 +28,10 @@ local HALF, DEEP, TRUNK = 1.75, 4.1, 0.62 -- how a crown of leaves blocks the wa
 
 type Season = { leaf: Color3, bloom: Color3, snow: boolean, high: Color3, low: Color3, grass: Color3, hill: Color3 }
 local SEASONS: { Season } = {
-	{ leaf = rgb(126, 196, 92), bloom = rgb(255, 170, 200), snow = false, high = rgb(104, 184, 238), low = rgb(226, 244, 250), grass = rgb(132, 200, 92), hill = rgb(112, 190, 120) },
-	{ leaf = rgb(62, 158, 84), bloom = rgb(236, 78, 70), snow = false, high = rgb(48, 142, 228), low = rgb(190, 232, 250), grass = rgb(98, 184, 82), hill = rgb(66, 160, 104) },
-	{ leaf = rgb(232, 138, 54), bloom = rgb(250, 206, 84), snow = false, high = rgb(238, 150, 110), low = rgb(255, 230, 196), grass = rgb(196, 176, 84), hill = rgb(214, 158, 104) },
-	{ leaf = rgb(92, 148, 140), bloom = rgb(240, 248, 255), snow = true, high = rgb(128, 150, 206), low = rgb(232, 238, 250), grass = rgb(236, 244, 252), hill = rgb(196, 210, 232) },
+	{ leaf = rgb(118, 152, 88), bloom = rgb(232, 190, 200), snow = false, high = rgb(146, 184, 214), low = rgb(230, 236, 232), grass = rgb(116, 146, 84), hill = rgb(134, 164, 142) },
+	{ leaf = rgb(74, 122, 76), bloom = rgb(176, 72, 60), snow = false, high = rgb(104, 158, 206), low = rgb(218, 232, 236), grass = rgb(98, 134, 76), hill = rgb(112, 148, 128) },
+	{ leaf = rgb(190, 122, 60), bloom = rgb(216, 176, 96), snow = false, high = rgb(150, 132, 150), low = rgb(248, 208, 166), grass = rgb(156, 138, 84), hill = rgb(176, 140, 118) },
+	{ leaf = rgb(92, 122, 116), bloom = rgb(226, 234, 242), snow = true, high = rgb(134, 152, 184), low = rgb(228, 234, 242), grass = rgb(222, 230, 238), hill = rgb(182, 196, 214) },
 }
 
 -- A crown of leaves, from its tip down: { x, y, z, how wide, high and deep, how light }
@@ -55,7 +56,7 @@ local function plant(world: Instance, up: boolean): Tree
 		add(Kit.egg(world, "Leaves", V(c[4], c[5], c[6]), CF(c[1], c[2], c[3]), Palette.Leaf, SOFT), if up then c[7] else 4 - c[7])
 	end
 	for _, b in BLOOMS do
-		add(Kit.ball(world, "Bloom", 0.44, CF(b[1], b[2], b[3]), Palette.Pink, SOFT), 4)
+		add(Kit.ball(world, "Bloom", 0.26, CF(b[1], b[2], b[3]), Palette.Pink, SOFT), 4)
 	end
 	if up then
 		add(Kit.egg(world, "Snow", V(2.7, 1.1, 2.4), CF(0.05, -0.52, 0.42), Palette.White, SOFT), 5)
@@ -95,10 +96,9 @@ local Flaps: any = Arcade.app("Pet Flaps", {
 		local across = high * aspect
 		local sky = Look.box(back, "Sky", UDim2.fromScale(1, 1), nil, Look.WHITE)
 		local wash = Look.shade(sky, SEASONS[1].high, SEASONS[1].low)
-		local sun = Look.box(back, "Sun", UDim2.fromOffset(74, 74), UDim2.new(1, -34, 0, 74), rgb(255, 250, 224), 0.15)
-		sun.AnchorPoint = Vector2.new(1, 0)
-		Look.round(sun, -1)
+		Skin.blur(back, "Sun", host.size.Y, UDim.new(0.78, 0), 0.2, 0.17, rgb(255, 250, 232), 0.2, host.touch)
 		local set = Set.scene(back, "Wood", FOV, aspect)
+		set.frame.Ambient, set.frame.LightColor = rgb(150, 154, 166), rgb(255, 244, 224)
 		local far = Set.back(high, FOV)
 		local world = set.world
 		local random = Random.new()
@@ -115,7 +115,7 @@ local Flaps: any = Arcade.app("Pet Flaps", {
 		for k = 0, 4 do
 			local x, y = (k + 0.4) / 5 * reach, high * (0.62 + ((k * 7) % 5) * 0.075)
 			for n, c in { { 0, 0, 4.4, 1.8 }, { 1.7, 0.5, 3, 1.9 }, { -1.6, 0.3, 2.8, 1.5 } } do
-				local p: BasePart = Kit.egg(world, "Cloud", V(c[3], c[4], 1.6), CF(), Palette.White, { shadow = false, fade = 0.1 })
+				local p: BasePart = Kit.egg(world, "Cloud", V(c[3], c[4], 1.6), CF(), Palette.White, { shadow = false, fade = 0.35 })
 				table.insert(drift, { part = p, x = x + c[1], y = y + c[2], z = -26 - n * 0.2, slow = 0.86, every = reach })
 			end
 		end
@@ -149,12 +149,12 @@ local Flaps: any = Arcade.app("Pet Flaps", {
 		end
 		local function paint()
 			wash.Color = ColorSequence.new(tone.high, tone.low)
-			grass.Color, lip.Color = Palette.shade(tone.grass, -0.2), Palette.shade(tone.grass, 0.12)
+			grass.Color, lip.Color = Palette.shade(tone.grass, -0.16), Palette.shade(tone.grass, 0.03)
 			for k, t in tufts do
-				t.Color = Palette.shade(tone.grass, if k % 2 == 0 then 0.18 else 0)
+				t.Color = Palette.shade(tone.grass, if k % 2 == 0 then 0.07 else -0.03)
 			end
 			for k, h in hills do
-				h.Color = tone.hill:Lerp(tone.low, if k % 2 == 0 then 0.22 else 0)
+				h.Color = tone.hill:Lerp(tone.low, if k % 2 == 0 then 0.34 else 0.12)
 			end
 		end
 		-- The next pair, that much farther on: never farther up or down than can be flown.

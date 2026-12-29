@@ -8,7 +8,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
-local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
@@ -19,19 +18,20 @@ local Cuddle = require(script.Parent.Cuddle)
 local Dunks = require(script.Parent.Dunks)
 local Flaps = require(script.Parent.Flaps)
 local Gram = require(script.Parent.Gram)
+local Clips = require(script.Parent.Clips)
+local Fur = require(script.Parent.Fur)
 local Host = require(script.Parent.Host)
 local Set = require(script.Parent.Set)
+local Skin = require(script.Parent.Skin)
 
 local player = Players.LocalPlayer
 local Handset = {}
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
-local PINK = rgb(255, 92, 122)
 local GO = 0.3 -- seconds to slide up
 local BAR = 46 -- the top of its screen, which the apps leave alone
 local BEZEL = 10
-local SOFT: Kit.Look = { shadow = false }
 
 -- Set by Controllers/Home.
 Handset.ask = function(_what: string, _about: any) end
@@ -44,10 +44,10 @@ end
 Handset.onOpen = function() end
 
 local APPS: { { name: string, app: Host.App, colour: Color3, best: string? } } = {
-	{ name = "Pet Flaps", app = Flaps, colour = rgb(66, 156, 232), best = "flaps" },
-	{ name = "Pet Dunks", app = Dunks, colour = rgb(240, 134, 58), best = "dunks" },
-	{ name = "Petstagram", app = Gram :: any, colour = Look.VIOLET },
-	{ name = "Cuddle", app = Cuddle :: any, colour = PINK },
+	{ name = "Pet Flaps", app = Flaps, colour = rgb(64, 146, 220), best = "flaps" },
+	{ name = "Pet Dunks", app = Dunks, colour = rgb(228, 122, 50), best = "dunks" },
+	{ name = "Petstagram", app = Gram :: any, colour = rgb(112, 84, 214) },
+	{ name = "Cuddle", app = Cuddle :: any, colour = rgb(240, 74, 104) },
 }
 
 local gui: ScreenGui? = nil
@@ -58,7 +58,7 @@ local size = Vector2.zero -- of its screen
 local parts: { [string]: any } = {}
 local on, age = false, 9 -- up (or on its way), and since when
 local current: { name: string, app: Host.App, page: Frame, host: Host.Host }? = nil
-local wall: { set: Set.Scene, pet: Set.Puppet, mine: Host.Mine }? = nil
+local wall: { set: Set.Scene, pet: Set.Puppet, mine: Host.Mine, coat: { Fur.Hair }, growing: thread? }? = nil
 local chosen: Host.Mine? = nil
 local bests: { [string]: number } = {} -- as this device knows them: the server's catch up
 local bound = false
@@ -215,7 +215,7 @@ end
 
 -- The picture on the button that opens it: a little phone, lit, with a paw on it.
 function Handset.glyph(parent: Instance, high: number)
-	local body = Look.box(parent, "Glyph", UDim2.fromOffset(high * 0.58, high), UDim2.fromScale(0.5, 0.5), Look.NIGHTEST)
+	local body = Look.box(parent, "Glyph", UDim2.fromOffset(high * 0.58, high), UDim2.fromScale(0.5, 0.5), Skin.BLACK)
 	body.AnchorPoint = Vector2.new(0.5, 0.5)
 	body.Rotation = 9
 	Look.round(body, math.floor(high * 0.13))
@@ -223,7 +223,7 @@ function Handset.glyph(parent: Instance, high: number)
 	local lit = Look.box(body, "Lit", UDim2.new(1, -high * 0.12, 1, -high * 0.2), UDim2.fromScale(0.5, 0.5), Look.WHITE)
 	lit.AnchorPoint = Vector2.new(0.5, 0.5)
 	Look.round(lit, math.floor(high * 0.07))
-	Look.shade(lit, rgb(255, 214, 160), PINK)
+	Look.shade(lit, rgb(104, 98, 138), rgb(246, 190, 146))
 	local paw = Look.box(lit, "IconBox", UDim2.fromOffset(high * 0.44, high * 0.44), UDim2.fromScale(0.5, 0.5))
 	paw.AnchorPoint = Vector2.new(0.5, 0.5)
 	Hud.icon(paw, "Paw")
@@ -231,15 +231,6 @@ end
 
 -- What's on each app's tile.
 local DRAW: { [string]: (f: Frame, w: number) -> () } = {}
-local function stump(f: Frame, w: number, y: number, up: boolean)
-	local trunk = Look.box(f, "Trunk", UDim2.fromScale(0.1, 0.5), UDim2.fromScale(0.76, y), Palette.Wood)
-	trunk.AnchorPoint = Vector2.new(0.5, if up then 0 else 1)
-	for _, c in { { 0.76, 0.3, 0 }, { 0.65, 0.2, 0.05 }, { 0.87, 0.2, 0.05 } } do
-		local leaf = Look.box(f, "Leaf", UDim2.fromOffset(w * c[2] * 1.15, w * c[2] * 1.15), UDim2.fromScale(c[1], y + (if up then c[3] else -c[3])), if c[2] > 0.25 then rgb(98, 196, 92) else rgb(72, 168, 80))
-		leaf.AnchorPoint = Vector2.new(0.5, 0.5)
-		Look.round(leaf, -1)
-	end
-end
 local function face(f: Frame, id: string, w: number, x: number, y: number)
 	local box = Look.box(f, "PetBox", UDim2.fromOffset(w, w), UDim2.fromScale(x, y))
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -247,43 +238,48 @@ local function face(f: Frame, id: string, w: number, x: number, y: number)
 	Menus.pet(box, id)
 end
 DRAW["Pet Flaps"] = function(f, w)
-	stump(f, w, 0.74, true)
-	stump(f, w, 0.2, false)
-	face(f, "duck", w * 0.62, 0.36, 0.5)
+	face(f, "duck", w * 0.8, 0.5, 0.52)
 end
 DRAW["Pet Dunks"] = function(f, w)
-	face(f, "hamster", w * 0.6, 0.5, 0.35)
-	for k = -2, 2 do
-		local cord = Look.box(f, "Net", UDim2.fromOffset(math.max(2, w * 0.03), w * 0.24), UDim2.fromScale(0.5 + k * 0.1, 0.8), Look.WHITE, 0.1)
-		cord.AnchorPoint = Vector2.new(0.5, 0.5)
-		cord.Rotation = k * 11
-		cord.ZIndex = 4
+	-- (The ball: its seams.)
+	local ball = Look.box(f, "Ball", UDim2.fromOffset(w * 0.68, w * 0.68), UDim2.fromScale(0.5, 0.5), rgb(255, 178, 96))
+	ball.AnchorPoint = Vector2.new(0.5, 0.5)
+	ball.ClipsDescendants = true
+	Look.round(ball, -1)
+	local seam, thick = rgb(108, 50, 22), math.max(1.5, w * 0.035)
+	for _, one in { { thick, w * 0.68 }, { w * 0.68, thick } } do
+		local line = Look.box(ball, "Seam", UDim2.fromOffset(one[1], one[2]), UDim2.fromScale(0.5, 0.5), seam)
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
 	end
-	local hoop = Look.box(f, "Hoop", UDim2.fromOffset(w * 0.6, w * 0.07), UDim2.fromScale(0.5, 0.69), rgb(214, 48, 44))
-	hoop.AnchorPoint = Vector2.new(0.5, 0.5)
-	hoop.ZIndex = 5
-	Look.round(hoop, -1)
-	Look.edge(hoop, Look.INK, 1.5)
+	for _, side in { -1, 1 } do
+		-- (A curve each side of the middle: short pieces of it, as nothing can be cut to a round.)
+		for k = -3, 3 do
+			local a = k / 3 * 0.72
+			local piece = Look.box(ball, "Seam", UDim2.fromOffset(thick, w * 0.12), UDim2.fromScale(0.5 + side * (0.62 - math.cos(a) * 0.42), 0.5 + math.sin(a) * 0.56), seam)
+			piece.AnchorPoint = Vector2.new(0.5, 0.5)
+			piece.Rotation = side * math.deg(a) * 0.8
+			Look.round(piece, -1)
+		end
+	end
 end
 DRAW.Petstagram = function(f, w)
 	-- (A camera, with a paw for a lens.)
-	local body = Look.box(f, "Camera", UDim2.fromScale(0.7, 0.54), UDim2.fromScale(0.5, 0.54), Look.WHITE)
+	local body = Look.box(f, "Camera", UDim2.fromScale(0.66, 0.5), UDim2.fromScale(0.5, 0.54), Skin.WHITE)
 	body.AnchorPoint = Vector2.new(0.5, 0.5)
-	Look.round(body, math.floor(w * 0.13))
-	local bump = Look.box(f, "Bump", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.5, 0.25), Look.WHITE)
+	Look.round(body, math.floor(w * 0.12))
+	local bump = Look.box(f, "Bump", UDim2.fromScale(0.24, 0.14), UDim2.fromScale(0.5, 0.275), Skin.WHITE)
 	bump.AnchorPoint = Vector2.new(0.5, 0.5)
-	Look.round(bump, math.floor(w * 0.05))
-	local lens = Look.box(body, "Lens", UDim2.fromOffset(w * 0.44, w * 0.44), UDim2.fromScale(0.5, 0.5), Look.VIOLET)
+	Look.round(bump, math.floor(w * 0.045))
+	local lens = Look.box(body, "Lens", UDim2.fromOffset(w * 0.4, w * 0.4), UDim2.fromScale(0.5, 0.5), rgb(112, 84, 214))
 	lens.AnchorPoint = Vector2.new(0.5, 0.5)
 	Look.round(lens, -1)
-	local paw = Look.box(lens, "IconBox", UDim2.fromScale(0.86, 0.86), UDim2.fromScale(0.5, 0.5))
+	local paw = Look.box(lens, "IconBox", UDim2.fromScale(0.84, 0.84), UDim2.fromScale(0.5, 0.5))
 	paw.AnchorPoint = Vector2.new(0.5, 0.5)
 	Hud.icon(paw, "Paw")
 end
 DRAW.Cuddle = function(f, w)
-	local h = Look.heart(f, "Heart", w * 0.78, Look.WHITE)
-	h.Position = UDim2.fromScale(0.5, 0.54)
-	face(f, "bunny", w * 0.5, 0.5, 0.48)
+	local h = Look.heart(f, "Heart", w * 0.64, Skin.WHITE)
+	h.Position = UDim2.fromScale(0.5, 0.53)
 end
 
 local function release()
@@ -338,71 +334,83 @@ local function front()
 	end
 	local page = Look.box(screen, "Front", UDim2.fromScale(1, 1), nil, Look.WHITE)
 	page.ClipsDescendants = true
-	Look.shade(page, rgb(92, 74, 190), rgb(255, 178, 150))
 	parts.front, parts.back.Visible = page, false
-	-- (On its side, the pet has the left of it to itself.)
+	-- Behind it all, a photo of one of theirs, out in the grass at the end of the day. (On its side, the pet
+	-- has the left of it to itself.)
 	local w = math.floor(size.X * 0.46)
-	local s = Set.scene(page, "Wall", 24, size.X / size.Y)
-	s.frame.Ambient = Color3.fromRGB(190, 176, 200)
-	s.frame.LightColor = Color3.fromRGB(255, 238, 214)
-	s.frame.LightDirection = V(0.5, -1, -0.8)
-	local high = if small then 5.4 else 9.2
-	Kit.egg(s.world, "Hill", V(40, 7, 15), CF(0, -3.4, 0), rgb(122, 98, 214), SOFT)
-	Kit.egg(s.world, "Hill", V(24, 9, 8), CF(-7, -3.4, 9), rgb(104, 84, 196), SOFT)
-	Kit.egg(s.world, "Hill", V(26, 11, 8), CF(9, -3.8, 11), rgb(98, 80, 188), SOFT)
+	local s = Clips.stage(page, Clips.DUSK, Clips.GRASS, size.Y, size.X / size.Y, touch, 5)
+	Clips.lens(page)
+	s.camera.FieldOfView = 24
+	local high = if small then 4.6 else 7.4
 	local far = Set.back(high, 24)
-	spot = if small then V(0.27 * high * size.X / size.Y, 0, 0) else Vector3.zero
-	s.camera.CFrame = CFrame.lookAt(V(0, 3.2, -far), V(0, if small then 1.5 else 1.5, 0))
+	spot = if small then V(-0.27 * high * size.X / size.Y, 0, 0) else Vector3.zero
+	s.camera.CFrame = CFrame.lookAt(V(0, if small then 2.2 else 2.5, far), V(0, if small then 1.85 else 2.35, 0))
 	local one = favourite()
 	local m = Set.measure(one.id)
 	local tall = 3.1 / math.max(m.top, m.across * 1.7)
 	local pet = Set.pet(s.world, one.id, one.finish, tall)
-	wall = { set = s, pet = pet, mine = one }
+	Set.pose(pet, CF(), 0, 0)
+	local coat: { Fur.Hair } = {}
+	local growing = coroutine.create(function()
+		Fur.grow(pet.view.model, pet, Fur.coat(pet), one.id, if touch then 150 else 260, tall, coroutine.yield, coat)
+	end)
+	coroutine.resume(growing)
+	wall = { set = s, pet = pet, mine = one, coat = coat, growing = growing }
 
 	local left = if small then w else 0
 	local across = size.X - left
-	local title = Look.text(page, "Title", if small then 20 else 24, true)
-	title.Text = "While You Wait"
-	title.Position = UDim2.fromOffset(left, if small then 50 else 58)
-	title.Size = UDim2.fromOffset(across, 28)
-	Look.outline(title, 2.5)
-	parts.clock = Look.text(page, "Clock", if small then 40 else 62, true)
-	parts.clock.Position = UDim2.fromOffset(left, if small then 74 else 84)
-	parts.clock.Size = UDim2.fromOffset(across, if small then 42 else 62)
-	Look.outline(parts.clock, if small then 3 else 4)
-	parts.until_ = Look.text(page, "Until", if small then 14 else 17, true, Look.CREAM)
-	parts.until_.Position = UDim2.fromOffset(left, if small then 114 else 144)
-	parts.until_.Size = UDim2.fromOffset(across, 22)
-	Look.outline(parts.until_, 2)
+	parts.clock = Skin.text(page, "Clock", if small then 46 else 76, "SemiBold")
+	parts.clock.Position = UDim2.fromOffset(left, if small then 44 else 50)
+	parts.clock.Size = UDim2.fromOffset(across, if small then 50 else 80)
+	parts.clock.ZIndex = 4
+	Skin.over(parts.clock)
+	parts.until_ = Skin.text(page, "Until", if small then 15 else 17, "Bold")
+	parts.until_.Position = UDim2.fromOffset(left, if small then 92 else 126)
+	parts.until_.Size = UDim2.fromOffset(across, 24)
+	parts.until_.ZIndex = 4
+	Skin.over(parts.until_, 1.5)
 
 	-- What there is to do, across the foot of it.
-	local tile = if small then 62 else 68
-	local cell = (across - 12) / #APPS
-	local top = if small then 154 else size.Y - tile - 62
-	local tray = Look.box(page, "Tray", UDim2.fromOffset(across - 12, tile + (if small then 48 else 54)), UDim2.fromOffset(left + 6, top - 8), Look.NIGHTEST, 0.4)
-	Look.round(tray, 18)
+	local tile = 62
+	local cell = (across - 28) / #APPS
+	local top = if small then 146 else size.Y - tile - 72
+	local tray = Look.box(page, "Tray", UDim2.fromOffset(across - 20, tile + (if small then 58 else 60)), UDim2.fromOffset(left + 10, top - 12), Skin.BLACK, 0.52)
+	tray.ZIndex = 3
+	Look.round(tray, 26)
 	for k, a in APPS do
-		local x, y = left + 6 + (k - 0.5) * cell, top
-		local b, plate = Look.brick(page, a.name, UDim2.fromOffset(tile, tile), a.colour, function()
+		local x, y = left + 14 + (k - 0.5) * cell, top
+		local b = Instance.new("TextButton")
+		b.Name = a.name
+		b.Text = ""
+		b.AutoButtonColor = true
+		b.BorderSizePixel = 0
+		b.BackgroundColor3 = Look.WHITE
+		b.Size = UDim2.fromOffset(tile, tile)
+		b.AnchorPoint = Vector2.new(0.5, 0)
+		b.Position = UDim2.fromOffset(x, y)
+		b.ZIndex = 4
+		b.Parent = page
+		Look.round(b, 15)
+		Look.shade(b, Palette.shade(a.colour, 0.14), Palette.shade(a.colour, -0.1))
+		b.Activated:Connect(function()
+			Look.sound("click")
 			open(a.name)
 		end)
-		b.AnchorPoint = Vector2.new(0.5, 0)
-		b.Position = UDim2.fromOffset(x, y + 4)
-		local art = Look.box(plate, "Art", UDim2.fromScale(1, 1))
+		local art = Look.box(b, "Art", UDim2.fromScale(1, 1))
 		art.ClipsDescendants = true
 		DRAW[a.name](art, tile)
-		local t = Look.text(page, "Name" .. k, if small then 13 else 14, true)
+		local t = Skin.text(page, "Name" .. k, 13, "Bold")
 		t.Text = a.name
-		t.Position = UDim2.fromOffset(x - cell / 2, y + tile + 7)
-		t.Size = UDim2.fromOffset(cell, if small then 17 else 18)
-		Look.outline(t, 2)
+		t.Position = UDim2.fromOffset(x - cell / 2, y + tile + 4)
+		t.Size = UDim2.fromOffset(cell, 18)
+		t.ZIndex = 4
 		local n = if a.best then best(a.best) else if a.name == "Cuddle" then best("cuddles") else 0
 		if n > 0 then
-			local score = Look.text(page, "Best" .. k, 12, true, Palette.Yellow)
+			local score = Skin.text(page, "Best" .. k, 12, "SemiBold", rgb(206, 206, 214))
 			score.Text = if a.best then "Best " .. n else n .. (if n == 1 then " cuddle" else " cuddles")
-			score.Position = UDim2.fromOffset(x - cell / 2, y + tile + (if small then 22 else 24))
-			score.Size = UDim2.fromOffset(cell, if small then 16 else 18)
-			Look.outline(score, 2)
+			score.Position = UDim2.fromOffset(x - cell / 2, y + tile + 20)
+			score.Size = UDim2.fromOffset(cell, 17)
+			score.ZIndex = 4
 		end
 	end
 end
@@ -416,7 +424,7 @@ function open(name: string)
 				parts.front:Destroy()
 				parts.front, parts.clock, parts.until_ = nil, nil, nil
 			end
-			local page = Look.box(parts.screen, "Page", UDim2.fromScale(1, 1), nil, Look.NIGHTEST)
+			local page = Look.box(parts.screen, "Page", UDim2.fromScale(1, 1), nil, Skin.BLACK)
 			page.ClipsDescendants = true
 			local host = lend(page)
 			current = { name = name, app = a.app, page = page, host = host }
@@ -447,43 +455,54 @@ local function build()
 	body.Text = ""
 	body.AutoButtonColor = false
 	body.BorderSizePixel = 0
-	body.BackgroundColor3 = Look.INK
+	body.BackgroundColor3 = Skin.BLACK
 	body.Size = UDim2.fromOffset(wide, high)
 	body.AnchorPoint = Vector2.new(if small then 0.5 else 1, 0.5)
 	body.Visible = false
 	body.Parent = g
-	Look.round(body, 34)
-	Look.edge(body, Look.VIOLET, 4)
+	Look.round(body, 42)
+	Look.edge(body, rgb(98, 100, 110), 2.5)
 	parts.body = body
-	local screen = Look.box(body, "Screen", UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(BEZEL, BEZEL), Look.NIGHTEST)
+	-- (The buttons down its side, or along the top of it if that's how it's held.)
+	for _, one in { { 0.2, 26, -1 }, { 0.29, 46, -1 }, { 0.39, 46, -1 }, { 0.3, 72, 1 } } do
+		local long, near = one[2], one[3] < 0
+		local knob = Look.box(body, "Knob", if small then UDim2.fromOffset(long, 5) else UDim2.fromOffset(5, long), if small then UDim2.new(one[1], 0, if near then 1 else 0, if near then 1 else -6) else UDim2.new(if near then 0 else 1, if near then -6 else 1, one[1], 0), rgb(74, 76, 84))
+		knob.ZIndex = 0
+		Look.round(knob, 2)
+	end
+	local screen = Look.box(body, "Screen", UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(BEZEL, BEZEL), Skin.BLACK)
 	screen.ClipsDescendants = true
 	parts.screen = screen
 	-- (Its rounded corners are drawn over the top: nothing can be cut to a curve.)
 	local rim = Look.box(body, "Rim", UDim2.fromOffset(size.X, size.Y), UDim2.fromOffset(BEZEL, BEZEL))
 	rim.ZIndex = 8
-	Look.round(rim, 25)
-	Look.edge(rim, Look.INK, BEZEL)
+	Look.round(rim, 33)
+	Look.edge(rim, Skin.BLACK, BEZEL)
 
 	local bar = Look.box(body, "Bar", UDim2.fromOffset(size.X, BAR), UDim2.fromOffset(BEZEL, BEZEL))
 	bar.ZIndex = 9
-	local back = Look.button(bar, "Back", UDim2.fromOffset(46, 44), Look.VIOLET, "<", 24, function()
+	local back = Skin.key(bar, "Back", "back", function()
 		front()
 	end)
-	back.Position = UDim2.fromOffset(5, 4)
+	back.Position = UDim2.fromOffset(6, 3)
 	back.Visible = false
 	parts.back = back
-	local cross = Look.button(bar, "Close", UDim2.fromOffset(46, 44), Look.BAD, "X", 20, function()
+	local cross = Skin.key(bar, "Close", "cross", function()
 		Handset.close()
 	end)
 	cross.AnchorPoint = Vector2.new(1, 0)
-	cross.Position = UDim2.new(1, -5, 0, 4)
-	local pill = Look.box(bar, "Pill", UDim2.fromOffset(112, 26), UDim2.new(1, -58, 0, 12), Look.INK, 0.2)
+	cross.Position = UDim2.new(1, -6, 0, 3)
+	local pill = Look.box(bar, "Pill", UDim2.fromOffset(112, 28), UDim2.new(1, -56, 0, 11), Skin.BLACK, 0.42)
 	pill.AnchorPoint = Vector2.new(1, 0)
 	pill.Visible = false
 	Look.round(pill, -1)
 	parts.pill = pill
-	parts.pillText = Look.text(pill, "When", 14, true)
+	parts.pillText = Skin.text(pill, "When", 14, "Bold")
 	parts.pillText.Size = UDim2.fromScale(1, 1)
+	local home = Look.box(body, "Home", UDim2.fromOffset(118, 4), UDim2.new(0.5, 0, 1, -BEZEL - 5), Skin.WHITE, 0.35)
+	home.AnchorPoint = Vector2.new(0.5, 1)
+	home.ZIndex = 9
+	Look.round(home, -1)
 
 	-- What opens it, while they're up in the arena with nothing to do. (At home it's one of HomeHud's.)
 	local b, plate = Look.brick(g, "OpenPhone", UDim2.fromOffset(if small then 64 else 84, if small then 78 else 104), Look.VIOLET, function()
@@ -664,21 +683,30 @@ function Handset.step(now: number, dt: number, v: View)
 	if text ~= said then
 		said = text
 		parts.pillText.Text = text
-		parts.pill.Size = UDim2.fromOffset(math.ceil(Look.wide(text, 14, true)) + 20, 26)
+		parts.pill.Size = UDim2.fromOffset(math.ceil(Look.wide(text, parts.pillText.TextSize, false)) + 24, 28)
 	end
 	parts.pill.Visible = left ~= nil and current ~= nil
 	local soon = left ~= nil and left < 6
-	parts.pillText.TextColor3 = if soon and now % 0.6 < 0.3 then Palette.Yellow else Look.WHITE
+	parts.pillText.TextColor3 = if soon then Skin.AMBER else Skin.WHITE
 	if parts.clock then
 		parts.clock.Text = if left then clock(left) else ""
 		parts.until_.Text = if left then "until the next round" else "Pick something to do!"
-		parts.until_.Position = UDim2.fromOffset(parts.until_.Position.X.Offset, if left then (if small then 114 else 144) else (if small then 80 else 90))
+		parts.until_.Position = UDim2.fromOffset(parts.until_.Position.X.Offset, if left then (if small then 92 else 126) else (if small then 66 else 78))
 	end
 	local w = wall
 	if w then
-		local hop = math.max(0, math.sin(now * 5.2)) * (if now % 7 < 1.2 and not Handset.calm() then 0.55 else 0)
-		Set.pose(w.pet, CF(spot.X, hop, 0) * A(0, math.sin(now * 0.35) * 0.22, 0), now, if hop > 0 then 1 else 0.4, w.set.camera.CFrame.Position)
-		Set.shut(w.pet, if (now * 0.31) % 1 < 0.035 then 1 else 0)
+		-- (Stood still: it breathes, it blinks, and now and then it looks round at them.)
+		local thread, began = w.growing, os.clock()
+		while thread and os.clock() - began < 0.002 do
+			coroutine.resume(thread)
+			if coroutine.status(thread) == "dead" then
+				thread, w.growing = nil, nil
+			end
+		end
+		local to = w.set.camera.CFrame.Position - spot
+		Set.pose(w.pet, CF(spot) * A(0, math.pi + math.atan2(to.X, to.Z) - 0.3, 0), now * 0.6, 0, w.set.camera.CFrame.Position)
+		Set.shut(w.pet, if (now * 0.21) % 1 < 0.03 then 1 else 0)
+		Fur.lay(w.coat)
 	end
 	local c = current
 	if c then

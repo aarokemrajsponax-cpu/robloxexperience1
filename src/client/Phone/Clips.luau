@@ -1,7 +1,8 @@
 --!strict
--- What there is to see on Petstagram: little films, a few seconds each, round and round, acted out by the
--- game's own pets and some toy people. Each says what it needs once, and then where everything is at any
--- moment `t` of it (and what's written across it, if anything is).
+-- What there is to see on Petstagram: photos, and the few seconds round each of them that somebody can tap to
+-- see, acted out by the game's own pets and some toy people. Each says what it needs once, and then where
+-- everything is at any moment `t` of it (and what's written across it, if anything is). SNAPS says when each
+-- photo was taken, and from where.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -10,7 +11,9 @@ local Bandit = require(ReplicatedStorage.Shared.Models.Bandit)
 local Cocoon = require(ReplicatedStorage.Shared.Models.Cocoon)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Look = require(script.Parent.Parent.UI.Look)
+local Fur = require(script.Parent.Fur)
 local Set = require(script.Parent.Set)
+local Skin = require(script.Parent.Skin)
 
 local Clips = {}
 
@@ -21,7 +24,9 @@ local SOFT: Kit.Look = { shadow = false }
 
 export type Star = { id: string, finish: string? }
 export type Act = (t: number, now: number) -> string?
-type Film = { long: number, sky: { Color3 }, ground: Color3?, make: (world: Instance, star: Star, eye: (from: Vector3, to: Vector3) -> ()) -> Act }
+-- Where it's taken: the sky, what's standing about out of focus, and the light.
+type Place = { high: Color3, low: Color3, blurs: { { any } }, sun: Color3, shade: Color3, from: Vector3 }
+type Film = { long: number, sky: Place, ground: Color3?, make: (world: Instance, star: Star, eye: (from: Vector3, to: Vector3) -> ()) -> Act }
 
 -- Which way: to the right, to the left, to us.
 local RIGHT, LEFT, US = -pi / 2, pi / 2, pi
@@ -44,8 +49,28 @@ local function arc(x: number, high: number): number
 	return 4 * high * x * (1 - x)
 end
 
-local DAY, DUSK, NIGHT, ROOM, ICE = { rgb(126, 200, 246), rgb(222, 244, 255) }, { rgb(84, 70, 150), rgb(248, 172, 130) }, { rgb(24, 24, 66), rgb(72, 66, 140) }, { rgb(236, 214, 186), rgb(250, 238, 220) }, { rgb(148, 196, 236), rgb(236, 246, 255) }
-local GRASS, SAND, STONE = rgb(120, 192, 96), rgb(226, 204, 150), rgb(150, 142, 190)
+-- { across (0 to 1), down (0 to 1), how big, colour, how see-through }
+local DAY: Place = { high = rgb(146, 182, 214), low = rgb(226, 232, 228), sun = rgb(255, 244, 222), shade = rgb(150, 156, 168), from = V(-0.55, -1, -0.75), blurs = {
+	{ 0.02, 0.4, 0.42, rgb(142, 166, 148), 0.25 }, { 0.3, 0.44, 0.34, rgb(150, 172, 152), 0.3 }, { 0.62, 0.42, 0.38, rgb(140, 164, 146), 0.25 }, { 0.95, 0.4, 0.44, rgb(148, 170, 150), 0.25 },
+	{ 0.14, 0.5, 0.3, rgb(98, 128, 92), 0.2 }, { 0.46, 0.53, 0.26, rgb(108, 138, 98), 0.25 }, { 0.8, 0.5, 0.32, rgb(94, 124, 88), 0.2 },
+	{ 0.74, 0.16, 0.2, rgb(255, 252, 238), 0.72 },
+} }
+local DUSK: Place = { high = rgb(104, 98, 138), low = rgb(246, 190, 146), sun = rgb(255, 224, 184), shade = rgb(142, 128, 146), from = V(0.7, -0.8, -0.7), blurs = {
+	{ 0.84, 0.34, 0.34, rgb(255, 226, 176), 0.55 }, { 0.84, 0.34, 0.16, rgb(255, 244, 214), 0.35 },
+	{ 0.06, 0.46, 0.34, rgb(118, 92, 112), 0.25 }, { 0.34, 0.5, 0.24, rgb(146, 108, 116), 0.3 }, { 0.62, 0.5, 0.24, rgb(158, 116, 116), 0.35 }, { 0.98, 0.48, 0.3, rgb(128, 96, 112), 0.25 },
+	{ 0.2, 0.3, 0.07, rgb(255, 214, 150), 0.5 }, { 0.42, 0.36, 0.05, rgb(255, 206, 140), 0.45 }, { 0.12, 0.2, 0.05, rgb(255, 222, 170), 0.6 },
+} }
+local NIGHT: Place = { high = rgb(17, 19, 36), low = rgb(60, 56, 88), sun = rgb(214, 222, 255), shade = rgb(118, 120, 156), from = V(-0.6, -1, -0.7), blurs = {
+	{ 0.1, 0.36, 0.14, rgb(255, 206, 140), 0.6 }, { 0.24, 0.46, 0.09, rgb(255, 190, 122), 0.5 }, { 0.44, 0.4, 0.07, rgb(255, 220, 168), 0.55 }, { 0.72, 0.44, 0.12, rgb(255, 198, 130), 0.6 }, { 0.9, 0.36, 0.09, rgb(168, 190, 255), 0.6 }, { 0.58, 0.3, 0.05, rgb(255, 214, 160), 0.6 },
+} }
+local ROOM: Place = { high = rgb(196, 178, 156), low = rgb(226, 212, 192), sun = rgb(255, 238, 212), shade = rgb(158, 150, 148), from = V(0.7, -0.9, -0.7), blurs = {
+	{ 0.86, 0.22, 0.5, rgb(255, 248, 230), 0.45 }, { 0.2, 0.3, 0.26, rgb(150, 122, 98), 0.35 }, { 0.08, 0.52, 0.34, rgb(128, 104, 88), 0.35 }, { 0.42, 0.24, 0.12, rgb(120, 146, 120), 0.45 },
+} }
+local ICE: Place = { high = rgb(158, 188, 214), low = rgb(232, 240, 246), sun = rgb(255, 250, 240), shade = rgb(160, 168, 186), from = V(-0.6, -1, -0.7), blurs = {
+	{ 0.1, 0.46, 0.4, rgb(190, 208, 224), 0.25 }, { 0.4, 0.5, 0.28, rgb(202, 216, 230), 0.3 }, { 0.88, 0.45, 0.44, rgb(186, 204, 222), 0.25 }, { 0.6, 0.18, 0.2, rgb(255, 255, 255), 0.7 },
+} }
+local GRASS, SAND, STONE = rgb(106, 134, 74), rgb(212, 192, 152), rgb(136, 126, 130)
+local ICY, LAWN, PAVED = rgb(224, 232, 240), rgb(48, 60, 60), rgb(56, 54, 78) -- (and at night)
 
 -- The people: three of them, who turn up again and again.
 local GUS = { skin = rgb(236, 190, 150), top = rgb(232, 116, 74), legs = rgb(66, 74, 120), hair = rgb(92, 60, 42) }
@@ -60,11 +85,17 @@ end
 local function cocoon(world: Instance, kind: string, size: number): Set.Prop
 	return Set.prop(world, Cocoon.build(kind, CF(), nil).model, size)
 end
+-- What's under something: dark in the middle of it, and nothing to be seen of its edge.
 local function spot(world: Instance, wide: number): (x: number, z: number, up: number?) -> ()
-	local part = Set.spot(world, wide)
+	local rings: { BasePart } = {}
+	for k, s in { 1.4, 1.22, 1.04, 0.86, 0.66 } do
+		rings[k] = Set.spot(world, wide * s)
+	end
 	return function(x, z, up)
-		part.CFrame = CF(x, 0.03, z) * A(0, 0, pi / 2)
-		part.Transparency = 0.76 + clamp((up or 0) * 0.08, 0, 0.24)
+		for k, part in rings do
+			part.CFrame = CF(x, 0.036 + k * 0.006, z) * A(0, 0, pi / 2)
+			part.Transparency = 0.91 + clamp((up or 0) * 0.04, 0, 0.09)
+		end
 	end
 end
 
@@ -138,7 +169,7 @@ FILMS.sneeze = { long = 6, sky = DAY, ground = GRASS, make = function(world)
 	end
 end }
 
-FILMS.bowling = { long = 5.2, sky = ICE, ground = rgb(222, 238, 250), make = function(world)
+FILMS.bowling = { long = 5.2, sky = ICE, ground = ICY, make = function(world)
 	local p = Set.pet(world, "penguin", nil, PET)
 	local under = spot(world, 2.4)
 	local pins: { { prop: Set.Prop, x: number, z: number, by: Vector3, spin: number } } = {}
@@ -222,7 +253,7 @@ FILMS.ducks = { long = 8.4, sky = DAY, ground = GRASS, make = function(world)
 	end
 end }
 
-FILMS.lamp = { long = 4.8, sky = NIGHT, ground = rgb(58, 62, 116), make = function(world)
+FILMS.lamp = { long = 4.8, sky = NIGHT, ground = LAWN, make = function(world)
 	Kit.cylinder(world, "Post", 0.3, 4.4, CF(1.3, 2.2, 0), rgb(40, 40, 70), SOFT)
 	Kit.cylinder(world, "Foot", 1.1, 0.3, CF(1.3, 0.15, 0), rgb(40, 40, 70), SOFT)
 	local bulb = Kit.ball(world, "Bulb", 1.5, CF(1.3, 4.6, 0), rgb(255, 232, 160), { material = Enum.Material.Neon, shadow = false })
@@ -279,7 +310,7 @@ FILMS.dance = { long = 8, sky = NIGHT, make = function(world, star)
 	end
 	local pet = Set.pet(world, star.id, star.finish, PET * 1.15)
 	local under = spot(world, 2.4)
-	local ON, OFF = { rgb(255, 206, 92), rgb(150, 112, 240), rgb(92, 176, 246) }, rgb(52, 48, 104)
+	local ON, OFF = { rgb(236, 206, 150), rgb(176, 160, 206), rgb(150, 182, 206) }, rgb(38, 38, 50)
 	return function(t, now)
 		local beat = math.floor(t * 2)
 		for k, tile in tiles do
@@ -547,7 +578,7 @@ FILMS.shove = { long = 4.6, sky = DUSK, ground = STONE, make = function(world, _
 	end
 end }
 
-FILMS.asleep = { long = 4, sky = NIGHT, ground = rgb(64, 70, 124), make = function(world, star)
+FILMS.asleep = { long = 4, sky = NIGHT, ground = PAVED, make = function(world, star)
 	Kit.cylinder(world, "Cushion", 4, 0.5, CF(0, 0.25, 0), rgb(150, 112, 220), SOFT)
 	Kit.egg(world, "Soft", V(4.2, 1, 4.2), CF(0, 0.42, 0), rgb(168, 130, 232), SOFT)
 	local moon = Kit.ball(world, "Moon", 1.5, CF(3, 5.4, -6), rgb(255, 244, 204), { material = Enum.Material.Neon, shadow = false })
@@ -569,7 +600,7 @@ FILMS.asleep = { long = 4, sky = NIGHT, ground = rgb(64, 70, 124), make = functi
 	end
 end }
 
-FILMS.fuse = { long = 5, sky = NIGHT, ground = rgb(70, 62, 130), make = function(world)
+FILMS.fuse = { long = 5, sky = NIGHT, ground = PAVED, make = function(world)
 	local three: { Set.Puppet } = {}
 	local unders = {}
 	for k = 1, 3 do
@@ -630,43 +661,162 @@ FILMS.friends = { long = 5, sky = DAY, ground = GRASS, make = function(world)
 	end
 end }
 
--- Playing one -------------------------------------------------------------------------------------------
-export type Playing = { step: (now: number, dt: number) -> (), stop: () -> (), long: number }
+-- When each photo was taken, and where from: { when, from, to, how wide the lens }
+type Snap = { t: number, from: Vector3?, to: Vector3?, fov: number? }
+local SNAPS: { [string]: Snap } = {
+	zoomies = { t = 1.14, from = V(1, 1.5, 11.5), to = V(0.85, 1.3, 0) },
+	tug = { t = 1.2, from = V(0, 2, 15), to = V(0, 1.9, 0) },
+	goodboy = { t = 3.6, from = V(0.2, 1.4, 13), to = V(0.35, 1.35, 0) },
+	shove = { t = 1.98, from = V(0, 2.8, 18), to = V(0, 2.6, 0) },
+	sneeze = { t = 5.9, from = V(0.5, 1.4, 9.2), to = V(0, 1.15, 1.4) },
+	shelf = { t = 2, from = V(0.4, 1.8, 11.8), to = V(0.05, 1.35, 0) },
+	trout = { t = 2.36, from = V(0.8, 2.6, 18), to = V(0.7, 2.7, 0) },
+	dance = { t = 0.95, from = V(0, 1.9, 10.4), to = V(0.1, 1.5, 0) },
+	bunnies = { t = 4, from = V(0, 2, 18.5), to = V(0, 1.75, 0) },
+	asleep = { t = 1.9, from = V(0.3, 2.3, 11.6), to = V(0, 1.8, 0) },
+	bin = { t = 2.1, from = V(0.3, 2.6, 13.4), to = V(0, 2.35, 0) },
+	ducks = { t = 4.25, from = V(0, 1.4, 14.6), to = V(-0.1, 1.2, 0) },
+	egg = { t = 2.55, from = V(-1.3, 1.9, 14.5), to = V(-1.4, 2, 0) },
+	fuse = { t = 0.6, from = V(0, 2.4, 15.5), to = V(0, 1.4, 0) },
+	bowling = { t = 1.95, from = V(1.2, 1.8, 15), to = V(1.4, 1.9, 0) },
+	chase = { t = 2, from = V(0.4, 4.2, 17), to = V(0.4, 1.9, 0) },
+	lamp = { t = 0.85, from = V(0.3, 2.6, 12.5), to = V(0, 2.7, 0) },
+	friends = { t = 1.9, from = V(0, 1.8, 15), to = V(0, 2, 0) },
+}
 
-function Clips.play(kind: string, parent: GuiObject, wide: number, star: Star, small: boolean): Playing
-	local film = FILMS[kind] or FILMS.dance
+-- Showing one -------------------------------------------------------------------------------------------
+-- `still`: the photo. `step`: the film, from wherever it's got to; true once it's been all the way through.
+-- `grow`: a little more of everybody's fur (it's a lot to do in one go); true when that's all of it.
+export type Playing = { still: () -> (), step: (now: number, dt: number) -> boolean, grow: () -> boolean, stop: () -> (), long: number }
+
+-- How many hairs, and blades of grass, there are in one: { on a computer, on a phone or tablet }
+local HAIRS, BLADES = { 260, 150 }, { 80, 44 }
+
+-- Somewhere to take one: the light, what's out of focus behind it, and the ground. `high`: how tall it is, in
+-- pixels.
+function Clips.stage(holder: Frame, place: Place, ground: Color3?, high: number, wide: number, touch: boolean, seed: number): Set.Scene
+	Look.shade(holder, place.high, place.low)
+	for _, b in place.blurs do
+		Skin.blur(holder, "Blur", high, UDim.new(b[1], 0), b[2], b[3], b[4], b[5], touch)
+	end
+	local set = Set.scene(holder, "Film", 28, wide)
+	set.frame.Ambient, set.frame.LightColor, set.frame.LightDirection = place.shade, place.sun, place.from
+	if ground then
+		-- (Paler the farther off it is, so there's no edge to it. And it's a round hill of it, a soft one.)
+		local haze = place.low:Lerp(ground, 0.35)
+		for k = 0, 6 do
+			Kit.cylinder(set.world, "Ground", 27 - k * 2.7, 1, CF(0, -0.5 + k * 0.005, -2 + k * 1.35), haze:Lerp(ground, math.min(1, k / 5)), SOFT)
+		end
+		if ground == GRASS or ground == LAWN then
+			local random = Random.new(seed * 31)
+			for _ = 1, BLADES[if touch then 2 else 1] do
+				local x, z = random:NextNumber(-6.5, 6.5), random:NextNumber(-3.5, 5.5)
+				local tall = random:NextNumber(0.3, 0.62)
+				Kit.egg(set.world, "Blade", V(0.07, tall, 0.05), CF(x, tall * 0.4, z) * A(random:NextNumber(-0.35, 0.35), random:NextNumber(0, 3), random:NextNumber(-0.35, 0.35)), Palette.shade(ground, random:NextNumber(-0.16, 0.16)), SOFT)
+			end
+		end
+	end
+	return set
+end
+Clips.DUSK, Clips.GRASS = DUSK, GRASS
+Clips.lens = function(holder: Frame)
+	-- Darker toward its corners, the way a lens is.
+	Skin.wash(holder, "Lens", Skin.BLACK, 90, { { 0, 0.8 }, { 0.25, 1 }, { 0.7, 1 }, { 1, 0.62 } }, 2)
+	Skin.wash(holder, "Lens", Skin.BLACK, 0, { { 0, 0.8 }, { 0.22, 1 }, { 0.78, 1 }, { 1, 0.8 } }, 2)
+end
+
+function Clips.play(kind: string, parent: GuiObject, wide: number, star: Star, small: boolean, touch: boolean?): Playing
+	local film, snap = FILMS[kind] or FILMS.dance, SNAPS[kind] or SNAPS.dance
 	local holder = Look.box(parent, "Clip", UDim2.fromScale(1, 1), nil, Look.WHITE)
 	holder.ClipsDescendants = true
-	Look.shade(holder, film.sky[1], film.sky[2])
-	local set = Set.scene(holder, "Film", 28, wide)
-	local function eye(from: Vector3, to: Vector3)
-		set.camera.CFrame = CFrame.lookAt(from, to)
+	local set = Clips.stage(holder, film.sky, film.ground, parent.Size.Y.Offset, wide, touch == true, #kind)
+	local from, to = V(0, 2.9, 13.2), V(0, 1.85, 0)
+	local world = set.world
+	-- (Every pet that's in it has its fur grown before it takes its place.)
+	local cast: { Set.Puppet } = {}
+	Set.met = function(p)
+		table.insert(cast, p)
 	end
-	eye(V(0, 2.9, 13.2), V(0, 1.85, 0))
-	if film.ground then
-		-- (A round hill of it, so that there's an edge to the world and it's a soft one.)
-		Kit.cylinder(set.world, "Ground", 26, 1, CF(0, -0.5, -2), film.ground, SOFT)
+	local act = film.make(world, star, function(a, b)
+		from, to = a, b
+	end)
+	Set.met = nil
+	local coats: { { Fur.Hair } } = {}
+	local growing: { thread } = {}
+	for _, p in cast do
+		Set.pose(p, CF(), 0, 0)
+		local coat: { Fur.Hair } = {}
+		table.insert(coats, coat)
+		local thread = coroutine.create(function()
+			Fur.grow(p.view.model, p, Fur.coat(p), p.id, math.floor(HAIRS[if touch then 2 else 1] / #cast), p.size, coroutine.yield, coat)
+		end)
+		-- (As far as finding out what there is to grow it on, while it's stood still.)
+		coroutine.resume(thread)
+		table.insert(growing, thread)
 	end
-	local act = film.make(set.world, star, eye)
-	local t = Look.text(holder, "Words", if small then 22 else 28, true)
-	t.AnchorPoint = Vector2.new(0.5, 0)
-	t.Position = UDim2.new(0.5, 0, 0, if small then 6 else 10)
-	t.Size = UDim2.new(1, -12, 0, if small then 30 else 38)
-	Look.outline(t, if small then 2.5 else 3)
-	local time = 0
-	local playing: Playing = { long = film.long, step = function(now, dt)
-		time = (time + dt) % film.long
+	Clips.lens(holder)
+
+	local plate = Look.box(holder, "Plate", UDim2.fromOffset(10, 10), UDim2.new(0.5, 0, 1, -14), Skin.BLACK, 0.35)
+	plate.AnchorPoint = Vector2.new(0.5, 1)
+	plate.ZIndex = 3
+	Look.round(plate, 8)
+	local t = Skin.text(plate, "Words", if small then 17 else 20, "ExtraBold")
+	t.Size = UDim2.fromScale(1, 1)
+	local time, told = 0, ""
+	local function draw(now: number): string?
 		local words = act(time, now)
-		t.Visible = words ~= nil
-		if words and t.Text ~= words then
-			t.Text = words
+		for _, hairs in coats do
+			Fur.lay(hairs)
 		end
+		return words
+	end
+	local playing: Playing = { long = film.long, still = function()
+		time = snap.t
+		draw(snap.t)
+		plate.Visible = false
+		set.camera.FieldOfView = snap.fov or 24
+		set.camera.CFrame = CFrame.lookAt(snap.from or from, snap.to or to)
+		time = 0
+	end, step = function(now, dt)
+		if time == 0 then
+			set.camera.FieldOfView = 28
+			set.camera.CFrame = CFrame.lookAt(from, to)
+		end
+		time += dt
+		local over = time >= film.long
+		time = math.min(time, film.long)
+		local words = draw(now)
+		plate.Visible = words ~= nil
+		if words and told ~= words then
+			told = words
+			t.Text = words
+			plate.Size = UDim2.fromOffset(math.ceil(Look.wide(words, t.TextSize, false)) + 26, if small then 30 else 36)
+		end
+		return over
+	end, grow = function()
+		local thread = growing[1]
+		if not thread then
+			return true
+		end
+		local coat = coats[#coats - #growing + 1]
+		local had = #coat
+		local ok, why = coroutine.resume(thread)
+		if not ok then
+			warn(why)
+		end
+		Fur.lay(coat, had + 1)
+		if coroutine.status(thread) == "dead" then
+			table.remove(growing, 1)
+		end
+		return #growing == 0
 	end, stop = function()
+		table.clear(growing)
 		holder:Destroy()
 	end }
-	playing.step(0, 0)
+	playing.still()
 	return playing
 end
 Clips.films = FILMS
+Clips.snaps = SNAPS
 
 return Clips

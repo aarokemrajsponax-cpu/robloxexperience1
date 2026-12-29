@@ -322,7 +322,7 @@ Everything below is on sale once its line has its number. To put another on sale
 | `Time1`, `Time5` | **Extra Time**: 30 more seconds for the whole round (one, or five) | 49, 199 |
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
-| `Call` | **Cocoon Storm**: ten minutes of it for the whole server, and everybody's told who started it. The same storm as the one every hour: two great cocoons a round, and one more in all, for whoever wins them. **No number yet, so nobody sees it** | 149 |
+| `Call` | **Cocoon Storm**: ten minutes of it for the whole server, and everybody's told who started it. The same storm as the one every hour: two great cocoons a round, and one more in all, for whoever wins them | 149 |
 | `Pack` | **Pioneer Pet Pack** (the starter pack): three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
