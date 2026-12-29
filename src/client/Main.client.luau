@@ -82,6 +82,7 @@ local fov = 70
 local tickAt = -1
 local rareAt: number? = nil -- when to say there's something special in this round
 local wasPhase = ""
+local domain = false -- in hers, the frame before?
 
 -- (Somebody who goes in the middle of a round goes in a puff, not between one frame and the next.)
 Plates.gone = function(at: Vector3)
@@ -1576,16 +1577,21 @@ local function draw(dt: number)
 	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
 		-- (Nothing of the last round comes along.)
+		CocoonView.away()
 		Tension.reset()
 		Plates.thief = nil
 		Music.under = false
 		ArenaView.away()
 		Surprised.clear()
 		Winner.stop(camera)
+		-- (Nor from her Domain to home. On the way in there, only what was the round's.)
+		if home or not domain then
+			AbilityView.clear()
+			Plates.away()
+		end
 	end
+	domain = not home and Court.inDomain()
 	if home then
-		AbilityView.clear()
-		Plates.away()
 		Steady.run("The falls", Ragdoll.step, now)
 		Steady.run("The wraps", WrapView.step, now, {})
 		grabbing, grabDown, reaching, wantGrab, wantHit = false, nil, nil, -math.huge, -math.huge

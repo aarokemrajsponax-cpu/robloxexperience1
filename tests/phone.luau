@@ -86,14 +86,19 @@ for _, device in Draw.devices do
 	local peek = Handset.peek
 	run(0.2)
 	check(name .. ": between rounds there's a phone to press", g.OpenPhone.Visible and not g.Phone.Visible)
+	local sign = g.Nudge
+	check(name .. ": ...and an arrow that says what it's for, right beside it", sign.Visible and sign.Say.Text == "Play while you wait!" and sign.Position.X.Offset < g.OpenPhone.Position.X.Offset - g.OpenPhone.Size.X.Offset and sign.Position.Y == g.OpenPhone.Position.Y and room.X + sign.Position.X.Offset - sign.Size.X.Offset > room.X / 2)
+	run(8)
+	check(name .. ": ...for as long as they haven't tried it", sign.Visible)
 	shot("closed")
-	Handset.open()
+	Load.signalOf(sign, "Activated"):Fire()
 	run(0.5)
+	check(name .. ": ...pressing the arrow's as good as pressing the phone", Handset.on() and not sign.Visible)
 	local body = g.Phone
 	-- (Where it is, all of it on the screen, and nothing of it under the top bar.)
 	local across, high = body.Size.X.Offset, body.Size.Y.Offset
 	check(name .. ": it opens, whole, on the screen", body.Visible and not g.OpenPhone.Visible and high <= room.Y - 58 and across <= room.X and math.abs(body.Position.Y.Offset) < 1, high .. " " .. tostring(body.Position))
-	check(name .. ": the first page counts down to the round", peek().parts.clock.Text == "0:41" or peek().parts.clock.Text == "0:40", peek().parts.clock.Text)
+	check(name .. ": the first page counts down to the round", peek().parts.clock.Text == "0:33" or peek().parts.clock.Text == "0:32", peek().parts.clock.Text)
 	check(name .. ": one of each sort of pet, the finest first; whoever walks with them is on it", #peek().mine() == 10 and peek().mine()[1].id == "kraken" and peek().mine()[10].id == "pup" and peek().favourite().id == "fox", peek().mine()[1].id .. " " .. #peek().mine())
 	shot("front")
 	view.left, view.aside = nil, true

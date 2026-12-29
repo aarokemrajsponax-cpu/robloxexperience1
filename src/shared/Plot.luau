@@ -27,7 +27,7 @@ Plot.Pad = V(17, 0, -9) -- money waits here
 Plot.Arrive = V(0, 2, -28) -- where its owner appears, looking in
 Plot.Sign = V(-24, 0, -6)
 
--- Four training stations down the left wall, four nests down the right.
+-- Four training stations down the left wall, ten nests down the right.
 Plot.Stations = {
 	{ kind = "speed", at = V(-27, 2, -31) },
 	{ kind = "strength", at = V(-27, 2, -41) },
@@ -43,7 +43,18 @@ function Plot.stand(kind: string): (Vector3, Vector3)
 	end
 	return Plot.Arrive, V(0, 0, -1)
 end
-Plot.Nests = { V(26, 2.6, -31), V(26, 2.6, -41), V(26, 2.6, -51), V(26, 2.6, -61) }
+-- Two rows of five: the second up a step behind the first, and looking out between them.
+Plot.STEP = 3 -- how much higher the second row is
+Plot.Nests = {} :: { Vector3 }
+for n = 0, 4 do
+	table.insert(Plot.Nests, V(22.6, 2.6, -28.4 - n * 7.6))
+end
+for n = 0, 4 do
+	table.insert(Plot.Nests, V(29.9, 2.6 + Plot.STEP, -32.2 - n * 7.6))
+end
+function Plot.raised(nest: number): boolean -- in the second row?
+	return nest > 5
+end
 
 -- Where pets stand: three rows at the back, twenty in all, best in front.
 Plot.Rows = { { z = -61, high = 1.2, count = 6 }, { z = -66.5, high = 4.4, count = 7 }, { z = -72, high = 7.6, count = 7 } }

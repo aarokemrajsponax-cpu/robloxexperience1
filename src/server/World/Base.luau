@@ -121,8 +121,10 @@ local function nest(parent: Instance, inside: Instance, c: CFrame, k: number)
 	Kit.cylinder(m, "Stand", 4.2, 2.2, c * CF(0, 1.5, 0), Palette.Trim, { solid = true, shadow = false })
 	Kit.cylinder(m, "StandRim", 4.9, 0.36, c * CF(0, 2.45, 0), Palette.Gold, { shine = 0.12, shadow = false })
 	Kit.cylinder(m, "Cushion", 4.4, 0.34, c * CF(0, 2.72, 0), shade(Palette.Violet, -0.5), { shadow = false })
-	-- (The wall behind each is a lit niche.)
-	Scenery.niche(inside, c * CF(7.5, -0.6, 0) * A(0, math.rad(90), 0), 7, 11.6, Palette.Violet, shade(Palette.Violet, -0.55))
+	if Plot.raised(k) then
+		-- (The wall behind each is a lit niche.)
+		Scenery.niche(inside, c * CF(3.6, -0.6, 0) * A(0, math.rad(90), 0), 5.6, 9.4, Palette.Violet, shade(Palette.Violet, -0.55))
+	end
 	local spot = Kit.block(m, "Spot", V(1, 1, 1), c * CF(0, 5.4, 0), Palette.White, { fade = 1, shadow = false })
 	spot:SetAttribute("Prompt", "open")
 	spot:SetAttribute("What", k)
@@ -513,10 +515,12 @@ function Base.build(parent: Instance, frame: CFrame, k: number): Model
 	Scenery.sign(m, "Training", V(15, 2.6, 0.4), facing(-28.6, F + 16.4, -46, -90), { { name = "Title", text = "Training", size = 64, y = 0, high = 1 } }, Palette.Glow)
 	Scenery.sign(m, "Incubator", V(18, 3, 0.4), facing(28.6, F + 16.4, -46, 90), {
 		{ name = "Title", text = "Cocoon Incubator", size = 56, y = 0.02, high = 0.58 },
-		{ name = "Sub", text = "Open several at once!", size = 32, colour = Palette.Warm, y = 0.58, high = 0.38 },
+		{ name = "Sub", text = "Ten at once!", size = 32, colour = Palette.Warm, y = 0.58, high = 0.38 },
 	}, Palette.Warm)
-	block("NestFloor", { 21, 34 }, { F, F + 0.6 }, { -63.4, -25 }, Palette.SlateLight, { solid = true, shadow = false })
-	block("NestGlow", { 20.7, 21 }, { F, F + 0.65 }, { -63.4, -25 }, Palette.Violet, strip)
+	block("NestFloor", { 18.9, 34 }, { F, F + 0.6 }, { -66.4, -24.6 }, Palette.SlateLight, { solid = true, shadow = false })
+	block("NestGlow", { 18.6, 18.9 }, { F, F + 0.65 }, { -66.4, -24.6 }, Palette.Violet, strip)
+	block("NestStep", { 26.2, 34 }, { F + 0.6, F + 0.6 + Plot.STEP }, { -66.4, -24.6 }, Palette.Slate, { solid = true, shadow = false })
+	block("NestGlow", { 26, 26.2 }, { F + 0.3 + Plot.STEP, F + 0.65 + Plot.STEP }, { -66.4, -24.6 }, Palette.Violet, strip)
 	for n, s in Plot.Stations do
 		station(m, inside, at(s.at.X, s.at.Y, s.at.Z), s.kind, n)
 	end

@@ -1168,19 +1168,22 @@ do
 	ask(cat, "train", "grip")
 	check("no money, no training: told what's missing", save.levels.grip == 0 and lastSent("Show").args[1].kind == "poor")
 	-- More cocoons than nests.
-	for _ = 1, 6 do
+	for _ = 1, 12 do
 		Bases.give(cat, "Rare")
 	end
 	tick(0.6)
-	check("four cocoons open side by side, the rest wait their turn", #save.hatching == 4 and #save.queue == 2)
+	check("ten cocoons open side by side, the rest wait their turn", E.nests == #Plot.Nests and #save.hatching == 10 and #save.queue == 2)
 	tick(Config.Rarities.Rare.open)
-	stand(cat, Plot.Nests[2] + Vector3.new(-5, 0, 0))
-	for n = 1, 4 do
+	stand(cat, Plot.Nests[3] + Vector3.new(-5, 0, 0))
+	for n = 1, 10 do
 		tick(0.5)
 		ask(cat, "open", n)
 	end
 	tick(0.6)
-	check("...and move up as nests come free", #save.pets == 5 and #save.hatching == 2 and #save.queue == 0)
+	check("...and move up as nests come free", #save.pets == 11 and #save.hatching == 2 and #save.queue == 0, #save.pets .. " " .. #save.hatching)
+	for _ = 1, 6 do
+		table.remove(save.pets)
+	end
 	-- Pets.
 	save.money = 1e6
 	local pet = save.pets[2]

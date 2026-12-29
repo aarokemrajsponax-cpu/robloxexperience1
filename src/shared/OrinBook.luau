@@ -84,7 +84,7 @@ Book.LESSONS = {
 		{ say = "You carry four at a time, and each needs a rest after you use it.", mood = "Calm", act = "Nod" },
 	},
 	queue = {
-		{ say = "All four nests are full, so that one's waiting its turn. It'll start by itself.", mood = "Calm", act = "Nod" },
+		{ say = "All ten nests are full, so that one's waiting its turn. It'll start by itself.", mood = "Calm", act = "Nod" },
 	},
 	gate = {
 		{ say = "That's her gate. Vespera, the Hollow Monarch.", mood = "Worried", act = "Sad" },
@@ -119,6 +119,33 @@ Book.GREET = {
 Book.GREET_OPEN = { say = "Her gate's open right now. Are you thinking of going in?", mood = "Worried", act = "Urgent" } :: Line
 Book.GREET_WON = { say = "You faced her today, and you won. I still can't believe it.", mood = "Happy", act = "Nod" } :: Line
 Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
+-- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
+Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
+Book.NEXT = { -- what to do now, by the step they're on
+	{ { say = "Your first cocoon's about to open! It's on the stand just inside, on your right.", mood = "Happy", act = "Point" }, { say = "Follow the arrows on the floor, then open it.", mood = "Wink" } },
+	{ { say = "Your pet's already making money! It piles up on the green pad outside.", mood = "Happy", act = "Point" }, { say = "Step on the pad and it's yours.", mood = "Wink" } },
+	{ { say = "Press the big PLAY button! It takes you up to the arena.", mood = "Happy", act = "Point" }, { say = "Grab a cocoon up there and hold on till the clock hits zero.", mood = "Wink" } },
+	{ { say = "Use a training machine! They're on the left wall of your base.", mood = "Happy", act = "Point" }, { say = "Short on money? Press PLAY. You get paid for every round, even if you lose.", mood = "Wink" } },
+} :: { { Line } }
+Book.ASKED = {
+	{ id = "win", ask = "How do I win?", lines = {
+		{ say = "Run up to a cocoon and grab it. Then don't let go!", mood = "Happy", act = "Cheer" },
+		{ say = "Somebody else has it? Hit them till they drop it, then take it.", mood = "Wink" },
+		{ say = "Whoever's holding it when the clock hits zero takes it home.", mood = "Happy" },
+	} },
+	{ id = "money", ask = "How do I get money?", lines = {
+		{ say = "Your pets make it for you, all the time. Pick it up from the pad outside your base.", mood = "Happy" },
+		{ say = "More pets, more money. And every round you play pays you too!", mood = "Wink" },
+	} },
+	{ id = "cocoon", ask = "What's in a cocoon?", lines = {
+		{ say = "A pet! The rarer the cocoon, the better the pet.", mood = "Happy", act = "Cheer" },
+		{ say = "Win one and it opens on a stand in your base. You've got ten stands!", mood = "Happy" },
+	} },
+	{ id = "spend", ask = "What do I spend it on?", lines = {
+		{ say = "Training machines first. They make you faster, stronger and harder to rob.", mood = "Calm", act = "Think" },
+		{ say = "Then a better weapon, and abilities. The buttons are on the left of your screen.", mood = "Wink" },
+	} },
+} :: { Topic }
 Book.ABOUT_HER = { say = "...You want to know about her?", mood = "Worried", act = "Sad" } :: Line
 Book.HELP = { say = "Sure! What do you want to know about?", mood = "Happy", act = "Nod" } :: Line
 Book.BYE = {
@@ -147,7 +174,7 @@ Book.TOPICS = {
 	{ id = "cocoons", ask = "Cocoons", lines = {
 		{ say = "Grab one and hold on until zero. The last one holding it wins it.", mood = "Happy" },
 		{ say = "Every cocoon is its own fight, so if you lose one, go for another.", mood = "Calm" },
-		{ say = "Whatever you win is sent to your base. Four can open at the same time.", mood = "Happy" },
+		{ say = "Whatever you win is sent to your base. Ten can open at the same time.", mood = "Happy" },
 	} },
 	{ id = "pets", ask = "Pets", lines = {
 		{ say = "Every pet on show earns money, even a little while you're away.", mood = "Happy" },

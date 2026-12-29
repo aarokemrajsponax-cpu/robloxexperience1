@@ -1184,6 +1184,14 @@ function RoundService.leave(player: Player): number
 		riders[id] = nil
 		tally()
 	end
+	-- (Whatever was still over their head stays in the arena: nothing of it goes home on their shoulders.)
+	for _, part in parts do
+		local weld = part:FindFirstChild("Carry")
+		if weld and weld:IsA("Weld") and weld.Part0 and player.Character and weld.Part0:IsDescendantOf(player.Character) then
+			local at = part.CFrame.Position
+			Things.lay(part, Vector3.new(at.X, 0, at.Z))
+		end
+	end
 	local character = player.Character
 	if character then
 		for _, name in MARKS do

@@ -33,7 +33,7 @@ local BETWEEN = 260 -- and between one tip and the next
 -- Something he means to say by himself. `sure`: it's a lesson, or her: said even with tips turned off.
 type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean? } -- `step`: only while they're on it
 -- A conversation: a list of answers, or some lines to go through one by one.
-type Menu = "main" | "help" | "her"
+type Menu = "new" | "main" | "help" | "her"
 
 local save: any = nil
 local ask = function(_what: string, _about: any) end
@@ -305,7 +305,22 @@ function Orin.menu(which: Menu, first: Book.Line)
 			Orin.menu(to, Book.MORE)
 		end
 	end
-	if which == "main" then
+	if which == "new" then
+		local now = Book.NEXT[save.step]
+		if now then
+			add({ text = "What do I do now?" }, function()
+				run(now, back("new"))
+			end)
+		end
+		for _, t in Book.ASKED do
+			add({ text = t.ask }, function()
+				run(t.lines, back("new"))
+			end)
+		end
+		add({ text = "Bye!", colour = Palette.Lime }, function()
+			run({ one("bye", Book.BYE) }, Orin.close)
+		end)
+	elseif which == "main" then
 		add({ text = "How do I play?" }, function()
 			Orin.menu("help", Book.HELP)
 		end)
@@ -360,7 +375,7 @@ function Orin.menu(which: Menu, first: Book.Line)
 		end)
 	end
 	chat = { menu = which, at = 1, does = does }
-	Talk.show(words(first.say), first.mood, choices, which ~= "main")
+	Talk.show(words(first.say), first.mood, choices, which ~= "main" and which ~= "new")
 	express(first)
 end
 
@@ -395,6 +410,11 @@ function Orin.talk()
 	-- (Whatever he was in the middle of saying, this is better.)
 	Orin.hush()
 	table.clear(queue)
+	-- (Still learning: no small talk and nothing about Vespera. He asks what they want to know.)
+	if save.step ~= 0 then
+		Orin.menu("new", Book.NEW)
+		return
+	end
 	local day = Court.today(save)
 	Orin.menu("main", if day and day.open then (if day.beaten then Book.GREET_WON else Book.GREET_OPEN) else one("greet", Book.GREET))
 end
@@ -441,7 +461,7 @@ function Orin.key(key: Enum.KeyCode): boolean
 	elseif key == Enum.KeyCode.DPadUp or key == Enum.KeyCode.Up then
 		Talk.move(-3)
 	elseif key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace then
-		if c.menu ~= "main" and not c.lines then
+		if c.menu ~= "main" and c.menu ~= "new" and not c.lines then
 			Orin.menu("main", Book.MORE)
 		else
 			Orin.close()

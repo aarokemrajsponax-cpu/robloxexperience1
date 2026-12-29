@@ -128,7 +128,7 @@ for _, device in Draw.devices do
 		HomeHud.update(three, 1 / 30)
 	end
 	draw("stars-fly")
-	check(name .. ": ...a third on its way isn't lit until it's there", not rang and not home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") ~= nil and not home.Nests.Egg3.Visible)
+	check(name .. ": ...a third on its way isn't lit until it's there", not rang and not home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") ~= nil and (home.Nests:FindFirstChild("Egg3") == nil or not home.Nests.Egg3.Visible))
 	for _ = 1, 30 do
 		HomeHud.update(three, 1 / 30)
 	end
@@ -145,6 +145,21 @@ for _, device in Draw.devices do
 	check(name .. ": nobody up there: nothing said", not home.Ready.Visible)
 	check(name .. ": money, income, cocoons and their time", home.Money.Amount.Text == "$12.4K" and home.Money.Income.Text == "+$38 a second" and home.Nests.Egg1.Time.Text == "Open!" and home.Nests.Egg3.Time.Text == "8:32")
 	check(name .. ": ...what a machine costs, and no line when there's nothing to say", home.Use.Face.Price.Text == "$150" and not home.Goal.Visible and home.Menus.Pets.Dot.Visible)
+	do
+		-- (All ten nests full: as many as there's room for, and a number for the rest.)
+		local full, shown = {}, 0
+		for n = 1, 10 do
+			full[n] = { rarity = "Rare", left = n * 40 }
+		end
+		view({ nests = full })
+		draw("ten")
+		for n = 1, 10 do
+			local f = home.Nests:FindFirstChild("Egg" .. n)
+			shown += if f and f.Visible then 1 else 0
+		end
+		check(name .. ": ten cocoons: a few, and how many more", home.Nests.More.Visible and home.Nests.More.Text == "+" .. 10 - shown and shown >= 3, shown .. " " .. home.Nests.More.Text)
+		view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true })
+	end
 	check(name .. ": at home there's no button to go home, and nothing to pay for by a machine", not home.Menus.Base.Visible and not home.Rush.Visible)
 	view({ away = true, phone = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Hatch now: 59 Robux" } })
 	draw("wait")

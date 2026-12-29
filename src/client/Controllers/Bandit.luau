@@ -25,8 +25,8 @@ local Poses = require(script.Parent.Poses)
 local Bandit = {}
 Bandit.onBack = function() end -- (set by Home) it's theirs again, however that came about
 
-local LAND = Vector3.new(20.5, 1, -34.5) -- where he comes down, by the nest
-local WAY = { LAND, Vector3.new(14, 1, -40.5), Vector3.new(6.6, 1, -37.5) } -- from there to right in front of them
+local LAND = Vector3.new(17, 1, -32.4) -- where he comes down, by the nest
+local WAY = { LAND, Vector3.new(12.6, 1, -39), Vector3.new(6.6, 1, -37.5) } -- from there to right in front of them
 local GLASS = Vector3.new(4, 21.4, -46) -- where he comes in through the skylight...
 local OUT = Vector3.new(1, 21.4, -53) -- ...and goes out
 -- The film: down, the catch, off he goes, he sees them, and it's theirs. (Seconds.)

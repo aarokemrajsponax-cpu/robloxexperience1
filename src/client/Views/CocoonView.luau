@@ -258,6 +258,16 @@ local function reachBar(view: View, id: unknown, free: boolean, part: BasePart, 
 	end
 end
 
+-- Not in the arena any more: none of its cocoons is drawn. (Nothing moves them from here on, so one that was
+-- over somebody's head as they went home would hang in the air for good where they came in.)
+function CocoonView.away()
+	for part, view in views do
+		view.built.model:Destroy()
+		views[part] = nil
+	end
+	table.clear(reaches)
+end
+
 function CocoonView.step(now: number)
 	local folder = Workspace:FindFirstChild("Cocoons")
 	if not folder then

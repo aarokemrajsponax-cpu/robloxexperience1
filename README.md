@@ -8,7 +8,7 @@ The full plan is the [design and technical blueprint](https://claude.ai/artifact
 ## Where it is
 
 **Your base.** Everyone gets one of eight round an island. Cocoons open in the nests on the right (each
-on its own clock, four at once), pets stand at the back and earn money, the money waits on the pad
+on its own clock, ten at once, in two rows), pets stand at the back and earn money, the money waits on the pad
 outside, and four machines on the left make you faster, stronger, harder-hitting and better at holding
 on, up to level 100 each: every level makes your pets earn a little more, and every tenth brings a cocoon.
 There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common to Blessed (about 1 in 25,000); finding

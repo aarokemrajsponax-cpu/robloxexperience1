@@ -100,6 +100,13 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.line(nests, 6, false, Enum.HorizontalAlignment.Left)
 	parts.nests = nests
 	parts.eggs = {}
+	-- (There's room for so many: the rest are a number.)
+	local more = Look.text(nests, "More", if small then 15 else 20, true)
+	more.Size = UDim2.new(0, if small then 34 else 44, 1, 0)
+	more.LayoutOrder = 99
+	more.Visible = false
+	Look.outline(more, 2.5)
+	parts.more = more
 
 	-- The menus, two by three under the money (three across on a phone). Each a violet tile with its
 	-- picture standing up out of the top and its name across the foot: PLAY is the loud one. The two that
@@ -600,14 +607,17 @@ function HomeHud.update(v: View, dt: number)
 	parts.moneyScale.Scale = 1 + math.clamp(gap / math.max(50, v.money), 0, 1) * 0.08 + bounce * 0.07
 	parts.income.Text = "+" .. Short.money(v.income) .. " a second"
 
-	for k = 1, math.max(#v.nests, #parts.eggs) do
+	local room_ = if v.stars ~= nil then 2 elseif small then 3 else 4 -- (the stars have the room of any more)
+	parts.more.Visible = #v.nests > room_ and v.stars == nil
+	parts.more.Text = "+" .. #v.nests - room_
+	for k = 1, math.max(math.min(#v.nests, room_), #parts.eggs) do
 		local n = v.nests[k]
 		local f = parts.eggs[k]
 		if n and not f then
 			f = egg(k)
 		end
 		if f then
-			f.Visible = n ~= nil and (k <= 2 or v.stars == nil) -- (the stars have the room of any more)
+			f.Visible = n ~= nil and k <= room_
 			if n then
 				if f:GetAttribute("Rarity") ~= n.rarity then
 					f:SetAttribute("Rarity", n.rarity)

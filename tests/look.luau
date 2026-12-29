@@ -1066,7 +1066,7 @@ function SHOW.base()
 		end
 	end
 	for k, at in Plot.Nests do
-		Cocoon.build(({ "Epic", "Mythic", "Rare", "Legendary" })[k], CF.new(at + V.new(0, 5.4, 0)) * CF.Angles(0, math.pi / 2, 0), W)
+		Cocoon.build(({ "Epic", "Mythic", "Rare", "Legendary", "Common", "Celestial", "Uncommon", "Secret", "Rare", "Blessed" })[k], CF.new(at + V.new(0, 5.4, 0)) * CF.Angles(0, math.pi / 2, 0), W)
 	end
 end
 -- The same, a moment after the first nest's cocoon has burst.

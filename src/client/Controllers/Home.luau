@@ -750,11 +750,14 @@ local function look(y: You, at: Vector3, serverNow: number)
 	local best = 9.5
 	local frame = Plot.frame(y.base)
 	local s = y.save
+	-- (The back row's looked at over the front one, and what's ready comes before what isn't.)
+	local nearest = math.huge
 	for _, h in s.hatching do
-		local far = flat(at, frame * Plot.Nests[h.nest])
-		if far < best then
-			best = far
-			local ready = h.opens <= serverNow
+		local ready = h.opens <= serverNow
+		local far = flat(at, frame * Plot.Nests[h.nest]) - (if Plot.raised(h.nest) then 6 else 0)
+		local mind = far - (if ready then 7 else 0)
+		if far < 9.5 and mind < nearest then
+			nearest, best = mind, math.max(0, far)
 			here = {
 				title = if ready then "Open " .. h.rarity .. " cocoon" else h.rarity .. " cocoon",
 				note = if ready then "" else Short.time(h.opens - serverNow),
@@ -997,7 +1000,10 @@ function Home.start(screen: Vector2, touch: boolean)
 	end)
 	Menus.touch = touch
 	Reveal.onStart = function(e)
-		HomeView.hide("nest" .. e.nest, true)
+		-- (And whatever's in the front row steps aside: the camera's in front of it.)
+		for n = 1, #Plot.Nests do
+			HomeView.hide("nest" .. n, n == e.nest or not Plot.raised(n))
+		end
 		HomeView.hide(tostring(e.uid), true)
 	end
 	Bandit.onBack = function()
@@ -1012,7 +1018,9 @@ function Home.start(screen: Vector2, touch: boolean)
 	end
 	Reveal.onDone = function(e)
 		laterAt = os.clock() + 0.6
-		HomeView.hide("nest" .. e.nest, false)
+		for n = 1, #Plot.Nests do
+			HomeView.hide("nest" .. n, false)
+		end
 		HomeView.hide(tostring(e.uid), false)
 		Orin.hatched(Pets.title(e.id, e.finish), Pets.show(e.id, e.finish) >= 2)
 		if e.set then

@@ -64,6 +64,8 @@ local bests: { [string]: number } = {} -- as this device knows them: the server'
 local bound = false
 local spot = Vector3.zero -- where the pet stands on the first page
 local wiggle = 0
+local shown = 0 -- how long the button's been there, this wait
+local known = false -- they've had it out: they know what it is
 local said = ""
 
 -- Whose it is ------------------------------------------------------------------------------------------
@@ -500,6 +502,44 @@ local function build()
 	Look.outline(t, 2.5)
 	parts.button, parts.buttonScale = b, Instance.new("UIScale")
 	parts.buttonScale.Parent = b
+
+	-- And an arrow of a sign that points at it: nobody should sit a wait out because they didn't see it.
+	local words, big = "Play while you wait!", if small then 18 else 26
+	local long, deep = math.ceil(Look.wide(words, big, true)) + (if small then 26 else 36), if small then 44 else 56
+	local sign = Instance.new("TextButton")
+	sign.Name = "Nudge"
+	sign.Text = ""
+	sign.AutoButtonColor = false
+	sign.BackgroundTransparency = 1
+	sign.Size = UDim2.fromOffset(long + deep / 2, deep)
+	sign.AnchorPoint = Vector2.new(1, 0.5)
+	sign.Visible = false
+	sign.Parent = g
+	sign.Activated:Connect(function()
+		Handset.open()
+	end)
+	local function piece(name: string, x: number, wide_: number, high_: number, z: number, line: boolean): Frame
+		local p = Look.box(sign, name, UDim2.fromOffset(wide_, high_), UDim2.fromOffset(x, (deep - high_) / 2), Palette.Yellow)
+		p.ZIndex = z
+		if line then
+			Look.edge(p, Look.INK, 3)
+		end
+		return p
+	end
+	local tip = piece("Tip", long, deep * 0.707, deep * 0.707, 1, true)
+	tip.AnchorPoint = Vector2.new(0.5, 0.5)
+	tip.Position = UDim2.fromOffset(long, deep / 2)
+	tip.Rotation = 45
+	Look.round(piece("Plank", 0, long - 12, deep, 2, true), 12)
+	piece("End", long - 30, 30, deep, 2, true)
+	-- (Over the lines between them, so it's all one arrow.)
+	piece("Join", long - 36, 36, deep, 3, false)
+	piece("Join", long - 6, 11, deep - 12, 3, false)
+	local say = Look.text(sign, "Say", big, true, Look.INK)
+	say.Text = words
+	say.Size = UDim2.fromOffset(long + 4, deep)
+	say.ZIndex = 4
+	parts.nudge = sign
 end
 
 function Handset.mount(parent: Instance, screen: Vector2, isTouch: boolean)
@@ -528,7 +568,7 @@ function Handset.open(doing: string?)
 	if on or not stage then
 		return
 	end
-	on, age = true, 0
+	on, age, known = true, 0, true
 	Handset.onOpen()
 	parts.body.Visible = true
 	Sounds.play("open")
@@ -578,8 +618,19 @@ function Handset.step(now: number, dt: number, v: View)
 	if b.Visible then
 		wiggle = (wiggle + dt) % 6
 		b.Rotation = if wiggle < 0.6 and not Handset.calm() then math.sin(wiggle * 32) * 5 * (1 - wiggle / 0.6) else 0
+		shown += dt
 	else
-		wiggle = 0
+		wiggle, shown = 0, 0
+	end
+	-- (Till they've opened it once, for as long as there's a wait. After that, for the first few seconds of one.)
+	local nudge = parts.nudge :: GuiObject
+	nudge.Visible = b.Visible and (not known or shown < 7)
+	if nudge.Visible then
+		local hop = if Handset.calm() then 0 else math.abs(math.sin(shown * 4.2))
+		nudge.Position = b.Position - UDim2.fromOffset(b.Size.X.Offset + 8 + hop * (if small then 9 else 14), 0)
+		parts.buttonScale.Scale = 1 + (if Handset.calm() then 0 else 0.07 * (1 - hop))
+	else
+		parts.buttonScale.Scale = 1
 	end
 	local body = parts.body :: GuiObject
 	if not on and age > GO then
