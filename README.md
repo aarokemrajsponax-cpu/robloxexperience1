@@ -151,8 +151,8 @@ finish) can be fused into one in the next finish: plain, golden, starlit. With a
 at level 10 a player can evolve and get a star, at level 20 another, and so on up to ten at level 100. Nothing
 is lost by it: everything their pets earn goes up by a quarter for good, a Legendary cocoon comes with it, and
 a gold star shows beside their name. (Saves from when training stopped at 10 are carried over when they're
-opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 28 after
-three hours of play, 50 and three stars after ten, 77 after forty, 96 and seven stars after a hundred. The numbers
+opened: each old level counts as three.) `tests/money.luau` adds up how long the road is: about level 31 after
+three hours of play, 55 and four stars after ten, 88 after forty, 100 and nearly ten stars after a hundred. The numbers
 are in `Config.Goals`, `Config.Fuse`, `Config.Stars` and `Config.Economy`; the server's side is in
 `Services/Daily` and `Services/Bases`.
 
@@ -170,7 +170,7 @@ none of it for sale:
   fused. Every new one pays, and a whole kind in gold is worth 5% more money for good, and again in starlit.
   (`save.shine`, `Economy.setLift`; older saves start with what they own.)
 
-With all three, `tests/money.luau` has somebody at training level 82 after thirty hours; without them (`plain`), 78.
+With all three, `tests/money.luau` has somebody at training level 82 after thirty hours; without them (`plain`), 76.
 
 **Presents, and a bad run.** Every day somebody plays there's a present waiting at home, seven to a card:
 five cocoons, up to a Legendary, and two lots of money worth half an hour and an hour of what their pets
@@ -378,6 +378,14 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   never while they're busy, never the Robux shop. About the other shops he only ever says that they're worth a look, never
   what to get there; the line at the top of the screen does the same for a few seconds, every few battles. Three
   sent off, or Tips turned off in Settings, and he stops.
+- **How they look to be getting on** (`src/client/Controllers/Body.luau`). What anybody watching over their shoulder
+  would see, from their feet, their camera and what they press: nobody there; bored (hopping, circling, flicking menus);
+  lost (up and down, stopping to look round, swinging at air); keen; cross, and about what; or getting along fine. It
+  only decides when something's said, and what. Lost: the one plain next thing, and the steps of a battle again for as long
+  as they need them. Bored: something they've never seen, or a walk to one of the places on the island they haven't been
+  to yet ("There's more than your base out here!", with lights on the ground to it). Cross: a kind word, nothing to
+  buy, nobody to fight. Keen: another go, and a harder one. Doing fine: nothing at all. It's kept nowhere and sent to nobody,
+  and nothing about prices or Robux goes by it. `lune run tests/body.luau` prints what ten kinds of player are taken for.
 - **Vespera, if they like.** After a few battles, when her gate's open and they can pay for it, he tells them who
   she is and asks whether they'd like to fight her: **Yes** or **No**. Yes, and the lights on the ground lead to her
   gate. No: "Alright. Perhaps another time.", and that's all that happens. He may ask again a good many battles later, in
@@ -386,11 +394,11 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   may suggest to either of them that they go up together.
 - **Getting to know somebody** (`src/shared/Mind.luau`, `Config.Mind`). The game notes a few things about how
   somebody plays: whether they go straight back up or look round first, take up his ideas or wave them away, win or lose,
-  like a dare, and what they spend their time on. Each is one number that moves a little at a time, counts for nothing
+  like a dare, go after people or hold on to what they've got, which sort of pet they pick, and what they spend their time on. Each is one number that moves a little at a time, counts for nothing
   until there's enough to go by, and fades with the days, so nobody's ever put in a box. It decides how often he speaks
   (from a bit more than usual to four times less), which ideas come first, which he drops, and a small push up
   or down for the bots. It's all from inside the game, it's kept in their save with everything else and goes
-  nowhere else, it's never mentioned to them, and nothing about Robux is in it. What the bots go by is only what the server saw
+  nowhere else, it's never mentioned to them, and nothing about Robux is in it. Nor are the odds: what's in a cocoon is the same for everybody, always. What the bots go by is only what the server saw
   itself.
 - **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
   what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
