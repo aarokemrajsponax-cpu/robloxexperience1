@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local First = require(ReplicatedStorage.Shared.First)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Presents = require(ReplicatedStorage.Shared.Presents)
 local Road = require(ReplicatedStorage.Shared.Road)
@@ -65,6 +66,7 @@ export type Save = {
 	rides: number,
 	skill: number, -- how good they are at rounds, from 0 to 1 (Shared/Skill)
 	reached: number, -- how much of the first visit has been counted (Services/Track)
+	funnel: number, -- ...and by which list of things
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
 	presents: Presents.Kept, -- the days' presents
@@ -129,6 +131,7 @@ local TEMPLATE: Save = {
 	rides = 0,
 	skill = Config.Skill.start,
 	reached = 0,
+	funnel = 0,
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
 	presents = { day = 0, got = 0 },
@@ -146,7 +149,7 @@ local TEMPLATE: Save = {
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
-Data.PRIVATE = { "codes", "receipts", "risk", "wanted", "skill", "reached", "fresh" }
+Data.PRIVATE = { "codes", "receipts", "risk", "wanted", "skill", "reached", "funnel", "fresh" }
 
 local store = ProfileStore.New("Players1", TEMPLATE)
 local active: { [Player]: any } = {}
@@ -234,7 +237,6 @@ local function tidy(save: Save)
 	save.pad = sound(save.pad, 0, E.moneyMost, 0)
 	save.seen = sound(save.seen, 0, 1e12, 0)
 	save.won, save.opened, save.rides = whole(save.won, 0, 1e9, 0), whole(save.opened, 0, 1e9, 0), whole(save.rides, 0, 1e9, 0)
-	save.step = whole(save.step, 0, 4, 0)
 	save.skill = sound(save.skill, 0, 1, Config.Skill.start)
 	save.reached = whole(save.reached, 0, 100, 0)
 	save.spaces = whole(save.spaces, E.spaces, E.spaces + #E.spacePrices, E.spaces)
@@ -247,8 +249,20 @@ local function tidy(save: Save)
 		end
 		save.road = 1
 	end
+	local trained = false
 	for name in TEMPLATE.levels do
 		(save.levels :: any)[name] = whole((save.levels :: any)[name], 0, Config.TopLevel, 0)
+		trained = trained or (save.levels :: any)[name] > 0
+	end
+	-- (There used to be a ride before the first training: whichever's still to be done, of what there is now.)
+	save.step = whole(save.step, 0, First.FIGHT, 0)
+	if save.step >= First.TRAIN then
+		save.step = if trained then First.FIGHT else First.TRAIN
+	end
+	-- (And two fewer things were counted on the way: Services/Track.)
+	if save.funnel ~= 1 then
+		save.reached += if save.reached >= 5 then 2 else 0
+		save.funnel = 1
 	end
 	for _, name in { "music", "sounds" } do
 		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])

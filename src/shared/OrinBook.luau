@@ -8,6 +8,7 @@
 
 local Config = require(script.Parent.Config)
 local Economy = require(script.Parent.Economy)
+local Ideas = require(script.Parent.Ideas)
 
 local Book = {}
 
@@ -21,55 +22,42 @@ export type Tip = { id: string, when: ((save: any, c: Now) -> boolean)?, line: L
 export type Now = { pad: number, open: boolean, beaten: boolean }
 
 ---------------------------------------------------------------------------------------------------
--- The first minutes: each said once, when it's needed
+-- The first minutes: each said once, when it's needed, and short enough to read on the run. What to do is
+-- always on the screen as well; this is him being there.
 ---------------------------------------------------------------------------------------------------
 Book.LESSONS = {
 	hello = {
-		{ say = "HEY! That raccoon's got your cocoon! Quick, snatch it back!", mood = "Happy", act = "Urgent" },
+		{ say = "HEY! That raccoon's got your cocoon! Get him!", mood = "Happy", act = "Urgent" },
 	},
 	ready = {
-		{ say = "YES! You got him! I'm Orin, and this whole base is YOURS.", mood = "Happy", act = "Cheer" },
-		{ say = "Look, it's wiggling! Something wants out. Open it!", mood = "Happy", act = "Point" },
+		{ say = "NICE one! I'm Orin. Want MORE cocoons? Press PLAY!", mood = "Happy", act = "Cheer" },
 	},
 	pad = {
-		{ say = "WOW! That's your very own pet, and it makes money all day!", mood = "Happy", act = "Cheer" },
-		{ say = "See the glowing pad outside? Go and jump on it!", mood = "Happy", act = "Point" },
-	},
-	lift = {
-		{ say = "Cha-ching! Two more stars, and I've got a present for you.", mood = "Wink", act = "Cheer" },
-		{ say = "Now the best bit: the ARENA! Win a cocoon, get another pet. This ride's free!", mood = "Happy", act = "Point" },
-	},
-	arena = {
-		{ say = "It's me, Orin! Grab a cocoon. Whoever's holding it at zero KEEPS it!", mood = "Happy" },
-	},
-	swing = {
-		{ say = "Somebody's got one? Bonk them, and they'll drop it!", mood = "Happy" },
-	},
-	held = {
-		{ say = "You've got it! RUN! Don't let them hit you!", mood = "Happy" },
-	},
-	backWon = {
-		{ say = "YOU WON ONE! It's in your base already, opening by itself.", mood = "Happy", act = "Cheer" },
-		{ say = "One star to go! Let's make you stronger.", mood = "Wink", act = "Point" },
-	},
-	backLost = {
-		{ say = "Ooh, so close! Nearly everyone drops their first one.", mood = "Happy", act = "Nod" },
-		{ say = "And you got paid! One star to go: let's make you stronger.", mood = "Wink", act = "Point" },
-	},
-	backNone = {
-		{ say = "Good try! Next time, grab one early and run with it.", mood = "Happy", act = "Nod" },
-		{ say = "You still got paid! Let's spend it. Stronger is star number five!", mood = "Wink", act = "Point" },
+		{ say = "Your first pet! It makes money, all day long.", mood = "Happy", act = "Cheer" },
+		{ say = "There's some on the green pad already. Jump on it!", mood = "Happy", act = "Point" },
 	},
 	train = {
-		{ say = "Pick any machine! Treadmill: speed. Bar: carrying. Bag: hitting. Grip trainer: holding on.", mood = "Happy", act = "Point" },
+		{ say = "Cha-ching! Now let's make you STRONG. Come and punch this!", mood = "Wink", act = "Point" },
 	},
-	-- (All five stars, and his present's in their base. Then he shows them round the buttons: TOUR.)
+	-- (He never gets to the end of this one: Controllers/Practice.)
+	prize = {
+		{ say = "FOUR stars! Just one more, and this beauty is all y...", mood = "Happy", act = "Point" },
+	},
+	-- (All five: they've beaten the raccoon.)
 	done = {
-		{ say = "FIVE STARS! That present's all yours. And look: you've got new buttons!", mood = "Happy", act = "Cheer" },
+		{ say = "You BEAT him! The Rare one's all yours. Open it!", mood = "Happy", act = "Cheer" },
 	},
-	-- (For somebody who was here before the tour was.)
-	buttons = {
-		{ say = "Want to know what every button does? Come and ask me!", mood = "Wink", act = "Wave" },
+	-- (Home from their first battle.)
+	backWon = {
+		{ say = "YOU WON ONE! It's ready already. Open it, open it!", mood = "Happy", act = "Cheer" },
+	},
+	backLost = {
+		{ say = "SO close! Nearly everybody drops their first one.", mood = "Happy", act = "Nod" },
+		{ say = "And look, this one's still yours. Open it!", mood = "Wink", act = "Point" },
+	},
+	backNone = {
+		{ say = "Good try! Next time, grab one early and RUN.", mood = "Happy", act = "Nod" },
+		{ say = "You've still got your own one. Open it!", mood = "Wink", act = "Point" },
 	},
 	skipped = {
 		{ say = "You know your way around! Come and find me if you get stuck.", mood = "Wink", act = "Wave" },
@@ -78,10 +66,6 @@ Book.LESSONS = {
 	old = {
 		{ say = "Oh, hi! I'm Orin. I help people round here get stronger.", mood = "Happy", act = "Wave" },
 		{ say = "You're doing great already. If you want a tip, or a story, come and talk to me.", mood = "Wink", act = "Nod" },
-	},
-	ability = {
-		{ say = "You can afford your first ability! They're tricks for the arena.", mood = "Happy", act = "Cheer" },
-		{ say = "You carry four at a time, and each needs a rest after you use it.", mood = "Calm", act = "Nod" },
 	},
 	queue = {
 		{ say = "All ten nests are full, so that one's waiting its turn. It'll start by itself.", mood = "Calm", act = "Nod" },
@@ -94,8 +78,8 @@ Book.LESSONS = {
 } :: { [string]: { Line } }
 
 ---------------------------------------------------------------------------------------------------
--- Round the buttons down the left of the screen (client/Controllers/Tour): a few words by each, and a
--- few more in the menu it opens, beside the part of it named in `at`
+-- Round the buttons down the left of the screen, for whoever asks him to (client/Controllers/Tour): a few
+-- words by each, and a few more in the menu it opens, beside the part of it named in `at`
 ---------------------------------------------------------------------------------------------------
 Book.TOUR = {
 	{ menu = "Pets", press = "Your pets live in here. Press it!", inside = "They earn all day. Level them up here!", at = "Picked/Upgrade" },
@@ -121,11 +105,12 @@ Book.GREET_WON = { say = "You faced her today, and you won. I still can't believ
 Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
 -- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
 Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
-Book.NEXT = { -- what to do now, by the step they're on
-	{ { say = "Your first cocoon's about to open! It's on the stand just inside, on your right.", mood = "Happy", act = "Point" }, { say = "Follow the arrows on the floor, then open it.", mood = "Wink" } },
+Book.NEXT = { -- what to do now, by the step they're on; and last, once there's only the elevator left
+	{ { say = "Your first cocoon's opening! It's on the stand just inside, on your right.", mood = "Happy", act = "Point" }, { say = "Follow the big yellow arrows, then open it.", mood = "Wink" } },
 	{ { say = "Your pet's already making money! It piles up on the green pad outside.", mood = "Happy", act = "Point" }, { say = "Step on the pad and it's yours.", mood = "Wink" } },
-	{ { say = "Press the big PLAY button! It takes you up to the arena.", mood = "Happy", act = "Point" }, { say = "Grab a cocoon up there and hold on till the clock hits zero.", mood = "Wink" } },
-	{ { say = "Use a training machine! They're on the left wall of your base.", mood = "Happy", act = "Point" }, { say = "Short on money? Press PLAY. You get paid for every round, even if you lose.", mood = "Wink" } },
+	{ { say = "Hit the punching bag! It's on the left wall of your base.", mood = "Happy", act = "Point" }, { say = "The stronger you are, the easier it is to keep what's yours.", mood = "Wink" } },
+	{ { say = "Something's about to go wrong. I can feel it in my feelers.", mood = "Worried", act = "Think" }, { say = "Stay close to that cocoon, and be ready to swing!", mood = "Worried", act = "Point" } },
+	{ { say = "Press the big PLAY button! It takes you up to your first battle.", mood = "Happy", act = "Point" }, { say = "Grab a cocoon up there and hold on till the clock hits zero. Just like the raccoon!", mood = "Wink" } },
 } :: { { Line } }
 Book.ASKED = {
 	{ id = "win", ask = "How do I win?", lines = {
@@ -390,6 +375,10 @@ Book.TIPS = {
 ---------------------------------------------------------------------------------------------------
 Book.NOTES = { woke = true, beaten = true, tour = true, snatched = true } :: { [string]: boolean }
 for name in Book.LESSONS do
+	Book.NOTES[name] = true
+end
+-- (And what they've tried, of the things only their own screen sees.)
+for _, name in Ideas.NOTES do
 	Book.NOTES[name] = true
 end
 for _, c in Book.STORY do

@@ -45,7 +45,9 @@ local function cellOf(v: number): number
 	return math.clamp(math.floor((v + HALF) / CELL) + 1, 1, N)
 end
 
-local function survey(): Grid
+-- (`rest`: called every so often on the way through, for somebody whose screen mustn't stop for it. False from
+-- that: never mind.)
+local function survey(rest: (() -> boolean)?): Grid?
 	local grid: Grid = { height = {}, blocked = {}, flights = {}, east = {}, west = {}, north = {}, south = {} }
 	for cz = 1, N do
 		for cx = 1, N do
@@ -59,6 +61,9 @@ local function survey(): Grid
 			end
 			grid.height[index(cx, cz)] = h
 			grid.blocked[index(cx, cz)] = shut
+		end
+		if rest and not rest() then
+			return nil
 		end
 	end
 	-- (Stud by stud between the middles of two squares: whether anything rises like a step.)
@@ -85,6 +90,9 @@ local function survey(): Grid
 				end
 			end
 		end
+		if rest and not rest() then
+			return nil
+		end
 	end
 	for _, pad in Room.Pads do
 		grid.flights[index(cellOf(pad.at.X), cellOf(pad.at.Z))] = { cell = index(cellOf(pad.to.X), cellOf(pad.to.Z)), at = pad.at, to = pad.to }
@@ -98,7 +106,7 @@ function Nav.sync()
 		return
 	end
 	known = Room.map
-	local grid = grids[known] or survey()
+	local grid = grids[known] or survey() :: Grid
 	grids[known] = grid
 	height, blocked, flights = grid.height, grid.blocked, grid.flights
 	east, west, north, south = grid.east, grid.west, grid.north, grid.south
@@ -139,6 +147,28 @@ local function openCell(x: number, z: number, y: number?): (number, number)
 		end
 	end
 	return cx, cz
+end
+
+-- The same, ahead of time and a little in each frame, for a player's own screen. (It's a tenth of a second's
+-- work: all at once, everything would stop for it.) Until then, Nav.ready() is false.
+local begun: { [string]: boolean } = {}
+function Nav.prepare(rest: () -> ())
+	local name = Room.map
+	if grids[name] or begun[name] then
+		return
+	end
+	begun[name] = true
+	local grid = survey(function(): boolean
+		rest()
+		return Room.map == name
+	end)
+	begun[name] = nil
+	if grid then
+		grids[name] = grid
+	end
+end
+function Nav.ready(): boolean
+	return grids[Room.map] ~= nil
 end
 
 -- The nearest point someone can stand on, at floor height.

@@ -127,30 +127,161 @@ local function lights()
 	end
 	return n
 end
+-- What the one yellow line under the stars says to do.
+local function goal()
+	local g = find("Home/Goal")
+	return if g and g.Visible then g.Text.Text else ""
+end
+local function ringed(path)
+	local fight = string.match(path, "^Fight/(.+)")
+	local b = if fight then find("Fight"):FindFirstChild(fight, true) else find(path) -- (on a computer they're in a row)
+	local ring = b and b:FindFirstChild("CueRing")
+	return ring ~= nil and ring.Visible
+end
+-- (SNAP=<folder>: what's on the screen at that moment, for tools/ui/render.py to draw.)
+local process, Draw = require("@lune/process"), require("./draw")
+local function snap(name)
+	if process.env.SNAP then
+		tick(0.35)
+		Draw.screen(Play.gui, if touch then { 844, 390 } else { 1280, 720 }, process.env.SNAP .. "/" .. (if touch then "phone-" else "desktop-") .. name .. ".json")
+	end
+end
+-- What the line under the clock says to do, in a fight.
+local function told()
+	local line = find("Fight/Top/Line")
+	return if line and find("Fight").Enabled and line.Visible then line.Text else ""
+end
+-- The arrows on the ground, the ones that are lit up.
+local function arrows()
+	local n = 0
+	for _, d in (Workspace:FindFirstChild("Guide") or Workspace):GetChildren() do
+		n += if d.Name == "Arrow" and d.Transparency < 0.5 and d.CFrame.Position.Y > -50 then 1 else 0
+	end
+	return n
+end
+local Practice, Coach = Load.module("src/client/Controllers/Practice"), Load.module("src/client/Controllers/Coach")
+local First = Load.module("src/shared/First")
 stand(Plot.Arrive)
 check("he says nothing while the doors are shut", slip() == "")
 tick(5.4)
 check("the doors open, and there he is in your hall, close by", OrinView.at() ~= nil and gap(ava.Character.HumanoidRootPart.CFrame.Position) < 14, gap(ava.Character.HumanoidRootPart.CFrame.Position))
-check("...and shouts what to do, in a small slip that covers nothing", has(slip(), "snatch it back") and find("Home").Enabled and not find("Talk"):FindFirstChild("Card"))
+check("...and shouts what to do, in a small slip that covers nothing", has(slip(), "Get him") and find("Home").Enabled and not find("Talk"):FindFirstChild("Card"), slip())
 check("the server remembers he's said it", save().orin.hello == true)
 check("a row of five empty stars, with what they're for at the end of it", stars() == 0 and find("Home/Stars/Prize/Egg") ~= nil, stars())
+check("and no PLAY button at all", not find("Home/Play").Visible and First.locked(save()))
+Load.server = true
+Bases.ask(ava, "ride")
+Load.server = false
+tick(1)
+check("...nor any other way up: the server says no as well", ava:GetAttribute("Place") == "home" and save().rides == 0, ava:GetAttribute("Place"))
+local opened = Load.clock
 Play.snatch()
-check("...no more of that once they have", not has(slip(), "snatch it back"), slip())
+check("...no more of that once they have", not has(slip(), "Get him"), slip())
 tick(1.5)
 check("snatched back: that's the first star", stars() == 1, stars())
 local said = listen(14)
-check("...then who he is and what's next, and goes to stand by the cocoon", has(said, "I'm Orin") and has(said, "Open it") and gap(frame * Plot.Nests[1]) < 12, said)
-stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
-check("he says it once", select(2, string.gsub(said, "Open it", "")) == 1 and listen(5) == "", said)
-check("standing by the cocoon, the button is still the cocoon's", find("Home/Use/Face/Title").Text == "Open Common cocoon")
+check("...then who he is and what's next, in one breath", has(said, "I'm Orin") and has(said, "Press PLAY"), said)
+check("the line at the top says it too", has(goal(), "cocoon"), goal())
+check("straight away there's PLAY, with a mark on it and the way there on the ground", find("Home/Play").Visible and ringed("Home/Play") and arrows() >= 4 and has(goal(), "Press PLAY"), goal() .. " " .. arrows())
+check("...within ten seconds of the doors opening, for somebody who does what it says", Load.clock - opened < 24, Load.clock - opened)
+island(frame * Vector3.new(0, 0, 40))
+tick(4)
+check("he leads the way there", gap(Plot.CENTRE) < 45, gap(Plot.CENTRE))
+
+---------------------------------------------------------------------------------------------------
+-- The first battle
+---------------------------------------------------------------------------------------------------
+press("Home/Play")
+tick(2.2)
+check("up in the arena he isn't in the way", ava:GetAttribute("Place") == "arena" and not find("Home").Enabled and save().rides == 1)
+Play.untilPhase("Look", 30)
+local match = Round.peek().match
+check("(a round is on)", match ~= nil)
+do
+	-- They do just what they're told, from the moment they're let go.
+	local Room, Motion = Load.module("src/shared/Room"), Load.module("src/server/Motion")
+	local seen, order, rings, longest, blank, heard = {}, {}, {}, 0, 0, ""
+	local won, titles, clocked = false, {}, false
+	for n = 1, 20 * 110 do
+		tick(0.05)
+		local title = find("Fight"):FindFirstChild("Intro", true)
+		if title and title.Visible then
+			titles[title.Place.Text] = true
+		end
+		clocked = clocked or ringed("Fight/Clock")
+		local phase = Play.phase()
+		if phase ~= "Look" and phase ~= "Fight" then
+			break
+		end
+		local s = slip()
+		if s ~= "" and not has(heard, s) then
+			heard ..= " | " .. s
+		end
+		local t = told()
+		if t ~= "" and not seen[t] then
+			seen[t] = true
+			table.insert(order, t)
+			snap("battle-" .. #order)
+		end
+		blank = if t == "" and n > 40 and phase == "Look" then blank + 0.05 else 0
+		longest = math.max(longest, blank)
+		for _, name in { "Hit", "Grab", "Boost" } do
+			rings[name] = rings[name] or ringed("Fight/" .. name)
+		end
+		local step, mine = Coach.peek(), ava.Character:GetAttribute("Holding")
+		if step.target and not mine and phase == "Look" or (phase == "Fight" and not mine and step.id == "go" and step.target) then
+			Play.walkTo(step.target.CFrame.Position, 16)
+		end
+		if step.id == "grab" and n % 4 == 0 then
+			Play.key("E")
+		elseif (step.id == "shove" or step.id == "hit") and n % 6 == 0 then
+			Play.key("F")
+		elseif step.id == "boost" and n % 10 == 0 then
+			Play.key("Q")
+		end
+		won = won or mine ~= nil
+	end
+	print("  told: " .. table.concat(order, " | "))
+	check("from the first second they can move, they're told where to run", has(order[1] or "", "Run to that cocoon") or has(order[1] or "", "Stay right here"), order[1])
+	check("...with no gap in it while they look round", longest < 2.5, longest)
+	check("...then which button, and it's marked", seen[if touch then "Tap Grab!" else "Press E to grab it!"] and rings.Grab, table.concat(order, " | "))
+	check("...then to hold on till the end", seen["Hold it till the clock hits 0!"] == true or not won, table.concat(order, " | "))
+	check("doing what it says gets them a cocoon in their hands", won)
+	check("nobody talks over it: Orin's quiet up there", heard == "", heard)
+	check("the title says what it's all about, the first time", titles["GRAB A COCOON!"] == true)
+	check("while they hold one, it's the clock that's marked", clocked or not won)
+end
+-- (Whether or not somebody got it off them in the end, this time they won one.)
+if save().won == 0 then
+	save().won = 1
+	changed()
+end
+said = ""
+for _ = 1, 30 * 4 do
+	tick(0.25)
+	if ava:GetAttribute("Place") == "home" and find("Home").Enabled then
+		break
+	elseif Play.phase() ~= "Results" and find("Fight/Leave") and find("Fight/Leave").Visible then
+		press("Fight/Leave")
+		tick(0.3)
+	end
+end
+check("home again", ava:GetAttribute("Place") == "home")
+check("...with nothing of the arena's left on the ground", Coach.peek().id == "" and find("Home").Enabled)
+said = listen(30)
+check("he's pleased, and says it's ready to open", has(said, "YOU WON ONE") and has(said, "ready already"), said)
+check("with the rest of the five stars to get, there's nothing else to press yet", not find("Home/Menus/Goals").Visible and find("Home/Play").Visible)
+stand(Plot.Nests[save().hatching[#save().hatching].nest] + Vector3.new(-4, -0.6, 0))
+tick(0.5)
+check("standing by the cocoon, the button is still the cocoon's, and marked", find("Home/Use/Face/Title").Text == "Open " .. save().hatching[#save().hatching].rarity .. " cocoon" and ringed("Home/Use"))
 use()
 tick(3)
 check("while it opens he keeps quiet", slip() == "" and find("Reveal").Enabled)
 press("Reveal/Next")
 said = listen(16)
-check("then: what pets are for, and where the money is", has(said, "makes money") and has(said, "glowing pad"), said)
+check("then: what pets are for, and where the money is", has(said, "makes money") and has(said, "green pad"), said)
 check("...from beside the pad", gap(frame * Plot.Pad) < 13)
-check("opened: the second star, and little lights all the way to the pad", stars() == 2 and lights() >= 3, tostring(stars()) .. " " .. lights())
+check("opened: the second star, and arrows all the way to the pad", stars() == 2 and lights() >= 3, tostring(stars()) .. " " .. lights())
 do
 	-- (Run it, as they would: along the way they mark, through the door.)
 	popped = 0
@@ -165,73 +296,30 @@ do
 			end
 		end
 	end
-	check("...that go out as they're run through", popped >= all - 2 and lights() <= 2, popped .. " of " .. all .. ", " .. lights() .. " left")
+	check("...that go as they're run through", popped >= all - 2 and lights() <= 2, popped .. " of " .. all .. ", " .. lights() .. " left")
 end
 stand(Plot.Pad)
 tick(2)
 check("on the pad: the third", stars() == 3, stars())
 said = listen(18)
-check("then: the arena, and that the first ride's free", has(said, "ARENA") and has(said, "free"), said)
-island(frame * Vector3.new(0, 0, 40))
-tick(4)
-check("he leads the way there", gap(Plot.CENTRE) < 45, gap(Plot.CENTRE))
-press("Home/Play")
-tick(2.2)
-check("up in the arena he isn't in the way", ava:GetAttribute("Place") == "arena" and not find("Home").Enabled)
-Play.untilPhase("Look", 30)
-said = ""
-for _ = 1, 60 do
-	tick(0.25)
-	said ..= " " .. slip()
-end
-check("...he tells you how a round works, from the side of the screen", has(said, "Grab a cocoon") and has(said, "at zero") and has(said, "Bonk them") and find("Talk/Slip").Position.X.Scale == 0, string.sub(said, 1, 200))
-local match = Round.peek().match
-check("(a round is on)", match ~= nil)
-Load.server = true
-if match then
-	for id, o in match.contest.objects do
-		if o.state ~= "held" then
-			match.contest:grab("p501", id, Load.clock)
-			break
-		end
+check("then: get strong, on the punching bag", has(said, "STRONG") and has(goal(), "punching bag"), said .. " / " .. goal())
+do
+	local bag
+	for _, m in Plot.Stations do
+		bag = if m.kind == "power" then m else bag
 	end
-	if not match.contest.fighters.p501.holding then
-		local _, any = next(match.contest.objects)
-		any.state, any.holder = "held", "p501"
-		match.contest.fighters.p501.holding = any.id
-	end
-	match:settle()
+	check("...and he's stood by it", gap(frame * bag.at) < 14, gap(frame * bag.at))
+	stand(bag.at + Vector3.new(4, 0, 0))
+	tick(0.5)
+	check("...the button for it is marked", ringed("Home/Use"), find("Home/Use/Face/Title").Text)
+	use()
+	tick(1)
+	check("while they work out, that star waits", stars() == 3, stars())
+	tick(3.6)
+	check("stronger: the fourth", stars() == 4 and save().levels.power == 1, stars())
 end
-Load.server = false
-said = ""
-for _ = 1, 40 do
-	tick(0.1)
-	said ..= " " .. slip()
-end
-check("...and cheers the first time you hold one", has(said, "You've got it"), string.sub(said, 1, 200))
--- (Home again, with one won.)
-save().won += 1
-changed()
-tick(0.5)
-press("Fight/Leave")
-tick(0.3)
-if ava:GetAttribute("Place") ~= "home" then
-	press("Fight/Leave")
-end
-tick(3)
-check("home again", ava:GetAttribute("Place") == "home")
-tick(2)
-check("been up and played: the fourth", stars() == 4, stars())
-save().money = 500
--- (They'd found the treadmill by themselves already: they're shown to a machine that costs less.)
-save().levels.speed = 1
-changed()
-said = listen(30)
-check("he's pleased, and says where it went", has(said, "YOU WON ONE") and has(said, "in your base already"), said)
-check("...and what the four machines do", has(said, "Treadmill: speed") and has(said, "Grip trainer"), said)
-check("...standing by them", gap(frame * Plot.Stations[1].at) < 12, gap(frame * Plot.Stations[1].at))
-stand(Plot.Stations[4].at + Vector3.new(4, 0, 0))
-tick(0.5)
+
+-- The last of them: the raccoon's back.
 local rares = 0
 local function rare()
 	local n = 0
@@ -244,30 +332,113 @@ local function rare()
 	return n
 end
 rares = rare()
-use()
-tick(1)
-check("while they work out, the last star waits", stars() == 4, stars())
-tick(3.6)
-check("stronger: all five, still up to be seen", stars() == 5, stars())
-check("...and Orin's present is in their base, once", rare() == rares + 1, rare() - rares)
-tick(0.6)
-check("...and said, big", find("Herald") ~= nil and find("Herald/Notice/Title") ~= nil and find("Herald/Notice/Title").Text == "ALL FIVE STARS!")
+do
+	local heard, filmed, stages, words, rings, plays = "", false, {}, {}, {}, 0
+	local began = Load.clock
+	local good = Play.practice(60, function(f)
+		local s = slip()
+		if s ~= "" and not has(heard, s) then
+			heard ..= " | " .. s
+		end
+		filmed = filmed or Practice.filming()
+		plays += if find("Home").Enabled and find("Home/Play").Visible and Practice.on() and stages.chase then 1 else 0
+		if f then
+			stages[f.stage] = true
+			if told() ~= "" then
+				words[told()] = true
+			end
+			for _, name in { "Hit", "Grab" } do
+				rings[name] = rings[name] or ringed("Fight/" .. name)
+			end
+		end
+	end)
+	check("he's in the middle of a sentence about their prize when the raccoon comes for it", has(heard, "this beauty is all y") and filmed, heard)
+	check("...hit him, grab it, hold it: all of a battle, and won", good and stages.chase and stages.loose and stages.hold and stages.won, good)
+	local all = {}
+	for w in words do
+		table.insert(all, w)
+	end
+	check("...with a line for each bit of it, and the button for it marked", #all >= 4 and rings.Hit and rings.Grab, table.concat(all, " | "))
+	check("...in under a minute, and PLAY keeps out of the way till it's over", Load.clock - began < 50 and plays == 0, Load.clock - began)
+end
+check("all five stars, and the prize is theirs, once", save().step == 0 and rare() == rares + 1, rare() - rares)
+do
+	local big = {}
+	for _ = 1, 60 do
+		tick(0.1)
+		local t = find("Herald/Notice/Title")
+		if t and t.Parent.Visible then
+			big[t.Text] = true
+		end
+	end
+	check("...and said, big", big["ALL FIVE STARS!"] == true)
+end
 said = listen(30)
+check("...he's proud of them, and it's ready to open", has(said, "You BEAT him") and has(goal(), "Open your"), said .. " / " .. goal())
 check("...then the row's put away", stars() == nil, stars())
-check("a workout done, and that's the lot: he says so", save().step == 0 and has(said, "FIVE STARS") and has(said, "new buttons"), said)
-check("all of it is saved", save().orin.done and save().orin.train and save().orin.arena and save().orin.pad)
+check("all of it is saved", save().orin.done and save().orin.train and save().orin.prize and save().orin.pad)
+save().money = 500
 
 ---------------------------------------------------------------------------------------------------
 -- Round the buttons
 ---------------------------------------------------------------------------------------------------
 do
+	-- (Which of them there are, and which have NEW on them.)
+	local function buttons()
+		local there, new = {}, {}
+		for _, name in { "Pets", "Goals", "Weapons", "Abilities", "Style", "Shop", "Codes", "Phone" } do
+			local b = find("Home/Menus/" .. name)
+			if b and b.Visible then
+				table.insert(there, name)
+				if b:FindFirstChild("New") then
+					table.insert(new, name)
+				end
+			end
+		end
+		for _, name in { "Friends", "Vespera", "Season" } do
+			if find("Home/" .. name).Visible then
+				table.insert(there, name)
+			end
+		end
+		return table.concat(there, " "), table.concat(new, " ")
+	end
+	local function up(rides)
+		save().rides = rides
+		changed()
+		tick(1.5)
+		return buttons()
+	end
+	past()
+	local there, new = buttons()
+	check("back from their first battle: a few more things to press, not everything at once", there == "Pets Goals Weapons Abilities", there)
+	check("...and it says which are new", new == "Goals Weapons Abilities", new)
+	snap("home-1")
+	press("Home/Menus/Weapons")
+	tick(0.5)
+	local _, after = buttons()
+	check("...till they've had a look", after == "Goals Abilities", after)
+	press("Home/Menus/Weapons")
+	tick(0.5)
+	there, new = up(2)
+	check("a second battle: the next few", string.find(there, "Style Shop Codes", 1, true) ~= nil and string.find(there, "Phone", 1, true) == nil and string.find(new, "Style Shop Codes", 1, true) ~= nil, there .. " / " .. new)
+	snap("home-2")
+	there, new = up(3)
+	check("a third: the phone, and the season", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Phone", 1, true) ~= nil, there .. " / " .. new)
+	snap("home-3")
+	there, new = up(4)
+	check("and a fourth: that's all of it", string.find(there, "Pets Goals Weapons Abilities Style Shop Codes Phone Friends", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil, there .. " / " .. new)
+	snap("home-4")
 	local Book = Load.module("src/shared/OrinBook")
 	local function his()
 		local c = find("Pointer/Card/Words")
 		return c and c.Text
 	end
-	tick(2)
-	check("then he's on the screen itself, at the first button, with a border round it", find("Pointer").Enabled and his() == Book.TOUR[1].press and find("Pointer/Ring").Visible, his())
+	tick(6)
+	check("no tour of all the buttons unless they ask for one: they've somewhere to be", not find("Pointer").Enabled and not save().orin.tour)
+	past()
+	Orin.tour()
+	tick(3)
+	check("asked for: he's on the screen itself, at the first button, with a border round it", find("Pointer").Enabled and his() == Book.TOUR[1].press and find("Pointer/Ring").Visible, his())
 	check("...and not in the hall as well", OrinView.at() == nil)
 	local seen = {}
 	for _, stop in Book.TOUR do
@@ -432,8 +603,11 @@ Bases.ask(ava, "setting", { tips = true })
 changed() -- (their own screen has it already, from the button they pressed)
 Load.server = false
 tick(0.5)
+Load.module("src/client/Controllers/Sense").reset()
 local n, last = 0, ""
-for _ = 1, 300 do
+for k = 1, 300 do
+	-- (Somebody pottering about, not somebody who's gone off and left it on.)
+	stand(Plot.Arrive + Vector3.new(k % 7, 0, 0))
 	Load.clock += 1.8
 	tick(0.2)
 	local t = slip()
@@ -442,7 +616,7 @@ for _ = 1, 300 do
 	end
 	last = t
 end
-check("...and on, it's one every few minutes, no more", save().settings.tips == true and n >= 1 and n <= 3, n)
+check("...and on, it's one every few minutes, no more", save().settings.tips == true and n >= 2 and n <= 4, n)
 
 ---------------------------------------------------------------------------------------------------
 -- A long collection, and never a trade

@@ -269,6 +269,13 @@ local press = function(p, button)
 	Load.signalOf(Storage.Remotes.Press, "OnServerEvent"):Fire(p, button)
 end
 local ask = function(p, what, about)
+	if what == "ride" then
+		-- (Somebody new has their cocoon back off the raccoon first: tests/guide.luau.)
+		local new = Load.module("src/server/Services/Bases").saveOf(p)
+		if new then
+			new.orin.snatched = true
+		end
+	end
 	Load.signalOf(Storage.Remotes.Ask, "OnServerEvent"):Fire(p, what, about)
 end
 local function lastSent(name)
@@ -300,7 +307,14 @@ end
 tick(12)
 check("with nobody here, nothing starts", phase() == "Idle" and Round.peek().number == 0)
 local ava = join("Ava", 501)
+ask(ava, "orin", "snatched")
 ask(ava, "skip")
+tick(0.1)
+do
+	-- (Somebody who knows how it goes: beginners get easier rounds.)
+	local s = Load.module("src/server/Services/Bases").saveOf(ava)
+	s.rides, s.step, s.money = 20, 0, s.money + Config.Economy.ride
+end
 ask(ava, "ride")
 tick(4.5)
 do
@@ -314,7 +328,7 @@ do
 	for _ in r.match.things do
 		things += 1
 	end
-	check("...filled to seven with six computer players, over four cocoons", fighters == 7 and bots == 6 and things == 4)
+	check("...filled to seven with six computer players, over four cocoons", fighters == 7 and bots == 6 and things == 4, fighters .. " " .. bots .. " " .. things)
 	check("the screen is told so", Storage.Round:GetAttribute("Fighters") == 7 and Storage.Round:GetAttribute("Players") == 1)
 	local apart = true
 	local spots = {}
@@ -626,7 +640,7 @@ do
 	check("somebody still learning gets plain rounds", save.step > 0 and learning)
 	save.rides = Config.Economy.learning + 1
 	check("...for their first few, not for ever if they never train", Round.learning(gil) == false)
-	save.rides = 0
+	save.rides = 20
 	save.step = 0
 	local seen, plain = {}, 0
 	for _ = 1, 3000 do
@@ -850,7 +864,7 @@ do
 		for _ = 1, 60 do
 			taught = taught and pick({ gil }, nil) == nil
 		end
-		save.step = 0
+		save.step, save.rides = 0, 20
 		local some, late, was, twice = 0, true, nil, false
 		for _ = 1, 400 do
 			local s = pick({ gil }, nil)
@@ -1541,6 +1555,7 @@ do
 	quit(extra)
 	check("...and is still somebody new when they find a server with some", Load.profiles["609"].Data.seen == 0)
 	for _, p in crowd do
+		ask(p, "orin", "snatched")
 		ask(p, "ride")
 	end
 	untilPhase("Look", 12)
@@ -1687,7 +1702,7 @@ do
 	check("...tougher rivals pay more", math.abs(r.pay.p651 - base * 1.35) <= 1, r.pay.p651 .. " " .. base)
 	check("the round's been read: her next rivals are a little different, and she isn't told a number", save.skill ~= 0.6 and math.abs(save.skill - 0.6) < 0.15)
 	do
-		-- (Uma has ridden twenty times and won none: she's counted as far as the ride.)
+		-- (Uma has ridden twenty times and opened nothing: she's counted as far as the ride.)
 		local steps, rounds = {}, {}
 		for _, c in counted do
 			if c.who == "Uma" then
@@ -1695,16 +1710,16 @@ do
 			end
 		end
 		local s = homeOf(uma).save
-		local far = if s.opened == 0 then 1 elseif s.won == 0 then 5 else 6
+		local far = if s.opened == 0 then 3 elseif s.won == 0 then 7 elseif s.opened < 3 then 8 else 11
 		local right = #steps == far and s.reached == far
 		for k, c in steps do
 			right = right and c.k == k
 		end
 		check("how far she's got is counted for the owner, a step at a time, once each", right, #steps .. " " .. far)
 		check("...and her round, by how good her rivals were, whatever Roblox says to it", #rounds == 1 and rounds[1].name == "RoundWon" and rounds[1].field == "Rivals - Fierce" and (rounds[1].value == 1) == (s.won > 0), #rounds)
-		s.opened, s.won = 2, 1
+		s.opened, s.won, s.step = 3, 1, 0
 		tick(2.5)
-		check("...several at once, if that's how it goes", s.reached == 9 and counted[#counted].name == "Fifteen rounds")
+		check("...several at once, if that's how it goes", s.reached == 11 and counted[#counted].name == "Fifteen rounds")
 	end
 	check("...somebody who came part-way isn't judged by it", homeOf(vic).save.skill == Config.Skill.start)
 	local told = false
@@ -2012,7 +2027,7 @@ do
 	local save = homeOf(eve).save
 	save.presents.day = 1e6 -- (she's had today's present: that has its own tests)
 	check("someone in their first minutes hears nothing about it yet", save.seasons.harvest2026 == nil and lastSent("Show") ~= nil)
-	save.step = 0
+	save.step, save.rides = 0, 3
 	Load.sent = {}
 	tick(15)
 	check("...nor on top of their first workout", save.seasons.harvest2026 == nil)
@@ -3259,7 +3274,7 @@ do
 	check("a new save has had no presents", save.presents.got == 0 and save.presents.day == 0)
 	tick(40)
 	check("nobody gets one in their first minutes", save.presents.got == 0 and save.step ~= 0)
-	save.step = 0
+	save.step, save.rides = 0, 5
 	tick(20)
 	check("...nor on top of their first workout", save.presents.got == 0)
 	local function said()

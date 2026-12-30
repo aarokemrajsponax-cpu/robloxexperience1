@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local First = require(ReplicatedStorage.Shared.First)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Bases = require(script.Parent.Bases)
 local RoundService = require(script.Parent.RoundService)
@@ -125,14 +126,15 @@ end
 
 -- Whether it's a good moment to hand somebody something, or tell them about it: at home, and not in
 -- their first few minutes. (They have enough to take in, and a gift is no comfort on top of a first defeat.)
-local LATER = 26 -- after the first few minutes are done: the workout ends, and Orin says goodbye
+local LATER = 26 -- after they're back from their first battle: there's a cocoon to open, and it's Orin's turn to talk
 local learning: { [number]: number } = {} -- by UserId: when they were last seen at it
 function Season.settled(player: Player): boolean
 	local save = Bases.saveOf(player)
-	if save and save.step ~= 0 then
+	-- (Until they're home from their first battle.)
+	if save and (First.fresh(save) or (save.rides == 1 and player:GetAttribute("Place") ~= "home")) then
 		learning[player.UserId] = os.clock()
 	end
-	return save ~= nil and save.step == 0 and os.clock() - (learning[player.UserId] or -math.huge) >= LATER and player:GetAttribute("Place") == "home"
+	return save ~= nil and not First.fresh(save) and os.clock() - (learning[player.UserId] or -math.huge) >= LATER and player:GetAttribute("Place") == "home"
 end
 
 -- What a player is owed or should hear about: the season being on, and its big day's cocoon.
@@ -147,7 +149,7 @@ local function greet(player: Player, current: Seasons.Now)
 		Bases.give(player, current.season.cocoon)
 		Bases.show(player, "season", { what = "day", id = current.season.id })
 		Bases.touch(player)
-	elseif not r.told then
+	elseif not r.told and First.shows(save, "Season") then
 		r.told = true
 		Bases.show(player, "season", { what = "begin", id = current.season.id })
 		Bases.touch(player)

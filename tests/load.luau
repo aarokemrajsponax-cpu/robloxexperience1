@@ -350,7 +350,14 @@ function Load.catchUp()
 		return a.at < b.at or (a.at == b.at and a.k < b.k)
 	end)
 	for _, job in due do
-		job.fn(table.unpack(job.args))
+		-- (Something put off till later may be about somebody who has gone by then. Roblox lets a part that's
+		-- been destroyed be read and written all the same; this stand-in for it doesn't.)
+		local ok, why = xpcall(job.fn, function(e)
+			return if string.find(tostring(e), "has been destroyed", 1, true) then "gone" else tostring(e) .. "\n" .. debug.traceback()
+		end, table.unpack(job.args))
+		if not ok and why ~= "gone" then
+			error(why, 0)
+		end
 	end
 end
 Load.joined, Load.left = Load.signal(), Load.signal()

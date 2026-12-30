@@ -1,9 +1,12 @@
 -- Not a test: how a person's rounds go against five computer players, and how those carry themselves.
 -- lune run tests/first.luau [rounds] [skill] [Garden|Observatory] [their weapon] [an ability, or two with a +]
+-- (Below 0.3 they're in one of their first battles. LUCK=1.5 gives them that much of Config.Comeback with it,
+-- as in the very first. OVER=1: they're clumsy, but past those battles. LEVEL: how good the others are. EASE: how easy they go.)
 local Load = require("./load")
 local Arena = require("./arena")
 local Person = require("./person")
 local Vector3 = Load.Vector3
+local Config = Load.module("src/shared/Config")
 local Room = Load.module("src/shared/Room")
 local process = require("@lune/process")
 local N = tonumber(process.args[1]) or 40
@@ -23,19 +26,20 @@ for _, map in Room.ORDER do
 		for s = 1, N do
 			local p = Person.new("f1", skill, s)
 			local weapons = { process.args[4] or "Bat" }
-			for k = 2, 6 do
+			local all_ = if skill < 0.3 and not process.env.OVER then 6 else 7
+			for k = 2, all_ do
 				weapons[k] = WEAPONS[(s * 3 + k * 7) % 5 + 1]
 			end
 			local last = {}
 			local wins, match = Arena.round({
-				seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, fresh = skill < 0.3, weapons = weapons, slots = { slots }, drive = p.drive,
+				seed = s, levels = if skill < 0.3 and not process.env.OVER then { 0, 0, 0, 0, 0, 0 } else { 0, 0, 0, 0, 0, 0, 0 }, people = 1, fresh = skill < 0.3 and not process.env.OVER, comeback = tonumber(process.env.LUCK or ""), objects = math.floor(Config.Round.least * Config.Round.cocoonsPerFighter + 0.5), level = tonumber(process.env.LEVEL or ""), ease = tonumber(process.env.EASE or ""), weapons = weapons, slots = { slots }, drive = p.drive,
 				onEvent = function(e)
 					if e.kind == "hurt" and e.target == "f1" and not e.object then
 						empty += 1
 					end
 				end,
 				watch = function(m, all, now)
-					for k = 2, 6 do
+					for k = 2, all_ do
 						local b = all[k]
 						local l = last[b.id] or { at = b.at, for_ = 0 }
 						last[b.id] = l
@@ -61,7 +65,7 @@ for _, map in Room.ORDER do
 							longest = math.max(longest, l.for_)
 							frozen += if l.for_ > 4 then 0.05 else 0
 						end
-						for j = k + 1, 6 do
+						for j = k + 1, all_ do
 							close += if (all[j].at - b.at).Magnitude < 2 then 0.05 else 0
 						end
 						l.at = b.at
@@ -86,7 +90,7 @@ for _, map in Room.ORDER do
 			heldT += p.held
 			ganged += p.ganged
 		end
-		print(string.format("%-12s skill %.2f: wins %d%% (a bot %d%%); grabs %.1f, holds %.0f s, lands %.1f, takes %.1f (%.1f with empty hands), out %.2f", map, skill, won / N * 100, bots / N / 5 * 100, grabbed / N, held / N, hits / N, onMe / N, empty / N, outs / N))
+		print(string.format("%-12s skill %.2f: wins %d%% (a bot %d%%); grabs %.1f, holds %.0f s, lands %.1f, takes %.1f (%.1f with empty hands), out %.2f", map, skill, won / N * 100, bots / N / (if skill < 0.3 and not process.env.OVER then 5 else 6) * 100, grabbed / N, held / N, hits / N, onMe / N, empty / N, outs / N))
 		print(string.format("    after them while they hold: %.1f, %d at most, 3 or more %d%% of the time. The bots: %.1f about-turns, standing %d%% (over 4 s at a time: %.0f s a round, longest %.0f), inside each other %.1f s", crowd / math.max(1, heldT), most, ganged / math.max(1, heldT) * 100, turns / N, still / (still + moving) * 100, frozen / N, longest, close / N))
 	end
 end

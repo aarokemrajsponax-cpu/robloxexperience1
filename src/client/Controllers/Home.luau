@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Awards = require(ReplicatedStorage.Shared.Awards)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local First = require(ReplicatedStorage.Shared.First)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
@@ -28,12 +29,15 @@ local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
+local Cue = require(script.Parent.Parent.UI.Cue)
 local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local Billing = require(script.Parent.Parent.UI.Billing)
 local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
+local Domain = require(ReplicatedStorage.Shared.Domain)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Ideas = require(ReplicatedStorage.Shared.Ideas)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Try = require(ReplicatedStorage.Shared.Try)
@@ -60,6 +64,7 @@ local HomeView = require(script.Parent.Parent.Views.HomeView)
 local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
+local PrizeView = require(script.Parent.Parent.Views.PrizeView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local AuraView = require(script.Parent.Parent.Views.AuraView)
@@ -74,7 +79,9 @@ local Flight = require(script.Parent.Flight)
 local Orin = require(script.Parent.Orin)
 local Tour = require(script.Parent.Tour)
 local Poses = require(script.Parent.Poses)
+local Practice = require(script.Parent.Practice)
 local Reveal = require(script.Parent.Reveal)
+local Sense = require(script.Parent.Sense)
 local ShowScene = require(script.Parent.ShowScene)
 
 local player = Players.LocalPlayer
@@ -82,7 +89,7 @@ local Home = {}
 
 type You = { base: number, at: number, income: number, padMost: number, boost: number?, save: any }
 local you: You? = nil
-local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string? }? = nil
+local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string?, train: string? }? = nil
 local alert = false
 local staying = false -- in for another round
 local began = os.clock()
@@ -90,8 +97,12 @@ local arrived = false
 local landed, told = false, false -- the world's here; and the server knows, so they can walk
 local SLOWEST = 110 -- seconds a save can take to open; the server has said so by then if it won't
 local looked = 0
-local showMe: string? = nil -- the machine they asked to be shown the way to (GO, on the line that says what's next)
+local showMe: string? = nil -- what they've asked to be shown the way to (GO, on the line that says what's next, or Orin's "Show me"): "nest", "pad", "gate" or a machine
+local showAt = 0 -- and when
+local SHOWN = 60 -- seconds the arrows to it stay
 local go: (() -> ())? = nil -- what GO does just now
+local pressing: string? = nil -- the button on the screen that does what's next, for somebody new: "Use" or "Play"
+local builtAt: number? = nil -- how far they'd got with training and buying when they came home (`built`)
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
 local free = false -- to have the phone out (Home.phone)
 local OFFER = 45 -- seconds a free try is on the goal line for, once a visit
@@ -143,6 +154,7 @@ local function apply(s: any)
 	Music.group.Volume = s.music
 	Sounds.group.Volume = s.sounds
 	Effects.calm = s.calm
+	Cue.calm, Trail.calm, Practice.calm = s.calm, s.calm, s.calm
 	AuraView.calm = s.calm
 	Billing.calm = s.calm
 	StyleView.calm = s.calm
@@ -159,8 +171,34 @@ local function apply(s: any)
 end
 Menus.onSetting = apply
 
+-- Shown the way to something: from home, unless it's out on the island.
+local function lead(what: string)
+	showMe, showAt = what, os.clock()
+	local root = rootOf()
+	if what ~= "gate" and you and root and (root.CFrame.Position - Plot.frame(you.base) * Vector3.new(0, 0, -44)).Magnitude > 60 then
+		Home.toBase()
+	end
+end
+
+-- Something they've done for the first time, that only their own screen sees (Shared/Ideas).
+local function noted(name: string)
+	if you and you.save.orin[name] ~= true then
+		you.save.orin[name] = true
+		ask("orin", name)
+	end
+end
+
+-- Still on their first few minutes: everything that isn't about getting to a battle waits (Shared/First).
+local function fresh(): boolean
+	return you == nil or First.fresh(you.save)
+end
+-- Whether one of the buttons is any use to them yet.
+local function has(name: string): boolean
+	return you ~= nil and First.shows(you.save, name)
+end
+
 local function play()
-	if you and not training() and not Doors.shutting() then
+	if you and not First.locked(you.save) and not Practice.on() and not training() and not Doors.shutting() then
 		Panel.close()
 		ask("ride")
 	end
@@ -186,10 +224,54 @@ local function invite()
 	end)
 end
 Court.invite = invite
+-- (Can they? Orin only suggests what they can do.)
+local inviting = false
+local function invites()
+	local ok, can = pcall(function()
+		return (SocialService :: any):CanSendGameInviteAsync(player)
+	end)
+	inviting = ok and can == true
+end
 
 -- A message from Roblox once their pets have earned a while, for whoever wants one. The button's there
 -- only if the game can send it and Roblox would ask this player (13 and over, and not asked lately); its
 -- own window does the asking.
+-- "Show me": straight to whatever Orin has just suggested.
+local function take(to: Ideas.Go)
+	if to.menu then
+		Menus.open(to.menu)
+		if to.tab then
+			Menus.tab(to.tab)
+			if to.tab == "Book" then
+				noted("book")
+			end
+		end
+		if to.pick then
+			local uid = tonumber(string.match(to.pick, "^#(%d+)$"))
+			if uid then
+				Menus.pick(uid)
+			else
+				Menus.choose(to.pick)
+			end
+		end
+		if to.inside then
+			Tour.point(to.menu, to.at, to.inside)
+		end
+	elseif to.walk then
+		lead(to.walk)
+	elseif to.phone then
+		Handset.open(to.phone)
+		if to.phone == "Cuddle" then
+			noted("cuddle")
+		end
+	elseif to.invite then
+		noted("friend")
+		invite()
+	elseif to.play then
+		play()
+	end
+end
+
 local function reminds()
 	local ok, can = pcall(function()
 		return ExperienceNotificationService:CanPromptOptInAsync()
@@ -253,6 +335,9 @@ OwnerPanel.redraw = function()
 	Menus.draw()
 end
 
+HomeHud.onNew = function()
+	Sounds.play("notice")
+end
 HomeHud.onButton = function(name: string)
 	if name == "Play" then
 		play()
@@ -510,7 +595,7 @@ function SHOW.awards(e)
 	local title = if one then a.name else #e.awards .. " awards!"
 	local paid = "+" .. Short.money(e.amount)
 	if Home.atHome() then
-		Herald.show({ title = title, line = if one then a.line .. ". " .. paid else "For what you've done already. " .. paid, colour = Palette.Gold, icon = if one then a.icon else "Crown", sound = "fanfare", life = 5 })
+		Herald.show({ title = if one then "Award: " .. title else title, line = if one then a.line .. ". " .. paid else "For what you've done already. " .. paid, colour = Palette.Gold, icon = if one then a.icon else "Crown", sound = "fanfare", life = 5 })
 	else
 		Sounds.play("coins")
 		Toasts.show("Award: " .. title .. " " .. paid, Palette.Yellow, coin, 4)
@@ -613,7 +698,7 @@ Cheer.full = function()
 	local e = promised
 	if e then
 		promised = nil
-		Herald.show({ first = true, title = "ALL FIVE STARS!", line = "Orin's present: " .. Short.one(e.cocoon, true) .. " cocoon!", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ first = true, title = "ALL FIVE STARS!", line = "The Rare cocoon is yours. Go and open it!", colour = Palette.Lime, icon = "Star", sound = "fanfare", life = 4 })
 	end
 end
 function SHOW.gift(e)
@@ -639,9 +724,14 @@ function SHOW.present(e)
 	})
 end
 function SHOW.road(e)
+	if you and you.save.rides <= 1 and not e.cocoon then
+		-- (Their first battle's about what they won. There's a road to hear about next time.)
+		Toasts.show("Your first battle! +" .. Short.money(e.money), Palette.Gold, coin, 3.5)
+		return
+	end
 	Herald.show({
 		title = if e.last then "You walked it all!" else "Cocoon Road!",
-		line = (if e.cocoon then Short.one(e.cocoon, true) .. " cocoon was waiting there." else Short.money(e.money) .. " was waiting there.") .. (if e.last then " A new road tomorrow!" else ""),
+		line = (if e.last then "" else "Every battle's a step. This one had ") .. (if e.cocoon then Short.one(e.cocoon, e.last) .. " cocoon!" else Short.money(e.money) .. "!") .. (if e.last then " A new road tomorrow!" else ""),
 		colour = if e.cocoon then Look.rarity(e.cocoon) else Palette.Gold,
 		cocoon = e.cocoon,
 		icon = if e.cocoon then nil else "Coin",
@@ -736,9 +826,13 @@ end
 function SHOW.vespera(e)
 	Court.show(e)
 end
-function SHOW.staying()
+-- `free`: they got there half way through one, so the next is on the house.
+function SHOW.staying(e)
 	staying = true
 	Sounds.play("press")
+	if e.free then
+		Toasts.show("That was only half a battle. Here's a whole one, for free!", Palette.Lime, nil, 6)
+	end
 end
 
 -- News that waits while a cocoon is opening: nothing talks over that. One at a time after it.
@@ -796,7 +890,7 @@ function NEWS.won(e)
 end
 -- (The runaway: for whoever's on the island. Nobody in a round, or still learning, hears of it.)
 local function chasing(): boolean
-	return Home.atHome() and you ~= nil and you.save.step == 0
+	return Home.atHome() and not fresh()
 end
 function NEWS.runaway(e)
 	if chasing() and Config.Rarities[e.rarity] then
@@ -830,7 +924,7 @@ function NEWS.party(e)
 	big(title, (if money then "Every pet earns more. " else "Golden and Starlit pets turn up more. ") .. for_, if money then Palette.Gold else Palette.Purple, { icon = if money then "Coin" else "Star" }, title .. " " .. for_)
 end
 function NEWS.storm(e)
-	if you and (you.save.step == 0 or you.save.step == 4) then
+	if not fresh() then
 		local title = Config.Storm.name .. "!"
 		local for_ = "Two great cocoons in every round for " .. math.max(1, math.floor((e.to - Workspace:GetServerTimeNow()) / 60 + 0.5)) .. " minutes!"
 		big(title, for_, Palette.Blue, { cocoon = "Legendary" }, title .. " " .. for_)
@@ -838,7 +932,7 @@ function NEWS.storm(e)
 end
 -- Somebody's called one for the whole server.
 function NEWS.called(e)
-	if you and (you.save.step == 0 or you.save.step == 4) then
+	if not fresh() then
 		local title = (if e.who == player.UserId then "You" else e.name) .. " started a Cocoon Storm!"
 		local for_ = "Two great cocoons in every round for " .. math.max(1, math.floor((e.to - Workspace:GetServerTimeNow()) / 60 + 0.5)) .. " minutes, for everyone here!"
 		big(title, for_, Palette.Blue, { cocoon = "Legendary" }, title)
@@ -989,6 +1083,7 @@ local function look(y: You, at: Vector3, serverNow: number)
 			local price = Economy.trainPrice(s.levels[station.kind])
 			here = {
 				title = if price then "Train " .. Home.TRAINS[station.kind] else "Top level",
+				train = station.kind,
 				price = price,
 				ready = price ~= nil,
 				act = function()
@@ -1023,13 +1118,15 @@ local function look(y: You, at: Vector3, serverNow: number)
 			end,
 		}
 	end
-	-- (Orin, unless there's something else right here.)
-	local orin = if here then nil else Orin.prompt(at)
+	-- (Orin, unless there's something else right here, or they've his five stars to be getting on with.)
+	local orin = if here or s.step ~= 0 then nil else Orin.prompt(at)
 	if orin then
 		here = { title = orin.title, note = orin.note, ready = true, act = Orin.talk }
 	end
 	local lift = flat(at, Plot.CENTRE)
-	if lift < 26 then
+	if lift < 26 and First.locked(s) then
+		here = { title = "Battles", note = "Get your cocoon back", ready = false, act = function() end }
+	elseif lift < 26 then
 		local fare = Economy.ride(s.rides, s.money)
 		here = { title = "Ride to the arena", price = if fare > 0 then fare else nil, note = if fare > 0 then nil else "Free", ready = true, act = play }
 	end
@@ -1044,81 +1141,168 @@ local function way(frame: CFrame, at: Vector3, to: Vector3): { Vector3 }
 	local inside = a.Z < Plot.HALL.front and a.Z > Plot.HALL.back and math.abs(a.X) < Plot.HALL.right + 4
 	local going = b.Z < Plot.HALL.front and b.Z > Plot.HALL.back and math.abs(b.X) < Plot.HALL.right + 4
 	local door, step = frame * Vector3.new(0, Plot.FLOOR, Plot.HALL.front - 3), frame * Vector3.new(0, 0, Plot.HALL.front + 9)
+	-- (In the doorway already? Then never a step back to the middle of it first.)
+	local middle = math.abs(a.X) < 8
 	if inside and not going then
-		return { door, step, to }
+		return if middle and a.Z > Plot.HALL.front - 6 then { step, to } else { door, step, to }
 	elseif going and not inside then
-		return { step, door, to }
+		return if middle and a.Z < Plot.HALL.front + 12 then { door, to } else { step, door, to }
 	end
 	return { to }
 end
 
+-- Round the elevator, not through it: with one more stop off to the side, if it's in the way.
+local ROUND = 44
+local function around(stops: { Vector3 }, at: Vector3): { Vector3 }
+	local out: { Vector3 } = {}
+	local from = at
+	for _, stop in stops do
+		local a, b = (from - Plot.CENTRE) * Vector3.new(1, 0, 1), (stop - Plot.CENTRE) * Vector3.new(1, 0, 1)
+		local along = b - a
+		local far = along.Magnitude
+		if far > 1 then
+			local near = a + along * math.clamp(-a:Dot(along) / (far * far), 0, 1)
+			if near.Magnitude < ROUND - 6 and a.Magnitude > ROUND and b.Magnitude > ROUND then
+				local side = if near.Magnitude > 0.5 then near.Unit else Vector3.new(-along.Z, 0, along.X).Unit
+				table.insert(out, Plot.CENTRE + side * ROUND)
+			end
+		end
+		table.insert(out, stop)
+		from = stop
+	end
+	return out
+end
+
+-- How much training and buying they've ever done. A bit of it, and then it's back to what it's for: somebody
+-- who's shown one more thing to train after another never gets to have a go with it.
+local BUILD, FIRST = 3, 1 -- so many each time they're home; and in their first few rounds
+local function built(s: any): number
+	local n = s.spaces + (s.stars or 0)
+	for _, level in s.levels do
+		n += level
+	end
+	for _, list in { s.weapons, s.abilities } do
+		for _ in list do
+			n += 1
+		end
+	end
+	return n
+end
+
+-- What Orin goes by when he thinks of something they could do (Shared/Ideas).
+local onPad = 0 -- how much there is on the pad just now
+local ideas_: Ideas.Now = { now = 0, me = player.UserId, income = 0, pad = 0, day = nil, storm = false, starts = nil, friends = 0, invite = false }
+local function ideas(y: You, serverNow: number): Ideas.Now
+	local round = Home.waiting(serverNow)
+	local c = ideas_
+	c.now, c.income, c.pad, c.day = serverNow, y.income, onPad, Court.today(y.save)
+	c.storm = Storm.ends(serverNow) ~= nil
+	c.starts = if round and not round.on then round.left else nil
+	c.friends = (player:GetAttribute("Friends") :: any) or 0
+	c.invite = inviting
+	return c
+end
+
 local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector3 }, (() -> ())?)
 	local frame, s = Plot.frame(y.base), y.save
+	pressing = nil
 	local ready = nil
 	for _, h in s.hatching do
-		if h.opens <= serverNow and not ready then
+		-- (Back from their first battle: what they won, and Orin's present after it. The best comes last.)
+		if h.opens <= serverNow and (not ready or s.rides == 1) then
 			ready = h
 		end
 	end
 	local function to(spot: Vector3): { Vector3 }
 		return if at then way(frame, at, frame * spot) else {}
 	end
-	-- (Shown the way, and there: that's the end of being shown it.)
-	if showMe == "nest" and not ready then
+	-- (Shown the way, and there: that's the end of being shown it. Or it was a while ago.)
+	local gate = Plot.around(Domain.GATE.turn, Domain.GATE.far) * Vector3.new(0, 0, 22)
+	if (showMe == "nest" and not ready) or (showMe == "pad" and at and flat(at, frame * Plot.Pad) < 6) or (showMe == "gate" and at and flat(at, gate) < 22) or os.clock() - showAt > SHOWN then
 		showMe = nil
 	end
 	for _, station in Plot.Stations do
-		if at and showMe == station.kind and flat(at, frame * station.at) < 7 then
+		-- (By that very one: from between two of them it's the other that lights up.)
+		if showMe == station.kind and here and here.train == showMe then
 			showMe = nil
 		end
 	end
-	-- (Their first workout, on whichever machine is cheapest: they may have found one before being shown.)
-	local machine: Vector3? = nil
-	if s.step == 4 then
-		local kind, price = Economy.easiest(s.levels)
-		for _, station in Plot.Stations do
-			if station.kind == kind and price and s.money >= price then
-				machine = station.at
-			end
-		end
-	end
-	local loose = if s.step == 0 then Runaway.on(serverNow) else nil
+	local loose = if fresh() or not has("Runaway") then nil else Runaway.on(serverNow)
+	local learning, led = First.learning(s), First.led(s) -- (`led`: they're shown the way without asking)
 	if Bandit.on() then
 		local spot = Bandit.spot()
-		return if spot then "He's got your cocoon! Snatch it back!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
-	elseif s.step == 1 then
+		pressing = if at and Bandit.near(at) then "Use" else nil
+		return if spot then "Catch him! He's got your cocoon!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
+	elseif s.rides == 0 and not First.locked(s) then
+		-- (Straight up to their first battle: the rest makes more sense with something won.)
+		if at and flat(at, Plot.CENTRE) < 26 then
+			pressing = "Use"
+			return "Ride up to your first battle!", {}
+		end
+		pressing = "Play"
+		return "Press PLAY and win a cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
+	elseif s.step == First.OPEN then
 		local first = ready or s.hatching[1]
 		if first then
-			return if ready then "Open your first cocoon!" else "Your first cocoon opens in " .. Short.time(first.opens - serverNow), to(Plot.Nests[first.nest])
+			local close = ready ~= nil and here ~= nil and here.ready and string.sub(here.title, 1, 5) == "Open "
+			pressing = if close then "Use" else nil
+			return if ready then "Open your cocoon!" else "Your cocoon opens in " .. Short.time(first.opens - serverNow), to(Plot.Nests[first.nest])
 		end
-	elseif s.step == 2 then
-		return "Your pet makes money. Step on the pad!", to(Plot.Pad)
-	elseif s.step == 3 then
-		if at and flat(at, Plot.CENTRE) < 26 then
-			return "Ride up and win another cocoon!", {}
+	elseif s.step == First.PAD then
+		return "Your pet made money! Step on the pad!", to(Plot.Pad)
+	elseif s.step == First.TRAIN then
+		-- (The punching bag, for choice: what it does shows a moment later, on the raccoon.)
+		local kind: string?, price = "power", Economy.trainPrice(s.levels.power)
+		if not price or s.money < price then
+			kind, price = Economy.easiest(s.levels)
 		end
-		return "Press PLAY to win another cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
+		if price and s.money < price then
+			-- (They've spent it on something else: there's more on the way.)
+			return "Your pet's making money for training. Get it at the pad!", to(Plot.Pad)
+		end
+		for _, station in Plot.Stations do
+			if station.kind == kind then
+				-- (By this one, not by the one next to it.)
+				pressing = if here and here.price and here.train == kind then "Use" else nil
+				return if kind == "power" then "Get stronger! Go to the punching bag!" else "Get stronger! Use a training machine!", to(station.at + Vector3.new(4, 0, 0))
+			end
+		end
+	elseif s.step == First.FIGHT then
+		-- (It's in the hall that he comes back: Controllers/Practice.)
+		if at and not Practice.indoors(frame, at) then
+			return "What was that noise? Get back inside!", to(Vector3.new(0, Plot.FLOOR, -38))
+		end
+		return nil, {}
 	elseif loose then
 		-- (While it lasts it comes first: everything else will still be there in a minute.)
 		local where = RunawayView.where
 		return string.format("Tag the runaway cocoon! %s  %s", if loose.left == 1 then "Last tag!" else loose.left .. " tags left", Short.time(loose.ends - serverNow)), if at and where and flat(at, where) > 14 then way(frame, at, where) else {}
-	elseif machine then
-		return "Get stronger: use a training machine!", to(machine + Vector3.new(4, 0, 0))
+	elseif showMe == "gate" then
+		return "This way to the boss!", if at then around(way(frame, at, gate), at) else {}
+	elseif showMe == "pad" then
+		return "Your money's on the pad!", to(Plot.Pad)
+	elseif showMe and Home.TRAINS[showMe] then
+		for _, station in Plot.Stations do
+			if station.kind == showMe then
+				return "Train " .. Home.TRAINS[showMe] .. "!", to(station.at + Vector3.new(4, 0, 0))
+			end
+		end
 	elseif ready then
 		-- (GO: home, and the way to its nest.)
 		local spot = Plot.Nests[ready.nest]
-		return "Your " .. ready.rarity .. " cocoon is ready!", if showMe == "nest" then to(spot) else {}, function()
-			showMe = "nest"
-			if at and flat(at, frame * Vector3.new(0, 0, -44)) > 60 then
-				Home.toBase()
-			end
+		if led and here and here.ready and string.sub(here.title, 1, 5) == "Open " then
+			pressing = "Use"
 		end
-	elseif s.rides < 2 or s.step == 4 then
-		-- (Only been up the once, or not enough yet for that first workout: round again.)
+		return "Open your " .. ready.rarity .. " cocoon!", if showMe == "nest" or led then to(spot) else {}, if led then nil else function()
+			lead("nest")
+		end
+	elseif s.rides < 2 then
+		-- (Only been up the once: round again.)
+		pressing = "Play"
 		return "Press PLAY to win another cocoon!", {}
 	end
 	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
-	if s.step == 0 and not (s.counts and s.counts.Trade) and spare then
+	if not (s.counts and s.counts.Trade) and spare then
 		return "Five spare pets? Trade them up!", {}, function()
 			Menus.open("Pets")
 			Menus.tab("Trade")
@@ -1135,7 +1319,21 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		end
 	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)
-	local next_ = if s.step == 0 then Economy.next(s) else nil
+	local next_ = Economy.next(s)
+	local from = builtAt or built(s)
+	builtAt = from
+	if next_ and s.money >= next_.price and built(s) - from >= (if learning then FIRST else BUILD) then
+		pressing = "Play"
+		return "You're stronger now! Press PLAY!", {}
+	end
+	local first, to_ = Ideas.get(s, ideas(y, serverNow))
+	if first and to_ then
+		pressing = "Go"
+		local there: Ideas.Go = to_
+		return first, {}, function()
+			take(there)
+		end
+	end
 	if next_ then
 		local has = math.floor(s.money)
 		if has < next_.price then
@@ -1149,6 +1347,11 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 					Menus.tab("Road")
 				end
 			end
+			if learning then
+				-- (And how to come by it.)
+				pressing = "Play"
+				return string.format("PLAY to earn %s! %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
+			end
 			return string.format("%s: %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
 		end
 		local menu, kind = next_.menu, next_.train
@@ -1160,17 +1363,15 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 				end
 			end
 		end
-		local stops: { Vector3 } = {}
 		for _, station in Plot.Stations do
-			if station.kind == kind and showMe == kind then
-				stops = to(station.at + Vector3.new(4, 0, 0))
+			if led and station.kind == kind then
+				local there = here ~= nil and here.price ~= nil and here.train == kind
+				pressing = if there then "Use" else nil
+				return "Train " .. (Home.TRAINS[kind or ""] or "") .. "!", if there then {} else to(station.at + Vector3.new(4, 0, 0))
 			end
 		end
-		return "Train " .. (Home.TRAINS[kind or ""] or "") .. "!", stops, function()
-			showMe = kind
-			if at and flat(at, frame * Vector3.new(0, 0, -44)) > 60 then
-				Home.toBase()
-			end
+		return "Train " .. (Home.TRAINS[kind or ""] or "") .. "!", {}, function()
+			lead(kind or "")
 		end
 	end
 	showMe = nil
@@ -1198,6 +1399,7 @@ local function mount(screen: Vector2, touch: boolean)
 	Goodbye.mount(parent)
 	Handset.mount(parent, screen, touch)
 	Billing.mount(parent, screen)
+	Cue.mount(parent, screen)
 end
 -- The window has another size: the same screens again, to fit it, with the same menu open.
 function Home.fit(screen: Vector2, touch: boolean)
@@ -1212,7 +1414,11 @@ function Home.fit(screen: Vector2, touch: boolean)
 end
 -- Is nothing going on that would be cut off by that?
 function Home.calm(): boolean
-	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not ShowScene.filming() and not Orin.chatting() and not Court.inDomain()
+	return not Doors.shutting() and not Doors.covered() and not Reveal.running() and not Bandit.filming() and not Practice.on() and not ShowScene.filming() and not Orin.chatting() and not Court.inDomain()
+end
+-- A new player's practice fight has the screen, and the keys (Controllers/Practice).
+function Home.fighting(): boolean
+	return Practice.fighting() and Panel.current() == nil and not Doors.covered()
 end
 -- One of the storm's has come down near them: off their feet, and up.
 local THROWN = 13 -- studs from the middle of it
@@ -1259,6 +1465,9 @@ end
 -- What's to be playing at home: a show has its own.
 local TUNES = { Thunder = "tempest", Meteors = "tempest", Chaos = "tempest", Blizzard = "snowfall", Galaxy = "cosmos", Gold = "rush" }
 function Home.music(): string
+	if Practice.on() then
+		return "rush"
+	end
 	local plan, t = Shows.now(Workspace:GetServerTimeNow())
 	local kind = if plan and t >= Config.Shows.beat and t < plan.ends and not Court.inDomain() then ShowView.kind(plan, t) else nil
 	return if kind then TUNES[kind] or "base" else "base"
@@ -1280,12 +1489,8 @@ function Home.start(screen: Vector2, touch: boolean)
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
 	Orin.tour = Tour.begin
-	Tour.start(parent, touch, screen, function(name)
-		if you and not you.save.orin[name] then
-			you.save.orin[name] = true
-			ask("orin", name)
-		end
-	end)
+	Tour.start(parent, touch, screen, noted)
+	task.spawn(invites)
 	Menus.touch = touch
 	Reveal.onStart = function(e)
 		-- (And whatever's in the front row steps aside: the camera's in front of it.)
@@ -1300,6 +1505,10 @@ function Home.start(screen: Vector2, touch: boolean)
 			ask("orin", "snatched")
 			Orin.snatched()
 		end
+	end
+	Practice.onStart = Orin.robbed
+	Practice.onWon = function()
+		ask("practice")
 	end
 	Reveal.stand = function(e)
 		return if you then HomeView.stand(you.base, tostring(e.uid)) else nil
@@ -1333,19 +1542,19 @@ function Home.start(screen: Vector2, touch: boolean)
 		end
 	end)
 	player:GetAttributeChangedSignal("Place"):Connect(function()
-		staying = false
+		staying, builtAt = false, nil
 		if arrived then
 			Doors.open()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
-		if not taken then
+		if not taken and not Practice.on() then
 			Handset.key(input.KeyCode, free)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
-		if taken or not Home.atHome() then
-			return
+		if taken or not Home.atHome() or Home.fighting() then
+			return -- (the fight has its own: Main)
 		end
 		local key = input.KeyCode
 		if Orin.key(key) or Tour.key(key) then
@@ -1445,7 +1654,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		end
 	end
 	Herald.home = Home.atHome()
-	Herald.step(dt, Reveal.running() or ShowScene.filming() or Panel.current() ~= nil)
+	Herald.step(dt, Reveal.running() or ShowScene.filming() or Bandit.on() or Practice.on() or Panel.current() ~= nil)
 	BuddyView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	SidekickView.step(now, dt, if camera then camera.CFrame.Position else Vector3.zero, Reveal.running())
 	if phase == "Fight" then
@@ -1494,17 +1703,26 @@ function Home.step(now: number, dt: number, phase: string?)
 	if not home or not y then
 		Reveal.stop(camera)
 		Bandit.stop()
+		Practice.stop(player.Character)
+		PrizeView.step(now, dt, CFrame.identity, 0, false, false)
+		Sense.left()
 		ShowScene.stop(camera)
 		HomeHud.show(false)
 		RunawayView.step(now, dt, serverNow, nil)
 		Tour.left()
-		Trail.step(now, nil, {})
+		-- (Up in the arena they're Controllers/Coach's.)
+		if home or Court.inDomain() then
+			Trail.step(now, nil, {})
+			Cue.edge(now, dt, camera, nil)
+			Cue.tag(now, dt, nil)
+		end
 		return
 	end
 	local at = if root then root.CFrame.Position else nil
 	LobbyView.step(now)
 	Steady.run("The runaway", RunawayView.step, now, dt, serverNow, if camera then camera.CFrame.Position else at)
 	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
+	onPad = waiting
 	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting), at)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
@@ -1523,6 +1741,22 @@ function Home.step(now: number, dt: number, phase: string?)
 		gui = player:FindFirstChild("PlayerGui"),
 	})
 	showing = showing or Bandit.filming()
+	-- And the raccoon again, for the last of their five stars.
+	Steady.run("The practice", Practice.step, {
+		now = now,
+		dt = dt,
+		frame = Plot.frame(y.base),
+		save = y.save,
+		ready = arrived and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and Cheer.settled(),
+		paused = Panel.current() ~= nil or Orin.chatting() or Handset.on(),
+		root = root,
+		character = player.Character,
+		camera = camera,
+		gui = player:FindFirstChild("PlayerGui"),
+		touch = Menus.touch == true,
+	})
+	showing = showing or Practice.filming()
+	Steady.run("The prize", PrizeView.step, now, dt, Plot.frame(y.base), Cheer.lit(y.save), y.save.step ~= 0 and not Practice.took(), Practice.on(), if camera then camera.CFrame.Position else nil)
 	-- (Nobody's own things are cut off by it: not a menu, a chat, a machine, or somebody's first minutes.)
 	if not outside then
 		ShowScene.stop(camera)
@@ -1531,7 +1765,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		now = now,
 		plan = plan,
 		t = showT,
-		free = arrived and outside and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and not Tour.on() and (y.save.step == 0 or y.save.step == 4),
+		free = arrived and outside and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and not Tour.on() and not fresh(),
 		at = at,
 		camera = camera,
 		gui = player:FindFirstChild("PlayerGui"),
@@ -1546,21 +1780,36 @@ function Home.step(now: number, dt: number, phase: string?)
 		eye = if camera then camera.CFrame.Position else at or Vector3.zero,
 		pad = waiting,
 		ready = first ~= nil and first.opens <= serverNow and not Bandit.on(),
-		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil or Handset.on(),
+		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil or Handset.on() or Practice.on(),
 		away = Tour.on(),
 	})
 	HomeHud.show(not showing)
+	if Panel.current() == "Goals" then
+		noted("goals")
+	elseif Handset.on() then
+		noted("phone")
+	end
+	Steady.run("Orin's sense", Sense.step, {
+		now = now,
+		save = y.save,
+		at = at,
+		free = arrived and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not training() and not Handset.on() and not Tour.on() and showMe == nil and Orin.quiet() and not Herald.busy() and Runaway.on(serverNow) == nil and plan == nil,
+		about = function(): Ideas.Now
+			return ideas(y, serverNow)
+		end,
+		take = take,
+	})
 	Tour.step({
 		now = now,
 		dt = dt,
-		save = y.save,
-		me = player.UserId,
 		busy = showing or not arrived or Doors.shutting() or Doors.covered() or training() or Orin.chatting() or Handset.on() or not HomeHud.button("Pets"),
 		quiet = Orin.quiet() and not Herald.busy(),
 		from = if camera then onScreen(camera, OrinView.at()) else nil,
 	})
 	if showing then
+		here = nil
 		Trail.step(now, nil, {})
+		Cue.edge(now, dt, camera, nil)
 		return
 	end
 	if not Panel.current() then
@@ -1572,6 +1821,8 @@ function Home.step(now: number, dt: number, phase: string?)
 		here = { title = "SNATCH IT BACK!", note = "", ready = true, rush = nil, act = function()
 			Bandit.snatch(spot)
 		end }
+	elseif Practice.on() then
+		here = nil
 	elseif at and not training() and not Bandit.empty(at) then
 		look(y, at, serverNow)
 	else
@@ -1579,7 +1830,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	local line, stops, act = goal(y, at, serverNow)
 	go = act
-	local now_ = if plan and y.save.step == 0 then Shows.act(plan, showT) else nil
+	local now_ = if plan and not fresh() then Shows.act(plan, showT) else nil
 	if now_ and at and not Bandit.on() then
 		-- (There's nothing better to be doing.)
 		local light = ShowView.nearest(at, showT)
@@ -1596,14 +1847,24 @@ function Home.step(now: number, dt: number, phase: string?)
 	if Doors.shutting() then
 		line, stops, go = nil, {}, nil -- (on their way: the next thing to do is said when they're there)
 	end
-	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, if Panel.current() then {} else stops, y.save.step ~= 0 and not Bandit.on())
+	-- The way there: on the ground, over the place, and (when it's behind them) at the edge of the screen.
+	local spot, high = Practice.spot()
+	if Practice.on() then
+		line, go = nil, nil
+		stops = if spot then { spot } else {}
+	end
+	if Panel.current() then
+		stops = {}
+	end
+	Trail.step(now, if at then at - Vector3.new(0, 2.6, 0) else nil, stops, { lit = y.save.step ~= 0 and not Bandit.on() and not Practice.on(), high = if spot then high else nil, bare = spot ~= nil and at ~= nil and flat(at, spot) < 12 })
+	Cue.edge(now, dt, camera, if #stops > 0 and not Orin.chatting() then stops[#stops] + Vector3.new(0, 4, 0) else nil)
 	-- (A cocoon that finishes while you're elsewhere says so, once.)
 	local nests: { { rarity: string, left: number } } = {}
 	for _, h in y.save.hatching do
 		local key = h.nest .. ":" .. h.opens
 		if h.opens <= serverNow and not rang[key] then
 			rang[key] = true
-			if y.save.step ~= 1 then
+			if y.save.step ~= First.OPEN then
 				Sounds.play("notice")
 			end
 		end
@@ -1619,33 +1880,38 @@ function Home.step(now: number, dt: number, phase: string?)
 		save = y.save,
 		at = at,
 		from = if camera then onScreen(camera, at) else nil,
-		free = arrived and not Doors.shutting() and not Doors.covered() and not Panel.current() and not training() and not Bandit.on(),
+		free = arrived and not Doors.shutting() and not Doors.covered() and not Panel.current() and not training() and not Bandit.on() and not Practice.on(),
 	})
+	local new = fresh()
 	HomeHud.update({
 		money = math.floor(y.save.money),
 		income = y.income,
 		fare = Economy.ride(y.save.rides, y.save.money),
-		ready = if y.save.step ~= 1 and y.save.step ~= 2 then Home.waiting(serverNow) else nil,
+		ready = if new then nil else Home.waiting(serverNow),
 		nests = nests,
 		waiting = #y.save.queue,
 		goal = line,
 		canGo = go ~= nil,
-		canSkip = y.save.step ~= 0,
+		canSkip = y.save.step ~= 0 and not First.locked(y.save),
 		stars = stars,
-		simple = y.save.step ~= 0 and y.save.step ~= 4,
+		simple = new,
+		has = has,
+		locked = First.locked(y.save) or Practice.on(),
+		fight = Practice.on(),
+		press = if First.learning(y.save) and not Orin.chatting() and not Orin.suggesting() then pressing else nil,
 		prompt = p,
-		phone = y.save.step == 0 or y.save.step == 4,
+		phone = has("Phone"),
 		away = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -44)) > 60,
 		alert = alert,
 		goals = goalsDone(y.save, serverNow),
-		friends = if y.save.step == 0 or y.save.step == 4 then (player:GetAttribute("Friends") :: any) or 0 else nil,
+		friends = if has("Friends") then (player:GetAttribute("Friends") :: any) or 0 else nil,
 		boost = y.boost,
-		event = if y.save.step == 0 then Court.chip(serverNow, y.save) else nil,
+		event = if has("Vespera") then Court.chip(serverNow, y.save) else nil,
 		owner = player:GetAttribute("Owner") ~= nil,
 		shop = Menus.selling(),
 		trying = player:GetAttribute("Trying") == true,
-		party = party(serverNow, y.save.step ~= 0 and y.save.step ~= 4),
-		season = if y.save.step == 0 or y.save.step == 4 then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
+		party = party(serverNow, new),
+		season = if has("Season") then { name = running.season.name, line = Calendar.ends(running, serverNow), cocoon = running.season.cocoon, colour = running.season.colour } else nil,
 	}, dt)
 	if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.FieldOfView += (70 - camera.FieldOfView) * math.min(1, dt * 7)
@@ -1662,7 +1928,7 @@ function Home.phone(now: number, dt: number, phase: string?, left: number, playi
 	if not y or not clear then
 		free = false
 	elseif home then
-		free = (y.save.step == 0 or y.save.step == 4) and not Orin.chatting() and not training() and not Bandit.on() and not Bandit.filming()
+		free = not fresh() and has("Phone") and not Orin.chatting() and not training() and not Bandit.on() and not Bandit.filming()
 		local others = Home.waiting(Workspace:GetServerTimeNow())
 		wait = if others and not others.on then others.left else nil
 	else

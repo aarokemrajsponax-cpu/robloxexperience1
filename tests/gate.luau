@@ -40,7 +40,7 @@ end
 
 -- Through the first minutes, quickly: the event only speaks to people who know their way about.
 tick(3)
-save().step, save().money = 0, 300
+save().step, save().money, save().rides = 0, 300, 5
 local gate = GateView.FRAME
 local function island(at)
 	ava.Character:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))

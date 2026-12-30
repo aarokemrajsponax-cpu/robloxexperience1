@@ -10,7 +10,7 @@ local Book = require(ReplicatedStorage.Shared.OrinBook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Eastern = require(ReplicatedStorage.Shared.Eastern)
-local Economy = require(ReplicatedStorage.Shared.Economy)
+local First = require(ReplicatedStorage.Shared.First)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
@@ -27,11 +27,10 @@ local GATE = Plot.around(Domain.GATE.turn, Domain.GATE.far)
 
 local NEAR = 9 -- close enough to talk
 local LEAVE = 24 -- walk this far off in the middle of a talk and it's over
-local QUIET = 150 -- seconds at home with nothing said before a tip
-local BETWEEN = 260 -- and between one tip and the next
 
 -- Something he means to say by himself. `sure`: it's a lesson, or her: said even with tips turned off.
-type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean? } -- `step`: only while they're on it
+type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean?, go: Go? } -- `step`: only while they're on it
+type Go = { word: string, act: () -> () } -- a button with it, that takes them there
 -- A conversation: a list of answers, or some lines to go through one by one.
 type Menu = "new" | "main" | "help" | "her"
 
@@ -44,7 +43,7 @@ local tucked = false -- something else has the screen
 local chat: { menu: Menu, lines: { Book.Line }?, at: number, after: (() -> ())?, does: { () -> () } }? = nil
 local post: string? = nil -- where he's waiting
 local pad = 0 -- waiting to be picked up
-local spokeAt, tipAt, homeAt = -math.huge, -math.huge, 0
+local spokeAt = -math.huge
 local told: { [string]: boolean } = {} -- this visit
 local tipped: { [string]: boolean } = {}
 local wonAt: number? = nil -- cocoons won when they left home
@@ -75,7 +74,25 @@ function Orin.start(parent: Instance, touch: boolean, screen: Vector2, asks: (wh
 		Orin.next()
 	end
 	Talk.onHush = function()
+		-- (Waved away. If it was an idea of his, he takes the hint: Controllers/Sense.)
+		if word and word.go then
+			Orin.waved()
+		end
 		Orin.hush()
+	end
+	Talk.onGo = function()
+		Orin.go()
+	end
+end
+Orin.waved = function() end -- (set by Controllers/Sense)
+-- The button on what he's saying, if it has one: they'd like to be shown.
+function Orin.go()
+	local w = word
+	local go = w and w.go
+	if go then
+		Orin.hush()
+		Sounds.play("press")
+		go.act()
 	end
 end
 
@@ -124,7 +141,7 @@ end
 -- Speaking up
 ---------------------------------------------------------------------------------------------------
 -- `wait`: seconds before it's said; `life`: after this long unsaid, it's no use any more.
-type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }?, step: number? }
+type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }?, step: number?, go: Go? }
 local function say(lines: { Book.Line }, how: How?)
 	local h: How = how or {}
 	local now = os.clock()
@@ -136,13 +153,22 @@ local function say(lines: { Book.Line }, how: How?)
 	if word and word.lines == lines then
 		return
 	end
-	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill, step = h.step })
+	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill, step = h.step, go = h.go })
+end
+
+-- Something they could do next, with a button that takes them to it (Controllers/Sense).
+function Orin.suggest(line_: Book.Line, go: Go)
+	say({ line_ }, { life = 6, go = go })
+end
+-- Is it being said now?
+function Orin.suggesting(): boolean
+	return word ~= nil and word.go ~= nil
 end
 
 -- (What's no use once they've done it, and which part of the first minutes it belongs to.)
-local WHILE: { [string]: number } = { hello = 1, ready = 1, pad = 2, lift = 3, train = 4 }
+local WHILE: { [string]: number } = { hello = First.OPEN, ready = First.OPEN, backWon = First.OPEN, pad = First.PAD, train = First.TRAIN, prize = First.FIGHT, done = 0 }
 -- (And what waits for something to finish: they aren't stronger until the workout's over.)
-local AFTER: { [string]: number } = { done = Config.Economy.trainTime + 1.2 }
+local AFTER: { [string]: number } = { prize = Config.Economy.trainTime + 0.4, done = 2.4 }
 
 -- A lesson: once, ever. True if it's (still) to be said.
 local function lesson(name: string, as: string?): boolean
@@ -159,7 +185,7 @@ local function put()
 	local l = w and w.lines[line]
 	if w and l then
 		held = 0
-		Talk.slip(words(l.say, w.fill), l.mood)
+		Talk.slip(words(l.say, w.fill), l.mood, if w.go and line == #w.lines then w.go.word else nil)
 		express(l)
 	end
 end
@@ -213,6 +239,14 @@ function Orin.snatched()
 	end
 end
 
+-- (Cut off in the middle of a sentence: the raccoon's back. He won't be starting that one again.)
+function Orin.robbed()
+	note("prize")
+	told.prize = true
+	Orin.hush()
+	table.clear(queue)
+end
+
 -- The next thing waiting to be said, when there's room for it.
 local roomAt = math.huge
 local function speak(dt: number, free: boolean)
@@ -247,8 +281,8 @@ local function speak(dt: number, free: boolean)
 			tucked = true
 		else
 			local l = w.lines[line]
-			-- (Long enough to read twice over at an easy pace.)
-			local need = 2.4 + #l.say * 0.062
+			-- (Long enough to read twice over at an easy pace. With something to press on it, longer still.)
+			local need = 2.4 + #l.say * 0.062 + (if w.go then 4 else 0)
 			held += dt
 			if held > need then
 				if line < #w.lines then
@@ -306,7 +340,7 @@ function Orin.menu(which: Menu, first: Book.Line)
 		end
 	end
 	if which == "new" then
-		local now = Book.NEXT[save.step]
+		local now = Book.NEXT[if save.step == 0 then #Book.NEXT else save.step]
 		if now then
 			add({ text = "What do I do now?" }, function()
 				run(now, back("new"))
@@ -324,12 +358,10 @@ function Orin.menu(which: Menu, first: Book.Line)
 		add({ text = "How do I play?" }, function()
 			Orin.menu("help", Book.HELP)
 		end)
-		if save.step == 0 then
-			add({ text = "Show me the buttons" }, function()
-				Orin.close()
-				Orin.tour()
-			end)
-		end
+		add({ text = "Show me the buttons" }, function()
+			Orin.close()
+			Orin.tour()
+		end)
 		add({ text = "Got a tip?" }, function()
 			run({ Orin.tip() }, back("main"))
 		end)
@@ -411,7 +443,7 @@ function Orin.talk()
 	Orin.hush()
 	table.clear(queue)
 	-- (Still learning: no small talk and nothing about Vespera. He asks what they want to know.)
-	if save.step ~= 0 then
+	if First.fresh(save) then
 		Orin.menu("new", Book.NEW)
 		return
 	end
@@ -511,6 +543,11 @@ end
 
 -- A pet has just hatched, and its film is over. (`grand`: rare enough to shout about.)
 function Orin.hatched(title: string, grand: boolean)
+	if word and (word.note == "done" or word.note == "backWon") then
+		-- (He was telling them to open it. They have.)
+		note(word.note)
+		Orin.hush()
+	end
 	if grand and save and save.step == 0 then
 		say({ one("rare", Book.RARE) }, { fill = { pet = (if string.find(title, "^[AEIOU]") then "An " else "A ") .. title }, life = 12 })
 	end
@@ -518,7 +555,7 @@ end
 
 -- News of Vespera, for everyone.
 function Orin.news(e: any)
-	if not save or save.step ~= 0 or not Court.today(save) then
+	if not save or First.fresh(save) or not Court.today(save) then
 		return
 	end
 	if e.what == "open" then
@@ -538,6 +575,9 @@ local POSTS: { [string]: (frame: CFrame, base: number) -> (Vector3, Vector3) } =
 	hall = function(f)
 		return f * V(9, Plot.FLOOR, -33), f * V(0, Plot.FLOOR, -26)
 	end,
+	prize = function(f)
+		return f * V(15, Plot.FLOOR, -32), f * V(0, Plot.FLOOR, -36)
+	end,
 	nest = function(f)
 		return f * V(18.5, Plot.FLOOR, -36), f * V(14, Plot.FLOOR, -28)
 	end,
@@ -553,8 +593,8 @@ local POSTS: { [string]: (frame: CFrame, base: number) -> (Vector3, Vector3) } =
 	lift = function(_, base)
 		return Plot.around(Plot.turnOf(base) + 14, 38).Position, Plot.around(Plot.turnOf(base), 60).Position
 	end,
-	machines = function(f)
-		return f * V(-18, Plot.FLOOR, -29), f * V(-8, Plot.FLOOR, -28)
+	bag = function(f)
+		return f * V(-19, Plot.FLOOR, -57.5), f * V(-8, Plot.FLOOR, -42)
 	end,
 	gate = function()
 		return GATE * V(-13, 0, 31), GATE * V(0, 0, 44)
@@ -564,17 +604,19 @@ local function wait_(at: Vector3, frame: CFrame): string
 	local p = frame:PointToObjectSpace(at)
 	local inside = p.Z < Plot.HALL.front + 1 and p.Z > Plot.HALL.back - 2 and math.abs(p.X) < Plot.HALL.right + 3
 	local step = save.step
-	if step == 1 then
+	if save.rides == 0 and not First.locked(save) then
+		-- (He leads the way, always a little ahead.)
+		return if p.Z < 0 then "door" elseif p.Z < 20 then "road" else "lift"
+	elseif step == First.OPEN then
 		-- (He says hello first, then goes to show them.)
 		local greeting = word ~= nil and word.note == "hello" and line == 1
 		return if heard("hello") and not greeting then "nest" else "hall"
-	elseif step == 2 then
+	elseif step == First.PAD then
 		return "pad"
-	elseif step == 3 then
-		-- (He leads the way, always a little ahead.)
-		return if p.Z < 0 then "door" elseif p.Z < 20 then "road" else "lift"
-	elseif step == 4 and inside then
-		return "machines"
+	elseif step == First.TRAIN then
+		return "bag"
+	elseif step == First.FIGHT then
+		return "prize"
 	elseif (at - GATE.Position).Magnitude < 90 then
 		return "gate"
 	elseif (at - Plot.CENTRE).Magnitude < Plot.PLAZA then
@@ -589,35 +631,35 @@ end
 
 local function notice(at: Vector3, ready: boolean)
 	local s = save
-	local now = os.clock()
 	-- The first few minutes.
-	if s.step == 1 then
-		if not lesson("hello") and ready and word == nil and heard("hello") then
+	if s.step == First.OPEN then
+		if s.rides > 0 then
+			-- (Home from their first battle.)
+			if wonAt and not heard("backWon") then
+				lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
+			end
+			wonAt = nil
+		elseif not lesson("hello") and ready and word == nil and heard("hello") then
 			lesson("ready")
 		end
 		return
-	elseif s.step == 2 then
+	elseif s.step == First.PAD then
 		lesson("pad")
 		return
-	elseif s.step == 3 then
-		lesson("lift")
+	elseif s.step == First.TRAIN then
+		lesson("train")
 		return
-	elseif s.step == 4 then
-		if wonAt then
-			lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
-			wonAt = nil
-		end
-		local _, price = Economy.easiest(s.levels)
-		if s.money >= (price or math.huge) then
-			lesson("train")
-		end
+	elseif s.step == First.FIGHT then
+		lesson("prize")
 		return
 	elseif not heard("done") then
 		if skipped then
 			lesson("skipped", "done")
 		elseif heard("hello") then
-			if lesson("done") then
-				Orin.tour()
+			if heard("prize") then
+				lesson("done")
+			else
+				note("done")
 			end
 		else
 			-- (Here before he was: what they've already done isn't news.)
@@ -631,8 +673,8 @@ local function notice(at: Vector3, ready: boolean)
 			end
 		end
 	end
-	if heard("done") and not heard("tour") and not told.done and not skipped and s.rides >= 3 and now - homeAt > 25 then
-		lesson("buttons")
+	if s.rides == 0 then
+		return
 	end
 	-- Back from her garden.
 	local last = Court.last
@@ -655,18 +697,6 @@ local function notice(at: Vector3, ready: boolean)
 	wonAt = nil
 	if #s.queue > 0 then
 		lesson("queue")
-	end
-	if next(s.abilities) == nil then
-		local least = math.huge
-		for _, a in Config.Abilities do
-			if not a.premium then
-				least = math.min(least, a.price)
-			end
-		end
-		-- (In a while: not on top of everything else.)
-		if s.money >= least and heard("done") and not word and now - spokeAt > 20 then
-			lesson("ability")
-		end
 	end
 	for _, p in Book.PROUD do
 		if not heard(p.id) and not told[p.id] and p.have(s) >= p.need and heard("done") then
@@ -694,11 +724,6 @@ local function notice(at: Vector3, ready: boolean)
 				say({ Book.CALL }, { note = call, wait = 6, life = 120 })
 			end
 		end
-	end
-	-- And a tip, when it has been quiet for a good while.
-	if now - math.max(spokeAt, homeAt) > QUIET and now - tipAt > BETWEEN and not word and #queue == 0 and s.settings.tips ~= false then
-		tipAt = now
-		say({ Orin.tip() }, { life = 20 })
 	end
 end
 
@@ -730,7 +755,6 @@ function Orin.home(v: View)
 	if lastArena then
 		-- (Whatever he was saying upstairs stays upstairs.)
 		lastArena = false
-		homeAt = v.now
 		Talk.side(false)
 		Orin.hush()
 		table.clear(queue)
@@ -764,10 +788,8 @@ function Orin.home(v: View)
 	Talk.step(v.dt)
 end
 
--- Anywhere else. In the arena he talks a new player through their first round; otherwise he's quiet.
--- (`round`: this player is in one that's about to start or has; `holding`: a cocoon; `on`: the fight
--- is under way, and they've had a moment to run.)
-function Orin.away(now: number, dt: number, s: any?, round: boolean, holding: boolean, on: boolean)
+-- Anywhere else: he's quiet. (`holding`: a cocoon.)
+function Orin.away(_now: number, dt: number, s: any?, holding: boolean)
 	save = s or save
 	if not lastArena then
 		lastArena = true
@@ -779,15 +801,8 @@ function Orin.away(now: number, dt: number, s: any?, round: boolean, holding: bo
 		wonAt = if save and not Court.inDomain() then save.won else nil
 		hadOne = false
 	end
-	if save and round and not Court.inDomain() and save.step ~= 0 then
-		lesson("arena")
-		hadOne = hadOne or holding
-		if holding and heard("arena") and word == nil then
-			lesson("held")
-		elseif on and not holding and heard("arena") and word == nil then
-			lesson("swing")
-		end
-	end
+	hadOne = hadOne or holding
+	-- (He says nothing up there. What to do from one moment to the next is on the screen: Controllers/Coach.)
 	speak(dt, true)
 	Talk.step(dt)
 end

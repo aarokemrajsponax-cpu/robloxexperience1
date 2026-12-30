@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local First = require(ReplicatedStorage.Shared.First)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -70,6 +71,12 @@ function Lift.start()
 		if moving[player] or RoundService.isAboard(player) or Bases.busy(player) or player:GetAttribute("Place") ~= "home" then
 			return
 		end
+		local save = Bases.saveOf(player)
+		if save and First.locked(save) then
+			-- (There's no button for it on their screen: this is for whoever finds the elevator by themselves.)
+			Bases.show(player, "no", { why = "Get your cocoon back first" })
+			return
+		end
 		local paid = Bases.fare(player)
 		if paid then
 			owed[player] = paid
@@ -125,8 +132,14 @@ function Lift.start()
 	end
 	RoundService.learning = function(player: Player): boolean
 		local save = Bases.saveOf(player)
-		-- (Their first few rounds, however slowly they take the first steps.)
-		return save ~= nil and save.step > 0 and save.rides <= Config.Economy.learning
+		return save ~= nil and First.learning(save)
+	end
+	RoundService.onStay = function(player: Player)
+		Bases.show(player, "staying", { free = true })
+	end
+	RoundService.ease = function(player: Player): number
+		local save = Bases.saveOf(player)
+		return if save then First.ease(save) else 0
 	end
 	RoundService.comeback = Bases.comeback
 	RoundService.skill = function(player: Player): number
@@ -145,6 +158,10 @@ function Lift.start()
 		tried[player] = lent[player] or tried[player]
 		if did.won == 0 then
 			Bases.lost(player, did.swings + did.grabs)
+		end
+		if save and save.rides <= Config.First.ripe then
+			-- (Their first: what they've just won, and Orin's present, opened as soon as they're home.)
+			Bases.ripen(player)
 		end
 		Track.round(player, did.won, rivals)
 	end

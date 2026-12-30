@@ -259,6 +259,41 @@ local function snatch(most)
 	return false
 end
 
+-- The last of the five stars: the raccoon again, played by somebody who does what the screen says. (`each`:
+-- called on every frame of it.) True once it's won, and put away.
+local function practice(most, each)
+	local Practice, Motion = Load.module("src/client/Controllers/Practice"), Load.module("src/server/Motion")
+	for _ = 1, (most or 60) * 20 do
+		local f = Practice.peek()
+		if f and f.stage ~= "film" and f.stage ~= "won" then
+			local at = ava.Character.HumanoidRootPart.CFrame.Position
+			local to = if f.stage == "loose" then f.drop else f.him
+			local gap = Vector3.new(to.X - at.X, 0, to.Z - at.Z)
+			local near = if f.stage == "loose" then 3 elseif f.stage == "hold" then 40 else 6
+			if gap.Magnitude > 0.1 then
+				local new = at + gap.Unit * math.clamp(gap.Magnitude - near, 0, 0.8)
+				ava.Character:PivotTo(CFrame.lookAt(new, new + gap))
+				Motion.placed(Bases.peek().homes[ava].track, new - Vector3.new(0, 3, 0))
+			end
+			if f.stage == "chase" and gap.Magnitude < 8 then
+				key("F")
+			elseif f.stage == "loose" and gap.Magnitude < 4 then
+				key("E")
+			elseif f.stage == "hold" and f.act == "wind" and f.held > 1.5 then
+				key("F")
+			end
+		end
+		tick(0.05)
+		if each then
+			each(f)
+		end
+		if save().step ~= 4 and not Practice.on() then
+			return true
+		end
+	end
+	return false
+end
+
 -- How long the client's frames took: on average, and the worst.
 local function times()
 	return total / frames, slowest
@@ -266,7 +301,7 @@ end
 
 return {
 	Load = Load, ava = ava, gui = gui, camera = camera, touch = touch, character = character, broken = broken, safely = safely,
-	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use, snatch = snatch,
+	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use, snatch = snatch, practice = practice,
 	come = come, base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
 		frame(dt)
 	end,

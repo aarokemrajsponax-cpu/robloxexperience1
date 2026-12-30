@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Art = require(Shared:WaitForChild("Art")) :: any
 local Config = require(Shared:WaitForChild("Config")) :: any
+local First = require(Shared:WaitForChild("First")) :: any
 local Net = require(Shared:WaitForChild("Net")) :: any
 local Palette = require(Shared:WaitForChild("Palette")) :: any
 local Pets = require(Shared:WaitForChild("Pets")) :: any
@@ -26,6 +27,8 @@ local Court = require(Controllers:WaitForChild("Court")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
+local Practice = require(Controllers:WaitForChild("Practice")) :: any
+local Coach = require(Controllers:WaitForChild("Coach")) :: any
 local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
 local Tension = require(Controllers:WaitForChild("Tension")) :: any
 local Winner = require(Controllers:WaitForChild("Winner")) :: any
@@ -517,10 +520,21 @@ local function ability(slot: number)
 end
 
 UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
-	if taken or Home.atHome() then
+	if taken then
 		return
 	end
 	local key = input.KeyCode
+	if Home.atHome() then
+		-- (A new player's practice fight, in their own base, has the same two buttons as a real one.)
+		if Home.fighting() then
+			if key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
+				Practice.press("Grab")
+			elseif input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonR2 then
+				Practice.press("Hit")
+			end
+		end
+		return
+	end
 	if key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
 		if not Hud.start() then
 			grab(true)
@@ -549,7 +563,11 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 end)
 Hud.onButton = function(name: string, down: boolean, finger: InputObject?)
-	if name == "Again" then
+	if Home.atHome() then
+		if down and Home.fighting() then
+			Practice.press(name)
+		end
+	elseif name == "Again" then
 		Home.again()
 	elseif name == "Home" then
 		if Court.inDomain() then
@@ -1572,7 +1590,7 @@ local function draw(dt: number)
 	wasAt = at
 	Steady.run("The blink", Blink.step, dt)
 	local home = Home.atHome()
-	Hud.show(not home)
+	Hud.show(not home or Home.fighting())
 	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
@@ -1598,6 +1616,9 @@ local function draw(dt: number)
 		Effects.finale(0)
 		fov = if camera then camera.FieldOfView else 70
 		Steady.run("The music", Music.step, Home.music(), dt)
+		if Home.fighting() then
+			Steady.run("The screen", Hud.update, Practice.view(), dt)
+		end
 		wasPhase, results, due, rareAt = "", nil, nil, nil
 		chill()
 		return
@@ -1606,7 +1627,7 @@ local function draw(dt: number)
 		chill()
 		Steady.run("The falls", Ragdoll.step, now)
 		Effects.finale(0)
-		Steady.run("Orin", Orin.away, now, dt, nil, false, false)
+		Steady.run("Orin", Orin.away, now, dt, nil, false)
 		Steady.run("The battle", court, now, dt, serverNow, camera)
 		return
 	end
@@ -1647,7 +1668,7 @@ local function draw(dt: number)
 		-- works. The light's there to see.)
 		local you = Home.you()
 		if you then
-			rareHere(you.save.step ~= 0)
+			rareHere(First.learning(you.save))
 		end
 	end
 	if due and now >= due.at then
@@ -1662,10 +1683,10 @@ local function draw(dt: number)
 	Steady.run("The winner", Winner.step, now, camera)
 	local own = held()
 	local you = Home.you()
-	Steady.run("Orin", Orin.away, now, dt, if you then you.save else nil, playing() and (phase == "Look" or phase == "Fight"), own ~= nil, phase == "Fight" and time < Config.Round.fightTime - 4)
+	Steady.run("Orin", Orin.away, now, dt, if you then you.save else nil, own ~= nil)
 	local close = if phase == "Fight" and playing() and not own and not mine("Out") then near() else nil
 	if phase == "Fight" and playing() then
-		Steady.run("The tension", stir, now, dt, serverNow, time, camera, own ~= nil, you ~= nil and you.save.step ~= 0)
+		Steady.run("The tension", stir, now, dt, serverNow, time, camera, own ~= nil, you ~= nil and First.learning(you.save))
 	else
 		Tension.reset()
 	end
@@ -1700,7 +1721,7 @@ local function draw(dt: number)
 	end
 	-- (Held down long enough: put it down.)
 	local since = grabDown
-	if since and own and now - since >= DROP_HOLD then
+	if since and own and now - since >= DROP_HOLD and not (you and First.learning(you.save)) then
 		grabDown, grabbing = nil, false
 		press:FireServer("drop")
 	end
@@ -1731,7 +1752,24 @@ local function draw(dt: number)
 	-- (The blow is seen before the words for it.)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
-	view.teach = hitAt == -math.huge and phase == "Fight" and you ~= nil and you.save.step ~= 0 and foe(12)
+	-- Somebody new is shown what to do, while they're on their feet. (Every frame, or its marks would stay.)
+	view.keep = you ~= nil and First.learning(you.save)
+	view.first = you ~= nil and you.save.rides == 1
+	view.guide = nil
+	Steady.run("The guide", function()
+		view.guide = Coach.step({
+			now = now, dt = dt, phase = tostring(phase), left = time, touch = touch, calm = Effects.calm,
+			save = if you then you.save else nil,
+			playing = playing() and not out and not Doors.covered() and caught() == nil,
+			root = rootOf(player.Character), camera = camera,
+			weapon = view.weapon, swing = Hud.does(view.weapon),
+			holding = own ~= nil, close = close, cocoons = cocoons(), fighters = Plates.fighters(), me = me,
+			hunted = danger,
+			shove = now - shoveAt >= C.shoveCooldown, boost = mine("BoostReady") == nil,
+			abilities = view.abilities,
+		})
+	end)
+	view.teach = view.guide == nil and hitAt == -math.huge and phase == "Fight" and you ~= nil and First.learning(you.save) and foe(12)
 	local extra = state:GetAttribute("Extra")
 	view.extended = extra ~= nil
 	view.extra = if you and phase == "Fight" and playing() and extra == nil and time >= Config.Extra.least then you.save.extra else nil
@@ -1773,6 +1811,9 @@ RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 RunService.Stepped:Connect(function(_: number, dt: number)
 	if Home.atHome() then
 		Steady.run("The poses", Home.poses, os.clock())
+		if Practice.on() and player.Character then
+			Steady.run("The poses", Poses.step, player.Character, dt)
+		end
 	else
 		local serverNow = Workspace:GetServerTimeNow()
 		local done = state:GetAttribute("Phase") == "Results" and not Court.inDomain()

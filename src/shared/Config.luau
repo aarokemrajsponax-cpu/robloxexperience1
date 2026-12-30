@@ -901,9 +901,30 @@ local Config = {
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		firstPrize = "Rare", -- the cocoon Orin gives them for doing all five of the first things there are to do
 		unlucky = { rounds = 3, tried = 4, cocoon = "Common" }, -- this many rounds running with nothing won, having made `tried` swings and grabs in each: Orin has one of these for them
-		learning = 3, -- a new player's first rounds, plain ones, until they've done their first training
+		learning = 3, -- a new player's first rounds: plain ones, against gentler rivals
 		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
+	},
+
+	-- The first few minutes (Shared/First) --------------------------------------------------------
+	First = {
+		-- The practice fight: the raccoon's back, with Orin's present over his head (Controllers/Practice).
+		hits = 3, -- it takes this many to make him drop it
+		hold = 7, -- and then this many seconds of holding on to it
+		least = 6, -- nobody has done all that sooner than this,
+		most = 240, -- and whatever may have gone wrong with it, it's over after this long
+		shut = 40, -- the battles open by themselves after this many seconds, raccoon or no raccoon
+		-- What there is to press at home, and how many battles they've been in before it turns up: a few things
+		-- at a time, each of them once there's a use for it. (Not in here: it was always there.)
+		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Shop = 2, Codes = 2, Runaway = 2, Phone = 3, Season = 3, Vespera = 4, Friends = 4 } :: { [string]: number },
+		led = 8, -- up to this many battles, the arrows to what's next are there without asking for them
+		ripe = 1, -- back from this many battles, everything in their nests is ready to open: what they won, there and then
+		-- Help in the battles themselves (Shared/Coach).
+		shown = 1, -- in this many of them, every step of the way is shown
+		stuck = 8, -- and somebody who hasn't won one is still helped when they're stuck, up to this many
+		-- In the rounds after their first few (Economy.learning), how much of the room computer players gave
+		-- them is left. (All of it gone at once is a cliff: from nearly nine wins in ten to four.)
+		ease = { 0.8, 0.6, 0.4, 0.2 },
 	},
 
 	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------

@@ -1,5 +1,5 @@
 --!strict
--- What's over the picture while the raccoon makes his entrance (Controllers/Bandit): the black edges of a
+-- What's over the picture while the raccoon makes an entrance (Controllers/Bandit and Practice): the black edges of a
 -- film, lines of speed round the outside, and his name, slammed on.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,9 @@ local named, going = -1, -1 -- since his name came; since it began to go (-1: it
 local shut, want = 0, 0 -- the black edges, 0 to 1
 local rush, flick = 0, 0
 
-function Caper.mount(parent: Instance, screen: Vector2)
+-- (`title` and `under`: what's slammed on, if it isn't his name.)
+function Caper.mount(parent: Instance, screen: Vector2, title: string?, under: string?)
+	local called, does = title or "BANDIT RACCOON", under or "COCOON THIEF"
 	Caper.clear()
 	local g, stage = Look.gui(parent, "Caper", 40, true)
 	gui = g
@@ -39,7 +41,7 @@ function Caper.mount(parent: Instance, screen: Vector2)
 	bottom.AnchorPoint = Vector2.new(0, 1)
 	-- His name, low on the left, on a slant.
 	local tall = if small then 52 else 104
-	card = Look.box(stage, "Card", UDim2.fromOffset(Look.wide("BANDIT RACCOON", tall, true) + 20, tall * 1.75), UDim2.new(0, 64, 1 - EDGE, if small then -14 else -26))
+	card = Look.box(stage, "Card", UDim2.fromOffset(Look.wide(called, tall, true) + 20, tall * 1.75), UDim2.new(0, 64, 1 - EDGE, if small then -14 else -26))
 	card.AnchorPoint = Vector2.new(0, 1)
 	card.Rotation = -4
 	card.Visible = false
@@ -48,15 +50,15 @@ function Caper.mount(parent: Instance, screen: Vector2)
 	local name = Look.text(card, "Name", tall, true)
 	name.Size = UDim2.new(1, 0, 0, tall)
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	name.Text = "BANDIT RACCOON"
+	name.Text = called
 	Look.outline(name, if small then 4 else 8)
 	local h = tall * 0.56
-	local tag = Look.box(card, "Tag", UDim2.fromOffset(Look.wide("COCOON THIEF", h * 0.74, true) + h * 0.9, h), UDim2.fromOffset(0, tall * 1.08), Palette.Yellow)
+	local tag = Look.box(card, "Tag", UDim2.fromOffset(Look.wide(does, h * 0.74, true) + h * 0.9, h), UDim2.fromOffset(0, tall * 1.08), Palette.Yellow)
 	Look.round(tag, if small then 6 else 10)
 	Look.edge(tag, Look.INK, if small then 3 else 5)
 	local line = Look.text(tag, "Line", h * 0.74, true, Look.INK)
 	line.Size = UDim2.fromScale(1, 1)
-	line.Text = "COCOON THIEF"
+	line.Text = does
 	named, going, shut, want, rush, flick = -1, -1, 0, 0, 0, 0
 end
 

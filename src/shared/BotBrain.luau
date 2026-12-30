@@ -99,7 +99,7 @@ end
 
 -- How much room somebody gets: those in their first rounds, and those who can't win one just now.
 local function room(them: Contest.Fighter?): number
-	return if not them then 0 else math.clamp(them.comeback or 0, if them.fresh then 1 else 0, B.room)
+	return if not them then 0 else math.clamp(them.comeback or 0, them.ease or (if them.fresh then 1 else 0), B.room)
 end
 
 -- How good it is against somebody: as good as they are, if they're a person.

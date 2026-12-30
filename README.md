@@ -202,9 +202,12 @@ comes near, it turns its head to them and jumps up at the first sight of them (`
 (which never reaches a player's device), every season has its own (`WINTER26`, then `GALA27`...), and the
 owner can make more while playing.
 
-**The first few minutes** are guided by an arrow and one short line at a time (open your cocoon, collect
-the money, ride up, train), and can be skipped. Anyone who comes home from one of their first rounds with
-nothing gets a Common cocoon from Orin, so the first pets always come.
+**The first few minutes** (`src/shared/First.luau`). Playing comes first: a raccoon has your cocoon, you snatch
+it back, and there's PLAY, about ten seconds after you got here. The first battle shows you what to do as it
+happens. Everything else waits till you're home with something to open: hatching, the money, a machine, and the
+raccoon coming back for more. The buttons turn up a few at a time, over the first four battles, and the computer
+players go easy at first and less so each round (`Config.First`). Anyone who comes home from one of their first
+rounds with nothing gets a Common cocoon from Orin, so the first pets always come.
 
 **The screen** fits itself to anything from a small window to a TV, and again if the window changes size.
 Roblox's own player list, health bar and backpack are off; its chat sits at the bottom right on a computer
@@ -290,25 +293,24 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   That's what the game's called, done about five seconds after joining. It's all on
   their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
   to win or lose by it, and if they leave him to it he drops it.
-- **The first minutes.** Orin meets a new player at the door and goes ahead of them to each thing: the
-  first cocoon, the money pad, the elevator, how a round works, the four training machines. One or two
-  short lines each, in a slip at the foot of the screen that goes by itself. The goal line and the arrow
-  on the floor still do the showing. "Skip" skips all of it. Talk to him while that lasts and he asks one thing:
-  what do you want to know?
-- **Five stars.** Everything a new player does for the first time is made a fuss of (`src/client/Controllers/Cheer.luau`):
-  the cocoon snatched back, the first pet, the first money, the first round, the first workout. Each has a burst
-  of its own where they stand, Orin loops the loop, and a star flies up into a row of five over the goal line,
-  each a note higher than the last. At the end of the row sits what it's for: a Rare cocoon, which the server
-  puts in their base when the fifth thing's done (`Config.Economy.firstPrize`; once, and not for skipping).
-  Little lights float over the way to each place and pop as they're run through (`src/client/Views/Trail.luau`).
-- **Round the buttons.** Once the first workout's done he flies onto the screen itself and shows them the
-  six buttons down the left, one at a time: a purple border beats round it, they press it, and in the menu
-  he points at the one thing in there that matters. A few words each, "Skip" all the way, and he leaves by
-  himself if nobody presses anything. "Show me the buttons" in his talk menu does it again.
-- **Now and then after that**, at home with no menu open and never more than once every four minutes, he
-  flies in to point out something they could do and haven't: a better weapon or ability they've the money
-  for, no stands left, one goal to go. Sent off once, he stays away for that visit. He never points at the
-  Robux shop.
+- **The first battle.** Straight after that he says "Press PLAY!", and bright arrows go all the way to the
+  elevator. (Should the raccoon get stuck, the battles open by themselves after 40 seconds.) Up there Orin's
+  quiet. One line at the top says what to do this very moment, the button that does it has a border beating
+  round it, and there's an arrow over the cocoon to go for: run to it, grab it, hold on, boost away, shove them
+  off, hit whoever has one (`src/shared/Coach.luau`, `src/client/Controllers/Coach.luau`). All of it in the first
+  battle, only when somebody's stuck in the next few, and a hint nobody takes up isn't said a fourth time.
+- **Five stars.** Snatch the cocoon back, open one, pick the money up, use a machine, and beat the raccoon
+  again. Each is made a fuss of (`src/client/Controllers/Cheer.luau`): a burst where they stand, and a star that
+  flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
+  it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
+  off with it: three hits, grab it, hold on seven seconds, and it's won (`src/client/Controllers/Practice.luau`).
+- **Round the buttons.** "Show me the buttons" in his talk menu: he flies onto the screen itself and shows them
+  the buttons down the left, one at a time, and in each menu the one thing that matters.
+- **When somebody's bored.** At home, standing about or just done with something, he has one short idea, with a
+  button that takes them there (`src/client/Controllers/Sense.luau`): a first power, a better weapon, Vespera if
+  they've never met her, the phone, a goal nearly done. Only things that are true and that they can do right now
+  (`src/shared/Ideas.luau`), a few in a visit, never while they're busy, never the Robux shop. Three sent off, or Tips
+  turned off in Settings, and he stops.
 - **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
   what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
 - **His story** comes a part at a time: ask who she is, win 3 cocoons, open 10, beat her once, beat her

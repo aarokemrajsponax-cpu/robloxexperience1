@@ -215,6 +215,17 @@ function Draw.words(playerGui, Look, allow)
 	return bad
 end
 
+-- Every word there is on a screen just now, one after another.
+function Draw.said(gui)
+	local all = {}
+	for _, t in gui:GetDescendants() do
+		if (t:IsA("TextLabel") or t:IsA("TextButton")) and #t.Text > 0 and seen(t) then
+			table.insert(all, t.Text)
+		end
+	end
+	return table.concat(all, " | ")
+end
+
 -- Every small picture used, set out a long way apart in one world, with a camera for each.
 function Draw.pictures(folder)
 	local roblox = require("@lune/roblox")

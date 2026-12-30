@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local First = require(ReplicatedStorage.Shared.First)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 local Pets = require(ReplicatedStorage.Shared.Pets)
@@ -48,6 +49,7 @@ type Home = {
 	frozen: boolean,
 	landed: boolean, -- their screen has the island, so there's a floor under them
 	came: number, -- held still by the owner
+	stepAt: number, -- when they got to the step of their first few minutes that they're on
 	backAt: number, -- when they can next be taken straight back to their base
 	free: boolean, -- the owner of the game, using their powers: nobody checks how they move
 }
@@ -74,6 +76,7 @@ Bases.onRide = function(_player: Player) end
 Bases.onHome = function(_player: Player) end
 Bases.onAgain = function(_player: Player) end
 Bases.onOpened = function(_player: Player) end -- (set by Services/Shop) their save is open
+Bases.onLeft = function(_player: Player, _save: Data.Save, _seconds: number) end -- (set by Services/Track) ...and how long they were here
 Bases.onGone = function(_player: Player, _save: Data.Save) end -- (set by Services/Remind) they've left, and here's what they left with
 Bases.onSpent = function(_player: Player, _price: number, _on: string, _what: string, _left: number) end -- (set by Services/Track) they've paid for something
 Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
@@ -261,6 +264,18 @@ local function fill(home: Home)
 	end
 end
 
+-- Everything in their nests is ready to open, there and then (Config.First.ripe).
+function Bases.ripen(player: Player)
+	local home = homes[player]
+	if home and #home.save.hatching > 0 then
+		local now = clock()
+		for _, h in home.save.hatching do
+			h.opens = math.min(h.opens, now)
+		end
+		changed(home, true)
+	end
+end
+
 -- A cocoon won: straight into a free nest, or next in line for one. `sure`: they've been told it's
 -- theirs, so it's kept however long the line is.
 function Bases.give(player: Player, rarity: string, sure: boolean?)
@@ -320,13 +335,16 @@ function Bases.comeback(player: Player): number
 end
 
 local function step(home: Home, done: number)
-	-- (The first few minutes: each thing done once moves the arrow on to the next.)
+	-- (The first few minutes, Shared/First: each thing done once moves the arrow on to the next.)
 	if home.save.step == done then
-		home.save.step = if done >= 4 then 0 else done + 1
+		home.save.step = if done >= First.FIGHT then 0 else done + 1
+		home.stepAt = os.clock()
 		changed(home)
-		if done >= 4 then
-			-- (All five stars, seen through to the end: what Orin promised them. There's no way back to here, so it's once.)
+		if done >= First.FIGHT then
+			-- (All five stars: the present they've just won back is theirs, and ready to open. There's no way
+			-- back to here, so it's once.)
 			Bases.give(home.player, E.firstPrize, true)
+			Bases.ripen(home.player)
 			show(home.player, "gift", { from = "Orin", cocoon = E.firstPrize, stars = true })
 		end
 	end
@@ -377,11 +395,11 @@ local function hatch(home: Home, nest: number)
 				news({ kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
 			end
 			fill(home)
-			if s.step == 1 then
+			if s.step == First.OPEN then
 				-- (Something to collect, so the next arrow has something under it.)
 				s.pad = math.max(s.pad, E.starter.pad)
 			end
-			step(home, 1)
+			step(home, First.OPEN)
 			changed(home, true)
 			Bases.onHatch(home.player)
 			return
@@ -498,8 +516,15 @@ function ASK.train(home, kind)
 	if cocoon then
 		Bases.give(home.player, cocoon)
 	end
-	step(home, 4)
+	step(home, First.TRAIN)
 	changed(home)
+end
+-- They've beaten the raccoon, and kept Orin's present. (It's a fight on their own screen, so it's their own
+-- screen's word for it: but not sooner than it can be done. It's worth the one cocoon, once.)
+function ASK.practice(home)
+	if home.save.step == First.FIGHT and os.clock() - home.stepAt >= Config.First.least then
+		step(home, First.FIGHT)
+	end
 end
 function ASK.upgradePet(home, uid)
 	local pet = petOf(home, uid)
@@ -747,9 +772,12 @@ end
 function ASK.all(home)
 	changed(home)
 end
+-- (Nobody skips to the battles: only what's left of it for somebody who has been in one.)
 function ASK.skip(home)
-	home.save.step = 0
-	changed(home)
+	if not First.locked(home.save) then
+		home.save.step = 0
+		changed(home)
+	end
 end
 -- They'd like a message when their pets have earned a while (they've just been asked by Roblox itself).
 function ASK.remind(home)
@@ -911,6 +939,7 @@ local function opened(player: Player, save: Data.Save)
 		frozen = false,
 		landed = false,
 		came = os.clock(),
+		stepAt = os.clock(),
 		free = false,
 		backAt = 0,
 	}
@@ -952,6 +981,7 @@ local function closed(player: Player, save: Data.Save)
 		Bases.refund(player, Bases.onClosed(player))
 		save.seen = clock()
 		Steady.run("Remind", Bases.onGone, player, save)
+		Steady.run("Track", Bases.onLeft, player, save, os.clock() - home.came)
 		homes[player] = nil
 		places[home.k] = nil
 		local f = shelf:FindFirstChild("Home" .. home.k)
@@ -997,8 +1027,17 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 				show(player, "collected", { amount = amount, more = now - home.paidAt < 3 })
 				home.paidAt = now
 			end
-			step(home, 2)
+			step(home, First.PAD)
 		end
+	end
+	-- (The raccoon's got stuck somewhere, or they've no interest in him: never shut out of the battles.)
+	if First.locked(s) and now - home.stepAt > Config.First.shut then
+		s.orin.snatched = true
+		changed(home)
+	end
+	-- (Something's wrong with the practice fight, or they'll have nothing to do with it: never shut out for good.)
+	if s.step == First.FIGHT and now - home.stepAt > Config.First.most then
+		step(home, First.FIGHT)
 	end
 	local t = home.training
 	if t and now >= t.ends then
@@ -1054,12 +1093,14 @@ function Bases.fare(player: Player): number?
 	if not home then
 		return nil
 	end
+	if First.locked(home.save) then
+		return nil -- (the battles aren't open to them yet)
+	end
 	local price = Economy.ride(home.save.rides, home.save.money)
 	if price > 0 and not spend(home, price, "Ride") then
 		return nil
 	end
 	home.save.rides += 1
-	step(home, 3)
 	changed(home)
 	return price
 end

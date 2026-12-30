@@ -47,6 +47,7 @@ export type Fighter = {
 	skill: number?, -- how good they are (Shared/Skill): people only
 	calm: number?, -- people only: seconds they've been holding one with nobody about
 	fresh: boolean?, -- still learning the game: the hacker powers leave them alone
+	ease: number?, -- how much of the room computer players give a beginner they get: 1 all of it (Shared/First)
 	comeback: number?, -- how much help they get, for having lost and lost (Config.Comeback)
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	pending: { object: number, doneAt: number }?, -- picking something up

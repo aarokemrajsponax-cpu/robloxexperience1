@@ -107,6 +107,10 @@ RoundService.onReport = function(_player: Player, _report: Report) end
 RoundService.learning = function(_player: Player): boolean
 	return false
 end
+-- And how easy the computer players go on them: 1 while they're learning, then less and less of it.
+RoundService.ease = function(_player: Player): number
+	return 0
+end
 -- How much help somebody gets with a round, for having won nothing lately (Config.Comeback).
 RoundService.comeback = function(_player: Player): number
 	return 0
@@ -138,6 +142,7 @@ RoundService.income = function(_player: Player): number -- what their pets earn 
 	return 0
 end
 RoundService.onDone = function(_player: Player) end -- the round is over, and they aren't staying
+RoundService.onStay = function(_player: Player) end -- they're in for the next one, for nothing: this one was half over when they got here
 RoundService.onQuit = function(_player: Player, _paid: number) end -- left the game, having paid for a round they never played
 RoundService.doors = 0 -- how long the elevator takes to shut its doors on them
 
@@ -434,6 +439,7 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	local weapon, slots = Try.with(lent, RoundService.weapon(player), RoundService.slots(player))
 	m:addFighter(body, RoundService.levels(player), k, weapon, slots, RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
+	m.contest.fighters[body.id].ease = RoundService.ease(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
 	local ticket = aboard[player]
 	if ticket then
@@ -962,6 +968,15 @@ local function finish(now: number)
 		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
 	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
+	-- (Somebody new who got here half way through hasn't had a round yet: the next one's on the house.)
+	for _, rider in riders do
+		local ticket = aboard[rider.player]
+		if ticket and not rider.whole and not ticket.again and RoundService.learning(rider.player) then
+			ticket.again = true
+			rider.player:SetAttribute("Staying", true)
+			RoundService.onStay(rider.player)
+		end
+	end
 	local players, computers, others = 0, 0, -1
 	for _, body in m.bodies do
 		others += 1

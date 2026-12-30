@@ -13,6 +13,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
+local Cue = require(script.Parent.Cue)
 local Look = require(script.Parent.Look)
 
 local Hud = {}
@@ -71,6 +72,10 @@ export type View = {
 	huntedSide: number?,
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
+	practice: boolean?, -- at home, with the raccoon (Controllers/Practice): only the count, and the two buttons there's a use for
+	keep: boolean?, -- they can't put down what they're holding (nobody new is told to "hold on" by a button that drops it)
+	guide: { text: string, hot: boolean, button: string?, clock: boolean? }?, -- for somebody new: what to do this very moment, and which button does it (Controllers/Coach). `clock`: it's the time to watch
+	first: boolean?, -- their very first battle
 }
 
 local gui: ScreenGui? = nil
@@ -103,6 +108,11 @@ Hud.onButton = function(_name: string, _down: boolean, _finger: InputObject?) en
 local SHORT: { [string]: string } = { Repel = "Repel", Magnet = "Magnet", Wind = "Wind", Shield = "Shield", Grip = "Grip", Helper = "Helper", Guard = "Guard", Freeze = "Freeze", Glitch = "Glitch", Hop = "Hop", Hook = "Grapple", Trap = "Trap", Swap = "Swap", Comet = "Comet" }
 -- And what the big one does.
 local DOES: { [string]: string } = { Bat = "Swing", Slap = "Slap", Glove = "Punch", Moon = "Slash", Storm = "Smash", Pillow = "Fluff", Trout = "Splat", Lolly = "Whack", Anchor = "Smash", Wand = "Zap", Scepter = "Bash", Loot = "Bonk" }
+
+-- What the button that swings this says.
+function Hud.does(weapon: string): string
+	return DOES[weapon] or "Bonk"
+end
 
 local function clock(seconds: number, final: boolean): string
 	-- (The last ten go by in tenths: that's what a steal is measured in.)
@@ -200,7 +210,7 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 		local letter = Look.text(cap, "Letter", 14, true, Look.INK)
 		letter.Size = UDim2.fromScale(1, 1)
 		letter.Text = key
-		cap.ZIndex = 3
+		cap.ZIndex = 10 -- (over the ring that says "this one": UI/Cue)
 	end
 	b.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -280,6 +290,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.shade(face, Look.NIGHT, Look.NIGHTEST)
 	parts.clockFace = face
 	parts.clockEdge = Look.edge(face, Look.WHITE, 3)
+	parts.clockFace = face
 	parts.clock = Look.text(face, "Time", if small then 24 else 33, true)
 	parts.clock.Size = UDim2.fromScale(1, 1)
 	parts.clockScale = Instance.new("UIScale")
@@ -446,6 +457,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	you.AnchorPoint = Vector2.new(0.5, 1)
 	parts.you = you
 	local health, healthFill, healthLost = meter(you, "Health", wide, if small then 16 else 22)
+	parts.health = health
 	health.AnchorPoint = Vector2.new(0, 1)
 	health.Position = UDim2.fromScale(0, 1)
 	parts.healthFill, parts.healthLost = healthFill, healthLost
@@ -907,6 +919,12 @@ function Hud.lineFor(v: View): (string, boolean)
 		return ready .. " of " .. here .. " players ready. More players, faster start!", false
 	elseif not v.playing then
 		return if v.phase == "Results" then "" else "You're in the next round", false
+	elseif v.guide and not v.out then
+		-- (News that won't wait goes over a hint that isn't about a button: "Last 20!")
+		if v.say and v.say.hot and not v.holding and v.guide.button == nil then
+			return v.say.text, true
+		end
+		return v.guide.text, v.guide.hot
 	elseif v.phase == "Look" then
 		return "Pick a cocoon to go for!", false
 	elseif v.phase == "Fight" and not v.out then
@@ -917,7 +935,7 @@ function Hud.lineFor(v: View): (string, boolean)
 			if v.say then
 				return v.say.text, v.say.hot
 			end
-			return "Hold on until zero!", true
+			return "Hold it till the clock hits 0!", true
 		elseif v.near then
 			return if touch then "Tap Grab!" else "Press E to grab it!", true
 		end
@@ -944,13 +962,16 @@ function Hud.update(v: View, step: number?)
 	local dt = step or 1 / 60
 	local court = v.court == true
 	local fighting = v.phase == "Fight"
+	local practice = v.practice == true
 	parts.top.Visible = not court
+	-- (At home the stars have the top of the screen.)
+	parts.top.Position = UDim2.new(0.5, 0, 0, if practice then (if small then 50 else 72) elseif small then 2 else 6)
 	local final = fighting and not court and v.left <= Config.Round.finalTime
 	parts.clock.Text = clock(v.left, final)
 	-- (And it beats, harder as they run out.)
 	local beat = if final and v.left > 0 then math.max(0, 1 - (math.ceil(v.left) - v.left) * 3) else 0
 	parts.clockScale.Scale = 1 + beat * beat * (0.08 + 0.12 * (1 - v.left / Config.Round.finalTime))
-	parts.clockFace.Visible = not (v.phase == "Results" and v.results and (small or parts.card.Size.Y.Offset > 515)) -- (the prize stands there)
+	parts.clockFace.Visible = not practice and not (v.phase == "Results" and v.results and (small or parts.card.Size.Y.Offset > 515)) -- (the prize stands there)
 	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
 	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
 	local line, now = Hud.lineFor(v)
@@ -1011,10 +1032,14 @@ function Hud.update(v: View, step: number?)
 		-- (Nobody's told theirs are the easy ones.)
 		parts.introRound.Text = "Round " .. (v.round or 1) .. (if lent then "   ·   FREE TRY: " .. Try.name(v.trying :: string) .. ", this round only" elseif storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif v.comeback then string.format("   ·   COMEBACK! You're %d%% stronger", v.comeback) elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
 		parts.introPlace.Text = v.place.title
+		if v.first then
+			-- (What it's all about, and not what the place is called.)
+			parts.introRound.Text, parts.introPlace.Text = "Your first battle", "GRAB A COCOON!"
+		end
 		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil
 		parts.introPlain.Visible = changed == nil
-		parts.introPlain.Text = v.place.line
+		parts.introPlain.Text = if v.first then "Hold it till the clock hits 0, like with the raccoon!" else v.place.line
 	end
 	-- The news: each line fades after a few seconds.
 	parts.feed.Visible = fighting and not court
@@ -1033,7 +1058,7 @@ function Hud.update(v: View, step: number?)
 	end
 
 	-- Who has each cocoon. (A lot of them: each a little narrower.)
-	parts.row.Visible = v.phase == "Look" or fighting
+	parts.row.Visible = not practice and (v.phase == "Look" or fighting)
 	local between = if small then 5 else 9
 	local chipWide = math.floor(math.min(if small then 132 else 168, (screenWide - 40) / math.max(1, #v.cocoons) - between))
 	for k = 1, math.max(#v.cocoons, #parts.chips) do
@@ -1079,7 +1104,7 @@ function Hud.update(v: View, step: number?)
 		count = tostring(math.ceil(v.left))
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
-	elseif fighting and not court and v.left > Config.Round.fightTime - 0.9 and not v.extended then
+	elseif fighting and not court and not practice and v.left > Config.Round.fightTime - 0.9 and not v.extended then
 		count = "GO!"
 	end
 	callAge += dt
@@ -1110,6 +1135,7 @@ function Hud.update(v: View, step: number?)
 	-- You: health, grip, any power.
 	local canPlay = fighting and v.playing and not v.bare
 	parts.you.Visible = v.playing and not v.bare and (fighting or v.phase == "Look")
+	parts.health.Visible = not practice
 	local h = math.clamp(v.health / 100, 0, 1)
 	healthShown += (h - healthShown) * math.min(1, dt * 5)
 	parts.healthFill.Size = UDim2.fromScale(h, 1)
@@ -1146,12 +1172,12 @@ function Hud.update(v: View, step: number?)
 		parts.keys.Visible = ready
 	end
 	local bs = parts.buttons
-	bs.Grab.Visible = not court and (ready or not touch) -- (nothing to pick up there)
+	bs.Grab.Visible = not court and (ready or not touch) and not (hold and v.keep) -- (nothing to pick up there)
 	bs.Grab.Does.Text = if hold then "Hold to drop" else "Grab"
 	picture(bs.Grab, "Grab", function(p)
 		icon(p, "Grab")
 	end)
-	bs.Hit.Does.Text = if hold then "Shove" else (DOES[v.weapon] or "Bonk")
+	bs.Hit.Does.Text = if hold then "Shove" else Hud.does(v.weapon)
 	picture(bs.Hit, if hold then "Shove" else v.weapon, function(p)
 		if hold then
 			icon(p, "Shove")
@@ -1161,6 +1187,7 @@ function Hud.update(v: View, step: number?)
 	end)
 	cool(bs.Hit, if hold then v.cooldowns.Shove else nil)
 	cool(bs.Boost, v.cooldowns.Boost)
+	bs.Boost.Visible = not practice and (ready or not touch)
 	for k = 1, Config.Slots do
 		local b, a = bs["Ability" .. k], if v.abilities then v.abilities[k] else nil
 		local about = if a then Config.Abilities[a.name] else nil
@@ -1182,6 +1209,13 @@ function Hud.update(v: View, step: number?)
 	local base = if touch then (if small then 66 else 80) else KEY
 	local grown = base * (if wants then 1.08 + math.sin(bump * 9) * 0.05 else 1)
 	bs.Grab.Size = UDim2.fromOffset(grown, grown)
+	-- (Whoever's new is shown which one it is. On a computer the keys are at the foot of the screen, with
+	-- their health right over them: there the ring's enough, and the key itself is up where they're looking.)
+	local press = if ready and v.guide then v.guide.button else nil
+	for name, b in bs do
+		Cue.on(b, press == name, bump, small, if touch then "top" else "none", touch)
+	end
+	Cue.on(parts.clockFace, v.guide ~= nil and v.guide.clock == true and not v.bare, bump, small, "none", true)
 
 	flash = math.max(0, flash - dt * 2.6)
 	-- (Somebody coming for what you're holding: the same edges, fainter, and breathing.)
@@ -1222,7 +1256,7 @@ function Hud.update(v: View, step: number?)
 		parts.againButton.Visible, parts.homeButton.Visible = v.playing, v.playing
 		parts.againText.Text = v.again or "You're in!"
 	end
-	parts.leave.Visible = v.results == nil and not v.bare
+	parts.leave.Visible = v.results == nil and not v.bare and not practice
 	parts.leaveText.Text = if parts.leaveSure() then "Sure?" else "Leave"
 	cardAge += dt
 	parts.cardScale.Scale = math.max(0.05, pop(cardAge / 0.35)) * cardFits

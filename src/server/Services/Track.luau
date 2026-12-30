@@ -1,6 +1,6 @@
 --!strict
 -- What the owner can see on Roblox's own Analytics pages (Creator Hub): how far new players get before they
--- leave, how often rounds are won against each sort of computer player, how fights with Vespera go, and what
+-- leave, how long they stay, how often rounds are won against each sort of computer player, how fights with Vespera go, and what
 -- money is spent on. Only counts, sent to Roblox and nobody else, and only from the published game: Studio
 -- can't send any.
 
@@ -8,6 +8,7 @@ local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local First = require(ReplicatedStorage.Shared.First)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Bases = require(script.Parent.Bases)
 local Data = require(script.Parent.Data)
@@ -23,20 +24,26 @@ Track.STEPS = {
 	{ "Got their cocoon back", function(s: Data.Save): boolean
 		return s.orin.snatched == true or s.opened >= 1
 	end },
+	{ "Rode up to a round", function(s: Data.Save): boolean
+		return s.rides >= 1
+	end },
 	{ "Opened the first cocoon", function(s: Data.Save): boolean
 		return s.opened >= 1
 	end },
 	{ "Picked up their money", function(s: Data.Save): boolean
-		return s.step == 0 or s.step >= 3 or s.rides >= 1
+		return s.step == 0 or s.step >= First.TRAIN
 	end },
-	{ "Rode up to a round", function(s: Data.Save): boolean
-		return s.rides >= 1
+	{ "Got stronger on a machine", function(s: Data.Save): boolean
+		return s.step == 0 or s.step >= First.FIGHT
+	end },
+	{ "Beat the raccoon again", function(s: Data.Save): boolean
+		return s.step == 0
 	end },
 	{ "Won a cocoon", function(s: Data.Save): boolean
 		return s.won >= 1
 	end },
 	{ "Opened one they won", function(s: Data.Save): boolean
-		return s.opened >= 2
+		return s.opened >= 3 -- (after the raccoon's, and Orin's present)
 	end },
 	{ "Five rounds", function(s: Data.Save): boolean
 		return s.rides >= 5
@@ -55,6 +62,13 @@ local function send(what: string, player: Player, ...: any)
 	pcall(function()
 		(AnalyticsService :: any)[what](AnalyticsService, table.unpack(args))
 	end)
+end
+
+-- Where people stop: how long the visit was, and how far somebody new had got. (The numbers that say which
+-- part of the first few minutes to work on next.)
+Bases.onLeft = function(player: Player, save: Data.Save, seconds: number)
+	local where = if First.locked(save) then First.stars(save) .. " of " .. First.STARS .. " stars" elseif First.learning(save) then save.rides .. (if save.rides == 1 then " battle" else " battles") else "Regular"
+	send("LogCustomEvent", player, "Left", math.floor(seconds), { CustomField01 = "Got to - " .. where })
 end
 
 -- One round, for somebody who was in all of it. `rivals`: the name of a step of Config.Skill.rungs, or nil.

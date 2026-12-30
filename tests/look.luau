@@ -617,7 +617,7 @@ function SHOW.way()
 	else
 		local stops = { V.new(0, Plot.FLOOR, Plot.HALL.front - 3), V.new(0, 0, Plot.HALL.front + 9), Plot.Pad }
 		for f = 1, 3 do
-			Trail.step(2 + f * 0.05, at + V.new(0, 0.4, 0), stops, true)
+			Trail.step(2 + f * 0.05, at + V.new(0, 0.4, 0), stops, { lit = true })
 		end
 	end
 	local out = Load.dm:GetService("Workspace")
@@ -1235,7 +1235,167 @@ function SHOW.bandit()
 		end
 	end
 end
+-- The last of a new player's five stars, AT seconds into it, played by somebody who does as they're told: they
+-- run at him, hit him till he drops it, pick it up and hold on. (STARS=2: only the stand it was on, before.)
+function SHOW.practice()
+	SHOW.base()
+	local Plot, Poses, Practice = Load.module("src/shared/Plot"), Load.module("src/client/Controllers/Poses"), Load.module("src/client/Controllers/Practice")
+	local PrizeView, Effects, Bodies = Load.module("src/client/Views/PrizeView"), Load.module("src/client/Fx/Effects"), Load.module("src/server/Services/Bodies")
+	for _, m in W:GetChildren() do
+		if m:IsA("Model") and (m.Name == "Cocoon" or m.Name == "Pet") or m.Name == "Shaft" then
+			m:Destroy()
+		end
+	end
+	local at, before = tonumber(process.env.AT or "2.4"), tonumber(process.env.STARS or "")
+	local b = Bodies.bot("you", "You", W, nil, Load.module("src/shared/Config").Bots.cast[2])
+	local feet, facing = V.new(6, Plot.FLOOR, -34), V.new(-0.5, 0, -1).Unit
+	local camera = Load.Instance.new("Camera")
+	local save = { step = 4, rides = 0, won = 0, orin = { snatched = true }, hatching = {}, weapon = "Bat" }
+	local function behind()
+		local back = V.new(facing.X, 0, facing.Z).Unit
+		return CF.lookAt(feet + V.new(0, 9.5, 0) - back * 13, feet + V.new(0, 4.5, 0) + back * 4)
+	end
+	camera.CFrame, camera.FieldOfView = behind(), 70
+	b.body.place(feet, facing)
+	local root = b.model:FindFirstChild("HumanoidRootPart")
+	b.model:SetAttribute("Fighter", nil) -- (nobody's a fighter at home, till he turns up)
+	b.model:SetAttribute("Weapon", nil)
+	local started, dt = Load.clock, 1 / 60
+	if before then
+		for n = 1, 40 do
+			PrizeView.step(n * 0.05, 0.05, CF.new(), before, true, false, camera.CFrame.Position)
+		end
+	else
+		for n = 0, math.floor((at + 1.7) * 60) do
+			Load.clock = started + n * dt
+			local f = Practice.peek()
+			if f and f.stage ~= "film" then
+				-- (What anybody would do.)
+				local to = if f.stage == "loose" then f.drop else f.him
+				local gap = V.new(to.X - feet.X, 0, to.Z - feet.Z)
+				facing = if gap.Magnitude > 0.1 then facing:Lerp(gap.Unit, 0.2).Unit else facing
+				local near = if f.stage == "loose" then 3 elseif f.stage == "hold" then 9 else 6
+				if gap.Magnitude > near and f.stage ~= "hold" and f.stage ~= "won" then
+					feet += gap.Unit * math.min(16 * dt, gap.Magnitude - near)
+				end
+				b.body.place(feet, facing)
+				if f.stage == "chase" and gap.Magnitude < 8 then
+					Practice.press("Hit")
+				elseif f.stage == "loose" and gap.Magnitude < 4 then
+					Practice.press("Grab")
+				elseif f.stage == "hold" and f.act == "wind" and f.held > 2 then
+					Practice.press("Hit")
+				end
+				if not Practice.filming() then
+					camera.CFrame = camera.CFrame:Lerp(behind(), 0.12)
+				end
+			end
+			PrizeView.step(Load.clock, dt, CF.new(), 4, not Practice.took(), Practice.on(), camera.CFrame.Position)
+			posed(b.model, function()
+				Practice.step({ now = Load.clock, dt = dt, frame = CF.new(), save = save, ready = true, paused = false, root = root, character = b.model, camera = camera, touch = false })
+				Poses.step(b.model, dt)
+			end)
+			Effects.step(nil, dt)
+		end
+		local f = Practice.peek()
+		print("STAGE", f and f.stage, f and f.act, f and f.hits, f and math.floor(f.held * 10) / 10)
+	end
+	do
+		local p, l = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 10
+		print(string.format("EYE %.2f,%.2f,%.2f %.2f,%.2f,%.2f %.1f", p.X, p.Y, p.Z, l.X, l.Y, l.Z, camera.FieldOfView))
+	end
+	settle(b.model) -- (and what's in their hand)
+	local out = Load.dm:GetService("Workspace")
+	for _, name in { "Practice", "Prize", "Effects" } do
+		local f = out:FindFirstChild(name)
+		if f then
+			f.Parent = W
+			for _, m in f:GetDescendants() do
+				if m:IsA("Model") then
+					for _ = 1, 3 do
+						settle(m)
+					end
+				end
+			end
+		end
+	end
+end
 -- The runaway cocoon, one of each kind it can be, in full flight along the road.
+-- What somebody in their first battle sees marked (STEP: go, grab, chase or hit), from their own camera.
+function SHOW.coach()
+	SHOW.arena()
+	local Coach, Room = Load.module("src/client/Controllers/Coach"), Load.module("src/shared/Room")
+	local Bodies, Config = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Config")
+	local what = process.env.STEP or "go"
+	for _, m in W:GetChildren() do
+		if m:IsA("Model") and m.Name == "Cocoon" then
+			m:Destroy()
+		end
+	end
+	local feet = V.new(0, (Room.ground(0, 62)), 62)
+	local spot = Room.Spots[1]
+	for _, at in Room.Spots do
+		spot = if (at - feet).Magnitude < (spot - feet).Magnitude then at else spot
+	end
+	if what == "grab" then
+		feet = V.new(spot.X + 5, (Room.ground(spot.X + 5, spot.Z + 5)), spot.Z + 5)
+	end
+	local Cocoon = Load.module("src/shared/Models/Cocoon")
+	local cocoons, fighters = {}, {}
+	local function rival(at, to, holding)
+		local b = Bodies.bot("r" .. #fighters, "Rival", W, Palette.Team[#fighters + 1], Config.Bots.cast[#fighters + 3])
+		b.body.place(at, to)
+		b.model:SetAttribute("Fighter", "r" .. #fighters)
+		b.model:SetAttribute("Holding", holding)
+		table.insert(fighters, b.model)
+		settle(b.model)
+		return b
+	end
+	local b = Bodies.bot("you", "You", W, nil, Config.Bots.cast[2])
+	table.insert(fighters, b.model)
+	b.model:SetAttribute("Fighter", "you")
+	b.model:SetAttribute("Weapon", "Bat")
+	local taken = what == "chase" or what == "hit"
+	if taken then
+		local at = if what == "hit" then feet + V.new(-2, 0, -5) else feet + V.new(-16, 0, -26)
+		at = V.new(at.X, (Room.ground(at.X, at.Z)), at.Z)
+		rival(at, V.new(-0.3, 0, -1).Unit, "c1")
+		Cocoon.build("Rare", CF.new(at + V.new(0, 9, 0)), W)
+		spot = at
+	else
+		local o = Cocoon.build("Rare", CF.new(spot + V.new(0, 3.6, 0)), W)
+		local root = Load.Instance.new("Part")
+		root.CFrame = CF.new(spot + V.new(0, 3, 0))
+		root:SetAttribute("State", "free")
+		root:SetAttribute("Rarity", "Rare")
+		cocoons[1] = root
+		rival(V.new(18, (Room.ground(18, 30)), 30), V.new(-1, 0, -0.4).Unit)
+	end
+	local facing = V.new(spot.X - feet.X, 0, spot.Z - feet.Z).Unit
+	b.body.place(feet, facing)
+	settle(b.model)
+	local camera = Load.Instance.new("Camera")
+	camera.CFrame, camera.FieldOfView = CF.lookAt(feet + V.new(0, 11, 0) - facing * 13, feet + V.new(0, 4.5, 0) + facing * 4), 70
+	camera.ViewportSize = Load.roblox.Vector2.new(1280, 720)
+	Load.dm:GetService("Workspace").CurrentCamera = camera
+	local g
+	for n = 1, 60 do
+		Load.clock += 0.03
+		g = Coach.step({
+			now = n * 0.03, dt = 0.03, phase = "Fight", left = 60, touch = false, calm = false,
+			save = { rides = 1, won = 0, step = 0 }, playing = true, root = b.model:FindFirstChild("HumanoidRootPart"), camera = camera,
+			weapon = "Bat", swing = "Swing", holding = false, close = if what == "grab" then cocoons[1] else nil,
+			cocoons = cocoons, fighters = fighters, me = "you", hunted = 0, shove = true, boost = true, abilities = {},
+		})
+	end
+	print("TOLD", g and g.text)
+	local p, l = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 10
+	print(string.format("EYE %.2f,%.2f,%.2f %.2f,%.2f,%.2f %.1f", p.X, p.Y, p.Z, l.X, l.Y, l.Z, camera.FieldOfView))
+	local f = Load.dm:GetService("Workspace"):FindFirstChild("Guide")
+	if f then
+		f.Parent = W
+	end
+end
 function SHOW.runaway()
 	SHOW.lobby()
 	local Runaway, RunawayView = Load.module("src/shared/Runaway"), Load.module("src/client/Views/RunawayView")

@@ -29,7 +29,7 @@ check("...he has it, and his name's on the screen", find("Caper/Card").Visible a
 tick(2.4)
 check("...and in under three and a half seconds the camera's theirs again, and the screen", camera.CameraType == Load.roblox.Enum.CameraType.Custom and not find("Caper/Card").Visible and camera.FieldOfView < 72, camera.FieldOfView)
 check("the home screen is up and the fight screen isn't", find("Home").Enabled and not find("Fight").Enabled)
-check("the first thing there is: a raccoon in front of them, with their cocoon", thief ~= nil and string.find(find("Home/Goal/Text").Text, "Snatch it back") ~= nil and (function()
+check("the first thing there is: a raccoon in front of them, with their cocoon", thief ~= nil and string.find(find("Home/Goal/Text").Text, "Catch him") ~= nil and (function()
 	for _, m in Workspace.HomeModels:GetChildren() do
 		if m.Name == "Cocoon" and (m.PrimaryPart.CFrame.Position - Play.plot * Plot.Nests[1]).Magnitude < 8 then
 			return false
@@ -47,7 +47,7 @@ check("...then it's back in its nest, he's gone, and the server knows", Workspac
 save().hatching[1].opens += 6 -- (it would be ready by now)
 Load.module("src/server/Services/Bases").touch(ava)
 tick(0.6)
-check("told what's happening: a cocoon is about to open", string.find(find("Home/Goal/Text").Text, "opens in 0:") ~= nil and find("Home/Nests/Egg1") ~= nil, find("Home/Goal/Text").Text)
+check("told what to do next: go and win one of their own", string.find(find("Home/Goal/Text").Text, "Press PLAY") ~= nil and find("Home/Nests/Egg1") ~= nil, find("Home/Goal/Text").Text)
 check("...and it's there, in its nest, with the arrow pointing at it", #Workspace.HomeModels:GetChildren() >= 1 and Workspace:FindFirstChild("Guide") ~= nil)
 check("no round runs with nobody in it", phase() == "Idle")
 stand(Plot.Nests[1] + Vector3.new(-4, -0.6, 0))
@@ -58,7 +58,7 @@ tick(0.2)
 check("...it can't be opened early", #save().pets == 0 and (played.nope or 0) >= 1)
 tick(9)
 camera.CFrame = Load.CFrame.lookAt(ava.Character.HumanoidRootPart.CFrame.Position + Load.Vector3.new(0, 8, 16), ava.Character.HumanoidRootPart.CFrame.Position)
-check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon" and find("Home/Goal/Text").Text == "Open your first cocoon!")
+check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon")
 use()
 tick(0.5)
 check("opening: the camera moves in and everything else clears away", find("Reveal").Enabled and not find("Home").Enabled and camera.CameraType.Name == "Scriptable" and #save().pets == 1)
@@ -75,7 +75,10 @@ check("the pet is on its stand", (function()
 	end
 	return false
 end)())
-check("next: collect what it earned", string.find(find("Home/Goal/Text").Text, "pad") ~= nil)
+save().rides = 1 -- (as if home from the first battle: the rest of the first minutes)
+Load.module("src/server/Services/Bases").touch(ava)
+tick(0.5)
+check("next: collect what it earned", string.find(find("Home/Goal/Text").Text, "pad") ~= nil, find("Home/Goal/Text").Text)
 stand(Plot.Pad)
 do
 	local seen = false
@@ -89,6 +92,9 @@ do
 	check("coins fly from the pad into the money, and are gone when they get there", seen and find("Home/FlyingCoin") == nil)
 end
 check("the pad pays out, with a sound", save().money >= 60 and (played.coins or 0) >= 1 and find("Home/Money/Amount").Text ~= "$0", save().money)
+save().step, save().rides = 0, 0
+Load.module("src/server/Services/Bases").touch(ava)
+tick(0.5)
 check("next: PLAY", string.find(find("Home/Goal/Text").Text, "PLAY") ~= nil and find("Home/Play/Face/Fare").Text == "Free ride")
 -- Every menu, and pressing things in them.
 local config_ = Load.module("src/shared/Config")
@@ -292,7 +298,7 @@ check("...and open in the arena, with the fight screen up", ava:GetAttribute("Pl
 check("a round starts for one player", untilPhase("Look", 20))
 tick(0.5)
 local hud = find("Fight")
-check("the screen is up, and says what to do", hud ~= nil and find("Fight/Top/Line").Text == "Pick a cocoon to go for!")
+check("the screen is up, and says what to do", hud ~= nil and find("Fight/Top/Line").Text ~= "")
 check("every cocoon is drawn", #Workspace.CocoonModels:GetChildren() == 4)
 check("everyone has their weapon in hand", (function()
 	local n = 0
@@ -338,7 +344,7 @@ for _ = 1, 900 do
 end
 check("walking up and pressing the button picks one up", got)
 tick(0.3)
-check("...and the screen shows it, with the grip", find("Fight/You/Holding").Visible and (played.grab or 0) > 0 and find("Fight/Top/Line").Text == "Hold on until zero!")
+check("...and the screen shows it, with the grip", find("Fight/You/Holding").Visible and (played.grab or 0) > 0 and find("Fight/Top/Line").Text == "Hold it till the clock hits 0!")
 check("...the weapon is put away, and the arms go up", ava.Character:FindFirstChild("Weapon") == nil)
 key("F")
 tick(0.3)
@@ -630,7 +636,9 @@ do
 	end
 	check("the picture sheets are uploaded, and fetched before they're wanted", sheets == 7 and all)
 	stand(Plot.Arrive)
-	tick(1)
+	save().step, save().rides = 0, 6
+	Load.module("src/server/Services/Bases").touch(ava)
+	tick(8)
 	local function goals()
 		return find("Home/Menus/Goals"):FindFirstChild("Icon", true)
 	end

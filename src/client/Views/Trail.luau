@@ -1,33 +1,40 @@
 --!strict
--- The arrow that shows a new player where to go: a line of chevrons along the ground, moving towards
--- the place, and one bobbing over it.
+-- What shows somebody where to go: fat chevrons running along the ground to it, each on a dark plate so that
+-- they show up on any floor; and over the place itself a big arrow, hopping, in a pillar of light that can be
+-- seen from right across the base. In the first few minutes there are lights over the way as well, to run
+-- through. The same marks at home (Controllers/Home) and in the arena (Controllers/Coach): one colour,
+-- and it always means "over here".
 
-local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Effects = require(script.Parent.Parent.Fx.Effects)
+local Shaft = require(script.Parent.Shaft)
 
 local Trail = {}
+Trail.calm = false
 
-local COUNT, GAP = 9, 4.2
+local V = Vector3.new
+-- (Plain paint and not Neon: neon in the sun goes nearly white, and this has to be the yellowest thing there.)
+local YELLOW = Color3.fromRGB(255, 196, 0)
+local COUNT, GAP = 12, 6.6 -- the chevrons, and how far apart
+local LONG, WIDE = 4.8, 1.3 -- each of a chevron's two arms (wide enough to be seen on both sides of whoever's running up them)
+local CLOSE = 14 -- this near, there's no pillar of light: they'd only have it in their eyes
+local RIM = 0.5 -- the dark edge all round one
 local LIGHTS, APART = 16, 6.5 -- the little lights over the way, and how far apart
-local folder: Folder? = nil
-local marks: { { BasePart } } = {}
-local over: { BasePart } = {}
+local AWAY = CFrame.new(0, -440, 0) -- (never as low as 500: Roblox clears away what's down there)
 
-local function piece(parent: Instance, size: Vector3): Part
-	local p = Instance.new("Part")
-	p.Name = "Arrow"
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.Color = Palette.Yellow
-	p.Size = size
-	p.Transparency = 1
-	p.Parent = parent
-	return p
+local folder: Folder? = nil
+type Chevron = { arms: { BasePart }, plates: { BasePart }, on: boolean }
+local marks: { Chevron } = {}
+local over: { { part: BasePart, at: CFrame } } = {} -- the big arrow, piece by piece, from its tip
+local shaft: Shaft.Shaft? = nil
+local overOn = false
+local ringAt = 0
+
+local function piece(parent: Instance, name: string, size: Vector3, colour: Color3, neon: boolean?): Part
+	return Kit.block(parent, name, size, AWAY, colour, { material = if neon then Enum.Material.Neon else nil, shadow = false })
 end
 
 local function build()
@@ -36,9 +43,29 @@ local function build()
 	f.Parent = Workspace
 	folder = f
 	for k = 1, COUNT do
-		marks[k] = { piece(f, Vector3.new(0.5, 0.12, 1.9)), piece(f, Vector3.new(0.5, 0.12, 1.9)) }
+		local c: Chevron = { arms = {}, plates = {}, on = false }
+		for s = 1, 2 do
+			c.arms[s] = piece(f, "Arrow", V(WIDE, 0.22, LONG), YELLOW)
+			c.plates[s] = piece(f, "Plate", V(WIDE + RIM * 2, 0.14, LONG + RIM * 2), Palette.Ink)
+		end
+		marks[k] = c
 	end
-	over = { piece(f, Vector3.new(0.9, 2.8, 0.9)), piece(f, Vector3.new(0.8, 2.2, 0.8)), piece(f, Vector3.new(0.8, 2.2, 0.8)) }
+	-- The big arrow: a yellow one, and round its edge a dark one that's a little thinner.
+	local function put(p: BasePart, at: CFrame)
+		table.insert(over, { part = p, at = at })
+		p.CFrame = AWAY
+	end
+	put(piece(f, "Pointer", V(1.7, 2.7, 1), YELLOW), CFrame.new(0, 3.8, 0))
+	put(piece(f, "Pointer", V(2.7, 3.3, 0.6), Palette.Ink), CFrame.new(0, 3.95, 0))
+	for _, w in Kit.triangle(f, "Pointer", V(0, 0, 0), V(-2.4, 2.6, 0), V(2.4, 2.6, 0), 1, YELLOW, { shadow = false }) do
+		put(w, w.CFrame)
+	end
+	for _, w in Kit.triangle(f, "Pointer", V(0, -0.76, 0), V(-3.62, 3.1, 0), V(3.62, 3.1, 0), 0.6, Palette.Ink, { shadow = false }) do
+		put(w, w.CFrame)
+	end
+	local s = Shaft.make(f, YELLOW, 7, 64)
+	Shaft.move(s, AWAY.Position)
+	shaft = s
 end
 
 -- A new player's way there has little lights over it, that go out one by one as they run through them.
@@ -58,9 +85,8 @@ local function lay(at: Vector3, stops: { Vector3 })
 		local way = stop - from
 		local long = way.Magnitude
 		while left < long and #lights < LIGHTS do
-			local spot = from + way.Unit * left + Vector3.new(0, 1.9, 0)
-			local p = piece(folder :: Folder, Vector3.new(0.75, 0.75, 0.75))
-			p.Name = "Light"
+			local spot = from + way.Unit * left + V(0, 2.4, 0)
+			local p = piece(folder :: Folder, "Light", V(0.85, 0.85, 0.85), YELLOW, true)
 			table.insert(lights, { part = p, at = spot, on = true })
 			left += APART
 		end
@@ -94,30 +120,49 @@ local function shine(now: number, at: Vector3?, stops: { Vector3 }, on: boolean)
 		if not l.on then
 			continue
 		end
-		if ((l.at - at) * Vector3.new(1, 0.4, 1)).Magnitude < 4 then
+		if ((l.at - at) * V(1, 0.4, 1)).Magnitude < 4 then
 			l.on = false
 			l.part.Transparency = 1
 			popped += 1
 			Trail.pop(l.at, popped)
 		else
-			l.part.Transparency = 0
-			l.part.CFrame = CFrame.new(l.at + Vector3.new(0, math.sin(now * 3.4 - k * 0.7) * 0.28, 0)) * CFrame.Angles(now * 1.8, now * 2.3 + k, math.rad(45))
+			l.part.CFrame = CFrame.new(l.at + V(0, math.sin(now * 3.4 - k * 0.7) * 0.28, 0)) * CFrame.Angles(now * 1.8, now * 2.3 + k, math.rad(45))
 		end
 	end
 end
 
--- From `at`, through each of `stops` in turn. No stops: no arrow. `lit`: with lights over it.
-function Trail.step(now: number, at: Vector3?, stops: { Vector3 }, lit: boolean?)
+local LEAN = math.rad(45)
+local OUT = LONG / 2 - WIDE / 2 -- from a chevron's point to the middle of an arm
+local function chevron(c: Chevron, at: Vector3, unit: Vector3, bright: number)
+	local cf = CFrame.lookAt(at, at + unit)
+	for k, s in { -1, 1 } do
+		local arm = cf * CFrame.new(s * OUT * math.sin(LEAN), 0, OUT * math.cos(LEAN)) * CFrame.Angles(0, s * LEAN, 0)
+		c.arms[k].CFrame = arm * CFrame.new(0, 0.14 + k * 0.01, 0)
+		c.arms[k].Color = YELLOW:Lerp(Palette.White, bright)
+		c.plates[k].CFrame = arm * CFrame.new(0, if k == 1 then 0 else 0.02, 0)
+	end
+	c.on = true
+end
+
+-- `high`: how far over the last stop the big arrow hangs. `lit`: with lights over the way. `bare`: only the
+-- arrow over the place, with nothing on the ground on the way to it.
+export type How = { lit: boolean?, high: number?, bare: boolean? }
+
+-- From `at`, through each of `stops` in turn. No stops: no arrows.
+function Trail.step(now: number, at: Vector3?, stops: { Vector3 }, how: How?)
 	if not folder then
 		if #stops == 0 then
 			return
 		end
 		build()
 	end
-	shine(now, at, stops, lit == true)
+	local lit = how ~= nil and how.lit == true
+	shine(now, at, stops, lit)
 	local shown = 0
-	if at and #stops > 0 then
-		local along = 2.5 + (now * 5) % GAP -- how far along the whole way the next mark goes
+	local going = at ~= nil and #stops > 0
+	if at and going and not (how and how.bare) then
+		-- (They run along it; and a brightness runs along them, faster.)
+		local along = 3 + (now * 6) % GAP
 		local from = at
 		local walked = 0
 		for _, stop in stops do
@@ -126,39 +171,70 @@ function Trail.step(now: number, at: Vector3?, stops: { Vector3 }, lit: boolean?
 			if long > 0.5 then
 				local unit = way.Unit
 				while shown < COUNT do
-					local far = along - walked
-					if far > long then
+					-- (Never right on a corner: two there would lie across each other.)
+					local far = math.max(along - walked, if walked > 0 then 2.6 else 0)
+					if far > long - 2.2 then
 						break
 					end
 					along += GAP
 					shown += 1
-					local p = from + unit * far + Vector3.new(0, 0.35, 0)
-					local cf = CFrame.lookAt(p, p + unit)
-					local fade = 0.15 + (shown / COUNT) * 0.6
-					for k, s in { -1, 1 } do
-						local m = marks[shown][k]
-						m.CFrame = cf * CFrame.new(s * 0.55, 0, 0) * CFrame.Angles(0, s * math.rad(42), 0)
-						m.Transparency = fade
-					end
+					local wave = if Trail.calm then 0 else math.max(0, math.sin((far + walked) * 0.32 - now * 8)) ^ 3
+					chevron(marks[shown], from + unit * far + V(0, 0.42 + wave * 0.5, 0), unit, wave * 0.55)
 				end
 				walked += long
 				from = stop
 			end
 		end
-		local last = stops[#stops] + Vector3.new(0, 9 + math.sin(now * 4) * 0.7, 0)
-		local turn = CFrame.new(last) * CFrame.Angles(0, now * 1.6, 0)
-		over[1].CFrame = turn * CFrame.new(0, 1.1, 0)
-		over[2].CFrame = turn * CFrame.new(0.62, -0.35, 0) * CFrame.Angles(0, 0, math.rad(-45))
-		over[3].CFrame = turn * CFrame.new(-0.62, -0.35, 0) * CFrame.Angles(0, 0, math.rad(45))
 	end
 	for k = shown + 1, COUNT do
-		for _, m in marks[k] do
-			m.Transparency = 1
+		local c = marks[k]
+		if c.on then
+			c.on = false
+			for _, list in { c.arms, c.plates } do
+				for _, m in list do
+					m.CFrame = AWAY
+				end
+			end
 		end
 	end
-	for _, m in over do
-		m.Transparency = if at and #stops > 0 then 0 else 1
+	if going then
+		local last = stops[#stops]
+		local hop = if Trail.calm then 0.5 else math.abs(math.sin(now * 3.4)) * 1.7
+		local tip = last + V(0, (if how and how.high then how.high else 7) + hop, 0)
+		local camera = Workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else tip + V(0, 0, 10)
+		local face = V(eye.X - tip.X, 0, eye.Z - tip.Z)
+		local turn = if face.Magnitude > 0.1 then CFrame.lookAt(tip, tip + face) else CFrame.new(tip)
+		for _, p in over do
+			p.part.CFrame = turn * p.at
+		end
+		if shaft then
+			local by = at ~= nil and ((last - at) * V(1, 0, 1)).Magnitude < CLOSE
+			Shaft.move(shaft, if by then AWAY.Position else last)
+		end
+		if now - ringAt > (if Trail.calm then 2.4 else 1.1) then
+			ringAt = now
+			Effects.ring(last + V(0, 0.4, 0), YELLOW, 15, 0.8)
+		end
+		overOn = true
+	elseif overOn then
+		overOn = false
+		for _, p in over do
+			p.part.CFrame = AWAY
+		end
+		if shaft then
+			Shaft.move(shaft, AWAY.Position)
+		end
 	end
+end
+
+-- (For tests: how many chevrons there are now, and whether there's an arrow over somewhere.)
+function Trail.peek(): (number, boolean)
+	local n = 0
+	for _, c in marks do
+		n += if c.on then 1 else 0
+	end
+	return n, overOn
 end
 
 return Trail

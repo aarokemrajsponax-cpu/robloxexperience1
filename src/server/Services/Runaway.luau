@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local First = require(ReplicatedStorage.Shared.First)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Shared = require(ReplicatedStorage.Shared.Runaway)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -30,7 +31,7 @@ local function about(): { { player: Player, at: Vector3 } }
 	for _, player in Players:GetPlayers() do
 		local save = Bases.saveOf(player)
 		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
-		if save and save.step == 0 and player:GetAttribute("Place") == "home" and root and root:IsA("BasePart") then
+		if save and not First.fresh(save) and First.shows(save, "Runaway") and player:GetAttribute("Place") == "home" and root and root:IsA("BasePart") then
 			table.insert(list, { player = player, at = root.CFrame.Position })
 		end
 	end

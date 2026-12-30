@@ -43,6 +43,7 @@ Talk.onBack = function() end
 Talk.onClose = function() end
 Talk.onSlip = function() end -- the slip was pressed: on to the next line
 Talk.onHush = function() end -- ...or waved away
+Talk.onGo = function() end -- ...or its own button was: "Show me"
 
 local M: { [string]: number } = {} -- measurements, for this screen
 
@@ -114,7 +115,9 @@ end
 -- you are, so it's up at the side.
 local aside = false
 local function lay(b: GuiObject, across: number)
-	local words = b:FindFirstChild("Words") :: TextLabel
+	local words, key = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject
+	-- (Longer by what there is to press on it: his words keep their room.)
+	local more = if key.Visible then (if small then 60 else 132) else 0
 	if aside then
 		b.AnchorPoint = Vector2.zero
 		b.Size = UDim2.fromOffset(if small then 320 else 440, across / 1.3)
@@ -122,10 +125,20 @@ local function lay(b: GuiObject, across: number)
 		words.TextSize = if small then 13 else 16
 	else
 		b.AnchorPoint = Vector2.new(0.5, 1)
-		b.Size = UDim2.fromOffset(if touch then math.min(if small then 384 else 580, size.X - 24) else math.max(394, size.X * 0.3), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
+		b.Size = UDim2.fromOffset(math.min(more + (if touch then (if small then 384 else 580) else math.max(394, size.X * 0.3)), size.X - 24), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
 		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
-		words.TextSize = if small then 14 elseif touch then 19 else 16
+		words.TextSize = if small then 14 elseif touch then 19 elseif key.Visible then 18 else 16
 	end
+end
+
+-- (With something to press, his words have that much less room.)
+local function share(b: GuiObject, go: string?)
+	local across = (if small then 66 else 96) * 1.3
+	local words, key = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject
+	local wide = if go then (if small then 92 else 128) else 0
+	key.Visible = go ~= nil
+	words.Size = UDim2.new(1, -across - (if small then 28 elseif touch then 38 else 22) - wide, 1, -8)
+	lay(b, across)
 end
 
 local function makeSlip(): Box
@@ -155,8 +168,17 @@ local function makeSlip(): Box
 	words.TextWrapped = true
 	words.TextTruncate = Enum.TextTruncate.None
 	words.Position = UDim2.fromOffset(across, 4)
-	words.Size = UDim2.new(1, -across - (if small then 28 elseif touch then 38 else 22), 1, -8)
-	lay(b, across)
+	local go, said = Look.button(b, "Go", UDim2.fromOffset(if small then 88 else 122, if small then 40 else 48), Palette.Yellow, "Show me", if small then 15 else 20, function()
+		Talk.onGo()
+	end)
+	go.AnchorPoint = Vector2.new(1, 0.5)
+	go.Position = UDim2.new(1, if small then -14 elseif touch then -26 else -18, 0.5, 0)
+	go.ZIndex = 5
+	said.ZIndex = 6
+	local beat = Instance.new("UIScale")
+	beat.Name = "Beat"
+	beat.Parent = go
+	share(b, nil)
 	cross(b, if touch then 44 else 34, function()
 		Talk.onHush()
 	end)
@@ -250,13 +272,20 @@ function Talk.hide()
 	end
 end
 
--- Something in passing.
-function Talk.slip(say: string, mood: string?)
+-- Something in passing. `go`: with a button on it that takes them there, and what's on that.
+function Talk.slip(say: string, mood: string?, go: string?)
 	if gui then
 		local b: Box = slip or makeSlip()
 		if not slip then
 			slip = b
 			table.insert(boxes, b)
+		end
+		share(b.frame, go)
+		if go then
+			local t = (b.frame:FindFirstChild("Go") :: Instance):FindFirstChildWhichIsA("TextLabel", true)
+			if t then
+				t.Text = go
+			end
 		end
 		fill(b, say, mood)
 	end
@@ -330,6 +359,12 @@ function Talk.step(dt: number)
 		else
 			b.frame.Visible = false
 		end
+	end
+	local up = slip
+	if up and up.open then
+		-- (It beats, a little: it's the one thing on there to press.)
+		local beat = (up.frame:FindFirstChild("Go") :: Instance):FindFirstChild("Beat") :: UIScale
+		beat.Scale = 1 + math.max(0, math.sin(up.age * 5)) ^ 3 * 0.07
 	end
 	for k, a in answers do
 		local s = a:FindFirstChild("Lift") :: UIScale?

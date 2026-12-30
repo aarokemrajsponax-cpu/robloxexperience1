@@ -65,7 +65,7 @@ local function says(text)
 	return false
 end
 local E = Config.Economy
-check("what he says about the game is so: pets on show, nests, levels, the fare", says("room for six pets") and E.spaces == 6 and says("Ten can open") and E.nests == 10 and says("level 100") and Config.TopLevel == 100 and says("every tenth level brings a cocoon") and says("All four at level 10") and Config.Stars.every == 10 and says("$" .. E.ride .. ",") and says("This ride's free") and E.freeRides == 1)
+check("what he says about the game is so: pets on show, nests, levels, the fare", says("room for six pets") and E.spaces == 6 and says("Ten can open") and E.nests == 10 and says("level 100") and Config.TopLevel == 100 and says("every tenth level brings a cocoon") and says("All four at level 10") and Config.Stars.every == 10 and says("$" .. E.ride .. ",") and says("it's free if you can't pay") and E.freeRides == 1)
 check("...grip, boost, friends, being away, four abilities", says("three seconds") and Config.Contest.regenWait == 3 and says("back in 12 seconds") and Config.Boost.cooldown == 12 and says("20% more") and Config.Friends.first == 0.2 and says("up to 8 hours") and E.awayHours == 8 and says("four") and Config.Slots == 4 and says("last ten seconds") and Config.Round.finalTime == 10)
 
 -- The story.
@@ -207,7 +207,7 @@ for _, device in Draw.devices do
 	Talk.unslip()
 	run(1)
 	Talk.side(true)
-	Talk.slip(Book.LESSONS.arena[1].say, "Happy")
+	Talk.slip(Book.LESSONS.hello[1].say, "Happy")
 	run(4)
 	HomeHud.show(false)
 	draw("arena")

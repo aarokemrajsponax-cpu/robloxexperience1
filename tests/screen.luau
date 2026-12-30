@@ -195,7 +195,7 @@ for _, device in Draw.devices do
 	Hud.update(view({ cocoons = all }))
 	check(name .. ": every cocoon taken: go and take one", text("Top/Line") == "Hit a holder to shake it loose!")
 	show("holding", { abilities = { { name = "Dash", left = 0, of = 12, on = false }, { name = "Shield", left = 0, of = 28, on = false } }, cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, cooldowns = { Shove = { left = 3.2, of = 6 }, Boost = { left = 0, of = 12 } } })
-	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold on until zero!" and at("You/Holding").Visible and math.abs(at("You/Holding/Bar/Fill").Size.X.Scale - 0.6) < 1e-6 and text("Top/Cocoons/Cocoon3/Who") == "You!")
+	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold it till the clock hits 0!" and at("You/Holding").Visible and math.abs(at("You/Holding/Bar/Fill").Size.X.Scale - 0.6) < 1e-6 and text("Top/Cocoons/Cocoon3/Who") == "You!")
 	check(name .. ": the buttons say what they do with full hands", button("Hit").Does.Text == "Shove" and button("Hit").Face.Wait.Text == "4" and string.find(button("Grab").Does.Text, "drop") ~= nil)
 	show("hunted", { left = 38, cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 72, settled = 25 }, say = { text = "Right behind you!", hot = true }, hunted = 1, huntedSide = 0.9 })
 	check(name .. ": somebody coming for it: the edge on their side reddens, and it says so", text("Top/Line") == "Right behind you!" and at("FlashRight").BackgroundTransparency < at("FlashLeft").BackgroundTransparency - 0.1)

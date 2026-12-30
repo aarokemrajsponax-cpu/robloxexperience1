@@ -8,11 +8,13 @@ local check = Load.check
 for _, item in Load.module("src/shared/Products").list do
 	item.product = 0
 end
+local First = Load.module("src/shared/First")
 local Look = Load.module("src/client/UI/Look")
 Load.module("src/client/UI/Dress").me = 7
 local Instance, CFrame = Load.Instance, Load.CFrame
 local Vector2 = Load.roblox.Vector2
 local HomeHud = Load.module("src/client/UI/HomeHud")
+local Hud = Load.module("src/client/UI/Hud")
 local Menus = Load.module("src/client/UI/Menus")
 local Panel = Load.module("src/client/UI/Panel")
 local Toasts = Load.module("src/client/UI/Toasts")
@@ -112,29 +114,90 @@ for _, device in Draw.devices do
 			HomeHud.update(v, 1 / 30)
 		end
 	end
-	view({ nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, goal = "Your first cocoon opens in 0:07", canSkip = true, simple = true, prompt = { title = "Common cocoon", note = "0:07", ready = false } })
-	check(name .. ": a new player: no money, a free ride, one thing to do", home.Money.Amount.Text == "$0" and home.Play.Face.Fare.Text == "Free ride" and home.Goal.Visible and home.Goal.Skip.Visible)
+	-- Somebody new. (The raccoon still has their cocoon: there's nothing on the screen that says PLAY yet.)
+	local function newbie(over)
+		local v = { nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, stars = 0, simple = true, locked = true, season = false, friends = false, event = false, goals = false, shop = false, owner = false }
+		-- (Their first cocoon's open by the second of the five things: there's something to press Pets for.)
+		v.has = function(which)
+			return First.shows({ step = math.max(over.stars or 2, 2), rides = 0 }, which)
+		end
+		for k_, x in over do
+			v[k_] = x
+		end
+		return v
+	end
+	local function ringed(button)
+		local r = button and button:FindFirstChild("CueRing")
+		return r ~= nil and r.Visible
+	end
+	-- (The same, straight to the screen.)
+	local function frame(v)
+		local own = { waiting = 0, alert = false, canSkip = false }
+		for k_, x in v do
+			own[k_] = if table.find({ "season", "friends", "event", "goals", "goal" }, k_) and x == false then nil else x
+		end
+		HomeHud.update(own, 1 / 30)
+	end
+	view(newbie({ goal = "Catch him! He's got your cocoon!", prompt = { title = "Common cocoon", note = "0:07", ready = false } }))
+	check(name .. ": somebody new has one thing to do, and it isn't PLAY: there's no such button", home.Money.Amount.Text == "$0" and not home.Play.Visible and home.Goal.Visible and not home.Goal.Skip.Visible)
+	check(name .. ": ...what's waiting at the end of the five stars: the prize", home.Stars.Visible and home.Stars.Prize.Visible)
 	check(name .. ": the cocoon beside them says how long", home.Use.Visible and home.Use.Face.Title.Text == "Common cocoon" and home.Use.Face.Price.Text == "0:07")
-	check(name .. ": ...and only the menus that are any use yet", home.Menus.Pets.Visible and home.Menus.Guide.Visible and home.Menus.Settings.Visible and not home.Menus:FindFirstChild("Style").Visible and not home.Menus.Goals.Visible and not home.Menus.Weapons.Visible)
 	draw("first")
-	view({ nests = { { rarity = "Common", left = 7 } }, money = 60, income = 1, fare = 0, goal = "Your pet makes money. Step on the pad!", canSkip = true, simple = true, stars = 2, season = false, friends = false, event = false })
+	view(newbie({ goal = "Press PLAY and win a cocoon!", stars = 1, locked = false, press = "Play" }))
+	check(name .. ": they've got it back: there's PLAY, with a ring round it, it's free, and next to nothing else", home.Play.Visible and home.Play.Face.Fare.Text == "Free ride" and ringed(home.Play) and home.Play.CueArrow.Visible and not home.Menus.Weapons.Visible)
+	draw("play")
+	view(newbie({ money = 60, income = 1, goal = "Your pet makes money. Step on the pad!", stars = 2 }))
+	check(name .. ": ...and only the menus that are any use yet", home.Menus.Pets.Visible and home.Menus.Guide.Visible and home.Menus.Settings.Visible and not home.Menus:FindFirstChild("Style").Visible and not home.Menus.Goals.Visible and not home.Menus.Weapons.Visible)
 	draw("stars-2")
-	check(name .. ": the first minutes: five stars and a cocoon over the line, two of them lit", home.Stars.Visible and home.Stars.Star2.Lit.Visible and not home.Stars.Star3.Lit.Visible and home.Stars.Star3.Hole.Visible and home.Stars.Size.Y.Offset + home.Stars.Position.Y.Offset <= home.Goal.Position.Y.Offset + 1)
+	check(name .. ": the first minutes: five stars over the line, two of them lit", home.Stars.Star2.Lit.Visible and not home.Stars.Star3.Lit.Visible and home.Stars.Star3.Hole.Visible and home.Stars.Size.Y.Offset + home.Stars.Position.Y.Offset <= home.Goal.Position.Y.Offset + 1)
 	local rang = false
 	HomeHud.star(Load.roblox.Vector2.new(w / 2, h / 2), 3, function()
 		rang = true
 	end)
-	local three = { nests = { { rarity = "Common", left = 7 }, { rarity = "Rare", left = 70 }, { rarity = "Common", left = 9 } }, waiting = 0, alert = false, money = 60, income = 1, fare = 0, goal = "Press PLAY to win another cocoon!", canSkip = true, simple = true, stars = 3 }
+	local three = newbie({ nests = { { rarity = "Common", left = 7 }, { rarity = "Rare", left = 70 }, { rarity = "Common", left = 9 } }, waiting = 0, alert = false, money = 60, income = 1, goal = "Get stronger! Use the punching bag!", stars = 3, press = "Use", prompt = { title = "Train power", price = 37, ready = true } })
 	for _ = 1, 9 do
-		HomeHud.update(three, 1 / 30)
+		frame(three)
 	end
 	draw("stars-fly")
 	check(name .. ": ...a third on its way isn't lit until it's there", not rang and not home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") ~= nil and (home.Nests:FindFirstChild("Egg3") == nil or not home.Nests.Egg3.Visible))
+	check(name .. ": the button to press has a ring round it, and an arrow", ringed(home.Use) and home.Use.CueArrow.Visible)
 	for _ = 1, 30 do
-		HomeHud.update(three, 1 / 30)
+		frame(three)
 	end
 	check(name .. ": ...and then it is", rang and home.Stars.Star3.Lit.Visible and home:FindFirstChild("FlyingStar") == nil)
 	check(name .. ": ...nowhere to be taken for it yet", not home.Goal.Go.Visible and not home.Goal.GoTag.Visible)
+	-- The raccoon's back: the fight's own screen, and of this one only the stars and the money.
+	do
+		Hud.mount(gui, touch, size)
+		local function fight(shot, over, guide)
+			local g = { phase = "Fight", left = 999, playing = true, cocoons = {}, weapon = "Bat", health = 100, boosting = false, hunted = 0, huntedSide = 0, practice = true, guide = guide, cooldowns = { Hit = { left = 0, of = 0.5 }, Shove = { left = 0, of = 2.6 } } }
+			for k_, x in over do
+				g[k_] = x
+			end
+			for _ = 1, 40 do
+				frame(newbie({ money = 60, income = 1, stars = 4, locked = true, fight = true }))
+				Hud.update(g, 1 / 30)
+			end
+			draw(shot)
+		end
+		local screen = Draw.on(gui, "Fight")
+		local hit = if touch then "Tap Swing to hit him!" else "Click to hit him!"
+		fight("fight-hit", {}, { text = hit, hot = true, button = "Hit" })
+		local button = screen:FindFirstChild("Hit", true)
+		check(name .. ": the raccoon's back: what to do is on the screen, and the button that does it is ringed", string.find(Draw.said(screen), hit, 1, true) ~= nil and button.Visible and ringed(button) and not home.Menus.Pets.Visible and not home.Play.Visible)
+		fight("fight-grab", { near = "Rare" }, { text = if touch then "Tap Grab!" else "Press E to grab it!", hot = true, button = "Grab" })
+		check(name .. ": ...then the other one", not ringed(button) and ringed(screen:FindFirstChild("Grab", true)))
+		fight("fight-hold", { left = 3.4, holding = { rarity = "Rare", grip = 71, settled = 0 }, hunted = 0.5, huntedSide = 1 }, { text = "Hold on till zero!", hot = false })
+		check(name .. ": ...and then what's left on the clock", string.find(Draw.said(screen), "Hold on till zero!", 1, true) ~= nil)
+		Hud.unmount()
+	end
+	-- And the last one: PLAY.
+	HomeHud.star(Load.roblox.Vector2.new(w / 2, h / 2), 5)
+	view(newbie({ money = 60, income = 1, stars = 5, locked = false, goal = false }))
+	check(name .. ": five stars, all lit", home.Stars.Star5.Lit.Visible)
+	view(newbie({ money = 60, income = 1, stars = 5, locked = false, goal = "Press PLAY to win another cocoon!", press = "Play" }))
+	check(name .. ": ...and there's PLAY, with a ring round it, and it's free", home.Play.Visible and home.Play.Face.Fare.Text == "Free ride" and ringed(home.Play) and home.Play.CueArrow.Visible)
+	draw("open")
 	view({ goal = "Slap Hand: $450 / $2.5K", ready = { n = 3, of = 8, left = 44.2 } })
 	check(name .. ": three up there waiting: how many, and how long there is to join them", home.Ready.Visible and home.Ready.Who.Text == "3 of 8 ready" and home.Ready.When.Text == "Starts in 0:45")
 	draw("ready")
@@ -1236,6 +1299,61 @@ do
 		end
 	end
 	Look.scale = 1
+	-- What's next, on every phone there is, however long it is and however few buttons they've got yet: it's
+	-- never on top of any of them, and never cut off.
+	local onTop, shy, off = nil, nil, nil
+	for _, s in { { 640, 360 }, { 667, 375 }, { 740, 360 }, { 780, 360 }, { 844, 390 }, { 932, 430 } } do
+		local k, room = Look.fit(Vector2.new(s[1], s[2]), true)
+		Look.scale = k
+		local gui = Instance.new("PlayerGui")
+		HomeHud.mount(gui, true, room)
+		local home = Draw.on(gui, "Home")
+		local function rect(o, up)
+			local x = (if o.Parent == home then home else o.Parent) and room.X * o.Position.X.Scale + o.Position.X.Offset - o.AnchorPoint.X * o.Size.X.Offset
+			local y = (room.Y - 58 / k) * o.Position.Y.Scale + o.Position.Y.Offset - o.AnchorPoint.Y * o.Size.Y.Offset
+			return { x, y - (up or 0), x + o.Size.X.Offset, y + o.Size.Y.Offset }
+		end
+		for rides = 0, 4 do
+			local save = { step = if rides == 0 then 3 else 0, rides = rides }
+			for _, line in { "Train speed!", "Open your Legendary cocoon!", "Press PLAY to win another cocoon!", "PLAY to earn the Flying Trout! $1.24K / $12.5K", "Tag the runaway cocoon! 3 tags left  1:00" } do
+				for _, can in { false, true } do
+					local v = {
+						money = 12450, income = 38, fare = 50, waiting = 0, alert = false, canSkip = false, canGo = can, goal = line, simple = rides == 0, locked = false, stars = if rides == 0 then 2 else nil,
+						shop = true, phone = rides >= 3, away = rides >= 4 and can, has = function(name) return First.shows(save, name) end, ready = { n = 3, of = 8, left = 44.2 },
+						nests = { { rarity = "Rare", left = 0 } },
+					}
+					for _ = 1, 40 do
+						HomeHud.update(v, 1 / 30)
+					end
+					local at = s[1] .. " after " .. rides .. " (" .. line .. ")"
+					local me = rect(home.Goal)
+					if me[1] < 0 or me[3] > room.X then
+						off = off or at
+					end
+					for _, name in { "Pets", "Goals", "Weapons", "Abilities", "Style", "Shop", "Codes", "Phone", "Base", "Play", "Ready", "Friends" } do
+						local b = home:FindFirstChild(name) or home.Menus:FindFirstChild(name)
+						if b.Visible then
+							-- (The pictures stand up out of the top of the ones on the left.)
+							local it = rect(b, if b.Parent == home.Menus then 13 else 0)
+							if me[1] < it[3] and me[3] > it[1] and me[2] < it[4] and me[4] > it[2] then
+								onTop = onTop or string.format("%s is on %s: %d to %d, %d down to %d; and that's %d to %d, %d down to %d", at, name, me[1], me[3], me[2], me[4], it[1], it[3], it[2], it[4])
+							end
+						end
+					end
+					shy = shy or Draw.words(gui, Look)
+					if dir and can and (rides == 1 or rides == 4) and (s[1] == 640 or s[1] == 844) and #line > 40 then
+						Draw.screen(gui, s, dir .. "/next-" .. s[1] .. "-" .. rides .. (if #line > 44 then "b" else "a") .. ".json")
+					end
+				end
+			end
+		end
+		HomeHud.unmount()
+		gui:Destroy()
+	end
+	Look.scale = 1
+	check("on every phone, what's next has a place of its own", onTop == nil, onTop)
+	check("...all of it on the screen", off == nil, off)
+	check("...and all of its words big enough to read", shy == nil, shy)
 	check("whatever the size of the screen, there's room for what goes on it", cramped == nil, cramped)
 	check("on a computer, nothing of the home screen is under the chat", low == nil, low)
 end

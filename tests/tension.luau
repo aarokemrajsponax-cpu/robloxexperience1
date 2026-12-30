@@ -158,8 +158,14 @@ Play.press("Reveal/Next")
 tick(5)
 Play.stand(Plot.Pad)
 tick(8)
+Load.module("src/server/Services/Bases").saveOf(ava).rides = 20 -- (somebody who knows how it goes: a beginner is told other things)
+Load.server = true
+Load.module("src/server/Services/Bases").touch(ava)
+Load.server = false
+tick(1)
 Play.press("Home/Play")
 tick(3)
+
 Play.untilPhase("Look", 30)
 Play.untilPhase("Fight", 10)
 local match = Round.peek().match

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local First = require(ReplicatedStorage.Shared.First)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Eastern = require(ReplicatedStorage.Shared.Eastern)
 local Kit = require(ReplicatedStorage.Shared.Kit)
@@ -976,12 +977,14 @@ function Court.remind(now: number, save: any, big: Big)
 	if not E.on or not state then
 		return
 	end
-	arrived = if save.step ~= 0 then now + 20 else arrived or now
+	-- (Not until they've had a few battles: she's nobody they've heard of.)
+	local knows = First.shows(save, "Vespera") and not First.fresh(save)
+	arrived = if not knows then now + 20 else arrived or now
 	local day = tonumber(of("Day")) or 0
-	if of("Open") == true and told ~= day and now - (arrived :: number) > 9 and save.step == 0 then
+	if of("Open") == true and told ~= day and now - (arrived :: number) > 9 and knows then
 		told = day
 		if save.vespera.day ~= day then
-			big("VESPERA IS OPEN!", "Beat her today for a " .. E.reward.cocoon .. " cocoon and moondust.", PINK, { icon = "Butterfly" }, "Vespera's gate is open!")
+			big("VESPERA IS OPEN!", "Beat her today and take her " .. E.reward.cocoon .. " cocoon!", PINK, { icon = "Butterfly" }, "Vespera's gate is open!")
 		end
 	end
 end

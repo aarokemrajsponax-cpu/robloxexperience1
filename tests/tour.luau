@@ -200,50 +200,23 @@ for _, device in Draw.devices do
 	run(60)
 	check(name .. ": ignored, he leaves them to it", not Tour.on())
 
-	-- Now and then, after that.
+	-- After that.
 	save.orin.tour = true
 	run(120)
-	check(name .. ": he doesn't come back straight away", not Tour.on())
-	local when = nil
-	for s = 1, 400 do
-		run(1)
-		if Tour.on() then
-			when = s
-			break
-		end
-	end
-	run(1.2)
-	local ask = Pointer.peek().ask
-	check(name .. ": in a while: a new weapon they've the money for, and which button it's behind", when ~= nil and ask ~= nil and string.find(ask.say, "Squeaky Hammer", 1, true) ~= nil and Tour.peek().stops[1].menu == "Weapons", ask and ask.say)
-	draw("nudge-a")
-	press(HomeHud.button("Weapons"))
+	check(name .. ": he doesn't come back by himself", not Tour.on())
+	-- (Something he has suggested, and they've said "show me": just the one thing.)
+	Menus.open("Weapons")
+	run(0.5)
+	Menus.choose("Squeaker")
+	Tour.point("Weapons", "Stage/Get", "This one! What do you think?")
 	run(1.6)
-	check(name .. ": ...pressed: there it is, picked out", Panel.current() == "Weapons" and Panel.find("Stage/Name").Text == "Squeaky Hammer" and Pointer.peek().ask.say == "This one! What do you think?" and wrong(Look.place(Panel.find("Stage/Get"))) == nil, wrong(Look.place(Panel.find("Stage/Get"))))
+	check(name .. ": ...asked to show them something: there it is, picked out", Panel.current() == "Weapons" and Panel.find("Stage/Name").Text == "Squeaky Hammer" and Pointer.peek().ask.say == "This one! What do you think?" and wrong(Look.place(Panel.find("Stage/Get"))) == nil, wrong(Look.place(Panel.find("Stage/Get"))))
 	draw("nudge-b")
 	press(on.Card.Key)
 	run(1)
 	Panel.close()
 	run(1)
 	check(name .. ": ...and he's off again", not Tour.on() and not gui.Pointer.Enabled)
-	run(700)
-	check(name .. ": never the same thing twice in a visit", not Tour.on())
-	save.orin.tour, save.settings.tips = true, false
-	save.money = 5e6
-	run(400)
-	check(name .. ": never with his tips turned off", not Tour.on())
-	save.settings.tips = true
-	local n = 0
-	for _ = 1, 400 do
-		run(1)
-		if Tour.on() then
-			n += 1
-			run(1)
-			press(on.Card.Away)
-			run(1)
-		end
-	end
-	run(600)
-	check(name .. ": sent off once, he stays away for good", n == 1 and not Tour.on(), n)
 	for _, item in Products.list do
 		item.product = 0
 	end

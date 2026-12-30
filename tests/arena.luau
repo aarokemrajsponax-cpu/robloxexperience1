@@ -124,6 +124,9 @@ function Arena.round(opts)
 		match:addFighter(b, Stats.level(levels[k]), who, always or if opts.weapons then opts.weapons[k] else nil, if opts.slots then opts.slots[k] else nil, if type(opts.level) == "table" then opts.level[k] else opts.level)
 		if opts.fresh and k == 1 then
 			match.contest.fighters.f1.fresh = true
+			match.contest.fighters.f1.comeback = opts.comeback
+		elseif opts.ease and k == 1 then
+			match.contest.fighters.f1.ease = opts.ease
 		end
 	end
 	local spots = table.clone(Room.Spots)
