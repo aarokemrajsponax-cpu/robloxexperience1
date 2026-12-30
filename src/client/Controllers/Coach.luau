@@ -1,25 +1,19 @@
 --!strict
--- The guide in somebody's first battles: what to do this moment, shown where it's to be done. The cocoon to go
--- for has the big arrow over it and the way to it on the ground; in reach, the key to press hangs over it and
--- the button has a ring round it; and one short line at the top says the same. When they've got the hang of a
--- thing it isn't shown any more, unless they're getting nowhere (Shared/Coach). Nothing's in their way: it's
--- all only marks, and the battle goes on under them like anybody else's.
+-- The guide in somebody's first battle: one short line at the top of the screen about what's in front of them
+-- just now, and a ring round the button for it. That's all there is to it: nothing over the cocoons, nothing on
+-- the ground and nothing at the edge of the screen to say where to go. Where to go is up to them. Each thing's
+-- said once, for a few seconds, and not at all to somebody who has done it already; only if they're getting
+-- nowhere is it said again (Shared/Coach). After the first battle there's hardly a word of it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Book = require(ReplicatedStorage.Shared.Coach)
 local Config = require(ReplicatedStorage.Shared.Config)
 local First = require(ReplicatedStorage.Shared.First)
-local Nav = require(ReplicatedStorage.Shared.Nav)
 local Swing = require(ReplicatedStorage.Shared.Swing)
-local Cue = require(script.Parent.Parent.UI.Cue)
-local Trail = require(script.Parent.Parent.Views.Trail)
 
 local Coach = {}
 
 local V = Vector3.new
-local FEET = V(0, 2.6, 0) -- from the middle of a fighter to just over the floor
-local ROUTE, CHASE = 0.8, 1.5 -- at least this long between working out the way there and working it out again (and to somebody who's running),
-local ASTRAY = 9 -- and then only if they've gone this far off it, or it has moved
 local GAIN = 4 -- studs nearer: they're getting somewhere
 local WORTH: { [string]: number } = { Uncommon = 3, Rare = 9, Epic = 16 } -- studs further that anybody would go for a better one
 local BEST = 24
@@ -32,11 +26,9 @@ export type View = {
 	phase: string,
 	left: number,
 	touch: boolean,
-	calm: boolean,
 	save: any, -- (nil: not here yet)
 	playing: boolean, -- in this round, and on their feet
 	root: BasePart?,
-	camera: Camera?,
 	weapon: string,
 	swing: string, -- what its button says
 	holding: boolean,
@@ -57,12 +49,11 @@ local id = "" -- what they should be doing,
 local since = 0 -- since when with nothing to show for it,
 local least = math.huge -- and the nearest they've been to it
 local shown = false
+local shownAt = 0
 local times: { [string]: number } = {} -- how often they've done each thing
 local said: { [string]: number } = {} -- and how often it's been up in this round without their doing it
 local used: { [string]: boolean } = {} -- the powers they know about
 local target: BasePart? = nil -- the cocoon picked out for them
-local way: { Vector3 }, wayAt = {}, -math.huge
-local wayFrom, wayTo = V(0, 0, 0), V(0, 0, 0)
 local wasShove, wasBoost, wasHolding = false, false, false
 
 local function flat(v: Vector3): Vector3
@@ -71,26 +62,6 @@ end
 local function rootOf(m: Instance): BasePart?
 	local r = m:FindFirstChild("HumanoidRootPart")
 	return if r and r:IsA("BasePart") then r else nil
-end
-
--- How far they are from the way that's drawn. (It's let go of behind them as they get to each corner.)
-local function off(at: Vector3): number
-	local best, from = math.huge, wayFrom
-	for _, stop in way do
-		local along = flat(stop - from)
-		local k = if along.Magnitude > 0.1 then math.clamp(flat(at - from):Dot(along) / along:Dot(along), 0, 1) else 0
-		best = math.min(best, flat(at - (from + (stop - from) * k)).Magnitude)
-		from = stop
-	end
-	return best
-end
-
--- Nothing on the ground, over anything, or at the edge of the screen.
-local function clear(now: number, dt: number, camera: Camera?)
-	Trail.step(now, nil, {})
-	Cue.edge(now, dt, camera, nil)
-	Cue.tag(now, dt, nil)
-	shown = false
 end
 
 -- The one to go for: near, worth having, and not about to be somebody else's. (They stay with the one they've
@@ -123,20 +94,14 @@ end
 function Coach.step(v: View): Guide?
 	local now, root = v.now, v.root
 	local help = if v.save then First.help(v.save) else 0
-	if (help > 0 or shown) and not Nav.ready() then
-		-- (While they're waiting for the round, if there's time.)
-		task.spawn(Nav.prepare, task.wait)
-	end
 	if not v.playing or not root or not v.save or (v.phase ~= "Look" and v.phase ~= "Fight") then
 		if v.phase ~= "Fight" and v.phase ~= "Look" then
 			target, id = nil, ""
 			table.clear(said)
 		end
-		wasHolding = false
-		clear(now, v.dt, v.camera)
+		wasHolding, shown = false, false
 		return nil
 	end
-	Cue.calm, Trail.calm = v.calm, v.calm
 	local at = root.CFrame.Position
 	local look = flat(root.CFrame.LookVector)
 	look = if look.Magnitude > 0.05 then look.Unit else V(0, 0, -1)
@@ -214,8 +179,7 @@ function Coach.step(v: View): Guide?
 		trick = trick,
 	})
 	if not step then
-		clear(now, v.dt, v.camera)
-		id = ""
+		id, shown = "", false
 		return nil
 	end
 
@@ -228,63 +192,19 @@ function Coach.step(v: View): Guide?
 	end
 	local far = if spot then flat(spot - at).Magnitude else 0
 	if step.id ~= id then
-		id, since, least, shown, way = step.id, now, far, false, {}
+		id, since, least, shown = step.id, now, far, false
 	elseif spot and far < least - GAIN and not shown then
 		since, least = now, far
 	end
 	local wait = Book.patience(help, id, times[id] or 0, said[id] or 0)
 	if not shown and wait ~= nil and now - since >= wait then
-		shown = true
+		shown, shownAt = true, now
 		said[id] = (said[id] or 0) + 1
+	elseif shown and now - shownAt > Book.STAYS then
+		-- (They've read it. From here on it's up to them, unless they really are stuck.)
+		shown, since, least = false, now, far
 	end
-	if not shown then
-		clear(now, v.dt, v.camera)
-		shown = false
-		return nil
-	end
-
-	-- The way there.
-	if spot then
-		if not Nav.ready() then
-			way = {}
-		elseif #way == 0 or (now - wayAt > (if step.to == "taken" then CHASE else ROUTE) and ((spot - wayTo).Magnitude > 6 or off(at) > ASTRAY)) then
-			wayAt, wayFrom, wayTo = now, at - FEET, spot
-			way = Nav.path(wayFrom, spot)
-		end
-		local stops = way
-		if #stops == 0 then
-			stops = { flat(spot) + V(0, at.Y - FEET.Y, 0) }
-		end
-		-- (Right over it, wherever it has got to since; and what's behind them already isn't on the way.)
-		while #way > 1 and flat(way[1] - at).Magnitude < 4 do
-			wayFrom = table.remove(way, 1) :: Vector3
-		end
-		local last = stops[#stops]
-		stops = table.clone(stops)
-		stops[#stops] = V(spot.X, last.Y, spot.Z)
-		-- (Lower as they get to it, so that it's still on the screen.)
-		local high = (if step.to == "taken" then 12.4 else 7) + math.clamp((far - 8) / 22, 0, 1) * 3.5
-		Trail.step(now, at - FEET, stops, { high = high, bare = far < 9 or (step.to == "taken" and far < 14) })
-		Cue.edge(now, v.dt, v.camera, spot + V(0, 4, 0))
-	else
-		Trail.step(now, nil, {})
-		Cue.edge(now, v.dt, v.camera, nil)
-	end
-
-	-- And the key for it. (On a phone the button itself is marked.)
-	local over: Vector3? = nil
-	if not v.touch and step.key then
-		if step.over == "free" and spot then
-			over = spot + V(0, 6, 0)
-		elseif step.over == "taken" and spot then
-			over = spot + V(0, 10, 0)
-		elseif step.over == "close" and near then
-			local r = rootOf(near)
-			over = if r then r.CFrame.Position + V(0, 6.5, 0) else nil
-		end
-	end
-	Cue.tag(now, v.dt, over, step.key, step.word)
-	return { text = step.text, hot = step.hot, button = step.button, clock = step.clock }
+	return if shown then { text = step.text, hot = step.hot, button = step.button, clock = step.clock } else nil
 end
 
 -- (For tests.)
@@ -292,8 +212,8 @@ function Coach.peek(): { id: string, shown: boolean, times: { [string]: number }
 	return { id = id, shown = shown, times = times, target = target }
 end
 function Coach.reset()
-	id, since, least, shown = "", 0, math.huge, false
-	target, way, wayAt = nil, {}, -math.huge
+	id, since, least, shown, shownAt = "", 0, math.huge, false, 0
+	target = nil
 	wasShove, wasBoost, wasHolding = false, false, false
 	table.clear(times)
 	table.clear(said)

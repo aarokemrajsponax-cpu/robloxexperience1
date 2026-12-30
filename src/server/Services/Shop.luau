@@ -63,6 +63,22 @@ local function owned(item: Products.Item, save: Data.Save, name: string?): boole
 	return kept[name] == true
 end
 
+-- Bought once, and kept for good? (The rest get used up.)
+local function lasts(item: Products.Item): boolean
+	return item.kind ~= "time" and item.kind ~= "hatch" and item.kind ~= "storm"
+end
+-- Why there's no need to buy it just now.
+local function already(item: Products.Item, save: Data.Save): string
+	if item.kind == "time" then
+		return "You've got as many of those as you can hold"
+	elseif item.kind == "storm" then
+		return "There's lots of storm left already"
+	elseif item.kind == "hatch" then
+		return if save.rush > 0 then "You've got one of those to use already" elseif #save.hatching == 0 then "Nothing is waiting to hatch" else "It's nearly ready anyway"
+	end
+	return "You've got that already"
+end
+
 local asked: { [Player]: number } = {}
 local paying: { [Player]: { [number]: number } } = {} -- by product number: paid for, its receipt still to come
 Shop.onPressed = function(_player: Player, _item: Products.Item) end -- (set by Services/Track) Roblox's window is opening for them
@@ -77,16 +93,21 @@ function Shop.buy(player: Player, about: unknown)
 	if not item or not save then
 		return
 	end
-	if Data.trying(player) then
-		-- (It would be paid for, and gone with the pretend save.)
-		Bases.show(player, "no", { why = "Not while you're trying the start" })
+	if item.product <= 0 then
+		-- (Not on sale: for nobody, and never for nothing.)
+		Bases.show(player, "no", { why = "That isn't on sale yet" })
+		return
+	elseif (item.kind == "hatch" or item.kind == "storm") and player:GetAttribute("Rush") ~= true then
+		Bases.show(player, "no", { why = "Roblox doesn't sell that where you are" })
 		return
 	end
-	if item.product <= 0 or ((item.kind == "hatch" or item.kind == "storm") and player:GetAttribute("Rush") ~= true) then
-		return -- (not on sale: for nobody, and never for nothing)
-	end
+	-- (On a pretend save too: what's bought is theirs, and it's kept in their own. So nothing they have there is
+	-- sold to them again.)
 	local name = if item.kind == "season" then season() else item.gives
-	if owned(item, save, name) then
+	local kept = Data.kept(player) or save
+	local why = if owned(item, save, name) then already(item, save) elseif kept ~= save and lasts(item) and owned(item, kept, name) then "You've got that already, in your real save" else nil
+	if why then
+		Bases.show(player, "no", { why = why })
 		return
 	end
 	local now = os.clock()
@@ -105,13 +126,18 @@ function Shop.buy(player: Player, about: unknown)
 		return
 	end
 	if item.kind == "season" and name then
-		save.wanted = name
+		save.wanted, kept.wanted = name, name
 	end
 	Steady.run("Counting", Shop.onPressed, player, item) -- (never in the way of buying)
 	task.spawn(function()
-		pcall(function()
+		local ok = pcall(function()
 			MarketplaceService:PromptProductPurchase(player, item.product)
 		end)
+		if not ok then
+			-- (Nobody has paid anything.)
+			asked[player] = nil
+			Bases.show(player, "no", { why = "Roblox's window didn't open. Try again" })
+		end
 	end)
 end
 
@@ -169,32 +195,40 @@ function Shop.receipt(info: any): Enum.ProductPurchaseDecision
 	if not item then
 		warn("[Shop] Somebody bought product " .. info.ProductId .. ", which isn't in Shared/Products. Roblox will offer the receipt again.")
 		return LATER
-	elseif not player or id == "" or #id > 100 or Data.trying(player) then
+	elseif not player or id == "" or #id > 100 then
 		return LATER
 	end
 	local save = saveFor(player)
 	if not save then
 		return LATER
 	end
-	if not table.find(save.receipts, id) then
-		local name = thing(item, save)
-		if item.kind ~= "time" and item.kind ~= "hatch" and item.kind ~= "storm" and owned(item, save, name) then
+	-- (Whatever save they're playing on, it goes in their own, and so does its number: that's what's written down.)
+	local kept = Data.kept(player)
+	if not kept then
+		return LATER
+	end
+	if not table.find(kept.receipts, id) then
+		local name = thing(item, kept)
+		if lasts(item) and owned(item, kept, name) then
 			-- (Shouldn't happen: the button's gone once it's theirs. The owner can put it right.)
 			warn("[Shop] " .. player.Name .. " paid twice for " .. tostring(name) .. " (" .. id .. ").")
 		end
-		table.insert(save.receipts, id)
-		while #save.receipts > 60 do
-			table.remove(save.receipts, 1)
+		table.insert(kept.receipts, id)
+		while #kept.receipts > 60 do
+			table.remove(kept.receipts, 1)
 		end
 		if item.kind == "season" then
-			save.wanted = ""
+			save.wanted, kept.wanted = "", ""
+		end
+		if kept ~= save then
+			Bases.keep(kept, item, name)
 		end
 		Bases.grant(player, item, name)
 		Steady.run("Counting", Shop.onBought, player, item)
 		if paying[player] then
 			paying[player][info.ProductId] = nil
 		end
-		Risk.bought(save)
+		Risk.bought(kept)
 	end
 	return if Data.landed(player, id, Shop.WAIT) then DONE else LATER
 end
@@ -214,6 +248,9 @@ function Shop.start()
 			local list = paying[player] or {}
 			list[product] = os.clock()
 			paying[player] = list
+		elseif player then
+			-- (They thought better of it, or it didn't go through: nothing's owed, and they can ask again.)
+			asked[player] = nil
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

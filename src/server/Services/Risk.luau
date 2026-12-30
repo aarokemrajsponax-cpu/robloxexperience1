@@ -43,7 +43,8 @@ function Risk.level(save: Data.Save, now: number): number
 			quick += 1
 		end
 	end
-	return if count >= R.countries or quick >= R.quick then 2 elseif hop then 1 else 0
+	-- (Buying a lot at once is only something for the owner to see. It's never held against anybody.)
+	return if count >= R.countries then 2 elseif hop or quick >= R.quick then 1 else 0
 end
 
 local function weigh(save: Data.Save, now: number): number

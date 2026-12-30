@@ -1,13 +1,18 @@
 --!strict
 -- Something to do next, for somebody who has run out of ideas. What there is that they could do this very
--- minute, best first: what they've never tried comes before what they have, and nothing's said that they
--- can't do, can't afford, or have no reason to. Each says what it is and why anybody would want it, in one
--- short line, and where it is: client/Controllers/Sense decides when, and takes them there.
+-- minute, best first: what they've never tried comes before what they have, what they like doing before what
+-- they don't (Shared/Mind), and nothing's said that they can't do, can't afford, have no reason to, or
+-- have already said no to. Each says what it is, in one short line, and where it is: client/Controllers/Sense
+-- decides when, and takes them there.
+--
+-- They're only ever ideas. The shops above all: he'll say that there's one worth a look, and never which
+-- thing to get in it. What they do with their money is up to them.
 
 local Config = require(script.Parent.Config)
 local Economy = require(script.Parent.Economy)
 local First = require(script.Parent.First)
 local Goals = require(script.Parent.Goals)
+local Mind = require(script.Parent.Mind)
 local Pets = require(script.Parent.Pets)
 local Road = require(script.Parent.Road)
 local Short = require(script.Parent.Short)
@@ -25,6 +30,8 @@ export type Now = {
 	starts: number?, -- seconds until the next battle; nil: there's nobody going up
 	friends: number, -- of theirs, here
 	invite: boolean, -- they can ask one
+	old: { name: string, won: number }?, -- somebody else here who has been at it for ages
+	young: string?, -- and somebody who has only just come
 }
 -- Where it is: a menu (on which page, with what picked out, and what to point at in it), somewhere on the
 -- island, a game on the phone, or up in the elevator.
@@ -35,11 +42,18 @@ export type Go = {
 	play: boolean?,
 	invite: boolean?,
 }
-export type Idea = { id: string, say: string, mood: string?, act: string?, word: string?, go: Go, new: boolean }
+-- `before`: what he says first, leading up to it. `ask`: it's a question, and no is as good an answer as yes.
+export type Idea = { id: string, say: string, before: { string }?, ask: boolean?, mood: string?, act: string?, word: string?, go: Go, new: boolean }
 
-type Found = { say: string, go: Go, mood: string?, act: string?, word: string? }
--- `new`: have they never done it? `from`: not before they've been in this many battles.
-type Kind = { id: string, from: number, now: boolean?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
+type Found = { say: string, go: Go, mood: string?, act: string?, word: string?, before: { string }?, ask: boolean? }
+-- `new`: have they never done it? `from`: not before they've been in this many battles. `like`: which part of the
+-- game it belongs to (Shared/Mind).
+type Kind = { id: string, from: number, now: boolean?, like: string?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
+
+-- A different one each time there's been another battle or two.
+local function turn(lines: { string }, save: any): string
+	return lines[save.rides // 2 % #lines + 1]
+end
 
 local TRAINS: { [string]: string } = { speed = "You'll run faster.", strength = "You'll carry faster.", power = "You'll hit harder.", grip = "Cocoons will be harder to knock out of your hands." }
 
@@ -76,6 +90,10 @@ local function trails(money: number): string?
 	return best
 end
 
+-- Somebody who's won this many has been at it for ages; and with no more than this, they've only just come.
+Ideas.OLD, Ideas.YOUNG = 40, 3
+local OLD = Ideas.OLD
+
 local LIST: { Kind } = {
 	{ id = "nest", from = 4, new = function()
 		return true
@@ -88,20 +106,29 @@ local LIST: { Kind } = {
 		return nil
 	end },
 	-- The boss. She's behind the biggest gate on the island, and somebody can play for an hour without asking why.
-	{ id = "boss", from = 4, now = true, new = function(save)
+	-- Orin tells them about her, and asks. Whatever they say is fine: no, and he lets it be for a good few battles
+	-- (Mind.may), and doesn't say the same thing again when he does come back to it.
+	{ id = "boss", from = 4, now = true, like = "boss", new = function(save)
 		return save.vespera.wins == 0 and save.vespera.tries == 0
 	end, find = function(save, c)
 		local day = c.day
-		if not day or not day.open or day.beaten or save.money < day.cost then
+		if not day or not day.open or day.beaten or save.money < day.cost or (save.mind and not Mind.may(save.mind, save.rides)) then
 			return nil
 		end
+		local no = if save.mind then save.mind.her.no else 0
+		local cost = Short.money(day.cost)
+		local before, say = { "There's somebody I haven't told you about. That huge gate? It's Vespera's.", "Nobody here is stronger, and she has a cocoon you can't win anywhere else." }, "It's " .. cost .. " to go in. Would you like to fight her?"
 		if save.vespera.wins > 0 then
-			return { say = "Vespera's back! Beat her again and take another cocoon.", mood = "Worried", act = "Urgent", go = { walk = "gate" } }
+			before, say = { "Vespera's back on her feet. She'll have another cocoon with her." }, "Do you want to fight her again? It's " .. cost .. " to go in."
 		elseif save.vespera.tries > 0 then
 			-- (It's true: Config.Vespera.mercy.)
-			return { say = "Vespera's still in there. She hits softer every time you go back!", mood = "Worried", act = "Point", go = { walk = "gate" } }
+			before, say = { "I've been watching Vespera. Every time you go back, she hits a little softer." }, "Want another go at her? It's " .. cost .. "."
+		elseif no == 1 then
+			before, say = { "You've come a long way since I told you about Vespera." }, "Her gate's open, and it's " .. cost .. " to go in. Would you fight her now?"
+		elseif no >= 2 then
+			before, say = { "The lights are on behind Vespera's gate tonight." }, "I'll only ask this once more. Do you want to fight her?"
 		end
-		return { say = "Behind that huge gate there's a BOSS. Beat her and take HER cocoon!", mood = "Worried", act = "Urgent", go = { walk = "gate" } }
+		return { before = before, say = say, ask = true, mood = "Curious", act = "Point", go = { walk = "gate" } }
 	end },
 	-- (And something to save up for, once they've more than half of it.)
 	{ id = "bossSoon", from = 4, new = function(save)
@@ -109,22 +136,24 @@ local LIST: { Kind } = {
 	end, find = function(save, c)
 		local day = c.day
 		-- (Unless they've been to look at it, and he's told them about her.)
-		if day and day.open and not day.beaten and save.vespera.wins == 0 and save.vespera.tries == 0 and not save.orin.gate and save.money < day.cost and save.money >= day.cost * 0.4 then
-			return { say = "Seen the huge gate? With " .. Short.money(day.cost) .. " you can fight the BOSS in there!", mood = "Curious", act = "Point", go = { walk = "gate" } }
+		if day and day.open and not day.beaten and save.vespera.wins == 0 and save.vespera.tries == 0 and not save.orin.gate and not (save.mind and save.mind.her.at > 0) and save.money < day.cost and save.money >= day.cost * 0.4 then
+			return { say = "Curious about the huge gate? There's a boss in there. It's " .. Short.money(day.cost) .. " to go in.", mood = "Curious", act = "Point", go = { walk = "gate" } }
 		end
 		return nil
 	end },
-	{ id = "trick", from = 1, now = true, new = function(save)
+	{ id = "trick", from = 1, now = true, like = "abilities", new = function(save)
 		return next(save.abilities) == nil
 	end, find = function(save, _)
 		local best = buy(Config.Abilities, save.abilities, save.money, 0)
 		if best then
-			local a = Config.Abilities[best]
-			return { say = (if next(save.abilities) == nil then "You can get your first power! " else "You can get a new power! ") .. a.name .. ": " .. string.lower(string.sub(a.line, 1, 1)) .. string.sub(string.match(a.line, "^.-[%.!]") or a.line, 2), act = "Cheer", go = { menu = "Abilities", pick = best, at = "Stage/Get", inside = "This one! Then use it in a battle." } }
+			local lines = if next(save.abilities) == nil
+				then { "There are some interesting abilities worth exploring. Up to you!", "Ever looked at the abilities? One of those can save a cocoon." }
+				else { "There are abilities you haven't tried yet, if you're curious.", "Fancy a change of tricks? Have a look through the abilities sometime." }
+			return { say = turn(lines, save), mood = "Curious", act = "Think", go = { menu = "Abilities" } }
 		end
 		return nil
 	end },
-	{ id = "weapon", from = 1, now = true, new = function(save)
+	{ id = "weapon", from = 1, now = true, like = "weapons", new = function(save)
 		return count(save.weapons) <= 1
 	end, find = function(save, _)
 		local held = Config.Weapons[save.weapon]
@@ -133,7 +162,10 @@ local LIST: { Kind } = {
 		end
 		local best = buy(Config.Weapons, save.weapons, save.money, if held then held.price else 0)
 		if best then
-			return { say = "You can get the " .. Config.Weapons[best].name .. " now! It hits harder than yours.", act = "Cheer", go = { menu = "Weapons", pick = best, at = "Stage/Get", inside = "This one! What do you think?" } }
+			local lines = if count(save.weapons) <= 1
+				then { "Check out the Weapons Shop when you're ready. There's more than bats!", "They all swing differently, the weapons. Have a look round sometime." }
+				else { "There are a few in the Weapons Shop you haven't had in your hands yet.", "Still happy with what you're swinging? The Weapons Shop's always open." }
+			return { say = turn(lines, save), mood = "Curious", act = "Think", go = { menu = "Weapons" } }
 		end
 		return nil
 	end },
@@ -143,11 +175,11 @@ local LIST: { Kind } = {
 		local all, most = Economy.trained(save.levels, save.stars or 0)
 		local price = Economy.starPrice(save.stars or 0)
 		if all >= most and price and price <= save.money then
-			return { say = "You're ready to EVOLVE! All your pets will earn more, for good.", act = "Cheer", go = { menu = "Goals", tab = "Stars" } }
+			return { say = "You've trained enough to evolve! All your pets would earn more, for good.", act = "Cheer", go = { menu = "Goals", tab = "Stars" } }
 		end
 		return nil
 	end },
-	{ id = "fuse", from = 1, now = true, new = function(save)
+	{ id = "fuse", from = 1, now = true, like = "pets", new = function(save)
 		for _, p in save.pets do
 			if p.finish then
 				return false
@@ -165,21 +197,21 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "trade", from = 1, now = true, new = function(save)
+	{ id = "trade", from = 1, now = true, like = "pets", new = function(save)
 		return not (save.counts and save.counts.Trade)
 	end, find = function(save, _)
 		return if Economy.spares(save) then { say = "Five spare pets? Swap them for one better cocoon!", act = "Point", go = { menu = "Pets", tab = "Trade" } } else nil
 	end },
-	{ id = "stand", from = 1, new = function()
+	{ id = "stand", from = 1, like = "pets", new = function()
 		return false
 	end, find = function(save, _)
 		local price = Economy.spacePrice(save.spaces)
 		if price and price <= save.money and #save.pets > save.spaces then
-			return { say = "One of your pets has nowhere to stand. Get it a spot, and it earns too!", mood = "Curious", act = "Think", go = { menu = "Pets", inside = "One more spot, right here!", at = "Space" } }
+			return { say = "One of your pets has nowhere to stand. There's room for more, if you want it.", mood = "Curious", act = "Think", go = { menu = "Pets" } }
 		end
 		return nil
 	end },
-	{ id = "train", from = 1, new = function(save)
+	{ id = "train", from = 1, like = "train", new = function(save)
 		local all = 0
 		for _, level in save.levels do
 			all += level
@@ -188,11 +220,11 @@ local LIST: { Kind } = {
 	end, find = function(save, _)
 		local kind, price = Economy.easiest(save.levels)
 		if kind and price and price <= save.money then
-			return { say = "You've got the money to train! " .. TRAINS[kind], act = "Point", go = { walk = kind } }
+			return { say = "Feel like a workout? You've got enough for one. " .. TRAINS[kind], act = "Point", go = { walk = kind } }
 		end
 		return nil
 	end },
-	{ id = "level", from = 1, new = function(save)
+	{ id = "level", from = 1, like = "pets", new = function(save)
 		for _, p in save.pets do
 			if p.level > 1 then
 				return false
@@ -204,7 +236,7 @@ local LIST: { Kind } = {
 		local price = if best then Economy.petPrice(best) else nil
 		local pet = if best then Pets.byId[best.id] else nil
 		if best and price and pet and price <= save.money then
-			return { say = "Level up your " .. pet.name .. " and it'll earn you more!", act = "Point", go = { menu = "Pets", pick = "#" .. best.uid, at = "Picked/Upgrade", inside = "Right here! It's worth it." } }
+			return { say = "Pets can level up, you know. Your " .. pet.name .. " would earn more. Take a look sometime.", act = "Point", go = { menu = "Pets", pick = "#" .. best.uid } }
 		end
 		return nil
 	end },
@@ -222,7 +254,7 @@ local LIST: { Kind } = {
 	end, find = function(_, c)
 		return if c.storm then { say = "It's a Cocoon Storm! There are two GREAT cocoons in every battle!", act = "Urgent", word = "Play", go = { play = true } } else nil
 	end },
-	{ id = "goals", from = 2, new = seen("goals"), find = function(save, c)
+	{ id = "goals", from = 2, like = "goals", new = seen("goals"), find = function(save, c)
 		local left, list = 0, Goals.list(save.goals, c.me, c.now)
 		for _, g in list do
 			left += if g.did < g.most then 1 else 0
@@ -245,19 +277,31 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "cuddle", from = 3, new = seen("cuddle"), find = function(save, _)
+	{ id = "cuddle", from = 3, like = "phone", new = seen("cuddle"), find = function(save, _)
 		local best = Economy.sorted(save.pets)[1]
 		local pet = if best then Pets.byId[best.id] else nil
 		return if pet then { say = "Your " .. pet.name .. " wants a cuddle! It's on your phone.", mood = "Wink", act = "Point", go = { phone = "Cuddle" } } else nil
 	end },
-	{ id = "phone", from = 3, new = seen("phone"), find = function()
+	-- (Whoever's new does best with somebody to watch, and whoever's old here likes to be watched. Only if they're
+	-- both about, and only an idea.)
+	{ id = "mentor", from = 3, new = seen("mentor"), find = function(save, c)
+		local old = c.old
+		if not old or save.won >= OLD / 3 then
+			return nil
+		end
+		return { say = old.name .. "'s won " .. old.won .. " cocoons. Go up with them and see how they do it!", mood = "Wink", act = "Point", word = "Play", go = { play = true } }
+	end },
+	{ id = "young", from = OLD, new = seen("young"), find = function(save, c)
+		return if c.young and save.won >= OLD then { say = c.young .. " is new round here. Want to go up together and show them how it's done?", mood = "Wink", act = "Nod", word = "Play", go = { play = true } } else nil
+	end },
+	{ id = "phone", from = 3, like = "phone", new = seen("phone"), find = function()
 		return { say = "Waiting for something? There are games on your phone, with your own pet in!", mood = "Wink", act = "Point", go = { phone = "Pet Flaps" } }
 	end },
-	{ id = "style", from = 3, new = function(save)
+	{ id = "style", from = 3, like = "style", new = function(save)
 		return next(save.styles) == nil
 	end, find = function(save, _)
 		local best = if next(save.styles) == nil then trails(save.money) else nil
-		return if best then { say = "Want to leave a trail behind you when you run? You can get one!", mood = "Wink", act = "Point", go = { menu = "Style", pick = best } } else nil
+		return if best then { say = "Some people leave a trail behind them when they run. It's all under Style.", mood = "Wink", act = "Point", go = { menu = "Style" } } else nil
 	end },
 	{ id = "friend", from = 4, new = seen("friend"), find = function(_, c)
 		if c.friends > 0 or not c.invite then
@@ -275,7 +319,7 @@ local LIST: { Kind } = {
 		return if n < all then { say = "You've found " .. n .. " of " .. all .. " pets. Want to see who's missing?", mood = "Curious", act = "Think", go = { menu = "Pets", tab = "Book" } } else nil
 	end },
 	-- (There's always this.)
-	{ id = "again", from = 1, new = function()
+	{ id = "again", from = 1, like = "battle", new = function()
 		return false
 	end, find = function(_, c)
 		local s = c.starts
@@ -285,59 +329,58 @@ local LIST: { Kind } = {
 
 -- The best there is for them now. `told`: what he's said already this visit. nil: nothing new to say.
 local function idea(kind: Kind, found: Found, new: boolean): Idea
-	return { id = kind.id, say = found.say, mood = found.mood or "Happy", act = found.act, word = found.word, go = found.go, new = new }
+	return { id = kind.id, say = found.say, before = found.before, ask = found.ask, mood = found.mood or "Happy", act = found.act, word = found.word, go = found.go, new = new }
+end
+local LIKED = 6
+-- (Turned down, more than once: he's got the message.)
+local function sick(save: any, id: string): boolean
+	return save.mind ~= nil and Mind.sick(save.mind, id)
 end
 function Ideas.best(save: any, c: Now, told: { [string]: boolean }): Idea?
 	if First.fresh(save) then
 		return nil -- (they know what's next: there's only the one thing)
 	end
-	local second: Idea? = nil
-	for _, kind in LIST do
-		if not told[kind.id] and save.rides >= kind.from then
+	local best: Idea?, most = nil, -math.huge
+	for k, kind in LIST do
+		if not told[kind.id] and save.rides >= kind.from and not sick(save, kind.id) then
 			local new = kind.new(save)
-			if new or not second then
+			-- (In the order they're in up there, but for what they like most, which comes up to a few places sooner.)
+			local score = (if new then 100 else 0) - k + (if kind.like and save.mind then Mind.liking(save.mind, kind.like) * LIKED else 0)
+			if score > most then
 				local found = kind.find(save, c)
-				if found and new then
-					return idea(kind, found, true)
-				elseif found then
-					second = idea(kind, found, false)
+				if found then
+					best, most = idea(kind, found, new), score
 				end
 			end
 		end
 	end
-	return second
+	return best
 end
 
 local BY: { [string]: Kind } = {}
+Ideas.IDS = {} :: { [string]: boolean }
 for _, kind in LIST do
 	BY[kind.id] = kind
+	Ideas.IDS[kind.id] = true
 end
 
--- What there's the money for just now that's new to them: what the line at the top of the screen says to get
--- before anything else. The first power there is and the first weapon that's better than the one they came
--- with; and after those whichever's finest. (One more level of training is always cheaper, and never as much
--- fun: it's for when there's none of this.)
-local FIRSTS = { { id = "trick", line = "Get your first power!" }, { id = "weapon", line = "Get a better weapon!" } }
-function Ideas.get(save: any, c: Now): (string?, Go?)
-	local line: string?, go: Go?, most = nil, nil, 0
-	for _, f in FIRSTS do
-		local kind = BY[f.id]
-		local found = kind.find(save, c)
-		if found and kind.new(save) then
-			return f.line, found.go
-		elseif found then
-			local pick = found.go.pick :: string
-			local thing: any = if f.id == "weapon" then Config.Weapons[pick] else Config.Abilities[pick]
-			if thing.price > most then
-				line, go, most = "Get " .. (if f.id == "weapon" then "the " else "") .. thing.name .. "!", found.go, thing.price
-			end
+-- The shops with something in them that they could have and haven't: what the line at the top of the screen may
+-- mention for a moment when they get home (Controllers/Home), and no more than mention. It never says what to
+-- get, and nothing in there is pointed at.
+export type Shelf = { id: string, menu: string, line: string }
+local SHELVES: { Shelf } = {
+	{ id = "trick", menu = "Abilities", line = "There are some interesting abilities worth exploring." },
+	{ id = "weapon", menu = "Weapons", line = "Check out the Weapons Shop when you're ready." },
+	{ id = "stand", menu = "Pets", line = "Take a look at your pets whenever you get a chance." },
+}
+function Ideas.shelves(save: any, c: Now): { Shelf }
+	local out = {}
+	for _, s in SHELVES do
+		if not sick(save, s.id) and BY[s.id].find(save, c) then
+			table.insert(out, s)
 		end
 	end
-	local stand = BY.stand.find(save, c)
-	if stand and (Economy.spacePrice(save.spaces) or 0) > most then
-		line, go = "Get another pet stand!", stand.go
-	end
-	return line, go
+	return out
 end
 
 -- Something they've never done and now could, worth saying there and then instead of once they're bored
@@ -352,7 +395,7 @@ function Ideas.chance(save: any, c: Now, told: { [string]: boolean }): Idea?
 		end
 	end
 	for _, kind in LIST do
-		if kind.now and not told[kind.id] and save.rides >= kind.from and kind.new(save) then
+		if kind.now and not told[kind.id] and save.rides >= kind.from and not sick(save, kind.id) and kind.new(save) then
 			local found = kind.find(save, c)
 			if found then
 				return idea(kind, found, true)
@@ -363,7 +406,7 @@ function Ideas.chance(save: any, c: Now, told: { [string]: boolean }): Idea?
 end
 
 -- What their own screen notes down, the first time they try it.
-Ideas.NOTES = { "goals", "phone", "cuddle", "friend", "book" }
+Ideas.NOTES = { "goals", "phone", "cuddle", "friend", "book", "mentor", "young" }
 Ideas.LIST = LIST
 
 return Ideas

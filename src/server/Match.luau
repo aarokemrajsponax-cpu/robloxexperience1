@@ -90,7 +90,7 @@ type Self = {
 	crowned: number?,
 	danger: { { at: Vector3, reach: number } },
 	rushed: boolean, -- the last stretch has begun
-	rivals: { [string]: Rival.Rival }, -- for whoever's in one of their first few battles
+	rivals: { [string]: Rival.Rival }, -- what's in store for each of the people in it
 	still: { [string]: { at: Vector3, since: number, swings: number } }, -- where each player last moved from, and when
 	prods: { [string]: number }, -- which computer players have been sent to wake somebody up, and until when
 	woken: { [string]: number }, -- how often that's been done for each player
@@ -668,9 +668,10 @@ local function stolen(self: Match, event: Contest.Event)
 	end
 end
 
--- One of their first few battles: somebody will be coming for them (Server/Rival).
-function Match.first(self: Match, id: string, battle: number)
-	self.rivals[id] = Rival.new(id, battle)
+-- Which battle of theirs this is, and how good the others are for them: somebody will be coming for them
+-- (Server/Rival).
+function Match.first(self: Match, id: string, battle: number, level: number?)
+	self.rivals[id] = Rival.new(id, battle, level, self.random)
 end
 local function arena(self: Match): Rival.Round
 	return {
@@ -718,7 +719,7 @@ local function prod(self: Match, now: number)
 			continue
 		end
 		local rival: Rival.Rival? = self.rivals[id]
-		local wait_ = if fighter.holding then (if rival then I.hold else math.huge) elseif rival and rival.battle == 1 then I.first else I.after
+		local wait_ = if fighter.holding then (if rival and rival.battle <= Config.First.gang.to then I.hold else math.huge) elseif rival and rival.battle == 1 then I.first else I.after
 		if now - was.since < wait_ then
 			continue
 		end

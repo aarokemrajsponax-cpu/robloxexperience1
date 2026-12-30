@@ -12,6 +12,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local First = require(ReplicatedStorage.Shared.First)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Ideas = require(ReplicatedStorage.Shared.Ideas)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -231,12 +233,17 @@ function Bases.refund(player: Player, amount: number)
 end
 
 -- Takes the money, or says there isn't enough. What it's for ("Weapon", "Trout") is only for counting.
+-- (What they put their money into says something about what they like.)
+local SPENT: { [string]: string } = { Training = "train", ["Pet level"] = "pets", Stand = "pets", Star = "pets", Weapon = "weapon", Ability = "ability", Style = "style" }
 local function spend(home: Home, price: number, on: string, what: string?): boolean
 	if home.save.money < price then
 		show(home.player, "poor", { price = price, short = price - home.save.money })
 		return false
 	end
 	home.save.money -= price
+	if SPENT[on] then
+		Mind.see(home.save.mind, SPENT[on])
+	end
 	changed(home, true)
 	Bases.onSpent(home.player, price, on, what or on, home.save.money)
 	return true
@@ -809,6 +816,15 @@ function ASK.orin(home, about)
 	end
 end
 
+-- Something only their screen can see: they took Orin up on an idea, say, or waved him away. (It's their
+-- device's word, so nothing goes by it but what's shown to them.)
+function ASK.saw(home, about)
+	local what, id = if type(about) == "table" then about.what else nil, if type(about) == "table" then about.id else nil
+	if type(what) == "string" and Mind.SCREEN[what] then
+		Mind.heard(home.save.mind, home.save.rides, what, if type(id) == "string" and Ideas.IDS[id] then id else nil)
+	end
+end
+
 -- The While You Wait phone: a game begun, or how one went. (Their device plays it, so it's their device's
 -- word; but not for more than there has been time for. It's worth nothing but having done it.)
 function ASK.phone(home, about)
@@ -948,6 +964,7 @@ local function opened(player: Player, save: Data.Save)
 	tally(player, save)
 	bests(home)
 	local now = clock()
+	Mind.wake(save.mind, math.floor(now / 86400))
 	if save.seen == 0 then
 		-- Someone new: a cocoon already opening, and almost ready.
 		table.insert(save.hatching, { nest = 1, rarity = E.starter.rarity, opens = now + E.starter.open, of = E.starter.open })
@@ -1125,13 +1142,8 @@ end
 
 -- Something paid for with Robux (Services/Shop): theirs, and put straight to use if there's room.
 Bases.onStorm = function(_player: Player) end -- (set by Services/Party) they've paid for a Cocoon Storm
-function Bases.grant(player: Player, item: Products.Item, name: string?)
-	local home = homes[player]
-	if not home then
-		return
-	end
-	local s = home.save
-	local used: boolean? = nil
+-- (`Bases.keep`: only written into a save, with nobody there to see it.)
+function Bases.keep(s: Data.Save, item: Products.Item, name: string?)
 	if item.kind == "weapon" and name then
 		s.weapons[name] = true
 		s.weapon = name
@@ -1148,14 +1160,9 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 	elseif item.kind == "time" then
 		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 1))
 	elseif item.kind == "hatch" then
-		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
 		s.rush = math.min(Config.Rush.most, s.rush + 1)
-		used = hurry(home)
-	elseif item.kind == "storm" then
-		Bases.onStorm(player)
 	elseif item.kind == "auto" then
 		s.auto = true
-		home.padAt = 0
 	elseif item.kind == "pack" then
 		s.pack = true
 		local worn: any = s
@@ -1168,11 +1175,27 @@ function Bases.grant(player: Player, item: Products.Item, name: string?)
 				worn[Config.Styles[x.gives].kind] = x.gives
 			end
 		end
-		dress(home)
 	elseif name and Config.Styles[name] then
 		s.styles[name] = true
 		local worn: any = s
 		worn[Config.Styles[name].kind] = name
+	end
+end
+function Bases.grant(player: Player, item: Products.Item, name: string?)
+	local home = homes[player]
+	if not home then
+		return
+	end
+	Bases.keep(home.save, item, name)
+	local used: boolean? = nil
+	if item.kind == "hatch" then
+		-- (Used at once. If they've nothing hatching by now, it's kept for the next that is.)
+		used = hurry(home)
+	elseif item.kind == "storm" then
+		Bases.onStorm(player)
+	elseif item.kind == "auto" then
+		home.padAt = 0
+	elseif item.kind == "pack" or item.kind == "season" or item.kind == "style" then
 		dress(home)
 	end
 	show(player, "paid", { item = item.id, name = name, used = used })

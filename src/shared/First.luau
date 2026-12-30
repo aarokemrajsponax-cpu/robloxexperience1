@@ -38,6 +38,9 @@ end
 function First.shows(save: Kept, name: string): boolean
 	if name == "Pets" then
 		return save.step ~= First.OPEN
+	elseif name == "Shop" then
+		-- (Whoever wants to buy something needn't wait for anything but the first battle, which is a minute away.)
+		return save.rides >= 1
 	end
 	-- (Home from the first battle there are the rest of the stars to get, and then all this.)
 	local from = Config.First.shows[name]

@@ -57,7 +57,7 @@ end
 local offered = false
 for _ = 1, 60 do
 	tick(0.5)
-	offered = offered or string.find(find("Home/Goal/Text").Text, "Free try: " .. NAME .. " for one round!", 1, true) ~= nil
+	offered = offered or string.find(find("Home/Goal/Text").Text, "Free try, if you like: " .. NAME .. ", for one round", 1, true) ~= nil
 end
 check("after a few rounds, the goal line offers a round with one", offered, find("Home/Goal/Text").Text)
 local held = save.weapon

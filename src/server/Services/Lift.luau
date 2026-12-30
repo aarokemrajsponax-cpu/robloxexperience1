@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local First = require(ReplicatedStorage.Shared.First)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Bases = require(script.Parent.Bases)
@@ -47,14 +48,27 @@ end
 local lent: { [Player]: string? } = {} -- what they're trying, this round
 local tried: { [Player]: string? } = {} -- and one they've tried, till they're home to hear about it
 
+local since: { [Player]: number } = {} -- when they last got home
+-- How somebody plays, a little at a time (Shared/Mind).
+local function saw(player: Player, what: string)
+	local save = Bases.saveOf(player)
+	if save then
+		Mind.see(save.mind, what)
+	end
+end
+
 local function goHome(player: Player)
 	if moving[player] or not RoundService.isAboard(player) then
 		return
 	end
 	take(player, "home", function()
+		if RoundService.fighting(player) then
+			saw(player, "quit")
+		end
 		local back = RoundService.leave(player)
 		Bases.refund(player, back)
 		Bases.arrive(player)
+		since[player] = os.clock()
 		if tried[player] then
 			Bases.show(player, "tried", { thing = tried[player] })
 			tried[player] = nil
@@ -80,6 +94,16 @@ function Lift.start()
 		local paid = Bases.fare(player)
 		if paid then
 			owed[player] = paid
+			local home = since[player]
+			if save and home and not First.fresh(save) then
+				local spent = os.clock() - home
+				if spent < Config.Mind.straight then
+					saw(player, "straight")
+				elseif spent > Config.Mind.linger then
+					saw(player, "lingered")
+				end
+			end
+			since[player] = nil
 			take(player, "arena", function()
 				owed[player] = nil
 				RoundService.board(player, paid, os.clock())
@@ -95,6 +119,7 @@ function Lift.start()
 			local paid = Bases.fare(player)
 			if paid then
 				RoundService.again(player, paid)
+				saw(player, "straight")
 				Bases.show(player, "staying")
 			end
 		end
@@ -105,7 +130,7 @@ function Lift.start()
 	RoundService.onQuit = Bases.refund
 	Bases.onClosed = function(player: Player): number
 		local back = owed[player] or 0
-		owed[player], lent[player], tried[player] = nil, nil, nil
+		owed[player], lent[player], tried[player], since[player] = nil, nil, nil, nil
 		return back + RoundService.leave(player)
 	end
 	RoundService.going = Lift.moving
@@ -143,7 +168,7 @@ function Lift.start()
 	end
 	RoundService.first = function(player: Player): number?
 		local save = Bases.saveOf(player)
-		return if save and save.rides <= Config.First.gang.to then math.max(1, save.rides) else nil
+		return if save then math.max(1, save.rides) else nil
 	end
 	RoundService.comeback = Bases.comeback
 	RoundService.skill = function(player: Player): number
@@ -158,6 +183,9 @@ function Lift.start()
 				paid = paid or (name ~= "" and Config.Abilities[name].premium == true)
 			end
 			save.skill = Skill.after(save.skill, score, share, paid, Skill.far(save :: any))
+		end
+		if score then
+			saw(player, if did.won > 0 then "won" else "lost")
 		end
 		tried[player] = lent[player] or tried[player]
 		if did.won == 0 then

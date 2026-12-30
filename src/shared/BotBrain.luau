@@ -401,7 +401,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 					brain.strollTo = brain.strollTo or beside(here, turn + k * 1.05, brain.random:NextNumber(9, 24))
 				end
 				brain.strollTo = brain.strollTo or Room.Spots[brain.random:NextInteger(1, #Room.Spots)]
-				brain.restUntil = now + brain.random:NextNumber(2.4, 5)
+				brain.restUntil = now + brain.random:NextNumber(1.8, 3.8)
 			elseif to and flat(here, to) < 2 then
 				brain.strollTo = nil
 			elseif to then

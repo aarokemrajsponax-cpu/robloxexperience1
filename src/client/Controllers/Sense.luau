@@ -5,10 +5,14 @@
 -- that takes them to it. And the moment there's something they've never been able to do and now can (their
 -- first power, say), he says that without waiting for them to be bored. He never says the same thing twice in a visit, leaves whoever isn't there alone,
 -- and stops when he's told to: the tips can be turned off, and waving him away counts.
+--
+-- What comes of each of them is noted (Shared/Mind), and that's what makes him good company: whoever goes along
+-- with his ideas hears a few more, and whoever would sooner find things out for themselves is left to it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local First = require(ReplicatedStorage.Shared.First)
 local Ideas = require(ReplicatedStorage.Shared.Ideas)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Orin = require(script.Parent.Orin)
 
 local Sense = {}
@@ -29,6 +33,7 @@ export type View = {
 	free: boolean, -- nothing else is going on, on the screen or off it
 	about: () -> Ideas.Now,
 	take: (go: Ideas.Go) -> (), -- they'd like to be shown
+	saw: (what: string, id: string?) -> (), -- something to remember about them (Mind.SCREEN)
 }
 
 local anchor: Vector3? = nil
@@ -42,9 +47,16 @@ local told: { [string]: boolean } = {}
 local was: { [string]: number } = {}
 local done: { [string]: boolean } = {}
 local why, last = "", ""
+local up: { id: string, seen: boolean }? = nil -- the one he's saying, and nothing has come of yet
+local saw = function(_what: string, _id: string?) end
 
 Orin.waved = function()
 	waves += 1
+	local u = up
+	if u then
+		up = nil
+		saw("waved", u.id)
+	end
 end
 
 -- How much of each sort of thing they've ever done.
@@ -64,6 +76,22 @@ end
 -- At home, every frame.
 function Sense.step(v: View)
 	local now, save, at = v.now, v.save, v.at
+	saw = v.saw
+	local u = up
+	if u then
+		if Orin.suggesting() then
+			u.seen = true
+		elseif u.seen then
+			-- (It came and went.)
+			up = nil
+			saw("passed", u.id)
+		elseif Orin.quiet() then
+			up = nil -- (he never got round to it)
+		end
+	end
+	-- (How much they like to hear from him.)
+	local gap = if save.mind then Mind.gap(save.mind, save.rides) else 1
+	local ease = math.sqrt(math.max(1, gap))
 	local home = homeAt or now
 	if not homeAt then
 		homeAt, stillAt, didAt = now, now, now
@@ -94,17 +122,17 @@ function Sense.step(v: View)
 		return
 	end
 	local idea: Ideas.Idea? = nil
-	if now - saidAt >= SOON * (1 + waves) and now - since > 3 and now - askedAt >= 1 then
+	if now - saidAt >= SOON * (1 + waves) * gap and now - since > 3 and now - askedAt >= 1 then
 		askedAt = now
 		idea = Ideas.chance(save, v.about(), told)
 		why = if idea then "chance" else why
 	end
 	if not idea then
-		if now - saidAt < GAP * (1 + waves) * 2 ^ math.clamp(missed - 1, 0, 2) then
+		if now - saidAt < GAP * (1 + waves) * gap * 2 ^ math.clamp(missed - 1, 0, 2) then
 			return
 		end
 		local set = done.battle and done.hatch and done.train
-		why = if set and now - didAt > AFTER then "done" elseif now - stillAt > STILL then "still" elseif now - didAt > WANDER then "wander" else ""
+		why = if set and now - didAt > AFTER then "done" elseif now - stillAt > STILL * ease then "still" elseif now - didAt > WANDER * ease then "wander" else ""
 		if why == "" then
 			return
 		end
@@ -119,18 +147,42 @@ function Sense.step(v: View)
 	told[idea.id], last, moved = true, idea.id, false
 	missed += 1
 	table.clear(done)
-	Orin.suggest({ say = idea.say, mood = idea.mood, act = idea.act }, {
-		word = idea.word or "Show me",
+	up = { id = idea.id, seen = false }
+	local lines: { any } = {}
+	for _, say in idea.before or ({} :: { string }) do
+		table.insert(lines, { say = say, mood = idea.mood, act = "Think" })
+	end
+	table.insert(lines, { say = idea.say, mood = idea.mood, act = idea.act })
+	Orin.suggest(lines, {
+		word = if idea.ask then "Yes" else idea.word or "Show me",
 		act = function()
-			waves, missed = 0, 0
+			waves, missed, up = 0, 0, nil
+			v.saw(if idea.ask then "herYes" else "took", idea.id)
 			v.take(idea.go)
+			if idea.ask then
+				Orin.answered(true)
+			end
 		end,
+		-- (No is an answer like any other. It isn't held against him, and it isn't asked again for a long while.)
+		no = if idea.ask then function()
+			missed, up = 0, nil
+			v.saw("herNo", idea.id)
+			told[idea.id] = nil -- (when he may ask again is Mind.may's business from here on)
+			Orin.answered(false)
+		end else nil,
 	})
 end
 
 -- Gone from home.
 function Sense.left()
-	homeAt, freeAt, anchor = nil, nil, nil
+	homeAt, freeAt, anchor, up = nil, nil, nil, nil
+end
+
+-- These have been brought up some other way: he needn't.
+function Sense.said(ids: { string })
+	for _, id in ids do
+		told[id] = true
+	end
 end
 
 -- (For tests.)

@@ -1,10 +1,10 @@
 --!strict
--- What somebody new should do this very moment of a battle, in a few words, and which button does it. One
+-- What might help somebody new this very moment of a battle, in a few words, and which button does it. One
 -- thing at a time, and always the thing that matters: get to a cocoon, pick it up, hold on to it, get them
 -- off it, get it back from whoever took it; and if there's none to be had, take somebody else's. Who's told,
 -- and how soon, goes by how many battles they've been in (Shared/First) and by whether they're getting
--- anywhere: nobody is told to do what they're doing. This only decides; client/Controllers/Coach looks at the
--- arena, and draws it.
+-- anywhere: nobody is told to do what they're doing, or what they've done before. This only decides;
+-- client/Controllers/Coach looks at the arena, and says it.
 
 local Config = require(script.Parent.Config)
 
@@ -27,13 +27,8 @@ export type See = {
 	trick: { name: string, slot: number }?, -- a power that would help just now, that they've never used
 	thief: string?, -- somebody's just had theirs off them, and still has it: his name
 }
--- `to`: what there's an arrow over, and on the ground to it. `over`: what the key to press hangs over.
-export type Step = {
-	id: string, text: string, hot: boolean,
-	button: string?, key: string?, word: string?, clock: boolean?,
-	to: string?, -- "free" or "taken"
-	over: string?, -- "free", "taken" or "close"
-}
+-- `to`: what it's about, so that it can be seen whether they're getting any nearer to it.
+export type Step = { id: string, text: string, hot: boolean, button: string?, clock: boolean?, to: string? } -- "free" or "taken"
 
 local C, R = Config.Contest, Config.Round
 
@@ -44,61 +39,64 @@ function Coach.next(s: See): Step?
 		if not s.free then
 			return nil
 		elseif s.reach then
-			return { id = "ready", text = "Stay right here! Grab it at GO!", hot = false, to = "free" }
+			return { id = "ready", text = "Stay close to this one. You can grab it at GO!", hot = false, to = "free" }
 		end
-		return { id = "go", text = "Run to that cocoon!", hot = true, to = "free" }
+		return { id = "go", text = "Pick a cocoon, and get close to it.", hot = false, to = "free" }
 	elseif s.phase ~= "Fight" then
 		return nil
 	end
 	if s.holding then
 		if s.shove and s.close and s.close <= C.shoveReach then
-			return { id = "shove", text = if touch then "Tap Shove to push them off!" else "Click to shove them off!", hot = true, button = "Hit", key = "CLICK", word = "SHOVE", over = "close" }
+			return { id = "shove", text = if touch then "Tap Shove to push them off!" else "Click to shove them off!", hot = true, button = "Hit" }
 		elseif s.trick then
 			return { id = "trick", text = (if touch then "Tap " else "Press " .. s.trick.slot .. " for ") .. s.trick.name .. "!", hot = true, button = "Ability" .. s.trick.slot }
 		elseif s.boost and s.hunted >= 0.35 then
 			return { id = "boost", text = if touch then "They want it! Tap Boost and run!" else "They want it! Press Q and run!", hot = true, button = "Boost" }
 		end
-		return { id = "hold", text = "Hold it till the clock hits 0!", hot = false, clock = true }
+		return { id = "hold", text = "Yours! Hold on to it till the clock hits 0.", hot = false, clock = true }
 	end
 	local late = s.left <= R.finalTime
 	if s.thief then
 		-- (Whatever else there is to be had: that one was theirs.)
 		if s.near then
-			return { id = "hit", text = if touch then "Tap " .. s.swing .. " till they drop it!" else "Click till they drop it!", hot = true, button = "Hit", key = "CLICK", word = "HIT", to = "taken", over = "taken" }
+			return { id = "hit", text = if touch then "Tap " .. s.swing .. " till they drop it!" else "Click till they drop it!", hot = true, button = "Hit", to = "taken" }
 		end
 		return { id = "back", text = "Get it back from " .. s.thief .. "!", hot = true, to = "taken" }
 	elseif s.free then
 		if s.reach then
-			return { id = "grab", text = if touch then "Tap Grab!" else "Press E to grab it!", hot = true, button = "Grab", key = "E", word = "GRAB", to = "free", over = "free" }
+			return { id = "grab", text = if touch then "Tap Grab!" else "Press E to grab it!", hot = true, button = "Grab", to = "free" }
 		end
-		return { id = "go", text = if late then "Last chance! Get that one!" else "Get to that cocoon!", hot = true, to = "free" }
+		return { id = "go", text = if late then "There's still one to be had!" else "Grab a cocoon, any cocoon, and hold on to it.", hot = late, to = "free" }
 	elseif s.taken then
 		if s.near then
-			return { id = "hit", text = if touch then "Tap " .. s.swing .. " till they drop it!" else "Click till they drop it!", hot = true, button = "Hit", key = "CLICK", word = "HIT", to = "taken", over = "taken" }
+			return { id = "hit", text = if touch then "Tap " .. s.swing .. " till they drop it!" else "Click till they drop it!", hot = true, button = "Hit", to = "taken" }
 		end
-		return { id = "chase", text = if late then "Last chance! Get it off them!" else "Go and take theirs!", hot = true, to = "taken" }
+		return { id = "chase", text = if late then "Last chance to take one off somebody!" else "They're all held. Take one off somebody!", hot = late, to = "taken" }
 	end
 	return nil
 end
 
--- How long they've to be getting nowhere before it's said. `help`: First.help. `times`: how often they've done
--- just that by themselves. nil: it isn't said at all.
--- (`said`: how often it's been up in this round without them doing it. They've seen it; they've other plans.)
-local OFTEN = 3
+-- How long one of them stays up,
+Coach.STAYS = 6
+-- and how long they've to be getting nowhere before it's said. `help`: First.help. `times`: how often they've done
+-- just that by themselves. `said`: how often it's been up in this round without them doing it. nil: it isn't
+-- said at all.
+local OFTEN = 2
 function Coach.patience(help: number, id: string, times: number, said: number): number?
-	if said >= OFTEN and (help < 2 or id == "trick") then
-		return nil
+	if said >= (if id == "trick" then 1 else OFTEN) then
+		return nil -- (they've seen it; they've other plans)
+	elseif id == "back" and help > 0 then
+		return 0.3 -- (it's running away with it: no use saying so later)
 	elseif id == "trick" then
-		return 0 -- (once for each: whoever has it, whenever it is)
-	elseif id == "back" then
-		return if help >= 1 then 0 else nil
+		return 0.2 -- (once for each power: whoever has it, whenever it is)
 	elseif help >= 2 then
-		return if times < 2 then 0 else 2.5
+		-- (Their very first battle: as each thing comes up, once. And again if nothing comes of it for a good while.)
+		return if said > 0 then 14 elseif times < 1 then 0.4 else 9
 	elseif help == 1 then
-		return if id == "hold" then nil elseif times < 1 then 2 else 6
+		return if id == "hold" or id == "ready" then nil elseif times < 1 then 6 else 14
 	end
 	-- (Anybody at all can stand there wondering.)
-	return if id == "go" or id == "chase" then 15 else nil
+	return if id == "go" or id == "chase" then 20 else nil
 end
 
 return Coach

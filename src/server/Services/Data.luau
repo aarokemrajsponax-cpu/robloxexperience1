@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local First = require(ReplicatedStorage.Shared.First)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Presents = require(ReplicatedStorage.Shared.Presents)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
@@ -80,6 +81,7 @@ export type Save = {
 	phone: { flaps: number, dunks: number, cuddles: number }, -- their best on the While You Wait phone, and how many times a pet has loved it
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
+	mind: Mind.Kept, -- how they like to play, as far as anybody can tell (Shared/Mind)
 	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
 }
 
@@ -145,6 +147,7 @@ local TEMPLATE: Save = {
 	phone = { flaps = 0, dunks = 0, cuddles = 0 },
 	step = 1,
 	orin = {},
+	mind = Mind.new(),
 	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 Data.TEMPLATE = TEMPLATE
@@ -171,6 +174,12 @@ function Data.trying(player: Player): boolean
 	return aside[player] ~= nil
 end
 
+-- The save that what's paid for is kept in: their own, even while they play on a pretend one.
+function Data.kept(player: Player): Save?
+	local own = aside[player] or active[player]
+	return if own and own:IsActive() then own.Data else nil
+end
+
 -- Start as somebody new the next time they join (once), with their own save kept for the time after.
 function Data.asNew(player: Player, on: boolean): boolean
 	local own = aside[player] or active[player]
@@ -189,7 +198,7 @@ end
 -- Waits until a purchase's number is in what has really been written down, not just in memory: true
 -- once it is. (In Studio without access to saving, nothing's ever written down, so there's no wait.)
 function Data.landed(player: Player, receipt: string, seconds: number): boolean
-	local profile = active[player]
+	local profile = aside[player] or active[player]
 	if not profile then
 		return false
 	elseif ProfileStore.DataStoreState ~= "Access" then
@@ -429,6 +438,7 @@ local function tidy(save: Save)
 	for _, name in { "dust", "wins", "day", "extra", "flawless", "seen", "tries" } do
 		(hers :: any)[name] = whole((hers :: any)[name], 0, 1e9, 0)
 	end
+	save.mind = Mind.tidy(save.mind)
 	save.triedAt = whole(save.triedAt, 0, 1e9, 0)
 	if not Try.kind(save.trying) or Try.owns(save, save.trying) then
 		save.trying = ""

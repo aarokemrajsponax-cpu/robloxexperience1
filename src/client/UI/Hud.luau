@@ -48,6 +48,7 @@ export type View = {
 	caught: { name: string, left: number }?, -- somebody's Freeze or Glitch has you
 	extra: number?, -- Extra Times you have, while one can be used
 	extended: boolean?, -- one has been, this round
+	old: boolean?, -- they've been in enough of these to know what to do
 	teach: boolean?, -- somebody to hit, and they've never swung at anyone: say how
 	results: { Win }?,
 	pay: number?, -- what the round paid
@@ -938,7 +939,7 @@ function Hud.lineFor(v: View): (string, boolean)
 		end
 		return v.guide.text, v.guide.hot
 	elseif v.phase == "Look" then
-		return "Pick a cocoon to go for!", false
+		return if v.old then "" else "Pick a cocoon to go for!", false
 	elseif v.phase == "Fight" and not v.out then
 		if v.holding then
 			if v.holding.grip <= 45 then
@@ -947,8 +948,8 @@ function Hud.lineFor(v: View): (string, boolean)
 			if v.say then
 				return v.say.text, v.say.hot
 			end
-			return "Hold it till the clock hits 0!", true
-		elseif v.near then
+			return if v.old then "" else "Hold it till the clock hits 0!", not v.old
+		elseif v.near and not v.old then
 			return if touch then "Tap Grab!" else "Press E to grab it!", true
 		end
 		if v.teach then
@@ -956,6 +957,8 @@ function Hud.lineFor(v: View): (string, boolean)
 		end
 		if v.say then
 			return v.say.text, v.say.hot
+		elseif v.old then
+			return "", false
 		end
 		for _, o in v.cocoons do
 			if o.state ~= "held" then
@@ -1230,11 +1233,10 @@ function Hud.update(v: View, step: number?)
 	local base = if touch then (if small then 66 else 80) else KEY
 	local grown = base * (if wants then 1.08 + math.sin(bump * 9) * 0.05 else 1)
 	bs.Grab.Size = UDim2.fromOffset(grown, grown)
-	-- (Whoever's new is shown which one it is. On a computer the keys are at the foot of the screen, with
-	-- their health right over them: there the ring's enough, and the key itself is up where they're looking.)
+	-- (Whoever's new is shown which one it is: a ring round it, and which key it is in the line at the top.)
 	local press = if ready and v.guide then v.guide.button else nil
 	for name, b in bs do
-		Cue.on(b, press == name, bump, small, if touch then "top" else "none", touch)
+		Cue.on(b, press == name, bump, small, "none", touch) -- (a ring, and no arrow)
 	end
 	Cue.on(parts.clockFace, v.guide ~= nil and v.guide.clock == true and not v.bare, bump, small, "none", true)
 

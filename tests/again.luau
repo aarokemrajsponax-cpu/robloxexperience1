@@ -76,9 +76,34 @@ do
 	Load.prompts, Load.sent = {}, {}
 	Bases.ask(ava, "buy", "Velvet")
 	tick(0.5)
-	check("nothing can be paid for on it", item.product > 0 and #Load.prompts == 0)
-	local answer = Load.services.MarketplaceService.ProcessReceipt({ PlayerId = 501, ProductId = item.product, PurchaseId = "x-1" })
-	check("...and what was paid for before waits for their own", answer.Name == "NotProcessedYet" and save().styles.Velvet == nil)
+	check("things can be bought on it like anywhere else: Roblox's own window opens", item.product > 0 and #Load.prompts == 1 and Load.prompts[1].product == item.product, #Load.prompts)
+	local real = Data.kept(ava)
+	check("...and nothing's theirs till it's paid for", real ~= save() and save().styles.Velvet == nil and real.styles.Velvet == nil)
+	local function pay(product, id)
+		return Load.services.MarketplaceService.ProcessReceipt({ PlayerId = 501, ProductId = product, PurchaseId = id }).Name
+	end
+	check("...paid: it's in their own save, and on this one to be seen", pay(item.product, "x-1") == "PurchaseGranted" and save().styles.Velvet == true and real.styles.Velvet == true)
+	check("...its number's written down with their own, and nothing else there is touched", table.find(real.receipts, "x-1") ~= nil and real.money == MINE and real.won == 40 and #real.pets == 1)
+	-- (The same one handed over again, and a thing that's used up.)
+	local time = Products.byId.Time1
+	pay(time.product, "x-2")
+	pay(time.product, "x-2")
+	check("...the same receipt twice, once", save().extra == time.count and real.extra == time.count and pay(item.product, "x-1") == "PurchaseGranted" and #real.receipts == 2, save().extra .. " " .. real.extra)
+	Load.prompts, Load.sent = {}, {}
+	tick(2.5)
+	Bases.ask(ava, "buy", "Velvet")
+	tick(0.5)
+	check("...and what's theirs isn't sold to them again", #Load.prompts == 0)
+	-- Hatch Now, which said it couldn't be had here.
+	local hatch, now = Products.byId.Hatch, Workspace:GetServerTimeNow()
+	save().hatching = { { nest = 1, rarity = "Mythic", opens = now + 1059, of = 1200 } }
+	local pets = #save().pets
+	tick(2.5)
+	Bases.ask(ava, "buy", "Hatch")
+	tick(0.5)
+	check("Hatch Now, on the new player test: the window opens", #Load.prompts == 1 and Load.prompts[1].product == hatch.product and save().hatching[1].opens > now + 1000, #Load.prompts)
+	check("...and paid for, the cocoon's ready there and then", pay(hatch.product, "x-3") == "PurchaseGranted" and save().hatching[1].opens <= Workspace:GetServerTimeNow() and save().rush == 0 and #save().pets == pets)
+	check("...with one to use on their own as well", real.rush == 1)
 end
 
 -- Once more, from the button.
@@ -104,12 +129,14 @@ end
 quit()
 local own = Load.saves["501"]
 check("their own save is just as it was", own.money == MINE and #own.pets == 1 and own.pets[1].id == "lion" and own.won == 40 and own.step == 0 and own.fresh == true, own.money)
+check("...with what they paid for in it, and its receipts", own.styles.Velvet == true and own.rush == 1 and own.extra == 1 and #own.receipts == 3 and table.find(own.receipts, "x-3") ~= nil, #own.receipts)
 check("...let go of, for the next server", Load.profiles["501"].live == false)
 back()
 check("back: somebody new once more, from the very start", Data.trying(ava) and save().opened == 0 and #save().pets == 0)
 quit()
 back()
 check("...and the time after that, themselves again, with everything", not Data.trying(ava) and ava:GetAttribute("Trying") == nil and save().money >= MINE and save().pets[1].id == "lion" and save().won == 40)
+check("...and what they bought", save().styles.Velvet == true and save().extra == 1)
 tick(95)
 check("...whose wins are on the board", board["501"] == 40, board["501"])
 quit()

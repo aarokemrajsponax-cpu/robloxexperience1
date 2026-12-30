@@ -130,7 +130,7 @@ function Arena.round(opts)
 			match.contest.fighters.f1.ease = opts.ease
 		end
 		if opts.first and k == 1 then
-			match:first("f1", opts.first)
+			match:first("f1", opts.first, opts.level)
 		end
 	end
 	local spots = table.clone(Room.Spots)

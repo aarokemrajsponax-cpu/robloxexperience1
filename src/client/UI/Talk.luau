@@ -43,7 +43,8 @@ Talk.onBack = function() end
 Talk.onClose = function() end
 Talk.onSlip = function() end -- the slip was pressed: on to the next line
 Talk.onHush = function() end -- ...or waved away
-Talk.onGo = function() end -- ...or its own button was: "Show me"
+Talk.onGo = function() end -- ...or its own button was: "Show me", or "Yes"
+Talk.onNo = function() end -- ...or the one that says no, if he was asking
 
 local M: { [string]: number } = {} -- measurements, for this screen
 
@@ -52,9 +53,9 @@ function Talk.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	small = math.min(screen.X, screen.Y) < 500
 	gui, stage = Look.gui(parent, "Talk", 12)
 	if small then
-		M = { wide = math.min(476, screen.X - 24), high = 144, face = 132, left = 116, text = 15, rows = 3, button = 44, letter = 14, low = 6, tag = 14 }
+		M = { wide = math.min(476, screen.X - 24), high = 152, face = 132, left = 122, text = 17, rows = 3, button = 44, letter = 14, low = 6, tag = 14 }
 	else
-		M = { wide = math.min(760, screen.X - 40), high = 196, face = 206, left = 186, text = 22, rows = 3, button = 48, letter = 18, low = if isTouch then 26 else 20, tag = 20 }
+		M = { wide = math.min(760, screen.X - 40), high = 200, face = 206, left = 186, text = 24, rows = 3, button = 48, letter = 18, low = if isTouch then 26 else 20, tag = 20 }
 	end
 end
 
@@ -114,35 +115,61 @@ end
 -- At home the slip is low in the middle, above whatever you're standing by. In a fight that's where
 -- you are, so it's up at the side.
 local aside = false
+local function tall(): number
+	return if small then 76 else 100
+end
+-- As big as the words can be and still all be there, in three lines at most.
+local function sized(words: TextLabel, wide: number, most: number)
+	local n = letters(words.Text)
+	local s = most
+	while s > most - 5 and math.ceil(n * s * 0.56 / wide + 0.15) * s * 1.2 > tall() - 8 do
+		s -= 1
+	end
+	words.TextSize = s
+end
 local function lay(b: GuiObject, across: number)
-	local words, key = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject
+	local words, key, no = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject, b:FindFirstChild("No") :: GuiObject
 	-- (Longer by what there is to press on it: his words keep their room.)
-	local more = if key.Visible then (if small then 60 else 132) else 0
+	local more = (if key.Visible then (if small then 60 else 132) else 0) + (if no.Visible then (if small then 74 else 110) else 0)
+	local shut = b:FindFirstChild("Close") :: GuiObject?
+	if shut then
+		-- (Up on a phone's battle screen the corner's where the cocoons are: halfway down, there.)
+		shut.Position = if aside and small then UDim2.new(1, -4, 0.5, 0) else UDim2.new(1, -4, 0, if small then -8 else 4)
+	end
 	if aside then
 		b.AnchorPoint = Vector2.zero
 		b.Size = UDim2.fromOffset(if small then 320 else 440, across / 1.3)
-		b.Position = UDim2.fromOffset(12, if small then 102 else 122) -- (his feelers clear of the Leave button)
-		words.TextSize = if small then 13 else 16
+		-- (His feelers clear of the Leave button, and the rest of him under the row of cocoons.)
+		b.Position = UDim2.fromOffset(12, if small then 108 elseif touch then 170 else 164)
+		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 15 else 18)
 	else
 		b.AnchorPoint = Vector2.new(0.5, 1)
-		b.Size = UDim2.fromOffset(math.min(more + (if touch then (if small then 384 else 580) else math.max(394, size.X * 0.3)), size.X - 24), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
+		b.Size = UDim2.fromOffset(math.min(more + (if touch then (if small then 410 else 600) else math.max(430, size.X * 0.32)), size.X - 24), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
 		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
-		words.TextSize = if small then 14 elseif touch then 19 elseif key.Visible then 18 else 16
+		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 18 elseif touch then 23 else 22)
 	end
 end
 
 -- (With something to press, his words have that much less room.)
-local function share(b: GuiObject, go: string?)
-	local across = (if small then 66 else 96) * 1.3
-	local words, key = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject
-	local wide = if go then (if small then 92 else 128) else 0
-	key.Visible = go ~= nil
+local function share(b: GuiObject, go: string?, no: string?)
+	local across = tall() * 1.3
+	local words, key, other = b:FindFirstChild("Words") :: TextLabel, b:FindFirstChild("Go") :: GuiObject, b:FindFirstChild("No") :: GuiObject
+	local one, gap = if small then 88 else 122, if small then 6 else 10
+	-- (With two answers, each of them's a short word.)
+	one = if no then (if small then 76 else 104) else one
+	local wide = if go then one + (if no then one + gap else 0) + 6 else 0
+	key.Visible, other.Visible = go ~= nil, go ~= nil and no ~= nil
+	key.Size = UDim2.fromOffset(one, key.Size.Y.Offset)
+	other.Size = key.Size
+	local right = if small then -14 elseif touch then -26 else -18
+	other.Position = UDim2.new(1, right, 0.5, 0)
+	key.Position = UDim2.new(1, right - (if no then one + gap else 0), 0.5, 0)
 	words.Size = UDim2.new(1, -across - (if small then 28 elseif touch then 38 else 22) - wide, 1, -8)
 	lay(b, across)
 end
 
 local function makeSlip(): Box
-	local high = if small then 66 else 96
+	local high = tall()
 	local b = Instance.new("TextButton")
 	b.Name = "Slip"
 	b.Text = ""
@@ -163,25 +190,30 @@ local function makeSlip(): Box
 	box.AnchorPoint = Vector2.new(0, 1)
 	box.ClipsDescendants = true
 	local _, face = OrinView.portrait(box)
-	local words = Look.text(b, "Words", if small then 14 else 19, true)
+	local words = Look.text(b, "Words", if small then 17 else 20, true)
 	words.TextXAlignment = Enum.TextXAlignment.Left
 	words.TextWrapped = true
 	words.TextTruncate = Enum.TextTruncate.None
 	words.Position = UDim2.fromOffset(across, 4)
-	local go, said = Look.button(b, "Go", UDim2.fromOffset(if small then 88 else 122, if small then 40 else 48), Palette.Yellow, "Show me", if small then 15 else 20, function()
+	local size_ = UDim2.fromOffset(if small then 88 else 122, if small then 44 else 48)
+	local no, never = Look.button(b, "No", size_, Palette.Slate, "No", if small then 16 else 20, function()
+		Talk.onNo()
+	end)
+	local go, said = Look.button(b, "Go", size_, Palette.Yellow, "Show me", if small then 16 else 20, function()
 		Talk.onGo()
 	end)
-	go.AnchorPoint = Vector2.new(1, 0.5)
-	go.Position = UDim2.new(1, if small then -14 elseif touch then -26 else -18, 0.5, 0)
-	go.ZIndex = 5
-	said.ZIndex = 6
+	for _, x in { no, go } do
+		x.AnchorPoint = Vector2.new(1, 0.5)
+		x.ZIndex = 5
+	end
+	never.ZIndex, said.ZIndex = 6, 6
 	local beat = Instance.new("UIScale")
 	beat.Name = "Beat"
 	beat.Parent = go
-	share(b, nil)
 	cross(b, if touch then 44 else 34, function()
 		Talk.onHush()
 	end)
+	share(b, nil)
 	return { frame = b, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
 end
 
@@ -272,29 +304,32 @@ function Talk.hide()
 	end
 end
 
--- Something in passing. `go`: with a button on it that takes them there, and what's on that.
-function Talk.slip(say: string, mood: string?, go: string?)
+-- Something in passing. `go`: with a button on it that takes them there, and what's on that. `no`: it's a
+-- question, and that's the other answer.
+function Talk.slip(say: string, mood: string?, go: string?, no: string?)
 	if gui then
 		local b: Box = slip or makeSlip()
 		if not slip then
 			slip = b
 			table.insert(boxes, b)
 		end
-		share(b.frame, go)
-		if go then
-			local t = (b.frame:FindFirstChild("Go") :: Instance):FindFirstChildWhichIsA("TextLabel", true)
-			if t then
-				t.Text = go
+		local function call(name: string, text: string?)
+			local t = (b.frame:FindFirstChild(name) :: Instance):FindFirstChildWhichIsA("TextLabel", true)
+			if t and text then
+				t.Text = text
 			end
 		end
+		call("Go", go)
+		call("No", no)
 		fill(b, say, mood)
+		share(b.frame, go, no)
 	end
 end
 function Talk.side(on: boolean)
 	if aside ~= on then
 		aside = on
 		if slip then
-			lay(slip.frame, (if small then 66 else 96) * 1.3)
+			lay(slip.frame, tall() * 1.3)
 		end
 	end
 end
@@ -364,7 +399,8 @@ function Talk.step(dt: number)
 	if up and up.open then
 		-- (It beats, a little: it's the one thing on there to press.)
 		local beat = (up.frame:FindFirstChild("Go") :: Instance):FindFirstChild("Beat") :: UIScale
-		beat.Scale = 1 + math.max(0, math.sin(up.age * 5)) ^ 3 * 0.07
+		-- (Not when there are two of them: neither is the right answer.)
+		beat.Scale = if (up.frame:FindFirstChild("No") :: GuiObject).Visible then 1 else 1 + math.max(0, math.sin(up.age * 5)) ^ 3 * 0.07
 	end
 	for k, a in answers do
 		local s = a:FindFirstChild("Lift") :: UIScale?

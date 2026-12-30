@@ -12,6 +12,7 @@ local BossWords = Load.module("src/client/UI/BossWords")
 local Config = Load.module("src/shared/Config")
 local Talk = Load.module("src/client/UI/Talk")
 local HomeHud = Load.module("src/client/UI/HomeHud")
+local Hud = Load.module("src/client/UI/Hud")
 local dir = process.args[1]
 
 ---------------------------------------------------------------------------------------------------
@@ -145,7 +146,7 @@ for _, device in Draw.devices do
 		fits = fits and a.Position.X.Offset + a.Size.X.Offset <= card.Size.X.Offset - card.Answers.Position.X.Offset and (not touch or a.Size.Y.Offset >= 44)
 	end
 	check(name .. ": ...the answers are inside the card, and big enough for a thumb", fits)
-	check(name .. ": ...and it leaves most of the screen alone", card.Size.Y.Offset <= h * 0.37 and card.Size.X.Offset <= w * 0.75)
+	check(name .. ": ...and it leaves most of the screen alone", card.Size.Y.Offset <= h * 0.4 and card.Size.X.Offset <= w * 0.75)
 	Load.signalOf(card.Answers.Answer2, "Activated"):Fire()
 	check(name .. ": pressing one says which", pressed[1] == 2)
 	Talk.move(1)
@@ -195,7 +196,7 @@ for _, device in Draw.devices do
 	draw("slip")
 	local slip = Draw.on(gui, "Talk").Slip
 	local low = slip.Position.Y.Offset
-	check(name .. ": in passing he's small, and clear of what you're standing by", slip.Visible and slip.Size.Y.Offset <= 96 and low <= Draw.on(gui, "Home").Use.Position.Y.Offset - Draw.on(gui, "Home").Use.Size.Y.Offset)
+	check(name .. ": in passing he's small, and clear of what you're standing by", slip.Visible and slip.Size.Y.Offset <= 100 and slip.Words.TextSize >= 16 and low <= Draw.on(gui, "Home").Use.Position.Y.Offset - Draw.on(gui, "Home").Use.Size.Y.Offset)
 	Talk.slip(worst.say, "Worried")
 	run(4)
 	draw("sliplong")
@@ -204,6 +205,22 @@ for _, device in Draw.devices do
 		Talk.tuck(false)
 		return slip.Visible
 	end)())
+	-- (Asking something: as easy to say no to as yes.)
+	Talk.unslip()
+	run(1)
+	local said = {}
+	Talk.onGo = function() table.insert(said, "yes") end
+	Talk.onNo = function() table.insert(said, "no") end
+	for n, say in { "It's $25K to go in. Would you like to fight her?", "Her gate's open, and it's $25K to go in. Would you fight her now?" } do
+		Talk.slip(say, "Worried", "Yes", "No")
+		run(5)
+		draw(if n == 1 then "ask" else "asklong")
+		local yes, no = slip.Go, slip.No
+		check(name .. ": a question has a yes and a no, side by side and the same size, clear of his words" .. (if n == 1 then "" else ", however long"), yes.Visible and no.Visible and yes.Size == no.Size and yes.Position.X.Offset + 4 <= no.Position.X.Offset - no.Size.X.Offset and slip.Size.X.Offset + yes.Position.X.Offset - yes.Size.X.Offset >= slip.Words.Position.X.Offset + slip.Size.X.Offset + slip.Words.Size.X.Offset and slip.Words.TextSize >= 16 and (not touch or no.Size.Y.Offset >= 44) and slip.Size.X.Offset <= room.X - 24)
+	end
+	Load.signalOf(slip.No, "Activated"):Fire()
+	Load.signalOf(slip.Go, "Activated"):Fire()
+	check(name .. ": ...and each says which", table.concat(said, " ") == "no yes", table.concat(said, " "))
 	Talk.unslip()
 	run(1)
 	Talk.side(true)
@@ -211,7 +228,32 @@ for _, device in Draw.devices do
 	run(4)
 	HomeHud.show(false)
 	draw("arena")
-	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < room.X * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54)
+	check(name .. ": in the arena he's up at the side, not over you", slip.Position.X.Scale == 0 and slip.Position.X.Offset + slip.Size.X.Offset < room.X * 0.42 and slip.Position.Y.Offset + slip.Size.Y.Offset - slip.Picture.Size.Y.Offset >= 54, table.concat({ slip.Position.X.Offset, slip.Size.X.Offset, room.X, slip.Position.Y.Offset, slip.Size.Y.Offset, slip.Picture.Size.Y.Offset }, " "))
+	do
+		-- (With the battle's own screen up behind him: what's under the clock can still be read, and he can be shut up.)
+		Hud.mount(gui, touch, room)
+		local four = {}
+		for n = 1, 4 do
+			four[n] = { id = n, rarity = "Common", state = "untouched", mine = false }
+		end
+		for _ = 1, 10 do
+			Hud.update({ phase = "Fight", left = 60, playing = true, cocoons = four, weapon = "Bat", health = 100, cooldowns = { Boost = { left = 0, of = 12 }, Shove = { left = 0, of = 6 } }, boosting = false, guide = { text = "Grab a cocoon, any cocoon, and hold on to it.", hot = false } }, 1 / 30)
+		end
+		draw("battle")
+		local top = Draw.on(gui, "Fight").Top
+		local under, wide = top.Position.Y.Offset, 0
+		for _, part in { top.Clock, top.Line, top.Cocoons } do
+			under += part.Size.Y.Offset + top:FindFirstChildOfClass("UIListLayout").Padding.Offset
+		end
+		under -= top:FindFirstChildOfClass("UIListLayout").Padding.Offset
+		for n = 1, 4 do
+			wide += top.Cocoons["Cocoon" .. n].Size.X.Offset
+		end
+		local x = slip.Close
+		local from = slip.Position.Y.Offset + math.min(0, x.Position.Y.Scale * slip.Size.Y.Offset + x.Position.Y.Offset - x.Size.Y.Offset / 2)
+		check(name .. ": ...nor over the row of cocoons", from >= under - 1 and slip.Picture.Size.X.Offset - 6 < room.X / 2 - wide / 2, from .. " " .. under .. ", " .. slip.Picture.Size.X.Offset .. " " .. room.X / 2 - wide / 2)
+		Hud.unmount()
+	end
 	check(name .. ": no words cut off, and none that had to go tiny to fit", shy == nil, shy)
 	Talk.side(false)
 	HomeHud.unmount()

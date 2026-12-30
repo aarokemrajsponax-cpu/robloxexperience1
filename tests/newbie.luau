@@ -25,17 +25,17 @@ for _, c in {
 		local v = see(c[2])
 		v.touch = touch
 		local step = Coach.next(v)
-		if not step or step.id ~= c[1] or #step.text > 34 or (touch and (string.find(step.text, "Press") or string.find(step.text, "Click"))) then
+		if not step or step.id ~= c[1] or #step.text > 48 or step.key ~= nil or step.over ~= nil or (touch and (string.find(step.text, "Press") or string.find(step.text, "Click"))) then
 			table.insert(out, c[1] .. ": " .. (if step then step.id .. ", " .. step.text else "nothing"))
 		end
 	end
 end
 check("in a battle somebody new is told the one thing that matters just then, in a few words", #out == 0, table.concat(out, " | "))
 check("...and nothing at all when there's nothing to do", Coach.next(see({ free = false, taken = false })) == nil and Coach.next(see({ phase = "Break" })) == nil)
-check("the first battle: every step straight away, till they've done it twice", Coach.patience(2, "grab", 0, 0) == 0 and Coach.patience(2, "grab", 2, 0) > 1)
+check("the first battle: each thing as it comes up, till they've done it once", Coach.patience(2, "grab", 0, 0) < 1 and Coach.patience(2, "grab", 1, 0) > 5)
 check("after that, only when they're getting nowhere", Coach.patience(1, "go", 0, 0) >= 1 and Coach.patience(0, "grab", 0, 0) == nil and Coach.patience(0, "go", 0, 0) >= 10)
-check("...and whoever's been robbed goes for that one before any other, from the first moment", Coach.patience(2, "back", 9, 9) == 0 and Coach.patience(1, "back", 0, 0) == 0 and Coach.patience(0, "back", 0, 0) == nil)
-check("...and nobody's nagged: three times is enough", Coach.patience(1, "go", 0, 3) == nil and Coach.patience(2, "trick", 0, 3) == nil and Coach.patience(2, "grab", 0, 3) ~= nil)
+check("...and whoever's been robbed hears about that at once, but only while they're learning", Coach.patience(2, "back", 0, 0) < 0.5 and Coach.patience(1, "back", 0, 0) < 0.5 and Coach.patience(0, "back", 0, 0) == nil)
+check("...and nobody's nagged: twice is enough, and each of them's gone again in seconds", Coach.patience(1, "go", 0, 2) == nil and Coach.patience(2, "grab", 0, 2) == nil and Coach.patience(2, "trick", 0, 1) == nil and Coach.STAYS <= 7)
 -- What there is to press at home.
 local most, before, ok = 0, 0, true
 for rides = 0, 6 do
@@ -69,7 +69,13 @@ do
 	end
 	local new, one, two, three = at(1, 0, 0), at(30, 0, 0), at(30, 20, 0), at(30, 20, 15)
 	check("it gets harder the more they battle, train and collect: each of them counts", Skill.far(new) == 0 and Skill.far(one) > 0.1 and Skill.far(two) > Skill.far(one) + 0.1 and Skill.far(three) > Skill.far(two) + 0.1 and Skill.far(at(1e5, 100, 37)) < 1)
-	check("...the rivals are never less than they've come to be due for", Skill.of(new) == 0 and Skill.of(three) > 0.2 and Skill.of({ rides = 30, levels = {}, found = {}, skill = 0.9 }) == 0.9)
+	check("...the rivals are never less than they've come to be due for", Skill.of(new) < 0.2 and Skill.of(three) > 0.2 and Skill.of({ rides = 30, levels = {}, found = {}, skill = 0.9 }) == 0.9)
+	-- (Every battle asks more, and more *more* each time, until it's as much as it will ever be.)
+	local rising = true
+	for n = 2, 20 do
+		rising = rising and Skill.due(n + 1) - Skill.due(n) > Skill.due(n) - Skill.due(n - 1)
+	end
+	check("...a curve that climbs faster as it goes, up to a limit", rising and Skill.due(1) < 0.2 and Skill.due(1e6) == Config.Skill.climb.most and Skill.due(1e6) < 0.7, Skill.due(1e6))
 	check("...and the same good round makes them better sooner, for somebody who's come far", Skill.after(0.5, 0.65, 1, false, 0.8) > 0.5 and Skill.after(0.5, 0.65, 1, false, 0) < 0.5)
 end
 -- What they've never done, and now could.
@@ -85,19 +91,25 @@ local function save(over)
 	return v
 end
 local now = { now = 1000, me = 1, income = 5, pad = 0, day = nil, storm = false, starts = nil, friends = 0, invite = false }
-local line, to = Ideas.get(save({ money = 1e6 }), now)
-check("as soon as there's the money, what's next is their first power", line == "Get your first power!" and to ~= nil and to.menu == "Abilities", tostring(line))
-line = Ideas.get(save({ money = 1e6, abilities = { Dash = true }, slots = { "Dash", "", "", "" } }), now)
-check("...then a better weapon", line == "Get a better weapon!", tostring(line))
-line = Ideas.get(save({ money = 49000, abilities = { Dash = true }, weapons = { Bat = true, Slap = true }, weapon = "Slap" }), now)
-check("...and then the finest thing there's the money for", line == "Get the Flying Trout!", tostring(line))
-line = Ideas.get(save({ money = 20000, abilities = { Dash = true }, weapons = { Bat = true, Slap = true }, weapon = "Slap" }), now)
-check("...of either kind", line == "Get Sky Hop!", tostring(line))
-line = Ideas.get(save({ money = 700, abilities = { Dash = true }, weapons = { Bat = true, Slap = true }, weapon = "Slap", spaces = 6, pets = table.create(8, { uid = 1, id = "pup", level = 1 }) }), now)
-check("...or somewhere for a pet that has nowhere to stand", line == "Get another pet stand!", tostring(line))
-line = Ideas.get(save({ money = 250, abilities = { Dash = true }, weapons = { Bat = true, Slap = true }, weapon = "Slap" }), now)
-check("...and with the money for none of them, nothing", line == nil and Ideas.get(save({}), now) == nil, tostring(line))
+local rich = save({ money = 1e6, spaces = 6, pets = table.create(8, { uid = 1, id = "pup", level = 1 }) })
+local shelves = Ideas.shelves(rich, now)
+local pushy = {}
+for _, s in shelves do
+	if string.find(s.line, "Get ") or string.find(s.line, "Buy") or string.find(s.line, "!") or #s.line > 56 then
+		table.insert(pushy, s.line)
+	end
+end
+check("money for something new: the shops may be mentioned, and never what to buy there", #shelves == 3 and #pushy == 0, #shelves .. " " .. table.concat(pushy, " | "))
+check("...and with the money for nothing, not even that", #Ideas.shelves(save({}), now) == 0)
+local aimed = {}
+for _, kind in Ideas.LIST do
+	local found = (kind.id == "trick" or kind.id == "weapon" or kind.id == "stand" or kind.id == "style") and kind.find(rich, now)
+	if found and (found.go.pick or found.go.at or found.go.inside) then
+		table.insert(aimed, kind.id)
+	end
+end
+check("...by Orin neither: he opens the door, and leaves them to it", #aimed == 0, table.concat(aimed, " "))
 local chance = Ideas.chance(save({ money = 1e6 }), now, {})
-check("Orin says so too, once", chance ~= nil and chance.id == "trick" and Ideas.chance(save({ money = 1e6 }), now, { trick = true, weapon = true, boss = true, star = true, fuse = true, trade = true }) == nil, if chance then chance.id else "nothing")
+check("Orin says so too, once", chance ~= nil and chance.id == "trick" and Ideas.chance(save({ money = 1e6 }), now, { trick = true, weapon = true, boss = true, star = true, fuse = true, trade = true, stand = true }) == nil, if chance then chance.id else "nothing")
 check("...but not while there's a cocoon to open, and not to somebody who's still on the first five things", Ideas.chance(save({ money = 1e6, hatching = { { nest = 1, rarity = "Rare", opens = 0, of = 30 } } }), now, {}) == nil and Ideas.chance(save({ money = 1e6, step = 2, rides = 0 }), now, {}) == nil)
 Load.done()

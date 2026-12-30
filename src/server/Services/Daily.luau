@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Goals = require(ReplicatedStorage.Shared.Goals)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Awards = require(script.Parent.Awards)
@@ -153,6 +154,9 @@ function Daily.start()
 		Daily.count(player, "Clean", if r.won > 0 and r.downs == 0 then 1 else 0)
 		Awards.played(player, r)
 		local save = Bases.saveOf(player)
+		if save and r.snatched > 0 then
+			Mind.see(save.mind, "tookBack")
+		end
 		Daily.count(player, "Row", if save then save.counts.Row or 0 else 0)
 		Daily.used(player, r)
 	end

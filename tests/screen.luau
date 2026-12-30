@@ -302,6 +302,25 @@ for _, device in Draw.devices do
 	end
 	show("teach", { teach = true })
 	check(name .. ": somebody to hit, and never swung: told how", string.find(text("Top/Line"), "swing") ~= nil)
+	-- Somebody's first battle: one line at the top, a ring round the button it's about, and not an arrow anywhere.
+	do
+		local shut = {}
+		for n, g in { { text = "Grab a cocoon, any cocoon, and hold on to it.", hot = false }, { text = if touch then "Tap Grab!" else "Press E to grab it!", hot = true, button = "Grab" }, { text = "Yours! Hold on to it till the clock hits 0.", hot = true, clock = true } } do
+			show("first-" .. n, { first = true, guide = g, near = if n == 2 then "Common" else nil, holding = if n == 3 then { rarity = "Common", grip = 100, settled = 0 } else nil, cocoons = cocoons(if n == 3 then 1 else nil) })
+			local rings, arrows = 0, 0
+			for _, d in gui:GetDescendants() do
+				if d.Name == "CueRing" and d.Visible then
+					rings += 1
+				elseif d.Name == "CueArrow" and d.Visible then
+					arrows += 1
+				end
+			end
+			if text("Top/Line") ~= g.text or arrows > 0 or rings ~= (if g.button or g.clock then 1 else 0) then
+				table.insert(shut, text("Top/Line") .. " " .. rings .. " " .. arrows)
+			end
+		end
+		check(name .. ": in a first battle there's one line to read, at most a ring round a button, and no arrows", #shut == 0, table.concat(shut, " | "))
+	end
 	-- The round's surprise: beside the clock while it's on, and a word about it at the end.
 	show("moth", { left = 44, twist = "Slippery", surprise = { kind = "Moth", left = 0.6 }, cocoons = cocoons(1) })
 	check(name .. ": a surprise takes the twist's place beside the clock, and shows how long it has to go", text("Top/Clock/Twist/Name") == Config.Surprises.Moth.name and math.abs(at("Top/Clock/Twist/Left").Size.X.Scale - 0.6) < 0.01)

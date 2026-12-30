@@ -983,7 +983,8 @@ do
 	local easy, soft = play(0)
 	local hard, sore = play(1)
 	Room.use("Garden")
-	check("the best computer players are a good deal harder to beat than the worst", easy >= hard * 1.4 and sore > soft * 1.3, easy .. " and " .. hard .. " of 40; hit " .. soft .. " and " .. sore)
+	-- (Even the easiest come for them and swing: it's in who wins that it shows.)
+	check("the best computer players are a good deal harder to beat than the worst", easy >= hard * 1.6 and sore > soft * 1.2, easy .. " and " .. hard .. " of 40; hit " .. soft .. " and " .. sore)
 end
 
 ---------------------------------------------------------------------------------------------------

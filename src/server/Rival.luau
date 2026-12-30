@@ -11,6 +11,9 @@
 -- hands goes for them at the same moment. Whoever still has their cocoon at the end of that has beaten the
 -- lot of them, and is told so, and paid for it.
 --
+-- After those (Config.First.pack) there's no telling: they come together as often, and as many, as they're
+-- good, at any moment, and sometimes it's only the one of them, who thought he'd try his luck.
+--
 -- Nothing's made up: whoever's sent runs, swings and grabs by the same rules as anybody else, and somebody
 -- quick enough may never be caught. The only favour is that whoever got it off them is so pleased with
 -- himself that he forgets to hold on tight, and the rest leave him to them. (Config.First.rival; with only real people in a round there's
@@ -20,8 +23,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
+local Skill = require(ReplicatedStorage.Shared.Skill)
 
-local R, G = Config.First.rival, Config.First.gang
+local R, G, P = Config.First.rival, Config.First.gang, Config.First.pack
 
 local Rival = {}
 Rival.__index = Rival
@@ -46,11 +50,36 @@ type Self = {
 	robbed: boolean,
 	regained: boolean,
 	chased: number, -- how many have been sent after them
+	-- (Past the first few battles.)
+	waves: number, -- how many times they'll still get together,
+	most: number, -- how many of them, at most
+	at: number, -- and not before there's this much of it left
+	random: Random?,
 }
 export type Rival = typeof(setmetatable({} :: Self, Rival))
 
-function Rival.new(who: string, battle: number): Rival
-	return setmetatable({ who = who, battle = battle, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0 } :: Self, Rival)
+-- `level`: how good the others are, against them.
+function Rival.new(who: string, battle: number, level: number?, random: Random?): Rival
+	local waves, most, at = 1, G.most[math.min(battle, #G.most)], G.at
+	if battle > G.to then
+		local r = random or Random.new()
+		-- (One and a half times is once, and every other time twice.)
+		waves = math.floor(Skill.blend(P.times, level or 0.5) + r:NextNumber())
+		most = math.max(2, math.floor(Skill.blend(P.most, level or 0.5) + r:NextNumber()))
+		at = r:NextNumber(P.at[2], P.at[1])
+	end
+	return setmetatable({ who = who, battle = battle, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0, waves = waves, most = most, at = at, random = random } :: Self, Rival)
+end
+
+-- That was one lot of them. Is there another to come?
+local function done(self: Rival, now: number, left: number)
+	self.waves -= 1
+	self.held = 0
+	if self.waves > 0 then
+		self.stage, self.since, self.at = "keep", now, left - P.apart
+	else
+		self.stage, self.since = "done", now
+	end
 end
 
 local function call(self: Rival, round: Round)
@@ -153,21 +182,28 @@ function Rival.step(self: Rival, round: Round, now: number, dt: number, left: nu
 	elseif self.stage == "gang" then
 		if not me.holding then
 			-- (They let go of it: so much for that.)
-			self.stage = "done"
 			call(self, round)
+			done(self, now, left)
 		elseif now - self.since >= G.long then
-			self.stage = "done"
 			call(self, round)
+			done(self, now, left)
 			round.pay(self.who, G.pay)
 			round.contest:tell({ kind = "gangBeat", who = self.who })
 		end
 	elseif not me.holding or me.outUntil then
 		return
 	elseif self.battle > 1 then
-		if self.held >= G.first and left <= G.at then
+		if self.waves > 0 and self.held >= G.first and left <= self.at then
+			local random = self.random
+			if self.battle > G.to and random and random:NextNumber() < P.alone then
+				-- One of them, all by himself: it's the thief, if he's about.
+				send(self, round, now, G.long, true)
+				done(self, now, left)
+				return
+			end
 			-- All of them that can, at once.
 			local n, nearest: string? = 0, nil
-			for _ = 1, G.most[math.min(self.battle, #G.most)] do
+			for _ = 1, self.most do
 				local who = send(self, round, now, G.long, false, true)
 				nearest = nearest or who
 				n += if who then 1 else 0

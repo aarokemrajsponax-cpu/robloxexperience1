@@ -30,39 +30,39 @@ Book.LESSONS = {
 		{ say = "HEY! That raccoon's got your cocoon! Get him!", mood = "Happy", act = "Urgent" },
 	},
 	ready = {
-		{ say = "NICE one! I'm Orin. Want MORE cocoons? Press PLAY!", mood = "Happy", act = "Cheer" },
+		{ say = "Nice one! I'm Orin. Want more of those? Press PLAY!", mood = "Happy", act = "Cheer" },
 	},
 	pad = {
 		{ say = "Your first pet! It makes money, all day long.", mood = "Happy", act = "Cheer" },
-		{ say = "There's some on the green pad already. Jump on it!", mood = "Happy", act = "Point" },
+		{ say = "There's some on the green pad already. It's all yours.", mood = "Happy", act = "Point" },
 	},
 	train = {
-		{ say = "Cha-ching! Now let's make you STRONG. Come and punch this!", mood = "Wink", act = "Point" },
+		{ say = "That's enough for a workout. Come and have a go at this!", mood = "Wink", act = "Point" },
 	},
 	-- (He never gets to the end of this one: Controllers/Practice.)
 	prize = {
-		{ say = "FOUR stars! Just one more, and this beauty is all y...", mood = "Happy", act = "Point" },
+		{ say = "Four stars! One more, and this beauty is all y...", mood = "Happy", act = "Point" },
 	},
 	-- (All five: they've beaten the raccoon.)
 	done = {
-		{ say = "You BEAT him! The Rare one's all yours. Open it!", mood = "Happy", act = "Cheer" },
+		{ say = "You beat him! Then the Rare one's yours. Go on, open it!", mood = "Happy", act = "Cheer" },
 	},
 	-- (Home from their first battle.)
 	backWon = {
-		{ say = "YOU WON ONE! It's ready already. Open it, open it!", mood = "Happy", act = "Cheer" },
+		{ say = "You won one! It's ready already. Let's see who's in there!", mood = "Happy", act = "Cheer" },
 	},
 	backLost = {
-		{ say = "SO close! Nearly everybody drops their first one.", mood = "Happy", act = "Nod" },
+		{ say = "So close! Nearly everybody drops their first one.", mood = "Happy", act = "Nod" },
 		{ say = "And look, this one's still yours. Open it!", mood = "Wink", act = "Point" },
 	},
 	backNone = {
-		{ say = "Good try! Next time, grab one early and RUN.", mood = "Happy", act = "Nod" },
+		{ say = "Good try! It's easier if you grab one early, and run.", mood = "Happy", act = "Nod" },
 		{ say = "You've still got your own one. Open it!", mood = "Wink", act = "Point" },
 	},
 	-- (Home from their second: the guide's over.)
 	free = {
-		{ say = "Two battles! That's everything I had to teach you.", mood = "Happy", act = "Cheer" },
-		{ say = "The island's all YOURS now. Go and be the best on it!", mood = "Wink", act = "Wave" },
+		{ say = "Look at you, right at home up there already.", mood = "Happy", act = "Cheer" },
+		{ say = "Go where you like, do what you like. I'm around if you want me.", mood = "Wink", act = "Wave" },
 	},
 	skipped = {
 		{ say = "You know your way around! Come and find me if you get stuck.", mood = "Wink", act = "Wave" },
@@ -119,6 +119,15 @@ Book.GREET = {
 } :: { Line }
 Book.GREET_OPEN = { say = "Her gate's open right now. Are you thinking of going in?", mood = "Worried", act = "Urgent" } :: Line
 Book.GREET_WON = { say = "You faced her today, and you won. I still can't believe it.", mood = "Happy", act = "Nod" } :: Line
+-- (Two or three battles gone wrong; and somebody he has known for a good while.)
+Book.GREET_HARD = {
+	{ say = "Rough few battles? It happens to everybody. What can I do?", mood = "Calm", act = "Nod" },
+	{ say = "Hey. They're not going easy on you up there, are they? Want a tip?", mood = "Calm", act = "Wave" },
+} :: { Line }
+Book.GREET_OLD = {
+	{ say = "Look who it is. What can I do for you?", mood = "Wink", act = "Wave" },
+	{ say = "You again! Good. It's never dull when you're about.", mood = "Happy", act = "Wave" },
+} :: { Line }
 Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
 -- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
 Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
@@ -245,6 +254,10 @@ Book.BEAT = {
 Book.BEAT_OPEN = { say = "Her gate's open for another {left}. It costs {cost} to go in.", mood = "Worried", act = "Urgent" } :: Line
 Book.BEAT_SHUT = { say = "Her gate's sealed. It opens at {opens}, in {in}.", mood = "Calm" } :: Line
 
+-- He's asked them whether they'd like to fight her (Shared/Ideas), and either answer's a good one.
+Book.HER_YES = { { say = "Brave! Follow the lights to her gate. There's no hurry.", mood = "Happy", act = "Point" } } :: { Line }
+Book.HER_NO = { { say = "Alright. Perhaps another time.", mood = "Happy", act = "Nod" } } :: { Line }
+
 -- When there's a new part of it to tell.
 Book.CALL = { say = "Hey... you asked me about Vespera. I can tell you a bit more, if you like.", mood = "Calm", act = "Think" } :: Line
 
@@ -285,6 +298,20 @@ Book.EVENT = {
 Book.WON = {
 	{ say = "You held on! That one's all yours.", mood = "Happy", act = "Cheer" },
 	{ say = "Did you see their faces? Great holding!", mood = "Wink", act = "Cheer" },
+} :: { Line }
+-- Three on the trot; and a couple gone wrong, with what would help: they had one and lost it, or never got near.
+Book.WON_ROW = {
+	{ say = "Three in a row? They'll all be after you now, you know.", mood = "Wink", act = "Cheer" },
+	{ say = "You're on a roll! The bots have started whispering about you.", mood = "Happy", act = "Cheer" },
+} :: { Line }
+Book.LOST_HELD = {
+	{ say = "You had it, too. Save your Boost for when somebody's right behind you.", mood = "Calm", act = "Nod" },
+	{ say = "They keep getting it off you? Shove them just before they swing.", mood = "Calm", act = "Think" },
+	{ say = "Holding on's the hard part. Somewhere high up, they've further to come.", mood = "Curious", act = "Think" },
+} :: { Line }
+Book.LOST_NONE = {
+	{ say = "Try the cocoon nobody's running for. That's one fight fewer.", mood = "Curious", act = "Think" },
+	{ say = "Go for somebody who's just been hit. They can hardly hold on as it is.", mood = "Wink", act = "Nod" },
 } :: { Line }
 Book.WON_MANY = { say = "More than one! Leave some for the rest of us!", mood = "Happy", act = "Cheer" } :: Line
 Book.LOST = {

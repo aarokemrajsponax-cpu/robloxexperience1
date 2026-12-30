@@ -223,7 +223,10 @@ end
 local function finish(character: Model, b: Body)
 	bodies[character] = nil
 	for _, p in b.hid do
-		p.LocalTransparencyModifier = 0
+		-- (What they had in their hand may be gone by now.)
+		if p.Parent then
+			p.LocalTransparencyModifier = 0
+		end
 	end
 	local at = b.middle.CFrame.Position
 	if at.Y > -40 then
@@ -246,7 +249,9 @@ function Ragdoll.step(now: number)
 			continue
 		end
 		for _, p in b.hid do
-			p.LocalTransparencyModifier = 1
+			if p.Parent then
+				p.LocalTransparencyModifier = 1
+			end
 		end
 		-- (Landing: a soft thump and a puff, once or twice.)
 		local v = b.middle.AssemblyLinearVelocity

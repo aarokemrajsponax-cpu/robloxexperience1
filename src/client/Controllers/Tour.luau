@@ -186,8 +186,9 @@ function Tour.step(v: View)
 				newFor = 0
 				local stops: { Stop } = {}
 				for _, stop in Book.QUICK do
-					if not told[stop.menu] and HomeHud.button(stop.menu) then
-						table.insert(stops, { menu = stop.menu, press = stop.say })
+					-- (The shop's there from early on; it's still one of the last he'd bring up.)
+					if not told[stop.menu] and HomeHud.button(stop.menu) and not (stop.menu == "Shop" and v.new == "buttons") then
+						table.insert(stops, { menu = stop.menu :: string, press = stop.say })
 					end
 				end
 				if #stops == 0 then

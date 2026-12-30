@@ -1881,17 +1881,18 @@ local function draw(dt: number)
 	-- (The blow is seen before the words for it.)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
-	-- Somebody new is shown what to do, while they're on their feet. (Every frame, or its marks would stay.)
+	-- Somebody new is told what might help, while they're on their feet.
 	view.under = Herald.foot()
 	view.dropping = if own and grabDown then (now - (grabDown :: number)) / DROP_HOLD else 0
 	view.first = you ~= nil and you.save.rides == 1
+	view.old = you ~= nil and you.save.rides > Config.First.told
 	view.guide = nil
 	Steady.run("The guide", function()
 		view.guide = Coach.step({
-			now = now, dt = dt, phase = tostring(phase), left = time, touch = touch, calm = Effects.calm,
+			now = now, dt = dt, phase = tostring(phase), left = time, touch = touch,
 			save = if you then you.save else nil,
 			playing = playing() and not out and not Doors.covered() and caught() == nil,
-			root = rootOf(player.Character), camera = camera,
+			root = rootOf(player.Character),
 			weapon = view.weapon, swing = Hud.does(view.weapon),
 			holding = own ~= nil, close = close, cocoons = cocoons(), fighters = Plates.fighters(), me = me,
 			nameOf = nameOf, thief = Tension.marked(now),

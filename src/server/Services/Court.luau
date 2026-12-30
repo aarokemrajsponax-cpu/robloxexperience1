@@ -24,6 +24,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Vespera = require(ReplicatedStorage.Shared.Vespera)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
 local Bases = require(script.Parent.Bases)
@@ -492,6 +493,7 @@ local function finish(won: boolean, now: number)
 				-- (Lost before: she's a little gentler next time. Won: she isn't.)
 				local mine = save.vespera
 				mine.tries = if won then 0 else mine.tries + 1
+				Mind.see(save.mind, "dared")
 				got.gentler = not won and #list == 1 and (mine.tries - 1) * E.mercy.each < E.mercy.most - 1e-6
 				if won and v:flawless(id) then
 					mine.flawless += 1

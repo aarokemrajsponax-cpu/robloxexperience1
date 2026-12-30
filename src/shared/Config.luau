@@ -476,10 +476,14 @@ local Config = {
 		-- the computer players are never worse than `floor`, whoever they're up against.
 		further = {
 			aim = 0.53,
-			floor = 0.45,
+			floor = 0.3,
 			half = { battles = 25, training = 15, pets = 12 },
 			counts = { battles = 0.4, training = 0.35, pets = 0.25 },
 		},
+		-- Every battle asks `times` as much as the one before it: it's hardly to be noticed for the first ten, and
+		-- then it's quick. It stops at `most`; past that only somebody's own playing takes it further. `form`: times
+		-- that, for somebody who's losing, about even, and winning.
+		climb = { from = 0.15, times = 1.05, most = 0.52, form = { 0.2, 0.85, 1.35 } },
 		least = 1, -- swings and grabs: fewer and they weren't playing at all
 		long = 45, -- seconds of holding on that count as all of it
 		mercy = 0.12, -- each time they're knocked out, the computer players ease off this much till the end
@@ -529,16 +533,17 @@ local Config = {
 		arms = { least = 4, over = 1, bought = 6 },
 		room = 1.25, -- the most of that for somebody who's losing and losing (Comeback): left quite alone, there's no fight in it
 		-- What being good at it changes (Shared/Skill): at the worst, in the middle, and at the best.
-		wait = { 2.1, 1, 0.4 }, -- times how long they take to act
+		wait = { 1.8, 1, 0.4 }, -- times how long they take to act
 		slip = { 2.4, 1, 0.25 }, -- times how often a swing is made too far away
 		nerve = { 0.55, 1, 1.15 }, -- times how far off they start running
 		muddle = { 42, 12, 3 }, -- how much luck there is in where they run to
-		use = { 0.03, 0.12, 0.3 }, -- how ready they are with an ability
-		shy = { 30, 0, -16 }, -- a cocoon somebody that good is holding looks this many studs further away
-		apart = { 44, 26, 15 }, -- `crowd`, for a cocoon somebody that good is holding
-		spite = { 0.35, 1, 1.4 }, -- times how often they hit back
+		use = { 0.04, 0.16, 0.4 }, -- how ready they are with an ability
+		brings = { 0, 0.6, 2 }, -- and how many more of those they've brought than the players have, on average
+		shy = { 22, 0, -16 }, -- a cocoon somebody that good is holding looks this many studs further away
+		apart = { 36, 26, 15 }, -- `crowd`, for a cocoon somebody that good is holding
+		spite = { 0.6, 1, 1.4 }, -- times how often they hit back
 		-- Somebody that good, holding one with nobody about for this many seconds: it starts to look nearer...
-		calm = { 12, 4, 2 },
+		calm = { 9, 4, 2 },
 		lonely = { 20, 160 }, -- ...by this many studs a second, up to this many
 		about = 28, -- how near is "about"
 		-- Nobody's left standing about: a player with empty hands who hasn't moved a step or pressed a thing for
@@ -570,7 +575,7 @@ local Config = {
 			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1 },
 		} :: { Character },
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
-		nap = { 72, 78, 86 }, -- the sleepy one wakes with this many seconds left
+		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many
 		stalk = { 14, 22 }, -- until then it keeps this near whoever it means to rob, and no nearer
 		sly = 0.35, -- ...with this much more skill than it lets on
@@ -885,8 +890,22 @@ local Config = {
 		window = 24, -- hours looked back over
 		countries = 3, -- this many different ones in that time: paused
 		hop = 2, -- two different ones within this many hours: the owner's told, no more
-		quick = 12, -- this many purchases in ten minutes: paused
+		quick = 12, -- this many purchases in ten minutes: the owner's told, no more
 		pause = 24, -- for this many hours
+	},
+
+	-- How somebody likes to play (Shared/Mind): only guesses, and slow ones.
+	Mind = {
+		doubt = 3, -- with this much seen, it's gone by half
+		most = 14, -- no more than this is ever kept: what they do now counts for more than what they did
+		fade = 0.94, -- every time they do something, the rest of what they like fades to this much
+		night = 0.88, -- and every day away, all of it does
+		straight = 25, -- up again within this many seconds of getting home: they're here to fight
+		linger = 150, -- and after this many they had other things to do
+		enough = 1.6, -- an idea turned down this often is left alone (closing it is 1, letting it pass half)
+		gap = { listen = 3, roam = 2, form = 1.2, old = 1, half = 30, least = 0.75, most = 4 }, -- how long Orin waits between ideas: Mind.gap
+		push = { form = 0.16, fight = 0.08, bold = 0.08, most = 0.1 }, -- how much the computer players go by it
+		her = { wait = 5, most = 3, form = 0.38, sure = 9 }, -- Vespera's brought up again this many battles after a no (twice that after two); three, and that's that
 	},
 
 	-- Bases and money --------------------------------------------------------------------------
@@ -933,17 +952,18 @@ local Config = {
 		shut = 40, -- the battles open by themselves after this many seconds, raccoon or no raccoon
 		-- What there is to press at home, and how many battles they've been in before it turns up: a few
 		-- things at a time, and everything there is by the third. (Not in here: it was always there.)
-		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Shop = 2, Codes = 2, Phone = 2, Runaway = 3, Season = 3, Vespera = 3, Friends = 3 } :: { [string]: number },
+		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Codes = 2, Phone = 2, Runaway = 3, Season = 3, Vespera = 3, Friends = 3 } :: { [string]: number },
 		-- Up to this many battles, the arrows to what's next are there without asking for them. The guide is two
 		-- battles long, and then the island's theirs to do as they like with.
 		led = 1,
 		ripe = 1, -- back from this many battles, everything in their nests is ready to open: what they won, there and then
 		-- Help in the battles themselves (Shared/Coach).
-		shown = 1, -- in this many of them, every step of the way is shown
+		shown = 1, -- in this many of them, each thing's said the first time it comes up
+		told = 5, -- after this many nobody tells them how it's played: only what's news
 		stuck = 8, -- and somebody who hasn't won one is still helped when they're stuck, up to this many
 		-- How easy the computer players go on them, battle by battle: 1 is leaving them quite alone, which is
 		-- dull. Enough here that they're after a new player from the first, and he's only just quick enough.
-		ease = { 0.4, 0.4, 0.35, 0.3, 0.2, 0.1 },
+		ease = { 0.5, 0.46, 0.42, 0.34, 0.24, 0.12 },
 		-- And in the very first there's somebody with his eye on them (Server/Rival).
 		rival = {
 			first = 4, -- once they've held one for this many seconds, somebody comes running for it,
@@ -966,6 +986,9 @@ local Config = {
 			long = 7, -- for this long. (Their Boost is ready the moment it begins: it's a race.)
 			pay = 20, -- And whoever still has it after that is paid for it.
 		},
+		-- And from then on it goes by how good the others are (worst, middling, best): how many times in a battle
+		-- they get together, and how many of them. When, nobody can tell; and now and then it's one by himself.
+		pack = { times = { 0.4, 1.1, 2.6 }, most = { 1.5, 2.2, 3.6 }, at = { 74, 40 }, apart = 13, alone = 0.3 },
 	},
 
 	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------

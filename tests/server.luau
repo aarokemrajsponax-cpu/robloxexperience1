@@ -278,6 +278,11 @@ local ask = function(p, what, about)
 	end
 	Load.signalOf(Storage.Remotes.Ask, "OnServerEvent"):Fire(p, what, about)
 end
+-- (Good rivals pay better, and there are better ones the more battles somebody's been in.)
+local function rivalry()
+	local rung = Load.module("src/shared/Config").Skill.rungs[tonumber(Load.dm:GetService("ReplicatedStorage").Round:GetAttribute("Rivals")) or 0]
+	return 1 + (if rung then rung.pay else 0)
+end
 local function lastSent(name)
 	for i = #Load.sent, 1, -1 do
 		if Load.sent[i].name == name then
@@ -509,7 +514,7 @@ do
 		for _, w in r.wins do
 			base += if w.who == "p501" then P.win else 0
 		end
-		check("...which pays a little on top", math.abs(r.pay.p501 - base - mine * P.best) <= 1, r.pay.p501 .. " " .. base .. " " .. mine)
+		check("...which pays a little on top", math.abs(r.pay.p501 - (base + mine * P.best) * rivalry()) <= 1, r.pay.p501 .. " " .. base .. " " .. mine)
 	end
 	local named, order = true, true
 	local wins = sent.args[1].wins
@@ -783,14 +788,20 @@ do
 		end
 		m = round(nil)
 		untilPhase("Fight", 10)
-		tick(Round.peek().endsAt - Load.clock - 1)
-		-- (The others stand still for it; one of them has just been made to drop a cocoon at Gil's feet.)
-		for id in m.contest.fighters do
-			if id ~= "p551" then
-				m.contest:give(id, "Freeze", math.huge)
-				m.contest.fighters[id].holding = nil
+		tick(Round.peek().endsAt - Load.clock - 4)
+		-- (The others stand still for it, and Gil's got over whatever they did last; one of them has just been made
+		-- to drop a cocoon at their feet.)
+		local function still()
+			for id in m.contest.fighters do
+				if id ~= "p551" then
+					m.contest:give(id, "Freeze", math.huge)
+					m.contest.fighters[id].holding = nil
+				end
 			end
 		end
+		still()
+		tick(3)
+		still() -- (whoever was knocked out has got up since)
 		for _, o in m.contest.objects do
 			o.state, o.holder, o.last = "loose", nil, nil
 		end
@@ -814,7 +825,7 @@ do
 		for _, b in r.best do
 			base += if b.who == "p551" then P.best else 0
 		end
-		check("...it pays a little", math.abs(r.pay.p551 - base) <= 1, r.pay.p551 .. " " .. base)
+		check("...it pays a little", math.abs(r.pay.p551 - base * rivalry()) <= 1, r.pay.p551 .. " " .. base)
 		check("...and it's counted, for whoever gives out awards", heard ~= nil and heard.snatched == 1 and heard.lastSteals == 1 and heard.won == 1)
 		check("too late for an Extra Time by then: a steal at the end stays at the end", Config.Extra.least > Config.Contest.last)
 		Round.onReport = was
@@ -934,7 +945,7 @@ do
 		for _, b in r.best do
 			base += if b.who == "p551" then P.best else 0
 		end
-		check("...and the results say who won it, with the coins in their pay", r.surprise ~= nil and r.surprise.kind == "Crown" and r.surprise.who == "p551" and r.surprise.name == "Gil" and math.abs(r.pay.p551 - base) <= 1, r.pay.p551 .. " " .. base)
+		check("...and the results say who won it, with the coins in their pay", r.surprise ~= nil and r.surprise.kind == "Crown" and r.surprise.who == "p551" and r.surprise.name == "Gil" and math.abs(r.pay.p551 - base * rivalry()) <= 1, r.pay.p551 .. " " .. base)
 		check("...and it goes with its round", state:GetAttribute("Surprise") == nil and state:GetAttribute("SurpriseOn") == nil)
 		over()
 		-- A learner is in it by then.
@@ -1680,7 +1691,7 @@ do
 	homeOf(vic).save.rides = 20
 	ask(vic, "ride")
 	tick(1)
-	check("...somebody arriving part-way is matched as well", m.contest.fighters.p652 ~= nil and m.contest.fighters.p652.skill == Config.Skill.start)
+	check("...somebody arriving part-way is matched as well", m.contest.fighters.p652 ~= nil and math.abs(m.contest.fighters.p652.skill - Load.module("src/shared/Skill").of(homeOf(vic).save)) < 1e-6)
 	m.contest.fighters.p651.safe = 0
 	m.contest.fighters.p651.health = 1
 	for _ = 1, 600 do
@@ -2834,6 +2845,48 @@ do
 		check("...or used by somebody who hasn't got one", longest() > 40 and lastSent("Show").args[1].kind == "no")
 		nests(20, 290, 1500)
 		check("...for a real wait it is, and nothing hatches till it's paid", buy(ann, "Hatch") == 1 and longest() > 1400)
+		do
+			-- Whenever they like: the first minutes, the first battle, or years on.
+			local step, rides, shut = a.step, a.rides, {}
+			for _, at in { { 1, 0 }, { 3, 0 }, { 0, 1 }, { 0, 9 }, { 0, 5000 } } do
+				a.step, a.rides = at[1], at[2]
+				nests(20, 290, 1500)
+				if buy(ann, "Hatch") ~= 1 or buy(ann, "Moon") ~= (if a.weapons.Moon then 0 else 1) or buy(ann, "Time1") ~= 1 then
+					table.insert(shut, at[1] .. "/" .. at[2])
+				end
+			end
+			a.step, a.rides = step, rides
+			check("...at any point in the game, the first five things and all", #shut == 0, table.concat(shut, " "))
+			-- They think better of it, and better of that.
+			local product = Products.byId.Hatch.product
+			Load.prompts = {}
+			ask(ann, "buy", "Hatch")
+			tick(0.3)
+			Market.PromptProductPurchaseFinished:Fire(801, product, false)
+			ask(ann, "buy", "Hatch")
+			tick(0.3)
+			check("...closed without paying: nothing's taken or given, and it opens again at once", #Load.prompts == 2 and longest() > 1400 and a.rush == 0, #Load.prompts)
+			local old = Market.PromptProductPurchase
+			Market.PromptProductPurchase = function()
+				error("not now")
+			end
+			tick(2.5)
+			Load.sent = {}
+			ask(ann, "buy", "Hatch")
+			tick(0.3)
+			local told = lastSent("Show")
+			Market.PromptProductPurchase = old
+			Load.prompts = {}
+			ask(ann, "buy", "Hatch")
+			tick(0.3)
+			check("...Roblox couldn't open its window: they're told, and can try again at once", told ~= nil and told.args[1].kind == "no" and #told.args[1].why > 0 and #Load.prompts == 1)
+			-- Roblox says yes before the receipt's here: still nothing till it is.
+			tick(2.5)
+			Market.PromptProductPurchaseFinished:Fire(801, product, true)
+			tick(1)
+			check("...said to be paid for, with no receipt: nothing yet, and it isn't sold again", longest() > 1390 and a.rush == 0 and buy(ann, "Hatch") == 0 and lastSent("Show").args[1].kind == "no")
+			nests(20, 290, 1500)
+		end
 		local pets = #a.pets
 		check("paid: every cocoon in a nest is ready, none opens by itself, and none is left over", pay(ann, "Hatch") == "PurchaseGranted" and longest() <= 0 and #a.hatching == 3 and #a.pets == pets and a.rush == 0 and lastSent("Show").args[1].used == true)
 		local id = "q-" .. receipts
@@ -2846,6 +2899,49 @@ do
 		ask(ann, "rush")
 		tick(0.5)
 		check("...and it's used when they say", longest() <= 0 and a.rush == 0)
+		do
+			-- Every no comes with a reason.
+			local silent, extra, auto = {}, a.extra, a.auto
+			local function refuses(what, id)
+				local opened = buy(ann, id)
+				local e = lastSent("Show") and lastSent("Show").args[1]
+				if opened ~= 0 or not e or e.kind ~= "no" or type(e.why) ~= "string" or #e.why < 8 then
+					table.insert(silent, what)
+				end
+			end
+			nests()
+			refuses("nothing hatching", "Hatch")
+			nests(10)
+			refuses("nearly ready", "Hatch")
+			nests(900)
+			a.rush = 1
+			refuses("one already", "Hatch")
+			a.rush = 0
+			a.extra = Config.Extra.most
+			refuses("as many as they can hold", "Time1")
+			a.extra = extra
+			a.auto = true
+			refuses("theirs already", "Auto")
+			a.auto = auto
+			local product = Products.byId.Storm.product
+			Products.byId.Storm.product = 0
+			refuses("not on sale", "Storm")
+			Products.byId.Storm.product = product
+			ann:SetAttribute("Rush", nil)
+			refuses("not where they are", "Hatch")
+			refuses("nor a storm", "Call")
+			ann:SetAttribute("Rush", true)
+			check("whenever something can't be bought, they're told why", #silent == 0, table.concat(silent, ", "))
+			-- Somebody who buys a lot at once is a good customer.
+			local all = 0
+			for _ = 1, 15 do
+				a.extra = 0
+				all += if buy(ann, "Time1") == 1 and pay(ann, "Time1") == "PurchaseGranted" and a.extra == 1 then 1 else 0
+			end
+			check("fifteen things in a row: every one sold, every one theirs, nobody's paused", all == 15 and Risk.of(ann) < 2 and buy(ann, "Time1") == 1, all .. ", " .. Risk.of(ann))
+			a.extra = extra
+			table.clear(a.risk.bought)
+		end
 		Load.restricted = function()
 			return true
 		end
@@ -2871,6 +2967,7 @@ do
 			tick(1)
 			local from, money, eggs = #Load.sent + 1, a.money, #a.hatching + #a.queue
 			check("no storm: one can be called", Storm.ends(now()) == nil and buy(ann, "Call") == 1)
+			from = 1 -- (buying starts the list again)
 			check("...paid for, it's on for ten minutes, for everyone", pay(ann, "Call") == "PurchaseGranted" and math.abs(Storm.ends(now()) - now() - S.lasts) < 1 and a.money == money and #a.hatching + #a.queue == eggs)
 			local heard = 0
 			for k = from, #Load.sent do

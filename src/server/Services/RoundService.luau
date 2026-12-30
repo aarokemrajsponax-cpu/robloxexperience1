@@ -111,7 +111,7 @@ end
 RoundService.ease = function(_player: Player): number
 	return 0
 end
--- Which battle of theirs it is, if it's one of the first few, which have something in them (Server/Rival).
+-- Which battle of theirs it is: what the computer players get up to together goes by it (Server/Rival).
 RoundService.first = function(_player: Player): number?
 	return nil
 end
@@ -447,7 +447,7 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
 	local battle = RoundService.first(player)
 	if battle then
-		m:first(body.id, battle)
+		m:first(body.id, battle, RoundService.skill(player))
 	end
 	local ticket = aboard[player]
 	if ticket then
@@ -808,7 +808,7 @@ local function look(now: number): boolean
 	-- (And about as good. Against each player they're as good as that player; this is for each other.)
 	local rung = if #chosen < fighters then Skill.rung(level) else nil
 	state:SetAttribute("Rivals", rung)
-	crew = { levels = levels, brought = math.floor(brought + 0.5), level = level, waiting = cast(), count = 0, arms = RoundService.arms(arms) }
+	crew = { levels = levels, brought = math.min(Config.Slots, math.floor(brought + Skill.blend(Config.Bots.brings, level) + 0.5)), level = level, waiting = cast(), count = 0, arms = RoundService.arms(arms) }
 	for k = #chosen + 1, fighters do
 		addBot(m, arrivals[k])
 	end
@@ -1247,6 +1247,11 @@ function RoundService.canStay(player: Player): boolean
 	local ticket = aboard[player]
 	-- (Not somebody who has only watched: they've paid for the next one already.)
 	return ticket ~= nil and not ticket.again and phase == "Results" and riders[Bodies.idOf(player)] ~= nil
+end
+
+-- In the middle of a fight, with something still to be won.
+function RoundService.fighting(player: Player): boolean
+	return phase == "Fight" and riders[Bodies.idOf(player)] ~= nil
 end
 
 -- Going home, whatever's happening. Returns what they paid for a round they never played.

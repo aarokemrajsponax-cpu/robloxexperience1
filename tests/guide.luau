@@ -282,7 +282,7 @@ do
 		after = after or has(t, "wants your cocoon! RUN!")
 	end
 	print("  told: " .. table.concat(order, " | "))
-	check("from the first second they can move, they're told where to run", has(order[1] or "", "Run to that cocoon") or has(order[1] or "", "Stay right here"), order[1])
+	check("from the first second they can move, they're told where to run", has(order[1] or "", "Pick a cocoon") or has(order[1] or "", "Stay close"), order[1])
 	check("...with no gap in it while they look round", longest < 2.5, longest)
 	check("...then which button, and it's marked", seen[if touch then "Tap Grab!" else "Press E to grab it!"] and rings.Grab, table.concat(order, " | "))
 	check("...then to hold on till the end", seen["Hold it till the clock hits 0!"] == true or not won, table.concat(order, " | "))
@@ -315,7 +315,7 @@ end
 check("home again", ava:GetAttribute("Place") == "home")
 check("...with nothing of the arena's left on the ground", Coach.peek().id == "" and find("Home").Enabled)
 said = listen(30)
-check("he's pleased, and says it's ready to open", has(said, "YOU WON ONE") and has(said, "ready already"), said)
+check("he's pleased, and says it's ready to open", has(said, "You won one") and has(said, "ready already"), said)
 check("with the rest of the five stars to get, there's nothing else to press yet", not find("Home/Menus/Goals").Visible and find("Home/Play").Visible)
 stand(Plot.Nests[save().hatching[#save().hatching].nest] + Vector3.new(-4, -0.6, 0))
 tick(0.5)
@@ -348,7 +348,7 @@ stand(Plot.Pad)
 tick(2)
 check("on the pad: the third", stars() == 3, stars())
 said = listen(18)
-check("then: get strong, on the punching bag", has(said, "STRONG") and has(goal(), "punching bag"), said .. " / " .. goal())
+check("then: get strong, on the punching bag", has(said, "workout") and has(goal(), "punching bag"), said .. " / " .. goal())
 do
 	local bag
 	for _, m in Plot.Stations do
@@ -420,7 +420,7 @@ do
 	check("...and said, big", big["ALL FIVE STARS!"] == true)
 end
 said = listen(30)
-check("...he's proud of them, and it's ready to open", has(said, "You BEAT him") and has(goal(), "Open your"), said .. " / " .. goal())
+check("...he's proud of them, and it's ready to open", has(said, "You beat him") and has(goal(), "Open your"), said .. " / " .. goal())
 check("...then the row's put away", stars() == nil, stars())
 check("all of it is saved", save().orin.done and save().orin.train and save().orin.prize and save().orin.pad)
 save().money = 500
@@ -456,7 +456,7 @@ do
 	end
 	past()
 	local there, new = buttons()
-	check("back from their first battle: a few more things to press, not everything at once", there == "Pets Goals Weapons Abilities", there)
+	check("back from their first battle: a few more things to press, not everything at once", there == "Pets Goals Weapons Abilities Shop", there)
 	check("...and it says which are new", new == "Goals Weapons Abilities", new)
 	snap("home-1")
 	press("Home/Menus/Weapons")
@@ -466,7 +466,7 @@ do
 	press("Home/Menus/Weapons")
 	tick(0.5)
 	there, new = up(2)
-	check("a second battle: the next few", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Style Shop Codes Phone", 1, true) ~= nil, there .. " / " .. new)
+	check("a second battle: the next few", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Style Codes Phone", 1, true) ~= nil, there .. " / " .. new)
 	snap("home-2")
 	there, new = up(3)
 	check("and a third: that's all of it", string.find(there, "Pets Goals Weapons Abilities Style Shop Codes Phone Friends", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil, there .. " / " .. new)

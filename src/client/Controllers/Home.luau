@@ -38,6 +38,7 @@ local GateMenu = require(script.Parent.Parent.UI.GateMenu)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Ideas = require(ReplicatedStorage.Shared.Ideas)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Try = require(ReplicatedStorage.Shared.Try)
@@ -189,13 +190,35 @@ local function noted(name: string)
 	end
 end
 
+-- Something about how they like to play that only this screen can see (Shared/Mind): noted here, and on the
+-- server, the same way.
+local function saw(what: string, id: string?)
+	local y = you
+	if y and y.save.mind then
+		Mind.heard(y.save.mind, y.save.rides, what, id)
+		ask("saw", { what = what, id = id })
+	end
+end
+
+-- (And only the once each time they're home: it's what they do from one visit to the next that says something.)
+local noticed: { [string]: number } = {}
+local function once(what: string, which: string?)
+	local y = you
+	local key = what .. (which or "")
+	if y and noticed[key] ~= y.save.rides then
+		noticed[key] = y.save.rides
+		saw(what)
+	end
+end
+
 -- Still on their first few minutes: everything that isn't about getting to a battle waits (Shared/First).
 local function fresh(): boolean
 	return you == nil or First.fresh(you.save)
 end
 -- Whether one of the buttons is any use to them yet.
 local function has(name: string): boolean
-	return you ~= nil and First.shows(you.save, name)
+	-- (Their first ride up has already counted while the doors are still closing: nothing pops up behind them.)
+	return you ~= nil and First.shows(you.save, name) and not (name == "Shop" and you.save.rides == 1 and Doors.shutting())
 end
 
 local function play()
@@ -359,6 +382,7 @@ HomeHud.onButton = function(name: string)
 			ask(if you.save.rush > 0 then "rush" else "buy", if you.save.rush > 0 then nil else "Hatch")
 		end
 	elseif name == "Phone" then
+		once("phone")
 		Handset.open()
 	elseif name == "Friends" then
 		invite()
@@ -370,6 +394,9 @@ HomeHud.onButton = function(name: string)
 	else
 		if name == "Pets" then
 			alert = false
+		end
+		if not Tour.on() and not Orin.suggesting() then
+			once("looked", name) -- (nobody told them to)
 		end
 		Menus.open(name)
 	end
@@ -1123,7 +1150,10 @@ local function look(y: You, at: Vector3, serverNow: number)
 	-- (Orin, unless there's something else right here, or they've his five stars to be getting on with.)
 	local orin = if here or s.step ~= 0 then nil else Orin.prompt(at)
 	if orin then
-		here = { title = orin.title, note = orin.note, ready = true, act = Orin.talk }
+		here = { title = orin.title, note = orin.note, ready = true, act = function()
+			saw("talked")
+			Orin.talk()
+		end }
 	end
 	local lift = flat(at, Plot.CENTRE)
 	if lift < 26 and First.locked(s) then
@@ -1186,7 +1216,52 @@ local function ideas(y: You, serverNow: number): Ideas.Now
 	c.starts = if round and not round.on then round.left else nil
 	c.friends = (player:GetAttribute("Friends") :: any) or 0
 	c.invite = inviting
+	-- (Who else is here: somebody who's been at it for ages, and somebody who hasn't. Shared/Ideas, "mentor".)
+	c.old, c.young = nil, nil
+	for _, p in Players:GetPlayers() do
+		local stats = if p ~= player then p:FindFirstChild("leaderstats") else nil
+		local won = stats and stats:FindFirstChild("Won")
+		if won and won:IsA("IntValue") then
+			local n = won.Value
+			if n >= Ideas.OLD and (c.old == nil or n > c.old.won) then
+				c.old = { name = p.DisplayName, won = n }
+			elseif n <= Ideas.YOUNG then
+				c.young = p.DisplayName
+			end
+		end
+	end
 	return c
+end
+
+-- Which of the shops may be mentioned just now, if any (Ideas.shelves): one of them each time they're home from a
+-- battle, for a little while, unless they've been in there since; and each only every few battles. Not at all to
+-- somebody who has shown they'd sooner be left to it.
+local SHELF, SHELF_AGAIN = 22, 4
+local shelf_: Ideas.Shelf? = nil
+local shelfRide, shelfUntil = -1, 0
+local shelved: { [string]: number } = {}
+local function shelfFor(s: any, serverNow: number): Ideas.Shelf?
+	local y = you
+	if not y or s.settings.tips == false or First.fresh(s) then
+		return nil
+	end
+	if shelfRide ~= s.rides then
+		shelfRide, shelf_ = s.rides, nil
+		local gap = if s.mind then Mind.gap(s.mind, s.rides) else 1
+		for _, one in Ideas.shelves(s, ideas(y, serverNow)) do
+			if gap < 2.6 and (shelved[one.id] == nil or s.rides - shelved[one.id] >= SHELF_AGAIN * gap) then
+				shelf_, shelfUntil = one, os.clock() + SHELF
+				shelved[one.id] = s.rides
+				Sense.said({ "trick", "weapon", "stand" }) -- (once is plenty: Orin talks about something else)
+				break
+			end
+		end
+	end
+	local up = shelf_
+	if up and (os.clock() > shelfUntil or Panel.current() == up.menu) then
+		shelf_ = nil
+	end
+	return shelf_
 end
 
 local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector3 }, (() -> ())?)
@@ -1299,53 +1374,26 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	local lend = Try.offer(s)
 	offeredAt = offeredAt or (if lend then os.clock() else nil)
 	if lend and offeredAt and os.clock() - offeredAt < OFFER then
-		return "Free try: " .. Try.name(lend) .. " for one round!", {}, function()
+		return "Free try, if you like: " .. Try.name(lend) .. ", for one round", {}, function()
 			Menus.open("Shop")
 			Menus.tab("Mine")
 		end
 	end
-	-- (Nothing pressing: something to save for, so there's always a next thing.)
-	local next_ = Economy.next(s)
-	local first, to_ = Ideas.get(s, ideas(y, serverNow))
-	if first and to_ then
-		pressing = "Go"
-		local there: Ideas.Go = to_
-		return first, {}, function()
-			take(there)
+	-- (Just home: there may be a shop worth a look. For a moment, and only that there is one: what's in it, and
+	-- whether they care, is for them to find out.)
+	local shelf = shelfFor(s, serverNow)
+	if shelf then
+		local menu = shelf.menu
+		return shelf.line, {}, function()
+			Menus.open(menu)
 		end
 	end
-	if next_ then
-		local has = math.floor(s.money)
-		if has < next_.price then
-			showMe = nil
-			-- (And when it's only a step or two to what's next on the road, that first.)
-			local stop, steps, what = road(y)
-			if stop and stop.at - steps <= 2 then
-				local n = stop.at - steps
-				-- (A round is a step, so that's where it takes them.)
-				return string.format("%s: %s!", if n == 1 then "1 more round" else n .. " more rounds", if stop.cocoon then Short.one(what) else what), {}, play
-			end
-			return string.format("%s: %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
-		end
-		local menu, kind = next_.menu, next_.train
-		if menu then
-			return "Get " .. next_.name .. "!", {}, function()
-				Menus.open(menu)
-				if menu == "Goals" then
-					Menus.tab("Stars")
-				end
-			end
-		end
-		for _, station in Plot.Stations do
-			if led and station.kind == kind then
-				local there = here ~= nil and here.price ~= nil and here.train == kind
-				pressing = if there then "Use" else nil
-				return "Train " .. (Home.TRAINS[kind or ""] or "") .. "!", if there then {} else to(station.at + Vector3.new(4, 0, 0))
-			end
-		end
-		return "Train " .. (Home.TRAINS[kind or ""] or "") .. "!", {}, function()
-			lead(kind or "")
-		end
+	-- (And then what's next on the day's road, which is there for playing and nothing else.)
+	local stop, steps, what = road(y)
+	if stop then
+		local n = stop.at - steps
+		-- (A round is a step, so that's where it takes them.)
+		return string.format("%s: %s", if n == 1 then "1 more round" else n .. " more rounds", if stop.cocoon then Short.one(what) else what), {}, play
 	end
 	showMe = nil
 	return nil, {}
@@ -1683,12 +1731,10 @@ function Home.step(now: number, dt: number, phase: string?)
 		HomeHud.show(false)
 		RunawayView.step(now, dt, serverNow, nil)
 		Tour.left()
-		-- (Up in the arena they're Controllers/Coach's.)
-		if home or Court.inDomain() then
-			Trail.step(now, nil, {})
-			Cue.edge(now, dt, camera, nil)
-			Cue.tag(now, dt, nil)
-		end
+		-- (No arrows anywhere but at home.)
+		Trail.step(now, nil, {})
+		Cue.edge(now, dt, camera, nil)
+		Cue.tag(now, dt, nil)
 		return
 	end
 	local at = if root then root.CFrame.Position else nil
@@ -1774,7 +1820,11 @@ function Home.step(now: number, dt: number, phase: string?)
 			return ideas(y, serverNow)
 		end,
 		take = take,
+		saw = saw,
 	})
+	if at and showMe == nil and y.save.step == 0 and flat(at, Plot.frame(y.base).Position) > flat(Plot.CENTRE, Plot.frame(y.base).Position) + 30 then
+		once("roamed") -- (past the middle, and nothing over there they've been sent to)
+	end
 	Tour.step({
 		now = now,
 		dt = dt,

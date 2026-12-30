@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Eastern = require(ReplicatedStorage.Shared.Eastern)
 local First = require(ReplicatedStorage.Shared.First)
+local Mind = require(ReplicatedStorage.Shared.Mind)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
@@ -30,7 +31,8 @@ local LEAVE = 24 -- walk this far off in the middle of a talk and it's over
 
 -- Something he means to say by himself. `sure`: it's a lesson, or her: said even with tips turned off.
 type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean?, go: Go? } -- `step`: only while they're on it
-type Go = { word: string, act: () -> () } -- a button with it, that takes them there
+-- A button with it, that takes them there. `no`: it's a question, and this is what comes of saying no.
+type Go = { word: string, act: () -> (), no: (() -> ())? }
 -- A conversation: a list of answers, or some lines to go through one by one.
 type Menu = "new" | "main" | "help" | "her"
 
@@ -48,6 +50,7 @@ local told: { [string]: boolean } = {} -- this visit
 local tipped: { [string]: boolean } = {}
 local wonAt: number? = nil -- cocoons won when they left home
 local hadOne = false -- ...and whether they've held one since
+local row = 0 -- battles won one after another; below nothing, lost
 local skipped = false
 local turns: { [string]: number } = {}
 local lastArena = false
@@ -83,6 +86,9 @@ function Orin.start(parent: Instance, touch: boolean, screen: Vector2, asks: (wh
 	Talk.onGo = function()
 		Orin.go()
 	end
+	Talk.onNo = function()
+		Orin.no()
+	end
 end
 Orin.waved = function() end -- (set by Controllers/Sense)
 -- The button on what he's saying, if it has one: they'd like to be shown.
@@ -93,6 +99,17 @@ function Orin.go()
 		Orin.hush()
 		Sounds.play("press")
 		go.act()
+	end
+end
+-- They'd sooner not. That's fine: he says so, and that's the end of it.
+function Orin.no()
+	local w = word
+	local go = w and w.go
+	local no = go and go.no
+	if no then
+		Orin.hush()
+		Sounds.play("press")
+		no()
 	end
 end
 
@@ -157,8 +174,14 @@ local function say(lines: { Book.Line }, how: How?)
 end
 
 -- Something they could do next, with a button that takes them to it (Controllers/Sense).
-function Orin.suggest(line_: Book.Line, go: Go)
-	say({ line_ }, { life = 6, go = go })
+-- (The last of the lines is the one with the button.)
+function Orin.suggest(lines: { Book.Line }, go: Go)
+	say(lines, { life = 6, go = go })
+end
+-- What he says to their answer, there and then.
+function Orin.answered(yes: boolean)
+	spokeAt = -math.huge
+	say(if yes then Book.HER_YES else Book.HER_NO, { sure = true, life = 8 })
 end
 -- Is it being said now?
 function Orin.suggesting(): boolean
@@ -195,7 +218,8 @@ local function put()
 	local l = w and w.lines[line]
 	if w and l then
 		held = 0
-		Talk.slip(words(l.say, w.fill), l.mood, if w.go and line == #w.lines then w.go.word else nil)
+		local go = if line == #w.lines then w.go else nil
+		Talk.slip(words(l.say, w.fill), l.mood, if go then go.word else nil, if go and go.no then "No" else nil)
 		express(l)
 	end
 end
@@ -292,7 +316,7 @@ local function speak(dt: number, free: boolean)
 		else
 			local l = w.lines[line]
 			-- (Long enough to read twice over at an easy pace. With something to press on it, longer still.)
-			local need = 2.4 + #l.say * 0.062 + (if w.go then 4 else 0)
+			local need = 2.4 + #l.say * 0.062 + (if w.go and line == #w.lines then (if w.go.no then 9 else 4) else 0)
 			held += dt
 			if held > need then
 				if line < #w.lines then
@@ -464,7 +488,12 @@ function Orin.talk()
 		return
 	end
 	local day = Court.today(save)
-	Orin.menu("main", if day and day.open then (if day.beaten then Book.GREET_WON else Book.GREET_OPEN) else one("greet", Book.GREET))
+	local mind = save.mind
+	local hard = mind and Mind.read(mind, "form") < 0.36
+	Orin.menu("main", if day and day.open then (if day.beaten then Book.GREET_WON else Book.GREET_OPEN)
+		elseif hard then one("greetHard", Book.GREET_HARD)
+		elseif save.rides >= 40 then one("greetOld", Book.GREET_OLD)
+		else one("greet", Book.GREET))
 end
 function Orin.close()
 	if chat then
@@ -706,9 +735,18 @@ local function notice(at: Vector3, ready: boolean)
 	elseif wonAt then
 		-- Back from the arena. (Not every time.)
 		local n = s.won - (wonAt :: number)
+		row = if n > 0 then math.max(0, row) + 1 else math.min(0, row) - 1
+		local mind = s.mind
+		-- (Somebody who gets on by themselves hears less from him; somebody having a hard time, a bit more.)
+		local often = 0.45 / (if mind then Mind.gap(mind, s.rides) else 1)
 		if n >= 2 then
 			say({ Book.WON_MANY }, { wait = 1.5, life = 15 })
-		elseif math.random() < 0.4 then
+		elseif row == 3 or row == 6 then
+			say({ one("wonRow", Book.WON_ROW) }, { wait = 1.5, life = 15 })
+		elseif row == -2 or row == -4 then
+			-- (Two gone wrong: something that would help with just what went wrong.)
+			say({ if hadOne then one("lostHeld", Book.LOST_HELD) else one("lostNone", Book.LOST_NONE) }, { wait = 1.5, life = 15 })
+		elseif math.random() < often then
 			say({ if n > 0 then one("won", Book.WON) else one("lose", Book.LOST) }, { wait = 1.5, life = 15 })
 		end
 	end

@@ -138,6 +138,13 @@ one, Zuzu hides up high, Taz would sooner fight, Fig sleeps through half the rou
 Oz lives on abilities, and small Kevin follows the winner about with a trout and robs them at the end. How good
 they are is still down to you. `Config.Bots.cast`.
 
+**How hard they try.** Every battle asks a bit more than the one before, and more *more* each time, up to a
+limit (`Config.Skill.climb`): quicker to react, readier to attack, better at letting go of a lost cause, and
+bringing more abilities. How somebody's doing matters as much as how far they've come: on a losing run the climb is
+a good deal flatter, on a winning one steeper. From the sixth battle on they also team up now and then: two, three or four
+go for the same cocoon at once, at no fixed moment, and sometimes one comes alone (`src/server/Rival.luau`,
+`Config.First.pack`). `lune run tests/fair.luau climb` shows where that takes players of different kinds.
+
 **Goals, fusing and stars.** Three goals a day, paid the moment they're
 done; all three bring a Rare cocoon, and a missed day costs nothing. Three pets alike (same pet, same
 finish) can be fused into one in the next finish: plain, golden, starlit. With all four kinds of training
@@ -217,8 +224,9 @@ owner can make more while playing.
 **The first few minutes** (`src/shared/First.luau`). Playing comes first: a raccoon has your cocoon, you snatch
 it back, and there's PLAY, about ten seconds after you got here. The first battle shows you what to do as it
 happens. Everything else waits till you're home with something to open: hatching, the money, a machine, and the
-raccoon coming back for more. The guide is two battles long; after the second Orin says so, the arrows stop, and
-the island's theirs. The buttons turn up a few at a time and they're all there by the third battle. The computer
+raccoon coming back for more. The guide is two battles long; after the second Orin leaves them to it, the arrows at home stop, and
+the island's theirs. The buttons turn up a few at a time and they're all there by the third battle (the shop's there from
+the first battle on, for anybody who wants it). The computer
 players go for a new player from the first battle on, a little slower at first and less so each round
 (`Config.First.ease`). Anyone who comes home from one of their first
 rounds with nothing gets a Common cocoon from Orin, so the first pets always come.
@@ -309,14 +317,15 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   to win or lose by it, and if they leave him to it he drops it.
 - **The first battle.** Straight after that he says "Press PLAY!", and bright arrows go all the way to the
   elevator. (Should the raccoon get stuck, the battles open by themselves after 40 seconds.) Up there Orin's
-  quiet. One line at the top says what to do this very moment, the button that does it has a border beating
-  round it, and there's an arrow over the cocoon to go for: run to it, grab it, hold on, boost away, shove them
-  off, hit whoever has one (`src/shared/Coach.luau`, `src/client/Controllers/Coach.luau`). All of it in the first
-  battle, only when somebody's stuck in the second, and a hint nobody takes up isn't said a fourth time.
+  quiet, and there are no arrows anywhere. One line at the top says what might help just then ("Grab a cocoon, any
+  cocoon, and hold on to it."), with a ring round the button for it, and it's gone again in six seconds
+  (`src/shared/Coach.luau`, `src/client/Controllers/Coach.luau`). Each thing's said the first time it comes up in the
+  first battle, only when somebody's stuck in the second, never to somebody who has done it already, and never more
+  than twice. After five battles the screen stops saying how to play at all.
 - **Being robbed, and getting it back.** The first battle has a small story of its own (`src/server/Rival.luau`,
   `Config.First.rival`). Hold a cocoon for four seconds and a rival is sent for it: "Bot Oz wants your cocoon!
   RUN!". A bit later another comes, and keeps coming till they have it. Then they stop and gloat for a moment, and
-  use nothing clever to get away: "Get it back from Bot Oz!", with an arrow to them. It takes two or three hits,
+  use nothing clever to get away: "Get it back from Bot Oz!". It takes two or three hits,
   and whoever was robbed is in revenge mode, faster for a few seconds. Nobody's sent in the last 26 seconds.
   There's always a Legendary or better to win in that first battle, and it says so.
 - **Ganging up.** In battles two to five, once in each, two or three rivals go for a new player's cocoon at the
@@ -338,10 +347,25 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   (Pets, Goals, Weapons, Abilities) and again home from the second battle (Style, Shop, Codes, Phone). Skip
   ends it, and so does pressing any button; PLAY works all the way through.
 - **When somebody's bored.** At home, standing about or just done with something, he has one short idea, with a
-  button that takes them there (`src/client/Controllers/Sense.luau`): a first power, a better weapon, Vespera if
-  they've never met her, the phone, a goal nearly done. Only things that are true and that they can do right now
-  (`src/shared/Ideas.luau`), a few in a visit, never while they're busy, never the Robux shop. Three sent off, or Tips
-  turned off in Settings, and he stops.
+  button that takes them there (`src/client/Controllers/Sense.luau`): the phone, a goal nearly done, something new
+  to try. Only things that are true and that they can do right now (`src/shared/Ideas.luau`), a few in a visit,
+  never while they're busy, never the Robux shop. About the other shops he only ever says that they're worth a look, never
+  what to get there; the line at the top of the screen does the same for a few seconds, every few battles. Three
+  sent off, or Tips turned off in Settings, and he stops.
+- **Vespera, if they like.** After a few battles, when her gate's open and they can pay for it, he tells them who
+  she is and asks whether they'd like to fight her: **Yes** or **No**. Yes, and the lights on the ground lead to her
+  gate. No: "Alright. Perhaps another time.", and that's all that happens. He may ask again a good many battles later, in
+  other words, three times at the very most, and never in the middle of a losing run (`Config.Mind.her`).
+- **People who know each other's worth.** With somebody new and somebody who's won forty cocoons on the same server, he
+  may suggest to either of them that they go up together.
+- **Getting to know somebody** (`src/shared/Mind.luau`, `Config.Mind`). The game notes a few things about how
+  somebody plays: whether they go straight back up or look round first, take up his ideas or wave them away, win or lose,
+  like a dare, and what they spend their time on. Each is one number that moves a little at a time, counts for nothing
+  until there's enough to go by, and fades with the days, so nobody's ever put in a box. It decides how often he speaks
+  (from a bit more than usual to four times less), which ideas come first, which he drops, and a small push up
+  or down for the bots. It's all from inside the game, it's kept in their save with everything else and goes
+  nowhere else, it's never mentioned to them, and nothing about Robux is in it. What the bots go by is only what the server saw
+  itself.
 - **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
   what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
 - **His story** comes a part at a time: ask who she is, win 3 cocoons, open 10, beat her once, beat her
@@ -451,11 +475,15 @@ to look at: there's no money in them.
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.
 - **A second look.** On joining, the server notes the country Roblox gives for each player. Three different
-  ones in a day (or twelve purchases in ten minutes) pauses new purchases on that account for a day; two
-  within two hours only shows in the owner's panel. Only the last few countries are kept, and never sent to
+  ones in a day pauses new purchases on that account for a day; two within two hours, or twelve purchases in ten
+  minutes, only show in the owner's panel. Only the last few countries are kept, and never sent to
   any screen. The numbers are in `Config.Risk`.
 - **Receipts.** A purchase counts only when Roblox's receipt says so, is handed over once however often the
   receipt comes, and always arrives, paused or not.
+- **Any time.** Whatever's on sale can be bought whenever it's of use, tutorial or not. If it can't be just then, the
+  screen says why (it's theirs already, nothing's waiting to hatch). A window that's closed or doesn't open costs nothing and can be opened
+  again at once. On the owner's "new player" test save, what's bought costs real Robux like anywhere, and goes into the real
+  save as well.
 
 ## Playing
 
@@ -594,7 +622,7 @@ that's how the game knows whose owner panel to open.
 
 | Where | What |
 | --- | --- |
-| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Trouble` (the box in Studio) |
+| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Mind` (how somebody likes to play), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |

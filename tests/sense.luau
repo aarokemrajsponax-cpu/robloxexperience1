@@ -22,6 +22,7 @@ local First = Load.module("src/shared/First")
 local Herald = Load.module("src/client/UI/Herald")
 local Handset = Load.module("src/client/Phone/Handset")
 local Ideas = Load.module("src/shared/Ideas")
+local Mind = Load.module("src/shared/Mind")
 local Motion = Load.module("src/server/Motion")
 local Orin = Load.module("src/client/Controllers/Orin")
 local Panel = Load.module("src/client/UI/Panel")
@@ -178,7 +179,7 @@ settle()
 do
 	-- Waved away, again and again.
 	local gaps = {}
-	for n = 1, 4 do
+	for n = 1, 3 do
 		local at = 0
 		took = idle(700, function()
 			at += 1
@@ -190,7 +191,8 @@ do
 			tick(1)
 		end
 	end
-	check("waved away: he leaves it longer each time, and then he stops", gaps[1] > 0 and gaps[2] > gaps[1] and gaps[3] > gaps[2] and gaps[4] == -1, table.concat(gaps, " "))
+	check("waved away: he leaves it a lot longer, and then he as good as stops", gaps[1] > 0 and gaps[2] > gaps[1] * 2 and gaps[3] == -1, table.concat(gaps, " "))
+	check("...and it's remembered: he'll say less from now on", Mind.read(s.mind, "listen") < 0.4 and Mind.gap(s.mind, s.rides) > 1.1, Mind.gap(s.mind, s.rides))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -215,6 +217,12 @@ end
 for _, a in Config.Abilities do
 	trickPrice = if not a.premium then math.min(trickPrice, a.price) else trickPrice
 end
+local bea = Load.Instance.new("Player")
+bea.Name, bea.DisplayName, bea.UserId = "bea", "Bea", 77
+local stats = Load.Instance.new("Folder")
+stats.Name, stats.Parent = "leaderstats", bea
+local other = Load.Instance.new("IntValue")
+other.Name, other.Parent, other.Value = "Won", stats, 20
 -- (What has to be so for each of them to be the one he thinks of.)
 local WHEN = {
 	nest = function() s.hatching = { { nest = 1, rarity = "Rare", opens = 0, of = 30 } } end,
@@ -250,6 +258,9 @@ local WHEN = {
 	friend = function() end,
 	book = function() end,
 	again = function() end,
+	-- (Somebody else about, who's been at it for ages; and somebody who has only just come.)
+	mentor = function() s.won, other.Value = 2, 60; table.insert(Load.players, bea) end,
+	young = function() s.won, s.rides, other.Value = 60, 50, 1; table.insert(Load.players, bea) end,
 }
 local Home = Load.module("src/client/Controllers/Home")
 local quiet, wrong, long, odd = {}, {}, {}, {}
@@ -260,7 +271,7 @@ for _, kind in Ideas.LIST do
 		s[k] = if type(v) == "table" then table.clone(v) else v
 	end
 	s.rides, s.orin.goals, s.orin.phone, s.orin.cuddle, s.orin.friend, s.orin.book = 8, nil, nil, nil, nil, nil
-	s.vespera.tries, s.vespera.wins, s.styles = 0, 0, {}
+	s.vespera.tries, s.vespera.wins, s.styles, s.mind, other.Value = 0, 0, {}, Mind.new(), 20
 	WHEN[kind.id]()
 	changed()
 	tick(0.4)
@@ -271,8 +282,12 @@ for _, kind in Ideas.LIST do
 		told[other.id] = if other ~= kind then true else nil
 	end
 	local got = idle(30)
+	local there = table.find(Load.players, bea)
+	if there then
+		table.remove(Load.players, there)
+	end
 	if not got or Sense.peek().last ~= kind.id then
-				table.insert(quiet, kind.id)
+		table.insert(quiet, kind.id .. " (" .. Sense.peek().last .. ")")
 		continue
 	end
 	local say, go = slip(), nil
@@ -289,10 +304,20 @@ for _, kind in Ideas.LIST do
 		table.insert(odd, say)
 	end
 	do
-		local found = kind.find(s, { now = Load.clock + 5000, me = ava.UserId, income = 10, pad = 40000, day = Load.module("src/client/Controllers/Court").today(s), storm = true, friends = 0, invite = true })
+		local found = kind.find(s, { now = Load.clock + 5000, me = ava.UserId, income = 10, pad = 40000, day = Load.module("src/client/Controllers/Court").today(s), storm = true, friends = 0, invite = true, old = { name = "Bea", won = 60 }, young = "Bea" })
 		go = found and found.go
 	end
 	local spot = ava.Character.HumanoidRootPart.CFrame.Position
+	for _ = 1, 40 do
+		-- (Vespera takes him a line or two to get to: the buttons come with the last.)
+		if find("Talk/Slip/Go").Visible then
+			break
+		end
+		tick(0.5)
+	end
+	if kind.id == "boss" and not find("Talk/Slip/No").Visible then
+		table.insert(wrong, "boss: no way to say no")
+	end
 	Play.press("Talk/Slip/Go")
 	tick(1.6)
 	local good, what = false, ""
@@ -343,6 +368,71 @@ check("each of the " .. #Ideas.LIST .. " he can think of comes up when it's true
 check("...fits in his slip", #long == 0, table.concat(long, ", "))
 check("...and reads right", #odd == 0, table.concat(odd, " / "))
 check("...and its button really does take them there", #wrong == 0, table.concat(wrong, " | "))
+---------------------------------------------------------------------------------------------------
+-- Vespera, and no thank you
+---------------------------------------------------------------------------------------------------
+do
+	local function reads(name)
+		return find("Talk/Slip/" .. name):FindFirstChildWhichIsA("TextLabel", true).Text
+	end
+	-- What he says about her, the whole of it, up to the question; nil if he doesn't bring her up.
+	local function brings()
+		settle()
+		s.money, s.hatching = Config.Vespera.cost * 2, {}
+		changed()
+		tick(0.4)
+		past()
+		Sense.reset()
+		local told = Sense.peek().told
+		for _, other_ in Ideas.LIST do
+			told[other_.id] = if other_.id ~= "boss" then true else nil
+		end
+		if not idle(60) then
+			return nil
+		end
+		local lines = { slip() }
+		for _ = 1, 40 do
+			if find("Talk/Slip/No").Visible then
+				break
+			end
+			tick(0.5)
+			if slip() ~= lines[#lines] then
+				table.insert(lines, slip())
+			end
+		end
+		return table.concat(lines, " ")
+	end
+	for k, v in bare do
+		s[k] = if type(v) == "table" then table.clone(v) else v
+	end
+	s.rides, s.mind, s.vespera.tries, s.vespera.wins = 8, Mind.new(), 0, 0
+	local first = brings()
+	check("he tells them who she is, and asks", first ~= nil and has(first, "Vespera") and has(first, "?") and has(first, "cocoon") and reads("Go") == "Yes" and reads("No") == "No", first)
+	local had, where = s.money, ava.Character.HumanoidRootPart.CFrame.Position
+	Play.press("Talk/Slip/No")
+	tick(1.5)
+	check("no: that's fine, and that's the end of it", has(slip(), "Perhaps another time") and s.money == had and (ava.Character.HumanoidRootPart.CFrame.Position - where).Magnitude < 1 and find("Home/Play").Visible, slip())
+	check("...he's told, and it's kept", s.mind.her.no == 1 and s.mind.her.at == 8, s.mind.her.no)
+	s.rides = 10
+	check("a battle or two later he doesn't bring her up", brings() == nil, slip())
+	s.rides = 20
+	local second = brings()
+	check("...a good while later he may, and not in the same words", second ~= nil and second ~= first and find("Talk/Slip/No").Visible, second)
+	Play.press("Talk/Slip/No")
+	s.rides = 60
+	tick(1)
+	local third = brings()
+	check("...and once more, differently again", third ~= nil and third ~= second and third ~= first, third)
+	Play.press("Talk/Slip/No")
+	s.rides = 5000
+	tick(1)
+	check("...and after that, never by himself", brings() == nil, slip())
+	s.mind = Mind.new()
+	brings()
+	Play.press("Talk/Slip/Go")
+	tick(1.5)
+	check("yes: he's glad, and they're shown the way to her gate, on foot", has(slip(), "Brave") and has(find("Home/Goal").Text.Text, "boss") and s.mind.her.no == 0, slip() .. " / " .. find("Home/Goal").Text.Text)
+end
 local n = 0
 for _ in Play.broken do
 	n += 1

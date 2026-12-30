@@ -3,10 +3,13 @@
 -- do in them; and the computer players are only ever as good as that. It works like a thermostat: a
 -- round that went better than it should puts the number up a little, a worse one brings it down, so
 -- whoever they are they end up winning about as often as is fun. Computer players that are "better" think
--- faster, miss less and run smarter. And the further somebody has come, the more is asked of them: it's
--- a game to get better at, so it never stops getting harder. They never have more health, speed or grip than the people they meet.
+-- faster, miss less, run smarter, use their abilities, and go for somebody together (Server/Rival). And the
+-- further somebody has come, the more is asked of them: every battle asks a bit more than the one before did,
+-- so it climbs slowly at first and then quicker and quicker, up to a limit. Not for somebody who's having a
+-- hard time of it, though: how it has been going lately counts for as much as how long they've been at it. They never have more health, speed or grip than the people they meet.
 
 local Config = require(script.Parent.Config)
+local Mind = require(script.Parent.Mind)
 
 local S = Config.Skill
 
@@ -30,7 +33,7 @@ end
 
 -- How far somebody has come, from 0 to nearly 1: battles, training and pets found, all told. What the game
 -- asks of them goes by this.
-export type Kept = { rides: number, levels: { [string]: number }, found: { [string]: any }, skill: number }
+export type Kept = { rides: number, levels: { [string]: number }, found: { [string]: any }, skill: number, mind: Mind.Kept? }
 function Skill.far(save: Kept): number
 	local F = S.further
 	local trained, ways, pets = 0, 0, 0
@@ -47,10 +50,19 @@ function Skill.far(save: Kept): number
 	return part("battles", math.max(0, save.rides - 1)) + part("training", trained / math.max(1, ways)) + part("pets", pets)
 end
 
+-- What this battle of theirs asks of anybody: so many times what the last one did, until it's as much as it's
+-- ever going to be.
+function Skill.due(rides: number): number
+	local C = S.climb
+	return math.min(C.most, C.from * C.times ^ math.max(0, rides - 1))
+end
+
 -- How good the computer players are against them: as good as they are, and never less than they've come to be
--- due for.
+-- due for; a bit less than that if they've been losing, and a bit more for somebody who wants it (Shared/Mind).
 function Skill.of(save: Kept): number
-	return math.max(save.skill, S.further.floor * Skill.far(save))
+	local mind = save.mind
+	local well = if mind then Skill.blend(S.climb.form, Mind.read(mind, "form")) else 1
+	return math.clamp(math.max(save.skill, S.further.floor * Skill.far(save), Skill.due(save.rides) * well) + (if mind then Mind.push(mind) else 0), 0, 1)
 end
 
 -- Their number after a round. `share`: how many of their rivals were computer players, from 0 to 1.
