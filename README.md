@@ -407,8 +407,14 @@ one up again after drawing it afresh:
 If Roblox won't hand one over, Studio's Output says which, and small live 3D models are shown in its
 place, so nothing is ever missing.
 
-While Roblox's own menu is open (which is how anybody leaves), "YOU EARN MONEY FROM PETS OFFLINE" runs
-across the empty strip along the top: `src/client/UI/Goodbye.luau`.
+While Roblox's own menu is open (which is how anybody leaves), "YOU EARN MONEY FROM PETS OFFLINE!!!" drops into
+the empty strip along the top, with their best pet, coins coming down round it, and what there'll be to come back
+to: "+$223K waiting for you by tomorrow! And 2 cocoons ready to open!" (`src/client/UI/Goodbye.luau`). It's a promise,
+so it's worked out by the same sum the server pays it by (`Economy.asleep`: a tenth of what they earn, for eight
+hours at most); `tests/goodbye.luau` holds the two together.
+
+What Orin says is in a bubble of his own colour, with the words worth catching in yellow: anything he shouts, how
+much or how many, what kind of cocoon (`Talk.mark` picks them out; three at most).
 
 ## The owner's panel
 
@@ -468,6 +474,16 @@ free button, or the last one. It goes back when the round ends, and the screen s
 who hops into a round that's half over keeps theirs for a whole one. Everything else that's sold can't be tried
 at all. To switch it off, set `Config.Try.on` to `false`; to take one away, take its name out of
 `Config.Try.things`. The Pioneer Pet Pack isn't shown to anybody before they've played their first round.
+
+From the moment "Try free" is pressed the button says **In Next Round**, green and ticked, in every menu it's in and
+however often that's opened, until the round it's for. If the server says no, it goes back to what it was.
+
+**What it looks like.** Everything that costs Robux has the same deep gold button, with a light that passes over it now
+and then (`src/client/UI/Buy.luau`); green is for money from the game, and for what's theirs already. One thing on a page,
+never more, has an edge that breathes: Hatch Now when there are cocoons to wait
+for, or else the first they haven't got. By a cocoon with a wait left, Hatch Now is there with what it does and what it
+costs. "Calm effects" keeps all of it still. The price is always on the button. There are no clocks, no "was" prices, no
+"only today" that isn't so, and nothing opens by itself: please keep it that way, children play this.
 
 Until a line has its number, nobody sees it and nobody can have it. Apart from those single rounds, nothing that's sold
 for Robux is ever given away: the server hands it over only for a paid receipt, to the owner like anybody else. (In Studio,

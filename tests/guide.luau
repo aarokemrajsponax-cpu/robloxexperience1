@@ -28,11 +28,11 @@ local Input = Load.services.UserInputService
 
 local function slip()
 	local s = find("Talk/Slip")
-	return if s and s.Visible and Orin.peek().word then s.Words.Text else ""
+	return if s and s.Visible and Orin.peek().word then Load.plain(s.Words.Text) else ""
 end
 local function card()
 	local c = find("Talk/Card")
-	return if c and c.Visible and Orin.chatting() then c.Words.Text else ""
+	return if c and c.Visible and Orin.chatting() then Load.plain(c.Words.Text) else ""
 end
 -- Everything he says until he stops, or for this long.
 local function listen(seconds)

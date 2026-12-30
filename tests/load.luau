@@ -742,6 +742,10 @@ end
 
 -- Counting checks.
 local passed, failed = 0, 0
+-- Words as they're read: without what says which of them are in another colour (RichText).
+function Load.plain(text)
+	return (string.gsub(string.gsub(text, "<[^>]*>", ""), "&amp;", "&"))
+end
 function Load.check(name, ok, detail)
 	if ok then
 		passed += 1

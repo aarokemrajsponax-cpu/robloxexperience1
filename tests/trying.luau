@@ -8,6 +8,7 @@ local check, ava, tick, find, press = Load.check, Play.ava, Play.tick, Play.find
 local Config = Load.module("src/shared/Config")
 local Plot = Load.module("src/shared/Plot")
 local Panel = Load.module("src/client/UI/Panel")
+local Menus = Load.module("src/client/UI/Menus")
 local Bases = Load.module("src/server/Services/Bases")
 local Try = Load.module("src/shared/Try")
 local THING = process.env.THING or (if process.args[1] == "touch" then "Freeze" else "Storm")
@@ -64,13 +65,39 @@ local held = save.weapon
 press("Home/Goal/Go")
 tick(1)
 check("...GO: the shop, on the right page", Panel.current() == "Shop")
-local try
-for _, d in ava.PlayerGui:GetDescendants() do
-	try = if d.Name == "Try" .. THING then d else try
+local function button(what)
+	for _, d in ava.PlayerGui.Panel:GetDescendants() do
+		if d:IsA("TextButton") and d.Name == what then
+			return d
+		end
+	end
+	return nil
 end
-Load.signalOf(try, "Activated"):Fire()
+-- What's on the button beside the price: nil, if there's none.
+local function says()
+	local b = button("Try" .. THING) or button("Next")
+	return b and string.gsub(b.Face.Does.Text, "\n", " ") or nil
+end
+-- (The server knows something this screen doesn't yet, and says no.)
+save.tries[THING] = true
+Load.signalOf(button("Try" .. THING), "Activated"):Fire()
+tick(0.5)
+check("the server says no: the button's as it was, and they're told why", says() == "Try free" and save.trying == "" and shown("You can't try that one just now"), tostring(says()))
+save.tries[THING] = nil
+tick(4)
+Load.signalOf(button("Try" .. THING), "Activated"):Fire()
+local first = says()
 tick(1)
 check("...asked for: theirs for the next round", save.trying == THING)
+tick(8)
+check("...and the button says so from the press on, and goes on saying it", first == "In Next Round" and says() == "In Next Round", tostring(says()))
+Panel.close()
+tick(1)
+Menus.open(if power then "Abilities" else "Weapons")
+tick(0.5)
+Load.signalOf(button(THING), "Activated"):Fire()
+tick(0.5)
+check("...in the other menu it's in as well, opened later", says() == "In Next Round", tostring(says()))
 Panel.close()
 local told = false
 for _ = 1, 60 do
@@ -96,6 +123,16 @@ end
 tick(1)
 check("in the round: they have it, and it says for how long", seen == true and tagged == THING and said, tostring(tagged))
 check("...spent: once is once", save.trying == "" and save.tries[THING] == true and not Try.owns(save, THING) and save.weapon == held and not table.find(save.slots, THING))
+-- (In the middle of the round it's for, there's no such button any more: it's in their hand.)
+Menus.open(if power then "Abilities" else "Weapons")
+tick(0.5)
+local there = button(THING)
+if there then
+	Load.signalOf(there, "Activated"):Fire()
+	tick(0.5)
+end
+check("...and nothing's promised for another", Panel.current() == nil or (there ~= nil and says() == nil), tostring(says()))
+Panel.close()
 Play.untilPhase("Results", 400)
 local thanked = false
 for _ = 1, 600 do

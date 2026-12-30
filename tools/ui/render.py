@@ -13,6 +13,7 @@ Usage: python3 tools/ui/render.py <snapshot.json> [out.png] [--scale 1]
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -167,6 +168,20 @@ def fitted_size(n, width, height):
             break
         size -= 0.5
     return size
+
+
+def plain(text):
+    """RichText's words without their tags, and the colour each letter has been given (None: the label's own)."""
+    out, inks, colour = "", [], None
+    for bit in re.split(r"(<[^>]*>)", text):
+        if bit.startswith("<"):
+            m = re.search(r'color="#([0-9A-Fa-f]{6})"', bit)
+            colour = tuple(int(m.group(1)[k:k + 2], 16) for k in (0, 2, 4)) if m else None
+            continue
+        bit = bit.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        out += bit
+        inks += [(c, colour) for c in bit if c != " "]
+    return out, inks
 
 
 def text_block(n, width):
@@ -536,6 +551,10 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
         if node.get("scaled"):
             node = dict(node)
             node["textSize"] = fitted_size(node, avail_w, avail_h)
+        inks, said = None, 0
+        if node.get("rich"):
+            node = dict(node)
+            node["text"], inks = plain(node["text"])
         lines, th, f0 = text_block(node, avail_w)
         f = font(node.get("weight", "Regular"), node.get("textSize", 14) * ts * k, node.get("family", ""), node.get("style", "Normal"))
         line_h = node.get("textSize", 14) * ts * k
@@ -573,7 +592,20 @@ def draw_node(canvas, node, alpha_mul, k, clip=None):
                 sc = tuple(int(255 * v) for v in text_stroke["color"]) + (int(255 * (1 - text_stroke["trans"]) * amul),)
                 d.text((x, y), line, font=f, fill=sc, stroke_width=sw, stroke_fill=sc)
             blend = first(node, "UIGradient")
-            if blend and node["bgT"] >= 1:
+            if inks and not blend:
+                # (Words in colours of their own, a letter at a time: near enough, and it lands where the line does.)
+                past = ""
+                for letter in line:
+                    if letter == " ":
+                        past += letter
+                        continue
+                    while said < len(inks) and inks[said][0] != letter:
+                        said += 1
+                    own = inks[said][1] if said < len(inks) else None
+                    said += 1
+                    d.text((x + f.getlength(past), y), letter, font=f, fill=tuple(own) + (tcol[3],) if own else tcol)
+                    past += letter
+            elif blend and node["bgT"] >= 1:
                 # (A blend on words goes across the whole of what they're in.)
                 ink = Image.new("L", canvas.size, 0)
                 ImageDraw.Draw(ink).text((x, y), line, font=f, fill=tcol[3])

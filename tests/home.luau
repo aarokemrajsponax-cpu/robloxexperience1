@@ -16,6 +16,7 @@ local Vector2 = Load.roblox.Vector2
 local HomeHud = Load.module("src/client/UI/HomeHud")
 local Hud = Load.module("src/client/UI/Hud")
 local Menus = Load.module("src/client/UI/Menus")
+local Buy = Load.module("src/client/UI/Buy")
 local Panel = Load.module("src/client/UI/Panel")
 local Toasts = Load.module("src/client/UI/Toasts")
 local Herald = Load.module("src/client/UI/Herald")
@@ -225,7 +226,8 @@ for _, device in Draw.devices do
 		view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true })
 	end
 	check(name .. ": at home there's no button to go home, and nothing to pay for by a machine", not home.Menus.Base.Visible and not home.Rush.Visible)
-	view({ away = true, phone = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Hatch now: 59 Robux" } })
+	view({ away = true, phone = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "59" } })
+	Buy.step(1.3)
 	draw("wait")
 	local pressed_ = {}
 	HomeHud.onButton = function(what)
@@ -234,7 +236,11 @@ for _, device in Draw.devices do
 	Load.signalOf(home.Menus.Base, "Activated"):Fire()
 	Load.signalOf(home.Rush, "Activated"):Fire()
 	Load.signalOf(home.Goal.Go, "Activated"):Fire()
-	check(name .. ": away from it there is, and by a cocoon with a wait, a way to end it at Roblox's price", home.Menus.Base.Visible and home.Rush.Face.Does.Text == "Hatch now: 59 Robux" and pressed_[1] == "Base" and pressed_[2] == "Rush" and pressed_[3] == "Go")
+	check(name .. ": away from it there is, and by a cocoon with a wait, a way to end it at Roblox's price", home.Menus.Base.Visible and home.Rush.Face.Title.Text == "Hatch Now" and home.Rush.Face.Plate.Price.Text == "59" and home.Rush.Face.Plate:FindFirstChild("Robux") ~= nil and pressed_[1] == "Base" and pressed_[2] == "Rush" and pressed_[3] == "Go")
+	view({ away = true, phone = true, prompt = { title = "Epic cocoon", note = "8:32", ready = false, rush = "Use it", own = true } })
+	draw("waitown")
+	check(name .. ": ...and with one of their own to use, no price on it", home.Rush.Visible and home.Rush.Face.Plate.Price.Text == "Use it" and home.Rush.Face.Plate:FindFirstChild("Robux") == nil)
+	check(name .. ": ...clear of what they're standing by, and big enough for a thumb", home.Rush.Position.Y.Offset <= home.Use.Position.Y.Offset - home.Use.Size.Y.Offset - 5 and home.Rush.Size.Y.Offset >= 44)
 	view({ prompt = { title = "Train speed", price = 150, ready = true }, alert = true, away = true, phone = true })
 	Load.signalOf(home.Menus.Codes, "Activated"):Fire()
 	check(name .. ": codes have a button of their own, on the left with the rest", home.Menus.Codes.Visible and pressed_[#pressed_] == "Codes" and home.Menus.Codes.Position.X.Offset < 260 and home.Menus.Codes.Size.X.Offset >= 58)
@@ -953,15 +959,49 @@ for _, device in Draw.devices do
 		draw("shopTry")
 		local try = body().Storm:FindFirstChild("TryStorm")
 		check(name .. ": ...a free round with it beside the price, once they've had a few", try ~= nil and body().Storm.GetStorm ~= nil and body().Freeze:FindFirstChild("TryFreeze") ~= nil and body().Freeze.GetFreeze ~= nil)
+		-- (What the button says once it's pressed: whole, in its own box, and never tiny.)
+		local function coming(card)
+			local b = card and card:FindFirstChild("Next")
+			local t = b and b.Face.Does
+			local words = t and string.gsub(t.Text, "\n", " ")
+			local room = b and b.Size.X.Offset + t.Size.X.Offset
+			for _, line in string.split(if t then t.Text else "", "\n") do
+				if not t or Look.wide(line, t.TextSize, true) > room or t.TextSize < 13 then
+					return false
+				end
+			end
+			return words == "In Next Round" and b:FindFirstChild("Tick", true) ~= nil and select(2, string.gsub(t.Text, "\n", "")) * t.TextSize + t.TextSize <= b.Size.Y.Offset
+		end
 		Load.signalOf(try, "Activated"):Fire()
 		check(name .. ": ......asked for", asked[#asked][1] == "try" and asked[#asked][2] == "Storm")
+		check(name .. ': ......and it says "In Next Round" there and then, before the server has answered', coming(body().Storm) and body().Storm:FindFirstChild("TryStorm") == nil and body().Storm:FindFirstChild("GetStorm") ~= nil)
+		Menus.refused("Moon")
+		check(name .. ": ......(a no to something else is nothing to do with it)", coming(body().Storm))
+		Menus.refused("Storm")
+		check(name .. ": ......the server says no: it's as it was", body().Storm:FindFirstChild("Next") == nil and body().Storm:FindFirstChild("TryStorm") ~= nil and body().Freeze:FindFirstChild("TryFreeze") ~= nil)
+		Load.signalOf(body().Storm.TryStorm, "Activated"):Fire()
 		save.trying = "Storm"
-		Menus.draw(true)
+		Menus.set(save)
+		Buy.step(5.4)
 		draw("shopTrying")
-		check(name .. ": ......it's their next round's, and the other has to wait", body().Storm.Nothing.Face.Does.Text == "Next up!" and body().Moon:FindFirstChild("TryMoon") == nil and body().Freeze:FindFirstChild("TryFreeze") == nil)
+		check(name .. ": ......it's their next round's, and the other has to wait", coming(body().Storm) and body().Moon:FindFirstChild("TryMoon") == nil and body().Freeze:FindFirstChild("TryFreeze") == nil)
+		Menus.refused("Storm")
+		check(name .. ": ......once it's theirs, a late answer changes nothing", coming(body().Storm))
+		Panel.close()
+		open("Shop")
+		Menus.tab("Mine")
+		check(name .. ": ......and it still says so when the shop's opened again", coming(body().Storm))
 		Panel.close()
 		open("Weapons")
+		press(body():FindFirstChild("Storm", true))
+		draw("weaponsTrying")
+		check(name .. ": ......and in Weapons, beside the price", coming(body().Stage) and priced(body().Stage.Get, "799"))
+		-- (The round's come: the open menu puts itself right, with nobody pressing anything.)
 		save.trying = ""
+		save.tries.Storm = true
+		Menus.set(save)
+		check(name .. ": ......until the round it was for", body().Stage:FindFirstChild("Next") == nil and body().Stage:FindFirstChild("TryStorm") == nil)
+		save.tries.Storm = nil
 		press(body():FindFirstChild("Storm", true))
 		draw("weaponsTry")
 		check(name .. ": ......and in Weapons as well", body():FindFirstChild("TryStorm", true) ~= nil)
@@ -970,6 +1010,10 @@ for _, device in Draw.devices do
 		press(body():FindFirstChild("Freeze", true))
 		draw("abilitiesTry")
 		check(name .. ": ......and a power in Abilities", body():FindFirstChild("TryFreeze", true) ~= nil)
+		press(body():FindFirstChild("TryFreeze", true))
+		draw("abilitiesTrying")
+		check(name .. ": ......which says the same once it's pressed", coming(body().Stage))
+		Menus.refused("Freeze")
 		save.rides, save.step = rides, step
 		Panel.close()
 		open("Shop")

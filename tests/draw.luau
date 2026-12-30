@@ -76,6 +76,7 @@ local function dump(inst)
 		end
 		if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
 			n.text = inst.Text
+			n.rich = get(inst, "RichText") == true
 			n.textSize = inst.TextSize
 			n.textColor = colour(inst.TextColor3)
 			n.textT = inst.TextTransparency
@@ -220,7 +221,8 @@ function Draw.said(gui)
 	local all = {}
 	for _, t in gui:GetDescendants() do
 		if (t:IsA("TextLabel") or t:IsA("TextButton")) and #t.Text > 0 and seen(t) then
-			table.insert(all, t.Text)
+			-- (As they're read: not what says which of them are in another colour.)
+			table.insert(all, (string.gsub(t.Text, "<[^>]*>", "")))
 		end
 	end
 	return table.concat(all, " | ")

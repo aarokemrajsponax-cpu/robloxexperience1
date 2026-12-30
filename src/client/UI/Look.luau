@@ -78,6 +78,12 @@ function Look.wide(text: string, size: number, show: boolean?): number
 	return sum * size * OF[if show then 1 else 2]
 end
 
+-- Words as they're read, without what says which of them are in another colour (RichText).
+function Look.plain(text: string): string
+	local out = string.gsub(text, "<[^>]*>", "")
+	return (string.gsub(string.gsub(string.gsub(out, "&lt;", "<"), "&gt;", ">"), "&amp;", "&"))
+end
+
 -- How many lines words take in so much room, broken between words like Roblox does; and the widest word.
 local function lines(text: string, size: number, show: boolean?, room: number): (number, number)
 	local count, widest = 0, 0
@@ -157,7 +163,7 @@ function Look.settle(t: TextLabel): number
 	if t.TextSize ~= w.last then
 		w.size = t.TextSize -- (somebody has asked for another size since)
 	end
-	local text = t.Text
+	local text = if t.RichText then Look.plain(t.Text) else t.Text
 	local r = if #text > 0 then room(t) else nil
 	local size = w.size
 	if r and r.X > 4 then

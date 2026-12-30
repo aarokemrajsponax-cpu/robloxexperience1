@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Buy = require(script.Parent.Buy)
 local Cue = require(script.Parent.Cue)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
@@ -15,7 +16,7 @@ local Handset = require(script.Parent.Parent.Phone.Handset)
 
 local HomeHud = {}
 
-export type Prompt = { title: string, price: number?, note: string?, ready: boolean, rush: string? } -- (`rush`: what the button that ends the wait says)
+export type Prompt = { title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean? } -- (`rush`: what the button that ends the wait costs; `own`: they've one to use)
 export type View = {
 	money: number,
 	income: number,
@@ -485,18 +486,11 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.useScale.Parent = use
 
 	-- Over it, by a cocoon with a wait left: what ends the wait.
-	local rush, over = Look.brick(g, "Rush", UDim2.fromOffset(if small then 230 else 290, if small then 44 else 52), Palette.Lime, push("Rush"))
-	rush.AnchorPoint = Vector2.new(0.5, 1)
-	rush.Position = use.Position - UDim2.fromOffset(0, use.Size.Y.Offset + (if small then 6 else 10))
-	rush.Visible = false
-	local quick = Look.box(over, "IconBox", UDim2.fromOffset(if small then 36 else 44, if small then 36 else 44), UDim2.new(0, 6, 0.5, 0))
-	quick.AnchorPoint = Vector2.new(0, 0.5)
-	Hud.icon(quick, "Hatch")
-	parts.rushText = Look.text(over, "Does", if small then 16 else 20, true)
-	parts.rushText.Position = UDim2.fromOffset(if small then 44 else 54, 0)
-	parts.rushText.Size = UDim2.new(1, if small then -52 else -64, 1, 0)
-	Look.outline(parts.rushText, 2.5)
-	parts.rush = rush
+	local rush = Buy.offer(g, "Rush", "Hatch", "Hatch Now", "Opens every cocoon right now!", if small then Vector2.new(306, 50) else Vector2.new(392, 66), small, push("Rush"))
+	rush.button.AnchorPoint = Vector2.new(0.5, 1)
+	rush.button.Position = use.Position - UDim2.fromOffset(0, use.Size.Y.Offset + (if small then 9 else 14))
+	rush.button.Visible = false
+	parts.rush, parts.rushOffer = rush.button, rush
 end
 
 -- Coins from a place on the screen into the money, top left. `many`: how many to draw.
@@ -927,7 +921,7 @@ function HomeHud.update(v: View, dt: number)
 	parts.use.Visible = p ~= nil
 	parts.rush.Visible = p ~= nil and p.rush ~= nil
 	if p and p.rush then
-		parts.rushText.Text = p.rush
+		Buy.price(parts.rushOffer, p.rush, p.own == true)
 	end
 	promptAge += dt
 	if p then

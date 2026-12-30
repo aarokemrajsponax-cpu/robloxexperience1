@@ -36,7 +36,7 @@ local frame = Plot.frame(Play.base)
 
 local function slip()
 	local s = find("Talk/Slip")
-	return if s and s.Visible and Orin.peek().word then s.Words.Text else ""
+	return if s and s.Visible and Orin.peek().word then Load.plain(s.Words.Text) else ""
 end
 local function changed()
 	local home = Bases.peek().homes[ava]

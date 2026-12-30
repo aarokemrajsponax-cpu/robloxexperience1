@@ -249,7 +249,7 @@ local function look(dt)
 	-- The words.
 	heard("goal", if not up then words("Home/Goal/Text") else "")
 	local slip = find("Talk/Slip")
-	heard("Orin", if slip and slip.Visible and slip:FindFirstChild("Words") then slip.Words.Text else "")
+	heard("Orin", if slip and slip.Visible and slip:FindFirstChild("Words") then Load.plain(slip.Words.Text) else "")
 	heard("banner", words("Herald/Notice/Title"))
 	heard("fight", if up then (function()
 		local fight = find("Fight")

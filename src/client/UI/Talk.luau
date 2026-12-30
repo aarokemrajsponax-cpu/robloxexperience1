@@ -4,6 +4,7 @@
 -- only what it's given; Controllers/Orin decides what that is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local OrinView = require(script.Parent.Parent.Views.OrinView)
 local Look = require(script.Parent.Look)
@@ -14,9 +15,17 @@ export type Choice = { text: string, colour: Color3?, shut: boolean?, new: boole
 
 local VIOLET = Color3.fromRGB(122, 88, 206)
 local LILAC = Color3.fromRGB(204, 186, 255)
+local BUBBLE, UNDER = Color3.fromRGB(106, 78, 206), Color3.fromRGB(50, 36, 116) -- what he says it on: his own colour
+local GLOW = Color3.fromRGB(160, 118, 255)
+local INKED = Color3.fromRGB(44, 22, 112) -- the edge of his letters
+local KEY = "#FFE066" -- the words worth catching
 local SPEED = 58 -- letters a second
 
 type Box = {
+	pop: UIScale,
+	glow: { UIStroke }?, -- near, then far
+	shine: Frame?,
+	said: number, -- seconds since he began on this line
 	frame: GuiObject,
 	scale: UIScale,
 	words: TextLabel,
@@ -37,6 +46,7 @@ local answers: { TextButton } = {}
 local picked: number? = nil -- which answer a gamepad is on
 local blip = 0
 
+Talk.calm = false -- (his words are just there)
 -- Set by Controllers/Orin. (`k`: which answer; 1 when there's only one.)
 Talk.onAnswer = function(_k: number) end
 Talk.onBack = function() end
@@ -61,6 +71,62 @@ end
 
 local function letters(t: string): number
 	return utf8.len(t) or #t
+end
+
+-- The words worth catching in what he says, in a brighter colour: what he shouts, how much or how many, what
+-- kind of cocoon, and what things in the game are called. With none of those, the first thing it's about.
+-- Never more than three bits of it, or none of them would stand out.
+local NAMED: { [string]: boolean } = { Boost = true, Vespera = true, Weapons = true, Shop = true, Goals = true, Style = true, Orin = false, golden = true, starlit = true, evolve = true, free = true }
+for name in Config.Rarities do
+	NAMED[name] = name ~= "Secret" -- (that's a word he uses for other things)
+end
+local ABOUT = { "cocoon", "raccoon", "elevator", "pet", "weapon", "abilit", "grip", "friend", "phone", "money", "battle", "swing", "trail", "season" }
+local function shape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+function Talk.mark(say: string): string
+	local list = string.split(say, " ")
+	local lit: { [number]: boolean } = {}
+	local runs = 0
+	local function light(k: number)
+		if not lit[k] and (runs < 3 or lit[k - 1]) then
+			runs += if lit[k - 1] then 0 else 1
+			lit[k] = true
+		end
+	end
+	for k, word in list do
+		local bare = string.gsub(string.gsub(word, "^[^%w%$%+]+", ""), "[^%w%%]+$", "")
+		local plain = string.gsub(bare, "'%a+$", "")
+		local loud = #plain > 1 and string.find(plain, "^%u+$") ~= nil and plain ~= "TV"
+		if loud or string.find(bare, "^[%$%+]?%$?%d[%d%.,:]*[KMBTQ%%]?$") or NAMED[plain] then
+			light(k)
+		end
+	end
+	if runs == 0 then
+		for k, word in list do
+			local low = string.lower(word)
+			for _, about in ABOUT do
+				if runs == 0 and string.find(low, about, 1, true) then
+					light(k)
+				end
+			end
+		end
+	end
+	local out = {}
+	for k, word in list do
+		local open = if lit[k] and not lit[k - 1] then '<font color="' .. KEY .. '">' else ""
+		table.insert(out, open .. shape(word) .. (if lit[k] and not lit[k + 1] then "</font>" else ""))
+	end
+	return table.concat(out, " ")
+end
+-- His letters: a soft edge in his own colour, and they come up to their size as he begins.
+local function voiced(words: TextLabel): UIScale
+	words.RichText = true
+	Look.outline(words, if small then 2 else 2.5, INKED).Transparency = 0.15
+	local pop = Instance.new("UIScale")
+	pop.Name = "Pop"
+	pop.Parent = words
+	return pop
 end
 
 local function name(f: Instance, left: number, high: number)
@@ -109,7 +175,7 @@ local function makeCard(): Box
 	cross(f, if touch then 44 else 38, function()
 		Talk.onClose()
 	end)
-	return { frame = f, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
+	return { frame = f, scale = scale, words = words, pop = voiced(words), said = 0, face = face, age = 0, open = false, letters = 0, of = 0 }
 end
 
 -- At home the slip is low in the middle, above whatever you're standing by. In a fight that's where
@@ -120,7 +186,7 @@ local function tall(): number
 end
 -- As big as the words can be and still all be there, in three lines at most.
 local function sized(words: TextLabel, wide: number, most: number)
-	local n = letters(words.Text)
+	local n = letters(Look.plain(words.Text))
 	local s = most
 	while s > most - 5 and math.ceil(n * s * 0.56 / wide + 0.15) * s * 1.2 > tall() - 8 do
 		s -= 1
@@ -141,12 +207,12 @@ local function lay(b: GuiObject, across: number)
 		b.Size = UDim2.fromOffset(if small then 320 else 440, across / 1.3)
 		-- (His feelers clear of the Leave button, and the rest of him under the row of cocoons.)
 		b.Position = UDim2.fromOffset(12, if small then 108 elseif touch then 170 else 164)
-		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 15 else 18)
+		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 17 else 21)
 	else
 		b.AnchorPoint = Vector2.new(0.5, 1)
 		b.Size = UDim2.fromOffset(math.min(more + (if touch then (if small then 410 else 600) else math.max(430, size.X * 0.32)), size.X - 24), across / 1.3) -- (on a computer, Roblox's chat has the bottom right corner)
 		b.Position = UDim2.new(0.5, 0, 1, if small then -72 elseif touch then -120 else -114)
-		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 18 elseif touch then 23 else 22)
+		sized(words, b.Size.X.Offset + words.Size.X.Offset, if small then 19 else 24)
 	end
 end
 
@@ -178,8 +244,28 @@ local function makeSlip(): Box
 	b.BackgroundColor3 = Look.WHITE
 	b.Parent = stage
 	Look.round(b, if small then 14 else 18)
-	Look.shade(b, Look.NIGHT, Look.NIGHTEST)
+	Look.shade(b, BUBBLE, UNDER)
 	Look.edge(b, LILAC, if small then 2 else 3)
+	-- (Round that, a light of his own that comes and goes; and one that crosses it as he starts to talk.)
+	local glow = {}
+	for k = 1, 2 do
+		local thick = if k == 1 then (if small then 2 else 3) else (if small then 5 else 7)
+		local off = (if small then 2 else 3) + (if k == 1 then 0 else thick * 0.42)
+		local ring = Look.box(b, "Ring" .. k, UDim2.new(1, off * 2, 1, off * 2), UDim2.fromOffset(-off, -off))
+		ring.ZIndex = 0
+		Look.round(ring, (if small then 14 else 18) + off)
+		table.insert(glow, Look.edge(ring, GLOW, thick, 0.7))
+	end
+	local shine = Look.box(b, "Shine", UDim2.fromScale(1, 1), nil, Look.WHITE, 0.7)
+	shine.Visible = false
+	Look.round(shine, if small then 14 else 18)
+	Look.shade(shine, Look.WHITE, Look.WHITE, 18).Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.38, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.62, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	b.Activated:Connect(function()
 		Talk.onSlip()
 	end)
@@ -194,7 +280,8 @@ local function makeSlip(): Box
 	words.TextXAlignment = Enum.TextXAlignment.Left
 	words.TextWrapped = true
 	words.TextTruncate = Enum.TextTruncate.None
-	words.Position = UDim2.fromOffset(across, 4)
+	words.AnchorPoint = Vector2.new(0, 0.5)
+	words.Position = UDim2.new(0, across + 3, 0.5, 0)
 	local size_ = UDim2.fromOffset(if small then 88 else 122, if small then 44 else 48)
 	local no, never = Look.button(b, "No", size_, Palette.Slate, "No", if small then 16 else 20, function()
 		Talk.onNo()
@@ -214,13 +301,13 @@ local function makeSlip(): Box
 		Talk.onHush()
 	end)
 	share(b, nil)
-	return { frame = b, scale = scale, words = words, face = face, age = 0, open = false, letters = 0, of = 0 }
+	return { frame = b, scale = scale, words = words, pop = voiced(words), glow = glow, shine = shine, said = 0, face = face, age = 0, open = false, letters = 0, of = 0 }
 end
 
 local function fill(b: Box, say: string, mood: string?)
-	b.words.Text = say
+	b.words.Text = Talk.mark(say)
 	b.words.MaxVisibleGraphemes = 0
-	b.letters, b.of = 0, letters(say)
+	b.letters, b.of, b.said = 0, letters(say), 0
 	b.face(mood or "Happy")
 	if not b.open then
 		b.open, b.age = true, 0
@@ -389,6 +476,25 @@ function Talk.step(dt: number)
 				end
 			end
 			b.words.MaxVisibleGraphemes = if b.letters >= b.of then -1 else math.floor(b.letters)
+			-- (A line begins a shade small, goes a shade over, and settles.)
+			b.said += dt
+			local p = if Talk.calm then 0 else math.clamp(b.said / 0.32, 0, 1) - 1
+			b.pop.Scale = 1 + 0.42 * p ^ 3 + 0.3 * p ^ 2
+			local glow, shine = b.glow, b.shine
+			if glow then
+				-- (Brightest while he's saying it.)
+				local much = if Talk.calm then 0.5 else 0.5 + 0.5 * math.sin(b.age * 3.2)
+				local dim = if b.letters < b.of then 0 else 0.12
+				glow[1].Transparency, glow[2].Transparency = 0.2 + dim + 0.25 * much, 0.6 + dim + 0.2 * much
+			end
+			if shine then
+				local s = (b.said - 0.1) / 0.8
+				shine.Visible = s > 0 and s < 1 and not Talk.calm
+				local band = shine:FindFirstChildOfClass("UIGradient")
+				if band then
+					band.Offset = Vector2.new(-0.75 + 1.5 * s, 0)
+				end
+			end
 		elseif b.age < 0.14 then
 			b.scale.Scale = math.max(0.05, 1 - b.age / 0.14)
 		else
