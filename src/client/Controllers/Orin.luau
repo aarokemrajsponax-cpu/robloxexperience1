@@ -16,6 +16,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Body = require(script.Parent.Body)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local Talk = require(script.Parent.Parent.UI.Talk)
 local OrinView = require(script.Parent.Parent.Views.OrinView)
@@ -30,7 +31,7 @@ local NEAR = 9 -- close enough to talk
 local LEAVE = 24 -- walk this far off in the middle of a talk and it's over
 
 -- Something he means to say by himself. `sure`: it's a lesson, or her: said even with tips turned off.
-type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean?, go: Go? } -- `step`: only while they're on it
+type Word = { lines: { Book.Line }, note: string?, sure: boolean, wait: number, till: number, fill: { [string]: string }?, step: number?, again: boolean?, go: Go?, calm: boolean? } -- `step`: only while they're on it; `calm`: not to somebody who's cross
 -- A button with it, that takes them there. `no`: it's a question, and this is what comes of saying no.
 type Go = { word: string, act: () -> (), no: (() -> ())? }
 -- A conversation: a list of answers, or some lines to go through one by one.
@@ -158,7 +159,7 @@ end
 -- Speaking up
 ---------------------------------------------------------------------------------------------------
 -- `wait`: seconds before it's said; `life`: after this long unsaid, it's no use any more.
-type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }?, step: number?, go: Go? }
+type How = { note: string?, sure: boolean?, wait: number?, life: number?, fill: { [string]: string }?, step: number?, go: Go?, calm: boolean? }
 local function say(lines: { Book.Line }, how: How?)
 	local h: How = how or {}
 	local now = os.clock()
@@ -170,7 +171,7 @@ local function say(lines: { Book.Line }, how: How?)
 	if word and word.lines == lines then
 		return
 	end
-	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill, step = h.step, go = h.go })
+	table.insert(queue, { lines = lines, note = h.note, sure = h.sure == true, wait = now + (h.wait or 0), till = now + (h.wait or 0) + (h.life or 40), fill = h.fill, step = h.step, go = h.go, calm = h.calm })
 end
 
 -- Something they could do next, with a button that takes them to it (Controllers/Sense).
@@ -346,7 +347,7 @@ local function speak(dt: number, free: boolean)
 			table.remove(queue, k)
 			continue
 		end
-		if now > queue[k].till or (step and save and save.step ~= step) or (not queue[k].sure and save and save.settings.tips == false) then
+		if now > queue[k].till or (step and save and save.step ~= step) or (not queue[k].sure and save and save.settings.tips == false) or (queue[k].calm and Body.how.cross >= Body.SURE) then
 			table.remove(queue, k)
 		end
 	end
@@ -499,8 +500,10 @@ function Orin.talk()
 	local day = Court.today(save)
 	local mind = save.mind
 	local hard = mind and Mind.read(mind, "form") < 0.36
+	local way = if mind and math.random() < 0.5 then Mind.way(mind) else nil
 	Orin.menu("main", if day and day.open then (if day.beaten then Book.GREET_WON else Book.GREET_OPEN)
 		elseif hard then one("greetHard", Book.GREET_HARD)
+		elseif way then one("greet" .. way, Book.GREET_WAY[way])
 		elseif save.rides >= 40 then one("greetOld", Book.GREET_OLD)
 		else one("greet", Book.GREET))
 end
@@ -754,9 +757,11 @@ local function notice(at: Vector3, ready: boolean)
 			say({ one("wonRow", Book.WON_ROW) }, { wait = 1.5, life = 15 })
 		elseif row == -2 or row == -4 then
 			-- (Two gone wrong: something that would help with just what went wrong.)
-			say({ if hadOne then one("lostHeld", Book.LOST_HELD) else one("lostNone", Book.LOST_NONE) }, { wait = 1.5, life = 15 })
+			-- (Unless they're in no mood for it: then there's something kinder to say. Controllers/Sense.)
+			say({ if hadOne then one("lostHeld", Book.LOST_HELD) else one("lostNone", Book.LOST_NONE) }, { wait = 2.5, life = 15, calm = true })
 		elseif math.random() < often then
-			say({ if n > 0 then one("won", Book.WON) else one("lose", Book.LOST) }, { wait = 1.5, life = 15 })
+			local way = if mind then Mind.way(mind) else nil
+			say({ if n <= 0 then one("lose", Book.LOST) elseif way and math.random() < 0.6 then one("won" .. way, Book.WON_WAY[way]) else one("won", Book.WON) }, { wait = if n > 0 then 1.5 else 2.5, life = 15, calm = n <= 0 })
 		end
 	end
 	wonAt = nil

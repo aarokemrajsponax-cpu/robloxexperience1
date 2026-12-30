@@ -202,6 +202,15 @@ local function tally(player: Player, save: Data.Save)
 	player:SetAttribute("Stars", if save.stars > 0 then save.stars else nil)
 end
 
+-- They've picked this one out of all they have: that's the sort they like (Shared/Mind). It's only for which pet
+-- Orin mentions. What comes out of a cocoon has never heard of it.
+local function fond(home: Home, pet: Economy.Owned?)
+	local kin = if pet then Pets.kin[pet.id] else nil
+	if kin then
+		Mind.fond(home.save.mind, kin)
+	end
+end
+
 -- And everybody's phone shows who has the best of its games here.
 local function bests(home: Home)
 	for name in Config.Phone.games do
@@ -539,6 +548,7 @@ function ASK.upgradePet(home, uid)
 	local price = pet and Economy.petPrice(pet)
 	if pet and price and spend(home, price, "Pet level") then
 		pet.level += 1
+		fond(home, pet)
 		show(home.player, "petUp", { id = pet.id, level = pet.level })
 		changed(home, true)
 	end
@@ -640,6 +650,9 @@ function ASK.buddy(home, uid)
 	if pet then
 		local with = Economy.buddy(home.save.pets, home.save.buddy)
 		home.save.buddy = if with == pet then -1 else pet.uid
+		if with ~= pet then
+			fond(home, pet)
+		end
 		changed(home, true)
 	end
 end
@@ -840,6 +853,7 @@ function ASK.phone(home, about)
 		if now - p.cuddled >= Config.Phone.cuddle then
 			p.cuddled = now
 			home.save.phone.cuddles = math.min(Config.Phone.most, home.save.phone.cuddles + 1)
+			fond(home, Economy.buddy(home.save.pets, home.save.buddy))
 			changed(home)
 		end
 	elseif type(what) == "string" and what == p.game and type(n) == "number" and n == n and n % 1 == 0 then

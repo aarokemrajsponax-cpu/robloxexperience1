@@ -5,6 +5,10 @@
 -- have already said no to. Each says what it is, in one short line, and where it is: client/Controllers/Sense
 -- decides when, and takes them there.
 --
+-- Which of them it is goes by how they seem to be getting on as well (client/Controllers/Body): one plain thing
+-- for somebody who's lost, something kind for somebody who's just had a rotten battle, something they've never
+-- seen for somebody who's bored. That changes what's said, and never what anything costs or what's in it.
+--
 -- They're only ever ideas. The shops above all: he'll say that there's one worth a look, and never which
 -- thing to get in it. What they do with their money is up to them.
 
@@ -14,6 +18,7 @@ local First = require(script.Parent.First)
 local Goals = require(script.Parent.Goals)
 local Mind = require(script.Parent.Mind)
 local Pets = require(script.Parent.Pets)
+local Plot = require(script.Parent.Plot)
 local Road = require(script.Parent.Road)
 local Short = require(script.Parent.Short)
 
@@ -32,12 +37,14 @@ export type Now = {
 	invite: boolean, -- they can ask one
 	old: { name: string, won: number }?, -- somebody else here who has been at it for ages
 	young: string?, -- and somebody who has only just come
+	near: boolean?, -- they're in their own base, or on its doorstep
+	sight: string?, -- something out on the island they haven't been to yet (Plot.Sights)
 }
 -- Where it is: a menu (on which page, with what picked out, and what to point at in it), somewhere on the
 -- island, a game on the phone, or up in the elevator.
 export type Go = {
 	menu: string?, tab: string?, pick: string?, at: string?, inside: string?,
-	walk: string?, -- "gate", "pad", "nest", or a training machine by its kind
+	walk: string?, -- "gate", "pad", "nest", a training machine by its kind, or something to see (Plot.Sights)
 	phone: string?,
 	play: boolean?,
 	invite: boolean?,
@@ -47,8 +54,10 @@ export type Idea = { id: string, say: string, before: { string }?, ask: boolean?
 
 type Found = { say: string, go: Go, mood: string?, act: string?, word: string?, before: { string }?, ask: boolean? }
 -- `new`: have they never done it? `from`: not before they've been in this many battles. `like`: which part of the
--- game it belongs to (Shared/Mind).
-type Kind = { id: string, from: number, now: boolean?, like: string?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
+-- game it belongs to (Shared/Mind). `soft`: it's a kind thing to say to somebody who's cross: nothing to buy, nobody
+-- to fight. `sits`: and there for whoever never goes up to a battle, from the start. `way`: more for a "hunter", or
+-- for a "keeper" (Mind.way).
+type Kind = { id: string, from: number, now: boolean?, like: string?, soft: boolean?, sits: boolean?, way: string?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
 
 -- A different one each time there's been another battle or two.
 local function turn(lines: { string }, save: any): string
@@ -90,12 +99,42 @@ local function trails(money: number): string?
 	return best
 end
 
+-- Out on the island: what each thing is called on the way to it, and what he says about it. All of it's there
+-- (server/World/Lobby, Festival and Gate). `from`: not before they've been in this many battles.
+type About = { name: string, say: string, from: number? }
+Ideas.SIGHTS = {
+	Weapons = { name = "the weapons stand", say = "Have you seen the weapons stand? There are three of them out on the counter!" },
+	Abilities = { name = "the abilities stand", say = "Have you seen the abilities? They're at the red stand, out on the island." },
+	Style = { name = "trails and auras", say = "Have you seen the purple stand? It's all trails and auras over there!" },
+	Event = { name = "the giant cocoon", say = "Have you seen the GIANT cocoon? It's on the roof of a stand over there!" },
+	Leaders = { name = "the TOP PLAYERS board", say = "Have you seen the TOP PLAYERS board? It says who's won the most cocoons." },
+	Gate = { name = "the huge gate", say = "Have you seen the huge gate at the edge of the island? It's worth the walk.", from = 3 },
+	Pond = { name = "the pond", say = "There's a pond out past the fountains, with stepping stones. Have you seen it?" },
+	Summerhouse = { name = "the summerhouse", say = "There's a little summerhouse out in the park. Have you been in it yet?" },
+} :: { [string]: About }
+-- The one to send them to: near rather than far, and what they like before what they don't. `been`: where they've
+-- been this time.
+function Ideas.sight(save: any, at: Vector3, been: { [string]: boolean }): string?
+	local best: string?, least = nil, math.huge
+	for _, sight in Plot.Sights do
+		local about = Ideas.SIGHTS[sight.id]
+		if about and not been[sight.id] and save.rides >= (about.from or 0) and (sight.id ~= "Gate" or Config.Vespera.on) then
+			local like = if save.mind then Mind.liking(save.mind, string.lower(sight.id)) else 0
+			local far = (sight.at - at).Magnitude - like * 60
+			if far < least then
+				best, least = sight.id, far
+			end
+		end
+	end
+	return best
+end
+
 -- Somebody who's won this many has been at it for ages; and with no more than this, they've only just come.
 Ideas.OLD, Ideas.YOUNG = 40, 3
 local OLD = Ideas.OLD
 
 local LIST: { Kind } = {
-	{ id = "nest", from = 4, new = function()
+	{ id = "nest", from = 4, soft = true, new = function()
 		return true
 	end, find = function(save, c)
 		for _, h in save.hatching do
@@ -105,10 +144,20 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
+	-- (Hanging about at home with nothing to do, and there's a whole island outside. The first time it's only that;
+	-- after that it's one thing on it they haven't been to. Whoever finds their own way about needn't be told.)
+	{ id = "explore", from = 0, soft = true, sits = true, new = seen("explore"), find = function(save, c)
+		local about = if c.sight then Ideas.SIGHTS[c.sight] else nil
+		if not c.near or not about or (save.mind and Mind.read(save.mind, "roam") > 0.64) then
+			return nil
+		end
+		local first = save.orin.explore ~= true
+		return { say = if first then "There's more than your base out here! Go and have a look round." else about.say, mood = if first then "Happy" else "Curious", act = "Point", go = { walk = c.sight } }
+	end },
 	-- The boss. She's behind the biggest gate on the island, and somebody can play for an hour without asking why.
 	-- Orin tells them about her, and asks. Whatever they say is fine: no, and he lets it be for a good few battles
 	-- (Mind.may), and doesn't say the same thing again when he does come back to it.
-	{ id = "boss", from = 4, now = true, like = "boss", new = function(save)
+	{ id = "boss", from = 4, now = true, like = "boss", way = "hunter", new = function(save)
 		return save.vespera.wins == 0 and save.vespera.tries == 0
 	end, find = function(save, c)
 		local day = c.day
@@ -141,7 +190,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "trick", from = 1, now = true, like = "abilities", new = function(save)
+	{ id = "trick", from = 1, now = true, like = "abilities", way = "keeper", new = function(save)
 		return next(save.abilities) == nil
 	end, find = function(save, _)
 		local best = buy(Config.Abilities, save.abilities, save.money, 0)
@@ -153,7 +202,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "weapon", from = 1, now = true, like = "weapons", new = function(save)
+	{ id = "weapon", from = 1, now = true, like = "weapons", way = "hunter", new = function(save)
 		return count(save.weapons) <= 1
 	end, find = function(save, _)
 		local held = Config.Weapons[save.weapon]
@@ -202,7 +251,7 @@ local LIST: { Kind } = {
 	end, find = function(save, _)
 		return if Economy.spares(save) then { say = "Five spare pets? Swap them for one better cocoon!", act = "Point", go = { menu = "Pets", tab = "Trade" } } else nil
 	end },
-	{ id = "stand", from = 1, like = "pets", new = function()
+	{ id = "stand", from = 1, like = "pets", sits = true, way = "keeper", new = function()
 		return false
 	end, find = function(save, _)
 		local price = Economy.spacePrice(save.spaces)
@@ -211,7 +260,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "train", from = 1, like = "train", new = function(save)
+	{ id = "train", from = 1, like = "train", sits = true, new = function(save)
 		local all = 0
 		for _, level in save.levels do
 			all += level
@@ -219,12 +268,19 @@ local LIST: { Kind } = {
 		return all <= 1
 	end, find = function(save, _)
 		local kind, price = Economy.easiest(save.levels)
+		-- (The one for how they fight, if they can pay for that and it isn't miles ahead of the rest already.)
+		local way = if save.mind then Mind.way(save.mind) else nil
+		local suits = if way == "hunter" then "power" elseif way == "keeper" then "grip" else nil
+		local price_ = if suits then Economy.trainPrice(save.levels[suits] or 0) else nil
+		if suits and price and price_ and price_ <= save.money and price_ <= price * 2 then
+			kind, price = suits, price_
+		end
 		if kind and price and price <= save.money then
 			return { say = "Feel like a workout? You've got enough for one. " .. TRAINS[kind], act = "Point", go = { walk = kind } }
 		end
 		return nil
 	end },
-	{ id = "level", from = 1, like = "pets", new = function(save)
+	{ id = "level", from = 1, like = "pets", sits = true, way = "keeper", new = function(save)
 		for _, p in save.pets do
 			if p.level > 1 then
 				return false
@@ -240,7 +296,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "pad", from = 1, new = function()
+	{ id = "pad", from = 1, soft = true, sits = true, new = function()
 		return false
 	end, find = function(_, c)
 		-- (Worth the walk.)
@@ -277,7 +333,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "cuddle", from = 3, like = "phone", new = seen("cuddle"), find = function(save, _)
+	{ id = "cuddle", from = 3, like = "phone", soft = true, sits = true, new = seen("cuddle"), find = function(save, _)
 		local best = Economy.sorted(save.pets)[1]
 		local pet = if best then Pets.byId[best.id] else nil
 		return if pet then { say = "Your " .. pet.name .. " wants a cuddle! It's on your phone.", mood = "Wink", act = "Point", go = { phone = "Cuddle" } } else nil
@@ -294,7 +350,7 @@ local LIST: { Kind } = {
 	{ id = "young", from = OLD, new = seen("young"), find = function(save, c)
 		return if c.young and save.won >= OLD then { say = c.young .. " is new round here. Want to go up together and show them how it's done?", mood = "Wink", act = "Nod", word = "Play", go = { play = true } } else nil
 	end },
-	{ id = "phone", from = 3, like = "phone", new = seen("phone"), find = function()
+	{ id = "phone", from = 3, like = "phone", soft = true, sits = true, new = seen("phone"), find = function()
 		return { say = "Waiting for something? There are games on your phone, with your own pet in!", mood = "Wink", act = "Point", go = { phone = "Pet Flaps" } }
 	end },
 	{ id = "style", from = 3, like = "style", new = function(save)
@@ -309,17 +365,23 @@ local LIST: { Kind } = {
 		end
 		return { say = "Bring a friend! All your pets earn " .. math.floor((Economy.friendBoost(1) - 1) * 100 + 0.5) .. "% more while they're here.", act = "Cheer", word = "Invite", go = { invite = true } }
 	end },
-	{ id = "book", from = 4, new = seen("book"), find = function(save, _)
+	{ id = "book", from = 4, soft = true, like = "pets", new = seen("book"), find = function(save, _)
 		local n, all = 0, 0
 		for _, rarity in Economy.RARITIES do
 			local have, of = Economy.set(save.found, rarity)
 			n += have
 			all += of
 		end
+		-- (Fond of one sort? Then it's one of those he thinks of. It's in there with the same odds as ever.)
+		local kin = if save.mind then Mind.favourite(save.mind) else nil
+		local pet = if kin then Pets.unmet(kin, save.found) else nil
+		if pet then
+			return { say = "I know who you'd like: the " .. pet.name .. "! It's in " .. pet.rarity .. " cocoons. See who's missing?", mood = "Curious", act = "Think", go = { menu = "Pets", tab = "Book" } }
+		end
 		return if n < all then { say = "You've found " .. n .. " of " .. all .. " pets. Want to see who's missing?", mood = "Curious", act = "Think", go = { menu = "Pets", tab = "Book" } } else nil
 	end },
 	-- (There's always this.)
-	{ id = "again", from = 1, like = "battle", new = function()
+	{ id = "again", from = 1, like = "battle", way = "hunter", new = function()
 		return false
 	end, find = function(_, c)
 		local s = c.starts
@@ -331,21 +393,38 @@ local LIST: { Kind } = {
 local function idea(kind: Kind, found: Found, new: boolean): Idea
 	return { id = kind.id, say = found.say, before = found.before, ask = found.ask, mood = found.mood or "Happy", act = found.act, word = found.word, go = found.go, new = new }
 end
-local LIKED = 6
+local LIKED, SUITS = 6, 3
 -- (Turned down, more than once: he's got the message.)
 local function sick(save: any, id: string): boolean
 	return save.mind ~= nil and Mind.sick(save.mind, id)
 end
-function Ideas.best(save: any, c: Now, told: { [string]: boolean }): Idea?
-	if First.fresh(save) then
+-- Have they been about long enough for it to mean anything?
+local function due(save: any, kind: Kind): boolean
+	return save.rides >= (if kind.sits and First.sitsOut(save) then 0 else kind.from)
+end
+-- What goes to the top for somebody who's in this state (Body.mostly), and what goes to the bottom.
+local FIT: { [string]: { [string]: number } } = {
+	-- The one plain next thing, whatever else there may be.
+	lost = { nest = 400, pad = 350, train = 300, goals = 200, again = 250 },
+	-- Another go, and a harder one.
+	keen = { storm = 210, road = 190, boss = 130, again = 150, mentor = 60, bossSoon = 40 },
+	-- Anything but the same again.
+	bored = { explore = 40, boss = 20, phone = 30, cuddle = 25, style = 15, again = -60, train = -60, level = -30 },
+	cross = { nest = 200, cuddle = 120, explore = 90, phone = 60 },
+}
+function Ideas.best(save: any, c: Now, told: { [string]: boolean }, manner: string?): Idea?
+	if First.guided(save) then
 		return nil -- (they know what's next: there's only the one thing)
 	end
 	local best: Idea?, most = nil, -math.huge
+	local fit = FIT[manner or ""]
+	local way = if save.mind then Mind.way(save.mind) else nil
 	for k, kind in LIST do
-		if not told[kind.id] and save.rides >= kind.from and not sick(save, kind.id) then
+		if not told[kind.id] and due(save, kind) and not sick(save, kind.id) and (manner ~= "cross" or kind.soft) then
 			local new = kind.new(save)
-			-- (In the order they're in up there, but for what they like most, which comes up to a few places sooner.)
-			local score = (if new then 100 else 0) - k + (if kind.like and save.mind then Mind.liking(save.mind, kind.like) * LIKED else 0)
+			-- (In the order they're in up there, but for what they like most, and what suits how they fight, which
+			-- come up to a few places sooner.)
+			local score = (if new then 100 else 0) - k + (if kind.like and save.mind then Mind.liking(save.mind, kind.like) * LIKED else 0) + (if way and kind.way == way then SUITS else 0) + (if fit then fit[kind.id] or 0 else 0)
 			if score > most then
 				local found = kind.find(save, c)
 				if found then
@@ -386,7 +465,7 @@ end
 -- Something they've never done and now could, worth saying there and then instead of once they're bored
 -- (`now`). Not while there's a cocoon to open: that's what they came home for.
 function Ideas.chance(save: any, c: Now, told: { [string]: boolean }): Idea?
-	if First.fresh(save) then
+	if First.guided(save) then
 		return nil
 	end
 	for _, h in save.hatching do
@@ -395,7 +474,7 @@ function Ideas.chance(save: any, c: Now, told: { [string]: boolean }): Idea?
 		end
 	end
 	for _, kind in LIST do
-		if kind.now and not told[kind.id] and save.rides >= kind.from and not sick(save, kind.id) and kind.new(save) then
+		if kind.now and not told[kind.id] and due(save, kind) and not sick(save, kind.id) and kind.new(save) then
 			local found = kind.find(save, c)
 			if found then
 				return idea(kind, found, true)
@@ -406,7 +485,7 @@ function Ideas.chance(save: any, c: Now, told: { [string]: boolean }): Idea?
 end
 
 -- What their own screen notes down, the first time they try it.
-Ideas.NOTES = { "goals", "phone", "cuddle", "friend", "book", "mentor", "young" }
+Ideas.NOTES = { "goals", "phone", "cuddle", "friend", "book", "mentor", "young", "explore" }
 Ideas.LIST = LIST
 
 return Ideas

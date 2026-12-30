@@ -904,6 +904,8 @@ local Config = {
 		linger = 150, -- and after this many they had other things to do
 		enough = 1.6, -- an idea turned down this often is left alone (closing it is 1, letting it pass half)
 		gap = { listen = 3, roam = 2, form = 1.2, old = 1, half = 30, least = 0.75, most = 4 }, -- how long Orin waits between ideas: Mind.gap
+		hunt = { knock = 3, held = 0.25, whole = 8, plain = 0.12 }, -- somebody knocked out counts as this many hits, a second of holding one as this much of a hit; with this much of either it was a whole battle's worth; and this far from the middle it's plain which they are
+		saves = 0.5, -- what they'd like to save up for: their favourite sort of thing comes first if it's up to this much dearer (Economy.next)
 		push = { form = 0.16, fight = 0.08, bold = 0.08, most = 0.1 }, -- how much the computer players go by it
 		her = { wait = 5, most = 3, form = 0.38, sure = 9 }, -- Vespera's brought up again this many battles after a no (twice that after two); three, and that's that
 	},

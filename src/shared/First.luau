@@ -37,6 +37,11 @@ end
 function First.sitsOut(save: Kept): boolean
 	return save.rides == 0 and save.step ~= First.OPEN
 end
+-- Whether the line at the top is still telling them what's next. Once all five stars are theirs it isn't, battle
+-- or no battle: whoever would sooner stay down here is no less in need of an idea (Shared/Ideas).
+function First.guided(save: Kept): boolean
+	return save.step ~= 0 or (save.rides == 0 and not First.sitsOut(save))
+end
 
 -- Whether they've got a use yet for one of the things there are to press at home (Config.First.shows). Their
 -- pets are there from the first one on.

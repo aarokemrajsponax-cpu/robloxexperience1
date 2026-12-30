@@ -137,13 +137,21 @@ check("back again: the next thing, and not the same one", took ~= nil and Sense.
 past()
 Sense.reset()
 do
-	-- Wandering: always on the move, never doing a thing.
+	-- Round and round their own hall, never doing a thing: anybody could see they're bored (tests/body.luau).
 	local k = 0
 	took = idle(90, function()
 		k += 1
-		stand(Plot.Arrive + Vector3.new(math.sin(k / 3) * 12, 0, math.cos(k / 3) * 8 - 8))
+		stand(Plot.Arrive + Vector3.new(math.sin(k * 1.1) * 7, 0, math.cos(k * 1.1) * 7 - 8))
 	end)
-	check("wandering about with nothing coming of it: he notices that too", took ~= nil and took > 30 and took < 60 and Sense.peek().why == "wander", tostring(took) .. " " .. Sense.peek().why)
+	check("round and round in circles with nothing coming of it: he sees how bored they are, and soon", took ~= nil and took > 9 and took < 30 and Sense.peek().why == "bored", tostring(took) .. " " .. Sense.peek().why)
+	settle()
+	-- Wandering: a stroll along the road outside, on and on. No hurry about that.
+	k = 0
+	took = idle(120, function(t)
+		local at = Plot.CENTRE + Plot.out(Plot.turnOf(Play.base) + t * 5) * 100
+		island(at)
+	end)
+	check("strolling about out there with nothing coming of it: he notices that too, in a good while", took ~= nil and took > 38 and Sense.peek().why == "wander", tostring(took) .. " " .. Sense.peek().why)
 end
 settle()
 do
@@ -227,6 +235,7 @@ other.Name, other.Parent, other.Value = "Won", stats, 20
 local WHEN = {
 	nest = function() s.hatching = { { nest = 1, rarity = "Rare", opens = 0, of = 30 } } end,
 	boss = function() s.money = Config.Vespera.cost end,
+	explore = function() s.orin.explore = nil end,
 	bossSoon = function() s.money, s.orin.gate = Config.Vespera.cost * 0.5, nil end,
 	weapon = function() s.money = weaponPrice end,
 	trick = function() s.money = trickPrice end,
@@ -304,7 +313,7 @@ for _, kind in Ideas.LIST do
 		table.insert(odd, say)
 	end
 	do
-		local found = kind.find(s, { now = Load.clock + 5000, me = ava.UserId, income = 10, pad = 40000, day = Load.module("src/client/Controllers/Court").today(s), storm = true, friends = 0, invite = true, old = { name = "Bea", won = 60 }, young = "Bea" })
+		local found = kind.find(s, { now = Load.clock + 5000, me = ava.UserId, income = 10, pad = 40000, day = Load.module("src/client/Controllers/Court").today(s), storm = true, friends = 0, invite = true, old = { name = "Bea", won = 60 }, young = "Bea", near = true, sight = "Weapons" })
 		go = found and found.go
 	end
 	local spot = ava.Character.HumanoidRootPart.CFrame.Position
@@ -368,6 +377,95 @@ check("each of the " .. #Ideas.LIST .. " he can think of comes up when it's true
 check("...fits in his slip", #long == 0, table.concat(long, ", "))
 check("...and reads right", #odd == 0, table.concat(odd, " / "))
 check("...and its button really does take them there", #wrong == 0, table.concat(wrong, " | "))
+---------------------------------------------------------------------------------------------------
+-- Out of the house
+---------------------------------------------------------------------------------------------------
+do
+	-- (Where the arrows on the ground go.)
+	local Trail = Load.module("src/client/Views/Trail")
+	local stops, step = {}, Trail.step
+	Trail.step = function(now, at, all, ...)
+		stops = all
+		return step(now, at, all, ...)
+	end
+	for k, v in bare do
+		s[k] = if type(v) == "table" then table.clone(v) else v
+	end
+	s.rides, s.mind, s.orin.explore, s.hatching = 8, Mind.new(), nil, {}
+	local seen, lost, clipped, names = {}, {}, {}, {}
+	for n = 1, #Plot.Sights + 1 do
+		settle()
+		s.mind, s.money = Mind.new(), 0
+		changed()
+		tick(0.3)
+		past()
+		Sense.reset()
+		local told = Sense.peek().told
+		for _, other_ in Ideas.LIST do
+			told[other_.id] = if other_.id ~= "explore" then true else nil
+		end
+		if not idle(40) then
+			break
+		end
+		local say = slip()
+		table.insert(names, say)
+		if n == 1 then
+			check("somebody who's never left their base is told there's more", has(say, "more than your base") and s.orin.explore ~= true, say)
+		elseif n == 2 then
+			check("...and once they've been out he remembers they have", s.orin.explore == true and not has(say, "more than your base"), say)
+		end
+		if seen[say] then
+			table.insert(lost, "twice: " .. say)
+		end
+		seen[say] = true
+		Play.press("Talk/Slip/Go")
+		tick(0.2)
+		local line = find("Home/Goal").Text.Text
+		if not has(line, "This way to") then
+			table.insert(lost, "no line: " .. line)
+		end
+		-- (On foot, by the arrows.)
+		local there = false
+		for _ = 1, 60 * 20 do
+			local to = stops[1]
+			if not to then
+				there = true
+				break
+			end
+			local at = ava.Character.HumanoidRootPart.CFrame.Position
+			local gap = Vector3.new(to.X - at.X, 0, to.Z - at.Z)
+			local new = at + (if gap.Magnitude > 0.01 then gap.Unit * math.min(gap.Magnitude, 1.6) else Vector3.zero)
+			local mine = Play.plot:PointToObjectSpace(new)
+			ava.Character:PivotTo(CFrame.new(new.X, Plot.CENTRE.Y + 3 + (if math.abs(mine.X) < 38 and mine.Z < -20 and mine.Z > -84 then Plot.FLOOR else 0), new.Z))
+			Motion.placed(Bases.peek().homes[ava].track, new - Vector3.new(0, 3, 0))
+			for _, shop in Plot.Shops do
+				local p = Plot.around(shop.turn, shop.far):PointToObjectSpace(new)
+				if math.abs(p.X) < 11 and math.abs(p.Z) < 7.5 then
+					clipped[line .. " through " .. shop.name] = true
+				end
+			end
+			for b = 1, Plot.COUNT do
+				local p = Plot.frame(b):PointToObjectSpace(new)
+				if math.abs(p.X) < Plot.WIDE / 2 and p.Z < Plot.HALL.front - 1 and (b ~= Play.base or math.abs(p.X) > Plot.HALL.right) then
+					clipped[line .. " through base " .. b] = true
+				end
+			end
+			tick(0.05)
+		end
+		if not there or has(find("Home/Goal").Text.Text, "This way to") then
+			table.insert(lost, "never got there: " .. line)
+		end
+	end
+	Trail.step = step
+	local through = {}
+	for what in clipped do
+		table.insert(through, what)
+	end
+	check("...a different thing to see every time, and the arrows get them to it", #lost == 0 and #names >= #Plot.Sights - 1, #names .. " " .. table.concat(lost, " | "))
+	check("...round the stands, not through them", #through == 0, table.concat(through, " | "))
+	print("  out and about: " .. table.concat(names, " / "))
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Vespera, and no thank you
 ---------------------------------------------------------------------------------------------------

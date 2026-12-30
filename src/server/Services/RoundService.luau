@@ -1045,6 +1045,7 @@ local function finish(now: number)
 				took = m.report.hitsOn[id] or 0,
 				outs = m.report.outs[id] or 0,
 				grabs = d.grabs,
+				knocks = d.outs,
 			}, computers / math.max(1, others), if rung then rung.name else nil)
 		end
 	end

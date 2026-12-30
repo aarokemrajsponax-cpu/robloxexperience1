@@ -26,17 +26,21 @@ export type Kept = {
 	listen: Trait, -- 1: takes Orin up on his ideas
 	bold: Trait, -- 1: up for anything hard
 	form: Trait, -- 1: winning
+	hunt: Trait, -- 1: after everybody else's. 0: gets one, and keeps it
 	likes: { [string]: number }, -- what they do, by which part of the game it is
+	kin: { [string]: number }, -- and the sort of pet they're fond of (Pets.kin)
 	off: { [string]: number }, -- ideas they weren't interested in
 	her: { no: number, at: number }, -- Vespera: how often they've said no, and in which battle he last asked
 	day: number,
 }
 
+local TRAITS = { "fight", "roam", "listen", "bold", "form", "hunt" }
+
 function Mind.new(): Kept
 	local function middle(): Trait
 		return { v = 0.5, n = 0 }
 	end
-	return { fight = middle(), roam = middle(), listen = middle(), bold = middle(), form = middle(), likes = {}, off = {}, her = { no = 0, at = 0 }, day = 0 }
+	return { fight = middle(), roam = middle(), listen = middle(), bold = middle(), form = middle(), hunt = middle(), likes = {}, kin = {}, off = {}, her = { no = 0, at = 0 }, day = 0 }
 end
 
 -- What there is to see. For each: which numbers it moves, which way, and how much it says. `like`: which part
@@ -78,6 +82,17 @@ Mind.SCREEN = {
 	herNo = sign(nil), -- (no harm in it: it only counts for when he asks again)
 } :: { [string]: Sign }
 
+local function move(t: Trait, to: number, much: number)
+	t.v += (to - t.v) * much / (math.min(t.n, M.most) + much + 1)
+	t.n = math.min(M.most, t.n + much)
+end
+local function like(list: { [string]: number }, what: string)
+	for name, n in list do
+		list[name] = n * M.fade
+	end
+	list[what] = (list[what] or 0) + 1
+end
+
 -- Something they did.
 function Mind.see(mind: Kept, what: string)
 	local s = Mind.SERVER[what] or Mind.SCREEN[what]
@@ -85,16 +100,42 @@ function Mind.see(mind: Kept, what: string)
 		return
 	end
 	for _, m in s.moves do
-		local t = (mind :: any)[m.trait] :: Trait
-		t.v += (m.to - t.v) * m.much / (math.min(t.n, M.most) + m.much + 1)
-		t.n = math.min(M.most, t.n + m.much)
+		move((mind :: any)[m.trait], m.to, m.much)
 	end
 	if s.like then
-		for name, n in mind.likes do
-			mind.likes[name] = n * M.fade
-		end
-		mind.likes[s.like] = (mind.likes[s.like] or 0) + 1
+		like(mind.likes, s.like)
 	end
+end
+
+-- How they went about a battle, as the server counted it: blows landed and rivals knocked out, against seconds
+-- with one in their hands. (A battle where hardly either happened says hardly anything.)
+function Mind.fought(mind: Kept, hits: number, knocks: number, held: number)
+	local H = M.hunt
+	local after, kept = hits + knocks * H.knock, held * H.held
+	if after + kept > 0 then
+		move(mind.hunt, after / (after + kept), math.min(1, (after + kept) / H.whole))
+	end
+end
+-- Which of the two they are, once it's plain: "hunter", "keeper", or nil.
+function Mind.way(mind: Kept): string?
+	local x = Mind.read(mind, "hunt")
+	return if x >= 0.5 + M.hunt.plain then "hunter" elseif x <= 0.5 - M.hunt.plain then "keeper" else nil
+end
+
+-- They've picked out a pet of this sort: to walk with them, to train, or to make a fuss of.
+function Mind.fond(mind: Kept, kin: string)
+	like(mind.kin, kin)
+end
+-- The sort they pick more than any other. nil: they don't seem to mind.
+function Mind.favourite(mind: Kept): string?
+	local best: string?, most, all = nil, 0, 0
+	for kin, n in mind.kin do
+		all += n
+		if n > most or (n == most and best and kin < best) then
+			best, most = kin, n
+		end
+	end
+	return if most >= 2 and most >= all * 0.5 then best else nil
 end
 
 -- What there is to go by, from 0 (nothing) to nearly 1.
@@ -176,11 +217,11 @@ function Mind.wake(mind: Kept, day: number)
 	mind.day = math.max(mind.day, day)
 	if away > 0 then
 		local k = M.night ^ away
-		for _, name in { "fight", "roam", "listen", "bold", "form" } do
+		for _, name in TRAITS do
 			local t = (mind :: any)[name] :: Trait
 			t.n *= k
 		end
-		for _, list in { mind.likes, mind.off } do
+		for _, list in { mind.likes, mind.kin, mind.off } do
 			for name, n in list do
 				list[name] = if n * k < 0.05 then nil :: any else n * k
 			end
@@ -197,13 +238,13 @@ function Mind.tidy(mind: any): Kept
 	local function num(x: any, least: number, most: number, otherwise: number): number
 		return if type(x) == "number" and x == x then math.clamp(x, least, most) else otherwise
 	end
-	for _, name in { "fight", "roam", "listen", "bold", "form" } do
+	for _, name in TRAITS do
 		local t = mind[name]
 		if type(t) == "table" then
 			(out :: any)[name] = { v = num(t.v, 0, 1, 0.5), n = num(t.n, 0, M.most, 0) }
 		end
 	end
-	for _, name in { "likes", "off" } do
+	for _, name in { "likes", "kin", "off" } do
 		local list, n = mind[name], 0
 		if type(list) == "table" then
 			for key, x in list do

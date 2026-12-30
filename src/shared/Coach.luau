@@ -76,19 +76,30 @@ function Coach.next(s: See): Step?
 	return nil
 end
 
--- How long one of them stays up,
-Coach.STAYS = 6
+-- How much somebody's helped, from how long they've been at it (`help`: First.help) and how they look to be
+-- getting on. Whoever's lost is told each thing as it comes up, however many battles they've had; somebody who's
+-- been here for ages is only told when they're stuck. And whoever has done this many of them before anybody could
+-- say so (`knack`) knows how it goes, first battle or not.
+Coach.KNACK = 3
+function Coach.help(help: number, lost: boolean, knack: number, rides: number): number
+	return if lost then (if rides <= Config.First.stuck then 2 else math.max(1, help)) elseif knack >= Coach.KNACK then 0 else help
+end
+
+-- How long one of them stays up, and for somebody who's lost,
+Coach.STAYS, Coach.LINGERS = 6, 9
 -- and how long they've to be getting nowhere before it's said. `help`: First.help. `times`: how often they've done
 -- just that by themselves. `said`: how often it's been up in this round without them doing it. nil: it isn't
--- said at all.
-local OFTEN = 2
-function Coach.patience(help: number, id: string, times: number, said: number): number?
-	if said >= (if id == "trick" then 1 else OFTEN) then
+-- said at all. `lost`: they look it (Controllers/Body), so it's said sooner, and once or twice more.
+local OFTEN, AGAIN = 2, 4
+function Coach.patience(help: number, id: string, times: number, said: number, lost: boolean?): number?
+	if said >= (if id == "trick" then 1 elseif lost then AGAIN else OFTEN) then
 		return nil -- (they've seen it; they've other plans)
 	elseif id == "back" and help > 0 then
 		return 0.3 -- (it's running away with it: no use saying so later)
 	elseif id == "trick" then
 		return 0.2 -- (once for each power: whoever has it, whenever it is)
+	elseif lost then
+		return if id == "hold" and times > 0 then nil elseif said > 0 then 5 else 0.4
 	elseif help >= 2 then
 		-- (Their very first battle: as each thing comes up, once. And again if nothing comes of it for a good while.)
 		return if said > 0 then 14 elseif times < 1 then 0.4 else 9

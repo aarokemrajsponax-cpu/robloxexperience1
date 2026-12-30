@@ -76,6 +76,7 @@ local Trail = require(script.Parent.Parent.Views.Trail)
 local Weather = require(script.Parent.Parent.Views.Weather)
 local Handset = require(script.Parent.Parent.Phone.Handset)
 local Bandit = require(script.Parent.Bandit)
+local Body = require(script.Parent.Body)
 local Court = require(script.Parent.Court)
 local Flight = require(script.Parent.Flight)
 local Orin = require(script.Parent.Orin)
@@ -99,7 +100,7 @@ local arrived = false
 local landed, told = false, false -- the world's here; and the server knows, so they can walk
 local SLOWEST = 110 -- seconds a save can take to open; the server has said so by then if it won't
 local looked = 0
-local showMe: string? = nil -- what they've asked to be shown the way to (GO, on the line that says what's next, or Orin's "Show me"): "nest", "pad", "gate" or a machine
+local showMe: string? = nil -- what they've asked to be shown the way to (GO, on the line that says what's next, or Orin's "Show me"): "nest", "pad", "gate", a machine, or something to see (Plot.Sights)
 local showAt = 0 -- and when
 local SHOWN = 60 -- seconds the arrows to it stay
 local FIVE = "ALL FIVE STARS!"
@@ -173,11 +174,18 @@ local function apply(s: any)
 end
 Menus.onSetting = apply
 
+-- What there is to see on the island, and which of it they've been to this time.
+local SIGHT: { [string]: Plot.Sight } = {}
+for _, sight in Plot.Sights do
+	SIGHT[sight.id] = sight
+end
+local been: { [string]: boolean } = {}
+
 -- Shown the way to something: from home, unless it's out on the island.
 local function lead(what: string)
 	showMe, showAt = what, os.clock()
 	local root = rootOf()
-	if what ~= "gate" and you and root and (root.CFrame.Position - Plot.frame(you.base) * Vector3.new(0, 0, -44)).Magnitude > 60 then
+	if what ~= "gate" and not SIGHT[what] and you and root and (root.CFrame.Position - Plot.frame(you.base) * Vector3.new(0, 0, -44)).Magnitude > 60 then
 		Home.toBase()
 	end
 end
@@ -187,6 +195,17 @@ local function noted(name: string)
 	if you and you.save.orin[name] ~= true then
 		you.save.orin[name] = true
 		ask("orin", name)
+	end
+end
+
+-- Out and about: whatever they've come up to, they've seen. (And having been out at all is worth remembering: he
+-- needn't tell them there's an island.)
+local function sightsee(at: Vector3)
+	for id, sight in SIGHT do
+		if not been[id] and Vector3.new(at.X - sight.at.X, 0, at.Z - sight.at.Z).Magnitude < sight.near then
+			been[id] = true
+			noted("explore")
+		end
 	end
 end
 
@@ -363,6 +382,7 @@ HomeHud.onNew = function()
 	Sounds.play("notice")
 end
 HomeHud.onButton = function(name: string)
+	Body.press(true)
 	if name == "Play" then
 		play()
 	elseif name == "Skip" then
@@ -404,9 +424,13 @@ end
 
 function Home.use()
 	if here and here.ready and not Panel.current() and not Reveal.running() and Home.atHome() then
+		Body.press(true)
 		here.act()
 	elseif here and not here.ready then
+		Body.press(false)
 		Sounds.play("nope")
+	elseif not here then
+		Body.press(false)
 	end
 end
 
@@ -467,6 +491,7 @@ function Home.extra()
 end
 function Home.again()
 	if not staying then
+		Body.again()
 		ask("again")
 	end
 end
@@ -1205,8 +1230,51 @@ local function around(stops: { Vector3 }, at: Vector3): { Vector3 }
 	return out
 end
 
+-- The way to something out on the island. To a stand: in to the plaza, and round to the front of it. Past the
+-- shops (`deep`): along the road that runs by every base, and up the avenue, so it's never through a wall.
+local AVENUE = Plot.CENTRE + Plot.out(0) * 98
+local function out(frame: CFrame, at: Vector3, to: Vector3, deep: boolean): { Vector3 }
+	local from = (at - Plot.CENTRE) * Vector3.new(1, 0, 1)
+	local stops: { Vector3 } = {}
+	local function on(more: { Vector3 }): { Vector3 }
+		return table.move(more, 1, #more, #stops + 1, stops)
+	end
+	if from.Magnitude < 66 then
+		return if deep then on(around({ Plot.CENTRE + Plot.out(0) * 58, AVENUE, to }, at)) else around({ to }, at)
+	end
+	local turn = math.deg(math.atan2(from.X, from.Z))
+	if not deep then
+		-- (In between two of the stands, straight ahead of a base: there's always a gap there.)
+		local gap = Plot.out(math.round(turn / 40) * 40)
+		local plaza = Plot.CENTRE + gap * 58
+		local road = Plot.CENTRE + gap * 98
+		if from.Magnitude > 108 then
+			on(way(frame, at, road))
+		elseif from.Magnitude > 80 and (from - gap * from:Dot(gap)).Magnitude > 8 then
+			on({ road })
+		end
+		on({ plaza })
+		return on(around({ to }, plaza))
+	elseif from.Z > 118 and math.abs(from.X) < 56 + math.max(0, from.Z - 126) * 0.8 then
+		return { to } -- (on the grass either side of the avenue, as far as the walls of the bases)
+	elseif from.Z > 90 and math.abs(from.X) < 40 then
+		return { Plot.CENTRE + Vector3.new(math.clamp(from.X, -30, 30), 0, 122), to } -- (up it, and never back a step)
+	end
+	local side = if turn < 0 then -1 else 1
+	for k = 0, math.floor(math.abs(turn) / 30) do
+		local spot = Plot.CENTRE + Plot.out(turn - side * k * 30) * 98
+		if k > 0 then
+			on({ spot })
+		elseif from.Magnitude > 108 then
+			on(way(frame, at, spot))
+		end
+	end
+	return on({ AVENUE, to })
+end
+
 -- What Orin goes by when he thinks of something they could do (Shared/Ideas).
 local onPad = 0 -- how much there is on the pad just now
+local whereabouts: Vector3? = nil -- and where they are
 local ideas_: Ideas.Now = { now = 0, me = player.UserId, income = 0, pad = 0, day = nil, storm = false, starts = nil, friends = 0, invite = false }
 local function ideas(y: You, serverNow: number): Ideas.Now
 	local round = Home.waiting(serverNow)
@@ -1216,6 +1284,9 @@ local function ideas(y: You, serverNow: number): Ideas.Now
 	c.starts = if round and not round.on then round.left else nil
 	c.friends = (player:GetAttribute("Friends") :: any) or 0
 	c.invite = inviting
+	local at = whereabouts
+	c.near = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -36)) < 52
+	c.sight = if at then Ideas.sight(y.save, at, been) else nil
 	-- (Who else is here: somebody who's been at it for ages, and somebody who hasn't. Shared/Ideas, "mentor".)
 	c.old, c.young = nil, nil
 	for _, p in Players:GetPlayers() do
@@ -1242,8 +1313,8 @@ local shelfRide, shelfUntil = -1, 0
 local shelved: { [string]: number } = {}
 local function shelfFor(s: any, serverNow: number): Ideas.Shelf?
 	local y = you
-	if not y or s.settings.tips == false or First.fresh(s) then
-		return nil
+	if not y or s.settings.tips == false or First.fresh(s) or Body.how.cross > 0.25 then
+		return nil -- (nobody who's just been robbed wants to hear about a shop)
 	end
 	if shelfRide ~= s.rides then
 		shelfRide, shelf_ = s.rides, nil
@@ -1325,6 +1396,10 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	if (showMe == "nest" and not ready) or (showMe == "pad" and at and flat(at, frame * Plot.Pad) < 6) or (showMe == "gate" and at and flat(at, gate) < 22) or os.clock() - showAt > SHOWN then
 		showMe = nil
 	end
+	local sight = if showMe then SIGHT[showMe] else nil
+	if sight and been[sight.id] and at and flat(at, sight.at) < sight.near then
+		showMe, sight = nil, nil
+	end
 	for _, station in Plot.Stations do
 		-- (By that very one: from between two of them it's the other that lights up.)
 		if showMe == station.kind and here and here.train == showMe then
@@ -1383,7 +1458,9 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		local where = RunawayView.where
 		return string.format("Tag the runaway cocoon! %s  %s", if loose.left == 1 then "Last tag!" else loose.left .. " tags left", Short.time(loose.ends - serverNow)), if at and where and flat(at, where) > 14 then way(frame, at, where) else {}
 	elseif showMe == "gate" then
-		return "This way to the boss!", if at then around(way(frame, at, gate), at) else {}
+		return "This way to the boss!", if at then out(frame, at, gate, true) else {}
+	elseif sight then
+		return "This way to " .. Ideas.SIGHTS[sight.id].name .. "!", if at then out(frame, at, sight.at, sight.deep) else {}
 	elseif showMe == "pad" then
 		return "Your money's on the pad!", to(Plot.Pad)
 	elseif showMe and Home.TRAINS[showMe] then
@@ -1417,7 +1494,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	-- visit, and then it's only in the shop.)
 	local lend = Try.offer(s)
 	offeredAt = offeredAt or (if lend then os.clock() else nil)
-	if lend and offeredAt and os.clock() - offeredAt < OFFER then
+	if lend and offeredAt and os.clock() - offeredAt < OFFER and Body.how.cross <= 0.25 then
 		return "Free try, if you like: " .. Try.name(lend) .. ", for one round", {}, function()
 			Menus.open("Shop")
 			Menus.tab("Mine")
@@ -1553,6 +1630,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	Doors.begin("SNATCH A COCOON")
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
+	Body.start()
 	Orin.tour = Tour.begin
 	Tour.start(parent, touch, screen, noted)
 	task.spawn(invites)
@@ -1837,6 +1915,18 @@ function Home.step(now: number, dt: number, phase: string?)
 		gui = player:FindFirstChild("PlayerGui"),
 	})
 	showing = showing or ShowScene.filming()
+	whereabouts = at
+	if at then
+		sightsee(at)
+	end
+	Steady.run("How they move", Body.step, {
+		now = now,
+		at = at,
+		eye = if camera and camera.CameraType ~= Enum.CameraType.Scriptable then camera.CFrame.LookVector else nil,
+		rise = if root then root.AssemblyLinearVelocity.Y else nil,
+		menu = Panel.current() or (if Handset.on() then "Phone" else nil),
+		busy = showing or Doors.shutting() or Doors.covered() or training() or Bandit.on() or Practice.on() or Tour.on() or Orin.chatting() or showMe ~= nil,
+	}, y.save.won)
 	Orin.home({
 		now = now,
 		dt = dt,
@@ -1865,6 +1955,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		end,
 		take = take,
 		saw = saw,
+		how = Body.how,
 	})
 	if at and showMe == nil and y.save.step == 0 and flat(at, Plot.frame(y.base).Position) > flat(Plot.CENTRE, Plot.frame(y.base).Position) + 30 then
 		once("roamed") -- (past the middle, and nothing over there they've been sent to)
