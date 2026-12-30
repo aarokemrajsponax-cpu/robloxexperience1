@@ -1,7 +1,7 @@
 --!strict
 -- Silk: a cocoon of your own, spun a little further by everything you do in a battle, whoever wins it.
 --
--- (Two battles out of three end with somebody else holding the cocoon. All of it used to have been for
+-- (More than half of a new player's battles end with somebody else holding the cocoon. All of it used to have been for
 -- nothing then, and that's when people went home. Now a battle always leaves you nearer to something you
 -- keep.) Which cocoon it's going to be is known from the start, and it's the same for everybody: there's no
 -- luck in it, and it's never for sale. The server does the counting (Services/RoundService and Bases).

@@ -177,7 +177,7 @@ five cocoons, up to a Legendary, and two lots of money worth half an hour and an
 earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
 under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Never sold for Robux.
 
-**Your own cocoon, win or lose** (`src/shared/Silk.luau`, `Config.Silk`). Two battles out of three end with
+**Your own cocoon, win or lose** (`src/shared/Silk.luau`, `Config.Silk`). More than half of a new player's battles end with
 somebody else holding the cocoon, and all of it used to have been for nothing. That's when people left: a battle is
 two minutes, and after the first few presents there could be ten of those between one thing they got to keep and the
 next. So everything they do up there spins silk: a second of holding on, a hit, a grab, a steal, a knock-out, and
