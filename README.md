@@ -177,15 +177,16 @@ five cocoons, up to a Legendary, and two lots of money worth half an hour and an
 earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
 under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Never sold for Robux.
 
-**Your own cocoon, win or lose** (`src/shared/Silk.luau`, `Config.Silk`). More than half of a new player's battles end with
-somebody else holding the cocoon, and all of it used to have been for nothing. That's when people left: a battle is
-two minutes, and after the first few presents there could be ten of those between one thing they got to keep and the
-next. So everything they do up there spins silk: a second of holding on, a hit, a grab, a steal, a knock-out, and
-seeing it out. When there's enough of it that's a cocoon, there and then in the middle of the fight, whoever wins. The
-first is done in anybody's first battle; they take more each time, up to 240 (about one in three or four battles).
-Which one's next is a set list, the same for everybody: no luck in it, and never for sale. The meter's beside Leave,
-the results show what the battle was worth, and at home the line at the top says so when the next battle will do it.
-The server counts, twice a second, and it's saved as it goes: leaving early only loses what's for seeing it out.
+**Your own cocoon, win or lose** (`src/shared/Silk.luau`, `Config.Silk`). A battle's two minutes, and unless you
+were holding one at the very last second, all of it used to have been for nothing. More than four in ten of somebody
+new's battles ended with nothing to keep, sometimes three in a row; it's the likeliest place there is to lose them.
+So everything they do up there spins silk: a second of holding on, a hit, a grab, a steal, a knock-out, and seeing it
+out. When there's enough of it that's a cocoon, there and then in the middle of the fight, whoever wins. The first is
+done in anybody's first battle; they take more each time, up to 240 (about three battles). Which one's next is a set
+list, the same for everybody: no luck in it, and never for sale. The meter's beside Leave, the results show what the
+battle was worth, and at home the line at the top says so when the next battle will do it. The server counts, twice a
+second, and it's saved as it goes: leaving early only loses what's for seeing it out. Over the first eight battles of
+18 stand-ins (not people), those that ended with a cocoon went from 57% to 85%.
 
 **Opening a cocoon.** The camera comes in, everything round it goes dark, and its kind is called out over it one
 after another with the real odds, up to its own. Then black shapes of the pets it could be go by inside the

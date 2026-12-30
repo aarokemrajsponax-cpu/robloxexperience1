@@ -532,6 +532,11 @@ do
 	out("bot1", "p501")
 	check("...until somebody puts them out", root:FindFirstChild("Hot") == nil)
 end
+-- Your own cocoon, win or lose (Shared/Silk): what they've done so far is on the meter, and on the server.
+do
+	local silk = save().silk
+	check("a cocoon of their own, spun as they fight: the meter's there, and it's what the server has", find("Fight/Silk").Visible and find("Fight/Silk/Bar/Count").Text == silk.n .. " / " .. ava:GetAttribute("SilkNeed") and silk.n == ava:GetAttribute("Silk") and (silk.n > 0 or silk.spun > 0), find("Fight/Silk/Bar/Count").Text .. ", " .. silk.n .. " " .. silk.spun)
+end
 check("the round ends", untilPhase("Results", 100))
 tick(0.3)
 check("...time's up: who kept the finest one, before anything else", find("Fight/Call").Visible and (find("Fight/Call/Words/Title").Text == "TIME'S UP!" or find("Fight/Call/Words/Title").Text == "YOU KEPT IT!") and not find("Fight/Results").Visible, find("Fight/Call/Words/Title").Text)
@@ -541,12 +546,13 @@ check("...with the view round in front of them, level, and out of the walls", ca
 tick(1.4)
 check("...then the camera's given back, behind this player", camera.CameraType.Name == "Custom" and (camera.CFrame.Position - ava.Character.HumanoidRootPart.CFrame.Position).Magnitude < 16)
 check("...with who won what, and what it paid", find("Fight/Results").Visible and find("Fight/Results/Win4") ~= nil and string.sub(find("Fight/Results/Pay").Text, 1, 2) == "+$")
+check("...and how much nearer their own cocoon it brought them, whoever won", find("Fight/Results/Toward") ~= nil and string.sub(find("Fight/Results/Toward/Line").Text, 1, 14) == "Your next one:" and find("Fight/Results/Toward/Count").Text == save().silk.n .. "/" .. ava:GetAttribute("SilkNeed") and tonumber(string.sub(find("Fight/Results/Toward/Pay").Text, 2)) > 0, find("Fight/Results/Toward") and find("Fight/Results/Toward/Line").Text)
 save().money = 500
 tick(0.2)
-check("...and another go, with the price", string.find(find("Fight/Results/Again/Face/Does").Text, "Play again") ~= nil, find("Fight/Results/Again/Face/Does").Text)
+check("...and another go, which costs nothing", find("Fight/Results/Again/Face/Does").Text == "Play again", find("Fight/Results/Again/Face/Does").Text)
 press("Fight/Results/Again")
 tick(0.3)
-check("...pressed: in for the next one", find("Fight/Results/Again/Face/Does").Text == "You're in!" and save().money == 450, find("Fight/Results/Again/Face/Does").Text .. " " .. save().money)
+check("...pressed: in for the next one", find("Fight/Results/Again/Face/Does").Text == "You're in!" and save().money == 500, find("Fight/Results/Again/Face/Does").Text .. " " .. save().money)
 check("the next round comes, with the last one cleared away", untilPhase("Look", 20) and (function()
 	tick(0.2)
 	return #Workspace.CocoonModels:GetChildren() == 4 and not find("Fight/Results").Visible and Round.peek().number == 2
