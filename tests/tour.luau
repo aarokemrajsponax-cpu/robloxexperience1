@@ -55,7 +55,7 @@ for _, device in Draw.devices do
 	local busy, quiet = false, true
 	local fresh_ = nil
 	local function view()
-		HomeHud.update({ money = 700, income = 4, fare = 50, waiting = 0, canSkip = false, alert = false, friends = 0, boost = 1, goals = { done = 0, of = 3 }, owner = false, shop = Menus.selling(), nests = {}, season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) } }, 1 / 30)
+		HomeHud.update({ money = 700, income = 4, fare = 0, waiting = 0, canSkip = false, alert = false, friends = 0, boost = 1, goals = { done = 0, of = 3 }, owner = false, shop = Menus.selling(), nests = {}, season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) } }, 1 / 30)
 	end
 	local function run(seconds)
 		for _ = 1, math.ceil(seconds * 30) do

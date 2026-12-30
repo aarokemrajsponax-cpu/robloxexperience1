@@ -103,7 +103,7 @@ for _, device in Draw.devices do
 	local home = Draw.on(gui, "Home")
 	local function view(over)
 		local v = {
-			money = 12450, income = 38, fare = 50, waiting = 0, canSkip = false, alert = false,
+			money = 12450, income = 38, fare = 0, waiting = 0, canSkip = false, alert = false,
 			friends = 2, boost = 1.3, goals = { done = 1, of = 3 }, owner = true, shop = true, event = { name = "Vespera", line = "Group gathering!" },
 			season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) },
 			nests = { { rarity = "Rare", left = 0 }, { rarity = "Common", left = 34 }, { rarity = "Epic", left = 512 } },
@@ -1434,7 +1434,7 @@ do
 			for _, line in { "Train speed!", "Open your Legendary cocoon!", "Press PLAY to win another cocoon!", "PLAY to earn the Flying Trout! $1.24K / $12.5K", "Tag the runaway cocoon! 3 tags left  1:00" } do
 				for _, can in { false, true } do
 					local v = {
-						money = 12450, income = 38, fare = 50, waiting = 0, alert = false, canSkip = false, canGo = can, goal = line, simple = rides <= 0, locked = false, stars = if rides <= 0 then 2 else nil,
+						money = 12450, income = 38, fare = 0, waiting = 0, alert = false, canSkip = false, canGo = can, goal = line, simple = rides <= 0, locked = false, stars = if rides <= 0 then 2 else nil,
 						shop = true, phone = rides >= 3, away = rides >= 4 and can, has = function(name) return First.shows(save, name) end, ready = { n = 3, of = 8, left = 44.2 },
 						nests = { { rarity = "Rare", left = 0 } },
 					}

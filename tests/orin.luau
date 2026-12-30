@@ -121,7 +121,7 @@ for _, device in Draw.devices do
 	end
 	local function hud(prompt, goal)
 		for _ = 1, 30 do
-			HomeHud.update({ money = 12450, income = 38, fare = 50, waiting = 0, canSkip = goal ~= nil, alert = false, friends = if goal then nil else 2, boost = 1.3, owner = false, nests = { { rarity = "Common", left = 7 } }, prompt = prompt, goal = goal }, 1 / 30)
+			HomeHud.update({ money = 12450, income = 38, fare = 0, waiting = 0, canSkip = goal ~= nil, alert = false, friends = if goal then nil else 2, boost = 1.3, owner = false, nests = { { rarity = "Common", left = 7 } }, prompt = prompt, goal = goal }, 1 / 30)
 		end
 	end
 	local function run(seconds)
