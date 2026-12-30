@@ -22,8 +22,10 @@ export type Slot = { id: number, rarity: string, state: string, holder: string?,
 export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
--- The goal of the day's that's nearest to done (and what it pays): so a round nobody won was still for something.
-export type Toward = { line: string, icon: string, did: number, most: number, pay: string, cocoon: string? }
+-- What the round brought nearer, whoever won it: the cocoon they're spinning (Shared/Silk), and how much of it was
+-- from this battle; `made`: the one it finished, if it did. (Or else the goal of the day's that's nearest to done.)
+export type Toward = { line: string, icon: string, did: number, most: number, pay: string, cocoon: string?, made: string? }
+export type Silk = { n: number, need: number, cocoon: string, told: boolean }
 -- A cocoon taken with next to no time left: who by and who from (either of them "You").
 export type Steal = { left: number, who: string, whom: string, rarity: string }
 export type View = {
@@ -57,6 +59,7 @@ export type View = {
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
 	toward: Toward?,
+	silk: Silk?, -- the cocoon of their own that they're spinning. `told`: they know what it is
 	steal: Steal?, -- the late steal that decided a cocoon, if there was one
 	told: { kind: string, who: string, n: number }?, -- who did best out of the round's surprise ("You", or a name)
 	over: boolean?, -- time's up, and the results are a moment away
@@ -88,6 +91,7 @@ local lastCount = -1
 local flash, bump, countAge, cardAge = 0, 0, 1, 1
 local flashSide = 0 -- which side it came from: -1 left, 1 right
 local healthShown = 1
+local silkIs, silkShown, silkWas, silkAge = "", 0, 0, math.huge -- the cocoon they're spinning: which, how much is drawn, how much there was, since when
 local introAge = 0
 local news: { { row: Frame, age: number } } = {}
 local paid = 0 -- what the round paid, as it counts up
@@ -458,6 +462,28 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.outline(parts.introPlain, 2)
 	parts.intro, parts.introCard = intro, card_
 
+	-- The cocoon they're spinning for themselves, whoever wins the battle: which it is, and how far along. (Beside
+	-- Leave: there's nothing else up there.)
+	local silkWide, silkHigh = if small then 172 else 252, if small then 36 else 54
+	local silk = Look.box(g, "Silk", UDim2.fromOffset(silkWide, silkHigh), UDim2.fromOffset(if small then 102 else 134, if small then 3 else 2), Look.NIGHTEST, 0.12)
+	Look.round(silk, if small then 13 else 18)
+	parts.silk, parts.silkEdge = silk, Look.edge(silk, Look.WHITE, 2.5)
+	parts.silkScale = Instance.new("UIScale")
+	parts.silkScale.Parent = silk
+	parts.silkArt = Look.box(silk, "Art", UDim2.fromOffset(silkHigh + 2, silkHigh + 2), UDim2.new(0, 0, 0.5, -1))
+	parts.silkArt.AnchorPoint = Vector2.new(0, 0.5)
+	local silkFrom = silkHigh + 3
+	parts.silkName = Look.text(silk, "Name", if small then 13 else 17, true)
+	parts.silkName.Position, parts.silkName.Size = UDim2.fromOffset(silkFrom, if small then 1 else 4), UDim2.new(1, -silkFrom - 6, 0, if small then 17 else 22)
+	parts.silkName.TextXAlignment = Enum.TextXAlignment.Left
+	local spun, spunFill, spunNew = meter(silk, "Bar", silkWide - silkFrom - 12, if small then 12 else 18)
+	spun.Position = UDim2.fromOffset(silkFrom, if small then 19 else 28)
+	parts.silkFill, parts.silkNew = spunFill, spunNew
+	parts.silkCount = Look.text(spun, "Count", if small then 12 else 15, true)
+	parts.silkCount.Size = UDim2.fromScale(1, 1)
+	Look.outline(parts.silkCount, 2)
+	silkIs, silkShown, silkWas, silkAge = "", 0, 0, math.huge
+
 	-- What's just happened, down the left: who knocked out whom.
 	local feed = Look.box(g, "Feed", UDim2.fromOffset(if small then 214 else 330, 120), if small then UDim2.fromOffset(12, 106) else UDim2.new(0, 14, 0.44, 0))
 	parts.feed = feed
@@ -795,6 +821,17 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 		end
 		parts.cardEdge.Color = Look.VIOLET
 	end
+	-- (Nothing won, but the cocoon they were spinning is done: that's what the round was for.)
+	local own = if toward and not mine then toward.made else nil
+	if own then
+		parts.prize:ClearAllChildren()
+		eggIcon(parts.prize, own)
+		parts.prize.Size = UDim2.fromOffset(if small then 124 else 190, if small then 124 else 190)
+		parts.title.Text = "You spun a cocoon!"
+		parts.sub.Text = Short.one(own, true) .. " one, and it's yours."
+		parts.cardEdge.Color = Look.rarity(own)
+	end
+	mine = mine or own
 	local tone = if mine then Look.rarity(mine) else Look.VIOLET
 	Look.deep(parts.stage, tone)
 	parts.beams.Visible = mine ~= nil
@@ -1055,6 +1092,34 @@ function Hud.update(v: View, step: number?)
 		parts.introCard.Visible = changed ~= nil
 		parts.introPlain.Visible = changed == nil
 		parts.introPlain.Text = if v.first then "Hold it till the clock hits 0, like with the raccoon!" else v.place.line
+	end
+	-- (It jumps a little with every bit that's added, and what's new of it is white for a moment.)
+	local silk = v.silk
+	parts.silk.Visible = silk ~= nil and fighting and v.playing and not v.bare and not court and not practice
+	if silk and parts.silk.Visible then
+		if silk.cocoon .. silk.need ~= silkIs then
+			silkIs = silk.cocoon .. silk.need
+			parts.silkArt:ClearAllChildren()
+			eggIcon(parts.silkArt, silk.cocoon)
+			parts.silkEdge.Color = Look.rarity(silk.cocoon)
+			parts.silkFill.BackgroundColor3 = Look.rarity(silk.cocoon)
+			silkShown, silkWas = 0, 0
+		end
+		if silk.n > silkWas then
+			-- (A second's holding at a time isn't news.)
+			silkAge = if silk.n - silkWas > 1 then 0 else silkAge
+			silkWas = silk.n
+		end
+		silkAge += dt
+		local share = math.clamp(silk.n / silk.need, 0, 1)
+		silkShown += (share - silkShown) * math.min(1, dt * 4)
+		parts.silkFill.Size, parts.silkNew.Size = UDim2.fromScale(math.min(share, silkShown), 1), UDim2.fromScale(share, 1)
+		parts.silkFill.Visible = silkShown > 0.03
+		parts.silkNew.Visible = share > 0.03
+		parts.silkCount.Text = silk.n .. " / " .. silk.need
+		parts.silkScale.Scale = 1 + 0.09 * math.max(0, 1 - silkAge / 0.25)
+		-- (Whoever's new to it is told what filling it does.)
+		parts.silkName.Text = if silk.told then "Your " .. silk.cocoon else "Yours, win or lose!"
 	end
 	-- The news: each line fades after a few seconds.
 	parts.feed.Visible = fighting and not court

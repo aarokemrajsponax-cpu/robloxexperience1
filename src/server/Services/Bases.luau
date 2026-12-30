@@ -19,6 +19,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Silk = require(ReplicatedStorage.Shared.Silk)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Try = require(ReplicatedStorage.Shared.Try)
@@ -40,8 +41,8 @@ type Home = {
 	track: Motion.Track, -- how they've been moving round the island
 	seen: boolean, -- something everyone can see has changed
 	training: { kind: string, ends: number }?,
-	unlucky: number, -- rounds played in a row without winning anything, since Orin last had something for them
-	slump: number, -- ...and since they last won
+	slump: number, -- rounds played in a row since they last won
+	spinning: { n: number, made: string? }, -- silk from the battle they're in (or were last in), and the last cocoon it finished
 	asks: { left: number, at: number },
 	phone: { game: string, from: number, cuddled: number }, -- what they're playing on it, since when; and when a pet last loved it
 	saidAt: number,
@@ -314,20 +315,53 @@ function Bases.console(player: Player)
 	end
 end
 
--- A round played, and nothing won. A few of those in a row, and Orin has a cocoon for them: nobody's
--- evening is all defeats. (`tried`: swings and grabs. Standing about waiting for one doesn't count.)
+-- A round played, and nothing won. (`tried`: swings and grabs. Standing about doesn't count.)
 function Bases.lost(player: Player, tried: number)
-	local home, U = homes[player], E.unlucky
-	if not home or tried < U.tried then
+	local home = homes[player]
+	if home and tried >= E.tried then
+		home.slump += 1
+	end
+end
+
+-- The cocoon they're spinning (Shared/Silk): how much, of how much, and which. (On the player, where their
+-- screen can see it go up as they fight.)
+local function shown(home: Home)
+	local s = home.save.silk
+	home.player:SetAttribute("Silk", s.n)
+	home.player:SetAttribute("SilkNeed", Silk.need(s.spun))
+	home.player:SetAttribute("SilkCocoon", Silk.cocoon(s.spun))
+end
+
+-- A battle's begun: nothing spun in this one yet.
+function Bases.spinning(player: Player)
+	local home = homes[player]
+	if home then
+		home.spinning = { n = 0 }
+	end
+end
+
+-- What they've done in it so far has come to this much. What's new of that is theirs there and then, however
+-- the battle ends; and when there's enough of it, so is the cocoon.
+function Bases.spin(player: Player, total: number)
+	local home = homes[player]
+	local more = if home then total - home.spinning.n else 0
+	if not home or more <= 0 then
 		return
 	end
-	home.unlucky += 1
-	home.slump += 1
-	if home.unlucky >= U.rounds then
-		home.unlucky = 0
-		Bases.give(player, U.cocoon, true)
-		show(player, "gift", { from = "Orin", cocoon = U.cocoon, tough = U.rounds })
+	home.spinning.n = total
+	for _, rarity in Silk.add(home.save.silk, more) do
+		home.spinning.made = rarity
+		Bases.give(player, rarity, true)
+		show(player, "spun", { cocoon = rarity, after = Silk.cocoon(home.save.silk.spun) })
 	end
+	shown(home)
+	changed(home)
+end
+
+-- For the round's results: what it came to, and the cocoon it finished if it did.
+function Bases.spun(player: Player): { n: number, made: string? }?
+	local home = homes[player]
+	return if home then table.clone(home.spinning) else nil
 end
 
 -- How much help they should have with the next round: none, till they've lost a couple running. (One, for
@@ -951,8 +985,8 @@ local function opened(player: Player, save: Data.Save)
 		padAt = 0,
 		paidAt = -math.huge,
 		boost = 1,
-		unlucky = 0,
 		slump = 0,
+		spinning = { n = 0 },
 		frozen = false,
 		landed = false,
 		came = os.clock(),
@@ -963,6 +997,7 @@ local function opened(player: Player, save: Data.Save)
 	homes[player] = home
 	player:SetAttribute("Base", k)
 	tally(player, save)
+	shown(home)
 	bests(home)
 	local now = clock()
 	Mind.wake(save.mind, math.floor(now / 86400))
@@ -1326,7 +1361,7 @@ end
 function Bases.won(player: Player)
 	local home = homes[player]
 	if home then
-		home.unlucky, home.slump = 0, 0
+		home.slump = 0
 		home.save.won += 1
 		for name, style in Config.Styles do
 			if style.won and home.save.won >= style.won then

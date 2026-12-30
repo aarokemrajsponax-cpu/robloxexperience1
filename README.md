@@ -15,8 +15,8 @@ There are 53 pets, 37 of them in the ten ordinary kinds of cocoon, from Common t
 every one of a kind is worth 5% more money for good. The odds of each are in the Pet book. Everything is saved, and pets go on earning a little while you're away (a tenth as much, for up to
 eight hours, so playing is always worth more).
 
-**The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
-free, and so is any ride you can't afford). There are three arenas, taking turns: the **Garden** by day
+**The arena.** PLAY, or the elevator in the middle of the island, takes you up, always for free.
+There are three arenas, taking turns: the **Garden** by day
 (white stone, hedges and gold), the **Observatory** by night, and the **Oasis** at sunset (rooftops to run
 along, and lanes between them). Eleven weapons to buy with money and thirteen abilities (four
 at a time, each on its own button), health and knock-outs, a
@@ -175,9 +175,17 @@ With all three, `tests/money.luau` has somebody at training level 82 after thirt
 **Presents, and a bad run.** Every day somebody plays there's a present waiting at home, seven to a card:
 five cocoons, up to a Legendary, and two lots of money worth half an hour and an hour of what their pets
 earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
-under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Three rounds running
-without winning anything, and Orin has a Common cocoon for them (`Config.Economy.unlucky`). Nothing in
-either is ever sold for Robux.
+under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Never sold for Robux.
+
+**Your own cocoon, win or lose** (`src/shared/Silk.luau`, `Config.Silk`). Two battles out of three end with
+somebody else holding the cocoon, and all of it used to have been for nothing. That's when people left: a battle is
+two minutes, and after the first few presents there could be ten of those between one thing they got to keep and the
+next. So everything they do up there spins silk: a second of holding on, a hit, a grab, a steal, a knock-out, and
+seeing it out. When there's enough of it that's a cocoon, there and then in the middle of the fight, whoever wins. The
+first is done in anybody's first battle; they take more each time, up to 240 (about one in three or four battles).
+Which one's next is a set list, the same for everybody: no luck in it, and never for sale. The meter's beside Leave,
+the results show what the battle was worth, and at home the line at the top says so when the next battle will do it.
+The server counts, twice a second, and it's saved as it goes: leaving early only loses what's for seeing it out.
 
 **Opening a cocoon.** The camera comes in, everything round it goes dark, and its kind is called out over it one
 after another with the real odds, up to its own. Then black shapes of the pets it could be go by inside the

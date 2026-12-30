@@ -46,6 +46,7 @@ local function view(over)
 		health = 100,
 		cooldowns = { Boost = { left = 0, of = 12 }, Shove = { left = 0, of = 6 } },
 		boosting = false,
+		silk = { n = 23, need = 60, cocoon = "Uncommon", told = true },
 	}
 	for k, x in over do
 		v[k] = x
@@ -223,6 +224,8 @@ for _, device in Draw.devices do
 	check(name .. ": the last ten seconds count down, large", at("Big").Visible and text("Big") == "7")
 	show("power", { power = { name = "Zoom", left = 6.4 }, boosting = true, weapon = "Pan" })
 	check(name .. ": a power says what it does and how long is left", at("You/Power").Visible and text("You/Power") == "Faster feet  7")
+	show("silk-new", { left = 71, silk = { n = 11, need = 35, cocoon = "Common", told = false } })
+	check(name .. ": a cocoon of your own, and what filling it does, for whoever's new to it", at("Silk").Visible and text("Silk/Name") == "Yours, win or lose!" and text("Silk/Bar/Count") == "11 / 35")
 	show("out", { health = 0, out = 1.9 })
 	check(name .. ": knocked out: said plainly, with how long until you're back, and no buttons that do nothing", at("Out").Visible and text("Out/Soon") == "Back in 2" and (if touch then not at("Hit").Visible else not at("Keys").Visible))
 	local wins = { { rarity = "Epic", name = "Ava", mine = true }, { rarity = "Rare", name = "Bot Zuzu", mine = false }, { rarity = "Uncommon", name = "Bot Taz", mine = false }, { rarity = "Common", mine = false } }
@@ -233,6 +236,12 @@ for _, device in Draw.devices do
 	show("won-legendary", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = { { rarity = "Legendary", name = "Ava", mine = true }, wins[2], wins[3], wins[4], wins[4] } })
 	check(name .. ": a rare one is a bigger moment", text("Results/Title") == "A LEGENDARY COCOON!")
 	show("lost-road", { phase = "Results", toward = { line = "Cocoon Road: Legendary cocoon", icon = "Gift", did = 11, most = 12, pay = "", cocoon = "Legendary" }, pay = 72, rivals = 5, again = "Play again $50", results = { { rarity = "Rare", name = "Bot Pip", mine = false } } })
+	-- (What a battle was worth, whoever won it.)
+	local loss = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } }
+	show("lost-silk", { phase = "Results", toward = { line = "Your next one: Uncommon", icon = "Gift", did = 41, most = 60, pay = "34", cocoon = "Uncommon" }, pay = 72, did = { hits = 6, outs = 1, held = 9 }, again = "Play again", results = loss })
+	check(name .. ": nothing won: how much nearer your own cocoon is", text("Results/Title") == "So close!" and text("Results/Toward/Line") == "Your next one: Uncommon" and text("Results/Toward/Count") == "41/60" and text("Results/Toward/Pay") == "+34")
+	show("lost-spun", { phase = "Results", toward = { line = "Your next one: Uncommon", icon = "Gift", did = 12, most = 60, pay = "47", cocoon = "Uncommon", made = "Common" }, pay = 72, did = { hits = 6, outs = 1, held = 9 }, again = "Play again", results = table.clone(loss) })
+	check(name .. ": ...and if it was finished, that's what's on the card", text("Results/Title") == "You spun a cocoon!" and text("Results/Sub") == "A Common one, and it's yours." and text("Results/Home/Face/Does") == "Open it at home", text("Results/Title") .. " " .. text("Results/Sub"))
 	show("lost", { phase = "Results", toward = { line = "Land 25 hits", icon = "Target", did = 21, most = 25, pay = "$6.8K" }, pay = 72, rivals = 5, again = "Play again $50", results = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } } })
 	check(name .. ": you didn't: said kindly, with the rule that matters", text("Results/Title") == "Next time!" and text("Results/Sub") == "Grab one, and hold on until zero.")
 	check(name .. ": tougher rivals paid more, and it says so", text("Results/Pay") == "+$72   (rivals +50%)")

@@ -136,6 +136,32 @@ local function nice(what)
 	goodAt = now()
 	say("nice", what)
 end
+-- A cocoon of their own, however they came by it: how many battles ended with one, and how long they went without.
+local keeps = { n = 0, battles = 0, with = 0, at = 0, dry = 0, dryAt = 0, any = false }
+local give = Bases.give
+Bases.give = function(player, rarity, ...)
+	if player == ava then
+		keeps.n += 1
+		keeps.any = true
+		if now() - keeps.at > keeps.dry then
+			keeps.dry, keeps.dryAt = now() - keeps.at, keeps.at
+		end
+		keeps.at = now()
+		say("KEPT", "a " .. rarity .. " cocoon")
+	end
+	return give(player, rarity, ...)
+end
+local onReport = Round.onReport
+Round.onReport = function(player, r)
+	if player == ava then
+		keeps.battles += 1
+		keeps.with += if keeps.any then 1 else 0
+		keeps.any = false
+		local made = if Round.spun then Round.spun(player) else nil
+		say("BATTLE", string.format("held %d s, %d hits, %d out, %d grabs, won %d%s", r.held, r.hits, r.outs, r.grabs, r.won, if made then ", silk " .. made.n else ""))
+	end
+	return onReport(player, r)
+end
 local bad = {}
 local function wrong(what)
 	bad[what] = (bad[what] or 0) + 1
@@ -676,6 +702,10 @@ end
 print("  got to:   " .. table.concat(line, ", "))
 print(string.format("  ends with $%d, %d pets, %d of %d won, %d stars; %d%% of it in battles", s.money, #s.pets, s.won, s.rides, if s.step == 0 then 5 else s.step - 1, upFor / math.max(1, upFor + homeFor) * 100))
 print(string.format("  battles:  picked up %d, longest hold %.0f s, hits landed %d, most without a win %d", grabbed, heldMost, landed, rowMost))
+if now() - keeps.at > keeps.dry then
+	keeps.dry, keeps.dryAt = now() - keeps.at, keeps.at
+end
+print(string.format("  kept:     %d cocoons; %d of %d battles seen out ended with one; longest without %.0f s (from %s)", keeps.n, keeps.with, keeps.battles, keeps.dry, stamp(keeps.dryAt)))
 print(string.format("  good:     %.1f a minute; longest without any %.0f s (from %s); nothing on the line for up to %.0f s (till %s); no PLAY for up to %.0f s (till %s)", good / MINUTES, dry, stamp(dryAt), lostMost, stamp(lostAt), shutMost, stamp(shutAt)))
 if gamed > 0 then
 	print(string.format("  phone:    out for %.0f s", gamed))

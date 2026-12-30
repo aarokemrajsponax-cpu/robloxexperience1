@@ -183,7 +183,7 @@ Book.TOPICS = {
 		{ say = "All four at level 10? Then you can evolve, and all your pets earn more. Look under Goals.", mood = "Curious", act = "Think" },
 	} },
 	{ id = "elevator", ask = "The elevator", lines = {
-		{ say = "It goes up to the arena. A ride costs $" .. Config.Economy.ride .. ", and it's free if you can't pay.", mood = "Happy" },
+		{ say = "It goes up to the arena, and it's always free. Win or lose, you spin a cocoon of your own!", mood = "Happy" },
 		{ say = "There are three arenas up there, and they take turns. The Observatory is my favourite.", mood = "Happy" },
 		{ say = "Most rounds have a twist, too. Read it before the start!", mood = "Curious" },
 		{ say = "The bots learn from you! The better you get, the better they get. Tougher ones pay more.", mood = "Wink" },

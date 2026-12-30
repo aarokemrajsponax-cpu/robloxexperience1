@@ -3448,38 +3448,42 @@ do
 	tick(3)
 	check("...and there it is", save.presents.got == 9)
 
-	-- A bad run.
-	local U = Config.Economy.unlucky
+	-- A cocoon of your own, spun by what you do in battles, win or lose (Shared/Silk).
+	local Silk, C = Load.module("src/shared/Silk"), Config.Silk
 	save.queue, save.hatching, Load.sent = {}, {}, {}
-	local function gifts()
-		local n = 0
+	local function spuns()
+		local list = {}
 		for _, e in Load.sent do
-			n += if e.name == "Show" and e.args[1].kind == "gift" and e.args[1].tough == U.rounds then 1 else 0
+			if e.name == "Show" and e.args[1].kind == "spun" then
+				table.insert(list, e.args[1].cocoon)
+			end
 		end
-		return n
+		return list
 	end
-	for _ = 1, U.rounds - 1 do
-		Bases.lost(mia, 20)
-	end
-	check("a couple of defeats are just that", gifts() == 0 and cocoons() == 0)
-	Bases.lost(mia, 20)
-	check("one more, and Orin has a cocoon for them", gifts() == 1 and cocoons() == 1 and (save.queue[1] or save.hatching[1].rarity) ~= nil)
+	save.silk = { n = 0, spun = 0 }
+	Bases.spinning(mia)
+	Bases.spin(mia, C.needs[1] - 1)
+	check("silk: nearly one, and it's on the player for their screen to show", cocoons() == 0 and save.silk.n == C.needs[1] - 1 and mia:GetAttribute("Silk") == C.needs[1] - 1 and mia:GetAttribute("SilkNeed") == C.needs[1] and mia:GetAttribute("SilkCocoon") == C.cocoons[1])
+	Bases.spin(mia, C.needs[1] - 1)
+	Bases.spin(mia, 3)
+	check("...the same count twice adds nothing, and it never goes back", save.silk.n == C.needs[1] - 1)
+	Bases.spin(mia, C.needs[1] + 4)
+	check("...enough, and it's theirs there and then, with what's over kept for the next", #spuns() == 1 and spuns()[1] == C.cocoons[1] and cocoons() == 1 and save.silk.n == 4 and save.silk.spun == 1 and Bases.spun(mia).made == C.cocoons[1] and Bases.spun(mia).n == C.needs[1] + 4)
+	Bases.spinning(mia)
+	check("...the next battle counts from nothing, on top of what they have", Bases.spun(mia).n == 0 and Bases.spun(mia).made == nil and save.silk.n == 4)
 	save.queue = table.create(Config.Economy.waiting + 3, "Common")
-	local line, cash = cocoons(), save.money
-	for _ = 1, U.rounds do
-		Bases.lost(mia, 20)
+	local line = cocoons()
+	Bases.spin(mia, C.needs[2])
+	check("...a real one, however long their line is: that's what it says", #spuns() == 2 and cocoons() == line + 1)
+	-- (What a battle can come to: something for everything, and no more than so much of any of it.)
+	local idle = Silk.of({ hits = 0, outs = 0, grabs = 0, snatched = 0 }, 0)
+	local wild = Silk.of({ hits = 900, outs = 900, grabs = 900, snatched = 900 }, 900)
+	check("...nothing for nothing, and there's a most", idle == 0 and wild == C.most.hold * C.hold + C.most.hits * C.hit + C.most.outs * C.out + C.most.grabs * C.grab + C.most.steals * C.steal, wild)
+	check("...no luck in it: a set list, and a few that go round after it", Silk.cocoon(0) == C.cocoons[1] and Silk.cocoon(#C.cocoons) == C.after[1] and Silk.cocoon(#C.cocoons + #C.after) == C.after[1] and Silk.need(1000) == C.needs[#C.needs])
+	for k = 1, #C.cocoons + #C.after do
+		assert(Config.Rarities[Silk.cocoon(k - 1)], "no such cocoon")
 	end
-	check("...a real one, however long their line is: that's what it says", gifts() == 2 and cocoons() == line + 1 and save.money < cash + 1000, cocoons() - line)
-	for _ = 1, U.rounds - 1 do
-		Bases.lost(mia, 20)
-	end
-	Bases.won(mia)
-	Bases.lost(mia, 20)
-	check("...a win starts the count again", gifts() == 2)
-	for _ = 1, 20 do
-		Bases.lost(mia, U.tried - 1)
-	end
-	check("...and standing about losing on purpose gets nothing", gifts() == 2)
+	save.queue, save.hatching, Load.sent = {}, {}, {}
 	quit(mia)
 	tick(1)
 
@@ -3491,7 +3495,7 @@ do
 		local s = homeOf(ivo).save
 		s.won = 0
 		check("nobody gets help they don't need", Bases.comeback(ivo) == 0)
-		Bases.lost(ivo, U.tried - 1)
+		Bases.lost(ivo, Config.Economy.tried - 1)
 		check("...nor for standing about", Bases.comeback(ivo) == 0)
 		Bases.lost(ivo, 20)
 		check("never won and lost one: help with the next", Bases.comeback(ivo) == W.first)

@@ -1,11 +1,11 @@
 --!strict
--- Cuddle: one of your pets, up close, and your own hand. Every hair on it is a hair of its own that bends the
--- way it's stroked and springs back; it leans into the hand, shuts its eyes, purrs, rolls over to have its belly
--- rubbed, and each has a place it likes best. Nothing's won or lost here, and nothing's asked for.
+-- Cuddle: one of your pets, up close. Every hair on it is a hair of its own that bends the way it's stroked and
+-- springs back; it leans into your finger (or the mouse: there's no other hand to be seen), shuts its eyes,
+-- purrs, rolls over to have its belly rubbed, and each has a place it likes best. Nothing's won or lost here, and
+-- nothing's asked for.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
-local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local PetView = require(script.Parent.Parent.Views.PetView)
@@ -28,10 +28,10 @@ local sin, abs, clamp, pi = math.sin, math.abs, math.clamp, math.pi
 local FOV = 24
 local TALL = 3.6 -- how high they sit
 local HAIRS = { 330, 220 } -- on a computer, and on a phone or tablet
-local REACH = 0.62 -- how far round the hand the fur feels it
+local REACH = 0.62 -- how far round the finger the fur feels it
 local PINK = rgb(255, 92, 122)
 
--- What a hand feels, that is; the rest (eyes, whiskers, what's floating round it) it goes through.
+-- What a finger feels, that is; the rest (eyes, whiskers, what's floating round it) it goes through.
 local AIR: { [string]: boolean } = { Whisker = true, Aura = true, Light = true, Lash = true, Glint = true, Lid = true, Feeler = true, Flame = true, Aurora = true, Cloud = true, Star = true }
 
 -- The places there are, what each is called, and which joints it's on.
@@ -49,8 +49,6 @@ local feels: { Feel } = {}
 local nose: BasePart?, head: BasePart? = nil, nil
 local places: { [string]: number } = {} -- how much of each there is to be got at, from the front
 local hairs: { Hair } = {}
-local hand: { model: Instance, palm: { { part: BasePart, off: CFrame } }, fingers: { { joints: { CFrame }, parts: { BasePart }, long: { number }, thumb: boolean } } }? = nil
-local press_: BasePart? = nil -- the dark under the hand
 local parts: { [string]: any } = {}
 local hearts: { { t: Frame, big: number, x: number, y: number, age: number, by: number } } = {}
 local purr: Sound? = nil
@@ -61,9 +59,8 @@ local finger = { x = 0, y = 0, down = false, seen = false, since = 0, moved = 0 
 local touch: Touch? = nil
 local last: Vector3? = nil
 local stroke = Vector3.zero
-local handAt = CF(0, 0, 0)
-local reach = 0 -- how near the hand is: 0 out of the picture, 1 on the fur
-local arm = 1 -- which side it comes from
+local nearAt = Vector3.zero -- where on it the finger is
+local reach = 0 -- and how near: 0 nowhere, 1 on the fur
 local off = 0 -- how long since it was last on it
 
 -- How it feels about it.
@@ -128,79 +125,6 @@ local function under(x: number, y: number): Touch?
 end
 
 -- What it's made of --------------------------------------------------------------------------------------
-
--- The player's own hand: palm down on -Y, fingers along -Z.
-local function handOf(world: Instance, skin: Color3)
-	local m = Kit.model(world, "Hand")
-	local h = { model = m :: Instance, palm = {} :: { { part: BasePart, off: CFrame } }, fingers = {} :: any }
-	local pale = Palette.shade(skin, 0.08)
-	local function add(name: string, sz: Vector3, off: CFrame, c: Color3)
-		local part: BasePart = Kit.egg(m, name, sz, CF(), c, SOFT)
-		table.insert(h.palm, { part = part, off = off })
-	end
-	add("Palm", V(1.0, 0.36, 0.9), CF(0, 0.19, 0.3), skin)
-	add("Palm", V(0.86, 0.4, 1.1), CF(0, 0.2, 0.56), skin)
-	add("Heel", V(0.7, 0.42, 0.7), CF(0, 0.22, 0.88), skin)
-	add("Base", V(0.4, 0.34, 0.72), CF(-0.34, 0.17, 0.52) * A(0, 0.4, 0), skin)
-	-- (Knuckles, and the cords that run back from them.)
-	for k = 1, 4 do
-		local x = -0.34 + (k - 1) * 0.225
-		add("Knuckle", V(0.22, 0.17, 0.24), CF(x, 0.27, 0.02 + abs(k - 2.4) * 0.05), pale)
-		add("Cord", V(0.1, 0.1, 0.62), CF(x * 0.86, 0.325 - abs(k - 2.5) * 0.02, 0.34) * A(-0.03, -x * 0.34, 0), pale)
-	end
-	add("Wrist", V(0.68, 0.52, 1.1), CF(0, 0.27, 1.18) * A(-0.14, 0, 0), skin)
-	local arm_: BasePart = Kit.cylinder(m, "Arm", 0.56, 2.1, CF(), skin, SOFT)
-	table.insert(h.palm, { part = arm_, off = CF(0, 0.52, 2.2) * A(-0.22, 0, 0) * A(0, pi / 2, 0) })
-	add("Cuff", V(1.02, 0.9, 0.62), CF(0, 0.7, 3.02) * A(-0.22, 0, 0), rgb(92, 98, 118))
-	add("Sleeve", V(1.16, 1.02, 3.4), CF(0, 1.02, 4.5) * A(-0.22, 0, 0), rgb(70, 76, 96))
-	for k = 1, 4 do
-		local x = -0.34 + (k - 1) * 0.225
-		local long = ({ 0.3, 0.36, 0.34, 0.27 })[k]
-		local f = { joints = { CF(x, 0.2, -0.02 + abs(k - 2.4) * 0.05) * A(0, (2.5 - k) * 0.07, 0) }, parts = {} :: { BasePart }, long = { long, long * 0.84, long * 0.72 }, thumb = false }
-		for n = 1, 3 do
-			f.parts[n] = Kit.egg(m, "Finger", V(0.235 - n * 0.012, 0.225 - n * 0.012, f.long[n] * 1.5), CF(), if n == 3 then pale else skin, SOFT)
-		end
-		f.parts[4] = Kit.egg(m, "Nail", V(0.13, 0.05, 0.15), CF(), Palette.shade(skin, 0.4):Lerp(rgb(255, 196, 200), 0.35), SOFT)
-		table.insert(h.fingers, f)
-	end
-	local t = { joints = { CF(-0.42, 0.16, 0.5) * A(0, 0.86, 0) }, parts = {} :: { BasePart }, long = { 0.34, 0.3 }, thumb = true }
-	for n = 1, 2 do
-		t.parts[n] = Kit.egg(m, "Thumb", V(0.27 - n * 0.015, 0.25 - n * 0.015, t.long[n] * 1.5), CF(), if n == 2 then pale else skin, SOFT)
-	end
-	table.insert(h.fingers, t)
-	return h
-end
--- `curl`: how far its fingers bend round what they're on. `scratch`: how they're moving.
-local function poseHand(at: CFrame, curl: number, scratch: number, time: number)
-	local h = hand
-	if not h then
-		return
-	end
-	-- (Their right from the right, and their left from the left: the same hand, seen in a mirror.)
-	local left = arm < 0
-	local function mirror(c: CFrame): CFrame
-		if not left then
-			return c
-		end
-		local x, y, z, a, b, c_, d, e, f_, g, i, j = c:GetComponents()
-		return CFrame.new(-x, y, z, a, -b, -c_, -d, e, f_, -g, i, j)
-	end
-	for _, p in h.palm do
-		p.part.CFrame = at * mirror(p.off)
-	end
-	for k, f in h.fingers do
-		local j = at * mirror(f.joints[1])
-		local bend = if f.thumb then curl * 0.45 else curl + sin(time * 17 + k * 0.9) * scratch * 0.26
-		for n, long in f.long do
-			j *= A(-bend * (if n == 1 then 0.7 else 1), 0, 0)
-			f.parts[n].CFrame = j * CF(0, 0, -long / 2)
-			j *= CF(0, 0, -long)
-			if n == #f.long and f.parts[n + 1] then
-				f.parts[n + 1].CFrame = j * CF(0, 0.085, 0.07)
-			end
-		end
-	end
-end
 
 -- The room, and one of them in it -----------------------------------------------------------------------
 
@@ -350,9 +274,6 @@ function Cuddle.open(h: Host.Host)
 	Kit.egg(s.world, "Cushion", V(8.6, 1.9, 5.4), CF(0, -0.8, 0), rgb(122, 108, 134), SOFT)
 	Kit.egg(s.world, "Seam", V(8.75, 0.26, 5.52), CF(0, -0.78, 0), rgb(150, 136, 160), SOFT)
 	Kit.egg(s.world, "Dent", V(3.6, 0.3, 2.8), CF(0, 0.05, 0.1), rgb(100, 88, 112), SOFT)
-	hand = handOf(s.world, h.skin)
-	poseHand(CF(0, -60, 0), 0.2, 0, 0)
-	press_ = Kit.egg(s.world, "Press", V(0.8, 0.16, 1), CF(0, -60, 0), rgb(40, 20, 44), { shadow = false, fade = 0.75 })
 	frame()
 
 	parts.who = Skin.text(h.screen, "Who", if small then 19 else 22, "ExtraBold")
@@ -544,12 +465,12 @@ function Cuddle.step(now: number, dt_: number)
 	finger.since += dt
 	state.idle += dt
 
-	-- Where the hand is on it.
+	-- Where the finger is on it.
 	local was = touch
 	touch = if finger.seen then under(finger.x, finger.y) else nil
 	off = if touch then 0 else off + dt
 	if not touch and was and finger.down and finger.seen and off < 0.35 then
-		-- (It lifts its chin, or turns its head, and the finger's over nothing for a moment: the hand stays where
+		-- (It lifts its chin, or turns its head, and the finger's over nothing for a moment: it stays where
 		-- it was, that far away, rather than letting go.)
 		local from, way = ray(finger.x, finger.y)
 		touch = { part = was.part, joint = was.joint, at = from + way * (was.at - from).Magnitude, normal = was.normal, zone = was.zone }
@@ -607,8 +528,8 @@ function Cuddle.step(now: number, dt_: number)
 
 	local you: Vector3? = nil
 	if not state.asleep and r < 0.3 then
-		-- (It watches the hand come; once it's being stroked, it's looking at you.)
-		you = if finger.seen and touch and not on then handAt.Position + V(0, 0, 1.5) else s.camera.CFrame.Position * V(0.2, 0.55, 1)
+		-- (It watches the finger come; once it's being stroked, it's looking at you.)
+		you = if finger.seen and touch and not on then nearAt + V(0, 0, 1.5) else s.camera.CFrame.Position * V(0.2, 0.55, 1)
 	end
 	-- (Shaken by it: a purr is 25 times a second.)
 	local content = if on then math.min(1, state.joy * 1.3) elseif state.asleep then 0.5 else state.joy
@@ -616,7 +537,7 @@ function Cuddle.step(now: number, dt_: number)
 	local root = CF(sin(now * 157) * shake, 0, 0) * CF(0, r * 0.35 * size, r * 0.9 * size) * A(r * -0.95, 0, state.lean) * A(0, pi, 0)
 	PetView.pose(p.view, root, state.time, 0, you)
 	local view = p.view
-	-- Its head, pushed up into the hand.
+	-- Its head, pushed up into it.
 	if view.neck then
 		local neck = view.neck
 		local ah = if state.sneeze < 0.7 then state.sneeze / 0.7 * 0.35 elseif state.sneeze < 0.95 then -0.5 else 0
@@ -668,34 +589,8 @@ function Cuddle.step(now: number, dt_: number)
 	end
 	hairStep(dt)
 
-	-- The hand itself, laid along what it's on.
-	local far = s.camera.CFrame
-	local target: CFrame
 	if touch then
-		if abs(touch.at.X) > 0.25 * size then
-			arm += ((if touch.at.X > 0 then 1 else -1) - arm) * math.min(1, dt * 7)
-		end
-		local n = (touch.normal + far.RightVector * arm * 0.12 + V(0, 0.1, 0.1)).Unit
-		-- (Fingers pointing up from below; but over the top of its head the arm comes in level, not across its face.)
-		local neck = if view.neck then view.neck.Y / size else 1.9
-		local along = V(-arm * 0.92, clamp(0.42 - (touch.at.Y / size - neck) * 1.3, -0.3, 0.42), -0.25)
-		along = (along - n * along:Dot(n))
-		along = if along.Magnitude > 0.05 then along.Unit else V(0, 1, 0)
-		local gap = (1 - reach) * 1.5 + 0.02
-		target = CFrame.lookAt(touch.at + n * gap * size, touch.at + n * gap * size + along, n)
-	else
-		target = CFrame.lookAt(V(arm * 3.4, 0.4, 2.4), V(arm * 2, 1.4, 1.4), V(0, 1, 0.4))
-	end
-	if finger.seen or on then
-		handAt = if (handAt.Position - target.Position).Magnitude > 6 then target else handAt:Lerp(target, math.min(1, dt * 22))
-	else
-		-- (Taken away, out of the picture.)
-		handAt = handAt:Lerp(CFrame.lookAt(V(arm * 5.5, -1.6, 3), V(arm * 3, 0.5, 1), V(0, 1, 0)), math.min(1, dt * 5))
-	end
-	poseHand(handAt * CF(0, 0, 0.26), 0.16 + reach * 0.24, if on then clamp(stroke.Magnitude / 5, 0, 1) else 0, now)
-	if press_ then
-		press_.CFrame = if touch and reach > 0.3 then CFrame.lookAt(touch.at, touch.at + handAt.LookVector, touch.normal) * CF(0, -0.02, 0.2) else CF(0, -60, 0)
-		press_.Transparency = 1 - reach * 0.26
+		nearAt = nearAt:Lerp(touch.at, math.min(1, dt * 22))
 	end
 
 	-- What's heard, and felt.
@@ -753,7 +648,7 @@ function Cuddle.close()
 	if set then
 		Set.away(set)
 	end
-	host, set, pet, who, hand, press_, purr, buzz, touch, last = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+	host, set, pet, who, purr, buzz, touch, last = nil, nil, nil, nil, nil, nil, nil, nil
 	finger.down, finger.seen = false, false
 	table.clear(hairs)
 	table.clear(feels)
@@ -762,7 +657,7 @@ function Cuddle.close()
 end
 
 function Cuddle.peek()
-	return { state = state, touch = touch, hairs = hairs, feels = feels, finger = finger, feel = under, places = places, point = point, down = down, up = up, favourite = if who then favourite(who) else nil, reach = reach, hand = handAt, purr = purr, pet = pet }
+	return { state = state, touch = touch, hairs = hairs, feels = feels, finger = finger, feel = under, places = places, point = point, down = down, up = up, favourite = if who then favourite(who) else nil, reach = reach, near = nearAt, purr = purr, pet = pet }
 end
 
 return Cuddle

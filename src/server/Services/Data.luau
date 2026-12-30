@@ -13,6 +13,7 @@ local Mind = require(ReplicatedStorage.Shared.Mind)
 local Presents = require(ReplicatedStorage.Shared.Presents)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
+local Silk = require(ReplicatedStorage.Shared.Silk)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Try = require(ReplicatedStorage.Shared.Try)
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
@@ -71,6 +72,7 @@ export type Save = {
 	stars: number, -- how many times they've evolved
 	goals: Goals.Kept, -- the day's three goals
 	presents: Presents.Kept, -- the days' presents
+	silk: Silk.Kept, -- the cocoon they're spinning for themselves in battles, win or lose
 	walk: Road.Kept, -- how far along today's Cocoon Road they are
 	runaway: { day: number, got: number }, -- runaway cocoons caught that day
 	tries: { [string]: boolean }, -- what's sold for Robux that they've had their one round with (Shared/Try)
@@ -137,6 +139,7 @@ local TEMPLATE: Save = {
 	stars = 0,
 	goals = { day = 0, did = {}, paid = {}, gift = false },
 	presents = { day = 0, got = 0 },
+	silk = { n = 0, spun = 0 },
 	walk = { day = 0, steps = 0 },
 	runaway = { day = 0, got = 0 },
 	tries = {},
@@ -276,6 +279,8 @@ local function tidy(save: Save)
 	for _, name in { "music", "sounds" } do
 		(save.settings :: any)[name] = sound((save.settings :: any)[name], 0, 1, (TEMPLATE.settings :: any)[name])
 	end
+	save.silk.spun = whole(save.silk.spun, 0, 1e9, 0)
+	save.silk.n = whole(save.silk.n, 0, Silk.need(save.silk.spun) - 1, 0)
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
 	save.auto = save.auto == true

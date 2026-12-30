@@ -23,6 +23,7 @@ local Plot = require(ReplicatedStorage.Shared.Plot)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Shows = require(ReplicatedStorage.Shared.Shows)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Silk = require(ReplicatedStorage.Shared.Silk)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Storm = require(ReplicatedStorage.Shared.Storm)
 local Effects = require(script.Parent.Parent.Fx.Effects)
@@ -494,7 +495,7 @@ function Home.againText(): string?
 		return nil
 	end
 	local fare = Economy.ride(y.save.rides, y.save.money)
-	return if fare == 0 then "Play again, free" else "Play again " .. Short.money(fare)
+	return if fare == 0 then "Play again" else "Play again " .. Short.money(fare)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -733,9 +734,26 @@ function SHOW.gift(e)
 	if e.stars then
 		promised = e
 	elseif e.cocoon then
-		Herald.show({ title = "A gift from " .. e.from .. "!", line = (if e.tough then "For " .. e.tough .. " tough rounds: " .. Short.one(e.cocoon) else Short.one(e.cocoon, true)) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
+		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.one(e.cocoon, true) .. " cocoon. It's at home.", colour = Look.rarity(e.cocoon), cocoon = e.cocoon, sound = "fanfare", life = 5 })
 	else
 		Herald.show({ title = "A gift from " .. e.from .. "!", line = Short.money(e.money) .. " for you.", colour = Palette.Gold, icon = "Coin", sound = "fanfare", life = 5 })
+	end
+end
+-- The cocoon they've been spinning is done, in the middle of a battle more often than not.
+function SHOW.spun(e)
+	Herald.show({
+		first = true,
+		title = "YOU SPUN A COCOON!",
+		line = Short.one(e.cocoon, true) .. " one. It's yours, win or lose! Next: " .. Short.one(e.after) .. " one.",
+		colour = Look.rarity(e.cocoon),
+		cocoon = e.cocoon,
+		sound = "fanfare",
+		life = 4.5,
+	})
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		Effects.sparkle(root.CFrame.Position + Vector3.new(0, 3, 0), Look.rarity(e.cocoon), 40, 24, 1.2)
+		Effects.ring(root.CFrame.Position - Vector3.new(0, 2.5, 0), Look.rarity(e.cocoon), 14, 0.6)
 	end
 end
 function SHOW.present(e)
@@ -1307,6 +1325,7 @@ local function patient(y: You, dt: number, at: Vector3?, serverNow: number, calm
 	end
 end
 
+local NEARLY = 40 -- of silk: even a bad battle comes to that much
 local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector3 }, (() -> ())?)
 	local frame, s = Plot.frame(y.base), y.save
 	pressing = nil
@@ -1431,6 +1450,12 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		return shelf.line, {}, function()
 			Menus.open(menu)
 		end
+	end
+	-- (Nearly spun a cocoon of their own? A battle will do it, whoever wins.)
+	local silk = s.silk
+	local toSpin = Silk.need(silk.spun) - silk.n
+	if toSpin <= NEARLY then
+		return "One more battle spins your " .. Silk.cocoon(silk.spun) .. " cocoon!", {}, play
 	end
 	-- (And then what's next on the day's road, which is there for playing and nothing else.)
 	local stop, steps, what = road(y)

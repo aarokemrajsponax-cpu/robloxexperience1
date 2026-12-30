@@ -82,6 +82,7 @@ local wasAt: Vector3? = nil
 local pay: number? = nil
 local best: { any }? = nil
 local did: any = nil
+local spun: any = nil -- the silk they made of it, and the cocoon that finished if one did
 local steal: any = nil -- the late steal that decided a cocoon, for the results
 local told: any = nil -- and who did best out of the round's surprise
 local streak, streakAt = 0, -math.huge -- knock-outs this round, and when the last was
@@ -1447,6 +1448,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			results, best = list, top
 			pay = if type(m.pay) == "table" then m.pay[me] else nil
 			did = if type(m.did) == "table" then m.did[me] else nil
+			spun = if type(m.silk) == "table" and type(m.silk[me]) == "table" and m.silk[me].n > 0 then m.silk[me] else nil
 			steal = if type(s) == "table" then { left = s.left, who = if s.who == me then "You" else s.name, whom = if s.from == me then "You" else s.fromName, rarity = s.rarity } else nil
 			told = if type(x) == "table" then { kind = x.kind, who = if x.who == me then "You" else x.name, n = x.n } else nil
 			if not won and playing() then
@@ -1933,7 +1935,16 @@ local function draw(dt: number)
 	view.power = if type(power) == "string" then { name = power, left = left("PowerEnds", serverNow) } else nil
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did, view.steal, view.told = best, did, steal, told
-	view.toward = if results then Home.toward() else nil
+	-- (What it was all for, whoever won: their own cocoon is that much further.)
+	local need, spins = player:GetAttribute("SilkNeed"), player:GetAttribute("SilkCocoon")
+	local silk = if type(need) == "number" and type(spins) == "string" then { n = tonumber(player:GetAttribute("Silk")) or 0, need = need, cocoon = spins, told = you == nil or you.save.silk.spun >= 2 } else nil
+	view.silk = silk
+	view.toward = nil
+	if results and silk and spun then
+		view.toward = { line = "Your next one: " .. silk.cocoon, icon = "Gift", did = silk.n, most = silk.need, pay = tostring(spun.n), cocoon = silk.cocoon, made = spun.made }
+	elseif results then
+		view.toward = Home.toward()
+	end
 	view.staying = if results then staying() else nil
 	view.ready, view.here = tonumber(state:GetAttribute("Ready")), tonumber(state:GetAttribute("Here"))
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
