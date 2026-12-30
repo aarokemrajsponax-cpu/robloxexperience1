@@ -346,6 +346,76 @@ check("walking up and pressing the button picks one up", got)
 tick(0.3)
 check("...and the screen shows it, with the grip", find("Fight/You/Holding").Visible and (played.grab or 0) > 0 and find("Fight/Top/Line").Text == "Hold it till the clock hits 0!")
 check("...the weapon is put away, and the arms go up", ava.Character:FindFirstChild("Weapon") == nil)
+-- (Whoever has one can be told from across the arena: a glow round them, and light behind them as they run.)
+local function glow()
+	for _, m in Workspace.CocoonModels:GetChildren() do
+		local aura = m:FindFirstChild("Aura")
+		if aura and aura.Adornee == ava.Character then
+			return aura, m:FindFirstChild("Wake"), m
+		end
+	end
+	return nil
+end
+do
+	local aura, wake = glow()
+	check("a glow round whoever has it, in its colour, behind walls like anything else", aura ~= nil and aura.Enabled and aura.FillTransparency > 0.7 and tostring(aura.DepthMode) == "Enum.HighlightDepthMode.Occluded")
+	tick(0.5)
+	aura, wake = glow()
+	check("...and no light behind them while they stand", wake == nil or not wake.Enabled)
+	local back = ava.Character.HumanoidRootPart.CFrame
+	local from = back.Position
+	local ran = false
+	for _ = 1, 10 do
+		me.health = 100
+		tick(0.05, function()
+			walkTo(from * Vector3.new(0.4, 1, 0.4) + Vector3.new(0, 0, 10), 16)
+		end)
+		aura, wake = glow()
+		ran = ran or (wake ~= nil and wake.Enabled)
+	end
+	check("...but there is when they run", ran)
+	ava.Character:PivotTo(back)
+	check("...one light to a cocoon, and no more", (function()
+		for _, m in Workspace.CocoonModels:GetChildren() do
+			local n = 0
+			for _, d in m:GetDescendants() do
+				n += if d:IsA("PointLight") then 1 else 0
+			end
+			if n ~= 1 then
+				return false
+			end
+		end
+		return true
+	end)())
+	-- (Mist, dust or motes in the air: a few, and none for whoever's asked for fewer sparks.)
+	local Arenas = Load.module("src/client/Views/ArenaView")
+	local function drifting(calm)
+		Arenas.step(Load.clock, Load.dm:GetService("ReplicatedStorage").Round, 0, calm)
+		local n, most = 0, 0
+		for _, d in Workspace.Arena:GetDescendants() do
+			if d:IsA("ParticleEmitter") and d.Name == "Drift" and d.Enabled then
+				n += 1
+				most += d.Rate * d.Lifetime.Max
+			end
+		end
+		return n, most
+	end
+	check("the arena's air: nothing in it when it's to be calm", drifting(true) == 0)
+	local clouds, most = drifting(false)
+	check("...and a little of it otherwise", clouds == 1 and most < 70, most)
+	local Cocoons = Load.module("src/client/Views/CocoonView")
+	local function bright(rarity)
+		local v = Cocoons.make(rarity, Workspace)
+		local most = 0
+		for k = 0, 40 do
+			Cocoons.pose(v, Load.CFrame.new(), k * 0.1, nil)
+			most = math.max(most, v.built.light.Brightness)
+		end
+		v.built.model:Destroy()
+		return most
+	end
+	check("the rarer it is the brighter it glows, and a Common one gently", bright("Common") < bright("Rare") and bright("Rare") < bright("Legendary") and bright("Common") < 1.3, bright("Common") .. " " .. bright("Rare") .. " " .. bright("Legendary"))
+end
 key("F")
 tick(0.3)
 check("the same button shoves while holding", (played.shove or 0) > 0 and me.shoveAt > Load.clock - 1)
@@ -368,6 +438,10 @@ check("a decoy: a copy runs off (with its own cocoon), and you fade", (function(
 	local here = ava.Character.HumanoidRootPart
 	return copy ~= nil and (copy.HumanoidRootPart.CFrame.Position - here.CFrame.Position).Magnitude > 2 and here.LocalTransparencyModifier > 0.5 and Workspace.AbilityModels:FindFirstChild("Cocoon") ~= nil
 end)())
+check("...and no glow to give you away", (function()
+	local aura = glow()
+	return me.holding == nil or (aura ~= nil and not aura.Enabled)
+end)())
 tick(4.5)
 check("...both gone in a few seconds, and you're back", Workspace.AbilityModels:FindFirstChild("Copy") == nil and Workspace.AbilityModels:FindFirstChild("Bubble") == nil and ava.Character.HumanoidRootPart.LocalTransparencyModifier == 0)
 Load.server = true
@@ -375,6 +449,23 @@ match.contest:harm("bot1", "p501", 11, 20, Load.clock, "Bat")
 match:settle()
 Load.server = false
 tick(0.5)
+check("...the glow's back too, and only on whoever has one", (function()
+	local n = 0
+	for _, m in Workspace.CocoonModels:GetChildren() do
+		local aura = m:FindFirstChild("Aura")
+		if aura and aura.Enabled then
+			n += 1
+			if not (aura.Adornee and aura.Adornee:GetAttribute("Holding")) then
+				return false
+			end
+		end
+	end
+	local held = 0
+	for _, o in Workspace.Cocoons:GetChildren() do
+		held += if o:GetAttribute("State") == "held" then 1 else 0
+	end
+	return n == held
+end)())
 check("being hit: a sound, and the health bar goes down", (played.hurt or 0) > 0 and find("Fight/You/Health/Fill").Size.X.Scale < 0.95)
 -- Everything else that can happen, to them and to others.
 Load.server = true
@@ -593,6 +684,19 @@ do
 	local Around = Load.module("src/client/UI/Around")
 	check("the chat keeps clear of PLAY", 360 + 214 + Around.high(720, 275) * 275 + 64 <= 724 and Around.high(1440, 275) == 1 and Around.high(500, 275) == 0.3)
 end
+-- Which side of the screen one of Vespera's blows comes from, looking north (-Z).
+do
+	local side, V, middle = Load.module("src/client/Controllers/Court").side, Load.roblox.Vector3, Load.module("src/shared/Domain").CENTRE
+	local north = V.new(0, -0.4, -1)
+	local function from(h, x, z, now)
+		h.look, h.lands = h.look or V.new(0, 0, 1), 10
+		local s = side(h, middle + V.new(x, 0, z), north, now or 9)
+		return if s then string.format("%.0f %.0f", s.X + 0.001, s.Y + 0.001) else "all"
+	end
+	check("a circle to the right of them comes from the right, one behind from behind", from({ at = V.new(9, 0, 0), shape = "circle" }, 0, 0) == "1 0" and from({ at = V.new(0, 0, 9), shape = "circle" }, 0, 0) == "0 -1")
+	check("...right on top of them, from all round", from({ at = V.new(5, 0, 5), shape = "circle" }, 5, 4) == "all")
+	check("...and a strip from its middle, even one that turns", from({ at = V.new(0, 0, 0), shape = "line" }, 4, 40) == "-1 0" and from({ at = V.new(0, 0, 0), shape = "line", turn = math.pi / 2 }, 40, 4, 11) == "0 1", from({ at = V.new(0, 0, 0), shape = "line" }, 4, 40) .. " / " .. from({ at = V.new(0, 0, 0), shape = "line", turn = math.pi / 2 }, 40, 4, 11))
+end
 -- The holograms over the bases.
 do
 	local Holo = Load.module("src/client/Views/Holo")
@@ -613,6 +717,22 @@ do
 		return m and m.Board.Words
 	end
 	check("a hologram over every base that's somebody's: yours says so, and shows through walls", board(1) and board(1).Card:FindFirstChild("Name").Text == "YOUR BASE" and board(1).AlwaysOnTop and board(1).Enabled)
+	do
+		-- (What's waiting for you there: on yours only.)
+		local soon = Workspace:GetServerTimeNow()
+		local mine = shelf:FindFirstChild("Home1")
+		local nests = mine:GetAttribute("Nests")
+		mine:SetAttribute("Nests", string.format("1:Rare:%d:120,2:Epic:%d:300,3:Common:%d:60", soon - 5, soon + 900, soon + 50))
+		Holo.step(1, far, 1)
+		local says, high = board(1).Card.Eggs.Text, board(1).Size.Y.Scale
+		check("...and how many cocoons are waiting for you, over yours and nobody else's", says == "1 ready  ·  2 hatching" and board(3).Card:FindFirstChild("Eggs") == nil, says)
+		mine:SetAttribute("Nests", "")
+		Holo.step(1, far, 1)
+		check("...with no line for it when there are none", board(1).Card:FindFirstChild("Eggs") == nil and board(1).Size.Y.Scale < high)
+		check("...in few words", Holo.waiting("1:Rare:10:5", 20) == "1 ready to open!" and Holo.waiting("1:Rare:30:5,4:Epic:50:5", 20) == "2 hatching" and Holo.waiting("", 20) == nil)
+		mine:SetAttribute("Nests", nests)
+		Holo.step(1, far, 1)
+	end
 	check("...others have their owner's name", board(3) and board(3).Card:FindFirstChild("Name").Text == "Milo" and board(3).Card.Best.Text == "No pets yet" and not board(3).AlwaysOnTop)
 	check("...and an empty base has none", board(5) == nil)
 	Holo.step(2, (Plot.frame(1) * Load.CFrame.new(Plot.Nests[1])).Position, 1)

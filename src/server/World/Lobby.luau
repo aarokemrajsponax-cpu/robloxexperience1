@@ -3,6 +3,7 @@
 -- round the plaza, and a base for each of eight players round the edge. Placed from Shared/Plot.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Finish = require(ReplicatedStorage.Shared.Finish)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -11,6 +12,7 @@ local Style = require(ReplicatedStorage.Shared.Models.Style)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Base = require(script.Parent.Base)
 local Scenery = require(script.Parent.Scenery)
+local Sky = require(script.Parent.Sky)
 
 local Lobby = {}
 
@@ -20,6 +22,7 @@ local Neon = Enum.Material.Neon
 local Glass = Enum.Material.Glass
 local C = Plot.CENTRE
 local GILT: Kit.Look = { shine = 0.12, shadow = false }
+local NIGHT = { Color3.fromRGB(46, 48, 66), Color3.fromRGB(62, 62, 86) } -- (the dark marble in the square)
 local CLIFF = { Color3.fromRGB(122, 120, 144), Color3.fromRGB(140, 138, 160), Color3.fromRGB(106, 104, 130) }
 
 -- Little things, kept together so a screen can put them away from afar: one group to each spot.
@@ -96,10 +99,10 @@ local function island(parent: Instance)
 			Kit.block(parent, "Grass", V(random:NextNumber(22, 30), 3.2, random:NextNumber(14, 19)), CFrame.lookAt(lip, lip + out) * A(0, random:NextNumber(-0.3, 0.3), 0), if k % 2 == 0 then Palette.GrassLight else Palette.Grass, { shadow = false })
 		end
 	end
-	Kit.cylinder(parent, "Sea", 1800, 2, CF(C + V(0, -40, 0)), Palette.Water, { shine = 0.1, shadow = false })
-	Kit.cylinder(parent, "Shallows", R * 2 + 130, 0.4, CF(C + V(0, -38.9, 0)), shade(Palette.Water, 0.2), { fade = 0.35, shadow = false })
-	Kit.cylinder(parent, "Shallows", R * 2 + 74, 0.4, CF(C + V(0, -38.7, 0)), shade(Palette.Water, 0.36), { fade = 0.35, shadow = false })
-	Kit.cylinder(parent, "Foam", R * 2 + 34, 0.4, CF(C + V(0, -38.5, 0)), shade(Palette.Water, 0.6), { fade = 0.3, shadow = false })
+	-- (Roblox's own water over a blue floor, which is all there is to see where a phone leaves the water out.)
+	Kit.cylinder(parent, "Sea", 1800, 2, CF(C + V(0, -46, 0)), shade(Palette.Water, -0.3), { shine = 0.1, shadow = false })
+	Kit.cylinder(parent, "Foam", R * 2 + 26, 0.4, CF(C + V(0, -38.4, 0)), shade(Palette.Water, 0.7), { fade = 0.6, shadow = false })
+	Sky.sea(C + V(0, -39, 0), 900)
 	-- A wall nobody can see, a little in from the edge.
 	for _, p in Kit.ring(parent, "Air", R * 2 - 12, 2, 60, CF(C + V(0, 30, 0)), { Palette.White }, 48, { fade = 1, solid = true, shadow = false }) do
 		p.CanQuery = false
@@ -114,15 +117,15 @@ local function island(parent: Instance)
 end
 
 local function paths(parent: Instance)
-	-- The plaza: rounds of stone one inside another, with lines of gold let in, and a star with a point
+	-- The plaza: rounds of dark polished marble, with lines of brass let in, and a star with a point
 	-- for every path. (Flat things on the ground lie each in its own layer.)
 	Kit.cylinder(parent, "PlazaEdge", Plot.PLAZA * 2 + 4, 0.3, CF(C + V(0, 0.09, 0)), Palette.Slate, { solid = true, shadow = false })
-	Kit.cylinder(parent, "Plaza", Plot.PLAZA * 2, 0.4, CF(C + V(0, 0.16, 0)), Palette.PathLight, { solid = true, shadow = false })
+	Kit.cylinder(parent, "Plaza", Plot.PLAZA * 2, 0.4, CF(C + V(0, 0.16, 0)), NIGHT[1], { solid = true, shadow = false })
 	local rounds: { { wide: number, name: string, colour: Color3 } } = {
 		{ wide = 86, name = "PlazaLine", colour = Palette.Gold },
-		{ wide = 85, name = "Plaza", colour = Palette.Path },
-		{ wide = 78, name = "PlazaLine", colour = Palette.Slate },
-		{ wide = 77, name = "Plaza", colour = Palette.PathLight },
+		{ wide = 85, name = "Plaza", colour = NIGHT[2] },
+		{ wide = 78, name = "PlazaLine", colour = Palette.Gold },
+		{ wide = 77, name = "Plaza", colour = NIGHT[1] },
 	}
 	for n, d in rounds do
 		Kit.cylinder(parent, d.name, d.wide, 0.3, CF(C + V(0, 0.23 + n * 0.03, 0)), d.colour, { shadow = false })
@@ -298,7 +301,7 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 	local m = Kit.model(parent, "Shop" .. s.name)
 	Kit.block(m, "Slab", V(26, 0.8, 20), c * CF(0, 0.4, 0), Palette.Path, { studs = "T", solid = true, shadow = false })
 	local body, dark = shade(colour, -0.22), shade(colour, -0.45)
-	Kit.block(m, "Back", V(22, 13, 1.4), c * CF(0, 7, -7), body, { solid = true })
+	Kit.block(m, "ShopBack", V(22, 13, 1.4), c * CF(0, 7, -7), body, { solid = true })
 	for _, x in { -10.3, 10.3 } do
 		Kit.block(m, "Side", V(1.4, 13, 9.8), c * CF(x, 7, -1.4), body, { solid = true, shadow = false })
 		local out = if x > 0 then 1 else -1
@@ -335,12 +338,20 @@ function Lobby.stand(parent: Instance, s: Plot.Shop, colour: Color3, title: stri
 	local open = s.name ~= "Leaders"
 	goods(m, c, s.name)
 	if open then
-		Kit.block(m, "Counter", V(17, 3.4, 2.4), c * CF(0, 2.5, 3), dark, { solid = true, shadow = false })
+		-- (An oak counter with a brass line and a glass case on it: what's sold is in the case.)
+		Kit.block(m, "Counter", V(17, 3.4, 2.4), c * CF(0, 2.5, 3), Palette.WoodDark, { solid = true, shadow = false })
 		for n = -1, 1 do
-			Kit.block(m, "CounterPanel", V(4.6, 1.7, 0.2), c * CF(n * 5.5, 2.9, 4.25), body, { shadow = false })
+			Kit.block(m, "CounterPanel", V(4.6, 1.7, 0.2), c * CF(n * 5.5, 2.9, 4.25), Palette.Wood, { shadow = false })
 		end
-		Kit.block(m, "CounterTop", V(18, 0.5, 3.2), c * CF(0, 4.4, 3), Palette.Trim, { solid = true, shadow = false })
-		Kit.block(m, "CounterGlow", V(16.4, 0.4, 0.3), c * CF(0, 1.4, 4.3), colour, { material = Neon, shadow = false })
+		Kit.block(m, "CounterTop", V(18, 0.5, 4.4), c * CF(0, 4.4, 3), Palette.WoodDark, { solid = true, shadow = false })
+		Kit.block(m, "CounterLine", V(18.1, 0.16, 4.5), c * CF(0, 4.22, 3), Palette.Gold, GILT)
+		-- (Not Roblox's glass: that hides anything see-through behind it, like the light on the back wall.)
+		Kit.block(m, "Case", V(17, 5, 4), c * CF(0, 7.15, 3), Palette.White, { fade = 0.9, shine = 0.3, shadow = false })
+		for _, x in { -8.5, 8.5 } do
+			Kit.block(m, "CaseEdge", V(0.22, 5, 0.22), c * CF(x, 7.15, 5), Palette.Gold, GILT)
+			Kit.block(m, "CaseEdge", V(0.22, 0.22, 4.2), c * CF(x, 9.7, 3), Palette.Gold, GILT)
+		end
+		Kit.block(m, "CaseEdge", V(17.2, 0.22, 0.22), c * CF(0, 9.7, 5), Palette.Gold, GILT)
 		for n = 0, 6 do
 			Kit.block(m, "Awning", V(23.4 / 7, 0.5, 6), c * CF(-10 + n * 23.4 / 7, 11.6, 7) * A(math.rad(22), 0, 0), if n % 2 == 0 then colour else Palette.Trim, { shadow = false })
 			-- (Each stripe turns down at the front, to a round tail.)
@@ -389,8 +400,7 @@ local function fountain(parent: Instance, turn: number)
 	Kit.cylinder(parent, "Basin", 22, 2.4, c * CF(0, 1.2, 0), Palette.SlateLight, { solid = true, shadow = false })
 	Kit.cylinder(parent, "BasinLine", 22.3, 0.3, c * CF(0, 1.7, 0), Palette.Gold, GILT)
 	Kit.cylinder(parent, "Rim", 23, 0.6, c * CF(0, 2.4, 0), Palette.Trim, { solid = true, shadow = false })
-	Kit.cylinder(parent, "Water", 19.6, 0.3, c * CF(0, 2.7, 0), shade(Palette.Water, 0.25), { material = Neon, fade = 0.15, shadow = false })
-	Kit.cylinder(parent, "Ripple", 13, 0.3, c * CF(0, 2.74, 0), shade(Palette.Water, 0.5), { material = Neon, fade = 0.4, shadow = false })
+	Kit.cylinder(parent, "Water", 19.6, 0.3, c * CF(0, 2.7, 0), shade(Palette.Water, -0.12), { material = Glass, fade = 0.12, shine = 0.3, shadow = false })
 	Kit.cylinder(parent, "Stem", 3, 4.8, c * CF(0, 2.9, 0), Palette.SlateLight, { shadow = false })
 	-- Two bowls, one over the other, each with water in it and gold round its lip.
 	for _, b in { { 9.6, 5 }, { 5.2, 8 } } do
@@ -398,7 +408,7 @@ local function fountain(parent: Instance, turn: number)
 		Kit.egg(parent, "Bowl", V(wide * 0.86, 2.2, wide * 0.86), c * CF(0, high - 0.4, 0), Palette.Trim, { shadow = false })
 		Kit.cylinder(parent, "BowlRim", wide, 0.6, c * CF(0, high + 0.2, 0), Palette.Trim, { shadow = false })
 		Kit.cylinder(parent, "BowlLine", wide + 0.24, 0.2, c * CF(0, high + 0.2, 0), Palette.Gold, GILT)
-		Kit.cylinder(parent, "Water", wide - 0.9, 0.2, c * CF(0, high + 0.46, 0), shade(Palette.Water, 0.4), { material = Neon, fade = 0.1, shadow = false })
+		Kit.cylinder(parent, "Water", wide - 0.9, 0.2, c * CF(0, high + 0.46, 0), shade(Palette.Water, 0.1), { material = Glass, fade = 0.12, shine = 0.3, shadow = false })
 	end
 	Kit.cylinder(parent, "Stem", 1.4, 3, c * CF(0, 6.6, 0), Palette.SlateLight, { shadow = false })
 	-- (Lily pads, and pots of flowers round the edge.)
@@ -686,6 +696,8 @@ function Lobby.build(parent: Instance): Model
 	for k = 1, Plot.COUNT do
 		Kit.tidy(Base.build(bases, Plot.frame(k), k), Plot.CENTRE, 700)
 	end
+	Finish.on(bases, "Base")
+	Finish.on(folder, "Lobby")
 	Kit.tidy(folder, Plot.CENTRE, 700)
 	folder.Parent = parent
 	return folder

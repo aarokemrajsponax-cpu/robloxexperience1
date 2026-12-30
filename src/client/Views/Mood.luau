@@ -23,15 +23,16 @@ export type Light = {
 	tint: Color3,
 	contrast: number,
 	bloom: number,
+	rich: number?, -- how strong its colours are (as strong as the island's, unless it says)
 }
 
 Mood.LIGHTS = {
 	-- Waiting, and her coming in: a clear violet night.
-	Night = { time = 0.6, bright = 1.7, ambient = rgb(98, 86, 150), outdoor = rgb(112, 98, 170), top = rgb(196, 184, 255), exposure = 0.16, air = 0.27, haze = 1.3, airColour = rgb(120, 98, 196), airFade = rgb(66, 50, 128), tint = rgb(250, 246, 255), contrast = 0.1, bloom = 0.42 },
+	Night = { time = 0.6, bright = 1.9, ambient = rgb(84, 78, 116), outdoor = rgb(98, 90, 134), top = rgb(196, 184, 255), exposure = 0.26, air = 0.27, haze = 1.3, airColour = rgb(120, 98, 196), airFade = rgb(66, 50, 128), tint = rgb(250, 246, 255), contrast = 0.15, bloom = 0.52 },
 	-- Her challenge: cold, and teal.
-	Storm = { time = 0.6, bright = 1.8, ambient = rgb(76, 100, 148), outdoor = rgb(86, 116, 166), top = rgb(170, 230, 255), exposure = 0.14, air = 0.32, haze = 1.7, airColour = rgb(74, 130, 190), airFade = rgb(36, 58, 122), tint = rgb(240, 250, 255), contrast = 0.12, bloom = 0.46 },
+	Storm = { time = 0.6, bright = 1.8, ambient = rgb(64, 86, 126), outdoor = rgb(74, 100, 142), top = rgb(170, 230, 255), exposure = 0.22, air = 0.32, haze = 1.7, airColour = rgb(74, 130, 190), airFade = rgb(36, 58, 122), tint = rgb(240, 250, 255), contrast = 0.16, bloom = 0.54 },
 	-- The last of it: dark, and rose.
-	Fury = { time = 0.6, bright = 1.9, ambient = rgb(112, 70, 134), outdoor = rgb(128, 78, 150), top = rgb(255, 180, 230), exposure = 0.12, air = 0.36, haze = 2.1, airColour = rgb(150, 66, 158), airFade = rgb(70, 24, 92), tint = rgb(255, 242, 250), contrast = 0.15, bloom = 0.52 },
+	Fury = { time = 0.6, bright = 1.9, ambient = rgb(96, 60, 114), outdoor = rgb(110, 68, 128), top = rgb(255, 180, 230), exposure = 0.2, air = 0.36, haze = 2.1, airColour = rgb(150, 66, 158), airFade = rgb(70, 24, 92), tint = rgb(255, 242, 250), contrast = 0.18, bloom = 0.58 },
 	-- Her last stand: hardly any light but the flowers'.
 	Eclipse = { time = 0.6, bright = 1.1, ambient = rgb(66, 48, 92), outdoor = rgb(72, 50, 100), top = rgb(230, 150, 210), exposure = 0.06, air = 0.42, haze = 2.4, airColour = rgb(92, 38, 104), airFade = rgb(34, 12, 50), tint = rgb(255, 238, 248), contrast = 0.17, bloom = 0.6 },
 	-- Morning, for whoever sent her home.
@@ -40,9 +41,9 @@ Mood.LIGHTS = {
 	Gate = { time = 17.75, bright = 2.0, ambient = rgb(108, 98, 140), outdoor = rgb(124, 112, 156), top = rgb(230, 200, 250), exposure = 0.1, air = 0.27, haze = 1.4, airColour = rgb(178, 150, 220), airFade = rgb(150, 116, 190), tint = rgb(252, 248, 255), contrast = 0.09, bloom = 0.36 },
 	-- The arenas: the Garden late in the afternoon, the Observatory under the stars (lit well enough
 	-- that nobody has to look for a cocoon in the dark), and the Oasis with the sun going down.
-	Garden = { time = 15.6, bright = 2.7, ambient = rgb(120, 118, 128), outdoor = rgb(142, 138, 146), top = rgb(255, 236, 204), exposure = 0.12, air = 0.24, haze = 1.1, airColour = rgb(214, 218, 238), airFade = rgb(240, 226, 216), tint = rgb(255, 252, 246), contrast = 0.09, bloom = 0.3 },
-	Observatory = { time = 0.4, bright = 2.1, ambient = rgb(122, 124, 176), outdoor = rgb(134, 138, 194), top = rgb(206, 214, 255), exposure = 0.24, air = 0.22, haze = 0.9, airColour = rgb(112, 120, 190), airFade = rgb(70, 74, 140), tint = rgb(250, 250, 255), contrast = 0.1, bloom = 0.42 },
-	Oasis = { time = 16.9, bright = 2.5, ambient = rgb(134, 112, 122), outdoor = rgb(156, 128, 130), top = rgb(255, 218, 172), exposure = 0.1, air = 0.25, haze = 1.4, airColour = rgb(250, 206, 172), airFade = rgb(232, 152, 138), tint = rgb(255, 249, 240), contrast = 0.1, bloom = 0.32 },
+	Garden = { time = 15.9, bright = 3.1, ambient = rgb(72, 74, 88), outdoor = rgb(104, 108, 122), top = rgb(255, 228, 186), exposure = 0.12, air = 0.28, haze = 1.35, airColour = rgb(222, 226, 236), airFade = rgb(104, 152, 216), tint = rgb(255, 252, 246), contrast = 0.17, bloom = 0.42, rich = 0.08 },
+	Observatory = { time = 0.4, bright = 2.4, ambient = rgb(84, 88, 128), outdoor = rgb(98, 104, 148), top = rgb(196, 208, 255), exposure = 0.2, air = 0.22, haze = 0.9, airColour = rgb(112, 120, 190), airFade = rgb(70, 74, 140), tint = rgb(250, 250, 255), contrast = 0.16, bloom = 0.5 },
+	Oasis = { time = 16.9, bright = 3, ambient = rgb(92, 78, 82), outdoor = rgb(122, 102, 100), top = rgb(255, 218, 172), exposure = 0.16, air = 0.25, haze = 1.7, airColour = rgb(250, 204, 170), airFade = rgb(126, 118, 190), tint = rgb(255, 249, 240), contrast = 0.15, bloom = 0.42, rich = 0.1 },
 	-- The owner's shows (Views/ShowView). Dark enough for what falls to be the brightest thing there is, and
 	-- never so dark that anybody loses their way.
 	Thunder = { time = 18.3, bright = 1.35, ambient = rgb(78, 84, 122), outdoor = rgb(88, 96, 140), top = rgb(176, 190, 255), exposure = 0.02, air = 0.36, haze = 2.2, airColour = rgb(84, 94, 142), airFade = rgb(44, 48, 86), tint = rgb(240, 244, 255), contrast = 0.15, bloom = 0.5 },
@@ -84,6 +85,7 @@ local function read(): Light
 		airFade = if air then air.Decay else rgb(232, 236, 244),
 		tint = if colour then colour.TintColor else rgb(255, 255, 255),
 		contrast = if colour then colour.Contrast else 0.08,
+		rich = if colour then colour.Saturation else 0.1,
 		bloom = if bloom then bloom.Intensity else 0.25,
 	}
 end
@@ -101,6 +103,7 @@ local function write(m: Light, extra: number)
 	end
 	if colour then
 		colour.TintColor, colour.Contrast = m.tint, m.contrast
+		colour.Saturation = m.rich or 0.12
 	end
 	if bloom then
 		bloom.Intensity = m.bloom
@@ -109,7 +112,7 @@ end
 local function mix(a: Light, b: Light, t: number): Light
 	local out: any = {}
 	for name, value in a :: any do
-		local to = (b :: any)[name]
+		local to = (b :: any)[name] or value
 		out[name] = if type(value) == "number" then value + (to - value) * t else value:Lerp(to, t)
 	end
 	-- (Round the clock the short way: never through noon.)

@@ -62,6 +62,93 @@ const geometries = {
 geometries.CornerWedge = geometries.Wedge;
 geometries.Ellipsoid = geometries.Ball; // (stretched to the part's own size, below)
 
+// What each material is like close up: a pattern (light and dark, and how it stands out), `tile` studs to a
+// repeat, `bump` how rough it feels, `deep` how much the pattern shows. Drawn here, near enough to Roblox's
+// own to see whether a place is made of the right things; the real ones are finer.
+const GRAIN = {
+	Grass: ["blades", 7, 0.5, 0.5], LeafyGrass: ["leaves", 3.6, 0.7, 0.42], Ground: ["earth", 11, 0.7, 0.5], Mud: ["earth", 9, 0.9, 0.55], Sand: ["earth", 9, 0.25, 0.2], Snow: ["earth", 8, 0.12, 0.3],
+	Rock: ["crag", 15, 1.6, 0.5], Slate: ["crag", 11, 0.9, 0.42], Basalt: ["crag", 9, 1, 0.45], Granite: ["speck", 6, 0.1, 0.3], Concrete: ["earth", 14, 0.18, 0.16], Plaster: ["earth", 12, 0.12, 0.1],
+	Limestone: ["blocks", 12, 0.5, 0.3], Sandstone: ["crag", 13, 0.5, 0.26], Marble: ["veins", 15, 0, 0.34], Cobblestone: ["cobbles", 8, 1, 0.55], Pavement: ["earth", 9, 0.2, 0.2], Brick: ["bricks", 8, 0.7, 0.42],
+	Wood: ["wood", 9, 0.35, 0.42], WoodPlanks: ["planks", 9, 0.7, 0.5], Fabric: ["weave", 2.5, 0.4, 0.25], Carpet: ["speck", 2.5, 0.5, 0.25], RoofShingles: ["bricks", 6, 1, 0.5], ClayRoofTiles: ["bricks", 7, 1.2, 0.5],
+	CeramicTiles: ["squares", 8, 0.5, 0.2], Metal: ["speck", 9, 0.02, 0.06], DiamondPlate: ["squares", 3, 0.4, 0.2],
+};
+const patterns = new Map();
+function pattern(kind) {
+	if (patterns.has(kind)) return patterns.get(kind);
+	const N = 256;
+	let seed = 7;
+	const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+	const grid = Array.from({ length: 4096 }, rnd);
+	const at = (x, y, f, o) => grid[(((x % f) + f) % f) + (((y % f) + f) % f) * 64 + o * 7 & 4095];
+	const smooth = (t) => t * t * (3 - 2 * t);
+	const noise = (u, v, f, o = 0) => {
+		const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y), a = smooth(x - i), b = smooth(y - j);
+		return (at(i, j, f, o) * (1 - a) + at(i + 1, j, f, o) * a) * (1 - b) + (at(i, j + 1, f, o) * (1 - a) + at(i + 1, j + 1, f, o) * a) * b;
+	};
+	const fbm = (u, v, f) => noise(u, v, f) * 0.5 + noise(u, v, f * 2, 1) * 0.27 + noise(u, v, Math.min(64, f * 4), 2) * 0.15 + noise(u, v, Math.min(64, f * 8), 3) * 0.08;
+	const cells = (u, v, f) => {
+		// (How far to the nearest two of a field of points: stones, and the gaps between them.)
+		const x = u * f, y = v * f, i = Math.floor(x), j = Math.floor(y);
+		let a = 9, b = 9, id = 0;
+		for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+			const px = i + dx + 0.5 + (at(i + dx, j + dy, f, 4) - 0.5) * 0.8, py = j + dy + 0.5 + (at(i + dx, j + dy, f, 5) - 0.5) * 0.8;
+			const d = Math.hypot(px - x, py - y);
+			if (d < a) { b = a; a = d; id = at(i + dx, j + dy, f, 6); } else if (d < b) b = d;
+		}
+		return [a, b - a, id];
+	};
+	const rows = (u, v, across, down, gap) => {
+		const y = v * down, r = Math.floor(y), x = u * across + (r % 2) * 0.5, c = Math.floor(x);
+		const e = Math.min(x - c, 1 - (x - c)) * (down / across), f = Math.min(y - r, 1 - (y - r));
+		return [Math.min(1, Math.min(e * (across / down) * (down / across), f) / gap), at(((c % across) + across) % across, r, 64, 8)];
+	};
+	const make = {
+		blades: (u, v) => { const h = noise(u, v, 64) * 0.5 + noise(u, v, 32, 2) * 0.3 + noise(u, v, 8, 1) * 0.2; return [h, h]; },
+		leaves: (u, v) => { const [a, e, id] = cells(u, v, 12); const h = Math.min(1, e * 1.7) * (0.55 + id * 0.45); return [h, h]; },
+		earth: (u, v) => { const h = fbm(u, v, 4); return [h, h]; },
+		crag: (u, v) => { const [, e, id] = cells(u + fbm(u, v, 4) * 0.12, v + fbm(v, u, 4) * 0.12, 5); const h = fbm(u, v, 8) * 0.6 + id * 0.25 + Math.min(1, e * 3) * 0.2; return [h, h]; },
+		speck: (u, v) => { const h = noise(u, v, 64) * 0.7 + noise(u, v, 32, 3) * 0.3; return [h, h]; },
+		veins: (u, v) => { const w = fbm(u, v, 4) * 2.6; const s = Math.abs(Math.sin((u + v) * Math.PI * 2 + w * 3.1)); const t = Math.abs(Math.sin((u - 2 * v) * Math.PI * 2 + w * 4.3)); return [0.35 + 0.65 * Math.min(1, Math.min(Math.pow(s, 0.35), 0.35 + Math.pow(t, 0.3) * 0.65)) * (0.8 + 0.2 * fbm(u, v, 8)), 0.5]; },
+		cobbles: (u, v) => { const [a, e, id] = cells(u, v, 6); const k = Math.min(1, e * 4); return [k * (0.62 + id * 0.38) * (0.85 + 0.15 * fbm(u, v, 16)), Math.min(1, e * 2.4)]; },
+		bricks: (u, v) => { const [k, id] = rows(u, v, 4, 8, 0.1); return [(0.35 + 0.65 * k) * (0.72 + id * 0.28) * (0.85 + 0.15 * fbm(u, v, 16)), k]; },
+		blocks: (u, v) => { const [k, id] = rows(u, v, 2, 4, 0.05); return [(0.4 + 0.6 * k) * (0.82 + id * 0.18) * (0.85 + 0.15 * fbm(u, v, 8)), k * 0.8 + fbm(u, v, 16) * 0.2]; },
+		squares: (u, v) => { const x = (u * 4) % 1, y = (v * 4) % 1; const k = Math.min(1, Math.min(x, 1 - x, y, 1 - y) / 0.05); return [0.4 + 0.6 * k, k]; },
+		wood: (u, v) => { const h = noise(u, v * 0.125, 64, 1) * 0.5 + noise(u * 1, v * 0.25, 32, 2) * 0.3 + fbm(u, v, 4) * 0.2; return [h, h]; },
+		planks: (u, v) => { const c = u * 5, i = Math.floor(c), k = Math.min(1, Math.min(c - i, 1 - (c - i)) / 0.05); const h = noise(u, v * 0.125, 64, 1) * 0.4 + at(i, 3, 64, 9) * 0.6; return [k * (0.45 + 0.55 * h), k]; },
+		weave: (u, v) => { const h = 0.5 + 0.25 * Math.sin(u * Math.PI * 48) + 0.25 * Math.sin(v * Math.PI * 48); return [h, h]; },
+	}[kind];
+	const data = new Uint8Array(N * N * 4);
+	const flat = [];
+	let sum = 0;
+	for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = make(x / N, y / N); flat.push(p); sum += p[0]; }
+	const mean = sum / flat.length;
+	flat.forEach(([c, h], i) => { const v = Math.max(0, Math.min(255, 128 + (c - mean) * 235)); data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v; data[i * 4 + 3] = Math.max(0, Math.min(255, h * 255)); });
+	const tex = new THREE.DataTexture(data, N, N);
+	tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+	tex.magFilter = THREE.LinearFilter;
+	tex.minFilter = THREE.LinearMipmapLinearFilter;
+	tex.generateMipmaps = true;
+	tex.anisotropy = 8;
+	tex.needsUpdate = true;
+	patterns.set(kind, tex);
+	return tex;
+}
+// The pattern laid on a part's own sides, the way Roblox does it, whatever its shape.
+function grain(m, matName) {
+	const g = GRAIN[matName];
+	if (!g) return;
+	const [kind, tile, bump, deep] = g;
+	m.customProgramCacheKey = () => "grain";
+	m.onBeforeCompile = (s) => {
+		s.uniforms.gMap = { value: pattern(kind) };
+		s.uniforms.gSet = { value: new THREE.Vector3(1 / tile, bump, deep) };
+		s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGP; varying vec3 vGN;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvec3 gS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vGP = position * gS; vGN = normalize(normal / max(gS, vec3(1e-4)));");
+		s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vGP; varying vec3 vGN; uniform sampler2D gMap; uniform vec3 gSet; float gH;")
+			.replace("#include <color_fragment>", "#include <color_fragment>\nvec3 gW = pow(abs(normalize(vGN + vec3(1e-5))) + 1e-4, vec3(6.0)); gW /= gW.x + gW.y + gW.z; vec3 gP = vGP * gSet.x; vec4 gT = texture2D(gMap, gP.zy) * gW.x + texture2D(gMap, gP.xz) * gW.y + texture2D(gMap, gP.xy) * gW.z; gH = gT.a; diffuseColor.rgb *= clamp(1.0 + (gT.r - 0.5) * 2.4 * gSet.z, 0.12, 1.6) * 0.92;")
+			.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec2 dh = vec2(dFdx(gH), dFdy(gH)) * gSet.y * 0.55; vec3 gr = sign(det) * (dh.x * r1 + dh.y * r2); vec3 nn = abs(det) * normal - gr; if (dot(nn, nn) > 1e-14) normal = normalize(nn); }");
+	};
+}
+
 const materials = new Map();
 function srgb(c) {
 	return new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
@@ -85,8 +172,9 @@ function materialFor(color, matName, transparency, reflectance) {
 			color: col,
 			roughness: Math.max(0.04, s[0] - reflectance * 0.8),
 			metalness: s[1],
-			envMapIntensity: 0.18 + reflectance * 1.5,
+			envMapIntensity: (0.18 + reflectance * 1.5) * (s[1] > 0.5 ? 2.2 : 1),
 		});
+		grain(m, matName);
 	}
 	if (transparency > 0.001 || matName === "Glass") {
 		m.transparent = true;
@@ -331,8 +419,17 @@ async function build() {
 	}
 
 	const pmrem = new THREE.PMREMGenerator(renderer);
-	scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-	scene.environmentIntensity = 0.35;
+	if (L.shiny && scene.background && scene.background.isTexture) {
+		// (What's polished shows the sky it's under, as Lighting.EnvironmentSpecularScale has it.)
+		const dome = new THREE.Scene();
+		dome.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), new THREE.MeshBasicMaterial({ map: scene.background, side: THREE.BackSide })));
+		dome.add(new THREE.Mesh(new THREE.CircleGeometry(50, 24).rotateX(-Math.PI / 2).translate(0, -6, 0), new THREE.MeshBasicMaterial({ color: 0x3a3a44 })));
+		scene.environment = pmrem.fromScene(dome, 0.01).texture;
+		scene.environmentIntensity = 0.9 * L.shiny;
+	} else {
+		scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+		scene.environmentIntensity = 0.35;
+	}
 	renderer.toneMappingExposure = Math.pow(2, L.exposure || 0) * 1.0;
 	return world;
 }

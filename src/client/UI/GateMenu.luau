@@ -31,7 +31,8 @@ local function box(parent: Instance, name: string, x: number, y: number, w: numb
 	local f = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Look.WHITE)
 	Look.round(f, 14)
 	Look.shade(f, DARK, DARKER)
-	Look.edge(f, edge or rgb(126, 92, 200), 2.5)
+	Look.rim(f, 14)
+	Look.edge(f, edge or Look.LIGHT, 1.5, if edge then 0.3 else 0.65)
 	return f
 end
 local function put(parent: Instance, name: string, text: string, size: number, x: number, y: number, w: number, h: number, colour: Color3?, show: boolean?): TextLabel

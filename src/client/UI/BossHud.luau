@@ -11,6 +11,7 @@ local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Short = require(ReplicatedStorage.Shared.Short)
 local StyleModel = require(ReplicatedStorage.Shared.Models.Style)
 local Wings = require(ReplicatedStorage.Shared.Models.Wings)
+local Effects = require(script.Parent.Parent.Fx.Effects)
 local BossWords = require(script.Parent.BossWords)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
@@ -44,6 +45,7 @@ export type View = {
 	down: { left: number?, lives: number, help: number? }?, -- this player is
 	lift: { name: string, help: number }?, -- a friend they're helping up
 	danger: boolean?, -- something is about to land where they're standing
+	from: Vector2?, -- ...from over there, as they see it: right and ahead are 1 (nil: from all round)
 	quiet: boolean?, -- nothing but the film: she's coming in
 	skip: boolean?, -- ...and this player has seen it before
 }
@@ -62,6 +64,7 @@ local parts: { [string]: any } = {}
 local touch, small = false, false
 local wide = 600
 local healthShown, lastCount, countAge = 1, -1, 1
+local healthWas, flash, sinceFlash = 1, 0, 1 -- the flash on her bar when she's hit
 local openFor = 0 -- how long her guard was down for when it went
 local call: { age: number, life: number }? = nil
 local said: { age: number, life: number }? = nil
@@ -108,7 +111,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.danger = {}
 	for k = 1, 4 do
 		local side = k <= 2
-		local f = Look.box(g, "Danger" .. k, if side then UDim2.new(0.12, 0, 1, 120) else UDim2.new(1, 0, 0.16, 0), if k == 1 then UDim2.fromOffset(0, -60) elseif k == 2 then UDim2.new(0.88, 0, 0, -60) elseif k == 3 then UDim2.fromOffset(0, -60) else UDim2.new(0, 0, 0.84, 60), ROSE, 1)
+		local f = Look.box(g, "Danger" .. k, if side then UDim2.new(0.12, 0, 1, 120) elseif k == 3 then UDim2.new(1, 0, 0.12, 60) else UDim2.new(1, 0, 0.18, 0), if k == 1 then UDim2.fromOffset(0, -60) elseif k == 2 then UDim2.new(0.88, 0, 0, -60) elseif k == 3 then UDim2.fromOffset(0, -60) else UDim2.fromScale(0, 0.82), ROSE, 1)
 		f.ZIndex = 0
 		local fade = Look.shade(f, Look.WHITE, Look.WHITE, if k == 1 then 0 elseif k == 2 then 180 elseif k == 3 then 90 else 270)
 		fade.Transparency = NumberSequence.new(0, 1)
@@ -142,6 +145,10 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.round(fill, -1)
 	parts.fillShade = Look.shade(fill, rgb(190, 120, 255), rgb(104, 52, 200), 90)
 	parts.fill = fill
+	-- (White for a moment, when somebody gets one in.)
+	local hit = Look.box(fill, "Hit", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
+	Look.round(hit, -1)
+	parts.hit = hit
 	-- (How much longer her guard is down: a gold line running out, under it.)
 	local strip = Look.box(top, "Open", UDim2.new(1, 0, 0, if small then 4 else 6), UDim2.new(0, 0, 1, if small then 4 else 7), GOLD)
 	Look.round(strip, -1)
@@ -153,6 +160,7 @@ function BossHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		notch.AnchorPoint = Vector2.new(0.5, 0)
 		notch.ZIndex = 3
 	end
+	parts.also = also
 	parts.pips = {}
 	for k = 1, 3 do
 		local size = if small then 11 else 16
@@ -731,6 +739,16 @@ function BossHud.update(v: View, dt: number)
 	parts.her.Visible = fighting and boss ~= nil and not quiet
 	if boss then
 		healthShown = if boss.health > healthShown then boss.health else healthShown + (boss.health - healthShown) * math.min(1, dt * 3)
+		-- (A flash for a hit, but never more than three a second, however many are hitting her.)
+		flash = math.max(0, flash - dt / 0.2)
+		sinceFlash += dt
+		if boss.health < healthWas - 1e-4 and sinceFlash > 0.36 and not Effects.calm then
+			flash, sinceFlash = 1, 0
+		end
+		healthWas = boss.health
+		parts.hit.BackgroundTransparency = 1 - flash * 0.75
+		local now_ = BossWords.PHASES[boss.phase]
+		parts.also.Text = if now_ then now_.name else "The Hollow Monarch"
 		parts.fill.Size = UDim2.fromScale(boss.health, 1)
 		parts.lost.Size = UDim2.fromScale(math.max(boss.health, healthShown), 1)
 		local open = boss.open
@@ -839,8 +857,11 @@ function BossHud.update(v: View, dt: number)
 		parts.rise.Visible = down.help ~= nil
 		parts.riseFill.Size = UDim2.fromScale(math.clamp(down.help or 0, 0, 1), 1)
 	end
-	for _, f in parts.danger do
-		f.BackgroundTransparency += ((if v.danger and fighting then 0.5 + 0.2 * math.sin(os.clock() * 18) else 1) - f.BackgroundTransparency) * math.min(1, dt * 14)
+	-- (Red down the side it's coming from.)
+	local from = v.from
+	for k, f in parts.danger do
+		local here = from == nil or (if k == 1 then -from.X elseif k == 2 then from.X elseif k == 3 then from.Y else -from.Y) > 0.4
+		f.BackgroundTransparency += ((if v.danger and here and fighting then 0.5 + 0.2 * math.sin(os.clock() * 18) else 1) - f.BackgroundTransparency) * math.min(1, dt * 14)
 	end
 
 	-- Waiting.

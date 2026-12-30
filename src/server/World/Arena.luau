@@ -5,6 +5,7 @@
 -- power stations) is in World/Gadgets, and the stand people watch from never moves.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Finish = require(ReplicatedStorage.Shared.Finish)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
@@ -106,6 +107,7 @@ local function make(name: string): { folder: Model, wake: { () -> () } }
 	for _, at in Room.Arrivals do
 		Gadgets.arrival(folder, at, look.theme)
 	end
+	Finish.on(folder, name)
 	Kit.tidy(folder, Vector3.zero, 700)
 	Room.use(was)
 	return { folder = folder, wake = wake }
@@ -135,6 +137,7 @@ function Arena.build(parent: Instance): Model
 	home = parent
 	local seats = Kit.place("ArenaStand")
 	stand(seats)
+	Finish.on(seats, "Observatory")
 	seats.Parent = parent
 	for _, name in Room.ORDER do
 		built[name] = make(name)

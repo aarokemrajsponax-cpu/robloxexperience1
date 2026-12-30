@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Domain = require(ReplicatedStorage.Shared.Domain)
+local Finish = require(ReplicatedStorage.Shared.Finish)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Wings = require(ReplicatedStorage.Shared.Models.Wings)
@@ -355,6 +356,7 @@ function Realm.build(parent: Instance): Model
 	terrace(folder)
 	palace(folder)
 	round(folder)
+	Finish.on(folder, "Realm")
 	folder.Parent = parent
 	return folder
 end

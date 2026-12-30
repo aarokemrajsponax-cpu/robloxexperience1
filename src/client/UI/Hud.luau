@@ -18,7 +18,7 @@ local Look = require(script.Parent.Look)
 
 local Hud = {}
 
-export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean, last: string?, lastMine: boolean? }
+export type Slot = { id: number, rarity: string, state: string, holder: string?, mine: boolean, last: string?, lastMine: boolean?, holderId: string?, lastId: string? }
 export type Win = { rarity: string, name: string?, mine: boolean }
 export type Best = { kind: string, name: string, mine: boolean, n: number }
 export type Did = { hits: number, outs: number, held: number }
@@ -170,6 +170,69 @@ local function chip(parent: Instance, k: number): Frame
 	who.Size = UDim2.new(1, if small then -33 else -48, 1, 0)
 	who.TextXAlignment = Enum.TextXAlignment.Left
 	return f
+end
+
+-- Whoever that is, in a small round: a player's own headshot; a computer player's face, in its colour.
+local function headOf(parent: Instance, id: string, name: string, side: number, edge: Color3): Frame
+	local colour = Palette.SlateLight
+	for _, one in Config.Bots.cast do
+		if one.name == name then
+			colour = (Palette :: any)[one.colour] or colour
+		end
+	end
+	local f = Look.box(parent, "Face", UDim2.fromOffset(side, side), UDim2.new(1, -2, 0.5, 0), Palette.shade(colour, -0.12), 0)
+	f.AnchorPoint = Vector2.new(1, 0.5)
+	Look.round(f, -1)
+	Look.edge(f, edge, 1.5)
+	local user = tonumber(string.match(id, "^p(%-?%d+)$"))
+	if user then
+		local pic = Instance.new("ImageLabel")
+		pic.Name = "Photo"
+		pic.Size = UDim2.fromScale(1, 1)
+		pic.BackgroundTransparency = 1
+		pic.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", math.max(1, user))
+		pic.Parent = f
+		Look.round(pic, -1)
+	else
+		for s = -1, 1, 2 do
+			local eye = Look.box(f, "Eye", UDim2.fromScale(0.15, 0.27), UDim2.fromScale(0.5 + s * 0.17, 0.47), Look.INK, 0)
+			eye.AnchorPoint = Vector2.new(0.5, 0.5)
+			Look.round(eye, -1)
+		end
+	end
+	return f
+end
+
+-- The round's finest cocoon is the one everybody wants, so its place in the row says a little more: it's near
+-- the middle, with the face of whoever has it, and for a moment what's just become of it.
+local TELL = 1.5 -- how long that's up for
+local tale: { id: number?, holder: string?, state: string?, word: string?, age: number } = { age = math.huge }
+local function finest(list: { Slot }): number?
+	local best: number?, order = nil, -1
+	for k, o in list do
+		local about = Config.Rarities[o.rarity]
+		if about and about.order > order then
+			best, order = k, about.order
+		end
+	end
+	return best
+end
+-- `o`: how it is now. Written down here, and compared with how it was.
+local function follow(o: Slot?, dt: number)
+	if not o or tale.id ~= o.id then
+		tale.id, tale.word, tale.age = if o then o.id else nil, nil, math.huge
+	else
+		tale.age += dt
+		local had = if tale.state == "held" then tale.holder else nil
+		if o.state == "held" and o.holder ~= had then
+			tale.word, tale.age = if had then "Stolen!" else "Taken!", 0
+		elseif o.state ~= "held" and had then
+			tale.word, tale.age = "Dropped!", 0
+		end
+	end
+	if o then
+		tale.state, tale.holder = o.state, o.holder
+	end
 end
 
 -- A round button (phones and tablets) or a square key (computers): a picture, what it does, and a
@@ -1075,7 +1138,10 @@ function Hud.update(v: View, step: number?)
 	-- Who has each cocoon. (A lot of them: each a little narrower.)
 	parts.row.Visible = not practice and (v.phase == "Look" or fighting)
 	local between = if small then 5 else 9
-	local chipWide = math.floor(math.min(if small then 132 else 168, (screenWide - 40) / math.max(1, #v.cocoons) - between))
+	local seen = if parts.row.Visible then finest(v.cocoons) else nil
+	follow(if seen then v.cocoons[seen] else nil, dt)
+	local extra = if small then 26 else 40 -- (the finest one's, for a face)
+	local chipWide = math.floor(math.min(if small then 132 else 168, (screenWide - 40 - extra) / math.max(1, #v.cocoons) - between))
 	for k = 1, math.max(#v.cocoons, #parts.chips) do
 		local o = v.cocoons[k]
 		local f = parts.chips[k]
@@ -1085,7 +1151,10 @@ function Hud.update(v: View, step: number?)
 		end
 		if f then
 			f.Visible = o ~= nil
-			f.Size = UDim2.fromOffset(chipWide, if small then 28 else 36)
+			local top = k == seen
+			f.Size = UDim2.fromOffset(chipWide + (if top then extra else 0), if small then 28 else 36)
+			-- (The rest keep their order, half of them to either side of it.)
+			f.LayoutOrder = if top then math.floor((#v.cocoons - 1) / 2) * 2 + 1 elseif seen and k > seen then k * 2 - 2 else k * 2
 			if o then
 				if f:GetAttribute("Rarity") ~= o.rarity then
 					f:SetAttribute("Rarity", o.rarity)
@@ -1100,12 +1169,29 @@ function Hud.update(v: View, step: number?)
 				end
 				-- (Dropped: whoever held it last still has it, until someone picks it up.)
 				local claim = o.state == "loose" and o.last ~= nil
-				f.Who.Text = if o.mine then "You!" elseif o.state == "held" then (o.holder or "") elseif claim then "Last: " .. (if o.lastMine then "you" else o.last or "") else o.rarity
+				local fresh = top and tale.word ~= nil and tale.age < TELL
+				local whose = if not top then nil elseif o.state == "held" then o.holderId elseif claim then o.lastId else nil
+				if f:GetAttribute("Whose") ~= whose then
+					f:SetAttribute("Whose", whose)
+					local old = f:FindFirstChild("Face")
+					if old then
+						old:Destroy()
+					end
+					if whose then
+						headOf(f, whose, (if o.state == "held" then o.holder else o.last) or "", if small then 24 else 32, Look.rarity(o.rarity))
+					end
+				end
+				f.Who.Text = if fresh and not o.mine then tale.word elseif o.mine then "You!" elseif o.state == "held" then (o.holder or "") elseif claim then "Last: " .. (if o.lastMine then "you" else o.last or "") else o.rarity
 				-- (A long name is made smaller to fit.)
-				local wide = f.Size.X.Offset - (if small then 36 else 48)
+				local wide = f.Size.X.Offset - (if small then 36 else 48) - (if whose then extra else 0)
+				f.Who.Size = UDim2.new(1, (if small then -33 else -48) - (if whose then extra else 0), 1, 0)
 				f.Who.TextSize = math.clamp(math.floor(wide / (math.max(1, #f.Who.Text) * 0.56)), 12, if small then 14 else 17)
-				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif o.state == "held" then Look.WHITE else Look.bright(Look.rarity(o.rarity))
-				f.BackgroundTransparency = if o.mine then 0 else 0.2
+				f.Who.TextColor3 = if o.mine then Palette.Yellow elseif fresh then Look.WHITE elseif o.state == "held" then Look.WHITE else Look.bright(Look.rarity(o.rarity))
+				f.BackgroundTransparency = if o.mine then 0 elseif top then 0.08 else 0.2
+				-- (It lights up in its own colour as it changes hands, and that dies away.)
+				local lit = if top and tale.word then math.clamp(1 - tale.age / 0.7, 0, 1) else 0
+				f.BackgroundColor3 = Look.NIGHTEST:Lerp(Look.rarity(o.rarity), lit * 0.38)
+				f.UIStroke.Thickness = if top then 3 + lit else 2.5
 			end
 		end
 	end

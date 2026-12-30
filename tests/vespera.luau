@@ -155,6 +155,46 @@ for _, device in Draw.devices do
 	-- (A quarter of the way through it: the line under her health has run down as far.)
 	BossHud.update({ stage = "Fight", left = 400, most = 8, group = { GROUP[1] }, boss = { health = 0.3, phase = 3, guard = false, open = 1, state = "fight" } }, 1 / 30)
 	check(name .. ": and how much longer for", math.abs(at("Her/Open").Size.X.Scale - 0.25) < 0.01)
+	-- (Which side it's coming from: only that edge is lit.)
+	do
+		local V2 = Vector2
+		local function red()
+			local on = ""
+			for k, side in { "left", "right", "ahead", "behind" } do
+				on ..= if at("Danger" .. k).BackgroundTransparency < 0.9 then side .. " " else ""
+			end
+			return on
+		end
+		local boss = { health = 0.3, phase = 3, guard = false, state = "fight" }
+		show("left", { group = { GROUP[1] }, boss = boss, danger = true, from = V2.new(-1, 0.1) })
+		local one = red()
+		show("behind", { group = { GROUP[1] }, boss = boss, danger = true, from = V2.new(0.7, -0.7) })
+		check(name .. ": red on the side it comes from", one == "left " and red() == "right behind ", one .. "/ " .. red())
+		local foot = at("Danger4")
+		check(name .. ": ...the foot of it on the screen", foot.Position.Y.Scale + foot.Size.Y.Scale <= 1 and foot.Position.Y.Offset <= 0 and foot.Size.Y.Scale > 0.1)
+	end
+	-- Hit her: her bar goes white for a moment, then it's itself again. And the phase has a name.
+	do
+		local function step_(health, phase, dt)
+			BossHud.update({ stage = "Fight", left = 400, most = 8, group = { GROUP[1] }, boss = { health = health, phase = phase, guard = false, state = "fight" } }, dt)
+		end
+		step_(0.62, 2, 0.5)
+		local Effects_ = Load.module("src/client/Fx/Effects")
+		local t = at("Her/Bar/Fill/Hit")
+		local before = t.BackgroundTransparency
+		step_(0.6, 2, 0.01)
+		local during = t.BackgroundTransparency
+		step_(0.58, 2, 0.1)
+		local again = t.BackgroundTransparency
+		step_(0.58, 2, 0.3)
+		check(name .. ": hit her, and her bar flashes white, once", before == 1 and during < 0.4 and again > during and t.BackgroundTransparency == 1, string.format("%.2f %.2f %.2f %.2f", before, during, again, t.BackgroundTransparency))
+		check(name .. ": the phase by name, all of it on the line", at("Her/Also").Text == BossWords.PHASES[2].name and at("Her/Also").Position.X.Offset + Look.wide(BossWords.PHASES[2].name, at("Her/Also").TextSize) < at("Her/Phase1").Position.X.Offset + at("Her").Size.X.Offset - 10)
+		Effects_.calm = true
+		step_(0.58, 2, 0.5)
+		step_(0.5, 2, 0.01)
+		check(name .. ": ...but not with calm effects on", t.BackgroundTransparency == 1)
+		Effects_.calm = false
+	end
 	BossHud.call(BossWords.CALLS.Light, 9)
 	show("light", { group = { GROUP[1] } })
 	check(name .. ": a light on its way: swing", at("Call/First").Text == "Stolen Light" and string.find(at("Call/Second").Text, "Swing", 1, true) ~= nil)

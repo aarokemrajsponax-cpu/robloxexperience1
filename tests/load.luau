@@ -220,6 +220,7 @@ roblox.implementMethod("Sound", "Play", function(s)
 		Load.onPlay(s)
 	end
 end)
+roblox.implementMethod("Trail", "Clear", function(_) end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(_, n)
 	Load.emitted += n
 end)

@@ -17,7 +17,7 @@ eight hours, so playing is always worth more).
 
 **The arena.** PLAY, or the elevator in the middle of the island, takes you up ($50; the first ride is
 free, and so is any ride you can't afford). There are three arenas, taking turns: the **Garden** by day
-(white stone, hedges and gold), the **Observatory** by night, and the **Oasis** at sunset (rooftops to run
+(old stone, moss, hedges and trodden earth), the **Observatory** by night, and the **Oasis** at sunset (rooftops to run
 along, and lanes between them). Eleven weapons to buy with money and thirteen abilities (four
 at a time, each on its own button), health and knock-outs, a
 Boost button, high places, secret ways through, launch pads, moving platforms, power stations and a
@@ -380,6 +380,33 @@ them give anything). Every word is in `src/shared/OrinBook.luau`, when he says i
 moves in `src/shared/Models/Orin.luau` and `src/client/Views/OrinView.luau`. Showing people round the
 screen is `src/client/Controllers/Tour.luau`, drawn by `src/client/UI/Pointer.luau`.
 
+## How it looks
+
+**What things are made of.** The world is built from code, and the builders name each part for what it is ("Grass",
+"Trunk", "Tower"). `src/shared/Finish.luau` goes over each place once, when it's built, and says what that's like: grass,
+cobbles, limestone, oak, slate, brass, sandstone, wet basalt. They're Roblox's own materials, with their own grain and
+bumps, so there's nothing to upload or wait for. Pets, cocoons, weapons and what's in the shops' glass cases are left smooth and
+bright: they're what you're meant to look at. To change how a kind of thing looks, change its line there.
+
+**The light.** `src/server/World/Sky.luau` sets it: Realistic lighting, bloom, sun rays, clouds, and Roblox's own
+water for the sea. `src/client/Views/Mood.luau` has the light of each place (its `LIGHTS` table: one line for the Garden,
+the Observatory, the Oasis, and each of Vespera's phases), and a screen moves from one to the next as you go. If it's too dark or too bright for
+you, `exposure` is the number to change.
+
+**In the air.** Sun coming down through the trees and mist on the grass in the Garden, dust in the Oasis, motes of starlight in
+the Observatory (`src/server/World/Air.luau`). All of it is faint, and Settings → calm effects turns the drifting part off.
+
+**Whose cocoon it is.** Cocoons glow, the rarer the brighter. Whoever carries one glows softly in its colour and leaves a
+short trail of light when they run. In the row under the clock, the round's finest cocoon shows the face of whoever has
+it, and says "Taken!", "Stolen!" or "Dropped!" as it happens. A nest that's ready to open stands in a pillar of light. Vespera's
+wings fill with light just before each attack lands.
+
+**Menus** are dark glass, with the game gone soft behind them (not in a battle, nor with calm effects on). Hold the picture of a
+pet, a weapon, wings or the crown and drag to turn the real thing round (`src/client/UI/Turner.luau`; the ones marked "3D").
+
+**Mirrors.** Roblox has none. The square and the base floors are polished marble, which shows the sky and the light but not
+people.
+
 ## The pictures in the menus
 
 Every icon, weapon, cocoon, pet and style has a drawn picture, made from the game's own models
@@ -622,11 +649,11 @@ that's how the game knows whose owner panel to open.
 
 | Where | What |
 | --- | --- |
-| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Swing` (who a swing meets, asked by both sides), `Mind` (how somebody likes to play), `Trouble` (the box in Studio) |
+| `src/shared` | Rules and numbers: `Contest` (who holds what, who's hurt, who wins), `Config`, `Room` (the arena as numbers), `Nav` and `BotBrain` (computer players), `Plot` (the island and bases as numbers), `Economy` (prices and income), `Steady` (one part going wrong doesn't stop the rest), `Finish` (what everything's made of), `Swing` (who a swing meets, asked by both sides), `Mind` (how somebody likes to play), `Trouble` (the box in Studio) |
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), what the world's made of and lit by (`finish.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

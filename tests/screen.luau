@@ -335,6 +335,43 @@ for _, device in Draw.devices do
 	check(name .. ": ...but a steal at the end comes first", string.find(text("Results/Steal/Said"), "robbed") ~= nil)
 	show("dropped", { cocoons = { { id = 1, rarity = "Rare", state = "loose", mine = false, last = "Bot Zuzu" }, { id = 2, rarity = "Common", state = "loose", mine = false, last = "Ava", lastMine = true } } })
 	check(name .. ": dropped: it says who'd win it", text("Top/Cocoons/Cocoon1/Who") == "Last: Bot Zuzu" and text("Top/Cocoons/Cocoon2/Who") == "Last: you")
+	-- The finest one's place in the row: whose it is, by their face, and what's just become of it.
+	do
+		local list = cocoons()
+		local o = list[3]
+		local function now(state, holder, id, last, lastId, frames)
+			o.state, o.holder, o.holderId, o.last, o.lastId = state, holder, id, last, lastId
+			for _ = 1, frames do
+				Hud.update(view({ cocoons = list }), 1 / 30)
+			end
+			return text("Top/Cocoons/Cocoon3/Who")
+		end
+		local function photo()
+			local f = at("Top/Cocoons/Cocoon3"):FindFirstChild("Face")
+			return if f and f:FindFirstChild("Photo") then f.Photo.Image elseif f then "drawn" else "none"
+		end
+		Hud.update(view({ cocoons = {} }), 1 / 30)
+		check(name .. ": nobody has the finest one yet: no face, no word", now("untouched", nil, nil, nil, nil, 3) == "Legendary" and photo() == "none")
+		local chips = { at("Top/Cocoons/Cocoon1"), at("Top/Cocoons/Cocoon2"), at("Top/Cocoons/Cocoon3"), at("Top/Cocoons/Cocoon4") }
+		check(name .. ": it's near the middle, a little wider, and the rest keep their order", chips[1].LayoutOrder < chips[3].LayoutOrder and chips[3].LayoutOrder < chips[2].LayoutOrder and chips[2].LayoutOrder < chips[4].LayoutOrder and chips[3].Size.X.Offset > chips[1].Size.X.Offset and chips[2].Size.X.Offset == chips[1].Size.X.Offset)
+		check(name .. ": taken: it says so, with their headshot", now("held", "SomebodyWithLongName", "p501", nil, nil, 4) == "Taken!" and string.find(photo(), "id=501", 1, true) ~= nil, photo())
+		if dir then
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-best-taken.json")
+		end
+		check(name .. ": ...and then whose it is", now("held", "SomebodyWithLongName", "p501", nil, nil, 60) == "SomebodyWithLongName")
+		check(name .. ": stolen, by a computer player with a face of its own", now("held", "Bot Mo", "bot2", nil, nil, 4) == "Stolen!" and photo() == "drawn", photo())
+		if dir then
+			now("held", "Bot Mo", "bot2", nil, nil, 60)
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-best-bot.json")
+		end
+		check(name .. ": dropped: that, and then who had it last", now("loose", nil, nil, "Bot Mo", "bot2", 4) == "Dropped!" and now("loose", nil, nil, "Bot Mo", "bot2", 60) == "Last: Bot Mo" and photo() == "drawn")
+		o.mine = true
+		check(name .. ": yours: it says You!, straight away", now("held", "Ava", "p7", nil, nil, 1) == "You!" and string.find(photo(), "id=7&", 1, true) ~= nil)
+		if dir then
+			Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-best-mine.json")
+		end
+		check(name .. ": and only the one is told like that", at("Top/Cocoons/Cocoon1"):FindFirstChild("Face") == nil and text("Top/Cocoons/Cocoon1/Who") == "Bot Pip")
+	end
 	show("frozen", { caught = { name = "Freeze", left = 1.6 }, extra = 2, twist = "Rush" })
 	check(name .. ": frozen: it says so, and for how long", at("Caught").Visible and text("Caught") == "Frozen 2")
 	show("glitched", { caught = { name = "Glitch", left = 3.2 } })

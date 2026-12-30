@@ -777,9 +777,11 @@ function SHOW.surprises()
 	put(Models.star(), CF.new(31, 11, 0) * CF.Angles(0, 0, -0.3))
 	Models.mark(W, V.new(29, 0, 0), 12)
 end
+local sky: any = nil
 function SHOW.arena()
 	local Room = Load.module("src/shared/Room")
 	Load.module("src/server/World/Arena").build(W)
+	sky = Load.module("src/client/Views/Mood").LIGHTS[Room.map]
 	local Cocoon = Load.module("src/shared/Models/Cocoon")
 	for k, at in Room.Spots do
 		if k <= 9 then
@@ -998,6 +1000,10 @@ function SHOW.battle()
 	local b = Monarch.build(nil)
 	MonarchView.still(b, "Petals", 0.5, CF.new(Domain.CENTRE + V.new(0, 1.5, -4)) * CF.Angles(0, math.pi, 0))
 	settle(b.model)
+	sky = Load.module("src/client/Views/Mood").LIGHTS[process.env.LOOK_SKY or "Night"]
+	if process.env.LOOK_HOT then
+		MonarchView.lit(b, tonumber(process.env.LOOK_HOT) :: number)
+	end
 	b.model.Parent = W
 	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
 	for k, at in { V.new(-4, 0, 30), V.new(7, 0, 21), V.new(-15, 0, 24) } do
@@ -1078,6 +1084,7 @@ function SHOW.domain()
 		if d:IsA("BasePart") then n += 1; d.CFrame = d.CFrame - Domain.CENTRE end
 	end
 	print("parts", n)
+	sky = Load.module("src/client/Views/Mood").LIGHTS[process.env.LOOK_SKY or "Night"]
 	local Wings = Load.module("src/shared/Models/Wings")
 	for _, side in { -1, 1 } do
 		Wings.side(W, CF.new(side * 8, 66, -166) * CF.Angles(0, side * 0.2, 0), side, 92, Wings.Vespera, 3)
@@ -1088,7 +1095,7 @@ function SHOW.gate()
 	local Lobby, Gate = Load.module("src/server/World/Lobby"), Load.module("src/server/World/Gate")
 	local Plot, GateView = Load.module("src/shared/Plot"), Load.module("src/client/Views/GateView")
 	local folder = Lobby.build(W)
-	Gate.build(folder)
+	Load.module("src/shared/Finish").on(Gate.build(folder), "Realm")
 	GateView.still(tonumber(process.env.LOOK_OPEN or "1"))
 	W.GateView.GateWings.Core.CFrame = GateView.FRAME
 	settle(W.GateView)
@@ -1098,6 +1105,7 @@ function SHOW.gate()
 end
 function SHOW.base()
 	Load.module("src/server/World/Base").build(W, CF.new(), 1)
+	Load.module("src/shared/Finish").on(W, "Base")
 	Kit.block(W, "Grass", V.new(200, 1, 200), CF.new(0, -0.55, -20), Palette.Grass, { studs = "T" })
 	local Plot = Load.module("src/shared/Plot")
 	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
@@ -1616,7 +1624,6 @@ function SHOW.orinfaces()
 	Kit.block(W, "Back", V.new(80, 30, 1), CF.new(0, 0, 8), rgb(58, 44, 104), { shadow = false })
 end
 -- One of the owner's shows over the island: LOOK_SKY says which sky, LOOK_T how far into it (seconds).
-local sky: any = nil
 function SHOW.show()
 	SHOW.lobby()
 	local Base = Load.module("src/server/World/Base")
@@ -1783,4 +1790,7 @@ for _, b in W:GetDescendants() do
 	end
 end
 local night = what == "observatory" or process.env.NIGHT ~= nil
-require("../tools/view/export")(W, if sky then { ClockTime = sky.time, Brightness = sky.bright, Ambient = sky.ambient:Lerp(rgb(0, 0, 0), 0.35), OutdoorAmbient = sky.outdoor, ExposureCompensation = sky.exposure - 0.35, sky = sky } elseif night then { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0 } else { ClockTime = 14, Brightness = 2, Ambient = rgb(92, 86, 120), OutdoorAmbient = rgb(110, 104, 140), ExposureCompensation = 0 }, out)
+-- (The island's own afternoon, as server/World/Sky sets it: the blue overhead is Roblox's.)
+local day = { time = 15.1, bright = 3, ambient = rgb(74, 76, 92), outdoor = rgb(108, 114, 134), top = rgb(255, 232, 196), exposure = 0.08, air = 0.26, airColour = rgb(206, 220, 236), airFade = rgb(92, 146, 220) }
+local look = sky or (if night then nil else day)
+require("../tools/view/export")(W, if look then { ClockTime = look.time, Brightness = look.bright, Ambient = look.ambient:Lerp(rgb(0, 0, 0), 0.35), OutdoorAmbient = look.outdoor, ExposureCompensation = look.exposure - 0.35, EnvironmentSpecularScale = 1, sky = look } else { ClockTime = 0.4, Brightness = 2, Ambient = rgb(92, 94, 136), OutdoorAmbient = rgb(134, 138, 194), ExposureCompensation = 0, EnvironmentSpecularScale = 1 }, out)

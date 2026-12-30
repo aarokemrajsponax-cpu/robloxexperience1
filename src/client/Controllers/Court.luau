@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local First = require(ReplicatedStorage.Shared.First)
 local Domain = require(ReplicatedStorage.Shared.Domain)
+local Vespera = require(ReplicatedStorage.Shared.Vespera)
 local Eastern = require(ReplicatedStorage.Shared.Eastern)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -723,6 +724,23 @@ end
 
 local MUSIC = { "waltz", "storm", "fury" }
 
+-- Which side of the screen a blow comes from: right and ahead are 1. Nil when it's right on top of them.
+-- (A strip comes from its middle line, not from where it starts.)
+function Court.side(h: { at: Vector3, shape: string, look: Vector3, lands: number, turn: number? }, at: Vector3, look: Vector3, now: number): Vector2?
+	local gap = h.at - (at - Domain.CENTRE)
+	gap = V(gap.X, 0, gap.Z)
+	if h.shape == "line" then
+		local way = if h.turn then Vespera.spin(h.look, h.turn * math.max(0, now - h.lands)) else h.look
+		gap -= way * gap:Dot(way)
+	end
+	local ahead = V(look.X, 0, look.Z)
+	if gap.Magnitude < 2 or ahead.Magnitude < 0.05 then
+		return nil
+	end
+	gap, ahead = gap.Unit, ahead.Unit
+	return Vector2.new(gap:Dot(V(-ahead.Z, 0, ahead.X)), gap:Dot(ahead))
+end
+
 -- In the Domain. Returns what the rest of the screen should be: nothing at all (a film, or the end),
 -- or this player's own things.
 function Court.step(now: number, dt: number, serverNow: number, camera: Camera?): { bare: boolean, down: boolean }
@@ -838,6 +856,7 @@ function Court.step(now: number, dt: number, serverNow: number, camera: Camera?)
 		down = if out then { left = if type(rises) == "number" then math.max(0, rises - serverNow) else nil, lives = mine("Lives") or 0, help = if type(help) == "number" then help / 100 else nil } else nil,
 		lift = if fighting and not out then lifting(at) else nil,
 		danger = coming ~= nil and not coming.share and coming.lands - serverNow < 0.9,
+		from = if coming and at and camera then Court.side(coming, at, camera.CFrame.LookVector, serverNow) else nil,
 		quiet = film ~= nil,
 		skip = film ~= nil and film.kind == "Enter" and player:GetAttribute("Seen") == true,
 	}, dt)

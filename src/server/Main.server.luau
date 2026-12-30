@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Finish = require(ReplicatedStorage.Shared.Finish)
 local Steady = require(ReplicatedStorage.Shared.Steady)
 local Arena = require(script.Parent.World.Arena)
 local Festival = require(script.Parent.World.Festival)
@@ -54,7 +55,7 @@ RoundService.start()
 if Config.Vespera.on then
 	-- Vespera: her gate on the island, her Domain a long way off, and the battle itself.
 	Steady.run("Vespera", function()
-		Gate.build(lobby)
+		Finish.on(Gate.build(lobby), "Realm")
 		Realm.build(Workspace)
 		Court.onFloor = Realm.reach
 		Court.start()
