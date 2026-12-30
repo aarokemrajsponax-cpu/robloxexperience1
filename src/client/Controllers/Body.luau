@@ -362,8 +362,10 @@ function Body.start()
 			return
 		elseif ELSEWHERE[input.KeyCode] then
 			Body.press(false)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			Body.press(false, 0.4) -- (clicking on things to see what they do; or only turning the camera)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Body.press(false, 0.4) -- (clicking on things to see what they do)
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			Body.press(false, 0.12) -- (on a phone that's how anybody looks round: it takes a lot of it to mean anything)
 		end
 	end)
 end

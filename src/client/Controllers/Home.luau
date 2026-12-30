@@ -1286,7 +1286,7 @@ local function ideas(y: You, serverNow: number): Ideas.Now
 	c.invite = inviting
 	local at = whereabouts
 	c.near = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -36)) < 52
-	c.sight = if at then Ideas.sight(y.save, at, been) else nil
+	c.sight = if at then Ideas.sight(y.save, at, been, Body.how.cross > 0.25) else nil
 	-- (Who else is here: somebody who's been at it for ages, and somebody who hasn't. Shared/Ideas, "mentor".)
 	c.old, c.young = nil, nil
 	for _, p in Players:GetPlayers() do

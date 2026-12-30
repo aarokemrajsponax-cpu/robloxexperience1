@@ -365,6 +365,18 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   never while they're busy, never the Robux shop. About the other shops he only ever says that they're worth a look, never
   what to get there; the line at the top of the screen does the same for a few seconds, every few battles. Three
   sent off, or Tips turned off in Settings, and he stops.
+- **How they're getting on** (`src/client/Controllers/Body.luau`). Their own screen watches how they move, where they
+  look and what they press, and keeps a few numbers from 0 to 1. Hopping on the spot, running in circles or flicking
+  through menus is **bored**: he speaks up in ten or fifteen seconds, not thirty, with something they haven't seen. Up and down,
+  stopping to look about, pressing things that do nothing or swinging at nobody is **lost**: he says the one plain next
+  thing, and in a battle the steps come back for as long as it lasts, even after the first two. One battle straight after
+  another is **keen**: a harder one. Robbed or knocked out at the end, or losing twice running, and showing it, is **cross**: a kind
+  word and something nice to do (cuddle a pet, the phone, a walk), and nothing about shops or battles till they're over it.
+  Nobody at the keyboard: nothing at all. Somebody who's doing it all before they're told isn't told. None of it's saved or sent
+  anywhere, and the money, the odds and the bots never hear of it.
+- **There's an island out there.** Somebody hanging about their base doing nothing hears of one thing on the island they haven't
+  been to this visit (`Plot.Sights`: the stands, the board, the gate, the pond, the summerhouse), and **Show me** lights the
+  way, round the buildings. First of all for whoever has never left home; not for people who go exploring anyway.
 - **Vespera, if they like.** After a few battles, when her gate's open and they can pay for it, he tells them who
   she is and asks whether they'd like to fight her: **Yes** or **No**. Yes, and the lights on the ground lead to her
   gate. No: "Alright. Perhaps another time.", and that's all that happens. He may ask again a good many battles later, in
@@ -373,11 +385,13 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   may suggest to either of them that they go up together.
 - **Getting to know somebody** (`src/shared/Mind.luau`, `Config.Mind`). The game notes a few things about how
   somebody plays: whether they go straight back up or look round first, take up his ideas or wave them away, win or lose,
-  like a dare, and what they spend their time on. Each is one number that moves a little at a time, counts for nothing
+  like a dare, go after other people's cocoons or hold on to their own, what they spend their time on, and which sort of pet
+  they pick to walk with, train and cuddle. Each is one number that moves a little at a time, counts for nothing
   until there's enough to go by, and fades with the days, so nobody's ever put in a box. It decides how often he speaks
-  (from a bit more than usual to four times less), which ideas come first, which he drops, and a small push up
+  (from a bit more than usual to four times less), which ideas come first, which he drops, some of what he says when they win, which missing pet he mentions, and a small push up
   or down for the bots. It's all from inside the game, it's kept in their save with everything else and goes
-  nowhere else, it's never mentioned to them, and nothing about Robux is in it. What the bots go by is only what the server saw
+  nowhere else, it's never mentioned to them, and nothing about Robux is in it. What's in a cocoon is the same throw of the
+  same dice for everybody. What the bots go by is only what the server saw
   itself.
 - **Talking to him.** Walk up and press the button: how to play (six short topics), a tip that suits
   what you have, and Vespera. Keyboard, mouse, touch and gamepad all work.
@@ -639,7 +653,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

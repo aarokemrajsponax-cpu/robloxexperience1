@@ -100,25 +100,26 @@ local function trails(money: number): string?
 end
 
 -- Out on the island: what each thing is called on the way to it, and what he says about it. All of it's there
--- (server/World/Lobby, Festival and Gate). `from`: not before they've been in this many battles.
-type About = { name: string, say: string, from: number? }
+-- (server/World/Lobby, Festival and Gate). `from`: not before they've been in this many battles. `calm`: nothing's
+-- for sale there and nobody's keeping score, so it'll do for somebody who's cross.
+type About = { name: string, say: string, from: number?, calm: boolean? }
 Ideas.SIGHTS = {
 	Weapons = { name = "the weapons stand", say = "Have you seen the weapons stand? There are three of them out on the counter!" },
 	Abilities = { name = "the abilities stand", say = "Have you seen the abilities? They're at the red stand, out on the island." },
 	Style = { name = "trails and auras", say = "Have you seen the purple stand? It's all trails and auras over there!" },
-	Event = { name = "the giant cocoon", say = "Have you seen the GIANT cocoon? It's on the roof of a stand over there!" },
+	Event = { name = "the giant cocoon", say = "Have you seen the GIANT cocoon? It's on the roof of a stand over there!", calm = true },
 	Leaders = { name = "the TOP PLAYERS board", say = "Have you seen the TOP PLAYERS board? It says who's won the most cocoons." },
 	Gate = { name = "the huge gate", say = "Have you seen the huge gate at the edge of the island? It's worth the walk.", from = 3 },
-	Pond = { name = "the pond", say = "There's a pond out past the fountains, with stepping stones. Have you seen it?" },
-	Summerhouse = { name = "the summerhouse", say = "There's a little summerhouse out in the park. Have you been in it yet?" },
+	Pond = { name = "the pond", say = "There's a pond out past the fountains, with stepping stones. Have you seen it?", calm = true },
+	Summerhouse = { name = "the summerhouse", say = "There's a little summerhouse out in the park. Have you been in it yet?", calm = true },
 } :: { [string]: About }
 -- The one to send them to: near rather than far, and what they like before what they don't. `been`: where they've
--- been this time.
-function Ideas.sight(save: any, at: Vector3, been: { [string]: boolean }): string?
+-- been this time. `cross`: they are, just now.
+function Ideas.sight(save: any, at: Vector3, been: { [string]: boolean }, cross: boolean?): string?
 	local best: string?, least = nil, math.huge
 	for _, sight in Plot.Sights do
 		local about = Ideas.SIGHTS[sight.id]
-		if about and not been[sight.id] and save.rides >= (about.from or 0) and (sight.id ~= "Gate" or Config.Vespera.on) then
+		if about and not been[sight.id] and (about.calm or not cross) and save.rides >= (about.from or 0) and (sight.id ~= "Gate" or Config.Vespera.on) then
 			local like = if save.mind then Mind.liking(save.mind, string.lower(sight.id)) else 0
 			local far = (sight.at - at).Magnitude - like * 60
 			if far < least then
@@ -427,7 +428,8 @@ function Ideas.best(save: any, c: Now, told: { [string]: boolean }, manner: stri
 			local score = (if new then 100 else 0) - k + (if kind.like and save.mind then Mind.liking(save.mind, kind.like) * LIKED else 0) + (if way and kind.way == way then SUITS else 0) + (if fit then fit[kind.id] or 0 else 0)
 			if score > most then
 				local found = kind.find(save, c)
-				if found then
+				local about = if found and found.go.walk then Ideas.SIGHTS[found.go.walk] else nil
+				if found and not (manner == "cross" and about and not about.calm) then
 					best, most = idea(kind, found, new), score
 				end
 			end
