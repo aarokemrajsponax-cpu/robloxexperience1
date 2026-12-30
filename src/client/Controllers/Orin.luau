@@ -685,6 +685,8 @@ local function notice(at: Vector3, ready: boolean)
 		else
 			say({ if last.won then one("beat", Book.EVENT.beat) else one("lost", Book.EVENT.lost) }, { sure = true, wait = 1.5, life = 60 })
 		end
+	elseif wonAt and s.rides >= Config.Economy.learning and s.rides <= Config.Economy.learning + 3 and heard("done") and not heard("free") then
+		lesson("free")
 	elseif wonAt then
 		-- Back from the arena. (Not every time.)
 		local n = s.won - (wonAt :: number)

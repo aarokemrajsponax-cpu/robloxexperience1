@@ -43,8 +43,10 @@ export type View = {
 	close: BasePart?, -- the cocoon that could be picked up from here
 	cocoons: { any },
 	fighters: { Model },
+	nameOf: (Model) -> string,
 	me: string,
 	hunted: number,
+	thief: string?, -- whoever took theirs, for as long as he has it (Controllers/Tension)
 	shove: boolean,
 	boost: boolean,
 	abilities: { { name: string, left: number } }?, -- in their slots
@@ -169,6 +171,7 @@ function Coach.step(v: View): Guide?
 	end
 	local near: Model?, nearFar = nil, math.huge -- the nearest rival on their feet
 	local got: Model?, gotFar = nil, math.huge -- and the nearest with a cocoon
+	local thief: Model? = nil -- (or the one with theirs)
 	for _, m in v.fighters do
 		local r = if m:GetAttribute("Fighter") ~= v.me and m:GetAttribute("Out") ~= true then rootOf(m) else nil
 		if r then
@@ -179,7 +182,13 @@ function Coach.step(v: View): Guide?
 			if m:GetAttribute("Holding") ~= nil and far < gotFar then
 				got, gotFar = m, far
 			end
+			if v.thief and not v.holding and m:GetAttribute("Fighter") == v.thief and m:GetAttribute("Holding") ~= nil then
+				thief = m
+			end
 		end
+	end
+	if thief then
+		got = thief
 	end
 	local gotRoot = if got then rootOf(got) else nil
 	local trick: { name: string, slot: number }? = nil
@@ -200,6 +209,7 @@ function Coach.step(v: View): Guide?
 		taken = gotRoot ~= nil,
 		near = gotRoot ~= nil and Swing.meets(v.weapon, at, look, gotRoot.CFrame.Position, 0.5),
 		close = if near then nearFar else nil,
+		thief = if thief then v.nameOf(thief) else nil,
 		hunted = v.hunted, shove = v.shove, boost = v.boost,
 		trick = trick,
 	})

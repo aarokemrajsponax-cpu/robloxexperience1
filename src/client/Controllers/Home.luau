@@ -49,6 +49,7 @@ local Menus = require(script.Parent.Parent.UI.Menus)
 local OwnerPanel = require(script.Parent.Parent.UI.OwnerPanel)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Pointer = require(script.Parent.Parent.UI.Pointer)
+local Surround = require(script.Parent.Parent.UI.Surround)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
 local Cheer = require(script.Parent.Cheer)
@@ -102,7 +103,6 @@ local showAt = 0 -- and when
 local SHOWN = 60 -- seconds the arrows to it stay
 local go: (() -> ())? = nil -- what GO does just now
 local pressing: string? = nil -- the button on the screen that does what's next, for somebody new: "Use" or "Play"
-local builtAt: number? = nil -- how far they'd got with training and buying when they came home (`built`)
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
 local free = false -- to have the phone out (Home.phone)
 local OFFER = 45 -- seconds a free try is on the goal line for, once a visit
@@ -154,7 +154,7 @@ local function apply(s: any)
 	Music.group.Volume = s.music
 	Sounds.group.Volume = s.sounds
 	Effects.calm = s.calm
-	Cue.calm, Trail.calm, Practice.calm = s.calm, s.calm, s.calm
+	Cue.calm, Trail.calm, Practice.calm, Surround.calm = s.calm, s.calm, s.calm, s.calm
 	AuraView.calm = s.calm
 	Billing.calm = s.calm
 	StyleView.calm = s.calm
@@ -894,7 +894,8 @@ local function chasing(): boolean
 end
 function NEWS.runaway(e)
 	if chasing() and Config.Rarities[e.rarity] then
-		Herald.show({ title = "A cocoon got loose!", line = "Run outside and tag it! The last tag keeps it.", colour = Look.rarity(e.rarity), cocoon = e.rarity, life = 4.5, sound = "notice", first = true })
+		Surround.burst(Look.rarity(e.rarity), 1, 1.4)
+		Herald.show({ title = "A " .. string.upper(e.rarity) .. " cocoon got loose!", line = "Hardly anybody ever sees this. Go and TAG IT!", colour = Look.rarity(e.rarity), cocoon = e.rarity, life = 4.5, sound = "notice", first = true })
 	end
 end
 function NEWS.caught(e)
@@ -914,7 +915,7 @@ function NEWS.caught(e)
 end
 function NEWS.gone(_e)
 	if chasing() then
-		Toasts.show("It got away! Another one will turn up soon.", Palette.Blue)
+		Toasts.show("It got away! What a run, though.", Palette.Blue)
 	end
 end
 function NEWS.party(e)
@@ -1173,22 +1174,6 @@ local function around(stops: { Vector3 }, at: Vector3): { Vector3 }
 	return out
 end
 
--- How much training and buying they've ever done. A bit of it, and then it's back to what it's for: somebody
--- who's shown one more thing to train after another never gets to have a go with it.
-local BUILD, FIRST = 3, 1 -- so many each time they're home; and in their first few rounds
-local function built(s: any): number
-	local n = s.spaces + (s.stars or 0)
-	for _, level in s.levels do
-		n += level
-	end
-	for _, list in { s.weapons, s.abilities } do
-		for _ in list do
-			n += 1
-		end
-	end
-	return n
-end
-
 -- What Orin goes by when he thinks of something they could do (Shared/Ideas).
 local onPad = 0 -- how much there is on the pad just now
 local ideas_: Ideas.Now = { now = 0, me = player.UserId, income = 0, pad = 0, day = nil, storm = false, starts = nil, friends = 0, invite = false }
@@ -1228,7 +1213,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		end
 	end
 	local loose = if fresh() or not has("Runaway") then nil else Runaway.on(serverNow)
-	local learning, led = First.learning(s), First.led(s) -- (`led`: they're shown the way without asking)
+	local led = First.led(s) -- (they're shown the way without asking)
 	if Bandit.on() then
 		local spot = Bandit.spot()
 		pressing = if at and Bandit.near(at) then "Use" else nil
@@ -1296,10 +1281,10 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		return "Open your " .. ready.rarity .. " cocoon!", if showMe == "nest" or led then to(spot) else {}, if led then nil else function()
 			lead("nest")
 		end
-	elseif s.rides < 2 then
-		-- (Only been up the once: round again.)
+	elseif led then
+		-- (Only been up the once: round again, and that's all the guide there is.)
 		pressing = "Play"
-		return "Press PLAY to win another cocoon!", {}
+		return "Press PLAY for battle number 2!", {}
 	end
 	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
 	if not (s.counts and s.counts.Trade) and spare then
@@ -1320,12 +1305,6 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	end
 	-- (Nothing pressing: something to save for, so there's always a next thing.)
 	local next_ = Economy.next(s)
-	local from = builtAt or built(s)
-	builtAt = from
-	if next_ and s.money >= next_.price and built(s) - from >= (if learning then FIRST else BUILD) then
-		pressing = "Play"
-		return "You're stronger now! Press PLAY!", {}
-	end
 	local first, to_ = Ideas.get(s, ideas(y, serverNow))
 	if first and to_ then
 		pressing = "Go"
@@ -1342,15 +1321,8 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			local stop, steps, what = road(y)
 			if stop and stop.at - steps <= 2 then
 				local n = stop.at - steps
-				return string.format("%s: %s!", if n == 1 then "1 more round" else n .. " steps to go", if stop.cocoon then Short.one(what) else what), {}, function()
-					Menus.open("Goals")
-					Menus.tab("Road")
-				end
-			end
-			if learning then
-				-- (And how to come by it.)
-				pressing = "Play"
-				return string.format("PLAY to earn %s! %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
+				-- (A round is a step, so that's where it takes them.)
+				return string.format("%s: %s!", if n == 1 then "1 more round" else n .. " more rounds", if stop.cocoon then Short.one(what) else what), {}, play
 			end
 			return string.format("%s: %s / %s", Short.first(next_.name), Short.money(has), Short.money(next_.price)), {}
 		end
@@ -1542,7 +1514,7 @@ function Home.start(screen: Vector2, touch: boolean)
 		end
 	end)
 	player:GetAttributeChangedSignal("Place"):Connect(function()
-		staying, builtAt = false, nil
+		staying = false
 		if arrived then
 			Doors.open()
 		end
@@ -1898,7 +1870,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		has = has,
 		locked = First.locked(y.save) or Practice.on(),
 		fight = Practice.on(),
-		press = if First.learning(y.save) and not Orin.chatting() and not Orin.suggesting() then pressing else nil,
+		press = if First.led(y.save) and not Orin.chatting() and not Orin.suggesting() then pressing else nil,
 		prompt = p,
 		phone = has("Phone"),
 		away = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -44)) > 60,

@@ -125,8 +125,12 @@ function Arena.round(opts)
 		if opts.fresh and k == 1 then
 			match.contest.fighters.f1.fresh = true
 			match.contest.fighters.f1.comeback = opts.comeback
-		elseif opts.ease and k == 1 then
+		end
+		if opts.ease and k == 1 then
 			match.contest.fighters.f1.ease = opts.ease
+		end
+		if opts.first and k == 1 then
+			match:first("f1")
 		end
 	end
 	local spots = table.clone(Room.Spots)

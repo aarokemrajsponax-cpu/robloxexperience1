@@ -48,6 +48,7 @@ local Blink = require(UI:WaitForChild("Blink")) :: any
 local Doors = require(UI:WaitForChild("Doors")) :: any
 local Herald = require(UI:WaitForChild("Herald")) :: any
 local Hud = require(UI:WaitForChild("Hud")) :: any
+local Surround = require(UI:WaitForChild("Surround")) :: any
 local Look = require(UI:WaitForChild("Look")) :: any
 
 local C = Config.Contest
@@ -774,6 +775,9 @@ local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck:
 		-- (And down they come.)
 		task.delay(Poses.FALL, Effects.dust, there - Vector3.new(0, 2.7, 0), 13)
 	end
+	if e.target == me then
+		Surround.burst(Surround.BAD, 0.8, 0.8)
+	end
 	Sounds.play("out", if close then nil else { at = there })
 	task.delay(0.22, Sounds.play, "outSlide", if close then nil else { at = there })
 end
@@ -875,17 +879,36 @@ function ON.grabbed(e, at, own)
 		settling = os.clock() + 0.25
 		Effects.word(if even then "REVENGE!" elseif stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 46 else 36)
 		Effects.punch(if stolen then 0.8 else 0.5)
+		if stolen then
+			Surround.burst(Surround.GOOD, if even then 1 else 0.7, if even then 1.1 else 0.7)
+		end
 		if stolen and at then
 			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
 			Sounds.play("steal")
 		end
 	elseif e.from == me and at then
 		Effects.word("TOOK YOURS!", up, Palette.Red, 34)
+		Surround.burst(Surround.BAD, 1, 1)
+		Effects.shake(0.9)
 		Sounds.play("nope")
 		local model = modelOf(e.who)
 		if model then
 			Tension.robbed(os.clock(), tostring(e.who), nameOf(model), tonumber(e.object) or 0)
 		end
+	end
+end
+-- Somebody's been sent after what this player's holding: a fright, from every side at once.
+function ON.hunt(e, at)
+	if e.target ~= me or held() == nil then
+		return
+	end
+	local model = modelOf(e.who)
+	Tension.hunt(os.clock(), if model then nameOf(model) else "Somebody")
+	Surround.burst(Surround.BAD, 0.75, 0.9)
+	Sounds.play("notice", { pitch = 0.8 })
+	Sounds.play("beat", { pitch = 1.1 })
+	if at then
+		Effects.word("!", at + Vector3.new(0, 6, 0), Palette.Red, 70)
 	end
 end
 -- ...and with next to no time left. Everyone sees this one, wherever they are.
@@ -913,6 +936,7 @@ function ON.rush()
 	end
 	local at = where(me)
 	Tension.rush(os.clock(), held() ~= nil)
+	Surround.burst(Palette.Orange, 0.7, 0.9)
 	Sounds.play("go")
 	Effects.punch(0.5)
 	if at then
@@ -1307,6 +1331,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 			local at = where(me)
 			if at and not Home.atHome() then
 				Sounds.play(if grand then "winBig" else "win")
+				Surround.burst(Surround.GOOD, 1, 1.4)
 				Effects.bits(at + Vector3.new(0, 4, 0), Palette.Confetti, 26, 34, 0.6, 1.4)
 				Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 40, 26, 1.4)
 			end
@@ -1350,6 +1375,7 @@ local function putUp(first: boolean)
 	Look.scale, size = Look.fit(fitted, touch)
 	local parent = player:WaitForChild("PlayerGui")
 	Blink.mount(parent)
+	Surround.mount(parent, size)
 	Hud.unmount()
 	Hud.mount(parent, touch, size)
 	if first then
@@ -1576,6 +1602,7 @@ local function draw(dt: number)
 	local ends = state:GetAttribute("EndsAt")
 	Steady.run("Fitting the screen", refit, now)
 	Steady.run("Home", Home.step, now, dt, phase)
+	Steady.run("The edges", Surround.step, dt)
 	Steady.run("The phone", Home.phone, now, dt, phase, if type(ends) == "number" then math.max(0, ends - serverNow) else 0, playing())
 	if not touch then
 		Around.quiet(Home.reading())
@@ -1741,6 +1768,11 @@ local function draw(dt: number)
 		Music.prepare("arena") -- (the next fight's song is there before it's wanted)
 	end
 	Effects.finale(build)
+	if final and playing() and time <= 5 and not mine("Out") then
+		-- (The last five: in and out with every tick, gold for whoever has one and red for whoever hasn't.)
+		local tick = time - math.floor(time)
+		Surround.glow("last", if own then Surround.GOOD else Surround.BAD, (0.3 + 0.5 * tick * tick) * (0.6 + 0.4 * build))
+	end
 
 	local out = mine("Out") == true
 	outSince = if out then outSince or now else nil
@@ -1764,6 +1796,7 @@ local function draw(dt: number)
 			root = rootOf(player.Character), camera = camera,
 			weapon = view.weapon, swing = Hud.does(view.weapon),
 			holding = own ~= nil, close = close, cocoons = cocoons(), fighters = Plates.fighters(), me = me,
+			nameOf = nameOf, thief = Tension.marked(now),
 			hunted = danger,
 			shove = now - shoveAt >= C.shoveCooldown, boost = mine("BoostReady") == nil,
 			abilities = view.abilities,

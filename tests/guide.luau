@@ -201,7 +201,9 @@ do
 	-- They do just what they're told, from the moment they're let go.
 	local Room, Motion = Load.module("src/shared/Room"), Load.module("src/server/Motion")
 	local seen, order, rings, longest, blank, heard = {}, {}, {}, 0, 0, ""
-	local won, titles, clocked = false, {}, false
+	local won, titles, clocked, backs, frights = false, {}, false, 0, 0
+	local Surround = Load.module("src/client/UI/Surround")
+	Surround.last = nil
 	for n = 1, 20 * 110 do
 		tick(0.05)
 		local title = find("Fight"):FindFirstChild("Intro", true)
@@ -234,12 +236,23 @@ do
 		end
 		if step.id == "grab" and n % 4 == 0 then
 			Play.key("E")
+		elseif step.id == "back" and step.target then
+			backs += 1
+			Play.walkTo(step.target.CFrame.Position, 16)
 		elseif (step.id == "shove" or step.id == "hit") and n % 6 == 0 then
 			Play.key("F")
 		elseif step.id == "boost" and n % 10 == 0 then
 			Play.key("Q")
 		end
 		won = won or mine ~= nil
+		if Surround.last then
+			frights += 1
+			Surround.last = nil
+		end
+	end
+	local after = false
+	for t in seen do
+		after = after or has(t, "wants your cocoon! RUN!")
 	end
 	print("  told: " .. table.concat(order, " | "))
 	check("from the first second they can move, they're told where to run", has(order[1] or "", "Run to that cocoon") or has(order[1] or "", "Stay right here"), order[1])
@@ -247,6 +260,9 @@ do
 	check("...then which button, and it's marked", seen[if touch then "Tap Grab!" else "Press E to grab it!"] and rings.Grab, table.concat(order, " | "))
 	check("...then to hold on till the end", seen["Hold it till the clock hits 0!"] == true or not won, table.concat(order, " | "))
 	check("doing what it says gets them a cocoon in their hands", won)
+	check("...and then somebody comes for it, and it says so: how to run is learnt here", after or not won, table.concat(order, " | "))
+	check("...with a fright round the edges of the screen", frights > 0, frights)
+	print("  sent to get it back for " .. backs / 20 .. " seconds; " .. frights .. " bursts")
 	check("nobody talks over it: Orin's quiet up there", heard == "", heard)
 	check("the title says what it's all about, the first time", titles["GRAB A COCOON!"] == true)
 	check("while they hold one, it's the clock that's marked", clocked or not won)
@@ -420,14 +436,11 @@ do
 	press("Home/Menus/Weapons")
 	tick(0.5)
 	there, new = up(2)
-	check("a second battle: the next few", string.find(there, "Style Shop Codes", 1, true) ~= nil and string.find(there, "Phone", 1, true) == nil and string.find(new, "Style Shop Codes", 1, true) ~= nil, there .. " / " .. new)
+	check("a second battle: the next few", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Style Shop Codes Phone", 1, true) ~= nil, there .. " / " .. new)
 	snap("home-2")
 	there, new = up(3)
-	check("a third: the phone, and the season", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Phone", 1, true) ~= nil, there .. " / " .. new)
+	check("and a third: that's all of it", string.find(there, "Pets Goals Weapons Abilities Style Shop Codes Phone Friends", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil, there .. " / " .. new)
 	snap("home-3")
-	there, new = up(4)
-	check("and a fourth: that's all of it", string.find(there, "Pets Goals Weapons Abilities Style Shop Codes Phone Friends", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil, there .. " / " .. new)
-	snap("home-4")
 	local Book = Load.module("src/shared/OrinBook")
 	local function his()
 		local c = find("Pointer/Card/Words")

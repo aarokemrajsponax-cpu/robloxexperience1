@@ -118,9 +118,6 @@ for name, b in Book do
 			table.insert(bad, name .. " has no length")
 		end
 	end
-	if b.instead and not (Book[b.instead] and not Book[b.instead].instead) then
-		table.insert(bad, name .. " has no stand-in")
-	end
 end
 check("wins and hatchings are trumpets, and no guitars anywhere", #bad == 0 and Book.fanfare.takes[1].id == 1845463480 and Book.winBig.takes[1].id == 1845463480, table.concat(bad, ", "))
 Sounds.play("fanfare")
@@ -129,9 +126,16 @@ check("a tune cut out of a longer one dies away", tween and tween.on and tween.g
 Load.clock += 10
 local played = Load.played
 Sounds.play("steal")
-check("a cocoon out of somebody's hands has a sound of its own", played.steal == 1 and not played.stealBell)
-Load.clock += 1
-Load.preloads["rbxassetid://" .. Book.steal.takes[1].id]("", Load.roblox.Enum.AssetFetchStatus.Failure)
-Sounds.play("steal")
-check("...and if Roblox won't play it, the stand-in is heard", played.steal == 1 and played.stealBell == 1)
+check("a cocoon out of somebody's hands has a sound of its own", played.steal == 1)
+local voices = {}
+for name, b in Book do
+	for _, list in { b.takes, b.with or {} } do
+		for _, t in list do
+			if t.id == 6154138774 then
+				table.insert(voices, name)
+			end
+		end
+	end
+end
+check("...and it isn't somebody talking", #voices == 0, table.concat(voices, ", "))
 Load.done()

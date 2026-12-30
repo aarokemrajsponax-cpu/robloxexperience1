@@ -69,7 +69,6 @@ local function extra(book: SoundBook.Sound): { SoundBook.Take }
 	return book.with or NONE
 end
 
-local gone: { [string]: boolean } = {} -- those Roblox won't hand over
 -- Every sound, fetched ahead of time: the first swing of a bat should be heard as it's swung, not
 -- when it has finished loading.
 function Sounds.prepare()
@@ -78,30 +77,12 @@ function Sounds.prepare()
 		for k, take in book.takes do
 			local s = make(name, take, SoundService)
 			pools[name .. k] = { sounds = { s }, next = 0 }
-			if not book.instead then
-				table.insert(all, s)
-			end
+			table.insert(all, s)
 		end
 		for k, take in extra(book) do
 			local s = make(name .. "+" .. k, take, SoundService)
 			pools[name .. "+" .. k] = { sounds = { s }, next = 0 }
 			table.insert(all, s)
-		end
-	end
-	-- (One with a stand-in is fetched by itself, to hear at once if it can't be had.)
-	for name, book in SoundBook do
-		if book.instead then
-			local s = pools[name .. "1"].sounds[1]
-			task.spawn(function()
-				pcall(function()
-					ContentProvider:PreloadAsync({ s }, function(_id, status)
-						if status == Enum.AssetFetchStatus.Failure then
-							gone[name] = true
-							warn(string.format("Roblox won't play the sound '%s' (%s): '%s' is heard in its place.", name, s.SoundId, book.instead :: string))
-						end
-					end)
-				end)
-			end)
 		end
 	end
 	task.spawn(function()
@@ -195,10 +176,6 @@ local tails: { [Sound]: Tween } = {} -- those dying away
 function Sounds.play(name: string, how: How?)
 	local book = SoundBook[name]
 	if not book then
-		return
-	end
-	if book.instead and gone[name] then
-		Sounds.play(book.instead, how)
 		return
 	end
 	local h: How = how or {}

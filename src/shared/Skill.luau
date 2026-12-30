@@ -3,7 +3,8 @@
 -- do in them; and the computer players are only ever as good as that. It works like a thermostat: a
 -- round that went better than it should puts the number up a little, a worse one brings it down, so
 -- whoever they are they end up winning about as often as is fun. Computer players that are "better" think
--- faster, miss less and run smarter. They never have more health, speed or grip than the people they meet.
+-- faster, miss less and run smarter. And the further somebody has come, the more is asked of them: it's
+-- a game to get better at, so it never stops getting harder. They never have more health, speed or grip than the people they meet.
 
 local Config = require(script.Parent.Config)
 
@@ -27,10 +28,37 @@ function Skill.score(d: Did): number?
 	return math.clamp(W.won * won + W.held * held + W.aim * aim + W.trade * trade - W.out * math.min(d.outs, 3), 0, 1)
 end
 
+-- How far somebody has come, from 0 to nearly 1: battles, training and pets found, all told. What the game
+-- asks of them goes by this.
+export type Kept = { rides: number, levels: { [string]: number }, found: { [string]: any }, skill: number }
+function Skill.far(save: Kept): number
+	local F = S.further
+	local trained, ways, pets = 0, 0, 0
+	for _, level in save.levels do
+		trained += level
+		ways += 1
+	end
+	for _ in save.found do
+		pets += 1
+	end
+	local function part(what: string, much: number): number
+		return F.counts[what] * much / (much + F.half[what])
+	end
+	return part("battles", math.max(0, save.rides - 1)) + part("training", trained / math.max(1, ways)) + part("pets", pets)
+end
+
+-- How good the computer players are against them: as good as they are, and never less than they've come to be
+-- due for.
+function Skill.of(save: Kept): number
+	return math.max(save.skill, S.further.floor * Skill.far(save))
+end
+
 -- Their number after a round. `share`: how many of their rivals were computer players, from 0 to 1.
--- (Losing to a friend says little about the computer players.) `paid`: with something bought for Robux.
-function Skill.after(was: number, score: number, share: number, paid: boolean?): number
-	return math.clamp(was + S.step * share * (score - S.aim - (if paid then S.paid else 0)), 0, 1)
+-- (Losing to a friend says little about the computer players.) `paid`: with something bought for Robux. `far`:
+-- how far they've come. (The further, the less easily a round's meant to go, so the rivals go on getting better.)
+function Skill.after(was: number, score: number, share: number, paid: boolean?, far: number?): number
+	local aim = S.aim + (S.further.aim - S.aim) * (far or 0)
+	return math.clamp(was + S.step * share * (score - aim - (if paid then S.paid else 0)), 0, 1)
 end
 
 -- A number for each of three marks (worst, middling, best), and what's in between.

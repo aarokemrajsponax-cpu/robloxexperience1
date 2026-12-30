@@ -141,10 +141,14 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		return if save then First.ease(save) else 0
 	end
+	RoundService.first = function(player: Player): boolean
+		local save = Bases.saveOf(player)
+		return save ~= nil and save.rides <= 1
+	end
 	RoundService.comeback = Bases.comeback
 	RoundService.skill = function(player: Player): number
 		local save = Bases.saveOf(player)
-		return if save then save.skill else Config.Skill.start
+		return if save then Skill.of(save :: any) else Config.Skill.start
 	end
 	RoundService.onPlayed = function(player: Player, did: Skill.Did, share: number, rivals: string?)
 		local save, score = Bases.saveOf(player), Skill.score(did)
@@ -153,7 +157,7 @@ function Lift.start()
 			for _, name in save.slots do
 				paid = paid or (name ~= "" and Config.Abilities[name].premium == true)
 			end
-			save.skill = Skill.after(save.skill, score, share, paid)
+			save.skill = Skill.after(save.skill, score, share, paid, Skill.far(save :: any))
 		end
 		tried[player] = lent[player] or tried[player]
 		if did.won == 0 then

@@ -59,6 +59,11 @@ Book.LESSONS = {
 		{ say = "Good try! Next time, grab one early and RUN.", mood = "Happy", act = "Nod" },
 		{ say = "You've still got your own one. Open it!", mood = "Wink", act = "Point" },
 	},
+	-- (Home from their second: the guide's over.)
+	free = {
+		{ say = "Two battles! That's everything I had to teach you.", mood = "Happy", act = "Cheer" },
+		{ say = "The island's all YOURS now. Go and be the best on it!", mood = "Wink", act = "Wave" },
+	},
 	skipped = {
 		{ say = "You know your way around! Come and find me if you get stuck.", mood = "Wink", act = "Wave" },
 	},

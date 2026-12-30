@@ -71,6 +71,8 @@ do
 	s.cocoons[1].holder = nil
 	run(0.1)
 	check("...until they've lost it", Tension.marked(clock) == nil and line() ~= "Mia has your cocoon! Get it back!", line())
+	Tension.hunt(clock, "Bot Kevin")
+	check("somebody's sent after yours: it says who, and what to do about it", line() == "Bot Kevin wants your cocoon! RUN!", line())
 	Tension.reset()
 	s.cocoons[1].grip, s.left = 100, 45
 	run(0.1)
@@ -81,6 +83,83 @@ do
 	run(3)
 	check("in somebody's first rounds it leaves the talking to Orin", line() == nil, line())
 	Tension.reset()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Round the edges of the screen
+---------------------------------------------------------------------------------------------------
+do
+	local Surround = Load.module("src/client/UI/Surround")
+	local screen = require("@lune/roblox")
+	local holder = screen.Instance.new("Folder")
+	Surround.mount(holder, screen.Vector2.new(1280, 720))
+	local function seen(what)
+		local n, inside = 0, 0
+		for _, f in holder:GetDescendants() do
+			if f:IsA("Frame") and f.Visible and string.match(f.Name, "^" .. what) then
+				n += 1
+				-- (How near to the middle the inner end of a line comes, of the way out to its edge.)
+				local x, y = f.Position.X.Offset, f.Position.Y.Offset
+				local out = math.sqrt(x * x + y * y) - f.Size.Y.Offset / 2
+				local edge = math.min(640 / math.max(1e-3, math.abs(x)), 360 / math.max(1e-3, math.abs(y))) * math.sqrt(x * x + y * y)
+				inside += if what == "Line" and out < edge * 0.5 then 1 else 0
+			end
+		end
+		return n, inside
+	end
+	local function run(seconds)
+		for _ = 1, math.floor(seconds * 60 + 0.5) do
+			Surround.step(1 / 60)
+		end
+	end
+	Surround.clear()
+	run(0.2)
+	check("nothing's happened: nothing round the edges", seen("Edge") == 0 and seen("Line") == 0)
+	Surround.burst(Surround.BAD, 1, 0.8)
+	run(0.1)
+	local lines, inside = seen("Line")
+	check("a fright comes in from every side at once, and leaves the middle clear", seen("Edge") == 4 and lines > 30 and inside == 0, lines .. " lines, " .. inside .. " too far in")
+	run(0.9)
+	check("...and it's gone again in under a second", seen("Edge") == 0 and seen("Line") == 0)
+	Surround.glow("last", Surround.GOOD, 0.8)
+	run(0.02)
+	check("the last seconds light the edges, without any lines", seen("Edge") == 4 and seen("Line") == 0)
+	run(0.6)
+	check("...for as long as that's asked for", seen("Edge") == 0)
+	Surround.calm = true
+	Surround.burst(Surround.BAD, 1, 0.8)
+	run(0.1)
+	check("with less shaking on: colour, and no lines", seen("Edge") == 4 and seen("Line") == 0)
+	Surround.calm = false
+	Surround.clear()
+end
+
+---------------------------------------------------------------------------------------------------
+-- The very first battle: somebody's sent after what they hold, takes it, and they get it back (Server/Rival)
+---------------------------------------------------------------------------------------------------
+do
+	local Person = require("./person")
+	local N, sent, robbed, back, others = 24, 0, 0, 0, 0
+	for s = 1, N do
+		local map = Room.ORDER[s % #Room.ORDER + 1]
+		Room.use(map)
+		local p = Person.new("f1", 0.35, s)
+		p.guided = true
+		local _, m = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, first = true, fresh = true, ease = 0.5, drive = p.drive })
+		local r = m.rivals.f1
+		sent += if r.chased > 0 then 1 else 0
+		robbed += if r.robbed then 1 else 0
+		back += if r.robbed and r.regained then 1 else 0
+		if s <= 4 then
+			local _, plain = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, fresh = true, ease = 0.4, drive = Person.new("f1", 0.35, s).drive })
+			others += if plain.rivals.f1 then 1 else 0
+		end
+	end
+	print(string.format("  first battles: sent after %d of %d, robbed %d, got it back %d", sent, N, robbed, back))
+	check("in the first battle somebody comes for what they've got, nearly always", sent >= N * 0.8, sent)
+	check("...and gets it: that's how they learn it can be taken", robbed >= N * 0.7, robbed)
+	check("...and more often than not they get it back", back >= robbed * 0.6, back .. " of " .. robbed)
+	check("nobody's singled out like that again", others == 0, others)
 end
 
 ---------------------------------------------------------------------------------------------------

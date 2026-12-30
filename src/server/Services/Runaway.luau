@@ -20,7 +20,7 @@ folder.Name = "Runaway"
 folder.Parent = ReplicatedStorage
 
 local random = Random.new()
-local last: number? = nil -- which of the clock's fives there was one in
+local last: number? = nil -- which of the clock's fives it is: each of them, it might
 local tagged: { [Player]: number } = {}
 local running = false
 local wait_ = 0
@@ -142,7 +142,7 @@ function Runaway.step(dt: number)
 		if last ~= turn then
 			local first = last == nil
 			last = turn
-			if not first then
+			if not first and random:NextNumber(0, 100) < R.chance then
 				Runaway.loose()
 			end
 		end

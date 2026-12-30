@@ -109,6 +109,10 @@ end
 ---------------------------------------------------------------------------------------------------
 local eve = join("Eve", 901)
 tick(1)
+ask(eve, "ride")
+tick(0.3)
+check("nobody's up there before the raccoon's given their cocoon back", Round.peek().match == nil and homeOf(eve).save.rides == 0)
+ask(eve, "orin", "snatched")
 ask(eve, "skip")
 ask(eve, "ride")
 untilPhase("Look", 10)
@@ -329,6 +333,7 @@ do
 	local sam = join("Sam", 904)
 	tick(1)
 	ask(sam, "landed")
+	ask(sam, "orin", "snatched")
 	ask(sam, "skip")
 	local s = homeOf(sam).save
 	s.money, s.rides, s.earned = 200, 5, 0
@@ -433,7 +438,9 @@ do
 	local random = Load.Random.new(11)
 	local vic, kim = join("Vic", 910), join("Kim", 911)
 	tick(1)
+	ask(vic, "orin", "snatched")
 	ask(vic, "skip")
+	ask(kim, "orin", "snatched")
 	ask(kim, "skip")
 	local values = { true, false, 0, 1, 2, 5, 7, -1, 1.5, 1e300, -1e300, 1 / 0, -1 / 0, 0 / 0, "", "money", "luck", "fly", "size", "run", "Legendary", "Winter", "winter", "HATCH", "ABC123", "__index", string.rep("x", 5000), "\255\254", {}, { 1 }, 910, 911, Vector3.new(0 / 0, 0, 0), Enum.Material.Neon }
 	-- (Most of what's in each is what belongs there, or it would all be turned away at the door.)

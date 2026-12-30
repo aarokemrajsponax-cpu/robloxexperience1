@@ -47,21 +47,21 @@ function First.shows(save: Kept, name: string): boolean
 	return save.rides >= (from or 0)
 end
 
--- Their first few rounds: gentler rivals, plain rounds, no waiting.
+-- Their first two rounds, which are what the guide is: plain ones, and no waiting.
 function First.learning(save: Kept): boolean
 	return save.rides <= Config.Economy.learning
 end
 
--- And for a while after those the way to what's next is still drawn for them, without their asking.
+-- And while the guide's on, the way to what's next is drawn for them without their asking. (Up to their second
+-- battle. Home from that one nobody's leading them anywhere.)
 function First.led(save: Kept): boolean
 	return save.rides <= Config.First.led
 end
 
--- How easy the computer players go on them, from 1 to 0. (All at once would be a cliff: a clumsy beginner
--- wins nearly nine of their first rounds in ten, and would win four in ten of the ones straight after.)
+-- How easy the computer players go on them, from 1 to 0: a bit less every battle. (Never so easy that nobody
+-- comes near them: being left alone is the dullest thing that can happen to somebody.)
 function First.ease(save: Kept): number
-	local C = Config.First
-	return if First.learning(save) then 1 else C.ease[save.rides - Config.Economy.learning] or 0
+	return Config.First.ease[math.max(1, save.rides)] or 0
 end
 
 -- How much the screen helps in a round. 2: every step of the way, as it comes up. 1: only when they're stuck.

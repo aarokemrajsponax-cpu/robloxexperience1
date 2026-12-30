@@ -11,6 +11,7 @@ local Room = require(ReplicatedStorage.Shared.Room)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Swing = require(ReplicatedStorage.Shared.Swing)
+local Rival = require(script.Parent.Rival)
 
 local C = Config.Contest
 local FALL = 1.35 -- seconds somebody knocked out stays where it happened: down they go, and up comes the silk
@@ -89,6 +90,8 @@ type Self = {
 	crowned: number?,
 	danger: { { at: Vector3, reach: number } },
 	rushed: boolean, -- the last stretch has begun
+	rivals: { [string]: Rival.Rival }, -- for whoever's in their very first battle
+	leave: { [number]: number }, -- cocoons the computer players leave alone, and until when
 	swung: ((id: string, now: number) -> ())?,
 	onEvent: (event: Contest.Event) -> (),
 }
@@ -144,6 +147,8 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		crowned = nil,
 		danger = {},
 		rushed = false,
+		rivals = {},
+		leave = {},
 		swung = nil,
 		onEvent = onEvent,
 	} :: Self, Match)
@@ -200,6 +205,7 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.iced[id] = nil
 	self.decoys[id] = nil
 	self.traps[id] = nil
+	self.rivals[id] = nil
 	self.missing[id] = nil
 	self.falls[id] = nil
 	self.seen[id] = nil
@@ -654,6 +660,24 @@ local function stolen(self: Match, event: Contest.Event)
 	end
 end
 
+-- Their very first battle: somebody will be coming for them (Server/Rival).
+function Match.first(self: Match, id: string)
+	self.rivals[id] = Rival.new(id)
+end
+local function arena(self: Match): Rival.Round
+	return {
+		contest = self.contest,
+		brains = self.brains,
+		where = function(who: string): Vector3?
+			local body = self.bodies[who]
+			return body and body.feet()
+		end,
+		spare = function(object: number, till: number)
+			self.leave[object] = till
+		end,
+	}
+end
+
 -- What the rules decided, carried out: where a loose object lies, and how fast everyone goes.
 function Match.settle(self: Match)
 	for _, event in self.contest:take() do
@@ -678,8 +702,13 @@ function Match.settle(self: Match)
 			end
 		end
 		self.onEvent(event)
-		if event.kind == "grabbed" and event.from then
-			stolen(self, event)
+		if event.kind == "grabbed" then
+			if event.from then
+				stolen(self, event)
+			end
+			for _, rival in self.rivals do
+				rival:grabbed(arena(self), self.clock, self.left, event)
+			end
 		end
 		-- Knocked out: held where they were hit for a moment, so everyone sees it land; then wrapped
 		-- up at the quietest edge of the arena until they're ready.
@@ -819,6 +848,9 @@ local function view(self: Match, id: string, brain: BotBrain.Brain, now: number,
 		prize = self.prize,
 		crowned = self.crowned,
 		danger = self.danger,
+		leave = function(object: number): boolean
+			return (self.leave[object] or -math.huge) > now
+		end,
 	}
 end
 
@@ -841,6 +873,9 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 	end
 	if self.contest.open then
 		company(self, now, dt)
+		for _, rival in self.rivals do
+			rival:step(arena(self), now, dt, left)
+		end
 	end
 	self:settle()
 	self:chill(now)

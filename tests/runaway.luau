@@ -75,7 +75,23 @@ save.hatching, save.queue = {}, {}
 save.presents.day, save.goals.day = 1e6, 1e6
 tick(3)
 
--- By the clock.
+-- By the clock: hardly ever.
+check("one time in a thousand, and never anything plainer than a Celestial", R.chance == 0.1 and (function()
+	for _, k in R.kinds do
+		if Config.Rarities[k[1]].order < Config.Rarities.Celestial.order then
+			return false
+		end
+	end
+	return true
+end)())
+R.chance = 0
+local idle = true
+for _ = 1, R.every * 10 + 50 do
+	tick(0.1)
+	idle = idle and state() == nil
+end
+check("...so as good as every time, there's none", idle)
+R.chance = 100 -- (and this is the one in a thousand)
 local begun = nil
 for _ = 1, R.every * 10 + 50 do
 	tick(0.1)
@@ -87,7 +103,7 @@ end
 check("one gets loose by the clock, by itself", begun ~= nil and math.abs((begun - R.at) % R.every) < 1.5, begun and (begun - R.at) % R.every)
 tick(0.8)
 local s = state()
-check("...everybody on the island's told", shown("A cocoon got loose!") and string.find(find("Home/Goal/Text").Text, "Tag the runaway cocoon!", 1, true) ~= nil, find("Home/Goal/Text").Text)
+check("...everybody on the island's told", shown("cocoon got loose!") and string.find(find("Home/Goal/Text").Text, "Tag the runaway cocoon!", 1, true) ~= nil, find("Home/Goal/Text").Text)
 check("...one tagger: three tags", s.of == R.tags.first and s.left == s.of)
 check("...and it's drawn where the server has it", View.where ~= nil and (View.where - Shared.at(Shared.turn(s, now()), s.way).Position).Magnitude < 2.5 and Workspace:FindFirstChild("RunawayCocoon") ~= nil)
 
@@ -152,7 +168,7 @@ do
 	for _, k in R.kinds do
 		all += k[2]
 	end
-	check("what it is adds up to a hundred", all == 100)
+	check("what it is adds up to a hundred", math.abs(all - 100) < 1e-6)
 end
 local n, which = Play.cut()
 check("no words cut off anywhere on the way", n == 0, which)

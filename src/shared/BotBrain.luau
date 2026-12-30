@@ -45,6 +45,9 @@ export type Brain = {
 	watching: boolean, -- ...and until then it's only looking
 	dartAt: number, -- but for a quick slap now and then
 	lured: boolean?, -- whether it means to have a go at what a surprise has brought (nil: there's nothing)
+	sent: string?, -- somebody it's been sent after, for as long as they're holding one (Server/Rival)
+	gloats: number, -- and having got it, it stands there and laughs till then,
+	smug: number, -- and till then it only runs: no Boost, no shoving anybody off
 	random: Random,
 }
 export type View = {
@@ -60,6 +63,7 @@ export type View = {
 	prize: Vector3?, -- something worth hitting
 	crowned: number?, -- a cocoon worth more than it looks
 	danger: { { at: Vector3, reach: number } }?, -- ground to keep off
+	leave: ((object: number) -> boolean)?, -- a cocoon that's somebody else's to get back
 }
 export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | "ability3" | "ability4" | nil
 export type Wish = { go: Vector3?, act: Act | "drop", object: number?, face: Vector3? }
@@ -88,6 +92,9 @@ function BotBrain.new(id: string, k: number, random: Random, level: number?): Br
 		watching = false,
 		dartAt = 0,
 		lured = nil,
+		sent = nil,
+		gloats = 0,
+		smug = 0,
 		random = random,
 	}
 end
@@ -143,6 +150,7 @@ local function pick(brain: Brain, view: View, here: Vector3): number?
 		if (object.lockout[brain.id] or 0) > view.now then
 			score += 30
 		end
+		score += if view.leave and view.leave(id) then 300 else 0
 		if object.state == "held" then
 			local late = view.left <= B.lateJoin
 			score += if brain.who.habit == "chaser" then -10 elseif brain.who.habit == "patient" and not late then 60 elseif late then 0 else 25
@@ -343,21 +351,25 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			end
 		end
 		able = against(brain, view, who)
+		if now < brain.gloats then
+			return { face = nearAt }
+		end
+		local smug = now < brain.smug
 		local far = B.fleeFrom * brain.who.nerve * Skill.blend(B.nerve, able)
 		for _, s in seen do
 			if s.far < far then
 				table.insert(chasers, s.at)
 			end
 		end
-		local power = if nearest < 13
+		local power = if nearest < 13 and not smug
 			then ability({ Repel = nearest < 9, Shield = true, Grip = true, Decoy = true, Wind = me.health < 55, Dash = brain.fleeTo ~= nil, Helper = true, Guard = true, Freeze = nearest < 12, Glitch = nearest < 12, Hop = brain.fleeTo ~= nil, Trap = nearest > 4, Swap = nearest < 9, Comet = nearest > 6 })
 			else nil
 		if power and ready() then
 			local wish: Wish = { go = brain.fleeTo, act = power :: any }
 			return wish
-		elseif nearest < Config.Contest.shoveReach - 1 and now - me.shoveAt >= Config.Contest.shoveCooldown and ready() then
+		elseif not smug and nearest < Config.Contest.shoveReach - 1 and now - me.shoveAt >= Config.Contest.shoveCooldown and ready() then
 			return { go = brain.fleeTo, act = "shove" }
-		elseif nearest < 18 and canBoost and ready() then
+		elseif not smug and nearest < 18 and canBoost and ready() then
 			return { go = brain.fleeTo, act = "boost" }
 		end
 		if #chasers > 0 and (now >= brain.fleeUntil or not brain.fleeTo or flat(here, brain.fleeTo) < 5) then
@@ -448,6 +460,19 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			return strike(foe, at)
 		end
 		brain.foe = nil
+	end
+	-- Sent after somebody: straight at them, as fast as it can go, till they've let go of it.
+	local sent = brain.sent
+	if sent then
+		local them, at = view.contest.fighters[sent], view.where(sent)
+		if them and at and them.holding and not them.outUntil then
+			brain.target = them.holding
+			local far = flat(here, at)
+			if far > 12 and far < 48 and canBoost and ready() then
+				return { go = at, act = "boost" }
+			end
+			return strike(sent, at)
+		end
 	end
 	-- Something golden going by: half of them can't resist it.
 	local prize = view.prize

@@ -5,6 +5,7 @@ local Arena = require("./arena")
 local Person = require("./person")
 local Room = Load.module("src/shared/Room")
 local Skill = Load.module("src/shared/Skill")
+local First = Load.module("src/shared/First")
 local Config = Load.module("src/shared/Config")
 local process = require("@lune/process")
 local how, N, SKILL, LEVEL = process.args[1] or "climb", tonumber(process.args[2]) or 30, tonumber(process.args[3]), tonumber(process.args[4])
@@ -15,7 +16,7 @@ local WEAPONS = { "Bat", "Squeaker", "Slap", "Pillow", "Slap" } -- (what they br
 local Fair = {}
 -- One round: the person first, the rest computer players. What they did, how it scored, and whether it was close.
 -- (STYLE in the environment: how they play, as in tests/person.luau.)
-function Fair.round(seed, skill, level, fresh, levels)
+function Fair.round(seed, skill, level, fresh, levels, ease)
 	Room.use(Room.ORDER[seed % #Room.ORDER + 1])
 	local p = Person.new("f1", skill, seed, process.env.STYLE)
 	local weapons = { "Bat" }
@@ -23,7 +24,7 @@ function Fair.round(seed, skill, level, fresh, levels)
 		weapons[k] = WEAPONS[(seed * 3 + k * 7) % 5 + 1]
 	end
 	local out, last = {}, 0
-	local won, match = Arena.round({ seed = seed, levels = levels or table.create(FIGHTERS, 0), people = 1, objects = tonumber(process.env.OBJECTS), fresh = fresh, weapons = weapons, drive = p.drive, level = level,
+	local won, match = Arena.round({ seed = seed, levels = levels or table.create(FIGHTERS, 0), people = 1, objects = tonumber(process.env.OBJECTS), fresh = fresh, ease = ease, weapons = weapons, drive = p.drive, level = level,
 		watch = function(m, _, now)
 			out.busy = (out.busy or 0) + (if (m.contest.fighters.f1.holding and now - m.contest.fighters.f1.hurtAt < 6) or not m.contest.fighters.f1.holding then 0.05 else 0)
 			last = now
@@ -73,10 +74,13 @@ elseif how == "climb" then
 		for who = 1, people do
 			local level = Config.Skill.start
 			for n = 1, N do
-				local r = Fair.round((from + who) * 1000 + n, skill, level, n <= 3)
+				-- (What somebody ordinary has by their nth battle: some training, some pets.)
+				local save = { rides = n, levels = { speed = n * 0.7 }, found = table.create(math.ceil(n * 0.4), 1), skill = level }
+				local meets = Skill.of(save)
+				local r = Fair.round((from + who) * 1000 + n, skill, meets, n <= Config.Economy.learning, nil, First.ease(save))
 				wins[n] = (wins[n] or 0) + r.did.won
-				level = if r.score then Skill.after(level, r.score, 1) else level
-				sum[n] = (sum[n] or 0) + level
+				level = if r.score then Skill.after(level, r.score, 1, false, Skill.far(save)) else level
+				sum[n] = (sum[n] or 0) + meets
 			end
 		end
 		local function part(list, from, to)

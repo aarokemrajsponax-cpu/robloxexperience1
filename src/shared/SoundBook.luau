@@ -8,11 +8,11 @@
 -- `climb`: again within this many seconds and it's a note higher each time: a run of hits, a shower of coins.
 -- `duck`: how far the music steps back for it (0 not at all, 1 to silence). `jingle`: a little tune;
 -- only one of those plays at a time. `fade`: it's cut out of something longer, and dies away over this many
--- seconds. `instead`: what's heard if Roblox won't hand this one over.
+-- seconds.
 -- Anything won, hatched or achieved is trumpets: a short call for the small ones, the Regal Fanfare for the big.
 
 export type Take = { id: number, from: number, to: number, volume: number, pitch: number?, fade: number? }
-export type Sound = { pitch: number, spread: number, takes: { Take }, with: { Take }?, climb: number?, duck: number?, jingle: boolean?, instead: string? }
+export type Sound = { pitch: number, spread: number, takes: { Take }, with: { Take }?, climb: number?, duck: number?, jingle: boolean? }
 
 local SoundBook: { [string]: Sound } = {
 	swing_Bat = { pitch = 1.1, spread = 0.08, takes = { { id = 9113305619, from = 0.10, to = 0.57, volume = 0.38 }, { id = 9113305311, from = 0.01, to = 0.47, volume = 0.77 }, { id = 9113305333, from = 0.01, to = 0.47, volume = 0.77 } } },
@@ -86,8 +86,8 @@ local SoundBook: { [string]: Sound } = {
 	revealBig = { duck = 0.6, pitch = 1, spread = 0, takes = { { id = 9116384473, from = 0.23, to = 1.30, volume = 0.50 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.39 }, { id = 9116425770, from = 0.18, to = 2.80, volume = 0.84 } } },
 	fanfare = { duck = 0.8, jingle = true, pitch = 1, spread = 0, takes = { { id = 1845463480, from = 0.10, to = 6.40, volume = 0.49, fade = 0.6 } } },
 	hatch = { duck = 0.5, jingle = true, pitch = 1, spread = 0, takes = { { id = 1846266882, from = 0.55, to = 3.60, volume = 0.46 } } }, -- (an ordinary pet)
-	steal = { duck = 0.35, pitch = 1, spread = 0, instead = "stealBell", takes = { { id = 6154138774, from = 0.00, to = 2.80, volume = 0.60, fade = 0.5 } } }, -- (a cocoon out of somebody else's hands)
-	stealBell = { duck = 0.35, pitch = 1.06, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.80 } }, with = { { id = 9120742716, from = 0.04, to = 0.38, volume = 0.36 } } },
+	-- (A cocoon out of somebody else's hands: a bright bell over a deep boom. Never a voice: nobody can make out the words.)
+	steal = { duck = 0.35, pitch = 1.06, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.80 } }, with = { { id = 9120742716, from = 0.04, to = 0.38, volume = 0.36 }, { id = 9043341682, from = 0.00, to = 1.14, volume = 0.42 } } },
 	-- (A cocoon stolen in the last seconds: the same bell, over the deepest boom there is.)
 	lastSteal = { duck = 0.85, pitch = 1, spread = 0, takes = { { id = 9045127805, from = 0.00, to = 1.90, volume = 0.95 } }, with = { { id = 9043341682, from = 0.00, to = 1.14, volume = 0.75, pitch = 0.8 }, { id = 9116384473, from = 0.23, to = 1.30, volume = 0.45, pitch = 1 } } },
 	coins = { climb = 0.9, pitch = 1, spread = 0.03, takes = { { id = 127645268874265, from = 0.02, to = 0.65, volume = 1.04 }, { id = 9113850111, from = 0.00, to = 0.60, volume = 0.47 } } },

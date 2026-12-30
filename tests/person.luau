@@ -111,6 +111,10 @@ function Person.new(id, skill, seed, style, mark)
 			body.walk(nil, nil)
 			return
 		end
+		if p.wasHolding and not me.holding then
+			p.mine, p.mineTill, p.planAt = p.wasHolding, now + 14, 0
+		end
+		p.wasHolding = me.holding
 		if me.holding then
 			p.target, p.grabAt = nil, nil
 			local near, far = nil, math.huge
@@ -181,6 +185,10 @@ function Person.new(id, skill, seed, style, mark)
 				if o.state == "held" and skill > 0.6 then
 					-- (Somebody good goes for whoever's already losing theirs.)
 					far -= (1 - o.grip / math.max(1, o.maxGrip)) * 40 * skill
+				end
+				-- (Somebody's just had it off them, and there's an arrow over him.)
+				if p.guided and p.mine == object and o.state == "held" and now < p.mineTill and r:NextNumber() < 0.6 + 0.4 * skill then
+					far -= 90
 				end
 				if style == "brawler" and o.state ~= "held" or style == "runner" and o.state == "held" or style == "vulture" and left > 25 or style == "friend" and o.holder == mark then
 					far += 1000

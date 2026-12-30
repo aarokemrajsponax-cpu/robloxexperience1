@@ -1,9 +1,10 @@
 --!strict
 -- What somebody new should do this very moment of a battle, in a few words, and which button does it. One
 -- thing at a time, and always the thing that matters: get to a cocoon, pick it up, hold on to it, get them
--- off it; and if there's none to be had, take somebody else's. Who's told, and how soon, goes by how many
--- battles they've been in (Shared/First) and by whether they're getting anywhere: nobody is told to do what
--- they're doing. This only decides; client/Controllers/Coach looks at the arena, and draws it.
+-- off it, get it back from whoever took it; and if there's none to be had, take somebody else's. Who's told,
+-- and how soon, goes by how many battles they've been in (Shared/First) and by whether they're getting
+-- anywhere: nobody is told to do what they're doing. This only decides; client/Controllers/Coach looks at the
+-- arena, and draws it.
 
 local Config = require(script.Parent.Config)
 
@@ -24,6 +25,7 @@ export type See = {
 	shove: boolean, -- it's ready
 	boost: boolean,
 	trick: { name: string, slot: number }?, -- a power that would help just now, that they've never used
+	thief: string?, -- somebody's just had theirs off them, and still has it: his name
 }
 -- `to`: what there's an arrow over, and on the ground to it. `over`: what the key to press hangs over.
 export type Step = {
@@ -59,7 +61,13 @@ function Coach.next(s: See): Step?
 		return { id = "hold", text = "Hold it till the clock hits 0!", hot = false, clock = true }
 	end
 	local late = s.left <= R.finalTime
-	if s.free then
+	if s.thief then
+		-- (Whatever else there is to be had: that one was theirs.)
+		if s.near then
+			return { id = "hit", text = if touch then "Tap " .. s.swing .. " till they drop it!" else "Click till they drop it!", hot = true, button = "Hit", key = "CLICK", word = "HIT", to = "taken", over = "taken" }
+		end
+		return { id = "back", text = "Get it back from " .. s.thief .. "!", hot = true, to = "taken" }
+	elseif s.free then
 		if s.reach then
 			return { id = "grab", text = if touch then "Tap Grab!" else "Press E to grab it!", hot = true, button = "Grab", key = "E", word = "GRAB", to = "free", over = "free" }
 		end
@@ -82,6 +90,8 @@ function Coach.patience(help: number, id: string, times: number, said: number): 
 		return nil
 	elseif id == "trick" then
 		return 0 -- (once for each: whoever has it, whenever it is)
+	elseif id == "back" then
+		return if help >= 1 then 0 else nil
 	elseif help >= 2 then
 		return if times < 2 then 0 else 2.5
 	elseif help == 1 then

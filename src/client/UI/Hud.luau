@@ -920,8 +920,8 @@ function Hud.lineFor(v: View): (string, boolean)
 	elseif not v.playing then
 		return if v.phase == "Results" then "" else "You're in the next round", false
 	elseif v.guide and not v.out then
-		-- (News that won't wait goes over a hint that isn't about a button: "Last 20!")
-		if v.say and v.say.hot and not v.holding and v.guide.button == nil then
+		-- (News that won't wait goes over a hint that isn't about a button: "Last 20!", "Mia wants your cocoon!")
+		if v.say and v.say.hot and v.guide.button == nil then
 			return v.say.text, true
 		end
 		return v.guide.text, v.guide.hot

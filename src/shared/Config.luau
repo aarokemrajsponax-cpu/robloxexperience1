@@ -470,6 +470,16 @@ local Config = {
 		aim = 0.69, -- how well a round should go for them (Skill.score)
 		paid = 0.08, -- added to that for somebody using something they bought for Robux: computer players don't get harder until it's all cancelled out, or it wouldn't feel like anything
 		step = 0.2, -- how fast the number moves
+		-- It gets harder the further they've come: how many battles they've been in, how far they've trained and
+		-- how many different pets they've found (`half`: this many of each is half way; `counts`: for how much of
+		-- it). At the very end a round is meant to go only as well as `aim`, which is about one win in two; and
+		-- the computer players are never worse than `floor`, whoever they're up against.
+		further = {
+			aim = 0.53,
+			floor = 0.45,
+			half = { battles = 25, training = 15, pets = 12 },
+			counts = { battles = 0.4, training = 0.35, pets = 0.25 },
+		},
 		least = 1, -- swings and grabs: fewer and they weren't playing at all
 		long = 45, -- seconds of holding on that count as all of it
 		mercy = 0.12, -- each time they're knocked out, the computer players ease off this much till the end
@@ -752,20 +762,22 @@ local Config = {
 	-- sold for Robux is ever free: not to try, not to keep.)
 	Try = { on = true, rides = 3, rest = 5, things = { "Storm", "Guard", "Moon", "Glitch", "Freeze" } },
 
-	-- The Runaway: every so often a cocoon gets loose on the island and runs for it, round and round the road
-	-- (Shared/Runaway). Anybody who touches it tags it, for a few coins, and it's off again like a rocket; and
-	-- whoever makes the last tag keeps it. `at`: seconds into every `every`, by the clock, clear of the Storm.
+	-- The Runaway: once in a very long while one of the finest cocoons there are gets loose on the island and
+	-- runs for it, round and round the road (Shared/Runaway). Anybody who touches it tags it, for a few coins,
+	-- and it's off again like a rocket; and whoever makes the last tag keeps it. `at`: seconds into every
+	-- `every`, by the clock, clear of the Storm, is when it might; `chance`: how likely it is to, of a hundred.
 	Runaway = {
 		on = true,
 		every = 300,
 		at = 100,
+		chance = 0.1, -- (one time in a thousand: on any one server, about one in three and a half days)
 		lasts = 60,
 		speed = 15, -- studs a second (nobody's slower than 20 on the island)
 		dash = { speed = 36, time = 1.1 }, -- and right after a tag, when it can't be tagged
 		reach = 6.5,
 		tags = { first = 3, each = 2, most = 9 }, -- to catch it: with one person about, for each one more, and at most
 		coin = { seconds = 20, least = 25, most = 5 }, -- for a tag: this much of what their pets earn, for so many tags each
-		kinds = { { "Common", 46 }, { "Uncommon", 34 }, { "Rare", 16 }, { "Epic", 4 } } :: { { any } }, -- what it is, of a hundred
+		kinds = { { "Celestial", 80 }, { "Secret", 16 }, { "Ethereal", 3.5 }, { "Blessed", 0.5 } } :: { { any } }, -- what it is, of a hundred
 		day = 5, -- this many a day are theirs to keep; after that the last tag pays...
 		instead = { minutes = 4, least = 400 }, -- ...so many minutes of what their pets earn
 	},
@@ -901,7 +913,7 @@ local Config = {
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		firstPrize = "Rare", -- the cocoon Orin gives them for doing all five of the first things there are to do
 		unlucky = { rounds = 3, tried = 4, cocoon = "Common" }, -- this many rounds running with nothing won, having made `tried` swings and grabs in each: Orin has one of these for them
-		learning = 3, -- a new player's first rounds: plain ones, against gentler rivals
+		learning = 2, -- a new player's first rounds: plain ones, one fighter fewer, and the way shown
 		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
 	},
@@ -910,21 +922,34 @@ local Config = {
 	First = {
 		-- The practice fight: the raccoon's back, with Orin's present over his head (Controllers/Practice).
 		hits = 3, -- it takes this many to make him drop it
-		hold = 7, -- and then this many seconds of holding on to it
+		hold = 5, -- and then this many seconds of holding on to it
 		least = 6, -- nobody has done all that sooner than this,
 		most = 240, -- and whatever may have gone wrong with it, it's over after this long
 		shut = 40, -- the battles open by themselves after this many seconds, raccoon or no raccoon
-		-- What there is to press at home, and how many battles they've been in before it turns up: a few things
-		-- at a time, each of them once there's a use for it. (Not in here: it was always there.)
-		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Shop = 2, Codes = 2, Runaway = 2, Phone = 3, Season = 3, Vespera = 4, Friends = 4 } :: { [string]: number },
-		led = 8, -- up to this many battles, the arrows to what's next are there without asking for them
+		-- What there is to press at home, and how many battles they've been in before it turns up: a few
+		-- things at a time, and everything there is by the third. (Not in here: it was always there.)
+		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Shop = 2, Codes = 2, Phone = 2, Runaway = 3, Season = 3, Vespera = 3, Friends = 3 } :: { [string]: number },
+		-- Up to this many battles, the arrows to what's next are there without asking for them. The guide is two
+		-- battles long, and then the island's theirs to do as they like with.
+		led = 1,
 		ripe = 1, -- back from this many battles, everything in their nests is ready to open: what they won, there and then
 		-- Help in the battles themselves (Shared/Coach).
 		shown = 1, -- in this many of them, every step of the way is shown
 		stuck = 8, -- and somebody who hasn't won one is still helped when they're stuck, up to this many
-		-- In the rounds after their first few (Economy.learning), how much of the room computer players gave
-		-- them is left. (All of it gone at once is a cliff: from nearly nine wins in ten to four.)
-		ease = { 0.8, 0.6, 0.4, 0.2 },
+		-- How easy the computer players go on them, battle by battle: 1 is leaving them quite alone, which is
+		-- dull. Enough here that they're after a new player from the first, and he's only just quick enough.
+		ease = { 0.5, 0.4, 0.3, 0.2, 0.1 },
+		-- And in the very first there's somebody with his eye on them (Server/Rival).
+		rival = {
+			first = 4, -- once they've held one for this many seconds, somebody comes running for it,
+			fright = 9, -- and keeps at it for this long;
+			at = 60, -- with this much of the round left it's the thief's turn, and he doesn't give up;
+			patience = 9, -- still not got it after this long, he brings a friend,
+			stop = 26, -- but not once there's only this much left
+			gloat = 1.3, -- whoever got it off them stops to laugh about it for this long,
+			chase = 22, -- and is theirs to deal with for this long: he only runs,
+			blows = 3, -- and drops it when he's been hit this often
+		},
 	},
 
 	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------

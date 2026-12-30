@@ -8,6 +8,7 @@ local Models = require(ReplicatedStorage.Shared.Models.Surprises)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Surround = require(script.Parent.Parent.UI.Surround)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local SurpriseView = require(script.Parent.Parent.Views.SurpriseView)
 local Poses = require(script.Parent.Poses)
@@ -45,6 +46,7 @@ function Surprised.step(now: number, serverNow: number, state: Instance, calm: b
 		-- (Somebody who comes in at the very end of one needn't be told.)
 		if not left or left > 0.3 then
 			Herald.show({ first = true, title = about.title, line = about.line, colour = COLOURS[kind], icon = about.icon, sound = "revealBig", life = Config.Surprise.warn })
+			Surround.burst(COLOURS[kind], 1, 1.3)
 		end
 	end
 	SurpriseView.step(now, serverNow, kind, from, seed, if type(on) == "number" then on else nil, Surprised.modelOf, calm)

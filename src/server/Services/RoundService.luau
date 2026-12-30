@@ -107,9 +107,13 @@ RoundService.onReport = function(_player: Player, _report: Report) end
 RoundService.learning = function(_player: Player): boolean
 	return false
 end
--- And how easy the computer players go on them: 1 while they're learning, then less and less of it.
+-- And how easy the computer players go on them: less and less, battle by battle.
 RoundService.ease = function(_player: Player): number
 	return 0
+end
+-- Whether it's their very first battle, which has a story in it (Server/Rival).
+RoundService.first = function(_player: Player): boolean
+	return false
 end
 -- How much help somebody gets with a round, for having won nothing lately (Config.Comeback).
 RoundService.comeback = function(_player: Player): number
@@ -441,6 +445,9 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].ease = RoundService.ease(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
+	if RoundService.first(player) then
+		m:first(body.id)
+	end
 	local ticket = aboard[player]
 	if ticket then
 		ticket.paid = 0

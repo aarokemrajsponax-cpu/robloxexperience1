@@ -30,7 +30,7 @@ real people or more there are none. Cocoons you win are in your nests when you g
 1:30; half, 0:45; everybody, 3 seconds. The clock drops as more arrive and never goes back up. Beside PLAY,
 everyone at home sees how many are ready and how long is left, or that there's a fight with room to jump
 in. Nobody has to wait: **START NOW** (or E) starts it against bots. With others waiting it's a vote, and
-more than half decide. A new player's first three rounds vote for themselves. The numbers are
+more than half decide. A new player's first two rounds vote for themselves. The numbers are
 `Config.Round.wait`. Somebody who rides up during a round goes straight into it, while there's a place in
 it: nobody has to stand and watch.
 
@@ -43,7 +43,14 @@ health, speed or grip than you. Knocked out, they ease off you for the rest of t
 with a cocoon, somebody soon comes for it. Good ones pay up to half as much again, and the round's title
 says so. It's `src/shared/Skill.luau` and `Config.Skill`; rounds with only people in them count for
 nothing. Somebody using a weapon or a power they bought for Robux gets to feel the difference first: the
-computer players only catch up beyond that (`Config.Skill.paid`). `tests/fair.luau` and `tests/crowd.luau`
+computer players only catch up beyond that (`Config.Skill.paid`).
+
+It also gets harder the further you've come. Battles, training and different pets found each count
+(`Skill.far`): somebody a long way on is aimed at winning nearer one round in two, and the rivals never drop
+below what that much progress is due, however badly a round went (`Config.Skill.further`). Tougher rivals pay
+more, so it's worth it.
+
+`tests/fair.luau` and `tests/crowd.luau`
 print how that works out for players of every sort, and `tests/versus.luau` does it for people against people:
 every level of skill, way of playing, weapon and amount of training in the same rounds. The computer players hit
 with nothing much finer than the best weapon anybody in the round has in hand (`Config.Bots.arms`).
@@ -92,11 +99,12 @@ one line under them that fills up. A round played is a step, and a cocoon won is
 in all). The results card says how far it is to the next thing. A round stood through isn't a step, and nothing's
 lost by missing a day. (`Config.Road`)
 
-**The runaway cocoon** (`src/shared/Runaway.luau`). Every five minutes one gets loose on the island and runs for
-it, in red trainers, for a minute. Touch it and it's tagged, for a few coins, and it's off again; three tags catch it
-(two more for each other person about, up to nine), and whoever makes the last tag keeps it. Five a day are
-theirs, and after that it pays money. Where it is is worked out from the clock on every screen, and a tag is the
-server's word alone. (`Config.Runaway`, `tests/runaway.luau`)
+**The runaway cocoon** (`src/shared/Runaway.luau`). Hardly ever (one time in a thousand, asked every five minutes:
+about one in three and a half days on any one server) a cocoon gets loose on the island and runs for it, in red
+trainers, for a minute; and it's always a Celestial or something rarer. Touch it and it's tagged, for a few coins, and
+it's off again; three tags catch it (two more for each other person about, up to nine), and whoever makes the last tag
+keeps it. Where it is is worked out from the clock on every screen, and a tag is the server's word alone.
+(`Config.Runaway`, `tests/runaway.luau`)
 
 **Twists.** About seven rounds in ten have one, named before the start and beside the clock: everyone's
 faster, cocoons slip more easily, Boost comes back sooner, better cocoons, two extra cocoons, or a rare
@@ -109,8 +117,12 @@ goals is nearest to done, and how near.
 on their side and a heart beats faster the closer they get. Whoever takes yours is marked, through walls, for
 twelve seconds: take it back and it's REVENGE. One short line under the clock says what's worth knowing just
 then (who has the finest cocoon, whose grip is nearly gone, how many are still free), never two at once and
-only what's true; a new player's first rounds are left to Orin. With twenty seconds to go everybody's Boost
-is ready again (`Config.Round.rushTime`). All of it is `src/client/Controllers/Tension.luau`. Nothing is
+only what's true; a new player's first rounds are left to the hints. With twenty seconds to go everybody's Boost
+is ready again (`Config.Round.rushTime`). The big moments come in round the whole screen, colour and drawn lines
+from every edge, with the middle left clear (`src/client/UI/Surround.luau`): red for somebody sent after you, a
+cocoon snatched off you, being knocked out or the raccoon crashing back in; gold for getting it back and for
+winning; a surprise in its own colour; and in the last five seconds the edges beat with the clock. "Less
+shaking" in Settings takes the lines away and halves the colour. All of it is `src/client/Controllers/Tension.luau`. Nothing is
 picked up, and nobody's shoved, through a wall, and anybody who ends up stuck inside one is put back where
 they last stood. `tests/tension.luau` checks the lot.
 
@@ -205,8 +217,10 @@ owner can make more while playing.
 **The first few minutes** (`src/shared/First.luau`). Playing comes first: a raccoon has your cocoon, you snatch
 it back, and there's PLAY, about ten seconds after you got here. The first battle shows you what to do as it
 happens. Everything else waits till you're home with something to open: hatching, the money, a machine, and the
-raccoon coming back for more. The buttons turn up a few at a time, over the first four battles, and the computer
-players go easy at first and less so each round (`Config.First`). Anyone who comes home from one of their first
+raccoon coming back for more. The guide is two battles long; after the second Orin says so, the arrows stop, and
+the island's theirs. The buttons turn up a few at a time and they're all there by the third battle. The computer
+players go for a new player from the first battle on, a little slower at first and less so each round
+(`Config.First.ease`). Anyone who comes home from one of their first
 rounds with nothing gets a Common cocoon from Orin, so the first pets always come.
 
 **The screen** fits itself to anything from a small window to a TV, and again if the window changes size.
@@ -298,12 +312,17 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   quiet. One line at the top says what to do this very moment, the button that does it has a border beating
   round it, and there's an arrow over the cocoon to go for: run to it, grab it, hold on, boost away, shove them
   off, hit whoever has one (`src/shared/Coach.luau`, `src/client/Controllers/Coach.luau`). All of it in the first
-  battle, only when somebody's stuck in the next few, and a hint nobody takes up isn't said a fourth time.
+  battle, only when somebody's stuck in the second, and a hint nobody takes up isn't said a fourth time.
+- **Being robbed, and getting it back.** The first battle has a small story of its own (`src/server/Rival.luau`,
+  `Config.First.rival`). Hold a cocoon for four seconds and a rival is sent for it: "Bot Oz wants your cocoon!
+  RUN!". A bit later another comes, and keeps coming till they have it. Then they stop and gloat for a moment, and
+  use nothing clever to get away: "Get it back from Bot Oz!", with an arrow to them. It takes two or three hits.
+  Nobody's sent in the last 26 seconds, and it never happens again after that one battle.
 - **Five stars.** Snatch the cocoon back, open one, pick the money up, use a machine, and beat the raccoon
   again. Each is made a fuss of (`src/client/Controllers/Cheer.luau`): a burst where they stand, and a star that
   flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
   it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
-  off with it: three hits, grab it, hold on seven seconds, and it's won (`src/client/Controllers/Practice.luau`).
+  off with it: three hits, grab it, hold on five seconds, and it's won (`src/client/Controllers/Practice.luau`).
 - **Round the buttons.** "Show me the buttons" in his talk menu: he flies onto the screen itself and shows them
   the buttons down the left, one at a time, and in each menu the one thing that matters.
 - **When somebody's bored.** At home, standing about or just done with something, he has one short idea, with a
@@ -577,10 +596,8 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 `src/shared/Kit.luau`, swap in your own upload there). Sounds (`src/shared/SoundBook.luau`) and music
 (`src/client/Fx/Music.luau`) are licensed recordings on Roblox. The music is three pieces, all APM's: Classic
 Easter at home, Classic Chase in the arena, and Gregorio Allegri's Miserere mei, Deus for Vespera (three
-recordings, louder with each of her phases). The sounds are from Pro Sound Effects, APM and Roblox, but for
-one: `steal`, 6154138774 ("Steal", shared for anyone to use by its uploader, MrSquidwardT3ntacl3s), heard by whoever takes a cocoon out of somebody's hands. If Roblox
-won't play it in this game (it goes by who uploaded a sound, and whether they allow it), the output says so
-and `stealBell` is heard in its place. The fight's song is started so that the moment it all comes in lands on GO.
+recordings, louder with each of her phases). The sounds are all from Pro Sound Effects, APM and Roblox,
+and none of them is a voice saying something. The fight's song is started so that the moment it all comes in lands on GO.
 A song that won't load is passed over; to change one, change its id (and its `volume` and `drop`).
 
 Saving uses [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris, under the Apache

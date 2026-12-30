@@ -66,6 +66,10 @@ function Tension.robbed(now: number, id: string, name: string, object: number)
 	thief = { id = id, object = object, till = now + HUNT }
 	say(now, 4, 3, name .. " has your cocoon! Get it back!", true)
 end
+-- Somebody's been sent after this player's cocoon (Server/Rival).
+function Tension.hunt(now: number, name: string)
+	say(now, 3, 2.4, name .. " wants your cocoon! RUN!", true)
+end
 -- Is this the one who did? (Asked as it's taken back.)
 function Tension.even(now: number, id: unknown): boolean
 	local t = thief
