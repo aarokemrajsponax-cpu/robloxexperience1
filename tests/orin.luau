@@ -100,6 +100,29 @@ check("the server knows the name of everything he only says once", all)
 ---------------------------------------------------------------------------------------------------
 -- The screens
 ---------------------------------------------------------------------------------------------------
+-- (The words in yellow: the line's the same line without them, and never so many that none stands out.)
+local odd = nil
+for _, l in lines do
+	local marked = Talk.mark(l.say)
+	local _, opened = string.gsub(marked, "<font ", "")
+	local _, shut = string.gsub(marked, "</font>", "")
+	if Look.plain(marked) ~= l.say or opened ~= shut or opened > 3 then
+		odd = odd or marked
+	end
+end
+-- (Only talk, like "Anything else?", needs none. What teaches somebody something does.)
+local teaches, lit, dull = 0, 0, {}
+for _, t in Book.TIPS do
+	teaches += 1
+	if string.find(Talk.mark(t.line.say), "<font ", 1, true) then
+		lit += 1
+	else
+		table.insert(dull, t.line.say)
+	end
+end
+check("the words worth catching are in another colour, three bits of a line at most, and nothing he says is changed by it", odd == nil, odd)
+check("...and nearly every tip has some", lit >= teaches * 0.85, lit .. " of " .. teaches .. ": " .. table.concat(dull, " / "))
+check("...signs in a line come out as they're written", Look.plain(Talk.mark("Rock & roll <3 for $50!")) == "Rock & roll <3 for $50!", Talk.mark("Rock & roll <3 for $50!"))
 local worst = lines[1]
 for _, l in lines do
 	worst = if #l.say > #worst.say then l else worst
