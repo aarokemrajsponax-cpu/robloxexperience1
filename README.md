@@ -376,7 +376,9 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   anywhere, and the money, the odds and the bots never hear of it.
 - **There's an island out there.** Somebody hanging about their base doing nothing hears of one thing on the island they haven't
   been to this visit (`Plot.Sights`: the stands, the board, the gate, the pond, the summerhouse), and **Show me** lights the
-  way, round the buildings. First of all for whoever has never left home; not for people who go exploring anyway.
+  way, round the buildings. First of all for whoever has never left home, and
+  even before the five stars are done, if they haven't done what the line at the top says in three quarters of a minute; not
+  for people who go exploring anyway.
 - **Vespera, if they like.** After a few battles, when her gate's open and they can pay for it, he tells them who
   she is and asks whether they'd like to fight her: **Yes** or **No**. Yes, and the lights on the ground lead to her
   gate. No: "Alright. Perhaps another time.", and that's all that happens. He may ask again a good many battles later, in

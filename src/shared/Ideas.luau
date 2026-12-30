@@ -56,8 +56,9 @@ type Found = { say: string, go: Go, mood: string?, act: string?, word: string?, 
 -- `new`: have they never done it? `from`: not before they've been in this many battles. `like`: which part of the
 -- game it belongs to (Shared/Mind). `soft`: it's a kind thing to say to somebody who's cross: nothing to buy, nobody
 -- to fight. `sits`: and there for whoever never goes up to a battle, from the start. `way`: more for a "hunter", or
--- for a "keeper" (Mind.way).
-type Kind = { id: string, from: number, now: boolean?, like: string?, soft: boolean?, sits: boolean?, way: string?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
+-- for a "keeper" (Mind.way). `early`: even while the line at the top is still telling them what's next, for somebody
+-- who's shown they'd sooner not (client/Controllers/Sense).
+type Kind = { id: string, from: number, now: boolean?, like: string?, soft: boolean?, sits: boolean?, early: boolean?, way: string?, new: (save: any) -> boolean, find: (save: any, c: Now) -> Found? }
 
 -- A different one each time there's been another battle or two.
 local function turn(lines: { string }, save: any): string
@@ -147,7 +148,7 @@ local LIST: { Kind } = {
 	end },
 	-- (Hanging about at home with nothing to do, and there's a whole island outside. The first time it's only that;
 	-- after that it's one thing on it they haven't been to. Whoever finds their own way about needn't be told.)
-	{ id = "explore", from = 0, soft = true, sits = true, new = seen("explore"), find = function(save, c)
+	{ id = "explore", from = 0, soft = true, sits = true, early = true, new = seen("explore"), find = function(save, c)
 		local about = if c.sight then Ideas.SIGHTS[c.sight] else nil
 		if not c.near or not about or (save.mind and Mind.read(save.mind, "roam") > 0.64) then
 			return nil
@@ -334,7 +335,7 @@ local LIST: { Kind } = {
 		end
 		return nil
 	end },
-	{ id = "cuddle", from = 3, like = "phone", soft = true, sits = true, new = seen("cuddle"), find = function(save, _)
+	{ id = "cuddle", from = 3, like = "phone", soft = true, sits = true, early = true, new = seen("cuddle"), find = function(save, _)
 		local best = Economy.sorted(save.pets)[1]
 		local pet = if best then Pets.byId[best.id] else nil
 		return if pet then { say = "Your " .. pet.name .. " wants a cuddle! It's on your phone.", mood = "Wink", act = "Point", go = { phone = "Cuddle" } } else nil
@@ -351,7 +352,7 @@ local LIST: { Kind } = {
 	{ id = "young", from = OLD, new = seen("young"), find = function(save, c)
 		return if c.young and save.won >= OLD then { say = c.young .. " is new round here. Want to go up together and show them how it's done?", mood = "Wink", act = "Nod", word = "Play", go = { play = true } } else nil
 	end },
-	{ id = "phone", from = 3, like = "phone", soft = true, sits = true, new = seen("phone"), find = function()
+	{ id = "phone", from = 3, like = "phone", soft = true, sits = true, early = true, new = seen("phone"), find = function()
 		return { say = "Waiting for something? There are games on your phone, with your own pet in!", mood = "Wink", act = "Point", go = { phone = "Pet Flaps" } }
 	end },
 	{ id = "style", from = 3, like = "style", new = function(save)
@@ -414,13 +415,18 @@ local FIT: { [string]: { [string]: number } } = {
 	cross = { nest = 200, cuddle = 120, explore = 90, phone = 60 },
 }
 function Ideas.best(save: any, c: Now, told: { [string]: boolean }, manner: string?): Idea?
-	if First.guided(save) then
+	local guided = First.guided(save)
+	if guided and save.step ~= First.PAD and save.step ~= First.TRAIN then
 		return nil -- (they know what's next: there's only the one thing)
 	end
 	local best: Idea?, most = nil, -math.huge
 	local fit = FIT[manner or ""]
 	local way = if save.mind then Mind.way(save.mind) else nil
 	for k, kind in LIST do
+		-- (And the phone's only there yet for whoever hasn't been up to a battle.)
+		if guided and not (kind.early and (kind.like ~= "phone" or First.sitsOut(save))) then
+			continue
+		end
 		if not told[kind.id] and due(save, kind) and not sick(save, kind.id) and (manner ~= "cross" or kind.soft) then
 			local new = kind.new(save)
 			-- (In the order they're in up there, but for what they like most, and what suits how they fight, which
