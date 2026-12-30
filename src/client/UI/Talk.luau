@@ -80,7 +80,7 @@ local NAMED: { [string]: boolean } = { Boost = true, Vespera = true, Weapons = t
 for name in Config.Rarities do
 	NAMED[name] = name ~= "Secret" -- (that's a word he uses for other things)
 end
-local ABOUT = { "cocoon", "raccoon", "elevator", "pet", "weapon", "abilit", "grip", "friend", "phone", "money", "battle", "swing", "trail", "season" }
+local ABOUT = { "cocoon", "raccoon", "elevator", "pet", "weapon", "abilit", "grip", "friend", "phone", "money", "battle", "swing", "trail", "season", "treadmill", "training", "punching", "portal", "twist", "arrows", "arena", "nests", "stand", "zero", "pad", "gate" }
 local function shape(text: string): string
 	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
 end
@@ -104,9 +104,9 @@ function Talk.mark(say: string): string
 	end
 	if runs == 0 then
 		for k, word in list do
-			local low = string.lower(word)
+			local low = string.gsub(string.lower(word), "^%A+", "")
 			for _, about in ABOUT do
-				if runs == 0 and string.find(low, about, 1, true) then
+				if runs == 0 and string.sub(low, 1, #about) == about then
 					light(k)
 				end
 			end
@@ -490,7 +490,7 @@ function Talk.step(dt: number)
 			if shine then
 				local s = (b.said - 0.1) / 0.8
 				shine.Visible = s > 0 and s < 1 and not Talk.calm
-				local band = shine:FindFirstChildOfClass("UIGradient")
+				local band = if shine.Visible then shine:FindFirstChildOfClass("UIGradient") else nil
 				if band then
 					band.Offset = Vector2.new(-0.75 + 1.5 * s, 0)
 				end

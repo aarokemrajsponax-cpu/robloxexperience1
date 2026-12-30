@@ -875,7 +875,7 @@ local function settled(f: Instance, d: Press, wide: number, high: number, size: 
 		t.Text = "In Next\nRound"
 		t.TextSize = math.min(t.TextSize, math.floor((high - 5) * 0.43))
 		t.Position, t.Size = UDim2.fromOffset(3, 0), UDim2.new(1, -6, 1, 0)
-		tick(b, 18, UDim2.new(1, -7, 0, 2))
+		tick(b, 16, UDim2.new(1, -3, 1, -5))
 	end
 	return b
 end

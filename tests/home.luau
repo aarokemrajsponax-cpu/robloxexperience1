@@ -1088,8 +1088,43 @@ for _, device in Draw.devices do
 		Menus.refused("Freeze")
 		save.rides, save.step = rides, step
 		Panel.close()
+		-- (Opened and shut again and again, the lights that move are the same few, and calm stops them.)
+		local kept = {}
+		for n = 1, 4 do
+			open("Shop")
+			Menus.tab("Mine")
+			Buy.step(n)
+			table.insert(kept, Buy.count())
+			Panel.close()
+		end
+		check(name .. ": ......and no lights are left behind by a page that's gone", kept[1] == kept[4] and kept[1] < 40, table.concat(kept, " "))
 		open("Shop")
 		Menus.tab("Mine")
+		local function lights(): (number, string)
+			local passing, edges = 0, ""
+			for _, d in body():GetDescendants() do
+				if d.Name == "Glint" and d.Visible then
+					passing += 1
+				elseif d:IsA("UIStroke") and string.find(d.Parent.Name, "^Ring%d$") then
+					edges ..= string.format("%.3f ", d.Transparency)
+				end
+			end
+			return passing, edges
+		end
+		local most, moved, still, last = 0, false, true, nil
+		for n = 0, 50 do
+			Buy.step(n / 10)
+			local passing, edges = lights()
+			most, moved, last = math.max(most, passing), moved or (last ~= nil and edges ~= last), edges
+		end
+		Buy.calm, last = true, nil
+		for n = 0, 50 do
+			Buy.step(n / 10)
+			local passing, edges = lights()
+			still, last = still and passing == 0 and (last == nil or edges == last), edges
+		end
+		Buy.calm = false
+		check(name .. ": ......the lights move, but not for anybody who's asked for calm", most > 0 and moved and still, most .. " " .. tostring(moved) .. " " .. tostring(still))
 	end
 	save.extra, save.weapons.Moon, save.abilities.Guard = 3, true, true
 	Menus.draw(true)
