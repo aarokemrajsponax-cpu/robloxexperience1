@@ -421,7 +421,7 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.event = event
 
 	-- What's next, top middle.
-	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 36 else 50), UDim2.new(0.5, 0, 0, if small then 52 else 76), Look.INK, 0.12)
+	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 36 else 50), UDim2.new(0.5, 0, 0, if small then 50 else 74), Look.INK, 0.12)
 	goal.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(goal, -1)
 	parts.goalEdge = Look.edge(goal, Glow.YELLOW, if small then 2 else 3)
