@@ -180,6 +180,16 @@ local function lesson(name: string, as: string?): boolean
 	return true
 end
 
+-- The raccoon's prize is out of its nest.
+local function prizeOpen(): boolean
+	for _, h in if save then save.hatching else {} do
+		if h.rarity == Config.Economy.firstPrize then
+			return false
+		end
+	end
+	return save ~= nil
+end
+
 local function put()
 	local w = word
 	local l = w and w.lines[line]
@@ -297,6 +307,12 @@ local function speak(dt: number, free: boolean)
 	end
 	for k = #queue, 1, -1 do
 		local step = queue[k].step
+		if queue[k].note == "done" and queue[k].lines == Book.LESSONS.done and prizeOpen() then
+			-- (They were quicker than he was: it's open already.)
+			note("done")
+			table.remove(queue, k)
+			continue
+		end
 		if now > queue[k].till or (step and save and save.step ~= step) or (not queue[k].sure and save and save.settings.tips == false) then
 			table.remove(queue, k)
 		end

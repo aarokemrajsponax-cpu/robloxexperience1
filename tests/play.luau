@@ -192,16 +192,25 @@ local function untilPhase(want, most)
 	end
 	return false
 end
-local function key(name)
+-- (`part`: "down" or "up", for one that's held.)
+local function key(name, part)
 	if touch then
 		local b = find("Fight/" .. ({ E = "Grab", F = "Hit", Q = "Boost", One = "Ability1", Two = "Ability2" })[name])
 		local input = { UserInputType = roblox.Enum.UserInputType.Touch }
-		Load.signalOf(b, "InputBegan"):Fire(input)
-		Load.signalOf(b, "InputEnded"):Fire(input)
+		if part ~= "up" then
+			Load.signalOf(b, "InputBegan"):Fire(input)
+		end
+		if part ~= "down" then
+			Load.signalOf(b, "InputEnded"):Fire(input)
+		end
 	else
 		local input = { KeyCode = roblox.Enum.KeyCode[name], UserInputType = roblox.Enum.UserInputType.Keyboard }
-		Input.InputBegan:Fire(input, false)
-		Input.InputEnded:Fire(input)
+		if part ~= "up" then
+			Input.InputBegan:Fire(input, false)
+		end
+		if part ~= "down" then
+			Input.InputEnded:Fire(input)
+		end
 	end
 end
 local function walkTo(to, speed)

@@ -197,6 +197,23 @@ for _, device in Draw.devices do
 	show("holding", { abilities = { { name = "Dash", left = 0, of = 12, on = false }, { name = "Shield", left = 0, of = 28, on = false } }, cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, cooldowns = { Shove = { left = 3.2, of = 6 }, Boost = { left = 0, of = 12 } } })
 	check(name .. ": holding: hold on, with your grip on screen", text("Top/Line") == "Hold it till the clock hits 0!" and at("You/Holding").Visible and math.abs(at("You/Holding/Bar/Fill").Size.X.Scale - 0.6) < 1e-6 and text("Top/Cocoons/Cocoon3/Who") == "You!")
 	check(name .. ": the buttons say what they do with full hands", button("Hit").Does.Text == "Shove" and button("Hit").Face.Wait.Text == "4" and string.find(button("Grab").Does.Text, "drop") ~= nil)
+	do
+		local drop, before = button("Grab"), nil
+		check(name .. ": ...and the one that puts it down is there, in a colour and with a picture of its own", drop.Visible and drop.Does.Text == "Hold to drop" and drop.Face.Picture:GetAttribute("What") == "Drop" and drop.Face.Cover.Size.Y.Scale == 0)
+		before = drop.BackgroundColor3
+		show("dropping", { cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 60, settled = 0 }, dropping = 0.6 })
+		check(name .. ": ...filling up while it's held down", math.abs(drop.Face.Cover.Size.Y.Scale - 0.6) < 1e-6)
+		-- (New or not, hunted or not, at any moment of it.)
+		local always = true
+		for _, more in { { first = true, guide = { text = "They want it!", hot = true, button = "Boost" } }, { hunted = 1 }, { left = 3 }, { cooldowns = {} } } do
+			more.cocoons, more.holding = cocoons(3), { rarity = "Common", grip = 9, settled = 0 }
+			Hud.update(view(more), 1 / 30)
+			always = always and drop.Visible and drop.Does.Text == "Hold to drop"
+		end
+		check(name .. ": ...at every moment they have one", always)
+		Hud.update(view({ cocoons = cocoons() }), 1 / 30)
+		check(name .. ": ...and with empty hands it's Grab again", drop.Does.Text == "Grab" and drop.BackgroundColor3 ~= before and drop.Face.Picture:GetAttribute("What") == "Grab" and drop.Face.Cover.Size.Y.Scale == 0)
+	end
 	show("hunted", { left = 38, cocoons = cocoons(3), holding = { rarity = "Legendary", grip = 72, settled = 25 }, say = { text = "Right behind you!", hot = true }, hunted = 1, huntedSide = 0.9 })
 	check(name .. ": somebody coming for it: the edge on their side reddens, and it says so", text("Top/Line") == "Right behind you!" and at("FlashRight").BackgroundTransparency < at("FlashLeft").BackgroundTransparency - 0.1)
 	show("robbed", { left = 31, cocoons = cocoons(), say = { text = "TheRealDragonSlayer9 has your cocoon! Get it back!", hot = true } })

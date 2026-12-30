@@ -316,15 +316,27 @@ player's own screen only, so everyone has him to themselves and nobody waits for
 - **Being robbed, and getting it back.** The first battle has a small story of its own (`src/server/Rival.luau`,
   `Config.First.rival`). Hold a cocoon for four seconds and a rival is sent for it: "Bot Oz wants your cocoon!
   RUN!". A bit later another comes, and keeps coming till they have it. Then they stop and gloat for a moment, and
-  use nothing clever to get away: "Get it back from Bot Oz!", with an arrow to them. It takes two or three hits.
-  Nobody's sent in the last 26 seconds, and it never happens again after that one battle.
+  use nothing clever to get away: "Get it back from Bot Oz!", with an arrow to them. It takes two or three hits,
+  and whoever was robbed is in revenge mode, faster for a few seconds. Nobody's sent in the last 26 seconds.
+  There's always a Legendary or better to win in that first battle, and it says so.
+- **Ganging up.** In battles two to five, once in each, two or three rivals go for a new player's cocoon at the
+  same moment ("3 ON 1!"), with Boost made ready for them. Still holding it seven seconds later is $20 extra
+  (`Config.First.gang`). The second battle also has the golden moth in it, for whoever has empty hands.
+- **No standing about.** Five seconds without moving or swinging, in any round, and the two nearest rivals come
+  over (seven in the first battle, nine with a cocoon in hand; past the first five battles holders are after
+  each other anyway). It says so twice in a round, and after that they just come (`Config.Bots.idle`).
+- **What the rivals say.** A few words in a bubble over their heads when they come for you, rob you, get robbed or
+  get knocked out, each in a voice of its own (`src/client/Views/Banter.luau`); two at a time at most.
 - **Five stars.** Snatch the cocoon back, open one, pick the money up, use a machine, and beat the raccoon
   again. Each is made a fuss of (`src/client/Controllers/Cheer.luau`): a burst where they stand, and a star that
   flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
   it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
   off with it: three hits, grab it, hold on five seconds, and it's won (`src/client/Controllers/Practice.luau`).
 - **Round the buttons.** "Show me the buttons" in his talk menu: he flies onto the screen itself and shows them
-  the buttons down the left, one at a time, and in each menu the one thing that matters.
+  the buttons down the left, one at a time, and in each menu the one thing that matters. Somebody new gets a
+  quick one without asking: about two and a half seconds a button, by itself, once the five stars are done
+  (Pets, Goals, Weapons, Abilities) and again home from the second battle (Style, Shop, Codes, Phone). Skip
+  ends it, and so does pressing any button; PLAY works all the way through.
 - **When somebody's bored.** At home, standing about or just done with something, he has one short idea, with a
   button that takes them there (`src/client/Controllers/Sense.luau`): a first power, a better weapon, Vespera if
   they've never met her, the phone, a goal nearly done. Only things that are true and that they can do right now
@@ -455,7 +467,7 @@ to look at: there's no money in them.
 | Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
 | Boost | Q | Boost | L2 |
 | Abilities | 1 to 4 | The purple buttons | L1, R1, Y and B |
-| Put it down | Hold E | Hold the Grab button | Hold X |
+| Put it down (the button turns orange while you hold one) | Hold E | Hold the Drop button | Hold X |
 | At home: open, train, use, talk | E | Tap the button that appears | X |
 | Orin's answers | Click, or 1 to 6 | Tap | D-pad, then X; B goes back |
 | Close a menu | E, Backspace or the red X | The red X | B |
@@ -586,7 +598,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`) and his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

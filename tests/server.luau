@@ -864,6 +864,12 @@ do
 		for _ = 1, 60 do
 			taught = taught and pick({ gil }, nil) == nil
 		end
+		save.step, save.rides = 0, 2
+		local moths = true
+		for _ = 1, 20 do
+			moths = moths and pick({ gil }, nil) == "Moth"
+		end
+		check("their second battle always has the golden moth in it", moths)
 		save.step, save.rides = 0, 20
 		local some, late, was, twice = 0, true, nil, false
 		for _ = 1, 400 do
@@ -932,10 +938,15 @@ do
 		check("...and it goes with its round", state:GetAttribute("Surprise") == nil and state:GetAttribute("SurpriseOn") == nil)
 		over()
 		-- A learner is in it by then.
-		m = round_("Moth")
+		m = round_("Crown")
 		m.contest.fighters.p551.fresh = true
 		upTo(C.at - 2)
 		check("...and none at all if somebody still learning is in the round by then", state:GetAttribute("Surprise") == nil)
+		over()
+		m = round_("Moth")
+		m.contest.fighters.p551.fresh = true
+		upTo(C.at - 2)
+		check("...but the moth, which never hurt anybody", state:GetAttribute("Surprise") == "Moth")
 		over()
 		Round.surprise = plainly
 	end

@@ -45,7 +45,8 @@ export type Brain = {
 	watching: boolean, -- ...and until then it's only looking
 	dartAt: number, -- but for a quick slap now and then
 	lured: boolean?, -- whether it means to have a go at what a surprise has brought (nil: there's nothing)
-	sent: string?, -- somebody it's been sent after, for as long as they're holding one (Server/Rival)
+	sent: string?, -- somebody it's been sent after, for as long as they're holding one (Server/Rival),
+	bully: number, -- and till then, whatever they have in their hands (Server/Match: they're standing about)
 	gloats: number, -- and having got it, it stands there and laughs till then,
 	smug: number, -- and till then it only runs: no Boost, no shoving anybody off
 	random: Random,
@@ -93,6 +94,7 @@ function BotBrain.new(id: string, k: number, random: Random, level: number?): Br
 		dartAt = 0,
 		lured = nil,
 		sent = nil,
+		bully = 0,
 		gloats = 0,
 		smug = 0,
 		random = random,
@@ -447,7 +449,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 
 	-- Hit by somebody a moment ago, for no good reason: some of them hit back. (One at a time.)
 	local by = me.hurtBy
-	if by and now - me.hurtAt < 0.25 and now >= brain.foeAgain and view.cross(by) == 0 and brain.random:NextNumber() < brain.who.cross * Skill.blend(B.spite, against(brain, view, by)) * (if room(view.contest.fighters[by]) > 0 then 0.4 else 1) then
+	if by and now - me.hurtAt < 0.25 and now >= brain.foeAgain and view.cross(by) == 0 and brain.random:NextNumber() < brain.who.cross * Skill.blend(B.spite, against(brain, view, by)) * (if room(view.contest.fighters[by]) > 0 then 0.7 else 1) then
 		brain.foe = by
 		local brawl = brain.who.way == "brawl"
 		brain.foeUntil = now + brain.random:NextNumber(1.4, 2.8) * (if brawl then 1.8 else 1)
@@ -465,8 +467,8 @@ function BotBrain.think(brain: Brain, view: View): Wish
 	local sent = brain.sent
 	if sent then
 		local them, at = view.contest.fighters[sent], view.where(sent)
-		if them and at and them.holding and not them.outUntil then
-			brain.target = them.holding
+		if them and at and (them.holding or now < brain.bully) and not them.outUntil then
+			brain.target = them.holding or brain.target
 			local far = flat(here, at)
 			if far > 12 and far < 48 and canBoost and ready() then
 				return { go = at, act = "boost" }

@@ -1,9 +1,15 @@
 --!strict
--- Somebody's very first battle has a story in it. They've hardly got their hands on a cocoon when one of the
+-- What the first few battles have in them, so that nobody new is ever left with nothing going on.
+--
+-- Somebody's very first has a story in it. They've hardly got their hands on a cocoon when one of the
 -- others comes running for it: that's how they find out what Boost and a shove are for. A while later it's the
 -- thief who comes, and he doesn't give up till it's gone; and then he's the one to chase, and it's theirs
 -- again if they go and get it. So before it's over they've kept one, lost one and taken one back, which is
 -- all there is to it, and none of it was read off a screen.
+--
+-- In the ones after it (Config.First.gang) he's told his friends: once in each, everybody with nothing in his
+-- hands goes for them at the same moment. Whoever still has their cocoon at the end of that has beaten the
+-- lot of them, and is told so, and paid for it.
 --
 -- Nothing's made up: whoever's sent runs, swings and grabs by the same rules as anybody else, and somebody
 -- quick enough may never be caught. The only favour is that whoever got it off them is so pleased with
@@ -15,7 +21,7 @@ local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 
-local R = Config.First.rival
+local R, G = Config.First.rival, Config.First.gang
 
 local Rival = {}
 Rival.__index = Rival
@@ -26,10 +32,12 @@ export type Round = {
 	brains: { [string]: BotBrain.Brain },
 	where: (id: string) -> Vector3?,
 	spare: (object: number, till: number) -> (), -- the other computer players leave that one alone until then
+	pay: (who: string, much: number) -> (),
 }
 type Self = {
 	who: string,
-	stage: "keep" | "rob" | "back" | "done",
+	battle: number, -- which of theirs it is
+	stage: "keep" | "rob" | "gang" | "back" | "done",
 	held: number, -- seconds they've had one in their hands, altogether
 	since: number, -- when this stage began
 	sent: { [string]: number }, -- who's after them, and until when
@@ -41,8 +49,8 @@ type Self = {
 }
 export type Rival = typeof(setmetatable({} :: Self, Rival))
 
-function Rival.new(who: string): Rival
-	return setmetatable({ who = who, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0 } :: Self, Rival)
+function Rival.new(who: string, battle: number): Rival
+	return setmetatable({ who = who, battle = battle, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0 } :: Self, Rival)
 end
 
 local function call(self: Rival, round: Round)
@@ -56,7 +64,8 @@ local function call(self: Rival, round: Round)
 end
 
 -- Somebody with nothing in their hands goes after them: the thief if it's his turn, or whoever's nearest.
-local function send(self: Rival, round: Round, now: number, long: number, thief: boolean): boolean
+-- Handed back: who. (`quiet`: they aren't told.)
+local function send(self: Rival, round: Round, now: number, long: number, thief: boolean, quiet: boolean?): string?
 	local here = round.where(self.who)
 	local best: string?, score = nil, math.huge
 	for id, brain in round.brains do
@@ -70,14 +79,16 @@ local function send(self: Rival, round: Round, now: number, long: number, thief:
 		end
 	end
 	if not best then
-		return false
+		return nil
 	end
 	round.brains[best].sent = self.who
 	round.brains[best].asleep = false
 	self.sent[best] = now + long
 	self.chased += 1
-	round.contest:tell({ kind = "hunt", who = best, target = self.who })
-	return true
+	if not quiet then
+		round.contest:tell({ kind = "hunt", who = best, target = self.who })
+	end
+	return best
 end
 
 -- Something was picked up. (Told by the match, as it happens.)
@@ -94,10 +105,10 @@ function Rival.grabbed(self: Rival, round: Round, now: number, left: number, eve
 		end
 	elseif event.from == self.who and left > R.stop / 2 then
 		-- That was theirs. Whoever has it now hasn't got much of a hold on it, and he's theirs to deal with.
+		call(self, round)
 		self.robbed = true
 		self.thief, self.object = event.who, object
 		self.stage, self.since = "back", now
-		call(self, round)
 		local it, me = round.contest.objects[object], round.contest.fighters[self.who]
 		if it and me then
 			it.maxGrip = Config.Weapons[me.weapon].grip * me.stats.hit * (R.blows - 0.5)
@@ -109,6 +120,9 @@ function Rival.grabbed(self: Rival, round: Round, now: number, left: number, eve
 		if brain then
 			brain.gloats, brain.smug = now + R.gloat, now + R.chase
 		end
+		-- (While they see red.)
+		round.contest:give(self.who, "Zoom", now + R.gloat + R.rage)
+		round.contest:tell({ kind = "rage", who = self.who })
 	end
 end
 
@@ -117,7 +131,7 @@ function Rival.step(self: Rival, round: Round, now: number, dt: number, left: nu
 		return
 	end
 	local me = round.contest.fighters[self.who]
-	if not me or left <= R.stop then
+	if not me or left <= (if self.battle > 1 and self.stage ~= "gang" then G.stop elseif self.battle > 1 then 0 else R.stop) then
 		call(self, round)
 		self.stage = "done"
 		return
@@ -131,13 +145,41 @@ function Rival.step(self: Rival, round: Round, now: number, dt: number, left: nu
 			self.sent[id] = nil
 		end
 	end
-	self.held += if me.holding then dt else 0
+	self.held = if me.holding then self.held + dt elseif self.battle > 1 then 0 else self.held
 	if self.stage == "back" then
 		if now - self.since > R.chase then
 			self.stage, self.since = "done", now
 		end
+	elseif self.stage == "gang" then
+		if not me.holding then
+			-- (They let go of it: so much for that.)
+			self.stage = "done"
+			call(self, round)
+		elseif now - self.since >= G.long then
+			self.stage = "done"
+			call(self, round)
+			round.pay(self.who, G.pay)
+			round.contest:tell({ kind = "gangBeat", who = self.who })
+		end
 	elseif not me.holding or me.outUntil then
 		return
+	elseif self.battle > 1 then
+		if self.held >= G.first and left <= G.at then
+			-- All of them that can, at once.
+			local n, nearest: string? = 0, nil
+			for _ = 1, G.most[math.min(self.battle, #G.most)] do
+				local who = send(self, round, now, G.long, false, true)
+				nearest = nearest or who
+				n += if who then 1 else 0
+			end
+			if n > 1 then
+				self.stage, self.since = "gang", now
+				me.boostAt = -math.huge
+				round.contest:tell({ kind = "gang", who = nearest, target = self.who, amount = n })
+			elseif n == 1 then
+				call(self, round) -- (one's no gang: when there are more of them)
+			end
+		end
 	elseif self.stage == "keep" then
 		-- The first one: a fright, and gone again after a few seconds if they do anything about it.
 		if self.held >= R.first and self.chased == 0 then

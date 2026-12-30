@@ -101,6 +101,7 @@ local looked = 0
 local showMe: string? = nil -- what they've asked to be shown the way to (GO, on the line that says what's next, or Orin's "Show me"): "nest", "pad", "gate" or a machine
 local showAt = 0 -- and when
 local SHOWN = 60 -- seconds the arrows to it stay
+local FIVE = "ALL FIVE STARS!"
 local go: (() -> ())? = nil -- what GO does just now
 local pressing: string? = nil -- the button on the screen that does what's next, for somebody new: "Use" or "Play"
 local rang: { [string]: boolean } = {} -- cocoons already announced as ready
@@ -698,7 +699,7 @@ Cheer.full = function()
 	local e = promised
 	if e then
 		promised = nil
-		Herald.show({ first = true, title = "ALL FIVE STARS!", line = "The Rare cocoon is yours. Go and open it!", colour = Palette.Lime, icon = "Star", sound = "fanfare", life = 4 })
+		Herald.show({ first = true, title = FIVE, line = "The Rare cocoon is yours. Go and open it!", colour = Palette.Lime, icon = "Star", sound = "fanfare", life = 4 })
 	end
 end
 function SHOW.gift(e)
@@ -1699,6 +1700,9 @@ function Home.step(now: number, dt: number, phase: string?)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
+	if showing then
+		Herald.over(FIVE) -- (they've gone and opened it)
+	end
 	local first = y.save.hatching[1]
 	Steady.run("The raccoon", Bandit.step, {
 		now = now,
@@ -1777,6 +1781,8 @@ function Home.step(now: number, dt: number, phase: string?)
 		busy = showing or not arrived or Doors.shutting() or Doors.covered() or training() or Orin.chatting() or Handset.on() or not HomeHud.button("Pets"),
 		quiet = Orin.quiet() and not Herald.busy(),
 		from = if camera then onScreen(camera, OrinView.at()) else nil,
+		-- (Not with something waiting to be opened, or picked up: that comes first.)
+		new = if Practice.on() or (first ~= nil and first.opens <= serverNow) then nil else First.buttons(y.save),
 	})
 	if showing then
 		here = nil
@@ -1802,6 +1808,10 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	local line, stops, act = goal(y, at, serverNow)
 	go = act
+	if Tour.naming() then
+		-- (One thing at a time: the next one's told when he's done. PLAY's there all the same.)
+		line, stops, go, pressing = "Look what you've got now!", {}, nil, nil
+	end
 	local now_ = if plan and not fresh() then Shows.act(plan, showT) else nil
 	if now_ and at and not Bandit.on() then
 		-- (There's nothing better to be doing.)

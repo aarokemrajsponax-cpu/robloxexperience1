@@ -522,8 +522,8 @@ local Config = {
 		crowd = 26, -- each rival already after a cocoon makes it look this many studs further away
 		fleeFrom = 42, -- a holder starts running when a chaser is this close
 		lateJoin = 22, -- the patient kind only goes for held cocoons with this many seconds left
-		easy = 18, -- a cocoon looks this many studs further away while somebody still learning has it...
-		slower = 1.5, -- ...and they're this many times slower to swing again at them
+		easy = 12, -- a cocoon looks this many studs further away while somebody still learning has it...
+		slower = 1.25, -- ...and they're this many times slower to swing again at them
 		-- What they hit with: any of the first `least` weapons, or up to `over` places above the best that
 		-- anybody in the round has in hand. (`bought`: up to this one, against something sold for Robux.)
 		arms = { least = 4, over = 1, bought = 6 },
@@ -541,6 +541,11 @@ local Config = {
 		calm = { 12, 4, 2 },
 		lonely = { 20, 160 }, -- ...by this many studs a second, up to this many
 		about = 28, -- how near is "about"
+		-- Nobody's left standing about: a player with empty hands who hasn't moved a step or pressed a thing for
+		-- `after` seconds (`first`: in their very first battle) has this many come and see to it, for this long.
+		-- In their first few battles so does one who's standing there with a cocoon (`hold`). They're told the
+		-- first few times in a round (`told`), and after that they know.
+		idle = { after = 5, first = 7, hold = 9, most = 2, long = 7, told = 2 },
 		-- Who they are: each has a way of playing, and a look and a colour that go with it, so people get to
 		-- know them. (`way`: what only they do, in Shared/BotBrain. quick: times the usual wait before they
 		-- act. nerve: times the usual distance they run at. slip: how often a swing is made too far away.
@@ -938,7 +943,7 @@ local Config = {
 		stuck = 8, -- and somebody who hasn't won one is still helped when they're stuck, up to this many
 		-- How easy the computer players go on them, battle by battle: 1 is leaving them quite alone, which is
 		-- dull. Enough here that they're after a new player from the first, and he's only just quick enough.
-		ease = { 0.5, 0.4, 0.3, 0.2, 0.1 },
+		ease = { 0.4, 0.4, 0.35, 0.3, 0.2, 0.1 },
 		-- And in the very first there's somebody with his eye on them (Server/Rival).
 		rival = {
 			first = 4, -- once they've held one for this many seconds, somebody comes running for it,
@@ -949,6 +954,17 @@ local Config = {
 			gloat = 1.3, -- whoever got it off them stops to laugh about it for this long,
 			chase = 22, -- and is theirs to deal with for this long: he only runs,
 			blows = 3, -- and drops it when he's been hit this often
+			rage = 5, -- and to catch him with, they've faster feet for this many seconds
+		},
+		-- From the second battle to the fifth they come all at once, one time in each: he's told his friends.
+		gang = {
+			to = 5, -- the last battle there is one in
+			first = 4, -- once they've held one for this many seconds,
+			at = 66, -- and there's this much of the round left,
+			stop = 24, -- but not once there's only this much,
+			most = { 1, 2, 2, 3 }, -- everybody with nothing in his hands goes for them, up to this many (by battle),
+			long = 7, -- for this long. (Their Boost is ready the moment it begins: it's a race.)
+			pay = 20, -- And whoever still has it after that is paid for it.
 		},
 	},
 

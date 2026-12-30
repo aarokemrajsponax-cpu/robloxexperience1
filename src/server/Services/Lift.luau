@@ -141,9 +141,9 @@ function Lift.start()
 		local save = Bases.saveOf(player)
 		return if save then First.ease(save) else 0
 	end
-	RoundService.first = function(player: Player): boolean
+	RoundService.first = function(player: Player): number?
 		local save = Bases.saveOf(player)
-		return save ~= nil and save.rides <= 1
+		return if save and save.rides <= Config.First.gang.to then math.max(1, save.rides) else nil
 	end
 	RoundService.comeback = Bases.comeback
 	RoundService.skill = function(player: Player): number

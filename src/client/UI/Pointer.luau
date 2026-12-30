@@ -14,7 +14,8 @@ Pointer.calm = false
 
 -- `at`, `size`: what he means, on the screen; nil: nothing. `key`: what the button says; nil: there
 -- isn't one, only a way to send him off. `clear`: he stands no further left than this.
-export type Ask = { at: Vector2?, size: Vector2?, clear: number?, say: string, key: string?, away: string?, count: string? }
+-- `stop`: his card goes no further right than this, if there's room for it (PLAY's never covered).
+export type Ask = { at: Vector2?, size: Vector2?, clear: number?, stop: number?, say: string, key: string?, away: string?, count: string? }
 
 -- Set by Controllers/Tour.
 Pointer.onKey = function() end
@@ -92,6 +93,9 @@ local function places(a: Ask): (Vector2, Vector2, Vector2)
 	end
 	his = Vector2.new(his.X, math.clamp(his.Y, half * 0.8, room.Y - half * 0.9))
 	local x = if right then his.X + half * 0.72 else his.X - half * 0.72 - w
+	if right and a.stop and x + w > a.stop then
+		w = math.clamp(a.stop - x, if small then 236 else 380, w)
+	end
 	return his, Vector2.new(math.clamp(x, 6, room.X - w - 6), math.clamp(his.Y - h / 2, 6, room.Y - h - 8)), Vector2.new(w, h)
 end
 

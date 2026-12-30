@@ -49,6 +49,7 @@ local Doors = require(UI:WaitForChild("Doors")) :: any
 local Herald = require(UI:WaitForChild("Herald")) :: any
 local Hud = require(UI:WaitForChild("Hud")) :: any
 local Surround = require(UI:WaitForChild("Surround")) :: any
+local Banter = require(Views:WaitForChild("Banter")) :: any
 local Look = require(UI:WaitForChild("Look")) :: any
 
 local C = Config.Contest
@@ -777,6 +778,8 @@ local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck:
 	end
 	if e.target == me then
 		Surround.burst(Surround.BAD, 0.8, 0.8)
+	elseif own and fell then
+		Banter.say(fell.Name, rootOf(fell), "out", os.clock())
 	end
 	Sounds.play("out", if close then nil else { at = there })
 	task.delay(0.22, Sounds.play, "outSlide", if close then nil else { at = there })
@@ -859,6 +862,11 @@ function ON.fumbled(e, at, own)
 		end
 	end
 end
+-- A computer player has something to say about it, over its own head.
+local function says(id: unknown, when: string): boolean
+	local model = modelOf(id)
+	return model ~= nil and Banter.say(model.Name, rootOf(model), when, os.clock())
+end
 function ON.grabbed(e, at, own)
 	local rarity = nil
 	for _, o in cocoons() do
@@ -886,6 +894,9 @@ function ON.grabbed(e, at, own)
 			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
 			Sounds.play("steal")
 		end
+		if stolen then
+			says(e.from, "lost")
+		end
 	elseif e.from == me and at then
 		Effects.word("TOOK YOURS!", up, Palette.Red, 34)
 		Surround.burst(Surround.BAD, 1, 1)
@@ -894,22 +905,97 @@ function ON.grabbed(e, at, own)
 		local model = modelOf(e.who)
 		if model then
 			Tension.robbed(os.clock(), tostring(e.who), nameOf(model), tonumber(e.object) or 0)
+			Banter.say(model.Name, rootOf(model), "got", os.clock())
 		end
 	end
 end
--- Somebody's been sent after what this player's holding: a fright, from every side at once.
+-- Somebody's been sent after what this player's holding: a fright, from every side at once. (Or after them, for
+-- standing about.)
 function ON.hunt(e, at)
-	if e.target ~= me or held() == nil then
+	local idle = e.power == "idle"
+	if e.target ~= me or (held() == nil and not idle) then
 		return
 	end
 	local model = modelOf(e.who)
-	Tension.hunt(os.clock(), if model then nameOf(model) else "Somebody")
+	local name = if model then nameOf(model) else "Somebody"
+	if idle then
+		Tension.idle(os.clock(), name, held() ~= nil)
+	else
+		Tension.hunt(os.clock(), name)
+	end
+	says(e.who, if idle and held() == nil then "idle" else "hunt")
 	Surround.burst(Surround.BAD, 0.75, 0.9)
 	Sounds.play("notice", { pitch = 0.8 })
 	Sounds.play("beat", { pitch = 1.1 })
 	if at then
 		Effects.word("!", at + Vector3.new(0, 6, 0), Palette.Red, 70)
 	end
+end
+-- All of them at once (Server/Rival).
+function ON.gang(e, at)
+	if e.target ~= me then
+		return
+	end
+	local many = tonumber(e.amount) or 2
+	Tension.gang(os.clock(), many)
+	Surround.burst(Surround.BAD, 1, 1.3)
+	Effects.shake(0.8)
+	Sounds.play("notice", { pitch = 0.7 })
+	Sounds.play("landBoom", { pitch = 0.8, volume = 0.8 })
+	local here = where(me)
+	if here then
+		Effects.word(many .. " ON 1!", here + Vector3.new(0, 7, 0), Palette.Red, 62)
+	end
+	if at then
+		Effects.word("!", at + Vector3.new(0, 6, 0), Palette.Red, 70)
+	end
+	says(e.who, "gang")
+end
+function ON.gangBeat(_, at, own)
+	if not own then
+		return
+	end
+	Tension.beaten(os.clock())
+	Surround.burst(Surround.GOOD, 1, 1.2)
+	Effects.punch(0.8)
+	Sounds.play("register")
+	Sounds.play("settle")
+	if at then
+		Effects.word("YOU BEAT THEM ALL!", at + Vector3.new(0, 7, 0), Palette.Yellow, 46)
+		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Yellow, 34, 0.6)
+		Effects.bits(at + Vector3.new(0, 3, 0), { Palette.Yellow, Palette.White }, 24, 34, 0.6, 1)
+	end
+	-- (And whoever's nearest can't believe it.)
+	local best: Model?, far = nil, math.huge
+	for _, m in Plates.fighters() do
+		local r = rootOf(m)
+		local gap = if r and at and m:GetAttribute("Fighter") ~= me then (r.CFrame.Position - at).Magnitude else math.huge
+		if gap < far and Banter.SAYS[m.Name] then
+			best, far = m, gap
+		end
+	end
+	if best then
+		says(best:GetAttribute("Fighter"), "beaten")
+	end
+end
+-- They've been robbed, and they're not having it: faster feet, to go and get him with.
+function ON.rage(_, _, own)
+	if not own then
+		return
+	end
+	-- (Once it's sunk in.)
+	task.delay(0.9, function()
+		local here = where(me)
+		if held() ~= nil or mine("Out") or not here then
+			return
+		end
+		Effects.word("REVENGE MODE!", here + Vector3.new(0, 7, 0), Palette.Yellow, 48)
+		Surround.burst(Surround.GOOD, 0.9, 0.9)
+		Effects.ring(here - Vector3.new(0, 2.4, 0), Palette.Yellow, 24, 0.5)
+		Effects.punch(0.6)
+		Sounds.play("boost")
+		Sounds.play("settle", { pitch = 1.2 })
+	end)
 end
 -- ...and with next to no time left. Everyone sees this one, wherever they are.
 function ON.lastSteal(e, at, own)
@@ -1423,17 +1509,25 @@ local function gone(what: string, at: Vector3)
 		Sounds.play("thaw", { at = at })
 	end
 end
--- A round has just begun: is there something special in it? (`finest`: only one of the three finest.)
-local function rareHere(finest: boolean)
+-- A round has just begun: is there something special in it? (`finest`: only one of the three finest.
+-- `opening`: it's their very first.)
+local function rareHere(finest: boolean, opening: boolean)
 	local best: string? = nil
 	local found: BasePart? = nil
 	for _, o in cocoons() do
 		local rarity = o:GetAttribute("Rarity")
 		local about = if type(rarity) == "string" then Config.Rarities[rarity] else nil
-		if about and about.show >= 2 and (not finest or Pets.finest(rarity)) and (not best or about.order > Config.Rarities[best].order) then
+		if about and about.show >= 2 and (opening or not finest or Pets.finest(rarity)) and (not best or about.order > Config.Rarities[best].order) then
 			best = rarity
 			found = if o:IsA("BasePart") then o else nil
 		end
+	end
+	if best and opening and Config.Rarities[best].order >= Config.Rarities.Legendary.order and not Pets.finest(best) then
+		-- (Somebody's very first battle: what there is to win, and nothing else to read.)
+		Herald.show({ title = "A " .. string.upper(best) .. "!", line = "Win it and it's YOURS!", colour = Look.rarity(best), cocoon = best, sound = "revealBig", life = 2.2 })
+		return
+	elseif opening and best and not Pets.finest(best) then
+		return
 	end
 	if best then
 		if found and Pets.finest(best) then
@@ -1647,10 +1741,12 @@ local function draw(dt: number)
 			Steady.run("The screen", Hud.update, Practice.view(), dt)
 		end
 		wasPhase, results, due, rareAt = "", nil, nil, nil
+		Banter.clear()
 		chill()
 		return
 	elseif Court.inDomain() then
 		wasPhase, results, due, rareAt = "", nil, nil, nil
+		Banter.clear()
 		chill()
 		Steady.run("The falls", Ragdoll.step, now)
 		Effects.finale(0)
@@ -1695,7 +1791,7 @@ local function draw(dt: number)
 		-- works. The light's there to see.)
 		local you = Home.you()
 		if you then
-			rareHere(First.learning(you.save))
+			rareHere(First.learning(you.save), you.save.rides == 1)
 		end
 	end
 	if due and now >= due.at then
@@ -1748,7 +1844,7 @@ local function draw(dt: number)
 	end
 	-- (Held down long enough: put it down.)
 	local since = grabDown
-	if since and own and now - since >= DROP_HOLD and not (you and First.learning(you.save)) then
+	if since and own and now - since >= DROP_HOLD then
 		grabDown, grabbing = nil, false
 		press:FireServer("drop")
 	end
@@ -1759,6 +1855,7 @@ local function draw(dt: number)
 	end
 	tickAt = math.ceil(time)
 	Steady.run("The abilities", AbilityView.step, now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
+	Steady.run("What they say", Banter.step, now)
 	Steady.run("The name plates", Plates.update, me, close, final, nameOf, CocoonView.modelOf)
 	-- (Ten seconds that build: the music winds up, the light deepens.)
 	local build = if final then 1 - time / Config.Round.finalTime else 0
@@ -1785,7 +1882,8 @@ local function draw(dt: number)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
 	-- Somebody new is shown what to do, while they're on their feet. (Every frame, or its marks would stay.)
-	view.keep = you ~= nil and First.learning(you.save)
+	view.under = Herald.foot()
+	view.dropping = if own and grabDown then (now - (grabDown :: number)) / DROP_HOLD else 0
 	view.first = you ~= nil and you.save.rides == 1
 	view.guide = nil
 	Steady.run("The guide", function()

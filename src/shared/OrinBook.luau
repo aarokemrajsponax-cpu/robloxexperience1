@@ -94,6 +94,18 @@ Book.TOUR = {
 	{ menu = "Style", press = "Trails and auras. So shiny!", inside = "That's you! They're just for looks.", at = "Stage/Art" },
 	{ menu = "Shop", press = "Extras, for Robux.", inside = "Just extras. You don't need them to win!" },
 } :: { { menu: string, press: string, inside: string?, at: string? } }
+-- The short way round them, for somebody new, as they turn up (Shared/First): nothing to press, a couple of
+-- seconds by each, and on to the next by himself.
+Book.QUICK = {
+	{ menu = "Pets", say = "Your PETS! Level them up in here." },
+	{ menu = "Goals", say = "GOALS! Three jobs a day, for a free cocoon." },
+	{ menu = "Weapons", say = "WEAPONS! Hit them way harder." },
+	{ menu = "Abilities", say = "ABILITIES! Secret tricks for battle." },
+	{ menu = "Style", say = "STYLE! Trails and auras. Show off!" },
+	{ menu = "Shop", say = "The SHOP. Extras, for Robux." },
+	{ menu = "Codes", say = "CODES! Got one? Free stuff in here." },
+	{ menu = "Phone", say = "Your PHONE! Games to play any time." },
+} :: { { menu: string, say: string } }
 Book.TOUR_END = "That's it! Now go win a cocoon. I'm close by if you're stuck."
 
 ---------------------------------------------------------------------------------------------------
@@ -378,7 +390,7 @@ Book.TIPS = {
 ---------------------------------------------------------------------------------------------------
 -- What the server remembers a player has heard: these names and no others.
 ---------------------------------------------------------------------------------------------------
-Book.NOTES = { woke = true, beaten = true, tour = true, snatched = true } :: { [string]: boolean }
+Book.NOTES = { woke = true, beaten = true, tour = true, snatched = true, buttons = true, buttons2 = true } :: { [string]: boolean }
 for name in Book.LESSONS do
 	Book.NOTES[name] = true
 end

@@ -47,6 +47,18 @@ function First.shows(save: Kept, name: string): boolean
 	return save.rides >= (from or 0)
 end
 
+-- Which of the buttons down the left Orin should be telling them about just now: the ones that turn up once
+-- all five stars are theirs, and then those that come with the second battle. nil: none, or he has.
+function First.buttons(save: Kept): string?
+	local F = Config.Economy
+	if save.step ~= 0 or save.rides < 1 or save.rides > F.learning + 3 or save.orin.tour then
+		return nil
+	elseif save.rides < F.learning then
+		return if save.orin.buttons then nil else "buttons"
+	end
+	return if save.orin.buttons2 then nil else "buttons2"
+end
+
 -- Their first two rounds, which are what the guide is: plain ones, and no waiting.
 function First.learning(save: Kept): boolean
 	return save.rides <= Config.Economy.learning

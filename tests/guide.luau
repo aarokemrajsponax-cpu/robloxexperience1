@@ -202,6 +202,7 @@ do
 	local Room, Motion = Load.module("src/shared/Room"), Load.module("src/server/Motion")
 	local seen, order, rings, longest, blank, heard = {}, {}, {}, 0, 0, ""
 	local won, titles, clocked, backs, frights = false, {}, false, 0, 0
+	local bare, heldFor, dropAt, half, dropped, prize = 0, 0, nil, nil, nil, nil
 	local Surround = Load.module("src/client/UI/Surround")
 	Surround.last = nil
 	for n = 1, 20 * 110 do
@@ -231,10 +232,36 @@ do
 			rings[name] = rings[name] or ringed("Fight/" .. name)
 		end
 		local step, mine = Coach.peek(), ava.Character:GetAttribute("Holding")
+		for _, thing in match.things do
+			prize = prize or (Config.Rarities[thing.rarity].order >= Config.Rarities.Legendary.order and thing.rarity) or nil
+		end
+		local notice = find("Herald/Notice/Title")
+		if notice and notice.Parent.Visible then
+			titles[notice.Text] = true
+		end
+		-- (Whenever there's one in their hands there's a button that puts it down.)
+		local down = find(if touch then "Fight/Grab" else "Fight/Keys/Grab")
+		heldFor = if mine then heldFor + 1 else 0
+		if heldFor > 2 and phase == "Fight" and not (down.Visible and down.Does.Text == "Hold to drop") then
+			bare += 1
+		end
+		-- (Once, they hold it down: let go too soon it's nothing, half a second and it's on the ground.)
+		if heldFor == 24 and not dropAt and phase == "Fight" then
+			dropAt = n
+			Play.key("E", "down")
+		elseif dropAt and n == dropAt + 7 then
+			half = mine ~= nil and down.Face.Cover.Size.Y.Scale > 0.4
+			snap("dropping")
+		elseif dropAt and n == dropAt + 15 then
+			dropped = mine == nil
+			Play.key("E", "up")
+		end
 		if step.target and not mine and phase == "Look" or (phase == "Fight" and not mine and step.id == "go" and step.target) then
 			Play.walkTo(step.target.CFrame.Position, 16)
 		end
-		if step.id == "grab" and n % 4 == 0 then
+		if dropAt and n < dropAt + 17 then
+			continue
+		elseif step.id == "grab" and n % 4 == 0 then
 			Play.key("E")
 		elseif step.id == "back" and step.target then
 			backs += 1
@@ -263,6 +290,9 @@ do
 	check("...and then somebody comes for it, and it says so: how to run is learnt here", after or not won, table.concat(order, " | "))
 	check("...with a fright round the edges of the screen", frights > 0, frights)
 	print("  sent to get it back for " .. backs / 20 .. " seconds; " .. frights .. " bursts")
+	check("whenever they've got one, the button to put it down is there", won and bare == 0, bare)
+	check("...it fills up while it's held, and then it's down", dropAt ~= nil and half == true and dropped == true, tostring(half) .. " " .. tostring(dropped))
+	check("there's a Legendary to win in it, at the least, and it says so", prize ~= nil and titles["A LEGENDARY!"] == true or (prize ~= nil and prize ~= "Legendary"), prize)
 	check("nobody talks over it: Orin's quiet up there", heard == "", heard)
 	check("the title says what it's all about, the first time", titles["GRAB A COCOON!"] == true)
 	check("while they hold one, it's the clock that's marked", clocked or not won)

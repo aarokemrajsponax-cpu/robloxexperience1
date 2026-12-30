@@ -111,9 +111,9 @@ end
 RoundService.ease = function(_player: Player): number
 	return 0
 end
--- Whether it's their very first battle, which has a story in it (Server/Rival).
-RoundService.first = function(_player: Player): boolean
-	return false
+-- Which battle of theirs it is, if it's one of the first few, which have something in them (Server/Rival).
+RoundService.first = function(_player: Player): number?
+	return nil
 end
 -- How much help somebody gets with a round, for having won nothing lately (Config.Comeback).
 RoundService.comeback = function(_player: Player): number
@@ -445,8 +445,9 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].ease = RoundService.ease(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
-	if RoundService.first(player) then
-		m:first(body.id)
+	local battle = RoundService.first(player)
+	if battle then
+		m:first(body.id, battle)
 	end
 	local ticket = aboard[player]
 	if ticket then
@@ -608,12 +609,20 @@ RoundService.roll = function(chosen: { Player }): string?
 end
 
 -- And what will happen in the middle of it, if anything: not while somebody in it is still learning, not
--- in a round with a late cocoon to go for, and never the same thing twice running.
+-- in a round with a late cocoon to go for, and never the same thing twice running. (Their second battle has
+-- the golden moth in it, though: it can't hurt anybody, and there's money in it for whoever has empty hands.)
 RoundService.surprise = function(chosen: { Player }, with: string?): string?
+	local new = false
 	for _, player in chosen do
 		if RoundService.learning(player) then
-			return nil
+			if RoundService.first(player) == 1 then
+				return nil
+			end
+			new = true
 		end
+	end
+	if new then
+		return "Moth"
 	end
 	if (with and Config.Twists[with].at) or random:NextNumber() * 100 >= Config.Surprise.chance then
 		return nil
@@ -632,7 +641,7 @@ local function surprised(m: Match.Match, now: number)
 	if kind and endsAt - now <= Config.Surprise.at then
 		coming = nil
 		for _, fighter in m.contest.fighters do
-			if fighter.fresh then
+			if fighter.fresh and kind ~= "Moth" then
 				return -- (somebody still learning has joined since)
 			end
 		end
@@ -812,6 +821,12 @@ local function look(now: number): boolean
 	for id = 1, math.min(things + more, fighters - 1) do
 		rarities[id] = rollThing(id <= (if storm then Config.Storm.prizes else 1))
 	end
+	-- (In somebody's first battle there's something to dream about: never less than a Legendary.)
+	for _, player in chosen do
+		if RoundService.first(player) == 1 and Config.Rarities[rarities[1]].order < Config.Rarities.Legendary.order then
+			rarities[1] = "Legendary"
+		end
+	end
 	-- (The first of them is the prize. It could be anywhere: right in the middle, the computer players
 	-- would be on it before anybody else got near. The season's takes the place of the plainest; so does
 	-- one the owner has asked for.)
@@ -961,9 +976,11 @@ local function finish(now: number)
 		extra, about = s:finish(won)
 		showSurprise(now)
 	end
-	for id, amount in extra do
-		if pay[id] then
-			pay[id] += amount
+	for _, more in { extra, m.bonus } do
+		for id, amount in more do
+			if pay[id] then
+				pay[id] += amount
+			end
 		end
 	end
 	local top = steals[1]

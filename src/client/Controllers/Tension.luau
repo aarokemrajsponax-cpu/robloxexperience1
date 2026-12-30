@@ -70,6 +70,17 @@ end
 function Tension.hunt(now: number, name: string)
 	say(now, 3, 2.4, name .. " wants your cocoon! RUN!", true)
 end
+-- ...or after them, for standing about with nothing in their hands.
+function Tension.idle(now: number, name: string, holding: boolean)
+	say(now, 3, 2.4, if holding then name .. " can see you! RUN!" else name .. " is coming for you! MOVE!", true)
+end
+-- All of them at once; and it's over, and it's still theirs.
+function Tension.gang(now: number, many: number)
+	say(now, 5, 3, "They teamed up! " .. many .. " against you! RUN!", true)
+end
+function Tension.beaten(now: number)
+	say(now, 5, 3, "They gave up! Extra money for you!", false)
+end
 -- Is this the one who did? (Asked as it's taken back.)
 function Tension.even(now: number, id: unknown): boolean
 	local t = thief

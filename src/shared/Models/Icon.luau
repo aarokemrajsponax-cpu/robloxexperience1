@@ -30,6 +30,15 @@ local MAKE: { [string]: (m: Instance) -> () } = {
 		Kit.egg(m, "Thumb", V(0.44, 0.95, 0.5), CF(-0.88, -0.1, 0) * A(0, 0, 0.8), P.Cream, S)
 		Kit.cylinder(m, "Cuff", 1.0, 0.4, CF(0, -1.05, 0), P.Sky, S)
 	end,
+	Drop = function(m)
+		-- An arrow, straight down on to the ground.
+		local slab = A(0, math.rad(90), 0)
+		Kit.block(m, "Shaft", V(0.72, 1.1, 0.5), CF(0, 0.72, 0), P.Cream, S)
+		for _, s in { -1, 1 } do
+			Kit.wedge(m, "Head", V(0.5, 0.95, 0.9), CF(s * 0.45, -0.28, 0) * A(0, if s < 0 then math.pi else 0, 0) * A(0, 0, math.rad(180)) * slab, P.Cream, S)
+		end
+		Kit.block(m, "Ground", V(2.1, 0.32, 0.6), CF(0, -1.05, 0), P.Sky, S)
+	end,
 	Shove = function(m)
 		for k = 0, 2 do
 			for _, s in { -1, 1 } do

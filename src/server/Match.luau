@@ -90,7 +90,11 @@ type Self = {
 	crowned: number?,
 	danger: { { at: Vector3, reach: number } },
 	rushed: boolean, -- the last stretch has begun
-	rivals: { [string]: Rival.Rival }, -- for whoever's in their very first battle
+	rivals: { [string]: Rival.Rival }, -- for whoever's in one of their first few battles
+	still: { [string]: { at: Vector3, since: number, swings: number } }, -- where each player last moved from, and when
+	prods: { [string]: number }, -- which computer players have been sent to wake somebody up, and until when
+	woken: { [string]: number }, -- how often that's been done for each player
+	bonus: { [string]: number }, -- what somebody's owed on top of the round's pay
 	leave: { [number]: number }, -- cocoons the computer players leave alone, and until when
 	swung: ((id: string, now: number) -> ())?,
 	onEvent: (event: Contest.Event) -> (),
@@ -148,6 +152,10 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		danger = {},
 		rushed = false,
 		rivals = {},
+		still = {},
+		prods = {},
+		woken = {},
+		bonus = {},
 		leave = {},
 		swung = nil,
 		onEvent = onEvent,
@@ -205,7 +213,7 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.iced[id] = nil
 	self.decoys[id] = nil
 	self.traps[id] = nil
-	self.rivals[id] = nil
+	self.rivals[id], self.still[id], self.prods[id] = nil, nil, nil
 	self.missing[id] = nil
 	self.falls[id] = nil
 	self.seen[id] = nil
@@ -660,9 +668,9 @@ local function stolen(self: Match, event: Contest.Event)
 	end
 end
 
--- Their very first battle: somebody will be coming for them (Server/Rival).
-function Match.first(self: Match, id: string)
-	self.rivals[id] = Rival.new(id)
+-- One of their first few battles: somebody will be coming for them (Server/Rival).
+function Match.first(self: Match, id: string, battle: number)
+	self.rivals[id] = Rival.new(id, battle)
 end
 local function arena(self: Match): Rival.Round
 	return {
@@ -675,7 +683,68 @@ local function arena(self: Match): Rival.Round
 		spare = function(object: number, till: number)
 			self.leave[object] = till
 		end,
+		pay = function(who: string, much: number)
+			self.bonus[who] = (self.bonus[who] or 0) + much
+		end,
 	}
+end
+
+-- Nobody gets anywhere by standing there: a player who's done nothing at all for a while has a couple of the
+-- others come over and see to them, and again if that didn't do it. (Whoever has a cocoon and is past their
+-- first few battles is somebody the others are after anyway: Shared/BotBrain.)
+local function prod(self: Match, now: number)
+	local I = Config.Bots.idle
+	for id, till in self.prods do
+		local brain = self.brains[id]
+		local them = if brain and brain.sent then self.contest.fighters[brain.sent] else nil
+		if not brain or now >= till or not them or them.outUntil then
+			if brain then
+				brain.sent, brain.bully = nil, 0
+			end
+			self.prods[id] = nil
+		end
+	end
+	for id, body in self.bodies do
+		local fighter = self.contest.fighters[id]
+		local feet = if not body.bot and not fighter.outUntil then body.feet() else nil
+		local did = self.report.did[id]
+		local was = self.still[id]
+		if not feet or not was or level(feet - was.at).Magnitude > 2.5 or (did and did.swings ~= was.swings) then
+			if feet then
+				self.still[id] = { at = feet, since = now, swings = if did then did.swings else 0 }
+			else
+				self.still[id] = nil
+			end
+			continue
+		end
+		local rival: Rival.Rival? = self.rivals[id]
+		local wait_ = if fighter.holding then (if rival then I.hold else math.huge) elseif rival and rival.battle == 1 then I.first else I.after
+		if now - was.since < wait_ then
+			continue
+		end
+		local found: { { id: string, far: number } } = {}
+		for other, brain in self.brains do
+			local them, at = self.contest.fighters[other], self.bodies[other].feet()
+			if brain.sent == nil and at and not them.holding and not them.outUntil then
+				table.insert(found, { id = other, far = level(at - feet).Magnitude })
+			end
+		end
+		table.sort(found, function(a, b)
+			return a.far < b.far
+		end)
+		for k = 1, math.min(I.most, #found) do
+			local brain = self.brains[found[k].id]
+			brain.sent, brain.bully, brain.asleep = id, now + I.long, false
+			self.prods[found[k].id] = now + I.long
+		end
+		if #found > 0 then
+			was.since = now + I.long - I.after
+			self.woken[id] = (self.woken[id] or 0) + 1
+			if self.woken[id] <= I.told then
+				self.contest:tell({ kind = "hunt", who = found[1].id, target = id, power = "idle" })
+			end
+		end
+	end
 end
 
 -- What the rules decided, carried out: where a loose object lies, and how fast everyone goes.
@@ -876,6 +945,7 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		for _, rival in self.rivals do
 			rival:step(arena(self), now, dt, left)
 		end
+		prod(self, now)
 	end
 	self:settle()
 	self:chill(now)

@@ -1,0 +1,111 @@
+-- What keeps somebody's first few battles from being quiet: the others ganging up, coming for whoever's
+-- standing about, a second wind for whoever's been robbed, and what they all say while they're at it.
+-- lune run tests/gang.luau
+local Arena = require("./arena")
+local Person = require("./person")
+local Load = require("./load")
+local check = Load.check
+local Config = Load.module("src/shared/Config")
+local Room = Load.module("src/shared/Room")
+
+---------------------------------------------------------------------------------------------------
+-- After that they gang up; and nobody gets to stand about (Server/Rival, Server/Match)
+---------------------------------------------------------------------------------------------------
+do
+	local G, I = Config.First.gang, Config.Bots.idle
+	local N, gangs, twice, beaten, unpaid, rages, unzoomed, wrong = 20, 0, 0, 0, 0, 0, 0, nil
+	for s = 1, N do
+		Room.use(Room.ORDER[s % #Room.ORDER + 1])
+		local battle, count, won = 2 + s % 4, 0, false
+		local m
+		local due = false
+		_, m = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0, 0 }, people = 1, objects = 4, first = battle, fresh = battle <= 2, ease = Config.First.ease[battle], level = 0.2, drive = Person.new("f1", 0.5, s).drive, onEvent = function(e)
+			if e.kind == "gang" then
+				count += 1
+				if e.target ~= "f1" or e.amount < 2 or e.amount > G.most[math.min(battle, #G.most)] then
+					wrong = battle .. ": " .. tostring(e.amount)
+				end
+			elseif e.kind == "gangBeat" then
+				won = true
+			elseif e.kind == "rage" then
+				rages += 1
+				due = true
+			end
+		end, watch = function(match, _, now)
+			if due then
+				due = false
+				unzoomed += if match.contest:has("f1", "Zoom", now + G.long / 2) then 0 else 1
+			end
+		end })
+		gangs += if count > 0 then 1 else 0
+		twice += if count > 1 then 1 else 0
+		beaten += if won then 1 else 0
+		unpaid += if (m.bonus.f1 or 0) ~= (if won then G.pay else 0) then 1 else 0
+	end
+	print(string.format("  battles 2 to 5: ganged up on in %d of %d, beat them %d, revenge %d times", gangs, N, beaten, rages))
+	check("in the next few, several of them come at once, more often than not", gangs >= N * 0.4 and wrong == nil, gangs .. " " .. tostring(wrong))
+	check("...once in a round, and no more", twice == 0, twice)
+	check("...and whoever keeps hold of it is paid for that, once", unpaid == 0 and beaten > 0, unpaid .. " " .. beaten)
+	check("robbed of it, they see red: faster for a bit", rages > 0 and unzoomed == 0, rages .. " " .. unzoomed)
+
+	-- Somebody who never touches a thing.
+	local function idle(first, seed)
+		local told, hits = 0, 0
+		local _, m = Arena.round({ seed = seed, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, first = first, fresh = first ~= nil, onEvent = function(e)
+			told += if e.kind == "hunt" and e.power == "idle" then 1 else 0
+			hits += if e.kind == "hurt" and e.target == "f1" then 1 else 0
+		end })
+		return told, hits, m
+	end
+	local least, most, left, all = math.huge, 0, 0, {}
+	for s = 1, 6 do
+		Room.use(Room.ORDER[s % #Room.ORDER + 1])
+		local told, hits, m = idle(if s <= 2 then 1 elseif s <= 4 then 2 else nil, s)
+		table.insert(all, hits)
+		least, most = math.min(least, hits), math.max(most, told)
+		for id, brain in m.brains do
+			left += if brain.sent == "f1" and m.prods[id] == nil then 1 else 0
+		end
+	end
+	print("  idle: hit " .. table.concat(all, " "))
+	check("standing there doing nothing gets you hit, in any round", least >= 5, least)
+	check("...and they're told so, but not over and over", most >= 1 and most <= I.told, most)
+	check("...and nobody's left chasing them for ever", left == 0, left)
+end
+
+---------------------------------------------------------------------------------------------------
+-- What the computer players say (Client/Views/Banter)
+---------------------------------------------------------------------------------------------------
+do
+	local Banter = Load.module("src/client/Views/Banter")
+	local bad, long = {}, 0
+	for _, c in Config.Bots.cast do
+		local own = Banter.SAYS[c.name]
+		for _, when in { "hunt", "got", "lost", "out", "idle", "gang", "beaten" } do
+			local lines = own and own[when] or Banter.ANY[when]
+			if not own or not lines or #lines == 0 then
+				table.insert(bad, c.name .. " " .. when)
+			else
+				for _, l in lines do
+					long = math.max(long, #l)
+				end
+			end
+		end
+	end
+	check("every one of them has something of their own to say, and it's short", #bad == 0 and long <= 32, table.concat(bad, ", ") .. " " .. long)
+	Banter.clear()
+	local head = Load.Instance.new("Part")
+	check("they say it", Banter.say("Bot Mo", head, "got", 10) and #Banter.peek() == 1)
+	check("...and not another word for a moment", not Banter.say("Bot Mo", head, "hunt", 11) and #Banter.peek() == 1)
+	Banter.say("Bot Pip", head, "hunt", 11)
+	Banter.say("Bot Taz", head, "out", 11.2)
+	check("...never more than two at a time, and what's just happened wins", #Banter.peek() == 2 and Banter.peek()[2].name == "Bot Taz" and Banter.peek()[1].name == "Bot Pip")
+	check("...and a player says nothing we've made up", not Banter.say("Ava", head, "got", 12))
+	head:Destroy()
+	Banter.step(12)
+	Banter.step(20)
+	check("...gone again after a couple of seconds, whoever's left by then", #Banter.peek() == 0)
+	Banter.clear()
+end
+
+Load.done()

@@ -100,6 +100,8 @@ local function record()
 	end
 	local slip = find("Talk/Slip")
 	look("Orin", if slip and slip.Visible and Orin.peek().word then slip.Words.Text .. (if slip.Go.Visible then "  [" .. slip.Go.Face.Does.Text .. "]" else "") else "")
+	local card = find("Pointer") and find("Pointer").Enabled and find("Pointer/Card")
+	look("shows", if card then card.Words.Text else "")
 	local news = find("Herald/Notice")
 	look("banner", if news and news.Visible then lines("Herald/Notice") else "")
 	local toasts = find("Toasts")

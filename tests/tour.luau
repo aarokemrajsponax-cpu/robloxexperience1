@@ -53,6 +53,7 @@ for _, device in Draw.devices do
 		Menus.open(what)
 	end
 	local busy, quiet = false, true
+	local fresh_ = nil
 	local function view()
 		HomeHud.update({ money = 700, income = 4, fare = 50, waiting = 0, canSkip = false, alert = false, friends = 0, boost = 1, goals = { done = 0, of = 3 }, owner = false, shop = Menus.selling(), nests = {}, season = { name = "Winter Lights", line = "6 days left", cocoon = "Frostlight", colour = Load.roblox.Color3.fromRGB(46, 116, 104) } }, 1 / 30)
 	end
@@ -61,7 +62,7 @@ for _, device in Draw.devices do
 			Load.clock += 1 / 30
 			Panel.step(1 / 30)
 			view()
-			Tour.step({ now = Load.clock, dt = 1 / 30, save = save, me = 7, busy = busy, quiet = quiet, from = Vector2.new(room.X / 2, room.Y / 2) })
+			Tour.step({ now = Load.clock, dt = 1 / 30, save = save, me = 7, busy = busy, quiet = quiet, from = Vector2.new(room.X / 2, room.Y / 2), new = fresh_ })
 		end
 	end
 	local function draw(shot)
@@ -103,6 +104,13 @@ for _, device in Draw.devices do
 			end
 		end
 		return Draw.words(gui, Look)
+	end
+
+	-- (That one isn't under his card.)
+	local function wrong2(name_)
+		local a, b = Look.place(on.Card)
+		local at, size = Look.place(HomeHud.button(name_))
+		return if a.X < at.X + size.X and at.X < a.X + b.X and a.Y < at.Y + size.Y and at.Y < a.Y + b.Y then "card over " .. name_ else nil
 	end
 
 	run(2)
@@ -220,6 +228,60 @@ for _, device in Draw.devices do
 	for _, item in Products.list do
 		item.product = 0
 	end
+	-- The short way round, for somebody new: he comes by himself, there's nothing to press, and it's quick.
+	Tour.reset()
+	table.clear(kept)
+	fresh_ = "buttons"
+	busy = true
+	run(2)
+	check(name .. ": somebody new: not while there's something else on the screen", not Tour.on())
+	busy = false
+	run(0.3)
+	check(name .. ": ...and till he's there, nothing else is said to be next", Tour.naming())
+	do
+		local seen_, order, bad_, from = {}, {}, nil, Load.clock
+		for _ = 1, 40 * 10 do
+			run(0.1)
+			local a = Pointer.peek().ask
+			if not Tour.on() and #order > 0 then
+				break
+			elseif a and on:FindFirstChild("Card") and not seen_[a.say] then
+				seen_[a.say] = true
+				run(0.5) -- (it's still opening)
+				for _, stop in Book.QUICK do
+					if stop.say == a.say then
+						table.insert(order, stop.menu)
+						bad_ = bad_ or wrong(Look.place(HomeHud.button(stop.menu))) or wrong2("Play")
+						draw("quick-" .. stop.menu)
+					end
+				end
+			end
+		end
+		local there = {}
+		for _, stop in Book.QUICK do
+			if HomeHud.button(stop.menu) then
+				table.insert(there, stop.menu)
+			end
+		end
+		fresh_ = nil
+		check(name .. ": every button there is, by name, with nothing covered", bad_ == nil and #there >= 6 and table.concat(order, " ") == table.concat(there, " "), (bad_ or "") .. " " .. table.concat(order, " "))
+		check(name .. ": ...in a couple of seconds each, by himself", (Load.clock - from) / #order < 3.4, (Load.clock - from) / #order)
+		check(name .. ": ...and the server knows he's done it", not Tour.on() and kept[1] == "buttons" and #kept == 1, table.concat(kept, " "))
+	end
+	Tour.reset()
+	fresh_ = "buttons"
+	run(2)
+	press(HomeHud.button("Goals"))
+	run(0.6)
+	check(name .. ": pressed one? Then that's what they wanted, and he's off", Panel.current() == "Goals" and not Tour.on())
+	Panel.close()
+	Tour.reset()
+	table.clear(kept)
+	run(2)
+	Tour.left()
+	run(0.1)
+	check(name .. ": off to a battle in the middle of it: gone, and the rest of them keep", not Tour.on() and #kept == 0)
+	fresh_ = nil
 	-- (As if they'd just arrived, for the next screen.)
 	Tour.reset()
 	Pointer.unmount()

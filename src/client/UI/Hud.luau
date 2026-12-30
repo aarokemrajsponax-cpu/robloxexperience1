@@ -73,7 +73,9 @@ export type View = {
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 	practice: boolean?, -- at home, with the raccoon (Controllers/Practice): only the count, and the two buttons there's a use for
-	keep: boolean?, -- they can't put down what they're holding (nobody new is told to "hold on" by a button that drops it)
+	keep: boolean?, -- there's nowhere to put down what they're holding (the raccoon's after it: Controllers/Practice)
+	dropping: number?, -- how far they've got with putting it down, from 0 to 1
+	under: number?, -- how far down the screen a banner reaches, if one's up: the count goes under it
 	guide: { text: string, hot: boolean, button: string?, clock: boolean? }?, -- for somebody new: what to do this very moment, and which button does it (Controllers/Coach). `clock`: it's the time to watch
 	first: boolean?, -- their very first battle
 }
@@ -93,6 +95,7 @@ local cardFits = 1 -- how big the results are, so that the longest of them still
 local FEED = 4.5 -- seconds a line of news stays
 local CALL = 1.9 -- and the big call across the screen
 local callAge = math.huge
+local dropLook = false -- the grab button's dressed as the one that puts it down
 local covered = false
 local told: Steal? = nil -- what it says
 local screenWide = 1280
@@ -227,6 +230,15 @@ local function button(parent: Instance, name: string, size: number, colour: Colo
 	return b
 end
 
+-- Another colour on a button.
+local function paint(b: TextButton, colour: Color3)
+	b.BackgroundColor3 = Palette.shade(colour, -0.38)
+	local shade = (b :: any).Face:FindFirstChildOfClass("UIGradient")
+	if shade then
+		shade.Color = ColorSequence.new(Palette.shade(colour, 0.25), colour)
+	end
+end
+
 -- Swaps a button's picture.
 local function picture(b: TextButton, what: string, make: (Instance) -> ())
 	local holder = (b :: any).Face.Picture :: Frame
@@ -258,7 +270,7 @@ local function meter(parent: Instance, name: string, wide: number, high: number)
 end
 
 function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
-	touch = isTouch
+	touch, dropLook = isTouch, false
 	small = math.min(screen.X, screen.Y) < 500
 	screenWide, screenHigh = screen.X, screen.Y - 58 / Look.scale -- (all but Roblox's own strip along the top)
 	table.clear(news)
@@ -1118,6 +1130,8 @@ function Hud.update(v: View, step: number?)
 	end
 	-- (A steal at the very end is read instead of TIME!, not just before a glimpse of it.)
 	covered = v.over == true and (covered or calling)
+	local clear = if v.under then v.under + (if small then 44 else 56) else 0
+	parts.big.Position = UDim2.new(0.5, 0, 0, math.max(if small then 150 else 236, clear))
 	parts.big.Visible = count ~= nil and not calling and not covered and (v.playing or final or v.over == true)
 	if count then
 		local key = if count == "GO!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
@@ -1172,11 +1186,18 @@ function Hud.update(v: View, step: number?)
 		parts.keys.Visible = ready
 	end
 	local bs = parts.buttons
-	bs.Grab.Visible = not court and (ready or not touch) and not (hold and v.keep) -- (nothing to pick up there)
-	bs.Grab.Does.Text = if hold then "Hold to drop" else "Grab"
-	picture(bs.Grab, "Grab", function(p)
-		icon(p, "Grab")
+	-- (With a cocoon in their hands it's another button altogether, in another colour, and it's always there.)
+	local drop = hold ~= nil and not v.keep
+	bs.Grab.Visible = if hold then ready and drop else not court and (ready or not touch) -- (nothing to pick up there)
+	bs.Grab.Does.Text = if drop then "Hold to drop" else "Grab"
+	picture(bs.Grab, if drop then "Drop" else "Grab", function(p)
+		icon(p, if drop then "Drop" else "Grab")
 	end)
+	if dropLook ~= drop then
+		dropLook = drop
+		paint(bs.Grab, if drop then Palette.Orange else Palette.Lime)
+	end
+	bs.Grab.Face.Cover.Size = UDim2.fromScale(1, if drop then math.clamp(v.dropping or 0, 0, 1) else 0)
 	bs.Hit.Does.Text = if hold then "Shove" else Hud.does(v.weapon)
 	picture(bs.Hit, if hold then "Shove" else v.weapon, function(p)
 		if hold then

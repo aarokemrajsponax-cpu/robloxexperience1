@@ -1,7 +1,8 @@
 --!strict
 -- Orin showing you round the screen, for whoever asks him to. The six buttons down the left, one at a time:
 -- he flies to it, there's a purple border round it, they press it, and in the menu he points at the
--- one thing in there that matters. And when he has suggested something (Controllers/Sense) and they've
+-- one thing in there that matters. Somebody new gets the short way round without asking, as the buttons turn
+-- up: a couple of seconds by each, nothing to press, and PLAY's there all the while. And when he has suggested something (Controllers/Sense) and they've
 -- said "show me", just that one thing. Never in the way: it can be sent off at any moment.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Tour = {}
 
 local PATIENCE = 45 -- seconds a button waits to be pressed before he leaves them to it
 local BRIEF = 9 -- how long he stays for just the one thing
+local QUICK = 2.6 -- and by each of them on the short way round
 
 export type View = {
 	now: number,
@@ -22,12 +24,17 @@ export type View = {
 	busy: boolean, -- something else has the screen: a cocoon opening, the doors, a talk
 	quiet: boolean, -- he isn't saying anything, or about to
 	from: Vector2?, -- where he's standing, on the screen
+	new: string?, -- somebody new is to be shown the buttons there are (Shared/First.buttons)
 }
 type Stop = { menu: string, press: string, inside: string?, at: string? }
-type On = { stops: { Stop }, k: number, part: string, since: number, tour: boolean, shown: string } -- `part`: "press", "inside" or "bye"
+type On = { stops: { Stop }, k: number, part: string, since: number, tour: boolean, shown: string, quick: string? } -- `part`: "press", "inside" or "bye". `quick`: the short way, and what's noted after it
 
 local on: On? = nil
 local asked = false -- a tour's wanted
+local told: { [string]: boolean } = {} -- the buttons he has named, on the short way
+local newFor = 0 -- seconds there's been nothing in the way of it
+local dueFor = 0 -- and since he meant to begin
+local SOON = 6 -- (after that long, whatever's in the way, they're not kept waiting for him)
 local note = function(_name: string) end
 
 -- `keeps`: tells the server he's shown them round.
@@ -51,6 +58,10 @@ end
 function Tour.on(): boolean
 	return on ~= nil
 end
+-- He's telling somebody new what the buttons are, or he's just about to.
+function Tour.naming(): boolean
+	return if on then on.quick ~= nil else dueFor > 0 and dueFor < SOON
+end
 function Tour.wanted(): boolean
 	return asked
 end
@@ -59,7 +70,9 @@ local function over()
 	local o = on
 	on = nil
 	Pointer.hide()
-	if o and o.tour then
+	if o and o.quick then
+		note(o.quick)
+	elseif o and o.tour then
 		note("tour")
 	end
 end
@@ -81,7 +94,10 @@ local function to(o: On, k: number)
 	o.k, o.since, o.shown = k, os.clock(), ""
 	if o.stops[k] then
 		o.part = "press"
-	elseif o.tour then
+		if o.quick then
+			told[o.stops[k].menu] = true
+		end
+	elseif o.tour and not o.quick then
 		o.part = "bye"
 	else
 		over()
@@ -122,6 +138,10 @@ function Tour.key(key: Enum.KeyCode): boolean
 end
 
 -- Where the buttons down the left end: he stands past them all, not in front of any.
+local function play(): number?
+	local b = HomeHud.button("Play")
+	return if b then Look.place(b).X - 8 else nil
+end
 local function edge(): number
 	local x = 0
 	for _, stop in Book.TOUR do
@@ -159,6 +179,27 @@ function Tour.step(v: View)
 			local new: On = { stops = stops, k = 0, part = "press", since = now, tour = true, shown = "" }
 			on = new
 			to(new, 1)
+		elseif v.new then
+			dueFor += if v.busy then 0 else v.dt
+			newFor = if v.busy or open or not v.quiet then 0 else newFor + v.dt
+			if newFor > 0.6 then
+				newFor = 0
+				local stops: { Stop } = {}
+				for _, stop in Book.QUICK do
+					if not told[stop.menu] and HomeHud.button(stop.menu) then
+						table.insert(stops, { menu = stop.menu, press = stop.say })
+					end
+				end
+				if #stops == 0 then
+					note(v.new)
+				else
+					local new: On = { stops = stops, k = 0, part = "press", since = now, tour = true, shown = "", quick = v.new }
+					on = new
+					to(new, 1)
+				end
+			end
+		else
+			dueFor = 0
 		end
 		Pointer.step(v.now, v.dt)
 		return
@@ -170,7 +211,17 @@ function Tour.step(v: View)
 		o.shown, o.since = "", now
 	elseif o.part == "press" then
 		local b = HomeHud.button(stop.menu)
-		if open == stop.menu then
+		if o.quick then
+			-- (Pressed one? Then they've seen what they wanted to: he leaves them to it.)
+			if open or not b then
+				over()
+			elseif now - o.since > QUICK then
+				to(o, o.k + 1)
+			else
+				local at, size = Look.place(b)
+				show(o, { at = at, size = size, clear = edge(), stop = play(), say = stop.press, away = "Skip", count = if #o.stops > 1 then o.k .. " of " .. #o.stops else nil }, "quick" .. o.k, v.from)
+			end
+		elseif open == stop.menu then
 			if stop.inside or o.tour then
 				o.part, o.since, o.shown = "inside", now, ""
 			else
@@ -183,7 +234,7 @@ function Tour.step(v: View)
 			over()
 		else
 			local at, size = Look.place(b)
-			show(o, { at = at, size = size, clear = edge(), say = stop.press, away = if o.tour then "Skip" else "Later", count = if o.tour then o.k .. " of " .. #o.stops else nil }, "press" .. o.k, v.from)
+			show(o, { at = at, size = size, clear = edge(), stop = play(), say = stop.press, away = if o.tour then "Skip" else "Later", count = if o.tour then o.k .. " of " .. #o.stops else nil }, "press" .. o.k, v.from)
 		end
 	elseif o.part == "inside" then
 		if open ~= stop.menu then
@@ -224,7 +275,10 @@ end
 function Tour.left()
 	Pointer.hide(true)
 	if on then
-		if on.tour and on.part ~= "bye" then
+		if on.quick then
+			-- (Off to a battle, which is better than anything he had to say. The rest of them keep.)
+			on = nil
+		elseif on.tour and on.part ~= "bye" then
 			on.shown, on.since, on.part = "", os.clock(), "press"
 		else
 			over()
@@ -235,7 +289,8 @@ end
 
 -- (For tests.)
 function Tour.reset()
-	on, asked = nil, false
+	on, asked, newFor, dueFor = nil, false, 0, 0
+	table.clear(told)
 end
 function Tour.peek(): On?
 	return on

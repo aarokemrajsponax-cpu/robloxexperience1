@@ -145,7 +145,7 @@ do
 		Room.use(map)
 		local p = Person.new("f1", 0.35, s)
 		p.guided = true
-		local _, m = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, first = true, fresh = true, ease = 0.5, drive = p.drive })
+		local _, m = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, first = 1, fresh = true, ease = 0.5, drive = p.drive })
 		local r = m.rivals.f1
 		sent += if r.chased > 0 then 1 else 0
 		robbed += if r.robbed then 1 else 0
