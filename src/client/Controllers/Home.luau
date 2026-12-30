@@ -1310,7 +1310,7 @@ local function ideas(y: You, serverNow: number): Ideas.Now
 	c.invite = inviting
 	local at = whereabouts
 	c.near = at ~= nil and flat(at, Plot.frame(y.base) * Vector3.new(0, 0, -36)) < 52
-	c.sight = if at then Ideas.sight(y.save, at, been) else nil
+	c.sight = if at then Ideas.sight(y.save, at, been, Body.how.cross > 0.25) else nil
 	-- (Who else is here: somebody who's been at it for ages, and somebody who hasn't. Shared/Ideas, "mentor".)
 	c.old, c.young = nil, nil
 	for _, p in Players:GetPlayers() do
@@ -1453,6 +1453,8 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 			pressing = if close then "Use" else nil
 			return if ready then "Open your cocoon!" else "Your cocoon opens in " .. Short.time(first.opens - serverNow), to(Plot.Nests[first.nest])
 		end
+	elseif sight and not loose then
+		return "This way to " .. Ideas.SIGHTS[sight.id].name .. "!", if at then out(frame, at, sight.at, sight.deep) else {}
 	elseif s.step == First.PAD then
 		return "Your pet made money! Step on the pad!", to(Plot.Pad)
 	elseif s.step == First.TRAIN then
@@ -1484,8 +1486,6 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		return string.format("Tag the runaway cocoon! %s  %s", if loose.left == 1 then "Last tag!" else loose.left .. " tags left", Short.time(loose.ends - serverNow)), if at and where and flat(at, where) > 14 then way(frame, at, where) else {}
 	elseif showMe == "gate" then
 		return "This way to the boss!", if at then out(frame, at, gate, true) else {}
-	elseif sight then
-		return "This way to " .. Ideas.SIGHTS[sight.id].name .. "!", if at then out(frame, at, sight.at, sight.deep) else {}
 	elseif showMe == "pad" then
 		return "Your money's on the pad!", to(Plot.Pad)
 	elseif showMe and Home.TRAINS[showMe] then

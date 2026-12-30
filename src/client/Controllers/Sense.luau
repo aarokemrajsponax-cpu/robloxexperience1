@@ -32,6 +32,7 @@ local GAP = 75 -- between one thing and the next: longer each time nothing comes
 local SOON = 40 -- for something they can do for the first time, it's only this long
 local ENOUGH = 3 -- waved away this often, and that's it for this visit
 local STEP = 3 -- studs: less than this is standing still
+local EARLY = 45 -- still being shown the ropes, and nothing to show for it in this long: perhaps they'd sooner do something else
 local LEAST = 28 -- and however they look, never sooner after the last than this
 local QUICK, SLOW = 0.62, 1.2 -- how much sooner it all is for somebody who couldn't look more bored, and how much later for somebody who couldn't look less
 local PLAIN = 12 -- plainly bored, or plainly lost, with nothing to show for this long: that'll do
@@ -49,7 +50,7 @@ export type View = {
 }
 
 local anchor: Vector3? = nil
-local stillAt, didAt, saidAt, homeAt = 0, 0, -math.huge, nil :: number?
+local stillAt, didAt, gotAt, saidAt, homeAt = 0, 0, 0, -math.huge, nil :: number? -- (`gotAt`: when something last came of what they did)
 local freeAt: number? = nil
 local moved = true -- since he last said something
 local askedAt = 0
@@ -111,12 +112,12 @@ function Sense.step(v: View)
 	local ease = math.sqrt(math.max(1, gap / haste)) * haste
 	local home = homeAt or now
 	if not homeAt then
-		homeAt, stillAt, didAt = now, now, now
+		homeAt, stillAt, didAt, gotAt = now, now, now, now
 	end
 	for name, n in sums(save) do
 		if was[name] ~= n then
 			if was[name] then
-				didAt, moved, missed = now, true, 0
+				didAt, gotAt, moved, missed = now, now, true, 0
 				done[name] = true
 			end
 			was[name] = n
@@ -136,7 +137,11 @@ function Sense.step(v: View)
 	end
 	local since = freeAt or now
 	freeAt = since
-	if save.settings.tips == false or First.guided(save) or not save.orin.done or waves >= ENOUGH or not moved then
+	-- (Somebody new has the line at the top to go by. If they aren't going by it, there's more here than what it says:
+	-- but nothing for somebody who looks lost, who needs one thing to do and not two.)
+	local guided = First.guided(save)
+	local early = guided and now - gotAt > EARLY and mood ~= "lost"
+	if save.settings.tips == false or (guided and not early) or not (early or save.orin.done) or waves >= ENOUGH or not moved then
 		return
 	elseif mood == "idle" then
 		return -- (there's nobody to say it to. It'll keep till they're back)
@@ -164,7 +169,7 @@ function Sense.step(v: View)
 			return
 		end
 		local set = done.battle and done.hatch and done.train
-		why = if set and now - didAt > AFTER then "done" elseif now - stillAt > STILL * ease then "still" elseif (mood == "bored" or mood == "lost") and now - didAt > PLAIN * math.max(1, gap / haste) then mood elseif now - didAt > WANDER * ease then "wander" else ""
+		why = if set and now - didAt > AFTER then "done" elseif early then "early" elseif now - stillAt > STILL * ease then "still" elseif (mood == "bored" or mood == "lost") and now - didAt > PLAIN * math.max(1, gap / haste) then mood elseif now - didAt > WANDER * ease then "wander" else ""
 		if why == "" then
 			return
 		end

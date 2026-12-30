@@ -211,6 +211,18 @@ do
 	row("lost newcomer", seen, string.format("at %.0f s: %s", at or -1, told()))
 end
 do
+	-- On a phone, looking about as they go: every turn of the camera is a finger put down.
+	local me = somebody({ rides = 3 })
+	local seen, most = live(me, 40, function(t, m, k)
+		if k % 30 == 0 then
+			Input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Unknown, UserInputType = Enum.UserInputType.Touch }, false)
+		end
+		m.yaw += if k % 30 < 10 then 2 else 0
+		m.at = HOME + FRAME:VectorToWorldSpace(Vector3.new(0, 0, t * 6))
+	end)
+	check("on a phone, turning the camera isn't pressing the wrong thing", not seen.lost and most.lost < 0.3, most.lost)
+end
+do
 	-- Slowly round their base, reading what there is.
 	local me = somebody({ rides = 3 })
 	local spots, n, wait = { Vector3.new(-20, 2, -31), Vector3.new(10, 2, -44), Vector3.new(17, 0, -9), Vector3.new(-20, 2, -51), Vector3.new(0, 2, -30) }, 1, 0
@@ -364,19 +376,28 @@ do
 	check("...and nothing more for a good while", #said == 1, told())
 	row("angry loser", { cross = seen.cross - 20 }, string.format("%.0f s after they're home: %s %s", at or -1, s and s.lines[1].say or "nothing", s and s.lines[#s.lines].say or ""))
 	-- However it falls, and whatever they own: never a thing to buy.
-	local wrong = {}
-	for seed = 1, 60 do
+	local someone_ = me.save
+	local wrong, walks = {}, 0
+	for seed = 1, 240 do
+		local sight = Plot.Sights[seed % #Plot.Sights + 1].id
 		local r = Load.Random.new(seed)
 		local someone = somebody({ money = 10 ^ r:NextNumber(0, 8), rides = r:NextInteger(2, 90), won = r:NextInteger(0, 60), spaces = 1, hatching = if seed % 3 == 0 then { { nest = 1, rarity = "Epic", opens = 0, of = 1 } } else {} })
 		for _, k in { "explore", "cuddle", "phone", "book" } do
 			someone.save.orin[k] = r:NextNumber() < 0.5 or nil
 		end
-		local gotten = Ideas.best(someone.save, { now = 9, me = 1, income = 50, pad = r:NextNumber(0, 1e5), day = { open = true, opens = 0, cost = 10, beaten = false }, storm = true, friends = 0, invite = true, near = true, sight = "Pond" }, {}, "cross")
-		if gotten and (BUYS[gotten.id] or gotten.go.play or gotten.go.menu == "Shop" or gotten.go.menu == "Weapons" or gotten.go.menu == "Abilities" or gotten.go.menu == "Style" or gotten.ask) then
+		local gotten = Ideas.best(someone.save, { now = 9, me = 1, income = 50, pad = r:NextNumber(0, 1e5), day = { open = true, opens = 0, cost = 10, beaten = false }, storm = true, friends = 0, invite = true, near = true, sight = sight }, {}, "cross")
+		walks += if gotten and gotten.id == "explore" then 1 else 0
+		if gotten and ((gotten.id == "explore" and not Ideas.SIGHTS[sight].calm) or BUYS[gotten.id] or gotten.go.play or gotten.go.menu == "Shop" or gotten.go.menu == "Weapons" or gotten.go.menu == "Abilities" or gotten.go.menu == "Style" or gotten.ask) then
 			table.insert(wrong, gotten.id)
 		end
 	end
-	check("nobody who's cross is ever offered anything to buy, or a fight", #wrong == 0, table.concat(wrong, " "))
+	check("nobody who's cross is ever offered anything to buy, or a fight, or walked to a shop", #wrong == 0 and walks > 0, walks .. " " .. table.concat(wrong, " "))
+	local calm = true
+	for _, sight in Plot.Sights do
+		local id = Ideas.sight(someone_, sight.at, {}, true)
+		calm = calm and id ~= nil and Ideas.SIGHTS[id].calm == true
+	end
+	check("...wherever they're standing", calm)
 	-- And somebody who took it well.
 	local calm = somebody({ rides = 8 })
 	live(calm, 20, function(t, m)

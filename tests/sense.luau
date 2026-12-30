@@ -391,6 +391,32 @@ do
 	for k, v in bare do
 		s[k] = if type(v) == "table" then table.clone(v) else v
 	end
+	-- Somebody new, who's told to go and train and doesn't. (They've never been up to a battle, either.)
+	local function newcomer(step)
+		settle()
+		s.step, s.rides, s.won, s.opened, s.mind = step, 0, 0, 1, Mind.new()
+		s.orin.explore, s.orin.done, s.orin.phone, s.orin.cuddle = nil, nil, nil, nil
+		changed()
+		tick(0.3)
+		past()
+		Sense.reset()
+		local n = 0
+		return idle(150, function()
+			n += 1
+			stand(Plot.Arrive + Vector3.new(math.sin(n / 5) * 9, 0, math.cos(n / 7) * 6 - 8))
+			if Sense.peek().last == "" then
+				Orin.hush() -- (whatever else he'd be telling them)
+			end
+		end)
+	end
+	local took_ = newcomer(First.TRAIN)
+	check("somebody new who isn't doing what the line at the top says: before long, there's more to it than that", took_ ~= nil and took_ > 45 and took_ < 90 and has(slip(), "more than your base"), tostring(took_) .. " " .. slip())
+	Play.press("Talk/Slip/Go")
+	tick(0.2)
+	check("...and the way there is lit, though there's still a machine to go to", has(find("Home/Goal").Text.Text, "This way to"), find("Home/Goal").Text.Text)
+	newcomer(First.OPEN)
+	check("...but not with a cocoon still to open", Sense.peek().last == "", Sense.peek().last)
+	s.orin.done, s.step, s.opened, s.won = true, 0, 4, 2
 	s.rides, s.mind, s.orin.explore, s.hatching = 8, Mind.new(), nil, {}
 	local seen, lost, clipped, names = {}, {}, {}, {}
 	for n = 1, #Plot.Sights + 1 do
