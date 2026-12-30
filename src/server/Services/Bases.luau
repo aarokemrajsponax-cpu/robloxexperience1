@@ -707,6 +707,9 @@ function ASK.try(home, name)
 		home.save.trying = name
 		show(home.player, "try", { thing = name })
 		changed(home)
+	elseif type(name) == "string" and Try.kind(name) and home.save.trying ~= name then
+		-- (Said, so that the button they pressed doesn't go on saying it's coming.)
+		show(home.player, "no", { why = "You can't try that one just now", thing = name })
 	end
 end
 -- (The round's beginning: it's lent, and this was their one time.)
@@ -1005,9 +1008,8 @@ local function opened(player: Player, save: Data.Save)
 		-- Someone new: a cocoon already opening, and almost ready.
 		table.insert(save.hatching, { nest = 1, rarity = E.starter.rarity, opens = now + E.starter.open, of = E.starter.open })
 	else
-		local away = math.clamp(now - save.seen, 0, E.awayHours * 3600)
-		local made = Economy.income(save.pets, save.spaces, Economy.lift(save)) * away * E.awayShare
-		if away > 120 and made >= 1 then
+		local made = Economy.asleep(save, now - save.seen)
+		if now - save.seen > 120 and made >= 1 then
 			save.pad += made
 			show(player, "away", { seconds = now - save.seen, amount = made })
 		end

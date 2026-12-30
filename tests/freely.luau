@@ -37,7 +37,7 @@ local function mooch(most, till)
 		tick(0.25)
 		local slip = find("Talk/Slip")
 		if slip and slip.Visible and Orin.peek().word then
-			heard[slip.Words.Text] = true
+			heard[Load.plain(slip.Words.Text)] = true
 		end
 		lines[goal()] = true
 		-- (How long there's no PLAY, but for a film or an opening.)

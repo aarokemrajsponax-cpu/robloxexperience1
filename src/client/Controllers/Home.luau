@@ -45,6 +45,7 @@ local Road = require(ReplicatedStorage.Shared.Road)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Runaway = require(ReplicatedStorage.Shared.Runaway)
 local Goodbye = require(script.Parent.Parent.UI.Goodbye)
+local Buy = require(script.Parent.Parent.UI.Buy)
 local HomeHud = require(script.Parent.Parent.UI.HomeHud)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Menus = require(script.Parent.Parent.UI.Menus)
@@ -52,6 +53,7 @@ local OwnerPanel = require(script.Parent.Parent.UI.OwnerPanel)
 local Panel = require(script.Parent.Parent.UI.Panel)
 local Pointer = require(script.Parent.Parent.UI.Pointer)
 local Surround = require(script.Parent.Parent.UI.Surround)
+local Talk = require(script.Parent.Parent.UI.Talk)
 local Toasts = require(script.Parent.Parent.UI.Toasts)
 local BuddyView = require(script.Parent.Parent.Views.BuddyView)
 local Cheer = require(script.Parent.Cheer)
@@ -92,7 +94,7 @@ local Home = {}
 
 type You = { base: number, at: number, income: number, padMost: number, boost: number?, save: any }
 local you: You? = nil
-local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string?, train: string? }? = nil
+local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean?, train: string? }? = nil
 local alert = false
 local staying = false -- in for another round
 local began = os.clock()
@@ -171,6 +173,7 @@ local function apply(s: any)
 	Holo.calm = s.calm
 	Dress.calm = s.calm
 	Goodbye.calm = s.calm
+	Buy.calm, Talk.calm = s.calm, s.calm
 end
 Menus.onSetting = apply
 
@@ -699,7 +702,7 @@ end
 -- One round with a weapon that's sold for Robux: it's coming, and it's been.
 function SHOW.try(e)
 	if type(e.thing) == "string" then
-		Herald.show({ title = Try.name(e.thing) .. ": yours to try!", line = "One round only. Press PLAY!", colour = Palette.Blue, icon = "Gift", sound = "register", life = 4.5, first = true })
+		Herald.show({ title = Try.name(e.thing) .. ": yours to try!", line = "It's in your next round, and only that one.", colour = Palette.Blue, icon = "Gift", sound = "register", life = 4.5, first = true })
 	end
 end
 function SHOW.tried(e)
@@ -708,6 +711,7 @@ function SHOW.tried(e)
 	end
 end
 function SHOW.no(e)
+	Menus.refused(e.thing)
 	Sounds.play("nope")
 	Toasts.show(tostring(e.why) .. ".", Palette.Red)
 end
@@ -1075,6 +1079,7 @@ local function onYou(y: any)
 	Menus.me, Menus.income = player.UserId, y.income
 	Dress.me = player.UserId
 	Menus.set(y.save)
+	Goodbye.save = y.save
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1089,14 +1094,14 @@ local function rush(y: You, serverNow: number): string?
 	local item = Products.byId.Hatch
 	local left = Economy.longest(y.save.hatching, serverNow)
 	if y.save.rush > 0 then
-		return if left >= Config.Rush.use then "Use your Hatch Now" else nil
+		return if left >= Config.Rush.use then "Use it" else nil
 	elseif left < Config.Rush.least then
 		return nil
 	elseif item.product <= 0 or player:GetAttribute("Rush") ~= true then
 		return nil
 	end
 	local price = Menus.robux(item.product)
-	return if price then "Hatch now: " .. price .. " Robux" else "Hatch now: Robux"
+	return if price then tostring(price) else "Buy"
 end
 
 local function look(y: You, at: Vector3, serverNow: number)
@@ -1117,6 +1122,7 @@ local function look(y: You, at: Vector3, serverNow: number)
 				note = if ready then "" else Short.time(h.opens - serverNow),
 				ready = ready,
 				rush = if ready then nil else rush(y, serverNow),
+				own = s.rush > 0,
 				act = function()
 					ask("open", h.nest)
 				end,
@@ -1729,6 +1735,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	local serverNow = Workspace:GetServerTimeNow()
 	Doors.step(dt)
 	Goodbye.step(now)
+	Buy.step(now)
 	Dress.step(now)
 	catchUp(now)
 	Toasts.step(dt, Herald.foot())

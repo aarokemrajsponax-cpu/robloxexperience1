@@ -15,6 +15,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Buy = require(script.Parent.Buy)
 local Calendar = require(script.Parent.Calendar)
 local Dress = require(script.Parent.Dress)
 local GateMenu = require(script.Parent.GateMenu)
@@ -741,7 +742,9 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Choosing one of many: pictures on the right, and the one you've picked, big, on the left
 ---------------------------------------------------------------------------------------------------
-type Press = { text: string, colour: Color3, press: () -> (), name: string, robux: boolean?, holds: string? }
+-- (`first`: of everything on the page that's sold for Robux, the one to look at. `done`: pressed, and it's on
+-- its way.)
+type Press = { text: string, colour: Color3, press: () -> (), name: string, robux: boolean?, holds: string?, first: boolean?, done: boolean? }
 -- What Roblox asks this player for something, in Robux: asked of Roblox, because it isn't the same
 -- everywhere. (Set by Controllers/Home.)
 Menus.robux = function(_product: number): number?
@@ -800,11 +803,30 @@ local function dull(text: string): Press
 		end,
 	}
 end
--- One round with something that's sold for Robux, if they've still got that to come. (nil: they haven't.)
+-- What they've just asked for a round with: the button says so from the moment it's pressed, before the server
+-- has had time to answer. (It's put back if the answer's no, or if none ever comes.)
+local asking: string? = nil
+local ANSWER = 5 -- seconds
+function Menus.refused(name: any)
+	if asking ~= nil and asking == name then
+		asking = nil
+		Menus.draw(true)
+	end
+end
+-- One round with something that's sold for Robux, if they've still got that to come. (nil: they haven't.) Once
+-- they've asked, the button says it's coming until the round it's for, however often the menu's opened.
 local function tryIt(name: string, wide: boolean?): Press?
-	if save.trying == name then
-		return dull(if wide then "Next round!" else "Next up!")
-	elseif not Try.can(save, name) then
+	if save.trying == name or asking == name then
+		return {
+			name = "Next",
+			text = "In Next Round",
+			colour = Palette.Lime,
+			done = true,
+			press = function()
+				Look.sound("click")
+			end,
+		}
+	elseif asking or not Try.can(save, name) then
 		return nil
 	end
 	return {
@@ -812,20 +834,77 @@ local function tryIt(name: string, wide: boolean?): Press?
 		text = if wide then "Try it free" else "Try free",
 		colour = Palette.Blue,
 		press = function()
+			asking = name
 			Menus.ask("try", name)
+			Menus.draw(true)
+			task.delay(ANSWER, function()
+				Menus.refused(name)
+			end)
 		end,
 	}
 end
+-- A tick, `size` across.
+local function tick(parent: Instance, size: number, at: UDim2): Frame
+	local f = Look.box(parent, "Tick", UDim2.fromOffset(size, size), at, Look.WHITE)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.ZIndex = 5
+	Look.round(f, -1)
+	Look.edge(f, Look.INK, 2)
+	for k, s in { { 0.32, 0.35, 0.58, 45 }, { 0.56, 0.57, 0.5, -48 } } do
+		local b = Look.box(f, "Stroke" .. k, UDim2.fromScale(s[1], 0.17), UDim2.fromScale(s[2], s[3]), Palette.shade(Palette.Lime, -0.35))
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Rotation = s[4]
+		Look.round(b, -1)
+	end
+	return f
+end
+-- Pressed, and on its way: green, down on its lip, with a tick. The words go on two lines where there's no room
+-- for one, and never come out smaller than they'd have to.
+local function settled(f: Instance, d: Press, wide: number, high: number, size: number): TextButton
+	local b, t = Look.button(f, d.name, UDim2.fromOffset(wide, high), d.colour, d.text, size, d.press)
+	local face = b:FindFirstChild("Face") :: Frame
+	face.Position = UDim2.fromOffset(0, 4)
+	local across = math.min(24, size * 1.35)
+	-- (A little smaller, sooner than on two lines.)
+	local fits = t.TextSize * math.min(1, (wide - across - 18) / Look.wide(d.text, t.TextSize, true))
+	if fits >= t.TextSize * 0.82 then
+		t.TextSize = math.floor(fits)
+		tick(face, across, UDim2.new(0, 8 + across / 2, 0.5, 0))
+		t.Position, t.Size = UDim2.fromOffset(across + 11, 0), UDim2.new(1, -across - 16, 1, 0)
+	else
+		t.Text = "In Next\nRound"
+		t.TextSize = math.min(t.TextSize, math.floor((high - 5) * 0.43))
+		t.Position, t.Size = UDim2.fromOffset(3, 0), UDim2.new(1, -6, 1, 0)
+		tick(b, 18, UDim2.new(1, -7, 0, 2))
+	end
+	return b
+end
 -- One button, or two side by side, along the foot of a card.
-local function presses(f: Frame, list: { Press }, wide: number, high: number, pad: number, size: number)
+local function presses(f: Frame, list: { Press }, wide: number, high: number, pad: number, size: number, along: number?)
 	local gap = if #list > 2 then 6 else 8
 	local bw = (wide - pad * 2 - gap * (#list - 1)) / #list
+	-- (Beside a price, what it is to try takes a bit less room than the price; what's said once it's been
+	-- pressed takes a bit more, if there's room for that on one line.)
+	local first = if #list == 2 and list[2].robux then (if list[1].done and bw > 100 then 0.58 else 0.47) else nil
+	local at = pad
 	for k, d in list do
-		local b, t = Look.button(f, d.name, UDim2.fromOffset(bw, high), d.colour, d.text, size, d.press)
-		b.Position = UDim2.new(0, pad + (k - 1) * (bw + gap), 1, -high - pad)
-		if d.robux then
-			Look.robux(t)
+		if first then
+			bw = (wide - pad * 2 - gap) * (if k == 1 then first else 1 - first)
 		end
+		local x = at
+		at += bw + gap
+		if d.done then
+			settled(f, d, bw, high, size).Position = UDim2.new(0, x, 1, -high - pad)
+			continue
+		end
+		local b, t
+		if d.robux then
+			-- (The price is the bigger of the two, when there's something beside it.)
+			b, t = Buy.button(f, d.name, UDim2.fromOffset(bw, high), d.text, if first then math.floor(size * 1.2) else size, d.press, along, d.first)
+		else
+			b, t = Look.button(f, d.name, UDim2.fromOffset(bw, high), d.colour, d.text, size, d.press)
+		end
+		b.Position = UDim2.new(0, x, 1, -high - pad)
 		if d.holds then
 			-- (Its number, small, in the corner of a picture.)
 			local across = math.min(bw - 6, high - 6)
@@ -936,12 +1015,14 @@ local function shelf(w: Panel.Window, list: { Pick }, cols: number, high: number
 		t.Position, t.Size = UDim2.new(0, 4, 1, -foot + 1), UDim2.new(1, -8, 0, if w.small then 18 else 22)
 		Look.outline(t, 2)
 		-- What it takes, or whether you have it.
-		local plate = Look.box(b, "Plate", UDim2.new(1, -12, 0, if w.small then 18 else 21), UDim2.new(0, 6, 1, if w.small then -22 else -26), Look.INK, 0.45)
+		local paid = o.state == "robux"
+		local plate = Look.box(b, "Plate", UDim2.new(1, -12, 0, if w.small then 18 else 21), UDim2.new(0, 6, 1, if w.small then -22 else -26), if paid then Buy.GOLD else Look.INK, if paid then 0 else 0.45)
 		Look.round(plate, -1)
 		local tag = Look.text(plate, "Tag", if w.small then 12 else 14, true, TAG[o.state] or Look.WHITE)
 		tag.Text = o.tag
 		tag.Position, tag.Size = UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0)
-		if o.state == "robux" then
+		if paid then
+			Look.outline(tag, 1.5)
 			Look.robux(tag)
 		end
 		b.Activated:Connect(function()
@@ -1071,6 +1152,7 @@ local function weapons(w: Panel.Window)
 	local press: Press
 	if o.state == "robux" and item then
 		press = get(item)
+		press.first = true
 	elseif o.state == "pack" then
 		press = inPack()
 	else
@@ -1196,7 +1278,7 @@ local function abilities(w: Panel.Window)
 	told(w, stage, x.name, x.line, top + 2, side, line)
 	local item = if x.premium then Products.selling("ability", o.name) else nil
 	local paid = if item then get(item) else dull("")
-	paid.name = "Get"
+	paid.name, paid.first = "Get", true
 	local try = if item and not save.abilities[o.name] then tryIt(o.name, true) else nil
 	presses(stage, if save.abilities[o.name] then slots(o.name) elseif item then (if try then { try, paid } else { paid }) else {
 		{
@@ -1293,7 +1375,7 @@ local function styles(w: Panel.Window)
 	local press: Press
 	if o.state == "robux" and item then
 		press = get(item)
-		press.name = "Get"
+		press.name, press.first = "Get", true
 	elseif o.state == "pack" then
 		press = inPack()
 		press.name = "Get"
@@ -1333,7 +1415,22 @@ local POSTER: { [string]: Color3 } = {
 	Emerald = Color3.fromRGB(20, 80, 54),
 	Pack = Color3.fromRGB(104, 26, 44),
 }
-type Poster = { id: string, title: string, line: string, art: number, lit: boolean?, presses: { Press } }
+type Poster = { id: string, title: string, line: string, art: number, lit: boolean?, first: boolean?, presses: { Press } }
+-- The one on a page to look at: this one if it's there to be bought, or the first that is. (Never one that's
+-- theirs already, and never two.)
+local function hero(list: { Poster }, id: string?)
+	local on: Poster? = nil
+	for _, o in list do
+		for _, press in o.presses do
+			if press.robux and (on == nil or o.id == id) then
+				on = o
+			end
+		end
+	end
+	if on then
+		on.first = true
+	end
+end
 -- (`Look.room` in a window: five fit side by side on any screen, and never taller than they need be.)
 local FIVE = 5
 local function sizes(w: Panel.Window): (number, number, number, number)
@@ -1348,7 +1445,7 @@ local function dusk(parent: Instance, colour: Color3, size: UDim2, at: UDim2, tu
 	Look.shade(f, Look.WHITE, Look.WHITE, turn).Transparency = NumberSequence.new(1, 0)
 	return f
 end
-local function poster(w: Panel.Window, o: Poster, x: number): Frame
+local function poster(w: Panel.Window, o: Poster, x: number, k: number?): Frame
 	local cw, ch, _, y = sizes(w)
 	local colour = POSTER[o.id] or Look.NIGHT
 	local f = Look.box(w.body, o.id, UDim2.fromOffset(cw, ch), UDim2.fromOffset(x, y), colour)
@@ -1365,6 +1462,11 @@ local function poster(w: Panel.Window, o: Poster, x: number): Frame
 		Hud.icon(Look.box(f, "Art", UDim2.fromScale(1, 1)), "Gift")
 	end;
 	(f :: any).Art.Size = UDim2.fromOffset(cw, high + 8)
+	if o.first then
+		-- (The one to look at: a gold edge, and the light goes over its picture as well.)
+		Buy.glint((f :: any).Art, k, true)
+		Buy.halo(f, 1)
+	end
 	dusk(f, colour, UDim2.fromOffset(cw, 34), UDim2.fromOffset(0, high - 25), 90)
 	local t = words(f, "Name", o.title, if w.small then 18.5 else 25, 0, true)
 	t.Position, t.Size = UDim2.fromOffset(5, high), UDim2.fromOffset(cw - 10, name)
@@ -1372,14 +1474,14 @@ local function poster(w: Panel.Window, o: Poster, x: number): Frame
 	local l = words(f, "Line", o.line, if w.small then 12.5 else 16, 0, false)
 	wrap(l)
 	l.Position, l.Size = UDim2.fromOffset(6, high + name), UDim2.fromOffset(cw - 12, line)
-	presses(f, o.presses, cw, bh, pad, if #o.presses > 1 then (if w.small then 14 else 19) else (if w.small then 21 else 28))
+	presses(f, o.presses, cw, bh, pad, if #o.presses > 1 then (if w.small then 14 else 20) else (if w.small then 23 else 31), k)
 	return f
 end
 -- (However many there are, in the middle.)
 local function posters(w: Panel.Window, list: { Poster })
 	local cw, _, gap = sizes(w)
 	for k, o in list do
-		poster(w, o, (w.wide - #list * (cw + gap) + gap) / 2 + (k - 1) * (cw + gap))
+		poster(w, o, (w.wide - #list * (cw + gap) + gap) / 2 + (k - 1) * (cw + gap), k)
 	end
 end
 
@@ -1424,6 +1526,7 @@ local function powers(w: Panel.Window)
 			end
 		end
 	end
+	hero(list)
 	posters(w, list)
 end
 
@@ -1461,7 +1564,7 @@ local function boosts(w: Panel.Window)
 		table.insert(list, {
 			id = "Hatch",
 			title = "Hatch Now",
-			line = "Every cocoon in your nests is ready right away.",
+			line = "Opens every cocoon in your nests right now!",
 			art = item.picture,
 			presses = { if left < Config.Rush.least then dull("None waiting") else get(item) },
 		})
@@ -1498,8 +1601,10 @@ local function boosts(w: Panel.Window)
 			end
 		end
 	end
+	-- (With cocoons to wait for, that's the one that does most for them just now.)
+	hero(list, if left >= Config.Rush.least and save.rush == 0 then "Hatch" else nil)
 	for k, o in list do
-		local f = poster(w, o, (k - 1) * (cw + gap))
+		local f = poster(w, o, (k - 1) * (cw + gap), k)
 		if o.id == "Hatch" then
 			-- (What's in a cocoon is up to chance, so what each can hold is a press away before anyone pays.)
 			local b = Look.button(f, "Odds", UDim2.fromOffset(if w.small then 58 else 72, if w.small then 44 else 46), Look.VIOLET, "Odds", if w.small then 14 else 18, function()
@@ -1610,11 +1715,9 @@ local function looks(w: Panel.Window)
 		l.TextXAlignment, l.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
 		l.Position, l.Size = UDim2.fromOffset(left, if small then 90 else 124), UDim2.fromOffset(across, if small then 56 else 76)
 		local press = wear(name, item)
-		local b, does = Look.button(f, press.name, UDim2.fromOffset(across, if small then 50 else 62), press.colour, press.text, if small then 25 else 33, press.press)
+		local room, high = UDim2.fromOffset(across, if small then 50 else 62), if small then 26 else 35
+		local b = if press.robux then Buy.button(f, press.name, room, press.text, high, press.press, 1, true) else Look.button(f, press.name, room, press.colour, press.text, high, press.press)
 		b.AnchorPoint, b.Position = Vector2.new(0, 1), UDim2.new(0, left, 1, if small then -14 else -22)
-		if press.robux then
-			Look.robux(does)
-		end
 		x = wide + gap
 	end
 	for _, o in Products.list do
@@ -1628,7 +1731,7 @@ local function looks(w: Panel.Window)
 				art = o.picture,
 				lit = save[s.kind] == gives,
 				presses = { wear(gives, o) },
-			}, x)
+			}, x, 2 + x // (cw + gap))
 			x += cw + gap
 		end
 	end
@@ -1651,7 +1754,9 @@ local function dealsPage(w: Panel.Window)
 	local left = math.floor(w.wide * 0.4)
 	local hero = Look.box(f, "Hero", UDim2.fromOffset(left, ch), nil, Look.WHITE, 1)
 	hero.ClipsDescendants = true
+	Buy.rays(hero, math.max(left, ch) * 1.12, UDim2.fromScale(0.5, 0.52), Color3.fromRGB(255, 150, 120))
 	local v = Dress.bandit(hero, true)
+	v.ZIndex = 2
 	v.AnchorPoint = Vector2.new(0.5, 0.5)
 	local across = math.min(left, ch) * 1.06
 	v.Size, v.Position = UDim2.fromOffset(across, across), UDim2.fromScale(0.5, 0.5)
@@ -1707,14 +1812,13 @@ local function dealsPage(w: Panel.Window)
 		wrap(s)
 		s.Position, s.Size = UDim2.new(0, 4, 1, -says), UDim2.new(1, -8, 0, says - 3)
 	end
-	local b, price = Look.button(f, "GetPack", UDim2.fromOffset(if small then 150 else 220, bh), Palette.Lime, cost(item), if small then 25 else 34, get(item).press)
+	local b = Buy.button(f, "GetPack", UDim2.fromOffset(if small then 170 else 260, bh), cost(item), if small then 27 else 37, get(item).press, 1, true)
 	b.Position = UDim2.fromOffset(x, ch - bh - pad)
-	Look.robux(price)
 	-- (True: none of the three is sold, won or given anywhere else.)
 	local only = words(f, "Only", "Only in this pack. Yours for good!", if small then 13 else 17, 0, true, Look.WHITE)
 	wrap(only)
 	only.TextXAlignment = Enum.TextXAlignment.Left
-	local from = x + (if small then 160 else 236)
+	local from = x + (if small then 182 else 278)
 	only.Position, only.Size = UDim2.fromOffset(from, ch - bh - pad), UDim2.fromOffset(w.wide - from - pad, bh)
 end
 
@@ -2396,7 +2500,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		spends = true,
 		draw = weapons,
 		of = function()
-			local bits = { save.weapon, tab }
+			local bits = { save.weapon, tab, save.trying, asking or "" }
 			for name, x in Config.Weapons do
 				table.insert(bits, name .. tostring(save.weapons[name]) .. tostring(save.money >= x.price))
 			end
@@ -2407,8 +2511,8 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 	Shop = {
 		title = "Robux shop",
 		icon = "Gem",
-		high = 480,
-		across = 1080, -- (five posters side by side)
+		high = 484,
+		across = 1200, -- (five posters side by side, and their pictures as big as there's room for)
 		draw = shop,
 		of = function()
 			local bits = { tab, save.weapon, table.concat(save.slots, " "), save.trail, save.aura, save.extra, tostring(save.pack), Seasons.running(Workspace:GetServerTimeNow()).key } :: { any }
@@ -2425,7 +2529,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 			table.sort(bits, function(a, b)
 				return tostring(a) < tostring(b)
 			end)
-			return tab .. table.concat(bits, " ") .. table.concat(save.slots, " ") .. save.trail .. save.weapon
+			return tab .. table.concat(bits, " ") .. table.concat(save.slots, " ") .. save.trail .. save.weapon .. " " .. save.trying .. " " .. (asking or "")
 		end,
 	},
 	Abilities = {
@@ -2435,7 +2539,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		high = 500,
 		draw = abilities,
 		of = function()
-			local bits = { table.concat(save.slots, " "), tab }
+			local bits = { table.concat(save.slots, " "), tab, save.trying, asking or "" }
 			for name, x in Config.Abilities do
 				table.insert(bits, name .. tostring(save.abilities[name]) .. tostring(save.money >= x.price))
 			end
@@ -2598,6 +2702,9 @@ end
 
 function Menus.set(new: any)
 	save = new
+	if asking and (new.trying == asking or new.tries[asking]) then
+		asking = nil -- (it's theirs: the server says so itself from here on)
+	end
 	if not looked then
 		-- (What they'd found before today isn't news.)
 		local had: { [string]: boolean } = {}

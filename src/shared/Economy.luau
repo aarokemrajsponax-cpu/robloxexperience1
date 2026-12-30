@@ -80,6 +80,11 @@ end
 function Economy.lift(save: any): number
 	return Economy.starLift(save.stars or 0) * Economy.trainLift(save.levels) * Economy.setLift(save.found, save.shine) * Mastery.lift(save.mastery)
 end
+-- What their pets earn in so many seconds with nobody there: a share of it, and only for so long. (The server
+-- pays it by this, and the words on the way out say it by this: UI/Goodbye.)
+function Economy.asleep(save: any, seconds: number): number
+	return Economy.income(save.pets, save.spaces, Economy.lift(save)) * math.clamp(seconds, 0, E.awayHours * 3600) * E.awayShare
+end
 
 -- The kinds of cocoon that are always about, commonest first; how many of a kind's pets have been
 -- found, out of how many; and what having found them all is worth, all the kinds together.
