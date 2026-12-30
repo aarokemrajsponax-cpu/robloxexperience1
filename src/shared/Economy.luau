@@ -4,6 +4,7 @@
 
 local Config = require(script.Parent.Config)
 local Mastery = require(script.Parent.Mastery)
+local Mind = require(script.Parent.Mind)
 local Pets = require(script.Parent.Pets)
 
 local E = Config.Economy
@@ -259,15 +260,28 @@ function Economy.roundPay(points: number, income: number): number
 	return points + math.floor(income * E.pay.pets * points / 100)
 end
 
--- Something worth saving for: the cheapest thing they don't have, or could train.
+-- Something worth saving for: the cheapest thing they don't have, or could train. (And between two that cost
+-- much the same, the sort they like: Shared/Mind. What it costs is what it costs.)
+local LIKED: { [string]: string } = { Abilities = "abilities", Weapons = "weapons", Pets = "pets" }
 local KINDS = { speed = "Speed", strength = "Strength", power = "Hitting power", grip = "Grip" }
 -- (`menu`: where it's got; for training there's none, and `train` says which machine.)
 export type Next = { name: string, price: number, menu: string?, train: string? }
 function Economy.next(save: any): Next?
-	local best: Next? = nil
+	local best: Next?, least = nil, math.huge
+	local mind = save.mind
+	local way = if mind then Mind.way(mind) else nil
 	local function try(name: string, price: number, menu: string?, train: string?)
-		if not best or price < best.price or (price == best.price and name < best.name) then
-			best = { name = name, price = price, menu = menu, train = train }
+		local like = 0
+		if mind then
+			like = Mind.liking(mind, if menu then LIKED[menu] or "" else "train")
+			-- (Somebody who goes after people, or somebody who holds on to what they've got.)
+			if way == "hunter" and (menu == "Weapons" or train == "power") or way == "keeper" and (train == "grip" or train == "speed") then
+				like = math.min(1, like + 0.4)
+			end
+		end
+		local score = price / (1 + Config.Mind.saves * like)
+		if not best or score < least or (score == least and name < best.name) then
+			best, least = { name = name, price = price, menu = menu, train = train }, score
 		end
 	end
 	for name, a in Config.Abilities do

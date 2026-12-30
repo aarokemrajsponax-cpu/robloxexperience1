@@ -16,7 +16,7 @@ local S = Config.Skill
 local Skill = {}
 
 -- What somebody did in a round, as far as this goes.
-export type Did = { won: number, held: number, swings: number, hits: number, took: number, outs: number, grabs: number }
+export type Did = { won: number, held: number, swings: number, hits: number, took: number, outs: number, grabs: number, knocks: number? } -- (`knocks`: rivals they knocked out)
 
 -- How well a round went, from 0 to 1. Nothing at all if they didn't really play it.
 function Skill.score(d: Did): number?

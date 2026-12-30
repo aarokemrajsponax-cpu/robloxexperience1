@@ -114,4 +114,18 @@ Plot.Shops = {
 	{ name = "Leaders", title = "TOP PLAYERS", turn = 260, far = 72 },
 } :: { Shop }
 
+-- What there is to see on the island, for somebody who hasn't been out of their base much (Shared/Ideas): where
+-- to stand to look at it, and how near that has to be to count. `deep`: out past the shops, by the avenue.
+export type Sight = { id: string, at: Vector3, near: number, deep: boolean }
+Plot.Sights = {} :: { Sight }
+for _, s in Plot.Shops do
+	-- (How to play is for asking, not for seeing.)
+	if s.name ~= "Guide" then
+		table.insert(Plot.Sights, { id = s.name, at = Plot.around(s.turn, s.far) * V(0, 0, 13), near = 15, deep = false })
+	end
+end
+table.insert(Plot.Sights, { id = "Gate", at = Plot.around(0, 203) * V(0, 0, 24), near = 30, deep = true })
+table.insert(Plot.Sights, { id = "Pond", at = Plot.around(0, 142) * V(-48, 0, 12), near = 20, deep = true })
+table.insert(Plot.Sights, { id = "Summerhouse", at = Plot.around(0, 142) * V(50, 0, 13), near = 20, deep = true })
+
 return Plot

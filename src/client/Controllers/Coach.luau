@@ -3,7 +3,9 @@
 -- just now, and a ring round the button for it. That's all there is to it: nothing over the cocoons, nothing on
 -- the ground and nothing at the edge of the screen to say where to go. Where to go is up to them. Each thing's
 -- said once, for a few seconds, and not at all to somebody who has done it already; only if they're getting
--- nowhere is it said again (Shared/Coach). After the first battle there's hardly a word of it.
+-- nowhere is it said again (Shared/Coach). After the first battle there's hardly a word of it: unless they still look
+-- lost (Controllers/Body), and then it goes on for as long as they do. Somebody who does it all before it can be
+-- said isn't told the rest.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Book = require(ReplicatedStorage.Shared.Coach)
@@ -42,6 +44,7 @@ export type View = {
 	shove: boolean,
 	boost: boolean,
 	abilities: { { name: string, left: number } }?, -- in their slots
+	lost: number?, -- how lost they look, from 0 to 1 (Controllers/Body)
 }
 export type Guide = { text: string, hot: boolean, button: string?, clock: boolean? }
 
@@ -53,6 +56,10 @@ local shownAt = 0
 local times: { [string]: number } = {} -- how often they've done each thing
 local said: { [string]: number } = {} -- and how often it's been up in this round without their doing it
 local used: { [string]: boolean } = {} -- the powers they know about
+local knew: { [string]: boolean } = {} -- which of them they did before they were told,
+local knack = 0 -- and how many that is
+local lost = false
+local FOUND = 0.2 -- (they've to look a good deal less lost than they did before they're left to it again)
 local target: BasePart? = nil -- the cocoon picked out for them
 local wasShove, wasBoost, wasHolding = false, false, false
 
@@ -93,7 +100,8 @@ end
 -- Every frame of a round. Handed back: what the screen should say, and which button to ring (UI/Hud).
 function Coach.step(v: View): Guide?
 	local now, root = v.now, v.root
-	local help = if v.save then First.help(v.save) else 0
+	lost = (v.lost or 0) >= (if lost then FOUND else 0.5)
+	local help = if v.save then Book.help(First.help(v.save), lost, knack, v.save.rides) else 0
 	if not v.playing or not root or not v.save or (v.phase ~= "Look" and v.phase ~= "Fight") then
 		if v.phase ~= "Fight" and v.phase ~= "Look" then
 			target, id = nil, ""
@@ -108,9 +116,16 @@ function Coach.step(v: View): Guide?
 
 	-- What they've done since the last frame.
 	local function did(what: string)
+		if (said[what] or 0) == 0 and what ~= "go" and not knew[what] then
+			knew[what] = true
+			knack += 1
+		end
 		times[what], said[what] = (times[what] or 0) + 1, 0
 	end
 	if v.holding and not wasHolding then
+		if id == "hit" or id == "back" then
+			did("hit") -- (off somebody else)
+		end
 		did("grab")
 		did("go")
 	end
@@ -196,11 +211,11 @@ function Coach.step(v: View): Guide?
 	elseif spot and far < least - GAIN and not shown then
 		since, least = now, far
 	end
-	local wait = Book.patience(help, id, times[id] or 0, said[id] or 0)
+	local wait = Book.patience(help, id, times[id] or 0, said[id] or 0, lost)
 	if not shown and wait ~= nil and now - since >= wait then
 		shown, shownAt = true, now
 		said[id] = (said[id] or 0) + 1
-	elseif shown and now - shownAt > Book.STAYS then
+	elseif shown and now - shownAt > (if lost then Book.LINGERS else Book.STAYS) then
 		-- (They've read it. From here on it's up to them, unless they really are stuck.)
 		shown, since, least = false, now, far
 	end
@@ -208,13 +223,15 @@ function Coach.step(v: View): Guide?
 end
 
 -- (For tests.)
-function Coach.peek(): { id: string, shown: boolean, times: { [string]: number }, target: BasePart? }
-	return { id = id, shown = shown, times = times, target = target }
+function Coach.peek(): { id: string, shown: boolean, times: { [string]: number }, target: BasePart?, knack: number }
+	return { id = id, shown = shown, times = times, target = target, knack = knack }
 end
 function Coach.reset()
 	id, since, least, shown, shownAt = "", 0, math.huge, false, 0
 	target = nil
 	wasShove, wasBoost, wasHolding = false, false, false
+	knack, lost = 0, false
+	table.clear(knew)
 	table.clear(times)
 	table.clear(said)
 	table.clear(used)

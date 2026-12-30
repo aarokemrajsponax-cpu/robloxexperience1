@@ -135,6 +135,11 @@ Book.GREET_OLD = {
 	{ say = "Look who it is. What can I do for you?", mood = "Wink", act = "Wave" },
 	{ say = "You again! Good. It's never dull when you're about.", mood = "Happy", act = "Wave" },
 } :: { Line }
+-- (Somebody who goes after people, and somebody who holds on to what they've got: Mind.way.)
+Book.GREET_WAY = {
+	hunter = { { say = "Here comes trouble! Whose cocoon was it this time?", mood = "Wink", act = "Wave" }, { say = "The bots saw you coming home and hid. What's up?", mood = "Wink", act = "Wave" } },
+	keeper = { { say = "Look who it is! Nobody holds on like you do. What's up?", mood = "Happy", act = "Wave" }, { say = "Hey, safe hands! What can I do for you?", mood = "Happy", act = "Wave" } },
+} :: { [string]: { Line } }
 Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
 -- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
 Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
@@ -306,6 +311,17 @@ Book.WON = {
 	{ say = "You held on! That one's all yours.", mood = "Happy", act = "Cheer" },
 	{ say = "Did you see their faces? Great holding!", mood = "Wink", act = "Cheer" },
 } :: { Line }
+Book.WON_WAY = {
+	hunter = { { say = "You went and TOOK that one. Remind me never to hold anything near you.", mood = "Wink", act = "Cheer" }, { say = "They'll be checking behind them next time. Lovely work!", mood = "Wink", act = "Cheer" } },
+	keeper = { { say = "They tried everything, and you still didn't let go!", mood = "Happy", act = "Cheer" }, { say = "Safest hands on the island. That's what I tell everybody.", mood = "Happy", act = "Cheer" } },
+} :: { [string]: { Line } }
+-- Something's just gone wrong, and it shows (client/Controllers/Body): what was rotten about it, said first, and then
+-- something nice to do that isn't another battle. Never what they should have done.
+Book.CROSS = {
+	robbed = { { say = "They had that off you right at the end. That's rotten.", mood = "Calm", act = "Nod" }, { say = "Oof. You had it, and they took it. I'd be cross too.", mood = "Calm", act = "Nod" } },
+	out = { { say = "Knocked flat, that late on? That's just bad luck.", mood = "Calm", act = "Nod" }, { say = "Ouch! That was a nasty one. Are you alright?", mood = "Worried", act = "Nod" } },
+	lost = { { say = "Not your best run, is it? It happens to every one of them up there.", mood = "Calm", act = "Nod" }, { say = "Let's leave them to it for a minute, shall we?", mood = "Wink", act = "Nod" } },
+} :: { [string]: { Line } }
 -- Three on the trot; and a couple gone wrong, with what would help: they had one and lost it, or never got near.
 Book.WON_ROW = {
 	{ say = "Three in a row? They'll all be after you now, you know.", mood = "Wink", act = "Cheer" },

@@ -240,6 +240,36 @@ function Pets.oneIn(id: string, coat: string?): number?
 	return 1 / (Pets.often(pet.rarity) * pet.share / total * (if f then f.chance / 100 else 1))
 end
 
+-- What sort of animal each is, for anybody who's fond of one sort (Shared/Mind): only ever for which of them
+-- is mentioned. What's in a cocoon goes by its share, and that's the same for everybody.
+local KIN: { [string]: { string } } = {
+	dog = { "pup", "fox", "kitsune", "eclipse", "nova", "wolf" },
+	cat = { "tabby", "panther", "lynx", "lion", "tiger", "leopard" },
+	bear = { "bear", "panda", "koala", "redpanda" },
+	small = { "bunny", "hamster", "piglet", "raccoon", "hare", "squirrel" },
+	bird = { "duck", "penguin", "owl", "griffin", "phoenix", "raven", "swan", "peacock", "lovebird", "toucan" },
+	horse = { "stag", "pegasus", "unicorn", "fawn", "moose", "reindeer", "lamb", "ram" },
+	dragon = { "dragon", "glacier", "qilin" },
+	sea = { "axolotl", "whale", "kraken", "manta", "jelly", "turtle" },
+	night = { "duskmoth", "lunamoth", "monarch", "bat" },
+}
+Pets.kin = {} :: { [string]: string }
+for kin, list in KIN do
+	for _, id in list do
+		Pets.kin[id] = kin
+	end
+end
+-- The next of that sort they haven't found, out of the cocoons that are always about, commonest first.
+function Pets.unmet(kin: string, found: { [string]: any }): Pet?
+	for _, pet in LIST do
+		local r = Config.Rarities[pet.rarity]
+		if Pets.kin[pet.id] == kin and not found[pet.id] and r and not r.season and not r.event then
+			return pet
+		end
+	end
+	return nil
+end
+
 -- How much of a fuss is made of it, 0 to 4 (Config.Rarities): what it has on counts for something too.
 function Pets.show(id: string, coat: string?): number
 	local pet = Pets.byId[id]

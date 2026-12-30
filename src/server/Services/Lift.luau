@@ -186,6 +186,9 @@ function Lift.start()
 		end
 		if score then
 			saw(player, if did.won > 0 then "won" else "lost")
+			if save then
+				Mind.fought(save.mind, did.hits, did.knocks or 0, did.held)
+			end
 		end
 		tried[player] = lent[player] or tried[player]
 		if did.won == 0 then

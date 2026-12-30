@@ -24,6 +24,7 @@ local Steady = require(Shared:WaitForChild("Steady")) :: any
 local Fx, UI, Views = script.Parent:WaitForChild("Fx"), script.Parent:WaitForChild("UI"), script.Parent:WaitForChild("Views")
 local Controllers = script.Parent:WaitForChild("Controllers")
 local Court = require(Controllers:WaitForChild("Court")) :: any
+local Body = require(Controllers:WaitForChild("Body")) :: any
 local Home = require(Controllers:WaitForChild("Home")) :: any
 local Orin = require(Controllers:WaitForChild("Orin")) :: any
 local Poses = require(Controllers:WaitForChild("Poses")) :: any
@@ -234,6 +235,7 @@ local function caught(): string?
 end
 -- A button that does nothing just now, and why.
 local function refuse(word: string)
+	Body.press(false)
 	local r = rootOf(player.Character)
 	Sounds.play("nope")
 	if r then
@@ -1908,6 +1910,17 @@ local function draw(dt: number)
 	-- (The blow is seen before the words for it.)
 	view.out = if outSince and now - outSince > 0.25 then math.max(0, Config.Health.out - (now - outSince)) else nil
 	view.over = due ~= nil
+	-- How they're getting on, by the look of it.
+	Steady.run("How they move", Body.step, {
+		now = now, at = at,
+		eye = if camera and camera.CameraType ~= Enum.CameraType.Scriptable then camera.CFrame.LookVector else nil,
+		rise = if r then r.AssemblyLinearVelocity.Y else nil,
+		busy = own ~= nil or out or phase ~= "Fight" or not playing(),
+		battle = {
+			phase = tostring(phase), late = phase == "Fight" and time <= Config.Round.finalTime, playing = playing(),
+			out = out, robbed = Tension.marked(now) ~= nil, won = if you then you.save.won else 0, swung = hitAt, foe = foe,
+		},
+	})
 	-- Somebody new is told what might help, while they're on their feet.
 	view.under = Herald.foot()
 	view.dropping = if own and grabDown then (now - (grabDown :: number)) / DROP_HOLD else 0
@@ -1926,6 +1939,7 @@ local function draw(dt: number)
 			hunted = danger,
 			shove = now - shoveAt >= C.shoveCooldown, boost = mine("BoostReady") == nil,
 			abilities = view.abilities,
+			lost = Body.how.lost,
 		})
 	end)
 	view.teach = view.guide == nil and hitAt == -math.huge and phase == "Fight" and you ~= nil and First.learning(you.save) and foe(12)

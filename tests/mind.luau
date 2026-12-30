@@ -73,4 +73,87 @@ check("a screen can't say what only the server may", (function()
 	Mind.heard(m, 5, "nonsense", nil)
 	return m.form.n == 0 and m.fight.n == 0 and m.bold.n == 0 and Mind.push(m) == 0
 end)())
+-- After other people's, or looking after their own.
+local Economy = Load.module("src/shared/Economy")
+local Pets = Load.module("src/shared/Pets")
+local function fought(times, hits, knocks, held, mind)
+	mind = mind or Mind.new()
+	for _ = 1, times do
+		Mind.fought(mind, hits, knocks, held)
+	end
+	return mind
+end
+local hunter, keeper = fought(6, 14, 3, 6), fought(6, 1, 0, 60)
+check("somebody who goes after people, and somebody who holds on: a few battles, and it's plain which", Mind.way(hunter) == "hunter" and Mind.way(keeper) == "keeper" and Mind.way(new) == nil, Mind.read(hunter, "hunt") .. " " .. Mind.read(keeper, "hunt"))
+check("...one battle isn't enough to say, and a battle where nothing happened says nothing", Mind.way(fought(1, 14, 3, 6)) == nil and Mind.way(fought(1, 1, 0, 60)) == nil and fought(5, 0, 0, 0).hunt.n == 0)
+check("...a bit of both is neither, and they can change", Mind.way(fought(12, 6, 1, 36)) == nil and Mind.way(fought(20, 1, 0, 60, fought(6, 14, 3, 6))) == "keeper")
+check("...and it's nothing to do with how hard the computer players are", Mind.push(hunter) == 0 and Mind.push(keeper) == 0 and level(hunter, 20) == level(keeper, 20))
+-- The pets they pick.
+local cats = Mind.new()
+Mind.fond(cats, "cat")
+check("one pet picked is no favourite", Mind.favourite(cats) == nil and Mind.favourite(new) == nil)
+Mind.fond(cats, "cat")
+Mind.fond(cats, "cat")
+Mind.fond(cats, "dog")
+check("...again and again the same sort is", Mind.favourite(cats) == "cat", Mind.favourite(cats))
+for _, kin in { "dog", "bear", "bird", "sea", "night" } do
+	Mind.fond(cats, kin)
+end
+check("...and one of everything isn't", Mind.favourite(cats) == nil, Mind.favourite(cats))
+local nobody = {}
+for _, pet in Pets.list do
+	if not Pets.kin[pet.id] then
+		table.insert(nobody, pet.id)
+	end
+end
+check("every pet's some sort of animal", #nobody == 0, table.concat(nobody, " "))
+-- What it does with that: which is talked of, and never what comes out.
+local function saver(mind)
+	return { mind = mind, abilities = {}, weapons = { Bat = true }, pets = {}, found = {}, spaces = 6, stars = 0, levels = { speed = 2, strength = 2, power = 2, grip = 2 }, rides = 10, won = 4 }
+end
+local plain, trains, fights = Economy.next(saver(new)), Economy.next(saver(after("train", 9))), Economy.next(saver(after("weapon", 9)))
+check("what's worth saving for is the cheapest, for somebody nothing's known about", plain ~= nil and Economy.next(saver(nil)).name == plain.name, plain and plain.name)
+check("...and whatever they like, never something a lot dearer", trains.price <= plain.price * (1 + M.saves) + 1 and fights.price <= plain.price * (1 + M.saves) + 1, trains.price .. " " .. fights.price .. " " .. plain.price)
+for _ = 1, 50 do
+	Mind.fond(cats, "cat")
+end
+local missing = Pets.unmet("cat", {})
+check("the one to look out for is of the sort they like", missing ~= nil and Pets.kin[missing.id] == "cat" and Pets.unmet("cat", { [missing.id] = true }) ~= missing)
+-- (Every throw of the dice in the server, and what it's thrown with.)
+local fs, throws, handed = require("@lune/fs"), 0, {}
+local function through(folder)
+	for _, name in fs.readDir(folder) do
+		local path = folder .. "/" .. name
+		if fs.isDir(path) then
+			through(path)
+		else
+			for line in string.gmatch(fs.readFile(path), "[^\n]+") do
+				if string.find(line, "Pets.inside(", 1, true) or string.find(line, "Pets.finish(", 1, true) then
+					throws += 1
+					if string.find(string.lower(line), "mind", 1, true) or string.find(line, "kin", 1, true) or string.find(line, "fond", 1, true) then
+						table.insert(handed, path .. ": " .. line)
+					end
+				end
+			end
+		end
+	end
+end
+through("src/server")
+through("src/shared")
+check("...and what comes out of a cocoon has never heard of any of this", throws >= 3 and #handed == 0, throws .. " " .. table.concat(handed, " | "))
+-- Saves from before there was any of this.
+local old = Mind.tidy({ fight = { v = 0.7, n = 5 }, likes = { train = 2 }, off = {}, her = { no = 1, at = 3 }, day = 9 })
+check("a save from before it knew: nothing lost, and nothing assumed", old.fight.v == 0.7 and old.likes.train == 2 and old.her.no == 1 and old.hunt.v == 0.5 and old.hunt.n == 0 and next(old.kin) == nil)
+local bad = Mind.tidy({ hunt = { v = 1 / 0, n = -4 }, kin = { [3] = 1, cat = 0 / 0, [string.rep("y", 99)] = 2 } })
+check("...and nonsense in the new ones comes out sound", bad.hunt.v >= 0 and bad.hunt.v <= 1 and bad.hunt.n >= 0 and Mind.favourite(bad) == nil and bad.kin[3] == nil)
+check("a screen can't say which they are, either", (function()
+	for name, s in Mind.SCREEN do
+		for _, m in s.moves do
+			if m.trait == "hunt" then
+				return false
+			end
+		end
+	end
+	return true
+end)())
 Load.done()
