@@ -63,6 +63,8 @@ local EARLY = 0.3 -- a swing pressed this much too soon is made as soon as it ca
 local KEEN = 0.7 -- and a grab goes on being wanted for this long: press on the way there
 local shoveAt, hitAt = -math.huge, -math.huge
 local wantHit, wantGrab, askedAt = -math.huge, -math.huge, -math.huge -- pressed, and not done yet
+local besideFor, inFor = 0, 0 -- how long there's been one within reach, and how long they've been in this fight
+local knows = false -- they've picked one up or put one down in it, by their own hand
 local grabbing = false -- the grab button is down
 local grabFinger: InputObject? = nil -- the finger that's on it
 local settling = -math.huge -- just picked one up: a click meant for the swing before isn't a shove
@@ -418,6 +420,7 @@ local function grab(down: boolean)
 	end
 	wantGrab = now
 	if reach(now) or reaching then
+		knows = true
 		return
 	end
 	-- (Nothing to pick up: say why.)
@@ -929,6 +932,19 @@ function ON.hunt(e, at)
 	Sounds.play("beat", { pitch = 1.1 })
 	if at then
 		Effects.word("!", at + Vector3.new(0, 6, 0), Palette.Red, 70)
+	end
+end
+-- One of them has tripped, not far from somebody who's had nothing all this time (Server/Rival).
+function ON.fumble(e, at)
+	says(e.who, "fumble")
+	if at then
+		Effects.bits(at - Vector3.new(0, 1.6, 0), { Palette.Cream, Palette.White }, 8, 14, 0.5, 0.7)
+		Effects.word("WHOOPS!", at + Vector3.new(0, 7, 0), Palette.Yellow, if e.target == me then 46 else 26)
+	end
+	if e.target == me then
+		local model = modelOf(e.who)
+		Tension.fumble(os.clock(), if model then nameOf(model) else "Somebody")
+		Sounds.play("notice")
 	end
 end
 -- All of them at once (Server/Rival).
@@ -1819,8 +1835,16 @@ local function draw(dt: number)
 	if reaching and (own or phase ~= "Fight" or mine("Out") or now > reaching + 1) then
 		reaching = nil
 	end
+	inFor = if phase == "Fight" and playing() then inFor + dt else 0
+	knows = knows and inFor > 0
 	if phase == "Fight" and not own then
 		if grabbing or now - wantGrab < KEEN then
+			reach(now)
+		end
+		-- (New, and nothing yet: they needn't know which button it is. Standing by one will do.)
+		local S = Config.First.scoop
+		besideFor = if close and now - hitAt > S.calm then besideFor + dt else 0
+		if besideFor >= S.beside and not knows and you and you.save.rides <= S.to and inFor >= S.after then
 			reach(now)
 		end
 		if now - wantHit < EARLY and not reaching and now - hitAt >= weapon().cooldown then
@@ -1847,6 +1871,7 @@ local function draw(dt: number)
 	if since and own and now - since >= DROP_HOLD then
 		grabDown, grabbing = nil, false
 		press:FireServer("drop")
+		knows = true
 	end
 	local slots = chips()
 	local final = phase == "Fight" and time <= Config.Round.finalTime

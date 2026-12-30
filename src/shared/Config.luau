@@ -949,6 +949,19 @@ local Config = {
 		hold = 5, -- and then this many seconds of holding on to it
 		least = 6, -- nobody has done all that sooner than this,
 		most = 240, -- and whatever may have gone wrong with it, it's over after this long
+		-- Not everybody reads, or cares. So it never hangs on any one press of a button:
+		tires = 20, -- he can't be caught, or nobody's trying? After this long he drops it by himself,
+		beside = 2, -- standing by it for this long is picking it up,
+		enough = 40, -- and after this long altogether he gives in, and PLAY's back
+		passed = 45, -- PLAY's been there this long and they won't: they're shown the rest of the island instead
+		nudges = { 25, 80 }, -- (Orin says something about it after this long, twice, and then he leaves it)
+		ripens = { 12, 0.8 }, -- home from their first battle, their first cocoon opens by itself after this long; and from any after it, this
+		scoop = {
+			to = 5, -- in this many battles, whoever hasn't managed to pick one up
+			after = 12, -- by this many seconds into it
+			beside = 0.25, -- has it by standing there, or running past, for this long,
+			calm = 1.5, -- unless they were hitting somebody only just now
+		},
 		shut = 40, -- the battles open by themselves after this many seconds, raccoon or no raccoon
 		-- What there is to press at home, and how many battles they've been in before it turns up: a few
 		-- things at a time, and everything there is by the third. (Not in here: it was always there.)
@@ -985,6 +998,15 @@ local Config = {
 			most = { 1, 2, 2, 3 }, -- everybody with nothing in his hands goes for them, up to this many (by battle),
 			long = 7, -- for this long. (Their Boost is ready the moment it begins: it's a race.)
 			pay = 20, -- And whoever still has it after that is paid for it.
+		},
+		-- In the same battles, somebody who hasn't had one in their hands at all sees one of the others trip.
+		fumble = {
+			after = 26, -- seconds with nothing, and he comes running past them with his,
+			near = 7, -- trips this close to them,
+			long = 9, -- or wherever he's got to after this long
+			most = 2, -- times in a battle
+			stop = 22, -- and not once there's only this much left
+			spare = 9, -- the others leave it alone for this long
 		},
 		-- And from then on it goes by how good the others are (worst, middling, best): how many times in a battle
 		-- they get together, and how many of them. When, nobody can tell; and now and then it's one by himself.

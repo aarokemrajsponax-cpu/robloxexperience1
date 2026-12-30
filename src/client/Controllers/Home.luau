@@ -1264,6 +1264,49 @@ local function shelfFor(s: any, serverNow: number): Ideas.Shelf?
 	return shelf_
 end
 
+-- Not everybody does as they're told, and that's fine by us. Somebody who's had PLAY in front of them for a while
+-- and would sooner not (`passed`) is shown the rest of the island: it'll still be there. And somebody's very first
+-- cocoon doesn't wait for ever to be opened (`ripe`): what's in it is what all of this is about.
+local passed, ripe = 0, 0
+local wasAt, movedAt = Vector3.zero, -math.huge
+local function patient(y: You, dt: number, at: Vector3?, serverNow: number, calm: boolean)
+	local F, s = Config.First, y.save
+	-- (In and out of the menus is something to be doing as well.)
+	local menu = Panel.current() ~= nil
+	if at and (menu or flat(at, wasAt) > 1) then
+		wasAt, movedAt = at, os.clock()
+	end
+	if not (calm or menu) or First.locked(s) then
+		return
+	end
+	if s.rides == 0 then
+		if os.clock() - movedAt > 8 then
+			return -- (put down for a minute: it would all be for nobody)
+		end
+		local was = passed
+		passed += dt
+		for n, at in F.nudges do
+			if was < at and passed >= at then
+				Orin.nudge(n)
+			end
+		end
+	end
+	Orin.passed = s.rides == 0 and passed >= F.passed
+	if menu then
+		return
+	end
+	local first = s.hatching[1]
+	if s.opened > 0 or not first or first.opens > serverNow or (s.rides == 0 and not Orin.passed) then
+		ripe = 0
+		return
+	end
+	ripe += dt
+	if ripe >= F.ripens[math.clamp(s.rides, 1, #F.ripens)] then
+		ripe -= 3 -- (asked again, if nothing came of it)
+		ask("open", first.nest)
+	end
+end
+
 local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector3 }, (() -> ())?)
 	local frame, s = Plot.frame(y.base), y.save
 	pressing = nil
@@ -1294,8 +1337,9 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		local spot = Bandit.spot()
 		pressing = if at and Bandit.near(at) then "Use" else nil
 		return if spot then "Catch him! He's got your cocoon!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
-	elseif s.rides == 0 and not First.locked(s) then
-		-- (Straight up to their first battle: the rest makes more sense with something won.)
+	elseif s.rides == 0 and s.step == First.OPEN and not First.locked(s) and not (Orin.passed and ready) then
+		-- (Straight up to their first battle: the rest makes more sense with something won. But if they've opened
+		-- theirs already, or would sooner not, then that's what comes next.)
 		if at and flat(at, Plot.CENTRE) < 26 then
 			pressing = "Use"
 			return "Ride up to your first battle!", {}
@@ -1360,7 +1404,7 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 	elseif led then
 		-- (Only been up the once: round again, and that's all the guide there is.)
 		pressing = "Play"
-		return "Press PLAY for battle number 2!", {}
+		return if s.rides == 0 then "Press PLAY and win a cocoon!" else "Press PLAY for battle number 2!", {}
 	end
 	-- (The first time there are five to spare: what can be done with them. Once they've done it, they know.)
 	if not (s.counts and s.counts.Trade) and spare then
@@ -1856,6 +1900,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	else
 		here = nil
 	end
+	patient(y, dt, at, serverNow, arrived and not Doors.shutting() and not Doors.covered() and not Panel.current() and not training() and not Handset.on() and not Bandit.on() and not Practice.on() and not Orin.chatting())
 	local line, stops, act = goal(y, at, serverNow)
 	go = act
 	if Tour.naming() then
@@ -1960,7 +2005,7 @@ function Home.phone(now: number, dt: number, phase: string?, left: number, playi
 	if not y or not clear then
 		free = false
 	elseif home then
-		free = not fresh() and has("Phone") and not Orin.chatting() and not training() and not Bandit.on() and not Bandit.filming()
+		free = (not fresh() or First.sitsOut(y.save)) and has("Phone") and not Orin.chatting() and not training() and not Bandit.on() and not Bandit.filming()
 		local others = Home.waiting(Workspace:GetServerTimeNow())
 		wait = if others and not others.on then others.left else nil
 	else

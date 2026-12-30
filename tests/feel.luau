@@ -196,7 +196,7 @@ if match:objectAt(id) and (match:objectAt(id) - match.bodies.p501.feet()).Magnit
 end
 
 clear()
-stand(8)
+stand(14) -- (out of reach: somebody new standing by one picks it up without a button)
 put("bot2", floor)
 Load.server = true
 contest.fighters.bot2.pending = { object = id, doneAt = Load.clock }

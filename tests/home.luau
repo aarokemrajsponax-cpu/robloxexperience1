@@ -119,7 +119,7 @@ for _, device in Draw.devices do
 		local v = { nests = { { rarity = "Common", left = 7 } }, money = 0, income = 0, fare = 0, stars = 0, simple = true, locked = true, season = false, friends = false, event = false, goals = false, shop = false, owner = false }
 		-- (Their first cocoon's open by the second of the five things: there's something to press Pets for.)
 		v.has = function(which)
-			return First.shows({ step = math.max(over.stars or 2, 2), rides = 0 }, which)
+			return First.shows({ step = math.max(over.stars or 2, 2), rides = 0, orin = {} }, which)
 		end
 		for k_, x in over do
 			v[k_] = x
@@ -1314,7 +1314,7 @@ do
 			return { x, y - (up or 0), x + o.Size.X.Offset, y + o.Size.Y.Offset }
 		end
 		for rides = 0, 4 do
-			local save = { step = if rides == 0 then 3 else 0, rides = rides }
+			local save = { step = if rides == 0 then 3 else 0, rides = rides, orin = {} }
 			for _, line in { "Train speed!", "Open your Legendary cocoon!", "Press PLAY to win another cocoon!", "PLAY to earn the Flying Trout! $1.24K / $12.5K", "Tag the runaway cocoon! 3 tags left  1:00" } do
 				for _, can in { false, true } do
 					local v = {

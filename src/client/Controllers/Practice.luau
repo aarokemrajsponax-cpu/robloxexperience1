@@ -51,7 +51,7 @@ local FLOOR = Plot.FLOOR
 local SLAM, NAME, TURN, FILM = 0.36, 0.62, 1.95, 2.5
 local WAIT = 1.6 -- what comes before it gets this long to finish (Orin gets most of the way through a sentence)
 -- The chase.
-local RUN, REEL, TIRED = 19, 0.5, 45 -- how fast he runs, how long a blow stops him, and when he's had enough of it
+local RUN, REEL, TIRED = 19, 0.5, 12 -- how fast he runs, how long a blow stops him, and when he's had enough of it
 local SHY = 1.3 -- somebody right beside him for this long, and he's off again
 local DASHES = 2 -- but only this often between one blow and the next
 -- And with the cocoon in their hands.
@@ -90,7 +90,8 @@ type Fight = {
 	misses: number, -- since the last of them
 	hitAt: number,
 	dashes: number,
-	besideFor: number, -- seconds they've been right by him
+	besideFor: number, -- seconds they've been right by him, or by what he dropped
+	begun: number, -- when the film was over
 	swingAt: number,
 	landAt: number?,
 	shoveAt: number,
@@ -581,7 +582,7 @@ local function begin(c: Now, root: BasePart)
 		folder = folder, him = him, scarf = Scarf.make(folder, SIZE / 2, 5), egg = CocoonView.make(rarity, folder), rays = Rays.make(folder, Palette.Rarity[rarity].glow),
 		mark = mark, pips = pips, pip = pip,
 		act = "wait", actAt = 0, from = SPOT, to = SPOT, long = 0, pos = SPOT, look = unit(you - SPOT, V(0, 0, 1)), stepped = 0,
-		hits = 0, misses = 0, hitAt = 0, dashes = 0, besideFor = 0, swingAt = -9, landAt = nil, shoveAt = -9, shoveLand = nil, shoves = 0, winds = 0,
+		hits = 0, misses = 0, hitAt = 0, dashes = 0, besideFor = 0, begun = 0, swingAt = -9, landAt = nil, shoveAt = -9, shoveLand = nil, shoves = 0, winds = 0,
 		drop = SPOT, popped = at, grabAt = nil, held = 0, grip = 100, told = 99,
 		eye = eye, stood = at, beat = 0, puff = 0, pant = 0, last = c.frame * GLASS, asked = -9, nest = nil, homeAt = nil, homeFrom = at, away = false,
 	}
@@ -802,7 +803,7 @@ function Practice.step(c: Now)
 		end
 		if t >= FILM then
 			hand(f, c.camera, at)
-			f.stage, f.at = "chase", now
+			f.stage, f.at, f.begun = "chase", now, now
 			f.look = unit(you - f.pos, f.look)
 			act(f, "wait")
 			f.stood = at
@@ -819,6 +820,12 @@ function Practice.step(c: Now)
 	if c.save.step ~= First.FIGHT and f.stage ~= "won" then
 		f.stage, f.at = "won", now
 		act(f, "leave")
+	end
+
+	-- (Not their thing? He's off, and it's theirs all the same: nobody's kept out of the battles over a raccoon.)
+	if now - f.begun > F.enough and (f.stage == "chase" or f.stage == "loose") and now - f.asked > 2.5 then
+		f.asked = now
+		Practice.onWon()
 	end
 
 	-- What they pressed lands.
@@ -870,13 +877,19 @@ function Practice.step(c: Now)
 			act(f, "dash", to, flat(to - f.pos).Magnitude / RUN)
 			Sounds.play("dash", { pitch = 1.3, volume = 0.7 })
 		end
-		if t > F.most * 0.4 then
+		if t > F.tires then
 			-- (Too tired to hold it up any longer.)
 			f.hits = F.hits - 1
 			struck(f, unit(f.pos - you, look))
 		end
 	elseif f.stage == "loose" then
 		local near = flat(f.drop - you).Magnitude <= REACH
+		-- (Whichever button it is, they're standing by it: that'll do.)
+		f.besideFor = if near then f.besideFor + dt else 0
+		if f.besideFor > F.beside and not f.grabAt then
+			f.grabAt = now - 0.3
+			Poses.swing(ME, "Reach")
+		end
 		if f.grabAt and now - f.grabAt > 0.22 then
 			f.grabAt = nil
 			if near and t > 0.45 then

@@ -32,6 +32,13 @@ Book.LESSONS = {
 	ready = {
 		{ say = "Nice one! I'm Orin. Want more of those? Press PLAY!", mood = "Happy", act = "Cheer" },
 	},
+	-- (PLAY's there, and they'd sooner not. Twice, and then he leaves it.)
+	nudge1 = {
+		{ say = "It's a quick one! Grab a cocoon, hang on till zero, keep it.", mood = "Happy", act = "Cheer" },
+	},
+	nudge2 = {
+		{ say = "No rush. Have a look round! PLAY will still be there.", mood = "Wink", act = "Nod" },
+	},
 	pad = {
 		{ say = "Your first pet! It makes money, all day long.", mood = "Happy", act = "Cheer" },
 		{ say = "There's some on the green pad already. It's all yours.", mood = "Happy", act = "Point" },

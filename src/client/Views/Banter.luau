@@ -12,8 +12,8 @@ local Look = require(script.Parent.Parent.UI.Look)
 local Banter = {}
 
 -- hunt: after you. got: took yours. lost: you took theirs. out: you knocked them out. idle: you're just
--- standing there. gang: here with their friends. beaten: and it didn't work.
-export type When = "hunt" | "got" | "lost" | "out" | "idle" | "gang" | "beaten"
+-- standing there. gang: here with their friends. beaten: and it didn't work. fumble: dropped it, all by himself.
+export type When = "hunt" | "got" | "lost" | "out" | "idle" | "gang" | "beaten" | "fumble"
 local SAYS: { [string]: { [string]: { string } } } = {
 	["Bot Pip"] = {
 		hunt = { "Sorry sorry sorry!", "Eep! Give it!" }, got = { "I GOT IT?!", "Don't chase me!" },
@@ -52,6 +52,7 @@ local ANY: { [string]: { string } } = {
 	hunt = { "Give me that!" }, got = { "Mine now!" }, lost = { "HEY!" }, out = { "Oof!" },
 	idle = { "You asleep?", "BONK! Wake up!", "Free hits!", "Hellooo?" },
 	gang = { "GET THEM!", "All together!", "Surround them!" },
+	fumble = { "Butterfingers!", "My shoelace!", "Oops. Oh no.", "I MEANT to do that." },
 	beaten = { "How?!", "They're too good!", "Run away!" },
 }
 

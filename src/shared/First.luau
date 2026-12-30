@@ -33,6 +33,11 @@ function First.fresh(save: Kept): boolean
 	return save.step ~= 0 or save.rides == 0
 end
 
+-- Never been up to a battle, and got on with the rest of it all the same: it isn't for everybody.
+function First.sitsOut(save: Kept): boolean
+	return save.rides == 0 and save.step ~= First.OPEN
+end
+
 -- Whether they've got a use yet for one of the things there are to press at home (Config.First.shows). Their
 -- pets are there from the first one on.
 function First.shows(save: Kept, name: string): boolean
@@ -41,6 +46,9 @@ function First.shows(save: Kept, name: string): boolean
 	elseif name == "Shop" then
 		-- (Whoever wants to buy something needn't wait for anything but the first battle, which is a minute away.)
 		return save.rides >= 1
+	elseif name == "Phone" and (First.sitsOut(save) or save.orin.phone) then
+		-- (Games, and a pet to play with: something for them to do down here. And once they've had it out it stays.)
+		return true
 	end
 	-- (Home from the first battle there are the rest of the stars to get, and then all this.)
 	local from = Config.First.shows[name]

@@ -49,6 +49,7 @@ export type Brain = {
 	bully: number, -- and till then, whatever they have in their hands (Server/Match: they're standing about)
 	gloats: number, -- and having got it, it stands there and laughs till then,
 	smug: number, -- and till then it only runs: no Boost, no shoving anybody off
+	visits: string?, -- with one in his hands: somebody he'll run right past, and trip (Server/Rival)
 	random: Random,
 }
 export type View = {
@@ -339,6 +340,10 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			end
 		end
 		brain.target, brain.foe = nil, nil
+		local past = if brain.visits then view.where(brain.visits) else nil
+		if past then
+			return { go = past }
+		end
 		local chasers: { Vector3 }, seen: { { at: Vector3, far: number } } = {}, {}
 		local nearest, nearAt = math.huge, nil :: Vector3?
 		local who: string? = nil

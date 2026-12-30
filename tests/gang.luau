@@ -74,6 +74,35 @@ do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Nobody goes home from their first few having held nothing at all (Server/Rival: one of them trips)
+---------------------------------------------------------------------------------------------------
+do
+	local U = Config.First.fumble
+	local none, most, after, kept = 0, 0, 0, 0
+	for s = 1, 10 do
+		Room.use(Room.ORDER[s % #Room.ORDER + 1])
+		local battle, n = if s <= 7 then (s - 1) % 5 + 1 else 5 + s, 0
+		Arena.round({ seed = 40 + s, levels = { 0, 0, 0, 0, 0, 0 }, people = 1, objects = 3, first = battle, fresh = battle <= 2, watch = function(match)
+			-- (Somebody who's never still, and never picks a thing up.)
+			match.still.f1 = nil
+			for _, brain in match.brains do
+				after += if battle > 5 and brain.visits then 1 else 0
+			end
+		end, onEvent = function(e)
+			if e.kind == "fumble" and e.target == "f1" then
+				n += 1
+				kept += if e.who == "f1" or not e.object then 1 else 0
+			end
+		end })
+		none += if battle <= 5 and n == 0 then 1 else 0
+		most = math.max(most, n)
+		after += if battle > 5 then n else 0
+	end
+	check("empty-handed all this time: one of them comes by and trips, in every one of the first few battles", none == 0 and kept == 0, none .. " " .. kept)
+	check("...twice at most, and never once they know how it goes", most <= U.most and after == 0, most .. " " .. after)
+end
+
+---------------------------------------------------------------------------------------------------
 -- What the computer players say (Client/Views/Banter)
 ---------------------------------------------------------------------------------------------------
 do
@@ -81,7 +110,7 @@ do
 	local bad, long = {}, 0
 	for _, c in Config.Bots.cast do
 		local own = Banter.SAYS[c.name]
-		for _, when in { "hunt", "got", "lost", "out", "idle", "gang", "beaten" } do
+		for _, when in { "hunt", "got", "lost", "out", "idle", "gang", "beaten", "fumble" } do
 			local lines = own and own[when] or Banter.ANY[when]
 			if not own or not lines or #lines == 0 then
 				table.insert(bad, c.name .. " " .. when)

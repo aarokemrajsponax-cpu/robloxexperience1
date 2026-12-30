@@ -14,6 +14,9 @@
 -- After those (Config.First.pack) there's no telling: they come together as often, and as many, as they're
 -- good, at any moment, and sometimes it's only the one of them, who thought he'd try his luck.
 --
+-- And for whoever hasn't once got their hands on one in all that time there's one who comes running right past them,
+-- trips over his own feet and drops his. (Config.First.fumble: nobody should go home having held nothing at all.)
+--
 -- Nothing's made up: whoever's sent runs, swings and grabs by the same rules as anybody else, and somebody
 -- quick enough may never be caught. The only favour is that whoever got it off them is so pleased with
 -- himself that he forgets to hold on tight, and the rest leave him to them. (Config.First.rival; with only real people in a round there's
@@ -25,7 +28,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 
-local R, G, P = Config.First.rival, Config.First.gang, Config.First.pack
+local R, G, P, F = Config.First.rival, Config.First.gang, Config.First.pack, Config.First.fumble
 
 local Rival = {}
 Rival.__index = Rival
@@ -55,6 +58,11 @@ type Self = {
 	most: number, -- how many of them, at most
 	at: number, -- and not before there's this much of it left
 	random: Random?,
+	-- (In the first few.)
+	empty: number, -- seconds they've had nothing in their hands, for as long as they never have
+	fumbles: number, -- and how often somebody has dropped one for them
+	clumsy: string?, -- who's on his way to do that, and since when
+	clumsyAt: number,
 }
 export type Rival = typeof(setmetatable({} :: Self, Rival))
 
@@ -68,7 +76,7 @@ function Rival.new(who: string, battle: number, level: number?, random: Random?)
 		most = math.max(2, math.floor(Skill.blend(P.most, level or 0.5) + r:NextNumber()))
 		at = r:NextNumber(P.at[2], P.at[1])
 	end
-	return setmetatable({ who = who, battle = battle, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0, waves = waves, most = most, at = at, random = random } :: Self, Rival)
+	return setmetatable({ who = who, battle = battle, stage = "keep", held = 0, since = 0, sent = {}, thief = nil, object = 0, robbed = false, regained = false, chased = 0, waves = waves, most = most, at = at, empty = 0, fumbles = 0, clumsy = nil, clumsyAt = 0, random = random } :: Self, Rival)
 end
 
 -- That was one lot of them. Is there another to come?
@@ -155,7 +163,54 @@ function Rival.grabbed(self: Rival, round: Round, now: number, left: number, eve
 	end
 end
 
+-- Nothing in their hands for all that time: whoever's nearest with one comes their way, trips, and it rolls free.
+local function trip(self: Rival, round: Round, now: number, dt: number, left: number)
+	local me = round.contest.fighters[self.who]
+	if self.battle > G.to or not me then
+		return
+	end
+	-- (Had one, and lost it? Then they know how it goes, and nobody's doing them any more favours.)
+	self.empty = if me.holding then -math.huge else self.empty + dt
+	local here = round.where(self.who)
+	local he = self.clumsy
+	if he then
+		local brain, them, at = round.brains[he], round.contest.fighters[he], round.where(he)
+		local object = if them then them.holding else nil
+		if brain and object and at and here and not me.holding and left > F.stop / 2 then
+			if (at - here).Magnitude > F.near and now - self.clumsyAt < F.long then
+				return
+			end
+			self.empty = 0
+			self.fumbles += 1
+			round.contest:drop(he, now)
+			round.spare(object, now + F.spare)
+			round.contest:tell({ kind = "fumble", who = he, target = self.who, object = object })
+		end
+		-- (Or somebody else has had it off him on the way: that's one lying about too.)
+		if brain then
+			brain.visits = nil
+		end
+		self.clumsy = nil
+		return
+	end
+	if self.empty < F.after or self.fumbles >= F.most or left <= F.stop or me.outUntil then
+		return
+	end
+	local best: string?, near = nil, math.huge
+	for id in round.brains do
+		local them, at = round.contest.fighters[id], round.where(id)
+		if here and at and them and them.holding and (at - here).Magnitude < near then
+			best, near = id, (at - here).Magnitude
+		end
+	end
+	if best then
+		round.brains[best].visits = self.who
+		self.clumsy, self.clumsyAt = best, now
+	end
+end
+
 function Rival.step(self: Rival, round: Round, now: number, dt: number, left: number)
+	trip(self, round, now, dt, left)
 	if self.stage == "done" then
 		return
 	end

@@ -25,7 +25,7 @@ local across_ = 1280
 -- Set by Home: at home there are menu buttons down the left and PLAY down the right, and it stands between them.
 Herald.home = false
 local queue: { Notice } = {}
-local now_: { title: string, frame: Frame, scale: UIScale, shine: Frame?, edge: UIStroke?, age: number, life: number, foot: number, step: ((age: number) -> ())? }? = nil
+local now_: { title: string, frame: Frame, scale: UIScale, shine: Frame?, edge: UIStroke?, age: number, life: number, foot: number, step: ((age: number) -> ())?, away: boolean, times: number }? = nil
 local up = 1 -- 0: out of the way of something else
 
 function Herald.mount(parent: Instance, screen: Vector2)
@@ -64,7 +64,7 @@ local function draw(n: Notice)
 		local card = Decree.make(g, say, math.min(across_ - 24, if beside then math.max(wide, math.min(to - from, 760)) elseif small then 460 else 760), small)
 		card.frame.Position = UDim2.new(0.5, middle, 0, y)
 		Look.sound(n.sound or "notice")
-		now_ = { title = n.title, frame = card.frame, scale = card.scale, shine = nil, edge = nil, age = 0, life = (n.life or 4) + card.takes, foot = y + card.high, step = card.step }
+		now_ = { title = n.title, frame = card.frame, scale = card.scale, shine = nil, edge = nil, age = 0, life = (n.life or 4) + card.takes, foot = y + card.high, step = card.step, away = false, times = 0 }
 		return
 	end
 	-- (Two rows for a line that would have to be tiny on one.)
@@ -132,7 +132,7 @@ local function draw(n: Notice)
 	if top then
 		Look.sound("bloomWake")
 	end
-	now_ = { title = n.title, frame = f, scale = scale, shine = shine, edge = edge, age = 0, life = (n.life or 4) + (if top then 1.4 else 0), foot = (if small then 106 else 152) + high }
+	now_ = { title = n.title, frame = f, scale = scale, shine = shine, edge = edge, age = 0, life = (n.life or 4) + (if top then 1.4 else 0), foot = (if small then 106 else 152) + high, away = false, times = 0 }
 end
 
 function Herald.show(n: Notice)
@@ -186,7 +186,12 @@ function Herald.step(dt: number, hold: boolean?)
 		if n then
 			n.scale.Scale = math.max(0.02, up)
 			-- (Read already? Then it needn't come back.)
-			if up == 0 and n.age > math.max(1.6, n.life * 0.5) then
+			-- (Nor if it's been put away twice: the same news over and over is worse than half of it.)
+			if up == 0 and not n.away then
+				n.away = true
+				n.times += 1
+			end
+			if up == 0 and (n.age > math.max(1.6, n.life * 0.5) or (n.times >= 2 and not n.step)) then
 				n.frame:Destroy()
 				now_ = nil
 			end
@@ -194,6 +199,7 @@ function Herald.step(dt: number, hold: boolean?)
 		return
 	end
 	if n then
+		n.away = false
 		n.age += dt
 		-- (The owner is heard out.)
 		local life = if #queue > 0 and not n.step then math.min(n.life, 2.6) else n.life

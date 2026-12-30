@@ -273,6 +273,15 @@ function Orin.snatched()
 	end
 end
 
+-- They've had PLAY in front of them a while now, and they'd sooner not (Controllers/Home). `passed`: they've been
+-- shown something else to do, so he isn't waiting by the elevator any more.
+Orin.passed = false
+function Orin.nudge(n: number)
+	if save and save.rides == 0 and word == nil then
+		lesson("nudge" .. n)
+	end
+end
+
 -- (Cut off in the middle of a sentence: the raccoon's back. He won't be starting that one again.)
 function Orin.robbed()
 	note("prize")
@@ -649,7 +658,7 @@ local function wait_(at: Vector3, frame: CFrame): string
 	local p = frame:PointToObjectSpace(at)
 	local inside = p.Z < Plot.HALL.front + 1 and p.Z > Plot.HALL.back - 2 and math.abs(p.X) < Plot.HALL.right + 3
 	local step = save.step
-	if save.rides == 0 and not First.locked(save) then
+	if save.rides == 0 and step == First.OPEN and not First.locked(save) and not Orin.passed then
 		-- (He leads the way, always a little ahead.)
 		return if p.Z < 0 then "door" elseif p.Z < 20 then "road" else "lift"
 	elseif step == First.OPEN then

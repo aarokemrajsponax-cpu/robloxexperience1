@@ -81,6 +81,10 @@ end
 function Tension.beaten(now: number)
 	say(now, 5, 3, "They gave up! Extra money for you!", false)
 end
+-- Somebody has tripped over his own feet, and there it lies.
+function Tension.fumble(now: number, name: string)
+	say(now, 4, 3, name .. " dropped one! Go and get it!", true)
+end
 -- Is this the one who did? (Asked as it's taken back.)
 function Tension.even(now: number, id: unknown): boolean
 	local t = thief

@@ -7,7 +7,7 @@ local roblox = Load.roblox
 local Vector3, Instance, CFrame = Load.Vector3, Load.Instance, Load.CFrame
 local Workspace = Load.dm:GetService("Workspace")
 local Storage = Load.dm:GetService("ReplicatedStorage")
-local touch = process.args[1] == "touch"
+local touch = process.args[1] == "touch" or Load.touch == true
 
 ---------------------------------------------------------------------------------------------------
 -- Stand-ins for what only a running client has

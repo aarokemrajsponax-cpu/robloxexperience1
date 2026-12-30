@@ -41,7 +41,8 @@ local most, before, ok = 0, 0, true
 for rides = 0, 6 do
 	local n = 0
 	for name in F.shows do
-		n += if First.shows({ step = 0, rides = rides }, name) then 1 else 0
+		-- (The phone's there sooner for whoever never goes up: that's below.)
+		n += if (rides > 0 or name ~= "Phone") and First.shows({ step = 0, rides = rides, orin = {} }, name) then 1 else 0
 	end
 	ok = ok and n >= before and (rides > 0 or n == 0)
 	most = math.max(most, n - before)
@@ -78,6 +79,8 @@ do
 	check("...a curve that climbs faster as it goes, up to a limit", rising and Skill.due(1) < 0.2 and Skill.due(1e6) == Config.Skill.climb.most and Skill.due(1e6) < 0.7, Skill.due(1e6))
 	check("...and the same good round makes them better sooner, for somebody who's come far", Skill.after(0.5, 0.65, 1, false, 0.8) > 0.5 and Skill.after(0.5, 0.65, 1, false, 0) < 0.5)
 end
+check("whoever would sooner not battle has the phone to play with, and it doesn't go away again once they do", First.shows({ step = First.PAD, rides = 0, orin = {} }, "Phone")
+	and not First.shows({ step = First.OPEN, rides = 0, orin = {} }, "Phone") and not First.shows({ step = First.PAD, rides = 1, orin = {} }, "Phone") and First.shows({ step = First.PAD, rides = 1, orin = { phone = true } }, "Phone"))
 -- What they've never done, and now could.
 local function save(over)
 	local v = {

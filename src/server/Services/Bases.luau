@@ -488,7 +488,8 @@ function ASK.again(home)
 end
 function ASK.open(home, nest)
 	local spot = if type(nest) == "number" then Plot.Nests[nest] else nil
-	if spot and settled(home) and near(home, spot, 26) then
+	-- (Their very first opens by itself if they never go and do it, wherever they've got to: Controllers/Home.)
+	if spot and settled(home) and (near(home, spot, 26) or (home.save.opened == 0 and not First.locked(home.save))) then
 		hatch(home, nest)
 	end
 end
