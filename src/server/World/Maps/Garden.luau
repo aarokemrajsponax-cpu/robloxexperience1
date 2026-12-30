@@ -1,13 +1,11 @@
 --!strict
 -- The Garden: a walled garden in the sky by day. Clipped hedges in flower, white stone and gold, a
--- paved court with water round it, a muddy track in from either end, moss where the stone meets the
--- ground, blossom trees with the sun coming through them, and lanterns along the walls.
+-- paved court with water round it, blossom trees, and lanterns along the walls.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
-local Air = require(script.Parent.Parent.Air)
 local Gadgets = require(script.Parent.Parent.Gadgets)
 local Scenery = require(script.Parent.Parent.Scenery)
 
@@ -20,12 +18,6 @@ local LEAF = shade(Palette.Leaf, 0.05)
 local STONE, PALE = Palette.Lilac, Palette.Trim
 local GILT: Kit.Look = { shine = 0.12, shadow = false }
 local SOFT: Kit.Look = { shadow = false }
--- Bare earth, trodden hard; wet in the ruts; and what grows back over the edges of it.
-local EARTH, WET = Color3.fromRGB(122, 94, 66), Color3.fromRGB(88, 66, 48)
-local TRACK: Kit.Look = { material = Enum.Material.Ground, solid = true, shadow = false }
-local MUD: Kit.Look = { material = Enum.Material.Mud, shine = 0.04, shadow = false }
-local TURF: Kit.Look = { material = Enum.Material.Grass, shadow = false }
-local MOSS: Kit.Look = { material = Enum.Material.LeafyGrass, shadow = false }
 
 Garden.theme = {
 	base = STONE,
@@ -35,83 +27,7 @@ Garden.theme = {
 	mark = Palette.White,
 } :: Gadgets.Theme
 
--- The track in from either end, `s` which one: two ruts, water standing in them, and no straight edge to it. (It's laid flat
--- on the floor, each thing a hair above the last: nobody's feet know it's there.)
-local function track(parent: Instance, s: number)
-	for _, side in { -1, 1 } do
-		-- (Turf creeping in over the earth, and earth trodden out into the turf, all down both sides.)
-		for k = 0, 6 do
-			local z = s * (43 + k * 6)
-			local wave = math.sin(k * 2.3 + side * 1.1 + s) * 0.5 + 0.5
-			local turf = k % 2 == 0
-			local x = side * (if turf then 8.5 - wave * 0.9 else 7.5 + wave * 1.1)
-			local wide = if turf then 3.6 + wave * 1.4 else 3.2 + wave
-			Kit.egg(parent, if turf then "Turf" else "Trodden", V(wide, 0.16 + k * 0.012, 7.6 + wave * 2), CF(x, 0, z), if turf then Palette.Grass else EARTH, if turf then TURF else { material = Enum.Material.Ground, shadow = false })
-		end
-		for k = 0, 2 do
-			Kit.egg(parent, "Rut", V(1.5, 0.1, 17.5), CF(side * (2.6 + math.sin(k * 1.9 + s) * 0.35), 0, s * (49 + k * 15)) * A(0, math.sin(k * 2.7 + side) * 0.04, 0), WET, MUD)
-		end
-		for k = 0, 2 do
-			Kit.egg(parent, "Moss", V(1.5 + k * 0.3, 0.7 + (k % 2) * 0.35, 1.3), CF(side * (8.6 + (k % 2) * 0.7), 0.05, s * (50 + k * 14.5 + side * 2)) * A(0, k * 1.7, 0), shade(LEAF, 0.06 + k * 0.05), MOSS)
-		end
-	end
-	for k = 0, 1 do
-		Kit.egg(parent, "Puddle", V(1.3 - k * 0.2, 0.15, 6.4 - k * 2), CF((k * 2 - 1) * 2.6, 0, s * (72 - k * 21)) * A(0, 0.05, 0), Color3.fromRGB(104, 108, 112), { shine = 0.28, shadow = false })
-	end
-end
-
--- Moss, grown up where stone stands in the ground: `along` the foot of it, `out` away from it.
-local function mossy(parent: Instance, at: Vector3, along: Vector3, out: Vector3, k: number)
-	local c = CFrame.fromMatrix(at, along, V(0, 1, 0))
-	Kit.egg(parent, "Moss", V(4.6 + k % 3 * 0.8, 1.5, 1.5), c + out * 0.2, shade(LEAF, 0.02 + k % 3 * 0.04), MOSS)
-	Kit.egg(parent, "Moss", V(2.4, 0.8, 1.7), (c + out * 0.55) * CF(if k % 2 == 0 then 2.6 else -2.6, 0, 0), shade(LEAF, 0.14), MOSS)
-end
-
--- Up against the sides of every stair, and on the shady corners of the raised floors.
-local function moss(parent: Instance)
-	for k, r in Room.Ramps do
-		if r.base == 0 then
-			local lies = r.up == "+x" or r.up == "-x"
-			local along = if lies then V(1, 0, 0) else V(0, 0, 1)
-			local across = if lies then V(0, 0, 1) else V(1, 0, 0)
-			local up = if string.sub(r.up, 1, 1) == "+" then 1 else -1
-			local long, wide = if lies then r.w else r.d, if lies then r.d else r.w
-			for _, s in { -1, 1 } do
-				local at = V(r.x, 0, r.z) + across * (s * (wide / 2 + 0.3)) + along * (up * long * (if (k + s) % 4 < 2 then 0.12 else -0.16))
-				if Room.ground(at.X + across.X * s * 2, at.Z + across.Z * s * 2) < 0.5 then
-					mossy(parent, at, along, across * s, k + s)
-				end
-			end
-		end
-	end
-	for k, b in Room.Blocks do
-		if b.look == "middle" or b.look == "garden" or b.look == "power" then
-			local x, z = if b.x == 0 then 1 else -math.sign(b.x), if b.z == 0 then 1 else -math.sign(b.z)
-			-- (The one in the middle's own twin is itself: both its corners.)
-			for s = if b.x == 0 then -1 else 1, 1, 2 do
-				mossy(parent, V(b.x + s * x * (b.w / 2 - 3), 0, b.z + s * z * (b.d / 2 + 0.6)), V(1, 0, 0), V(0, 0, s * z), k)
-				mossy(parent, V(b.x + s * x * (b.w / 2 + 0.6), 0, b.z + s * z * (b.d / 2 - 3)), V(0, 0, 1), V(s * x, 0, 0), k + 1)
-			end
-		end
-	end
-end
-
--- The sun, low in the afternoon, coming down through the trees; and mist lying over the grass.
-local function air(parent: Instance)
-	for k, b in Room.Blocks do
-		if b.look == "tree" then
-			local foot = V(b.x + 5, 0.4, b.z - 4)
-			Air.ray(parent, foot + V(-15, 25, 9), foot, 9, Color3.fromRGB(255, 232, 184), 0.84)
-			if k % 2 == 0 then
-				foot += V(5, 0, 4)
-				Air.ray(parent, foot + V(-14, 23, 9), foot, 5.5, Color3.fromRGB(255, 232, 184), 0.88)
-			end
-		end
-	end
-	Air.drift(parent, "Mist", V(0, 1.4, 0), V(Room.SIZE - 16, 1.4, Room.SIZE - 16), Color3.fromRGB(226, 230, 232))
-end
-
--- Long mown stripes, a paved court round the middle, a track in from either end, and paved ways off it
+-- Long mown stripes, a paved court round the middle, a path in from either end, and paved ways off it
 -- to the high gardens, the power corners and wherever a cocoon waits.
 local function floor(parent: Instance)
 	local S = Room.SIZE
@@ -127,16 +43,12 @@ local function floor(parent: Instance)
 	for i = 0, n - 1 do
 		local x = -S / 2 + T / 2 + i * T
 		local far = math.abs(i - mid)
-		local colour = if i % 2 == 0 then Palette.Grass else Palette.GrassLight
+		local colour = if far == 0 then Palette.PathLight elseif i % 2 == 0 then Palette.Grass else Palette.GrassLight
 		if far > 2 then
 			slab(x, 0, T, S, colour)
 		else
 			for _, s in { -1, 1 } do
-				if far == 0 then
-					Kit.block(parent, "Track", V(T, 1, S / 2 - COURT), CF(x, -0.5, s * (S / 2 + COURT) / 2), EARTH, TRACK)
-				else
-					slab(x, s * (S / 2 + COURT) / 2, T, S / 2 - COURT, colour)
-				end
+				slab(x, s * (S / 2 + COURT) / 2, T, S / 2 - COURT, colour)
 			end
 			for k = -2, 2 do
 				slab(x, k * T, T, T, if (i + k) % 2 == 0 then Palette.Path else Palette.PathLight)
@@ -169,7 +81,10 @@ local function floor(parent: Instance)
 			water(t * 36, s * 23, 2, 26)
 			water(t * 24.5, s * 37, 21, 2)
 		end
-		track(parent, s)
+		-- The path's kerbs, open where a way leaves it.
+		strip(-s * 8, s * 66, 1, 43)
+		strip(s * 8, s * 45, 1, 9)
+		strip(s * 8, s * 75, 1, 25)
 		-- Up to the high garden, and to the power corner.
 		paving(-s * 14, s * 66, 11, 11)
 		paving(s * 48, s * 33.5, 15, 7)
@@ -546,8 +461,6 @@ function Garden.build(folder: Instance)
 	end
 	secret(folder, 50)
 	secret(folder, -50)
-	moss(folder)
-	air(folder)
 	crown(folder)
 	sky(folder)
 end

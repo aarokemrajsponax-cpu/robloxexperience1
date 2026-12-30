@@ -4,7 +4,6 @@
 -- colours. Done again if the season changes while the server's running.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Finish = require(ReplicatedStorage.Shared.Finish)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -24,15 +23,14 @@ local Neon = Enum.Material.Neon
 
 -- What the ground and the leaves turn to. (No entry: green, as ever.) `most` is how much of the way
 -- the leaves go to one of the colours, `top` what lies on the tops of the trees, and `path` the paving.
-type Dress = { ground: { Color3 }?, leaves: { Color3 }?, most: number, top: Color3?, path: Color3?, snow: boolean? }
+type Dress = { ground: { Color3 }?, leaves: { Color3 }?, most: number, top: Color3?, path: { Color3 }? }
 local SNOW: Dress = {
 	ground = { rgb(236, 242, 250), rgb(224, 233, 245) },
 	leaves = { rgb(62, 118, 88), rgb(84, 138, 104), rgb(176, 206, 214) },
 	most = 0.86,
 	top = rgb(244, 248, 253),
 	-- (Swept, and darker than the snow either side, so you can see where to go.)
-	path = rgb(142, 148, 164),
-	snow = true,
+	path = { rgb(140, 138, 174), rgb(152, 150, 186) },
 }
 local DRESS: { [string]: Dress } = {
 	winter = SNOW,
@@ -53,6 +51,7 @@ local KIND: { [string]: "ground" | "leaves" | "path" } = {
 	Hedge = "leaves",
 	Way = "path",
 	Road = "path",
+	Plaza = "path",
 	Path = "path",
 	Paving = "path",
 	Bridge = "path",
@@ -73,16 +72,6 @@ local function paint(lobby: Instance, id: string)
 				p:SetAttribute("Plain", plain)
 			end
 			local was = plain :: Color3
-			if kind == "path" then
-				-- (Only part of the way: the paving keeps its pattern.)
-				p.Color = if d and d.path then was:Lerp(d.path, 0.6) else was
-				continue
-			end
-			-- (Snow is snow: on the ground, and lying on the trees.)
-			local snowy = d ~= nil and d.snow == true
-			if (kind == "ground" or p.Name == "LeavesTop") and p.Material ~= Enum.Material.SmoothPlastic then
-				p.Material = if snowy then Enum.Material.Snow elseif kind == "ground" then Enum.Material.Grass else Enum.Material.LeafyGrass
-			end
 			local list = if d then (d :: any)[kind] :: { Color3 }? else nil
 			if d and d.top and p.Name == "LeavesTop" then
 				p.Color = d.top
@@ -97,8 +86,8 @@ local function paint(lobby: Instance, id: string)
 				end
 				p.Color = was:Lerp(list[(tree :: number) % #list + 1], (d :: Dress).most)
 			else
-				-- (Light stays light and dark stays dark: the lawn keeps its stripes.)
-				p.Color = list[if was == Palette.GrassLight then 2 else 1]
+				-- (Light stays light and dark stays dark: the stripes and the paving keep their pattern.)
+				p.Color = list[if was == Palette.GrassLight or was == Palette.PathLight then 2 else 1]
 			end
 		end
 	end
@@ -178,7 +167,6 @@ function Festival.set(lobby: Instance, season: Seasons.Season)
 	stand(folder, season)
 	posts(folder, season)
 	strings(folder, season)
-	Finish.on(folder, "Lobby")
 	folder.Parent = lobby
 	paint(lobby, season.id)
 end

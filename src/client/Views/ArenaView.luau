@@ -1,8 +1,7 @@
 --!strict
 -- The arena's moving parts, on this screen: launch pads that pulse, the portal's swirl (and its going
--- out once somebody has used it), what each power station is holding, whatever turns, what drifts in the
--- air, and the light that arena is seen in. It also keeps this screen's numbers (Shared/Room) to the
--- arena that's out.
+-- out once somebody has used it), what each power station is holding, whatever turns, and the light
+-- that arena is seen in. It also keeps this screen's numbers (Shared/Room) to the arena that's out.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -23,7 +22,6 @@ local spinFrom: { { cf: CFrame, about: Vector3, speed: number } } = {}
 local pads: { Piece } = {}
 local swirls: { Piece } = {}
 local frames: { Piece } = {}
-local drifts: { ParticleEmitter } = {} -- mist, dust, motes (World/Air)
 local orbs: { { piece: Piece, gui: BillboardGui, name: TextLabel, sub: TextLabel } } = {}
 
 ArenaView.POWER = { Zoom = Palette.Sky, Mighty = Palette.Red, Heal = Palette.Lime } :: { [string]: Color3 }
@@ -48,15 +46,12 @@ local function find(arena: Instance)
 		o.gui:Destroy()
 	end
 	pads, swirls, frames, orbs, spinParts, spinFrom = {}, {}, {}, {}, {}, {}
-	drifts = {}
 	local map = arena:GetAttribute("Map")
 	if type(map) == "string" then
 		Room.use(map)
 	end
 	for _, p in arena:GetDescendants() do
-		if p:IsA("ParticleEmitter") and p.Name == "Drift" then
-			table.insert(drifts, p)
-		elseif p:IsA("BasePart") then
+		if p:IsA("BasePart") then
 			local function piece(name: string): Piece?
 				local k = p:GetAttribute(name)
 				if type(k) ~= "number" then
@@ -133,9 +128,6 @@ function ArenaView.step(now: number, state: Instance, dt: number, calm: boolean)
 			to[k] = CFrame.new(s.about) * CFrame.Angles(0, now * s.speed, 0) * s.cf
 		end
 		Workspace:BulkMoveTo(spinParts, to, Enum.BulkMoveMode.FireCFrameChanged)
-	end
-	for _, e in drifts do
-		e.Enabled = not calm
 	end
 	for _, p in pads do
 		local beat = (now * 1.1 + p.k * 0.25) % 1

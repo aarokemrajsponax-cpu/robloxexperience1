@@ -30,7 +30,7 @@ local C = {
 }
 local GOLD: Kit.Look = { shine = 0.2, shadow = false }
 local LIT: Kit.Look = { material = NEON, shadow = false }
-local CLOTH: Kit.Look = { material = Enum.Material.Fabric }
+local CLOTH: Kit.Look = { shine = 0.04 }
 
 Monarch.SHOULDER = V(1.12, 7.7, 0.05)
 Monarch.ELBOW = V(1.55, 6.05, -0.05)

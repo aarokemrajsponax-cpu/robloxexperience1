@@ -135,7 +135,6 @@ return function(workspace, lighting, path)
 		ambient = rgb(lighting.Ambient),
 		outdoor = rgb(lighting.OutdoorAmbient),
 		exposure = lighting.ExposureCompensation,
-		shiny = lighting.EnvironmentSpecularScale,
 		sky = if lighting.sky then { air = rgb(lighting.sky.airColour), fade = rgb(lighting.sky.airFade), top = rgb(lighting.sky.top), thick = lighting.sky.air } else nil,
 	}
 	fs.writeFile(path, serde.encode("json", out))

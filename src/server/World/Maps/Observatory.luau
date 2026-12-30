@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
-local Air = require(script.Parent.Parent.Air)
 local Gadgets = require(script.Parent.Parent.Gadgets)
 local Scenery = require(script.Parent.Parent.Scenery)
 
@@ -454,8 +453,6 @@ function Observatory.build(folder: Instance)
 			low(folder, b)
 		end
 	end
-	-- (Motes of starlight, rising off the floor.)
-	Air.drift(folder, "Stars", V(0, 9, 0), V(Room.SIZE - 20, 16, Room.SIZE - 20), rgb(190, 208, 255))
 	sky(folder)
 end
 

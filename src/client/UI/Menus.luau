@@ -12,8 +12,6 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Party = require(ReplicatedStorage.Shared.Party)
 local Pet = require(ReplicatedStorage.Shared.Models.Pet)
 local Pets = require(ReplicatedStorage.Shared.Pets)
-local StyleModel = require(ReplicatedStorage.Shared.Models.Style)
-local WeaponModel = require(ReplicatedStorage.Shared.Models.Weapon)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Short = require(ReplicatedStorage.Shared.Short)
@@ -31,7 +29,6 @@ local Look = require(script.Parent.Look)
 local Skin = require(script.Parent.Parent.Phone.Skin)
 local OwnerPanel = require(script.Parent.OwnerPanel)
 local Panel = require(script.Parent.Panel)
-local Turner = require(script.Parent.Turner)
 
 local E = Config.Economy
 local Menus = {}
@@ -115,26 +112,12 @@ local function pet(parent: Instance, id: string, dark: boolean?, finish: string?
 end
 Menus.pet = pet
 
--- The things themselves, for a closer look (UI/Turner).
-local function turnPet(box: Frame, id: string, finish: string?, small: boolean, bare: boolean?)
-	Turner.add(box, "pet " .. id .. (finish or ""), small, function(world)
-		Pet.build(id, CFrame.new(), world, finish)
-	end, bare)
-end
-local function turnWeapon(box: Frame, name: string, small: boolean, rank: number?)
-	Turner.add(box, "weapon " .. name, small, function(world)
-		WeaponModel.build(name, CFrame.Angles(0, 0, -0.5), world, rank)
-	end)
-end
-
--- A card of paler glass, let into the window. (Look.deep gives it another colour.)
+-- A dark violet card. (Look.deep gives it another colour.)
 local function card(parent: Instance, name: string, x: number, y: number, w: number, h: number, edge: Color3?, thick: number?): (Frame, UIStroke)
 	local f = Look.box(parent, name, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), Look.WHITE)
 	Look.round(f, 14)
-	Look.shade(f, Color3.fromRGB(72, 66, 128), Color3.fromRGB(44, 40, 86))
-	f.BackgroundTransparency = 0.12
-	Look.rim(f, 14)
-	return f, if edge then Look.edge(f, edge, thick or 2) else Look.edge(f, Look.LIGHT, thick or 1.5, 0.68)
+	Look.shade(f, Color3.fromRGB(80, 68, 150), Color3.fromRGB(46, 37, 96))
+	return f, Look.edge(f, edge or Color3.fromRGB(122, 108, 200), thick or 2)
 end
 local function words(parent: Instance, name: string, text: string, size: number, y: number, show: boolean?, colour: Color3?): TextLabel
 	local t = Look.text(parent, name, size, show, colour or Look.WHITE)
@@ -147,7 +130,7 @@ end
 -- Pets
 ---------------------------------------------------------------------------------------------------
 local GREEN = Color3.fromRGB(140, 240, 120) -- money coming in
-local QUIET = Color3.fromRGB(70, 63, 132) -- a page of a menu that isn't the one you're on
+local QUIET = Color3.fromRGB(66, 48, 146) -- a page of a menu that isn't the one you're on
 local function tabs(w: Panel.Window, names: { { string } })
 	-- (Four of them: a little narrower, so there's still room for the name of the menu and the money.)
 	local wide, high = if w.small then (if #names > 4 then 92 else 108) elseif #names > 4 then 96 elseif #names > 3 then 118 else 142, Panel.key(w.small)
@@ -282,9 +265,7 @@ local function mine(w: Panel.Window)
 	rim.Color = colour
 	local artHigh = w.high - (if w.small then 164 else 226)
 	Look.deep(d, colour)
-	local art = Look.box(d, "Art", UDim2.fromOffset(side, artHigh), UDim2.fromOffset(0, 4))
-	pet(art, current.id, false, Pets.coat(current))
-	turnPet(art, current.id, Pets.coat(current), w.small)
+	pet(Look.box(d, "Art", UDim2.fromOffset(side, artHigh), UDim2.fromOffset(0, 4)), current.id, false, Pets.coat(current))
 	-- Which one walks with you.
 	local with = Economy.buddy(save.pets, save.buddy or 0)
 	local out = with ~= nil and with.uid == current.uid
@@ -498,7 +479,7 @@ local function book(w: Panel.Window)
 			Look.deep(f, colour)
 		else
 			-- (Under the ones they have, but light enough for its shape to show.)
-			Look.shade(f, Color3.fromRGB(62, 57, 112), Color3.fromRGB(36, 33, 72))
+			Look.shade(f, Color3.fromRGB(68, 57, 130), Color3.fromRGB(38, 30, 80))
 		end
 		-- (Whether they've ever had it golden, and starlit.)
 		local dot = if w.small then 15 else 24
@@ -520,9 +501,6 @@ local function book(w: Panel.Window)
 		local art = Look.box(f, "Art", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, middle))
 		art.AnchorPoint = Vector2.new(0.5, 0.5)
 		pet(art, o.id, not known)
-		if known then
-			turnPet(art, o.id, nil, w.small, true)
-		end
 		local name = words(f, "Name", if known then p.name else "???", if w.small then 14 else 21, high - text, true, if known then Look.WHITE else Look.LILAC)
 		name.Position, name.Size = UDim2.fromOffset(4, high - text), UDim2.fromOffset(pw - 8, if w.small then 18 else 30)
 		words(f, "Odds", string.format("%d%% chance", math.floor(o.chance * 100 + 0.5)), if w.small then 14 else 20, high - (if w.small then 34 else 64), true, Palette.Yellow)
@@ -1057,9 +1035,7 @@ local function weapons(w: Panel.Window)
 	local top = w.high - bh - pad * 2 - line - (if w.small then 29 else 42) - good
 	-- Its picture, and beside it how it does: all four against the best there is.
 	local art = math.min(top - 4, side * 0.46)
-	local picture = Look.box(stage, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(4, (top - art) / 2 + 3))
-	Hud.weaponIcon(picture, o.name)
-	turnWeapon(picture, o.name, w.small, if save.weapons[o.name] then Mastery.rank(save.mastery[o.name]) else nil)
+	Hud.weaponIcon(Look.box(stage, "Art", UDim2.fromOffset(art, art), UDim2.fromOffset(4, (top - art) / 2 + 3)), o.name)
 	local each = math.min(if w.small then 27 else 36, top / 4)
 	local y = (top - each * 4) / 2 + 4
 	for n, share in { x.damage / 20, x.grip / 39, 0.42 / x.cooldown, x.reach / 16 } do
@@ -1312,11 +1288,6 @@ local function styles(w: Panel.Window)
 	local box = Look.box(stage, "Art", UDim2.fromOffset(side - 8, top), UDim2.fromOffset(4, 5))
 	box.ClipsDescendants = true
 	Dress.stage(box, o.name, side - 8, top)
-	if x.kind == "wings" or x.kind == "crown" then
-		Turner.add(box, "style " .. o.name, w.small, function(world)
-			StyleModel.build(o.name, world, true)
-		end)
-	end
 	told(w, stage, x.name, how[o.name], top + 3, side, line)
 	local item = if x.premium then seller(o.name) else nil
 	local press: Press
@@ -1362,7 +1333,7 @@ local POSTER: { [string]: Color3 } = {
 	Emerald = Color3.fromRGB(20, 80, 54),
 	Pack = Color3.fromRGB(104, 26, 44),
 }
-type Poster = { id: string, title: string, line: string, art: number, turn: string?, lit: boolean?, presses: { Press } }
+type Poster = { id: string, title: string, line: string, art: number, lit: boolean?, presses: { Press } }
 -- (`Look.room` in a window: five fit side by side on any screen, and never taller than they need be.)
 local FIVE = 5
 local function sizes(w: Panel.Window): (number, number, number, number)
@@ -1394,14 +1365,6 @@ local function poster(w: Panel.Window, o: Poster, x: number): Frame
 		Hud.icon(Look.box(f, "Art", UDim2.fromScale(1, 1)), "Gift")
 	end;
 	(f :: any).Art.Size = UDim2.fromOffset(cw, high + 8)
-	if o.turn then
-		local over = Look.box(f, "Closer", UDim2.fromOffset(cw, high - 18))
-		local back = Look.box(over, "Back", UDim2.fromOffset(cw, high + 8), nil, Look.WHITE)
-		Look.round(back, 16)
-		Look.deep(back, colour)
-		back.Visible = false
-		turnWeapon(over, o.turn, w.small)
-	end
 	dusk(f, colour, UDim2.fromOffset(cw, 34), UDim2.fromOffset(0, high - 25), 90)
 	local t = words(f, "Name", o.title, if w.small then 18.5 else 25, 0, true)
 	t.Position, t.Size = UDim2.fromOffset(5, high), UDim2.fromOffset(cw - 10, name)
@@ -1447,7 +1410,6 @@ local function powers(w: Panel.Window)
 					title = x.name,
 					line = x.line,
 					art = item.picture,
-					turn = name,
 					lit = using,
 					presses = if try then { try, press } else { press },
 				})
@@ -2570,7 +2532,6 @@ Menus.draw = function(anyway: boolean?)
 		return
 	end
 	drawn = now
-	Turner.keep()
 	w.body:ClearAllChildren()
 	for _, c in w.head:GetChildren() do
 		if string.sub(c.Name, 1, 3) == "Tab" then
@@ -2578,7 +2539,6 @@ Menus.draw = function(anyway: boolean?)
 		end
 	end
 	menu.draw(w)
-	Turner.tidy()
 	if menu.spends then
 		purse(w)
 	end

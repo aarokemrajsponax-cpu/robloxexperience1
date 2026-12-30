@@ -12,7 +12,6 @@ local Domain = require(ReplicatedStorage.Shared.Domain)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Monarch = require(ReplicatedStorage.Shared.Models.Monarch)
 local Rig = require(script.Parent.Rig)
-local Shaft = require(script.Parent.Shaft)
 
 local MonarchView = {}
 
@@ -244,9 +243,6 @@ type Her = {
 	risen: boolean,
 	hurt: number,
 	glow: Highlight,
-	cells: { { part: BasePart, colour: Color3, lit: boolean } }, -- the panes of her wings, as they are at rest
-	hot: number, -- how brightly they're burning, in steps (HEAT is all the way)
-	shaft: Shaft.Shaft, -- the moon, on her
 	goneAt: number?, -- she has begun to come apart
 	goneIn: number,
 	gone: number,
@@ -286,41 +282,6 @@ local function set(rig: Rig.Rig, p: Pose, at: CFrame, beat: number, now: number,
 	end
 end
 
--- Her wings fill with light while she's about to do something, and it goes out of them as it lands: so it can
--- be seen coming from anywhere on the floor. (In steps: a few times a second is plenty.)
-local HEAT = 6
-local OPEN, COLD = ColorSequence.new(Color3.fromRGB(255, 220, 130)), ColorSequence.new(Color3.fromRGB(190, 200, 255))
-local QUIET = { Enter = true, Fall = true, Triumph = true, Tired = true, Stunned = true, Wake = true, Guard = true }
-local BEFORE, SINCE = Color3.fromRGB(150, 250, 246), Color3.fromRGB(255, 232, 160)
-local function panes(built: Monarch.Built): { { part: BasePart, colour: Color3, lit: boolean } }
-	local out = {}
-	for _, name in { "wingL", "wingR", "tailL", "tailR" } do
-		for _, p in built.joints[name].parts do
-			if p.Name == "Cell" then
-				table.insert(out, { part = p, colour = p.Color, lit = p.Material == Enum.Material.Neon })
-			end
-		end
-	end
-	return out
-end
-local function light(cells: { { part: BasePart, colour: Color3, lit: boolean } }, q: number, risen: boolean)
-	for _, c in cells do
-		c.part.Color = c.colour:Lerp(if risen then SINCE else BEFORE, q * 0.42)
-		c.part.Material = if c.lit or q >= 0.5 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	end
-end
-local function burn(h: Her, much: number)
-	local step = math.floor(math.clamp(much, 0, 1) * HEAT + 0.5)
-	if step ~= h.hot then
-		h.hot = step
-		light(h.cells, step / HEAT, h.risen)
-	end
-end
--- (For drawing one still.)
-function MonarchView.lit(built: Monarch.Built, much: number)
-	light(panes(built), much, false)
-end
-
 -- For drawing one still (tests/look.luau), and used every frame below.
 function MonarchView.still(built: Monarch.Built, name: string?, t: number, at: CFrame): Rig.Rig
 	local rig = Rig.bind(built.model, built.root, built.joints)
@@ -343,7 +304,7 @@ local function make(at: CFrame): Her
 	glow.Parent = built.model
 	Kit.light(built.heart, built.heart.Color, 1.6, 26)
 	built.model.Parent = Workspace
-	local new: Her = { built = built, rig = rig, at = at, pose = idle(0), act = nil, since = 0, time = 1, phase = 0, risen = false, hurt = 0, glow = glow, cells = panes(built), hot = 0, shaft = Shaft.make(built.model, Color3.fromRGB(190, 200, 255), 15, 70, "strong"), goneAt = nil, goneIn = 1, gone = 0 }
+	local new: Her = { built = built, rig = rig, at = at, pose = idle(0), act = nil, since = 0, time = 1, phase = 0, risen = false, hurt = 0, glow = glow, goneAt = nil, goneIn = 1, gone = 0 }
 	her = new
 	return new
 end
@@ -386,10 +347,8 @@ end
 function MonarchView.rise()
 	local h = her
 	if h and not h.risen then
-		burn(h, 0)
 		h.risen = true
 		Monarch.rise(h.built)
-		h.cells = panes(h.built)
 	end
 end
 function MonarchView.risen(): boolean
@@ -480,8 +439,6 @@ function MonarchView.step(now: number, dt: number)
 		h.pose[name] += (want[name] - h.pose[name]) * close
 	end
 	h.phase += dt * h.pose.speed
-	local toCome = if h.act and not QUIET[h.act] then (now - h.since) / h.time else 0
-	burn(h, if h.goneAt then 0 elseif toCome <= 1 then toCome * toCome * (0.86 + 0.14 * math.sin(now * 14)) else 1 - (toCome - 1) * h.time / 0.5)
 	set(h.rig, h.pose, h.at, h.phase, now, h.hurt)
 	h.hurt = math.max(0, h.hurt - dt * 5)
 	local goneAt = h.goneAt
@@ -503,15 +460,6 @@ function MonarchView.step(now: number, dt: number)
 	local state = ReplicatedStorage:FindFirstChild("Vespera")
 	local openTo = state and state:GetAttribute("OpenTo")
 	local open = type(openTo) == "number" and openTo > Workspace:GetServerTimeNow()
-	-- (The moon finds her when there's something to see: while she changes, and when her guard's down.)
-	local seen = not h.goneAt and (open or h.act == "Transform" or h.act == "Rage" or h.act == "Enter")
-	h.shaft.part.CFrame = CFrame.new(h.at.Position)
-	for _, b in h.shaft.part:GetChildren() do
-		if b:IsA("Beam") then
-			b.Enabled = seen
-			b.Color = if open then OPEN else COLD
-		end
-	end
 	h.glow.FillTransparency = 1 - h.hurt * 0.55
 	h.glow.OutlineTransparency = if open then 0.1 + math.sin(now * 8) * 0.1 else 1
 	h.glow.Enabled = open or h.hurt > 0.02

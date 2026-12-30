@@ -419,81 +419,9 @@ for _, device in Draw.devices do
 	local function press(b)
 		Load.signalOf(b, "Activated"):Fire()
 	end
-	-- (Takes hold of what's in 3D in a box, and lets go: is it the only one there is?)
-	local function closer(box, shot)
-		local input = { UserInputType = Load.roblox.Enum.UserInputType[if touch then "Touch" else "MouseButton1"], Position = Load.roblox.Vector3.new(9, 9, 0) }
-		Load.signalOf(box.Turn, "InputBegan"):Fire(input)
-		Load.signalOf(box.Turn, "InputEnded"):Fire(input)
-		draw(shot)
-		local n = 0
-		for _, d in gui:GetDescendants() do
-			n += if d.Name == "Closer" and d:IsA("ViewportFrame") then 1 else 0
-		end
-		return n == 1 and box:FindFirstChild("Closer") ~= nil
-	end
 	open("Pets", "pets")
 	local best = Economy.sorted(save.pets)[1]
 	check(name .. ": pets, best first, and the best one's card", body():FindFirstChild("Pet1") ~= nil and body().Picked:FindFirstChild("Name").Text == Pets.title(best.id, best.finish))
-	-- A closer look: held, it's the pet itself in place of its picture; dragged, it turns; let go, it goes on turning.
-	do
-		local Turner, V3, Enum_ = Load.module("src/client/UI/Turner"), Load.roblox.Vector3, Load.roblox.Enum
-		local function live()
-			local n = 0
-			for _, d in gui:GetDescendants() do
-				n += if d.Name == "Closer" and d:IsA("ViewportFrame") then 1 else 0
-			end
-			return n
-		end
-		local function finger(signal, x, kind)
-			Load.signalOf(body().Picked.Art.Turn, signal):Fire({ UserInputType = Enum_.UserInputType[kind or if touch then "Touch" else "MouseButton1"], Position = V3.new(x, 40, 0) })
-		end
-		local function way()
-			return body().Picked.Art.Closer:FindFirstChildOfClass("Camera").CFrame.LookVector
-		end
-		check(name .. ": nothing's in 3D until it's asked for", live() == 0 and body().Picked.Art.Turn.Tag.Visible)
-		finger("InputBegan", 100)
-		local first = way()
-		draw("closer")
-		finger("InputChanged", 190, if touch then "Touch" else "MouseMovement")
-		local after = way()
-		Turner.step(0.1)
-		local held = way()
-		finger("InputEnded", 190)
-		Turner.step(0.1)
-		check(name .. ": drag a pet and it turns with the finger", live() == 1 and not body().Picked.Art.Turn.Tag.Visible and (after - first).Magnitude > 0.5 and (held - after).Magnitude < 1e-4 and (way() - after).Magnitude > 0.01, string.format("%d %.2f %.4f %.4f", live(), (after - first).Magnitude, (held - after).Magnitude, (way() - after).Magnitude))
-		local seen = way()
-		Menus.draw(true)
-		check(name .. ": ...still there, turned the same way, when the menu's drawn again", live() == 1 and (way() - seen).Magnitude < 1e-4)
-		for _ = 1, 200 do
-			Turner.step(0.05)
-		end
-		Load.signalOf(body().Pet2, "Activated"):Fire()
-		check(name .. ": ...and gone for another pet's picture", live() == 0 and Turner.on() == nil and body().Picked.Art.Turn.Tag.Visible)
-		Load.signalOf(body().Pet1, "Activated"):Fire()
-	end
-	-- The world behind is soft while a menu's open, and only then; and a button under the mouse grows a little, then not.
-	do
-		local Lighting, Effects_ = Load.dm:GetService("Lighting"), Load.module("src/client/Fx/Effects")
-		for _ = 1, 20 do
-			Panel.step(1 / 30)
-		end
-		local soft = Lighting.MenuBlur.Size
-		Effects_.calm = true
-		for _ = 1, 20 do
-			Panel.step(1 / 30)
-		end
-		check(name .. ": behind a menu it's soft, but not with calm effects on", soft == 14 and Lighting.MenuBlur.Size == 0 and not Lighting.MenuBlur.Enabled, soft)
-		Effects_.calm = false
-		local b = body().Picked.Walk
-		local mouse, finger = { UserInputType = Load.roblox.Enum.UserInputType.MouseMovement }, { UserInputType = Load.roblox.Enum.UserInputType.Touch }
-		Load.signalOf(b, "InputBegan"):Fire(finger)
-		local touched = b:FindFirstChild("Hover")
-		Load.signalOf(b, "InputEnded"):Fire(finger)
-		Load.signalOf(b, "InputBegan"):Fire(mouse)
-		local n, grew = #Load.tweens, b:FindFirstChild("Hover")
-		Load.signalOf(b, "InputEnded"):Fire(mouse)
-		check(name .. ": a button grows under a mouse, never under a finger, and goes back", touched == nil and grew ~= nil and #Load.tweens > n)
-	end
 	Load.signalOf(body().Picked.Walk, "Activated"):Fire()
 	check(name .. ": ...and it can walk with you", body().Picked.Walk.Face.Does.Text == "With you" and asked[#asked][1] == "buddy" and asked[#asked][2] == best.uid)
 	Menus.tab("Book")
@@ -575,7 +503,6 @@ for _, device in Draw.devices do
 	choose("Bat")
 	Load.signalOf(body().Stage.Get, "Activated"):Fire()
 	check(name .. ": ...another picked: big on the left, with a button to use it", body().Stage:FindFirstChild("Name").Text == Load.module("src/shared/Config").Weapons.Bat.name and does() == "Use it" and asked[#asked][1] == "weapon" and asked[#asked][2] == "Bat" and body().Stage:FindFirstChild("DamageBar") ~= nil)
-	check(name .. ": ...and it can be turned round", closer(body().Stage.Art, "closerBat"))
 	open("Abilities", "abilities")
 	check(name .. ": abilities: what each costs, and which slot yours are in", tag("Decoy") == "$4M" and tag("Hop") == "$16K" and tag("Comet") == "$350M" and tag("Shield") == "Slot 1" and tag("Repel") == "Yours")
 	choose("Repel")
@@ -1014,18 +941,10 @@ for _, device in Draw.devices do
 	press(body():FindFirstChild("Get", true))
 	check(name .. ": ...he can be sent home, like anything else that's worn", asked[#asked][1] == "style" and asked[#asked][2] == "Bandit")
 	save.pack, save.styles.Bandit, save.styles.Scarf, save.weapons.Loot, save.sidekick = false, nil, nil, nil, ""
-	for _, c in body().Shelf:GetChildren() do
-		if string.find(c.Name, "Wings", 1, true) then
-			press(c)
-			check(name .. ": wings can be turned round", closer(body().Stage.Art, "closerWings"))
-			break
-		end
-	end
 	Panel.close()
 	open("Shop")
 	Menus.tab("Mine")
 	draw("shop")
-	check(name .. ": ...the two weapons can be turned round there too, one at a time", closer(body().Moon.Closer, "closerMoon") and closer(body().Storm.Closer, "closerHammer") and not body().Moon.Closer.Back.Visible and body().Storm.Closer.Back.Visible)
 	-- One round with a hammer or a blade, before paying for either.
 	do
 		local rides, step = save.rides, save.step

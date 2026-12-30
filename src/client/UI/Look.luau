@@ -1,10 +1,9 @@
 --!strict
 -- How every screen looks: one set of colours, two fonts, and the few shapes everything is made of.
--- Rounded: windows and cards are dark glass with a line of light along the top, and anything you can press
--- has a darker lip under it, grows a little under the mouse and sinks when it's pressed.
+-- Chunky and rounded, with navy outlines and a darker lip under anything you can
+-- press, so buttons look like toy bricks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Palette = require(ReplicatedStorage.Shared.Palette)
 
 local Look = {}
@@ -17,9 +16,8 @@ Look.SOFT = Color3.fromRGB(214, 222, 236)
 Look.FADED = Color3.fromRGB(62, 72, 96) -- quiet text on cream
 Look.LILAC = Color3.fromRGB(207, 200, 242) -- quiet text on a menu's dark cards
 Look.VIOLET = Color3.fromRGB(116, 82, 230) -- the menus' own colour: their header, and the buttons that open them
-Look.NIGHT = Color3.fromRGB(50, 45, 98) -- a menu's window, from the top...
-Look.NIGHTEST = Color3.fromRGB(23, 21, 52) -- ...to the foot
-Look.LIGHT = Color3.fromRGB(198, 194, 250) -- the light along the edge of glass
+Look.NIGHT = Color3.fromRGB(56, 46, 112) -- a menu's window, from the top...
+Look.NIGHTEST = Color3.fromRGB(28, 22, 60) -- ...to the foot
 Look.GOOD = Palette.Lime
 Look.BAD = Palette.Red
 Look.GOLD = Palette.Gold
@@ -267,27 +265,9 @@ function Look.ends(colour: Color3, top: number, foot: number): (Color3, Color3)
 	end
 	return Palette.shade(colour, top), Palette.shade(colour, foot)
 end
--- A card in one colour, deep enough for white words: lighter at the top. (With some of the window's own dark
--- in it, so that a dozen side by side still belong together.)
+-- A card in one colour, deep enough for white words: lighter at the top.
 function Look.deep(parent: Instance, colour: Color3): UIGradient
-	local top, foot = Look.ends(colour, -0.3, -0.74)
-	return Look.shade(parent, top:Lerp(Look.NIGHT, 0.24), foot:Lerp(Look.NIGHTEST, 0.3))
-end
-
--- Dark glass: a little of what's behind it comes through, with a soft edge, and light along the top. `radius`:
--- how round its corners are.
-function Look.glass(f: GuiObject, radius: number, edge: Color3?, thick: number?, fade: number?): UIStroke
-	Look.round(f, radius)
-	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
-	f.BackgroundColor3 = Look.WHITE
-	f.BackgroundTransparency = fade or 0.07
-	Look.rim(f, radius)
-	return Look.edge(f, edge or Look.LIGHT, thick or 1.5, if edge then 0.15 else 0.55)
-end
-function Look.rim(f: GuiObject, radius: number): Frame
-	local r = Look.box(f, "Rim", UDim2.new(1, -radius * 2, 0, 1.5), UDim2.fromOffset(radius, 1), Look.WHITE)
-	Look.shade(r, Look.WHITE, Look.WHITE, 0).Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 1) })
-	return r
+	return Look.shade(parent, Look.ends(colour, -0.3, -0.74))
 end
 
 function Look.box(parent: Instance, name: string, size: UDim2, at: UDim2?, colour: Color3?, fade: number?): Frame
@@ -343,51 +323,6 @@ Look.sound = function(_name: string) end -- (set by Main, so this file needs no 
 Look.sounds = function(): number -- (and this: how many there have been)
 	return 0
 end
-local GROW, SPRING, SETTLE = 1.05, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local function brim(colour: Color3): Color3 -- round a brick: its own colour, nearly black
-	return Palette.shade(colour, -0.68):Lerp(Look.INK, 0.45)
-end
--- The mouse is on it: it grows about its own middle, and its edge lights up in its own colour. (One with a
--- size of its own that's always changing is left the size it is, and so is one in a list, where the rest
--- would be pushed along.) Hands back how to undo it.
-local function lift(b: TextButton, face: Frame): () -> ()
-	local edge, shade = b:FindFirstChildOfClass("UIStroke"), face:FindFirstChildOfClass("UIGradient")
-	local dark = if edge then edge.Color else Look.INK
-	if edge and shade then
-		TweenService:Create(edge, SETTLE, { Color = shade.Color.Keypoints[1].Value:Lerp(Look.WHITE, 0.3) }):Play()
-	end
-	local parent = b.Parent
-	local scale: UIScale? = nil
-	local home, away = b.Position, b.Position
-	if parent and not b:FindFirstChildOfClass("UIScale") and not parent:FindFirstChildOfClass("UIListLayout") then
-		local s = Instance.new("UIScale")
-		s.Name = "Hover"
-		s.Parent = b
-		scale = s
-		local x, y = (b.AnchorPoint.X - 0.5) * (GROW - 1), (b.AnchorPoint.Y - 0.5) * (GROW - 1)
-		away = home + UDim2.new(b.Size.X.Scale * x, b.Size.X.Offset * x, b.Size.Y.Scale * y, b.Size.Y.Offset * y)
-		TweenService:Create(s, SPRING, { Scale = GROW }):Play()
-		TweenService:Create(b, SPRING, { Position = away }):Play()
-	end
-	return function()
-		if edge then
-			TweenService:Create(edge, SETTLE, { Color = dark }):Play()
-		end
-		local s = scale
-		if s then
-			-- (Somebody may have moved it in the meantime: then that's where it lives now.)
-			local at = b.Position
-			if math.abs(at.X.Offset - home.X.Offset) <= math.abs(away.X.Offset - home.X.Offset) + 1.5 and math.abs(at.Y.Offset - home.Y.Offset) <= math.abs(away.Y.Offset - home.Y.Offset) + 1.5 then
-				TweenService:Create(b, SETTLE, { Position = home }):Play()
-			end
-			TweenService:Create(s, SETTLE, { Scale = 1 }):Play()
-			task.delay(0.14, function()
-				s:Destroy()
-			end)
-		end
-	end
-end
-
 function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3, press: (() -> ())?): (TextButton, Frame)
 	local b = Instance.new("TextButton")
 	b.Name = name
@@ -398,15 +333,13 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 	b.BorderSizePixel = 0
 	b.Parent = parent
 	Look.round(b, 14)
-	Look.edge(b, brim(colour), 2)
+	Look.edge(b)
 	local face = Look.box(b, "Face", UDim2.new(1, 0, 1, -5), nil, Look.WHITE)
 	Look.round(face, 14)
 	Look.shade(face, Palette.shade(colour, 0.22), colour)
-	-- (Light on the top of it, fading as it comes down.)
-	local shine = Look.box(face, "Shine", UDim2.new(1, -6, 0.5, 0), UDim2.fromOffset(3, 2), Look.WHITE, 0.68)
-	Look.round(shine, 12)
-	Look.shade(shine, Look.WHITE, Look.WHITE).Transparency = NumberSequence.new(0, 1)
-	local off: (() -> ())? = nil
+	-- (Glossy: a band of light over the top of it.)
+	local shine = Look.box(face, "Shine", UDim2.new(1, -8, 0.36, 0), UDim2.fromOffset(4, 3), Look.WHITE, 0.8)
+	Look.round(shine, 10)
 	local function down(on: boolean)
 		face.Position = UDim2.fromOffset(0, if on then 4 else 0)
 	end
@@ -415,21 +348,13 @@ function Look.brick(parent: Instance, name: string, size: UDim2, colour: Color3,
 			down(true)
 		elseif input.UserInputType == Enum.UserInputType.MouseMovement then
 			Look.sound("hover")
-			shine.BackgroundTransparency = 0.5
-			if not off then
-				off = lift(b, face)
-			end
+			shine.BackgroundTransparency = 0.62
 		end
 	end)
 	b.InputEnded:Connect(function(input: InputObject)
 		down(false)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			shine.BackgroundTransparency = 0.68
-			local undo = off
-			off = nil
-			if undo then
-				undo()
-			end
+			shine.BackgroundTransparency = 0.8
 		end
 	end)
 	if press then
@@ -531,10 +456,6 @@ function Look.paint(b: TextButton, colour: Color3)
 	local g = face and face:FindFirstChildOfClass("UIGradient")
 	if g then
 		g.Color = ColorSequence.new(Palette.shade(colour, 0.22), colour)
-	end
-	local edge = b:FindFirstChildOfClass("UIStroke")
-	if edge then
-		edge.Color = brim(colour)
 	end
 end
 

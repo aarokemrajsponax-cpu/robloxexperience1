@@ -1,8 +1,7 @@
 --!strict
 -- Draws a cocoon on every carrier the server has in the round, and brings it to life: it bobs and
 -- turns while it's free, sways while it's carried, its core breathes, and what circles it circles. The
--- three grandest each have a life of their own as well. Whoever carries one glows softly in its colour,
--- and leaves a little light behind them as they run.
+-- three grandest each have a life of their own as well.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -34,15 +33,7 @@ export type View = {
 	strain: number, -- how near it is to slipping out of somebody's hands, 0 to 1, as drawn
 	jolt: number, -- just been hit: 1, dying away
 	bar: { gui: BillboardGui, fill: Frame }?, -- somebody picking it up, and how far they've got
-	power: number, -- how brightly it shines, for how rare it is: 0 to 1
-	range: number, -- how far its light goes, lying there
-	aura: Highlight?, -- round whoever has it
-	trail: Trail?, -- behind it, when they run
-	was: Vector3?, -- where they were the frame before
-	pace: number, -- how fast they're going, studs a second
 }
--- Behind somebody running with one: how fast that is, and what's too far to have gone in a frame (a portal).
-local RUNNING, JUMP = 8, 14
 -- The glints that drift off a fine one: how they're pulled, how big, how many a second. (The rest go up
 -- gently, more of them the finer it is.)
 local DRIFT: { [string]: { pull: number, size: number, rate: number? } } = {
@@ -129,7 +120,7 @@ function CocoonView.make(rarity: string, parent: Instance, shaft: number?): View
 		glints = e
 	end
 	local rig = Rig.bind(built.model, built.core, joints)
-	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0, glints = glints, rate = rate, power = math.clamp(0.2 + (if about then about.order else 1) * 0.14, 0, 1), range = built.light.Range, pace = 0 }
+	local view: View = { built = built, rig = rig, orbit = {}, halos = {}, rarity = rarity, seed = math.random() * 10, strain = 0, jolt = 0, glints = glints, rate = rate }
 	for k, h in built.halos do
 		local j = rig.joints["halo" .. k]
 		table.insert(view.halos, { weld = j.weld, base = j.base, h = h })
@@ -171,10 +162,7 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 		x.weld.C0 = CFrame.Angles(o.tilt, o.turn + now * o.speed, 0) * CFrame.new(0, o.high + math.sin(now * 2 + o.turn) * 0.25, -o.radius) * (if o.tumble then CFrame.Angles(now * 1.7, now * 2.1, 0) else CFrame.Angles(0, now * 1.3, 0))
 	end
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
-	-- (A Common one glows gently; the rarer it is, the more. And more again over somebody's head.)
-	local light = view.built.light
-	light.Brightness = (0.5 + view.power) * (0.85 + breath * 0.6) * (if view.held then 1.3 else 1) * (lit or 1)
-	light.Range = if view.held then view.range * 1.35 else view.range
+	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
 	-- (The rarest one smoulders: a slow glow runs round its facets.)
 	if view.rarity == "Mythic" or view.rarity == "Celestial" then
 		for k, f in view.built.facets do
@@ -270,76 +258,6 @@ local function reachBar(view: View, id: unknown, free: boolean, part: BasePart, 
 	end
 end
 
--- The glow round whoever has it, and the light behind them as they run. Both belong to the cocoon that's drawn,
--- so they're gone when it is, whatever became of whoever had it.
-local function carried(view: View, holder: Model?, now: number, dt: number)
-	local power, colour = view.power, Palette.Rarity[view.rarity].glow
-	local aura = view.aura
-	-- (Not on somebody who's slipped away behind a decoy; and it makes way for the blink of a blow.)
-	local shown = holder ~= nil and holder:GetAttribute("Decoy") == nil and holder:FindFirstChild("Blink") == nil
-	if shown and not aura then
-		local new = Instance.new("Highlight")
-		new.Name = "Aura"
-		new.FillColor, new.OutlineColor = colour, Palette.shade(colour, 0.35)
-		new.DepthMode = Enum.HighlightDepthMode.Occluded
-		new.Parent = view.built.model
-		view.aura = new
-		aura = new
-	end
-	if aura then
-		aura.Enabled = shown
-		if shown then
-			local breath = if CocoonView.calm then 0 else 0.5 + 0.5 * math.sin(now * 2.4)
-			aura.Adornee = holder
-			aura.FillTransparency = 0.94 - power * (0.1 + 0.08 * breath)
-			aura.OutlineTransparency = 0.72 - power * (0.3 + 0.16 * breath)
-		end
-	end
-	-- (How far they've gone, and not the cocoon: that shakes about.)
-	local root = if holder then holder:FindFirstChild("HumanoidRootPart") else nil
-	local was, at = view.was, if root and root:IsA("BasePart") then root.CFrame.Position else nil
-	view.was = at
-	local gone = if was and at then (at - was).Magnitude else 0
-	local trail = view.trail
-	if gone > JUMP then
-		-- (Through a portal: no line of light right across the arena.)
-		view.pace = 0
-		if trail then
-			trail:Clear()
-		end
-	elseif dt > 0 then
-		view.pace += (gone / dt - view.pace) * math.min(1, dt * 10)
-	end
-	local running = shown and not CocoonView.calm and gone <= JUMP and view.pace > RUNNING
-	if running and not trail then
-		local new = Instance.new("Trail")
-		new.Name = "Wake"
-		for k = 0, 1 do
-			local a = Instance.new("Attachment")
-			a.Name = if k == 0 then "WakeTop" else "WakeFoot"
-			a.Position = Vector3.new(0, if k == 0 then 1.1 else -1.1, 0)
-			a.Parent = view.built.core
-			if k == 0 then
-				new.Attachment0 = a
-			else
-				new.Attachment1 = a
-			end
-		end
-		new.FaceCamera = true
-		new.Color = ColorSequence.new(Palette.shade(colour, 0.3), colour)
-		new.Lifetime = 0.35 + power * 0.3
-		new.MinLength = 0.4
-		new.LightEmission, new.LightInfluence = 0.6, 0
-		new.Transparency = NumberSequence.new(0.78 - power * 0.3, 1)
-		new.WidthScale = NumberSequence.new(1, 0.25)
-		new.Parent = view.built.model
-		trail, view.trail = new, new
-	end
-	if trail then
-		trail.Enabled = running
-	end
-end
-
 -- Not in the arena any more: none of its cocoons is drawn. (Nothing moves them from here on, so one that was
 -- over somebody's head as they went home would hang in the air for good where they came in.)
 function CocoonView.away()
@@ -350,8 +268,7 @@ function CocoonView.away()
 	table.clear(reaches)
 end
 
--- `fighters`: everyone in it, to find whoever has each.
-function CocoonView.step(now: number, fighters: { Model }?)
+function CocoonView.step(now: number)
 	local folder = Workspace:FindFirstChild("Cocoons")
 	if not folder then
 		return
@@ -383,16 +300,6 @@ function CocoonView.step(now: number, fighters: { Model }?)
 			view.id = part:GetAttribute("Id")
 			view.held = held
 			reachBar(view, view.id, not held, part, now)
-			local holder: Model? = nil
-			if held and fighters then
-				local who = part:GetAttribute("Holder")
-				for _, m in fighters do
-					if m:GetAttribute("Fighter") == who then
-						holder = m
-					end
-				end
-			end
-			carried(view, holder, t, dt)
 			view.jolt = math.max(0, view.jolt - dt * 3.2)
 			if held then
 				view.at = at.Position

@@ -12,14 +12,13 @@ local Effects = require(script.Parent.Parent.Fx.Effects)
 local Look = require(script.Parent.Parent.UI.Look)
 local CocoonView = require(script.Parent.CocoonView)
 local PetView = require(script.Parent.PetView)
-local Shaft = require(script.Parent.Shaft)
 
 local HomeView = {}
 
 local NEAR, FAR = 150, 175 -- filled when this close, emptied when this far
 local LIVELY = 75 -- and moving when this close
 
-type Nest = { view: CocoonView.View, rarity: string, opens: number, of: number, light: Shaft.Shaft? }
+type Nest = { view: CocoonView.View, rarity: string, opens: number, of: number }
 type Shown = { view: PetView.View, uid: string, key: string, income: number }
 type Home = { pets: { [number]: Shown }, nests: { [number]: Nest }, petsWas: string, nestsWas: string }
 local homes: { [number]: Home } = {}
@@ -45,21 +44,6 @@ local function split(text: string, by: string): { string }
 	return if text == "" then {} else string.split(text, by)
 end
 
--- A pillar of light stands on a nest from the moment it can be opened: so you see it from the door.
-local function lit(nest: Nest, at: Vector3?)
-	local light = nest.light
-	if at and not light then
-		light = Shaft.make(folder(), Look.bright(Look.rarity(nest.rarity)), 5, 17)
-		nest.light = light
-	elseif not at and light then
-		light.part:Destroy()
-		nest.light = nil
-	end
-	if at and light then
-		Shaft.move(light, at)
-	end
-end
-
 local function empty(k: number)
 	local home = homes[k]
 	if home then
@@ -67,7 +51,6 @@ local function empty(k: number)
 			p.view.model:Destroy()
 		end
 		for _, n in home.nests do
-			lit(n, nil)
 			n.view.built.model:Destroy()
 		end
 		homes[k] = nil
@@ -119,17 +102,15 @@ local function fill(k: number, data: Instance): Home
 			seen[n] = true
 			local was = home.nests[n]
 			if was and (was.rarity ~= rarity or was.opens ~= opens) then
-				lit(was, nil)
 				was.view.built.model:Destroy()
 				was = nil :: any
 			end
 			if not was then
-				home.nests[n] = { view = CocoonView.make(rarity, folder(), 24), rarity = rarity, opens = opens, of = of, light = nil }
+				home.nests[n] = { view = CocoonView.make(rarity, folder(), 24), rarity = rarity, opens = opens, of = of }
 			end
 		end
 		for n, was in home.nests do
 			if not seen[n] then
-				lit(was, nil)
 				was.view.built.model:Destroy()
 				home.nests[n] = nil
 			end
@@ -144,7 +125,7 @@ local function board(k: number, n: number, text: string, colour: Color3)
 	local base = bases and bases:FindFirstChild("Base" .. k)
 	local nest = base and base:FindFirstChild("Nest" .. n)
 	local label = nest and nest:FindFirstChild("Time", true)
-	if label and label:IsA("TextLabel") and (label.Text ~= text or label.TextColor3 ~= colour) then
+	if label and label:IsA("TextLabel") and label.Text ~= text then
 		label.Text = text
 		label.TextColor3 = colour
 	end
@@ -260,10 +241,8 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 				if lively then
 					CocoonView.crack(nest.view, if ready then 0.07 + math.sin(now * 5) * 0.03 else close ^ 2 * 0.05)
 				end
-				lit(nest, if ready and lively and not gone then frame * (spot + Vector3.new(0, 2.6, 0)) else nil)
 			end
-			-- (How long's left, in its own kind's colour.)
-			board(k, n, if left <= 0 then "READY!" else Short.time(left), if left <= 0 then Palette.Lime else Look.bright(Look.rarity(nest.rarity)))
+			board(k, n, if left <= 0 then "READY!" else Short.time(left), if left <= 0 then Palette.Lime else Palette.White)
 		end
 		for n = 1, #Plot.Nests do
 			if not home.nests[n] then

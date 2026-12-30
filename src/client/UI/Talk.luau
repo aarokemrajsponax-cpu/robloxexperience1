@@ -89,7 +89,9 @@ local function makeCard(): Box
 	local f = Look.box(stage :: GuiBase2d, "Card", UDim2.fromOffset(M.wide, M.high), UDim2.new(0.5, 0, 1, -M.low), Look.WHITE)
 	f.AnchorPoint = Vector2.new(0.5, 1)
 	f.Active = true
-	Look.glass(f, if small then 16 else 22, LILAC, 1.5)
+	Look.round(f, if small then 16 else 22)
+	Look.shade(f, Look.NIGHT, Look.NIGHTEST)
+	Look.edge(f, LILAC, if small then 2.5 else 3.5)
 	local scale = Instance.new("UIScale")
 	scale.Parent = f
 	local box = Look.box(f, "Picture", UDim2.fromOffset(M.face, M.face * 1.3), UDim2.new(0, if small then -8 else -14, 1, 0))
@@ -173,8 +175,11 @@ local function makeSlip(): Box
 	b.Text = ""
 	b.AutoButtonColor = false
 	b.BorderSizePixel = 0
+	b.BackgroundColor3 = Look.WHITE
 	b.Parent = stage
-	Look.glass(b, if small then 14 else 18, LILAC, 1.5)
+	Look.round(b, if small then 14 else 18)
+	Look.shade(b, Look.NIGHT, Look.NIGHTEST)
+	Look.edge(b, LILAC, if small then 2 else 3)
 	b.Activated:Connect(function()
 		Talk.onSlip()
 	end)

@@ -1633,7 +1633,6 @@ local function chips(): { any }
 			s.id, s.rarity, s.state = o:GetAttribute("Id"), o:GetAttribute("Rarity"), o:GetAttribute("State")
 			s.holder, s.mine = o:GetAttribute("HolderName"), o:GetAttribute("Holder") == me
 			s.last, s.lastMine = o:GetAttribute("LastName"), o:GetAttribute("Last") == me
-			s.holderId, s.lastId = o:GetAttribute("Holder"), o:GetAttribute("Last")
 		end
 	end
 	for k = #slots, n + 1, -1 do
@@ -1755,7 +1754,7 @@ local function draw(dt: number)
 		Steady.run("The battle", court, now, dt, serverNow, camera)
 		return
 	end
-	Steady.run("The cocoons", CocoonView.step, now, Plates.fighters())
+	Steady.run("The cocoons", CocoonView.step, now)
 	Steady.run("The arena", ArenaView.step, now, state, dt, Effects.calm)
 	Steady.run("The falls", Ragdoll.step, now)
 	Steady.run("The wraps", WrapView.step, now, Plates.fighters())

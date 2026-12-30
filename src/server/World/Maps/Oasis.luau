@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
-local Air = require(script.Parent.Parent.Air)
 local Gadgets = require(script.Parent.Parent.Gadgets)
 local Scenery = require(script.Parent.Parent.Scenery)
 
@@ -526,11 +525,6 @@ function Oasis.build(folder: Instance)
 		else
 			low(folder, b)
 		end
-	end
-	Air.drift(folder, "Dust", V(0, 7, 0), V(Room.SIZE - 20, 12, Room.SIZE - 20), rgb(255, 222, 176))
-	-- (The sun low over the walls, down into the lanes, and the dust in it.)
-	for _, at in { V(20, 0.4, 40), V(-20, 0.4, -40), V(52, 0.4, 14), V(-52, 0.4, -14) } do
-		Air.ray(folder, at + V(-20, 22, 12), at, 10, rgb(255, 208, 148), 0.86)
 	end
 	sky(folder)
 end

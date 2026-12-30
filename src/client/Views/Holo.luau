@@ -1,8 +1,7 @@
 --!strict
 -- The hologram over every base that's somebody's: their face, their name and the best pet they have,
 -- big enough to read from the other side of the island. Your own is gold, says so, and is seen
--- through anything in the way, so there's never any looking for it; and it has a line more, with how many
--- cocoons are waiting for you there.
+-- through anything in the way, so there's never any looking for it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -24,26 +23,7 @@ local BLUE = Color3.fromRGB(112, 186, 255)
 type Sign = { model: Model, gui: BillboardGui, ring: { BasePart }, ringAt: CFrame, key: string }
 local signs: { [number]: Sign } = {}
 
--- What's in the nests, in a few words, and whether any of it's ready. (Home's `Nests`: "1:Rare:1767052800:120,...")
-function Holo.waiting(nests: string, now: number): (string?, boolean)
-	local ready, more = 0, 0
-	for _, one in string.split(nests, ",") do
-		local opens = tonumber(string.split(one, ":")[3])
-		if opens and opens <= now then
-			ready += 1
-		elseif opens then
-			more += 1
-		end
-	end
-	if ready + more == 0 then
-		return nil, false
-	elseif ready == 0 then
-		return more .. " hatching", false
-	end
-	return ready .. " ready" .. (if more > 0 then "  ·  " .. more .. " hatching" else " to open!"), true
-end
-
-local function made(k: number, owner: number, name: string, best: string?, finish: string?, own: boolean, key: string, eggs: string?, ready: boolean): Sign
+local function made(k: number, owner: number, name: string, best: string?, finish: string?, own: boolean, key: string): Sign
 	local colour = if own then Palette.Gold else BLUE
 	local base = Plot.frame(k) * CFrame.new(SPOT)
 	local m = Instance.new("Model")
@@ -77,9 +57,7 @@ local function made(k: number, owner: number, name: string, best: string?, finis
 	gui.Name = "Words"
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	-- (Studs, so it's big close to; and some dots as well, so it can still be read a long way off.)
-	-- (`deep`: a board with a line more is that much taller, and everything on it keeps its size.)
-	local deep = if eggs then 1.32 else 1
-	gui.Size = UDim2.new(42, 66, 12.4 * deep, 22 * deep)
+	gui.Size = UDim2.new(42, 66, 12.4, 22)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 700
 	gui.AlwaysOnTop = own
@@ -87,11 +65,11 @@ local function made(k: number, owner: number, name: string, best: string?, finis
 	gui.Parent = at
 	local card = Look.box(gui, "Card", UDim2.fromScale(1, 1), nil, Look.WHITE, if own then 0.06 else 0.14)
 	local corner = Look.round(card, 0)
-	corner.CornerRadius = UDim.new(0.2 / deep, 0)
+	corner.CornerRadius = UDim.new(0.2, 0)
 	Look.shade(card, if own then Color3.fromRGB(74, 56, 22) else Color3.fromRGB(26, 52, 96), Look.INK)
 	Look.edge(card, colour, if own then 4 else 3)
 	-- (Their face, from Roblox; their first letter under it for the moment it takes to arrive.)
-	local face = Look.box(card, "Face", UDim2.fromScale(0.21, 0.8 / deep), UDim2.fromScale(0.03, 0.5 - 0.4 / deep), Palette.shade(colour, -0.5))
+	local face = Look.box(card, "Face", UDim2.fromScale(0.21, 0.8), UDim2.fromScale(0.03, 0.1), Palette.shade(colour, -0.5))
 	Look.round(face, 0).CornerRadius = UDim.new(0.24, 0)
 	Look.edge(face, colour, 2)
 	local function line(parent: Instance, called: string, text: string, x: number, y: number, wide: number, high: number, c: Color3, thick: number): TextLabel
@@ -113,14 +91,10 @@ local function made(k: number, owner: number, name: string, best: string?, finis
 	pic.Parent = face
 	Look.round(pic, 0).CornerRadius = UDim.new(0.24, 0)
 	local pet = if best then Pets.byId[best] else nil
-	local rows = {
-		line(card, "Name", if own then "YOUR BASE" else name, 0.275, 0.07 / deep, 0.69, 0.52 / deep, if own then Palette.Yellow else Look.WHITE, 3),
-		line(card, "Best", if pet and best then Pets.title(best, finish) else "No pets yet", 0.275, 0.6 / deep, 0.69, 0.32 / deep, if pet then Look.bright(Look.rarity(pet.rarity)) else Look.SOFT, 2),
-	}
-	if eggs then
-		table.insert(rows, line(card, "Eggs", eggs, 0.275, 0.94 / deep, 0.69, 0.3 / deep, if ready then Palette.Lime else Look.WHITE, 2))
-	end
-	for _, t in rows do
+	for _, t in {
+		line(card, "Name", if own then "YOUR BASE" else name, 0.275, 0.07, 0.69, 0.52, if own then Palette.Yellow else Look.WHITE, 3),
+		line(card, "Best", if pet and best then Pets.title(best, finish) else "No pets yet", 0.275, 0.6, 0.69, 0.32, if pet then Look.bright(Look.rarity(pet.rarity)) else Look.SOFT, 2),
+	} do
 		t.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	local folder = Workspace:FindFirstChild("Holograms") or Instance.new("Folder")
@@ -154,17 +128,13 @@ function Holo.step(now: number, eye: Vector3, own: number?)
 		local bits = string.split(string.split(tostring(data:GetAttribute("Pets") or ""), ",")[1], ":")
 		local best = if bits[2] and bits[2] ~= "" then bits[2] else nil
 		local finish = if bits[4] and bits[4] ~= "" then bits[4] else nil
-		local eggs, ready = nil, false
-		if k == own then
-			eggs, ready = Holo.waiting(tostring(data:GetAttribute("Nests") or ""), Workspace:GetServerTimeNow())
-		end
-		local key = table.concat({ tostring(owner), name, best or "", finish or "", tostring(k == own), eggs or "" }, "|")
+		local key = table.concat({ tostring(owner), name, best or "", finish or "", tostring(k == own) }, "|")
 		local known: Sign? = signs[k]
 		if known and (known.key ~= key or not known.model.Parent) then
 			drop(k)
 			known = nil
 		end
-		local s = known or made(k, owner, name, best, finish, k == own, key, eggs, ready)
+		local s = known or made(k, owner, name, best, finish, k == own, key)
 		signs[k] = s
 		local gap = s.ringAt.Position - eye
 		s.gui.Enabled = not inside and Vector3.new(gap.X, 0, gap.Z).Magnitude > CLOSE
