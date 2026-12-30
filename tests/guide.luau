@@ -456,7 +456,7 @@ do
 	end
 	past()
 	local there, new = buttons()
-	check("back from their first battle: a few more things to press, not everything at once", there == "Pets Goals Weapons Abilities Shop", there)
+	check("back from their first battle: a few more things to press, not everything at once", there == "Pets Goals Weapons Abilities Shop Codes", there)
 	check("...and it says which are new", new == "Goals Weapons Abilities", new)
 	snap("home-1")
 	press("Home/Menus/Weapons")
@@ -466,7 +466,7 @@ do
 	press("Home/Menus/Weapons")
 	tick(0.5)
 	there, new = up(2)
-	check("a second battle: the next few", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Style Codes Phone", 1, true) ~= nil, there .. " / " .. new)
+	check("a second battle: the next few", string.find(there, "Style Shop Codes Phone", 1, true) ~= nil and string.find(there, "Friends", 1, true) == nil and string.find(new, "Style Phone", 1, true) ~= nil, there .. " / " .. new)
 	snap("home-2")
 	there, new = up(3)
 	check("and a third: that's all of it", string.find(there, "Pets Goals Weapons Abilities Style Shop Codes Phone Friends", 1, true) ~= nil and string.find(there, "Season", 1, true) ~= nil, there .. " / " .. new)

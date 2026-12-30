@@ -321,6 +321,74 @@ for _, device in Draw.devices do
 		end
 		check(name .. ": in a first battle there's one line to read, at most a ring round a button, and no arrows", #shut == 0, table.concat(shut, " | "))
 	end
+	-- The one line, as loud as it can be for whoever's new, and never on top of anything.
+	do
+		local Glow, Effects = Load.module("src/client/UI/Glow"), Load.module("src/client/Fx/Effects")
+		local line, long = at("Top/Line"), "ANameOfTwentyLetters has your cocoon! Get it back!"
+		local function lit()
+			return 1 - line.Glow.UIStroke.Transparency
+		end
+		-- (How much its light comes and goes in the time of two beats, and how big it gets.)
+		local function watch(over)
+			local least, most, big, small_ = 1, 0, 0, 9
+			for _ = 1, 160 do
+				Hud.update(view(over), 1 / 60)
+				local scale = line:FindFirstChildOfClass("UIScale").Scale
+				if line.Glow.Visible then
+					least, most = math.min(least, lit()), math.max(most, lit())
+				end
+				big, small_ = math.max(big, scale), math.min(small_, scale)
+			end
+			return most - least, big, small_
+		end
+		show("tip", { guide = { text = "Grab a cocoon, any cocoon, and hold on to it.", hot = false } })
+		check(name .. ": somebody new's tip: dark letters on solid yellow, big, in a glowing box", line.BackgroundColor3 == Glow.YELLOW and line.BackgroundTransparency == 0 and line.TextColor3 == Look.INK and line.TextSize >= (if room.Y < 500 then 22 else 32) and line.Glow.Visible, line.TextSize)
+		local swing, big, little = watch({ guide = { text = "They want it! Tap Boost and run!", hot = true } })
+		check(name .. ": ...the box comes and goes, and a new tip pops", swing > 0.3 and big > 1.02 and big < 1.15, swing .. " " .. big)
+		Effects.calm = true
+		swing, big, little = watch({ guide = { text = "Tap Shove to push them off!", hot = true } })
+		check(name .. ": ...with the calm setting it's a steady light, and nothing jumps", line.Glow.Visible and swing < 1e-6 and lit() > 0.3 and big == 1 and little == 1, swing .. " " .. big)
+		Effects.calm = false
+		show("known", { old = true, say = { text = "2 cocoons still free!", hot = false } })
+		check(name .. ": ...whoever knows how it's played gets it quieter: light on dark, and no glow", line.BackgroundColor3 == Look.NIGHTEST and line.TextColor3 == Look.WHITE and not line.Glow.Visible)
+		show("known-hot", { old = true, say = { text = long, hot = true } })
+		check(name .. ": ...unless it won't wait", line.Glow.Visible and line.BackgroundColor3 == Look.NIGHTEST and line.TextColor3 == Glow.YELLOW)
+		-- Every phone there is, and everything it can say.
+		local bad = nil
+		for _, s in if touch and room.Y < 500 then { { 640, 360 }, { 667, 375 }, { 740, 360 }, { 844, 390 }, { 932, 430 } } else { { w, h } } do
+			local k_, room_ = Look.fit(Vector2.new(s[1], s[2]), touch)
+			Look.scale = k_
+			local gui_ = Instance.new("PlayerGui")
+			Hud.mount(gui_, touch, room_)
+			local g = Draw.on(gui_, "Fight")
+			local t, leave, row = g.Top.Line, g.Leave, g.Top.Cocoons
+			for _, words in { long, "All of them are after you now, all at once! RUN!!", "Stay close to this one. You can grab it at GO!", "They want it! Press Q and run!", "They teamed up! 3 against you! RUN!", "Press 1 for Slippery Grip!", "Tap Grab!" } do
+				for _, over in { { guide = { text = words, hot = true } }, { old = true, say = { text = words, hot = true } }, { old = true, say = { text = words, hot = false } } } do
+					for _ = 1, 40 do
+						Hud.update(view(over), 1 / 30)
+					end
+					Look.settle(t)
+					local wide, rows = 0, string.split(t.Text, "\n")
+					for _, part in rows do
+						wide = math.max(wide, Look.wide(part, t.TextSize, true))
+					end
+					local left = (room_.X - t.Size.X.Offset) / 2 - Glow.reach(room_.Y < 500)
+					local top = g.Top.Position.Y.Offset + g.Top.Clock.Size.Y.Offset + g.Top.UIListLayout.Padding.Offset
+					local foot = top + t.Size.Y.Offset + g.Top.UIListLayout.Padding.Offset + row.Size.Y.Offset
+					local clear = left >= 0 and (left >= leave.Position.X.Offset + leave.Size.X.Offset or top >= leave.Position.Y.Offset + leave.Size.Y.Offset)
+					if string.gsub(t.Text, "\n", " ") ~= words or wide > t.Size.X.Offset - 16 or #rows * t.TextSize > t.Size.Y.Offset - 6 or t.TextSize < 15 or not clear or foot > (if room_.Y < 500 then 124 else 170) then
+						bad = bad or string.format("%d wide, %q: letters %g, %d of %d wide, from %d, down to %d", s[1], words, t.TextSize, wide, t.Size.X.Offset, left, foot)
+					end
+				end
+			end
+			gui_:Destroy()
+		end
+		Look.scale = k
+		gui:FindFirstChild("Fight"):Destroy()
+		Hud.mount(gui, touch, room)
+		root = Draw.on(gui, "Fight")
+		check(name .. ": whatever it says, all of it's there, big enough, and clear of Leave and the count", bad == nil, bad)
+	end
 	-- The round's surprise: beside the clock while it's on, and a word about it at the end.
 	show("moth", { left = 44, twist = "Slippery", surprise = { kind = "Moth", left = 0.6 }, cocoons = cocoons(1) })
 	check(name .. ": a surprise takes the twist's place beside the clock, and shows how long it has to go", text("Top/Clock/Twist/Name") == Config.Surprises.Moth.name and math.abs(at("Top/Clock/Twist/Left").Size.X.Scale - 0.6) < 0.01)

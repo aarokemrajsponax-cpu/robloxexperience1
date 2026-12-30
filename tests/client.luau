@@ -39,6 +39,35 @@ check("the first thing there is: a raccoon in front of them, with their cocoon",
 end)(), find("Home/Goal/Text").Text)
 tick(0.6)
 check("...and one button, that says what to do", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!")
+-- (Some people come for a code and nothing else.)
+check("...and Codes, there from the first, with nothing else over it", find("Home/Menus/Codes").Visible and not find("Home/Menus/Pets").Visible and not find("Home/Play").Visible and find("Home/Menus/Codes"):FindFirstChild("New") == nil)
+do
+	local Panel = Load.module("src/client/UI/Panel")
+	local before, had = save().money, #save().hatching
+	press("Home/Menus/Codes")
+	tick(0.3)
+	local open = Panel.current()
+	local function enter(code)
+		local box = find("Panel/Shade/Window/Body/Plate/Box")
+		box.Text = code
+		Load.signalOf(box, "property Text"):Fire()
+		press("Panel/Shade/Window/Body/Redeem")
+		tick(0.6)
+	end
+	enter("tyler7")
+	check("a code works for somebody who has only just got here, raccoon and all", open == "Codes" and save().money == before + 777 and find("Panel/Shade/Window/Body/Answer/Got") ~= nil, tostring(open) .. " " .. save().money - before)
+	enter("hatch")
+	check("...one for a cocoon too, and it's the raccoon's one that's still the first", #save().hatching == had + 1 and save().hatching[1].rarity == "Common" and save().hatching[had + 1].rarity == "Rare", #save().hatching)
+	-- (As it was, for what comes next.)
+	table.remove(save().hatching)
+	save().money, save().earned = before, save().earned - 777
+	Load.module("src/server/Services/Bases").touch(ava)
+	Panel.close(true)
+	-- (He hasn't stood still for it.)
+	ava.Character:PivotTo(Load.CFrame.new(Load.module("src/client/Controllers/Bandit").spot() + Vector3.new(0, 0, 2)))
+	tick(0.3)
+	check("...and he's still there to be caught", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!" and not save().orin.snatched)
+end
 use()
 tick(0.4)
 check("...a press, and it's over their head, with the sound of a steal", (played.steal or 0) >= 1 and not find("Home/Use").Visible)

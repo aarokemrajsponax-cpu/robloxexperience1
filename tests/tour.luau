@@ -259,14 +259,31 @@ for _, device in Draw.devices do
 		end
 		local there = {}
 		for _, stop in Book.QUICK do
-			if HomeHud.button(stop.menu) then
+			-- (Codes was there before any of them: he leaves that for the second time.)
+			if HomeHud.button(stop.menu) and stop.menu ~= "Codes" then
 				table.insert(there, stop.menu)
 			end
 		end
 		fresh_ = nil
-		check(name .. ": every button there is, by name, with nothing covered", bad_ == nil and #there >= 6 and table.concat(order, " ") == table.concat(there, " "), (bad_ or "") .. " " .. table.concat(order, " "))
+		check(name .. ": every button there is, by name, with nothing covered", bad_ == nil and #there >= 5 and table.concat(order, " ") == table.concat(there, " "), (bad_ or "") .. " " .. table.concat(order, " "))
 		check(name .. ": ...in a couple of seconds each, by himself", (Load.clock - from) / #order < 3.4, (Load.clock - from) / #order)
 		check(name .. ": ...and the server knows he's done it", not Tour.on() and kept[1] == "buttons" and #kept == 1, table.concat(kept, " "))
+	end
+	do
+		-- (And the second time: whatever he hasn't had a word to say about yet.)
+		table.clear(kept)
+		fresh_ = "buttons2"
+		local codes = false
+		for _ = 1, 20 * 10 do
+			run(0.1)
+			local a = Pointer.peek().ask
+			codes = codes or (Tour.on() and a ~= nil and string.find(a.say, "CODES!") ~= nil)
+			if kept[1] then
+				break
+			end
+		end
+		fresh_ = nil
+		check(name .. ": ...Codes, that's been there all along, he tells them about the second time", codes and kept[1] == "buttons2", tostring(codes) .. " " .. table.concat(kept, " "))
 	end
 	Tour.reset()
 	fresh_ = "buttons"

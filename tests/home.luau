@@ -138,14 +138,86 @@ for _, device in Draw.devices do
 		end
 		HomeHud.update(own, 1 / 30)
 	end
-	view(newbie({ goal = "Catch him! He's got your cocoon!", prompt = { title = "Common cocoon", note = "0:07", ready = false } }))
+	local function untouched(which) -- (the very first second: not one thing done yet)
+		return First.shows({ step = First.OPEN, rides = 0, orin = {} }, which)
+	end
+	view(newbie({ has = untouched, goal = "Catch him! He's got your cocoon!", prompt = { title = "Common cocoon", note = "0:07", ready = false } }))
 	check(name .. ": somebody new has one thing to do, and it isn't PLAY: there's no such button", home.Money.Amount.Text == "$0" and not home.Play.Visible and home.Goal.Visible and not home.Goal.Skip.Visible)
 	check(name .. ": ...what's waiting at the end of the five stars: the prize", home.Stars.Visible and home.Stars.Prize.Visible)
 	check(name .. ": the cocoon beside them says how long", home.Use.Visible and home.Use.Face.Title.Text == "Common cocoon" and home.Use.Face.Price.Text == "0:07")
+	-- (Some people come for a code and nothing else.)
+	local codes, money_ = home.Menus.Codes, home.Money
+	local function under(o)
+		return o.Position.Y.Offset + o.Size.Y.Offset
+	end
+	check(name .. ": Codes is there from the first second, right under the money, and as big as ever", codes.Visible and not home.Menus.Pets.Visible and codes.Position.X.Offset <= 14 and codes.Position.Y.Offset > under(money_) and codes.Position.Y.Offset <= under(money_) + 24 and codes.Size.X.Offset >= 58 and codes.Size.Y.Offset >= 44 and codes:FindFirstChild("New") == nil)
+	check(name .. ": ...and keeps quiet: it isn't what they're here to look at", codes:FindFirstChild("Ticket", true).Rotation == -12)
 	draw("first")
-	view(newbie({ goal = "Press PLAY and win a cocoon!", stars = 1, locked = false, press = "Play" }))
+	view(newbie({ has = untouched, goal = "Press PLAY and win a cocoon!", stars = 1, locked = false, press = "Play" }))
 	check(name .. ": they've got it back: there's PLAY, with a ring round it, it's free, and next to nothing else", home.Play.Visible and home.Play.Face.Fare.Text == "Free ride" and ringed(home.Play) and home.Play.CueArrow.Visible and not home.Menus.Weapons.Visible)
 	draw("play")
+	do
+		-- (The rest turn up: it slides along to the end of them, and at every stage nothing's on top of anything.)
+		local on, slid = nil, false
+		for _, s in { { step = First.OPEN, rides = 0 }, { step = First.PAD, rides = 0 }, { step = 0, rides = 1 }, { step = 0, rides = 2 }, { step = 0, rides = 3 } } do
+			s.orin = {}
+			for _, away in { false, true } do
+				local v = newbie({ goal = "Press PLAY and win a cocoon!", locked = false, away = away, phone = First.shows(s, "Phone"), shop = true, simple = false, has = function(which)
+					return First.shows(s, which)
+				end })
+				local before = codes.Position
+				frame(v)
+				frame(v)
+				local after = codes.Position
+				for _ = 1, 90 do
+					frame(v)
+				end
+				slid = slid or (after ~= before and after ~= codes.Position)
+				local list = {}
+				for _, b in home.Menus:GetChildren() do
+					if b.Visible and b.AnchorPoint.X == 0 then
+						table.insert(list, b)
+					end
+				end
+				for n, a in list do
+					for m = n + 1, #list do
+						local b = list[m]
+						if a.Position.X.Offset < b.Position.X.Offset + b.Size.X.Offset and b.Position.X.Offset < a.Position.X.Offset + a.Size.X.Offset and a.Position.Y.Offset < under(b) and b.Position.Y.Offset < under(a) then
+							on = on or a.Name .. " and " .. b.Name .. " at step " .. s.step .. ", " .. s.rides .. " battles"
+						end
+					end
+				end
+				if not codes.Visible then
+					on = on or "no Codes at step " .. s.step
+				end
+			end
+		end
+		check(name .. ": ...as the rest turn up it slides along after them, and none's on top of another", on == nil and slid, on)
+	end
+	-- (The line at the top: the same glowing box as the tips in a battle.)
+	do
+		local Glow, Effects = Load.module("src/client/UI/Glow"), Load.module("src/client/Fx/Effects")
+		local g = home.Goal
+		local function watch(text, simple)
+			local least, most, big, beats = 1, 0, 0, 0
+			for _ = 1, 160 do
+				frame(newbie({ goal = text, canGo = true, simple = simple, locked = false }))
+				local lit = 1 - g.Glow.UIStroke.Transparency
+				least, most = math.min(least, lit), math.max(most, lit)
+				big = math.max(big, g:FindFirstChildOfClass("UIScale").Scale)
+				beats = math.max(beats, g.GoTag:FindFirstChildOfClass("UIScale").Scale)
+			end
+			return most - least, big, beats
+		end
+		local swing, big, beats = watch("Open your Rare cocoon!", true)
+		check(name .. ": what's next is in a glowing box that comes and goes, and it jumps when it's something new", g.Glow.Visible and g.BackgroundColor3 == Glow.YELLOW and swing > 0.3 and big > 1.02 and beats > 1.05, swing .. " " .. big .. " " .. beats)
+		swing = watch("Train speed!", false)
+		check(name .. ": ...for whoever's past all that it's light on dark, in the same box", g.Glow.Visible and g.BackgroundColor3 == Look.INK and swing > 0.3, swing)
+		Effects.calm = true
+		swing, big, beats = watch("Train strength!", true)
+		check(name .. ": ...and with the calm setting it's a steady light, and nothing jumps or beats", g.Glow.Visible and swing < 1e-6 and big == 1 and beats == 1, swing .. " " .. big .. " " .. beats)
+		Effects.calm = false
+	end
 	view(newbie({ money = 60, income = 1, goal = "Your pet makes money. Step on the pad!", stars = 2 }))
 	check(name .. ": ...and only the menus that are any use yet", home.Menus.Pets.Visible and home.Menus.Guide.Visible and home.Menus.Settings.Visible and not home.Menus:FindFirstChild("Style").Visible and not home.Menus.Goals.Visible and not home.Menus.Weapons.Visible)
 	draw("stars-2")
@@ -1313,12 +1385,12 @@ do
 			local y = (room.Y - 58 / k) * o.Position.Y.Scale + o.Position.Y.Offset - o.AnchorPoint.Y * o.Size.Y.Offset
 			return { x, y - (up or 0), x + o.Size.X.Offset, y + o.Size.Y.Offset }
 		end
-		for rides = 0, 4 do
-			local save = { step = if rides == 0 then 3 else 0, rides = rides, orin = {} }
+		for rides = -1, 4 do -- (-1: they've only just got here)
+			local save = { step = if rides < 0 then First.OPEN elseif rides == 0 then First.TRAIN else 0, rides = math.max(0, rides), orin = {} }
 			for _, line in { "Train speed!", "Open your Legendary cocoon!", "Press PLAY to win another cocoon!", "PLAY to earn the Flying Trout! $1.24K / $12.5K", "Tag the runaway cocoon! 3 tags left  1:00" } do
 				for _, can in { false, true } do
 					local v = {
-						money = 12450, income = 38, fare = 50, waiting = 0, alert = false, canSkip = false, canGo = can, goal = line, simple = rides == 0, locked = false, stars = if rides == 0 then 2 else nil,
+						money = 12450, income = 38, fare = 50, waiting = 0, alert = false, canSkip = false, canGo = can, goal = line, simple = rides <= 0, locked = false, stars = if rides <= 0 then 2 else nil,
 						shop = true, phone = rides >= 3, away = rides >= 4 and can, has = function(name) return First.shows(save, name) end, ready = { n = 3, of = 8, left = 44.2 },
 						nests = { { rarity = "Rare", left = 0 } },
 					}

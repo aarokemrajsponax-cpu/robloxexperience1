@@ -53,6 +53,13 @@ for _ in F.shows do
 	all += 1
 end
 check("things to press turn up a few at a time, never more than four, till they're all there", ok and most <= 4 and before == all, most .. " at once, " .. before .. " of " .. all)
+do
+	local always = true
+	for _, s in { { step = First.OPEN, rides = 0, orin = {} }, { step = First.PAD, rides = 0, orin = {} }, { step = First.FIGHT, rides = 1, orin = {} }, { step = 0, rides = 1, orin = {} }, { step = 0, rides = 40, orin = {} } } do
+		always = always and First.shows(s, "Codes")
+	end
+	check("Codes is there from the first second, whatever they have and haven't done", always)
+end
 -- How easy they have it: a little room at first, less every battle, and none in the end.
 local was, smooth = First.ease({ step = 0, rides = 1 }), true
 local first = was
