@@ -14,6 +14,7 @@ local Cue = {}
 Cue.calm = false
 
 local YELLOW = Color3.fromRGB(255, 212, 60)
+Cue.YELLOW = YELLOW -- (UI/Glow's as well)
 
 -- An arrow pointing down, `size` high, drawn with three thick strokes on three thicker dark ones. Turn it by
 -- its Rotation. (Its middle is its middle: AnchorPoint is set for that.)

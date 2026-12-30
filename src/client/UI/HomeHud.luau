@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Buy = require(script.Parent.Buy)
 local Cue = require(script.Parent.Cue)
+local Glow = require(script.Parent.Glow)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
 local Effects = require(script.Parent.Parent.Fx.Effects)
@@ -56,7 +57,7 @@ local corners: { GuiObject } = {} -- the small ones, top right
 local touch, small = false, false
 local across_ = 1280 -- how wide it all is
 local STARS = 5
-local goalAge, goalWas = 9, "" -- (a new thing to do gives the line a jump)
+local LOUD = 14 -- seconds the line about what's next is at its brightest
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
 local readyAge = 0
@@ -80,6 +81,44 @@ local function push(name: string): () -> ()
 	return function()
 		came[name] = nil
 		HomeHud.onButton(name)
+	end
+end
+
+-- Where Codes, the phone and the way home go: straight after whichever of the others there are, so that there's
+-- never a hole over them. They slide along as the rest turn up. `much`: how far of the way there they go just now.
+local places: { [GuiObject]: Vector2? } = {}
+local function settle(much: number)
+	local lay = parts.lay
+	local function put(b: GuiObject, x: number, y: number)
+		local to = Vector2.new(x, y)
+		local from = Vector2.new(b.Position.X.Offset, b.Position.Y.Offset)
+		-- (One that wasn't there a moment ago has nowhere to slide from.)
+		local at = if much >= 1 or not places[b] or (to - from).Magnitude < 0.5 then to else from:Lerp(to, much)
+		places[b] = if b.Visible then to else nil
+		if at ~= from then
+			b.Position = UDim2.fromOffset(at.X, at.Y)
+		end
+	end
+	local function there(name: string): boolean
+		local b = menus[name] :: GuiObject?
+		return b ~= nil and b.Visible
+	end
+	if small then
+		-- (On a phone, the first free place along the top row, and along the one under it.)
+		local n = if there("Weapons") then 3 elseif there("Goals") then 2 elseif there("Pets") then 1 else 0
+		local low = there("Abilities") or there("Style") or there("Shop")
+		put(menus.Codes, 12 + n * lay.across, lay.under)
+		for _, b in { menus.Phone, parts.base } do
+			put(b, 12 + (if low then 3 else 0) * lay.across, lay.under + lay.down)
+		end
+		return
+	end
+	local rows = if there("Style") or there("Shop") then 3 elseif there("Weapons") or there("Abilities") then 2 elseif there("Pets") or there("Goals") then 1 else 0
+	-- (With nothing over it, it's right under the money: the others need the room for their pictures.)
+	local y = lay.under + rows * lay.down - (if rows > 0 then 6 else 12)
+	for _, b in { menus.Codes, menus.Phone, parts.base } do
+		put(b, 12, y)
+		y += if not b.Visible then 0 elseif b == menus.Codes then 68 else 64
 	end
 end
 
@@ -174,10 +213,10 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		end
 		parts[m[1]] = b
 	end
-	-- Codes: the one gold button of them all, with a ticket on it, so nobody has to go looking.
-	local rows = if small then 2 else 3
+	-- Codes: the one gold button of them all, with a ticket on it, so nobody has to go looking. It's there from
+	-- the very first: some come here for nothing else. (Where it goes, with the phone and the way home after it,
+	-- is by how many of the others there are: see `settle`.)
 	local codes, gold = Look.brick(column, "Codes", UDim2.fromOffset(if small then size else size * 2 + gap, if small then tall else 58), Palette.Gold, push("Codes"))
-	codes.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under) else UDim2.fromOffset(12, under + rows * down - 6)
 	menus.Codes = codes
 	local clip = Look.box(gold, "Clip", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), Look.WHITE, 1)
 	clip.ClipsDescendants = true
@@ -212,7 +251,6 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.Codes = codes
 	-- The While You Wait phone, under it; and past that...
 	local phone, lit_ = Look.brick(column, "Phone", UDim2.fromOffset(if small then size else size * 2 + gap, if small then tall else 54), Look.VIOLET, push("Phone"))
-	phone.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 62)
 	phone.Visible = false
 	local tall_ = Look.box(lit_, "GlyphBox", UDim2.fromOffset(if small then 50 else 46, if small then 46 else 46), if small then UDim2.new(0.5, 0, 0, -11) else UDim2.new(0, 4, 0.5, 0))
 	tall_.AnchorPoint = if small then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
@@ -231,9 +269,8 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	menus.Phone = phone
 	-- ...straight back to your base. Only there when you're away.
 	local back, front_ = Look.brick(column, "Base", UDim2.fromOffset(if small then size + 18 else size * 2 + gap, if small then tall else 54), Palette.Blue, push("Base"))
-	back.Position = if small then UDim2.fromOffset(12 + cols * (size + gap), under + down) else UDim2.fromOffset(12, under + rows * down + 126)
-	-- (Under whichever of the others there are.)
-	parts.lows = if small then nil else { under + down, under + 2 * down, under + rows * down - 6, under + rows * down + 62, under + rows * down + 126 }
+	parts.lay = { under = under, down = down, across = size + gap }
+	table.clear(places)
 	back.Visible = false
 	if small then
 		local box = Look.box(front_, "IconBox", UDim2.fromOffset(50, 50), UDim2.new(0.5, 0, 0, -13))
@@ -384,31 +421,38 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.event = event
 
 	-- What's next, top middle.
-	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 32 else 44), UDim2.new(0.5, 0, 0, if small then 50 else 70), Look.INK, 0.12)
+	local goal = Look.box(g, "Goal", UDim2.fromOffset(if small then 330 else 460, if small then 36 else 50), UDim2.new(0.5, 0, 0, if small then 52 else 76), Look.INK, 0.12)
 	goal.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(goal, -1)
-	parts.goalEdge = Look.edge(goal, Look.LILAC, 2, 0.35)
+	parts.goalEdge = Look.edge(goal, Glow.YELLOW, if small then 2 else 3)
+	parts.goalGlow = Glow.box(goal, small, if small then 2 else 3)
 	parts.goal = goal
 	parts.goalScale = Instance.new("UIScale")
 	parts.goalScale.Parent = goal
 	parts.goalText = Look.text(goal, "Text", if small then 16 else 22, true)
 	parts.goalText.TextXAlignment = Enum.TextXAlignment.Left
 	parts.goalText.Position = UDim2.fromOffset(if small then 14 else 18, 0)
-	-- GO: takes you there. (The whole line can be pressed, and a bit round it.)
-	local go = Look.box(goal, "GoTag", UDim2.fromOffset(if small then 50 else 66, if small then 26 else 36), UDim2.new(1, -4, 0.5, 0), Look.WHITE)
-	go.AnchorPoint = Vector2.new(1, 0.5)
+	-- GO: takes you there. (The whole line can be pressed, and a bit round it; but this is what looks like it.)
+	local gw, gh = if not small then 84 elseif screen.X < 740 then 50 else 58, if small then 28 else 40
+	local go = Look.box(goal, "GoTag", UDim2.fromOffset(gw, gh), UDim2.new(1, -4 - gw / 2, 0.5, 0), Palette.shade(Palette.Lime, -0.38))
+	go.AnchorPoint = Vector2.new(0.5, 0.5)
 	Look.round(go, -1)
-	Look.shade(go, Palette.shade(Palette.Lime, 0.22), Palette.Lime)
-	Look.edge(go, Look.INK, 2)
-	local word = Look.text(go, "Word", if small then 16 else 22, true)
-	word.Text, word.Size = "GO", UDim2.fromScale(1, 1)
-	Look.outline(word, 2)
+	Look.edge(go, Look.INK, if small then 2 else 2.5)
+	local top = Look.box(go, "Face", UDim2.new(1, 0, 1, if small then -3 else -4), nil, Look.WHITE)
+	Look.round(top, -1)
+	Look.shade(top, Palette.shade(Palette.Lime, 0.22), Palette.Lime)
+	parts.goShine = Glow.shine(top, -1)
+	local word = Look.text(top, "Word", if small then 18 else 26, true)
+	word.Text, word.Size, word.ZIndex = "GO", UDim2.fromScale(1, 1), 2
+	Look.outline(word, if small then 2 else 2.5)
+	parts.goScale = Instance.new("UIScale")
+	parts.goScale.Parent = go
 	parts.goTag = go
 	local press = Instance.new("TextButton")
 	press.Name = "Go"
 	press.BackgroundTransparency = 1
 	press.Text = ""
-	press.Size = UDim2.new(1, 0, 0, if small then 46 else 52)
+	press.Size = UDim2.new(1, 0, 0, if small then 46 else 58)
 	press.AnchorPoint = Vector2.new(0, 0.5)
 	press.Position = UDim2.fromScale(0, 0.5)
 	press.ZIndex = 5
@@ -683,14 +727,11 @@ local function turn(v: View, dt: number)
 			end
 		end
 	end
-	begun = true
 	if some > 0 then
 		HomeHud.onNew()
 	end
-	if parts.lows then
-		local k = if menus.Phone.Visible then 5 elseif menus.Codes.Visible then 4 elseif menus.Style.Visible then 3 elseif menus.Weapons.Visible then 2 else 1
-		parts.base.Position = UDim2.fromOffset(12, parts.lows[k])
-	end
+	settle(dt * 9)
+	begun = true
 end
 
 -- How many lines that takes, in so much room.
@@ -711,13 +752,15 @@ local function between(): (number?, number?)
 	if not small then
 		return nil, nil
 	end
-	local from, high = 8, parts.goal.Position.Y.Offset + 60
+	local from, high = 10, parts.goal.Position.Y.Offset + 60
 	for _, b in menus do
-		if b.Visible and b.AnchorPoint.X == 0 and b.Position.Y.Offset < high then
-			from = math.max(from, b.Position.X.Offset + b.Size.X.Offset + 8)
+		-- (Where it's going, for one that's on its way there.)
+		local at = places[b] or Vector2.new(b.Position.X.Offset, b.Position.Y.Offset)
+		if b.Visible and b.AnchorPoint.X == 0 and at.Y < high then
+			from = math.max(from, at.X + b.Size.X.Offset + 10)
 		end
 	end
-	return from, across_ + (if parts.play.Visible then parts.play.Position.X.Offset - parts.play.Size.X.Offset - 10 else -8)
+	return from, across_ + (if parts.play.Visible then parts.play.Position.X.Offset - parts.play.Size.X.Offset - 11 else -10)
 end
 
 function HomeHud.update(v: View, dt: number)
@@ -808,34 +851,34 @@ function HomeHud.update(v: View, dt: number)
 	soar(dt, v.stars)
 	parts.prize.Visible = v.fight ~= true
 	parts.goal.Visible = v.goal ~= nil
-	-- (Somebody new has it in the same yellow as the arrows it goes with.)
+	-- (Somebody new has it in solid yellow, like the arrows it goes with and the tips in their first battle. And
+	-- it's bright for a while, whoever it's for, each time it says something else.)
 	local new = v.simple == true
-	parts.goalEdge.Color, parts.goalEdge.Transparency = if new then Palette.Yellow else Look.LILAC, if new then 0 else 0.35
-	parts.goalEdge.Thickness = if new then (if small then 2.5 else 3.5) + math.max(0, math.sin(bump * 5)) * 1.2 else 2
-	parts.skip.Visible = v.canSkip
-	parts.go.Visible, parts.goTag.Visible = v.canGo == true, v.canGo == true
 	local line = v.goal or ""
-	-- (Numbers counting along in it aren't a new thing to do.)
-	local about = string.gsub(line, "[%d:.%$KMBT]+", "")
-	goalAge += dt
-	if about ~= goalWas then
-		goalAge, goalWas = 0, about
+	parts.goal.BackgroundColor3, parts.goal.BackgroundTransparency = if new then Glow.YELLOW else Look.INK, if new then 0 else 0.12
+	parts.goalText.TextColor3 = if new then Look.INK else Look.WHITE
+	parts.goalEdge.Color = if new then Look.INK else Glow.YELLOW
+	parts.goalScale.Scale = Glow.step(parts.goalGlow, dt, line, if new then 0.85 else 0.4 + 0.45 * math.clamp((LOUD - parts.goalGlow.age) / 3, 0, 1))
+	parts.skip.Visible, parts.skip.TextColor3 = v.canSkip and v.canGo ~= true, if new then Look.INK else Look.SOFT
+	parts.go.Visible, parts.goTag.Visible = v.canGo == true, v.canGo == true
+	if v.canGo then
+		parts.goScale.Scale = if Effects.calm then 1 else 1 + math.max(0, math.sin(bump * 4.4)) ^ 3 * 0.08
+		Glow.sweep(parts.goShine, bump)
 	end
-	parts.goalScale.Scale = if goalAge < 0.35 then 1 + 0.16 * math.sin(goalAge / 0.35 * math.pi) else 1
-	local ends = if v.canGo then (if small then 60 else 78) elseif v.canSkip then (if small then 50 else 64) else (if small then 14 else 18)
+	local ends = if v.canGo then parts.goTag.Size.X.Offset + (if small then 10 else 15) elseif v.canSkip then (if small then 50 else 64) else (if small then 14 else 18)
 	local near, far = between()
 	if parts.goalText.Text ~= line or parts.goalEnds ~= ends or parts.goalNew ~= new or parts.goalFrom ~= near or parts.goalTill ~= far then
 		-- (As wide as what it says.)
 		parts.goalText.Text, parts.goalEnds, parts.goalNew, parts.goalFrom, parts.goalTill = line, ends, new, near, far
-		local size = if small then 18 elseif new then 27 else 24
+		local size = if small then 20 elseif new then 30 else 28
 		local before = if small then 14 else 18
-		local wide, high = Look.wide(line, size, true) + 8, if small then 32 else 44
+		local wide, high = Look.wide(line, size, true) + 8, if small then 36 else 50
 		-- (On a phone it has what's between the buttons and PLAY: in the middle of the screen if it fits there,
 		-- beside it if it doesn't, in smaller letters if that's enough, and over two lines if nothing else is.)
-		local most = if near then (far :: number) - near - ends - before else 560
+		local most = if near then (far :: number) - near - ends - before else 660
 		local two = false
 		if wide > most and near and size * most / wide < 15 then
-			two, high = true, 46
+			two, high = true, 48
 			size = 17
 			while size > 13 and linesOf(line, size, most - 6) > 2 do
 				size -= 1
@@ -848,21 +891,23 @@ function HomeHud.update(v: View, dt: number)
 			size, wide = math.floor(size * most / wide), most
 		end
 		parts.goalText.TextWrapped = two
+		parts.goalText.TextXAlignment = if v.canGo or v.canSkip then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 		parts.goalText.TextSize = size
 		parts.goalText.Size = UDim2.new(0, wide, 1, 0)
 		local all = wide + ends + before
 		parts.goal.Size = UDim2.fromOffset(all, high)
-		parts.ready.Position = UDim2.new(1, parts.ready.Position.X.Offset, 0.5, parts.readyLow + (if two then 8 else 0))
+		parts.ready.Position = UDim2.new(1, parts.ready.Position.X.Offset, 0.5, parts.readyLow + (if two then 14 else 0))
 		if near then
 			local low = near + all / 2
 			parts.goal.Position = UDim2.fromOffset(math.clamp(across_ / 2, low, math.max(low, (far :: number) - all / 2)), parts.goal.Position.Y.Offset)
 		end
 	end
 	turn(v, dt)
-	-- (A light over it, and a little shake of the ticket, every few seconds.)
-	local beat = bump % 4.2
-	parts.sheen.Position = UDim2.fromScale(if Effects.calm then -0.5 else -0.4 + math.min(1, beat / 0.75) * 1.9, 0.5)
-	parts.ticket.Rotation = -12 + (if beat < 0.9 and not Effects.calm then math.sin(beat * 24) * 11 * (1 - beat / 0.9) else 0)
+	-- (A light over it, and a little shake of the ticket, every few seconds. Not while somebody new has something
+	-- better to look at: it's there, and that's enough.)
+	local beat, still = bump % 4.2, Effects.calm or new or press ~= nil
+	parts.sheen.Position = UDim2.fromScale(if still then -0.5 else -0.4 + math.min(1, beat / 0.75) * 1.9, 0.5)
+	parts.ticket.Rotation = -12 + (if beat < 0.9 and not still then math.sin(beat * 24) * 11 * (1 - beat / 0.9) else 0)
 	parts.base.Visible = v.away == true
 	parts.owner.Visible = v.owner == true
 	parts.trying.Visible = v.trying == true

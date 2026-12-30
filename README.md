@@ -228,7 +228,8 @@ comes near, it turns its head to them and jumps up at the first sight of them (`
 
 **Codes.** The gold button on the left, with a ticket on it, opens a window of its own to type one in. `HATCH` and `TYLER7` are in `src/server/CodeList.luau`
 (which never reaches a player's device), every season has its own (`WINTER26`, then `GALA27`...), and the
-owner can make more while playing.
+owner can make more while playing. It's there from the first second, before there's anything else to press, for
+whoever has come for a code: right under the money, sliding along as the other buttons turn up.
 
 **The first few minutes** (`src/shared/First.luau`). Playing comes first: a raccoon has your cocoon, you snatch
 it back, and there's PLAY, about ten seconds after you got here. The first battle shows you what to do as it
@@ -324,11 +325,14 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   That's what the game's called, done about five seconds after joining. It's all on
   their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
   to win or lose by it, and if they leave him to it he drops it.
-- **The first battle.** Straight after that he says "Press PLAY!", and bright arrows go all the way to the
-  elevator. (Should the raccoon get stuck, the battles open by themselves after 40 seconds.) Up there Orin's
-  quiet, and there are no arrows anywhere. One line at the top says what might help just then ("Grab a cocoon, any
-  cocoon, and hold on to it."), with a ring round the button for it, and it's gone again in six seconds
-  (`src/shared/Coach.luau`, `src/client/Controllers/Coach.luau`). Each thing's said the first time it comes up in the
+- **The first battle.** Straight after that he says "Press PLAY!", and bright arrows go all the way to the elevator.
+  (Should the raccoon get stuck, the battles open by themselves after 40 seconds.) Up there Orin's quiet, and there
+  are no arrows anywhere. One line at the top says what might help just then ("Grab a cocoon, any cocoon, and hold on
+  to it."), with a ring round the button for it, and it's gone again in six seconds (`src/shared/Coach.luau`,
+  `src/client/Controllers/Coach.luau`). It's hard to miss: dark letters on solid yellow, in a glowing box that comes
+  and goes (`src/client/UI/Glow.luau`) and jumps when it says something new. After five battles it's light on dark,
+  and glows only for what won't wait. The line at the top at home has the same box, and a GO that beats if there's
+  somewhere to go. With the calm setting they're a steady light. Each thing's said the first time it comes up in the
   first battle, only when somebody's stuck in the second, never to somebody who has done it already, and never more
   than twice. After five battles the screen stops saying how to play at all.
 - **Being robbed, and getting it back.** The first battle has a small story of its own (`src/server/Rival.luau`,
@@ -363,11 +367,11 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
   it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
   off with it: three hits, grab it, hold on five seconds, and it's won (`src/client/Controllers/Practice.luau`).
-- **Round the buttons.** "Show me the buttons" in his talk menu: he flies onto the screen itself and shows them
-  the buttons down the left, one at a time, and in each menu the one thing that matters. Somebody new gets a
-  quick one without asking: about two and a half seconds a button, by itself, once the five stars are done
-  (Pets, Goals, Weapons, Abilities) and again home from the second battle (Style, Shop, Codes, Phone). Skip
-  ends it, and so does pressing any button; PLAY works all the way through.
+- **Round the buttons.** "Show me the buttons" in his talk menu: he flies onto the screen itself and shows them the
+  buttons down the left, one at a time, and in each menu the one thing that matters. Somebody new gets a quick one
+  without asking: about two and a half seconds a button, by itself, once the five stars are done (Pets, Goals,
+  Weapons, Abilities) and again home from the second battle (Style, Shop, Codes, Phone; he leaves Codes till then,
+  though it was always there). Skip ends it, and so does pressing any button; PLAY works all the way through.
 - **When somebody's bored.** At home, standing about or just done with something, he has one short idea, with a
   button that takes them there (`src/client/Controllers/Sense.luau`): the phone, a goal nearly done, something new
   to try. Only things that are true and that they can do right now (`src/shared/Ideas.luau`), a few in a visit,

@@ -983,8 +983,9 @@ local Config = {
 		},
 		shut = 40, -- the battles open by themselves after this many seconds, raccoon or no raccoon
 		-- What there is to press at home, and how many battles they've been in before it turns up: a few
-		-- things at a time, and everything there is by the third. (Not in here: it was always there.)
-		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Codes = 2, Phone = 2, Runaway = 3, Season = 3, Vespera = 3, Friends = 3 } :: { [string]: number },
+		-- things at a time, and everything there is by the third. (Not in here: it was always there. Codes, for
+		-- one: some people come for a code and nothing else, and they've to find it at once.)
+		shows = { Goals = 1, Weapons = 1, Abilities = 1, Style = 2, Phone = 2, Runaway = 3, Season = 3, Vespera = 3, Friends = 3 } :: { [string]: number },
 		-- Up to this many battles, the arrows to what's next are there without asking for them. The guide is two
 		-- battles long, and then the island's theirs to do as they like with.
 		led = 1,

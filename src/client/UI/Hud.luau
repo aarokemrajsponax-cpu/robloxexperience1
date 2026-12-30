@@ -14,6 +14,7 @@ local Short = require(ReplicatedStorage.Shared.Short)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
 local Cue = require(script.Parent.Cue)
+local Glow = require(script.Parent.Glow)
 local Look = require(script.Parent.Look)
 
 local Hud = {}
@@ -364,11 +365,14 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.row = row
 	parts.chips = {}
 	-- (What to do now: straight under the clock, and louder than who has what.)
-	parts.line = Look.text(top, "Line", if small then 18 else 25, true)
+	parts.line = Look.text(top, "Line", if small then 20 else 28, true)
 	parts.line.LayoutOrder = 2
-	parts.line.BackgroundColor3, parts.line.BackgroundTransparency = Look.NIGHTEST, 0.1
+	parts.line.ZIndex = 0 -- (its glow goes behind the clock and the cocoons)
 	Look.round(parts.line, -1)
-	parts.lineEdge = Look.edge(parts.line, Look.WHITE, if small then 2 else 2.5)
+	parts.lineEdge = Look.edge(parts.line, Look.INK, if small then 2 else 3)
+	parts.lineGlow = Glow.box(parts.line, small, if small then 2 else 3)
+	parts.lineScale = Instance.new("UIScale")
+	parts.lineScale.Parent = parts.line
 
 	-- Waiting for a round: start it now, alone with the computer players, or as a vote.
 	local start, front = Look.brick(top, "Start", UDim2.fromOffset(if small then 176 else 236, if small then 52 else 68), Palette.Lime, Hud.start)
@@ -464,8 +468,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 
 	-- The cocoon they're spinning for themselves, whoever wins the battle: which it is, and how far along. (Beside
 	-- Leave: there's nothing else up there.)
-	local silkWide, silkHigh = if small then 172 else 252, if small then 36 else 54
-	local silk = Look.box(g, "Silk", UDim2.fromOffset(silkWide, silkHigh), UDim2.fromOffset(if small then 102 else 134, if small then 3 else 2), Look.NIGHTEST, 0.12)
+	local silkWide, silkHigh = if small then 172 else 252, if small then 30 else 46
+	local silk = Look.box(g, "Silk", UDim2.fromOffset(silkWide, silkHigh), UDim2.fromOffset(if small then 102 else 134, if small then 2 else 0), Look.NIGHTEST, 0.12)
 	Look.round(silk, if small then 13 else 18)
 	parts.silk, parts.silkEdge = silk, Look.edge(silk, Look.WHITE, 2.5)
 	parts.silkScale = Instance.new("UIScale")
@@ -474,12 +478,12 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	parts.silkArt.AnchorPoint = Vector2.new(0, 0.5)
 	local silkFrom = silkHigh + 3
 	parts.silkName = Look.text(silk, "Name", if small then 13 else 17, true)
-	parts.silkName.Position, parts.silkName.Size = UDim2.fromOffset(silkFrom, if small then 1 else 4), UDim2.new(1, -silkFrom - 6, 0, if small then 17 else 22)
+	parts.silkName.Position, parts.silkName.Size = UDim2.fromOffset(silkFrom, if small then 0 else 2), UDim2.new(1, -silkFrom - 6, 0, if small then 16 else 22)
 	parts.silkName.TextXAlignment = Enum.TextXAlignment.Left
-	local spun, spunFill, spunNew = meter(silk, "Bar", silkWide - silkFrom - 12, if small then 12 else 18)
-	spun.Position = UDim2.fromOffset(silkFrom, if small then 19 else 28)
+	local spun, spunFill, spunNew = meter(silk, "Bar", silkWide - silkFrom - 12, if small then 12 else 16)
+	spun.Position = UDim2.fromOffset(silkFrom, if small then 16 else 25)
 	parts.silkFill, parts.silkNew = spunFill, spunNew
-	parts.silkCount = Look.text(spun, "Count", if small then 12 else 15, true)
+	parts.silkCount = Look.text(spun, "Count", if small then 12 else 14, true)
 	parts.silkCount.Size = UDim2.fromScale(1, 1)
 	Look.outline(parts.silkCount, 2)
 	silkIs, silkShown, silkWas, silkAge = "", 0, 0, math.huge
@@ -1007,6 +1011,50 @@ function Hud.lineFor(v: View): (string, boolean)
 	return "", false
 end
 
+-- A line in two, broken where the longer half is shortest; and how wide that is.
+local function halves(line: string, size: number): (string, number)
+	local best, wide = line, Look.wide(line, size, true)
+	for at in string.gmatch(line, "() ") do
+		local cut = at :: any
+		local a, b = string.sub(line, 1, cut - 1), string.sub(line, cut + 1)
+		local more = math.max(Look.wide(a, size, true), Look.wide(b, size, true))
+		if more < wide then
+			best, wide = a .. "\n" .. b, more
+		end
+	end
+	return best, wide
+end
+
+-- That line, on the screen. `now`: it's this very moment; `tip`: it's for somebody who's still finding out how
+-- it's played, and then nothing's plainer: dark letters on solid yellow, in the glowing box. Whoever knows gets
+-- light on dark, and the glow only for what won't wait.
+local function sayLine(line: string, now: boolean, tip: boolean, practice: boolean, dt: number)
+	local t = parts.line :: TextLabel
+	t.Visible = line ~= ""
+	if line ~= "" and (parts.lineSays ~= line or parts.lineTip ~= tip or parts.linePractice ~= practice) then
+		parts.lineSays, parts.lineTip, parts.linePractice = line, tip, practice
+		-- (Right across a phone it would run into Leave: smaller, then, and over two lines before it's too small to read.)
+		local size = if small then (if tip then 24 else 22) else (if tip then 35 else 31)
+		local ends, tall, rows = if small then 32 else 50, if small then 10 else 9, 1
+		local most = screenWide - 2 * (if small and not practice then 100 + Glow.reach(true) else 30) - ends
+		local says, wide = line, Look.wide(line, size, true)
+		if wide > most and size * most / wide < 16 then
+			size, rows = 17, 2
+			says, wide = halves(line, size)
+		end
+		if wide > most then
+			size, wide = math.floor(size * most / wide), most
+		end
+		t.TextSize = size
+		t.Size = UDim2.fromOffset(math.ceil(wide) + ends, size * rows + tall)
+		t.Text = says
+	end
+	t.BackgroundColor3, t.BackgroundTransparency = if tip then Glow.YELLOW else Look.NIGHTEST, if tip then 0 else 0.08
+	t.TextColor3 = if tip then Look.INK elseif now then Glow.YELLOW else Look.WHITE
+	parts.lineEdge.Color = if now and not tip then Glow.YELLOW else Look.INK
+	parts.lineScale.Scale = Glow.step(parts.lineGlow, dt, line, if now then 1 elseif tip then 0.85 else 0)
+end
+
 function Hud.update(v: View, step: number?)
 	if not gui then
 		return
@@ -1027,13 +1075,7 @@ function Hud.update(v: View, step: number?)
 	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
 	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
 	local line, now = Hud.lineFor(v)
-	parts.line.Visible = line ~= "" and not v.over
-	if parts.line.Text ~= line then
-		parts.line.Text = line
-		parts.line.Size = UDim2.fromOffset(#line * parts.line.TextSize * 0.54 + (if small then 26 else 38), parts.line.TextSize + (if small then 9 else 13))
-	end
-	parts.line.TextColor3 = if now then Palette.Yellow else Look.WHITE
-	parts.lineEdge.Color = if now then Palette.Yellow else Look.INK
+	sayLine(if v.over then "" else line, now, not v.old and v.playing and (v.phase == "Look" or fighting), practice, dt)
 	-- (Not once it's about to begin anyway.)
 	local votes, need = v.votes or 0, v.need or 1
 	local start = v.phase == "Break" and not court and votes < need and v.left > 4
