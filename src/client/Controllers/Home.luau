@@ -1871,7 +1871,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		float(false, nil)
 	end
 	-- (Her garden has a sky of its own.)
-	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() or Reveal.away() then nil else ShowView.air() or running.season)
+	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() then nil else ShowView.air() or running.season)
 	if not Court.inDomain() then
 		Court.away(now, dt, serverNow, if ShowScene.filming() and camera then camera.CFrame.Position elseif root then root.CFrame.Position else nil, home, camera)
 	end

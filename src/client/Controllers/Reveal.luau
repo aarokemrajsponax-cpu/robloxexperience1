@@ -1,89 +1,136 @@
 --!strict
--- A cocoon opening. The camera comes in close and the lights go down. Its kind is named, one after
--- another up to its own, with the odds; then the black shapes of what could be in it go by, slower and
--- slower, and stop at the one that is. It's stamped with how lucky that was, and turns to gold or starlight
--- if it's going to. Then it bursts, the pet steps out in full colour with its card, and it flies off to its
--- stand and starts to earn. (What comes when is worked out in Shared/Roll, and never teases.)
--- A press skips ahead at any point. A Legendary one or finer also opens in its own way once its kind has
--- been named (Views/Films): the three finest on a stage of their own, with the screen going to one colour
--- on the way there and back. A fine one has a button beside its card that sends a picture of it to somebody.
+-- A cocoon opening. It isn't shown to you: you're there, out on the grass in front of your own base, on your own
+-- screen only, and it's you that breaks it open.
+--   hush   the evening comes down; the cocoon lifts out of its nest, and swells till it's three times as tall as
+--          you are. A heartbeat.
+--   shell  a press is a crack (each comes by itself after a second or so, and holding on does it too): a piece of
+--          it flies past you, light comes out, and the light goes up a kind, to what it is and never past it.
+--   eye    for a Rare or finer: everything stops. Something looks out, about, and at you.
+--   out    it bursts, and the pet's there, as big as a house. It roars; the wind of it puts you back a step.
+--   yours  it sees you, and comes tumbling down to its own size, into your hands or to your side; and there's
+--          its card.
+-- Then you're back where you were, at once, and it trots in and up on its stand and starts to earn. A press moves
+-- it on, whatever it's doing. What's in it was decided on the server before any of this: Shared/Roll works out
+-- what that looks like, and never teases. What the finest do of their own is in Views/Films, the shell in
+-- Views/Shell, and what somebody else on the island sees of it in Views/Afar.
 
-local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Short = require(ReplicatedStorage.Shared.Short)
+local Buzz = require(script.Parent.Parent.Fx.Buzz)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Share = require(script.Parent.Parent.Fx.Share)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Headline = require(script.Parent.Parent.UI.Headline)
 local Look = require(script.Parent.Parent.UI.Look)
-local Shape = require(script.Parent.Parent.UI.Shape)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
+local Double = require(script.Parent.Parent.Views.Double)
 local Films = require(script.Parent.Parent.Views.Films)
+local Mood = require(script.Parent.Parent.Views.Mood)
 local PetView = require(script.Parent.Parent.Views.PetView)
-local Rays = require(script.Parent.Parent.Views.Rays)
+local Shell = require(script.Parent.Parent.Views.Shell)
+local Swell = require(script.Parent.Parent.Views.Swell)
+local Voices = require(script.Parent.Parent.Fx.Voices)
+
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 
 local Reveal = {}
 Reveal.sharing = false -- a picture's being taken of it
 
 export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string? }
 
-local FANFARE = 0.55 -- the tune comes in as the pet lands, not on top of the burst
-local CLEAR = 0.22 -- the black goes off it, and there it is in full colour
+-- Where it happens: out in front of the base, on the avenue, looking back at the house (from the base's own frame).
+local LAWN = CF(0, 0, 11) * A(0, math.pi, 0)
+-- (From there on: -Z is towards whoever's looking, and the house is behind.)
+local BIG = 3.1 -- how many times its own size the cocoon swells to
+local MIDDLE = 2.45 -- how high its middle is then, in its own size
+local YOU = V(3.3, 0, -10.6) -- where you stand
+local LOWER = 0.24 -- into the dark, and out on the grass by the end of it
+local HUSH = { 0.95, 0.62 } -- how long till the first crack can come: the first time, and after that
+local WAIT = { 1.5, 1 } -- a crack by itself
+local GAP = 0.17 -- no two cracks nearer than this
+local HELD = 0.36 -- ...and holding on, one as often as that
+local TUMBLE = 0.72
 -- How long the card stays up by itself: long enough to read, and longer for something worth looking at.
-local STAYS = { usual = 2.9, new = 4.4, fine = 7 }
-local CUT = 0.4 -- off to the stage under the island, for one that has it to itself
-local LIFT = 0.45 -- and this long for the screen to clear, there and back
-local NAMED = 1.5 -- on the stage, its name stays up this long; then there's only the stage
--- Off to its stand: a crouch, over in a curve, and a moment to see it land.
-local CROUCH, FLY, STAY = 0.16, 0.74, 0.42
-local NIGHT = Color3.fromRGB(5, 4, 9)
+local STAYS = { usual = 1.6, first = 3.2, new = 3.4, fine = 6 }
+local DIP = 0.14 -- the screen's dark for this long on the way back...
+local LIFT = 0.26 -- ...and clears in this
+local USED = 3 -- once they've seen so many, it doesn't dawdle
+local ROW = 14 -- seconds: another within this is one more in a row, and a little quicker
+-- In at the door and up on its stand.
+local CROUCH, FLY = 0.05, 1
+local NIGHT = Color3.fromRGB(5, 4, 12)
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
 local queue: { { e: Hatched, frame: CFrame } } = {}
-type Skin = { p: BasePart, colour: Color3 }
 type Running = {
 	e: Hatched,
-	frame: CFrame,
-	age: number,
+	base: CFrame?, -- the base it's at (none for somebody's very first)
+	at: CFrame, -- the grass it's on
+	from: CFrame?, -- the cocoon, before it moved
 	plan: Roll.Plan,
-	beat: number, -- the next of its beats
-	pulse: number, -- just jumped at one: 1, dying away
-	stalled: boolean,
-	stamped: boolean,
-	burst: boolean,
-	rising: boolean,
-	tune: number?,
-	show: number,
-	stays: number,
-	cocoon: CocoonView.View,
-	pet: PetView.View,
-	skin: { Skin }?, -- what it's painted, to come out of the dark
-	rays: Rays.Rays,
-	face: CFrame, -- where the pet was last drawn
-	start: CFrame?,
-	over: boolean,
-	film: Films.Film?,
+	film: Films.Film,
+	stage: "hush" | "shell" | "eye" | "out" | "yours" | "back",
+	t: number, -- in that
+	age: number, -- since it began
+	pace: number,
+	built: number,
+	home: Folder,
+	cocoon: CocoonView.View?,
+	egg: Swell.Swell?,
+	shell: Shell.Shell?,
+	pet: PetView.View?,
+	body: Swell.Swell?,
 	set: Films.Set?,
-	egg: CFrame, -- and the cocoon, for one with a film of its own
-	cue: number,
-	veil: number?,
+	you: Double.Double?,
+	sun: BasePart?, -- a light from where you're looking, so it isn't only a shape
+	hid: { BasePart },
+	cracks: number,
+	since: number, -- the last of them
+	asked: number, -- presses that came too soon
+	beat: number, -- a heartbeat: 1, and dying away
+	next: number, -- the one after
+	flashed: number,
+	bright: number,
+	roared: boolean,
+	blown: number, -- when that was...
+	met: boolean, -- its eye's met yours
+	landed: boolean,
+	down: number, -- ...and when it was down here
+	burst: number?, -- when it opened (by the clock)
+	sky: number, -- how much of its own colour the sky has: 0 to 1
+	grown: number, -- how many times its own size it is, out there
+	back: number, -- how far behind the cocoon it stands
+	wide: number, -- half as wide as it is, then
+	face: CFrame, -- where the pet was last drawn
+	stays: number,
+	eye: Vector3?,
+	look: Vector3,
+	tune: number?,
+	light: Mood.Light?,
+	done: ((pet: PetView.View?) -> ())?,
 }
 local running: Running? = nil
--- On its way to its stand.
-local trip: { e: Hatched, pet: PetView.View, from: CFrame, to: CFrame, eye: Vector3, look: Vector3, age: number, spark: number, down: boolean, gone: boolean, lift: boolean }? = nil
-local dark: ColorCorrectionEffect? = nil
+-- On their way in to their stands.
+type Trip = { e: Hatched, pet: PetView.View, base: CFrame, to: CFrame, age: number, spark: number, hop: number, down: boolean }
+local trips: { Trip } = {}
 local from: CFrame? = nil -- where the camera was
-local BACK = 0.32 -- seconds it takes to go back there
-local back: { from: CFrame, to: CFrame, age: number, veil: boolean, flown: boolean? }? = nil
+local veil = 0 -- how dark the screen is, still clearing: 0 to 1
+local seen = 0 -- how many they've opened since they came
+local row, last = 0, -math.huge -- how many in a row, and when the last was over
+local held = false -- a finger on it
+local down = false -- ...and what it has already done
 
 -- Set by Controllers/Home: one has started, and it's all over.
 Reveal.onStart = function(_e: Hatched) end
@@ -92,115 +139,10 @@ Reveal.onDone = function(_e: Hatched) end
 Reveal.stand = function(_e: Hatched): CFrame?
 	return nil
 end
-
--- How dark it is round the edges: 0 not at all, 1 as dark as it gets.
-local function dusk(much: number)
-	parts.round.Visible = much > 0.01
-	for _, side in parts.round:GetChildren() do
-		(side :: Frame).BackgroundTransparency = 1 - much
-	end
-end
-
-function Reveal.mount(parent: Instance, screen: Vector2)
-	small = math.min(screen.X, screen.Y) < 500
-	if gui then
-		gui:Destroy()
-	end
-	local on, g = Look.gui(parent, "Reveal", 25, true)
-	on.Enabled = false
-	gui = on
-	local touch = Instance.new("TextButton")
-	touch.Name = "Next"
-	touch.Text = ""
-	touch.AutoButtonColor = false
-	touch.BackgroundTransparency = 1
-	touch.Size = UDim2.fromScale(1, 1)
-	touch.Parent = g
-	touch.Activated:Connect(Reveal.skip)
-	local flash = Look.box(g, "Flash", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
-	flash.ZIndex = 5
-	parts.flash = flash
-	Shape.mount(g, small)
-	Headline.mount(g, screen.X, small)
-	-- (Dark all round while it's shut, so there's one thing to look at and the words have something to
-	-- stand on: from each side, and more from the top.)
-	local round = Look.box(g, "Round", UDim2.fromScale(1, 1))
-	round.Visible = false
-	for name, x in {
-		Top = { UDim2.fromScale(1, 0.5), UDim2.new(), 90, 0.12 },
-		Left = { UDim2.fromScale(0.4, 1), UDim2.new(), 0, 0.12 },
-		Right = { UDim2.fromScale(0.4, 1), UDim2.fromScale(0.6, 0), 180, 0.12 },
-		Under = { UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 270, 0.2 },
-	} :: { [string]: { any } } do
-		Look.shade(Look.box(round, name, x[1], x[2], NIGHT), Look.WHITE, Look.WHITE, x[3]).Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, x[4]), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 1) })
-	end
-	parts.round = round
-	dusk(0)
-	local veil = Look.box(g, "Veil", UDim2.fromScale(1, 1), nil, Look.INK, 1)
-	veil.ZIndex = 6
-	parts.veil = veil
-	local foot = Look.box(g, "Foot", UDim2.fromScale(1, 0.46), UDim2.fromScale(0, 0.54), Look.INK)
-	local fade = Look.shade(foot, Look.WHITE, Look.WHITE, 90)
-	fade.Transparency = NumberSequence.new(1, 0.35)
-	parts.foot = foot
-	-- (What it is, on a card of its own: the name, then how rare and what it earns side by side.)
-	local wide, high = if small then 470 else 700, if small then 132 else 206
-	local card = Look.box(g, "Card", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 1, if small then -10 else -34), Look.WHITE)
-	card.AnchorPoint = Vector2.new(0.5, 1)
-	Look.round(card, if small then 18 else 26)
-	Look.shade(card, Look.NIGHT, Look.NIGHTEST)
-	parts.edge = Look.edge(card, Look.VIOLET, if small then 3.5 else 5)
-	parts.card = card
-	parts.scale = Instance.new("UIScale")
-	parts.scale.Parent = card
-	parts.name = Look.text(card, "Name", if small then 34 else 54, true)
-	parts.name.Position = UDim2.fromOffset(0, if small then 5 else 9)
-	Look.outline(parts.name, if small then 3 else 5)
-	local pad, gap = if small then 12 else 20, if small then 8 else 12
-	local each, tall = (wide - pad * 2 - gap) / 2, if small then 30 else 46
-	for k, what in { "Rarity", "Income" } do
-		local pill = Look.box(card, what .. "Pill", UDim2.fromOffset(each, tall), UDim2.fromOffset(pad + (k - 1) * (each + gap), if small then 50 else 80), Look.WHITE, if k == 1 then 0 else 0.92)
-		Look.round(pill, -1)
-		local t = Look.text(card, what, if small then 17 else 25, true, if k == 1 then Look.WHITE else Palette.Lime)
-		t.Position, t.Size = pill.Position + UDim2.fromOffset(10, 0), UDim2.fromOffset(each - 20, tall)
-		t.ZIndex = 2
-		Look.outline(t, 2)
-		if k == 1 then
-			parts.pill, parts.rarity = pill, t
-		else
-			parts.income = t
-		end
-	end
-	parts.odds = Look.text(card, "Odds", if small then 14 else 19, true, Look.LILAC)
-	parts.odds.Position = UDim2.fromOffset(pad, if small then 85 else 134)
-	parts.odds.Size = UDim2.new(1, -pad * 2, 0, if small then 20 else 28)
-	parts.go = Look.text(card, "Go", if small then 13 else 17, true, Look.WHITE)
-	parts.go.Position = UDim2.fromOffset(0, if small then 106 else 168)
-	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
-	new.AnchorPoint = Vector2.new(0.5, 0.5)
-	new.Rotation = 7
-	new.ZIndex = 3
-	Look.round(new, 12)
-	Look.edge(new, Look.INK, 3)
-	local t = Look.text(new, "Text", if small then 22 else 34, true, Look.INK)
-	t.Size = UDim2.fromScale(1, 1)
-	t.Text = "NEW!"
-	parts.new = new
-	-- (Beside the card, under a thumb: only for a pet somebody would want to show.)
-	local send = Look.button(g, "Share", UDim2.fromOffset(if small then 104 else 150, if small then 46 else 62), Palette.Blue, "Share", if small then 20 else 27, Reveal.share)
-	send.AnchorPoint = Vector2.new(0, 1)
-	send.Position = UDim2.new(0.5, wide / 2 + (if small then 10 else 18), 1, if small then -12 else -38)
-	send.ZIndex = 4
-	send.Visible = false
-	parts.share = send
-	if dark then
-		dark:Destroy()
-	end
-	local d = Instance.new("ColorCorrectionEffect")
-	d.Name = "RevealDark"
-	d.Enabled = false
-	d.Parent = Lighting
-	dark = d
+-- Who's opening it. (tests/look.luau has its own.)
+Reveal.who = function(): Model?
+	local me = Players.LocalPlayer :: Player?
+	return if me then me.Character else nil
 end
 
 -- What the card says.
@@ -230,102 +172,562 @@ local function say(e: Hatched, finish: string?)
 	parts.go.Text = (if e.out then "" else "It rests until there's a stand free.  ") .. "Press to carry on"
 end
 
+function Reveal.mount(parent: Instance, screen: Vector2)
+	small = math.min(screen.X, screen.Y) < 500
+	if gui then
+		gui:Destroy()
+	end
+	local on, g = Look.gui(parent, "Reveal", 25, true)
+	on.Enabled = false
+	gui = on
+	local touch = Instance.new("TextButton")
+	touch.Name = "Next"
+	touch.Text = ""
+	touch.AutoButtonColor = false
+	touch.BackgroundTransparency = 1
+	touch.Size = UDim2.fromScale(1, 1)
+	touch.Parent = g
+	parts.touch = touch
+	-- (As it goes down, not as it comes up: it has to feel like you did it. Activated is for whatever has no down
+	-- of its own, a gamepad say.)
+	touch.InputBegan:Connect(function(input: InputObject)
+		local by = input.UserInputType
+		if by == Enum.UserInputType.MouseButton1 or by == Enum.UserInputType.Touch then
+			held, down = true, true
+			Reveal.skip()
+		end
+	end)
+	touch.InputEnded:Connect(function(input: InputObject)
+		local by = input.UserInputType
+		if by == Enum.UserInputType.MouseButton1 or by == Enum.UserInputType.Touch then
+			held = false
+		end
+	end)
+	touch.Activated:Connect(function()
+		held = false
+		if not down then
+			Reveal.skip()
+		end
+		down = false
+	end)
+	local flash = Look.box(g, "Flash", UDim2.fromScale(1, 1), nil, Look.WHITE, 1)
+	flash.ZIndex = 5
+	parts.flash = flash
+	Headline.mount(g, screen.X, small)
+	local cover = Look.box(g, "Veil", UDim2.fromScale(1, 1), nil, NIGHT, 1)
+	cover.ZIndex = 9
+	parts.veil = cover
+	-- (What to do, for whoever hasn't done it before; and the one line there is at the end of somebody's first.)
+	for name, about in { Tap = { if small then 40 else 66, if small then -18 else -56 }, Line = { if small then 30 else 52, if small then -26 else -64 } } :: { [string]: { number } } do
+		local words = Look.text(g, name, about[1], true, if name == "Tap" then Look.WHITE else Palette.Yellow)
+		words.AnchorPoint = Vector2.new(0.5, 1)
+		words.Position = UDim2.new(0.5, 0, 1, about[2])
+		words.ZIndex = 7
+		words.Visible = false
+		Look.outline(words, if small then 4 else 6)
+		local scale = Instance.new("UIScale")
+		scale.Parent = words
+		parts[name], parts[name .. "Scale"] = words, scale
+	end
+	local foot = Look.box(g, "Foot", UDim2.fromScale(1, 0.46), UDim2.fromScale(0, 0.54), Look.INK)
+	local fade = Look.shade(foot, Look.WHITE, Look.WHITE, 90)
+	fade.Transparency = NumberSequence.new(1, 0.35)
+	parts.foot = foot
+	-- (What it is, on a card of its own: the name, then how rare and what it earns side by side.)
+	local wide, high = if small then 470 else 700, if small then 154 else 240
+	local card = Look.box(g, "Card", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 1, if small then -10 else -34), Look.WHITE)
+	card.AnchorPoint = Vector2.new(0.5, 1)
+	Look.round(card, if small then 18 else 26)
+	Look.shade(card, Look.NIGHT, Look.NIGHTEST)
+	parts.edge = Look.edge(card, Look.VIOLET, if small then 3.5 else 5)
+	parts.card = card
+	parts.scale = Instance.new("UIScale")
+	parts.scale.Parent = card
+	parts.name = Look.text(card, "Name", if small then 34 else 54, true)
+	parts.name.Position = UDim2.fromOffset(0, if small then 5 else 9)
+	Look.outline(parts.name, if small then 3 else 5)
+	local pad, gap = if small then 12 else 20, if small then 8 else 12
+	local each, tall = (wide - pad * 2 - gap) / 2, if small then 30 else 46
+	for k, what in { "Rarity", "Income" } do
+		local pill = Look.box(card, what .. "Pill", UDim2.fromOffset(each, tall), UDim2.fromOffset(pad + (k - 1) * (each + gap), if small then 50 else 80), Look.WHITE, if k == 1 then 0 else 0.92)
+		Look.round(pill, -1)
+		local t = Look.text(card, what, if small then 17 else 25, true, if k == 1 then Look.WHITE else Palette.Lime)
+		t.Position, t.Size = pill.Position + UDim2.fromOffset(10, 0), UDim2.fromOffset(each - 20, tall)
+		t.ZIndex = 2
+		Look.outline(t, 2)
+		if k == 1 then
+			parts.pill, parts.rarity = pill, t
+		else
+			parts.income = t
+		end
+	end
+	parts.odds = Look.text(card, "Odds", if small then 14 else 19, true, Look.LILAC)
+	parts.odds.Position = UDim2.fromOffset(pad, if small then 85 else 134)
+	parts.odds.Size = UDim2.new(1, -pad * 2, 0, if small then 20 else 28)
+	-- (What it's for.)
+	parts.does = Look.text(card, "Does", if small then 18 else 26, true, Palette.Yellow)
+	parts.does.Position = UDim2.fromOffset(0, if small then 106 else 164)
+	parts.does.Text = "UNLEASH it in your next battle!"
+	Look.outline(parts.does, 2)
+	parts.go = Look.text(card, "Go", if small then 12 else 16, true, Look.WHITE)
+	parts.go.Position = UDim2.fromOffset(0, if small then 131 else 204)
+	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
+	new.AnchorPoint = Vector2.new(0.5, 0.5)
+	new.Rotation = 7
+	new.ZIndex = 3
+	Look.round(new, 12)
+	Look.edge(new, Look.INK, 3)
+	local t = Look.text(new, "Text", if small then 22 else 34, true, Look.INK)
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = "NEW!"
+	parts.new = new
+	-- (Beside the card, under a thumb: only for a pet somebody would want to show.)
+	local send = Look.button(g, "Share", UDim2.fromOffset(if small then 104 else 150, if small then 46 else 62), Palette.Blue, "Share", if small then 20 else 27, Reveal.share)
+	send.AnchorPoint = Vector2.new(0, 1)
+	send.Position = UDim2.new(0.5, wide / 2 + (if small then 10 else 18), 1, if small then -12 else -38)
+	send.ZIndex = 4
+	send.Visible = false
+	parts.share = send
+	-- (Another size of screen, in the middle of one.)
+	parts.card.Visible, parts.foot.Visible, parts.new.Visible = false, false, false
+	if running then
+		on.Enabled = true
+		say(running.e, running.e.finish)
+	end
+end
+
 local function ease(x: number): number
 	local k = math.clamp(x, 0, 1)
 	return k * k * (3 - 2 * k)
 end
-
-local function begin()
-	local first = table.remove(queue, 1)
-	if not first then
-		return
+local function to(r: Running, stage: any)
+	r.stage, r.t = stage, 0
+end
+-- A flash of the whole screen: never so many that they'd run together (three in a second is too many).
+local function blaze(r: Running, much: number)
+	if r.age - r.flashed > 0.42 then
+		r.flashed, r.bright = r.age, much * (if Effects.calm then 0.3 else 1)
 	end
-	local stage = Workspace:FindFirstChild("HomeModels") or Workspace
-	local e = first.e
-	local film = Films.list[e.rarity]
-	local away = film ~= nil and film.away
-	local frame = first.frame * CFrame.new(Plot.Nests[e.nest] or Plot.Nests[1])
-	local plan = Roll.plan(e.rarity, e.id, e.uid, e.finish, if film then film.burst else nil, away)
-	-- (No pillar of light where there's a sky painted behind it.)
-	local cocoon, pet = CocoonView.make(e.rarity, stage), PetView.make(e.id, stage, e.finish, { lit = true, shaft = if away then nil else 22 })
-	local set = Films.make(e.rarity, frame * CFrame.new(0, 2.9 - (if away then Films.DEEP else 0), 0), stage, cocoon, pet)
-	local skin: { Skin }? = nil
-	if not away then
-		skin = {}
-		for _, d in pet.model:GetDescendants() do
-			if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon then
-				table.insert(skin :: { Skin }, { p = d :: BasePart, colour = d.Color })
-			end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Setting it out
+---------------------------------------------------------------------------------------------------
+
+-- How far a pet reaches, at its own size: in front, and to the side. (Not what only goes round it.)
+local function reach(view: PetView.View): (number, number)
+	local front, wide = 1, 1
+	for _, d in view.model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.5 and d.Material ~= Enum.Material.Neon then
+			local p, big = d.CFrame.Position, math.min(d.Size.X, d.Size.Y, d.Size.Z) / 2
+			front, wide = math.max(front, -p.Z + big), math.max(wide, math.abs(p.X) + big)
 		end
 	end
+	return front, wide
+end
+
+-- (One thing a frame: a pet's a lot of parts, and so is a cocoon, and so are they. All of it's there long before
+-- it's needed, out of sight.)
+local BUILT = 3
+local function build(r: Running, camera: Camera?)
+	local e, home = r.e, r.home
+	r.built += 1
+	if r.built == 1 then
+		local cocoon = CocoonView.make(e.rarity, home)
+		local look = Pets.byId[e.id].look
+		local eyes: Shell.Eyes? = nil
+		if r.plan.eye and not r.film.stare then
+			eyes = { fur = look.fur, iris = look.iris or Palette.Rarity[e.rarity].glow, slit = look.snout == "cat" or look.snout == "dragon" }
+		end
+		r.shell = Shell.make(cocoon, home, BIG, eyes)
+		r.cocoon, r.egg = cocoon, Swell.cocoon(cocoon)
+	elseif r.built == 2 then
+		local pet = PetView.make(e.id, home, e.finish, { lit = true })
+		pet.glad = os.clock() -- (it doesn't jump up at the sight of you till it's down here with you)
+		local front, wide = reach(pet)
+		r.pet, r.body = pet, Swell.pet(pet)
+		-- (As tall as its kind is; or a little less, if it's wider than the screen would be.)
+		local shape = if camera and camera.ViewportSize.Y > 1 then camera.ViewportSize.X / camera.ViewportSize.Y else 1.7
+		r.grown = math.min(r.plan.high / pet.top, 0.62 * shape * 50 / wide)
+		r.back, r.wide = math.max(0, front * r.grown - 5), wide * r.grown
+		PetView.pose(pet, CF(0, -440, 0), 0, 0)
+	else
+		r.set = Films.make(e.rarity, r.at, home, r.cocoon :: CocoonView.View, r.shell :: Shell.Shell, r.pet :: PetView.View)
+		local who = Reveal.who()
+		r.you = Double.make(who, home)
+		if r.you and who then
+			-- (And whoever it's a copy of isn't seen meanwhile.)
+			for _, d in who:GetDescendants() do
+				if d:IsA("BasePart") then
+					table.insert(r.hid, d)
+				end
+			end
+		end
+		local lamp = Kit.block(home, "Sun", V(0.2, 0.2, 0.2), r.at * CF(9, 13, -24), Palette.White, { fade = 1, shadow = false })
+		Kit.light(lamp, Palette.White, 0, 60)
+		r.sun = lamp
+	end
+end
+
+local function set(e: Hatched, frame: CFrame, dark: boolean)
+	local now = os.clock()
+	row = if now - last < ROW or dark then row + 1 else 0
+	local home = Instance.new("Folder")
+	home.Name = "Hatching"
+	home.Parent = Workspace:FindFirstChild("HomeModels") or Workspace
+	local told = seen >= USED
+	seen += 1
 	running = {
-		e = e,
-		frame = frame,
-		age = 0,
-		plan = plan,
-		beat = 1,
-		pulse = 0,
-		stalled = false,
-		stamped = false,
-		burst = false,
-		rising = false,
-		tune = nil,
-		show = Pets.show(e.id, nil),
-		stays = if Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif e.new then STAYS.new else STAYS.usual,
-		cocoon = cocoon,
-		pet = pet,
-		skin = skin,
-		rays = Rays.make(stage, Palette.Rarity[plan.beats[1].rarity].glow),
-		face = frame,
-		start = nil,
-		over = false,
-		film = film,
-		set = set,
-		egg = if set then set.egg else frame,
-		cue = 1,
-		veil = nil,
+		e = e, base = frame, at = frame * LAWN, from = nil,
+		plan = Roll.plan(e.rarity, e.id, e.finish), film = Films.of(e.rarity),
+		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(2, (if told then 1.05 else 1) + row * 0.25), 
+		built = 0, home = home, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
+		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
+		grown = 1, back = 0, wide = 1, face = frame,
+		stays = if Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
+		eye = nil, look = Vector3.zero, tune = nil, light = nil, done = nil,
 	}
-	back = nil
 	Headline.clear()
-	Shape.clear()
-	Shape.prepare(plan.beats[1].id)
+	held = false
 	if gui then
 		gui.Enabled = true
+		parts.touch.Visible = true
 	end
-	Reveal.onStart(e)
+end
+local function begin(dark: boolean)
+	local first = table.remove(queue, 1)
+	if first then
+		set(first.e, first.frame, dark)
+		Reveal.onStart(first.e)
+	end
 end
 
 function Reveal.start(e: Hatched, base: CFrame)
 	table.insert(queue, { e = e, frame = base })
-	if not running and not trip then
-		begin()
+	if not running then
+		begin(false)
+	end
+end
+
+-- Somebody's very first, out of a cocoon that's in their hands or right in front of them: three presses, about
+-- four and a half seconds, no card and no money. The controller that calls this has to have the player standing
+-- on open ground, call Reveal.step every frame after its own camera, and put nothing else on the screen.
+--   from   where the cocoon is now (hide your own as you call this: it's this one from here on)
+--   pet    what the server says is in it: { rarity, id, finish? }
+--   words  the one line there is at the end ("Biscuit Pup is yours!" if there's none)
+--   done   it's over, and the camera's theirs again. The pet is standing at their side, and it's yours now: go on
+--          moving it with PetView.pose, or destroy its model once their own is there.
+-- Reveal.stop(camera) ends it early, whenever you like; `done` is still called, with nothing.
+function Reveal.first(from_: CFrame, pet: { rarity: string, id: string, finish: string? }, words: string?, done: (pet: PetView.View?) -> ())
+	if running then
+		Reveal.stop(Workspace.CurrentCamera)
+	end
+	local who = Reveal.who()
+	local root = who and who:FindFirstChild("HumanoidRootPart")
+	-- (They're where they are; it opens in front of them, the way they're facing the cocoon.)
+	local stood = if root and root:IsA("BasePart") then root.CFrame else from_ * CF(0, 0, 4)
+	local flat = (from_.Position - stood.Position) * V(1, 0, 1)
+	local way = if flat.Magnitude > 1 then flat.Unit else (stood.LookVector * V(1, 0, 1) + V(0, 0, -1e-3)).Unit
+	local ground = stood.Position - V(0, 3, 0)
+	local at = CFrame.lookAt(ground, ground - way) * CF(-YOU.X, 0, 0) * CF(0, 0, -YOU.Z)
+	local e: Hatched = { nest = 0, rarity = pet.rarity, id = pet.id, uid = 0, new = true, out = false, finish = pet.finish }
+	set(e, at * LAWN:Inverse(), false)
+	local r = running
+	if r then
+		r.plan = Roll.plan(e.rarity, e.id, e.finish, true)
+		r.base, r.from = nil, from_
+		r.stays = 1.5
+		r.done = done
+		parts.Line.Text = words or (Pets.title(e.id, e.finish) .. " is yours!")
 	end
 end
 
 function Reveal.running(): boolean
-	return running ~= nil or trip ~= nil or back ~= nil
+	return running ~= nil
 end
 
--- The camera's on the stage under the island: what goes with it (the weather) should stay behind.
-function Reveal.away(): boolean
+---------------------------------------------------------------------------------------------------
+-- What happens
+---------------------------------------------------------------------------------------------------
+
+local function crack(r: Running, now: number, eye: Vector3)
+	local shell, set, cocoon = r.shell, r.set, r.cocoon
+	if not shell or not set or not cocoon then
+		return
+	end
+	local of = #r.plan.lights
+	r.cracks += 1
+	r.since, r.beat, r.next = 0, 1, 0.5
+	local k = r.cracks
+	local final = k == of
+	local light = Palette.Rarity[r.plan.lights[k]].glow
+	Shell.tint(shell, light)
+	if not r.film.own then
+		Shell.crack(shell, k, of, now, if final then 4 elseif k == 1 then 1 else 2)
+	end
+	r.film.crack(set, k, of)
+	local at = cocoon.rig.root.CFrame.Position
+	local toward = (eye - at).Unit
+	Sounds.play("crack", { pitch = 0.8 + k * 0.1 })
+	Sounds.play("landBoom", { pitch = 1.1 + k * 0.08, volume = 0.25 + k * 0.12 })
+	Effects.bits(at + toward * 5, { Palette.Rarity[r.e.rarity].wraps[1], light, Palette.Rarity[r.e.rarity].wraps[2] }, 5 + k * 3, 24, 0.8, 1)
+	Effects.sparkle(at + toward * 5, light, 10 + k * 8, 26, 0.7)
+	Effects.shake(0.3 + k * 0.14)
+	Effects.punch(0.35 + k * 0.15)
+	Effects.kick(toward, 0.3)
+	Buzz.now(0.3 + k * 0.15, 0.12)
+	r.bright = 0
+	blaze(r, 0.2 + k * 0.08)
+	parts.flash.BackgroundColor3 = light:Lerp(Look.WHITE, 0.5)
+	if final then
+		to(r, "eye")
+		if r.plan.eye and not r.film.stare then
+			Shell.wake(shell)
+		end
+	end
+end
+
+-- It opens.
+local function burst(r: Running, now: number)
+	local shell, set, e = r.shell, r.set, r.e
+	if not shell or not set then
+		return
+	end
+	to(r, "out")
+	r.burst = now
+	local colour, light = Look.rarity(e.rarity), PetView.glow(e.id, e.finish)
+	local at = (r.at * CF(0, MIDDLE * BIG, 0)).Position
+	local fine = r.plan.eye
+	Shell.burst(shell, now)
+	r.film.open(set)
+	Sounds.stop("rise")
+	Sounds.play(if fine or e.finish then "revealBig" else "reveal")
+	Sounds.play("landBoom", { pitch = 0.8, volume = 0.7 })
+	r.flashed = -1
+	blaze(r, r.film.flash)
+	parts.flash.BackgroundColor3 = Look.WHITE
+	if r.film.flash > 0 then
+		Effects.hoop((r.at * CF(0, 0.5, 0)).Position, light, 60, 0.7)
+		Effects.sparkle(at, light, if fine then 60 else 36, 40, 1.2)
+		Effects.silk(at, { light, Palette.Rarity[e.rarity].wraps[1], colour, Palette.White }, if fine then 16 else 10)
+		Effects.bits(at, { colour, light, Palette.White }, if fine then 20 else 12, 44, 0.9, 1.3)
+		Effects.shake(if fine then 1 else 0.7)
+		Effects.punch(0.8)
+		Buzz.now(1, 0.3)
+	end
+end
+
+-- It says hello: and everything in front of it finds out.
+local function roar(r: Running)
+	local e = r.e
+	r.roared, r.blown = true, r.age
+	Voices.call(e.id, true)
+	local light = PetView.glow(e.id, e.finish)
+	local foot = (r.at * CF(0, 0.6, r.back * 0.5)).Position
+	Effects.hoop(foot, Palette.White, 74, 0.9)
+	Effects.hoop(foot, light, 110, 1.2)
+	Effects.dust((r.at * CF(YOU.X, 0, YOU.Z)).Position, 9)
+	Effects.shake(0.5 + r.plan.high * 0.012)
+	Effects.rumble(0.35 + r.plan.high * 0.012, math.min(1.1, r.plan.stands * 0.5))
+	Buzz.now(0.9, 0.35)
+	if r.done then
+		return
+	end
+	local about = Config.Rarities[e.rarity]
+	Headline.say(e.rarity, if about.chance > 0 then Pets.cocoonIn(e.rarity) else nil)
+	local f = if e.finish then Config.Finishes[e.finish] else nil
+	if f then
+		Headline.stamp("finish", string.upper(f.name) .. "  x" .. f.worth, light)
+	end
+	if r.plan.luck > 0 then
+		Headline.stamp("luck", Roll.WORDS[r.plan.luck], Palette.Lime)
+	end
+	-- (And then exactly how rare this one is.)
+	r.tune = r.t + 0.3
+end
+
+-- Down here with you.
+local function land(r: Running)
+	local e, pet = r.e, r.pet
+	r.landed, r.down = true, r.age
+	if not pet then
+		return
+	end
+	local at, light = r.face.Position + V(0, 1.5, 0), PetView.glow(e.id, e.finish)
+	Sounds.play("settle")
+	Voices.call(e.id, false)
+	Sounds.play(if r.plan.eye or e.finish then "fanfare" else "hatch")
+	Effects.sparkle(at, light, 26, 14, 0.8)
+	Effects.ring(at - V(0, 1.2, 0), light, 9, 0.4)
+	Buzz.now(0.3, 0.08)
+	pet.glad = -math.huge -- (and now it's seen you)
+	if r.done then
+		return
+	end
+	say(e, e.finish)
+end
+
+-- All of it out of the world and off the screen, at once. `keep`: but not the pet.
+local function clear(keep: boolean?)
 	local r = running
-	return r ~= nil and r.film ~= nil and r.film.away and r.age >= r.plan.own + CUT
+	if not r then
+		return
+	end
+	running = nil
+	last = os.clock()
+	held = false
+	Sounds.stop("rise")
+	if r.shell then
+		Shell.clear(r.shell)
+	end
+	Double.drop(r.you)
+	if keep and r.pet then
+		r.pet.model.Parent = Workspace:FindFirstChild("HomeModels") or Workspace
+	end
+	r.home:Destroy()
+	for _, p in r.hid do
+		p.LocalTransparencyModifier = 0
+	end
+	if r.light then
+		Mood.filmed()
+	end
+	Headline.clear()
+	parts.flash.BackgroundTransparency = 1
+	for _, name in { "card", "foot", "new", "share", "Tap", "Line" } do
+		parts[name].Visible = false
+	end
 end
 
+-- Its owner's again: the camera, and the pet off to its stand.
+local function finish(camera: Camera?)
+	local r = running
+	if not r then
+		return
+	end
+	local e, pet, done = r.e, r.pet, r.done
+	local stand = if #queue == 0 and e.out and r.base and pet then Reveal.stand(e) else nil
+	if done or stand then
+		-- (Its own size exactly, however it got here.)
+		if r.body and pet then
+			Swell.to(r.body, 1)
+		end
+	end
+	clear(done ~= nil or stand ~= nil)
+	if #queue > 0 then
+		Reveal.onDone(e)
+		begin(true)
+		return
+	end
+	if camera and from then
+		camera.CFrame = from
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	from = nil
+	veil = 1
+	parts.touch.Visible = false
+	Sounds.play("close")
+	if done then
+		done(pet)
+	elseif stand and pet and r.base then
+		local trail = Instance.new("Trail")
+		for k, y in { 1.1, -0.9 } do
+			local a = Instance.new("Attachment")
+			a.Name = "Silk" .. k
+			a.Position = V(0, 1.6 + y, 0)
+			a.Parent = pet.rig.root
+			if k == 1 then
+				trail.Attachment0 = a
+			else
+				trail.Attachment1 = a
+			end
+		end
+		trail.Name = "Silk"
+		trail.Color = ColorSequence.new(PetView.glow(e.id, e.finish), Palette.White)
+		trail.LightEmission, trail.LightInfluence = 0.7, 0
+		trail.Lifetime = 0.5
+		trail.Transparency = NumberSequence.new(0.25, 1)
+		trail.WidthScale = NumberSequence.new(1, 0.15)
+		trail.Parent = pet.model
+		table.insert(trips, { e = e, pet = pet, base = r.base, to = stand, age = 0, spark = 0, hop = 0, down = false })
+	else
+		Reveal.onDone(e)
+	end
+end
+
+-- In at the door, over the floor, and up on its stand: from there on it's the base's own pet, and earning.
+local function trot(now: number, dt: number)
+	for k = #trips, 1, -1 do
+		local p = trips[k]
+		if p.down then
+			-- (A frame after the one that lives there has been put out: never a moment with neither.)
+			p.pet.model:Destroy()
+			table.remove(trips, k)
+			continue
+		end
+		p.age += dt
+		local x = math.clamp((p.age - CROUCH) / FLY, 0, 1)
+		local door, stand = p.base * V(0, Plot.FLOOR, -21), p.to.Position
+		local inside = p.base:PointToObjectSpace(stand)
+		local under = p.base * V(inside.X * 0.75, Plot.FLOOR, math.min(-30, inside.Z + 12))
+		local at: Vector3
+		local ahead: Vector3
+		if x < 0.55 then
+			local n = x / 0.55
+			at, ahead = door:Lerp(under, n), under - door
+		else
+			-- (And up.)
+			local n = (x - 0.55) / 0.45
+			local top = (under + stand) / 2 + V(0, 6.5, 0)
+			at = under * (1 - n) ^ 2 + top * 2 * n * (1 - n) + stand * n ^ 2
+			ahead = stand - under
+			if p.hop == 0 then
+				p.hop = 1
+				Sounds.play("hop")
+			end
+		end
+		local flat = V(ahead.X, 0, ahead.Z)
+		local face = if flat.Magnitude > 0.1 then CFrame.lookAt(Vector3.zero, flat) else p.to.Rotation
+		PetView.pose(p.pet, CF(at) * face:Lerp(p.to.Rotation, ease((x - 0.7) / 0.3)), now, if x > 0 and x < 1 then 0.7 else 0)
+		if p.age - p.spark > 0.07 and x < 1 then
+			p.spark = p.age
+			Effects.sparkle(at + V(0, 1.4, 0), PetView.glow(p.e.id, p.e.finish), 3, 5, 0.6)
+		end
+		if x >= 1 then
+			p.down = true
+			local light = PetView.glow(p.e.id, p.e.finish)
+			Sounds.play("settle")
+			Sounds.play("coins")
+			Effects.ring(stand, light, 11, 0.45)
+			Effects.sparkle(stand + V(0, 1, 0), light, 16, 12, 0.6)
+			Effects.word("+" .. Short.money(Economy.petIncome({ uid = 0, id = p.e.id, level = 1, finish = p.e.finish })), stand + V(0, 4.6, 0), Palette.Lime, 40)
+			Reveal.onDone(p.e)
+		end
+	end
+end
+
+-- A press. It always moves it on: a crack; whatever's looking at you; the giant, down here; and off.
 function Reveal.skip()
-	local p = trip
-	if p then
-		p.age = math.max(p.age, CROUCH + FLY + STAY)
-		return
-	end
 	local r = running
-	if not r or r.veil or Reveal.sharing then
+	if not r or Reveal.sharing then
 		return
 	end
-	if r.age < r.plan.burst then
-		r.age = r.plan.burst
-	elseif r.age > r.plan.burst + 0.7 then
-		r.over = true
+	if r.stage == "hush" or r.stage == "shell" then
+		r.asked = math.min(r.asked + 1, 2)
+	elseif r.stage == "eye" then
+		if r.t > 0.4 then
+			r.t = 99
+		end
+	elseif r.stage == "out" then
+		-- (Not in the first half second: somebody hammering on the shell wants to see what's in it.)
+		if r.t > 0.6 then
+			r.t = 99
+		end
+	elseif r.stage == "yours" then
+		if r.t < TUMBLE then
+			r.t = TUMBLE
+		elseif r.t > TUMBLE + 0.35 then
+			r.t = 99
+		end
 	end
 end
 
@@ -334,7 +736,7 @@ end
 local shares = true
 function Reveal.share()
 	local r = running
-	if not r or r.veil or Reveal.sharing then
+	if not r or r.stage ~= "yours" or Reveal.sharing then
 		return
 	end
 	Reveal.sharing = true
@@ -348,216 +750,24 @@ function Reveal.share()
 	end)
 end
 
--- Everything of it off the screen and out of the world, at once: all but the pet, if it's `off` to its
--- stand (the card goes by itself then).
-local function clear(off: boolean?)
-	local r = running
-	if not r then
-		return
-	end
-	running = nil
-	Sounds.stop("rise")
-	if r.set then
-		r.set.home:Destroy()
-	end
-	r.cocoon.built.model:Destroy()
-	r.rays.part:Destroy()
-	Shape.clear()
-	if dark then
-		dark.Enabled = false
-	end
-	parts.flash.BackgroundTransparency = 1
-	if not off then
-		dusk(0)
-	end
-	parts.new.Visible = false
-	parts.share.Visible = false
-	if not off then
-		Headline.clear()
-		parts.veil.BackgroundTransparency = 1
-		r.pet.model:Destroy()
-		Reveal.onDone(r.e)
-	end
-end
-local function finish(camera: Camera?)
-	local r = running
-	if not r then
-		return
-	end
-	local away = r.film ~= nil and r.film.away
-	if away and camera and from then
-		camera.CFrame = from
-	end
-	-- (Straight on to the next one, if there's another waiting; and nobody who's asked for calm is flown about.)
-	local to = if camera and #queue == 0 and r.e.out and not Effects.calm then Reveal.stand(r.e) else nil
-	if camera and to then
-		local at = if away then r.frame * CFrame.new(0, 2.9, 0) * CFrame.Angles(0, math.pi / 2, 0) else r.face
-		if away then
-			camera.CFrame = CFrame.lookAt((r.frame * CFrame.new(-11, 7.6, 1)).Position, at.Position + Vector3.new(0, 1, 0))
-		end
-		clear(true)
-		trip = { e = r.e, pet = r.pet, from = at, to = to, eye = camera.CFrame.Position, look = at.Position + Vector3.new(0, 1, 0), age = 0, spark = 0, down = false, gone = false, lift = away }
-		local trail = Instance.new("Trail")
-		local glow = PetView.glow(r.e.id, r.e.finish)
-		for k, y in { 1.1, -0.9 } do
-			local a = Instance.new("Attachment")
-			a.Name = "Silk" .. k
-			a.Position = Vector3.new(0, 1.6 + y, 0)
-			a.Parent = r.pet.rig.root
-			if k == 1 then
-				trail.Attachment0 = a
-			else
-				trail.Attachment1 = a
-			end
-		end
-		trail.Name = "Silk"
-		trail.Color = ColorSequence.new(glow, Palette.White)
-		trail.LightEmission, trail.LightInfluence = 0.7, 0
-		trail.Lifetime = 0.5
-		trail.Transparency = NumberSequence.new(0.25, 1)
-		trail.WidthScale = NumberSequence.new(1, 0.15)
-		trail.Parent = r.pet.model
-		Sounds.play("close")
-		return
-	end
-	if not away then
-		-- (The pet goes off to its stand in a puff.)
-		Effects.sparkle((r.frame * CFrame.new(0, 4.4, 0)).Position, PetView.glow(r.e.id, r.e.finish), 22, 16, 0.6)
-	end
-	clear()
-	if #queue > 0 then
-		begin()
-	else
-		Sounds.play("close")
-		back = { from = if camera then camera.CFrame else CFrame.new(), to = from or CFrame.new(), age = 0, veil = away }
-	end
-end
-
--- The card, and what's stamped above it, on their way out. `x`: how far, 0 to 1.
-local function putAway(x: number, hidden: boolean)
-	if parts.round.Visible then
-		dusk(math.min(1 - parts.round.Top.BackgroundTransparency, 0.75 * (1 - x)))
-	end
-	parts.scale.Scale = math.max(0.02, 1 - x * x)
-	parts.card.Visible = x < 1 and not hidden
-	parts.foot.Visible = x < 1 and not hidden
-end
-
--- The card away, and the camera back where it was.
-local function leave(dt: number, camera: Camera?)
-	local b = back
-	if not b then
-		return
-	end
-	b.age += dt
-	local x = math.clamp(b.age / (if b.veil then LIFT else BACK), 0, 1)
-	-- (Back from the stage, the screen clears; the card went while it was covered.)
-	parts.veil.BackgroundTransparency = if b.veil then x else 1
-	putAway(if b.flown then 1 else math.min(1, x / 0.5), b.veil)
-	if camera and from and camera.CameraType == Enum.CameraType.Scriptable then
-		camera.CFrame = b.from:Lerp(b.to, ease(x))
-	end
-	if x >= 1 then
-		Reveal.stop(camera)
-	end
-end
-
--- Down on its stand: from here on it's the base's own pet, and earning.
-local function land(now: number)
-	local p = trip
-	if not p or p.down then
-		return
-	end
-	p.down = true
-	local at, light = p.to.Position, PetView.glow(p.e.id, p.e.finish)
-	Sounds.play("settle")
-	Sounds.play("coins")
-	Effects.ring(at, light, 11, 0.45)
-	Effects.sparkle(at + Vector3.new(0, 1, 0), light, 16, 12, 0.6)
-	Effects.word("+" .. Short.money(Economy.petIncome({ uid = 0, id = p.e.id, level = 1, finish = p.e.finish })), at + Vector3.new(0, 4.6, 0), Palette.Lime, 40)
-	Reveal.onDone(p.e)
-end
-
-local function fly(now: number, dt: number, camera: Camera?)
-	local p = trip
-	if not p then
-		return
-	end
-	if p.down and not p.gone then
-		-- (A frame later, when the one that lives there has been put out: never a moment with neither.)
-		p.gone = true
-		p.pet.model:Destroy()
-	end
-	local was = p.age
-	p.age += dt
-	if was < CROUCH and p.age >= CROUCH then
-		Sounds.play("hop")
-	end
-	local x = math.clamp((p.age - CROUCH) / FLY, 0, 1)
-	local along = ease(x) * 0.6 + x * 0.4
-	local a, c = p.from.Position, p.to.Position
-	local top = (a + c) / 2 + Vector3.new(0, 9.5, 0)
-	local at = a * (1 - along) ^ 2 + top * 2 * along * (1 - along) + c * along ^ 2
-	if not p.down then
-		local dip = math.sin(math.clamp(p.age / CROUCH, 0, 1) * math.pi) * 0.55
-		-- (Nose up on the way up, and down on the way down.)
-		local turn = p.from.Rotation:Lerp(p.to.Rotation, along) * CFrame.Angles(math.sin(x * math.pi * 2) * 0.3, 0, 0)
-		PetView.pose(p.pet, CFrame.new(at - Vector3.new(0, dip, 0)) * turn, now, if x > 0 and x < 1 then 0.6 else 0)
-		if x > 0 and p.age - p.spark > 0.055 then
-			p.spark = p.age
-			Effects.sparkle(at + Vector3.new(0, 1.4, 0), PetView.glow(p.e.id, p.e.finish), 4, 5, 0.6)
-		end
-	end
-	if p.lift then
-		parts.veil.BackgroundTransparency = math.clamp(p.age / LIFT, 0, 1)
-	end
-	local gone = math.min(1, p.age / 0.18)
-	putAway(gone, p.lift)
-	Headline.step(dt, 1 - gone)
-	if gone >= 1 then
-		Headline.clear()
-	end
-	if camera then
-		-- (In front of the stand by the time it's there, having watched it all the way over.)
-		local reach = ease((p.age - 0.05) / (CROUCH + FLY))
-		local eye = p.eye:Lerp((p.to * CFrame.new(0, 5.4, -15)).Position, reach)
-		camera.CFrame = CFrame.lookAt(eye, p.look:Lerp(at + Vector3.new(0, 1.5, 0), math.min(1, p.age / 0.25)))
-	end
-	if x >= 1 then
-		land(now)
-	end
-	if p.age >= CROUCH + FLY + STAY then
-		if not p.gone then
-			p.pet.model:Destroy()
-		end
-		trip = nil
-		parts.veil.BackgroundTransparency = 1
-		if #queue > 0 then
-			begin()
-		else
-			back = { from = if camera then camera.CFrame else CFrame.new(), to = from or CFrame.new(), age = 0, veil = false, flown = true }
-		end
-	end
-end
-
--- It's over, whatever it was in the middle of (they've left home, say).
+-- Left in the middle of it, or somebody else wants the screen: everything as it was, at once.
 function Reveal.stop(camera: Camera?)
-	if not running and not trip and not back then
+	if not running and #trips == 0 and veil == 0 and #queue == 0 then
 		return
 	end
+	local r = running
 	clear()
-	local p = trip
-	trip = nil
-	if p then
+	table.clear(queue)
+	for _, p in trips do
 		p.pet.model:Destroy()
 		if not p.down then
 			Reveal.onDone(p.e)
 		end
 	end
-	Headline.clear()
+	table.clear(trips)
+	veil = 0
 	parts.veil.BackgroundTransparency = 1
-	table.clear(queue)
-	back = nil
+	parts.touch.Visible = false
 	if gui then
 		gui.Enabled = false
 	end
@@ -566,319 +776,357 @@ function Reveal.stop(camera: Camera?)
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	from = nil
+	if r and r.done then
+		r.done(nil)
+	elseif r then
+		Reveal.onDone(r.e)
+	end
 end
 
--- Where something is on this screen, in the screen's own measure.
-local function onScreen(camera: Camera, at: Vector3): Vector2?
-	local p, view = camera.CFrame:PointToObjectSpace(at), camera.ViewportSize
-	if p.Z > -1 or view.Y < 1 then
-		return nil
+---------------------------------------------------------------------------------------------------
+-- A frame of it
+---------------------------------------------------------------------------------------------------
+
+-- How big it is as it comes out, and where its feet are (from the grass it's on), `t` after the shell went.
+local COMES = { up = 0.34, down = 0.75, water = 0.8, dark = 0.7 }
+local function coming(r: Running, t: number): (number, Vector3, number)
+	local long = COMES[r.film.come]
+	local x = math.clamp(t / long, 0, 1)
+	local high = r.plan.high
+	if r.film.come == "up" then
+		-- (Out of the shell, from the size of that: past what it is, and back.)
+		local small = MIDDLE * 1.6 * BIG / high
+		return small + (1 - small) * Effects.pop(x), V(0, (1 - ease(x)) * 3, r.back * ease(x)), x
+	elseif r.film.come == "down" then
+		-- (On its wings.)
+		local left = (1 - x) ^ 2
+		return 0.55 + 0.45 * ease(x * 1.4), V(0, left * high * 0.75, r.back + left * 8), x
+	elseif r.film.come == "water" then
+		-- (Straight up out of it, higher than it'll stand, and down again.)
+		local up = -high * 1.02 * (1 - x) ^ 2 + math.sin(x * math.pi) * high * 0.24
+		return 1, V(0, if x >= 1 then 0 else up, r.back), x
 	end
-	local up = math.tan(math.rad(camera.FieldOfView) / 2) * -p.Z
-	return Vector2.new((p.X / (up * view.X / view.Y) + 1) / 2 * view.X, (1 - p.Y / up) / 2 * view.Y) / Look.scale
+	-- (Out of the dark it was standing in, a step nearer.)
+	return 1, V(0, 0, r.back + 11 * (1 - ease(x))), x
 end
 
--- One beat of it: another kind, or another shape.
-local NOTES = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21 } -- a scale with no wrong notes in it, going up
-local function strike(r: Running, beat: Roll.Beat, k: number)
-	local glow = Palette.Rarity[beat.rarity].glow
-	local away = r.film ~= nil and r.film.away
-	local great = beat.what == "own" and r.show >= 2
-	r.pulse = 1
-	Rays.tint(r.rays, glow)
-	if beat.what == "climb" or beat.what == "own" then
-		Headline.say(beat.rarity, beat.one)
-	elseif beat.what == "lock" then
-		Headline.odds(beat.one)
+-- Where whoever's looking is, and what at (from the grass it's on). `shape`: how wide the screen is for its height.
+local function view(r: Running, shape: number, small_: boolean): (Vector3, Vector3, number)
+	local tan = 0.7 -- (half as high as a 70 degree view is, one stud away)
+	if r.stage == "yours" or r.stage == "back" then
+		local near = if shape < 1 then 13 else 9.6
+		local pet = r.pet
+		-- (Two of them, over the card.)
+		local tall = if pet then pet.top else 2
+		near += math.max(0, tall - 4) * 0.8
+		local mid = YOU + V(if small_ then 0 else -1.9 - tall * 0.16, 0, 0)
+		return mid + V(-1.6, 3.6, -near), mid + V(0, if small_ then (if shape < 1 then 3 else 2.4) else 1.4, 0), 9
+	elseif r.stage == "out" then
+		local high, wide = r.plan.high, r.wide
+		-- (All of it, from down here where you are.)
+		local far = math.max(high * 0.92 / (2 * tan) * 1.32, wide * 1.12 / (tan * shape), 15)
+		far = math.min(far, 56 + r.back)
+		return V(-1.5 - high * 0.03, 2, r.back - far - r.t * 0.5), V(0, high * 0.43, r.back), 7
 	end
-	if away and beat.what == "own" then
-		Shape.clear()
-	else
-		Shape.show(beat.id, glow)
+	-- (Close, and lower than your own eyes; nearer with every crack.)
+	local near = 1 - 0.8 ^ (r.cracks * 1.2)
+	local far = (if shape < 1 then 26 else 22.5) - near * 7
+	local eye = r.stage == "eye"
+	if eye and r.film.gaze then
+		-- (It's looking down at you from up there.)
+		return V(0.4, 1.8, -25), V(0, 6.5 + 9 * ease((r.t - 0.35) / 0.5), 0), 8
 	end
-	local next_ = r.plan.beats[k + 1]
-	if next_ and not (away and next_.what == "own") then
-		Shape.prepare(next_.id)
+	local up = MIDDLE * BIG
+	return V(-0.6 - near * 1.2, 2.2 + near * 0.9, -far), V(0.5, up * 0.92, 0), if eye then 6 else 5
+end
+
+local GAPS = { 0.86, 0.6, 0.44, 0.34 } -- between heartbeats, by how many cracks there are
+
+local function holding(): boolean
+	return held or UserInputService:IsKeyDown(Enum.KeyCode.E) or UserInputService:IsKeyDown(Enum.KeyCode.Space)
+end
+
+local function hint(r: Running, now: number)
+	local label = parts.Tap :: TextLabel
+	local on = (r.stage == "shell" or (r.stage == "hush" and r.t > LOWER)) and (seen <= USED or r.done ~= nil)
+	label.Visible = on
+	if on then
+		local told, by = pcall(UserInputService.GetLastInputType, UserInputService)
+		label.Text = if told and by == Enum.UserInputType.Gamepad1 then "PRESS A!" elseif UserInputService.TouchEnabled and not UserInputService.MouseEnabled then "TAP IT!" else "CLICK IT!"
+		parts.TapScale.Scale = 1 + 0.08 * math.sin(now * 9) + 0.16 * r.beat
 	end
-	local egg = r.frame * CFrame.new(0, 5.4, 0)
-	if great then
-		-- (The kind it really is, after stopping short of it.)
-		Sounds.play("landBoom", { volume = 0.8 })
-		Sounds.play("revealBig", { volume = 0.7 })
-		Effects.shake(0.8)
-		Effects.punch(0.6)
-		if not away then
-			Effects.ring(egg.Position, glow, 24, 0.5)
-			Effects.sparkle(egg.Position, glow, 30, 22, 0.8)
+end
+
+local function play(r: Running, now: number, dt: number, camera: Camera?)
+	local e, plan, film = r.e, r.plan, r.film
+	-- (It waits for its pieces to be there, and for a picture of it to be taken.)
+	local wait = Reveal.sharing or (r.built < BUILT and r.stage == "hush" and r.t >= LOWER)
+	if r.built < BUILT then
+		build(r, camera)
+	end
+	local step = if wait then 0 else dt
+	local pace = r.pace
+	r.t += step * (if r.stage == "yours" and r.t > TUMBLE then 1 else pace)
+	r.age += step
+	r.since += step * pace
+	r.beat = math.max(0, r.beat - dt * 3.4)
+	local cocoon, egg, shell, pet, body, set = r.cocoon, r.egg, r.shell, r.pet, r.body, r.set
+	if not cocoon or not egg or not shell or not pet or not body or not set then
+		-- (The first frame or two: the screen's only just going.)
+		if cocoon then
+			CocoonView.pose(cocoon, CF(0, -440, 0), now, 1)
 		end
 		return
 	end
-	Sounds.play("pop", { pitch = 0.9 + k * 0.03 })
-	Sounds.play("ding", { pitch = 0.62 * 2 ^ (NOTES[math.min(k, #NOTES)] / 12), volume = if beat.what == "shape" then 0.22 else 0.4 })
-	if beat.what == "lock" then
-		Sounds.play("crack")
-		Effects.sparkle(egg.Position, glow, 20, 18, 0.6)
-		Effects.shake(0.35)
-		Effects.punch(0.4)
-	else
-		Effects.sparkle(egg.Position, glow, 5, 14, 0.5)
-		Effects.punch(0.16)
-	end
-end
+	local eyeAt = if camera then camera.CFrame.Position else (r.at * CF(0, 3, -22)).Position
+	local cut = r.from ~= nil -- nothing cuts: it's all right here
+	local usual = if seen <= 1 and not r.done then 1 else 2
 
--- How lucky, and in what finish: each lands by itself.
-local function stamp(r: Running)
-	local e, plan = r.e, r.plan
-	local f = if e.finish then Config.Finishes[e.finish] else nil
-	if f then
-		local light = PetView.glow(e.id, e.finish)
-		Headline.stamp("finish", string.upper(f.name) .. "  x" .. f.worth, light)
-		Shape.gild(light)
-		Rays.tint(r.rays, light)
-		Sounds.play("bloomLit")
-		Effects.sparkle((r.frame * CFrame.new(0, 5.4, 0)).Position, light, 26, 20, 0.8)
-		if not r.burst then
-			Headline.odds(Pets.oneIn(e.id, e.finish))
+	-- What's next.
+	if r.stage == "hush" and r.t >= HUSH[usual] then
+		to(r, "shell")
+		r.since = 0
+	end
+	if r.stage == "shell" then
+		local own = r.since >= WAIT[usual]
+		local asked = r.asked > 0 and (r.cracks == 0 or r.since >= GAP * pace)
+		local on = holding() and r.since >= HELD * pace
+		if own or asked or on then
+			r.asked = math.max(0, r.asked - 1)
+			crack(r, now, eyeAt)
+		end
+	elseif r.stage == "eye" then
+		local long = if film.stare or plan.eye then film.look elseif film.own then 0.9 else 0.2
+		if r.done then
+			long = math.min(long, 0.3)
+		end
+		if r.t >= long then
+			burst(r, now)
+		end
+	elseif r.stage == "out" then
+		if not r.roared and r.t >= COMES[film.come] * 0.85 then
+			roar(r)
+		end
+		if r.t >= COMES[film.come] + plan.stands then
+			if not r.roared then
+				roar(r)
+			end
+			to(r, "yours")
+			Headline.fade()
+			Sounds.play("hop")
+		end
+	elseif r.stage == "yours" then
+		if not r.landed and r.t >= TUMBLE then
+			land(r)
+		end
+		if r.t >= TUMBLE + r.stays then
+			to(r, "back")
 		end
 	end
-	if plan.luck > 0 then
-		Headline.stamp("luck", Roll.WORDS[plan.luck], Palette.Lime)
-	end
-	if f or plan.luck > 0 then
-		Sounds.play("grip")
-		Effects.shake(0.3 + plan.luck * 0.15)
-	end
-end
-
--- (After the game's own camera has moved for this frame.)
-function Reveal.step(now: number, dt: number, camera: Camera?)
-	leave(dt, camera)
-	fly(now, dt, camera)
-	local r = running
-	if not r or not gui then
+	if r.stage == "back" and r.t >= DIP then
+		finish(camera)
 		return
 	end
-	local e, plan = r.e, r.plan
-	local OWN, BURST = plan.own, plan.burst
-	-- (It waits for a picture of it to be taken.)
-	r.age += if Reveal.sharing and r.age > BURST then 0 else dt
-	local t = r.age
-	local film, set = r.film, r.set
-	local away = film ~= nil and film.away
-	local colour, glow = Look.rarity(e.rarity), Palette.Rarity[e.rarity].glow
-	local grand = Config.Rarities[e.rarity].show >= 1
-	local own = t - OWN -- since its kind was named: what its own opening goes by
-	-- (Where it's happening: over the nest, or on the stage.)
-	local there = away and own >= CUT
-	local frame = if there then r.frame * CFrame.new(0, -Films.DEEP, 0) else r.frame
-	if film and away then
-		parts.veil.BackgroundColor3 = film.veil
-		local on = if own < CUT then own / CUT else 1 - (own - CUT) / LIFT
-		if r.veil then
-			r.veil += dt
-			on = r.veil / (LIFT * 0.6)
-		end
-		parts.veil.BackgroundTransparency = 1 - math.clamp(on, 0, 1)
+	if r.tune and r.stage == "out" and r.t >= r.tune then
+		r.tune = nil
+		Headline.odds(Pets.oneIn(e.id, e.finish))
 	end
-	-- (The world goes quiet and dark while it opens, more so for a rare one, and comes back with the light.)
-	if dark then
-		dark.Enabled = not Effects.calm and not there
-		local deep = if t < BURST then math.clamp(t / 0.6, 0, 1) else math.clamp(1 - (t - BURST) / 1.6, 0, 1)
-		local more = if r.show >= 2 then math.clamp(own / 0.4, 0, 1) else 0
-		local set_ = film and film.deep or 1
-		dark.Brightness = -(0.07 + (0.16 * set_ - 0.07) * more) * deep
-		dark.Saturation = -(0.16 + (if film and film.tint then -0.06 else 0.19) * more) * deep
-		dark.TintColor = if film and film.tint then Palette.White:Lerp(film.tint, deep * more) else Palette.White
+
+	-- The light of it.
+	local evening, glow = film.night, PetView.glow(e.id, e.finish)
+	local out = r.stage == "out" or r.stage == "yours" or r.stage == "back"
+	r.sky = math.clamp(r.sky + (if out then step * 2.4 else 0), 0, 1)
+	local outside = cut or r.stage ~= "hush" or r.t >= LOWER
+	if outside then
+		r.light = if r.sky > 0 then Mood.mix(evening, Films.sky(evening, glow), ease(r.sky)) else evening
+		Mood.film(r.light :: Mood.Light, if cut and r.stage == "hush" then ease(r.t / 0.5) else 1)
 	end
-	-- Its beats. (What's been skipped over isn't seen or heard all at once.)
-	r.pulse = math.max(0, r.pulse - dt * 4.5)
-	local beat = plan.beats[r.beat]
-	while beat and t >= beat.at do
-		if t < BURST and t - beat.at < 0.2 then
-			strike(r, beat, r.beat)
-		end
-		r.beat += 1
-		beat = plan.beats[r.beat]
-	end
-	if plan.stall and not r.stalled and t >= plan.stall then
-		r.stalled = true
-		if t < OWN then
-			Headline.stall()
-			Shape.dull()
-			Sounds.play("beat")
+
+	-- The beating of it.
+	if r.stage == "hush" or r.stage == "shell" then
+		r.next -= step * pace
+		if r.next <= 0 then
+			r.next = GAPS[math.min(#GAPS, r.cracks + 1)]
+			r.beat = 1
+			Sounds.play("beat", { pitch = 0.8 + r.cracks * 0.1, volume = 0.6 + r.cracks * 0.12 })
+			Buzz.now(0.12, 0.06)
 		end
 	end
-	if not r.stamped and t >= plan.stamp then
-		r.stamped = true
-		stamp(r)
+
+	-- The cocoon: up out of its nest; and then out here, three times as big as you, and still coming up.
+	local stir = r.beat * r.beat
+	if not outside then
+		local nest = (r.base :: CFrame) * CF(Plot.Nests[e.nest] or Plot.Nests[1])
+		CocoonView.pose(cocoon, nest * CF(0, 5.4 + 3 * ease(r.t / LOWER), 0) * A(0, math.pi / 2, 0), now, 2)
+	elseif not (out and shell.gone) then
+		local x = if r.stage == "hush" then ease((r.t - (if cut then 0 else LOWER)) / 0.42) else 1
+		local size = 1 + (BIG - 1) * x
+		Swell.to(egg, size)
+		set.size = egg.by
+		local cracks = r.cracks
+		local quiet = r.stage == "eye"
+		-- (Shaking to get out; and not a breath, once something's looking.)
+		local rock = if quiet or out then 0 else (0.012 + cracks * 0.014) * math.sin(now * 31) + 0.05 * stir * math.sin(now * 12)
+		local moved = film.move(set, r.age, now, cracks, r.since)
+		local near = V(0, stir * 0.35, -stir * (0.35 + cracks * 0.12))
+		local root = r.at * moved * CF(V(0, MIDDLE * size, 0) + near) * A(rock * 0.5, rock * 0.7, rock)
+		local start = r.from
+		if start and x < 1 then
+			root = start:Lerp(root, x)
+		end
+		if x < 1 then
+			CocoonView.pose(cocoon, root, now, 1.5)
+		else
+			Shell.step(shell, root, now, dt, stir, cracks, quiet, eyeAt)
+		end
+		if quiet then
+			if film.stare then
+				film.stare(set, r.t, now)
+			elseif plan.eye then
+				-- (It opens a crack; it opens. One side, the other; and there you are.)
+				local wide = 0.3 * ease(r.t / 0.12) + 0.7 * ease((r.t - 0.2) / 0.16)
+				local aside = ease((r.t - 0.22) / 0.1) - 2 * ease((r.t - 0.4) / 0.1) + ease((r.t - 0.58) / 0.08)
+				local awe = ease((r.t - 0.68) / 0.08)
+				Shell.stare(shell, math.min(1, wide) * (0.86 + 0.14 * awe), aside, awe)
+				if awe > 0 and not r.met then
+					r.met = true
+					Sounds.play("beat", { pitch = 1.3 })
+				end
+			end
+		end
 	end
-	if away and own > NAMED and t < BURST then
-		Headline.fade()
+
+	-- What was in it.
+	local top = pet.top / body.by
+	local tiny = top < 3.3 and Pets.byId[e.id].look.float ~= true
+	if r.stage == "out" then
+		local by, at, x = coming(r, r.t)
+		Swell.to(body, r.grown * by)
+		local since = r.t - COMES[film.come] * 0.85
+		-- (Leaning into it as it roars; and then it's seen you, down there.)
+		local lean = 0.16 * ease(since / 0.12) * (1 - ease((since - 0.4) / 0.3))
+		r.face = r.at * CF(at) * A(-lean, 0, 0)
+		local fly = film.come == "down" or film.come == "water"
+		PetView.pose(pet, r.face, now, if since < 0.55 then 0.7 * (if fly then 1 else x) else 0.15, if since > 0.55 then (r.at * CF(YOU + V(0, 4, 0))).Position else nil)
+		if since < 0.7 then
+			-- (Everything it's got, out wide.)
+			PetView.flap(pet, 0.5 + 0.5 * math.sin(now * 9))
+		end
+		film.after(set, r.t, now)
+	elseif r.stage == "yours" or r.stage == "back" then
+		local x = if r.stage == "back" then 1 else math.clamp(r.t / TUMBLE, 0, 1)
+		-- (Down to its own size in the air, over and over, and there.)
+		local to_ = YOU + (if tiny then V(0, 5.6, -0.3) else V(-2.6 - r.wide / r.grown * 0.75, 0, -0.9))
+		local go = V(0, 0, r.back):Lerp(to_, ease(x)) + V(0, math.sin(x * math.pi) * plan.high * 0.3, 0)
+		Swell.to(body, r.grown + (1 - r.grown) * ease(math.min(1, x * 1.18)))
+		-- (Turning over about its middle, not about its feet.)
+		local spin = CF(0, pet.top / 2, 0) * A(-math.pi * 4 * ease(x), 0, 0) * CF(0, -pet.top / 2, 0)
+		local since = r.age - r.down
+		local glad = if r.landed and since < 1.2 then math.max(0, 1 - since) else 0
+		local lean = if r.landed and not tiny then 0.16 * ease((since - 0.35) / 0.2) * (0.75 + 0.25 * math.sin(now * 7)) else 0
+		r.face = r.at * CF(go) * (if x < 1 then spin else A(0, if tiny then 0 else -0.35, -lean))
+		PetView.pose(pet, r.face, now, if x < 1 then 0.5 else glad, if x >= 1 then (r.at * CF(YOU + V(0, 5, -2))).Position else nil)
+		film.after(set, r.burst and (now - r.burst) or r.t, now)
+	else
+		PetView.pose(pet, CF(0, -440, 0), now, 0)
 	end
-	Headline.step(dt)
-	-- The camera: in from wherever it was, then slowly round.
+
+	-- And you.
+	local you = r.you
+	if you then
+		for _, p in r.hid do
+			p.LocalTransparencyModifier = if outside then 1 else 0
+		end
+		local since = if r.roared then r.age - r.blown else -1
+		local slide = if since >= 0 then ease(since / 0.32) else 0
+		local bent = if since >= 0 then ease(since / 0.1) * (1 - ease((since - 0.35) / 0.3)) else 0
+		local turned = if r.stage == "yours" or r.stage == "back" then ease(r.t / 0.4) else 0
+		local shield = math.max(if r.stage == "eye" and r.t < 0.25 then 0.4 else 0, stir * math.min(1, r.cracks * 0.4), if r.stage == "out" and r.t < 0.8 then 1 else 0)
+		local feet = YOU + V(0, 0, if r.stage == "out" then -2.6 * slide else -2.6 * slide * (1 - turned))
+		local stood = r.at * CF(feet) * A(0, 0.3 + math.pi, 0)
+		local faced = r.at * CF(feet) * A(0, if tiny then 0 else 0.22, 0)
+		Double.pose(you, if outside then stood:Lerp(faced, turned) else CF(0, -440, 0), now, shield * (1 - turned), if tiny then ease((turned - 0.3) / 0.7) else 0, bent)
+	end
+	-- (A light from where you're looking from, soft, so that none of it's only a shape.)
+	local sun = r.sun
+	if sun then
+		local light = sun:FindFirstChildOfClass("PointLight")
+		if light then
+			local shown = if r.stage == "eye" and film.stare then 0.12 elseif out then 1.5 else 0.7 + stir * 0.5
+			light.Brightness = if outside then shown else 0
+			if out then
+				local high = plan.high
+				sun.CFrame = if r.stage == "out" then r.at * CF(9, high * 0.55, r.back - math.max(16, high * 0.7)) else r.at * CF(YOU + V(-4, 8, -10))
+				light.Color = Palette.White:Lerp(glow, 0.2)
+			end
+		end
+	end
+
+	-- Whoever's looking.
 	if camera then
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			from = from or camera.CFrame
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
-		local start = r.start or camera.CFrame
-		r.start = start
-		local round = 18 - math.min(t, 9) * 3
-		-- (Level with it and close while it's shut, the words above it; back and up a little for the pet and its card.)
-		local out = ease((t - BURST) / 0.45)
-		local close = 10.4 - 1.5 * math.min(1, t / BURST) + out * (1.2 + (if r.show >= 3 then 2.2 else 0))
-		local high, look = 6.9 + 0.7 * out, 6.35 - 2.45 * out
-		if film and film.eye and there then
-			round, close, high, look = film.eye(own)
-		end
-		local eye = (frame * CFrame.Angles(0, math.rad(round), 0) * CFrame.new(-close, high, 0)).Position
-		local want = CFrame.lookAt(eye, (frame * CFrame.new(0, look, 0)).Position)
-		camera.CFrame = if t < 0.55 and not there then start:Lerp(want, ease(t / 0.55)) else want
-	end
-	-- (It swells as it goes, and jumps at every beat: a little nearer whoever's looking, which comes to the same.)
-	local built = math.clamp(t / BURST, 0, 1)
-	local egg = r.frame * CFrame.new(0, 5.4, 0)
-	local toward = if camera then (camera.CFrame.Position - egg.Position).Unit else Vector3.zero
-	local near = toward * (built * built * 1.5 + r.pulse * r.pulse * 0.8)
-	if film and set and own >= 0 then
-		if not away then
-			set.egg = r.egg + near
-		end
-		local cue = film.cues[r.cue]
-		while cue and own >= cue.at do
-			if own - cue.at < 0.3 and t < BURST then
-				cue.act(set)
+		if outside then
+			local port = camera.ViewportSize
+			local eye, look, quick = view(r, if port.Y > 1 then port.X / port.Y else 1.7, tiny)
+			local was = r.eye
+			local k = 1 - math.exp(-dt * quick)
+			if not was and cut and from then
+				was = r.at:PointToObjectSpace(from.Position)
+				r.look = r.at:PointToObjectSpace((from * CF(0, 0, -12)).Position)
 			end
-			r.cue += 1
-			cue = film.cues[r.cue]
-		end
-	elseif not film and not r.rising and t < BURST and t >= math.max(OWN, BURST - 2) then
-		-- (Something coming, all the way up to the burst.)
-		r.rising = true
-		Sounds.play("rise")
-	end
-	if t < BURST then
-		dusk(if there then 0 else ease(t / 0.5))
-		local still = r.stalled and own < 0
-		if film and set and own >= 0 then
-			film.move(set, own, now)
-			if away and not there then
-				-- (Still in its nest, while the screen goes.)
-				CocoonView.pose(r.cocoon, egg * CFrame.Angles(0, math.pi / 2, 0), now, 1.5)
+			if was then
+				r.eye, r.look = was:Lerp(eye, k), r.look:Lerp(look, k)
+			else
+				r.eye, r.look = eye + V(0, 0, -3), look
 			end
-		else
-			-- The cocoon: rocking harder and harder, its shell pushed out at every beat, and never quite back.
-			local rock = if still then 0 else (0.02 + built * 0.17) * math.sin(now * (22 + built * 26))
-			CocoonView.crack(r.cocoon, 0.03 + built * 0.24 + r.pulse * 0.16 + (if still then 0 else math.sin(now * 20) * 0.015))
-			CocoonView.pose(r.cocoon, (egg + near) * CFrame.Angles(rock, now * 0.5, rock * 0.8), now, if still then 0.2 else 1.2 + built * 3 + r.pulse * 2.5)
-		end
-		local core = r.cocoon.rig.root.CFrame.Position
-		local lit = t >= plan.beats[1].at and not still and not there
-		if camera then
-			local out = (core - camera.CFrame.Position).Unit
-			Rays.pose(r.rays, CFrame.lookAt(core + out * 2.2, camera.CFrame.Position), if lit then 4.5 + built * 6.5 + r.pulse * 1.6 else 0, now * 0.35, if Effects.calm then 0.5 else 0)
-			Shape.step(now, dt, onScreen(camera, core), built)
-		end
-		PetView.pose(r.pet, r.frame * CFrame.new(0, -400, 0), now, 0)
-		-- (A blink of light as it goes past where it seemed to have stopped.)
-		local blink = if plan.stall and own >= 0 and own < 0.3 and not away then 0.85 * (1 - own / 0.3) ^ 2 else 0
-		parts.flash.BackgroundColor3 = glow:Lerp(Look.WHITE, 0.6)
-		parts.flash.BackgroundTransparency = 1 - blink * (if Effects.calm then 0.3 else 1)
-		parts.card.Visible, parts.new.Visible, parts.foot.Visible, parts.share.Visible = false, false, false, false
-		return
-	end
-	egg = frame * CFrame.new(0, 5.4, 0)
-	local s = t - BURST
-	if not r.burst then
-		r.burst = true
-		Sounds.stop("rise")
-		Headline.fade()
-		Shape.fade()
-		if away then
-			Shape.clear()
-		end
-		Rays.tint(r.rays, PetView.glow(e.id, e.finish))
-		Sounds.play(if grand or e.finish then "revealBig" else "reveal")
-		-- (Trumpets for every pet: a short call for most, the whole fanfare for the fine ones.)
-		r.tune = FANFARE
-		if film and set then
-			film.open(set)
-		end
-		local light = PetView.glow(e.id, e.finish)
-		Effects.sparkle(egg.Position, light, if grand then 60 else 34, 26, 1.3)
-		if not there then
-			-- (On the stage it's quieter than this: the stage does the work.)
-			Effects.ring(egg.Position, colour, 26, 0.6)
-			Effects.ring(egg.Position, light, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
-			local wraps = Palette.Rarity[e.rarity].wraps
-			Effects.silk(egg.Position, { glow, wraps[1], light, wraps[3] or Palette.White }, if grand then 18 else 12)
-			Effects.bits(egg.Position, { colour, light, Palette.White }, if grand then 22 else 12, 30, 0.45, 1.2)
-			Effects.shake(if grand then 0.9 else 0.5)
-		end
-		say(e, e.finish)
-	end
-	if r.tune and s >= r.tune then
-		r.tune = nil
-		Sounds.play(if grand or e.finish then "fanfare" else "hatch")
-	end
-	if camera and not away then
-		Shape.step(now, dt, onScreen(camera, r.face.Position + Vector3.new(0, 2, 0)), 1)
-	end
-	-- The shell flies apart; the pet lands, spins once and settles.
-	local fly_ = math.min(1, s / 0.45)
-	local stood: CFrame? = nil
-	if film and set then
-		if not away then
-			set.egg = r.egg
-		end
-		stood = film.after(set, s, now)
-	else
-		CocoonView.crack(r.cocoon, 0.3 + fly_ * 7)
-		CocoonView.pose(r.cocoon, if s < 0.4 then egg else egg * CFrame.new(0, -400, 0), now, 3)
-	end
-	-- (On its feet with a hop; or, for one that never touches the ground, down out of the light like a feather.)
-	local floats = Pets.byId[e.id].look.float == true
-	local hop = math.clamp(s / (if floats then 1.1 else 0.6), 0, 1)
-	local up = if floats then (1 - hop) ^ 2 * 2.6 else math.sin(hop * math.pi) * 3.2
-	local face = stood or r.frame * CFrame.new(0, 2.9 + up, 0) * CFrame.Angles(0, math.pi / 2 + (1 - hop) ^ 2 * math.pi * 2, 0)
-	r.face = face
-	PetView.pose(r.pet, face, now, if s < 2 then math.max(0, 1 - s / 2) else 0)
-	if r.skin then
-		-- (Out of the black it was seen in.)
-		local seen = ease(s / CLEAR)
-		for _, x in r.skin do
-			x.p.Color = NIGHT:Lerp(x.colour, seen)
-		end
-		if seen >= 1 then
-			r.skin = nil
+			camera.CFrame = CFrame.lookAt((r.at * CF(r.eye :: Vector3)).Position, (r.at * CF(r.look)).Position)
 		end
 	end
-	-- (Gentler for whoever has asked for calm, and in the light of the thing itself on the stage.)
-	local bright = (if film then film.flash else 0.85) * (if Effects.calm then 0.35 else 1)
-	parts.flash.BackgroundColor3 = if there then glow else Look.WHITE
-	parts.flash.BackgroundTransparency = 1 - bright * math.clamp(1 - s / (if there then 0.8 else 0.35), 0, 1)
-	local x = math.clamp((s - 0.35) / 0.3, 0, 1) - 1
-	-- (It stays dim round the edges, with the light still behind the pet: up in the flash, and back.)
-	dusk(if there then 0 else 0.25 + 0.5 * ease((s - 0.15) / 0.5))
-	if camera then
-		local middle = face.Position + Vector3.new(0, 1.7, 0)
-		local out = (middle - camera.CFrame.Position).Unit
-		Rays.pose(r.rays, CFrame.lookAt(middle + out * 2.2, camera.CFrame.Position), if there then 0 else 8.5 * Effects.pop(math.clamp(s / 0.4, 0, 1)), now * 0.25, if Effects.calm then 0.55 else 0.12)
+
+	-- And what's on the screen.
+	r.bright = math.max(0, r.bright - dt * (if out then 2.6 else 2))
+	parts.flash.BackgroundTransparency = 1 - r.bright
+	Headline.step(dt)
+	hint(r, now)
+	local on = r.stage == "yours" and r.landed and not r.done
+	local s = if r.landed then r.age - r.down else 0
+	parts.card.Visible, parts.foot.Visible = on, on
+	parts.new.Visible = on and e.new and s > 0.35
+	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 0.5
+	parts.go.TextTransparency = if s > 0.7 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
+	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1)))
+	local line = r.done ~= nil and r.landed
+	parts.Line.Visible = line
+	if line then
+		parts.LineScale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1)))
 	end
-	parts.card.Visible, parts.foot.Visible = s > 0.35, s > 0.35
-	parts.scale.Scale = math.max(0.05, 1 + 2.9 * x ^ 3 + 1.9 * x ^ 2)
-	parts.new.Visible = e.new and s > 0.7
-	parts.share.Visible = shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 1 and r.veil == nil
-	parts.go.TextTransparency = if s > 1.1 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
-	if r.over or s >= r.stays then
-		if not there then
-			finish(camera)
-		elseif not r.veil then
-			r.veil = 0
-		elseif r.veil >= LIFT * 0.6 then
-			finish(camera)
-		end
+end
+
+function Reveal.step(now: number, dt: number, camera: Camera?)
+	trot(now, dt)
+	local r = running
+	if r and gui then
+		play(r, now, dt, camera)
+	end
+	r = running
+	-- (Dark for a blink between here and there, so that nothing's seen to jump.)
+	local dark = 0
+	if r and r.stage == "back" then
+		dark = r.t / DIP
+	elseif r and r.stage == "hush" and r.t < LOWER and not r.from then
+		dark = ease(r.t / LOWER * 1.15)
+		veil = 1
+	elseif veil > 0 then
+		veil = math.max(0, veil - dt / LIFT)
+		dark = ease(veil)
+	elseif not r and gui and gui.Enabled then
+		gui.Enabled = false
+	end
+	if gui then
+		parts.veil.BackgroundTransparency = 1 - math.clamp(dark, 0, 1)
 	end
 end
 

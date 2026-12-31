@@ -1,37 +1,29 @@
 --!strict
--- What a player is shown while a cocoon opens, worked out from what the server has already decided:
--- up through the kinds, one by one, to the cocoon's own; then the shapes of what could be in it, slower
--- and slower, down to the one that is.
--- Nothing here chooses anything, and it never teases: no kind finer than the cocoon's own is named, the
--- odds are the real ones, and they only ever go up, to exactly what this one was.
+-- What a cocoon does as it opens, worked out from what the server has already decided: how many cracks it
+-- takes, what light comes out of each, whether there's an eye, and how big the pet is when it comes out.
+-- Nothing here chooses anything, and it never teases: no light finer than the cocoon's own is ever shown, it
+-- only goes up, and the last crack is always exactly what this one is.
 
 local Config = require(script.Parent.Config)
 local Pets = require(script.Parent.Pets)
 
 local Roll = {}
 
--- One beat of it. "climb": another kind on the way up. "own": the cocoon's own kind. "shape": something
--- that could be in it. "lock": what is.
-export type Beat = { at: number, what: "climb" | "own" | "shape" | "lock", rarity: string, id: string, one: number? }
 export type Plan = {
-	beats: { Beat },
-	stall: number?, -- a fine one stops on the kind below for a moment, as if that were it
-	own: number, -- when it gets to its own kind
-	lock: number?, -- when the shape is the right one (none for those that open on a stage: Views/Films)
-	stamp: number, -- when it says how lucky that was, and turns gold
-	burst: number, -- when it's open
+	lights: { string }, -- the kind whose light comes out, a crack at a time: the last is its own
+	eye: boolean, -- something looks out before it opens
+	high: number, -- how tall the pet is when it comes out, in studs (a player's five, a base thirty-four)
+	stands: number, -- how long it stands there as big as that
 	luck: number, -- 0 to 3 (Roll.WORDS)
 }
 
 Roll.WORDS = { "LUCKY!", "MEGA LUCKY!", "ULTRA LUCKY!" }
+Roll.CRACKS = 3 -- at most
 
-local FIRST = 0.42 -- the first beat: the camera's nearly there
-local CLIMB = 0.29 -- between one kind and the next...
-local QUICK = 0.24 -- ...or this, when there's a long way to go
-local STALL = 0.62
-local HOLD = 0.72 -- between the last shape and the shell giving way
-local STAMP = 0.26 -- and between that shape and what's stamped on it...
-local LONGER = 0.5 -- ...which has to be read as well
+-- (By how fine a kind it is, plainest first: a car, a bus, a tree, a house... Never smaller as they get finer.)
+local HIGH = { 13, 16, 21, 27, 34, 38, 40, 41, 42, 44 }
+local STANDS = { 0.95, 1.05, 1.35, 1.6, 2, 2.2, 2.4, 2.5, 2.6, 2.6 }
+local SEASONS = 5 -- one that's only in season, or only from Vespera, comes out like a Legendary
 
 -- The kinds a cocoon can turn up as in the arena, plainest first.
 Roll.LADDER = {} :: { string }
@@ -62,53 +54,18 @@ function Roll.luck(id: string, finish: string?): number
 	return if inside >= 199 or ever >= 9990 then 3 elseif inside >= 39 or ever >= 1000 then 2 elseif inside >= 9.9 or ever >= 100 then 1 else 0
 end
 
--- `film`: how long its own opening takes from the moment its kind is named (Views/Films), if it has one;
--- `away`: and that happens somewhere else.
-function Roll.plan(rarity: string, id: string, uid: number, finish: string?, film: number?, away: boolean?): Plan
+-- `slow`: somebody's very first: all three cracks, whatever's in it.
+function Roll.plan(rarity: string, id: string, finish: string?, slow: boolean?): Plan
 	local about = Config.Rarities[rarity]
-	local beats: { Beat } = {}
-	local below = {}
-	for _, name in Roll.LADDER do
-		if Config.Rarities[name].order < about.order then
-			table.insert(below, name)
-		end
+	local place = if about.chance > 0 then about.order else SEASONS
+	local cracks = if slow then Roll.CRACKS else math.min(Roll.CRACKS, place)
+	local lights = {}
+	for k = 1, cracks do
+		-- (As even a climb as there is from the plainest up to its own.)
+		local rung = math.max(1, math.floor(place * k / cracks + 0.5))
+		table.insert(lights, if k == cracks or rung >= place then rarity else Roll.LADDER[rung])
 	end
-	local t = FIRST
-	local step = if #below > 5 then QUICK else CLIMB
-	for k, name in below do
-		local list = Pets.byRarity[name]
-		table.insert(beats, { at = t, what = "climb", rarity = name, id = list[(uid + k * 3) % #list + 1].id, one = Pets.cocoonIn(name) })
-		t += step
-	end
-	local stall: number? = nil
-	if about.show >= 2 and #below > 0 then
-		stall = t - step + 0.12
-		t += STALL
-	end
-	local own = t
-	-- What could be in it, each once and in no order that says anything, and then what is.
-	local others = {}
-	for _, pet in Pets.byRarity[rarity] do
-		if pet.id ~= id then
-			table.insert(others, pet.id)
-		end
-	end
-	local one = if about.chance > 0 then Pets.cocoonIn(rarity) else nil
-	local luck = Roll.luck(id, finish)
-	table.insert(beats, { at = own, what = "own", rarity = rarity, id = if #others > 0 then others[uid % #others + 1] else id, one = one })
-	if away then
-		return { beats = beats, stall = stall, own = own, lock = nil, stamp = own + (film or 0) + 0.5, burst = own + (film or 0), luck = luck }
-	end
-	local more = if finish or luck > 0 then LONGER else 0
-	-- (Its own opening has cracks of its own to keep time with, so the shapes are fitted into that.)
-	local room = if film then film - HOLD - more else 0.55 + #others * 0.24
-	for k = 2, #others do
-		local x = (k - 1) / #others
-		table.insert(beats, { at = own + room * x ^ 1.35, what = "shape", rarity = rarity, id = others[(uid + k - 1) % #others + 1], one = one })
-	end
-	local lock = own + room
-	table.insert(beats, { at = lock, what = "lock", rarity = rarity, id = id, one = Pets.oneIn(id, nil) })
-	return { beats = beats, stall = stall, own = own, lock = lock, stamp = lock + STAMP, burst = if film then own + film else lock + HOLD + more, luck = luck }
+	return { lights = lights, eye = place >= 3 and not slow, high = HIGH[place], stands = STANDS[place], luck = Roll.luck(id, finish) }
 end
 
 return Roll
