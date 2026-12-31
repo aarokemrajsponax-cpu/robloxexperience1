@@ -161,7 +161,7 @@ local Config = {
 		swipeGrip = 75,
 		swipeThrow = 11,
 		botsFrom = 20, -- seconds into a battle before a computer player does it...
-		botsWait = 9, -- ...and between one of theirs and the next
+		botsWait = 13, -- ...and between one of theirs and the next
 		lent = "hamster", -- whoever has no pet yet is lent this one
 		tall = { 14, 14.6, 15.2, 16, 17, 18, 19, 19.4, 19.7, 20 }, -- studs, by how rare it is
 	},
@@ -176,7 +176,8 @@ local Config = {
 		slip = 22, -- grip lost for every second outside it
 		blow = 7, -- how far in one gust sends whoever's outside...
 		every = 0.4, -- ...and how often they come
-		lost = 11, -- this far outside it, there's something in the way: they're thrown in over it
+		lost = 11, -- this far outside it they're thrown in, whatever's in the way
+		over = 2, -- ...and this far, if there's something they'd have to go round
 		keep = 5, -- cocoons on the floor are brought this far inside it
 	},
 
@@ -628,7 +629,10 @@ local Config = {
 			-- A small thief with a large trout. Follows whoever's winning about, and robs them at the end.
 			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1, pet = "fox" },
 		} :: { Character },
-		rouse = 0.12, -- how likely each beat, with its meter full and somebody worth it near, that it unleashes its pet
+		-- How likely each beat, with its meter full and somebody worth it near, that it unleashes its pet; and how
+		-- long it takes to see that somebody else has, and run from under it. (The worst of them never do.)
+		rouse = { 0.05, 0.12, 0.3 },
+		sees = { 2, 0.65, 0.3 },
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
 		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many

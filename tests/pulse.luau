@@ -23,6 +23,7 @@ for _, skill in { 0.1, 0.25, 0.5, 0.8 } do
 		continue
 	end
 	local n, won, first, passes, steals, quiet, dull, clash, kos, run, worst, late, fills, stomps, theirs, filledAt, close = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, 0
+	local giantAt = {}
 	for who = 1, PEOPLE do
 		local level, mind, slump, ever, dry = Config.Skill.start, Mind.new(), 0, 0, 0
 		for battle = 1, BATTLES do
@@ -66,6 +67,9 @@ for _, skill in { 0.1, 0.25, 0.5, 0.8 } do
 					end
 					stomps += if e.kind == "unleash" and e.who == "f1" then 1 else 0
 					theirs += if e.kind == "unleash" and e.who ~= "f1" then 1 else 0
+					if e.kind == "unleash" and not giantAt[battle * 1000 + who] then
+						giantAt[battle * 1000 + who] = now_ - (start or now_)
+					end
 				end,
 				watch = function(m, bodies, now)
 					start = start or now
@@ -104,13 +108,17 @@ for _, skill in { 0.1, 0.25, 0.5, 0.8 } do
 		end
 	end
 	local minutes = n * Config.Round.fightTime / 60
-	local at, filled = 0, 0
+	local at, filled, giant, giants = 0, 0, 0, 0
+	for _, t in giantAt do
+		giant += t
+		giants += 1
+	end
 	for _, t in filledAt do
 		at += t
 		filled += 1
 	end
 	print(string.format("skill %.2f: a cocoon in %d%% (the very first battle %d%%), %d dry in a row at worst; cocoons change hands %.1f a minute, they steal %.1f a battle, %.1f knocked out; first blow %.1f s; dull %.1f s a battle, longest %.0f s; %.2f steals in the last 3 s; %.1f others near them in the last ten", skill, won / n * 100, first / PEOPLE * 100, run, passes / minutes, steals / n, kos / n, clash / n, dull / n, worst, late / n, close / n))
 	if filled > 0 then
-		print(string.format("            their meter fills %.1f times a battle, first at %.0f s (in %d%% of battles); they unleash %.1f, the others %.1f", fills / n, at / filled, filled / n * 100, stomps / n, theirs / n))
+		print(string.format("            their meter fills %.1f times a battle, first at %.0f s (in %d%% of battles); they unleash %.1f, the others %.1f; the first giant at %.0f s (in %d%%)", fills / n, at / filled, filled / n * 100, stomps / n, theirs / n, giant / math.max(1, giants), giants / n * 100))
 	end
 end

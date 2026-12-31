@@ -314,8 +314,8 @@ do
 				early += if gone < U.botsFrom - 1 and next(m.giants) then 1 else 0
 				if fight - gone < 4 then
 					for _, b in bodies do
-						-- (Knocked out of it now and then, but never left there: the longest anybody is.)
-						runs[b.id] = if Closing.outside(b.at, fight - gone) > 6 and not m.contest.fighters[b.id].outUntil then (runs[b.id] or 0) + 1 else 0
+						-- (Knocked out of it now and then, but never left there: the longest anybody's on their feet out in it.)
+						runs[b.id] = if Closing.outside(b.at, fight - gone) > 6 and not m.contest.fighters[b.id].outUntil and not b.landAt then (runs[b.id] or 0) + 1 else 0
 						outside = math.max(outside, runs[b.id])
 					end
 					for id in m.things do
