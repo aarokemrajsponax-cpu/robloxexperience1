@@ -244,8 +244,12 @@ local function has(name: string): boolean
 	return you ~= nil and First.shows(you.save, name) and not (name == "Shop" and you.save.rides == 1 and Doors.shutting())
 end
 
+local eager = false -- PLAY, pressed in the middle of a workout: up they go as soon as it's over
 local function play()
-	if you and not First.locked(you.save) and not Practice.on() and not training() and not Doors.shutting() then
+	eager = training()
+	if eager then
+		Toasts.show("Right after this workout!", Palette.Lime)
+	elseif you and not First.locked(you.save) and not Practice.on() and not Doors.shutting() then
 		Panel.close()
 		ask("ride")
 	end
@@ -1876,6 +1880,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		Court.away(now, dt, serverNow, if ShowScene.filming() and camera then camera.CFrame.Position elseif root then root.CFrame.Position else nil, home, camera)
 	end
 	if not home or not y then
+		eager = false
 		Reveal.stop(camera)
 		Bandit.stop()
 		Practice.stop(player.Character)
@@ -1893,6 +1898,13 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	local at = if root then root.CFrame.Position else nil
 	LobbyView.step(now)
+	if eager and not training() then
+		-- (Unless they've found something else to do in the meantime.)
+		eager = false
+		if Home.calm() and not Panel.current() then
+			play()
+		end
+	end
 	Steady.run("The runaway", RunawayView.step, now, dt, serverNow, if camera then camera.CFrame.Position else at)
 	local waiting = math.min(math.max(y.padMost, y.save.pad), y.save.pad + y.income * math.max(0, serverNow - y.at))
 	onPad = waiting
