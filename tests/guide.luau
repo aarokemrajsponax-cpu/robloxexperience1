@@ -318,7 +318,7 @@ do
 	check("nobody talks over it: Orin's quiet up there", heard == "", heard)
 	check("...only whoever calls it, and not much: when it starts, and the end counted down", (function()
 		local all = table.concat(called.played, " ")
-		return has(all, "Snatch!") and has(all, "Ten seconds! Three! Two! One!") and #called.played <= 32
+		return has(all, "Steal!") and has(all, "Ten seconds! Three! Two! One!") and #called.played <= 32
 	end)(), table.concat(called.played, " | "))
 	check("the title says what it's all about, the first time", titles["GRAB A COCOON!"] == true)
 	check("while they hold one, it's the clock that's marked", clocked or not won)

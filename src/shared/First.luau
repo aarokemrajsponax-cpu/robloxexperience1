@@ -1,9 +1,9 @@
 --!strict
 -- Somebody's first few minutes, the way the server and their own screen both see them.
 --
--- The whole game comes first, in about ten seconds: the raccoon has their cocoon, they snatch it back, it opens
+-- The whole game comes first, in about ten seconds: the raccoon has their cocoon, they steal it back, it opens
 -- there and then in their hands, and out comes a giant that's theirs. Then there's PLAY. Everything else is told
--- once they're home from that first battle. There are five stars to get: snatch the cocoon back, open it, pick
+-- once they're home from that first battle. There are five stars to get: steal the cocoon back, open it, pick
 -- the money up, use a machine, and beat the raccoon when he comes back for more.
 
 local Config = require(script.Parent.Config)

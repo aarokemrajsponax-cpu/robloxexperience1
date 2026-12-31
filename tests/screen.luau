@@ -125,7 +125,7 @@ for _, device in Draw.devices do
 	check(name .. ": looking: the clock, what to do, and what's in the arena", text("Top/Clock/Time") == "0:03" and text("Top/Line") == "Pick a cocoon to go for!" and text("Top/Cocoons/Cocoon1/Who") == "Bot Pip" and text("Top/Cocoons/Cocoon2/Who") == "Common")
 	check(name .. ": ...and three, two, one, large", at("Big").Visible and text("Big") == "3")
 	Hud.update(view({ left = 89.8 }))
-	check(name .. ": go!", text("Big") == "SNATCH!")
+	check(name .. ": go!", text("Big") == "STEAL!")
 	local where = { title = "The Observatory", line = "An open middle, and long terraces above it" }
 	show("intro", { phase = "Look", left = 3.3, round = 4, rivals = 3, twist = "Charged", place = where, cocoons = cocoons() })
 	check(name .. ": a round begins: which one, where, and what's different", at("Intro").Visible and text("Intro/Round") == "Round 4   ·   Sharp rivals: +20% money" and text("Intro/Place") == "The Observatory" and at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Full Charge" and not at("Intro/Line").Visible)
@@ -421,7 +421,7 @@ for _, device in Draw.devices do
 			Hud.mount(gui_, touch, room_)
 			local g = Draw.on(gui_, "Fight")
 			local t, leave, row = g.Top.Line, g.Leave, g.Top.Cocoons
-			for _, words in { long, "All of them are after you now, all at once! RUN!!", "Stay close to it. Grab it at SNATCH!", "They want it! Press Q and run!", "They teamed up! 3 against you! RUN!", "Press 1 for Slippery Grip!", "Tap Grab!" } do
+			for _, words in { long, "All of them are after you now, all at once! RUN!!", "Stay close to it. Grab it at STEAL!", "They want it! Press Q and run!", "They teamed up! 3 against you! RUN!", "Press 1 for Slippery Grip!", "Tap Grab!" } do
 				for _, over in { { guide = { text = words, hot = true } }, { old = true, say = { text = words, hot = true } }, { old = true, say = { text = words, hot = false } } } do
 					for _ = 1, 40 do
 						Hud.update(view(over), 1 / 30)

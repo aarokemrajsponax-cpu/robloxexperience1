@@ -11,8 +11,8 @@ local Caller = {}
 type Call = { says: { string }, rank: number, gap: number?, once: boolean? }
 local CALLS: { [string]: Call } = {
 	look = { says = { "Pick a cocoon!", "Get ready!" }, rank = 1, once = true },
-	go = { says = { "Snatch!" }, rank = 4, once = true },
-	stole = { says = { "Snatched!", "Nice steal!" }, rank = 2, gap = 9 },
+	go = { says = { "Steal!" }, rank = 4, once = true },
+	stole = { says = { "Got one!", "Nice steal!" }, rank = 2, gap = 9 },
 	robbed = { says = { "Stolen! Get it back!", "They've got your cocoon!" }, rank = 3, gap = 9 },
 	full = { says = { "Your giant's ready!" }, rank = 2, once = true },
 	unleashed = { says = { "Unleashed!" }, rank = 4, gap = 5 },
@@ -51,7 +51,7 @@ function Caller.begin()
 	end
 end
 
--- Every one of them ready before it's needed. (Said a second late, "Snatch!" is no use to anybody.)
+-- Every one of them ready before it's needed. (Said a second late, "Steal!" is no use to anybody.)
 function Caller.step(now: number)
 	local a = asking
 	if a and #a > 0 and now >= askAt and Voice.on then

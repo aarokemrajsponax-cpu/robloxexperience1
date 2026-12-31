@@ -28,7 +28,7 @@ function Steady.run(name: string, act: (...any) -> ...any, ...: any): boolean
 		local now = os.clock()
 		if now - (saidAt[name] or -math.huge) >= EVERY then
 			saidAt[name] = now
-			warn("[Snatch a Cocoon] " .. name .. " went wrong. The rest carries on.\n" .. tostring(why)) -- (Shared/Trouble listens for this)
+			warn("[Steal A Cocoon] " .. name .. " went wrong. The rest carries on.\n" .. tostring(why)) -- (Shared/Trouble listens for this)
 		end
 	end
 	return ok

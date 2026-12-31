@@ -37,11 +37,11 @@ local C, R = Config.Contest, Config.Round
 function Coach.next(s: See): Step?
 	local touch = s.touch
 	if s.phase == "Look" then
-		-- (Everybody's on the move already: whoever stands and waits for SNATCH has nothing left to pick up.)
+		-- (Everybody's on the move already: whoever stands and waits for STEAL has nothing left to pick up.)
 		if not s.free then
 			return nil
 		elseif s.reach then
-			return { id = "ready", text = "Stay close to it. Grab it at SNATCH!", hot = false, to = "free" }
+			return { id = "ready", text = "Stay close to it. Grab it at STEAL!", hot = false, to = "free" }
 		end
 		return { id = "go", text = "Pick a cocoon, and get close to it.", hot = false, to = "free" }
 	elseif s.phase ~= "Fight" then

@@ -172,7 +172,7 @@ stand(Plot.Arrive)
 local asked = nil
 for _ = 1, 8 * 20 do
 	tick(0.05)
-	if on("Home/Use") and text("Home/Use/Face/Title") == "SNATCH IT BACK!" then
+	if on("Home/Use") and text("Home/Use/Face/Title") == "STEAL IT BACK!" then
 		asked = asked or Load.clock - start
 		if Load.clock - start > asked + 0.9 then
 			break

@@ -123,7 +123,7 @@ do
 	check("it shows what went wrong as the game started, and nothing older", string.find(said(), "just before", 1, true) ~= nil and not string.find(said(), "an old one", 1, true))
 	heard:Fire("Ready.", MessageType.MessageOutput)
 	heard:Fire("a slow script", MessageType.MessageWarning)
-	heard:Fire("[Snatch a Cocoon] Something went wrong in the screen", MessageType.MessageWarning)
+	heard:Fire("[Steal A Cocoon] Something went wrong in the screen", MessageType.MessageWarning)
 	Load.attributes()
 	check("...and what's caught, but not every little message", string.find(said(), "the screen", 1, true) ~= nil and string.find(said(), "(server)", 1, true) ~= nil and not string.find(said(), "slow", 1, true) and not string.find(said(), "Ready", 1, true))
 	for k = 1, 20 do

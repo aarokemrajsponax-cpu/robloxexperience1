@@ -35,7 +35,7 @@ Book.LESSONS = {
 	},
 	-- (PLAY's there, and they'd sooner not. Twice, and then he leaves it.)
 	nudge1 = {
-		{ say = "Battles are easy! Snatch a cocoon, hold it till zero, keep it.", mood = "Happy", act = "Cheer" },
+		{ say = "Battles are easy! Steal a cocoon, hold it till zero, keep it.", mood = "Happy", act = "Cheer" },
 	},
 	nudge2 = {
 		{ say = "No rush. Have a look round! PLAY will still be there.", mood = "Wink", act = "Nod" },
@@ -143,7 +143,7 @@ Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
 -- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
 Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
 Book.NEXT = { -- what to do now, by the step they're on; and last, once there's only the elevator left
-	{ { say = "That raccoon's got your cocoon! Run up to him and snatch it back.", mood = "Happy", act = "Point" }, { say = "There's a pet inside, and it's going to be yours.", mood = "Wink" } },
+	{ { say = "That raccoon's got your cocoon! Run up to him and steal it back.", mood = "Happy", act = "Point" }, { say = "There's a pet inside, and it's going to be yours.", mood = "Wink" } },
 	{ { say = "Your pet's already making money! It piles up on the green pad outside.", mood = "Happy", act = "Point" }, { say = "Step on the pad and it's yours.", mood = "Wink" } },
 	{ { say = "Hit the punching bag! It's on the left wall of your base.", mood = "Happy", act = "Point" }, { say = "The stronger you are, the easier it is to keep what's yours.", mood = "Wink" } },
 	{ { say = "Something's about to go wrong. I can feel it in my feelers.", mood = "Worried", act = "Think" }, { say = "Stay close to that cocoon, and be ready to swing!", mood = "Worried", act = "Point" } },

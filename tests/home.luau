@@ -1428,7 +1428,7 @@ for _, device in Draw.devices do
 	end
 	check(name .. ": ...and open", not gui.Doors.Enabled)
 	-- (A save that's slow to open: shut until it does, and it says why.)
-	Doors.begin("SNATCH A COCOON")
+	Doors.begin("STEAL A COCOON")
 	for _ = 1, 30 * 40 do
 		Doors.wait("OPENING YOUR BASE")
 		Doors.step(1 / 30)

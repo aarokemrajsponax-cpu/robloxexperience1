@@ -1670,7 +1670,7 @@ function Home.start(screen: Vector2, touch: boolean)
 		Sounds.play("ding")
 	end
 	-- (Shut while the base loads, before anything that waits for the world; they open on it.)
-	Doors.begin("SNATCH A COCOON")
+	Doors.begin("STEAL A COCOON")
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
 	Body.start()
@@ -2050,7 +2050,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	if at and Bandit.near(at) then
 		-- (Nothing else matters just now.)
 		local spot = at
-		here = { title = "SNATCH IT BACK!", note = "", ready = true, rush = nil, act = function()
+		here = { title = "STEAL IT BACK!", note = "", ready = true, rush = nil, act = function()
 			Bandit.snatch(spot)
 		end }
 	elseif Practice.on() then

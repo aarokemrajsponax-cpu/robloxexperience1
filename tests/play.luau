@@ -270,7 +270,7 @@ end
 local function snatch(most)
 	for _ = 1, (most or 8) * 20 do
 		tick(0.05)
-		if find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!" then
+		if find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "STEAL IT BACK!" then
 			use()
 			tick(2.6)
 			return true

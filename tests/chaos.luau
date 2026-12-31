@@ -1342,12 +1342,16 @@ local function carefully(s)
 	if there(s.o) and s.o:FindFirstChildWhichIsA("GuiButton", true) then
 		whole = 1 -- (what other buttons are on: it's only there to be pressed instead of what's behind it)
 	end
-	-- (Words over their own head are words too.)
-	local Effects, spoke = Load.module("src/client/Fx/Effects"), false
-	local word = Effects.word
+	-- (Words over their own head are words too, and a swing's a swing.)
+	local Effects, Poses, spoke = Load.module("src/client/Fx/Effects"), Load.module("src/client/Controllers/Poses"), false
+	local word, swing = Effects.word, Poses.swing
 	function Effects.word(...)
 		spoke = true
 		return word(...)
+	end
+	function Poses.swing(...)
+		spoke = true
+		return swing(...)
 	end
 	press(s, 1)
 	local prompts_, shots, played = #Load.prompts, #Load.captured, 0
@@ -1362,7 +1366,7 @@ local function carefully(s)
 	end
 	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
 	-- own words for everything, when they're needed.)
-	Effects.word = word
+	Effects.word, Poses.swing = word, swing
 	if played == 0 and not spoke and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and not string.find(says, "VOTED") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end

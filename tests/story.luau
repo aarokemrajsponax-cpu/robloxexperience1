@@ -212,7 +212,7 @@ local function home()
 	if acted > 0 then
 		return
 	end
-	if v.press == "Use" or (v.prompt and v.prompt.ready and (string.find(v.prompt.title, "Open ", 1, true) or v.prompt.title == "SNATCH IT BACK!" or string.find(string.upper(v.prompt.title), "TAG", 1, true))) then
+	if v.press == "Use" or (v.prompt and v.prompt.ready and (string.find(v.prompt.title, "Open ", 1, true) or v.prompt.title == "STEAL IT BACK!" or string.find(string.upper(v.prompt.title), "TAG", 1, true))) then
 		say("presses", "E: " .. (if v.prompt then v.prompt.title else "?"))
 		Play.use()
 		acted, idle = (if v.prompt and v.prompt.price then 4 else 1.5), 0

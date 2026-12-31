@@ -313,7 +313,7 @@ do
 	local Bandit = Load.module("src/client/Controllers/Bandit")
 	for _ = 1, 160 do
 		tick(0.05)
-		if find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!" then
+		if find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "STEAL IT BACK!" then
 			break
 		end
 		if Bandit.spot and Bandit.spot() then

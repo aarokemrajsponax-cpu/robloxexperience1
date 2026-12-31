@@ -1,4 +1,4 @@
-# Snatch a Cocoon
+# Steal A Cocoon
 
 Fight over glowing cocoons in 90-second rounds. Whoever held a cocoon last when the clock hits zero
 wins it, and there's a pet inside.
@@ -80,7 +80,7 @@ on the floor show where it'll stop from 31 seconds. Outside it you're blown back
 hurts anybody. Loose cocoons come in with it (`src/shared/Closing.luau`, `Config.Closing`,
 `src/client/Views/ClosingView.luau`).
 
-**The shape of a battle.** Three, two, one, SNATCH; the first giant about half a minute in; the ring; and the last ten
+**The shape of a battle.** Three, two, one, STEAL; the first giant about half a minute in; the ring; and the last ten
 seconds, when whoever's holding one hears nothing but their own heart, and the screen says how many are after them. A
 steal in the last three stops the world for a moment. The results can be read or skipped: once everybody who was in it
 has pressed Play again (or E), the next one starts. Whoever won nothing sees what they did, and one true thing about it.
@@ -145,7 +145,7 @@ then (who has the finest cocoon, whose grip is nearly gone, how many are still f
 only what's true; a new player's first rounds are left to the hints. With twenty seconds to go everybody's Boost
 is ready again (`Config.Round.rushTime`). The big moments come in round the whole screen, colour and drawn lines
 from every edge, with the middle left clear (`src/client/UI/Surround.luau`): red for somebody sent after you, a
-cocoon snatched off you, being knocked out or the raccoon crashing back in; gold for getting it back and for
+cocoon taken off you, being knocked out or the raccoon crashing back in; gold for getting it back and for
 winning; a surprise in its own colour; and in the last five seconds the edges beat with the clock. "Less
 shaking" in Settings takes the lines away and halves the colour. All of it is `src/client/Controllers/Tension.luau`. Nothing is
 picked up, and nobody's shoved, through a wall, and anybody who ends up stuck inside one is put back where
@@ -254,9 +254,9 @@ comes near, it turns its head to them and jumps up at the first sight of them (`
 owner can make more while playing. It's there from the first second, before there's anything else to press, for
 whoever has come for a code: right under the money, sliding along as the other buttons turn up.
 
-**The first few minutes** (`src/shared/First.luau`). The whole game's a circle: *snatch a cocoon, hold it till zero,
+**The first few minutes** (`src/shared/First.luau`). The whole game's a circle: *steal a cocoon, hold it till zero,
 hatch it, unleash the pet in your next battle.* So they go round it once before anything else, in about ten seconds:
-a raccoon has your cocoon, you snatch it back, it opens there and then in your hands, out comes a giant that's yours,
+a raccoon has your cocoon, you steal it back, it opens there and then in your hands, out comes a giant that's yours,
 and there's PLAY. The first battle shows you what to do as it happens. Everything else waits till you're home from it:
 the money, a machine, and the raccoon coming back for more. The guide is two battles long; after the second Orin leaves them to it, the arrows at home stop, and
 the island's theirs. The buttons turn up a few at a time and they're all there by the third battle (the shop's there from
@@ -343,7 +343,7 @@ player's own screen only, so everyone has him to themselves and nobody waits for
 
 - **The first seconds.** The doors open on a short film, not quite three seconds: the lights drop, a raccoon
   crashes in through the skylight, his name comes up (BANDIT RACCOON, COCOON THIEF), and he comes straight at
-  the camera with the new player's cocoon and skids to a stop in front of them, caught. One press snatches it
+  the camera with the new player's cocoon and skids to a stop in front of them, caught. One press steals it
   back: over their head it goes, out by the skylight he flies, and the cocoon opens right there in their hands.
   That's what the game's called and what it's for, done about ten seconds after joining. The film is all on
   their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
@@ -385,7 +385,7 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   - News that's been cut off by a menu twice isn't shown a third time.
 - **What the rivals say.** A few words in a bubble over their heads when they come for you, rob you, get robbed or
   get knocked out, each in a voice of its own (`src/client/Views/Banter.luau`); two at a time at most.
-- **Five stars.** Snatch the cocoon back, open it, pick the money up, use a machine, and beat the raccoon
+- **Five stars.** Steal the cocoon back, open it, pick the money up, use a machine, and beat the raccoon
   again. Each is made a fuss of (`src/client/Controllers/Cheer.luau`): a burst where they stand, and a star that
   flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
   it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
@@ -654,7 +654,7 @@ like the icon):
 | Pet Person | `badge-pets.png` | fifteen different pets | 597264415483710 |
 | Rising Star | `badge-star.png` | evolving once | 1126935072840059 |
 | What Is THAT? | `badge-secret.png` | a pet from a Secret, Ethereal or Blessed cocoon | 2419735516228269 |
-| Raccoon Justice | `badge-justice.png` | snatching the first cocoon back off the raccoon | 2964801750163800 |
+| Raccoon Justice | `badge-justice.png` | stealing the first cocoon back off the raccoon | 2964801750163800 |
 | Too Hot to Handle | `badge-fire.png` | three knock-outs in a round without going down | 1987571696067359 |
 
 What the last seven say on Roblox:
@@ -664,7 +664,7 @@ What the last seven say on Roblox:
 - **Pet Person**: "I can stop whenever I want." Collect 15 different pets.
 - **Rising Star**: All that training paid off! Evolve for the first time and wear your star.
 - **What Is THAT?**: Nobody in the server has ever seen one of those. Hatch a Secret, Ethereal or Blessed pet.
-- **Raccoon Justice**: He had ONE job: steal your cocoon. He failed. Snatch it back off the Bandit Raccoon!
+- **Raccoon Justice**: He had ONE job: steal your cocoon. He failed. Steal it back off the Bandit Raccoon!
 - **Too Hot to Handle**: Somebody call the fire department! Knock out 3 fighters in one round without going down.
 
 "Vespera Who?": *You took down Vespera, the Hollow Monarch. She did NOT see that coming!*
@@ -710,7 +710,7 @@ need Rojo: publishing saves the code into the place. Publish again after an upda
    plays by engaged players over 16. The current rules:
    https://create.roblox.com/docs/production/publishing/kids-and-select
 6. After a few days look at the game's **Analytics** in the Creator Hub. `Services/Track` sends it how far
-   new players get (the onboarding funnel: snatched it back, opened it, picked up their money, first round,
+   new players get (the onboarding funnel: stole it back, opened it, picked up their money, first round,
    first win...), what comes of a look in each shop (funnels: looked in, pressed a price, bought it), how many rounds are
    won against each sort of rival (`RoundWon`), how many go home having beaten Vespera and which phase they
    got to (`VesperaBeaten`), and what players spend their money on (Economy). The step of the funnel where
@@ -734,7 +734,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), every frame of a first hour timed (`smooth.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), pets let out as giants and the ring that closes (`unleash.luau`), how alive a battle is (`pulse.luau`, which only prints), eight people playing at random (`soak.luau`), `chaos.luau` (bots that do any old thing at any moment: press whatever's on the screen, reset, leave, turn the screen round, open a menu in a film or a film in a menu, on a connection that's late, and after every step it still has to be a game that works; `lune run tests/chaos.luau [how many] [first seed] [minutes each]`, or `one <seed> [minutes] log` to play one of them again just as it was), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on SNATCH), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), every frame of a first hour timed (`smooth.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), pets let out as giants and the ring that closes (`unleash.luau`), how alive a battle is (`pulse.luau`, which only prints), eight people playing at random (`soak.luau`), `chaos.luau` (bots that do any old thing at any moment: press whatever's on the screen, reset, leave, turn the screen round, open a menu in a film or a film in a menu, on a connection that's late, and after every step it still has to be a game that works; `lune run tests/chaos.luau [how many] [first seed] [minutes each]`, or `one <seed> [minutes] log` to play one of them again just as it was), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on STEAL), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "unleash", "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants
@@ -745,7 +745,7 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 (`src/client/Fx/Music.luau`) are licensed recordings on Roblox. The music is three pieces, all APM's: Classic
 Easter at home, Classic Chase in the arena, and Gregorio Allegri's Miserere mei, Deus for Vespera (three
 recordings, louder with each of her phases). The sounds are all from Pro Sound Effects, APM and Roblox,
-and none of them is a voice saying something. The fight's song is started so that the moment it all comes in lands on SNATCH.
+and none of them is a voice saying something. The fight's song is started so that the moment it all comes in lands on STEAL.
 A song that won't load is passed over; to change one, change its id (and its `volume` and `drop`).
 
 Saving uses [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris, under the Apache

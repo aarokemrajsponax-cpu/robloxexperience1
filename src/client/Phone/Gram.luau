@@ -113,7 +113,7 @@ local function build(h: Host.Host, post: Post, k: number, y: number): Item
 	kind.TextXAlignment = Enum.TextXAlignment.Left
 	kind.Position = UDim2.fromOffset(x + size + 10, at + 26)
 	kind.Size = UDim2.fromOffset(room - size - 12, 17)
-	kind.Text = if post.news then "Just now, in this server" elseif post.tip then "Tip" elseif post.film == "tug" or post.film == "trout" or post.film == "chase" then "The arena" else "Snatch Island"
+	kind.Text = if post.news then "Just now, in this server" elseif post.tip then "Tip" elseif post.film == "tug" or post.film == "trout" or post.film == "chase" then "The arena" else "Cocoon Island"
 	at += size + 16
 
 	local stage = Look.box(box, "Stage", UDim2.fromOffset(film.X, film.Y), if small then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, at), Skin.CARD)

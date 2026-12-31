@@ -13,7 +13,7 @@ local MOST = 4 -- different things shown
 local LONG = 260 -- letters of each
 
 local function wrong(text: string, kind: Enum.MessageType): boolean
-	return kind == Enum.MessageType.MessageError or (kind == Enum.MessageType.MessageWarning and string.find(text, "[Snatch a Cocoon]", 1, true) == 1)
+	return kind == Enum.MessageType.MessageError or (kind == Enum.MessageType.MessageWarning and string.find(text, "[Steal A Cocoon]", 1, true) == 1)
 end
 
 local function short(text: string): string

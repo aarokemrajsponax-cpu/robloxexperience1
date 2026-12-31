@@ -474,7 +474,7 @@ local function welcome(parent: Instance)
 	local round = c * CF(0, 27.4, 0) * A(math.rad(90), 0, 0)
 	Kit.cylinder(parent, "Pediment", 17, 3.4, round, Palette.Gold, GILT)
 	Kit.cylinder(parent, "Pediment", 15.6, 3.8, round, Color3.fromRGB(28, 52, 120), { shadow = false })
-	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Over", text = "SNATCH A", size = 74, y = 0.04, high = 0.34, colour = Palette.Warm }, { name = "Title", text = "COCOON", size = 142, y = 0.36, high = 0.6 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
+	Scenery.sign(parent, "Welcome", V(24, 6.4, 7), c * CF(0, 23.4, 0), { { name = "Over", text = "STEAL A", size = 74, y = 0.04, high = 0.34, colour = Palette.Warm }, { name = "Title", text = "COCOON", size = 142, y = 0.36, high = 0.6 } }, Palette.Gold, Color3.fromRGB(28, 52, 120), true)
 	for _, s in { -1, 1 } do
 		Scenery.crown(parent, c * CF(0, 30.6, s * 2.2) * A(0, if s > 0 then math.pi else 0, 0), 6)
 	end

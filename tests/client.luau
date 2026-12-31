@@ -38,7 +38,7 @@ check("the first thing there is: a raccoon in front of them, with their cocoon",
 	return true
 end)(), find("Home/Goal/Text").Text)
 tick(0.6)
-check("...and one button, that says what to do", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!")
+check("...and one button, that says what to do", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "STEAL IT BACK!")
 -- (Some people come for a code and nothing else.)
 check("...and Codes, there from the first, with nothing else over it", find("Home/Menus/Codes").Visible and not find("Home/Menus/Pets").Visible and not find("Home/Play").Visible and find("Home/Menus/Codes"):FindFirstChild("New") == nil)
 do
@@ -69,7 +69,7 @@ do
 	-- (He hasn't stood still for it.)
 	ava.Character:PivotTo(Load.CFrame.new(Load.module("src/client/Controllers/Bandit").spot() + Vector3.new(0, 0, 2)))
 	tick(0.3)
-	check("...and he's still there to be caught", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "SNATCH IT BACK!" and not save().orin.snatched)
+	check("...and he's still there to be caught", find("Home/Use").Visible and find("Home/Use/Face/Title").Text == "STEAL IT BACK!" and not save().orin.snatched)
 end
 use()
 tick(0.4)

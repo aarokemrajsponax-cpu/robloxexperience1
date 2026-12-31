@@ -1,7 +1,7 @@
 --!strict
 -- The first thing a new player sees, and does: the doors open on a raccoon coming through the skylight. He
 -- knocks their cocoon out of its nest, catches it, and runs at them with it (that much is a film, just under
--- three seconds long); and they snatch it back, and it opens in their hands (Controllers/Reveal). What the
+-- three seconds long); and they steal it back, and it opens in their hands (Controllers/Reveal). What the
 -- game's called, and what it's for, in the first few seconds of it.
 -- All of it is on their own screen. The cocoon has been theirs, in its nest, the whole time, so nothing here
 -- can win or lose anything; and if they leave him to it he soon drops it.
@@ -208,7 +208,7 @@ local function away(s: Scene, now: number)
 	end
 end
 
--- Snatched. (`at`: where they're standing.)
+-- Stolen back. (`at`: where they're standing.)
 function Bandit.snatch(at: Vector3)
 	local s = scene
 	if not s or s.stage ~= "caught" or not Bandit.near(at) then
@@ -218,7 +218,7 @@ function Bandit.snatch(at: Vector3)
 	away(s, now)
 	s.stage = "mine"
 	local p = s.spot.Position + Vector3.new(0, 3, 0)
-	Effects.word("SNATCHED!", s.from + Vector3.new(0, 2, 0), Palette.Yellow, 66)
+	Effects.word("STOLEN BACK!", s.from + Vector3.new(0, 2, 0), Palette.Yellow, 66)
 	Effects.burst(p, Palette.Yellow, 22, 12)
 	Effects.ring(p, Palette.White, 14, 0.35)
 	Effects.ring(s.spot.Position + Vector3.new(0, 0.3, 0), Palette.Yellow, 26, 0.5)

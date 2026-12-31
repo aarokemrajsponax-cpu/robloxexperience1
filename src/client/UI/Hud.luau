@@ -1217,7 +1217,7 @@ function Hud.update(v: View, step: number?)
 		parts.introArt:ClearAllChildren()
 		icon(parts.introArt, changed.icon)
 	end
-	-- What there is to know as it begins, under the count: in with a pop, and out just before SNATCH.
+	-- What there is to know as it begins, under the count: in with a pop, and out just before STEAL.
 	local opening = v.phase == "Look" and v.playing and v.left > 0.5 and v.place ~= nil and not v.bare
 	introAge = if opening then introAge + dt else 0
 	parts.intro.Visible = opening
@@ -1303,7 +1303,7 @@ function Hud.update(v: View, step: number?)
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
 	elseif fighting and not court and not practice and v.left > Config.Round.fightTime - 0.9 and not v.extended then
-		count = "SNATCH!"
+		count = "STEAL!"
 	end
 	callAge += dt
 	local calling = callAge < CALL and not court and not v.bare and v.results == nil and (fighting or v.phase == "Results")
@@ -1320,7 +1320,7 @@ function Hud.update(v: View, step: number?)
 	parts.big.Position = UDim2.new(0.5, 0, 0, math.max(if small then 150 else 236, clear))
 	parts.big.Visible = count ~= nil and not calling and not covered and (v.playing or final or v.over == true)
 	if count then
-		local key = if count == "SNATCH!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
+		local key = if count == "STEAL!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
 		if key ~= lastCount then
 			lastCount = key
 			countAge = 0

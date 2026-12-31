@@ -37,13 +37,13 @@ check("the same thing again isn't asked for again", #made == 2 and #played == 3,
 Load.clock += 20
 
 -- The announcer.
-Voice.ready("Host", { "Snatch!", "Stolen!", "Ten seconds!" })
+Voice.ready("Host", { "Steal!", "Stolen!", "Ten seconds!" })
 check("what he'll need is asked for beforehand, and isn't heard", #made == 5 and #played == 3 and made[3].VoiceId == "11")
 Voice.say("Host", "Ten seconds!", 2)
-check("something that matters less doesn't talk over it", not Voice.say("Host", "Snatch!", 1) and played[#played] == "Ten seconds!")
+check("something that matters less doesn't talk over it", not Voice.say("Host", "Steal!", 1) and played[#played] == "Ten seconds!")
 check("...something that matters more does", Voice.say("Host", "Stolen!", 3) and played[#played] == "Stolen!")
 Load.clock += 5
-check("...and once it's over, anything can be said", not Voice.busy("Host") and Voice.say("Host", "Snatch!", 1) and played[#played] == "Snatch!")
+check("...and once it's over, anything can be said", not Voice.busy("Host") and Voice.say("Host", "Steal!", 1) and played[#played] == "Steal!")
 
 -- When it doesn't come.
 Load.clock += 20
@@ -91,7 +91,7 @@ end
 table.clear(played)
 n = #made
 Caller.call("go")
-check("a battle begins", played[1] == "Snatch!")
+check("a battle begins", played[1] == "Steal!")
 Caller.call("go")
 Caller.call("stole")
 check("...said once, and nothing small right on top of it", #played == 1, table.concat(played, " "))
@@ -110,7 +110,7 @@ check("...and nothing had to be asked for by then", #made == n, #made - n)
 Load.clock += 10
 Caller.begin()
 Caller.call("go")
-check("the next battle, it's all said again", played[#played] == "Snatch!" and #made == n)
+check("the next battle, it's all said again", played[#played] == "Steal!" and #made == n)
 
 -- Off.
 Voice.say("Orin", "Can you hear me?")

@@ -6,7 +6,7 @@ local check, played, tick, find, ava = Load.check, Load.played, Play.tick, Play.
 local Workspace = Load.dm:GetService("Workspace")
 local root = ava.Character.HumanoidRootPart
 
-check("no world yet, and the loading doors are up already", Workspace:FindFirstChild("Lobby") == nil and find("Doors").Enabled and find("Doors/Title").Text == "SNATCH A COCOON")
+check("no world yet, and the loading doors are up already", Workspace:FindFirstChild("Lobby") == nil and find("Doors").Enabled and find("Doors/Title").Text == "STEAL A COCOON")
 tick(3)
 check("they're held still, with no floor to stand on", root.Anchored == true)
 tick(9)

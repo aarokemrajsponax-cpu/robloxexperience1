@@ -1,5 +1,5 @@
 --!strict
--- A new player's first few minutes, made a fuss of. There are five things to do (snatch the cocoon back,
+-- A new player's first few minutes, made a fuss of. There are five things to do (steal the cocoon back,
 -- open it, pick the money up, get stronger, and beat the raccoon when he's back for the prize), and each one
 -- fills a star at the top of the screen, with a shower of its own where they're standing. Five stars: the
 -- prize is theirs (Services/Bases gives it), and the battles are open. This only draws what the save says has

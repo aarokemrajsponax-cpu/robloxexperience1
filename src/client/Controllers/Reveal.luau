@@ -424,7 +424,7 @@ function Reveal.start(e: Hatched, base: CFrame)
 	end
 end
 
--- Somebody's very first, the one they've only just snatched back: three quick cracks whatever's in it, about four
+-- Somebody's very first, the one they've only just stolen back: three quick cracks whatever's in it, about four
 -- and a half seconds (and under seven if they never touch it), no card, no money, and one line of words at the
 -- end ("Biscuit Pup is yours!" if there's none given). It's out on the same grass and ends the same way as any
 -- other, with onStart and onDone called and the pet on its way to its stand.
