@@ -188,17 +188,26 @@ battle was worth, and at home the line at the top says so when the next battle w
 second, and it's saved as it goes: leaving early only loses what's for seeing it out. Over the first eight battles of
 18 stand-ins (not people), those that ended with a cocoon went from 57% to 85%.
 
-**Opening a cocoon.** The camera comes in, everything round it goes dark, and its kind is called out over it one
-after another with the real odds, up to its own. Then black shapes of the pets it could be go by inside the
-shell, slower and slower, and stop at the one that is. It's stamped with how lucky that was and with GOLDEN or
-STARLIT, it bursts, the pet steps out of the dark with its card, and it flies off to its stand and pays its first
-money. About three seconds to the pet for an ordinary one, and up to eight and a half for the finest; a press skips
-ahead at any point. A Legendary or finer seems to stop at the kind below for a moment first, and then opens in its own way.
+**Opening a cocoon.** Nothing rolls and nothing's called out: a creature comes out, and you're there with your hands
+on it. The screen blinks, and you're out on the grass in front of your own base, in the evening (on your screen
+only), with the cocoon three times as tall as you and a heartbeat in it. A press is a crack, and one comes by itself
+after a second or so: a piece flies past you, light comes out, and with each one the light goes up a kind, to what's
+really in there. A Common's open at the first. From Rare up everything stops, and an eye opens in the hole, looks
+about, and looks at you. Then it bursts and the pet stands there as big as a house, roars (it puts you back a step),
+and the sky takes its colour, with its kind, its real odds and GOLDEN or STARLIT under it. It sees you and comes
+tumbling down to its own size beside you, with its card; and you're back where you were at once, while it trots in to
+its stand and pays its first money. About four seconds for a Common to somebody who's seen a few, and seven to nine to
+the finest one's card; a press always moves it on, and several in a row get quicker. A Legendary or finer has an
+opening of its own: gold petals, fire under the ground, the moon behind the house, two eyes in the dark over the roof,
+still water, a sunrise. Everybody else on the island sees a pillar of light and the giant over your base for a moment.
 What comes when is worked out in `Shared/Roll` from what the server has already decided, and keeps to rules
-that matter with children playing: it never names a kind finer than the one that's there, never shows "nearly
-had it", and the numbers are the true ones and only go up. LUCKY! is said of about one in ten. `UI/Headline` is the words and
-stamps, `UI/Shape` the shapes, `Views/Rays` the light, `Views/Films` the finest ones' own openings,
-`Controllers/Reveal` the camera and the order of it all. `tests/hatch.luau` opens every pet in the game, every way.
+that matter with children playing: no light finer than what's in it is ever shown, it only goes up, nothing's ever
+"nearly had", and the numbers are the true ones. LUCKY! is said of about one in ten. With the calm setting there are no
+punches or buzzes and the flashes are faint. `Controllers/Reveal` is the order of it all and the camera (`Reveal.first`
+is somebody's very first: three quick cracks and one line of words), `Views/Shell` the cracks and the eye, `Views/Films`
+the finest ones' openings, `Views/Swell` makes a pet or a cocoon any size, `Views/Double` is the you that's in the
+picture, `Views/Afar` what the others see, `UI/Headline` the words and stamps, `Fx/Calls` what each pet sounds like, and
+`Fx/Buzz` shakes a gamepad or a phone. `tests/hatch.luau` opens every pet in the game, every way.
 
 **Trading up.** Five pets of one kind of cocoon can be handed over for a cocoon of the next kind up, in the
 Pets menu: so the finest are something to work towards, and never only luck. The pets that would be missed
