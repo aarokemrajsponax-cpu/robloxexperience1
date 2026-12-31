@@ -52,6 +52,7 @@ local Hud = require(UI:WaitForChild("Hud")) :: any
 local Surround = require(UI:WaitForChild("Surround")) :: any
 local Banter = require(Views:WaitForChild("Banter")) :: any
 local Look = require(UI:WaitForChild("Look")) :: any
+local Spare = require(script.Parent:WaitForChild("Spare")) :: any
 
 local C = Config.Contest
 local player = Players.LocalPlayer
@@ -1714,6 +1715,7 @@ local function draw(dt: number)
 	local camera = Workspace.CurrentCamera
 	local phase = state:GetAttribute("Phase")
 	local ends = state:GetAttribute("EndsAt")
+	Steady.run("What's still being made", Spare.frame, Doors.covered())
 	Steady.run("Fitting the screen", refit, now)
 	Steady.run("Home", Home.step, now, dt, phase)
 	Steady.run("The edges", Surround.step, dt)

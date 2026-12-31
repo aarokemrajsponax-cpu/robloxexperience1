@@ -149,9 +149,13 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			local tag = tagFor(part, tostring(part:GetAttribute("Rarity")))
 			local held = part:GetAttribute("State") == "held"
 			tag.gui.Enabled = not held
-			tag.glow.Adornee = drawn(part) -- (the carrier itself is invisible, and so would its glow be)
+			-- (The carrier itself is invisible, and so would its glow be. What's drawn can be a moment behind it.)
+			local body = drawn(part)
+			if body then
+				tag.glow.Adornee = body
+			end
 			local marked = held and (final or (Plates.thief ~= nil and part:GetAttribute("Holder") == Plates.thief))
-			tag.glow.Enabled = part == near or marked
+			tag.glow.Enabled = body ~= nil and (part == near or marked)
 			tag.glow.FillTransparency = if marked then 0.7 else 1
 			tag.glow.DepthMode = if marked then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 		end

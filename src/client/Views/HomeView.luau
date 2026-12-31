@@ -9,6 +9,7 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Effects = require(script.Parent.Parent.Fx.Effects)
+local Spare = require(script.Parent.Parent.Spare)
 local Look = require(script.Parent.Parent.UI.Look)
 local CocoonView = require(script.Parent.CocoonView)
 local PetView = require(script.Parent.PetView)
@@ -18,8 +19,9 @@ local HomeView = {}
 local NEAR, FAR = 150, 175 -- filled when this close, emptied when this far
 local LIVELY = 75 -- and moving when this close
 
-type Nest = { view: CocoonView.View, rarity: string, opens: number, of: number }
-type Shown = { view: PetView.View, uid: string, key: string, income: number }
+-- (`view`: nil until it's been made. They're made a bit at a time, so a full base is no freeze: client/Spare.)
+type Nest = { view: CocoonView.View?, rarity: string, opens: number, of: number }
+type Shown = { view: PetView.View?, uid: string, id: string, finish: string?, key: string, income: number }
 type Home = { pets: { [number]: Shown }, nests: { [number]: Nest }, petsWas: string, nestsWas: string }
 local homes: { [number]: Home } = {}
 local stage: Folder? = nil
@@ -44,14 +46,24 @@ local function split(text: string, by: string): { string }
 	return if text == "" then {} else string.split(text, by)
 end
 
+local function unpet(p: Shown)
+	if p.view then
+		p.view.model:Destroy()
+	end
+end
+local function unnest(n: Nest)
+	if n.view then
+		n.view.built.model:Destroy()
+	end
+end
 local function empty(k: number)
 	local home = homes[k]
 	if home then
 		for _, p in home.pets do
-			p.view.model:Destroy()
+			unpet(p)
 		end
 		for _, n in home.nests do
-			n.view.built.model:Destroy()
+			unnest(n)
 		end
 		homes[k] = nil
 	end
@@ -83,14 +95,13 @@ local function fill(k: number, data: Instance): Home
 				spare[uid] = nil :: any
 			end
 			if not shown then
-				-- (Tall light only at the back, where it has no pet behind it to wash out.)
-				shown = { view = PetView.make(id, folder(), finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 }), uid = uid, key = key, income = 0 }
+				shown = { view = nil, uid = uid, id = id, finish = finish, key = key, income = 0 }
 			end
 			shown.income = Economy.petIncome({ uid = 0, id = id, level = level, finish = finish })
 			home.pets[n] = shown
 		end
 		for _, p in spare do
-			p.view.model:Destroy()
+			unpet(p)
 		end
 	end
 	if nests ~= home.nestsWas then
@@ -102,16 +113,16 @@ local function fill(k: number, data: Instance): Home
 			seen[n] = true
 			local was = home.nests[n]
 			if was and (was.rarity ~= rarity or was.opens ~= opens) then
-				was.view.built.model:Destroy()
+				unnest(was)
 				was = nil :: any
 			end
 			if not was then
-				home.nests[n] = { view = CocoonView.make(rarity, folder(), 24), rarity = rarity, opens = opens, of = of }
+				home.nests[n] = { view = nil, rarity = rarity, opens = opens, of = of }
 			end
 		end
 		for n, was in home.nests do
 			if not seen[n] then
-				was.view.built.model:Destroy()
+				unnest(was)
 				home.nests[n] = nil
 			end
 		end
@@ -198,7 +209,9 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 	end
 	pad(own, waiting)
 	local face = if you then you + Vector3.new(0, 1.5, 0) else nil
-	for k = 1, Plot.COUNT do
+	for i = 0, Plot.COUNT - 1 do
+		-- (Your own first: that's the one you're looking at.)
+		local k = ((own or 1) - 1 + i) % Plot.COUNT + 1
 		local data = shelf:FindFirstChild("Home" .. k)
 		local frame = Plot.frame(k)
 		local far = (frame * Vector3.new(0, 6, -40) - eye).Magnitude
@@ -216,20 +229,35 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 		local lively = far < LIVELY
 		for n, p in home.pets do
 			local spot = Plot.Spots[n]
-			if spot then
+			local view = p.view
+			if not view then
+				view = Spare.make("pet " .. k .. " " .. p.uid .. p.key, function(): PetView.View
+					-- (Tall light only at the back, where it has no pet behind it to wash out.)
+					return PetView.make(p.id, folder(), p.finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 })
+				end)
+				p.view = view
+			end
+			if spot and view then
 				local out = mine and hidden[p.uid] == true
 				-- (Pets a long way off keep still.)
-				if lively or not p.view.model:GetAttribute("Placed") or out then
+				if lively or not view.model:GetAttribute("Placed") or out then
 					local at = frame * CFrame.new(spot) * CFrame.Angles(0, math.pi, 0)
-					PetView.pose(p.view, if out then at * CFrame.new(0, -400, 0) else at, now, 0, if out then nil else face)
-					p.view.model:SetAttribute("Placed", if out then nil else true)
+					PetView.pose(view, if out then at * CFrame.new(0, -400, 0) else at, now, 0, if out then nil else face)
+					view.model:SetAttribute("Placed", if out then nil else true)
 				end
 			end
 		end
 		for n, nest in home.nests do
 			local left = nest.opens - serverNow
 			local spot = Plot.Nests[n]
-			if spot then
+			local view = nest.view
+			if not view then
+				view = Spare.make("nest " .. k .. " " .. n .. nest.rarity .. nest.opens, function(): CocoonView.View
+					return CocoonView.make(nest.rarity, folder(), 24)
+				end)
+				nest.view = view
+			end
+			if spot and view then
 				local gone = mine and hidden["nest" .. n] == true
 				-- The nearer it is to opening, the brighter it glows and the more it rocks.
 				local close = 1 - math.clamp(left / math.max(1, nest.of), 0, 1)
@@ -237,9 +265,9 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 				local rock = if ready then math.max(0, math.sin(now * 2.4 + n)) ^ 6 * 0.14 else close ^ 3 * 0.05
 				local at = frame * CFrame.new(spot + Vector3.new(0, 5.4 + (if ready then math.abs(math.sin(now * 2.4 + n)) * 0.25 else 0), 0))
 				at *= CFrame.Angles(0, now * 0.35 + n, 0) * CFrame.Angles(math.sin(now * 31) * rock, 0, math.cos(now * 27) * rock)
-				CocoonView.pose(nest.view, if gone then at * CFrame.new(0, -400, 0) else at, now, 0.7 + close * 1.6)
+				CocoonView.pose(view, if gone then at * CFrame.new(0, -400, 0) else at, now, 0.7 + close * 1.6)
 				if lively then
-					CocoonView.crack(nest.view, if ready then 0.07 + math.sin(now * 5) * 0.03 else close ^ 2 * 0.05)
+					CocoonView.crack(view, if ready then 0.07 + math.sin(now * 5) * 0.03 else close ^ 2 * 0.05)
 				end
 			end
 			board(k, n, if left <= 0 then "READY!" else Short.time(left), if left <= 0 then Palette.Lime else Palette.White)
