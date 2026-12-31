@@ -52,12 +52,12 @@ end
 -- The sky
 ---------------------------------------------------------------------------------------------------
 type Thing = { part: BasePart, base: CFrame, fade: number, wheel: number?, axis: CFrame?, wave: number?, colour: Color3, cloud: boolean?, beams: { Beam }? }
-type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean, live: ((n: SkyKit.Now) -> ())? }
+type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean, live: ((n: SkyKit.Now) -> ())?, t: number, began: number, act: Shows.Act? }
 local skies: { Sky } = {}
 local lit = 0 -- lightning in the clouds
 local litAt = C
 
-local function rise(kind: string)
+local function rise(kind: string, began: number, act: Shows.Act?)
 	for _, s in skies do
 		s.going = true
 	end
@@ -68,7 +68,7 @@ local function rise(kind: string)
 	SkyKit.C = C
 	local folder = Instance.new("Folder")
 	folder.Name = kind
-	local s: Sky = { kind = kind, folder = folder, things = {}, here = 0, going = false }
+	local s: Sky = { kind = kind, folder = folder, things = {}, here = 0, going = false, t = 0, began = began, act = act }
 	sky.build(function(p, how)
 		local h: any = how or {}
 		table.insert(s.things, { part = p, base = p.CFrame, fade = p.Transparency, wheel = h.wheel, axis = h.axis, beams = h.beams, wave = h.wave, colour = p.Color, cloud = h.cloud })
@@ -350,26 +350,34 @@ function ShowView.clear()
 	playing = ""
 end
 
--- Which sky there should be, `t` seconds into it. (It changes in the scene at the start, as he does it.)
-function ShowView.kind(plan: Shows.Plan, t: number): string?
-	if t < S.beat then
-		return nil
-	end
-	for _, act in plan.acts do
-		if t < act.to then
-			return act.kind
+-- Which sky there should be, `t` seconds into it, and since when. (It changes in the scene at the start, as he
+-- does it.)
+local function part(plan: Shows.Plan, t: number): (Shows.Act?, number)
+	if t >= S.beat then
+		for k, act in plan.acts do
+			if t < act.to then
+				return act, if k == 1 then S.beat else act.from
+			end
 		end
 	end
-	return nil
+	return nil, 0
+end
+function ShowView.kind(plan: Shows.Plan, t: number): string?
+	local act = part(plan, t)
+	return if act then act.kind else nil
 end
 
 -- `at`: where they're standing; `eye`: where it's seen from.
 function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)
-	local want = if plan then ShowView.kind(plan, t) else nil
+	local over: Shows.Act?, began = nil, 0
+	if plan then
+		over, began = part(plan, t)
+	end
+	local want = if over then over.kind else nil
 	if want ~= up then
 		up = want
 		if want then
-			rise(want)
+			rise(want, began, over)
 		else
 			for _, s in skies do
 				s.going = true
@@ -379,8 +387,9 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	Mood.show(want, dt)
 	turn(now, dt)
 	for _, s in skies do
+		s.t = if s.going then s.t + dt else t - s.began
 		if s.live then
-			s.live({ now = now, dt = dt, t = t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place })
+			s.live({ now = now, dt = dt, t = s.t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, act = s.act, began = s.began })
 		end
 	end
 	TitanView.step(now, plan, t, eye)

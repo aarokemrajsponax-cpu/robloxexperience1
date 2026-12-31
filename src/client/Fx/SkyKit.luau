@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Shows = require(ReplicatedStorage.Shared.Shows)
 local Strikes = require(script.Parent.Strikes)
 local Mood = require(script.Parent.Parent.Views.Mood)
 local TitanView = require(script.Parent.Parent.Views.TitanView)
@@ -28,8 +29,10 @@ local HOLD = SkyKit.HOLD
 export type How = { wheel: number?, axis: CFrame?, wave: number?, cloud: boolean?, beams: { Beam }? }
 export type Add = (p: BasePart, how: How?) -> ()
 -- What's happening as a sky's own moving things are drawn. `here`: how much of it has come, 0 to 1. `t`: how far
--- into this part of the show. `calm`: this player has asked for less of everything.
-export type Now = { now: number, dt: number, t: number, here: number, eye: Vector3, calm: boolean, place: string }
+-- into this part of the show, from when its sky came. `act`: what's to land in it, when and where (in seconds from
+-- the start of the whole show, which is `began` before this part's). `calm`: this player has asked for less of
+-- everything.
+export type Now = { now: number, dt: number, t: number, here: number, eye: Vector3, calm: boolean, place: string, act: Shows.Act?, began: number }
 export type Sky = {
 	-- What's up there, made once, and faded in and out: `add` each part (made in SkyKit.HOLD), and how it moves.
 	build: (add: Add) -> (),
