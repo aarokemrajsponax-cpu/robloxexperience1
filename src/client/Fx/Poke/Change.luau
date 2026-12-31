@@ -82,7 +82,7 @@ function Change.Launch(s)
 			-- (One after another, each opening out as it gets there.)
 			local x = Effects.pop(math.clamp((t - (k - 1) * 0.09) / 0.3, 0, 1))
 			local gone = smooth((t - 3.4 - k * 0.12) / 0.8)
-			local high = if s.home then HOOPS[k] else HOOPS[k] * 0.6 + 12
+			local high = if s.home then HOOPS[k] else HOOPS[k] * 0.6 + 24
 			local bob = math.sin(t * 2.4 + k) * 1.2
 			hoop(CF(centre + V(0, high * math.min(1, x) + bob, 0)) * A(math.sin(t * 1.3 + k * 2) * 0.09, t * (if k % 2 == 0 then 0.8 else -0.8), 0), math.max(1, across * x * (1 + gone * 0.7)), if s.home then 1.5 else 2.4, if s.home then 1.5 else 2.4, if t < (k - 1) * 0.09 then 1 else 0.08 + (if s.battle then 0.3 else 0) + gone)
 		end
@@ -216,10 +216,10 @@ function Change.Freeze(s)
 	local rim = if s.home then s.wide * 0.46 else s.wide * 1.04
 	for k = 1, 54 do
 		local a = k / 54 * math.pi * 2 + r:NextNumber(-0.03, 0.03)
-		local high = r:NextNumber(5, 15) * (if k % 4 == 0 then 1.7 else 1) * (if s.battle then 0.8 else 1)
+		local high = r:NextNumber(5, 15) * (if k % 4 == 0 then 1.7 else 1) * (if s.battle then 0.8 else 0.75)
 		local far = rim + (k % 3) * 3.2
 		local spot = PokeKit.out(s, a, if s.battle and s.C.Y < 100 then far / math.max(math.abs(math.sin(a)), math.abs(math.cos(a))) else far)
-		table.insert(spikes, { p = Kit.block(s.f, "Spike", V(high * 0.24, high, high * 0.24), AWAY, ({ ICE, PALE, DEEP })[k % 3 + 1], { fade = 0.06, shine = 0.1, shadow = false }), at = CF(spot) * A(0, a, 0) * A(r:NextNumber(0.05, 0.5), r:NextNumber(0, 3), r:NextNumber(-0.25, 0.25)), high = high, late = 0.04 + (k % 9) * 0.02 })
+		table.insert(spikes, { p = Kit.block(s.f, "Spike", V(high * 0.19, high, high * 0.19), AWAY, ({ ICE, PALE, DEEP })[k % 3 + 1], { fade = 0.06, shine = 0.1, shadow = false }), at = CF(spot) * A(0, a, 0) * A(r:NextNumber(0.05, 0.5), r:NextNumber(0, 3), r:NextNumber(-0.25, 0.25)), high = high, late = 0.04 + (k % 9) * 0.02 })
 	end
 	local frost = Kit.cylinder(s.f, "Frost", 1, 0.1, AWAY, PALE, { fade = 0.5, shadow = false })
 	local flakes: { { p: Part, at: Vector3, a: number } } = {}
@@ -278,7 +278,7 @@ function Change.Freeze(s)
 		end
 		local w = rim * 2 * out(math.clamp(t / 0.5, 0, 1))
 		frost.Size = V(0.1, w, w)
-		frost.Transparency = 1 - (1 - gone) * (if s.battle then 0.22 else 0.42)
+		frost.Transparency = 1 - (1 - gone) * (if s.battle then 0.08 else 0.42)
 		s.put(frost, CF(s.C + V(0, 0.4, 0)) * FLAT)
 		for k, x in flakes do
 			x.p.Transparency = 1 - PokeKit.fade(t, s.seconds, 0.3, 0.6) * 0.85
@@ -310,9 +310,9 @@ end
 -- Big heads: and a great big one, blown up like a balloon until it goes pop.
 function Change.Heads(s)
 	begins(s, true)
-	local POPS, SIZE = 2.7, if s.battle then 26 else 34
+	local POPS, SIZE = 2.7, if s.battle then 26 else 27
 	local SKIN = rgb(255, 206, 74)
-	local at = s.C + (if s.battle then s.way * s.wide * 1.35 else s.way * 16) + V(0, if s.battle then 44 else 30, 0)
+	local at = (if s.battle then s.C + s.way * s.wide * 1.35 else s.front) + V(0, if s.battle then 44 else 21, 0)
 	local face = CFrame.lookAt(at, V(s.at.X, at.Y - 9, s.at.Z) - s.way)
 	local parts: { { p: Part, off: CFrame, size: Vector3 } } = {}
 	local function add(size: Vector3, off: CFrame, colour: Color3, look: Kit.Look?)
@@ -325,7 +325,7 @@ function Change.Heads(s)
 		add(V(0.16, 0.1, 0.05), CF(side * 0.31, -0.06, -0.4) * A(0, side * 0.7, 0), rgb(255, 150, 92))
 	end
 	for k = -3, 3 do
-		add(V(0.1, 0.07, 0.07), CF(k * 0.065, -0.17 + k * k * 0.011, -0.47 + k * k * 0.009) * A(0, 0, k * 0.19), Palette.Ink)
+		add(V(0.12, 0.05, 0.07), CF(k * 0.074, -0.23 + k * k * 0.014, -0.45 + k * k * 0.011) * A(0, -k * 0.13, k * 0.2), Palette.Ink)
 	end
 	add(V(0.15, 0.24, 0.06), CF(0.27, 0.32, -0.3) * A(-0.7, 0.6, 0.5), rgb(255, 238, 170))
 	add(V(0.14, 0.12, 0.14), CF(0, -0.55, 0), rgb(232, 168, 40))
@@ -368,7 +368,7 @@ function Change.Moon(s)
 	begins(s, true)
 	local r = s.random
 	local SIZE = 210
-	local spot = V(s.C.X, s.low, s.C.Z) + s.way * 560
+	local spot = PokeKit.beyond(s, 560)
 	local HIGH = 190 + (if s.battle then 40 else 0)
 	local moon: { { p: Part, off: CFrame, size: Vector3 } } = {}
 	local function add(p: Part, off: CFrame)
@@ -402,7 +402,7 @@ function Change.Moon(s)
 		local up = Effects.pop(math.clamp(t / 1.1, 0, 1)) - smooth((t - s.seconds + 2) / 1.9) * 1.2
 		if t < 1.4 or t > s.seconds - 2.1 then
 			local at = spot + V(0, (HIGH + SIZE) * up - SIZE, 0)
-			local cf = CFrame.lookAt(at, V(s.C.X, at.Y, s.C.Z))
+			local cf = CFrame.lookAt(at, V(s.at.X, at.Y, s.at.Z))
 			for _, x in moon do
 				s.put(x.p, cf * x.off)
 			end
@@ -580,7 +580,7 @@ function Change.Huge(s)
 		for k, hoop in waves do
 			local x = math.clamp((t - (k - 1) * EVERY) / 0.9, 0, 1)
 			local left = 1 - x
-			hoop(CF(centre + V(0, 1.5 * left, 0)), math.max(1, s.wide * (1.2 + k * 0.4) * out(x)), 0.6 + 5 * left, (0.4 + 5 * left) * (if s.battle then 0.3 else 1), if x <= 0 or x >= 1 then 1 else (if s.battle then 0.45 else 0.1) + 0.55 * x * x)
+			hoop(CF(centre + V(0, 1.5 * left, 0)), math.max(1, s.wide * (1.2 + k * 0.4) * out(x)), 0.6 + 5 * left, (0.4 + 3 * left) * (if s.battle then 0.3 else 1), if x <= 0 or x >= 1 then 1 else (if s.battle then 0.45 else 0.25) + 0.55 * x * x)
 		end
 		if s.battle or t < 1.8 or t - looked < 0.1 then
 			return

@@ -1648,6 +1648,7 @@ Strikes.onLand = function(at: Vector3)
 		Sounds.play("hop", { volume = 0.9 })
 	end
 end
+local skyTo = 0 -- (until when they're floating down from the last of these)
 -- Thrown by one of the owner's pokes: straight up, so fast. (With something over their heads, only a hop.)
 PokeKit.onThrow = function(up: number)
 	local root = rootOf()
@@ -1671,7 +1672,6 @@ local GRAVITY = Workspace.Gravity
 local MOON = Config.Shows.Twists.moon
 local FLOAT, HOP = MOON.gravity or 1, MOON.hop or 0
 local floating, hopped = false, false
-local skyTo = 0 -- (one of the owner's pokes has thrown them sky high: they float down)
 local function float(on: boolean, root: BasePart?)
 	if on ~= floating then
 		floating = on

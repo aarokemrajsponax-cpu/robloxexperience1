@@ -22,7 +22,8 @@ export type Stage = {
 	battle: boolean, -- ...or where nothing may be in the way of a fight
 	low: number, -- how high the sea is, or the clouds
 	at: Vector3, -- where this player stood as it began, on the ground
-	way: Vector3, -- and which way they were looking, level: what's far off comes up there
+	way: Vector3, -- and which way they were looking, level: what's far off comes up there (clear of the elevator)
+	front: Vector3, -- where one big thing goes: before their eyes on the island, or over the middle of a battle
 	random: Random,
 	seed: number,
 	seconds: number, -- how long it's on (Config)
@@ -61,6 +62,13 @@ end
 -- Somewhere on the ground, `turn` round from the middle.
 function PokeKit.out(s: Stage, turn: number, far: number): Vector3
 	return s.C + V(math.sin(turn) * far, 0, math.cos(turn) * far)
+end
+-- Where they were looking, so far from the middle of the place: out at sea, down in the clouds.
+function PokeKit.beyond(s: Stage, far: number): Vector3
+	local gap = s.at - s.C
+	local along = gap:Dot(s.way)
+	local spot = s.at + s.way * (math.sqrt(math.max(0, along * along + far * far - gap:Dot(gap))) - along)
+	return V(spot.X, s.low, spot.Z)
 end
 -- How far round from the middle `way` is.
 function PokeKit.turn(way: Vector3): number

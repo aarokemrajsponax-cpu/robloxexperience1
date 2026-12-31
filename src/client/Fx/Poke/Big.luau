@@ -100,7 +100,9 @@ end
 ---------------------------------------------------------------------------------------------------
 function Big.Quake(s)
 	local LINES, LEGS = 8, 9
-	local leg = s.wide / LEGS * 1.25
+	-- (In a battle only round the edge: light on the floor means something there.)
+	local from = if s.battle then s.wide * 0.76 else 12
+	local leg = (s.wide * 1.25 - from) / LEGS
 	local floor = s.C.Y + 0.44
 	type Crack = { dark: Part, hot: Part, light: Part?, at: CFrame, long: number, wide: number, opens: number }
 	local cracks: { Crack } = {}
@@ -109,7 +111,7 @@ function Big.Quake(s)
 	local dust: { { p: Part, at: Vector3, from: number, size: number } } = {}
 	for k = 1, LINES do
 		local a = k / LINES * math.pi * 2 + s.seed % 7 + s.random:NextNumber(-0.2, 0.2)
-		local was = PokeKit.out(s, a, 12)
+		local was = PokeKit.out(s, a, from)
 		for n = 1, LEGS do
 			a += s.random:NextNumber(-0.34, 0.34) - (a - (k / LINES * math.pi * 2 + s.seed % 7)) * 0.3
 			local to = was + V(math.sin(a), 0, math.cos(a)) * leg
@@ -164,8 +166,8 @@ function Big.Quake(s)
 			end
 			local l = c.light
 			if l then
-				local high = (9 + 5 * math.sin(t * 5 + k)) * x
-				l.Transparency = if here then 0.82 else 1
+				local high = (3.4 + 1.6 * math.sin(t * 5 + k)) * x
+				l.Transparency = if here then 0.72 else 1
 				l.Size = V(c.wide * 0.4 * x + 0.1, math.max(0.1, high), c.long)
 				s.put(l, c.at * CF(0, high / 2, 0))
 			end
@@ -220,7 +222,7 @@ function Big.Bolt(s)
 	for k = 1, MANY do
 		-- (The first is right in front of whoever's looking, and then round both ways.)
 		local n = k // 2 * (if k % 2 == 0 then 1 else -1)
-		table.insert(bolts, bolt(s, PokeKit.out(s, way + n / MANY * math.pi * 2, s.wide * 0.74), (k - 1) * 0.13, false))
+		table.insert(bolts, bolt(s, (if s.home then s.at else s.C) + V(math.sin(way + n / MANY * math.pi * 2), 0, math.cos(way + n / MANY * math.pi * 2)) * (if s.home then 46 else s.wide * 1.06) + V(0, 0.4, 0), (k - 1) * 0.13, false))
 	end
 	local last = MANY * 0.13 + 0.42
 	table.insert(bolts, bolt(s, s.C + V(0, 0.4, 0), last, true))
@@ -275,12 +277,12 @@ end
 -- An enormous meteor: over everybody's heads and down far behind the place; and then the wave from it gets here
 ---------------------------------------------------------------------------------------------------
 function Big.Meteor(s)
-	local LANDS, SIZE = 1.7, 62
+	local LANDS, SIZE = 1.7, 82
 	local side = s.way:Cross(Vector3.yAxis)
-	local down = V(s.C.X, s.low, s.C.Z) + s.way * 520
+	local down = PokeKit.beyond(s, 460)
 	local up = down - s.way * 300 + side * (if s.seed % 2 == 0 then 260 else -260) + V(0, 520, 0)
 	local path = down - up
-	local face = CFrame.lookAt(Vector3.zero, -path)
+	local face = CFrame.lookAt(Vector3.zero, path)
 	local rock: { { p: Part, off: CFrame } } = {}
 	local fire: { { p: Part, off: CFrame, see: number } } = {}
 	local r = s.random
@@ -299,7 +301,7 @@ function Big.Meteor(s)
 	end
 	for k = 1, 7 do
 		local a, long = k / 7 * math.pi * 2, r:NextNumber(2.4, 4) * SIZE
-		table.insert(fire, { p = Kit.egg(s.f, "Tongue", V(0.34 * SIZE, 0.34 * SIZE, long), AWAY, if k % 2 == 0 then EMBER else s.colour, lit(0.2)), off = CF(math.cos(a) * SIZE * 0.6, math.sin(a) * SIZE * 0.6, long * 0.42) * A(math.sin(a) * 0.12, -math.cos(a) * 0.12, 0), see = 0.8 })
+		table.insert(fire, { p = Kit.egg(s.f, "Tongue", V(0.34 * SIZE, 0.34 * SIZE, long), AWAY, if k % 2 == 0 then EMBER else s.colour, lit(0.2)), off = CF(math.cos(a) * SIZE * 0.5, math.sin(a) * SIZE * 0.5, long * 0.42) * A(math.sin(a) * 0.12, -math.cos(a) * 0.12, 0), see = 0.8 })
 	end
 	-- What comes of it: light, a wave, a cloud with fire in it, and burning rocks all over the sky.
 	local flash, blaze = Kit.ball(s.f, "Flash", 1, CF(down), rgb(255, 244, 214), lit(1)), Kit.ball(s.f, "Blaze", 1, CF(down), s.colour, lit(1))
@@ -310,8 +312,8 @@ function Big.Meteor(s)
 		local a = k * 2.4
 		table.insert(cloud, {
 			p = Kit.ball(s.f, "Cloud", 1, CF(down), WHITE, { fade = 1, shadow = false, material = if k % 3 == 0 then NEON else nil }),
-			at = if cap then V(math.sin(a) * (30 + k % 4 * 26), 190 + (k % 3) * 24, math.cos(a) * (30 + k % 4 * 26)) else V(math.sin(a) * 12, k * 18, math.cos(a) * 12),
-			size = if cap then r:NextNumber(66, 92) else r:NextNumber(40, 54), hot = k % 3 == 0, late = if cap then 0.25 else 0,
+			at = if cap then V(math.sin(a) * (36 + k % 4 * 34), 200 + (k % 3) * 30, math.cos(a) * (36 + k % 4 * 34)) else V(math.sin(a) * 12, k * 18, math.cos(a) * 12),
+			size = if cap then r:NextNumber(86, 118) else r:NextNumber(50, 66), hot = k % 3 == 0, late = if cap then 0.25 else 0,
 		})
 	end
 	local bits: { { p: Part, tail: Part, v: Vector3 } } = {}
@@ -334,7 +336,7 @@ function Big.Meteor(s)
 		Sounds.play("crumble", { pitch = 0.5 })
 	end)
 	local WAVE = 420 -- studs a second
-	local gets = LANDS + 520 / WAVE
+	local gets = LANDS + (down - s.at).Magnitude / WAVE
 	s.when(gets, function()
 		Effects.shake(1.3)
 		Effects.rumble(1.1, 1.6)
@@ -372,7 +374,7 @@ function Big.Meteor(s)
 		blaze.Size, blaze.Transparency = V(w, w, w), 0.35 + 0.65 * b
 		local far = x * WAVE
 		local faint = math.clamp(x / 2.4, 0, 1)
-		wave(CF(down + V(0, 12 * (1 - faint) + 41 * math.clamp((far - 260) / 160, 0, 1), 0)), far * 2, 26 * (1 - faint) + 2, (30 * (1 - faint) + 1) * (if s.battle then 0.3 else 1), (if s.battle then 0.6 else 0.2) + 0.4 * faint + (if faint >= 1 then 1 else 0))
+		wave(CF(down + V(0, 12 * (1 - faint) + 41 * math.clamp((far - 260) / 160, 0, 1), 0)), far * 2, 26 * (1 - faint) + 2, (30 * (1 - faint) + 1) * (if s.battle then 0.3 else 1), math.max(if s.battle then 0.6 else 0.15, 0.55 * math.clamp((far - 200) / 160, 0, 1)) + 0.4 * faint + (if faint >= 1 then 1 else 0))
 		foam(CF(down + V(0, 6, 0)), far * 1.6, 34 * (1 - faint) + 2, 9, 0.35 + 0.65 * faint)
 		local gone = smooth((s.seconds - t) / 1.6)
 		for n, c in cloud do
@@ -401,8 +403,8 @@ end
 -- A colossal pet: up from behind the place, a roar, two jumps, and down again
 ---------------------------------------------------------------------------------------------------
 local GIANTS = {
-	{ pet = "raccoon", size = 50, pitch = 1.25 }, { pet = "hamster", size = 50, pitch = 1.5 }, { pet = "panda", size = 46, pitch = 0.9 },
-	{ pet = "penguin", size = 50, pitch = 1.35 }, { pet = "lion", size = 46, pitch = 0.8 }, { pet = "axolotl", size = 50, pitch = 1.4 },
+	{ pet = "raccoon", size = 58, pitch = 1.25 }, { pet = "hamster", size = 60, pitch = 1.5 }, { pet = "panda", size = 56, pitch = 0.9 },
+	{ pet = "penguin", size = 60, pitch = 1.35 }, { pet = "lion", size = 54, pitch = 0.8 }, { pet = "axolotl", size = 58, pitch = 1.4 },
 }
 function Big.Giant(s)
 	local about = GIANTS[s.seed % #GIANTS + 1]
@@ -412,8 +414,7 @@ function Big.Giant(s)
 			d.CastShadow = false
 		end
 	end
-	local spot = s.C + s.way * (if s.home then 330 else 250)
-	spot = V(spot.X, s.low, spot.Z)
+	local spot = PokeKit.beyond(s, if s.home then 290 else 240)
 	local stand = CFrame.lookAt(spot, spot - s.way)
 	local ROAR, JUMP, EVERY = 1.15, 3.6, 1.35
 	local mouth = V(0, view.top * 0.62, -about.size * 1.3)
@@ -434,7 +435,7 @@ function Big.Giant(s)
 		Effects.rumble(1.2, 1.5)
 		Effects.punch(1)
 		for k = 0, 2 do
-			Effects.hoop(from + s.way * k * -24, if k == 1 then WHITE else s.colour, about.size * (5.5 + k * 3), 1 + k * 0.3, CFrame.lookAt(from, s.C + V(0, 10, 0)).Rotation * A(math.pi / 2, 0, 0))
+			Effects.hoop(from + s.way * k * -24, if k == 1 then WHITE else s.colour, about.size * (5.5 + k * 3), 1 + k * 0.3, CFrame.lookAt(from, s.at + V(0, 10, 0)).Rotation * A(math.pi / 2, 0, 0))
 		end
 	end)
 	for k = 1, 2 do
@@ -488,12 +489,12 @@ local function coon(s: PokeKit.Stage, late: number, off: number, big: number): C
 	return c
 end
 function Big.Raccoons(s)
-	local MANY, big = if s.calm then 10 else 20, if s.battle then 1.15 else 1.7
-	-- (Along the road past every base; round the top of an arena's wall; round the edge of her floor.)
-	local far = if s.home then s.wide else s.wide * (if s.C.Y > 100 then 0.97 else 1.03)
+	local MANY, big = if s.calm then 10 else 20, if s.battle then 2.1 else 1.7
+	-- (Round and round the plaza, among everybody; round the top of an arena's wall; round the edge of her floor.)
+	local far = if s.home then 41 else s.wide * (if s.C.Y > 100 then 0.97 else 1.03)
 	local high = if s.home or s.C.Y > 100 then 0.4 else 8.2
 	local square = not s.home and s.C.Y < 100
-	local FAST = 1.02 * 100 / far -- (once round takes about as long as there is)
+	local FAST = (if s.home then 66 else 100) / far
 	local pack: { Coon } = {}
 	for k = 1, MANY do
 		table.insert(pack, coon(s, (k - 1) * 0.062 + s.random:NextNumber(-0.02, 0.02), ((k % 3) - 1) * 4.2 * big + s.random:NextNumber(-1, 1), big * s.random:NextNumber(0.8, 1.2)))
@@ -501,7 +502,7 @@ function Big.Raccoons(s)
 	local gap = s.at - s.C
 	local mine = if gap.Magnitude > 6 then PokeKit.turn(gap) else PokeKit.turn(s.way)
 	-- (They're already on their way as it starts, and past this player within a second or two.)
-	local begins = mine - 1.05
+	local begins = mine - (if s.home then 0.5 else 1.05)
 	local function spot(turn: number): Vector3
 		local x, z = math.sin(turn), math.cos(turn)
 		local out_ = if square then far / math.max(math.abs(x), math.abs(z)) else far

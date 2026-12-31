@@ -38,7 +38,7 @@ type Live = {
 local live: { Live } = {}
 local home: Folder? = nil
 local place: string? = nil
-local lit = false
+local lit, swollen = false, false
 local count = 0
 
 local function rootOf(model: Model?): BasePart?
@@ -113,6 +113,7 @@ function PokeView.go(id: string, ago: number, seed: number, who: number?)
 	table.insert(live, { id = id, seed = seed, who = who, from = os.clock() - math.max(0, ago), began = count, last = -1, seconds = about.seconds, todo = {}, moving = {}, to = {}, dark = 0 })
 end
 
+local CLEAR = 0.66 -- how far to the side of it, in radians
 local function build(l: Live, name: string, eye: CFrame)
 	local folder = Instance.new("Folder")
 	folder.Name = l.id
@@ -120,6 +121,18 @@ local function build(l: Live, name: string, eye: CFrame)
 	local root = rootOf(Players.LocalPlayer.Character)
 	local look = V(eye.LookVector.X, 0, eye.LookVector.Z)
 	local spot = if root then root.CFrame.Position else eye.Position
+	local at = V(spot.X, C.Y, spot.Z)
+	local way = if look.Magnitude > 0.05 then look.Unit else V(0, 0, -1)
+	-- (The elevator stands in the middle of the island: nothing's to come up behind it.)
+	local gap = C - at
+	if name == "home" and gap.Magnitude > 12 then
+		local tower = PokeKit.turn(gap)
+		local off = (PokeKit.turn(way) - tower + math.pi) % (math.pi * 2) - math.pi
+		if math.abs(off) < CLEAR then
+			local turn = tower + (if off > 0 or (off == 0 and l.seed % 2 == 0) then CLEAR else -CLEAR)
+			way = V(math.sin(turn), 0, math.cos(turn))
+		end
+	end
 	local todo, moving, to = l.todo, l.moving, l.to
 	local stage: PokeKit.Stage = {
 		f = folder,
@@ -128,8 +141,9 @@ local function build(l: Live, name: string, eye: CFrame)
 		home = name == "home",
 		battle = name ~= "home",
 		low = C.Y - 39,
-		at = V(spot.X, C.Y, spot.Z),
-		way = if look.Magnitude > 0.05 then look.Unit else V(0, 0, -1),
+		at = at,
+		way = way,
+		front = if name == "home" then at + way * 38 else C,
 		random = Random.new(l.seed),
 		seed = l.seed,
 		seconds = l.seconds,
@@ -258,11 +272,12 @@ function PokeView.step(now: number, dt: number, eye: CFrame)
 	local twist = PokeView.twist()
 	local times = (if twist then S.Twists[twist].head else nil) or 1
 	local bots = Workspace:FindFirstChild("ComputerPlayers")
-	for _, m in if bots and (times ~= 1 or next(heads)) then bots:GetChildren() else {} do
+	for _, m in if bots and (times ~= 1 or swollen) then bots:GetChildren() else {} do
 		if m:IsA("Model") then
 			swell(m, times)
 		end
 	end
+	swollen = times ~= 1
 	for m in heads do
 		if not m.Parent then
 			heads[m] = nil

@@ -34,7 +34,7 @@ Pokes.onPace = function(_player: Player) end
 -- (An R15 body's own: how many times each way it's as big. Nothing else about a body is touched. An older kind
 -- of body has none of these, and stays as it is.)
 local ALL = { "BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale" }
-type Worn = { character: Model, size: number, head: number, was: { [NumberValue]: number }, set: { [NumberValue]: number } }
+type Worn = { character: Model, size: number, head: number, was: { [string]: number }, set: { [string]: number } }
 local worn: { [Player]: Worn } = {}
 
 -- (Before their own looks have arrived, whatever's changed is only written over.)
@@ -73,12 +73,12 @@ function Pokes.wear(player: Player)
 	for _, name in ALL do
 		local v = humanoid:FindFirstChild(name)
 		if v and v:IsA("NumberValue") then
-			if v.Value ~= new.set[v] then
-				new.was[v] = v.Value -- (theirs, or somebody else's doing since)
+			if v.Value ~= new.set[name] then
+				new.was[name] = v.Value -- (theirs, or somebody else's doing since)
 			end
 			local times = size * (if name == "HeadScale" then head else 1)
-			v.Value = if times == 1 then new.was[v] else new.was[v] * times
-			new.set[v] = v.Value
+			v.Value = if times == 1 then new.was[name] else new.was[name] * times
+			new.set[name] = v.Value
 		end
 	end
 	if size == 1 and head == 1 then
@@ -161,11 +161,12 @@ function Pokes.step()
 	for _, player in Players:GetPlayers() do
 		Pokes.wear(player)
 	end
-	if now >= iceTo and next(iced) then
+	if iceTo > 0 and now >= iceTo then
+		iceTo = 0
 		for player in iced do
+			iced[player] = nil
 			Bases.thaw(player)
 		end
-		table.clear(iced)
 	end
 end
 

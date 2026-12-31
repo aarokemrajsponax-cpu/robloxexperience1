@@ -219,7 +219,7 @@ function Party.Fireworks(s)
 			for m, p in slot.rays do
 				local way = if x.kind == 1 then ball(m) elseif x.kind == 2 then hoop(m) else paw(m)
 				local spot = (x.face * CF(way * far)).Position - V(0, x.down * k * k * 1.6, 0)
-				local long = math.max(0.3, x.wide * 0.42 * math.exp(-k * 6) + 1.6 * thin)
+				local long = math.max(0.3, x.wide * 0.5 * math.exp(-k * 5) + 3 * thin)
 				p.Size = V(1.9 * thin + 0.08, 1.9 * thin + 0.08, long + 1)
 				p.Transparency = math.clamp((k - 0.62) / 0.38, 0, 1)
 				local from = x.at + V(0, x.down * k, 0)
@@ -244,7 +244,7 @@ function Party.Coins(s)
 			late = r:NextNumber(0, every) - every * 0.6, every = every, a = r:NextNumber(0, 6), turn = r:NextNumber(5, 9), round = -1, at = s.C, from = 60,
 		})
 	end
-	local HIGH, BIG = if s.battle then 66 else 40, if s.battle then 15 else 25
+	local HIGH, BIG = if s.battle then 66 else 30, if s.battle then 15 else 19
 	local gold: { { p: Part, off: CFrame } } = {
 		{ p = Kit.cylinder(s.f, "Great", BIG, BIG * 0.11, AWAY, GOLD, { shine = 0.15, shadow = false }), off = A(math.pi / 2, 0, 0) * FLAT },
 		{ p = Kit.cylinder(s.f, "Great", BIG * 0.8, BIG * 0.13, AWAY, rgb(255, 214, 92), SOFT), off = A(math.pi / 2, 0, 0) * FLAT },
@@ -262,8 +262,8 @@ function Party.Coins(s)
 		Sounds.play("register")
 		Sounds.play("coins", { pitch = 0.9 })
 		Sounds.play("winBig", { volume = 0.7 })
-		Effects.sparkle(s.C + V(0, HIGH, 0), Palette.Yellow, 40, 40, 1)
-		Effects.ring(s.C + V(0, HIGH, 0), Palette.Yellow, BIG * 3.4, 0.5, CFrame.lookAt(Vector3.zero, s.way) * A(math.pi / 2, 0, 0))
+		Effects.sparkle(s.front + V(0, HIGH, 0), Palette.Yellow, 40, 40, 1)
+		Effects.ring(s.front + V(0, HIGH, 0), Palette.Yellow, BIG * 3.4, 0.5, CFrame.lookAt(Vector3.zero, s.way) * A(math.pi / 2, 0, 0))
 	end)
 	for k = 1, 7 do
 		s.when(k * 1.2, function()
@@ -307,7 +307,7 @@ function Party.Coins(s)
 			s.put(c.face, cf)
 		end
 		local come = Effects.pop(math.clamp(t / 0.35, 0, 1)) * smooth(left / 0.45)
-		local high = CF(s.C + V(0, HIGH + math.sin(t * 2) * 1.6 + (1 - come) * 70, 0))
+		local high = CF(s.front + V(0, HIGH + math.sin(t * 2) * 1.6 + (1 - come) * 70, 0))
 		local cf = high * A(0, PokeKit.turn(s.way) + math.pi + t * 2.1 + 5 * math.exp(-t * 2.4) - 5, 0)
 		for _, x in gold do
 			s.put(x.p, cf * x.off)
@@ -325,7 +325,7 @@ end
 -- only whoever's waiting does
 ---------------------------------------------------------------------------------------------------
 function Party.Dance(s)
-	local HIGH, R = 58, if s.battle then 8 else 13
+	local HIGH, R = if s.battle then 58 else 34, if s.battle then 8 else 9.5
 	local LIGHTS = { ROSE, AIR, GOLD, rgb(150, 130, 255) }
 	local tiles: { { p: Part, off: CFrame } } = { { p = Kit.ball(s.f, "Ball", R * 1.94, AWAY, rgb(148, 156, 190), { shadow = false, shine = 0.3 }), off = CF() } }
 	for row = 1, 7 do
@@ -346,27 +346,27 @@ function Party.Dance(s)
 		local colour = LIGHTS[k % 4 + 1]
 		table.insert(beams, {
 			ray = Kit.cylinder(s.f, "Ray", 1, 1, AWAY, colour, lit(1)), pool = Kit.cylinder(s.f, "Pool", 1, 0.12, AWAY, colour, lit(1)),
-			a = k / 12 * math.pi * 2, speed = if k % 2 == 0 then 0.5 else -0.38, far = s.wide * (if s.battle then 0.9 else 0.25 + 0.6 * (k * 0.618 % 1)),
+			a = k / 12 * math.pi * 2, speed = if k % 2 == 0 then 0.5 else -0.38, far = if s.battle then s.wide * 0.9 else 12 + 44 * (k * 0.618 % 1),
 		})
 	end
 	s.when(0, function()
 		Sounds.play("shove", { pitch = 0.7 })
 		Sounds.play("gateOpen", { pitch = 1.7, volume = 0.5 })
 		Sounds.play("reveal", { pitch = 1.1 })
-		Effects.sparkle(s.C + V(0, HIGH, 0), WHITE, 40, 46, 1.1)
+		Effects.sparkle(s.front + V(0, HIGH, 0), WHITE, 40, 46, 1.1)
 	end)
 	for k = 1, 5 do
 		s.when(k * 1.6, function()
-			Effects.sparkle(s.C + V(0, HIGH, 0), LIGHTS[k % 4 + 1], 26, 40, 1)
+			Effects.sparkle(s.front + V(0, HIGH, 0), LIGHTS[k % 4 + 1], 26, 40, 1)
 		end)
 	end
 	local danced: { [Model]: boolean } = {}
 	s.poses = function(now, t)
 		if t > s.seconds - 0.7 then
 			for m in danced do
+				danced[m] = nil
 				Poses.rest(m)
 			end
-			table.clear(danced)
 			return
 		end
 		for k, p in s.people() do
@@ -386,7 +386,7 @@ function Party.Dance(s)
 		local on = PokeKit.fade(t, s.seconds, 0.15, 0.7)
 		s.dark(on * (if s.battle then 0.12 else 0.5))
 		local come = out(math.clamp(t / 0.4, 0, 1)) * smooth((s.seconds - t) / 0.6)
-		local centre = s.C + V(0, HIGH + 70 * (1 - come), 0)
+		local centre = s.front + V(0, HIGH + 70 * (1 - come), 0)
 		local cf = CF(centre) * A(0, t * 0.9, 0)
 		for _, x in tiles do
 			s.put(x.p, cf * x.off)
@@ -396,7 +396,7 @@ function Party.Dance(s)
 		for k, b in beams do
 			local a = b.a + t * b.speed
 			local far = b.far * (0.75 + 0.25 * math.sin(t * 0.9 + k))
-			local to = s.C + V(math.sin(a) * far, 0.45 + k * 0.012, math.cos(a) * far)
+			local to = s.front + V(math.sin(a) * far, 0.45 + k * 0.012, math.cos(a) * far)
 			local gap = to - centre
 			local w = (if s.battle then 6 else 11) * (0.9 + 0.2 * beat)
 			b.ray.Size = V(gap.Magnitude, w * 0.34, w * 0.34)
@@ -420,12 +420,12 @@ function Party.Bubble(s)
 	local many = if s.calm then 18 else 40
 	for k = 1, many do
 		local great = k == 1
-		local size = if great then (if s.battle then 26 else 40) else r:NextNumber(5, 13) * (if s.battle then 0.6 else 1)
+		local size = if great then (if s.battle then 26 else 30) else r:NextNumber(5, 13) * (if s.battle then 0.6 else 1)
 		local a = k * 2.4 + s.seed
 		local far = if s.battle then s.wide * r:NextNumber(0.8, 1.1) else s.wide * (0.12 + 0.85 * math.sqrt(k / many))
 		local at = PokeKit.out(s, a, far)
 		if great then
-			at = s.C + s.way * (if s.battle then s.wide * 1.2 else 20)
+			at = if s.battle then s.C + s.way * s.wide * 1.2 else s.front
 		elseif k % 3 == 0 and not s.battle then
 			-- (Some of them right by whoever's looking.)
 			at = s.at + V(math.sin(a), 0, math.cos(a)) * r:NextNumber(12, 34)
