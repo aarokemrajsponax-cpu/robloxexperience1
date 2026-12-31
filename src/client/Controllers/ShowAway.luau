@@ -68,6 +68,7 @@ local next_: Name? = nil -- waiting for its moment
 local told: { [string]: boolean } = {} -- what's been said, of this show
 local which: unknown = nil
 local counted = 0
+local named = -math.huge -- till when there's one up
 
 local function say(what: string, name: string, line: string, colour: Color3, sound: string)
 	if not told[what] then
@@ -87,6 +88,7 @@ local function names(plan: Shows.Plan, t: number, place: string)
 			-- (Each takes the place of the last.)
 			if next(told) ~= nil or free(place) then
 				told.count = true
+				named = os.clock() + 1.2
 				Billing.title(tostring(n), plan.name, colour, true, 1.2)
 				Sounds.play("tick", { pitch = 0.8 + (5 - n) * 0.12 })
 			end
@@ -128,6 +130,11 @@ function ShowAway.line(): { text: string, hot: boolean }?
 	return quiet
 end
 
+-- Is one of its names up, or just going?
+function ShowAway.naming(): boolean
+	return os.clock() < named
+end
+
 -- `at`: where they are. (`plan`: the one for this place.)
 function ShowAway.step(now: number, plan: Shows.Plan?, t: number, place: string, at: Vector3)
 	quiet = nil
@@ -147,6 +154,7 @@ function ShowAway.step(now: number, plan: Shows.Plan?, t: number, place: string,
 		next_ = nil
 	elseif n and free(place) then
 		next_ = nil
+		named = os.clock() + S.Away.title
 		Billing.title(n.name, n.line, n.colour, true, S.Away.title)
 		Sounds.play(n.sound, { volume = 0.5 })
 	end

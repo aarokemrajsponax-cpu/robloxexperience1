@@ -212,9 +212,11 @@ local function shineStep(l: Lit, t: number, at: Vector3?, mine: boolean)
 	l.disc.Size = V(0.1, wide * pop, wide * pop)
 	local w = math.max(0.4, wide * x)
 	l.fill.Size = V(0.12, w, w)
-	l.wall.Transparency = (if inside then 0.72 else 0.86) - 0.05 * math.sin(t * 5) - 0.12 * x ^ 4
+	-- (Thinner in a battle: whoever's behind it is still to be seen.)
+	local thin = if place == "home" then 1 else 0.55
+	l.wall.Transparency = 1 - (1 - (if inside then 0.72 else 0.86) + 0.05 * math.sin(t * 5) + 0.12 * x ^ 4) * thin
 	for _, b in l.beams do
-		b.Brightness = (if inside then 1.5 else 1) + 0.2 * math.sin(t * 5) + 0.6 * x ^ 4
+		b.Brightness = ((if inside then 1.5 else 1) + 0.2 * math.sin(t * 5) + 0.6 * x ^ 4) * thin
 	end
 	local turned = CF(light.spot) * CF(0, 0.14, 0) * A(0, t * (if inside then 1.4 else 0.5), 0)
 	for k, p in l.ring do

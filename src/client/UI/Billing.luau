@@ -132,8 +132,8 @@ function Billing.talking(): boolean
 end
 
 -- A name, slammed on: the show's own in the middle of the film, or (`part`) one part's, higher up and smaller.
--- `quick`: over a battle, for so many seconds. Smaller again, close under the clock and the cocoons, with
--- everybody in it still to be seen.
+-- `quick`: over a battle, for so many seconds. Smaller again, close under the clock, where the row of cocoons is (that
+-- steps aside for it: Hud), with everybody in it still to be seen.
 function Billing.title(name: string, line: string, colour: Color3, part: boolean?, quick: number?)
 	if not gui then
 		return
@@ -142,7 +142,7 @@ function Billing.title(name: string, line: string, colour: Color3, part: boolean
 	if old then
 		old.frame:Destroy()
 	end
-	local size = if quick then (if small then 30 else 54) elseif part then (if small then 40 else 74) else (if small then 66 else 132)
+	local size = if quick then (if small then 26 else 54) elseif part then (if small then 40 else 74) else (if small then 66 else 132)
 	local TALL = 1.1 -- (letters come out a little bigger than asked for: Look.text)
 	size = math.min(size, (wide - 60) / math.max(1, Look.wide(name, 100 * TALL, true)) * 100)
 	local under = math.max(if small then 15 else 22, size * (if part then 0.34 else 0.26))
@@ -150,7 +150,7 @@ function Billing.title(name: string, line: string, colour: Color3, part: boolean
 	-- (Roblox draws no letters bigger than 100: past that it's all made at 90, and blown up.)
 	local blown = math.max(1, size / 90)
 	size, under = size / blown, under / blown
-	local f = Look.box(stage, "Title", UDim2.fromOffset(wide / blown, size * 2), UDim2.fromScale(0.5, if quick then (if small then 0.36 else 0.27) elseif part then (if small then 0.34 else 0.3) else 0.4))
+	local f = Look.box(stage, "Title", UDim2.fromOffset(wide / blown, size * 2), UDim2.fromScale(0.5, if quick then (if small then 0.42 else 0.31) elseif part then (if small then 0.34 else 0.3) else 0.4))
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	local scale = Instance.new("UIScale")
 	scale.Parent = f

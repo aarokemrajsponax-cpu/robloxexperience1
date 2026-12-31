@@ -489,6 +489,19 @@ do
 	Shows.begin("Thunder", Workspace:GetServerTimeNow() + 0.5, 4)
 	Load.server = false
 	tick(16)
+	Load.server = true
+	Shows.stop()
+	Load.server = false
+	tick(4)
+end
+next_("a show in a battle")
+do
+	local Shows = Load.module("src/server/Services/Shows")
+	-- (From as they press PLAY: its part begins as the round does.)
+	Load.server = true
+	Shows.begin("Meteors", Workspace:GetServerTimeNow() + 4, 4)
+	Load.server = false
+	battle(50)
 end
 finish()
 

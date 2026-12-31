@@ -2048,6 +2048,7 @@ local function draw(passed: number)
 	view.voted = player:GetAttribute("Voted") == true
 	view.surprise = surprise
 	view.say, view.hunted, view.huntedSide, view.after = Tension.line(now) or ShowAway.line(), danger, dangerSide, Tension.after()
+	view.named = ShowAway.naming()
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.storm = state:GetAttribute("Storm") == true
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
