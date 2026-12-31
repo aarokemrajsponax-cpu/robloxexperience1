@@ -557,7 +557,7 @@ function SHOW.hatched(e)
 			HomeView.hide(tostring(e.uid), true)
 			return
 		end
-		if y.save.rides == 0 and y.save.opened <= 1 then
+		if e.first then
 			Reveal.first(e, Plot.frame(y.base))
 		else
 			Reveal.start(e, Plot.frame(y.base))

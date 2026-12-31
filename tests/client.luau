@@ -106,7 +106,7 @@ for _ = 1, 50 do
 	end
 end
 tick(0.8)
-check("...it bursts, and there's the pet", (played.beat or 0) >= 1 and (played.crack or 0) >= 1 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible)
+check("...it bursts, and there's the pet", (played.beat or 0) >= 1 and (played.crack or 0) >= 1 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible, tostring(played.beat) .. " " .. tostring(played.crack) .. " " .. tostring(played.reveal) .. " " .. tostring(find("Reveal/Card").Visible))
 press("Reveal/Next")
 tick(1.8)
 check("...a press carries on", not find("Reveal").Enabled and find("Home").Enabled and camera.CameraType.Name == "Custom")

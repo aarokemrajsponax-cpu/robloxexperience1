@@ -427,7 +427,7 @@ local function hatch(home: Home, nest: number)
 			table.insert(s.pets, owned)
 			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
 			local have, all = Economy.set(s.found, h.rarity)
-			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
+			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, first = s.step == First.OPEN and #s.pets == 1, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
 			stamp(home, pet.id, finish)
 			-- (The best ones, the whole server hears about.)
 			if Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
