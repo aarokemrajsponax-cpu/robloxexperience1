@@ -20,7 +20,11 @@ local TitanView = {}
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local C = Plot.CENTRE -- (TitanView.place: wherever this player is)
-local SEA = -39 -- (the top of it)
+local SEA = -39 -- (the top of it, under that)
+-- Where there's something else to look at they keep further off: `least` far out, and coming in over the middle by
+-- no more than `swing`. `sink`: how much lower those that walk are, where there's no sea.
+export type Room = { least: number, swing: number, sink: number }
+local room: Room? = nil
 local WHITE = Palette.White
 
 -- `way`: how it gets about. `pitch`: its voice. `far`: how far out it keeps, `high`: and how high.
@@ -66,25 +70,26 @@ local function place(about: About, turn: number, s: number, left: number): (CFra
 		local x = math.clamp((gone / HOP - n) * HOP / 1.25, 0, 1)
 		local a = turn + (n + smooth(x)) * about.speed
 		local y = about.high + math.sin(x * math.pi) * 74 - (1 - come) * 190 - away * 190
-		local at = C + V(math.sin(a) * about.far, y, math.cos(a) * about.far)
+		local far = math.max(about.far, if room then room.least else 0)
+		local at = C + V(math.sin(a) * far, y - (if room then room.sink else 0), math.cos(a) * far)
 		-- (Squashed down to it, and as it lands.)
-		return CFrame.lookAt(at, V(C.X, y, C.Z)), if x > 0 and x < 1 then 0.7 else 0.95
+		return CFrame.lookAt(at, V(C.X, at.Y, C.Z)), if x > 0 and x < 1 then 0.7 else 0.95
 	end
 	local a = turn + along * about.speed
-	local far = about.far
+	local far = math.max(about.far, if room then room.least else 0)
 	if about.way ~= "walk" then
 		-- In over the houses, and out again.
-		local swing = if about.way == "swim" then 74 else 50
+		local swing = math.min(if about.way == "swim" then 74 else 50, if room then room.swing else math.huge)
 		far += swing * (math.cos((a - turn) * 1.5) - 1) + (1 - come) * 420 + away * 460
 	end
 	local y = about.high
 	if about.way == "walk" then
-		y += (come - 1) * 200 - away * 200
+		y += (come - 1) * 200 - away * 200 - (if room then room.sink else 0)
 	else
 		y += math.sin(s * 0.7) * 6 + (1 - come) * 60 + away * 120
 	end
 	local at = C + V(math.sin(a) * far, y, math.cos(a) * far)
-	local inward = CFrame.lookAt(at, V(C.X, y, C.Z))
+	local inward = CFrame.lookAt(at, V(C.X, at.Y, C.Z))
 	local on = CFrame.lookAt(at, at + V(math.cos(a), 0, -math.sin(a)))
 	local x = smooth(gone / 2.2)
 	local cf = inward:Lerp(on, x)
@@ -137,9 +142,10 @@ function TitanView.fire(kind: string, spot: Vector3)
 	end
 end
 
--- The middle of the place they come up round. (Views/ShowView says, and clears what was there.)
-function TitanView.place(middle: Vector3)
-	C = middle
+-- The middle of the place they come up round, and how much room they leave it (nil: they come right in). Views/ShowView
+-- says, and clears what was there.
+function TitanView.place(middle: Vector3, leave: Room?)
+	C, room = middle, leave
 end
 
 function TitanView.clear()
@@ -233,7 +239,7 @@ function TitanView.step(now: number, plan: Shows.Plan?, t: number, eye: Vector3)
 			it.stage = 1
 			if s < 2 and (about.way == "walk" or about.way == "hop") then
 				-- Up out of the sea.
-				local foot = V(at.Position.X, SEA, at.Position.Z)
+				local foot = V(at.Position.X, C.Y + SEA, at.Position.Z)
 				Effects.hoop(foot, WHITE, about.size * 7, 1.8)
 				Effects.hoop(foot, WHITE, about.size * 4.5, 1.3)
 				Effects.shake(0.7)
@@ -256,7 +262,7 @@ function TitanView.step(now: number, plan: Shows.Plan?, t: number, eye: Vector3)
 			local beat = if about.way == "hop" then math.floor((s - OFF - 1.25) / HOP) else math.floor((s - OFF) / 1.1)
 			if beat > it.steps then
 				it.steps = beat
-				local foot = V(at.Position.X, SEA, at.Position.Z)
+				local foot = V(at.Position.X, C.Y + SEA, at.Position.Z)
 				if about.way == "hop" then
 					Effects.hoop(foot, Palette.Gold, about.size * 7, 1.4)
 					Effects.hoop(foot, WHITE, about.size * 4.5, 1.1)

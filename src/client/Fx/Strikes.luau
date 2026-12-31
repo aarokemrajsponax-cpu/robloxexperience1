@@ -335,7 +335,7 @@ KINDS.Galaxy = {
 type Strike = { kind: Kind, at: Vector3, lands: number, folder: Folder, set: (t: number) -> (), landed: boolean, small: boolean }
 local live: { Strike } = {}
 local home: Folder? = nil
-local MOST = 14
+Strikes.most = 14 -- (fewer in a battle: Views/ShowView)
 
 function Strikes.falls(kind: string): number
 	local k = KINDS[kind]
@@ -359,7 +359,7 @@ function Strikes.add(kind: string, at: Vector3, lands: number, small: boolean?)
 		new.Parent = Workspace
 		f, home = new, new
 	end
-	if #live >= MOST then
+	if #live >= Strikes.most then
 		local old = table.remove(live, 1) :: Strike
 		old.folder:Destroy()
 	end

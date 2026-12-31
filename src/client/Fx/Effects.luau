@@ -297,9 +297,11 @@ function Effects.punched(dt: number): number
 	return punch * punch * 6
 end
 
+-- (How much of one gets through: less, from what's only going on round a battle. Views/ShowView.)
+Effects.share = 1
 function Effects.shake(strength: number)
 	if not Effects.calm then
-		shake = math.min(1.4, shake + strength)
+		shake = math.min(1.4, shake + strength * Effects.share)
 	end
 end
 
@@ -307,7 +309,7 @@ end
 local rumble, rumbles, lasts = 0, 0, 1
 function Effects.rumble(strength: number, seconds: number)
 	if not Effects.calm then
-		rumble, rumbles, lasts = math.min(1.4, strength), seconds, seconds
+		rumble, rumbles, lasts = math.min(1.4, strength * Effects.share), seconds, seconds
 	end
 end
 

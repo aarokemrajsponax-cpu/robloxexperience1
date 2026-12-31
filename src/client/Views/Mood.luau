@@ -118,9 +118,30 @@ local function mix(a: Light, b: Light, t: number): Light
 	return out
 end
 
+-- One of the owner's shows in a place with a light of its own: so much of the show's (0 to 1), and everybody in it as
+-- easy to see as they were.
+function Mood.under(mine: Light, show: Light, much: number): Light
+	local m = mix(mine, show, much)
+	m.time = if much > 0.5 then show.time else mine.time
+	m.bright = math.max(m.bright, mine.bright * 0.8)
+	m.ambient, m.outdoor = m.ambient:Lerp(mine.ambient, 0.45), m.outdoor:Lerp(mine.outdoor, 0.45)
+	m.exposure = math.max(m.exposure, mine.exposure - 0.03)
+	m.air, m.haze = math.min(m.air, math.max(0.3, mine.air)), math.min(m.haze, math.max(1.7, mine.haze))
+	m.contrast, m.bloom = math.min(m.contrast, 0.13), math.min(m.bloom, math.max(0.42, mine.bloom))
+	return m
+end
+local guest: string?, share = nil, 0
+-- The show's light that's over wherever they are now, and how much of it; nil when there isn't one.
+function Mood.guest(name: string?, much: number)
+	guest, share = name, much
+end
+
 -- Towards a light, over about `seconds`; nil for at once.
 function Mood.to(name: string, dt: number, seconds: number?)
 	local want = Mood.LIGHTS[name]
+	if guest and not over then
+		want = Mood.under(want, Mood.LIGHTS[guest], share)
+	end
 	if not own then
 		own = read()
 	end

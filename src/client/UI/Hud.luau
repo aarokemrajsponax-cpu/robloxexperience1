@@ -75,6 +75,7 @@ export type View = {
 	hunted: number?, -- how close somebody is to the cocoon in your hands, 0 to 1, and on which side, -1 to 1
 	huntedSide: number?,
 	after: number?, -- how many of them are
+	named: boolean?, -- a show's name is up, where the cocoons go (Controllers/ShowAway)
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 	practice: boolean?, -- at home, with the raccoon (Controllers/Practice): only the count, and the two buttons there's a use for
@@ -1254,7 +1255,7 @@ function Hud.update(v: View, step: number?)
 	end
 
 	-- Who has each cocoon. (A lot of them: each a little narrower.)
-	parts.row.Visible = not practice and (v.phase == "Look" or fighting) and not (callHigh and callAge < CALL)
+	parts.row.Visible = not practice and (v.phase == "Look" or fighting) and not (callHigh and callAge < CALL) and not v.named
 	local between = if small then 5 else 9
 	-- (A phone's row stops short of the big button, when there are so many that it would reach it.)
 	local spare_ = if small and touch and #v.cocoons > 4 then 96 else 0

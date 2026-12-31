@@ -711,6 +711,15 @@ local Config = {
 		coinReach = 5.5,
 		coinStays = 8,
 		instead = 45, -- (nobody's pet would be better for it: so many seconds' money)
+		-- (Where there's a battle on there's less of it all, so that's still what's seen.)
+		Away = {
+			light = 0.7, -- how much of a sky's light the arenas take, 0 to 1...
+			domain = 0.4, -- ...and Vespera's garden
+			shake = 0.35, -- how hard anything shakes the screen
+			strikes = 8, -- the most there can be on their way down at once
+			title = 2.2, -- seconds: how long a name's up...
+			quiet = 12.5, -- ...and none with less than this left of a round
+		},
 		-- `mutation`: what it leaves on a pet; without one it's money that comes down. What each looks like is a file
 		-- of its own in client/Fx/Sky.
 		Acts = {
@@ -919,6 +928,11 @@ local Config = {
 	-- earned all they can. `message`: the notification string's Asset ID (Services/Remind says how to make
 	-- it). Without it there's no such button and nothing's ever sent.
 	Remind = { message = "", after = 8 * 3600 },
+
+	-- While they're here: now and then, in a quiet moment, what'll be waiting for them if they come back
+	-- (client/Controllers/SeeYou). The first this many seconds in, then one every so often; once nothing's
+	-- been going on for `quiet`. A cocoon's worth a word with this long still to go.
+	SeeYou = { first = 180, every = 480, quiet = 1.5, life = 5, hatching = 600 },
 
 	-- Three of the same pet, in the same finish, become one in the next.
 	Fuse = 3,

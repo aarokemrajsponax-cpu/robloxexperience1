@@ -104,6 +104,7 @@ local on: On? = nil
 local seen = "" -- the last one they've had, or been too busy for
 local filmed = false -- and whether they saw it
 local saw = false -- (they've nothing else in front of them just now)
+local near = false -- (they're on the island: ShowAway has everywhere else)
 local gateElse = function() end
 local gateAt: number? = nil -- somebody has opened the gate, and this is when
 
@@ -214,6 +215,7 @@ function ShowScene.filming(): boolean
 	return on ~= nil
 end
 function ShowScene.stop(camera: Camera?)
+	saw, near = false, false
 	if on then
 		finish(camera, nil)
 		Billing.clear()
@@ -380,12 +382,15 @@ local function parts(c: Now, plan: Shows.Plan)
 		Billing.title("WHAT A SHOW!", about.money .. "x money and " .. (about.luck or 1) .. "x luck for " .. left .. " more minutes", about.colour or Palette.Gold, true)
 		Sounds.play("fanfare")
 	end
-	-- And fireworks, over all of it, till the very end.
-	if c.t >= plan.ends and c.t < plan.over - 1 and c.now - rockets > (if Effects.calm then 1.1 else 0.38) and about.money then
-		rockets = c.now
-		local k = math.floor(c.now * 10)
-		local a, far = k * 2.39, 50 + k % 7 * 14
-		local at = Plot.CENTRE + V(math.sin(a) * far, 74 + k % 5 * 12, math.cos(a) * far)
+	ShowScene.rockets(c.now, plan, c.t, Plot.CENTRE, 50)
+end
+-- And fireworks, over all of it, till the very end. (`out`: how far from the middle the nearest go up.)
+function ShowScene.rockets(now: number, plan: Shows.Plan, t: number, middle: Vector3, out: number)
+	if t >= plan.ends and t < plan.over - 1 and now - rockets > (if Effects.calm then 1.1 else 0.38) and S.List[plan.id].money then
+		rockets = now
+		local k = math.floor(now * 10)
+		local a, far = k * 2.39, out + k % 7 * 14
+		local at = middle + V(math.sin(a) * far, 74 + k % 5 * 12, math.cos(a) * far)
 		local colour = ({ Palette.Gold, Palette.Mutation.Frozen.main, Palette.Mutation.Molten.main, Palette.Mutation.Cosmic.main, Palette.White })[k % 5 + 1]
 		Effects.firework(at, colour)
 		Sounds.play("landBoom", { at = at, pitch = 1.4 + k % 4 * 0.1, volume = 0.5 })
@@ -393,7 +398,7 @@ local function parts(c: Now, plan: Shows.Plan)
 end
 -- One of the giants has roared. (The first one's is part of the scene.)
 TitanView.onRoar = function(kind, first)
-	if first and not on then
+	if not near or (first and not on) then
 		return
 	end
 	Billing.lines(if on then 1.1 else 0.8, S.Acts[kind].colour, if on then 0.55 else 0.45)
@@ -406,7 +411,7 @@ end
 function ShowScene.step(c: Now)
 	local plan = c.plan
 	local now = c.now
-	saw = c.free
+	saw, near = c.free, true
 	local gate = gateAt
 	if gate then
 		-- (Straight away or not at all: it isn't kept for later.)

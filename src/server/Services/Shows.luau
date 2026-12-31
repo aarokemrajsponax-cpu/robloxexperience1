@@ -7,6 +7,7 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Room = require(ReplicatedStorage.Shared.Room)
 local Shared = require(ReplicatedStorage.Shared.Shows)
 local Bases = require(script.Parent.Bases)
 local Party = require(script.Parent.Party)
@@ -74,8 +75,16 @@ end
 local function flat(a: Vector3, b: Vector3): number
 	return if math.abs(a.Y - b.Y) > 12 then math.huge else (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
 end
-local function ground(player: Player): Vector3?
-	return if player:GetAttribute("Place") == "home" then Bases.feet(player) else nil
+-- Whoever's there ("home", "arena" or "domain"), and where they stand.
+local function there(place: string): { { player: Player, at: Vector3 } }
+	local list = {}
+	for _, player in Bases.players() do
+		local at = Bases.feet(player)
+		if at and player:GetAttribute("Place") == place then
+			table.insert(list, { player = player, at = at })
+		end
+	end
+	return list
 end
 
 -- A pet of theirs is struck: or if none would be the better for it, there's money instead.
@@ -92,6 +101,34 @@ local function strike(player: Player, kind: string, pick: number?)
 		local money = math.floor(math.max(100, Bases.earns(player) * S.instead))
 		Bases.pay(player, money)
 		Bases.show(player, "struckMoney", { amount = money })
+	end
+end
+
+-- One part of it, for the people in one place, from one moment to another.
+local function fall(people: { { player: Player, at: Vector3 } }, act: Shared.Act, from: number, t: number)
+	for _, light in act.lights do
+		if light.lands > from and light.lands <= t then
+			for _, p in people do
+				if flat(p.at, light.spot) <= S.reach then
+					strike(p.player, light.kind)
+				end
+			end
+		end
+	end
+	for n, coin in act.coins do
+		if t >= coin.at and from <= coin.at + S.coinStays then
+			for _, p in people do
+				local had = caught[p.player] or {}
+				-- (Each once: what's the same moment somewhere else is the same coin.)
+				if flat(p.at, coin.spot) <= S.coinReach and not had[n .. act.kind] then
+					caught[p.player] = had
+					had[n .. act.kind] = true
+					local money = math.max(S.coinLeast, math.floor(Bases.earns(p.player) * S.coin))
+					Bases.pay(p.player, money)
+					Bases.show(p.player, "caught", { n = n, act = act.kind, amount = money })
+				end
+			end
+		end
 	end
 end
 
@@ -117,38 +154,25 @@ function Shows.step()
 			Party.set("luck", about.luck, to, true)
 		end
 	end
-	for _, act in plan.acts do
-		if t >= act.from and from <= act.to + S.coinStays + 2 then
-			for _, light in act.lights do
-				if light.lands > from and light.lands <= t then
-					for _, player in Bases.players() do
-						local at = ground(player)
-						if at and flat(at, light.spot) <= S.reach then
-							strike(player, light.kind)
-						end
-					end
+	-- What comes down on people: the lights and the coins there are wherever each of them is.
+	for where, place in { home = "home", arena = Room.map, domain = "domain" } :: { [string]: string } do
+		local people = there(where)
+		local here = if #people > 0 and not Shared.hushed(place) then (Shared.now(Workspace:GetServerTimeNow(), place)) else nil
+		if here then
+			for _, act in here.acts do
+				if t >= act.from and from <= act.to + S.coinStays + 2 then
+					fall(people, act, from, t)
 				end
 			end
+		end
+	end
+	for _, act in plan.acts do
+		if t >= act.from and from <= act.to then
 			for k, b in act.bases do
 				if b.at > from and b.at <= t then
 					for _, player in Bases.players() do
 						if Bases.at(player) == k then
 							strike(player, b.kind, b.pick)
-						end
-					end
-				end
-			end
-			for n, coin in act.coins do
-				if t >= coin.at and from <= coin.at + S.coinStays then
-					for _, player in Bases.players() do
-						local at = ground(player)
-						local had = caught[player] or {}
-						if at and flat(at, coin.spot) <= S.coinReach and not had[n .. act.kind] then
-							caught[player] = had
-							had[n .. act.kind] = true
-							local money = math.max(S.coinLeast, math.floor(Bases.earns(player) * S.coin))
-							Bases.pay(player, money)
-							Bases.show(player, "caught", { n = n, amount = money })
 						end
 					end
 				end
