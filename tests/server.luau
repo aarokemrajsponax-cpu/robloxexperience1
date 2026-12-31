@@ -2385,7 +2385,7 @@ do
 			end }
 		end
 		local party = Storage.Party
-		check("no show that isn't on the list, or at a time that isn't", not want({ act = "show", id = "Fireworks", wait = 0 }).ok and not want({ act = "show", id = "Admin", wait = 7 }).ok and not want({ act = "show", id = "Admin" }).ok and not Shows.begin("Admin", 0 / 0, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow() + 1e6, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow(), 2.5) and party:GetAttribute("Show") == nil)
+		check("no show that isn't on the list, or at a time that isn't", not want({ act = "show", id = "Earthquake", wait = 0 }).ok and not want({ act = "show", id = "Admin", wait = 7 }).ok and not want({ act = "show", id = "Admin" }).ok and not Shows.begin("Admin", 0 / 0, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow() + 1e6, 5) and not Shows.begin("Admin", Workspace:GetServerTimeNow(), 2.5) and party:GetAttribute("Show") == nil)
 		Load.passed = {}
 		check("Admin Abuse, everywhere, in a minute", want({ act = "show", id = "Admin", wait = 60, all = true }).ok and party:GetAttribute("Show") == "Admin" and #Load.passed == 1 and Load.passed[1].message.seed == party:GetAttribute("ShowSeed") and kept.id == "Admin")
 		check("...and only one at a time", not want({ act = "show", id = "Mega", wait = 0 }).ok)

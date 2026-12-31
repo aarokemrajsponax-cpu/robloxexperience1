@@ -19,12 +19,12 @@ local S = Config.Shows
 local TitanView = {}
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local C = Plot.CENTRE
+local C = Plot.CENTRE -- (TitanView.place: wherever this player is)
 local SEA = -39 -- (the top of it)
 local WHITE = Palette.White
 
 -- `way`: how it gets about. `pitch`: its voice. `far`: how far out it keeps, `high`: and how high.
-type About = { pet: string, coat: string, size: number, way: string, pitch: number, far: number, high: number, speed: number }
+export type About = { pet: string, coat: string, size: number, way: string, pitch: number, far: number, high: number, speed: number }
 local GIANTS: { [string]: About } = {
 	Thunder = { pet = "lion", coat = "Gold+Shocked", size = 58, way = "walk", pitch = 0.85, far = 300, high = SEA - 16, speed = 0.05 },
 	Blizzard = { pet = "glacier", coat = "+Frozen", size = 29, way = "fly", pitch = 0.75, far = 185, high = 34, speed = 0.2 },
@@ -137,6 +137,11 @@ function TitanView.fire(kind: string, spot: Vector3)
 	end
 end
 
+-- The middle of the place they come up round. (Views/ShowView says, and clears what was there.)
+function TitanView.place(middle: Vector3)
+	C = middle
+end
+
 function TitanView.clear()
 	for _, g in here do
 		g.view.model:Destroy()
@@ -156,10 +161,10 @@ function TitanView.due(plan: Shows.Plan, t: number): { Due }
 		-- (The first comes up right in front of Orin's stage; the rest from anywhere.)
 		local turn = if k == 1 then math.pi + 0.34 else (k * 2.4 + plan.ends) % (math.pi * 2)
 		if act.kind == "Chaos" then
-			for n, kind in { "Meteors", "Thunder", "Galaxy", "Blizzard" } do
+			for n, kind in act.mix do
 				table.insert(list, { kind = kind, from = from + (n - 1) * 1.6, to = act.to + 1.2, turn = turn + (n - 1) * math.pi / 2 })
 			end
-		else
+		elseif GIANTS[act.kind] then
 			table.insert(list, { kind = act.kind, from = from, to = act.to + 1.2, turn = turn })
 		end
 	end

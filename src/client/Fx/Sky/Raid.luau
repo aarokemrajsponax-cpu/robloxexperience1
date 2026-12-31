@@ -1,0 +1,19 @@
+--!strict
+-- Raccoons, everywhere, with bags of money: catch them.
+
+local Mood = require(script.Parent.Parent.Parent.Views.Mood)
+local SkyKit = require(script.Parent.Parent.SkyKit)
+
+local rgb = Color3.fromRGB
+
+local Sky: SkyKit.Sky = {
+	build = function(add)
+		SkyKit.clouds(add, { rgb(150, 110, 130) }, 12, 176, 58, 0, 0.04)
+	end,
+	light = Mood.LIGHTS.Oasis,
+	air = "embers",
+	aura = "Royal",
+	tune = "rush",
+}
+
+return Sky

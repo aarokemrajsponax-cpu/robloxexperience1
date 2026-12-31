@@ -56,6 +56,40 @@ local SCENES: { [string]: Scene } = {
 	Gold = { prop = "Tap", act = "Twist", aura = "Royal", one = "Who wants some money?", two = "Then run and grab it!", close = { V(-7.4, 6.8, -9), V(0, 3.2, -1.8) }, sound = "coins" },
 	Gate = { prop = "", act = "Release", aura = "Cosmic", one = "Vespera. You have visitors.", two = "She's awake!", sound = "bloomWake" },
 }
+-- (The rest go by what he uses: the same few things, and something else to say.)
+for id, x in {
+	Invasion = { "Lever", "Cosmic", "I left the sky lights on...", "Uh oh. They saw us!" },
+	Heist = { "Tap", "Royal", "Has anybody seen my raccoons?", "They took EVERYTHING!" },
+	Eruption = { "Rocket", "Fire", "Is the sea meant to bubble?", "It's a VOLCANO!" },
+	Deep = { "Tap", "Ice", "I'll only be a second...", "I left the tap on!" },
+	Sugar = { "Globe", "Royal", "I shook it. It's all sugar!", "Open your mouths!" },
+	Fright = { "Cord", "Fire", "Don't be scared. It's only dark.", "RUN!" },
+	Dance = { "Cord", "Cosmic", "It's too quiet in here.", "DANCE!" },
+	Chase = { "Globe", "Storm", "What weather shall we have?", "ALL OF IT!" },
+	Mystery = { "Button", "Cosmic", "It doesn't say what it does.", "Let's find out!" },
+	Doom = { "Mega", "Fire", "It says: NEVER PRESS THIS.", "It's the end of the world!" },
+	Space = { "Mega", "Cosmic", "This one calls outer space.", "They answered!" },
+	Party = { "Mega", "Royal", "This is the party button.", "NOBODY'S GOING HOME!" },
+	Clash = { "Mega", "Ice", "Hot, or cold?", "BOTH!" },
+	Nightmare = { "Mega", "Fire", "I had a bad dream about this.", "It was THIS dream!" },
+	MegaMystery = { "Mega", "Cosmic", "Even I don't know this one.", "Hold on to something!" },
+	Volcano = { "Rocket", "Fire", "Is the sea meant to bubble?", "It's a VOLCANO!" },
+	Tornado = { "Globe", "Storm", "Round and round and round...", "TWISTER!" },
+	BlackHole = { "Cord", "Cosmic", "Who left the sky on?", "I think I broke space!" },
+	Aliens = { "Lever", "Cosmic", "I left the sky lights on...", "Uh oh. They saw us!" },
+	Ocean = { "Tap", "Ice", "I'll only be a second...", "I left the tap on!" },
+	Candy = { "Globe", "Royal", "I shook it. It's all sugar!", "Open your mouths!" },
+	Blossom = { "Globe", "Royal", "Do you smell flowers?", "Look at them all!" },
+	Disco = { "Cord", "Cosmic", "It's too quiet in here.", "DANCE!" },
+	Spooky = { "Cord", "Fire", "Don't be scared. It's only dark.", "RUN!" },
+	Fireworks = { "Rocket", "Royal", "I've only got one match.", "One was enough!" },
+	Raid = { "Tap", "Royal", "Has anybody seen my raccoons?", "They took EVERYTHING!" },
+} :: { [string]: { string } } do
+	local like = ({ Button = "Admin", Mega = "Mega", Lever = "Thunder", Globe = "Blizzard", Rocket = "Meteors", Cord = "Galaxy", Tap = "Gold" })[x[1]] :: string
+	local s = table.clone(SCENES[like])
+	s.aura, s.one, s.two = x[2], x[3], x[4]
+	SCENES[id] = s
+end
 ShowScene.SCENES = SCENES
 
 -- Bits of the ground, that come up round him as he does it, and are blown away by it.
@@ -142,11 +176,11 @@ local function begin(id: string, began: number, c: Now)
 		id = id, about = about, began = began, folder = folder, star = star,
 		stage = if gate then nil else StageView.make(folder, about.prop),
 		-- (At the gate he stands to one side of the path to it, looking up at the seal.)
-		frame = if gate then GateView.FRAME * CF(6.5, 3.4, 21) else StageView.FRAME * (if id == "Mega" then CF(0, 0, 0.1) else CF()),
+		frame = if gate then GateView.FRAME * CF(6.5, 3.4, 21) else StageView.FRAME * (if about.prop == "Mega" then CF(0, 0, 0.1) else CF()),
 		eye = camera.CFrame, stood = c.at, done = {}, mood = "Calm",
 		spark = if gate then butterfly(folder) else nil,
 		high = 0, trail = 0,
-		aura = AuraView.make(folder, about.aura, if id == "Mega" then 1.9 else 1.45, true),
+		aura = AuraView.make(folder, about.aura, if about.prop == "Mega" then 1.9 else 1.45, true),
 		rocks = rubble(folder, AuraView.LOOKS[about.aura].main), drawn = 0, trembled = 0,
 	}
 	folder.Parent = Workspace
@@ -157,7 +191,7 @@ local function begin(id: string, began: number, c: Now)
 	Billing.fade(0, 0.3)
 	Music.duck(0.65, S.intro)
 	Sounds.play("rise")
-	if id == "Admin" or id == "Mega" then
+	if S.List[id] and S.List[id].money then
 		Sounds.play("siren")
 	end
 	-- (A last word with Billing about who's asking to leave.)
@@ -364,7 +398,7 @@ TitanView.onRoar = function(kind, first)
 	end
 	Billing.lines(if on then 1.1 else 0.8, S.Acts[kind].colour, if on then 0.55 else 0.45)
 	if not on and saw then
-		Billing.title(TitanView.NAMES[kind] .. "!", "It fires at the lights. Stand in one!", S.Acts[kind].colour, true)
+		Billing.title(TitanView.NAMES[kind] .. "!", if S.Acts[kind].mutation then "It fires at the lights. Stand in one!" else S.Acts[kind].line, S.Acts[kind].colour, true)
 		Sounds.play("reveal", { volume = 0.6 })
 	end
 end
@@ -420,7 +454,7 @@ function ShowScene.step(c: Now)
 		act, since = "Power", t - POWER
 	end
 	local lift = 0
-	if o.id == "Mega" then
+	if about.prop == "Mega" then
 		-- (It's a big one: he needs a run at it.)
 		lift = 5.5 * smooth((t - (BEAT - 1.2)) / 0.9) * (if t < BEAT - 0.14 then 1 else math.max(0, (BEAT - t) / 0.14)) + (if t >= BEAT then 1.1 else 0)
 	end
@@ -512,7 +546,8 @@ function ShowScene.step(c: Now)
 			Billing.title("SHE'S AWAKE!", "Vespera's gate is open", Palette.Purple)
 		else
 			local list = S.List[o.id]
-			local first = S.Acts[list.acts[1]]
+			local opens = Shows.first(o.id)
+			local first = if opens then S.Acts[opens] else nil
 			Billing.title(list.name, if list.money then list.money .. "x MONEY, " .. (list.luck or 1) .. "x LUCK, MUTATED PETS" elseif first then first.line else "", list.colour or (if first then first.colour else Palette.Gold))
 		end
 		Sounds.play("landBoom", { pitch = 1.15 })

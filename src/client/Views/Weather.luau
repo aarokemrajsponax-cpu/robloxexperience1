@@ -15,7 +15,7 @@ Weather.calm = false
 
 -- Particles: how many a second, how long each lasts, which way it's sent (from above or below), how
 -- it's pulled, how big, how much it glows, how long and thin.
-type Air = { rate: number, life: number, fall: number, drift: number, size: number, glow: number, below: boolean?, thin: number?, white: boolean? }
+export type Air = { rate: number, life: number, fall: number, drift: number, size: number, glow: number, below: boolean?, thin: number?, white: boolean? }
 local AIR: { [string]: Air } = {
 	snow = { rate = 60, life = 6, fall = 5, drift = 1.4, size = 0.34, glow = 0.35, white = true },
 	rain = { rate = 90, life = 0.9, fall = 46, drift = 0, size = 0.5, glow = 0.2, thin = 2.6, white = true },
@@ -30,6 +30,7 @@ local AIR: { [string]: Air } = {
 	cinders = { rate = 40, life = 4, fall = 4, drift = 3, size = 0.5, glow = 1, below = true },
 	embers = { rate = 14, life = 5, fall = 2.4, drift = 1.2, size = 0.36, glow = 1, below = true },
 }
+Weather.AIR = AIR
 local MANY = 22 -- petals or leaves
 local BOX = Vector3.new(76, 34, 76) -- the room of air round the camera they're kept in
 local HIGH = 20

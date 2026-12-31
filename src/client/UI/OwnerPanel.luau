@@ -189,7 +189,8 @@ local PICTURE: { [string]: { prop: string?, pet: string? } } = {
 	Thunder = { pet = "fox" }, Blizzard = { pet = "owl" }, Meteors = { pet = "dragon" }, Galaxy = { pet = "whale" },
 }
 local function picture(parent: Instance, id: string)
-	local about, first = PICTURE[id], Config.Shows.Acts[Config.Shows.List[id].acts[1]]
+	local about, opens = PICTURE[id], Shows.first(id)
+	local first = if opens then Config.Shows.Acts[opens] else nil
 	local pet = about and about.pet
 	if about and about.prop then
 		local prop, big = about.prop, id == "Mega"
@@ -302,7 +303,7 @@ function DRAW.Shows(f, w, h, small)
 	end
 	local names = {}
 	for id, about in Config.Shows.List do
-		if #about.acts == 1 then
+		if about.group == "Sky" and about.order <= 45 then
 			table.insert(names, id)
 		end
 	end
@@ -311,7 +312,7 @@ function DRAW.Shows(f, w, h, small)
 	end)
 	local cw = (w - gap * (#names - 1)) / #names
 	for k, id in names do
-		local act = Config.Shows.Acts[Config.Shows.List[id].acts[1]]
+		local act = Config.Shows.Acts[Shows.first(id) :: string]
 		local c = card(f, id, (k - 1) * (cw + gap), top + bh + gap, cw, foot, if on and on.id == id then Palette.Lime else nil)
 		local ks, ns = if small then 28 else 38, if small then 13 else 18
 		local under = if act.mutation then "Makes pets " .. act.mutation else "Coins to catch"

@@ -676,13 +676,18 @@ local Config = {
 	-- takes its place.
 	Mutations = {
 		Shocked = { order = 1, worth = 1.25 },
-		Frozen = { order = 2, worth = 1.5 },
-		Molten = { order = 3, worth = 2 },
-		Cosmic = { order = 4, worth = 3 },
+		Blooming = { order = 2, worth = 1.4 },
+		Frozen = { order = 3, worth = 1.5 },
+		Bubbly = { order = 4, worth = 1.6 },
+		Candied = { order = 5, worth = 1.8 },
+		Molten = { order = 6, worth = 2 },
+		Haunted = { order = 7, worth = 2.25 },
+		Alien = { order = 8, worth = 2.5 },
+		Cosmic = { order = 9, worth = 3 },
 	} :: { [string]: { order: number, worth: number } },
 
-	-- The owner's shows, over the island, on every server at once if they like (Shared/Shows works out what
-	-- happens when; Services/Shows does it). An `act` is one kind of sky: in most of them what comes down can
+	-- The owner's shows, over the island, the arenas and Vespera's Domain, on every server at once if they like
+	-- (Shared/Shows works out what happens when and where; Services/Shows does it). An `act` is one kind of sky: in most of them what comes down can
 	-- mutate a pet. One lands on every base in each act, on a pet that would be better for it; and the lights
 	-- on the ground say where more will land: whoever's standing in one then has it for their best pet.
 	Shows = {
@@ -702,25 +707,76 @@ local Config = {
 		coinReach = 5.5,
 		coinStays = 8,
 		instead = 45, -- (nobody's pet would be better for it: so many seconds' money)
+		-- `mutation`: what it leaves on a pet; without one it's money that comes down. What each looks like is a file
+		-- of its own in client/Fx/Sky.
 		Acts = {
 			Thunder = { order = 1, name = "Thunderstorm", mutation = "Shocked", colour = Color3.fromRGB(255, 214, 40), line = "Lightning makes pets Shocked!" },
 			Blizzard = { order = 2, name = "Blizzard", mutation = "Frozen", colour = Color3.fromRGB(116, 200, 255), line = "Falling ice makes pets Frozen!" },
 			Meteors = { order = 3, name = "Meteor Shower", mutation = "Molten", colour = Color3.fromRGB(255, 106, 26), line = "Meteors make pets Molten!" },
 			Galaxy = { order = 4, name = "Galaxy", mutation = "Cosmic", colour = Color3.fromRGB(196, 84, 255), line = "Starlight makes pets Cosmic!" },
 			Gold = { order = 5, name = "Gold Rain", colour = Color3.fromRGB(255, 194, 46), line = "It's raining money. Run and grab it!" },
-			Chaos = { order = 6, name = "Everything at once", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
+			Volcano = { order = 6, name = "Volcano", mutation = "Molten", colour = Color3.fromRGB(255, 86, 40), line = "It's erupting! Lava makes pets Molten!" },
+			Tornado = { order = 7, name = "Tornado", colour = Color3.fromRGB(150, 196, 214), line = "The twister's full of money. Chase it!" },
+			BlackHole = { order = 8, name = "Black Hole", mutation = "Cosmic", colour = Color3.fromRGB(150, 104, 255), line = "It's eating the sky! Pets turn Cosmic!" },
+			Aliens = { order = 9, name = "Alien Invasion", mutation = "Alien", colour = Color3.fromRGB(110, 230, 130), line = "Their beams make pets Alien!" },
+			Ocean = { order = 10, name = "Under the Sea", mutation = "Bubbly", colour = Color3.fromRGB(60, 190, 214), line = "Bubbles make pets Bubbly!" },
+			Candy = { order = 11, name = "Candy Storm", mutation = "Candied", colour = Color3.fromRGB(255, 128, 176), line = "Falling sweets make pets Candied!" },
+			Blossom = { order = 12, name = "Blossom Storm", mutation = "Blooming", colour = Color3.fromRGB(255, 160, 190), line = "Petals make pets Blooming!" },
+			Disco = { order = 13, name = "Dance Party", colour = Color3.fromRGB(255, 120, 214), line = "Everybody dance! Money's coming down!" },
+			Spooky = { order = 14, name = "Fright Night", mutation = "Haunted", colour = Color3.fromRGB(255, 146, 60), line = "Ghost fire makes pets Haunted!" },
+			Fireworks = { order = 15, name = "Fireworks", colour = Color3.fromRGB(255, 206, 92), line = "Every rocket drops money. Grab it!" },
+			-- (These come with something to find: Hunts, below.)
+			Raid = { order = 16, name = "Raccoon Raid", colour = Color3.fromRGB(214, 160, 110), line = "They've got your money. Catch them!" },
+			Harvest = { order = 17, name = "Turkey Trot", colour = Color3.fromRGB(236, 150, 62), line = "The turkeys are loose. Catch them!" },
+			Snowfall = { order = 18, name = "Gift Drop", colour = Color3.fromRGB(232, 74, 84), line = "Presents are coming down. Open them!" },
+			Love = { order = 19, name = "Love Letters", colour = Color3.fromRGB(255, 104, 140), line = "Catch the letters. One has a gold heart!" },
+			Clovers = { order = 20, name = "Lucky Clovers", colour = Color3.fromRGB(96, 206, 110), line = "Pick the clovers. One has four leaves!" },
+			NewYear = { order = 21, name = "Happy New Year", colour = Color3.fromRGB(255, 214, 120), line = "Here it comes..." },
+			Chaos = { order = 30, name = "Everything at once", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
 		},
-		-- (`acts`: "?" is one of the first three, never the same one twice. `money`, `luck`: times as much, for
-		-- `boost` minutes from the start. `lights`: how many at a time. `gift`: a cocoon for everyone at the end.)
+		-- (`acts`: "?" is one of the first three, never the same one twice; "*" is any sky there is, the same. After a
+		-- colon: what there is to find in it. `mix`: what comes down when it's all at once. `money`, `luck`: times as
+		-- much, for `boost` minutes from the start. `lights`: how many at a time. `gift`: a cocoon for everyone at the
+		-- end. `group`: which page of the owner's panel it's on.)
 		List = {
-			Admin = { order = 1, name = "ADMIN ABUSE", acts = { "?", "?", "Gold", "Galaxy" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 60, 84), line = "Two storms, gold rain and a galaxy. 2x money and luck for 10 minutes." },
-			Mega = { order = 2, name = "MEGA ABUSE", acts = { "?", "?", "?", "Gold", "Galaxy", "Chaos" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 194, 46), line = "Every storm there is, then all of them at once. 3x money, 5x luck, and a cocoon for everyone." },
-			Thunder = { order = 3, name = "THUNDERSTORM", acts = { "Thunder" }, lights = 3 },
-			Blizzard = { order = 4, name = "BLIZZARD", acts = { "Blizzard" }, lights = 3 },
-			Meteors = { order = 5, name = "METEOR SHOWER", acts = { "Meteors" }, lights = 3 },
-			Galaxy = { order = 6, name = "GALAXY", acts = { "Galaxy" }, lights = 3 },
-			Gold = { order = 7, name = "GOLD RAIN", acts = { "Gold" }, lights = 0 },
-		} :: { [string]: { order: number, name: string, acts: { string }, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string? } },
+			-- Admin Abuses: four parts.
+			Admin = { group = "Admin", order = 1, name = "ADMIN ABUSE", acts = { "?", "?", "Gold", "Galaxy" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 60, 84), line = "Two storms, gold rain and a galaxy. 2x money and luck for 10 minutes." },
+			Invasion = { group = "Admin", order = 2, name = "ALIEN INVASION", acts = { "Thunder", "Aliens", "Gold", "BlackHole" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(110, 230, 130), line = "Saucers over everything. 2x money and luck for 10 minutes." },
+			Heist = { group = "Admin", order = 3, name = "RACCOON HEIST", acts = { "Raid:Raccoons", "Tornado", "Gold", "Thunder" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(214, 160, 110), line = "The raccoons have your money. Get it back! 2x money and luck for 10 minutes." },
+			Eruption = { group = "Admin", order = 4, name = "VOLCANO NIGHT", acts = { "Volcano", "Meteors", "Gold", "Thunder" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 86, 40), line = "Something's coming up out of the sea. 2x money and luck for 10 minutes." },
+			Deep = { group = "Admin", order = 5, name = "UNDER THE SEA", acts = { "Ocean", "Tornado", "Gold", "Blizzard" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(60, 190, 214), line = "Hold your breath. 2x money and luck for 10 minutes." },
+			Sugar = { group = "Admin", order = 6, name = "SUGAR RUSH", acts = { "Candy", "Fireworks", "Disco", "Gold" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 128, 176), line = "Sweets, and everybody's faster. 2x money and luck for 10 minutes." },
+			Fright = { group = "Admin", order = 7, name = "FRIGHT NIGHT", acts = { "Thunder", "Spooky", "Raid:Raccoons", "BlackHole" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 146, 60), line = "Don't look behind you. 2x money and luck for 10 minutes." },
+			Dance = { group = "Admin", order = 8, name = "DANCE PARTY", acts = { "Disco", "Blossom", "Fireworks", "Gold" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(255, 120, 214), line = "Lights, petals and fireworks. 2x money and luck for 10 minutes." },
+			Chase = { group = "Admin", order = 9, name = "STORM CHASERS", acts = { "Thunder", "Tornado", "Blizzard", "Meteors" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(150, 196, 214), line = "All of the weather. 2x money and luck for 10 minutes." },
+			Mystery = { group = "Admin", order = 10, name = "MYSTERY ABUSE", acts = { "*", "*", "*", "*" }, money = 2, luck = 2, boost = 10, lights = 3, colour = Color3.fromRGB(150, 104, 255), line = "Nobody knows what's coming. 2x money and luck for 10 minutes." },
+			-- Mega Abuses: six, and a cocoon for everybody.
+			Mega = { group = "Mega", order = 21, name = "MEGA ABUSE", acts = { "?", "?", "?", "Gold", "Galaxy", "Chaos" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 194, 46), line = "Every storm there is, then all of them at once. 3x money, 5x luck, and a cocoon for everyone." },
+			Doom = { group = "Mega", order = 22, name = "END OF THE WORLD", acts = { "Thunder", "Tornado", "Volcano", "Meteors", "BlackHole", "Chaos" }, mix = { "Volcano", "Thunder", "Meteors", "BlackHole" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 80, 50), line = "Everything goes wrong at once. 3x money, 5x luck, and a cocoon for everyone." },
+			Space = { group = "Mega", order = 23, name = "SPACE WAR", acts = { "Meteors", "Aliens", "Gold", "Galaxy", "BlackHole", "Chaos" }, mix = { "Aliens", "Galaxy", "Meteors", "BlackHole" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(130, 120, 255), line = "They came for our pets. 3x money, 5x luck, and a cocoon for everyone." },
+			Party = { group = "Mega", order = 24, name = "BIGGEST PARTY EVER", acts = { "Disco", "Candy", "Gold", "Blossom", "Fireworks", "Chaos" }, mix = { "Candy", "Blossom", "Galaxy", "Ocean" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 120, 214), line = "Nobody's going home. 3x money, 5x luck, and a cocoon for everyone." },
+			Clash = { group = "Mega", order = 25, name = "FIRE AND ICE", acts = { "Blizzard", "Volcano", "Gold", "Meteors", "Blizzard", "Chaos" }, mix = { "Volcano", "Blizzard", "Meteors", "Ocean" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(116, 200, 255), line = "Freezing, then burning, then both. 3x money, 5x luck, and a cocoon for everyone." },
+			Nightmare = { group = "Mega", order = 26, name = "NIGHTMARE", acts = { "Spooky", "Thunder", "Raid:Raccoons", "Ocean", "BlackHole", "Chaos" }, mix = { "Spooky", "Thunder", "Ocean", "BlackHole" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(255, 146, 60), line = "Don't fall asleep. 3x money, 5x luck, and a cocoon for everyone." },
+			MegaMystery = { group = "Mega", order = 27, name = "MEGA MYSTERY", acts = { "*", "*", "*", "*", "*", "Chaos" }, money = 3, luck = 5, boost = 15, lights = 4, gift = "Epic", colour = Color3.fromRGB(196, 84, 255), line = "Five of anything, then everything. 3x money, 5x luck, and a cocoon for everyone." },
+			-- One sky, by itself.
+			Thunder = { group = "Sky", order = 41, name = "THUNDERSTORM", acts = { "Thunder" }, lights = 3 },
+			Blizzard = { group = "Sky", order = 42, name = "BLIZZARD", acts = { "Blizzard" }, lights = 3 },
+			Meteors = { group = "Sky", order = 43, name = "METEOR SHOWER", acts = { "Meteors" }, lights = 3 },
+			Galaxy = { group = "Sky", order = 44, name = "GALAXY", acts = { "Galaxy" }, lights = 3 },
+			Gold = { group = "Sky", order = 45, name = "GOLD RAIN", acts = { "Gold" }, lights = 0 },
+			Volcano = { group = "Sky", order = 46, name = "VOLCANO", acts = { "Volcano" }, lights = 3 },
+			Tornado = { group = "Sky", order = 47, name = "TORNADO", acts = { "Tornado" }, lights = 0 },
+			BlackHole = { group = "Sky", order = 48, name = "BLACK HOLE", acts = { "BlackHole" }, lights = 3 },
+			Aliens = { group = "Sky", order = 49, name = "ALIENS", acts = { "Aliens" }, lights = 3 },
+			Ocean = { group = "Sky", order = 50, name = "UNDER THE SEA", acts = { "Ocean" }, lights = 3 },
+			Candy = { group = "Sky", order = 51, name = "CANDY STORM", acts = { "Candy" }, lights = 3 },
+			Blossom = { group = "Sky", order = 52, name = "BLOSSOM STORM", acts = { "Blossom" }, lights = 3 },
+			Disco = { group = "Sky", order = 53, name = "DANCE PARTY", acts = { "Disco" }, lights = 0 },
+			Spooky = { group = "Sky", order = 54, name = "FRIGHT NIGHT", acts = { "Spooky" }, lights = 3 },
+			Fireworks = { group = "Sky", order = 55, name = "FIREWORKS", acts = { "Fireworks" }, lights = 0 },
+			Raid = { group = "Sky", order = 56, name = "RACCOON RAID", acts = { "Raid:Raccoons" }, lights = 0 },
+			-- The holidays.
+		} :: { [string]: { group: string, order: number, name: string, acts: { string }, mix: { string }?, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string? } },
 	},
 
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever

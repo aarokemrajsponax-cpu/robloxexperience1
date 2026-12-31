@@ -91,6 +91,11 @@ Palette.Mutation = {
 	Frozen = { main = Color3.fromRGB(116, 200, 255), glow = Color3.fromRGB(206, 242, 255) },
 	Molten = { main = Color3.fromRGB(255, 106, 26), glow = Color3.fromRGB(255, 190, 70) },
 	Cosmic = { main = Color3.fromRGB(196, 84, 255), glow = Color3.fromRGB(255, 176, 244) },
+	Blooming = { main = Color3.fromRGB(255, 150, 184), glow = Color3.fromRGB(255, 224, 232) },
+	Bubbly = { main = Color3.fromRGB(60, 190, 214), glow = Color3.fromRGB(190, 244, 250) },
+	Candied = { main = Color3.fromRGB(255, 104, 160), glow = Color3.fromRGB(255, 236, 244) },
+	Haunted = { main = Color3.fromRGB(255, 146, 60), glow = Color3.fromRGB(176, 255, 190) },
+	Alien = { main = Color3.fromRGB(110, 230, 130), glow = Color3.fromRGB(206, 255, 206) },
 } :: { [string]: { main: Color3, glow: Color3 } }
 
 return Palette

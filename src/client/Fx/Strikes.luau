@@ -19,7 +19,7 @@ local NEON = Enum.Material.Neon
 local WHITE = Palette.White
 
 -- How long before it lands it's seen coming, and how long after that it's still there.
-type Kind = { falls: number, stays: number, make: (f: Instance, at: Vector3, seed: number, small: boolean) -> (t: number) -> (), land: (at: Vector3, near: number, small: boolean) -> () }
+export type Kind = { falls: number, stays: number, make: (f: Instance, at: Vector3, seed: number, small: boolean) -> (t: number) -> (), land: (at: Vector3, near: number, small: boolean) -> () }
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -45,7 +45,10 @@ local function scorch(f: Instance, at: Vector3, across: number, dark: Color3, ho
 	end
 end
 
+Strikes.scorch = scorch
+
 local KINDS: { [string]: Kind } = {}
+Strikes.KINDS = KINDS -- (Fx/Skies puts the rest in)
 
 ---------------------------------------------------------------------------------------------------
 -- Lightning: a crooked line of light all the way up, with others off it. There, gone, and there again.
@@ -335,7 +338,8 @@ local home: Folder? = nil
 local MOST = 14
 
 function Strikes.falls(kind: string): number
-	return KINDS[kind].falls
+	local k = KINDS[kind]
+	return if k then k.falls else 0
 end
 
 -- (Set by Controllers/Home: something big has come down there.)

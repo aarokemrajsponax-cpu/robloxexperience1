@@ -3,10 +3,13 @@
 -- falls. All of it comes out of the show's name and one number (its seed), so every server and every screen
 -- works out the same one by itself, to the moment: only the name, the seed and when it starts are ever sent.
 -- What's on is read from the attributes on ReplicatedStorage.Party, which only the server can set
--- (Services/Shows). Times here are in seconds from the start, which is when the scene before it begins.
+-- (Services/Shows). The same show is on everywhere at once: over the island, the arenas and Vespera's Domain. It's
+-- the same moments in each, and only where things land is different. Times here are in seconds from the start, which is when the scene before it begins.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(script.Parent.Config)
+local Domain = require(script.Parent.Domain)
+local Hunts = require(script.Parent.Hunts)
 local Plot = require(script.Parent.Plot)
 
 local S = Config.Shows
@@ -18,29 +21,52 @@ local Shows = {}
 export type Light = { at: number, lands: number, spot: Vector3, kind: string }
 export type Act = {
 	kind: string, from: number, to: number,
+	hunt: string?, finds: { Hunts.Find }, -- what there is to find in it (Shared/Hunts)
+	mix: { string }, -- (when it's all at once: what comes down)
 	lights: { Light },
 	bases: { { at: number, kind: string, pick: number } }, -- what lands on each base, by its number
 	loose: { { at: number, spot: Vector3, kind: string } }, -- and out on the grass, for the look of it
 	coins: { { at: number, spot: Vector3 } },
 }
-export type Plan = { id: string, name: string, acts: { Act }, starts: number, ends: number, over: number }
+export type Plan = { id: string, place: string, name: string, acts: { Act }, starts: number, ends: number, over: number }
 
 Shows.STORMS = { "Thunder", "Blizzard", "Meteors" }
 local ALL = { "Thunder", "Blizzard", "Meteors", "Galaxy" }
+-- (Any of them: for the ones nobody knows beforehand.)
+Shows.SKIES = { "Thunder", "Blizzard", "Meteors", "Galaxy", "Gold", "Volcano", "Tornado", "BlackHole", "Aliens", "Ocean", "Candy", "Blossom", "Disco", "Spooky", "Fireworks", "Raid:Raccoons" }
 
-local function out(turn: number, far: number): Vector3
-	return Plot.CENTRE + V(math.sin(turn) * far, 0.4, math.cos(turn) * far)
+-- Where a show can be seen from: the island, Vespera's Domain, or an arena, by its name in Shared/Room.
+Shows.PLACES = { "home", "domain", "Garden", "Observatory", "Oasis" }
+function Shows.middle(place: string): Vector3
+	return if place == "home" then Plot.CENTRE elseif place == "domain" then Domain.CENTRE else Vector3.zero
+end
+-- Somewhere on the ground there: `turn` round from the middle and `far` out, as it is on the island.
+local function spot(place: string, turn: number, far: number): Vector3
+	if place == "home" then
+		return Plot.CENTRE + V(math.sin(turn) * far, 0.4, math.cos(turn) * far)
+	end
+	local out = math.min(far, 104) / 104 * 74
+	return Shows.middle(place) + V(math.sin(turn) * out, 0.4, math.cos(turn) * out)
 end
 
 local plans: { [string]: Plan } = {}
-function Shows.plan(id: string, seed: number): Plan?
+local kept = ""
+function Shows.plan(id: string, seed: number, where: string?): Plan?
 	local about = S.List[id]
 	if not about then
 		return nil
 	end
-	local key = id .. seed
-	if plans[key] then
-		return plans[key]
+	local place = where or "home"
+	if kept ~= id .. seed then
+		-- (Never more than one on at a time.)
+		kept = id .. seed
+		table.clear(plans)
+	end
+	if plans[place] then
+		return plans[place]
+	end
+	local function out(turn: number, far: number): Vector3
+		return spot(place, turn, far)
 	end
 	local random = Random.new(seed)
 	local storms = table.clone(Shows.STORMS)
@@ -48,12 +74,19 @@ function Shows.plan(id: string, seed: number): Plan?
 		local j = random:NextInteger(1, k)
 		storms[k], storms[j] = storms[j], storms[k]
 	end
+	local any = table.clone(Shows.SKIES)
+	for k = #any, 2, -1 do
+		local j = random:NextInteger(1, k)
+		any[k], any[j] = any[j], any[k]
+	end
+	local mix = about.mix or ALL
 	local long = if #about.acts == 1 then S.alone else S.act
 	local acts: { Act } = {}
 	local at, last = S.intro, ""
 	for _, name in about.acts do
-		local kind = if name == "?" then table.remove(storms) :: string else name
-		local act: Act = { kind = kind, from = at, to = at + long, lights = {}, bases = {}, loose = {}, coins = {} }
+		local both = string.split(if name == "?" then table.remove(storms) :: string elseif name == "*" then table.remove(any) :: string else name, ":")
+		local kind, hunt = both[1], both[2]
+		local act: Act = { kind = kind, from = at, to = at + long, hunt = hunt, finds = {}, mix = mix, lights = {}, bases = {}, loose = {}, coins = {} }
 		local function of(): string
 			-- (In the last of a Mega Abuse each is whichever it likes, but never the same twice running.)
 			if kind ~= "Chaos" then
@@ -61,10 +94,15 @@ function Shows.plan(id: string, seed: number): Plan?
 			end
 			local one = last
 			while one == last do
-				one = ALL[random:NextInteger(1, #ALL)]
+				one = mix[random:NextInteger(1, #mix)]
 			end
 			last = one
 			return one
+		end
+		if hunt then
+			act.finds = Hunts.finds(hunt, act.from, act.to, random, function(road)
+				return out(random:NextNumber(0, math.pi * 2), if road then random:NextNumber(96, 104) else random:NextNumber(29, 43))
+			end)
 		end
 		if S.Acts[kind].mutation or kind == "Chaos" then
 			-- (One of each lot is on the road, by the bases, and the rest on the plaza.)
@@ -87,7 +125,7 @@ function Shows.plan(id: string, seed: number): Plan?
 				table.insert(act.loose, { at = t, spot = out(random:NextNumber(0, math.pi * 2), random:NextNumber(52, 92)), kind = of() })
 				t += random:NextNumber(0.55, 1.4)
 			end
-		else
+		elseif not hunt then
 			local count = math.floor(S.coins * long / S.act)
 			for n = 1, count do
 				-- (Twice as many on the plaza as out along the road.)
@@ -98,24 +136,29 @@ function Shows.plan(id: string, seed: number): Plan?
 		table.insert(acts, act)
 		at = act.to
 	end
-	local plan: Plan = { id = id, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
-	table.clear(plans) -- (never more than one on at a time)
-	plans[key] = plan
+	local plan: Plan = { id = id, place = place, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
+	plans[place] = plan
 	return plan
 end
 
--- What's on, or on its way: its plan, and how far into it we are (less than nothing: it hasn't begun).
-function Shows.now(now: number): (Plan?, number)
+-- What's on, or on its way: its plan as it is in `where`, and how far into it we are (less than nothing: it hasn't
+-- begun).
+function Shows.now(now: number, where: string?): (Plan?, number)
 	local f = ReplicatedStorage:FindFirstChild("Party")
 	local id, at, seed = f and f:GetAttribute("Show"), f and f:GetAttribute("ShowAt"), f and f:GetAttribute("ShowSeed")
 	if type(id) ~= "string" or type(at) ~= "number" or type(seed) ~= "number" then
 		return nil, 0
 	end
-	local plan = Shows.plan(id, seed)
+	local plan = Shows.plan(id, seed, where)
 	if not plan or now - at > plan.over then
 		return nil, 0
 	end
 	return plan, now - at
+end
+-- The sky a show begins with, when that's known beforehand.
+function Shows.first(id: string): string?
+	local kind = string.split(S.List[id].acts[1], ":")[1]
+	return if S.Acts[kind] then kind else nil
 end
 -- Which act that is.
 function Shows.act(plan: Plan, t: number): Act?

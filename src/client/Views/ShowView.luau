@@ -13,6 +13,8 @@ local Plot = require(ReplicatedStorage.Shared.Plot)
 local Shows = require(ReplicatedStorage.Shared.Shows)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Skies = require(script.Parent.Parent.Fx.Skies)
+local SkyKit = require(script.Parent.Parent.Fx.SkyKit)
 local Strikes = require(script.Parent.Parent.Fx.Strikes)
 local Look = require(script.Parent.Parent.UI.Look)
 local Mood = require(script.Parent.Mood)
@@ -26,7 +28,8 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local NEON = Enum.Material.Neon
 local WHITE = Palette.White
-local C = Plot.CENTRE
+local C = Plot.CENTRE -- (the middle of wherever this player is: ShowView.place)
+local place = "home"
 
 local root: Folder? = nil
 local function home(): Folder
@@ -49,182 +52,36 @@ end
 -- The sky
 ---------------------------------------------------------------------------------------------------
 type Thing = { part: BasePart, base: CFrame, fade: number, wheel: number?, axis: CFrame?, wave: number?, colour: Color3, cloud: boolean?, beams: { Beam }? }
-type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean }
+type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean, live: ((n: SkyKit.Now) -> ())? }
 local skies: { Sky } = {}
 local lit = 0 -- lightning in the clouds
 local litAt = C
-
-local SKY: { [string]: (add: (p: BasePart, how: any?) -> ()) -> () } = {}
-local HOLD: Folder = Instance.new("Folder") -- (where a part is made; the sky's own folder has it after)
-
--- Light with no hard edge to it: a beam from here to `way` further on, gone by the time it gets there.
-local function ray(name: string, at: CFrame, way: Vector3, from: number, to: number, colour: Color3, see: { number }): (Part, Beam)
-	local p = Kit.block(HOLD, name, V(0.2, 0.2, 0.2), at, colour, { fade = 1, shadow = false })
-	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-	b.Position = way
-	a.Position, a.Parent, b.Parent = Vector3.zero, p, p
-	local beam = Instance.new("Beam")
-	beam.Name = "Light"
-	beam.Attachment0, beam.Attachment1 = a, b
-	beam.FaceCamera = true
-	beam.Segments = 1
-	beam.Width0, beam.Width1 = from, to
-	beam.Color = ColorSequence.new(colour)
-	beam.LightEmission, beam.LightInfluence = 1, 0
-	local keys = {}
-	for k, x in see do
-		table.insert(keys, NumberSequenceKeypoint.new((k - 1) / (#see - 1), x))
-	end
-	beam.Transparency = NumberSequence.new(keys)
-	beam.Brightness = 0
-	beam.Parent = p
-	return p, beam
-end
-
--- A ceiling of cloud, turning slowly, with a hole in the middle where the light comes through. Each cloud is
--- a few lumps of different sizes, hanging lower in the middle.
-local function clouds(add: any, colours: { Color3 }, count: number, high: number, size: number, fade: number, speed: number)
-	local random = Random.new(11)
-	for k = 1, count do
-		local ring = k % 3
-		local a = k / count * math.pi * 6 + random:NextNumber(-0.2, 0.2)
-		local out = ({ 104, 186, 280 })[ring + 1] + random:NextNumber(-16, 16)
-		local at = CF(C + V(math.sin(a) * out, high + ring * 6 + random:NextNumber(-6, 6), math.cos(a) * out)) * A(0, a, 0)
-		local big = size * ({ 0.8, 1.1, 1.4 })[ring + 1] * random:NextNumber(0.85, 1.15)
-		local tint = colours[k % #colours + 1]
-		local flip = if random:NextNumber() < 0.5 then -1 else 1
-		for n, l in { { 0, 0, 0, 1.12, 0.62 }, { -0.5, -0.05, 0.12, 0.8, 0.6 }, { 0.46, -0.03, -0.1, 0.9, 0.58 }, { -0.16, 0.24, -0.08, 0.76, 0.8 }, { 0.92, -0.1, 0.06, 0.56, 0.56 } } do
-			local lump = big * l[4] * random:NextNumber(0.92, 1.08)
-			local p = Kit.egg(HOLD, "Cloud", V(lump * 1.16, lump * l[5], lump), at * CF(l[1] * big * flip, l[2] * big, l[3] * big), tint:Lerp(WHITE, if n == 4 then 0.1 else 0), { fade = fade, shadow = false })
-			add(p, { wheel = speed * (1.5 - ring * 0.35), cloud = true })
-		end
-	end
-end
-local function moon(add: any, at: Vector3, across: number, rock: Color3, crack: Color3)
-	add(Kit.ball(HOLD, "Moon", across, CF(at), rock, { shadow = false }))
-	add(Kit.ball(HOLD, "Glow", across * 1.1, CF(at), crack, { material = NEON, fade = 0.86, shadow = false }))
-	add(Kit.ball(HOLD, "Glow", across * 1.26, CF(at), crack, { material = NEON, fade = 0.94, shadow = false }))
-	local random = Random.new(9)
-	local to = (C - at).Unit
-	local right = to:Cross(Vector3.yAxis).Unit
-	local up = right:Cross(to)
-	for k = 1, 7 do
-		-- (Rivers of fire, all on the side that faces the island: each wanders out from near the middle.)
-		local a = k / 7 * math.pi * 2 + random:NextNumber(-0.3, 0.3)
-		local x, y = random:NextNumber(-0.2, 0.2), random:NextNumber(-0.2, 0.2)
-		local was: Vector3? = nil
-		for n = 1, 7 do
-			local way = (to + right * x + up * y).Unit
-			local spot = at + way * across * 0.497
-			if was then
-				local gap = spot - was
-				local wide = across * 0.034 * (1.15 - n * 0.12)
-				add(Kit.egg(HOLD, "Crack", V(wide, across * 0.016, gap.Magnitude * 1.5), CFrame.lookAt(was + gap / 2, spot, way), if n < 5 then crack:Lerp(rgb(255, 220, 130), 0.5) else crack, { material = NEON, shadow = false }))
-			end
-			was = spot
-			a += random:NextNumber(-0.7, 0.7)
-			x += math.cos(a) * 0.2
-			y += math.sin(a) * 0.2
-		end
-	end
-end
-local function planet(add: any, at: Vector3, across: number, colour: Color3, band: Color3, ring: Color3?, lean: number)
-	local face = CF(at) * A(lean, 0, lean * 0.7)
-	add(Kit.ball(HOLD, "Planet", across, face, colour, { shadow = false }))
-	for k, y in { -0.26, -0.06, 0.16, 0.32 } do
-		local w = math.sqrt(math.max(0.01, 0.25 - y * y)) * 2 * across * 1.012
-		add(Kit.cylinder(HOLD, "Band", w, across * (0.05 + k % 2 * 0.04), face * CF(0, y * across, 0), if k % 2 == 0 then band else colour:Lerp(WHITE, 0.25), { shadow = false }))
-	end
-	add(Kit.ball(HOLD, "Air", across * 1.1, face, colour:Lerp(WHITE, 0.4), { material = NEON, fade = 0.86, shadow = false }))
-	if ring then
-		for k, r in { 1.5, 1.72, 1.98 } do
-			for _, p in Kit.ring(HOLD, "Ring", across * r, across * (if k == 2 then 0.14 else 0.05), across * 0.012, face, { if k == 2 then ring else ring:Lerp(WHITE, 0.45) }, 40, { material = NEON, fade = if k == 2 then 0.35 else 0.15, shadow = false }) do
-				add(p)
-			end
-		end
-	end
-end
--- A galaxy, standing over the sea and turning: two arms of stars round a heart of light.
-local function spiral(add: any, at: Vector3, wide: number, count: number)
-	local random = Random.new(23)
-	local axis = CFrame.lookAt(at, C + V(0, 10, 0)) * A(math.rad(-62), math.rad(14), 0)
-	local how = { wheel = 0.045, axis = axis }
-	local tints = { rgb(255, 226, 250), rgb(216, 160, 255), rgb(160, 140, 255), rgb(140, 206, 255), rgb(255, 160, 224) }
-	add(Kit.egg(HOLD, "Heart", V(0.17, 0.1, 0.17) * wide, axis, rgb(255, 240, 224), { material = NEON, shadow = false }), how)
-	for k, x in { { 0.3, 0.1, 0.55 }, { 0.52, 0.08, 0.76 }, { 0.86, 0.05, 0.89 } } do
-		add(Kit.egg(HOLD, "Haze", V(x[1], x[2], x[1]) * wide, axis, if k == 1 then rgb(255, 206, 236) else rgb(196, 120, 255), { material = NEON, fade = x[3], shadow = false }), how)
-	end
-	for k = 1, count do
-		local x = (k / count) ^ 0.62
-		local a = (k % 2) * math.pi + x * 5 + random:NextNumber(-0.34, 0.34) * (1.25 - x)
-		local out = (0.07 + x * 0.9) * wide
-		local size = random:NextNumber(0.014, 0.042) * wide * (1.3 - x * 0.7)
-		add(Kit.egg(HOLD, "Star", V(size, size, size), axis * CF(math.sin(a) * out, random:NextNumber(-0.03, 0.03) * wide, math.cos(a) * out), tints[k % #tints + 1], { material = NEON, shadow = false }), how)
-	end
-end
-
-function SKY.Thunder(add)
-	clouds(add, { rgb(70, 76, 110), rgb(86, 92, 130), rgb(56, 60, 92) }, 21, 184, 70, 0, 0.035)
-end
-function SKY.Blizzard(add)
-	clouds(add, { rgb(206, 228, 246), rgb(180, 210, 236), rgb(226, 240, 252) }, 12, 176, 58, 0, 0.05)
-	-- Curtains of light, waving.
-	for n, x in { { out = 250, from = 2.0, to = 4.2, colour = rgb(110, 255, 206) }, { out = 290, from = 2.5, to = 4.9, colour = rgb(130, 180, 255) }, { out = 262, from = -0.9, to = 1.1, colour = rgb(130, 240, 255) } } do
-		for k = 0, 23 do
-			local a = x.from + (x.to - x.from) * k / 23
-			local edge = math.sin(k / 23 * math.pi)
-			local high = 60 + 60 * edge + math.sin(k * 0.9 + n) * 14
-			local p, beam = ray("Aurora", CFrame.lookAt(C + V(math.sin(a) * x.out, 62 + n * 14 + math.sin(k * 0.55 + n) * 12, math.cos(a) * x.out), C + V(0, 62 + n * 14, 0)), V(0, high, 0), x.out * (x.to - x.from) / 23 * 1.3, x.out * (x.to - x.from) / 23 * 1.3, x.colour, { 1, 0.3, 0.55, 0.8, 1 })
-			add(p, { wave = k * 0.42 + n * 2, beams = { beam } })
-		end
-	end
-end
-function SKY.Meteors(add)
-	moon(add, C + V(-190, 150, -320), 170, rgb(74, 42, 50), rgb(255, 104, 36))
-	clouds(add, { rgb(150, 74, 70), rgb(112, 54, 62), rgb(186, 98, 74) }, 14, 178, 50, 0, 0.03)
-end
-function SKY.Galaxy(add)
-	spiral(add, C + V(170, 215, -330), 250, 180)
-	planet(add, C + V(-290, 120, -210), 84, rgb(150, 92, 226), rgb(108, 60, 184), rgb(255, 176, 230), 0.42)
-	planet(add, C + V(300, 110, -120), 46, rgb(84, 150, 240), rgb(56, 108, 200), nil, -0.3)
-	planet(add, C + V(120, 120, 330), 58, rgb(255, 146, 120), rgb(226, 100, 110), rgb(255, 224, 160), -0.5)
-end
-function SKY.Gold(add)
-	clouds(add, { rgb(255, 236, 190), rgb(255, 220, 158), rgb(255, 246, 220) }, 15, 172, 58, 0, 0.03)
-	for k = 1, 10 do
-		-- (Light, coming down between them.)
-		local a = k / 10 * math.pi * 2
-		local top, foot = C + V(math.sin(a) * 60, 190, math.cos(a) * 60), C + V(math.sin(a) * (130 + k % 3 * 30), 0, math.cos(a) * (130 + k % 3 * 30))
-		local p, beam = ray("Rays", CF(top), foot - top, 12, 34 + k % 3 * 12, rgb(255, 222, 130), { 0.5, 0.62, 0.8, 1 })
-		add(p, { beams = { beam }, wave = k * 1.3 })
-	end
-end
-function SKY.Chaos(add)
-	clouds(add, { rgb(124, 46, 74), rgb(88, 32, 64), rgb(164, 60, 82) }, 18, 158, 62, 0, 0.1)
-	moon(add, C + V(-215, 140, -330), 140, rgb(66, 34, 50), rgb(255, 80, 60))
-	planet(add, C + V(250, 130, -200), 60, rgb(150, 92, 226), rgb(108, 60, 184), rgb(255, 176, 230), 0.42)
-end
 
 local function rise(kind: string)
 	for _, s in skies do
 		s.going = true
 	end
-	local make = SKY[kind]
-	if not make then
+	local sky = Skies[kind]
+	if not sky then
 		return
 	end
+	SkyKit.C = C
 	local folder = Instance.new("Folder")
 	folder.Name = kind
 	local s: Sky = { kind = kind, folder = folder, things = {}, here = 0, going = false }
-	make(function(p, how)
-		local h = how or {}
+	sky.build(function(p, how)
+		local h: any = how or {}
 		table.insert(s.things, { part = p, base = p.CFrame, fade = p.Transparency, wheel = h.wheel, axis = h.axis, beams = h.beams, wave = h.wave, colour = p.Color, cloud = h.cloud })
 		if p.Transparency < 1 then
 			p.Transparency = 1
 		end
 	end)
-	for _, p in HOLD:GetChildren() do
+	for _, p in SkyKit.HOLD:GetChildren() do
 		p.Parent = folder
+	end
+	local live = sky.live
+	if live then
+		s.live = live(folder)
 	end
 	folder.Parent = home()
 	table.insert(skies, s)
@@ -283,8 +140,9 @@ end
 
 -- What's in the air in each, as Views/Weather takes a season.
 local AIR: { [string]: any } = {}
-for kind, air in { Thunder = "downpour", Blizzard = "blizzard", Meteors = "cinders", Galaxy = "stars", Gold = "gold", Chaos = "cinders" } :: { [string]: string } do
-	AIR[kind] = { id = "Show" .. kind, air = air, colour = S.Acts[kind].colour, glow = S.Acts[kind].colour, wraps = { S.Acts[kind].colour } }
+for kind, sky in Skies do
+	local colour = S.Acts[kind].colour
+	AIR[kind] = { id = "Show" .. kind, air = sky.air, colour = colour, glow = colour, wraps = { colour } }
 end
 local up: string? = nil -- the sky that's up
 function ShowView.air(): any
@@ -468,6 +326,14 @@ local function quiet()
 	table.clear(had)
 	shower(0, false)
 end
+-- Wherever this player is, by its name in Shared/Shows.PLACES: it's all built round the middle of that.
+function ShowView.place(name: string)
+	if name ~= place then
+		ShowView.clear()
+		place, C = name, Shows.middle(name)
+		TitanView.place(C)
+	end
+end
 -- They've gone somewhere it can't be seen from.
 function ShowView.clear()
 	quiet()
@@ -512,6 +378,11 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	end
 	Mood.show(want, dt)
 	turn(now, dt)
+	for _, s in skies do
+		if s.live then
+			s.live({ now = now, dt = dt, t = t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place })
+		end
+	end
 	TitanView.step(now, plan, t, eye)
 	if not plan then
 		if playing ~= "" then

@@ -27,6 +27,7 @@ local Steady = require(ReplicatedStorage.Shared.Steady)
 local Storm = require(ReplicatedStorage.Shared.Storm)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
+local Skies = require(script.Parent.Parent.Fx.Skies)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Voice = require(script.Parent.Parent.Fx.Voice)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
@@ -1045,7 +1046,8 @@ function NEWS.show(e)
 		return
 	end
 	local wait = e.at - Workspace:GetServerTimeNow()
-	local first = Config.Shows.Acts[about.acts[1]]
+	local opens = Shows.first(e.id)
+	local first = if opens then Config.Shows.Acts[opens] else nil
 	local colour = about.colour or (if first then first.colour else Palette.Gold)
 	if wait > 5 then
 		local title = about.name .. " in " .. (if wait > 90 then math.floor(wait / 60 + 0.5) .. " minutes!" else "a minute!")
@@ -1648,14 +1650,13 @@ local function float(on: boolean, root: BasePart?)
 	hopped = up
 end
 -- What's to be playing at home: a show has its own.
-local TUNES = { Thunder = "tempest", Meteors = "tempest", Chaos = "tempest", Blizzard = "snowfall", Galaxy = "cosmos", Gold = "rush" }
 function Home.music(): string
 	if Practice.on() then
 		return "rush"
 	end
 	local plan, t = Shows.now(Workspace:GetServerTimeNow())
 	local kind = if plan and t >= Config.Shows.beat and t < plan.ends and not Court.inDomain() then ShowView.kind(plan, t) else nil
-	return if kind then TUNES[kind] or "base" else "base"
+	return if kind and Skies[kind] then Skies[kind].tune else "base"
 end
 -- Is something open that reaches into the corners?
 function Home.reading(): boolean
