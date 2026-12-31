@@ -71,6 +71,7 @@ local MUTATED: { [string]: { plain: { Color3 }, lit: Color3, shine: number, much
 	Frozen = { plain = { rgb(18, 62, 140), rgb(42, 118, 212), rgb(96, 178, 246), rgb(196, 234, 255) }, lit = rgb(170, 230, 255), shine = 0.14, much = 0.88 },
 	Molten = { plain = { rgb(12, 7, 10), rgb(26, 14, 18), rgb(46, 24, 26), rgb(96, 44, 34) }, lit = rgb(255, 128, 30), shine = 0, much = 0.93 },
 	Cosmic = { plain = { rgb(20, 8, 46), rgb(56, 22, 108), rgb(112, 52, 184), rgb(212, 158, 255) }, lit = rgb(255, 160, 242), shine = 0.05, much = 0.82 },
+	Alien = { plain = { rgb(8, 42, 48), rgb(18, 88, 84), rgb(52, 156, 122), rgb(176, 244, 190) }, lit = rgb(142, 240, 116), shine = 0.06, much = 0.8 },
 }
 PetPen.MUTATED = MUTATED
 -- (These keep their own colour in any finish.)

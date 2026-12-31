@@ -610,7 +610,7 @@ end
 function SHOW.mutations()
 	SHOW.floor(56, 60)
 	local Pet = Load.module("src/shared/Models/Pet")
-	for row, coat in { "+Shocked", "+Frozen", "+Molten", "+Cosmic", "Gold+Molten", "Starlit+Cosmic" } do
+	for row, coat in { "+Shocked", "+Frozen", "+Molten", "+Cosmic", "+Alien", "Gold+Molten", "Starlit+Cosmic" } do
 		for k, id in { "pup", "fox", "panda", "lion", "dragon", "unicorn" } do
 			Pet.build(id, CF.new((k - 3.5) * 7.4, 0.85, row * 9 - 30) * CF.Angles(0, 0.35, 0), W, coat)
 		end

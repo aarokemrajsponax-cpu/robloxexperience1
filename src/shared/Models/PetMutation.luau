@@ -1,6 +1,6 @@
 --!strict
 -- What one of the owner's shows leaves on a pet (Config.Mutations): bolts and a storm-dark coat, ice growing
--- out of its back, cracks with fire in them, or a ring and stars of its own. It goes on over whatever the pet
+-- out of its back, cracks with fire in them, a ring and stars of its own, or a pair of antennae. It goes on over whatever the pet
 -- is, golden and starlit ones too, wherever there's room for it: never on the face, which stays the pet's.
 
 local Palette = require(script.Parent.Parent.Palette)
@@ -17,7 +17,7 @@ local WHERE = { Body = true, Head = true, Dome = true, Bell = true, Shell = true
 type Spot = { at: CFrame, size: Vector3, head: boolean, scale: number }
 
 -- The great round shapes it's made of, joint by joint.
-local function each(P: Pen, act: (s: Spot, n: number) -> ())
+local function each(P: Pen, act: (s: Spot, n: number, joint: string) -> ())
 	local names = {}
 	for name in P.joints do
 		table.insert(names, name)
@@ -36,7 +36,7 @@ local function each(P: Pen, act: (s: Spot, n: number) -> ())
 		for _, s in seen do
 			P.on(name)
 			n += 1
-			act(s, n)
+			act(s, n, name)
 		end
 	end
 end
@@ -167,6 +167,54 @@ function DRAW.Cosmic(P)
 		local a = k * 2.5
 		P.egg("World", sin(a) * 2.65, 0, cos(a) * 2.65, s, s, s, if k == 1 then Palette.Gold else glow, if k == 1 then PetPen.METAL else LIT)
 	end
+end
+
+-- Antennae, soft round spots that glow, and a small ring of light under it, as if it had only just been put down.
+local SPOTS: { { any } } = {
+	{ V(0.86, 0.6, 0.1), 0.3 }, { V(0.96, 0.12, 0.42), 0.2 }, { V(0.62, 0.86, 0.5), 0.17 }, { V(-0.9, 0.42, -0.08), 0.27 }, { V(-0.7, 0.8, 0.34), 0.2 },
+	{ V(-0.98, -0.06, 0.36), 0.16 }, { V(0.2, 0.62, 1), 0.3 }, { V(-0.42, 0.3, 1), 0.2 }, { V(0.5, 0.1, 1), 0.15 },
+}
+function DRAW.Alien(P)
+	local main, glow = Palette.Mutation.Alien.main, Palette.Mutation.Alien.glow
+	local top: Spot? = nil
+	local joint = ""
+	each(P, function(s, n, name)
+		local big = math.min(s.size.X, s.size.Y, s.size.Z) / s.scale
+		for k, x in SPOTS do
+			if not s.head or k == 3 or k == 5 or k >= 7 then
+				local cf = skin(s, x[1])
+				local wide = big * x[2] * (if s.head then 0.7 else 1)
+				P.egg("Spot", cf.X, cf.Y, cf.Z, wide, wide * 0.24, wide, if (k + n) % 3 == 0 then glow else main, LIT, cf.Rotation)
+			end
+		end
+		-- (On its head, or on whatever's highest.)
+		if s.head or not top then
+			top, joint = s, name
+		end
+	end)
+	if top then
+		P.on(joint)
+		local s = top :: Spot
+		local big = math.min(s.size.X, s.size.Y, s.size.Z) / s.scale
+		for side = -1, 1, 2 do
+			local foot = skin(s, V(side * 0.3, 1, -0.14))
+			local function at(x: number, y: number, z: number): Vector3
+				return foot.Position + V(side * x, y, z) * big
+			end
+			P.chain("Stalk", { at(0, -0.06, 0), at(0.08, 0.24, -0.02), at(0.2, 0.44, -0.1), at(0.36, 0.54, -0.2) }, big * 0.1, big * 0.07, P.dark, nil, PetPen.SOFT)
+			local tip = at(0.42, 0.58, -0.24)
+			P.egg("Bobble", tip.X, tip.Y, tip.Z, big * 0.27, big * 0.27, big * 0.27, glow, LIT)
+		end
+	end
+	-- (With the ring a fine pet has already, or where it would be: it stays on the ground, whatever the pet does.)
+	if P.joints.ring then
+		P.on("ring")
+	else
+		local whole = P.look.size or 1
+		P.joint("ring", CF(0, (if P.look.float then -0.78 else 0.06) / whole, 0), 1 / whole)
+	end
+	P.hoop("Orbit", 4.4, 0.13, CF(), main, 24, LIT)
+	P.hoop("Orbit", 3.5, 0.07, CF(0, 0.02, 0), glow, 20, LIT)
 end
 
 function PetMutation.build(P: Pen)
