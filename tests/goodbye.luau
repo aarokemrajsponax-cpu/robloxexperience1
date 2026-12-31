@@ -141,4 +141,47 @@ check("...but nothing does, for anybody who's asked for calm", g.Plate.Words.UIG
 service.MenuIsOpen = false
 Goodbye.step(32)
 check("and gone when it's shut", not g.Enabled)
+-- And while they're here: now and then, in a quiet moment, what'll be waiting for them (Controllers/SeeYou).
+do
+	local SeeYou, Herald, Toasts = Load.module("src/client/Controllers/SeeYou"), Load.module("src/client/UI/Herald"), Load.module("src/client/UI/Toasts")
+	local C = Config.SeeYou
+	local said = {}
+	Herald.show = function(n)
+		table.insert(said, { at = "home", title = n.title, line = n.line, pet = n.pet, cocoon = n.cocoon, life = n.life })
+	end
+	Toasts.show = function(text, _, icon, life)
+		table.insert(said, { at = "away", title = text, icon = icon, life = life })
+	end
+	local Presents, Goals = Load.module("src/shared/Presents"), Load.module("src/shared/Goals")
+	local mine = save({ presents = { day = Goals.day(now), got = 2 } })
+	local clock = 0
+	local function wait(seconds, who, free, home)
+		for _ = 1, seconds * 10 do
+			clock += 0.1
+			SeeYou.step(clock, 0.1, now, who, 50, free, home)
+		end
+	end
+	wait(C.first - 1, mine, true, true)
+	check("they're left alone to begin with", #said == 0)
+	wait(60, mine, false, true)
+	check("...and while there's anything going on, however long it goes on", #said == 0)
+	wait(C.quiet + 0.3, mine, true, true)
+	local money = Short.money(Goodbye.due(mine, now).money)
+	check("in a quiet moment: what their pets will really have made by tomorrow", #said == 1 and said[1].at == "home" and said[1].title == "+" .. money .. " by tomorrow!" and said[1].line == "Your pets earn while you're away." and said[1].pet ~= nil and said[1].life <= 6, said[1] and said[1].title)
+	wait(C.every - 2, mine, true, true)
+	check("...once, and then nothing for a good while", #said == 1)
+	wait(4, mine, true, false)
+	local next_ = Presents.at(3)
+	check("next, tomorrow's present: and between battles it's one line", #said == 2 and said[2].at == "away" and string.find(said[2].title, "Tomorrow's present: ", 1, true) == 1 and (not next_.cocoon or string.find(said[2].title, next_.cocoon, 1, true) ~= nil), said[2] and said[2].title)
+	wait(C.every + 2, mine, true, true)
+	check("then the cocoon that hatches without them", #said == 3 and said[3].cocoon == "Mythic", said[3] and said[3].title)
+	-- (And somebody with none of it isn't told anything.)
+	wait(C.every * 3, save({ pets = {}, hatching = {}, presents = { day = 0, got = 0 } }), true, true)
+	check("nobody's told of money, a present or a cocoon there won't be", #said == 3, #said)
+	for _, o in said do
+		if #(o.line or o.title) > 64 then
+			check("they're all short", false, o.line or o.title)
+		end
+	end
+end
 Load.done()

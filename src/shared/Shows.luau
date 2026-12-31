@@ -116,22 +116,9 @@ local function seat(place: string, k: number, deep: number): Vector3?
 	return nil
 end
 
-local plans: { [string]: Plan } = {}
-local kept = ""
-function Shows.plan(id: string, seed: number, where: string?): Plan?
+-- One made from scratch. (Whoever wants the one that's on asks for Shows.plan, which is the same one every time.)
+function Shows.make(id: string, seed: number, place: string): Plan
 	local about = S.List[id]
-	if not about then
-		return nil
-	end
-	local place = where or "home"
-	if kept ~= id .. seed then
-		-- (Never more than one on at a time.)
-		kept = id .. seed
-		table.clear(plans)
-	end
-	if plans[place] then
-		return plans[place]
-	end
 	local random = Random.new(seed)
 	local storms = table.clone(Shows.STORMS)
 	for k = #storms, 2, -1 do
@@ -221,7 +208,22 @@ function Shows.plan(id: string, seed: number, where: string?): Plan?
 		table.insert(acts, act)
 		at = act.to
 	end
-	local plan: Plan = { id = id, seed = seed, place = place, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
+	return { id = id, seed = seed, place = place, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
+end
+
+local plans: { [string]: Plan } = {}
+local kept = ""
+function Shows.plan(id: string, seed: number, where: string?): Plan?
+	if not S.List[id] then
+		return nil
+	end
+	local place = where or "home"
+	if kept ~= id .. seed then
+		-- (Never more than one on at a time.)
+		kept = id .. seed
+		table.clear(plans)
+	end
+	local plan = plans[place] or Shows.make(id, seed, place)
 	plans[place] = plan
 	return plan
 end

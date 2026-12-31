@@ -46,10 +46,22 @@ function Holidays.midnight(now: number): (string?, number)
 	return if math.abs((at - now) - ahead * HOUR) < 300 then CITIES[ahead] else nil, year
 end
 
--- How long a show that counts down has been on when it's midnight in it: start it so long before.
+-- How long a show that counts down has been on when it's midnight in it: start it so long before. (Its parts are as
+-- long whichever way it goes: any plan of it says. It's asked for all the time, and never Shows.plan, which is only
+-- for the one that's on.)
+type Long = { lead: number?, over: number }
+local longs: { [string]: Long } = {}
+local function long(id: string): Long
+	local it = longs[id]
+	if not it then
+		local plan = Shows.make(id, 1, "home")
+		it = { lead = Shows.zero(plan), over = plan.over }
+		longs[id] = it
+	end
+	return it
+end
 function Holidays.lead(id: string): number?
-	local plan = Shows.plan(id, 1)
-	return if plan then Shows.zero(plan) else nil
+	return if Config.Shows.List[id] then long(id).lead else nil
 end
 
 local ids: { [string]: string } = {} -- the show for each season's day
@@ -89,7 +101,7 @@ end
 function Holidays.due(now: number): Due?
 	local lead = Holidays.lead(NEW_YEAR) or 0
 	-- (The hour whose countdown's next, or has only just been.)
-	local over = (Shows.plan(NEW_YEAR, 1) :: Shows.Plan).over - lead
+	local over = long(NEW_YEAR).over - lead
 	local hour = math.ceil((now - over) / HOUR) * HOUR
 	local year = newYear(now)
 	if hour >= year - EAST * HOUR and hour <= year + WEST * HOUR then

@@ -101,7 +101,7 @@ local function island(parent: Instance)
 	Kit.cylinder(parent, "Shallows", R * 2 + 74, 0.4, CF(C + V(0, -38.7, 0)), shade(Palette.Water, 0.36), { fade = 0.35, shadow = false })
 	Kit.cylinder(parent, "Foam", R * 2 + 34, 0.4, CF(C + V(0, -38.5, 0)), shade(Palette.Water, 0.6), { fade = 0.3, shadow = false })
 	-- A wall nobody can see, a little in from the edge.
-	for _, p in Kit.ring(parent, "Air", R * 2 - 12, 2, 60, CF(C + V(0, 30, 0)), { Palette.White }, 48, { fade = 1, solid = true, shadow = false }) do
+	for _, p in Kit.ring(parent, "Air", R * 2 - 12, 2, 60, CF(C + V(0, 30, 0)), { Palette.White }, 20, { fade = 1, solid = true, shadow = false }) do
 		p.CanQuery = false
 	end
 	for _, turn in falls do
@@ -211,7 +211,7 @@ local function elevator(parent: Instance)
 	Kit.ball(m, "Beacon", 7, mid * CF(0, y + 71, 0), Palette.Glow, { material = Neon, shadow = false })
 	-- (Two gold hoops round the light, leaning.)
 	for n, lean in { 0.4, -0.5 } do
-		Kit.ring(m, "Hoop", 10 + n * 2.6, 0.6, 0.6, mid * CF(0, y + 71, 0) * A(lean, n, math.rad(68)), { Palette.Gold }, 20, GILT)
+		Kit.ring(m, "Hoop", 10 + n * 2.6, 0.6, 0.6, mid * CF(0, y + 71, 0) * A(lean, n, math.rad(68)), { Palette.Gold }, 14, GILT)
 	end
 	for k = 0, 7 do
 		-- Lit windows all round the neck of it.
@@ -674,12 +674,10 @@ local function rarest(parent: Instance)
 	end
 	Kit.cylinder(m, "Top", 11.6, 0.2, c * CF(0, R.high + 0.05, 0), shade(Palette.Gold, 0.35), { material = Neon, fade = 0.35, shadow = false })
 	local mid = c * CF(0, R.high + 7.6, -5.4)
-	Kit.ring(m, "Hoop", 17.6, 1, 1.2, mid * A(math.rad(90), 0, 0), { Palette.Gold }, 28, GILT)
-	Kit.ring(m, "HoopGlow", 16.1, 0.4, 0.7, mid * A(math.rad(90), 0, 0), { Palette.Warm }, 28, { material = Neon, shadow = false })
+	Kit.ring(m, "Hoop", 17.6, 1, 1.2, mid * A(math.rad(90), 0, 0), { Palette.Gold }, 16, GILT)
 	Scenery.crown(m, mid * CF(0, 9.4, 0) * A(0, math.pi, 0), 5.4)
 	for _, s in { -1, 1 } do
 		Kit.cylinder(m, "Post", 1.7, 9, c * CF(s * 9.3, 6.4, 1.4), Palette.Trim, { shadow = false })
-		Kit.cylinder(m, "PostBand", 2.1, 0.5, c * CF(s * 9.3, 10.6, 1.4), Palette.Gold, GILT)
 		Scenery.lantern(m, c * CF(s * 9.3, 10.9, 1.4), 1.5)
 	end
 	-- (Leaning back, to be read from the path.)
