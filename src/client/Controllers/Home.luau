@@ -73,6 +73,7 @@ local PrizeView = require(script.Parent.Parent.Views.PrizeView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local AuraView = require(script.Parent.Parent.Views.AuraView)
+local Afar = require(script.Parent.Parent.Views.Afar)
 local Strikes = require(script.Parent.Parent.Fx.Strikes)
 local Push = require(ReplicatedStorage.Shared.Push)
 local Trail = require(script.Parent.Parent.Views.Trail)
@@ -930,6 +931,7 @@ function NEWS.hatched(e)
 	if not pet or e.who == player.UserId then
 		return -- (their own screen is showing it to them)
 	end
+	Afar.tell(e.who, e.id, e.finish, os.clock())
 	local title, tier = Pets.title(e.id, e.finish), Pets.tier(pet.rarity)
 	local one = Pets.oneIn(e.id, e.finish)
 	-- (One of the three finest kinds stops everybody, wherever they are.)
@@ -1877,6 +1879,7 @@ function Home.step(now: number, dt: number, phase: string?)
 	end
 	if not home or not y then
 		Reveal.stop(camera)
+		Afar.clear()
 		Bandit.stop()
 		Practice.stop(player.Character)
 		PrizeView.step(now, dt, CFrame.identity, 0, false, false)
@@ -1900,6 +1903,11 @@ function Home.step(now: number, dt: number, phase: string?)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
+	if showing or not camera then
+		Afar.clear()
+	else
+		Afar.step(now, camera.CFrame.Position)
+	end
 	if showing then
 		Herald.over(FIVE) -- (they've gone and opened it)
 	end

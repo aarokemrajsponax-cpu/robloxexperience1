@@ -326,7 +326,7 @@ end
 -- for its height.)
 local TILT = math.tan(math.rad(20))
 local LEAN = 0.09
-local TOP = math.tan(math.rad(20 + 30)) -- (the top of a 70 degree view, and a little to spare)
+local TOP = math.tan(math.rad(20 + 29)) -- (the top of a 70 degree view, and a little to spare)
 local function reach(pet: PetView.View, shape: number): (number, number)
 	local front, far = 1, 1
 	for _, d in pet.model:GetDescendants() do
@@ -528,8 +528,9 @@ local function roar(r: Running)
 	Calls.call(e.id, true)
 	local light = PetView.glow(e.id, e.finish)
 	local foot = (r.at * CF(0, 0.6, r.back * 0.5)).Position
-	Effects.hoop(foot, Palette.White, 74, 0.9)
-	Effects.hoop(foot, light, 110, 1.2)
+	-- (As far as whoever's looking, and not through them.)
+	Effects.hoop(foot, Palette.White, r.far * 1.2, 0.9)
+	Effects.hoop(foot, light, r.far * 1.7, 1.2)
 	Effects.dust((r.at * CF(YOU.X, 0, YOU.Z)).Position, 9)
 	Effects.shake(0.5 + r.plan.high * 0.012)
 	Effects.rumble(0.35 + r.plan.high * 0.012, math.min(1.1, r.plan.stands * 0.5))
@@ -789,25 +790,25 @@ end
 
 -- How big it is as it comes out, and where its feet are (from the grass it's on), `t` after the shell went.
 local COMES = { up = 0.34, down = 0.75, water = 0.8, dark = 0.7 }
-local function coming(r: Running, t: number): (number, Vector3, number)
+local function coming(r: Running, t: number): (number, Vector3)
 	local long = COMES[r.film.come]
 	local x = math.clamp(t / long, 0, 1)
 	local high = r.plan.high
 	if r.film.come == "up" then
 		-- (Out of the shell, from the size of that: past what it is, and back.)
 		local small = MIDDLE * 1.6 * BIG / high
-		return small + (1 - small) * Effects.pop(x), V(0, (1 - ease(x)) * 3, r.back * ease(x)), x
+		return small + (1 - small) * Effects.pop(x), V(0, (1 - ease(x)) * 3, r.back * ease(x))
 	elseif r.film.come == "down" then
 		-- (On its wings.)
 		local left = (1 - x) ^ 2
-		return 0.55 + 0.45 * ease(x * 1.4), V(0, left * high * 0.75, r.back + left * 8), x
+		return 0.55 + 0.45 * ease(x * 1.4), V(0, left * high * 0.75, r.back + left * 8)
 	elseif r.film.come == "water" then
 		-- (Straight up out of it, higher than it'll stand, and down again.)
 		local up = -high * 1.02 * (1 - x) ^ 2 + math.sin(x * math.pi) * high * 0.24
-		return 1, V(0, if x >= 1 then 0 else up, r.back), x
+		return 1, V(0, if x >= 1 then 0 else up, r.back)
 	end
 	-- (Out of the dark it was standing in, a step nearer.)
-	return 1, V(0, 0, r.back + 11 * (1 - ease(x))), x
+	return 1, V(0, 0, r.back + 11 * (1 - ease(x)))
 end
 
 -- Where whoever's looking is, and what at (from the grass it's on). `shape`: how wide the screen is for its height.
@@ -995,14 +996,14 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	local top = pet.top / body.by
 	local tiny = top < 3 and Pets.byId[e.id].look.float ~= true
 	if r.stage == "out" then
-		local by, at, x = coming(r, r.t)
+		local by, at = coming(r, r.t)
 		Swell.to(body, r.grown * by)
 		local since = r.t - COMES[film.come] * 0.85
 		-- (Leaning into it as it roars; and then it's seen you, down there.)
 		local lean = LEAN * ease(since / 0.12) * (1 - ease((since - 0.4) / 0.3))
 		r.face = r.at * CF(at) * A(-lean, 0, 0)
 		local fly = film.come == "down" or film.come == "water"
-		PetView.pose(pet, r.face, now, if since < 0.55 then 0.7 * (if fly then 1 else x) else 0.15, if since > 0.55 then (r.at * CF(YOU + V(0, 4, 0))).Position else nil)
+		PetView.pose(pet, r.face, now, if since < 0.55 and fly then 0.7 else 0.15, if since > 0.55 then (r.at * CF(YOU + V(0, 4, 0))).Position else nil)
 		if since < 0.7 then
 			-- (Everything it's got, out wide.)
 			PetView.flap(pet, 0.5 + 0.5 * math.sin(now * 9))
@@ -1048,7 +1049,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	if sun then
 		local light = sun:FindFirstChildOfClass("PointLight")
 		if light then
-			local shown = if r.stage == "eye" and film.stare then 0.12 elseif r.stage == "out" then 1.5 elseif out then 2.2 else 0.7 + stir * 0.5
+			local shown = if r.stage == "eye" and film.stare then 0.12 elseif r.stage == "out" then 1.5 elseif out then 2.2 else 1.1 + stir * 0.7
 			light.Brightness = if outside then shown else 0
 			if out then
 				local high = plan.high

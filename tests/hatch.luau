@@ -123,7 +123,7 @@ local home = CFrame.new(3, 12, 4)
 local function left()
 	local n = 0
 	for _, d in Workspace:GetChildren() do
-		if d.Name ~= "Effects" and d.Name ~= "Terrain" and not d:IsA("Camera") then
+		if d.Name ~= "Effects" and d.Name ~= "Sounds" and d.Name ~= "Terrain" and not d:IsA("Camera") then
 			n += 1
 		end
 	end
@@ -356,5 +356,39 @@ do
 	check(string.format("somebody's first: three presses, one line of words, %.1f seconds", t), ok and t < 5.2, say)
 	t, ok, say = go(nil)
 	check(string.format("...and by itself in %.1f if they never touch it", t), ok and t < 7, say)
+end
+-- And what everybody else on the island sees of a fine one.
+do
+	local Afar = Load.module("src/client/Views/Afar")
+	local shelf = Instance.new("Folder")
+	shelf.Name = "Homes"
+	shelf.Parent = Load.dm:GetService("ReplicatedStorage")
+	local theirs = Instance.new("Folder")
+	theirs.Name = "Home3"
+	theirs:SetAttribute("Owner", 77)
+	theirs.Parent = shelf
+	local eye = (Plot.frame(3) * CFrame.new(20, 6, 120)).Position
+	local function watch(seconds, stop)
+		local most = 0
+		for f = 1, seconds * 30 do
+			Load.clock += 1 / 30
+			Afar.step(Load.clock, eye)
+			Effects.step(camera, 1 / 30)
+			most = math.max(most, left() - before)
+			if stop and f == stop then
+				Afar.clear()
+			end
+		end
+		return most
+	end
+	Afar.tell(77, "swan", nil, Load.clock)
+	local shown = watch(12)
+	check("somebody else's Blessed one: a giant over their base, for a moment", shown == 1 and left() == before)
+	Afar.tell(77, "pup", "Gold", Load.clock)
+	Afar.tell(5, "swan", nil, Load.clock)
+	check("...but not for a plain one, or for somebody with no base", watch(12) == 0)
+	Afar.tell(77, "dragon", nil, Load.clock)
+	watch(9, 180)
+	check("...and it's gone at once when you leave", left() == before)
 end
 Load.done()
