@@ -1749,7 +1749,13 @@ function Home.start(screen: Vector2, touch: boolean)
 			if Panel.current() then
 				Panel.close()
 			else
+				-- (Heard and seen as it's pressed, like a button: what comes of it is a moment off, with the server.)
+				local before = Sounds.count
 				Home.use()
+				HomeHud.pressed()
+				if here and here.ready and Sounds.count == before then
+					Sounds.play("press")
+				end
 			end
 		elseif key == Enum.KeyCode.H then
 			Home.toBase()
