@@ -1037,9 +1037,10 @@ local function gust(self: Match, now: number, dt: number, left: number)
 		if feet and Closing.outside(feet, left) > 0 then
 			self.contest:slip(id, K.slip * dt, now)
 			if blows and not body.flying() then
-				if Closing.outside(feet, left) > K.lost then
-					-- (Something's in the way, or nobody's there to walk: over it, then.)
-					local to = Closing.inside(feet, left - 1.5, 8)
+				local far, to = Closing.outside(feet, left), Closing.inside(feet, left - 1.5, 8)
+				if far > K.lost or (far > K.over and not Nav.clear(feet, to)) then
+					-- (Something's in the way, like the side of the middle when the way up it is out in the
+					-- wind; or nobody's there to walk. Over it, then.)
 					self.paths[id] = nil
 					body.fling(feet, Nav.safe(to.X, to.Z))
 				else

@@ -176,7 +176,8 @@ local Config = {
 		slip = 22, -- grip lost for every second outside it
 		blow = 7, -- how far in one gust sends whoever's outside...
 		every = 0.4, -- ...and how often they come
-		lost = 11, -- this far outside it, there's something in the way: they're thrown in over it
+		lost = 11, -- this far outside it they're thrown in, whatever's in the way
+		over = 2, -- ...and this far, if there's something they'd have to go round
 		keep = 5, -- cocoons on the floor are brought this far inside it
 	},
 

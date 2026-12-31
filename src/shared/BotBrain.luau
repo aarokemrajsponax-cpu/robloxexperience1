@@ -240,7 +240,8 @@ local function dodge(brain: Brain, view: View, here: Vector3): (Vector3?, boolea
 			local out = math.atan2(here.Z - d.at.Z, here.X - d.at.X)
 			for _, turn in { 0, 0.7, -0.7, 1.4, -1.4 } do
 				local to = beside(here, out + turn, d.reach + 3)
-				if to then
+				-- (Never out through the ring, if there is one: that's no safer.)
+				if to and Closing.outside(to, view.left - 1.5) < -2 then
 					return to, d.quick == true
 				end
 			end
