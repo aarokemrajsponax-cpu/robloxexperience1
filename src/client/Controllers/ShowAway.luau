@@ -13,6 +13,7 @@ local Shows = require(ReplicatedStorage.Shared.Shows)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Billing = require(script.Parent.Parent.UI.Billing)
+local Doors = require(script.Parent.Parent.UI.Doors)
 local Herald = require(script.Parent.Parent.UI.Herald)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
@@ -52,7 +53,7 @@ end
 -- Is there room for a name? Never over the count in, the last seconds, who won, a cocoon that's been called out, or
 -- anything of Vespera's.
 local function free(place: string): boolean
-	if Herald.busy() or Billing.busy() then
+	if Herald.busy() or Billing.busy() or Doors.covered() or Doors.shutting() then
 		return false
 	elseif place == "domain" then
 		return Court.clear()
