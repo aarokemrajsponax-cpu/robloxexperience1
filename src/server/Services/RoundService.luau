@@ -21,6 +21,7 @@ local Contest = require(ReplicatedStorage.Shared.Contest)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Guard = require(script.Parent.Parent.Guard)
 local Match = require(script.Parent.Parent.Match)
@@ -41,7 +42,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Pet", "Charge", "Wants", "Unleashed", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
@@ -194,6 +195,7 @@ local function show(id: number)
 	part:SetAttribute("HolderName", if object.holder then nameOf(object.holder) else nil)
 	part:SetAttribute("Last", object.last)
 	part:SetAttribute("LastName", if object.last then nameOf(object.last) else nil)
+	part:SetAttribute("Owed", if object.state ~= "held" and object.owedUntil > os.clock() then object.owed else nil)
 	part:SetAttribute("Grip", if object.maxGrip > 0 then math.clamp(math.floor(object.grip / object.maxGrip * 100 + 0.5), 0, 100) else 0)
 	-- (How much tighter their grip has grown for holding on, in per cent.)
 	local holder = if object.holder then m.contest.fighters[object.holder] else nil
@@ -222,6 +224,11 @@ local function showFighter(id: string, now: number)
 	end
 	set("Health", math.ceil(fighter.health))
 	set("Out", fighter.outUntil ~= nil)
+	-- (Their pet, how full its meter is, and till when it's out: Config.Unleash.)
+	set("Pet", m.pets[id])
+	set("Charge", math.floor(fighter.charge))
+	set("Wants", if fighter.wants then true else nil)
+	set("Unleashed", clock(fighter.effects.Unleashed))
 	set("Bubble", clock(fighter.bubbleUntil))
 	set("Boost", clock(fighter.boostAt + Config.Boost.time))
 	set("BoostReady", clock(m.contest:boostReady(id)))
@@ -445,6 +452,12 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].ease = RoundService.ease(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
+	-- (The one that walks with them is the one they unleash: Services/Bases has it on the player.)
+	local buddy = player:GetAttribute("Buddy")
+	local its = if type(buddy) == "string" then string.split(buddy, ":") else {}
+	if its[1] and Pets.byId[its[1]] then
+		m.pets[body.id] = its[1] .. ":" .. (its[2] or "")
+	end
 	local battle = RoundService.first(player)
 	if battle then
 		m:first(body.id, battle, RoundService.skill(player))
@@ -1119,7 +1132,7 @@ local function watch(m: Match.Match, now: number)
 	end
 end
 
-local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, ability1 = true, ability2 = true, ability3 = true, ability4 = true }
+local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, unleash = true, ability1 = true, ability2 = true, ability3 = true, ability4 = true }
 function RoundService.press(player: Player, button: unknown, now: number)
 	local m = match
 	local id = Bodies.idOf(player)
