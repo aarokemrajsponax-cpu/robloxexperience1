@@ -44,6 +44,7 @@ local GiantView = require(Views:WaitForChild("GiantView")) :: any
 local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
 local StyleView = require(Views:WaitForChild("StyleView")) :: any
 local Plates = require(Views:WaitForChild("Plates")) :: any
+local PokeView = require(Views:WaitForChild("PokeView")) :: any
 local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Ragdoll = require(Views:WaitForChild("Ragdoll")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
@@ -2099,5 +2100,6 @@ RunService.Stepped:Connect(function(_: number, passed: number)
 			Poses.stride(c.model, os.clock())
 		end
 	end
+	Steady.run("The poses", PokeView.poses, os.clock())
 	Poses.tidy()
 end)

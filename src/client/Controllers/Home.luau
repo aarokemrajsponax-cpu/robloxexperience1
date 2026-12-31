@@ -27,6 +27,7 @@ local Steady = require(ReplicatedStorage.Shared.Steady)
 local Storm = require(ReplicatedStorage.Shared.Storm)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
+local PokeKit = require(script.Parent.Parent.Fx.PokeKit)
 local Skies = require(script.Parent.Parent.Fx.Skies)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Voice = require(script.Parent.Parent.Fx.Voice)
@@ -70,6 +71,7 @@ local HomeView = require(script.Parent.Parent.Views.HomeView)
 local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
+local PokeView = require(script.Parent.Parent.Views.PokeView)
 local PrizeView = require(script.Parent.Parent.Views.PrizeView)
 local RarestView = require(script.Parent.Parent.Views.RarestView)
 local HuntView = require(script.Parent.Parent.Views.HuntView)
@@ -925,6 +927,14 @@ function SHOW.found(e)
 		end
 	end
 end
+
+-- Everybody's, from the owner's money rain.
+function SHOW.poked(e)
+	local root = rootOf()
+	if root then
+		Effects.word("+$" .. Short.money(e.amount), root.CFrame.Position + Vector3.new(0, 4, 0), Palette.Gold, 40)
+	end
+end
 function SHOW.paused()
 	Sounds.play("nope")
 	Toasts.show("Buying is paused on this account for a day. What you already have is safe.", Palette.Gold, nil, 5)
@@ -979,6 +989,18 @@ end
 
 -- What everyone hears about. In the middle of a fight it's only a line at the top.
 local NEWS: { [string]: (e: any) -> () } = {}
+-- One of the owner's pokes.
+function NEWS.poke(e)
+	local about = if type(e.id) == "string" then Config.Shows.Pokes[e.id] else nil
+	if not about then
+		return
+	end
+	PokeView.go(e.id, Workspace:GetServerTimeNow() - e.at, e.seed, e.who)
+	-- (A minute of something: say so, where it does anything.)
+	if about.twist and (Home.atHome() or Config.Shows.Twists[about.twist].head) then
+		Toasts.show(about.line, about.colour, nil, 4)
+	end
+end
 function NEWS.hatched(e)
 	local pet = Pets.byId[e.id]
 	Handset.news(e) -- (it's on Petstagram already)
@@ -1665,9 +1687,29 @@ Strikes.onLand = function(at: Vector3)
 		Sounds.play("hop", { volume = 0.9 })
 	end
 end
--- Under the galaxy (and in the last of a Mega Abuse) everybody weighs next to nothing.
+local skyTo = 0 -- (until when they're floating down from the last of these)
+-- Thrown by one of the owner's pokes: straight up, so fast. (With something over their heads, only a hop.)
+PokeKit.onThrow = function(up: number)
+	local root = rootOf()
+	if not root or root.Anchored or not Home.atHome() or not Home.calm() or Panel.current() or Handset.on() or training() or player:GetAttribute("Fly") then
+		return
+	end
+	local over = RaycastParams.new()
+	over.FilterDescendantsInstances = { player.Character :: Instance }
+	over.RespectCanCollide = true
+	local low = Workspace:Raycast(root.CFrame.Position, Vector3.new(0, 45, 0), over) ~= nil
+	local much = (if low then math.min(up, 34) else up) * (if Effects.calm then 0.5 else 1)
+	if much > 80 then
+		skyTo = os.clock() + 4.4
+	end
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, much * (if Workspace.Gravity < 150 and much < 80 then 0.7 else 1)), v.Z)
+	Billing.lines(math.min(0.7, much / 120), Palette.White, 0.3)
+end
+-- Under the galaxy (and whatever else has that twist) everybody weighs next to nothing.
 local GRAVITY = Workspace.Gravity
-local FLOAT, HOP = 0.36, 58
+local MOON = Config.Shows.Twists.moon
+local FLOAT, HOP = MOON.gravity or 1, MOON.hop or 0
 local floating, hopped = false, false
 local function float(on: boolean, root: BasePart?)
 	if on ~= floating then
@@ -1694,6 +1736,9 @@ function Home.music(): string
 	end
 	local plan, t = Shows.now(Workspace:GetServerTimeNow())
 	local kind = if plan and t >= Config.Shows.beat and t < plan.ends and not Court.inDomain() then ShowView.kind(plan, t) else nil
+	if not kind and PokeView.dancing() then
+		return "dance"
+	end
 	return if kind and Skies[kind] then Skies[kind].tune else "base"
 end
 -- Is something open that reaches into the corners?
@@ -1933,14 +1978,16 @@ function Home.step(now: number, dt: number, phase: string?)
 	else
 		Steady.run("The hunt", HuntView.step, now, plan, showT, if root then root.CFrame.Position else nil, eye.Position)
 	end
+	Steady.run("The pokes", PokeView.step, now, dt, eye)
 	if home then
 		ShowAway.stop()
 		local sky = if plan then ShowView.kind(plan, showT) else nil
-		float((sky == "Galaxy" or sky == "Chaos") and player:GetAttribute("Fly") ~= true, root)
+		float((PokeView.twist() == "moon" or now < skyTo) and player:GetAttribute("Fly") ~= true, root)
 		Steady.run("The auras", AuraView.step, now, dt, sky, eye.Position)
 		Weather.step(now, eye.Position, ShowView.air() or running.season)
 	else
 		AuraView.clear()
+		skyTo = 0
 		float(false, nil)
 		Steady.run("The show from away", ShowAway.step, now, plan, showT, place, if root then root.CFrame.Position else eye.Position)
 		ShowAway.weather(now, place, eye, running.season)

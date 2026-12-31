@@ -607,6 +607,10 @@ roblox.implementMethod("Workspace", "BulkMoveTo", function(_, parts, to)
 		p.CFrame = to[k]
 	end
 end)
+-- (Load.roof: what a ray meets, whichever way it goes. Nothing, unless a test says.)
+roblox.implementMethod("Workspace", "Raycast", function()
+	return Load.roof
+end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return Load.clock + 5000
 end)
@@ -719,6 +723,9 @@ local function run(m)
 				}
 			end,
 		},
+		RaycastParams = { new = function()
+			return {}
+		end },
 		debug = setmetatable({ profilebegin = function() end, profileend = function() end }, { __index = debug }),
 		os = setmetatable({
 			clock = function()

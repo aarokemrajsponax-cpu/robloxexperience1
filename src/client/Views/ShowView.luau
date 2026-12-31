@@ -382,10 +382,7 @@ local function part(plan: Shows.Plan, t: number): (Shows.Act?, number)
 	end
 	return nil, 0
 end
-function ShowView.kind(plan: Shows.Plan, t: number): string?
-	local act = part(plan, t)
-	return if act then act.kind else nil
-end
+ShowView.kind = Shows.kind
 
 -- `at`: where they're standing; `eye`: where it's seen from. (`plan`: the one for this place.)
 local function step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)

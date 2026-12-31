@@ -1863,6 +1863,58 @@ function SHOW.finds()
 		end
 	end
 end
+
+-- One of the owner's pokes: LOOK_POKE says which, LOOK_T how long since, LOOK_PLACE where (home, arena, domain).
+-- They're all looking up the island, away from the camera's usual spot.
+function SHOW.poke()
+	local Plot, Domain = Load.module("src/shared/Plot"), Load.module("src/shared/Domain")
+	local place = process.env.LOOK_PLACE or "home"
+	local C = if place == "home" then Plot.CENTRE elseif place == "domain" then Domain.CENTRE else V.new(0, 0, 0)
+	if place == "home" then
+		SHOW.lobby()
+		Load.module("src/server/World/Sky").set()
+		for k = 1, Plot.COUNT do
+			Load.module("src/server/World/Base").build(W, Plot.frame(k), k)
+		end
+	else
+		SHOW[place]()
+	end
+	local Bodies, Poses = Load.module("src/server/Services/Bodies"), Load.module("src/client/Controllers/Poses")
+	for k = 1, 5 do
+		local b = Bodies.bot("look" .. k, "Bot", W, Palette.Team[k])
+		local at = C + (if place == "home" then V.new((k - 3) * 10, 0.4, 44 + math.abs(k - 3) * 5) else V.new((k - 3) * 14, 0.4, 30 - k % 2 * 24))
+		Bodies.place(b.model, at, if process.env.LOOK_FACE then V.new(0, 0, 1) else V.new(0, 0, -1))
+		local p = Load.Instance.new("Player")
+		p.Name, p.UserId = "Look" .. k, k
+		p:SetAttribute("Place", if place == "home" then "home" else place)
+		p.Character = b.model
+		table.insert(Load.players, p)
+		if k == 3 then
+			Load.services.Players.LocalPlayer = p
+		end
+	end
+	local PokeView, Effects, Spare = Load.module("src/client/Views/PokeView"), Load.module("src/client/Fx/Effects"), Load.module("src/client/Spare")
+	local want, t = tonumber(process.env.LOOK_T or "1"), 0
+	local eye = CF.lookAt(C + V.new(0, 12, 70), C)
+	PokeView.go(process.env.LOOK_POKE or "Boom", 0, tonumber(process.env.LOOK_SEED or "4"), 3)
+	while t < want do
+		t += 1 / 30
+		Load.clock += 1 / 30
+		Spare.frame(true)
+		PokeView.step(Load.clock, 1 / 30, eye)
+		Effects.step(nil, 1 / 30)
+		PokeView.poses(Load.clock)
+	end
+	settle(W)
+	local n = 0
+	for _, d in W.Pokes:GetDescendants() do
+		if d:IsA("BasePart") then
+			n += 1
+			d.CFrame -= if place == "domain" then C else V.new(0, 0, 0)
+		end
+	end
+	print("parts", n)
+end
 -- Orin on his stage: LOOK_PROP says what with, LOOK_T how long since it happened (before: less than nothing).
 function SHOW.stage()
 	local StageView, OrinView = Load.module("src/client/Views/StageView"), Load.module("src/client/Views/OrinView")

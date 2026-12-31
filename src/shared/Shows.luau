@@ -257,6 +257,18 @@ function Shows.zero(plan: Plan): number?
 	end
 	return nil
 end
+-- Which sky is up, `t` seconds into it. (It changes in the scene at the start, as he does it.)
+function Shows.kind(plan: Plan, t: number): string?
+	if t < S.beat then
+		return nil
+	end
+	for _, act in plan.acts do
+		if t < act.to then
+			return act.kind
+		end
+	end
+	return nil
+end
 -- Which act that is.
 function Shows.act(plan: Plan, t: number): Act?
 	for _, act in plan.acts do

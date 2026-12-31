@@ -84,6 +84,7 @@ Bases.onSpent = function(_player: Player, _price: number, _on: string, _what: st
 Bases.onHatch = function(_player: Player) end -- (set by Services/Daily) they've opened a cocoon
 Bases.times = 1 -- the owner can have every pet earn more for a while
 Bases.luck = 1 -- ...or golden and starlit ones turn up more
+Bases.quick = 1 -- ...or everybody on the island go faster (Services/Pokes)
 -- What else can be asked for (Services/Codes, Owner, Shop add to it). The same limits as the rest.
 Bases.more = {} :: { [string]: (player: Player, about: unknown) -> () }
 Bases.leaving = function(_player: Player): boolean -- the elevator doors are shutting on them
@@ -929,7 +930,15 @@ end
 -- How fast they walk on the island: a little faster the more they've trained.
 function Bases.pace(player: Player): number
 	local home = homes[player]
-	return E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * Stats.far(if home then home.save.levels.speed else 0)
+	return (E.homeRun[1] + (E.homeRun[2] - E.homeRun[1]) * Stats.far(if home then home.save.levels.speed else 0)) * Bases.quick
+end
+-- (That has changed for everybody.)
+function Bases.stride(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and homes[player] and player:GetAttribute("Place") == "home" then
+		humanoid.WalkSpeed = Bases.pace(player)
+	end
 end
 
 -- (Anybody off on a ride is free to walk where they get to, whatever their screen has said.)
@@ -1086,7 +1095,7 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 	end
 	s.seen = clock()
 	local at = if player:GetAttribute("Place") == "home" and not home.training then feet(player) else nil
-	if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2]) then
+	if at and not home.free and not Motion.sample(home.track, now, at, E.homeRun[2] * Bases.quick) then
 		Guard.note(player, "island", now)
 	end
 	-- Standing on the pad picks up what's there, once a second. (With Auto Collect it comes by itself,
@@ -1330,8 +1339,15 @@ function Bases.freeze(player: Player, on: boolean): boolean
 		return false
 	end
 	home.frozen = on
-	root.Anchored = on
+	root.Anchored = on or not home.landed
 	return true
+end
+-- Lets go of them for sure, wherever they've got to since.
+function Bases.thaw(player: Player)
+	local home = homes[player]
+	if home and not Bases.freeze(player, false) then
+		home.frozen = false
+	end
 end
 function Bases.frozen(player: Player): boolean
 	local home = homes[player]

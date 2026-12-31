@@ -572,6 +572,57 @@ function Poses.stride(model: Model, now: number)
 	end
 end
 
+-- Everybody dances (one of the owner's pokes, Views/PokeView): three moves, turn about, all in time. Only their
+-- arms if they're on their way somewhere. `k`: so that not everybody starts with the same one.
+local BEAT = 7.4
+function Poses.dance(model: Model, now: number, k: number, walking: boolean)
+	local rig = Poses.watch(model)
+	if not rig then
+		return
+	end
+	local b = now * BEAT
+	local s, half, up = math.sin(b), math.sin(b / 2), math.abs(math.sin(b))
+	local move = (math.floor(b / (math.pi * 4)) + k) % 3
+	if move == 0 then
+		-- Both arms up, swaying.
+		turn(rig, "right", aim(2.8 + s * 0.2, 0.35 + half * 0.4), true)
+		turn(rig, "left", aim(2.8 - s * 0.2, -0.35 + half * 0.4), true)
+	elseif move == 1 then
+		-- Up to the lights, and down across, and up again.
+		local x = 0.5 + 0.5 * half
+		turn(rig, "right", aim(0.5 + x * 2.2, 0.7 - x * 1.2), true)
+		turn(rig, "left", aim(0.9, -0.55), true)
+	else
+		-- Elbows out, one after the other.
+		turn(rig, "right", aim(1.5 + s * 0.7, 0.4), true)
+		turn(rig, "left", aim(1.5 - s * 0.7, -0.4), true)
+	end
+	if not walking then
+		turn(rig, "root", CFrame.new(half * 0.35, up * 0.45, 0) * CFrame.Angles(0, half * 0.5, s * 0.09), true)
+		turn(rig, "rightHip", aim(math.max(0, s) * 0.75, -0.1), true)
+		turn(rig, "leftHip", aim(math.max(0, -s) * 0.75, 0.1), true)
+	end
+end
+-- They look at something. `much`: 0 to 1.
+function Poses.look(model: Model, at: Vector3, much: number)
+	local rig = Poses.watch(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if rig and root and root:IsA("BasePart") then
+		local p = root.CFrame:PointToObjectSpace(at)
+		local across, up = math.clamp(math.atan2(-p.X, -p.Z), -1.2, 1.2), math.clamp(math.atan2(p.Y - 1.5, math.sqrt(p.X * p.X + p.Z * p.Z)), -0.5, 0.9)
+		turn(rig, "neck", CFrame.Angles(up * much, across * much, 0), true)
+	end
+end
+-- That's over. (Their own animations don't always say where everything goes.)
+function Poses.rest(model: Model)
+	local rig = Poses.watch(model)
+	if rig then
+		for name in rig.joints do
+			turn(rig, name, CFrame.identity, true)
+		end
+	end
+end
+
 -- A workout, on the machine each kind is done on.
 function Poses.train(model: Model, kind: string, now: number)
 	local rig = Poses.watch(model)
