@@ -332,6 +332,10 @@ for path, m in files do
 end
 
 Load.clock = 1000
+-- (No time goes by in the middle of a frame, unless a test's timing them: tests/smooth.luau.)
+Load.passing = function()
+	return 0
+end
 Load.heartbeat = Load.signal()
 Load.stepped = Load.signal()
 Load.rendered = Load.signal()
@@ -581,6 +585,8 @@ local scripted = {
 	end,
 }
 
+Load.scripted = scripted -- (tests/smooth.luau counts what's made)
+
 local function run(m)
 	local path = pathOf[m:GetFullName()]
 	local env = {
@@ -615,7 +621,7 @@ local function run(m)
 		},
 		os = setmetatable({
 			clock = function()
-				return Load.clock
+				return Load.clock + Load.passing()
 			end,
 		}, { __index = os }),
 		task = {
