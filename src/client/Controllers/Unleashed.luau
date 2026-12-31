@@ -15,6 +15,7 @@ local Hud = require(script.Parent.Parent.UI.Hud)
 local Surround = require(script.Parent.Parent.UI.Surround)
 local GiantView = require(script.Parent.Parent.Views.GiantView)
 local Plates = require(script.Parent.Parent.Views.Plates)
+local Caller = require(script.Parent.Caller)
 local Poses = require(script.Parent.Poses)
 local Tension = require(script.Parent.Tension)
 
@@ -107,6 +108,7 @@ function ON.charged(_, at, own)
 		return
 	end
 	Tension.charged(os.clock())
+	Caller.call("full")
 	Surround.burst(Palette.Orange, 0.6, 0.6)
 	Sounds.play("register", { pitch = 1.15 })
 	Sounds.play("titanRoar", { pitch = 1.7, volume = 0.35 })
@@ -127,6 +129,7 @@ function ON.unleash(e, at, own)
 		Effects.punch(1)
 		Surround.burst(colour, 1, 1.2)
 		Tension.quiet()
+		Caller.call("unleashed")
 		return
 	end
 	local here = rootOf(Unleashed.own())
@@ -135,6 +138,7 @@ function ON.unleash(e, at, own)
 		Tension.giant(os.clock(), Unleashed.nameOf(model) .. " unleashed " .. Short.one(pet.name) .. "!")
 		return
 	end
+	Caller.call("giant")
 	Hud.giant(string.upper(Unleashed.nameOf(model) .. " UNLEASHED " .. Short.one(pet.name) .. "!"), if far < U.reach + 12 then "RUN!" else "Stay away from it!", id, coat, colour)
 	Surround.burst(Surround.BAD, if far < U.reach + 12 then 1 else 0.5, 0.9)
 	Sounds.play("notice", { pitch = 0.7 })

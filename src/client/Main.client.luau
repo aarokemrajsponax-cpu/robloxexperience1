@@ -31,6 +31,7 @@ local Poses = require(Controllers:WaitForChild("Poses")) :: any
 local Practice = require(Controllers:WaitForChild("Practice")) :: any
 local Coach = require(Controllers:WaitForChild("Coach")) :: any
 local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
+local Caller = require(Controllers:WaitForChild("Caller")) :: any
 local Tension = require(Controllers:WaitForChild("Tension")) :: any
 local Unleashed = require(Controllers:WaitForChild("Unleashed")) :: any
 local Winner = require(Controllers:WaitForChild("Winner")) :: any
@@ -746,6 +747,7 @@ local function cool(id: string)
 		flames[id] = nil
 	end
 end
+local COUNT: { [number]: string } = { [10] = "ten", [3] = "three", [2] = "two", [1] = "one" }
 local function chill()
 	if next(hot) then
 		for id in table.clone(hot) do
@@ -932,6 +934,7 @@ function ON.grabbed(e, at, own)
 			Sounds.play("steal")
 		end
 		if stolen then
+			Caller.call("stole")
 			says(e.from, "lost")
 		end
 	elseif e.from == me and at then
@@ -939,6 +942,7 @@ function ON.grabbed(e, at, own)
 		Surround.burst(Surround.BAD, 1, 1)
 		Effects.shake(0.9)
 		Sounds.play("nope")
+		Caller.call("robbed")
 		local model = modelOf(e.who)
 		if model then
 			Tension.robbed(os.clock(), tostring(e.who), nameOf(model), tonumber(e.object) or 0)
@@ -1080,6 +1084,7 @@ function ON.rush()
 	end
 	local at = where(me)
 	Tension.rush(os.clock(), held() ~= nil)
+	Caller.call("closing")
 	Surround.burst(Palette.Orange, 0.7, 0.9)
 	Sounds.play("go")
 	Effects.punch(0.5)
@@ -1271,6 +1276,7 @@ function ON.hacked(e, _, own)
 end
 -- Somebody has given the round more time.
 function ON.extra(e, _, own)
+	Caller.call("extra")
 	local by = modelOf(e.who)
 	Herald.show({
 		title = "+" .. (tonumber(e.amount) or 0) .. " seconds!",
@@ -1450,6 +1456,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 	end
 	-- (Time's up; a light over everyone who's still holding one; a breath; then who won.)
 	Sounds.play("timeUp")
+	Caller.call(if won then "won" else "over")
 	Effects.flare()
 	Effects.punch(1)
 	for _, w in m.wins do
@@ -1852,9 +1859,16 @@ local function draw(passed: number)
 			reaching, wantHit, wantGrab = nil, -math.huge, -math.huge
 			-- (The arena's name first; then what's in it.)
 			rareAt = if playing() then now + 0.9 else nil
+			if playing() then
+				Caller.begin()
+				Caller.call("look")
+			end
 		end
 		if phase == "Fight" and wasPhase == "Look" then
 			Sounds.play("go")
+			if playing() then
+				Caller.call("go")
+			end
 		elseif phase ~= "Fight" then
 			chill()
 		end
@@ -1943,8 +1957,13 @@ local function draw(passed: number)
 	local final = phase == "Fight" and time <= Config.Round.finalTime
 	if (final or (phase == "Look" and time <= 3 and playing())) and math.ceil(time) ~= tickAt and time > 0 then
 		Sounds.play("tick", { pitch = if final and time <= 3 then 1.25 else 1 })
+		local call = if playing() then COUNT[math.ceil(time)] else nil
+		if call and (final or call ~= "ten") then
+			Caller.call(call)
+		end
 	end
 	tickAt = math.ceil(time)
+	Caller.step(now)
 	Steady.run("The abilities", AbilityView.step, now, dt, serverNow, me, Plates.fighters(), final, carriedBy, gone)
 	Steady.run("What they say", Banter.step, now)
 	Steady.run("The name plates", Plates.update, me, close, final, nameOf, CocoonView.modelOf)

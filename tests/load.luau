@@ -782,4 +782,37 @@ function Load.done()
 	end
 end
 
+-- A pretend Roblox voice, so what's said can be listened to: `played` is every line that was heard.
+function Load.speech()
+	local log = { made = {}, played = {}, stopped = 0, answer = nil }
+	Load.fakes = Load.fakes or {}
+	Load.fakes.AudioDeviceOutput = function()
+		return { Destroy = function() end }
+	end
+	Load.fakes.Wire = function()
+		return { Destroy = function() end }
+	end
+	Load.fakes.AudioTextToSpeech = function()
+		local v = { Volume = 0.5, TimePosition = 0 }
+		function v:LoadAsync()
+			if log.answer == "error" then
+				error("too many")
+			end
+			return log.answer or roblox.Enum.AssetFetchStatus.Success
+		end
+		function v:Play()
+			table.insert(log.played, self.Text)
+		end
+		function v:Pause()
+			log.stopped += 1
+		end
+		function v:Destroy()
+			self.gone = true
+		end
+		table.insert(log.made, v)
+		return v
+	end
+	return log
+end
+
 return Load

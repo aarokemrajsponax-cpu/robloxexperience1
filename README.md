@@ -471,7 +471,8 @@ much or how many, what kind of cocoon (`Talk.mark` picks them out; three at most
 
 **He says it out loud** (`src/client/Fx/Voice.luau`), and so does the one who calls the battle. Both are Roblox's own
 text-to-speech, so there's nothing to record or upload. It's always written down too: if a voice can't be had, is
-turned down or comes too late, that line just isn't heard. Whoever would sooner not has "Voices" in Settings.
+turned down or comes too late, that line just isn't heard. What the announcer says, and what matters more than what,
+is the short list in `src/client/Controllers/Caller.luau`; it's asked for as the first battle begins, a line at a time. Whoever would sooner not has "Voices" in Settings.
 
 ## The owner's panel
 
