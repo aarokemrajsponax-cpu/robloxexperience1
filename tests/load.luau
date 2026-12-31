@@ -585,6 +585,7 @@ local scripted = {
 	end,
 }
 
+Load.reading = 0 -- seconds spent turning scripts into something that runs, which Roblox has done before anybody joins
 Load.scripted = scripted -- (tests/smooth.luau counts what's made)
 
 local function run(m)
@@ -669,7 +670,10 @@ local function run(m)
 			end,
 		}
 	end
-	return luau.load(source(path), { debugName = path, environment = env })()
+	local from = os.clock()
+	local fn = luau.load(source(path), { debugName = path, environment = env })
+	Load.reading += os.clock() - from
+	return fn()
 end
 Load.printed = {}
 

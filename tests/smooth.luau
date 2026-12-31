@@ -122,7 +122,12 @@ end
 -- And, to see inside: everything any of the scripts has for the others to call.
 do
 	local module, done = Load.module, {}
-	local starting = timed("the client starting", module)
+	local starting = timed("the client starting", function(target)
+		local was = Load.reading
+		local m = module(target)
+		at.away += Load.reading - was
+		return m
+	end)
 	function Load.module(target)
 		if target == "src/client/Main" then
 			at.made = 0 -- (what was made before it is the server's)
