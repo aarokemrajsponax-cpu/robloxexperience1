@@ -179,7 +179,7 @@ Load.saves["501"] = start(kind)
 -- The connection: late, sometimes very; in order, unless it's a wild one (a tenth of seeds), where things come
 -- twice or the wrong way round.
 ---------------------------------------------------------------------------------------------------
-local net = { late = pick({ 0, 0.05, 0.12, 0.3 }), spike = 0, wild = SEED % 10 == 7, free = {} }
+local net = { late = pick({ 0, 0.05, 0.12, 0.3 }), spike = 0, asleep = 0, wild = SEED % 10 == 7, free = {} }
 local me -- this player, as the server knows them
 local sent, heard = 0, 0
 -- (What's sent goes where it's going when it gets there, if whoever it was to or from is still here.)
@@ -191,7 +191,7 @@ function Load.travel(fn, ...)
 		heard += 1
 	end
 	local way = if up then "up" else "down"
-	local at = Load.clock + net.late * (0.5 + random:NextNumber()) + net.spike
+	local at = math.max(Load.clock + net.late * (0.5 + random:NextNumber()) + net.spike, if up then 0 else net.asleep)
 	if not net.wild then
 		at = math.max(at, net.free[way] or 0)
 		net.free[way] = at
@@ -274,11 +274,25 @@ do
 	local spot = Workspace:FindFirstChild("Lobby") and Workspace.Lobby:FindFirstChild("WelcomeSpawn", true)
 	SPAWN = if spot then spot.CFrame.Position + Vector3.new(0, 3, 0) else SPAWN
 end
+-- (Six parts or fifteen: people have both.)
+local R15 = {
+	{ "HumanoidRootPart", 0 }, { "LowerTorso", -0.8 }, { "UpperTorso", 0.2 }, { "Head", 1.6 },
+	{ "RightUpperArm", 0.4, 1.5 }, { "RightLowerArm", -0.4, 1.5 }, { "RightHand", -1, 1.5 }, { "LeftUpperArm", 0.4, -1.5 }, { "LeftLowerArm", -0.4, -1.5 }, { "LeftHand", -1, -1.5 },
+	{ "RightUpperLeg", -1.4, 0.5 }, { "RightLowerLeg", -2.2, 0.5 }, { "RightFoot", -2.8, 0.5 }, { "LeftUpperLeg", -1.4, -0.5 }, { "LeftLowerLeg", -2.2, -0.5 }, { "LeftFoot", -2.8, -0.5 },
+}
+local JOINTS = {
+	{ "Root", "HumanoidRootPart", "LowerTorso" }, { "Waist", "LowerTorso", "UpperTorso" }, { "Neck", "UpperTorso", "Head" },
+	{ "RightShoulder", "UpperTorso", "RightUpperArm" }, { "RightElbow", "RightUpperArm", "RightLowerArm" }, { "RightWrist", "RightLowerArm", "RightHand" },
+	{ "LeftShoulder", "UpperTorso", "LeftUpperArm" }, { "LeftElbow", "LeftUpperArm", "LeftLowerArm" }, { "LeftWrist", "LeftLowerArm", "LeftHand" },
+	{ "RightHip", "LowerTorso", "RightUpperLeg" }, { "RightKnee", "RightUpperLeg", "RightLowerLeg" }, { "RightAnkle", "RightLowerLeg", "RightFoot" },
+	{ "LeftHip", "LowerTorso", "LeftUpperLeg" }, { "LeftKnee", "LeftUpperLeg", "LeftLowerLeg" }, { "LeftAnkle", "LeftLowerLeg", "LeftFoot" },
+}
+local fifteen = SEED % 3 == 0
 local function body(name)
 	local m = Instance.new("Model")
 	m.Name = name
 	local root
-	for _, spec in { { "HumanoidRootPart", 0 }, { "Torso", 0 }, { "Head", 1.6 }, { "Right Arm", 0, 1.5 }, { "Left Arm", 0, -1.5 } } do
+	for _, spec in if fifteen then R15 else { { "HumanoidRootPart", 0 }, { "Torso", 0 }, { "Head", 1.6 }, { "Right Arm", 0, 1.5 }, { "Left Arm", 0, -1.5 } } do
 		local p = Instance.new("Part")
 		p.Name = spec[1]
 		p.Size = Vector3.new(1, 2, 1)
@@ -287,7 +301,16 @@ local function body(name)
 		p.Parent = m
 		root = root or p
 	end
-	for joint, side in { ["Right Shoulder"] = 1, ["Left Shoulder"] = -1 } do
+	for _, x in if fifteen then JOINTS else {} do
+		-- (Each belongs to the part that's further out.)
+		local j = Instance.new("Motor6D")
+		j.Name = x[1]
+		j.Part0, j.Part1 = m[x[2]], m[x[3]]
+		j.C0 = m[x[2]].CFrame:Inverse() * m[x[3]].CFrame
+		j.Transform = CFrame.new()
+		j.Parent = m[x[3]]
+	end
+	for joint, side in if fifteen then {} else { ["Right Shoulder"] = 1, ["Left Shoulder"] = -1 } do
 		local j = Instance.new("Motor6D")
 		j.Name = joint
 		j.Part0, j.Part1 = m.Torso, m[if side == 1 then "Right Arm" else "Left Arm"]
@@ -296,7 +319,8 @@ local function body(name)
 		j.Parent = m.Torso
 	end
 	local h = Instance.new("Humanoid")
-	h.RigType = Enum.HumanoidRigType.R6
+	h.RigType = if fifteen then Enum.HumanoidRigType.R15 else Enum.HumanoidRigType.R6
+	h.HipHeight = if fifteen then 2 else 0
 	h.Health = 100
 	h.MoveDirection = Vector3.new(0, 0, 0)
 	h.Jump = false
@@ -309,8 +333,10 @@ end
 local function apart(character)
 	for _, d in character:GetDescendants() do
 		d.Parent = nil
+		Load.forget(d)
 	end
 	character.Parent = nil
+	Load.forget(character)
 end
 local function spawn_(player)
 	local old = player.Character
@@ -363,6 +389,7 @@ local function leaves(p)
 		signalOf(p, "CharacterRemoving"):Fire(c)
 		apart(c)
 	end
+	Load.forget(p)
 	local kept = Load.saves[tostring(p.UserId)]
 	if before and kept then
 		local after = sum(kept)
@@ -464,8 +491,9 @@ end
 local frame, gui, Input, Look, Music, Home, Doors = nil, nil, nil, nil, nil, nil, nil
 local typing, keys = nil, {}
 local prompts = 0
+local fitted = 0
 local function fit(to)
-	size = to
+	size, fitted = to, now()
 	Load.view = to
 	camera.ViewportSize = to
 	if gui then
@@ -613,7 +641,7 @@ local function look()
 			local me_ = way .. "/" .. o.Name
 			if seen then
 				local class = o.ClassName
-				table.insert(list, { o = o, path = me_, x = l, y = t, w = rr - l, h = b - t, whole = w * h, button = class == "TextButton" or class == "ImageButton", box = class == "TextBox", active = o.Active, of = of })
+				table.insert(list, { o = o, path = me_, x = l, y = t, w = rr - l, h = b - t, whole = w * h, button = class == "TextButton" or class == "ImageButton", box = class == "TextBox", active = o.Active, of = of, scale = scale * mine })
 			end
 			if seen or not o.ClipsDescendants then
 				local inner = { x = x, y = y, w = w, h = h }
@@ -736,6 +764,9 @@ local function push(s, part)
 	if not there(o) then
 		return
 	end
+	pcall(function()
+		o.AbsolutePosition, o.AbsoluteSize = Vector2.new(s.x, s.y), Vector2.new(s.w, s.h)
+	end)
 	local i = input(if touch then "Touch" else "MouseButton1", nil, s.px, s.py)
 	Load.server = false
 	if part ~= "up" then
@@ -780,7 +811,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Legs, and everything that falls
 ---------------------------------------------------------------------------------------------------
-local FRAME = pick({ 1 / 20, 1 / 20, 1 / 12, 1 / 30 })
+local FRAME = pick({ 1 / 20, 1 / 15, 1 / 10 })
 local fall, aim, jumps = 0, nil, 0
 local function region(at)
 	if (at - Domain.CENTRE).Magnitude < 700 then
@@ -900,6 +931,7 @@ end
 -- A frame of it
 ---------------------------------------------------------------------------------------------------
 local hitch = 0
+local drowsy = 0 -- (how long their screen's been off for)
 local check -- (below: what has to be so after every single frame)
 local bots = Workspace:FindFirstChild("ComputerPlayers")
 local steady = 0
@@ -942,8 +974,9 @@ local function step(dt)
 	Load.catchUp()
 	Load.attributes()
 	legs(dt)
-	if me and frame then
-		client("frame", frame, dt)
+	if me and frame and Load.clock >= net.asleep then
+		client("frame", frame, dt + drowsy)
+		drowsy = 0
 		Load.server = false
 		Load.stepped:Fire(nil, 0, dt)
 		Load.rendered:Fire(dt)
@@ -978,7 +1011,7 @@ local function lasts(what, on, most, dt, detail)
 		wrong(what, if detail then detail() else nil)
 	end
 end
-local troubled = 0
+local marks = {}
 function check(dt)
 	if #Load.sent > 500 then
 		table.clear(Load.sent)
@@ -990,6 +1023,16 @@ function check(dt)
 	end
 	local at, alive = root.CFrame.Position, h.Health > 0
 	local where, there = region(at), place()
+	-- (What's on them for a battle and for nothing else.)
+	if there and alive then
+		for name in c:GetAttributes() do
+			if there == "home" and where == "home" and not marks[name] then
+				marks[name] = "home"
+			elseif there == "arena" and not marks[name] then
+				marks[name] = "battle"
+			end
+		end
+	end
 	local function spot()
 		return string.format("at %.0f, %.0f, %.0f; place %s, phase %s, anchored %s", at.X, at.Y, at.Z, tostring(place()), tostring(Storage.Round:GetAttribute("Phase")), tostring(root.Anchored))
 	end
@@ -1011,7 +1054,8 @@ function check(dt)
 end
 
 -- The screen: never covered with nothing to press; never two great things at once.
-local cover, dimmed = 0, 0
+-- (`dt`: since it was last looked at. The first look counts for nothing.)
+local cover, dimmed = nil, nil
 local function screen(seen, dt)
 	local all = size.X * size.Y
 	local dark, big, can = nil, {}, #reach(seen)
@@ -1024,8 +1068,8 @@ local function screen(seen, dt)
 			big[s.of] = s
 		end
 	end
-	cover = if dark and can == 0 then cover + dt else 0
-	if cover > 14 then
+	cover = if dark and can == 0 then (if cover then cover + dt else 0) else nil
+	if cover and cover > 14 then
 		cover = -1e9
 		wrong("the whole screen's covered, with no way out of it", dark.path)
 	end
@@ -1034,9 +1078,9 @@ local function screen(seen, dt)
 		table.insert(names, s.path)
 	end
 	table.sort(names)
-	dimmed = if #names > 1 then dimmed + dt else 0
-	if dimmed > 1.5 then
-		dimmed = 0
+	dimmed = if #names > 1 then (if dimmed then dimmed + dt else 0) else nil
+	if dimmed and dimmed > 1.5 then
+		dimmed = nil
 		wrong("two great things on top of each other", table.concat(names, " and "), "two " .. table.concat(names))
 	end
 end
@@ -1053,7 +1097,8 @@ local function tidy(seen, dt)
 	for k, s in seen do
 		if k >= first and s.button and s.w * s.h < size.X * size.Y * 0.25 and s.w > 12 and s.h > 12 then
 			local top = under(seen, s.x + s.w / 2, s.y + s.h / 2)
-			if top and top ~= s and top.button and top.of ~= s.of and top.w * top.h < size.X * size.Y * 0.25 then
+			-- (The phone's in their hand: it's in front of things.)
+			if top and top ~= s and top.button and top.of ~= s.of and top.of ~= "Phone" and top.w * top.h < size.X * size.Y * 0.25 then
 				bad["one button on another: " .. s.path .. " under " .. top.path] = true
 			end
 			if s.w * s.h < s.whole * 0.6 and not s.o:FindFirstAncestorOfClass("ScrollingFrame") then
@@ -1066,16 +1111,47 @@ local function tidy(seen, dt)
 			end
 		end
 	end
+	-- (Words on top of other words, with nothing solid between them; or run off the edge. How wide they are is a guess.)
+	local lines = {}
+	for k, s in seen do
+		if k >= first and s.o.ClassName == "TextLabel" and #s.o.Text > 1 and s.o.TextTransparency < 0.5 then
+			local o = s.o
+			local text = string.gsub(o.Text, "<[^>]*>", "")
+			local high = math.min(s.h, o.TextSize * s.scale)
+			local w = math.min(s.w, #text * o.TextSize * s.scale * 0.42)
+			local side = o.TextXAlignment.Name
+			local x = if side == "Left" then s.x elseif side == "Right" then s.x + s.w - w else s.x + (s.w - w) / 2
+			local up = o.TextYAlignment.Name
+			local y = if up == "Top" then s.y elseif up == "Bottom" then s.y + s.h - high else s.y + (s.h - high) / 2
+			local mine = { k = k, s = s, x = x, y = y + high * 0.2, w = w, h = high * 0.6, text = text }
+			for _, l in lines do
+				if l.s.of ~= s.of then
+					local a, b = math.min(l.x + l.w, x + w) - math.max(l.x, x), math.min(l.y + l.h, mine.y + mine.h) - math.max(l.y, mine.y)
+					if a > 14 and b > 4 then
+						local solid = false
+						for j = l.k + 1, k - 1 do
+							local z = seen[j]
+							solid = solid or (z.o.BackgroundTransparency < 0.35 and z.x < math.max(l.x, x) + a / 2 and z.x + z.w > math.max(l.x, x) + a / 2 and z.y < math.max(l.y, mine.y) + b / 2 and z.y + z.h > math.max(l.y, mine.y) + b / 2)
+						end
+						if not solid then
+							bad["words on top of words: " .. l.s.path .. " under " .. s.path] = l.text .. " / " .. text
+						end
+					end
+				end
+			end
+			table.insert(lines, mine)
+		end
+	end
 	for what in odd do
 		if not bad[what] then
 			odd[what] = nil
 		end
 	end
-	for what in bad do
-		odd[what] = (odd[what] or 0) + dt
+	for what, says in bad do
+		odd[what] = if odd[what] then odd[what] + dt else 0
 		if odd[what] > 2.5 then
 			odd[what] = -1e9
-			wrong(what, string.format("%d by %d", size.X, size.Y))
+			wrong(what, string.format("%d by %d%s", size.X, size.Y, if says == true then "" else "; " .. says))
 		end
 	end
 end
@@ -1247,7 +1323,7 @@ local function carefully(s)
 	end
 	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
 	-- own words for everything, when they're needed.)
-	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and whole < 0.3 and me and there(s.o) then
+	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end
 end
@@ -1543,6 +1619,20 @@ ACTS = {
 		Load.server = true
 		pick(worlds)()
 	end },
+	-- (The phone's locked, or they're looking at something else: their screen stops, and the game doesn't. Then it
+	-- all comes at once.)
+	lock = { 1.5, function()
+		local long = pick({ 1, 5, 12, 30, 70 })
+		did("looks at something else for " .. long .. " s")
+		net.asleep = Load.clock + long
+		for _, job in Load.later do
+			if job.server == false then
+				job.at = math.max(job.at, net.asleep)
+			end
+		end
+		tick(long)
+		drowsy = math.min(long, 1)
+	end },
 	hitch = { 1, function()
 		did("the server stops for two seconds")
 		hitch = 2
@@ -1707,6 +1797,11 @@ local function rest()
 	if not song then
 		wrong("there's no music")
 	end
+	for name in c:GetAttributes() do
+		if marks[name] == "battle" and name ~= "TestMark" then
+			wrong("they're home, and still marked with something from the battle", name .. " " .. tostring(c:GetAttribute(name)), "mark " .. name)
+		end
+	end
 	-- (Their legs are theirs, and PLAY plays.)
 	local from = me.Character.HumanoidRootPart.CFrame.Position
 	local base = Plot.frame(me:GetAttribute("Base"))
@@ -1769,7 +1864,7 @@ table.sort(list, function(a, b)
 	return a.name < b.name
 end)
 -- (Something's just begun, or just ended: the very moment for it to go wrong.)
-local UPSET = { { "die", 3 }, { "leave", 2 }, { "size", 3 }, { "away", 1 }, { "spike", 2 }, { "hitch", 1 }, { "press", 6 }, { "play", 4 }, { "key", 3 }, { "jumpTo", 2 }, { "again", 3 }, { "world", 2 } }
+local UPSET = { { "die", 3 }, { "leave", 2 }, { "size", 3 }, { "away", 1 }, { "lock", 2 }, { "spike", 2 }, { "hitch", 1 }, { "press", 5 }, { "play", 5 }, { "home", 4 }, { "key", 2 }, { "jumpTo", 2 }, { "again", 3 }, { "world", 2 } }
 -- (What was going on when each thing was done: what there's been to interrupt, and what's interrupted it.)
 local met = {}
 local function scene()
@@ -1794,7 +1889,8 @@ local function act(what)
 	ACTS[what][2]()
 end
 local function state()
-	return tostring(place()) .. tostring(Storage.Round:GetAttribute("Phase")) .. tostring(Home.calm()) .. tostring(Load.module("src/client/UI/Panel").current())
+	local round = Storage.Round
+	return scene() .. tostring(round:GetAttribute("Phase")) .. tostring(me.Character:GetAttribute("Holding") ~= nil) .. tostring((round:GetAttribute("EndsAt") or 0) - Workspace:GetServerTimeNow() < 3)
 end
 local was = ""
 local nextRest, did_ = 40, 0
@@ -1820,7 +1916,8 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	local seen = look()
 	screen(seen, now() - before)
 	tidy(seen, now() - before)
-	if size.X > size.Y and did_ % 3 == 0 then
+	-- (Not till it's been put up again to fit the window it's in.)
+	if size.X > size.Y and did_ % 3 == 0 and now() - fitted > 2 then
 		local cut = Draw.words(gui, Look)
 		if cut then
 			wrong("words that don't fit", string.format("%s; %d by %d", cut, size.X, size.Y), "words " .. string.match(cut, "^[^']*"))
@@ -1829,6 +1926,29 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	if now() > nextRest then
 		nextRest = now() + 35
 		rest()
+	end
+end
+-- (Nothing may climb for ever: a long go's last few looks at how much there is, beside those from its first ten
+-- minutes.)
+if MINUTES >= 20 then
+	for _, what in { "server", "client", "gui", "world", "sounds", "later" } do
+		local early, late = {}, {}
+		for _, c in counts do
+			if c.at > 180 and c.at < 720 then
+				table.insert(early, c[what])
+			elseif c.at > (MINUTES - 9) * 60 then
+				table.insert(late, c[what])
+			end
+		end
+		table.sort(early)
+		table.sort(late)
+		if #early > 0 and #late > 0 then
+			local a, b = early[(#early + 1) // 2], late[(#late + 1) // 2]
+			print(string.format("        %s: %d, and later on %d", what, a, b))
+			if b > a * 1.3 + 40 then
+				wrong("there's more and more of something: " .. what, string.format("%d, then %d", a, b))
+			end
+		end
 	end
 end
 if #counts > 1 then

@@ -382,6 +382,15 @@ function Load.catchUp()
 		end
 	end
 end
+-- Something's gone for good, and whatever was listening to it (Roblox lets go of all that with it).
+function Load.forget(inst)
+	signals[mark(inst)] = nil
+	for k = #watched, 1, -1 do
+		if watched[k].inst == inst then
+			table.remove(watched, k)
+		end
+	end
+end
 -- What's being listened to, all told, on each side; and what's still to come. (What was about something that's
 -- been destroyed has gone with it.)
 function Load.listening(): (number, number)
