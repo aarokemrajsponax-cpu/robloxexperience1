@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Look = require(script.Parent.Parent.UI.Look)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetView = require(script.Parent.PetView)
+local Spare = require(script.Parent.Parent.Spare)
 
 local BuddyView = {}
 
@@ -117,7 +118,13 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 				continue
 			end
 			local finish = if bits[2] and bits[2] ~= "" then bits[2] else nil
-			b = { key = key, view = PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE }), at = want, face = math.atan2(-look.X, -look.Z), joy = 0 }
+			local view = Spare.make("buddy " .. player.UserId .. key, function(): PetView.View
+				return PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE })
+			end)
+			if not view then
+				continue
+			end
+			b = { key = key, view = view, at = want, face = math.atan2(-look.X, -look.Z), joy = 0 }
 			b.tag = tag(b.view)
 			buddies[player] = b
 		end

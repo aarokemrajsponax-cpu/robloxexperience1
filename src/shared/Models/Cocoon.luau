@@ -22,6 +22,7 @@ local Config = require(script.Parent.Parent.Config)
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
 local Seasons = require(script.Parent.Parent.Seasons)
+local Again = require(script.Parent.Again)
 local Wings = require(script.Parent.Wings)
 
 local Cocoon = {}
@@ -222,7 +223,7 @@ local function moon(m: Instance, at: CFrame, across: number, colour: Color3, lit
 	end
 end
 
-function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
+local function make(rarity: string, at: CFrame): Built
 	local look = Palette.Rarity[rarity] or Palette.Rarity.Common
 	local m = Kit.model(nil, "Cocoon")
 	local w = look.wraps
@@ -690,8 +691,14 @@ function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
 		end
 		built.joints[j.name] = { base = j.base, parts = parts }
 	end
+	return built
+end
+function Cocoon.build(rarity: string, at: CFrame, parent: Instance?): Built
+	local built = if at == CFrame.identity then Again.make("cocoon " .. rarity, function(): Built
+		return make(rarity, at)
+	end) else make(rarity, at)
 	if parent then
-		m.Parent = parent
+		built.model.Parent = parent
 	end
 	return built
 end

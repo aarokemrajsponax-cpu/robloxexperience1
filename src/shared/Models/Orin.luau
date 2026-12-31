@@ -5,6 +5,7 @@
 -- move (client/Views/OrinView), and his faces by feature, to be shown a few at a time.
 
 local Kit = require(script.Parent.Parent.Kit)
+local Again = require(script.Parent.Again)
 local Wings = require(script.Parent.Wings)
 
 local Orin = {}
@@ -79,7 +80,7 @@ function Orin.mood(built: Built, name: string, shut: boolean?, say: boolean?)
 	end
 end
 
-function Orin.build(parent: Instance?): Built
+local function make(): Built
 	local m = Kit.model(nil, "Orin")
 	local root = Kit.block(m, "Root", V(1, 1, 1), CF(), C.glow, { fade = 1, shadow = false })
 	m.PrimaryPart = root
@@ -289,8 +290,12 @@ function Orin.build(parent: Instance?): Built
 
 	local built: Built = { model = m, root = root, joints = joints, face = face, badge = badge }
 	Orin.mood(built, "Happy")
+	return built
+end
+function Orin.build(parent: Instance?): Built
+	local built = Again.make("orin", make)
 	if parent then
-		m.Parent = parent
+		built.model.Parent = parent
 	end
 	return built
 end

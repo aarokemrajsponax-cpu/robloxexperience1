@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Mastery = require(ReplicatedStorage.Shared.Mastery)
 local Weapon = require(ReplicatedStorage.Shared.Models.Weapon)
+local Spare = require(script.Parent.Parent.Spare)
 
 local WeaponView = {}
 
@@ -144,7 +145,9 @@ function WeaponView.watch(character: Model): Held?
 		h = nil
 	end
 	if want and not h then
-		local new = arm(character, want, rank)
+		local new = Spare.make("weapon " .. tostring(character:GetAttribute("Fighter")) .. want .. rank, function(): Held?
+			return arm(character, want, rank)
+		end)
 		if new then
 			held[character] = new
 		end

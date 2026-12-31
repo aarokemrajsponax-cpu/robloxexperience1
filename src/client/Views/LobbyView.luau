@@ -7,18 +7,24 @@ local Workspace = game:GetService("Workspace")
 local LobbyView = {}
 
 type Mover = { part: BasePart, base: CFrame, kind: string, n: number }
-local movers: { Mover }? = nil
+local movers: { Mover } = {}
 local count = 0
 local lookAt = 0
 local looks = 0
 
--- (Parts come in as the place loads, so the list is made again soon after, and then only now and then:
--- there are thousands to look through.)
-local function gather(lobby: Instance): { Mover }
-	local list: { Mover } = {}
-	for _, d in lobby:GetDescendants() do
+-- (Parts come in as the place loads, so the list is made again soon after, and then only now and then. There
+-- are thousands to look through, so it's never done all in one frame; and nothing that moves is among the little
+-- things: see Kit.group.)
+local LOOKING = 0.0007 -- seconds of a frame
+local KINDS = { "Fall", "Rise", "Jet" }
+local still: { Instance } = {} -- left to look at...
+local list: { Mover } = {} -- ...and what's been found so far
+local function gather()
+	local from = os.clock()
+	while #still > 0 and os.clock() - from < LOOKING do
+		local d = table.remove(still) :: Instance
 		if d:IsA("BasePart") then
-			for _, kind in { "Fall", "Rise", "Jet" } do
+			for _, kind in KINDS do
 				local n = d:GetAttribute(kind)
 				if type(n) == "number" then
 					local base = d:GetAttribute("Base")
@@ -29,9 +35,15 @@ local function gather(lobby: Instance): { Mover }
 					table.insert(list, { part = d, base = base :: CFrame, kind = kind, n = n })
 				end
 			end
+		elseif d:GetAttribute("Near") == nil then
+			for _, one in d:GetChildren() do
+				table.insert(still, one)
+			end
 		end
 	end
-	return list
+	if #still == 0 then
+		movers = list
+	end
 end
 
 function LobbyView.step(now: number)
@@ -39,13 +51,16 @@ function LobbyView.step(now: number)
 	if not lobby then
 		return
 	end
-	if not movers or now >= lookAt then
+	if now >= lookAt then
 		looks += 1
 		lookAt = now + (if looks < 5 then 4 else 30)
-		movers = gather(lobby)
+		still, list = lobby:GetChildren(), {}
+	end
+	if #still > 0 then
+		gather()
 	end
 	count += 1
-	for k, m in movers :: { Mover } do
+	for k, m in movers do
 		if m.kind == "Rise" then
 			local t = (now * 0.7 + m.n * 0.5) % 1
 			m.part.Transparency = 0.75 - 0.75 * math.sin(t * math.pi)

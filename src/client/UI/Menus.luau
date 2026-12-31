@@ -27,6 +27,7 @@ local Storm = require(ReplicatedStorage.Shared.Storm)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local Spare = require(script.Parent.Parent.Spare)
 local Skin = require(script.Parent.Parent.Phone.Skin)
 local OwnerPanel = require(script.Parent.OwnerPanel)
 local Panel = require(script.Parent.Panel)
@@ -99,12 +100,19 @@ local function pet(parent: Instance, id: string, dark: boolean?, finish: string?
 		end
 		return drawn
 	end
-	local v = Look.model(parent, "Pet", function(world)
-		Pet.build(id, CFrame.new(), world, finish)
-	end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), LENS)
-	local from = view(id .. (finish or ""), v)
-	local camera = v:FindFirstChildOfClass("Camera") :: Camera
-	camera.CFrame = CFrame.lookAt(from.at + Vector3.new(-2.6, 0.85, -9.4) * from.back, from.at)
+	local v = Look.model(parent, "Pet", function() end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), LENS)
+	local function put()
+		Pet.build(id, CFrame.new(), v:FindFirstChildOfClass("WorldModel"), finish)
+		local from = view(id .. (finish or ""), v)
+		local camera = v:FindFirstChildOfClass("Camera") :: Camera
+		camera.CFrame = CFrame.lookAt(from.at + Vector3.new(-2.6, 0.85, -9.4) * from.back, from.at)
+	end
+	-- (The first of its kind takes some making: the menu doesn't wait for it.)
+	if Pet.known(id, finish) then
+		put()
+	else
+		Spare.later(v, put)
+	end
 	if dark then
 		v.ImageColor3 = Color3.new(0, 0, 0)
 		v.ImageTransparency = 0.45

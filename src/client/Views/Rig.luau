@@ -2,12 +2,19 @@
 -- Turns loose anchored parts into one thing that moves by its root: set the root's CFrame and the
 -- rest goes with it, and a joint's parts turn together by changing one weld.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Kit = require(ReplicatedStorage.Shared.Kit)
+
 local Rig = {}
 
 export type Joint = { weld: Weld, base: CFrame }
 export type Rig = { root: BasePart, joints: { [string]: Joint } }
 
 local function hang(from: BasePart, p: BasePart): Weld
+	local pause = Kit.rest
+	if pause then
+		pause()
+	end
 	local w = Instance.new("Weld")
 	w.Part0, w.Part1 = from, p
 	w.C0 = from.CFrame:Inverse() * p.CFrame

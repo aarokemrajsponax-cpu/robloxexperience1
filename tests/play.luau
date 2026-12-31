@@ -77,7 +77,7 @@ Load.view = camera.ViewportSize
 Workspace.CurrentCamera = camera
 local frame
 Load.services.RunService.BindToRenderStep = function(_, _, _, fn)
-	frame = fn
+	frame = if Load.timed then Load.timed("draw", fn) else fn -- (Load.timed: tests/smooth.luau, listening in)
 end
 Load.services.UserInputService = { TouchEnabled = touch, MouseEnabled = not touch, InputBegan = Load.signal(), InputEnded = Load.signal(), IsKeyDown = function() return false end }
 local Input = Load.services.UserInputService

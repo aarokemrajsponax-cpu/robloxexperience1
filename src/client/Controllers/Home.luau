@@ -353,6 +353,7 @@ end
 -- What something costs this player, from Roblox (asked once).
 local prices: { [number]: number } = {}
 local wanted: { [number]: boolean } = {}
+local priced = false -- some have come, and the menu's about to be drawn again with them (all of them at once)
 Menus.rush = function(): boolean
 	return player:GetAttribute("Rush") == true
 end
@@ -370,7 +371,13 @@ Menus.robux = function(product: number): number?
 					wanted[product] = nil
 				end)
 			end
-			Menus.draw()
+			if not priced then
+				priced = true
+				task.delay(0.1, function()
+					priced = false
+					Menus.draw()
+				end)
+			end
 		end)
 	end
 	return prices[product]

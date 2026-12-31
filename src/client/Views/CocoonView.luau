@@ -13,6 +13,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Look = require(script.Parent.Parent.UI.Look)
 local Rig = require(script.Parent.Rig)
 local Shaft = require(script.Parent.Shaft)
+local Spare = require(script.Parent.Parent.Spare)
 
 local CocoonView = {}
 CocoonView.calm = false -- (Settings: fewer sparks)
@@ -285,13 +286,21 @@ function CocoonView.step(now: number)
 		if part:IsA("BasePart") then
 			local view = views[part]
 			if not view then
-				local stage = Workspace:FindFirstChild("CocoonModels")
-				if not stage then
-					stage = Instance.new("Folder")
-					stage.Name = "CocoonModels"
-					stage.Parent = Workspace
+				local rarity = tostring(part:GetAttribute("Rarity"))
+				-- (Four of them come at once, with a round: a bit at a time.)
+				local new = Spare.make("cocoon " .. tostring(part:GetAttribute("Id")) .. rarity, function(): View
+					local stage = Workspace:FindFirstChild("CocoonModels")
+					if not stage then
+						stage = Instance.new("Folder")
+						stage.Name = "CocoonModels"
+						stage.Parent = Workspace
+					end
+					return CocoonView.make(rarity, stage :: Instance, 70)
+				end)
+				if not new then
+					continue
 				end
-				view = CocoonView.make(tostring(part:GetAttribute("Rarity")), stage :: Instance, 70)
+				view = new
 				views[part] = view
 			end
 			local t = now + view.seed

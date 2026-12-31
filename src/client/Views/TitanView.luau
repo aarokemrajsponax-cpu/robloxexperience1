@@ -13,6 +13,7 @@ local Shows = require(ReplicatedStorage.Shared.Shows)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local PetView = require(script.Parent.PetView)
+local Spare = require(script.Parent.Parent.Spare)
 
 local S = Config.Shows
 local TitanView = {}
@@ -192,8 +193,13 @@ function TitanView.step(now: number, plan: Shows.Plan?, t: number, eye: Vector3)
 			if s < 0 or left < 2 or now - wake < 0.1 then
 				continue
 			end
+			local new = Spare.make("giant " .. d.kind .. d.from, function(): Giant
+				return make(d.kind, d.turn, d.from)
+			end)
+			if not new then
+				continue
+			end
 			wake = now
-			local new = make(d.kind, d.turn, d.from)
 			-- (Joining half way through: it has said hello already.)
 			new.roared = s > ROAR + 1.5
 			new.steps = if GIANTS[d.kind].way == "hop" then math.floor(math.max(0, s - OFF - 1.25) / HOP) else math.floor(math.max(0, s - OFF) / 1.1)

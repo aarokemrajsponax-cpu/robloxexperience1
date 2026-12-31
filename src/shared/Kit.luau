@@ -39,7 +39,14 @@ function Kit.place(name: string): Model
 	return m
 end
 
+-- (Called before each part is made, by whoever would rather not have them all made at once: client/Spare.)
+Kit.rest = nil :: (() -> ())?
+
 local function dress(p: BasePart, name: string, size: Vector3, cf: CFrame, colour: Color3, look: Look?)
+	local pause = Kit.rest
+	if pause then
+		pause()
+	end
 	local l: Look = look or {}
 	p.Name = name
 	p.Anchored = true
