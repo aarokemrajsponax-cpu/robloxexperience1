@@ -248,6 +248,7 @@ local Lighting, SoundService = Load.dm:GetService("Lighting"), Load.dm:GetServic
 local Bases = Load.module("src/server/Services/Bases")
 local Court = Load.module("src/server/Services/Court")
 local Domain = Load.module("src/shared/Domain")
+local First = Load.module("src/shared/First")
 local Party = Load.module("src/server/Services/Party")
 local Plot = Load.module("src/shared/Plot")
 local Room = Load.module("src/shared/Room")
@@ -1170,6 +1171,20 @@ local function spots()
 end
 local RUBBISH = { "", " ", "asdfgh", "FREE ROBUX", "123456789012345678901234567890", "<b>hi</b>", "<font color='#f'>", "%d%s%n", "🥚🥚🥚", "\n\0", "nil", "WELCOME", "' or 1=1", string.rep("w", 300) }
 local ACTS
+-- (Not walking there: as if they'd been there a while already.)
+local function be(to)
+	local c = me.Character
+	local root, y, shut = c and c:FindFirstChild("HumanoidRootPart"), floor(to[1])
+	if root and not root.Anchored and place() == "home" and region(root.CFrame.Position) == "home" and y and not shut then
+		aim = nil
+		did("is at " .. to[2])
+		c:PivotTo(CFrame.new(to[1].X, y + STAND, to[1].Z))
+		local home = Bases.peek().homes[me]
+		if home then
+			Load.module("src/server/Motion").placed(home.track, Vector3.new(to[1].X, y, to[1].Z))
+		end
+	end
+end
 local function press(s, times, slowly)
 	if not there(s.o) then
 		return
@@ -1216,8 +1231,11 @@ local function carefully(s)
 	end
 	local says = words(s)
 	local n, whole = sent, s.w * s.h / (size.X * size.Y)
+	if there(s.o) and s.o:FindFirstChildWhichIsA("GuiButton", true) then
+		whole = 1 -- (what other buttons are on: it's only there to be pressed instead of what's behind it)
+	end
 	press(s, 1)
-	local prompts_, played = #Load.prompts, 0
+	local prompts_, shots, played = #Load.prompts, #Load.captured, 0
 	for k = 1, 3 do
 		tick(0.25)
 		local list = changed(b, sketch(look()))
@@ -1229,12 +1247,12 @@ local function carefully(s)
 	end
 	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
 	-- own words for everything, when they're needed.)
-	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and sent == n and #Load.prompts == prompts_ and whole < 0.3 and me and there(s.o) then
+	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end
 end
-local worlds = {
-	function()
+local function show()
+
 		local ids = {}
 		for id in Config.Shows.List do
 			table.insert(ids, id)
@@ -1243,7 +1261,10 @@ local worlds = {
 		local id = pick(ids)
 		did("(a show: " .. id .. ")")
 		Shows.begin(id, Workspace:GetServerTimeNow() + pick({ 0.5, 3, -20 }), random:NextInteger(1, 9999))
-	end,
+end
+local worlds = {
+	show,
+	show,
 	function()
 		did("(a show's stopped)")
 		Shows.stop()
@@ -1350,24 +1371,103 @@ ACTS = {
 		end
 	end },
 	jumpTo = { 4, function()
-		-- (Not walking there: as if they'd been there a while already.)
-		local list, c = spots(), me.Character
-		local root = c and c:FindFirstChild("HumanoidRootPart")
-		if #list > 0 and root and not root.Anchored and place() == "home" and region(root.CFrame.Position) == "home" then
-			local to = pick(list)
-			local y, shut = floor(to[1])
-			if y and not shut then
-				aim = nil
-				did("is at " .. to[2])
-				c:PivotTo(CFrame.new(to[1].X, y + STAND, to[1].Z))
-				local home = Bases.peek().homes[me]
-				if home then
-					Load.module("src/server/Motion").placed(home.track, Vector3.new(to[1].X, y, to[1].Z))
-				end
+		local list = spots()
+		if #list > 0 then
+			be(pick(list))
+		end
+	end },
+	-- (A round's a long time, and there's all the rest of it.)
+	home = { 5, function()
+		for _, s in reach(look()) do
+			if place() ~= "home" and string.find(s.path, "Leave") then
+				press(s, 1)
+				tick(0.4)
+				press(s, 1)
+				return
 			end
 		end
 	end },
-	stop = { 4, function()
+	phone = { 3, function()
+		for _, s in reach(look()) do
+			if place() == "home" and string.find(s.path, "/Phone$") then
+				press(s, 1)
+				return
+			end
+		end
+	end },
+	-- (What it's asking for, for once: or nothing would ever be got to that can be interrupted.)
+	right = { 14, function()
+		local save, base = Bases.saveOf(me), me:GetAttribute("Base")
+		if place() == "arena" then
+			local at = {}
+			for _, x in spots() do
+				if x[2] == "a cocoon" then
+					table.insert(at, x)
+				end
+			end
+			if #at > 0 then
+				aim = pick(at)[1]
+				did("goes for a cocoon")
+				tick(random:NextNumber(1, 5))
+				if not touch then
+					key("E")
+				end
+			end
+			return
+		elseif place() ~= "home" or not save or not base then
+			return
+		end
+		for _, s in reach(look()) do
+			if string.find(s.path, "/Use$") and s.w > 60 then
+				press(s, 1)
+				return
+			end
+		end
+		local mine, spots_ = Plot.frame(base), {}
+		for _, h in save.hatching do
+			if h.opens <= Workspace:GetServerTimeNow() then
+				table.insert(spots_, { mine * (Plot.Nests[if h.nest > 5 then h.nest - 5 else h.nest] + Vector3.new(-4, 0, 0)), "a nest that's ready" })
+				break
+			end
+		end
+		table.insert(spots_, { mine * Plot.Pad, "the money" })
+		if save.step == 0 or save.step >= First.TRAIN then
+			table.insert(spots_, { mine * (pick(Plot.Stations).at + Vector3.new(4, 0, 0)), "a machine" })
+		end
+		if save.step == First.FIGHT then
+			table.insert(spots_, { mine * Vector3.new(0, 2, -42), "the hall" })
+		end
+		if not First.locked(save) and Court.isOpen() then
+			table.insert(spots_, { Plot.around(Domain.GATE.turn, Domain.GATE.far - 8).Position, "her gate" })
+		end
+		-- (Walking there takes a while, so half the time they're there already.)
+		local to = pick(spots_)
+		if chance(0.5) then
+			be(to)
+		else
+			did("goes to " .. to[2])
+			aim = to[1]
+			for _ = 1, 40 do
+				tick(0.2)
+				local root = me and me.Character:FindFirstChild("HumanoidRootPart")
+				if not root or not aim or (Vector3.new(aim.X, 0, aim.Z) - Vector3.new(root.CFrame.Position.X, 0, root.CFrame.Position.Z)).Magnitude < 2.5 then
+					break
+				end
+			end
+		end
+		tick(0.3)
+		if touch then
+			for _, s in reach(look()) do
+				if string.find(s.path, "/Use$") then
+					press(s, 1)
+				end
+			end
+		else
+			did("key E")
+			key("E")
+		end
+	end },
+	stop = { 3, function()
 		aim = nil
 		did("stands still")
 		tick(random:NextNumber(0.5, 6))
@@ -1585,7 +1685,7 @@ local function rest()
 		end
 	end
 	local save = Bases.saveOf(me)
-	if not play and save and not Load.module("src/shared/First").locked(save) then
+	if not play and save and not First.locked(save) then
 		wrong("they're at home, and there's no PLAY", table.concat((function()
 			local all = {}
 			for _, s in reach(seen) do
@@ -1607,10 +1707,47 @@ local function rest()
 	if not song then
 		wrong("there's no music")
 	end
+	-- (Their legs are theirs, and PLAY plays.)
+	local from = me.Character.HumanoidRootPart.CFrame.Position
+	local base = Plot.frame(me:GetAttribute("Base"))
+	aim = from + (base * Vector3.new(0, 0, -44) - from) * Vector3.new(1, 0, 1)
+	if (aim - from).Magnitude < 20 then
+		aim = base * Vector3.new(0, 0, -10)
+	end
+	tick(1.2)
+	aim = nil
+	if me and place() == "home" and calm() and me.Character:GetAttribute("Training") == nil then
+		local far = (me.Character.HumanoidRootPart.CFrame.Position - from).Magnitude
+		if far < 6 and me.Character:FindFirstChildOfClass("Humanoid").Health > 0 then
+			wrong("they walk, and don't get anywhere", string.format("%.1f studs; anchored %s, WalkSpeed %.0f", far, tostring(me.Character.HumanoidRootPart.Anchored), me.Character:FindFirstChildOfClass("Humanoid").WalkSpeed))
+		end
+		if chance(0.6) then
+			for _, s in reach(look()) do
+				if string.find(words(s), "PLAY") and string.find(s.path, "^Home") then
+					press(s, 1)
+					tick(6 + net.late * 4)
+					if place() == "home" and me.Character:FindFirstChildOfClass("Humanoid").Health > 0 then
+						wrong("they press PLAY, and are still at home")
+					end
+					break
+				end
+			end
+		end
+	end
 	-- (And how much there is of everything.)
 	local s, k = Load.listening()
 	table.insert(counts, { at = now(), server = s, client = k, gui = #gui:GetDescendants(), world = #Workspace:GetDescendants(), sounds = #SoundService:GetDescendants(), later = #Load.later })
+	local loops = {}
+	for _, where in { Workspace, SoundService, gui, camera } do
+		for _, x in where:GetDescendants() do
+			if x.ClassName == "Sound" and x.Looped and x.PlayedTo > 0 then
+				table.insert(loops, x.Name .. string.format(" %.2f", x.Volume))
+			end
+		end
+	end
+	counts[#counts].loops = #loops
 	if loud then
+		print("          still playing: " .. table.concat(loops, ", "))
 		local x = counts[#counts]
 		print(string.format("          listening %d and %d, on the screen %d, in the world %d, sounds %d, to come %d", x.server, x.client, x.gui, x.world, x.sounds, x.later))
 	end
@@ -1626,13 +1763,36 @@ arrives()
 local Draw = require("./draw")
 local list = {}
 for name_, a in ACTS do
-	table.insert(list, { a[2], a[1], name = name_ })
+	table.insert(list, { name_, a[1], name = name_ })
 end
 table.sort(list, function(a, b)
 	return a.name < b.name
 end)
 -- (Something's just begun, or just ended: the very moment for it to go wrong.)
 local UPSET = { { "die", 3 }, { "leave", 2 }, { "size", 3 }, { "away", 1 }, { "spike", 2 }, { "hitch", 1 }, { "press", 6 }, { "play", 4 }, { "key", 3 }, { "jumpTo", 2 }, { "again", 3 }, { "world", 2 } }
+-- (What was going on when each thing was done: what there's been to interrupt, and what's interrupted it.)
+local met = {}
+local function scene()
+	local C = "src/client/Controllers/"
+	return if Load.module("src/client/UI/Doors").shutting() then "doors"
+		elseif Load.module(C .. "Reveal").running() then "hatch"
+		elseif Load.module(C .. "Bandit").filming() then "raccoon"
+		elseif Load.module(C .. "Practice").on() then "practice"
+		elseif Load.module(C .. "ShowScene").filming() then "show"
+		elseif Load.module(C .. "Orin").chatting() then "Orin"
+		elseif place() == "domain" then "Vespera"
+		elseif place() == "arena" then tostring(Storage.Round:GetAttribute("Phase"))
+		elseif me.Character:GetAttribute("Training") then "machine"
+		elseif Load.module("src/client/UI/Panel").current() then "menu"
+		elseif Load.module("src/client/Phone/Handset").on() then "phone"
+		else "home"
+end
+local function act(what)
+	local at = scene()
+	met[at] = met[at] or {}
+	met[at][what] = (met[at][what] or 0) + 1
+	ACTS[what][2]()
+end
 local function state()
 	return tostring(place()) .. tostring(Storage.Round:GetAttribute("Phase")) .. tostring(Home.calm()) .. tostring(Load.module("src/client/UI/Panel").current())
 end
@@ -1641,14 +1801,16 @@ local nextRest, did_ = 40, 0
 local from = os.clock()
 while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	local before = now()
-	weighted(list)()
+	act(weighted(list))
 	did_ += 1
 	tick(pick({ 0, 0, 0.05, 0.1, 0.3, 0.8 }))
 	if not kicked and state() ~= was then
 		was = state()
 		if chance(0.45) then
 			tick(random:NextNumber(0, 2.5))
-			ACTS[weighted(UPSET)][2]()
+			if me then
+				act(weighted(UPSET))
+			end
 			did_ += 1
 			tick(0.05)
 		end
@@ -1665,13 +1827,23 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 		end
 	end
 	if now() > nextRest then
-		nextRest = now() + 45
+		nextRest = now() + 35
 		rest()
 	end
 end
 if #counts > 1 then
 	local a, b = counts[1], counts[#counts]
 	print(string.format("        listening %d+%d then %d+%d, on the screen %d then %d, in the world %d then %d, to come %d then %d", a.server, a.client, b.server, b.client, a.gui, b.gui, a.world, b.world, a.later, b.later))
+end
+if loud then
+	for at, whats in met do
+		local all = {}
+		for what, n in whats do
+			table.insert(all, what .. " " .. n)
+		end
+		table.sort(all)
+		print("in " .. at .. ": " .. table.concat(all, ", "))
+	end
 end
 local save = Bases.saveOf(me)
 print(string.format("\nplayed: %.1f minutes, %d things done, %d rounds, %d hatched, %.0f s of real time%s", now() / 60, did_, save and save.rides or -1, save and save.opened or -1, os.clock() - from, if gone > 0 then "; " .. gone .. " times something destroyed was asked after" else ""))
