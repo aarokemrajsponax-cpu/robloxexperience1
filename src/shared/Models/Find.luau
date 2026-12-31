@@ -114,11 +114,12 @@ function MAKE.Gifts(m, joint, gold, seed)
 end
 
 -- A heart, flat, `wide` across, facing -Z.
-local function heart(m: Model, at: CFrame, wide: number, colour: Color3, look: Kit.Look)
-	for _, x in { -1, 1 } do
-		Kit.egg(m, "Heart", V(0.62, 0.98, 0.3) * wide, at * CF(x * 0.185 * wide, 0, 0) * A(0, 0, x * -0.72), colour, look)
-	end
-	Kit.egg(m, "Heart", V(0.4, 0.5, 0.28) * wide, at * CF(0, -0.14 * wide, 0), colour, look)
+function Find.heart(m: Instance, at: CFrame, wide: number, colour: Color3, look: Kit.Look): { BasePart }
+	return {
+		Kit.egg(m, "Heart", V(0.62, 0.98, 0.3) * wide, at * CF(-0.185 * wide, 0, 0) * A(0, 0, 0.72), colour, look),
+		Kit.egg(m, "Heart", V(0.62, 0.98, 0.3) * wide, at * CF(0.185 * wide, 0, 0) * A(0, 0, -0.72), colour, look),
+		Kit.egg(m, "Heart", V(0.4, 0.5, 0.28) * wide, at * CF(0, -0.14 * wide, 0), colour, look),
+	}
 end
 
 function MAKE.Letters(m, joint, gold)
@@ -133,7 +134,7 @@ function MAKE.Letters(m, joint, gold)
 		local a, b, c = at * V(-2.08, 1.36, z), at * V(2.08, 1.36, z), at * V(0, x.drop, z)
 		Kit.triangle(m, if k == 1 then "Fold" else "Flap", a, b, c, 0.12, x.tint, look)
 	end
-	heart(m, at * CF(0, -0.14, -0.46), if gold then 2.3 else 1.9, red, if gold then { shine = 0.2, shadow = false } else PLAIN)
+	Find.heart(m, at * CF(0, -0.14, -0.46), if gold then 2.3 else 1.9, red, if gold then { shine = 0.2, shadow = false } else PLAIN)
 	for _, x in { -1, 1 } do
 		-- A small wing at each side.
 		local done = joint(if x < 0 then "wingL" else "wingR", CF(x * 2.1, 3.1, 0.1))

@@ -6,10 +6,12 @@
 -- Vespera's Domain (Shared/Shows.PLACES).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Strikes = require(script.Parent.Strikes)
+local Spare = require(script.Parent.Parent.Spare)
 local Mood = require(script.Parent.Parent.Views.Mood)
 local TitanView = require(script.Parent.Parent.Views.TitanView)
 
@@ -46,6 +48,80 @@ export type Sky = {
 	aura: string, -- which of Views/AuraView's everybody has on
 	tune: string, -- Fx/Music's
 }
+
+-- A sky's `live`, for one with a lot in it: `make` puts everything in the folder it's given, a bit each frame, out of
+-- sight until it's whole, and it all fades in and out with the rest of the sky. What it returns is called thirty
+-- times a second, and says where each part goes with `move`: they're all moved at once.
+export type Move = (p: BasePart, cf: CFrame) -> ()
+export type Step = (n: Now, move: Move) -> ()
+type Made = { folder: Folder, step: Step, parts: { { part: BasePart, fade: number } } }
+function SkyKit.alive(name: string, make: (folder: Folder) -> Step): (folder: Folder) -> (n: Now) -> ()
+	return function(folder)
+		local made: Made? = nil
+		local moving: { BasePart }, to: { CFrame } = {}, {}
+		local function move(p: BasePart, cf: CFrame)
+			table.insert(moving, p)
+			table.insert(to, cf)
+		end
+		local tock, here = 1, -1
+		return function(n)
+			tock += n.dt
+			if tock < 1 / 30 then
+				return
+			end
+			if not made then
+				local new = Spare.make("sky " .. name, function(): Made
+					local own = Instance.new("Folder")
+					own.Name = "Live"
+					local step = make(own)
+					local parts = {}
+					for _, p in own:GetDescendants() do
+						if p:IsA("BasePart") and p.Transparency < 1 then
+							table.insert(parts, { part = p :: BasePart, fade = p.Transparency })
+						end
+					end
+					return { folder = own, step = step, parts = parts }
+				end)
+				if not new then
+					return
+				end
+				made = new
+				new.folder.Parent = folder
+			end
+			local it = made :: Made
+			if n.here ~= here then
+				here = n.here
+				for _, x in it.parts do
+					x.part.Transparency = 1 - (1 - x.fade) * here
+				end
+			end
+			n.dt, tock = math.min(tock, 0.1), 0
+			table.clear(moving)
+			table.clear(to)
+			it.step(n, move)
+			if #moving > 0 then
+				Workspace:BulkMoveTo(moving, to, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end
+	end
+end
+
+-- Somewhere out there: `turn` round from the middle, `far` out, and how high.
+function SkyKit.around(turn: number, far: number, high: number): Vector3
+	return SkyKit.C + V(math.sin(turn) * far, high, math.cos(turn) * far)
+end
+
+-- Hills, coming up out of the sea far off all round the island. Returns where the top of each is.
+function SkyKit.hills(add: Add, colours: { Color3 }, count: number, high: number): { Vector3 }
+	local random, tops = Random.new(17), {}
+	for k = 1, count do
+		local turn, tall = k / count * math.pi * 2 + random:NextNumber(-0.12, 0.12), high * random:NextNumber(0.7, 1.2)
+		local at = SkyKit.around(turn, 350, -42)
+		add(Kit.egg(HOLD, "Hill", V(random:NextNumber(200, 270), tall * 2, 130), CF(at) * A(0, turn, 0), colours[k % #colours + 1], { shadow = false }))
+		table.insert(tops, at + V(0, tall, 0))
+	end
+	return tops
+end
 
 -- Light with no hard edge to it: a beam from here to `way` further on, gone by the time it gets there.
 function SkyKit.ray(name: string, at: CFrame, way: Vector3, from: number, to: number, colour: Color3, see: { number }): (Part, Beam)

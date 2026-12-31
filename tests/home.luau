@@ -359,7 +359,7 @@ for _, device in Draw.devices do
 			end
 		end
 		for id, about in Shows_.List do
-			local first = Shows_.Acts[about.acts[1]]
+			local first = Shows_.Acts[string.split(about.acts[1], ":")[1]]
 			Billing.title(about.name, if about.money then about.money .. "x MONEY, " .. about.luck .. "x LUCK, MUTATED PETS" else first.line, about.colour or first.colour)
 			wait_(0.9)
 			off("show" .. id)

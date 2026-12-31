@@ -17,7 +17,7 @@ local Sounds = require(script.Parent.Parent.Sounds)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
-local HOLD = SkyKit.HOLD
+local HOLD, around = SkyKit.HOLD, SkyKit.around
 local WHITE = Palette.White
 local GOLD, WARM, HOT, NAVY = rgb(255, 200, 88), rgb(255, 160, 36), rgb(255, 246, 214), rgb(24, 28, 70)
 local NEON: Kit.Look = { material = Enum.Material.Neon, shadow = false }
@@ -42,9 +42,6 @@ type Shot = { at: number, spot: Vector3, big: number, shape: number, colours: { 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
-end
-local function around(turn: number, far: number, high: number): Vector3
-	return SkyKit.C + V(math.sin(turn) * far, high, math.cos(turn) * far)
 end
 
 -- The whole of it, worked out beforehand: the same for everybody.
@@ -117,12 +114,7 @@ end
 type Bit = { part: BasePart, off: CFrame, fade: number, way: Vector3 }
 type Shell = { sparks: { Part }, glow: Part, emitter: ParticleEmitter, shot: Shot?, stage: number, away: boolean }
 
-local function live(folder: Folder): (n: SkyKit.Now) -> ()
-	local moving: { BasePart }, to: { CFrame } = {}, {}
-	local function move(p: BasePart, cf: CFrame)
-		table.insert(moving, p)
-		table.insert(to, cf)
-	end
+local live = SkyKit.alive("NewYear", function(folder)
 	local mid = around(TURN, FAR, HIGH)
 	local face = CFrame.lookAt(mid, SkyKit.C + V(0, 30, 0))
 
@@ -189,7 +181,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 		ways[n] = V(math.cos(a) * r, y, math.sin(a) * r)
 	end
 
-	local function hide(s: Shell)
+	local function hide(s: Shell, move: SkyKit.Move)
 		if not s.away then
 			s.away, s.stage = true, -1
 			for _, p in s.sparks do
@@ -198,7 +190,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 			move(s.glow, AWAY)
 		end
 	end
-	local function burn(s: Shell, shot: Shot, since: number, calm: boolean)
+	local function burn(s: Shell, shot: Shot, since: number, calm: boolean, move: SkyKit.Move)
 		local age = since - shot.at
 		if s.shot ~= shot then
 			s.shot, s.stage = shot, -1
@@ -259,31 +251,9 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 
 	local shots: { Shot }? = nil
 	local year = ""
-	local tock, said, lit, gone, shown = 1, -1, 0, false, -1
-	return function(n)
-		tock += n.dt
-		if tock < 1 / 30 then
-			return
-		end
-		tock = 0
+	local said, lit, gone = -1, 0, false
+	return function(n, move)
 		local zero = n.zero or 1
-		table.clear(moving)
-		table.clear(to)
-		if n.here ~= shown then
-			-- (It comes, and goes, with the rest of the sky.)
-			shown = n.here
-			for _, b in bits do
-				b.part.Transparency = 1 - (1 - b.fade) * n.here
-			end
-			for _, p in { hour, minute, hub } do
-				p.Transparency = 1 - n.here
-			end
-			for _, f in figures do
-				for k, p in f.wide do
-					p.Transparency, f.core[k].Transparency = 1 - n.here, 1 - n.here
-				end
-			end
-		end
 		if zero > -1.3 then
 			-- Up to twelve; and once there, out of the way of the numbers.
 			local left = zero - COUNT
@@ -356,20 +326,17 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 			for _, shot in shots :: { Shot } do
 				if since > shot.at - RISE and since < shot.at + LIFE and n.here > 0.5 then
 					busy[shot.shell] = true
-					burn(shells[shot.shell], shot, since, n.calm)
+					burn(shells[shot.shell], shot, since, n.calm, move)
 				end
 			end
 			for k, s in shells do
 				if not busy[k] then
-					hide(s)
+					hide(s, move)
 				end
 			end
 		end
-		if #moving > 0 then
-			Workspace:BulkMoveTo(moving, to, Enum.BulkMoveMode.FireCFrameChanged)
-		end
 	end
-end
+end)
 
 local Sky: SkyKit.Sky = {
 	build = build,
