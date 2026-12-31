@@ -514,7 +514,7 @@ do
 		for _, w in r.wins do
 			base += if w.who == "p501" then P.win else 0
 		end
-		check("...which pays a little on top", math.abs(r.pay.p501 - (base + mine * P.best) * rivalry()) <= 1, r.pay.p501 .. " " .. base .. " " .. mine)
+		check("...which pays a little on top", math.abs(r.pay.p501 - Load.module("src/shared/Economy").roundPay(base + mine * P.best, Load.module("src/server/Services/RoundService").income(ava)) * rivalry()) <= 1, r.pay.p501 .. " " .. base .. " " .. mine)
 	end
 	local named, order = true, true
 	local wins = sent.args[1].wins
@@ -3230,7 +3230,7 @@ do
 	end
 	check("nothing anybody did to them up there follows them home, nor what they fought with", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil and #left == 0, table.concat(left, " "))
 
-	-- Somebody new who comes home with nothing gets a cocoon from Orin; nobody else does.
+	-- Nobody gets a cocoon for coming home with nothing: they're all won.
 	homeOf(lee).save.presents.day = 1e6
 	for _, new in { true, false } do
 		untilPhase("Idle", 40)
@@ -3246,7 +3246,7 @@ do
 		for _, h in s.hatching do
 			his += if h.rarity == "Common" then 1 else 0 -- (a season's own can turn up just then too)
 		end
-		check(if new then "somebody new never comes home to nothing" else "...only somebody new", his == (if new then 1 else 0), his)
+		check(if new then "nothing won, nothing given" else "...to anybody", his == 0, his)
 	end
 
 	-- HOME, pressed just as a round begins: home it is, with the fare back.

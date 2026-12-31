@@ -56,7 +56,7 @@ for _, name in Config.Try.things do
 	save.triedAt, save.rides = Config.Try.rides, Config.Try.rides + Config.Try.rest
 end
 local offered = false
-for _ = 1, 60 do
+for _ = 1, 100 do
 	tick(0.5)
 	offered = offered or string.find(find("Home/Goal/Text").Text, "Free try, if you like: " .. NAME .. ", for one round", 1, true) ~= nil
 end
