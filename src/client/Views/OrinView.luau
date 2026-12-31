@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Orin = require(ReplicatedStorage.Shared.Models.Orin)
 local Look = require(script.Parent.Parent.UI.Look)
+local Spare = require(script.Parent.Parent.Spare)
 
 local OrinView = {}
 
@@ -368,7 +369,10 @@ function OrinView.put(at: CFrame?)
 	end
 	local h = him
 	if not h then
-		make(at)
+		Spare.make("Orin", function(): boolean
+			make(at)
+			return true
+		end)
 		return
 	end
 	local far = (at.Position - h.spot).Magnitude

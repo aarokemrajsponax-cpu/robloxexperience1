@@ -12,6 +12,7 @@ local Plot = require(ReplicatedStorage.Shared.Plot)
 local Wings = require(ReplicatedStorage.Shared.Models.Wings)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Spare = require(script.Parent.Parent.Spare)
 local Butterflies = require(script.Parent.Butterflies)
 local Mood = require(script.Parent.Mood)
 local Rig = require(script.Parent.Rig)
@@ -49,7 +50,6 @@ end
 local function make()
 	local f = Instance.new("Folder")
 	f.Name = "GateView"
-	folder = f
 	local m = Kit.model(f, "GateWings")
 	local core = Kit.block(m, "Core", V(1, 1, 1), CF(), TEAL, { fade = 1, shadow = false })
 	local joints: { [string]: { base: CFrame, parts: { BasePart } } } = {}
@@ -79,6 +79,7 @@ local function make()
 	light = Kit.light(glow, VIOLET, 0, 60)
 	beam = Kit.cylinder(f, "GateBeam", 9, 260, GateView.FRAME * CF(0, 130 + 40, -2), VIOLET, { material = Enum.Material.Neon, fade = 1, shadow = false })
 	f.Parent = Workspace
+	folder = f
 end
 
 local function gather()
@@ -165,7 +166,13 @@ end
 
 function GateView.step(now: number, dt: number, serverNow: number, at: Vector3?, state: Instance)
 	if not folder then
-		make()
+		local whole = Spare.make("The gate", function(): boolean
+			make()
+			return true
+		end)
+		if not whole then
+			return
+		end
 	end
 	if now >= lookAt or not seen then
 		lookAt = now + 3

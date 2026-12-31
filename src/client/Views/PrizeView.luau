@@ -12,6 +12,7 @@ local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Look = require(script.Parent.Parent.UI.Look)
+local Spare = require(script.Parent.Parent.Spare)
 local CocoonView = require(script.Parent.CocoonView)
 local Rays = require(script.Parent.Rays)
 
@@ -39,7 +40,6 @@ local stand: Stand? = nil
 local function made(frame: CFrame): Stand
 	local folder = Instance.new("Folder")
 	folder.Name = "Prize"
-	folder.Parent = Workspace
 	local at = frame * CFrame.new(PrizeView.SPOT)
 	local rarity = Config.Economy.firstPrize
 	local glow = Palette.Rarity[rarity].glow
@@ -84,6 +84,7 @@ local function made(frame: CFrame): Stand
 		folder = folder, frame = frame, egg = egg, rays = Rays.make(folder, glow),
 		lamps = lamps, sign = sign, words = words, lit = -1, age = 9, held = false,
 	}
+	folder.Parent = Workspace
 	return new
 end
 
@@ -119,11 +120,16 @@ function PrizeView.step(now: number, dt: number, frame: CFrame, stars: number, o
 		return
 	end
 	if not s or s.frame ~= frame then
-		if s then
+		local new = Spare.make("The prize", function()
+			return made(frame)
+		end)
+		if not new then
+			return
+		elseif s then
 			s.folder:Destroy()
 		end
-		s = made(frame)
-		stand = s
+		s = new
+		stand = new
 	end
 	local it = s :: Stand
 	light(it, stars)
