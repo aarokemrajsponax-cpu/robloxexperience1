@@ -132,6 +132,10 @@ do
 end
 do
 	local c, take, _, hit = fight({ "a", "b" }, 1)
+	-- (How it comes back first, on its own: it tightens further down.)
+	local rules = Config.Contest
+	local every = rules.settleEvery
+	rules.settleEvery = math.huge
 	take("a", 1, 0)
 	hit("b", "a", 3)
 	hit("b", "a", 3.7)
@@ -148,11 +152,12 @@ do
 	check("a shove needs a cocoon in hand", c:shove("b", 9) == false and c:shove("a", 9) == true)
 	check("...and has a cooldown", c:shove("a", 14.8) == false and c:shove("a", 15) == true)
 	-- Holding on tightens it.
-	c:step(10.7, 0.1)
-	check("ten seconds of holding on: a quarter more grip", math.abs(c.objects[1].maxGrip - 125) < 1e-6 and math.abs(c.objects[1].grip - 125) < 1e-6)
+	rules.settleEvery = every
+	c:step(every + 0.7, 0.1)
+	check("held on to for long enough: a quarter more grip", math.abs(c.objects[1].maxGrip - 125) < 1e-6 and math.abs(c.objects[1].grip - 125) < 1e-6)
 	c:step(30.7, 0.1)
 	c:step(80, 0.1)
-	check("...up to twice as much, and no further", math.abs(c.objects[1].maxGrip - 200) < 1e-6)
+	check("...up to so much, and no further", math.abs(c.objects[1].maxGrip - 100 * (1 + rules.settleMost)) < 1e-6, c.objects[1].maxGrip)
 	c:drop("a", 81)
 	take("b", 1, 81)
 	check("...and it starts again with a new holder", c.objects[1].maxGrip == 100)
@@ -931,7 +936,8 @@ do
 
 	-- The big one: standing about until the last seconds has to be a bad idea.
 	local waiter, others = 0, 0
-	for s = 101, 100 + N do
+	local M = 100 -- (enough of them for luck to even out)
+	for s = 101, 100 + M do
 		local won = Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0 }, waits = 15 })
 		for _, who in won do
 			if who == "f1" then
@@ -941,7 +947,7 @@ do
 			end
 		end
 	end
-	check("waiting for the last 15 seconds loses to playing the whole round", waiter < others * 0.85, waiter / N .. " against " .. others / N)
+	check("waiting for the last 15 seconds loses to playing the whole round", waiter < others * 0.85, waiter / M .. " against " .. others / M)
 end
 
 ---------------------------------------------------------------------------------------------------
