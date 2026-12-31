@@ -364,6 +364,71 @@ do
 	end
 end
 
+-- What a screen has to draw for it: two of the grandest at once, inside the closing ring, on a phone.
+do
+	local Bodies, Effects = Load.module("src/server/Services/Bodies"), Load.module("src/client/Fx/Effects")
+	local GiantView, ClosingView = Load.module("src/client/Views/GiantView"), Load.module("src/client/Views/ClosingView")
+	local Workspace, CF = Load.dm:GetService("Workspace"), Load.CFrame
+	Room.use("Garden")
+	GiantView.few = true
+	local two = {}
+	for k = 1, 2 do
+		two[k] = Bodies.bot("g" .. k, Config.Bots.cast[k].name, Workspace, nil, Config.Bots.cast[k]).model
+		two[k]:PivotTo(CF.new(k * 20 - 30, 3, 50))
+		two[k]:SetAttribute("Pet", if k == 1 then "dragon:Gold" else "lion:+Molten")
+		two[k]:SetAttribute("Unleashed", 1000 + U.rise + U.time)
+	end
+	local function count(what)
+		local n = 0
+		for _, d in what:GetDescendants() do
+			n += if d:IsA("BasePart") then 1 else 0
+		end
+		return n
+	end
+	local most, tall, swiped, from = 0, 0, false, os.clock()
+	local frames = 0
+	for t = 0, U.rise + U.time + 3, 1 / 30 do
+		Load.clock += 1 / 30
+		frames += 1
+		GiantView.step(Load.clock, 1000 + t, 1 / 30, two, two[1], Vector3.new(-10, 9, 65))
+		ClosingView.step(Load.clock, 1 / 30, if t < U.rise + U.time + 2 then 20 - t else nil, "Garden", Vector3.new(0, 3, 50), true)
+		Effects.step(nil, 1 / 30)
+		if t > 2 and not swiped then
+			swiped = true
+			GiantView.swipe(two[1], Vector3.new(0, 0, 40), U.swipeWarn)
+		end
+		local n = 0
+		for _, name in { "Unleashed", "Closing" } do
+			local found = Workspace:FindFirstChild(name)
+			n += if found then count(found) else 0
+		end
+		most = math.max(most, n)
+		for _, m in if Workspace:FindFirstChild("Unleashed") then Workspace.Unleashed:GetChildren() else {} do
+			if m:IsA("Model") and m.Name == "Giant" then
+				for _, p in m:GetDescendants() do
+					tall = if p:IsA("BasePart") then math.max(tall, p.CFrame.Position.Y) else tall
+				end
+			end
+		end
+	end
+	local each = (os.clock() - from) / frames
+	check("two giants and the ring, on a phone: no more than 620 pieces", most <= 620, most)
+	check("...as tall as a house", tall > 12, tall)
+	local left = Workspace:FindFirstChild("Unleashed")
+	check("...and none of it left behind", (left == nil or #left:GetChildren() == 0) and Workspace:FindFirstChild("Closing") == nil, left and #left:GetChildren())
+	-- (Whoever it belonged to goes in the middle of it.)
+	two[2]:SetAttribute("Unleashed", 2000 + U.rise + U.time)
+	GiantView.step(Load.clock, 2000, 1 / 30, { two[2] }, nil, nil)
+	two[2].Parent = nil
+	for k = 1, 90 do
+		Load.clock += 1 / 30
+		GiantView.step(Load.clock, 2000 + k / 30, 1 / 30, {}, nil, nil)
+	end
+	check("...nor of one whose owner has left", #Workspace.Unleashed:GetChildren() == 0, #Workspace.Unleashed:GetChildren())
+	two[1]:Destroy()
+	print(string.format("a frame of two giants and the ring: %.2f ms here, %d pieces", each * 1000, most))
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
 	require("@lune/process").exit(1)

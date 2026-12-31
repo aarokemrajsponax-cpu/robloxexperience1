@@ -456,7 +456,7 @@ local function live(g: Giant, now: number, dt: number, root: BasePart?, camera: 
 			Sounds.play("titanRoar", { at = head, pitch = 1.25 - math.min(0.4, g.view.top * 0.018) })
 			local way = CFrame.lookAt(V(), flat(cf.LookVector)).Rotation * A(math.pi / 2, 0, 0)
 			for k = 0, 1 do
-				Effects.hoop(head + flat(cf.LookVector) * (5 + k * 6), if k == 1 then WHITE else g.colour, 16 + k * 12, 0.5 + k * 0.12, way)
+				Effects.hoop(head + flat(cf.LookVector) * (5 + k * 6), g.colour, 16 + k * 12, 0.5 + k * 0.12, way)
 			end
 		end
 		for k, p in g.mark do

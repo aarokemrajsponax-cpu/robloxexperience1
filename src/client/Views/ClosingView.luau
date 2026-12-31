@@ -37,6 +37,7 @@ type Drawn = {
 	leaving: number?, last: number,
 }
 local shown: Drawn? = nil
+local turnAt = 0 -- which third of it is seen to this frame
 
 function ClosingView.clear()
 	if shown then
@@ -110,6 +111,7 @@ function ClosingView.step(now: number, dt: number, left: number?, map: string, a
 		end
 	end
 	local beat = 0.5 + 0.5 * math.sin(now * 5)
+	turnAt += 1
 	for k = 1, count do
 		local turn = k / count * TAU
 		local x, z = math.cos(turn) * radius, math.sin(turn) * radius
@@ -118,11 +120,13 @@ function ClosingView.step(now: number, dt: number, left: number?, map: string, a
 		d.low[k].CFrame = CF(x, floor + LOW / 2 - (1 - up) * (LOW + 1), z) * face
 		d.high[k].CFrame = CF(x, HIGH / 2 - (1 - up) * (HIGH + 1), z) * face
 		d.line[k].CFrame = CF(x, floor + 0.25, z) * face
-		-- (A slow ripple goes round it, so that it's never a plain sheet.)
-		local ripple = 0.06 * math.sin(turn * 5 - now * 2.4)
-		d.low[k].Transparency = 1 - up * (0.4 + ripple)
-		d.high[k].Transparency = 1 - up * (0.36 + ripple * 0.7)
-		d.line[k].Transparency = 1 - up
+		-- (A slow ripple goes round it, so that it's never a plain sheet. A third of it each frame is plenty.)
+		if (k + turnAt) % 3 == 0 then
+			local ripple = 0.06 * math.sin(turn * 5 - now * 2.4)
+			d.low[k].Transparency = 1 - up * (0.4 + ripple)
+			d.high[k].Transparency = 1 - up * (0.36 + ripple * 0.7)
+			d.line[k].Transparency = 1 - up
+		end
 	end
 	for _, b in d.bits do
 		b.turn += dt * b.speed / math.max(20, radius)

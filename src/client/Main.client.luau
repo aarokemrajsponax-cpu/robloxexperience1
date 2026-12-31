@@ -1517,6 +1517,7 @@ while clear.AbsoluteSize.Y < 50 do -- (not known in the first moments)
 end
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 Around.start(touch)
+GiantView.few = touch
 local fitted, resized = room(), os.clock()
 local function putUp(first: boolean)
 	local size
