@@ -19,8 +19,12 @@ local JUMP = 150 -- (moved this far since last time: you've been taken somewhere
 local was: Vector3? = nil
 
 local function add(d: Instance)
+	-- (Most of what's in a base is walls: they aren't asked twice.)
+	if not d:IsA("Model") or known[d] then
+		return
+	end
 	local at, near = d:GetAttribute("At"), d:GetAttribute("Near")
-	if not known[d] and d:IsA("Model") and typeof(at) == "Vector3" and type(near) == "number" and d.Parent then
+	if typeof(at) == "Vector3" and type(near) == "number" and d.Parent then
 		known[d] = true
 		table.insert(groups, { model = d, home = d.Parent, at = at, near = near })
 	end
