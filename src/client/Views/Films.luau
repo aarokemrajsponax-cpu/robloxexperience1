@@ -47,6 +47,7 @@ export type Film = {
 	flash: number, -- how bright it is as it opens, 0 to 1
 	look: number, -- how long whatever's in there looks at you before it does
 	gaze: number?, -- ...and from how high up, if it isn't out of the shell
+	tone: Color3?, -- what colour the sky goes once it's out, if not the pet's own light
 	own: boolean?, -- it comes apart in a way of its own, with no cracks in it
 	come: "up" | "down" | "water" | "dark", -- how the pet gets there
 	build: (s: Set) -> (),
@@ -68,13 +69,16 @@ end
 
 -- The evening every one of them opens in; and a sky with a colour in it, for once it's out.
 Films.EVENING = { time = 18.7, bright = 1.2, ambient = rgb(70, 66, 112), outdoor = rgb(80, 76, 130), top = rgb(176, 170, 255), exposure = 0.02, air = 0.3, haze = 1.5, airColour = rgb(92, 84, 158), airFade = rgb(44, 38, 92), tint = rgb(246, 244, 255), contrast = 0.15, bloom = 0.5 } :: Mood.Light
-function Films.sky(night: Mood.Light, colour: Color3): Mood.Light
+local DAWN = rgb(255, 186, 160) -- (for one whose own colour is hardly a colour)
+function Films.sky(night: Mood.Light, light: Color3): Mood.Light
+	local _, much = light:ToHSV()
+	local colour = DAWN:Lerp(light, math.clamp((much - 0.1) * 5, 0, 1))
 	local new = table.clone(night)
-	new.bright += 0.75
+	new.bright += 1.1
 	new.ambient, new.outdoor = night.ambient:Lerp(colour, 0.34), night.outdoor:Lerp(colour, 0.38)
 	new.top = night.top:Lerp(colour, 0.6)
 	new.airColour, new.airFade = night.airColour:Lerp(colour, 0.86), night.airFade:Lerp(colour, 0.5)
-	new.haze, new.air, new.exposure = 2, 0.34, 0.1
+	new.haze, new.air, new.exposure = 2, 0.34, 0.18
 	return new
 end
 local function night(over: { [string]: any }): Mood.Light
@@ -165,7 +169,7 @@ Films.list.Legendary = {
 	end,
 	move = still,
 	open = function(s)
-		Effects.column(s.at.Position, s.glow, 1.4)
+		Effects.column((s.at * CF(0, 0, 26)).Position, s.glow, 1.6)
 		for k = 0, 2 do
 			Effects.hoop((s.at * CF(0, 0.5 + k * 9, 0)).Position, if k == 1 then s.glow else Palette.Gold, 46 + k * 8, 0.9 + k * 0.25)
 		end
@@ -244,7 +248,7 @@ local function moonAt(s: Set, high: number)
 end
 Films.list.Celestial = {
 	night = night({ time = 0.4, bright = 1.3, ambient = rgb(66, 74, 134), outdoor = rgb(78, 86, 156), top = rgb(196, 208, 255), exposure = 0.08, airColour = rgb(62, 74, 150), airFade = rgb(24, 28, 78), haze = 0.9 }),
-	flash = 0.7, look = 1.15, come = "down",
+	flash = 0.7, look = 1.15, come = "down", tone = rgb(104, 122, 255),
 	build = function(s)
 		local stars = {}
 		for k = 1, if Effects.calm then 14 else 34 do
@@ -257,10 +261,10 @@ Films.list.Celestial = {
 			end
 		end
 		s.things.stars = stars
-		s.things.moon = disc(s, "Moon", { { 74, 0 }, { 88, 0.8 }, { 112, 0.9 } }, rgb(240, 244, 255), rgb(150, 172, 255))
+		s.things.moon = disc(s, "Moon", { { 184, 0 }, { 208, 0.76 }, { 256, 0.88 } }, rgb(236, 240, 255), rgb(130, 154, 255))
 		-- (Two or three seas on the face of it.)
 		local seas = {}
-		for k, x in { { -14, 9, 20 }, { 12, 15, 13 }, { 6, -13, 24 }, { -17, -12, 9 } } do
+		for k, x in { { -38, 24, 48 }, { 42, 44, 32 }, { 20, -32, 58 }, { -46, -36, 22 }, { -6, 62, 20 }, { 66, -8, 18 } } do
 			table.insert(seas, { x = x[1], y = x[2], p = Kit.cylinder(s.home, "Sea", x[3], 0.2, AWAY, rgb(206, 216, 244), { material = Enum.Material.Neon, shadow = false }) })
 		end
 		s.things.seas = seas
@@ -273,7 +277,7 @@ Films.list.Celestial = {
 	move = function(s, t, now, cracks, since)
 		-- (The moon a third of the way up at a time; and the cocoon lifts, as if it weighed nothing.)
 		s.things.up = math.max(0, cracks - 1 + part(since, 0, 0.8)) / 3
-		moonAt(s, 40 + s.things.up * 96)
+		moonAt(s, -50 + s.things.up * 180)
 		for _, x in s.things.stars do
 			local on = math.clamp((t - 0.4 - x.k * 0.07) * 5, 0, 1)
 			local wink = (0.8 + 0.2 * math.sin(now * 3 + x.k)) * on
@@ -286,7 +290,7 @@ Films.list.Celestial = {
 		Effects.dome((s.at * CF(0, 12, 0)).Position, s.glow, 60, 0.8)
 	end,
 	after = function(s, t)
-		moonAt(s, 136)
+		moonAt(s, 130)
 		for _, x in s.things.stars do
 			-- (One after another, slantwise, and out before they land.)
 			local down = math.max(0, t - 0.1 - x.k * 0.05)
@@ -442,7 +446,7 @@ Films.list.Ethereal = {
 				from = f.at,
 				to = out * (7.5 + (k * 0.38 % 1) * 8) + V(0, f.at.Y * 3.4 + 1 + (k * 0.27 % 1) * 5, -2),
 				size = size,
-				ball = Kit.ball(s.home, "Drop", size, AWAY, Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.2 }),
+				ball = Kit.ball(s.home, "Drop", size, AWAY, Palette.Rarity.Ethereal.wraps[1 + k % 2 * 2], { shine = 0.3, shadow = false, fade = 0.3 }),
 				glint = Kit.ball(s.home, "Glint", size * 0.24, AWAY, Palette.White, LIT),
 			})
 		end
@@ -450,10 +454,11 @@ Films.list.Ethereal = {
 		s.things.bead = Kit.egg(s.home, "Drop", V(1, 1.5, 1), AWAY, Palette.Rarity.Ethereal.wraps[1], { shine = 0.18, shadow = false, fade = 0.15 })
 		s.things.shade = Kit.egg(s.home, "Shade", V(20, 0.1, 34), AWAY, rgb(4, 20, 36), { shadow = false, fade = 0.42 })
 		s.things.ripples = {}
+		s.things.core = s.cocoon.built.core.Size
 		-- (All of it that's glass goes as the panes do: all but its heart and the lights.)
 		local glass = {}
 		for _, d in s.cocoon.built.model:GetDescendants() do
-			if d:IsA("BasePart") and d.Material ~= Enum.Material.Neon and d.Name ~= "Glory" and d.Name ~= "Stir" then
+			if d:IsA("BasePart") and d.Material ~= Enum.Material.Neon and d.Name ~= "Glory" then
 				table.insert(glass, { p = d, fade = d.Transparency })
 			end
 		end
@@ -466,14 +471,14 @@ Films.list.Ethereal = {
 	move = function(s, t, now, cracks, since)
 		s.things.now = now
 		s.things.water.Size = V(0.16, math.max(1, 130 * part(t, 0.1, 1)), math.max(1, 130 * part(t, 0.1, 1)))
-		s.things.water.CFrame = s.at * CF(0, 0.14, 0) * A(0, 0, math.pi / 2)
+		s.things.water.CFrame = s.at * CF(0, 0.56, 0) * A(0, 0, math.pi / 2)
 		local x = since / 0.36
 		local spot = V((cracks - 2) * 5, 0, -7)
 		s.things.bead.CFrame = if cracks > 0 and x < 1 then s.at * CF(spot + V(0, 12 * (1 - x * x), 0)) else AWAY
 		if cracks > 0 and x >= 1 and s.things.landed ~= cracks then
 			s.things.landed = cracks
-			ripple(s, spot + V(0, 0.28, 0), 34, 2.6, now)
-			ripple(s, spot + V(0, 0.28, 0), 20, 2.2, now + 0.2)
+			ripple(s, spot + V(0, 0.7, 0), 34, 2.6, now)
+			ripple(s, spot + V(0, 0.7, 0), 20, 2.2, now + 0.2)
 		end
 		local many = #s.things.drops
 		for _, d in s.things.drops do
@@ -490,14 +495,16 @@ Films.list.Ethereal = {
 			d.glint.CFrame = if on > 0.02 then at * CF(d.size * 0.16, d.size * 0.2, -d.size * 0.4) else AWAY
 		end
 		for _, g in s.things.glass do
-			g.p.Transparency = g.fade + (1 - g.fade) * math.min(1, math.max(0, cracks - 1 + part(since, 0, 0.6)) / 3)
+			g.p.Transparency = g.fade + (1 - g.fade) * math.min(1, math.max(0, cracks - 1 + part(since, 0, 0.6)) / 3) ^ 2
 		end
+		-- (And what's left, in the end, is the light that was in it.)
+		s.cocoon.built.core.Size = s.things.core * s.size * (1 + 0.32 * math.max(0, cracks - 1 + part(since, 0, 0.4)))
 		ripples(s, now)
 		return CF(0, 1 + math.sin(now * 1.1) * 0.3, 0)
 	end,
 	-- Nothing moves. Then something does, underneath: the size of a house, from behind you and away.
 	stare = function(s, t, now)
-		s.things.shade.CFrame = s.at * CF(math.sin(t * 2) * 3, 0.26, -58 + 80 * t / 1.7) * A(0, math.sin(t * 2.4) * 0.16, 0)
+		s.things.shade.CFrame = s.at * CF(math.sin(t * 2) * 3, 0.68, -58 + 80 * t / 1.7) * A(0, math.sin(t * 2.4) * 0.16, 0)
 		for _, d in s.things.drops do
 			-- (And all of it falls at once.)
 			local fall = math.max(0, t - 1.25 - (d.k * 0.618 % 1) * 0.1)
@@ -508,7 +515,7 @@ Films.list.Ethereal = {
 			if not up and not d.down then
 				d.down = true
 				if d.k % 3 == 1 then
-					ripple(s, s.at:PointToObjectSpace(V(at.Position.X, s.at.Position.Y + 0.28, at.Position.Z)), 9, 1.2, now)
+					ripple(s, s.at:PointToObjectSpace(V(at.Position.X, s.at.Position.Y + 0.7, at.Position.Z)), 9, 1.2, now)
 				end
 			end
 		end
@@ -525,7 +532,7 @@ Films.list.Ethereal = {
 		Sounds.play("landBoom", { pitch = 0.7, volume = 0.6 })
 		local now = s.things.now or 0
 		for k = 0, 2 do
-			ripple(s, V(0, 0.3, 0), 60 + k * 26, 1.5 + k * 0.5, now + k * 0.16)
+			ripple(s, V(0, 0.72, 0), 60 + k * 26, 1.5 + k * 0.5, now + k * 0.16)
 		end
 		-- (Up with it comes the water.)
 		motes(s, "Splash", 40, { size = V(1, 1.6, 1), colours = { Palette.Rarity.Ethereal.wraps[1], Palette.White, s.glow }, look = { shine = 0.2, shadow = false, fade = 0.1 }, wide = 22, from = 16, to = 44, fall = 26, sway = 0.4, born = 0.05, over = 0.5, life = 1.9 })
@@ -541,9 +548,9 @@ Films.list.Ethereal = {
 -- Sunrise ---------------------------------------------------------------------------------------------------
 Films.list.Blessed = {
 	night = night({ time = 5.2, bright = 1, ambient = rgb(70, 62, 116), outdoor = rgb(80, 72, 132), top = rgb(255, 206, 170), airColour = rgb(116, 78, 138), airFade = rgb(36, 34, 92), haze = 1.8, bloom = 0.55 }),
-	flash = 0.6, look = 1.15, come = "down",
+	flash = 0.6, look = 1.15, come = "down", tone = rgb(255, 176, 104),
 	build = function(s)
-		s.things.sun = disc(s, "Dawn", { { 84, 0 }, { 108, 0.72 }, { 146, 0.86 } }, rgb(255, 214, 124), rgb(255, 180, 100))
+		s.things.sun = disc(s, "Dawn", { { 150, 0 }, { 186, 0.7 }, { 244, 0.85 } }, rgb(255, 214, 124), rgb(255, 180, 100))
 		-- The rays of the ring behind it, in the order they open: from the foot, up both sides at once.
 		local rays = {}
 		for _, h in s.cocoon.built.halos do
@@ -569,7 +576,7 @@ Films.list.Blessed = {
 	move = function(s, _t, now, cracks, since)
 		local day = math.max(0, cracks - 1 + part(since, 0, 0.8)) / 3
 		s.things.day = day
-		hang(s, s.things.sun, 40 + day * 88)
+		hang(s, s.things.sun, -40 + day * 164)
 		for _, r in s.things.rays do
 			r.p.Size = r.size * V(1, 1, 1.25) * s.size * math.max(0.02, math.clamp(day * 9 - r.step + 0.4, 0, 1))
 		end
@@ -582,7 +589,7 @@ Films.list.Blessed = {
 		Effects.dome((s.at * CF(0, 14, 0)).Position, s.glow, 70, 0.7)
 	end,
 	after = function(s, t)
-		hang(s, s.things.sun, 128)
+		hang(s, s.things.sun, 124)
 		drift(s, t)
 	end,
 }

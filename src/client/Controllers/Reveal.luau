@@ -74,6 +74,7 @@ type Next = { e: Hatched, frame: CFrame, words: string? } -- (`words`: it's some
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
+local fits = 1 -- how much smaller the card is than it's made
 local queue: { Next } = {}
 type Running = {
 	e: Hatched,
@@ -113,7 +114,7 @@ type Running = {
 	sky: number, -- how much of its own colour the sky has: 0 to 1
 	grown: number, -- how many times its own size it is, out there
 	back: number, -- how far behind the cocoon it stands
-	wide: number, -- half as wide as it is, then
+	far: number, -- how far off that is seen from
 	face: CFrame, -- where the pet was last drawn
 	stays: number,
 	eye: Vector3?,
@@ -235,6 +236,8 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.foot = foot
 	-- (What it is, on a card of its own: the name, then how rare and what it earns side by side.)
 	local wide, high = if small then 470 else 700, if small then 154 else 240
+	-- (On a phone held upright there isn't room for all of that: the same card, smaller.)
+	fits = math.min(1, (screen.X - 14) / wide)
 	local card = Look.box(g, "Card", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 1, if small then -10 else -34), Look.WHITE)
 	card.AnchorPoint = Vector2.new(0.5, 1)
 	Look.round(card, if small then 18 else 26)
@@ -271,7 +274,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	Look.outline(parts.does, 2)
 	parts.go = Look.text(card, "Go", if small then 12 else 16, true, Look.WHITE)
 	parts.go.Position = UDim2.fromOffset(0, if small then 131 else 204)
-	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, wide / 2 - (if small then 26 else 40), 1, -high - (if small then 12 else 38)), Palette.Yellow)
+	local new = Look.box(g, "New", UDim2.fromOffset(if small then 84 else 130, if small then 32 else 48), UDim2.new(0.5, (wide / 2 - (if small then 26 else 40)) * fits - (if fits < 1 then 14 else 0), 1, -high * fits - (if small then 12 else 38)), Palette.Yellow)
 	new.AnchorPoint = Vector2.new(0.5, 0.5)
 	new.Rotation = 7
 	new.ZIndex = 3
@@ -285,6 +288,10 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	local send = Look.button(g, "Share", UDim2.fromOffset(if small then 104 else 150, if small then 46 else 62), Palette.Blue, "Share", if small then 20 else 27, Reveal.share)
 	send.AnchorPoint = Vector2.new(0, 1)
 	send.Position = UDim2.new(0.5, wide / 2 + (if small then 10 else 18), 1, if small then -12 else -38)
+	if screen.X / 2 < wide / 2 + send.Size.X.Offset + 20 then
+		-- (No room beside it: over it.)
+		send.Position = UDim2.new(0.5, -wide / 2 * fits, 1, -high * fits - 24)
+	end
 	send.ZIndex = 4
 	send.Visible = false
 	parts.share = send
@@ -314,16 +321,23 @@ end
 -- Setting it out
 ---------------------------------------------------------------------------------------------------
 
--- How far a pet reaches, at its own size: in front, and to the side. (Not what only goes round it.)
-local function reach(view: PetView.View): (number, number)
-	local front, wide = 1, 1
-	for _, d in view.model:GetDescendants() do
+-- How far a pet reaches in front of its feet, at its own size; and how far off you have to be to see all of it,
+-- from the ground, looking up as steeply as TILT. (Not what only goes round it. `shape`: how wide the screen is
+-- for its height.)
+local TILT = math.tan(math.rad(20))
+local LEAN = 0.09
+local TOP = math.tan(math.rad(20 + 30)) -- (the top of a 70 degree view, and a little to spare)
+local function reach(pet: PetView.View, shape: number): (number, number)
+	local front, far = 1, 1
+	for _, d in pet.model:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 0.5 and d.Material ~= Enum.Material.Neon then
-			local p, big = d.CFrame.Position, math.min(d.Size.X, d.Size.Y, d.Size.Z) / 2
-			front, wide = math.max(front, -p.Z + big), math.max(wide, math.abs(p.X) + big)
+			-- (As it is with its head down and roaring.)
+			local p, big = (A(-LEAN, 0, 0) * CF(d.CFrame.Position)).Position, math.min(d.Size.X, d.Size.Y, d.Size.Z) / 2
+			front = math.max(front, big - p.Z)
+			far = math.max(far, (p.Y + big + pet.float * 1.3) / TOP - p.Z, (math.abs(p.X) + big) / (0.6 * shape) - p.Z)
 		end
 	end
-	return front, wide
+	return front, far
 end
 
 -- (One thing a frame: a pet's a lot of parts, and so is a cocoon, and so are they. All of it's there long before
@@ -344,12 +358,13 @@ local function build(r: Running, camera: Camera?)
 	elseif r.built == 2 then
 		local pet = PetView.make(e.id, home, e.finish, { lit = true })
 		pet.glad = os.clock() -- (it doesn't jump up at the sight of you till it's down here with you)
-		local front, wide = reach(pet)
 		r.pet, r.body = pet, Swell.pet(pet)
-		-- (As tall as its kind is; or a little less, if it's wider than the screen would be.)
 		local shape = if camera and camera.ViewportSize.Y > 1 then camera.ViewportSize.X / camera.ViewportSize.Y else 1.7
-		r.grown = math.min(r.plan.high / pet.top, 0.62 * shape * 50 / wide)
-		r.back, r.wide = math.max(0, front * r.grown - 5), wide * r.grown
+		local front, far = reach(pet, shape)
+		-- (As tall as its kind is; or a little less, if there isn't the room out there to see all of it.)
+		r.grown = math.min(r.plan.high / pet.top, 50 / math.max(0.1, far - front))
+		r.back = math.max(0, front * r.grown - 5)
+		r.far = math.max(far * r.grown, 21.5 + r.back) -- (and never so near that you're in the way)
 		PetView.pose(pet, CF(0, -440, 0), 0, 0)
 	else
 		r.set = Films.make(e.rarity, r.at, home, r.cocoon :: CocoonView.View, r.shell :: Shell.Shell, r.pet :: PetView.View)
@@ -388,7 +403,7 @@ local function begin(dark: boolean)
 		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(2, (if told then 1.05 else 1) + row * 0.25),
 		built = 0, home = home, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
 		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
-		grown = 1, back = 0, wide = 1, face = frame,
+		grown = 1, back = 0, far = 30, face = frame,
 		stays = if words then 1.1 elseif Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
 		eye = nil, look = Vector3.zero, tune = nil, light = nil,
 	}
@@ -797,21 +812,17 @@ end
 
 -- Where whoever's looking is, and what at (from the grass it's on). `shape`: how wide the screen is for its height.
 local function view(r: Running, shape: number, small_: boolean): (Vector3, Vector3, number)
-	local tan = 0.7 -- (half as high as a 70 degree view is, one stud away)
 	if r.stage == "yours" or r.stage == "back" then
-		local near = if shape < 1 then 12.5 else 8.4
+		local near = if shape < 1 then 11.5 else 8.6
 		local pet = r.pet
 		-- (Two of them, over the card.)
 		local tall = if pet then pet.top else 2
-		near += math.max(0, tall - 4) * 0.8
+		near += math.max(0, tall - 4) * 0.8 + (if small_ then 1.4 else 0)
 		local mid = YOU + V(if small_ then 0 else -1.9 - tall * 0.16, 0, 0)
-		return mid + V(-1.4, 3, -near), mid + V(0, if small_ then (if shape < 1 then 3 else 2.7) else 1, 0), 11
+		return mid + V(-1.4, 3, -near), mid + V(0, (if small_ then 3.4 else 1) - (if small and shape > 1 then 0.9 else 0), 0), 11
 	elseif r.stage == "out" then
-		local high, wide = r.plan.high, r.wide
 		-- (All of it, from down here where you are.)
-		local far = math.max(high * 0.92 / (2 * tan) * 1.32, wide * 1.12 / (tan * shape), 15)
-		far = math.min(far, 56 + r.back)
-		return V(-1.5 - high * 0.03, 2, r.back - far - r.t * 0.5), V(0, high * 0.43, r.back), 7
+		return V(-1.5 - r.far * 0.03, 2, r.back - r.far - r.t * 0.5), V(0, 2 + r.far * TILT, r.back), 7
 	end
 	-- (Close, and lower than your own eyes; nearer with every crack.)
 	local near = 1 - 0.8 ^ (r.cracks * 1.2)
@@ -926,7 +937,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	r.sky = math.clamp(r.sky + (if out then step * 2.4 else 0), 0, 1)
 	local outside = r.stage ~= "hush" or r.t >= LOWER
 	if outside then
-		r.light = if r.sky > 0 then Mood.mix(evening, Films.sky(evening, glow), ease(r.sky)) else evening
+		r.light = if r.sky > 0 then Mood.mix(evening, Films.sky(evening, film.tone or glow), ease(r.sky)) else evening
 		Mood.film(r.light :: Mood.Light)
 	end
 
@@ -982,13 +993,13 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 
 	-- What was in it.
 	local top = pet.top / body.by
-	local tiny = top < 3.3 and Pets.byId[e.id].look.float ~= true
+	local tiny = top < 3 and Pets.byId[e.id].look.float ~= true
 	if r.stage == "out" then
 		local by, at, x = coming(r, r.t)
 		Swell.to(body, r.grown * by)
 		local since = r.t - COMES[film.come] * 0.85
 		-- (Leaning into it as it roars; and then it's seen you, down there.)
-		local lean = 0.16 * ease(since / 0.12) * (1 - ease((since - 0.4) / 0.3))
+		local lean = LEAN * ease(since / 0.12) * (1 - ease((since - 0.4) / 0.3))
 		r.face = r.at * CF(at) * A(-lean, 0, 0)
 		local fly = film.come == "down" or film.come == "water"
 		PetView.pose(pet, r.face, now, if since < 0.55 then 0.7 * (if fly then 1 else x) else 0.15, if since > 0.55 then (r.at * CF(YOU + V(0, 4, 0))).Position else nil)
@@ -1000,16 +1011,17 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	elseif r.stage == "yours" or r.stage == "back" then
 		local x = if r.stage == "back" then 1 else math.clamp(r.t / TUMBLE, 0, 1)
 		-- (Down to its own size in the air, over and over, and there.)
-		local to_ = YOU + (if tiny then V(0, 5.6, -0.3) else V(-2.6 - r.wide / r.grown * 0.75, 0, -0.9))
+		local to_ = YOU + (if tiny then V(0, 5.6, -0.3) else V(-2.7 - math.min(top, 5) * 0.4, 0, -0.9))
 		local go = V(0, 0, r.back):Lerp(to_, ease(x)) + V(0, math.sin(x * math.pi) * (2 + plan.high * 0.08), 0)
 		Swell.to(body, r.grown + (1 - r.grown) * ease(math.min(1, x * 1.18)))
 		-- (Turning over about its middle, not about its feet.)
 		local spin = CF(0, pet.top / 2, 0) * A(-math.pi * 4 * ease(x), 0, 0) * CF(0, -pet.top / 2, 0)
 		local since = r.age - r.down
 		local glad = if r.landed and since < 1.2 then math.max(0, 1 - since) else 0
-		local lean = if r.landed and not tiny then 0.16 * ease((since - 0.35) / 0.2) * (0.75 + 0.25 * math.sin(now * 7)) else 0
+		local lean = if r.landed and not tiny then 0.16 * ease((since - 0.35) / 0.2) * (1 - ease((since - 1.1) / 0.3)) * (0.75 + 0.25 * math.sin(now * 7)) else 0
 		r.face = r.at * CF(go) * (if x < 1 then spin else A(0, if tiny then 0 else -0.35, -lean))
-		PetView.pose(pet, r.face, now, if x < 1 then 0.5 else glad, if x >= 1 then (r.at * CF(YOU + V(0, 5, -2))).Position else nil)
+		-- (You, first; and then whoever's looking.)
+		PetView.pose(pet, r.face, now, if x < 1 then 0.5 else glad, if x < 1 then nil elseif since < 1.1 then (r.at * CF(YOU + V(-0.8, 4, -4))).Position else eyeAt)
 		film.after(set, r.burst and (now - r.burst) or r.t, now)
 	else
 		PetView.pose(pet, CF(0, -440, 0), now, 0)
@@ -1036,7 +1048,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	if sun then
 		local light = sun:FindFirstChildOfClass("PointLight")
 		if light then
-			local shown = if r.stage == "eye" and film.stare then 0.12 elseif out then 1.5 else 0.7 + stir * 0.5
+			local shown = if r.stage == "eye" and film.stare then 0.12 elseif r.stage == "out" then 1.5 elseif out then 2.2 else 0.7 + stir * 0.5
 			light.Brightness = if outside then shown else 0
 			if out then
 				local high = plan.high
@@ -1077,7 +1089,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	parts.new.Visible = on and e.new and s > 0.35
 	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 0.5
 	parts.go.TextTransparency = if s > 0.7 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
-	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1)))
+	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1))) * fits
 	local line = r.first and r.landed
 	parts.Line.Visible = line
 	if line then

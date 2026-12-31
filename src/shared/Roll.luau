@@ -21,7 +21,7 @@ Roll.WORDS = { "LUCKY!", "MEGA LUCKY!", "ULTRA LUCKY!" }
 Roll.CRACKS = 3 -- at most
 
 -- (By how fine a kind it is, plainest first: a car, a bus, a tree, a house... Never smaller as they get finer.)
-local HIGH = { 13, 16, 21, 27, 34, 38, 40, 41, 42, 44 }
+local HIGH = { 14, 17, 21, 27, 34, 38, 40, 41, 42, 44 }
 local STANDS = { 0.95, 1.05, 1.35, 1.6, 2, 2.2, 2.4, 2.5, 2.6, 2.6 }
 local SEASONS = 5 -- one that's only in season, or only from Vespera, comes out like a Legendary
 

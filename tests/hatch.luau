@@ -218,6 +218,56 @@ end
 Effects.calm = false
 check("the whole screen never flashes more than three times in a second", worst <= 3, worst)
 
+-- All of it in the picture, as big as a house: every pet, on a screen that's wide and on one held upright, a
+-- moment after it has roared.
+do
+	local out = {}
+	local shapes = { { 1280, 720 }, { 844, 390 }, { 390, 844 } }
+	for k, pet in Pets.list do
+		for n, size in shapes do
+			if n ~= 1 and k % 4 ~= 0 then
+				continue
+			end
+			camera.ViewportSize = Vector2.new(size[1], size[2])
+			start(pet, 3, nil)
+			Load.clock += 60
+			local roared = Load.clock + 30
+			for _ = 1, 600 do
+				step(1 / 30)
+				if Reveal.at() == "out" and part("Kind").Parent.Parent.Visible then
+					roared = math.min(roared, Load.clock)
+				end
+				if Load.clock > roared + (if k % 2 == 0 then 0.3 else 0.6) then
+					break
+				end
+			end
+			local model = Workspace:FindFirstChild("Hatching"):FindFirstChild("Pet")
+			for _ = 1, 2 do
+				for _, w in model:GetDescendants() do
+					if w:IsA("Weld") then
+						w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+					end
+				end
+			end
+			local tan = math.tan(math.rad(35))
+			local high, wide = 0, 0
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") and d.Transparency < 0.5 and d.Material.Name ~= "Neon" then
+					local p = camera.CFrame:PointToObjectSpace(d.CFrame.Position)
+					high = math.max(high, p.Y / -p.Z / tan)
+					wide = math.max(wide, math.abs(p.X) / -p.Z / tan / (size[1] / size[2]))
+				end
+			end
+			if high > 1 or wide > 1 then
+				table.insert(out, string.format("%s %d (%.2f %.2f)", pet.id, size[1], high, wide))
+			end
+			Reveal.stop(camera)
+		end
+	end
+	camera.ViewportSize = Vector2.new(1280, 720)
+	check("every pet's all in the picture when it's as big as a house", #out == 0, table.concat(out, ", "))
+end
+
 -- Several, one after another: each a little quicker.
 do
 	Load.clock += 60

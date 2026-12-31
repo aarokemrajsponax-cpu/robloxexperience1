@@ -203,7 +203,25 @@ function Shell.wake(s: Shell)
 			p.Transparency = 1
 		end
 	end
-	-- (Nothing across it: that's all hole, there.)
+	-- (Nothing across it: that's all hole, there, and what goes round the cocoon is out of the way.)
+	local round = {}
+	for _, h in s.view.built.halos do
+		table.insert(round, h.parts)
+	end
+	for _, o in s.view.built.orbit do
+		table.insert(round, o.parts)
+	end
+	for _, list in round do
+		local across = false
+		for _, p in list do
+			across = across or root.CFrame:PointToObjectSpace(p.CFrame.Position).Z < -size
+		end
+		if across then
+			for _, p in list do
+				p.Transparency = 1
+			end
+		end
+	end
 	for _, l in s.lines do
 		local at = l.at - EYE
 		if math.abs(at.X) < 1.05 and math.abs(at.Y) < 0.85 then
