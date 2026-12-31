@@ -2068,7 +2068,7 @@ table.sort(list, function(a, b)
 	return a.name < b.name
 end)
 local was = ""
-local nextRest, did_ = 40, 0
+local nextRest, did_, busy, settled = 40, 0, 0, 0
 local from = os.clock()
 while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	local before = now()
@@ -2092,8 +2092,13 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	screen(seen, now() - before)
 	tidy(seen, now() - before)
 	stuck(scene(), seen, now() - before)
-	-- (Not till it's been put up again to fit the window it's in.)
-	if size.X > size.Y and did_ % 3 == 0 and now() - fitted > 2 then
+	-- (Not till it's been put up again to fit the window it's in, which waits for whatever's being shown.)
+	if fitted > settled and Home and not Home.calm() then
+		busy = now()
+	elseif now() - math.max(fitted, busy) > 2 then
+		settled = now()
+	end
+	if size.X > size.Y and did_ % 3 == 0 and settled > fitted then
 		local cut = Draw.words(gui, Look)
 		if cut then
 			wrong("words that don't fit", string.format("%s; %d by %d", cut, size.X, size.Y), "words " .. string.match(cut, "^[^']*"))
