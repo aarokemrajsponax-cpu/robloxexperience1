@@ -119,7 +119,7 @@ local function pet(parent: Instance, id: string, dark: boolean?, finish: string?
 	end
 	return v
 end
-Menus.pet = pet
+Menus.pet, Hud.pet = pet, pet :: any
 
 -- A dark violet card. (Look.deep gives it another colour.)
 local function card(parent: Instance, name: string, x: number, y: number, w: number, h: number, edge: Color3?, thick: number?): (Frame, UIStroke)

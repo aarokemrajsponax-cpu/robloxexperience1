@@ -60,6 +60,7 @@ export type Character = {
 	use: number,
 	weapon: string?, -- always this one
 	small: number?, -- times the usual size, to look at
+	pet: string, -- the one it unleashes
 }
 
 -- What happens in the middle of some rounds.
@@ -89,11 +90,13 @@ local Config = {
 		-- The wait before a round goes by how much of the server has ridden up for it: { share of the
 		-- players, seconds }, and evenly between one line and the next. All of them: off it goes.
 		wait = { { 0.125, 90 }, { 0.5, 45 }, { 0.6, 45 }, { 1, 3 } },
-		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
+		lookTime = 3.6, -- three, two, one: everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
-		rushTime = 20, -- with this much left everyone's Boost is ready again, whoever they are
-		resultsTime = 9,
+		rushTime = 25, -- with this much left the ring starts to close (Closing.from), and everyone's Boost is ready to get in with
+		resultsTime = 8,
+		skip = 0.7, -- ...or only this much longer, once everybody who was in it wants another
+		straight = 1, -- and then it's this long to the next, whoever else there is on the server
 		most = 8, -- fighters in a round
 		-- There are always fewer cocoons than people after one, or half the round has nobody to fight. Seven
 		-- for four is where everybody's busy and most still win (tests/fair.luau: with six for four, whoever
@@ -124,6 +127,57 @@ local Config = {
 		fire = 3, -- this many knocked out without going down, and a fighter's on fire
 		snatch = 3, -- picked up this soon after it was knocked loose, it came out of somebody's hands
 		last = 3, -- a steal with this little left is the biggest thing that happens in a round
+	},
+
+	-- Unleash (Shared/Contest, Server/Giants) ---------------------------------------------------
+	-- Everybody has a meter. It fills with whatever they do, and most of all with what's done to them; full, their
+	-- own pet comes out as a giant. Every pet is as strong as every other: finer ones are only bigger to look at.
+	Unleash = {
+		-- What fills it, out of 100.
+		hold = 1.5, -- every second with a cocoon in your hands
+		hit = 5,
+		grab = 8,
+		steal = 8, -- and this much more if it was somebody else's
+		out = 10, -- you knocked somebody out
+		robbed = 24, -- somebody made you drop yours
+		downed = 20, -- you were knocked out
+		most = 2, -- giants in the arena at once
+		rise = 0.9, -- seconds from the press to the stomp; nothing touches you until then
+		reach = 24, -- of the stomp, from where you're standing
+		throw = 17, -- how far it sends them
+		flight = 0.75, -- seconds in the air
+		damage = 10,
+		first = 0.8, -- nobody but you can pick up what it shook loose for this long
+		time = 7, -- how long the giant stays after that
+		run = 1.22, -- times your speed while it's out
+		loosens = 1.4, -- times what your hits do to somebody's grip
+		-- Its paw: where it's coming down is marked on the floor first, and it's no bigger than you can run out of.
+		swipeEvery = 1.9,
+		swipeWarn = 0.7,
+		swipeReach = 7,
+		seek = 30, -- it goes for a cocoon this near its owner;
+		guard = 15, -- or with one in their hands, for whoever comes this near them
+		swipeDamage = 14,
+		swipeGrip = 75,
+		swipeThrow = 11,
+		botsFrom = 20, -- seconds into a battle before a computer player does it...
+		botsWait = 9, -- ...and between one of theirs and the next
+		lent = "hamster", -- whoever has no pet yet is lent this one
+		tall = { 14, 14.6, 15.2, 16, 17, 18, 19, 19.4, 19.7, 20 }, -- studs, by how rare it is
+	},
+
+	-- The arena closes in (Shared/Closing) ------------------------------------------------------
+	Closing = {
+		from = 25, -- it starts with this many seconds left,
+		by = 8, -- and it's as small as it gets with this many
+		wide = 112, -- how far from the middle the wall is to begin with (the corners are 124 away)
+		ring = 29, -- and at the end
+		warn = 31, -- from this many left it can be seen, and where it'll stop is marked on the floor
+		slip = 22, -- grip lost for every second outside it
+		blow = 7, -- how far in one gust sends whoever's outside...
+		every = 0.4, -- ...and how often they come
+		lost = 11, -- this far outside it, there's something in the way: they're thrown in over it
+		keep = 5, -- cocoons on the floor are brought this far inside it
 	},
 
 	-- Health ----------------------------------------------------------------------------------
@@ -558,22 +612,23 @@ local Config = {
 		-- is another matter, and the same for all of them: Skill.
 		cast = {
 			-- Jumpy: has run before you've got there.
-			{ name = "Bot Pip", look = "ears", colour = "Lime", habit = "collector", way = "jumpy", quick = 1, nerve = 1.35, slip = 0.16, cross = 0.1, use = 1 },
+			{ name = "Bot Pip", look = "ears", colour = "Lime", habit = "collector", way = "jumpy", quick = 1, nerve = 1.35, slip = 0.16, cross = 0.1, use = 1, pet = "bunny" },
 			-- Goes for whoever has the best one, all round long.
-			{ name = "Bot Mo", look = "crest", colour = "Red", habit = "chaser", way = "leader", quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.55, use = 1 },
+			{ name = "Bot Mo", look = "crest", colour = "Red", habit = "chaser", way = "leader", quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.55, use = 1, pet = "tiger" },
 			-- Takes a cocoon up somewhere high, and stays there with it.
-			{ name = "Bot Zuzu", look = "hat", colour = "Purple", habit = "patient", way = "high", quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15, use = 1 },
+			{ name = "Bot Zuzu", look = "hat", colour = "Purple", habit = "patient", way = "high", quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15, use = 1, pet = "owl" },
 			-- Would sooner have a fight than a cocoon.
-			{ name = "Bot Taz", look = "horns", colour = "Orange", habit = "chaser", way = "brawl", quick = 0.95, nerve = 0.7, slip = 0.18, cross = 1, use = 1 },
+			{ name = "Bot Taz", look = "horns", colour = "Orange", habit = "chaser", way = "brawl", quick = 0.95, nerve = 0.7, slip = 0.18, cross = 1, use = 1, pet = "lion" },
 			-- Asleep, until somebody hits it or there's not much time left.
-			{ name = "Bot Fig", look = "nightcap", colour = "Blue", habit = "collector", way = "sleepy", quick = 0.95, nerve = 0.95, slip = 0.14, cross = 0.55, use = 1 },
+			{ name = "Bot Fig", look = "nightcap", colour = "Blue", habit = "collector", way = "sleepy", quick = 0.95, nerve = 0.95, slip = 0.14, cross = 0.55, use = 1, pet = "panda" },
 			-- Only the finest will do.
-			{ name = "Bot Lulu", look = "bow", colour = "Pink", habit = "collector", way = "fussy", quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3, use = 1 },
+			{ name = "Bot Lulu", look = "bow", colour = "Pink", habit = "collector", way = "fussy", quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3, use = 1, pet = "kitsune" },
 			-- Never without an ability on the go.
-			{ name = "Bot Oz", look = "wizard", colour = "Yellow", habit = "patient", way = "tricks", quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35, use = 3 },
+			{ name = "Bot Oz", look = "wizard", colour = "Yellow", habit = "patient", way = "tricks", quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35, use = 3, pet = "dragon" },
 			-- A small thief with a large trout. Follows whoever's winning about, and robs them at the end.
-			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1 },
+			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1, pet = "fox" },
 		} :: { Character },
+		rouse = 0.12, -- how likely each beat, with its meter full and somebody worth it near, that it unleashes its pet
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
 		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many
@@ -938,27 +993,10 @@ local Config = {
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		firstPrize = "Rare", -- the cocoon Orin gives them for doing all five of the first things there are to do
-		tried = 4, -- fewer swings and grabs than this in a whole battle is standing about: it isn't a loss, and it spins nothing for the end of it
+		tried = 4, -- fewer swings and grabs than this in a whole battle is standing about: it isn't a loss
 		learning = 2, -- a new player's first rounds: plain ones, one fighter fewer, and the way shown
 		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
-	},
-
-	-- A cocoon of your own, spun by everything you do in a battle, win or lose (Shared/Silk) --------
-	Silk = {
-		hold = 1, -- for every second with a cocoon over your head,
-		hit = 2, -- everyone you hit,
-		grab = 3, -- every one you pick up,
-		steal = 4, -- more if it was straight out of somebody's hands,
-		out = 5, -- everyone you knock out,
-		played = 15, -- and for seeing the battle out, whoever won it
-		most = { hold = 60, hits = 15, grabs = 5, steals = 4, outs = 5 }, -- (no more of each than this counts in one battle)
-		-- How much each one takes. The first is done in anybody's first battle; from the last of these on, they all take that.
-		needs = { 35, 60, 90, 120, 150, 180, 210, 240 },
-		-- What's in them. No luck in it: everybody's are the same, and they know which is next.
-		cocoons = { "Common", "Uncommon", "Rare", "Uncommon", "Rare", "Uncommon", "Rare", "Epic" },
-		after = { "Rare", "Rare", "Epic" }, -- and these for ever after
-		beat = 0.5, -- seconds between counts
 	},
 
 	-- The first few minutes (Shared/First) --------------------------------------------------------

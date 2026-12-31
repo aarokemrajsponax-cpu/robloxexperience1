@@ -15,6 +15,7 @@
 -- And it's as good as whoever it's up against (Shared/Skill): against a beginner it dawdles, misses and
 -- runs into corners; against somebody good it's quick, careful and after them.
 
+local Closing = require(script.Parent.Closing)
 local Config = require(script.Parent.Config)
 local Contest = require(script.Parent.Contest)
 local Room = require(script.Parent.Room)
@@ -67,7 +68,7 @@ export type View = {
 	danger: { { at: Vector3, reach: number } }?, -- ground to keep off
 	leave: ((object: number) -> boolean)?, -- a cocoon that's somebody else's to get back
 }
-export type Act = "grab" | "hit" | "shove" | "boost" | "ability1" | "ability2" | "ability3" | "ability4" | nil
+export type Act = "grab" | "hit" | "shove" | "boost" | "unleash" | "ability1" | "ability2" | "ability3" | "ability4" | nil
 export type Wish = { go: Vector3?, act: Act | "drop", object: number?, face: Vector3? }
 
 -- `k`: which of the cast it is.
@@ -178,9 +179,10 @@ local function pick(brain: Brain, view: View, here: Vector3): number?
 end
 
 -- Somewhere to run to: far from the chasers, and not past them to get there.
-local function flee(brain: Brain, here: Vector3, chasers: { Vector3 }, able: number): Vector3
+local function flee(brain: Brain, here: Vector3, chasers: { Vector3 }, able: number, left: number): Vector3
 	local best, bestScore = here, -math.huge
-	local function try(p: Vector3)
+	local function try(there: Vector3)
+		local p = Closing.inside(there, left - 2, 4)
 		local nearest, turn = math.huge, 0
 		for _, c in chasers do
 			nearest = math.min(nearest, flat(p, c))
@@ -275,6 +277,22 @@ function BotBrain.warm(brain: Brain, view: View): Wish
 	end
 	local to = brain.strollTo
 	return { go = if to and flat(here, to) > 1.5 then to else nil, face = view.objectAt(target) }
+end
+
+-- Whether this would be a good moment to unleash its pet: somebody with a cocoon near enough to lose it, or
+-- somebody after its own.
+function BotBrain.rouse(brain: Brain, view: View): boolean
+	local me, here = view.contest.fighters[brain.id], view.where(brain.id)
+	if not me or not here or me.outUntil then
+		return false
+	end
+	for id, other in view.contest.fighters do
+		local at = if id ~= brain.id and not other.outUntil then view.where(id) else nil
+		if at and (if me.holding then flat(here, at) < 10 else other.holding ~= nil and flat(here, at) < Config.Unleash.reach - 5) then
+			return brain.random:NextNumber() < B.rouse
+		end
+	end
+	return false
 end
 
 -- One look at the round. `go` is where to walk; `act` is a button to press.
@@ -380,7 +398,7 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			return { go = brain.fleeTo, act = "boost" }
 		end
 		if #chasers > 0 and (now >= brain.fleeUntil or not brain.fleeTo or flat(here, brain.fleeTo) < 5) then
-			brain.fleeTo = flee(brain, here, chasers, able)
+			brain.fleeTo = flee(brain, here, chasers, able, view.left)
 			brain.fleeUntil = now + brain.random:NextNumber(0.9, 1.8)
 		elseif #chasers == 0 then
 			brain.fleeTo = nil

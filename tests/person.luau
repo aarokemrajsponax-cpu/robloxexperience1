@@ -5,6 +5,7 @@
 -- less and less as they get better. It plays only through the buttons a real player has.
 local Load = require("./load")
 local Vector3 = Load.Vector3
+local Closing = Load.module("src/shared/Closing")
 local Config = Load.module("src/shared/Config")
 local Nav = Load.module("src/shared/Nav")
 local Room = Load.module("src/shared/Room")
@@ -32,7 +33,15 @@ function Person.new(id, skill, seed, style, mark)
 		planAt = 0, target = nil, path = nil, k = 1, idleTo = 0, swingAt = 0, grabAt = nil, fleeTo = nil, boostAt = 0,
 		swings = 0, crowd = 0, crowdMost = 0, heldFor = 0, near3 = 0, started = nil, ganged = 0, held = 0,
 	}
+	local left_ = math.huge
 	local function go(body, to)
+		-- (They can see the wall coming, and get in out of the wind: the better they are, the sooner.)
+		if Closing.outside(body.feet(), left_ - 2 * skill) > 4 * miss - 3 then
+			to = Closing.inside(body.feet(), left_ - 2, 9)
+			to = Nav.safe(to.X, to.Z)
+		elseif to then
+			to = Closing.inside(to, left_ - 1, 4)
+		end
 		if not to then
 			p.path = nil
 			body.walk(nil, nil)
@@ -57,6 +66,7 @@ function Person.new(id, skill, seed, style, mark)
 			body.walk(nil, nil)
 			return
 		end
+		left_ = left
 		if style == "away" then
 			return
 		elseif style == "masher" and now >= p.swingAt and not me.holding then
@@ -95,6 +105,34 @@ function Person.new(id, skill, seed, style, mark)
 				end
 				return
 			end
+		end
+		-- The big button: pressed soon after it lights up, or kept a moment for when there's somebody to use it on.
+		if me.charge >= 100 then
+			p.fullAt = p.fullAt or now + 0.4 + miss * r:NextNumber(0.2, 2.2)
+			local worth = now > p.fullAt + 2 + 4 * skill or left < 4
+			for other, there in match.bodies do
+				local them = match.contest.fighters[other]
+				local far = if other ~= id and not them.outUntil then flat(here, there.feet()).Magnitude else math.huge
+				worth = worth or (if me.holding then far < 9 else them.holding and far < 20)
+			end
+			if worth and now >= p.fullAt then
+				match:press(id, "unleash", now)
+				p.planAt = 0
+			end
+		else
+			p.fullAt = nil
+		end
+		-- A paw coming down on them: out from under it, if they've seen it in time.
+		for _, paw in match.paws do
+			local away = flat(paw.at, here)
+			if away.Magnitude < paw.reach and r:NextNumber() < 0.04 + 0.3 * skill then
+				p.duckTill, p.duckTo = now + 0.5, here + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 12
+			end
+		end
+		if now < (p.duckTill or 0) then
+			local to = Nav.safe(math.clamp(p.duckTo.X, -80, 80), math.clamp(p.duckTo.Z, -80, 80))
+			go(body, to)
+			return
 		end
 		-- (How many are after them: for the numbers, not for them.)
 		if me.holding then

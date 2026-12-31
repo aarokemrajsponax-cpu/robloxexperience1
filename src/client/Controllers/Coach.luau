@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Book = require(ReplicatedStorage.Shared.Coach)
+local Closing = require(ReplicatedStorage.Shared.Closing)
 local Config = require(ReplicatedStorage.Shared.Config)
 local First = require(ReplicatedStorage.Shared.First)
 local Swing = require(ReplicatedStorage.Shared.Swing)
@@ -44,6 +45,7 @@ export type View = {
 	shove: boolean,
 	boost: boolean,
 	abilities: { { name: string, left: number } }?, -- in their slots
+	unleash: { charge: number, wants: boolean, left: number }?, -- their pet's button
 	lost: number?, -- how lost they look, from 0 to 1 (Controllers/Body)
 }
 export type Guide = { text: string, hot: boolean, button: string?, clock: boolean? }
@@ -61,7 +63,7 @@ local knack = 0 -- and how many that is
 local lost = false
 local FOUND = 0.2 -- (they've to look a good deal less lost than they did before they're left to it again)
 local target: BasePart? = nil -- the cocoon picked out for them
-local wasShove, wasBoost, wasHolding = false, false, false
+local wasShove, wasBoost, wasHolding, wasOut = false, false, false, false
 
 local function flat(v: Vector3): Vector3
 	return V(v.X, 0, v.Z)
@@ -136,6 +138,11 @@ function Coach.step(v: View): Guide?
 		did("boost")
 	end
 	wasHolding, wasShove, wasBoost = v.holding, v.shove, v.boost
+	local out = v.unleash ~= nil and v.unleash.left > 0
+	if out and not wasOut then
+		did("unleash")
+	end
+	wasOut = out
 	local powers = v.abilities or ({} :: { { name: string, left: number } })
 	for _, a in powers do
 		if a.left > 0 then
@@ -192,6 +199,8 @@ function Coach.step(v: View): Guide?
 		thief = if thief then v.nameOf(thief) else nil,
 		hunted = v.hunted, shove = v.shove, boost = v.boost,
 		trick = trick,
+		ring = v.phase == "Fight" and Closing.outside(at, v.left - 2) > -3,
+		pet = v.unleash ~= nil and v.unleash.charge >= 1 and v.unleash.left <= 0 and not v.unleash.wants,
 	})
 	if not step then
 		id, shown = "", false
@@ -229,7 +238,7 @@ end
 function Coach.reset()
 	id, since, least, shown, shownAt = "", 0, math.huge, false, 0
 	target = nil
-	wasShove, wasBoost, wasHolding = false, false, false
+	wasShove, wasBoost, wasHolding, wasOut = false, false, false, false
 	knack, lost = 0, false
 	table.clear(knew)
 	table.clear(times)

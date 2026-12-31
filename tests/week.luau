@@ -114,9 +114,9 @@ Bodies.ofPlayer = function(player, onPush, onPlace)
 		onPush(far)
 		push(dir, far)
 	end
-	b.fling = function(from, to)
+	b.fling = function(from, to, time)
 		onPush((to - from).Magnitude + 10)
-		fling(from, to)
+		fling(from, to, time)
 	end
 	b.place = function(at, look)
 		onPlace(at)

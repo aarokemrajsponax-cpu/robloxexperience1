@@ -17,6 +17,7 @@ local Stats = require(script.Parent.Stats)
 local C = Config.Contest
 local H = Config.Health
 local B = Config.Boost
+local U = Config.Unleash
 
 local Contest = {}
 Contest.__index = Contest
@@ -50,6 +51,8 @@ export type Fighter = {
 	ease: number?, -- how much of the room computer players give a beginner they get: 1 all of it (Shared/First)
 	comeback: number?, -- how much help they get, for having lost and lost (Config.Comeback)
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
+	charge: number, -- how full their meter is, out of 100 (Config.Unleash)
+	wants: boolean, -- pressed, and there were two giants out already: theirs is next
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
 export type Object = {
@@ -62,6 +65,8 @@ export type Object = {
 	grabbedAt: number,
 	hurtAt: number,
 	lockout: { [string]: number },
+	owed: string?, -- shaken loose by this one's giant: theirs to pick up, and nobody else's until then
+	owedUntil: number,
 	grabs: number, -- how many times it has been picked up
 }
 export type Event = {
@@ -137,6 +142,8 @@ function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapo
 		soaks = 0,
 		ice = 0,
 		effects = {},
+		charge = 0,
+		wants = false,
 		pending = nil,
 	}
 end
@@ -152,6 +159,8 @@ function Contest.addObject(self: Contest, id: number)
 		grabbedAt = -math.huge,
 		hurtAt = -math.huge,
 		lockout = {},
+		owed = nil,
+		owedUntil = -math.huge,
 		grabs = 0,
 	}
 end
@@ -167,6 +176,27 @@ function Contest.give(self: Contest, id: string, effect: string, untilTime: numb
 	if fighter then
 		fighter.effects[effect] = untilTime
 	end
+end
+
+-- Something that fills their meter. (Not while their giant's out: one can't pay for the next.)
+function Contest.fill(self: Contest, id: string?, much: number, now: number)
+	local fighter = if id then self.fighters[id] else nil
+	if not id or not fighter or not self.open or fighter.charge >= 100 or self:has(id, "Unleashed", now) then
+		return
+	end
+	fighter.charge = math.min(100, fighter.charge + much)
+	if fighter.charge >= 100 then
+		tell(self, { kind = "charged", who = id })
+	end
+end
+
+-- How many giants are out.
+function Contest.giants(self: Contest, now: number): number
+	local n = 0
+	for id in self.fighters do
+		n += if self:has(id, "Unleashed", now) then 1 else 0
+	end
+	return n
 end
 
 -- Whether a hacker power has taken their boost and abilities away for now.
@@ -189,6 +219,9 @@ function Contest.pace(self: Contest, id: string, now: number): number
 		if self:has(id, "Zoom", now) then
 			speed *= Config.Arena.powers.Zoom.run or 1
 		end
+	end
+	if self:has(id, "Unleashed", now) then
+		speed *= U.run
 	end
 	if self:has(id, "Slow", now) then
 		speed *= 0.7
@@ -234,6 +267,9 @@ local function letGo(self: Contest, object: Object, now: number, keepsClaim: boo
 	object.grip = 0
 	object.lockout[holder] = now + C.lockout
 	tell(self, { kind = "loose", object = object.id, from = holder, who = by })
+	if by and by ~= holder then
+		self:fill(holder, U.robbed, now)
+	end
 end
 
 -- Someone has left the round. What they held falls loose, and they can't win anything any more.
@@ -254,6 +290,13 @@ function Contest.removeFighter(self: Contest, id: string, now: number)
 	self.fighters[id] = nil
 end
 
+-- Whether somebody could pick a cocoon up, if they were near enough: it's on the floor, they haven't only just
+-- lost it, and it isn't somebody else's for the moment.
+function Contest.free(self: Contest, id: string, objectId: number, now: number): boolean
+	local object = self.objects[objectId]
+	return object ~= nil and object.state ~= "held" and (object.lockout[id] or -math.huge) <= now and (object.owed == nil or object.owed == id or object.owedUntil <= now)
+end
+
 -- Starts picking a cocoon up. It takes the fighter's grab time, and they must stay close.
 function Contest.grab(self: Contest, id: string, objectId: number, now: number): (boolean, string?)
 	local fighter, object = self.fighters[id], self.objects[objectId]
@@ -269,6 +312,8 @@ function Contest.grab(self: Contest, id: string, objectId: number, now: number):
 		return false, "Someone has it"
 	elseif (object.lockout[id] or -math.huge) > now then
 		return false, "You just lost it"
+	elseif not self:free(id, objectId, now) then
+		return false, "Not yours yet"
 	elseif not self.reach(id, objectId) then
 		return false, "Too far"
 	end
@@ -299,6 +344,8 @@ local function finishGrab(self: Contest, fighter: Fighter, object: Object, now: 
 	object.grabbedAt = now
 	object.hurtAt = -math.huge
 	object.grabs += 1
+	object.owed = nil
+	self:fill(fighter.id, U.grab + (if from and from ~= fighter.id then U.steal else 0), now)
 	tell(self, { kind = "grabbed", who = fighter.id, object = object.id, from = if from ~= fighter.id then from else nil })
 end
 
@@ -387,6 +434,7 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 	other.health -= damage
 	other.hurtAt = now
 	other.hurtBy = by
+	self:fill(by, U.hit, now)
 	local held = other.holding
 	local result = "hurt"
 	-- (`power` says if their hold is too new for this to loosen it, so a screen can say why nothing moved.)
@@ -412,7 +460,10 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 		end
 		other.outUntil = now + H.out
 		other.effects = {}
+		other.wants = false
 		tell(self, { kind = "out", who = by, target = target, weapon = weapon })
+		self:fill(by, U.out, now)
+		self:fill(target, U.downed, now)
 		result = "out"
 	end
 	return result
@@ -438,7 +489,7 @@ function Contest.hit(self: Contest, id: string, targets: { string }, now: number
 			break
 		end
 		if target ~= id then
-			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power * stronger(fighter), now, fighter.weapon)
+			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power * stronger(fighter) * (if self:has(id, "Unleashed", now) then U.loosens else 1), now, fighter.weapon)
 		end
 	end
 	return did
@@ -464,6 +515,59 @@ function Contest.boost(self: Contest, id: string, now: number): boolean
 	fighter.boostAt = now
 	tell(self, { kind = "boost", who = id })
 	return true
+end
+
+-- The big button: the meter's full, and out it comes. With two of them out already it's kept, and theirs is next
+-- (Contest.step). Nothing touches them until it has stomped, and whatever was holding them lets go.
+function Contest.unleash(self: Contest, id: string, now: number): (boolean, string?)
+	local fighter = self.fighters[id]
+	if not fighter or not self.open or fighter.charge < 100 then
+		return false, "Not full yet"
+	elseif fighter.outUntil then
+		return false, "Knocked out"
+	elseif self:giants(now) >= U.most then
+		fighter.wants = true
+		return false, "Next"
+	end
+	fighter.charge, fighter.wants = 0, false
+	for _, what in { "Freeze", "Glitch", "Stuck" } do
+		fighter.effects[what] = -math.huge
+	end
+	fighter.effects.Unleashed = now + U.rise + U.time
+	fighter.bubbleUntil = math.max(fighter.bubbleUntil, now + U.rise)
+	tell(self, { kind = "unleash", who = id })
+	return true, nil
+end
+
+-- The giant's foot comes down near somebody. Whatever they had flies out of their hands, however tight they were
+-- holding it, and whoever's giant it is has the first go at it. (`harm` asks whether a bubble or a shield
+-- stops it, as it does for everything.)
+function Contest.stomp(self: Contest, by: string, target: string, now: number): string
+	local other = self.fighters[target]
+	local held = other and other.holding
+	local did = self:harm(by, target, U.damage, 0, now)
+	if held and other.holding == held and did == "hurt" then
+		letGo(self, self.objects[held], now, true, by)
+		did = "loose"
+	end
+	if held and (did == "loose" or did == "out") then
+		self.objects[held].owed, self.objects[held].owedUntil = by, now + U.first
+	end
+	return did
+end
+
+-- The wind outside the ring (Shared/Closing) works at whatever they're holding, and at nothing else.
+function Contest.slip(self: Contest, id: string, much: number, now: number)
+	local fighter = self.fighters[id]
+	local held = fighter and fighter.holding
+	if held and self.open then
+		local object = self.objects[held]
+		object.grip -= much
+		object.hurtAt = now
+		if object.grip <= 0 then
+			letGo(self, object, now, true, nil)
+		end
+	end
 end
 
 -- The last stretch: everybody can boost again, at once.
@@ -532,6 +636,12 @@ function Contest.step(self: Contest, now: number, dt: number)
 			end
 		elseif fighter.health < H.full and now - fighter.hurtAt >= H.regenWait then
 			fighter.health = math.min(H.full, fighter.health + H.regen * self.mend * dt)
+		end
+		if fighter.holding then
+			self:fill(id, U.hold * dt, now)
+		end
+		if fighter.wants and self:giants(now) < U.most then
+			self:unleash(id, now)
 		end
 		local pending = fighter.pending
 		if pending then
@@ -602,6 +712,8 @@ function Contest.finish(self: Contest): { [number]: string }
 	end
 	for _, fighter in self.fighters do
 		fighter.pending = nil
+		fighter.wants = false
+		fighter.effects.Unleashed = -math.huge
 	end
 	return won
 end

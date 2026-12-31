@@ -219,9 +219,9 @@ local function tick(seconds, each)
 			if not bot.patched then
 				bot.patched = true
 				local throw = bot.body.fling
-				bot.body.fling = function(from, to)
-					throw(from, to)
-					landing[bot.model.Name] = { to = to, at = Load.clock + 1 }
+				bot.body.fling = function(from, to, time)
+					throw(from, to, time)
+					landing[bot.model.Name] = { to = to, at = Load.clock + (time or 1) }
 				end
 			end
 		end
@@ -803,8 +803,10 @@ do
 		tick(3)
 		still() -- (whoever was knocked out has got up since)
 		for _, o in m.contest.objects do
-			o.state, o.holder, o.last = "loose", nil, nil
+			o.state, o.holder, o.last, o.owedUntil = "loose", nil, nil, -math.huge
 		end
+		-- (Inside the ring, or the wind would have them both.)
+		m.bodies.p551.place(Vector3.new(0, (Room.ground(0, 24)), 24), Vector3.new(0, 0, -1))
 		local me, at = m.contest.fighters.p551, m.bodies.p551.feet()
 		me.outUntil, me.holding, me.health, me.effects = nil, nil, 100, {}
 		m.contest.objects[2].last, m.contest.objects[2].lockout = "bot2", {}
@@ -3448,42 +3450,6 @@ do
 	tick(3)
 	check("...and there it is", save.presents.got == 9)
 
-	-- A cocoon of your own, spun by what you do in battles, win or lose (Shared/Silk).
-	local Silk, C = Load.module("src/shared/Silk"), Config.Silk
-	save.queue, save.hatching, Load.sent = {}, {}, {}
-	local function spuns()
-		local list = {}
-		for _, e in Load.sent do
-			if e.name == "Show" and e.args[1].kind == "spun" then
-				table.insert(list, e.args[1].cocoon)
-			end
-		end
-		return list
-	end
-	save.silk = { n = 0, spun = 0 }
-	Bases.spinning(mia)
-	Bases.spin(mia, C.needs[1] - 1)
-	check("silk: nearly one, and it's on the player for their screen to show", cocoons() == 0 and save.silk.n == C.needs[1] - 1 and mia:GetAttribute("Silk") == C.needs[1] - 1 and mia:GetAttribute("SilkNeed") == C.needs[1] and mia:GetAttribute("SilkCocoon") == C.cocoons[1])
-	Bases.spin(mia, C.needs[1] - 1)
-	Bases.spin(mia, 3)
-	check("...the same count twice adds nothing, and it never goes back", save.silk.n == C.needs[1] - 1)
-	Bases.spin(mia, C.needs[1] + 4)
-	check("...enough, and it's theirs there and then, with what's over kept for the next", #spuns() == 1 and spuns()[1] == C.cocoons[1] and cocoons() == 1 and save.silk.n == 4 and save.silk.spun == 1 and Bases.spun(mia).made == C.cocoons[1] and Bases.spun(mia).n == C.needs[1] + 4)
-	Bases.spinning(mia)
-	check("...the next battle counts from nothing, on top of what they have", Bases.spun(mia).n == 0 and Bases.spun(mia).made == nil and save.silk.n == 4)
-	save.queue = table.create(Config.Economy.waiting + 3, "Common")
-	local line = cocoons()
-	Bases.spin(mia, C.needs[2])
-	check("...a real one, however long their line is: that's what it says", #spuns() == 2 and cocoons() == line + 1)
-	-- (What a battle can come to: something for everything, and no more than so much of any of it.)
-	local idle = Silk.of({ hits = 0, outs = 0, grabs = 0, snatched = 0 }, 0)
-	local wild = Silk.of({ hits = 900, outs = 900, grabs = 900, snatched = 900 }, 900)
-	check("...nothing for nothing, and there's a most", idle == 0 and wild == C.most.hold * C.hold + C.most.hits * C.hit + C.most.outs * C.out + C.most.grabs * C.grab + C.most.steals * C.steal, wild)
-	check("...no luck in it: a set list, and a few that go round after it", Silk.cocoon(0) == C.cocoons[1] and Silk.cocoon(#C.cocoons) == C.after[1] and Silk.cocoon(#C.cocoons + #C.after) == C.after[1] and Silk.need(1000) == C.needs[#C.needs])
-	for k = 1, #C.cocoons + #C.after do
-		assert(Config.Rarities[Silk.cocoon(k - 1)], "no such cocoon")
-	end
-	save.queue, save.hatching, Load.sent = {}, {}, {}
 	quit(mia)
 	tick(1)
 

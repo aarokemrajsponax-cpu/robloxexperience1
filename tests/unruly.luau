@@ -157,8 +157,7 @@ Round.onReport = function(player, r)
 		keeps.battles += 1
 		keeps.with += if keeps.any then 1 else 0
 		keeps.any = false
-		local made = if Round.spun then Round.spun(player) else nil
-		say("BATTLE", string.format("held %d s, %d hits, %d out, %d grabs, won %d%s", r.held, r.hits, r.outs, r.grabs, r.won, if made then ", silk " .. made.n else ""))
+		say("BATTLE", string.format("held %d s, %d hits, %d out, %d grabs, won %d", r.held, r.hits, r.outs, r.grabs, r.won))
 	end
 	return onReport(player, r)
 end

@@ -21,6 +21,7 @@ local Contest = require(ReplicatedStorage.Shared.Contest)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Guard = require(script.Parent.Parent.Guard)
 local Match = require(script.Parent.Parent.Match)
@@ -28,7 +29,6 @@ local Surprises = require(script.Parent.Parent.Surprises)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
-local Silk = require(ReplicatedStorage.Shared.Silk)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
@@ -42,7 +42,7 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Pet", "Charge", "Wants", "Unleashed", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
 type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
@@ -142,13 +142,6 @@ end
 -- Somebody who isn't in the arena has pressed a button (Services/Court).
 RoundService.elsewhere = function(_player: Player, _button: unknown, _now: number) end
 RoundService.onWin = function(_player: Player, _rarity: string) end
--- The cocoon they're spinning for themselves, win or lose (Shared/Silk): a battle's begun for them; what they've
--- done in it so far comes to `total`; and what it all came to.
-RoundService.onSpinning = function(_player: Player) end
-RoundService.onSpin = function(_player: Player, _total: number) end
-RoundService.spun = function(_player: Player): { n: number, made: string? }?
-	return nil
-end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.income = function(_player: Player): number -- what their pets earn a second
 	return 0
@@ -202,6 +195,7 @@ local function show(id: number)
 	part:SetAttribute("HolderName", if object.holder then nameOf(object.holder) else nil)
 	part:SetAttribute("Last", object.last)
 	part:SetAttribute("LastName", if object.last then nameOf(object.last) else nil)
+	part:SetAttribute("Owed", if object.state ~= "held" and object.owedUntil > os.clock() then object.owed else nil)
 	part:SetAttribute("Grip", if object.maxGrip > 0 then math.clamp(math.floor(object.grip / object.maxGrip * 100 + 0.5), 0, 100) else 0)
 	-- (How much tighter their grip has grown for holding on, in per cent.)
 	local holder = if object.holder then m.contest.fighters[object.holder] else nil
@@ -230,6 +224,11 @@ local function showFighter(id: string, now: number)
 	end
 	set("Health", math.ceil(fighter.health))
 	set("Out", fighter.outUntil ~= nil)
+	-- (Their pet, how full its meter is, and till when it's out: Config.Unleash.)
+	set("Pet", m.pets[id])
+	set("Charge", math.floor(fighter.charge))
+	set("Wants", if fighter.wants then true else nil)
+	set("Unleashed", clock(fighter.effects.Unleashed))
 	set("Bubble", clock(fighter.bubbleUntil))
 	set("Boost", clock(fighter.boostAt + Config.Boost.time))
 	set("BoostReady", clock(m.contest:boostReady(id)))
@@ -447,13 +446,18 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
-	RoundService.onSpinning(player)
 	local lent = RoundService.lend(player, whole)
 	local weapon, slots = Try.with(lent, RoundService.weapon(player), RoundService.slots(player))
 	m:addFighter(body, RoundService.levels(player), k, weapon, slots, RoundService.skill(player))
 	m.contest.fighters[body.id].fresh = RoundService.learning(player)
 	m.contest.fighters[body.id].ease = RoundService.ease(player)
 	m.contest.fighters[body.id].comeback = RoundService.comeback(player)
+	-- (The one that walks with them is the one they unleash: Services/Bases has it on the player.)
+	local buddy = player:GetAttribute("Buddy")
+	local its = if type(buddy) == "string" then string.split(buddy, ":") else {}
+	if its[1] and Pets.byId[its[1]] then
+		m.pets[body.id] = its[1] .. ":" .. (its[2] or "")
+	end
 	local battle = RoundService.first(player)
 	if battle then
 		m:first(body.id, battle, RoundService.skill(player))
@@ -569,7 +573,8 @@ end
 
 -- The wait before a round. The arena it will be in comes out now (nobody is on its floor: whoever is
 -- staying on goes to the stand, where the whole of it can be seen).
-local function rest(now: number)
+-- `eager`: everybody who was in the last one asked for another before it was off the screen, so nobody waits.
+local function rest(now: number, eager: boolean?)
 	local map = RoundService.mapFor(number + 1)
 	if map ~= Room.map then
 		for player in aboard do
@@ -580,7 +585,7 @@ local function rest(now: number)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Twist", nil)
 	state:SetAttribute("Storm", nil)
-	enter("Break", now, howLong())
+	enter("Break", now, if eager then R.straight else howLong())
 end
 
 -- What's different about the next round, if anything: rolled by the chances in Config, never the
@@ -925,23 +930,6 @@ local function report(m: Match.Match, players: number)
 	end
 end
 
--- What everybody has done so far, as silk for a cocoon of their own (Shared/Silk): counted as they go, so it's
--- theirs whatever happens next. `over`: whoever saw the whole battle out, and took part, gets some for that too.
-local spinAt = -math.huge
-local function spin(m: Match.Match, now: number, over: boolean)
-	if now < spinAt and not over then
-		return
-	end
-	spinAt = now + Config.Silk.beat
-	for id, rider in riders do
-		local d = m.report.did[id]
-		if d then
-			local through = over and rider.whole and d.swings + d.grabs >= Config.Economy.tried
-			RoundService.onSpin(rider.player, Silk.of(d, m.report.held[id] or 0) + (if through then Config.Silk.played else 0))
-		end
-	end
-end
-
 local function finish(now: number)
 	local m = match
 	if not m then
@@ -967,10 +955,10 @@ local function finish(now: number)
 		return Config.Rarities[a.rarity].order > Config.Rarities[b.rarity].order
 	end)
 	-- What each did, and who was best at each thing. (Being best pays a little.)
-	local did: { [string]: { hits: number, outs: number, held: number } } = {}
+	local did: { [string]: { hits: number, outs: number, held: number, steals: number, longest: number } } = {}
 	for id in m.contest.fighters do
 		local d = m.report.did[id]
-		did[id] = { hits = if d then d.hits else 0, outs = if d then d.outs else 0, held = math.floor(m.report.held[id] or 0) }
+		did[id] = { hits = if d then d.hits else 0, outs = if d then d.outs else 0, held = math.floor(m.report.held[id] or 0), steals = if d then d.snatched else 0, longest = math.floor(m.report.longest[id] or 0) }
 	end
 	local best: { { [string]: any } } = {}
 	for _, kind in { "held", "hits", "outs" } do
@@ -1017,12 +1005,7 @@ local function finish(now: number)
 	for id, rider in riders do
 		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
-	Steady.run("Silk", spin, m, now, true)
-	local silk = {}
-	for id, rider in riders do
-		silk[id] = RoundService.spun(rider.player)
-	end
-	Net.event("Results"):FireAllClients({ number = number, wins = wins, silk = silk, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
 	-- (Somebody new who got here half way through hasn't had a round yet: the next one's on the house.)
 	for _, rider in riders do
 		local ticket = aboard[rider.player]
@@ -1150,7 +1133,7 @@ local function watch(m: Match.Match, now: number)
 	end
 end
 
-local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, ability1 = true, ability2 = true, ability3 = true, ability4 = true }
+local BUTTONS: { [string]: boolean } = { grab = true, action = true, drop = true, boost = true, unleash = true, ability1 = true, ability2 = true, ability3 = true, ability4 = true }
 function RoundService.press(player: Player, button: unknown, now: number)
 	local m = match
 	local id = Bodies.idOf(player)
@@ -1409,7 +1392,6 @@ function RoundService.step(now: number, dt: number)
 		Steady.run("Surprise", surprised, m, now)
 		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))
 		Steady.run("Screens", showAll, m, now)
-		Steady.run("Silk", spin, m, now, false)
 		if now >= endsAt then
 			Steady.run("Finish", finish, now)
 			if phase == "Fight" then
@@ -1430,13 +1412,28 @@ function RoundService.step(now: number, dt: number)
 				end
 			end
 		end
+		-- (They all want another: there's nobody left to read the results to.)
+		local still, more = 0, 0
+		for _, rider in riders do
+			local ticket = aboard[rider.player]
+			if ticket and not RoundService.going(rider.player) then
+				still += 1
+				more += if ticket.again then 1 else 0
+			end
+		end
+		local eager = still > 0 and more == still
+		if eager and endsAt - now > R.skip then
+			enter("Results", now, R.skip)
+		end
 		if now >= endsAt then
 			for player, ticket in aboard do
+				-- (Whoever pressed for another has as good as voted to start it.)
+				ticket.vote = ticket.vote or ticket.again
 				ticket.again = false
 				player:SetAttribute("Staying", nil)
 			end
 			clear()
-			rest(now)
+			rest(now, eager)
 		end
 	end
 end

@@ -76,7 +76,14 @@ do
 	Tension.reset()
 	s.cocoons[1].grip, s.left = 100, 45
 	run(0.1)
-	check("half way: how many are still free", line() == "Half way! 2 cocoons still free!", line())
+	check("half way: nothing's said, there's nothing to do about it", line() == nil, line())
+	Tension.reset()
+	s.holding, s.left = true, 8
+	s.rivals = { { id = "a", name = "Mia", at = V(18, 3, 0), idle = false }, { id = "b", name = "Bo", at = V(0, 3, -22), idle = false }, { id = "c", name = "Cy", at = V(0, 3, 60), idle = false }, { id = "d", name = "Di", at = V(4, 3, 0), idle = true } }
+	run(1)
+	check("how many are after what you're holding: whoever's near, and on their feet", Tension.after() == 2, Tension.after())
+	Tension.reset()
+	s.rivals, s.holding = { s.rivals[1] }, false
 	Tension.reset()
 	s.new, s.left = true, 80
 	s.cocoons[1].holder = "a"
@@ -287,6 +294,38 @@ tick(1.4)
 check("stuck inside a wall: put back in the open within a second and a half", inside and not Room.walled(mine.feet()), tostring(inside) .. " " .. tostring(mine.feet()))
 check("...where they were last standing", (mine.feet() - V(0, 0, 60)).Magnitude < 12, tostring(mine.feet()))
 
+-- Their own pet, let out.
+do
+	local Workspace = Load.dm:GetService("Workspace")
+	server(function()
+		mine.place(V(0, 0, 60), V(0, 0, -1))
+		match.bodies.bot1.place(V(8, 0, 48), V(0, 0, 1))
+		contest.fighters.bot1.health, contest.fighters.bot1.bubbleUntil = 100, -1
+		me.charge, me.bubbleUntil = 40, -1
+	end)
+	tick(0.3)
+	local b = find("Fight/Unleash")
+	check("the button with their pet on it, filling", b ~= nil and b.Visible and b:GetAttribute("Level") >= 40 and b:GetAttribute("Level") < 60 and b.Face.Picture:FindFirstChild("Pet") ~= nil, b and b:GetAttribute("Level"))
+	Play.key("R")
+	tick(0.3)
+	check("...pressed too soon: nothing, but it says why", ava.Character:GetAttribute("Unleashed") == nil and Workspace:FindFirstChild("Unleashed") == nil)
+	server(function()
+		contest:fill("p501", 100, Load.clock)
+	end)
+	tick(0.3)
+	check("full: the button says so, and glows", b.Does.Text == "UNLEASH!" and find("Fight/Shine").Visible, b.Does.Text)
+	Play.key("R")
+	Play.key("R")
+	tick(0.5)
+	local folder = Workspace:FindFirstChild("Unleashed")
+	check("pressed: there it is, once", folder ~= nil and folder:FindFirstChild("Giant") ~= nil and #folder:GetChildren() >= 1 and ava.Character:GetAttribute("Unleashed") ~= nil)
+	tick(1)
+	check("...it stomps, and whoever was near is hurt and thrown", contest.fighters.bot1.health < 100 and contest.fighters.bot1.health > 60, contest.fighters.bot1.health)
+	check("...and the button counts down till it goes", tonumber(b.Face.Wait.Text) ~= nil and tonumber(b.Face.Wait.Text) >= 5, b.Face.Wait.Text)
+	tick(9.5)
+	check("...and it's gone, with nothing left lying about", #folder:GetChildren() == 0 and ava.Character:GetAttribute("Unleashed") == nil, #folder:GetChildren())
+end
+
 -- The last stretch.
 local boosted = false
 for _ = 1, 100 * 20 do
@@ -302,12 +341,35 @@ end)
 local waiting = contest:boostReady("p501") > Load.clock + 2
 tick(1.3)
 boosted = contest:boostReady("p501") <= Load.clock
-check("with twenty seconds left everybody's Boost is back", waiting and match.rushed and boosted, tostring(waiting) .. " " .. tostring(boosted))
-check("...and the screen says so", string.find(find("Fight/Top/Line").Text, "^Last 20! Boost is ready") ~= nil, find("Fight/Top/Line").Text)
+check("as the ring starts to close everybody's Boost is back", waiting and match.rushed and boosted, tostring(waiting) .. " " .. tostring(boosted))
+check("...and the screen says so", string.find(find("Fight/Top/Line").Text, "^The ring's closing!") ~= nil, find("Fight/Top/Line").Text)
 local bots = 0
 for id in match.brains do
 	bots += if contest:boostReady(id) <= Load.clock or contest.fighters[id].boostAt > Load.clock - 2 then 0 else 1
 end
 check("...for the computer players as well", bots == 0, bots)
+do
+	local Workspace = Load.dm:GetService("Workspace")
+	local ring = Workspace:FindFirstChild("Closing")
+	check("...and there it is", ring ~= nil and #ring:GetChildren() > 80, ring and #ring:GetChildren())
+	Play.untilPhase("Results", 40)
+	tick(1.2)
+	check("the end: the ring goes with it", Workspace:FindFirstChild("Closing") == nil)
+	-- (Straight into another: the same key that picks one up.)
+	local from = Load.clock
+	for _ = 1, 40 do
+		if not find("Fight/Results").Visible then
+			tick(0.1)
+		end
+	end
+	tick(0.5)
+	if Play.touch then
+		Play.press("Fight/Results/Again")
+	else
+		Play.key("E")
+	end
+	Play.untilPhase("Fight", 12)
+	check("Play again, and there's another fight on in under nine seconds", Play.phase() == "Fight" and Load.clock - from < 9, Load.clock - from)
+end
 check("nothing broke, on any frame", next(Play.broken) == nil)
 Load.done()

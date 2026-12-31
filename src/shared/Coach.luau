@@ -25,6 +25,8 @@ export type See = {
 	shove: boolean, -- it's ready
 	boost: boolean,
 	trick: { name: string, slot: number }?, -- a power that would help just now, that they've never used
+	ring: boolean?, -- it's closing (Shared/Closing), and they're outside it or soon will be
+	pet: boolean?, -- their meter's full, and they haven't pressed it
 	thief: string?, -- somebody's just had theirs off them, and still has it: his name
 }
 -- `to`: what it's about, so that it can be seen whether they're getting any nearer to it.
@@ -35,15 +37,20 @@ local C, R = Config.Contest, Config.Round
 function Coach.next(s: See): Step?
 	local touch = s.touch
 	if s.phase == "Look" then
-		-- (Everybody's on the move already: whoever stands and waits for GO has nothing left to pick up.)
+		-- (Everybody's on the move already: whoever stands and waits for SNATCH has nothing left to pick up.)
 		if not s.free then
 			return nil
 		elseif s.reach then
-			return { id = "ready", text = "Stay close to this one. You can grab it at GO!", hot = false, to = "free" }
+			return { id = "ready", text = "Stay close to it. Grab it at SNATCH!", hot = false, to = "free" }
 		end
 		return { id = "go", text = "Pick a cocoon, and get close to it.", hot = false, to = "free" }
 	elseif s.phase ~= "Fight" then
 		return nil
+	end
+	if s.ring then
+		return { id = "ring", text = "The ring's closing! Run to the middle!", hot = true }
+	elseif s.pet then
+		return { id = "unleash", text = "Press it! Unleash your pet!", hot = true, button = "Unleash" }
 	end
 	if s.holding then
 		if s.shove and s.close and s.close <= C.shoveReach then
@@ -96,6 +103,10 @@ function Coach.patience(help: number, id: string, times: number, said: number, l
 		return nil -- (they've seen it; they've other plans)
 	elseif id == "back" and help > 0 then
 		return 0.3 -- (it's running away with it: no use saying so later)
+	elseif id == "ring" then
+		return 0.2
+	elseif id == "unleash" then
+		return if times > 0 and not lost then nil else 0.2
 	elseif id == "trick" then
 		return 0.2 -- (once for each power: whoever has it, whenever it is)
 	elseif lost then
