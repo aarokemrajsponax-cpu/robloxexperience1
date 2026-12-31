@@ -2041,6 +2041,7 @@ local function draw(passed: number)
 	view.results, view.pay, view.again = results, pay, Home.againText()
 	view.best, view.did, view.steal, view.told = best, did, steal, told
 	view.toward = if results then Home.toward() else nil
+	view.new = if results then Home.fresh(results) else nil
 	view.staying = if results then staying() else nil
 	view.ready, view.here = tonumber(state:GetAttribute("Ready")), tonumber(state:GetAttribute("Here"))
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))

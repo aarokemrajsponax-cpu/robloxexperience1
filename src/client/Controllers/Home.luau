@@ -475,6 +475,19 @@ local function road(y: You): (Road.Stop?, number, string)
 	return stop, steps, if stop.cocoon then stop.cocoon .. " cocoon" else Short.money(Road.pay(stop, y.income or 0))
 end
 
+-- And how many of the pets in the cocoon they've won they haven't found. (Not for a season's or an event's: what's
+-- in those isn't always the same.)
+function Home.fresh(wins: { { rarity: string, mine: boolean? } }): { rarity: string, new: number, all: number }?
+	local y = you
+	for _, w in wins do
+		if y and w.mine and table.find(Economy.RARITIES, w.rarity) then
+			local have, all = Economy.set(y.save.found, w.rarity)
+			return { rarity = w.rarity, new = all - have, all = all }
+		end
+	end
+	return nil
+end
+
 -- For a round's results: how far it is to what's next on the road; or once that's been walked, the one of the
 -- day's goals nearest to done, or their next rank with their weapon if that's nearer.
 function Home.toward(): { line: string, icon: string, did: number, most: number, pay: string, cocoon: string? }?

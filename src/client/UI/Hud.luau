@@ -59,6 +59,7 @@ export type View = {
 	best: { Best }?, -- who was best at what, this round
 	did: Did?, -- what you did in it
 	toward: Toward?,
+	new: { rarity: string, new: number, all: number }?, -- (of the pets in the cocoon you won, how many you haven't found)
 	steal: Steal?, -- the late steal that decided a cocoon, if there was one
 	told: { kind: string, who: string, n: number }?, -- who did best out of the round's surprise ("You", or a name)
 	over: boolean?, -- time's up, and the results are a moment away
@@ -817,7 +818,7 @@ end
 local STAYING = Color3.fromRGB(150, 240, 160)
 local BEST: { [string]: string } = { held = "Longest hold", hits = "Most hits", outs = "Most KOs" }
 
-local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?, told_: { kind: string, who: string, n: number }?, toward: Toward?)
+local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Steal?, told_: { kind: string, who: string, n: number }?, toward: Toward?, new: { rarity: string, new: number, all: number }?)
 	local card: Frame = parts.card
 	card.Visible = wins ~= nil
 	cardAge = 0
@@ -846,7 +847,7 @@ local function drawResults(wins: { Win }?, best: { Best }?, d: Did?, steal: Stea
 		parts.prize.Size = UDim2.fromOffset(if small then 124 else 190, if small then 124 else 190)
 		parts.title.Text = if Config.Rarities[mine].season or Config.Rarities[mine].event then mine .. " cocoon!" elseif Config.Rarities[mine].show >= 2 then Short.one(string.upper(mine), true) .. " COCOON!" else "You won a cocoon!"
 		parts.title.TextColor3 = Look.WHITE
-		parts.sub.Text = Pets.tier(mine) .. ". There's a pet inside."
+		parts.sub.Text = Pets.tier(mine) .. ". " .. (if new and new.rarity == mine and new.new > 0 then new.new .. " of " .. new.all .. " pets new to you!" else "There's a pet inside.")
 		if steal and steal.who == "You" then
 			parts.title.Text = "STOLEN AT " .. at(steal) .. "!"
 			parts.sub.Text = "Straight out of " .. steal.whom .. (if string.sub(steal.whom, -1) == "s" then "' hands." else "'s hands.")
@@ -1447,7 +1448,7 @@ function Hud.update(v: View, step: number?)
 
 	if v.results ~= parts.shown then
 		parts.shown = v.results
-		drawResults(v.results, v.best, v.did, v.steal, v.told, v.toward)
+		drawResults(v.results, v.best, v.did, v.steal, v.told, v.toward, v.new)
 	end
 	if v.results then
 		-- (It counts up, once the card has landed.)
