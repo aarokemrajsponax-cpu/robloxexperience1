@@ -161,7 +161,7 @@ local Config = {
 		swipeGrip = 75,
 		swipeThrow = 11,
 		botsFrom = 20, -- seconds into a battle before a computer player does it...
-		botsWait = 9, -- ...and between one of theirs and the next
+		botsWait = 13, -- ...and between one of theirs and the next
 		lent = "hamster", -- whoever has no pet yet is lent this one
 		tall = { 14, 14.6, 15.2, 16, 17, 18, 19, 19.4, 19.7, 20 }, -- studs, by how rare it is
 	},

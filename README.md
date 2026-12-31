@@ -70,7 +70,7 @@ thrown back, whatever they were holding flies out of their hands, and for 0.8 se
 pick that up. (A Bubble Shield, or having just come back in, keeps you safe.) For seven seconds more it goes about with
 them, bringing its paw down on whoever has a cocoon (the mark on the floor says where, 0.7 seconds before), or stands
 guard over theirs, and they run faster and hit looser. Every pet is exactly as strong as every other; finer ones are only
-bigger to look at. Whoever has none is lent a hamster. Two giants at once at most, and a computer player's goes home if a
+bigger to look at. Whoever has none is lent a hamster. Two giants at once at most, theirs with a rest between, and a computer player's goes home if a
 person wants the place. The rules are in `src/shared/Contest.luau` and `src/server/Giants.luau`, the numbers are
 `Config.Unleash`, and what it looks like is `src/client/Views/GiantView.luau`.
 
