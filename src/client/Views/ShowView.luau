@@ -350,18 +350,8 @@ function ShowView.clear()
 	playing = ""
 end
 
--- Which sky there should be, `t` seconds into it. (It changes in the scene at the start, as he does it.)
-function ShowView.kind(plan: Shows.Plan, t: number): string?
-	if t < S.beat then
-		return nil
-	end
-	for _, act in plan.acts do
-		if t < act.to then
-			return act.kind
-		end
-	end
-	return nil
-end
+-- Which sky there should be, `t` seconds into it.
+ShowView.kind = Shows.kind
 
 -- `at`: where they're standing; `eye`: where it's seen from.
 function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)

@@ -382,13 +382,19 @@ local NIGHT = Color3.fromRGB(196, 200, 255)
 function Effects.gloom(much: number)
 	gloom = if Effects.calm then much * 0.4 else much
 end
+-- All of the lights out, or nearly (0 to 1), for as long as it's said to be (Views/PokeView).
+local dark = 0
+local OUT = Color3.fromRGB(104, 108, 184)
+function Effects.dark(much: number)
+	dark = if Effects.calm then much * 0.5 else much
+end
 local function light(dt: number)
 	glare = math.max(0, glare - dt * 2.4)
 	hush = math.max(0, hush - dt)
 	dim += math.clamp(gloom - dim, -dt * 3, dt * 6)
 	local e = final
 	blow = math.max(0, blow - dt)
-	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 and blow <= 0 then
+	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 and dark <= 0 and blow <= 0 then
 		if e and e.Enabled then
 			e.Enabled = false
 		end
@@ -403,11 +409,11 @@ local function light(dt: number)
 	end
 	if e then
 		e.Enabled = true
-		e.Contrast = grown * 0.14 + dim * 0.2
+		e.Contrast = grown * 0.14 + dim * 0.2 + dark * 0.12
 		-- (Out at once, and back over the time it takes to breathe in.)
 		e.Saturation = grown * 0.16 - math.min(1, hush / 0.3) * 0.75
-		e.TintColor = Palette.White:Lerp(WARM, grown):Lerp(NIGHT, dim)
-		e.Brightness = glare * glare * 0.22 - dim * 0.13
+		e.TintColor = Palette.White:Lerp(WARM, grown):Lerp(NIGHT, dim):Lerp(OUT, dark)
+		e.Brightness = glare * glare * 0.22 - dim * 0.13 - dark * 0.1
 		if blow > 0 then
 			local t = BLOW - blow
 			if t < 0.09 then

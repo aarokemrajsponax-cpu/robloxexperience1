@@ -18,6 +18,7 @@ local Data = require(script.Parent.Data)
 local Codes = require(script.Parent.Codes)
 local Court = require(script.Parent.Court)
 local Party = require(script.Parent.Party)
+local Pokes = require(script.Parent.Pokes)
 local Risk = require(script.Parent.Risk)
 local Season = require(script.Parent.Season)
 local Shows = require(script.Parent.Shows)
@@ -87,6 +88,9 @@ function HEAR.show(m)
 end
 function HEAR.showStop()
 	Shows.stop()
+end
+function HEAR.poke(m)
+	Pokes.go(m.id, m.seed, m.who)
 end
 function HEAR.codes()
 	Codes.refresh()
@@ -206,6 +210,7 @@ local function wear(player: Player)
 	player:SetAttribute("Hidden", if p.hidden then true else nil)
 	player:SetAttribute("BigAura", if p.aura ~= "Off" then p.aura else nil)
 	Bases.free(player, home and moves(p))
+	Pokes.wear(player) -- (never two sizes at once: their own goes first)
 	pcall(function()
 		character:ScaleTo(p.size)
 	end)
@@ -279,6 +284,16 @@ function ACT.showStop(_player, about)
 	local ok, why = act({ act = "showStop" }, about.all == true)
 	Shows.forget()
 	return ok, if not on then "Nothing was on here." elseif ok then "Stopped." else why
+end
+
+-- One tap: something big happens to everybody, there and then.
+function ACT.poke(player, about)
+	if type(about.id) ~= "string" or not Config.Shows.Pokes[about.id] then
+		return false, "That can't be done."
+	elseif not Pokes.ready(about.id) then
+		return false, "It's only just gone off."
+	end
+	return act({ act = "poke", id = about.id, seed = math.random(1, 1e7), who = player.UserId }, about.all == true)
 end
 
 local SAID = {
@@ -583,6 +598,11 @@ end
 
 function Owner.start()
 	Bases.more.owner = ask
+	Pokes.big = function(player: Player): boolean
+		local p = powers[player]
+		return p ~= nil and p.size ~= 1
+	end
+	Pokes.onPace = wear
 	local function watch(player: Player)
 		arrived(player)
 		player:GetAttributeChangedSignal("Place"):Connect(function()

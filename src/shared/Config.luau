@@ -708,21 +708,21 @@ local Config = {
 		coinStays = 8,
 		instead = 45, -- (nobody's pet would be better for it: so many seconds' money)
 		-- `mutation`: what it leaves on a pet; without one it's money that comes down. What each looks like is a file
-		-- of its own in client/Fx/Sky.
+		-- of its own in client/Fx/Sky. `twist`: what it does to everybody for as long as it's on (Twists, below).
 		Acts = {
 			Thunder = { order = 1, name = "Thunderstorm", mutation = "Shocked", colour = Color3.fromRGB(255, 214, 40), line = "Lightning makes pets Shocked!" },
 			Blizzard = { order = 2, name = "Blizzard", mutation = "Frozen", colour = Color3.fromRGB(116, 200, 255), line = "Falling ice makes pets Frozen!" },
 			Meteors = { order = 3, name = "Meteor Shower", mutation = "Molten", colour = Color3.fromRGB(255, 106, 26), line = "Meteors make pets Molten!" },
-			Galaxy = { order = 4, name = "Galaxy", mutation = "Cosmic", colour = Color3.fromRGB(196, 84, 255), line = "Starlight makes pets Cosmic!" },
+			Galaxy = { order = 4, name = "Galaxy", mutation = "Cosmic", twist = "moon", colour = Color3.fromRGB(196, 84, 255), line = "Starlight makes pets Cosmic!" },
 			Gold = { order = 5, name = "Gold Rain", colour = Color3.fromRGB(255, 194, 46), line = "It's raining money. Run and grab it!" },
 			Volcano = { order = 6, name = "Volcano", mutation = "Molten", colour = Color3.fromRGB(255, 86, 40), line = "It's erupting! Lava makes pets Molten!" },
 			Tornado = { order = 7, name = "Tornado", colour = Color3.fromRGB(150, 196, 214), line = "The twister's full of money. Chase it!" },
-			BlackHole = { order = 8, name = "Black Hole", mutation = "Cosmic", colour = Color3.fromRGB(150, 104, 255), line = "It's eating the sky! Pets turn Cosmic!" },
+			BlackHole = { order = 8, name = "Black Hole", mutation = "Cosmic", twist = "moon", colour = Color3.fromRGB(150, 104, 255), line = "It's eating the sky! Pets turn Cosmic!" },
 			Aliens = { order = 9, name = "Alien Invasion", mutation = "Alien", colour = Color3.fromRGB(110, 230, 130), line = "Their beams make pets Alien!" },
-			Ocean = { order = 10, name = "Under the Sea", mutation = "Bubbly", colour = Color3.fromRGB(60, 190, 214), line = "Bubbles make pets Bubbly!" },
-			Candy = { order = 11, name = "Candy Storm", mutation = "Candied", colour = Color3.fromRGB(255, 128, 176), line = "Falling sweets make pets Candied!" },
+			Ocean = { order = 10, name = "Under the Sea", mutation = "Bubbly", twist = "moon", colour = Color3.fromRGB(60, 190, 214), line = "Bubbles make pets Bubbly!" },
+			Candy = { order = 11, name = "Candy Storm", mutation = "Candied", twist = "fast", colour = Color3.fromRGB(255, 128, 176), line = "Falling sweets make pets Candied!" },
 			Blossom = { order = 12, name = "Blossom Storm", mutation = "Blooming", colour = Color3.fromRGB(255, 160, 190), line = "Petals make pets Blooming!" },
-			Disco = { order = 13, name = "Dance Party", colour = Color3.fromRGB(255, 120, 214), line = "Everybody dance! Money's coming down!" },
+			Disco = { order = 13, name = "Dance Party", twist = "heads", colour = Color3.fromRGB(255, 120, 214), line = "Everybody dance! Money's coming down!" },
 			Spooky = { order = 14, name = "Fright Night", mutation = "Haunted", colour = Color3.fromRGB(255, 146, 60), line = "Ghost fire makes pets Haunted!" },
 			Fireworks = { order = 15, name = "Fireworks", colour = Color3.fromRGB(255, 206, 92), line = "Every rocket drops money. Grab it!" },
 			-- (These come with something to find: Hunts, below.)
@@ -732,8 +732,46 @@ local Config = {
 			Love = { order = 19, name = "Love Letters", colour = Color3.fromRGB(255, 104, 140), line = "Catch the letters. One has a gold heart!" },
 			Clovers = { order = 20, name = "Lucky Clovers", colour = Color3.fromRGB(96, 206, 110), line = "Pick the clovers. One has four leaves!" },
 			NewYear = { order = 21, name = "Happy New Year", colour = Color3.fromRGB(255, 214, 120), line = "Here it comes..." },
-			Chaos = { order = 30, name = "Everything at once", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
+			Chaos = { order = 30, name = "Everything at once", twist = "moon", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
 		},
+		-- One tap on the owner's panel, whenever they like: short, big, and over by itself, wherever anybody is
+		-- (Services/Pokes does what matters in it, client/Views/PokeView draws it). `seconds`: how long it's on.
+		-- `twist`: what it does to everybody for all of that. `pay`: money for everyone, the same for each. `holds`: how
+		-- long everybody on the island's held still.
+		Pokes = {
+			Launch = { order = 1, name = "Launch", line = "Everyone's thrown sky high", colour = Color3.fromRGB(94, 190, 255), seconds = 5 },
+			Boom = { order = 2, name = "Boom", line = "A shockwave, right out of you", colour = Color3.fromRGB(255, 142, 54), seconds = 3 },
+			Quake = { order = 3, name = "Quake", line = "The ground cracks open", colour = Color3.fromRGB(232, 128, 60), seconds = 4.6 },
+			Bolt = { order = 4, name = "Bolt", line = "Lightning in a ring", colour = Color3.fromRGB(255, 214, 40), seconds = 3.6 },
+			Meteor = { order = 5, name = "Meteor", line = "An enormous one, far off", colour = Color3.fromRGB(255, 106, 26), seconds = 9 },
+			Giant = { order = 6, name = "Giant", line = "A colossal pet pops up", colour = Color3.fromRGB(196, 132, 255), seconds = 8.4 },
+			Raccoons = { order = 7, name = "Stampede", line = "Twenty raccoons, running", colour = Color3.fromRGB(214, 160, 110), seconds = 8 },
+			Spotlight = { order = 8, name = "Spotlight", line = "Everyone looks at you", colour = Color3.fromRGB(255, 226, 140), seconds = 8 },
+			Dance = { order = 9, name = "Dance", line = "Everyone dances", colour = Color3.fromRGB(255, 120, 214), seconds = 9 },
+			Confetti = { order = 10, name = "Confetti", line = "Paper, everywhere", colour = Color3.fromRGB(246, 184, 44), seconds = 9 },
+			Fireworks = { order = 11, name = "Fireworks", line = "Ten seconds of them", colour = Color3.fromRGB(255, 206, 92), seconds = 10 },
+			Coins = { order = 12, name = "Money rain", line = "The same for everyone", colour = Color3.fromRGB(255, 194, 46), seconds = 10, pay = 250 },
+			Bubble = { order = 13, name = "Bubbles", line = "Big ones, to pop", colour = Color3.fromRGB(120, 214, 236), seconds = 9 },
+			Dark = { order = 14, name = "Lights out", line = "It's dark, and everyone glows", colour = Color3.fromRGB(120, 110, 220), seconds = 8 },
+			Freeze = { order = 15, name = "Freeze", line = "Everyone's a block of ice", colour = Color3.fromRGB(150, 220, 255), seconds = 4, holds = 2 },
+			Heads = { order = 16, name = "Big heads", line = "Big heads for a minute!", colour = Color3.fromRGB(255, 160, 92), seconds = 60, twist = "heads" },
+			Moon = { order = 17, name = "Moon jumps", line = "Moon jumps for a minute!", colour = Color3.fromRGB(196, 206, 255), seconds = 60, twist = "moon" },
+			Fast = { order = 18, name = "Fast", line = "Everyone's fast for a minute!", colour = Color3.fromRGB(255, 208, 66), seconds = 60, twist = "fast" },
+			Tiny = { order = 19, name = "Tiny", line = "Everyone's tiny for a minute!", colour = Color3.fromRGB(140, 224, 150), seconds = 60, twist = "tiny" },
+			Huge = { order = 20, name = "Huge", line = "Everyone's huge for a minute!", colour = Color3.fromRGB(240, 110, 96), seconds = 60, twist = "huge" },
+		} :: { [string]: { order: number, name: string, line: string, colour: Color3, seconds: number, twist: string?, pay: number?, holds: number? } },
+		pokeApart = 2, -- seconds before the same one again
+		-- What can be done to everybody for a while, one at a time: by a poke, or by a part of a show. On the island
+		-- (never in a battle, where it'd change the fight): `gravity`: times as much, and `hop`: how fast a jump
+		-- leaves the ground; `run`: times as fast; `size`: times as big. Anywhere, because it's only for the look of
+		-- it: `head`: times as big a head.
+		Twists = {
+			moon = { gravity = 0.36, hop = 58 },
+			fast = { run = 1.7 },
+			heads = { head = 2 },
+			tiny = { size = 0.5, head = 0.55 },
+			huge = { size = 2, head = 1.7 },
+		} :: { [string]: { gravity: number?, hop: number?, run: number?, size: number?, head: number? } },
 		-- (`acts`: "?" is one of the first three, never the same one twice; "*" is any sky there is, the same. After a
 		-- colon: what there is to find in it. `mix`: what comes down when it's all at once. `money`, `luck`: times as
 		-- much, for `boost` minutes from the start. `lights`: how many at a time. `gift`: a cocoon for everyone at the

@@ -35,6 +35,7 @@ local LISTS: { [string]: { Track } } = {
 	snowfall = { { id = 137108836673204, volume = 0.38, from = 24 } }, -- Dance of the Sugar Plum Fairy (Trailerized)
 	cosmos = { { id = 1835713365, volume = 0.315 } }, -- Dark Waltz
 	rush = { { id = 1837560230, volume = 0.24 } }, -- Classic Chase
+	dance = { { id = 1846368080, volume = 0.268 } }, -- Stadium Rave (A)
 }
 -- (If a place's own song can't be had, one from the same library.)
 local SPARE: { [string]: Track } = {
@@ -51,6 +52,7 @@ local SPARE: { [string]: Track } = {
 	snowfall = { id = 1837211641, volume = 0.33 }, -- The Enchanted Forest
 	cosmos = { id = 1837211641, volume = 0.33 }, -- The Enchanted Forest
 	rush = { id = 1846368080, volume = 0.268 }, -- Stadium Rave (A)
+	dance = { id = 1837560230, volume = 0.24 }, -- Classic Chase
 }
 
 local group = Instance.new("SoundGroup")
