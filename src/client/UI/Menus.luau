@@ -2400,12 +2400,18 @@ end
 
 local function settings(w: Panel.Window)
 	local s = save.settings
-	local high = math.min(if w.small then 74 else 92, (w.high - 30) / 4)
-	local function row(k: number, name: string, about: string): Frame
-		local f = card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high)
-		local t = words(f, "Name", name, if w.small then 19 else 25, high / 2 - (if w.small then 22 else 30), true)
+	-- (Where there's no room for five of them, what's only on or off goes side by side along the bottom.)
+	local tight = w.high < 310
+	local high = math.min(if w.small then 74 else 92, if tight then (w.high - 20) / 3 else (w.high - 40) / 5)
+	local function row(k: number, name: string, about: string?): Frame
+		local third = (w.wide - 20) / 3
+		local f = if about then card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high) else card(w.body, name, (k - 3) * (third + 10), 2 * (high + 10), third, high)
+		local t = words(f, "Name", name, if not about then 16 elseif w.small then 19 else 25, if about then high / 2 - (if w.small then 22 else 30) else high / 2 - 12, true)
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Position += UDim2.fromOffset(16, 0)
+		t.Position += UDim2.fromOffset(if about then 16 else 10, 0)
+		if not about then
+			return f
+		end
 		local a = words(f, "About", about, if w.small then 13 else 16, high / 2 + 2, false, Look.LILAC)
 		a.TextXAlignment = Enum.TextXAlignment.Left
 		a.Position += UDim2.fromOffset(16, 0)
@@ -2427,15 +2433,20 @@ local function settings(w: Panel.Window)
 			b.Position = UDim2.new(1, -16 - (6 - step) * (size + 6) + 6, 0.5, -size / 2)
 		end
 	end
-	for k, n in { { "Calm effects", "calm", "No screen shake, fewer sparks", "Calm" }, { "Orin's tips", "tips", "What he says when you haven't asked", "Tips" } } do
-		local f = row(k + 2, n[1], n[3])
-		local b = Look.button(f, n[4], UDim2.fromOffset(size * 3, size), if s[n[2]] then Palette.Lime else Palette.StoneDark, if s[n[2]] then "On" else "Off", if w.small then 17 else 22, function()
-			s[n[2]] = not s[n[2]]
+	for k, n in {
+		{ "Voices", "voices", "Orin and the battle announcer, out loud", "Voices" },
+		{ "Orin's tips", "tips", "What he says when you haven't asked", "Tips" },
+		{ "Calm effects", "calm", "No screen shake, fewer sparks", "Calm" },
+	} do
+		local f = row(k + 2, n[1], if tight then nil else n[3])
+		local long, on = if tight then 64 else size * 3, s[n[2]] ~= false
+		local b = Look.button(f, n[4], UDim2.fromOffset(long, size), if on then Palette.Lime else Palette.StoneDark, if on then "On" else "Off", if w.small then 17 else 22, function()
+			s[n[2]] = not on
 			Menus.onSetting(s)
 			Menus.ask("setting", { [n[2]] = s[n[2]] })
 			Menus.draw(true)
 		end)
-		b.Position = UDim2.new(1, -16 - size * 3, 0.5, -size / 2)
+		b.Position = UDim2.new(1, -(if tight then 8 else 16) - long, 0.5, -size / 2)
 	end
 end
 
@@ -2621,7 +2632,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 	end },
 	Settings = { title = "Settings", icon = "Cog", high = 500, draw = settings, of = function()
 		local s = save.settings
-		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips)
+		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips) .. " " .. tostring(s.voices)
 	end },
 }
 

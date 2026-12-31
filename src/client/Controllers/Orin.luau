@@ -190,7 +190,7 @@ function Orin.suggesting(): boolean
 end
 
 -- (What's no use once they've done it, and which part of the first minutes it belongs to.)
-local WHILE: { [string]: number } = { hello = First.OPEN, ready = First.OPEN, backWon = First.OPEN, pad = First.PAD, train = First.TRAIN, prize = First.FIGHT, done = 0 }
+local WHILE: { [string]: number } = { hello = First.OPEN, ready = First.PAD, backWon = First.PAD, pad = First.PAD, train = First.TRAIN, prize = First.FIGHT, done = 0 }
 -- (And what waits for something to finish: they aren't stronger until the workout's over.)
 local AFTER: { [string]: number } = { prize = Config.Economy.trainTime + 0.4, done = 2.4 }
 
@@ -390,7 +390,7 @@ function Orin.menu(which: Menu, first: Book.Line)
 		end
 	end
 	if which == "new" then
-		local now = Book.NEXT[if save.step == 0 then #Book.NEXT else save.step]
+		local now = Book.NEXT[if save.step == 0 or (First.set(save) and not Orin.passed) then #Book.NEXT else save.step]
 		if now then
 			add({ text = "What do I do now?" }, function()
 				run(now, back("new"))
@@ -661,7 +661,7 @@ local function wait_(at: Vector3, frame: CFrame): string
 	local p = frame:PointToObjectSpace(at)
 	local inside = p.Z < Plot.HALL.front + 1 and p.Z > Plot.HALL.back - 2 and math.abs(p.X) < Plot.HALL.right + 3
 	local step = save.step
-	if save.rides == 0 and step == First.OPEN and not First.locked(save) and not Orin.passed then
+	if First.set(save) and not Orin.passed then
 		-- (He leads the way, always a little ahead.)
 		return if p.Z < 0 then "door" elseif p.Z < 20 then "road" else "lift"
 	elseif step == First.OPEN then
@@ -690,18 +690,23 @@ local function notice(at: Vector3, ready: boolean)
 	local s = save
 	-- The first few minutes.
 	if s.step == First.OPEN then
-		if s.rides > 0 then
-			-- (Home from their first battle.)
-			if wonAt and not heard("backWon") then
-				lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
-			end
-			wonAt = nil
-		elseif not lesson("hello") and ready and word == nil and heard("hello") then
-			lesson("ready")
-		end
+		lesson("hello")
 		return
 	elseif s.step == First.PAD then
-		lesson("pad")
+		if s.rides == 0 and not Orin.passed then
+			if ready and word == nil then
+				lesson("ready")
+			end
+			return
+		end
+		-- (Home from their first battle.)
+		if wonAt and not heard("backWon") then
+			lesson(if s.won > (wonAt :: number) then "backWon" elseif hadOne then "backLost" else "backNone", "backWon")
+		end
+		wonAt = nil
+		if #s.hatching == 0 then
+			lesson("pad")
+		end
 		return
 	elseif s.step == First.TRAIN then
 		lesson("train")

@@ -29,6 +29,7 @@ local Storm = require(ReplicatedStorage.Shared.Storm)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
+local Voice = require(script.Parent.Parent.Fx.Voice)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Cue = require(script.Parent.Parent.UI.Cue)
 local Doors = require(script.Parent.Parent.UI.Doors)
@@ -175,8 +176,15 @@ local function apply(s: any)
 	Dress.calm = s.calm
 	Goodbye.calm = s.calm
 	Buy.calm, Talk.calm = s.calm, s.calm
+	Voice.set(s.voices ~= false, s.sounds)
 end
 Menus.onSetting = apply
+Talk.onSay = function(say)
+	Voice.say("Orin", say)
+end
+Talk.onQuiet = function()
+	Voice.hush("Orin")
+end
 
 -- What there is to see on the island, and which of it they've been to this time.
 local SIGHT: { [string]: Plot.Sight } = {}
@@ -536,6 +544,11 @@ function SHOW.hatched(e)
 	if y then
 		Panel.close(true)
 		alert = alert or e.new
+		if Bandit.given(e) then
+			-- (Their first: it's over their head, and opens there in a moment.)
+			HomeView.hide(tostring(e.uid), true)
+			return
+		end
 		Reveal.start(e, Plot.frame(y.base))
 	end
 end
@@ -1391,7 +1404,7 @@ local function patient(y: You, dt: number, at: Vector3?, serverNow: number, calm
 		return
 	end
 	local first = s.hatching[1]
-	if s.opened > 0 or not first or first.opens > serverNow or (s.rides == 0 and not Orin.passed) then
+	if s.opened > 1 or not first or first.opens > serverNow or s.rides == 0 then
 		ripe = 0
 		return
 	end
@@ -1437,16 +1450,17 @@ local function goal(y: You, at: Vector3?, serverNow: number): (string?, { Vector
 		local spot = Bandit.spot()
 		pressing = if at and Bandit.near(at) then "Use" else nil
 		return if spot then "Catch him! He's got your cocoon!" else "Your cocoon's back!", if spot and at and not Bandit.near(at) then { spot } else {}
-	elseif s.rides == 0 and s.step == First.OPEN and not First.locked(s) and not (Orin.passed and ready) then
-		-- (Straight up to their first battle: the rest makes more sense with something won. But if they've opened
-		-- theirs already, or would sooner not, then that's what comes next.)
+	elseif First.set(s) and not Orin.passed then
+		-- (Straight up to their first battle: the rest makes more sense with something won. But if they'd sooner
+		-- not, then what their pet has made is what comes next.)
 		if at and flat(at, Plot.CENTRE) < 26 then
 			pressing = "Use"
 			return "Ride up to your first battle!", {}
 		end
 		pressing = "Play"
-		return "Press PLAY and win a cocoon!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
-	elseif s.step == First.OPEN then
+		return "Press PLAY and win more cocoons!", if at then way(frame, at, Plot.CENTRE + Plot.out(Plot.turnOf(y.base)) * 24) else {}
+	elseif s.step == First.OPEN or (s.step ~= 0 and s.step ~= First.FIGHT and s.rides > 0 and ready) then
+		-- (Home with one they've won: that before anything.)
 		local first = ready or s.hatching[1]
 		if first then
 			local close = ready ~= nil and here ~= nil and here.ready and string.sub(here.title, 1, 5) == "Open "
@@ -1678,6 +1692,11 @@ function Home.start(screen: Vector2, touch: boolean)
 			you.save.orin.snatched = true
 			ask("orin", "snatched")
 			Orin.snatched()
+		end
+	end
+	Bandit.onOpen = function(e)
+		if you then
+			Reveal.start(e, Plot.frame(you.base))
 		end
 	end
 	Practice.onStart = Orin.robbed
@@ -1967,7 +1986,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		at = at,
 		eye = if camera then camera.CFrame.Position else at or Vector3.zero,
 		pad = waiting,
-		ready = first ~= nil and first.opens <= serverNow and not Bandit.on(),
+		ready = First.set(y.save) and not Bandit.on() and not Reveal.running(),
 		busy = showing or not arrived or Doors.shutting() or Panel.current() ~= nil or Handset.on() or Practice.on(),
 		away = Tour.on(),
 	})

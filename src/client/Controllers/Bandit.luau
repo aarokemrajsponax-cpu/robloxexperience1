@@ -1,7 +1,8 @@
 --!strict
 -- The first thing a new player sees, and does: the doors open on a raccoon coming through the skylight. He
 -- knocks their cocoon out of its nest, catches it, and runs at them with it (that much is a film, just under
--- three seconds long); and they snatch it back. What the game's called, in the first few seconds of it.
+-- three seconds long); and they snatch it back, and it opens in their hands (Controllers/Reveal). What the
+-- game's called, and what it's for, in the first few seconds of it.
 -- All of it is on their own screen. The cocoon has been theirs, in its nest, the whole time, so nothing here
 -- can win or lose anything; and if they leave him to it he soon drops it.
 
@@ -24,6 +25,7 @@ local Poses = require(script.Parent.Poses)
 
 local Bandit = {}
 Bandit.onBack = function() end -- (set by Home) it's theirs again, however that came about
+Bandit.onOpen = function(_e: any, _at: CFrame?) end -- (set by Home) and it's opening: there, or (nil) in its nest
 
 local LAND = Vector3.new(17, 1, -32.4) -- where he comes down, by the nest
 local WAY = { LAND, Vector3.new(12.6, 1, -39), Vector3.new(6.6, 1, -37.5) } -- from there to right in front of them
@@ -37,8 +39,9 @@ local REACH = 15
 local GONE = 50 -- this far off, they've better things to do: he drops it there and then
 local STOP = 0.13 -- everything stops as they get hold of it
 local LIFT = 0.24 -- out of his paws, and over their head...
-local HOLD = 1.15 -- ...for them to enjoy...
-local HOME = 0.7 -- ...and into its nest
+local HOLD = 0.6 -- ...for them to enjoy, and then it opens...
+local WAIT = 2.5 -- ...or if nothing's heard about that from the server for this long...
+local HOME = 0.7 -- ...it goes into its nest
 local FLY = 0.8 -- how long he takes to leave by the way he came in
 local SIZE = 2
 
@@ -61,6 +64,7 @@ type Scene = {
 	seen: number, -- the last frame
 	mark: BillboardGui?,
 	folder: Folder,
+	opening: any, -- what's in it, once the server has said
 }
 local scene: Scene? = nil
 local over = false -- (once a visit)
@@ -232,6 +236,17 @@ function Bandit.snatch(at: Vector3)
 	Bandit.onBack()
 end
 
+-- The server has opened it. True if that's to be seen here, when they've had it over their head for a moment.
+function Bandit.given(e: any): boolean
+	local s = scene
+	if s and (s.stage == "mine" or s.stage == "home") then
+		s.opening = e
+		return true
+	end
+	done()
+	return false
+end
+
 export type Now = { now: number, frame: CFrame, nest: number?, rarity: string?, new: boolean, ready: boolean, at: Vector3?, character: Model?, camera: Camera?, gui: Instance? }
 
 -- Where he and the cocoon are, `t` seconds into the film.
@@ -361,9 +376,14 @@ function Bandit.step(c: Now)
 		begin(c)
 	end
 	local s = scene :: Scene
-	if not c.nest or not c.at then
+	local stage: string = s.stage
+	if not c.at or (not c.nest and stage ~= "mine" and stage ~= "home") then
 		-- (It's open already, or they've no body to snatch anything with.)
+		local e = s.opening
 		done()
+		if e then
+			Bandit.onOpen(e, nil)
+		end
 		return
 	end
 	local t = now - s.at
@@ -493,7 +513,12 @@ function Bandit.step(c: Now)
 			Effects.ring(top, Palette.Yellow, 18, 0.45)
 			Sounds.play("reveal")
 		end
-		if t > STOP + LIFT + HOLD then
+		if t > STOP + LIFT + HOLD and s.opening then
+			local e, place = s.opening, s.egg.rig.root.CFrame
+			done()
+			Bandit.onOpen(e, place)
+			return
+		elseif t > STOP + LIFT + HOLD + WAIT then
 			if rays then
 				Rays.pose(rays, CFrame.new(0, -440, 0), 0, 0, 1)
 			end
@@ -512,7 +537,11 @@ function Bandit.step(c: Now)
 			Effects.ring(nest - Vector3.new(0, 1.6, 0), Palette.Yellow, 14, 0.45)
 			Effects.sparkle(nest, Palette.White, 18, 10, 0.6)
 			Sounds.play("settle")
+			local e = s.opening
 			done()
+			if e then
+				Bandit.onOpen(e, nil)
+			end
 		end
 	end
 end

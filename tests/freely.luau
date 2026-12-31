@@ -63,20 +63,16 @@ check("...PLAY's there all the same, soon enough", longest <= F.shut + 1, longes
 local took = mooch(40, function()
 	return heard[Book.LESSONS.nudge1[1].say]
 end)
-check("they won't press it: Orin says what it's about, once", took < F.nudges[1] + 10, took)
-local opened = mooch(80, function()
-	return save().opened > 0
+check("they won't press it: Orin says what it's about, once", took < F.nudges[1] + 15, took) -- (from when their pet's out and they can move)
+check("he dropped it, and it opened by itself, there and then", save().opened == 1 and #save().pets == 1 and save().step == First.PAD, save().opened)
+local shown = mooch(80, function()
+	return string.find(goal(), "pad", 1, true) ~= nil
 end)
-check("...and then they're shown the rest of the island: open your cocoon", lines["Open your cocoon!"] == true)
-check("...which opens by itself if they never go near it", save().opened == 1 and #save().pets == 1 and opened < 80, opened)
-check("...just the one time", (function()
-	table.insert(save().hatching, { nest = 3, rarity = "Common", opens = 0 })
-	mooch(25)
-	local n = save().opened
-	table.clear(save().hatching)
-	return n == 1
-end)(), save().opened)
-check("the next thing's on the line, and PLAY's still there", string.find(goal(), "pad", 1, true) ~= nil and find("Home/Play").Visible, goal())
+check("...and then they're shown the rest of the island: the money", shown < 80 and find("Home/Play").Visible, goal())
+spot = Plot.frame(Play.base) * Plot.Pad
+mooch(3)
+spot = Plot.CENTRE + Vector3.new(20, 3, 0)
+check("...which is theirs", save().step == First.TRAIN, save().step)
 mooch(60)
 -- (On a real phone it's only there at their own place: there's no room for it anywhere else.)
 local plaza = spot

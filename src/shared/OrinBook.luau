@@ -29,19 +29,20 @@ Book.LESSONS = {
 	hello = {
 		{ say = "HEY! That raccoon's got your cocoon! Get him!", mood = "Happy", act = "Urgent" },
 	},
+	-- (Its giant has only just shrunk down beside them.)
 	ready = {
-		{ say = "Nice one! I'm Orin. Want more of those? Press PLAY!", mood = "Happy", act = "Cheer" },
+		{ say = "WOW! That GIANT fights for YOU! Press PLAY!", mood = "Happy", act = "Cheer" },
 	},
 	-- (PLAY's there, and they'd sooner not. Twice, and then he leaves it.)
 	nudge1 = {
-		{ say = "It's a quick one! Grab a cocoon, hang on till zero, keep it.", mood = "Happy", act = "Cheer" },
+		{ say = "Battles are easy! Snatch a cocoon, hold it till zero, keep it.", mood = "Happy", act = "Cheer" },
 	},
 	nudge2 = {
 		{ say = "No rush. Have a look round! PLAY will still be there.", mood = "Wink", act = "Nod" },
 	},
 	pad = {
-		{ say = "Your first pet! It makes money, all day long.", mood = "Happy", act = "Cheer" },
-		{ say = "There's some on the green pad already. It's all yours.", mood = "Happy", act = "Point" },
+		{ say = "Your pet made you money while you were gone!", mood = "Happy", act = "Cheer" },
+		{ say = "It's on the green pad. Go and get it!", mood = "Happy", act = "Point" },
 	},
 	train = {
 		{ say = "That's enough for a workout. Come and have a go at this!", mood = "Wink", act = "Point" },
@@ -59,12 +60,10 @@ Book.LESSONS = {
 		{ say = "You won one! It's ready already. Let's see who's in there!", mood = "Happy", act = "Cheer" },
 	},
 	backLost = {
-		{ say = "So close! Nearly everybody drops their first one.", mood = "Happy", act = "Nod" },
-		{ say = "And look, this one's still yours. Open it!", mood = "Wink", act = "Point" },
+		{ say = "So close! Next time, UNLEASH your pet and take it back!", mood = "Happy", act = "Nod" },
 	},
 	backNone = {
-		{ say = "Good try! It's easier if you grab one early, and run.", mood = "Happy", act = "Nod" },
-		{ say = "You've still got your own one. Open it!", mood = "Wink", act = "Point" },
+		{ say = "Good try! Grab one early, and run. Or UNLEASH your pet!", mood = "Happy", act = "Nod" },
 	},
 	-- (Home from their second: the guide's over.)
 	free = {
@@ -105,7 +104,7 @@ Book.TOUR = {
 -- seconds by each, and on to the next by himself.
 Book.QUICK = {
 	{ menu = "Pets", say = "Your PETS! Level them up in here." },
-	{ menu = "Goals", say = "GOALS! Three jobs a day, for a free cocoon." },
+	{ menu = "Goals", say = "GOALS! Do three a day to win a cocoon." },
 	{ menu = "Weapons", say = "WEAPONS! Hit them way harder." },
 	{ menu = "Abilities", say = "ABILITIES! Secret tricks for battle." },
 	{ menu = "Style", say = "STYLE! Trails and auras. Show off!" },
@@ -144,7 +143,7 @@ Book.MORE = { say = "Anything else?", mood = "Happy" } :: Line
 -- Somebody still in their first few minutes: one plain question, and only what somebody new would ask.
 Book.NEW = { say = "Hey! What do you want to know?", mood = "Happy", act = "Wave" } :: Line
 Book.NEXT = { -- what to do now, by the step they're on; and last, once there's only the elevator left
-	{ { say = "Your first cocoon's opening! It's on the stand just inside, on your right.", mood = "Happy", act = "Point" }, { say = "Follow the big yellow arrows, then open it.", mood = "Wink" } },
+	{ { say = "That raccoon's got your cocoon! Run up to him and snatch it back.", mood = "Happy", act = "Point" }, { say = "There's a pet inside, and it's going to be yours.", mood = "Wink" } },
 	{ { say = "Your pet's already making money! It piles up on the green pad outside.", mood = "Happy", act = "Point" }, { say = "Step on the pad and it's yours.", mood = "Wink" } },
 	{ { say = "Hit the punching bag! It's on the left wall of your base.", mood = "Happy", act = "Point" }, { say = "The stronger you are, the easier it is to keep what's yours.", mood = "Wink" } },
 	{ { say = "Something's about to go wrong. I can feel it in my feelers.", mood = "Worried", act = "Think" }, { say = "Stay close to that cocoon, and be ready to swing!", mood = "Worried", act = "Point" } },
@@ -188,7 +187,7 @@ Book.TOPICS = {
 		{ say = "All four at level 10? Then you can evolve, and all your pets earn more. Look under Goals.", mood = "Curious", act = "Think" },
 	} },
 	{ id = "elevator", ask = "The elevator", lines = {
-		{ say = "It goes up to the arena, and it's always free. Win or lose, you spin a cocoon of your own!", mood = "Happy" },
+		{ say = "It goes up to the arena, and it's always free. Hold a cocoon at zero and it's yours!", mood = "Happy" },
 		{ say = "There are three arenas up there, and they take turns. The Observatory is my favourite.", mood = "Happy" },
 		{ say = "Most rounds have a twist, too. Read it before the start!", mood = "Curious" },
 		{ say = "The bots learn from you! The better you get, the better they get. Tougher ones pay more.", mood = "Wink" },

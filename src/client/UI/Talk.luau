@@ -53,6 +53,8 @@ Talk.onBack = function() end
 Talk.onClose = function() end
 Talk.onSlip = function() end -- the slip was pressed: on to the next line
 Talk.onHush = function() end -- ...or waved away
+Talk.onSay = function(_say: string) end -- a line of his has begun, for his voice (Fx/Voice)...
+Talk.onQuiet = function() end -- ...and that's enough of it
 Talk.onGo = function() end -- ...or its own button was: "Show me", or "Yes"
 Talk.onNo = function() end -- ...or the one that says no, if he was asking
 
@@ -305,6 +307,7 @@ local function makeSlip(): Box
 end
 
 local function fill(b: Box, say: string, mood: string?)
+	Talk.onSay(say)
 	b.words.Text = Talk.mark(say)
 	b.words.MaxVisibleGraphemes = 0
 	b.letters, b.of, b.said = 0, letters(say), 0
@@ -385,6 +388,7 @@ function Talk.show(say: string, mood: string?, choices: { Choice }, back: boolea
 end
 
 function Talk.hide()
+	Talk.onQuiet()
 	local b = card
 	if b and b.open then
 		b.open, b.age = false, 0
@@ -423,6 +427,7 @@ end
 function Talk.unslip()
 	local b = slip
 	if b and b.open then
+		Talk.onQuiet()
 		-- (Out of sight already? Then there's nothing to put away.)
 		b.open, b.age = false, if b.frame.Visible then 0 else 1
 	end
@@ -431,6 +436,9 @@ end
 function Talk.tuck(away: boolean)
 	local b = slip
 	if b then
+		if away and b.open and b.frame.Visible then
+			Talk.onQuiet()
+		end
 		b.frame.Visible = not away and (b.open or b.age < 0.14)
 	end
 end

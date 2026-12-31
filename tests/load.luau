@@ -567,6 +567,9 @@ end
 Load.view = roblox.Vector2.new(1280, 720)
 local scripted = {
 	new = function(class, ...)
+		if Load.fakes and Load.fakes[class] then
+			return Load.fakes[class]()
+		end
 		local made = Instance.new(class, ...)
 		if class == "ScreenGui" then
 			made.AbsoluteSize = roblox.Vector2.new(Load.view.X, Load.view.Y - 58)

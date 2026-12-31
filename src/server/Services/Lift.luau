@@ -73,9 +73,6 @@ local function goHome(player: Player)
 			Bases.show(player, "tried", { thing = tried[player] })
 			tried[player] = nil
 		end
-		if back == 0 then -- (they were in a round, not just waiting for one)
-			Bases.console(player)
-		end
 	end)
 end
 

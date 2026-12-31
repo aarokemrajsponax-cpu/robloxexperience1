@@ -231,15 +231,15 @@ comes near, it turns its head to them and jumps up at the first sight of them (`
 owner can make more while playing. It's there from the first second, before there's anything else to press, for
 whoever has come for a code: right under the money, sliding along as the other buttons turn up.
 
-**The first few minutes** (`src/shared/First.luau`). Playing comes first: a raccoon has your cocoon, you snatch
-it back, and there's PLAY, about ten seconds after you got here. The first battle shows you what to do as it
-happens. Everything else waits till you're home with something to open: hatching, the money, a machine, and the
-raccoon coming back for more. The guide is two battles long; after the second Orin leaves them to it, the arrows at home stop, and
+**The first few minutes** (`src/shared/First.luau`). The whole game's a circle: *snatch a cocoon, hold it till zero,
+hatch it, unleash the pet in your next battle.* So they go round it once before anything else, in about ten seconds:
+a raccoon has your cocoon, you snatch it back, it opens there and then in your hands, out comes a giant that's yours,
+and there's PLAY. The first battle shows you what to do as it happens. Everything else waits till you're home from it:
+the money, a machine, and the raccoon coming back for more. The guide is two battles long; after the second Orin leaves them to it, the arrows at home stop, and
 the island's theirs. The buttons turn up a few at a time and they're all there by the third battle (the shop's there from
 the first battle on, for anybody who wants it). The computer
 players go for a new player from the first battle on, a little slower at first and less so each round
-(`Config.First.ease`). Anyone who comes home from one of their first
-rounds with nothing gets a Common cocoon from Orin, so the first pets always come.
+(`Config.First.ease`). After that first one every cocoon is won: nobody's given one for turning up.
 
 **The screen** fits itself to anything from a small window to a TV, and again if the window changes size.
 Roblox's own player list, health bar and backpack are off; its chat sits at the bottom right on a computer
@@ -321,11 +321,11 @@ player's own screen only, so everyone has him to themselves and nobody waits for
 - **The first seconds.** The doors open on a short film, not quite three seconds: the lights drop, a raccoon
   crashes in through the skylight, his name comes up (BANDIT RACCOON, COCOON THIEF), and he comes straight at
   the camera with the new player's cocoon and skids to a stop in front of them, caught. One press snatches it
-  back: over their head it goes, out by the skylight he flies, and it's home in its nest, ready to open.
-  That's what the game's called, done about five seconds after joining. It's all on
+  back: over their head it goes, out by the skylight he flies, and the cocoon opens right there in their hands.
+  That's what the game's called and what it's for, done about ten seconds after joining. The film is all on
   their own screen (`src/client/Controllers/Bandit.luau`): the cocoon was never really gone, so there's nothing
   to win or lose by it, and if they leave him to it he drops it.
-- **The first battle.** Straight after that he says "Press PLAY!", and bright arrows go all the way to the elevator.
+- **The first battle.** Straight after that he says "That GIANT fights for YOU! Press PLAY!", and bright arrows go all the way to the elevator.
   (Should the raccoon get stuck, the battles open by themselves after 40 seconds.) Up there Orin's quiet, and there
   are no arrows anywhere. One line at the top says what might help just then ("Grab a cocoon, any cocoon, and hold on
   to it."), with a ring round the button for it, and it's gone again in six seconds (`src/shared/Coach.luau`,
@@ -349,10 +349,10 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   each other anyway). It says so twice in a round, and after that they just come (`Config.Bots.idle`).
 - **For whoever doesn't do as they're told.** Not everybody reads, follows an arrow or likes being taught, so
   nothing in the first few minutes hangs on one press of one button (`Config.First`):
-  - Their first cocoon opens by itself if they never go and open it: twelve seconds after they're home from their
-    first battle, or straight away after the second.
-  - PLAY's been there 45 seconds and they won't: the line at the top moves on to opening their cocoon, the pad and
-    the training instead. Orin says something about battles twice, and then leaves it. PLAY never goes away. Whoever
+  - Leave the raccoon to it and he drops the cocoon, and it opens just the same.
+  - The first cocoon they win opens by itself if they never go and open it: twelve seconds after they're home from
+    their first battle, or straight away after the second.
+  - PLAY's been there 45 seconds and they won't: the line at the top moves on to the pad and the training instead. Orin says something about battles twice, and then leaves it. PLAY never goes away. Whoever
     gets on without battling has the phone and its games from the start.
   - The raccoon's second visit is over within about 40 seconds whatever they do, and what he came for is theirs:
     after 20 he drops it, and standing by it for two seconds is picking it up.
@@ -362,7 +362,7 @@ player's own screen only, so everyone has him to themselves and nobody waits for
   - News that's been cut off by a menu twice isn't shown a third time.
 - **What the rivals say.** A few words in a bubble over their heads when they come for you, rob you, get robbed or
   get knocked out, each in a voice of its own (`src/client/Views/Banter.luau`); two at a time at most.
-- **Five stars.** Snatch the cocoon back, open one, pick the money up, use a machine, and beat the raccoon
+- **Five stars.** Snatch the cocoon back, open it, pick the money up, use a machine, and beat the raccoon
   again. Each is made a fuss of (`src/client/Controllers/Cheer.luau`): a burst where they stand, and a star that
   flies into a row of five over the goal line, each a note higher than the last. At the end of the row sits what
   it's for: a Rare cocoon (`Config.Economy.firstPrize`; once). Orin is just saying it's theirs when the raccoon runs
@@ -445,6 +445,10 @@ hours at most); `tests/goodbye.luau` holds the two together.
 
 What Orin says is in a bubble of his own colour, with the words worth catching in yellow: anything he shouts, how
 much or how many, what kind of cocoon (`Talk.mark` picks them out; three at most).
+
+**He says it out loud** (`src/client/Fx/Voice.luau`), and so does the one who calls the battle. Both are Roblox's own
+text-to-speech, so there's nothing to record or upload. It's always written down too: if a voice can't be had, is
+turned down or comes too late, that line just isn't heard. Whoever would sooner not has "Voices" in Settings.
 
 ## The owner's panel
 

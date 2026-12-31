@@ -84,7 +84,13 @@ for _ = 1, 40 do
 end
 tick(0.3)
 check("three o'clock: the gate opens by itself, with a sound", state:GetAttribute("Open") == true and (played.gateOpen or 0) >= 1)
-tick(1)
+-- (Straight away, or as soon as whatever else was being said is over.)
+for _ = 1, 60 do
+	tick(0.1)
+	if text("Herald/Notice/Title") == "VESPERA IS OPEN!" then
+		break
+	end
+end
 check("...and everyone is told", text("Herald/Notice/Title") == "VESPERA IS OPEN!", text("Herald/Notice/Title"))
 tick(6)
 check("...it's on the home screen too", find("Home/Vespera").Visible and text("Home/Vespera/Face/Line") == "Open now!")

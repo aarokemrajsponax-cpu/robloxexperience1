@@ -313,17 +313,6 @@ function Bases.give(player: Player, rarity: string, sure: boolean?)
 	changed(home, true)
 end
 
--- Somebody new comes home from a round with nothing at all: Orin has one for them, so there's always
--- something to open. (Only until they've won one, and only in their first few rounds.)
-function Bases.console(player: Player)
-	local home = homes[player]
-	local s = home and home.save
-	if s and s.won == 0 and s.rides <= E.learning and #s.hatching == 0 and #s.queue == 0 then
-		Bases.give(player, "Common")
-		show(player, "gift", { from = "Orin", cocoon = "Common" })
-	end
-end
-
 -- A round played, and nothing won. (`tried`: swings and grabs. Standing about doesn't count.)
 function Bases.lost(player: Player, tried: number)
 	local home = homes[player]
@@ -457,6 +446,17 @@ local function hatch(home: Home, nest: number)
 	end
 end
 
+-- They have their first cocoon back from the raccoon: it opens there and then, in their hands. (Seeing what comes
+-- out of one is the reason for all the rest, so nobody new waits for it: Shared/First.)
+local function freed(home: Home)
+	local s = home.save
+	local first = s.hatching[1]
+	if s.step == First.OPEN and s.opened == 0 and s.orin.snatched and first then
+		first.opens = math.min(first.opens, clock())
+		hatch(home, first.nest)
+	end
+end
+
 -- Every cocoon in their nests is ready now, for one of the Hatch Nows they have. Nothing's spent if
 -- there's hardly any wait left.
 local function hurry(home: Home): boolean
@@ -531,8 +531,8 @@ function ASK.again(home)
 end
 function ASK.open(home, nest)
 	local spot = if type(nest) == "number" then Plot.Nests[nest] else nil
-	-- (Their very first opens by itself if they never go and do it, wherever they've got to: Controllers/Home.)
-	if spot and settled(home) and (near(home, spot, 26) or (home.save.opened == 0 and not First.locked(home.save))) then
+	-- (The first they've won opens by itself if they never go and do it, wherever they've got to: Controllers/Home.)
+	if spot and settled(home) and (near(home, spot, 26) or (home.save.opened <= 1 and not First.locked(home.save))) then
 		hatch(home, nest)
 	end
 end
@@ -859,11 +859,17 @@ function ASK.setting(home, about)
 	if type(about.tips) == "boolean" then
 		s.tips = about.tips
 	end
+	if type(about.voices) == "boolean" then
+		s.voices = about.voices
+	end
 end
 -- Orin has told them something he only says once.
 function ASK.orin(home, about)
 	if type(about) == "string" and OrinBook.NOTES[about] then
 		home.save.orin[about] = true
+		if about == "snatched" then
+			freed(home)
+		end
 	end
 end
 
@@ -1103,6 +1109,10 @@ local function keep(player: Player, home: Home, now: number, passed: number)
 	if First.locked(s) and now - home.stepAt > Config.First.shut then
 		s.orin.snatched = true
 		changed(home)
+	end
+	-- (They'd got it back when they left, or before it opened there and then.)
+	if s.step == First.OPEN and s.orin.snatched and settled(home) then
+		freed(home)
 	end
 	-- (Something's wrong with the practice fight, or they'll have nothing to do with it: never shut out for good.)
 	if s.step == First.FIGHT and now - home.stepAt > Config.First.most then

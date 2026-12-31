@@ -86,7 +86,7 @@ do
 	check("...a curve that climbs faster as it goes, up to a limit", rising and Skill.due(1) < 0.2 and Skill.due(1e6) == Config.Skill.climb.most and Skill.due(1e6) < 0.7, Skill.due(1e6))
 	check("...and the same good round makes them better sooner, for somebody who's come far", Skill.after(0.5, 0.65, 1, false, 0.8) > 0.5 and Skill.after(0.5, 0.65, 1, false, 0) < 0.5)
 end
-check("whoever would sooner not battle has the phone to play with, and it doesn't go away again once they do", First.shows({ step = First.PAD, rides = 0, orin = {} }, "Phone")
+check("whoever would sooner not battle has the phone to play with, and it doesn't go away again once they do", First.shows({ step = First.TRAIN, rides = 0, orin = {} }, "Phone")
 	and not First.shows({ step = First.OPEN, rides = 0, orin = {} }, "Phone") and not First.shows({ step = First.PAD, rides = 1, orin = {} }, "Phone") and First.shows({ step = First.PAD, rides = 1, orin = { phone = true } }, "Phone"))
 -- What they've never done, and now could.
 local function save(over)

@@ -1,10 +1,10 @@
 --!strict
 -- Somebody's first few minutes, the way the server and their own screen both see them.
 --
--- Playing comes first. The raccoon has their cocoon; they snatch it back; and there's PLAY, about ten seconds
--- after they got here. Everything else is told once they're home from that first battle with something to
--- open. There are five stars to get: snatch the cocoon back, open one, pick the money up, use a machine, and
--- beat the raccoon when he comes back for more.
+-- The whole game comes first, in about ten seconds: the raccoon has their cocoon, they snatch it back, it opens
+-- there and then in their hands, and out comes a giant that's theirs. Then there's PLAY. Everything else is told
+-- once they're home from that first battle. There are five stars to get: snatch the cocoon back, open it, pick
+-- the money up, use a machine, and beat the raccoon when he comes back for more.
 
 local Config = require(script.Parent.Config)
 
@@ -33,9 +33,14 @@ function First.fresh(save: Kept): boolean
 	return save.step ~= 0 or save.rides == 0
 end
 
+-- They have a pet, and PLAY's what comes next.
+function First.set(save: Kept): boolean
+	return save.rides == 0 and save.step == First.PAD
+end
+
 -- Never been up to a battle, and got on with the rest of it all the same: it isn't for everybody.
 function First.sitsOut(save: Kept): boolean
-	return save.rides == 0 and save.step ~= First.OPEN
+	return save.rides == 0 and save.step ~= First.OPEN and save.step ~= First.PAD
 end
 -- Whether the line at the top is still telling them what's next. Once all five stars are theirs it isn't, battle
 -- or no battle: whoever would sooner stay down here is no less in need of an idea (Shared/Ideas).

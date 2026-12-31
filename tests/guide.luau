@@ -177,13 +177,28 @@ check("...nor any other way up: the server says no as well", ava:GetAttribute("P
 local opened = Load.clock
 Play.snatch()
 check("...no more of that once they have", not has(slip(), "Get him"), slip())
+local Reveal = Load.module("src/client/Controllers/Reveal")
+local began
+for _ = 1, 40 do
+	tick(0.05)
+	began = began or (Reveal.running() and Load.clock) or nil
+end
+check("...and it opens in their hands, there and then", began ~= nil and began - opened < 3, began and began - opened)
+local done
+for _ = 1, 240 do
+	tick(0.05)
+	if not Reveal.running() then
+		done = Load.clock
+		break
+	end
+end
+check("...a pet, about ten seconds after they got here, without a single thing to read", done ~= nil and done - opened < 11 and #save().pets == 1 and save().opened == 1, done and done - opened)
+check("...and they can move again", Workspace.CurrentCamera.CameraType.Name == "Custom" and find("Home").Enabled)
 tick(1.5)
-check("snatched back: that's the first star", stars() == 1, stars())
+check("snatched back, and opened: that's two stars", stars() == 2, stars())
 local said = listen(14)
-check("...then who he is and what's next, in one breath", has(said, "I'm Orin") and has(said, "Press PLAY"), said)
-check("the line at the top says it too", has(goal(), "cocoon"), goal())
+check("...then what it's for and what's next, in one breath", has(said, "GIANT") and has(said, "Press PLAY"), said)
 check("straight away there's PLAY, with a mark on it and the way there on the ground", find("Home/Play").Visible and ringed("Home/Play") and arrows() >= 4 and has(goal(), "Press PLAY"), goal() .. " " .. arrows())
-check("...within ten seconds of the doors opening, for somebody who does what it says", Load.clock - opened < 24, Load.clock - opened)
 island(frame * Vector3.new(0, 0, 40))
 tick(4)
 check("he leads the way there", gap(Plot.CENTRE) < 45, gap(Plot.CENTRE))
@@ -300,6 +315,10 @@ end
 -- (Whether or not somebody got it off them in the end, this time they won one.)
 if save().won == 0 then
 	save().won = 1
+	Load.server = true
+	Bases.give(ava, "Rare", true)
+	Bases.ripen(ava)
+	Load.server = false
 	changed()
 end
 said = ""
@@ -325,9 +344,9 @@ tick(3)
 check("while it opens he keeps quiet", slip() == "" and find("Reveal").Enabled)
 press("Reveal/Next")
 said = listen(16)
-check("then: what pets are for, and where the money is", has(said, "makes money") and has(said, "green pad"), said)
+check("then: what pets do while they're out, and where the money is", has(said, "made you money") and has(said, "green pad"), said)
 check("...from beside the pad", gap(frame * Plot.Pad) < 13)
-check("opened: the second star, and arrows all the way to the pad", stars() == 2 and lights() >= 3, tostring(stars()) .. " " .. lights())
+check("still two stars, and arrows all the way to the pad", stars() == 2 and lights() >= 3, tostring(stars()) .. " " .. lights())
 do
 	-- (Run it, as they would: along the way they mark, through the door.)
 	popped = 0

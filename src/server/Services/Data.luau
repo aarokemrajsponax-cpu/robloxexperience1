@@ -84,7 +84,7 @@ export type Save = {
 	step: number, -- how far through the first few minutes (0: done)
 	orin: { [string]: boolean }, -- what Orin has told them already (Shared/OrinBook)
 	mind: Mind.Kept, -- how they like to play, as far as anybody can tell (Shared/Mind)
-	settings: { music: number, sounds: number, calm: boolean, tips: boolean },
+	settings: { music: number, sounds: number, calm: boolean, tips: boolean, voices: boolean },
 }
 
 local TEMPLATE: Save = {
@@ -151,7 +151,7 @@ local TEMPLATE: Save = {
 	step = 1,
 	orin = {},
 	mind = Mind.new(),
-	settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	settings = { music = 0.6, sounds = 1, calm = false, tips = true, voices = true },
 }
 Data.TEMPLATE = TEMPLATE
 -- Never sent to a screen, not even its owner's.
@@ -353,6 +353,7 @@ local function tidy(save: Save)
 	end
 	save.settings.calm = save.settings.calm == true
 	save.settings.tips = save.settings.tips ~= false
+	save.settings.voices = save.settings.voices ~= false
 	local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 	for name, heard in save.orin do
 		if not OrinBook.NOTES[name] or heard ~= true then

@@ -255,6 +255,17 @@ local function cut()
 	return #all, table.concat(all, "; ")
 end
 
+-- Whatever's opening, to the end of it.
+local function watch(most)
+	local Reveal = Load.module("src/client/Controllers/Reveal")
+	for _ = 1, (most or 15) * 20 do
+		if not Reveal.running() then
+			return true
+		end
+		tick(0.05)
+	end
+	return false
+end
 -- The very first thing anybody does: their cocoon, back off the raccoon who's making off with it.
 local function snatch(most)
 	for _ = 1, (most or 8) * 20 do
@@ -310,7 +321,7 @@ end
 
 return {
 	Load = Load, ava = ava, gui = gui, camera = camera, touch = touch, character = character, broken = broken, safely = safely,
-	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use, snatch = snatch, practice = practice,
+	tick = tick, find = find, phase = phase, untilPhase = untilPhase, key = key, walkTo = walkTo, press = press, use = use, snatch = snatch, watch = watch, practice = practice,
 	come = come, base = base, plot = plot, stand = stand, save = save, times = times, cut = cut, frame = function(dt)
 		frame(dt)
 	end,
