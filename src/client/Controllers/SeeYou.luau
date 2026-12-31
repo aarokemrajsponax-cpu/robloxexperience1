@@ -43,7 +43,7 @@ local SAYS: { (save: any, now: number, income: number) -> Say? } = {
 		return { title = "A present tomorrow!", line = "Come back for " .. what .. ".", short = "Tomorrow's present: " .. what .. "!", colour = if present.cocoon then Look.rarity(present.cocoon) else Palette.Purple, cocoon = present.cocoon, icon = "Gift" }
 	end,
 	function(save, now)
-		local best = nil
+		local best: { rarity: string, opens: number }? = nil
 		for _, h in save.hatching do
 			if h.opens - now >= C.hatching and Config.Rarities[h.rarity] and (not best or h.opens > best.opens) then
 				best = h
