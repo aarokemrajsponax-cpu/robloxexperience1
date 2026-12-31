@@ -867,7 +867,7 @@ local Config = {
 	-- Which copy of the game this is, by when it was finished (Eastern time). Only the owner sees it, as the game
 	-- loads and in their panel: if a phone says an older one, the newest hasn't been published yet. Change it with
 	-- every push.
-	Update = "31 Dec 2026, 5:56pm ET",
+	Update = "31 Dec 2026, 6:56pm ET",
 
 	-- Friends on Roblox, on the same server: each one's pets earn this much more.
 	Friends = {

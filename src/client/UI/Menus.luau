@@ -2423,12 +2423,12 @@ end
 
 local function settings(w: Panel.Window)
 	local s = save.settings
-	-- (Where there's no room for five of them, what's only on or off goes side by side along the bottom.)
-	local tight = w.high < 310
-	local high = math.min(if w.small then 74 else 92, if tight then (w.high - 20) / 3 else (w.high - 40) / 5)
+	-- (Where there's no room for four of them, what's only on or off goes side by side along the bottom.)
+	local tight = w.high < 246
+	local high = math.min(if w.small then 74 else 92, if tight then (w.high - 20) / 3 else (w.high - 30) / 4)
 	local function row(k: number, name: string, about: string?): Frame
-		local third = (w.wide - 20) / 3
-		local f = if about then card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high) else card(w.body, name, (k - 3) * (third + 10), 2 * (high + 10), third, high)
+		local half = (w.wide - 10) / 2
+		local f = if about then card(w.body, name, 0, (k - 1) * (high + 10), w.wide, high) else card(w.body, name, (k - 3) * (half + 10), 2 * (high + 10), half, high)
 		local t = words(f, "Name", name, if not about then 16 elseif w.small then 19 else 25, if about then high / 2 - (if w.small then 22 else 30) else high / 2 - 12, true)
 		t.TextXAlignment = Enum.TextXAlignment.Left
 		t.Position += UDim2.fromOffset(if about then 16 else 10, 0)
@@ -2457,7 +2457,6 @@ local function settings(w: Panel.Window)
 		end
 	end
 	for k, n in {
-		{ "Voices", "voices", "Orin and the battle announcer, out loud", "Voices" },
 		{ "Orin's tips", "tips", "What he says when you haven't asked", "Tips" },
 		{ "Calm effects", "calm", "No screen shake, fewer sparks", "Calm" },
 	} do
@@ -2655,7 +2654,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 	end },
 	Settings = { title = "Settings", icon = "Cog", high = 500, draw = settings, of = function()
 		local s = save.settings
-		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips) .. " " .. tostring(s.voices)
+		return s.music .. " " .. s.sounds .. " " .. tostring(s.calm) .. " " .. tostring(s.tips)
 	end },
 }
 

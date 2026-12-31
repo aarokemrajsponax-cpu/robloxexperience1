@@ -500,10 +500,7 @@ hours at most); `tests/goodbye.luau` holds the two together.
 What Orin says is in a bubble of his own colour, with the words worth catching in yellow: anything he shouts, how
 much or how many, what kind of cocoon (`Talk.mark` picks them out; three at most).
 
-**He says it out loud** (`src/client/Fx/Voice.luau`), and so does the one who calls the battle. Both are Roblox's own
-text-to-speech, so there's nothing to record or upload. It's always written down too: if a voice can't be had, is
-turned down or comes too late, that line just isn't heard. What the announcer says, and what matters more than what,
-is the short list in `src/client/Controllers/Caller.luau`; it's asked for as the first battle begins, a line at a time. Whoever would sooner not has "Voices" in Settings.
+Nobody in the game talks out loud: what Orin and the battle have to say is written, with sounds to go with it (`tests/music.luau` sees to it that it stays that way).
 
 ## The owner's panel
 

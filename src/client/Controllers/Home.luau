@@ -30,7 +30,6 @@ local Music = require(script.Parent.Parent.Fx.Music)
 local PokeKit = require(script.Parent.Parent.Fx.PokeKit)
 local Skies = require(script.Parent.Parent.Fx.Skies)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
-local Voice = require(script.Parent.Parent.Fx.Voice)
 local Calendar = require(script.Parent.Parent.UI.Calendar)
 local Cue = require(script.Parent.Parent.UI.Cue)
 local Doors = require(script.Parent.Parent.UI.Doors)
@@ -183,15 +182,8 @@ local function apply(s: any)
 	Dress.calm = s.calm
 	Goodbye.calm = s.calm
 	Buy.calm, Talk.calm = s.calm, s.calm
-	Voice.set(s.voices ~= false, s.sounds)
 end
 Menus.onSetting = apply
-Talk.onSay = function(say)
-	Voice.say("Orin", say)
-end
-Talk.onQuiet = function()
-	Voice.hush("Orin")
-end
 
 -- What there is to see on the island, and which of it they've been to this time.
 local SIGHT: { [string]: Plot.Sight } = {}

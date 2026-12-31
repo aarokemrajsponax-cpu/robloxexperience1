@@ -140,4 +140,19 @@ for name, b in Book do
 	end
 end
 check("...and it isn't somebody talking", #voices == 0, table.concat(voices, ", "))
+-- Nor does anybody else: the owner wants no made-up voices anywhere in this game.
+local fs = require("@lune/fs")
+local talkers = {}
+local function look(path)
+	for _, name in fs.readDir(path) do
+		local at = path .. "/" .. name
+		if fs.isDir(at) then
+			look(at)
+		elseif string.match(name, "%.luau$") and string.find(fs.readFile(at), "TextToSpeech", 1, true) then
+			table.insert(talkers, at)
+		end
+	end
+end
+look("src")
+check("nobody in the game talks out loud", #talkers == 0, table.concat(talkers, ", "))
 Load.done()

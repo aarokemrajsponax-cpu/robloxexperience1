@@ -850,9 +850,6 @@ function ASK.setting(home, about)
 	if type(about.tips) == "boolean" then
 		s.tips = about.tips
 	end
-	if type(about.voices) == "boolean" then
-		s.voices = about.voices
-	end
 end
 -- Orin has told them something he only says once.
 function ASK.orin(home, about)

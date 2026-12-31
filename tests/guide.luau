@@ -5,7 +5,13 @@ local Load = require("./load")
 -- (Eight minutes to three in the morning in New York, on Wednesday the 14th of October 2026. The
 -- clock here is five thousand seconds behind the server's.)
 Load.clock = Load.module("src/shared/Seasons").utc(2026, 10, 14) + 6 * 3600 + 40 * 60 - 5000
-local heard = Load.speech() -- (what's said out loud, by Orin and by whoever calls the battle)
+-- (Nobody in this game talks out loud. Anything that tried to would be counted here.)
+local spoken = 0
+Load.fakes = Load.fakes or {}
+Load.fakes.AudioTextToSpeech = function()
+	spoken += 1
+	return Load.Instance.new("Folder")
+end
 local Play = require("./play")
 local check, played = Load.check, Load.played
 local Vector3, CFrame = Load.Vector3, Load.CFrame
@@ -199,10 +205,6 @@ tick(1.5)
 check("snatched back, and opened: that's two stars", stars() == 2, stars())
 local said = listen(14)
 check("...then what it's for and what's next, in one breath", has(said, "GIANT") and has(said, "Press PLAY"), said)
-check("...and out loud", (function()
-	local all = table.concat(heard.played, " | ")
-	return has(all, "Get him!") and has(all, "Press play!")
-end)(), table.concat(heard.played, " | "))
 check("straight away there's PLAY, with a mark on it and the way there on the ground", find("Home/Play").Visible and ringed("Home/Play") and arrows() >= 4 and has(goal(), "Press PLAY"), goal() .. " " .. arrows())
 island(frame * Vector3.new(0, 0, 40))
 tick(4)
@@ -220,8 +222,6 @@ check("(a round is on)", match ~= nil)
 do
 	-- They do just what they're told, from the moment they're let go.
 	local Room, Motion = Load.module("src/shared/Room"), Load.module("src/server/Motion")
-	local called = heard
-	table.clear(called.played)
 	local seen, order, rings, longest, blank, heard = {}, {}, {}, 0, 0, ""
 	local won, titles, clocked, backs, frights = false, {}, false, 0, 0
 	local bare, heldFor, dropAt, half, dropped, prize = 0, 0, nil, nil, nil, nil
@@ -316,10 +316,6 @@ do
 	check("...it fills up while it's held, and then it's down", dropAt ~= nil and half == true and dropped == true, tostring(half) .. " " .. tostring(dropped))
 	check("there's a Legendary to win in it, at the least, and it says so", prize ~= nil and titles["A LEGENDARY!"] == true or (prize ~= nil and prize ~= "Legendary"), prize)
 	check("nobody talks over it: Orin's quiet up there", heard == "", heard)
-	check("...only whoever calls it, and not much: when it starts, and the end counted down", (function()
-		local all = table.concat(called.played, " ")
-		return has(all, "Steal!") and has(all, "Ten seconds! Three! Two! One!") and #called.played <= 32
-	end)(), table.concat(called.played, " | "))
 	check("the title says what it's all about, the first time", titles["GRAB A COCOON!"] == true)
 	check("while they hold one, it's the clock that's marked", clocked or not won)
 end
@@ -753,7 +749,7 @@ for name in save().orin do
 end
 check("the server only writes down names it knows, and they're worth nothing", count == 0 and save().money - before < 5000)
 check("a new save has none of it", next(Data.TEMPLATE.orin) == nil and Data.TEMPLATE.settings.tips == true)
-check("he has a voice", (played.orin or 0) > 10, played.orin)
+check("he's written, with a small note as the letters come, and nobody in the game talks out loud", (played.orin or 0) > 10 and spoken == 0, (played.orin or 0) .. " " .. spoken)
 local broken = 0
 for _ in Play.broken do
 	broken += 1
