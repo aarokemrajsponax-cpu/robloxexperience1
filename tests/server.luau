@@ -3232,6 +3232,23 @@ do
 	end
 	check("nothing anybody did to them up there follows them home, nor what they fought with", caught and body:GetAttribute("Freeze") == nil and body:GetAttribute("Glitch") == nil and #left == 0, table.concat(left, " "))
 
+	-- Resetting in the middle of a round: the new body's weapon looks as mastered as the old one's did.
+	untilPhase("Idle", 40)
+	for name in Config.Weapons do
+		homeOf(kim).save.mastery[name] = Config.Mastery.ranks[1].at
+	end
+	ask(kim, "ride")
+	untilPhase("Fight", 60)
+	local rank = body:GetAttribute("Mastery")
+	body:SetAttribute("Mastery", nil)
+	Load.signalOf(kim, "CharacterAdded"):Fire(body)
+	tick(1)
+	check("reset in the middle of a round: the same mastered weapon in their hand", rank == 1 and body:GetAttribute("Mastery") == 1, body:GetAttribute("Mastery"))
+	body:SetAttribute("Comeback", 1)
+	ask(kim, "home")
+	tick(2)
+	check("...and home without any of it", body:GetAttribute("Mastery") == nil and body:GetAttribute("Comeback") == nil)
+
 	-- Nobody gets a cocoon for coming home with nothing: they're all won.
 	homeOf(lee).save.presents.day = 1e6
 	for _, new in { true, false } do

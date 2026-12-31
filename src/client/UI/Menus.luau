@@ -143,6 +143,8 @@ local QUIET = Color3.fromRGB(66, 48, 146) -- a page of a menu that isn't the one
 local function tabs(w: Panel.Window, names: { { string } })
 	-- (Four of them: a little narrower, so there's still room for the name of the menu and the money.)
 	local wide, high = if w.small then (if #names > 4 then 92 else 108) elseif #names > 4 then 96 elseif #names > 3 then 118 else 142, Panel.key(w.small)
+	-- (And in a tall thin window, narrower still: every page can be got at.)
+	wide = math.min(wide, (w.wide - (if w.small then 60 else 66)) // #names - 8)
 	for k, n in names do
 		local b = Look.button(w.head, "Tab" .. n[1], UDim2.fromOffset(wide, high), if tab == n[1] then Palette.Yellow else QUIET, n[2], if w.small then 15 else 19, function()
 			tab, page, rolled = n[1], 1, 0

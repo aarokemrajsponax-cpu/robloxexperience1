@@ -629,6 +629,20 @@ for _, d in Workspace.Effects:GetChildren() do
 	left += 1
 end
 check("effects clean up after themselves", left < 90, left)
+-- PLAY, in the middle of another: it says when, and then it's as good as its word.
+save().money = 5000
+tick(0.6)
+use()
+tick(1)
+press("Home/Play")
+tick(0.5)
+local waited = ava.Character:GetAttribute("Training") ~= nil and ava:GetAttribute("Place") == "home"
+tick(6)
+check("PLAY in a workout: up they go as soon as it's over", waited and ava:GetAttribute("Place") == "arena", ava:GetAttribute("Place"))
+press("Fight/Leave")
+tick(0.3)
+press("Fight/Leave")
+tick(2)
 check("nothing broke, on any frame", next(Play.broken) == nil)
 local average, worst = Play.times()
 check("a frame of scripts is quick, even here", average < 0.012, string.format("%.1f ms on average, %.1f at worst", average * 1000, worst * 1000))

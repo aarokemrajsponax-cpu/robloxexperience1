@@ -37,10 +37,17 @@ end
 function Load.signal()
 	local s = { list = {} }
 	function s.Connect(_, fn)
-		local c = { live = true }
+		-- (`server`: whose it is. When somebody leaves, what their screen was listening to goes with them: Load.cut.)
+		local c = { live = true, server = Load.server }
 		c.fn = fn
 		function c.Disconnect()
-			c.live = false
+			if c.live then
+				c.live = false
+				local at = table.find(s.list, c)
+				if at then
+					table.remove(s.list, at)
+				end
+			end
 		end
 		table.insert(s.list, c)
 		return c
@@ -58,8 +65,13 @@ function Load.signal()
 		while #waiting > 0 do
 			local w = table.remove(waiting, 1)
 			if w.c.live then
+				local side = Load.server
+				Load.server = w.c.server
 				local ok, err = pcall(if Load.waits then thread(w.c.fn) else w.c.fn, table.unpack(w.args, 1, w.args.n))
-				if not ok then
+				Load.server = side
+				if not ok and Load.oops then
+					Load.oops(err, w.c.server) -- (tests/chaos.luau: as on Roblox, the rest still hear of it)
+				elseif not ok then
 					busy = false
 					table.clear(waiting)
 					error(err, 0)
@@ -74,11 +86,11 @@ local function signalOf(inst, name)
 	local id = mark(inst)
 	local mine = signals[id]
 	if not mine then
-		mine = {}
+		mine = { inst = inst, all = {} }
 		signals[id] = mine
 	end
-	mine[name] = mine[name] or Load.signal()
-	return mine[name]
+	mine.all[name] = mine.all[name] or Load.signal()
+	return mine.all[name]
 end
 Load.signalOf, Load.mark = signalOf, mark
 for class, names in
@@ -147,7 +159,8 @@ local function wire(name, ...)
 end
 -- What's sent takes this long to get there, each way (0: none; set it for a poor connection).
 Load.lag = 0
-local function travel(fn, ...)
+-- (tests/chaos.luau has a worse one of its own.)
+function Load.travel(fn, ...)
 	if Load.lag > 0 then
 		table.insert(Load.later, { at = Load.clock + Load.lag, fn = fn, args = { ... }, server = Load.server })
 	else
@@ -161,17 +174,17 @@ end)
 roblox.implementMethod("RemoteEvent", "FireAllClients", function(inst, ...)
 	table.insert(Load.sent, { to = "all", name = inst.Name, args = { wire(inst.Name, ...) } })
 	if Load.hear then -- (set by tests/play.luau: a client listening)
-		travel(Load.hear, "all", inst, wire(inst.Name, ...))
+		Load.travel(Load.hear, "all", inst, wire(inst.Name, ...))
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireClient", function(inst, player, ...)
 	table.insert(Load.sent, { to = player, name = inst.Name, args = { wire(inst.Name, ...) } })
 	if Load.hear then
-		travel(Load.hear, player, inst, wire(inst.Name, ...))
+		Load.travel(Load.hear, player, inst, wire(inst.Name, ...))
 	end
 end)
 roblox.implementMethod("RemoteEvent", "FireServer", function(inst, ...)
-	travel(function(...)
+	Load.travel(function(...)
 		Load.signalOf(inst, "OnServerEvent"):Fire(Load.me, ...) -- (Load.me: whose client this is)
 	end, wire(inst.Name, ...))
 end)
@@ -240,9 +253,12 @@ roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(inst, na
 	return signalOf(inst, "property " .. name)
 end)
 function Load.attributes()
-	for _, w in watched do
-		local now = w.inst:GetAttribute(w.name)
-		if now ~= w.was then
+	for k = #watched, 1, -1 do
+		local w = watched[k]
+		local here, now = pcall(w.inst.GetAttribute, w.inst, w.name)
+		if not here then
+			table.remove(watched, k) -- (it's been destroyed)
+		elseif now ~= w.was then
 			w.was = now
 			w.signal:Fire()
 		end
@@ -354,13 +370,90 @@ function Load.catchUp()
 		return a.at < b.at or (a.at == b.at and a.k < b.k)
 	end)
 	for _, job in due do
+		if job.server ~= nil then
+			Load.server = job.server
+		end
 		-- (Something put off till later may be about somebody who has gone by then. Roblox lets a part that's
 		-- been destroyed be read and written all the same; this stand-in for it doesn't.)
 		local ok, why = xpcall(job.fn, function(e)
 			return if string.find(tostring(e), "has been destroyed", 1, true) then "gone" else tostring(e) .. "\n" .. debug.traceback()
 		end, table.unpack(job.args))
 		if not ok and why ~= "gone" then
-			error(why, 0)
+			if not Load.oops then
+				error(why, 0)
+			end
+			Load.oops(why, job.server)
+		end
+	end
+end
+-- Something's gone for good, and whatever was listening to it (Roblox lets go of all that with it).
+function Load.forget(inst)
+	signals[mark(inst)] = nil
+	for k = #watched, 1, -1 do
+		if watched[k].inst == inst then
+			table.remove(watched, k)
+		end
+	end
+end
+-- What's being listened to, all told, on each side; and what's still to come. (What was about something that's
+-- been destroyed has gone with it.)
+function Load.listening(): (number, number)
+	local n = { [true] = 0, [false] = 0 }
+	local function add(s)
+		for _, c in s.list do
+			n[c.server == true] += 1
+		end
+	end
+	for id, mine in signals do
+		if not pcall(function()
+			return mine.inst.Name
+		end) then
+			signals[id] = nil
+		else
+			for _, s in mine.all do
+				add(s)
+			end
+		end
+	end
+	for _, s in { Load.heartbeat, Load.stepped, Load.rendered, Load.joined, Load.left } do
+		add(s)
+	end
+	return n[true], n[false]
+end
+-- Somebody's gone, and their screen with them: whatever it was listening to, and still going to do. Their next
+-- one starts from nothing.
+function Load.cut()
+	local function cut(s)
+		for k = #s.list, 1, -1 do
+			if not s.list[k].server then
+				s.list[k].live = false
+				table.remove(s.list, k)
+			end
+		end
+	end
+	for _, mine in signals do
+		for _, s in mine.all do
+			cut(s)
+		end
+	end
+	for _, s in { Load.heartbeat, Load.stepped, Load.rendered, Load.joined, Load.left } do
+		cut(s)
+	end
+	for _, service in Load.services do
+		for _, s in service do
+			if type(s) == "table" and s.list then
+				cut(s)
+			end
+		end
+	end
+	for k = #Load.later, 1, -1 do
+		if Load.later[k].server == false then
+			table.remove(Load.later, k)
+		end
+	end
+	for path in Load.cache do
+		if string.sub(path, 1, 11) == "src/client/" then
+			Load.cache[path] = nil
 		end
 	end
 end
@@ -584,6 +677,9 @@ local scripted = {
 		elseif class == "Humanoid" then
 			made.MoveDirection = roblox.Vector3.zero
 		end
+		if Load.onNew then
+			Load.onNew(made)
+		end
 		return made
 	end,
 }
@@ -640,6 +736,7 @@ local function run(m)
 				end
 				local from = Load.clock
 				table.insert(Load.later, {
+					server = Load.server,
 					at = from + math.max(seconds or 0, 1 / 60),
 					fn = function()
 						local ok, err = coroutine.resume(co, Load.clock - from)
@@ -655,12 +752,19 @@ local function run(m)
 				fn(...)
 			end,
 			delay = function(seconds, fn, ...)
-				table.insert(Load.later, { at = Load.clock + seconds, fn = fn, args = { ... } })
+				table.insert(Load.later, { at = Load.clock + (seconds or 0), fn = fn, args = { ... }, server = Load.server })
 			end,
 			cancel = function() end,
 		},
 		print = function(...)
 			table.insert(Load.printed, table.concat({ ... }, " "))
+		end,
+		warn = function(...)
+			if Load.warned then
+				Load.warned(table.concat({ ... }, " "))
+			else
+				warn(...)
+			end
 		end,
 	}
 	for _, name in { "Vector3", "Vector2", "UDim2", "UDim", "Color3", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect" } do

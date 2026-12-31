@@ -15,6 +15,7 @@ local BossHud = require(script.Parent.BossHud)
 local BossWords = require(script.Parent.BossWords)
 local Look = require(script.Parent.Look)
 local Panel = require(script.Parent.Panel)
+local Toasts = require(script.Parent.Toasts)
 
 local GateMenu = {}
 
@@ -197,6 +198,7 @@ local function treasury(w: Panel.Window, save: any)
 		local buy = Look.button(f, "Buy", UDim2.fromOffset(cw - 20, bh), if own then Palette.SlateLight elseif enough then Palette.Lime else Palette.Slate, if own then "Yours" else item.dust .. " moondust", if small then 16 else 20, function()
 			if own or not enough then
 				Look.sound("nope")
+				Toasts.show(if own then "That's yours already!" else "You need " .. item.dust - dust .. " more moondust. Beat Vespera to get it!", Palette.Red)
 			else
 				GateMenu.ask("vespera", { buy = k })
 			end
