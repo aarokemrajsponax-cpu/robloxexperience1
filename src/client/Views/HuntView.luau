@@ -84,7 +84,7 @@ local function untally()
 		tally = nil
 	end
 end
--- "3 of 8", with one of them beside it, and a line under it that fills up.
+-- "3 of 8", with one of them beside it, and a line under it that fills up. (Just below what there is to do: UI/HomeHud.)
 local function tallied(hunt: string, now: number)
 	local on = stage
 	if not on then
@@ -95,7 +95,7 @@ local function tallied(hunt: string, now: number)
 		untally()
 		local high = if small then 34 else 46
 		local wide = if small then 112 else 150
-		local f = Look.box(on, "Basket", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 58 else 96), Look.NIGHTEST, 0.25)
+		local f = Look.box(on, "Basket", UDim2.fromOffset(wide, high), UDim2.new(0.5, 0, 0, if small then 92 else 132), Look.NIGHTEST, 0.25)
 		f.AnchorPoint = Vector2.new(0.5, 0)
 		Look.round(f, -1)
 		local scale = Instance.new("UIScale")

@@ -21,18 +21,18 @@ local BIG = 1.7 -- the sleigh and its deer, next to him
 
 local function build(add: SkyKit.Add)
 	local random = Random.new(12)
-	for k = 1, 26 do
+	for k = 1, 18 do
 		local size = random:NextNumber(1.2, 2.8)
-		add(Kit.egg(HOLD, "Star", V(size, size, size), CF(around(k * 2.399, 350, 90 + 210 * (k / 26) ^ 0.8)), rgb(226, 234, 255), NEON), { wheel = 0.004 })
+		add(Kit.egg(HOLD, "Star", V(size, size, size), CF(around(k * 2.399, 350, 90 + 210 * (k / 18) ^ 0.8)), rgb(226, 234, 255), NEON), { wheel = 0.004 })
 	end
 	local moon = around(math.pi - 0.8, 330, 190)
 	add(Kit.ball(HOLD, "Moon", 58, CF(moon), rgb(250, 246, 230), NEON))
 	add(Kit.ball(HOLD, "Glow", 82, CF(moon), rgb(190, 214, 255), { material = Enum.Material.Neon, fade = 0.88, shadow = false }))
-	for k, top in SkyKit.hills(add, { SNOW, rgb(214, 230, 250), rgb(226, 238, 255) }, 11, 80) do
-		for n = -1, 1 do
+	for k, top in SkyKit.hills(add, { SNOW, rgb(214, 230, 250), rgb(226, 238, 255) }, 9, 84) do
+		for n = -1, 1, 2 do
 			-- (A fir: three skirts, snow on each.)
-			local at = CF(top) * A(0, k / 11 * math.pi * 2, 0) * CF(n * 38, -math.abs(n) * 7 - 2, -10)
-			local tall = 1 + ((k + n) % 3) * 0.2
+			local at = CF(top) * A(0, k / 9 * math.pi * 2, 0) * CF(n * 21, -4, -10)
+			local tall = 1 + ((k * 2 + n) % 3) * 0.2
 			for r = 0, 2 do
 				add(Kit.egg(HOLD, "Fir", V(26 - r * 7, 20, 26 - r * 7) * tall, at * CF(0, (8 + r * 11) * tall, 0), if r == 2 then SNOW else rgb(52, 116 + r * 18, 104), PLAIN))
 			end
@@ -41,8 +41,8 @@ local function build(add: SkyKit.Add)
 	-- Lights on strings, from over the middle out to the roofs.
 	for k = 0, 7 do
 		local turn = (k + 0.5) / 8 * math.pi * 2
-		for n = 1, 9 do
-			local x = n / 9
+		for n = 1, 7 do
+			local x = n / 7
 			add(Kit.ball(HOLD, "Bulb", 2.6, CF(around(turn, 14 + x * 158, 88 - x * 22 - math.sin(x * math.pi) * 17)), BULBS[(k + n) % 4 + 1], NEON))
 		end
 	end
