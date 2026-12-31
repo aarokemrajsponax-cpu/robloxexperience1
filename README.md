@@ -579,6 +579,26 @@ window, in red or orange. (Only in Studio: players never see it.) One part going
 rest. After each round, the Output says how it went. Every number (speeds, weapons, timers, rarities)
 is in `src/shared/Config.luau`.
 
+## When something stutters
+
+A phone has a sixtieth of a second for each frame. Anything that takes a tenth of a second is a freeze somebody sees.
+
+**Without a phone:** `lune run tests/smooth.luau` plays the real client through a first hour (joining, a battle, coming home,
+hatching, every menu, the phone, another arena, a show) and prints the average frame of our scripts in each, the worst, and how
+many things were made in one; and the same for the server's ticks. With `deep` it says what was running in the worst frames,
+`deep hatching` only in that part, and `touch` does it as on a phone. It times our scripts, not Roblox's drawing or physics.
+
+**On the phone itself** (in your own game, signed in as yourself):
+- Roblox's menu → **Settings** → **Performance Stats**: memory, CPU, GPU and ping along the top as you play. A high CPU
+  number is scripts or physics; a high GPU number is how much there is to draw.
+- The same Settings → **MicroProfiler**, which gives an address to open on a computer on the same Wi-Fi. Each frame is a
+  bar: tap a tall one. Ours are under `Game`, by name ("Home", "The abilities", "What's still being made").
+- Type `/console` in the chat (F9 on a computer) for the **Developer Console**: errors, memory, and **Network** for what's sent.
+
+**What usually turns out to be the matter:** hundreds of parts made in one frame. `src/client/Spare.luau` makes things a little in
+each frame, and hands them over once they're whole; `src/shared/Models/Again.luau` copies a pet or a cocoon there's been one of already,
+which is ten times as quick as making it. A new model that's big should go through both.
+
 ## Connecting to Studio
 
 Use a new, empty Baseplate place, not the old game's.
@@ -698,7 +718,7 @@ that's how the game knows whose owner panel to open.
 | `src/shared/Models` | Cocoons, weapons, pets and icons, all built from code |
 | `src/server` | `Match` (one round), `Motion` (catches impossible movement), `World` (builds the arena, the island, the bases and the sky), `Services`: `RoundService` (rounds), `Bases` (everything at home), `Lift`, `Data` (saving), `Leaders`, `Daily` (goals), `Awards`, `Season`, `Friends`, `Codes`, `Party` (the owner's events), `Owner`, `Shop` and `Risk` (Robux), `Track` (Analytics), `Badges`. `Guard` turns away floods and nonsense |
 | `src/client` | `Main` (buttons and frames), `UI` (the screen), `Views` (what's drawn in the world), `Fx` (sounds, effects, music) |
-| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
+| `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), every frame of a first hour timed (`smooth.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
 "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants

@@ -60,6 +60,7 @@ local STARS = 5
 local LOUD = 14 -- seconds the line about what's next is at its brightest
 local shown = 0 -- the money as drawn, catching up with the real thing (kept when the screen is put up afresh)
 local bump, promptAge, promptWas = 0, 1, ""
+local pressAge = 1 -- since the key for it was pressed
 local readyAge = 0
 local openAge = 9 -- since the battles opened
 local wasLocked = false
@@ -984,7 +985,12 @@ function HomeHud.update(v: View, dt: number)
 	else
 		promptWas = ""
 	end
-	parts.useScale.Scale = math.max(0.1, pop(promptAge / 0.22))
+	pressAge += dt
+	parts.useScale.Scale = math.max(0.1, pop(promptAge / 0.22)) * (1 - 0.08 * math.max(0, 1 - pressAge / 0.14))
+end
+-- The button for what's in front of them goes in, as if it had been pressed itself.
+function HomeHud.pressed()
+	pressAge = 0
 end
 
 function HomeHud.unmount()

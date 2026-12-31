@@ -122,7 +122,12 @@ end
 -- And, to see inside: everything any of the scripts has for the others to call.
 do
 	local module, done = Load.module, {}
-	local starting = timed("the client starting", module)
+	local starting = timed("the client starting", function(target)
+		local was = Load.reading
+		local m = module(target)
+		at.away += Load.reading - was
+		return m
+	end)
 	function Load.module(target)
 		if target == "src/client/Main" then
 			at.made = 0 -- (what was made before it is the server's)
@@ -181,7 +186,7 @@ end
 ---------------------------------------------------------------------------------------------------
 local parts, part = {}, nil
 local function begin(name)
-	part = { name = name, frames = {} }
+	part = { name = name, frames = {}, ticks = 0, tick = 0, tock = 0, said = 0, bytes = 0, most = 0, what = "", wrote = {} }
 	table.insert(parts, part)
 	root, at = fresh("frame"), nil
 	at = root
@@ -216,6 +221,58 @@ local function frameOver()
 	end
 	root = fresh("frame")
 	at = root
+end
+
+-- The server's side of it: how long each of its ticks is, and what it says to everybody. How big a message is, near
+-- enough; and what's written on things (attributes), which is sent to every screen each time it changes.
+local function size(v)
+	if type(v) == "table" then
+		local n = 2
+		for k, x in v do
+			n += size(k) + size(x)
+		end
+		return n
+	end
+	return if type(v) == "string" then #v + 2 elseif type(v) == "number" then 9 elseif type(v) == "boolean" then 2 elseif v == nil then 1 else 13
+end
+local written = {}
+local function changes(inst)
+	local was = written[Load.mark(inst)] or {}
+	for name, v in inst:GetAttributes() do
+		if was[name] ~= v and name ~= "TestMark" then
+			part.wrote[name] = (part.wrote[name] or 0) + 1
+		end
+		was[name] = v
+	end
+	written[Load.mark(inst)] = was
+end
+local heart = Load.heartbeat.Fire
+Load.heartbeat.Fire = function(...)
+	local had, start = #Load.sent, clock()
+	local out = table.pack(pcall(heart, ...))
+	if part then
+		local took = (clock() - start) * 1000
+		part.ticks += 1
+		part.tick += took
+		part.tock = math.max(part.tock, took)
+		for k = had + 1, #Load.sent do
+			local big = size(Load.sent[k].args)
+			part.said += 1
+			part.bytes += big
+			if big > part.most then
+				part.most, part.what = big, Load.sent[k].name
+			end
+		end
+		local round = Load.dm:GetService("ReplicatedStorage"):FindFirstChild("Round")
+		for _, list in { round and { round } or {}, Load.dm:GetService("Workspace").ComputerPlayers:GetChildren(), Load.dm:GetService("Workspace").Cocoons:GetChildren() } do
+			for _, inst in list do
+				changes(inst)
+			end
+		end
+	end
+	if not out[1] then
+		error(out[2], 0)
+	end
 end
 
 local Play
@@ -459,6 +516,24 @@ for _, p in parts do
 	worst, long, made = math.max(worst, p.worst), long + p.long, math.max(made, p.made)
 end
 print(string.format("%-18s %7d %5.1f ms %5.0f ms %8d %7d", "all of it", frames, all / frames, worst, long, made))
+print(string.format("\n%-18s %8s %8s %10s %9s  %s", "the server", "average", "worst", "messages", "bytes", "written on things (each a second)"))
+for _, p in parts do
+	local seconds = math.max(1, p.ticks) / 20
+	local names = {}
+	for name, n in p.wrote do
+		if n / seconds > 1 then
+			table.insert(names, { name = name, n = n / seconds })
+		end
+	end
+	table.sort(names, function(a, b)
+		return a.n > b.n
+	end)
+	local words = {}
+	for k = 1, math.min(6, #names) do
+		table.insert(words, string.format("%s %d", names[k].name, names[k].n + 0.5))
+	end
+	print(string.format("%-18s %5.1f ms %5.0f ms %8.1f/s %7.0f/s  %s  (biggest: %s %d)", p.name, p.tick / math.max(1, p.ticks) / p.slow, p.tock / p.slow, p.said / seconds, p.bytes / seconds, table.concat(words, ", "), p.what, p.most))
+end
 if deep then
 	for _, p in parts do
 		if not only or string.find(p.name, only, 1, true) then
@@ -519,6 +594,46 @@ do
 		same(rarity, Cocoon.build(rarity, Load.CFrame.new()), Cocoon.build(rarity, Load.CFrame.new()))
 	end
 	check("a copied pet or cocoon is the same in every piece as one that's made", odd == nil, odd)
+end
+-- The limits. None of them is a time: a busy machine makes every frame long, but it doesn't make one of them forty
+-- times as long as the rest. (What they were when this was written: 12 times, 924 things, 17 times and 5 messages a
+-- second; and with the machine as busy as it gets, 18 times and 51 times. The freezes they're for were near 200.)
+do
+	local average = all / frames
+	local many, late, stuck, loud = nil, nil, nil, nil
+	for _, p in parts do
+		for _, f in p.frames do
+			if f.made > (if p.name == "joining" and f.n == 1 then 2500 else 1200) then
+				many = many or string.format("%s, frame %d: %d", p.name, f.n, f.made)
+			end
+		end
+		if p.worst > average * 40 then
+			late = late or string.format("%s: %.0f ms, and most are %.1f", p.name, p.worst, average)
+		end
+	end
+	local ticks, tick_ = 0, 0
+	for _, p in parts do
+		ticks, tick_ = ticks + p.ticks, tick_ + p.tick / p.slow
+	end
+	for _, p in parts do
+		if p.tock / p.slow > tick_ / ticks * 100 then
+			stuck = stuck or string.format("%s: %.0f ms, and most are %.1f", p.name, p.tock / p.slow, tick_ / ticks)
+		end
+		local seconds = math.max(1, p.ticks) / 20
+		if p.said / seconds > 15 or p.bytes / seconds > 8000 then
+			loud = loud or string.format("%s: %.0f messages and %.0f bytes a second", p.name, p.said / seconds, p.bytes / seconds)
+		end
+		for name, n in p.wrote do
+			-- (Eight people's worth, a couple of times a second each.)
+			if n / seconds > 16 then
+				loud = loud or string.format("%s: %s written %.0f times a second", p.name, name, n / seconds)
+			end
+		end
+	end
+	check("no frame makes a great many things at once (client/Spare is for that)", many == nil, many)
+	check("no frame's a freeze beside the rest of them", late == nil, late)
+	check("no tick of the server's one either", stuck == nil, stuck)
+	check("the server says no more than it needs to", loud == nil, loud)
 end
 check("nothing broke, on any frame", next(Play.broken) == nil)
 Load.done()

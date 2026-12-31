@@ -6,7 +6,7 @@ local Again = {}
 
 local MOST = 24 -- kept at once: whichever were wanted last
 local PART = "\0part" -- (in a plan: which of the model's own pieces goes here)
-type Kept = { key: string, model: Model, plan: any }
+type Kept = { key: string, model: Model, plan: any, names: { string } }
 local kept: { Kept } = {}
 
 -- What came with a model (its joints, and so on), with the number of each piece in it in place of the piece.
@@ -37,6 +37,16 @@ local function fill(v: any, model: Instance, list: { Instance }): any
 	return out
 end
 
+-- (What it goes by is that a copy's pieces come in the order the first one's did.)
+local function same(list: { Instance }, names: { string }): boolean
+	for n, d in list do
+		if d.Name ~= names[n] then
+			return false
+		end
+	end
+	return #list == #names
+end
+
 -- Whether another of these would be quick.
 function Again.has(key: string): boolean
 	for _, k in kept do
@@ -55,12 +65,20 @@ function Again.make<T>(key: string, build: () -> T): T
 			table.remove(kept, n)
 			table.insert(kept, k)
 			local model = k.model:Clone()
-			return fill(k.plan, model, model:GetDescendants())
+			local list = model:GetDescendants()
+			if same(list, k.names) then
+				return fill(k.plan, model, list)
+			end
+			return build()
 		end
 	end
 	local new: any = build()
 	if not Again.has(key) then
-		table.insert(kept, { key = key, model = new.model:Clone(), plan = plan(new, new.model, new.model:GetDescendants()) })
+		local list, names = new.model:GetDescendants(), {}
+		for n, d in list do
+			names[n] = d.Name
+		end
+		table.insert(kept, { key = key, model = new.model:Clone(), plan = plan(new, new.model, list), names = names })
 		if #kept > MOST then
 			(table.remove(kept, 1) :: Kept).model:Destroy()
 		end

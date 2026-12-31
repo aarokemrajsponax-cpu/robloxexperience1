@@ -48,7 +48,9 @@ local size = 1
 local feels: { Feel } = {}
 local nose: BasePart?, head: BasePart? = nil, nil
 local places: { [string]: number } = {} -- how much of each there is to be got at, from the front
+local counting: thread? = nil -- ...which is still being worked out
 local hairs: { Hair } = {}
+local growing: thread? = nil -- the rest of them are still on their way
 local parts: { [string]: any } = {}
 local hearts: { { t: Frame, big: number, x: number, y: number, age: number, by: number } } = {}
 local purr: Sound? = nil
@@ -67,6 +69,11 @@ local off = 0 -- how long since it was last on it
 local state = { joy = 0, calm = 0, shut = 0, glad = 1, time = 0, lean = 0, leanV = 0, tilt = 0, nod = 0, roll = 0, rolled = false, rubbed = {} :: { [string]: number }, love = 0, full = false, boops = 0, boop = 9, sneeze = 9, kick = 0, idle = 0, flick = 0, asleep = false, squash = 0, squashV = 0, told = {} :: { [string]: boolean }, tick = 0 }
 
 local function favourite(mine: Host.Mine): string
+	while counting do
+		if not coroutine.resume(counting) or coroutine.status(counting) == "dead" then
+			counting = nil
+		end
+	end
 	local there: { string } = {}
 	for _, zone in SPOTS do
 		if (places[zone] or 0) >= 4 then
@@ -92,36 +99,37 @@ local function ray(x: number, y: number): (Vector3, Vector3)
 	return cf.Position, cf:VectorToWorldSpace(V(x * t * s.wide, y * t, -1)).Unit
 end
 
--- Which place on it this is. (By where it is on its head, or its body: they're all built differently.)
-local function zoneOf(f: Feel, at: Vector3): string
-	local p = pet :: Set.Puppet
-	local n = nose
-	if n and (at - n.CFrame.Position).Magnitude < math.max(n.Size.X, n.Size.Y) * 0.5 + 0.16 * size then
-		return "nose"
-	elseif f.joint == "earL" or f.joint == "earR" or f.part.Name == "Ear" then
-		return "ears"
-	end
+-- Which place on it this is. (By where it is on its head, or its body: they're all built differently. As it stands
+-- when this is called: what comes back can be asked later on.)
+local function zones(p: Set.Puppet, n: BasePart?, h: BasePart?): (f: Feel, at: Vector3) -> string
 	local root = p.view.rig.root.CFrame
-	local h = head
-	if h then
-		local r = h.Size / 2
-		local d = root:VectorToObjectSpace(at - h.CFrame.Position)
-		if f.joint == "head" or (d / math.max(r.X, r.Y)).Magnitude < 1.1 then
-			return if d.Y > r.Y * 0.34 then "top" elseif d.Y < -r.Y * 0.5 then "chin" else "cheek"
+	local tip, round = if n then n.CFrame.Position else Vector3.zero, if n then math.max(n.Size.X, n.Size.Y) * 0.5 + 0.16 * size else -1
+	local mid, r = if h then h.CFrame.Position else Vector3.zero, if h then h.Size / 2 else Vector3.one
+	return function(f, at)
+		if (at - tip).Magnitude < round then
+			return "nose"
+		elseif f.joint == "earL" or f.joint == "earR" or f.part.Name == "Ear" then
+			return "ears"
 		end
+		if h then
+			local d = root:VectorToObjectSpace(at - mid)
+			if f.joint == "head" or (d / math.max(r.X, r.Y)).Magnitude < 1.1 then
+				return if d.Y > r.Y * 0.34 then "top" elseif d.Y < -r.Y * 0.5 then "chin" else "cheek"
+			end
+		end
+		if string.sub(f.joint, 1, 3) == "leg" or string.sub(f.joint, 1, 3) == "arm" or f.part.Name == "Foot" or f.part.Name == "Paw" then
+			return "paw"
+		elseif f.part.Name == "Belly" or f.part.Name == "Breast" then
+			return "belly"
+		end
+		local flat = root:PointToObjectSpace(at)
+		return if f.joint == "body" and flat.Z < -0.1 * size and abs(flat.X) < 0.45 * size then "belly" else "back"
 	end
-	if string.sub(f.joint, 1, 3) == "leg" or string.sub(f.joint, 1, 3) == "arm" or f.part.Name == "Foot" or f.part.Name == "Paw" then
-		return "paw"
-	elseif f.part.Name == "Belly" or f.part.Name == "Breast" then
-		return "belly"
-	end
-	local flat = root:PointToObjectSpace(at)
-	return if f.joint == "body" and flat.Z < -0.1 * size and abs(flat.X) < 0.45 * size then "belly" else "back"
 end
 local function under(x: number, y: number): Touch?
 	local from, way = ray(x, y)
 	local f, at, normal = Fur.cast(feels, from, way)
-	return if f then { part = f.part, joint = f.joint, at = at, normal = normal, zone = zoneOf(f, at) } else nil
+	return if f then { part = f.part, joint = f.joint, at = at, normal = normal, zone = zones(pet :: Set.Puppet, nose, head)(f, at) } else nil
 end
 
 -- What it's made of --------------------------------------------------------------------------------------
@@ -183,23 +191,43 @@ local function settle(h: Host.Host)
 	end
 	-- (Where there is to stroke it. The place it likes best is one of these.)
 	table.clear(places)
-	for a = 0, 23 do
-		for b = 0, 15 do
-			local t = under((b / 7.5 - 1) * math.min(0.8, 0.5 / s.wide), 0.85 - a / 23 * 1.6)
-			if t then
-				places[t.zone] = (places[t.zone] or 0) + 1
-			end
-		end
+	local still: { Feel } = {}
+	for _, f in feels do
+		table.insert(still, { part = Fur.note(f.part).part, joint = f.joint, on = f.on })
 	end
+	local know = zones(p, nose, head)
+	counting = coroutine.create(function()
+		for a = 0, 23 do
+			for b = 0, 15 do
+				local f, at = Fur.cast(still, ray((b / 7.5 - 1) * math.min(0.8, 0.5 / s.wide), 0.85 - a / 23 * 1.6))
+				if f then
+					local zone = know(f, at)
+					places[zone] = (places[zone] or 0) + 1
+				end
+			end
+			coroutine.yield()
+		end
+	end)
 	-- (Built facing away, and posed facing us: hairs are put in where they stand when it faces away.)
 	Set.pose(p, CF(), 0, 0)
-	hairs = Fur.grow(p.view.model, p, feels, mine.id, HAIRS[if h.touch then 2 else 1], size)
+	local coat: { Feel } = {}
+	for _, f in feels do
+		table.insert(coat, Fur.note(f.part))
+	end
+	local fur: { Hair } = {}
+	hairs = fur
+	local thread = coroutine.create(function()
+		Fur.grow(p.view.model, p, coat, mine.id, HAIRS[if h.touch then 2 else 1], size, coroutine.yield, fur)
+	end)
+	-- (As far as finding out what there is to grow it on, while it's stood still. The rest a bit at a time: grow.)
+	coroutine.resume(thread)
+	growing = if coroutine.status(thread) == "dead" then nil else thread
 	Set.pose(p, A(0, pi, 0), 0, 0)
 	state.joy, state.calm, state.shut, state.roll, state.rolled, state.love, state.full, state.asleep, state.boops, state.idle, state.time = 0, 0, 0, 0, false, 0, false, false, 0, 0, 0
 	table.clear(state.rubbed)
 	touch, last = nil, nil
 	parts.who.Text = Pets.title(mine.id, mine.finish)
-	parts.hint.Text = if state.told[mine.id] then "Loves " .. CALLED[favourite(mine)] else "Find its favourite spot"
+	parts.hint.Text = if state.told[mine.id] then "" else "Find its favourite spot"
 end
 
 local function heart(big: number)
@@ -422,7 +450,33 @@ local function feel(t: Touch, speed: number, dt: number)
 	end
 end
 
+local function hint()
+	local mine = who
+	if mine and state.told[mine.id] and parts.hint.Text == "" then
+		parts.hint.Text = "Loves " .. CALLED[favourite(mine)]
+	end
+end
+-- What's still to be found out about it, and grown on it: a bit at a time.
+local function grow()
+	local from = os.clock()
+	while counting and os.clock() - from < 0.002 do
+		if not coroutine.resume(counting) or coroutine.status(counting) == "dead" then
+			counting = nil
+			hint()
+		end
+	end
+	while growing and os.clock() - from < 0.002 do
+		local ok, why = coroutine.resume(growing)
+		if not ok then
+			warn(why)
+		end
+		if coroutine.status(growing) == "dead" then
+			growing = nil
+		end
+	end
+end
 local function hairStep(dt: number)
+	grow()
 	local s = pet
 	if not s then
 		return
@@ -648,7 +702,7 @@ function Cuddle.close()
 	if set then
 		Set.away(set)
 	end
-	host, set, pet, who, purr, buzz, touch, last = nil, nil, nil, nil, nil, nil, nil, nil
+	host, set, pet, who, purr, buzz, touch, last, growing, counting = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 	finger.down, finger.seen = false, false
 	table.clear(hairs)
 	table.clear(feels)
