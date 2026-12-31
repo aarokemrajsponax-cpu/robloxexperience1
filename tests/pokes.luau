@@ -184,6 +184,17 @@ check("none of them's too much for a phone", most <= 340, most)
 -- What each does to people
 ---------------------------------------------------------------------------------------------------
 root.AssemblyLinearVelocity = Vector3.zero
+-- (Even in the body they've just fought in.)
+ava.Character:SetAttribute("Fighter", "p501")
+poke("Dance")
+tick(1)
+local arm = ava.Character.Torso["Right Shoulder"]
+local up = arm.Transform
+tick(0.3)
+check("everybody dances", arm.Transform ~= up and up ~= Load.CFrame.new())
+tick(9)
+ava.Character:SetAttribute("Fighter", nil)
+root.AssemblyLinearVelocity = Vector3.zero
 poke("Launch")
 tick(0.1)
 check("thrown sky high, and they float down", root.AssemblyLinearVelocity.Y > 80 and Workspace.Gravity < GRAVITY / 2, tostring(root.AssemblyLinearVelocity))
