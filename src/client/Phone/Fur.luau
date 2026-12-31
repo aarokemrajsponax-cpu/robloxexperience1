@@ -24,7 +24,14 @@ local FURRY: { [string]: boolean } = { Head = true, Cheeks = true, Body = true, 
 
 -- Everything on it is an egg of some sort: where a ray first meets one, and which way that faces.
 local function meet(p: BasePart, from: Vector3, way: Vector3): (number?, Vector3?)
-	local cf, r = p.CFrame, p.Size / 2
+	local cf, size = p.CFrame, p.Size
+	-- (Most of them it goes nowhere near.)
+	local to = cf.Position - from
+	local along = to:Dot(way)
+	if to:Dot(to) - along * along > size:Dot(size) / 4 then
+		return nil, nil
+	end
+	local r = size / 2
 	local o, d = cf:PointToObjectSpace(from) / r, cf:VectorToObjectSpace(way) / r
 	local a, b, c = d:Dot(d), 2 * o:Dot(d), o:Dot(o) - 1
 	local under = b * b - 4 * a * c
@@ -134,6 +141,11 @@ function Fur.grow(world: Instance, p: Set.Puppet, feels: { Feel }, id: string, m
 	round(belly, math.floor(many * 1.5), math.floor(many * 0.42))
 	return hairs
 end
+-- A note of where a part stands now: it can be moved while something's still growing on where it was.
+function Fur.note(part: BasePart): Feel
+	local as = { CFrame = part.CFrame, Size = part.Size, Name = part.Name, Color = part.Color, Material = part.Material, Transparency = part.Transparency }
+	return { part = as :: any, joint = "", on = part }
+end
 -- All of a pet there is to grow it on (or that would be in its way), as it stands now: it can be moved while
 -- it's growing.
 function Fur.coat(p: Set.Puppet): { Feel }
@@ -144,8 +156,7 @@ function Fur.coat(p: Set.Puppet): { Feel }
 		for k, h in list do
 			local s = h.part.Size
 			if h.part.Transparency < 0.5 and math.min(s.X, s.Y, s.Z) > 0.08 * p.size and not (eyes and ((list == p.first and k == eyes) or h.on == eyes)) then
-				local as = { CFrame = h.part.CFrame, Size = s, Name = h.part.Name, Color = h.part.Color, Material = h.part.Material, Transparency = 0 }
-				table.insert(feels, { part = as :: any, joint = "", on = h.part })
+				table.insert(feels, Fur.note(h.part))
 			end
 		end
 	end

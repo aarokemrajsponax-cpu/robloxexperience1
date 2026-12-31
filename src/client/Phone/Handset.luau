@@ -58,7 +58,7 @@ local size = Vector2.zero -- of its screen
 local parts: { [string]: any } = {}
 local on, age = false, 9 -- up (or on its way), and since when
 local current: { name: string, app: Host.App, page: Frame, host: Host.Host }? = nil
-local wall: { set: Set.Scene, pet: Set.Puppet, mine: Host.Mine, coat: { Fur.Hair }, growing: thread? }? = nil
+local wall: { page: Frame, set: Set.Scene, pet: Set.Puppet, mine: Host.Mine, coat: { Fur.Hair }, growing: thread? }? = nil
 local chosen: Host.Mine? = nil
 local bests: { [string]: number } = {} -- as this device knows them: the server's catch up
 local bound = false
@@ -309,7 +309,7 @@ end
 
 local function unwall()
 	if wall then
-		Set.away(wall.set)
+		wall.page:Destroy()
 		wall = nil
 	end
 end
@@ -324,29 +324,16 @@ local function quit()
 end
 
 local open: (name: string) -> ()
--- Its first page: the clock, one of their pets on a hill, and what there is to do.
-local function front()
-	quit()
-	unwall()
-	local screen = parts.screen :: Frame
-	local old = screen:FindFirstChild("Front")
-	if old then
-		old:Destroy()
-	end
-	local page = Look.box(screen, "Front", UDim2.fromScale(1, 1), nil, Look.WHITE)
-	page.ClipsDescendants = true
-	parts.front, parts.back.Visible = page, false
-	-- Behind it all, a photo of one of theirs, out in the grass at the end of the day. (On its side, the pet
-	-- has the left of it to itself.)
-	local w = math.floor(size.X * 0.46)
-	local s = Clips.stage(page, Clips.DUSK, Clips.GRASS, size.Y, size.X / size.Y, touch, 5)
-	Clips.lens(page)
+-- The photo behind the first page.
+local function photo(page: Frame, one: Host.Mine)
+	local back = Look.box(page, "Photo", UDim2.fromScale(1, 1), nil, Look.WHITE)
+	local s = Clips.stage(back, Clips.DUSK, Clips.GRASS, size.Y, size.X / size.Y, touch, 5)
+	Clips.lens(back)
 	s.camera.FieldOfView = 24
 	local high = if small then 4.6 else 7.4
 	local far = Set.back(high, 24)
 	spot = if small then V(-0.27 * high * size.X / size.Y, 0, 0) else Vector3.zero
 	s.camera.CFrame = CFrame.lookAt(V(0, if small then 2.2 else 2.5, far), V(0, if small then 1.85 else 2.35, 0))
-	local one = favourite()
 	local m = Set.measure(one.id)
 	local tall = 3.1 / math.max(m.top, m.across * 1.7)
 	local pet = Set.pet(s.world, one.id, one.finish, tall)
@@ -356,7 +343,35 @@ local function front()
 		Fur.grow(pet.view.model, pet, Fur.coat(pet), one.id, if touch then 150 else 260, tall, coroutine.yield, coat)
 	end)
 	coroutine.resume(growing)
-	wall = { set = s, pet = pet, mine = one, coat = coat, growing = growing }
+	wall = { page = back, set = s, pet = pet, mine = one, coat = coat, growing = growing }
+end
+-- Its first page: the clock, one of their pets on a hill, and what there is to do.
+local function front()
+	quit()
+	local one, kept = favourite(), wall
+	if kept and (kept.mine.id ~= one.id or kept.mine.finish ~= one.finish) then
+		unwall()
+		kept = nil
+	end
+	if kept then
+		kept.page.Parent = nil
+	end
+	local screen = parts.screen :: Frame
+	local old = screen:FindFirstChild("Front")
+	if old then
+		old:Destroy()
+	end
+	local page = Look.box(screen, "Front", UDim2.fromScale(1, 1), nil, Look.WHITE)
+	page.ClipsDescendants = true
+	parts.front, parts.back.Visible = page, false
+	-- Behind it all, a photo of one of theirs, out in the grass at the end of the day. (On its side, the pet
+	-- has the left of it to itself. It's the same one all the while the phone's up: only put away for an app.)
+	local w = math.floor(size.X * 0.46)
+	if kept then
+		kept.page.Parent = page
+	else
+		photo(page, one)
+	end
 
 	local left = if small then w else 0
 	local across = size.X - left
@@ -420,7 +435,9 @@ function open(name: string)
 	for _, a in APPS do
 		if a.name == name then
 			quit()
-			unwall()
+			if wall then
+				wall.page.Parent = nil
+			end
 			if parts.front then
 				parts.front:Destroy()
 				parts.front, parts.clock, parts.until_ = nil, nil, nil
@@ -695,7 +712,7 @@ function Handset.step(now: number, dt: number, v: View)
 		parts.until_.Position = UDim2.fromOffset(parts.until_.Position.X.Offset, if left then (if small then 92 else 126) else (if small then 66 else 78))
 	end
 	local w = wall
-	if w then
+	if w and w.page.Parent then
 		-- (Stood still: it breathes, it blinks, and now and then it looks round at them.)
 		local thread, began = w.growing, os.clock()
 		while thread and os.clock() - began < 0.002 do
