@@ -4,6 +4,7 @@
 -- a computer player or a stand-in in a test, and it touches no Roblox service itself.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Closing = require(ReplicatedStorage.Shared.Closing)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Nav = require(ReplicatedStorage.Shared.Nav)
@@ -11,6 +12,7 @@ local Room = require(ReplicatedStorage.Shared.Room)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Swing = require(ReplicatedStorage.Shared.Swing)
+local Giants = require(script.Parent.Giants)
 local Rival = require(script.Parent.Rival)
 
 local C = Config.Contest
@@ -31,7 +33,7 @@ export type Body = {
 	walk: (to: Vector3?, face: Vector3?) -> (), -- computer players only
 	pace: (speed: number) -> (),
 	push: (direction: Vector3, distance: number, after: number?) -> (), -- `after`: seconds from now
-	fling: (from: Vector3, to: Vector3) -> (), -- off a launch pad
+	fling: (from: Vector3, to: Vector3, time: number?) -> (), -- off a launch pad (`time`: seconds in the air, if not as long as that)
 	flying: () -> boolean,
 	place: (at: Vector3, look: Vector3) -> (), -- put down somewhere else
 	still: (on: boolean) -> (), -- held where they are (knocked out)
@@ -90,6 +92,15 @@ type Self = {
 	prize: Vector3?,
 	crowned: number?,
 	danger: { { at: Vector3, reach: number } },
+	pets: { [string]: string }, -- what each of them unleashes: its id, and its coat after a colon
+	giants: { [string]: Giants.Giant }, -- by whose they are
+	paws: { { at: Vector3, reach: number } }, -- where a giant's about to put its paw, for the computer players
+	giantAt: number, -- when one of the computer players may next do it...
+	giantsDone: number, -- ...and how many of theirs there have been
+	learner: string?, -- somebody in their very first battle, who has theirs before anybody else...
+	taught: boolean, -- ...and has had it
+	began: number?, -- when the fight did
+	gustAt: number, -- when the wind outside the ring next blows (Shared/Closing)
 	rushed: boolean, -- the last stretch has begun
 	rivals: { [string]: Rival.Rival }, -- what's in store for each of the people in it
 	still: { [string]: { at: Vector3, since: number, swings: number } }, -- where each player last moved from, and when
@@ -151,6 +162,15 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		prize = nil,
 		crowned = nil,
 		danger = {},
+		pets = {},
+		giants = {},
+		paws = {},
+		giantAt = -math.huge,
+		giantsDone = 0,
+		learner = nil,
+		taught = false,
+		began = nil,
+		gustAt = -math.huge,
 		rushed = false,
 		rivals = {},
 		still = {},
@@ -188,6 +208,7 @@ function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: numb
 	if body.bot then
 		self.brains[body.id] = BotBrain.new(body.id, k, self.random, level)
 	end
+	self.pets[body.id] = if body.bot then self.brains[body.id].who.pet else Config.Unleash.lent
 	-- (A person's number is what the computer players go by when they deal with them.)
 	self.contest.fighters[body.id].skill = if body.bot then nil else level
 	self.paces[body.id] = stats.run
@@ -215,6 +236,8 @@ function Match.removeFighter(self: Match, id: string, now: number)
 	self.decoys[id] = nil
 	self.traps[id] = nil
 	self.rivals[id], self.still[id], self.prods[id] = nil, nil, nil
+	self.giants[id], self.pets[id] = nil, nil
+	self.learner = if self.learner == id then nil else self.learner
 	self.missing[id] = nil
 	self.falls[id] = nil
 	self.seen[id] = nil
@@ -278,8 +301,8 @@ function Match.nearest(self: Match, id: string, now: number): number?
 		return nil
 	end
 	local best: number?, bestFar = nil, C.grabReach
-	for objectId, object in self.contest.objects do
-		if object.state ~= "held" and (object.lockout[id] or -math.huge) <= now then
+	for objectId in self.contest.objects do
+		if self.contest:free(id, objectId, now) then
 			local at = self:objectAt(objectId)
 			local far = (feet + MIDDLE - at - LIFT).Magnitude
 			if far <= bestFar and open(feet, at) then
@@ -315,8 +338,8 @@ end
 -- The nearest free cocoon an ability could pull in.
 local function loose(self: Match, id: string, feet: Vector3, within: number, now: number): number?
 	local best: number?, bestFar = nil, within
-	for objectId, object in self.contest.objects do
-		if object.state ~= "held" and (object.lockout[id] or -math.huge) <= now then
+	for objectId in self.contest.objects do
+		if self.contest:free(id, objectId, now) then
 			local far = level(self:objectAt(objectId) - feet).Magnitude
 			if far <= bestFar then
 				best, bestFar = objectId, far
@@ -543,7 +566,7 @@ local function seems(self: Match, who: string): Vector3?
 end
 
 -- A button pressed: "grab", "action" (swing with empty hands, shove while holding), "boost", "drop",
--- "ability1" to "ability4".
+-- "unleash", "ability1" to "ability4".
 function Match.press(self: Match, id: string, button: string, now: number, objectId: number?)
 	local fighter, body = self.contest.fighters[id], self.bodies[id]
 	local feet = body and body.feet()
@@ -559,6 +582,18 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 		self.contest:drop(id, now)
 	elseif button == "boost" then
 		self.contest:boost(id, now)
+	elseif button == "unleash" then
+		-- (Nobody waits for a computer player's: theirs goes home early.)
+		if not body.bot and fighter.charge >= 100 and self.contest:giants(now) >= Config.Unleash.most then
+			for other in self.giants do
+				if self.bodies[other] and self.bodies[other].bot then
+					self.contest:give(other, "Unleashed", -math.huge)
+					break
+				end
+			end
+		end
+		self.clock = math.max(self.clock, now)
+		self.contest:unleash(id, now)
 	elseif Contest.BUTTONS[button] then
 		self:ability(id, Contest.BUTTONS[button], now)
 	elseif button == "action" then
@@ -621,8 +656,19 @@ end
 
 -- The arrival point furthest from everyone.
 function Match.quietest(self: Match): Vector3
-	local best, clearest = Room.Arrivals[1], -1
-	for _, at in Room.Arrivals do
+	-- (Once the ring's closing, that's the edge of the ring.)
+	local all, radius = Room.Arrivals, Closing.radius(self.left)
+	if radius then
+		all = {}
+		for k = 1, 8 do
+			local a = k * math.pi / 4 + 0.3
+			local to = Closing.inside(Vector3.new(math.sin(a) * radius, 0, math.cos(a) * radius), self.left - 1.5, 5)
+			local half = Room.SIZE / 2 - 5
+			table.insert(all, Nav.safe(math.clamp(to.X, -half, half), math.clamp(to.Z, -half, half)))
+		end
+	end
+	local best, clearest = all[1], -1
+	for _, at in all do
 		local nearest = math.huge
 		for id, body in self.bodies do
 			local fighter = self.contest.fighters[id]
@@ -673,6 +719,7 @@ end
 -- (Server/Rival).
 function Match.first(self: Match, id: string, battle: number, level: number?)
 	self.rivals[id] = Rival.new(id, battle, level, self.random)
+	self.learner = if battle == 1 then id else self.learner
 end
 local function arena(self: Match): Rival.Round
 	return {
@@ -761,6 +808,16 @@ function Match.settle(self: Match)
 			self.looseAt[event.object] = self.clock
 		elseif event.kind == "grabbed" and event.object then
 			self.report.grabs[event.object] = (self.report.grabs[event.object] or 0) + 1
+		elseif event.kind == "unleash" and event.who and self.bodies[event.who] then
+			local who, body = event.who, self.bodies[event.who]
+			self.giants[who] = Giants.new(self.clock)
+			event.power, event.name, event.at = self.pets[who], body.name, body.feet()
+			self.taught = self.taught or who == self.learner
+			if body.bot then
+				self.giantsDone += 1
+			end
+			self.giantAt = self.clock + Config.Unleash.rise + Config.Unleash.time + Config.Unleash.botsWait
+			self:chill(self.clock)
 		end
 		local did = if event.who then self.report.did[event.who] else nil
 		if did then
@@ -808,6 +865,12 @@ local function follow(self: Match, body: Body, wish: BotBrain.Wish, now: number)
 		return
 	end
 	local feet, go = body.feet(), wish.go
+	-- (Inside the ring, if there is one: they go by where it'll be by the time they're there.)
+	if feet and Closing.outside(feet, self.left - 1.5) > -3 then
+		go = Closing.inside(feet, self.left - 2.5, 9)
+	elseif go then
+		go = Closing.inside(go, self.left - 1.5, 4)
+	end
 	if not feet or not go then
 		self.paths[body.id] = nil
 		body.walk(nil, wish.face)
@@ -886,8 +949,113 @@ local function gadgets(self: Match, now: number)
 	end
 end
 
+-- The giants, for a beat: what they do, and where one's about to put its paw.
+local function giants(self: Match, now: number)
+	local field: Giants.Field = {
+		contest = self.contest,
+		left = self.left,
+		ids = function(): { string }
+			local ids = {}
+			for id in self.bodies do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			return ids
+		end,
+		feet = function(id: string): Vector3?
+			local body = self.bodies[id]
+			return body and body.feet()
+		end,
+		bot = function(id: string): boolean
+			return self.bodies[id].bot
+		end,
+		throw = function(id: string, to: Vector3, time: number)
+			local feet = self.bodies[id].feet()
+			if feet then
+				self.paths[id] = nil
+				self.bodies[id].fling(feet, to, time)
+			end
+		end,
+		push = function(id: string, way: Vector3, far: number)
+			self.bodies[id].push(way, far)
+		end,
+		land = function(object: number, at: Vector3)
+			self:blow(object, at)
+		end,
+		settle = function()
+			self:settle()
+		end,
+	}
+	table.clear(self.paws)
+	for id, giant in self.giants do
+		if not Giants.step(giant, field, id, now) then
+			self.giants[id] = nil
+		elseif giant.paw and giant.paw.lands - now < Config.Unleash.swipeWarn * 0.6 then
+			-- (They see it when anybody would, not the moment it's thought of.)
+			table.insert(self.paws, { at = giant.paw.at, reach = Config.Unleash.swipeReach })
+		end
+	end
+	-- The computer players have theirs one at a time, with a rest between; and in somebody's first battle, one
+	-- of them once, and only after that somebody has seen what their own can do.
+	local U, began = Config.Unleash, self.began or now
+	if now - began < U.botsFrom or now < self.giantAt or next(self.giants) ~= nil or (self.learner and (not self.taught or self.giantsDone > 0)) then
+		return
+	end
+	local shown: string? = nil
+	for id, brain in self.brains do
+		local fighter = self.contest.fighters[id]
+		if not fighter.outUntil and not brain.asleep and (fighter.charge >= 100 or self.learner ~= nil) and BotBrain.rouse(brain, self:sight(id, brain, now, self.left)) and (shown == nil or id < shown) then
+			shown = id
+		end
+	end
+	if shown then
+		self.contest:fill(shown, 100, now)
+		self:press(shown, "unleash", now)
+	end
+end
+
+-- The wind outside the ring: whoever's in it is blown in, and loses their hold on what they've got. Cocoons on
+-- the floor come in with it.
+local function gust(self: Match, now: number, dt: number, left: number)
+	if not Closing.radius(left) then
+		return
+	end
+	local K = Config.Closing
+	local blows = now >= self.gustAt
+	self.gustAt = if blows then now + K.every else self.gustAt
+	for id, body in self.bodies do
+		local fighter = self.contest.fighters[id]
+		local feet = if fighter and not fighter.outUntil then body.feet() else nil
+		if feet and Closing.outside(feet, left) > 0 then
+			self.contest:slip(id, K.slip * dt, now)
+			if blows and not body.flying() then
+				if Closing.outside(feet, left) > K.lost then
+					-- (Something's in the way, or nobody's there to walk: over it, then.)
+					local to = Closing.inside(feet, left - 1.5, 8)
+					self.paths[id] = nil
+					body.fling(feet, Nav.safe(to.X, to.Z))
+				else
+					body.push(-level(feet).Unit, K.blow)
+				end
+				self.contest:tell({ kind = "gust", who = id })
+			end
+		end
+	end
+	for object, thing in self.things do
+		if self.contest.objects[object].state ~= "held" and Closing.outside(thing.at, left) > -1 then
+			local to = Closing.inside(thing.at, left - 1.5, K.keep)
+			self:blow(object, Nav.safe(to.X, to.Z))
+		end
+	end
+end
+
 -- What a computer player can see.
-local function view(self: Match, id: string, brain: BotBrain.Brain, now: number, left: number): BotBrain.View
+function Match.sight(self: Match, id: string, brain: BotBrain.Brain, now: number, left: number): BotBrain.View
+	local danger = self.danger
+	if #self.paws > 0 then
+		danger = table.clone(self.danger)
+		table.move(self.paws, 1, #self.paws, #danger + 1, danger)
+	end
 	return {
 		now = now,
 		left = left,
@@ -918,7 +1086,7 @@ local function view(self: Match, id: string, brain: BotBrain.Brain, now: number,
 		end,
 		prize = self.prize,
 		crowned = self.crowned,
-		danger = self.danger,
+		danger = danger,
 		leave = function(object: number): boolean
 			return (self.leave[object] or -math.huge) > now
 		end,
@@ -929,7 +1097,7 @@ end
 function Match.warm(self: Match, now: number)
 	self.planned = 0
 	for id, brain in self.brains do
-		follow(self, self.bodies[id], BotBrain.warm(brain, view(self, id, brain, now, Config.Round.fightTime)), now)
+		follow(self, self.bodies[id], BotBrain.warm(brain, self:sight(id, brain, now, Config.Round.fightTime)), now)
 	end
 end
 
@@ -943,6 +1111,10 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		self.contest:rush()
 	end
 	if self.contest.open then
+		self.began = self.began or now
+		self:settle()
+		giants(self, now)
+		gust(self, now, dt, left)
 		company(self, now, dt)
 		for _, rival in self.rivals do
 			rival:step(arena(self), now, dt, left)
@@ -1006,7 +1178,7 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 	end
 	for id, brain in self.brains do
 		local body = self.bodies[id]
-		local wish = BotBrain.think(brain, view(self, id, brain, now, left))
+		local wish = BotBrain.think(brain, self:sight(id, brain, now, left))
 		follow(self, body, wish, now)
 		if wish.act and self.contest.open and not body.flying() then
 			self:press(id, if wish.act == "hit" or wish.act == "shove" then "action" else wish.act, now, wish.object)
@@ -1023,6 +1195,8 @@ function Match.finish(self: Match): { [number]: string }
 	local won = self.contest:finish()
 	table.clear(self.helpers)
 	table.clear(self.decoys)
+	table.clear(self.giants)
+	table.clear(self.paws)
 	for id in self.iced do
 		self.contest:give(id, "Freeze", -math.huge)
 	end

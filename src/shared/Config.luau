@@ -60,6 +60,7 @@ export type Character = {
 	use: number,
 	weapon: string?, -- always this one
 	small: number?, -- times the usual size, to look at
+	pet: string, -- the one it unleashes
 }
 
 -- What happens in the middle of some rounds.
@@ -124,6 +125,57 @@ local Config = {
 		fire = 3, -- this many knocked out without going down, and a fighter's on fire
 		snatch = 3, -- picked up this soon after it was knocked loose, it came out of somebody's hands
 		last = 3, -- a steal with this little left is the biggest thing that happens in a round
+	},
+
+	-- Unleash (Shared/Contest, Server/Giants) ---------------------------------------------------
+	-- Everybody has a meter. It fills with whatever they do, and most of all with what's done to them; full, their
+	-- own pet comes out as a giant. Every pet is as strong as every other: finer ones are only bigger to look at.
+	Unleash = {
+		-- What fills it, out of 100.
+		hold = 1.5, -- every second with a cocoon in your hands
+		hit = 5,
+		grab = 8,
+		steal = 8, -- and this much more if it was somebody else's
+		out = 10, -- you knocked somebody out
+		robbed = 24, -- somebody made you drop yours
+		downed = 20, -- you were knocked out
+		most = 2, -- giants in the arena at once
+		rise = 0.9, -- seconds from the press to the stomp; nothing touches you until then
+		reach = 24, -- of the stomp, from where you're standing
+		throw = 17, -- how far it sends them
+		flight = 0.75, -- seconds in the air
+		damage = 10,
+		first = 0.8, -- nobody but you can pick up what it shook loose for this long
+		time = 7, -- how long the giant stays after that
+		run = 1.22, -- times your speed while it's out
+		loosens = 1.4, -- times what your hits do to somebody's grip
+		-- Its paw: where it's coming down is marked on the floor first, and it's no bigger than you can run out of.
+		swipeEvery = 1.9,
+		swipeWarn = 0.7,
+		swipeReach = 7,
+		seek = 30, -- it goes for a cocoon this near its owner;
+		guard = 15, -- or with one in their hands, for whoever comes this near them
+		swipeDamage = 14,
+		swipeGrip = 75,
+		swipeThrow = 11,
+		botsFrom = 20, -- seconds into a battle before a computer player does it...
+		botsWait = 9, -- ...and between one of theirs and the next
+		lent = "hamster", -- whoever has no pet yet is lent this one
+		tall = { 14, 14.6, 15.2, 16, 17, 18, 19, 19.4, 19.7, 20 }, -- studs, by how rare it is
+	},
+
+	-- The arena closes in (Shared/Closing) ------------------------------------------------------
+	Closing = {
+		from = 25, -- it starts with this many seconds left,
+		by = 8, -- and it's as small as it gets with this many
+		wide = 112, -- how far from the middle the wall is to begin with (the corners are 124 away)
+		ring = 29, -- and at the end
+		warn = 31, -- from this many left it can be seen, and where it'll stop is marked on the floor
+		slip = 22, -- grip lost for every second outside it
+		blow = 7, -- how far in one gust sends whoever's outside...
+		every = 0.4, -- ...and how often they come
+		lost = 11, -- this far outside it, there's something in the way: they're thrown in over it
+		keep = 5, -- cocoons on the floor are brought this far inside it
 	},
 
 	-- Health ----------------------------------------------------------------------------------
@@ -558,22 +610,23 @@ local Config = {
 		-- is another matter, and the same for all of them: Skill.
 		cast = {
 			-- Jumpy: has run before you've got there.
-			{ name = "Bot Pip", look = "ears", colour = "Lime", habit = "collector", way = "jumpy", quick = 1, nerve = 1.35, slip = 0.16, cross = 0.1, use = 1 },
+			{ name = "Bot Pip", look = "ears", colour = "Lime", habit = "collector", way = "jumpy", quick = 1, nerve = 1.35, slip = 0.16, cross = 0.1, use = 1, pet = "bunny" },
 			-- Goes for whoever has the best one, all round long.
-			{ name = "Bot Mo", look = "crest", colour = "Red", habit = "chaser", way = "leader", quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.55, use = 1 },
+			{ name = "Bot Mo", look = "crest", colour = "Red", habit = "chaser", way = "leader", quick = 0.85, nerve = 0.75, slip = 0.22, cross = 0.55, use = 1, pet = "tiger" },
 			-- Takes a cocoon up somewhere high, and stays there with it.
-			{ name = "Bot Zuzu", look = "hat", colour = "Purple", habit = "patient", way = "high", quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15, use = 1 },
+			{ name = "Bot Zuzu", look = "hat", colour = "Purple", habit = "patient", way = "high", quick = 1.1, nerve = 1, slip = 0.08, cross = 0.15, use = 1, pet = "owl" },
 			-- Would sooner have a fight than a cocoon.
-			{ name = "Bot Taz", look = "horns", colour = "Orange", habit = "chaser", way = "brawl", quick = 0.95, nerve = 0.7, slip = 0.18, cross = 1, use = 1 },
+			{ name = "Bot Taz", look = "horns", colour = "Orange", habit = "chaser", way = "brawl", quick = 0.95, nerve = 0.7, slip = 0.18, cross = 1, use = 1, pet = "lion" },
 			-- Asleep, until somebody hits it or there's not much time left.
-			{ name = "Bot Fig", look = "nightcap", colour = "Blue", habit = "collector", way = "sleepy", quick = 0.95, nerve = 0.95, slip = 0.14, cross = 0.55, use = 1 },
+			{ name = "Bot Fig", look = "nightcap", colour = "Blue", habit = "collector", way = "sleepy", quick = 0.95, nerve = 0.95, slip = 0.14, cross = 0.55, use = 1, pet = "panda" },
 			-- Only the finest will do.
-			{ name = "Bot Lulu", look = "bow", colour = "Pink", habit = "collector", way = "fussy", quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3, use = 1 },
+			{ name = "Bot Lulu", look = "bow", colour = "Pink", habit = "collector", way = "fussy", quick = 1, nerve = 1.05, slip = 0.12, cross = 0.3, use = 1, pet = "kitsune" },
 			-- Never without an ability on the go.
-			{ name = "Bot Oz", look = "wizard", colour = "Yellow", habit = "patient", way = "tricks", quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35, use = 3 },
+			{ name = "Bot Oz", look = "wizard", colour = "Yellow", habit = "patient", way = "tricks", quick = 0.9, nerve = 1, slip = 0.2, cross = 0.35, use = 3, pet = "dragon" },
 			-- A small thief with a large trout. Follows whoever's winning about, and robs them at the end.
-			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1 },
+			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1, pet = "fox" },
 		} :: { Character },
+		rouse = 0.12, -- how likely each beat, with its meter full and somebody worth it near, that it unleashes its pet
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
 		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many

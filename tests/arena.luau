@@ -28,8 +28,8 @@ function Arena.body(id, bot, at)
 		b.speed = speed
 	end
 	-- (Off a pad: out of reach of the floor until they land.)
-	function b.fling(_, to)
-		b.landAt, b.landTo = Config.Arena.padFlight, to
+	function b.fling(_, to, time)
+		b.landAt, b.landTo = time or Config.Arena.padFlight, to
 		b.flights = (b.flights or 0) + 1
 	end
 	function b.flying()

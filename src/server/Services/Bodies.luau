@@ -126,10 +126,11 @@ function Bodies.ofPlayer(player: Player, onPush: (distance: number) -> (), onPla
 			onPush(distance)
 			Net.event("Push"):FireClient(player, direction, distance, after)
 		end,
-		fling = function(from: Vector3, to: Vector3)
-			flyUntil = os.clock() + FLIGHT
+		fling = function(from: Vector3, to: Vector3, time: number?)
+			local flight = time or FLIGHT
+			flyUntil = os.clock() + flight
 			onPush((to - from).Magnitude + 10)
-			Net.event("Fling"):FireClient(player, Room.fling(from, to, FLIGHT, Workspace.Gravity), FLIGHT)
+			Net.event("Fling"):FireClient(player, Room.fling(from, to, flight, Workspace.Gravity), flight)
 		end,
 		flying = function(): boolean
 			return os.clock() < flyUntil
@@ -402,9 +403,10 @@ function Bodies.bot(id: string, name: string, parent: Instance, colour: Color3?,
 				Push.apply(root, direction, distance)
 			end
 		end,
-		fling = function(from: Vector3, to: Vector3)
-			flyUntil = os.clock() + FLIGHT
-			Push.fling(root, Room.fling(from, to, FLIGHT, Workspace.Gravity), FLIGHT)
+		fling = function(from: Vector3, to: Vector3, time: number?)
+			local flight = time or FLIGHT
+			flyUntil = os.clock() + flight
+			Push.fling(root, Room.fling(from, to, flight, Workspace.Gravity), flight)
 		end,
 		flying = function(): boolean
 			return os.clock() < flyUntil

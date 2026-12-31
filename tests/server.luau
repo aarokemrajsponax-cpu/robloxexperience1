@@ -219,9 +219,9 @@ local function tick(seconds, each)
 			if not bot.patched then
 				bot.patched = true
 				local throw = bot.body.fling
-				bot.body.fling = function(from, to)
-					throw(from, to)
-					landing[bot.model.Name] = { to = to, at = Load.clock + 1 }
+				bot.body.fling = function(from, to, time)
+					throw(from, to, time)
+					landing[bot.model.Name] = { to = to, at = Load.clock + (time or 1) }
 				end
 			end
 		end
