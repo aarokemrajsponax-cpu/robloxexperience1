@@ -201,7 +201,6 @@ function Lift.start()
 		Track.round(player, did.won, rivals)
 	end
 	RoundService.onPay = Bases.pay
-	RoundService.onSpinning, RoundService.onSpin, RoundService.spun = Bases.spinning, Bases.spin, Bases.spun
 	RoundService.income = Bases.earns
 	RoundService.onWin = function(player: Player, rarity: string)
 		Bases.won(player)

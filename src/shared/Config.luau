@@ -938,27 +938,10 @@ local Config = {
 		moneyMost = 1e15,
 		starter = { rarity = "Common", open = 6, pad = 60 }, -- what a new player's base begins with
 		firstPrize = "Rare", -- the cocoon Orin gives them for doing all five of the first things there are to do
-		tried = 4, -- fewer swings and grabs than this in a whole battle is standing about: it isn't a loss, and it spins nothing for the end of it
+		tried = 4, -- fewer swings and grabs than this in a whole battle is standing about: it isn't a loss
 		learning = 2, -- a new player's first rounds: plain ones, one fighter fewer, and the way shown
 		backWait = 3, -- seconds between two trips straight back to your base
 		homeRun = { 20, 28 }, -- walking speed on the island, at speed level 0 and at the top
-	},
-
-	-- A cocoon of your own, spun by everything you do in a battle, win or lose (Shared/Silk) --------
-	Silk = {
-		hold = 1, -- for every second with a cocoon over your head,
-		hit = 2, -- everyone you hit,
-		grab = 3, -- every one you pick up,
-		steal = 4, -- more if it was straight out of somebody's hands,
-		out = 5, -- everyone you knock out,
-		played = 15, -- and for seeing the battle out, whoever won it
-		most = { hold = 60, hits = 15, grabs = 5, steals = 4, outs = 5 }, -- (no more of each than this counts in one battle)
-		-- How much each one takes. The first is done in anybody's first battle; from the last of these on, they all take that.
-		needs = { 35, 60, 90, 120, 150, 180, 210, 240 },
-		-- What's in them. No luck in it: everybody's are the same, and they know which is next.
-		cocoons = { "Common", "Uncommon", "Rare", "Uncommon", "Rare", "Uncommon", "Rare", "Epic" },
-		after = { "Rare", "Rare", "Epic" }, -- and these for ever after
-		beat = 0.5, -- seconds between counts
 	},
 
 	-- The first few minutes (Shared/First) --------------------------------------------------------

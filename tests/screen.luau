@@ -46,7 +46,6 @@ local function view(over)
 		health = 100,
 		cooldowns = { Boost = { left = 0, of = 12 }, Shove = { left = 0, of = 6 } },
 		boosting = false,
-		silk = { n = 23, need = 60, cocoon = "Uncommon", told = true },
 	}
 	for k, x in over do
 		v[k] = x
@@ -224,30 +223,32 @@ for _, device in Draw.devices do
 	check(name .. ": the last ten seconds count down, large", at("Big").Visible and text("Big") == "7")
 	show("power", { power = { name = "Zoom", left = 6.4 }, boosting = true, weapon = "Pan" })
 	check(name .. ": a power says what it does and how long is left", at("You/Power").Visible and text("You/Power") == "Faster feet  7")
-	show("silk-new", { left = 71, silk = { n = 11, need = 35, cocoon = "Common", told = false } })
-	check(name .. ": a cocoon of your own, and what filling it does, for whoever's new to it", at("Silk").Visible and text("Silk/Name") == "Yours, win or lose!" and text("Silk/Bar/Count") == "11 / 35")
 	show("out", { health = 0, out = 1.9 })
 	check(name .. ": knocked out: said plainly, with how long until you're back, and no buttons that do nothing", at("Out").Visible and text("Out/Soon") == "Back in 2" and (if touch then not at("Hit").Visible else not at("Keys").Visible))
 	local wins = { { rarity = "Epic", name = "Ava", mine = true }, { rarity = "Rare", name = "Bot Zuzu", mine = false }, { rarity = "Uncommon", name = "Bot Taz", mine = false }, { rarity = "Common", mine = false } }
 	local wins2 = { { rarity = "Epic", name = "SomebodyWithALongName", mine = false }, wins[2], wins[3], wins[3], wins[4] }
-	show("won", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
-	check(name .. ": who was best at what, and what you did", text("Results/Best1/What") == "Longest hold" and text("Results/Best1/Who") == "You  34 s" and text("Results/Best2/Who") == "Bot Zuzu  15" and text("Results/Did") == "Held on 34 s   ·   12 hits   ·   2 knock-outs" and text("Results/Pay") == "+$92", text("Results/Did"))
+	show("won", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
+	check(name .. ": who was best at what, and what you did", text("Results/Best1/What") == "Longest hold" and text("Results/Best1/Who") == "You  34 s" and text("Results/Best2/Who") == "Bot Zuzu  15" and text("Results/Did") == "12 hits   ·   1 steal   ·   Longest hold 26 s" and text("Results/Pay") == "+$92", text("Results/Did"))
 	check(name .. ": you won, and what everyone else got", at("Results").Visible and text("Results/Title") == "You won a cocoon!" and text("Results/Sub") == "Epic. There's a pet inside." and text("Results/Win1/Who") == "You" and text("Results/Win4/Who") == "Nobody" and not at("Big").Visible)
 	show("won-legendary", { phase = "Results", left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = { { rarity = "Legendary", name = "Ava", mine = true }, wins[2], wins[3], wins[4], wins[4] } })
 	check(name .. ": a rare one is a bigger moment", text("Results/Title") == "A LEGENDARY COCOON!")
-	show("lost-road", { phase = "Results", toward = { line = "Cocoon Road: Legendary cocoon", icon = "Gift", did = 11, most = 12, pay = "", cocoon = "Legendary" }, pay = 72, rivals = 5, again = "Play again $50", results = { { rarity = "Rare", name = "Bot Pip", mine = false } } })
-	-- (What a battle was worth, whoever won it.)
+	show("lost-road", { phase = "Results", toward = { line = "Cocoon Road: Legendary cocoon", icon = "Gift", did = 11, most = 12, pay = "" }, pay = 72, rivals = 5, again = "Play again $50", results = { { rarity = "Rare", name = "Bot Pip", mine = false } } })
+	-- (Nothing won: what they did all the same, and one true thing about it.)
 	local loss = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } }
-	show("lost-silk", { phase = "Results", toward = { line = "Your next one: Uncommon", icon = "Gift", did = 41, most = 60, pay = "34", cocoon = "Uncommon" }, pay = 72, did = { hits = 6, outs = 1, held = 9 }, again = "Play again", results = loss })
-	check(name .. ": nothing won: how much nearer your own cocoon is", text("Results/Title") == "So close!" and text("Results/Toward/Line") == "Your next one: Uncommon" and text("Results/Toward/Count") == "41/60" and text("Results/Toward/Pay") == "+34")
-	show("lost-spun", { phase = "Results", toward = { line = "Your next one: Uncommon", icon = "Gift", did = 12, most = 60, pay = "47", cocoon = "Uncommon", made = "Common" }, pay = 72, did = { hits = 6, outs = 1, held = 9 }, again = "Play again", results = table.clone(loss) })
-	check(name .. ": ...and if it was finished, that's what's on the card", text("Results/Title") == "You spun a cocoon!" and text("Results/Sub") == "A Common one, and it's yours." and text("Results/Home/Face/Does") == "Open it at home", text("Results/Title") .. " " .. text("Results/Sub"))
+	for name_, said in {
+		thief = { { hits = 6, outs = 1, held = 9, steals = 2, longest = 6 }, "So close!", "You stole 2! Now hold one until zero." },
+		boxer = { { hits = 9, outs = 3, held = 0, steals = 0, longest = 0 }, "Next time!", "You knocked out 3! Grab what they drop." },
+		hitter = { { hits = 1, outs = 0, held = 0, steals = 0, longest = 0 }, "Next time!", "Hit whoever's holding one. They drop it!" },
+	} do
+		show("lost-" .. name_, { phase = "Results", pay = 72, did = said[1], again = "Play again", results = table.clone(loss) })
+		check(name .. ": nothing won (" .. name_ .. "): what they did, and what's next", text("Results/Title") == said[2] and text("Results/Sub") == said[3] and string.find(text("Results/Did"), said[1].hits .. " hit", 1, true) == 1, text("Results/Title") .. " " .. text("Results/Sub") .. " " .. text("Results/Did"))
+	end
 	show("lost", { phase = "Results", toward = { line = "Land 25 hits", icon = "Target", did = 21, most = 25, pay = "$6.8K" }, pay = 72, rivals = 5, again = "Play again $50", results = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } } })
 	check(name .. ": you didn't: said kindly, with the rule that matters", text("Results/Title") == "Next time!" and text("Results/Sub") == "Grab one, and hold on until zero.")
 	check(name .. ": tougher rivals paid more, and it says so", text("Results/Pay") == "+$72   (rivals +50%)")
-	local close = { phase = "Results", pay = 1240, again = "Play again $50", staying = "SomebodyWithALongName is staying!", did = { hits = 3, outs = 0, held = 21 }, results = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } } }
+	local close = { phase = "Results", pay = 1240, again = "Play again $50", staying = "SomebodyWithALongName is staying!", did = { hits = 3, outs = 0, held = 21, steals = 1, longest = 14 }, results = { { rarity = "Rare", name = "Bot Pip", mine = false }, { rarity = "Common", name = "Bot Mo", mine = false } } }
 	show("close", close)
-	check(name .. ": ...and only \"so close\" if you had one", text("Results/Title") == "So close!" and text("Results/Sub") == "Whoever held it last, at zero, keeps it.")
+	check(name .. ": ...and only \"so close\" if you had one", text("Results/Title") == "So close!" and text("Results/Sub") == "You held one for 14 s. Hold it at zero, and it's yours!")
 	show("staying", close)
 	check(name .. ": who else is staying, before you choose", text("Results/Sub") == "SomebodyWithALongName is staying!")
 	-- A cocoon stolen in the last seconds: a band right across, then the results say it again.
@@ -302,11 +303,11 @@ for _, device in Draw.devices do
 		for _ = 1, 60 do
 			Hud.update(view({ left = 0, phase = "Results", over = true }), 1 / 30)
 		end
-		show("won-steal", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = wins, steal = { left = 0.4, who = "You", whom = "Bot Mo", rarity = "Epic" }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
+		show("won-steal", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = wins, steal = { left = 0.4, who = "You", whom = "Bot Mo", rarity = "Epic" }, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Ava", mine = true, n = 2 } } })
 		check(name .. ": the results say it again", text("Results/Title") == "STOLEN AT 0.4!" and text("Results/Sub") == "Straight out of Bot Mo's hands." and not at("Results/Steal"))
-		show("lost-steal", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = wins2, steal = { left = 0.7, who = "SomebodyWithALongName", whom = "You", rarity = "Epic" }, did = { hits = 3, outs = 0, held = 21 }, best = { { kind = "held", name = "Bot Pip", mine = false, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Bot Mo", mine = false, n = 2 } } })
+		show("lost-steal", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 72, again = "Play again $50", results = wins2, steal = { left = 0.7, who = "SomebodyWithALongName", whom = "You", rarity = "Epic" }, did = { hits = 3, outs = 0, held = 21, steals = 1, longest = 14 }, best = { { kind = "held", name = "Bot Pip", mine = false, n = 34 }, { kind = "hits", name = "Bot Zuzu", mine = false, n = 15 }, { kind = "outs", name = "Bot Mo", mine = false, n = 2 } } })
 		check(name .. ": ...to whoever it was taken from, too", text("Results/Title") == "Robbed at 0.7!" and text("Results/Sub") == "Next round, get it back.")
-		show("saw-steal", { phase = "Results", left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, steal = { left = 1.2, who = "Bot Kevin", whom = "SomebodyWithALongName", rarity = "Rare" }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+		show("saw-steal", { phase = "Results", left = 5, cocoons = {}, pay = 92, again = "Play again $50", results = wins, steal = { left = 1.2, who = "Bot Kevin", whom = "SomebodyWithALongName", rarity = "Rare" }, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
 		check(name .. ": ...and to everyone who only watched", text("Results/Steal/Said") == "Bot Kevin robbed SomebodyWithALongName at 1.2!")
 	end
 	show("teach", { teach = true })
@@ -384,9 +385,7 @@ for _, device in Draw.devices do
 					local left = (room_.X - t.Size.X.Offset) / 2 - Glow.reach(room_.Y < 500)
 					local top = g.Top.Position.Y.Offset + g.Top.Clock.Size.Y.Offset + g.Top.UIListLayout.Padding.Offset
 					local foot = top + t.Size.Y.Offset + g.Top.UIListLayout.Padding.Offset + row.Size.Y.Offset
-					-- (And the meter for their own cocoon is over it, not on it: their edges, and a bit of air between.)
-					local over_ = g.Silk.Visible and g.Silk.Position.Y.Offset + g.Silk.Size.Y.Offset + 5 + 3 <= top
-					local clear = over_ and left >= 0 and (left >= leave.Position.X.Offset + leave.Size.X.Offset or top >= leave.Position.Y.Offset + leave.Size.Y.Offset)
+					local clear = left >= 0 and (left >= leave.Position.X.Offset + leave.Size.X.Offset or top >= leave.Position.Y.Offset + leave.Size.Y.Offset)
 					if string.gsub(t.Text, "\n", " ") ~= words or wide > t.Size.X.Offset - 16 or #rows * t.TextSize > t.Size.Y.Offset - 6 or t.TextSize < 15 or not clear or foot > (if room_.Y < 500 then 124 else 170) then
 						bad = bad or string.format("%d wide, %q: letters %g, %d of %d wide, from %d, down to %d", s[1], words, t.TextSize, wide, t.Size.X.Offset, left, foot)
 					end
@@ -407,10 +406,10 @@ for _, device in Draw.devices do
 	check(name .. ": ...the crown stays till the end, so it has no time to show", text("Top/Clock/Twist/Name") == Config.Surprises.Crown.name and at("Top/Clock/Twist/Left").Size.X.Scale == 0)
 	show("moth-over", { left = 24, twist = "Slippery", cocoons = cocoons(1) })
 	check(name .. ": ...and when it's over the twist comes back", text("Top/Clock/Twist/Name") == Config.Twists.Slippery.name and at("Top/Clock/Twist/Left").Size.X.Scale == 0)
-	show("won-moth", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	show("won-moth", { phase = "Results", left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
 	check(name .. ": the results say who did best out of it", text("Results/Steal/Said") == "You hit the golden moth most: 9!", text("Results/Steal/Said"))
-	show("lost-crown", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Crown", who = "SomebodyWithLongName", n = 15 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
-	show("saw-long", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), steal = { left = 1.2, who = "SomebodyWithLongName", whom = "SomebodyWithLongNamm", rarity = "Rare" }, told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	show("lost-crown", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), told = { kind = "Crown", who = "SomebodyWithLongName", n = 15 }, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
+	show("saw-long", { phase = "Results", toward = { line = "Steal 5 cocoons from rivals", icon = "Grab", did = 3, most = 5, pay = "$6.8K" }, left = 5, cocoons = {}, pay = 107, again = "Play again $50", results = table.clone(wins2), steal = { left = 1.2, who = "SomebodyWithLongName", whom = "SomebodyWithLongNamm", rarity = "Rare" }, told = { kind = "Moth", who = "You", n = 9 }, did = { hits = 12, outs = 2, held = 34, steals = 1, longest = 26 }, best = { { kind = "held", name = "Ava", mine = true, n = 34 } } })
 	check(name .. ": ...but a steal at the end comes first", string.find(text("Results/Steal/Said"), "robbed") ~= nil)
 	show("dropped", { cocoons = { { id = 1, rarity = "Rare", state = "loose", mine = false, last = "Bot Zuzu" }, { id = 2, rarity = "Common", state = "loose", mine = false, last = "Ava", lastMine = true } } })
 	check(name .. ": dropped: it says who'd win it", text("Top/Cocoons/Cocoon1/Who") == "Last: Bot Zuzu" and text("Top/Cocoons/Cocoon2/Who") == "Last: you")

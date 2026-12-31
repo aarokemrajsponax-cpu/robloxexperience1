@@ -43,6 +43,7 @@ export type Report = {
 	atTen: { [number]: string }, -- who'd have won each object with ten seconds left
 	won: { [number]: string },
 	held: { [string]: number }, -- seconds each fighter held something
+	longest: { [string]: number }, -- ...and the longest any one of them stayed in their hands
 	hitsOn: { [string]: number },
 	outs: { [string]: number },
 	-- What each fighter did to others. (`snatched`: cocoons that came straight out of somebody's hands. `run`:
@@ -142,7 +143,7 @@ function Match.new(random: Random, onEvent: (event: Contest.Event) -> ()): Match
 		traps = {},
 		comets = {},
 		random = random,
-		report = { grabs = {}, atTen = {}, won = {}, held = {}, hitsOn = {}, outs = {}, did = {} },
+		report = { grabs = {}, atTen = {}, won = {}, held = {}, longest = {}, hitsOn = {}, outs = {}, did = {} },
 		clock = 0,
 		left = math.huge,
 		looseAt = {},
@@ -180,7 +181,7 @@ function Match.addFighter(self: Match, body: Body, levels: Stats.Levels, k: numb
 	local stats = Stats.of(levels)
 	self.bodies[body.id] = body
 	self.contest:addFighter(body.id, stats, weapon, slots)
-	self.report.held[body.id] = 0
+	self.report.held[body.id], self.report.longest[body.id] = 0, 0
 	self.report.hitsOn[body.id] = 0
 	self.report.outs[body.id] = 0
 	self.report.did[body.id] = { hits = 0, outs = 0, grabs = 0, swings = 0, snatched = 0, run = 0, fires = 0 }
@@ -969,6 +970,7 @@ function Match.step(self: Match, now: number, dt: number, left: number)
 		local feet = self.bodies[id].feet()
 		if fighter.holding then
 			self.report.held[id] += dt
+			self.report.longest[id] = math.max(self.report.longest[id], now - self.contest.objects[fighter.holding].grabbedAt)
 		end
 		-- (How long somebody's had one with nobody about.)
 		if fighter.skill and fighter.holding and feet then

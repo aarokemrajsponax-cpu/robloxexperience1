@@ -28,7 +28,6 @@ local Surprises = require(script.Parent.Parent.Surprises)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Things = require(script.Parent.Things)
-local Silk = require(ReplicatedStorage.Shared.Silk)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local Steady = require(ReplicatedStorage.Shared.Steady)
@@ -142,13 +141,6 @@ end
 -- Somebody who isn't in the arena has pressed a button (Services/Court).
 RoundService.elsewhere = function(_player: Player, _button: unknown, _now: number) end
 RoundService.onWin = function(_player: Player, _rarity: string) end
--- The cocoon they're spinning for themselves, win or lose (Shared/Silk): a battle's begun for them; what they've
--- done in it so far comes to `total`; and what it all came to.
-RoundService.onSpinning = function(_player: Player) end
-RoundService.onSpin = function(_player: Player, _total: number) end
-RoundService.spun = function(_player: Player): { n: number, made: string? }?
-	return nil
-end
 RoundService.onPay = function(_player: Player, _amount: number) end
 RoundService.income = function(_player: Player): number -- what their pets earn a second
 	return 0
@@ -447,7 +439,6 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	end)
 	local rider: Rider = { player = player, body = body, track = track, home = home, whole = whole }
 	riders[body.id] = rider
-	RoundService.onSpinning(player)
 	local lent = RoundService.lend(player, whole)
 	local weapon, slots = Try.with(lent, RoundService.weapon(player), RoundService.slots(player))
 	m:addFighter(body, RoundService.levels(player), k, weapon, slots, RoundService.skill(player))
@@ -925,23 +916,6 @@ local function report(m: Match.Match, players: number)
 	end
 end
 
--- What everybody has done so far, as silk for a cocoon of their own (Shared/Silk): counted as they go, so it's
--- theirs whatever happens next. `over`: whoever saw the whole battle out, and took part, gets some for that too.
-local spinAt = -math.huge
-local function spin(m: Match.Match, now: number, over: boolean)
-	if now < spinAt and not over then
-		return
-	end
-	spinAt = now + Config.Silk.beat
-	for id, rider in riders do
-		local d = m.report.did[id]
-		if d then
-			local through = over and rider.whole and d.swings + d.grabs >= Config.Economy.tried
-			RoundService.onSpin(rider.player, Silk.of(d, m.report.held[id] or 0) + (if through then Config.Silk.played else 0))
-		end
-	end
-end
-
 local function finish(now: number)
 	local m = match
 	if not m then
@@ -967,10 +941,10 @@ local function finish(now: number)
 		return Config.Rarities[a.rarity].order > Config.Rarities[b.rarity].order
 	end)
 	-- What each did, and who was best at each thing. (Being best pays a little.)
-	local did: { [string]: { hits: number, outs: number, held: number } } = {}
+	local did: { [string]: { hits: number, outs: number, held: number, steals: number, longest: number } } = {}
 	for id in m.contest.fighters do
 		local d = m.report.did[id]
-		did[id] = { hits = if d then d.hits else 0, outs = if d then d.outs else 0, held = math.floor(m.report.held[id] or 0) }
+		did[id] = { hits = if d then d.hits else 0, outs = if d then d.outs else 0, held = math.floor(m.report.held[id] or 0), steals = if d then d.snatched else 0, longest = math.floor(m.report.longest[id] or 0) }
 	end
 	local best: { { [string]: any } } = {}
 	for _, kind in { "held", "hits", "outs" } do
@@ -1017,12 +991,7 @@ local function finish(now: number)
 	for id, rider in riders do
 		pay[id] = math.floor(Economy.roundPay(pay[id], RoundService.income(rider.player)) * better + 0.5)
 	end
-	Steady.run("Silk", spin, m, now, true)
-	local silk = {}
-	for id, rider in riders do
-		silk[id] = RoundService.spun(rider.player)
-	end
-	Net.event("Results"):FireAllClients({ number = number, wins = wins, silk = silk, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
+	Net.event("Results"):FireAllClients({ number = number, wins = wins, pay = pay, did = did, best = best, lastSteal = lastSteal, surprise = about })
 	-- (Somebody new who got here half way through hasn't had a round yet: the next one's on the house.)
 	for _, rider in riders do
 		local ticket = aboard[rider.player]
@@ -1409,7 +1378,6 @@ function RoundService.step(now: number, dt: number)
 		Steady.run("Surprise", surprised, m, now)
 		Steady.run("Match", m.step, m, now, dt, math.max(0, endsAt - now))
 		Steady.run("Screens", showAll, m, now)
-		Steady.run("Silk", spin, m, now, false)
 		if now >= endsAt then
 			Steady.run("Finish", finish, now)
 			if phase == "Fight" then

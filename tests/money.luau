@@ -4,7 +4,6 @@
 local Load = require("./load")
 local process = require("@lune/process")
 local Goals, Mastery = Load.module("src/shared/Goals"), Load.module("src/shared/Mastery")
-local Silk = Load.module("src/shared/Silk")
 local Economy, Config, Pets = Load.module("src/shared/Economy"), Load.module("src/shared/Config"), Load.module("src/shared/Pets")
 local E = Config.Economy
 local hours, players = tonumber(process.args[1]) or 3, tonumber(process.args[2]) or 200
@@ -48,7 +47,6 @@ local function rarityOf()
 end
 for _ = 1, players do
 	local s = { money = 60, pets = { { uid = 1, id = Pets.inside("Common", random:NextNumber()).id, level = 1 } }, spaces = E.spaces, rides = 0, levels = { 0, 0, 0, 0 }, weapons = 1, abilities = {}, styles = {}, stars = 0, found = {}, shine = { Gold = {}, Starlit = {} }, mastery = {}, extra = 0 }
-	s.silk = { n = 0, spun = 0 }
 	local late = process.args[3] ~= "plain"
 	local function income()
 		return Economy.income(s.pets, s.spaces, Economy.lift(s))
@@ -69,10 +67,6 @@ for _ = 1, players do
 		s.money += Economy.roundPay(E.pay.round + E.pay.second * math.min(E.pay.secondsMost, random:NextNumber(5, 60)) + (if won then E.pay.win else 0), income())
 		if won then
 			local rarity = rarityOf()
-			table.insert(opening, { at = t + trip + Config.Rarities[rarity].open, rarity = rarity })
-		end
-		-- (And the cocoon they're spinning: 45 to 95 silk a round, about what the stand-ins make of one.)
-		for _, rarity in Silk.add(s.silk, random:NextInteger(45, 95)) do
 			table.insert(opening, { at = t + trip + Config.Rarities[rarity].open, rarity = rarity })
 		end
 		s.money += income() * trip
