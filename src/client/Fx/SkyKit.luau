@@ -28,8 +28,8 @@ local HOLD = SkyKit.HOLD
 export type How = { wheel: number?, axis: CFrame?, wave: number?, cloud: boolean?, beams: { Beam }? }
 export type Add = (p: BasePart, how: How?) -> ()
 -- What's happening as a sky's own moving things are drawn. `here`: how much of it has come, 0 to 1. `t`: how far
--- into this part of the show. `calm`: this player has asked for less of everything.
-export type Now = { now: number, dt: number, t: number, here: number, eye: Vector3, calm: boolean, place: string }
+-- into this part of the show, and `long` is all of it. `calm`: this player has asked for less of everything.
+export type Now = { now: number, dt: number, t: number, long: number, here: number, eye: Vector3, calm: boolean, place: string }
 export type Sky = {
 	-- What's up there, made once, and faded in and out: `add` each part (made in SkyKit.HOLD), and how it moves.
 	build: (add: Add) -> (),

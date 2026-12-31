@@ -52,12 +52,13 @@ end
 -- The sky
 ---------------------------------------------------------------------------------------------------
 type Thing = { part: BasePart, base: CFrame, fade: number, wheel: number?, axis: CFrame?, wave: number?, colour: Color3, cloud: boolean?, beams: { Beam }? }
-type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean, live: ((n: SkyKit.Now) -> ())? }
+type Sky = { kind: string, folder: Folder, things: { Thing }, here: number, going: boolean, from: number, long: number, live: ((n: SkyKit.Now) -> ())? }
 local skies: { Sky } = {}
 local lit = 0 -- lightning in the clouds
 local litAt = C
 
-local function rise(kind: string)
+-- (`from`: when it comes, in the show, and how `long` for.)
+local function rise(kind: string, from: number, long: number)
 	for _, s in skies do
 		s.going = true
 	end
@@ -68,7 +69,7 @@ local function rise(kind: string)
 	SkyKit.C = C
 	local folder = Instance.new("Folder")
 	folder.Name = kind
-	local s: Sky = { kind = kind, folder = folder, things = {}, here = 0, going = false }
+	local s: Sky = { kind = kind, folder = folder, things = {}, here = 0, going = false, from = from, long = long }
 	sky.build(function(p, how)
 		local h: any = how or {}
 		table.insert(s.things, { part = p, base = p.CFrame, fade = p.Transparency, wheel = h.wheel, axis = h.axis, beams = h.beams, wave = h.wave, colour = p.Color, cloud = h.cloud })
@@ -368,8 +369,10 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	local want = if plan then ShowView.kind(plan, t) else nil
 	if want ~= up then
 		up = want
-		if want then
-			rise(want)
+		if want and plan then
+			local act = Shows.act(plan, math.max(t, plan.starts)) :: Shows.Act
+			local from = if act == plan.acts[1] then S.beat else act.from
+			rise(want, from, act.to - from)
 		else
 			for _, s in skies do
 				s.going = true
@@ -380,7 +383,7 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	turn(now, dt)
 	for _, s in skies do
 		if s.live then
-			s.live({ now = now, dt = dt, t = t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place })
+			s.live({ now = now, dt = dt, t = t - s.from, long = s.long, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place })
 		end
 	end
 	TitanView.step(now, plan, t, eye)
