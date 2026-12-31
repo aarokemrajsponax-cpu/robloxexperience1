@@ -731,9 +731,26 @@ local Config = {
 			Snowfall = { order = 18, name = "Gift Drop", colour = Color3.fromRGB(232, 74, 84), line = "Presents are coming down. Open them!" },
 			Love = { order = 19, name = "Love Letters", colour = Color3.fromRGB(255, 104, 140), line = "Catch the letters. One has a gold heart!" },
 			Clovers = { order = 20, name = "Lucky Clovers", colour = Color3.fromRGB(96, 206, 110), line = "Pick the clovers. One has four leaves!" },
-			NewYear = { order = 21, name = "Happy New Year", colour = Color3.fromRGB(255, 214, 120), line = "Here it comes..." },
+			-- (`long`: this one lasts so many seconds, whatever it's in. `zero`: and it's midnight this far into it.)
+			NewYear = { order = 21, name = "The Countdown", colour = Color3.fromRGB(255, 214, 120), line = "It's nearly midnight. Look up!", long = 62, zero = 25 },
 			Chaos = { order = 30, name = "Everything at once", colour = Color3.fromRGB(255, 60, 84), line = "Every storm there is. Stand in the lights!" },
-		},
+		} :: { [string]: { order: number, name: string, mutation: string?, colour: Color3, line: string, long: number?, zero: number? } },
+		-- What there is to find (Shared/Hunts says where, Services/Hunting who has it): `many` in one part of a show,
+		-- each there for `stays` seconds. `falls`: it comes down for so long first, `drop` studs a second. `runs`: it
+		-- doesn't wait to be caught, and goes this many studs a second (nobody's slower than 20 on the island).
+		-- `reach`: near enough. `pay`: seconds of what their pets earn. `one`, `gold`: what to call it, and the golden one.
+		Hunts = {
+			Raccoons = { many = 14, stays = 15, falls = 0, drop = 0, runs = 10, reach = 6.5, pay = 10, one = "Raccoon", gold = "Golden Raccoon", colour = Color3.fromRGB(255, 196, 92) },
+			Turkeys = { many = 14, stays = 15, falls = 0, drop = 0, runs = 9, reach = 6.5, pay = 10, one = "Turkey", gold = "Golden Turkey", colour = Color3.fromRGB(255, 170, 84) },
+			Pumpkins = { many = 20, stays = 11, falls = 0, drop = 0, reach = 5.5, pay = 7, one = "Pumpkin", gold = "Golden Pumpkin", colour = Color3.fromRGB(255, 146, 60) },
+			Gifts = { many = 20, stays = 11, falls = 5, drop = 9, reach = 5.5, pay = 7, one = "Present", gold = "Golden Present", colour = Color3.fromRGB(255, 96, 104) },
+			Letters = { many = 20, stays = 11, falls = 5, drop = 6, reach = 5.5, pay = 7, one = "Love Letter", gold = "Golden Heart", colour = Color3.fromRGB(255, 130, 160) },
+			Clovers = { many = 20, stays = 11, falls = 0, drop = 0, reach = 5.5, pay = 7, one = "Clover", gold = "Four-Leaf Clover", colour = Color3.fromRGB(120, 226, 120) },
+			Eggs = { many = 20, stays = 11, falls = 0, drop = 0, reach = 5.5, pay = 7, one = "Egg", gold = "Golden Egg", colour = Color3.fromRGB(150, 210, 255) },
+		} :: { [string]: { many: number, stays: number, falls: number, drop: number, runs: number?, reach: number, pay: number, one: string, gold: string, colour: Color3 } },
+		foundLeast = 28, -- (never less than this for one)
+		golden = { pays = 5, gives = "Epic" }, -- the golden one: so many times the money; and the first in a show, a cocoon
+		basket = { many = 8, gives = "Rare" }, -- so many found in one show is a full basket: a cocoon, the season's own on a holiday
 		-- (`acts`: "?" is one of the first three, never the same one twice; "*" is any sky there is, the same. After a
 		-- colon: what there is to find in it. `mix`: what comes down when it's all at once. `money`, `luck`: times as
 		-- much, for `boost` minutes from the start. `lights`: how many at a time. `gift`: a cocoon for everyone at the
@@ -775,8 +792,22 @@ local Config = {
 			Spooky = { group = "Sky", order = 54, name = "FRIGHT NIGHT", acts = { "Spooky" }, lights = 3 },
 			Fireworks = { group = "Sky", order = 55, name = "FIREWORKS", acts = { "Fireworks" }, lights = 0 },
 			Raid = { group = "Sky", order = 56, name = "RACCOON RAID", acts = { "Raid:Raccoons" }, lights = 0 },
-			-- The holidays.
-		} :: { [string]: { group: string, order: number, name: string, acts: { string }, mix: { string }?, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string? } },
+			-- The holidays. (`season`: whose day it is, in Shared/SeasonList. On the day itself they start by themselves,
+			-- once an hour, on every server at once: Shared/Holidays.)
+			NewYear = { group = "Holiday", order = 61, season = "gala", name = "HAPPY NEW YEAR", acts = { "Disco", "NewYear" }, money = 2, luck = 2, boost = 10, lights = 0, gift = "Gala", colour = Color3.fromRGB(255, 214, 120), line = "Count it down, then the biggest fireworks there are. A cocoon for everyone." },
+			Snow = { group = "Holiday", order = 62, season = "freeze", name = "SNOW DAY", acts = { "Blizzard", "Gold" }, lights = 3, colour = Color3.fromRGB(150, 210, 250), line = "No school today. Falling ice makes pets Frozen!" },
+			Valentine = { group = "Holiday", order = 63, season = "hearts", name = "LOVE LETTERS", acts = { "Love:Letters", "Gold", "Love:Letters" }, money = 2, luck = 2, boost = 10, lights = 0, colour = Color3.fromRGB(255, 104, 140), line = "Catch the letters. One has a gold heart! 2x money and luck for 10 minutes." },
+			Lucky = { group = "Holiday", order = 64, season = "lucky", name = "LUCKY CLOVERS", acts = { "Clovers:Clovers", "Gold", "Clovers:Clovers" }, money = 2, luck = 5, boost = 10, lights = 0, colour = Color3.fromRGB(96, 206, 110), line = "Find the one with four leaves! 2x money and 5x luck for 10 minutes." },
+			Easter = { group = "Holiday", order = 65, season = "bloom", name = "EGG HUNT", acts = { "Blossom:Eggs", "Blossom:Eggs", "Gold" }, money = 2, luck = 2, boost = 10, lights = 2, colour = Color3.fromRGB(255, 170, 200), line = "Painted eggs, everywhere. One's golden! 2x money and luck for 10 minutes." },
+			BigStorm = { group = "Holiday", order = 66, season = "storm", name = "THE BIG STORM", acts = { "Thunder", "Tornado" }, lights = 3, colour = Color3.fromRGB(150, 160, 214), line = "The worst weather of the year. It's great." },
+			Beach = { group = "Holiday", order = 67, season = "tide", name = "BEACH DAY", acts = { "Ocean", "Gold" }, lights = 3, colour = Color3.fromRGB(60, 190, 214), line = "The sea has come to us. Bubbles make pets Bubbly!" },
+			Summer = { group = "Holiday", order = 68, season = "summer", name = "SUMMER PARTY", acts = { "Candy", "Fireworks" }, lights = 3, colour = Color3.fromRGB(255, 170, 70), line = "Sweets by day, fireworks by night." },
+			Stars = { group = "Holiday", order = 69, season = "meteor", name = "SHOOTING STARS", acts = { "Meteors", "Galaxy" }, lights = 3, colour = Color3.fromRGB(130, 160, 255), line = "Make a wish, and don't stand still." },
+			Fair = { group = "Holiday", order = 70, season = "harvest", name = "HARVEST FAIR", acts = { "Harvest:Pumpkins", "Gold" }, lights = 0, colour = Color3.fromRGB(236, 150, 62), line = "Bring in the pumpkins. One's golden!" },
+			Halloween = { group = "Holiday", order = 71, season = "haunted", name = "HALLOWEEN", acts = { "Spooky:Pumpkins", "Raid:Raccoons", "Spooky:Pumpkins" }, money = 2, luck = 2, boost = 10, lights = 2, colour = Color3.fromRGB(255, 146, 60), line = "Grab the pumpkins. Mind the ghosts! 2x money and luck for 10 minutes." },
+			Turkey = { group = "Holiday", order = 72, season = "autumn", name = "TURKEY TROT", acts = { "Harvest:Turkeys", "Gold", "Harvest:Turkeys" }, money = 2, luck = 2, boost = 10, lights = 0, colour = Color3.fromRGB(236, 150, 62), line = "The turkeys are loose. Catch them! 2x money and luck for 10 minutes." },
+			Christmas = { group = "Holiday", order = 73, season = "winter", name = "GIFT DROP", acts = { "Snowfall:Gifts", "Gold", "Snowfall:Gifts" }, money = 2, luck = 2, boost = 10, lights = 0, gift = "Rare", colour = Color3.fromRGB(232, 74, 84), line = "A sleigh full of presents, and a cocoon for everyone. 2x money and luck for 10 minutes." },
+		} :: { [string]: { group: string, order: number, name: string, acts: { string }, mix: { string }?, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string?, season: string? } },
 	},
 
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever

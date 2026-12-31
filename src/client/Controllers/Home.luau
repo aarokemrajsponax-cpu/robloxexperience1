@@ -71,6 +71,7 @@ local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local PrizeView = require(script.Parent.Parent.Views.PrizeView)
+local HuntView = require(script.Parent.Parent.Views.HuntView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local AuraView = require(script.Parent.Parent.Views.AuraView)
@@ -875,7 +876,7 @@ function SHOW.mutated(e)
 	end
 end
 function SHOW.struckMoney(e)
-	Toasts.show("Struck! +$" .. Short.money(e.amount), Palette.Gold)
+	Toasts.show("Struck! +" .. Short.money(e.amount), Palette.Gold)
 	Sounds.play("coins")
 end
 -- A coin from the gold rain.
@@ -884,9 +885,20 @@ function SHOW.caught(e)
 	local at = if root then root.CFrame.Position else nil
 	ShowView.caught(e.n, at)
 	if at then
-		Effects.word("+$" .. Short.money(e.amount), at + Vector3.new(0, 4, 0), Palette.Gold, 32)
+		Effects.word("+" .. Short.money(e.amount), at + Vector3.new(0, 4, 0), Palette.Gold, 32)
 	end
 	Sounds.play("ding")
+end
+-- Something found in a hunt; the golden one, and a full basket, are a cocoon each.
+function SHOW.found(e)
+	local root = rootOf()
+	HuntView.found(e, if root then root.CFrame.Position else nil)
+	local about = Config.Shows.Hunts[e.hunt]
+	for _, x in { { cocoon = e.cocoon, title = "The " .. about.gold .. "!" }, { cocoon = e.full, title = "A full basket!" } } do
+		if x.cocoon then
+			Herald.show({ title = x.title, line = Short.one(x.cocoon, true) .. " cocoon for you. It's at home.", colour = Look.rarity(x.cocoon), cocoon = x.cocoon, sound = "fanfare", life = 4 })
+		end
+	end
 end
 function SHOW.paused()
 	Sounds.play("nope")
@@ -1586,6 +1598,7 @@ local function mount(screen: Vector2, touch: boolean)
 	Goodbye.mount(parent)
 	Handset.mount(parent, screen, touch)
 	Billing.mount(parent, screen)
+	HuntView.mount(parent, screen)
 	Cue.mount(parent, screen)
 end
 -- The window has another size: the same screens again, to fit it, with the same menu open.
@@ -1886,11 +1899,13 @@ function Home.step(now: number, dt: number, phase: string?)
 	Billing.step(dt)
 	if outside then
 		Steady.run("The show", ShowView.step, now, dt, plan, showT, if root then root.CFrame.Position else nil, if camera then camera.CFrame.Position else Vector3.zero)
+		Steady.run("The hunt", HuntView.step, now, plan, showT, if root then root.CFrame.Position else nil, if camera then camera.CFrame.Position else Vector3.zero)
 		local sky = if plan then ShowView.kind(plan, showT) else nil
 		float((sky == "Galaxy" or sky == "Chaos") and player:GetAttribute("Fly") ~= true, root)
 		Steady.run("The auras", AuraView.step, now, dt, sky, if camera then camera.CFrame.Position else Vector3.zero)
 	else
 		ShowView.clear()
+		HuntView.clear()
 		AuraView.clear()
 		float(false, nil)
 	end

@@ -1724,9 +1724,11 @@ function SHOW.show()
 	if kind == "Chaos" then
 		plan = Shows.plan("Mega", 4)
 	else
+		-- (By a sky's name, or a show's, like Halloween or Christmas.)
 		plan = Shows.plan(kind, 7)
 	end
-	local act = plan.acts[#plan.acts]
+	local act = plan.acts[tonumber(process.env.LOOK_ACT or "0")] or plan.acts[#plan.acts]
+	kind = act.kind
 	local want = act.from + tonumber(process.env.LOOK_T or "12")
 	local eye = Plot.CENTRE + V.new(0, 5, 70)
 	-- (Up to the moment, so that everything that should be on its way is.)
@@ -1734,6 +1736,7 @@ function SHOW.show()
 	while t < want do
 		t += 0.05
 		ShowView.step(t, 0.05, plan, t, eye, eye)
+		Load.module("src/client/Views/HuntView").step(t, plan, t, eye, eye)
 		Load.module("src/client/Fx/Effects").step(nil, 0.05)
 	end
 	-- (Some people, lit up by it; the one in the middle is the owner.)
@@ -1746,13 +1749,30 @@ function SHOW.show()
 		local own = if kind == "Chaos" then ({ "Storm", "Ice", "Royal", "Fire", "Cosmic" })[k] else AuraView.OF[kind]
 		AuraView.make(W, own, if k == 3 then 1.75 else 1, k == 3).step(at, want, 1)
 	end
-	if W:FindFirstChild("Giants") then
-		settle(W.Giants)
-		settle(W.Giants)
+	for _, name in { "Giants", "Hunt" } do
+		if W:FindFirstChild(name) then
+			settle(W[name])
+			settle(W[name])
+		end
 	end
 	local first = act.lights[1]
 	print("a light at", first and (first.spot - Plot.CENTRE), "seconds", want)
 	sky = Load.module("src/client/Views/Mood").LIGHTS[kind]
+end
+-- Everything there is to find (Shared/Hunts), and the golden one of each: close up.
+function SHOW.finds()
+	SHOW.floor(44, 24)
+	local Find = Load.module("src/shared/Models/Find")
+	for k, hunt in { "Pumpkins", "Eggs", "Gifts", "Letters", "Clovers", "Turkeys" } do
+		for n = 0, 1 do
+			local b = Find.build(hunt, n == 1, k + 1)
+			local at = CF.new((k - 3.5) * 8, 0, 6 - n * 10) * CF.Angles(0, 0.3 - k * 0.1, 0)
+			for _, p in b.pieces do
+				p.part.CFrame = at * (if p.joint then b.joints[p.joint] else CF.new()) * p.off
+			end
+			b.model.Parent = W
+		end
+	end
 end
 -- Orin on his stage: LOOK_PROP says what with, LOOK_T how long since it happened (before: less than nothing).
 function SHOW.stage()

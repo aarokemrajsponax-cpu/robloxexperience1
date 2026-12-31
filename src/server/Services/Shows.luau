@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Shared = require(ReplicatedStorage.Shared.Shows)
 local Bases = require(script.Parent.Bases)
+local Hunting = require(script.Parent.Hunting)
 local Party = require(script.Parent.Party)
 
 local S = Config.Shows
@@ -44,6 +45,7 @@ function Shows.begin(id: unknown, at: unknown, seed: unknown): boolean
 	end
 	set(id, at, seed)
 	table.clear(caught)
+	Hunting.clear()
 	done = math.max(0, now - at)
 	boosted, given, ended = false, false, false
 	Bases.news({ kind = "show", id = id, at = at })
@@ -155,6 +157,7 @@ function Shows.step()
 			end
 		end
 	end
+	Hunting.step(plan.id, plan.seed, t)
 	if not given and t >= plan.ends then
 		given = true
 		local gift = about.gift
