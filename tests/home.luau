@@ -3,6 +3,7 @@
 local Load = require("./load")
 local process = require("@lune/process")
 local Draw = require("./draw")
+Load.services.UserInputService = { TouchEnabled = false, MouseEnabled = true, InputBegan = Load.signal(), InputEnded = Load.signal(), InputChanged = Load.signal(), IsKeyDown = function() return false end }
 local check = Load.check
 -- (The real product numbers are tried in server; here things go on sale one by one.)
 for _, item in Load.module("src/shared/Products").list do
@@ -1240,7 +1241,8 @@ for _, device in Draw.devices do
 	end
 	check(name .. ": closed again", Draw.on(gui, "Panel"):FindFirstChild("Shade") == nil and Panel.current() == nil)
 
-	-- A cocoon opening.
+	-- A cocoon opening. (It's evening for it: so there has to be a day to go back to.)
+	Load.module("src/server/World/Sky").set()
 	HomeHud.show(false)
 	local camera = Instance.new("Camera")
 	camera.CFrame, camera.ViewportSize = CFrame.new(0, 10, 0), Vector2.new(w, h)
@@ -1256,55 +1258,73 @@ for _, device in Draw.devices do
 			Reveal.step(t, 1 / 30, camera)
 		end
 	end
-	local Roll, Films = Load.module("src/shared/Roll"), Load.module("src/client/Views/Films")
-	local function planned(rarity, id, uid, finish)
-		local film = Films.list[rarity]
-		return Roll.plan(rarity, id, uid, finish, film and film.burst, film ~= nil and film.away)
+	-- Till it's got that far, and then a little longer; or till it's given up on.
+	local function till(stage, more, cracks)
+		local stop = t + 20
+		while t < stop do
+			local at, _, k = Reveal.at()
+			if at == stage and k >= (cracks or 0) then
+				break
+			end
+			run(t + 1 / 60)
+		end
+		run(t + (more or 0))
+		return t < stop
+	end
+	local function on(what)
+		return Draw.on(gui, "Reveal"):FindFirstChild(what)
 	end
 	local function words()
-		return Draw.on(gui, "Reveal").Headline.Words
+		return on("Headline").Words
 	end
-	local first = planned("Epic", Economy.odds("Epic")[1].id, 7)
-	run(0.5)
-	check(name .. ": the cocoon first: the plainest kind, and one in how many", words().Kind.Text == "COMMON" and words().Odds.Text == "1 in 2" and not Draw.on(gui, "Reveal").Card.Visible and Reveal.running())
-	run(first.own + 0.4)
-	check(name .. ": ...up to its own, with shapes inside", words().Kind.Text == "EPIC" and words().Odds.Text == "1 in " .. rare("Epic") and Draw.on(gui, "Reveal").Shape.Visible, words().Odds.Text)
-	draw("reveal-roll")
-	run(first.burst + 1.4)
-	check(name .. ": then the pet: its name, how rare, what it earns, the odds", Draw.on(gui, "Reveal").Card.Visible and Draw.on(gui, "Reveal").Card.Name ~= "" and string.find(Draw.on(gui, "Reveal").Card.Income.Text, "a second") ~= nil and string.find(Draw.on(gui, "Reveal").Card.Odds.Text, "%%") ~= nil and Draw.on(gui, "Reveal").New.Visible)
+	local function shown()
+		return on("Card")
+	end
+	till("shell", 0.1)
+	check(name .. ": the cocoon first, outside, and what to do about it", on("Tap").Visible and #on("Tap").Text > 5 and not shown().Visible and not on("Headline").Visible and Reveal.running())
+	draw("reveal-shell")
+	Reveal.skip()
+	run(t + 0.1)
+	check(name .. ": ...a press is a crack", select(3, Reveal.at()) == 1)
+	till("out", 1)
+	check(name .. ": ...it comes out, and it's named: its kind, and exactly how rare this one is", words().Kind.Text == "EPIC" and words().Odds.Text == ever(Economy.odds("Epic")[1].id) and not on("Tap").Visible, words().Odds.Text)
+	draw("reveal-giant")
+	till("yours", 1.4)
+	check(name .. ": then the pet's theirs: its name, how rare, what it earns, the odds, what it's for", shown().Visible and shown():FindFirstChild("Name").Text ~= "" and string.find(shown().Income.Text, "a second") ~= nil and string.find(shown().Odds.Text, "%%") ~= nil and string.find(shown().Does.Text, "UNLEASH") ~= nil and on("New").Visible)
 	draw("reveal")
 	Reveal.skip()
-	run(t + 0.5)
+	run(t + 1)
 	check(name .. ": a press carries on, and the camera is given back", over and not Reveal.running() and camera.CameraType.Name == "Custom")
-	-- ...and skipped from the start.
+	-- ...and hurried from the start.
 	over, t = false, 0
+	Load.clock += 60 -- (not one after another: those get quicker)
 	Reveal.start({ nest = 2, rarity = "Common", id = "pup", uid = 8, new = false, out = true }, Plot.frame(1))
-	run(0.2)
-	Reveal.skip()
-	run(1.2)
-	Reveal.skip()
-	run(1.3)
-	check(name .. ": anyone in a hurry can skip the lot", over)
+	while Reveal.running() and t < 9 do
+		Reveal.skip()
+		run(t + 0.2)
+	end
+	check(name .. ": anyone in a hurry can press through the lot", over and t < 3.6, t)
 	-- A picture of a fine one, to somebody.
 	local function send()
-		return Draw.on(gui, "Reveal").Share
+		return on("Share")
 	end
 	check(name .. ": nobody's asked to show off an ordinary pet", not send().Visible)
 	over, t = false, 0
+	Load.clock += 60
 	Reveal.start({ nest = 2, rarity = "Legendary", id = Economy.odds("Legendary")[1].id, uid = 13, new = true, out = true }, Plot.frame(1))
-	run(planned("Legendary", Economy.odds("Legendary")[1].id, 13).burst + 1.6)
+	till("yours", 1.8)
 	check(name .. ": a fine one can be shared", send().Visible)
 	draw("reveal-share")
 	press(send())
-	local held, card = not send().Visible and not Draw.on(gui, "Reveal").Card.Go.Visible, Draw.on(gui, "Reveal").Card.Visible
+	local held, card = not send().Visible and not shown().Go.Visible, shown().Visible
 	Reveal.skip()
-	run(t + 5)
+	run(t + 9)
 	check(name .. ": ...the buttons out of the picture and the card in it, and it waits for it", held and card and not over and Reveal.running())
 	Load.clock += 0.2
 	Load.catchUp()
 	check(name .. ": ...then Roblox's own way of sending it", Load.captured[1] == "shot" and Load.captured[2] == "share hatch" and not Reveal.sharing, table.concat(Load.captured, ", "))
 	run(t + 0.1)
-	check(name .. ": ...and the button's back", send().Visible and Draw.on(gui, "Reveal").Card.Go.Visible)
+	check(name .. ": ...and the button's back", send().Visible and shown().Go.Visible)
 	Load.capture = false
 	press(send())
 	Load.clock += 0.2
@@ -1313,83 +1333,85 @@ for _, device in Draw.devices do
 	check(name .. ": ...but not where it can't be done", not send().Visible and not Reveal.sharing)
 	Reveal.skip()
 	run(t + 1)
-	-- ...and one that comes out golden: said, stamped and counted before it opens.
+	-- ...and one that comes out golden: said and stamped, with the pet standing there.
 	over, t = false, 0
+	Load.clock += 60
 	Reveal.start({ nest = 2, rarity = "Mythic", id = "phoenix", uid = 9, new = true, out = true, finish = "Gold" }, Plot.frame(1))
-	local gold = planned("Mythic", "phoenix", 9, "Gold")
-	run(gold.stall + 0.3)
-	check(name .. ": a rare one seems to stop at the kind below...", words().Kind.Text == "LEGENDARY" and words().Kind.TextTransparency > 0.2 and not Draw.on(gui, "Reveal").Stampfinish.Visible)
-	draw("reveal-stop")
-	run(gold.own + 0.3)
-	check(name .. ": ...and then it's the one it is", words().Kind.Text == "MYTHIC" and words().Kind.TextTransparency == 0 and not Draw.on(gui, "Reveal").Card.Visible)
-	run(gold.burst - 0.05)
-	check(name .. ": ...golden, how lucky that is, and one in how many", Draw.on(gui, "Reveal").Stampfinish.Visible and Draw.on(gui, "Reveal").Stampfinish.Face.Words.Text == "GOLDEN  x2" and Draw.on(gui, "Reveal").Stampluck.Face.Words.Text == "MEGA LUCKY!" and words().Odds.Text == ever("phoenix", "Gold"), words().Odds.Text)
+	till("eye", 0.6)
+	check(name .. ": nothing's said of what it is before it's out", not on("Headline").Visible and not on("Stampfinish").Visible and not on("Stampluck").Visible and not shown().Visible)
+	till("out", 1.4)
+	check(name .. ": ...then all of it: golden, how lucky that is, and one in how many", on("Stampfinish").Visible and on("Stampfinish").Face.Words.Text == "GOLDEN  x2" and on("Stampluck").Face.Words.Text == "MEGA LUCKY!" and words().Kind.Text == "MYTHIC" and words().Odds.Text == ever("phoenix", "Gold"), words().Odds.Text)
 	draw("reveal-stamps")
-	run(gold.burst + 1.5)
-	check(name .. ": ...then the pet itself, already gold", Draw.on(gui, "Reveal").Card:FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(Draw.on(gui, "Reveal").Card.Rarity.Text, ever("phoenix", "Gold"), 1, true) ~= nil and not Draw.on(gui, "Reveal").Headline.Visible, Draw.on(gui, "Reveal").Card.Rarity.Text)
+	till("yours", 1.5)
+	check(name .. ": ...then its card", shown():FindFirstChild("Name").Text == "Golden Dawn Phoenix" and string.find(shown().Rarity.Text, ever("phoenix", "Gold"), 1, true) ~= nil and not on("Headline").Visible and not on("Stampfinish").Visible, shown().Rarity.Text)
 	draw("reveal-gold")
-	run(gold.burst + 9)
+	run(t + 9)
 	check(name .. ": ...and goes by itself", over and not Reveal.running())
-	-- The three finest: on a stage of their own, far under the island, and back again.
+	-- The three finest: and however they're hurried or left, there's nothing of them left behind.
 	local Workspace = Load.dm:GetService("Workspace")
-	local function shown()
-		return Draw.on(gui, "Reveal").Card
+	local function clean()
+		return (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Hatching") == nil and on("Veil").BackgroundTransparency == 1
 	end
-	for _, x in { { "Secret", "kraken", ever("kraken") }, { "Ethereal", "manta", ever("manta") }, { "Blessed", "swan", ever("swan") } } do
+	for _, x in { { "Secret", "kraken" }, { "Ethereal", "manta" }, { "Blessed", "swan" } } do
 		over, t = false, 0
+		Load.clock += 60
 		camera.CFrame, camera.CameraType = CFrame.new(0, 10, 0), Load.roblox.Enum.CameraType.Custom
 		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 10, new = true, out = true }, Plot.frame(1))
-		local p = planned(x[1], x[2], 10)
-		run(p.own + 0.1)
-		local near = camera.CFrame.Position.Y > 0 and not Reveal.away() and words().Kind.Text == string.upper(x[1])
-		run(p.own + 2)
-		check(name .. ": " .. x[1] .. ": the screen goes, and it's somewhere else altogether", near and Reveal.away() and camera.CFrame.Position.Y < 20 - Films.DEEP and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1 and not shown().Visible)
-		run(p.burst + 1.2)
-		check(name .. ": ...the pet, and how rare it really is", shown().Visible and string.find(shown().Rarity.Text, x[3], 1, true) ~= nil, shown().Rarity.Text)
+		till("out", 1.4)
+		local named = words().Kind.Text == string.upper(x[1])
 		draw("reveal-" .. string.lower(x[1]))
+		till("yours", 1.4)
+		check(name .. ": " .. x[1] .. ": the pet, and how rare it really is", named and shown().Visible and string.find(shown().Rarity.Text, ever(x[2]), 1, true) ~= nil, shown().Rarity.Text)
 		Reveal.skip()
 		run(t + 1.2)
-		local home = Workspace:FindFirstChild("HomeModels") or Workspace
-		check(name .. ": ...and home again, with nothing left behind", over and not Reveal.running() and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01 and home:FindFirstChild("Film") == nil and Draw.on(gui, "Reveal").Veil.BackgroundTransparency == 1)
-		-- (Skipped all the way, from before it's even got there.)
+		check(name .. ": ...and home again, with nothing left behind", over and not Reveal.running() and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01 and clean())
 		over, t = false, 0
+		Load.clock += 60
 		Reveal.start({ nest = 1, rarity = x[1], id = x[2], uid = 11, new = false, out = true, finish = "Starlit" }, Plot.frame(1))
-		run(0.15)
-		for _ = 1, 3 do
+		while Reveal.running() and t < 12 do
 			Reveal.skip()
-			run(t + 0.9)
+			run(t + 0.3)
 		end
-		check(name .. ": ...and all of it can be skipped", over and home:FindFirstChild("Film") == nil)
+		run(t + 0.4)
+		check(name .. ": ...and all of it can be hurried", over and t < 7 and clean(), t)
 	end
 	-- (Its name and its odds at their longest.)
 	over, t = false, 0
+	Load.clock += 60
 	Reveal.start({ nest = 1, rarity = "Blessed", id = "swan", uid = 12, new = true, out = false, finish = "Starlit" }, Plot.frame(1))
-	run(planned("Blessed", "swan", 12, "Starlit").burst + 1.6)
+	till("yours", 1.6)
 	check(name .. ": ...the rarest thing in the game, with every nought of it", string.find(shown().Rarity.Text, ever("swan", "Starlit"), 1, true) ~= nil and #ever("swan", "Starlit") >= 15, shown().Rarity.Text)
 	draw("reveal-longest")
 	Reveal.stop(camera)
-	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and (Workspace:FindFirstChild("HomeModels") or Workspace):FindFirstChild("Film") == nil)
+	check(name .. ": ...and leaving in the middle clears it away", not Reveal.running() and clean())
+	-- (Somebody's very first: one line, and no card.)
+	over, t = false, 0
+	Load.clock += 60
+	Reveal.first({ nest = 1, rarity = "Common", id = "duck", uid = 14, new = true, out = true }, Plot.frame(1))
+	till("yours", 1.2)
+	check(name .. ": somebody's first is one line of words", on("Line").Visible and on("Line").Text == Pets.title("duck", nil) .. " is yours!" and not shown().Visible, on("Line").Text)
+	draw("reveal-first")
+	run(t + 2)
 
 	-- ...and with a stand to go to: it flies there, lands, and is the base's own from then on.
 	over, t = false, 0
+	Load.clock += 60
 	local stand = CFrame.new(Plot.Spots[2]) * CFrame.Angles(0, math.pi, 0)
 	Reveal.stand = function()
 		return stand
 	end
 	camera.CFrame, camera.CameraType = CFrame.new(0, 10, 0), Load.roblox.Enum.CameraType.Custom
 	Reveal.start({ nest = 2, rarity = "Rare", id = "owl", uid = 21, new = true, out = true }, Plot.frame(1))
-	run(planned("Rare", "owl", 21).burst + 1)
+	till("yours", 1.2)
 	Reveal.skip()
 	run(t + 0.6)
-	local flying = nil
+	local trotting = nil
 	for _, m in (Workspace:FindFirstChild("HomeModels") or Workspace):GetChildren() do
-		flying = m:FindFirstChild("Silk") and m or flying
+		trotting = m:FindFirstChild("Silk") and m or trotting
 	end
-	check(name .. ": the pet flies off to its stand, with the card gone", flying ~= nil and not over and not shown().Visible and Reveal.running())
-	run(t + 0.45)
-	check(name .. ": ...lands on it, and starts to earn", over)
+	check(name .. ": the camera's given back at once, and the pet's on its way in by itself", trotting ~= nil and not over and not shown().Visible and not Reveal.running() and camera.CameraType.Name == "Custom" and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01)
 	run(t + 1)
-	check(name .. ": ...and the camera's given back", not Reveal.running() and camera.CameraType.Name == "Custom" and (camera.CFrame.Position - Load.Vector3.new(0, 10, 0)).Magnitude < 0.01 and not Draw.on(gui, "Reveal").Headline.Visible)
+	check(name .. ": ...it gets up on its stand, and starts to earn", over)
 	Reveal.stand = function()
 		return nil
 	end

@@ -400,7 +400,7 @@ local function begin(dark: boolean)
 	running = {
 		e = e, base = frame, at = frame * LAWN, first = words ~= nil,
 		plan = Roll.plan(e.rarity, e.id, e.finish, words ~= nil), film = Films.of(e.rarity),
-		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(2, (if told then 1.05 else 1) + row * 0.25),
+		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(1.6, (if told then 1.05 else 1) + row * 0.2),
 		built = 0, home = home, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
 		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
 		grown = 1, back = 0, far = 30, face = frame,
@@ -852,8 +852,10 @@ local function hint(r: Running, now: number)
 	local on = (r.stage == "shell" or (r.stage == "hush" and r.t > LOWER)) and (seen <= USED or r.first)
 	label.Visible = on
 	if on then
-		local told, by = pcall(UserInputService.GetLastInputType, UserInputService)
-		label.Text = if told and by == Enum.UserInputType.Gamepad1 then "PRESS A!" elseif UserInputService.TouchEnabled and not UserInputService.MouseEnabled then "TAP IT!" else "CLICK IT!"
+		local told, by = pcall(function()
+			return UserInputService:GetLastInputType()
+		end)
+		label.Text = if told and by == Enum.UserInputType.Gamepad1 then "PRESS A!" elseif small or told and by == Enum.UserInputType.Touch then "TAP IT!" else "CLICK IT!"
 		parts.TapScale.Scale = 1 + 0.08 * math.sin(now * 9) + 0.16 * r.beat
 	end
 end
