@@ -35,7 +35,8 @@ local MANY = 22 -- petals or leaves
 local BOX = Vector3.new(76, 34, 76) -- the room of air round the camera they're kept in
 local HIGH = 20
 
-local on = "" -- the season drawn
+local FAR = 5 -- times as big, when it's a long way off
+local on, off = "", false -- the season drawn, and whether it's that
 local folder: Folder? = nil
 local cloud: Part? = nil
 local emitter: ParticleEmitter? = nil
@@ -53,16 +54,17 @@ function Weather.clear()
 	on = ""
 end
 
-local function build(season: Seasons.Season)
+local function build(season: Seasons.Season, far: boolean)
 	Weather.clear()
-	on = season.id
+	on, off = season.id, far
+	local k = if far then FAR else 1
 	local f = Instance.new("Folder")
 	f.Name = "Weather"
 	f.Parent = Workspace.CurrentCamera or Workspace
 	folder = f
 	local air = AIR[season.air]
 	if air then
-		local p = Kit.block(f, "Sky", Vector3.new(80, 1, 80), CFrame.new(), Palette.White, { fade = 1, shadow = false })
+		local p = Kit.block(f, "Sky", if far then Vector3.new(190, 1, 60) else Vector3.new(80, 1, 80), CFrame.new(), Palette.White, { fade = 1, shadow = false })
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Air"
 		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -70,12 +72,12 @@ local function build(season: Seasons.Season)
 		e.LightEmission = air.glow
 		e.LightInfluence = if air.white then 0.3 else 0
 		e.EmissionDirection = if air.below then Enum.NormalId.Top else Enum.NormalId.Bottom
-		e.Speed = NumberRange.new(air.fall * 0.8, air.fall * 1.2)
+		e.Speed = NumberRange.new(air.fall * 0.8 * k, air.fall * 1.2 * k)
 		e.Lifetime = NumberRange.new(air.life * 0.8, air.life * 1.1)
 		e.Acceleration = Vector3.new(air.drift, 0, air.drift * 0.4)
 		e.SpreadAngle = Vector2.new(if air.thin then 0 else 14, if air.thin then 0 else 14)
 		e.Rotation = if air.thin then NumberRange.new(0) else NumberRange.new(0, 360)
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.12, air.size), NumberSequenceKeypoint.new(0.8, air.size), NumberSequenceKeypoint.new(1, 0) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.12, air.size * k), NumberSequenceKeypoint.new(0.8, air.size * k), NumberSequenceKeypoint.new(1, 0) })
 		if air.thin then
 			e.Squash = NumberSequence.new(air.thin)
 			e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
@@ -98,16 +100,18 @@ local function build(season: Seasons.Season)
 	end
 end
 
--- `season`: the one that's on, or nil for clear air.
-function Weather.step(now: number, eye: Vector3, season: Seasons.Season?)
+-- `season`: the one that's on, or nil for clear air. `much`: how much of it there is (1 if it's left out). `far`:
+-- it's not round them but a long way off, coming from there: a curtain of it. (Not leaves: they'd be too small to
+-- see.)
+function Weather.step(now: number, eye: Vector3, season: Seasons.Season?, much: number?, far: CFrame?)
 	if not season then
 		if on ~= "" then
 			Weather.clear()
 		end
 		return
 	end
-	if season.id ~= on then
-		build(season)
+	if season.id ~= on or (far ~= nil) ~= off then
+		build(season, far ~= nil)
 	end
 	if now >= coverAt then
 		coverAt = now + 0.3
@@ -115,11 +119,11 @@ function Weather.step(now: number, eye: Vector3, season: Seasons.Season?)
 	end
 	if cloud and emitter then
 		local air = AIR[season.air]
-		cloud.CFrame = CFrame.new(eye + Vector3.new(0, if air.below then -9 else HIGH, 0))
-		emitter.Rate = if cover then 0 elseif Weather.calm then rate * 0.3 else rate
+		cloud.CFrame = far or CFrame.new(eye + Vector3.new(0, if air.below then -9 else HIGH, 0))
+		emitter.Rate = if cover then 0 else rate * (much or 1) * (if Weather.calm then 0.3 else 1)
 	end
 	for n, p in pieces do
-		if cover or (Weather.calm and n % 3 ~= 0) then
+		if cover or far or (Weather.calm and n % 3 ~= 0) then
 			p.part.CFrame = CFrame.new(0, -440, 0)
 		else
 			-- (Each falls for ever through the same air, and is seen wherever it is near the camera.)

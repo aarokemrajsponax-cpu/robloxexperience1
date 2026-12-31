@@ -32,6 +32,7 @@ local Practice = require(Controllers:WaitForChild("Practice")) :: any
 local Coach = require(Controllers:WaitForChild("Coach")) :: any
 local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
 local Caller = require(Controllers:WaitForChild("Caller")) :: any
+local ShowAway = require(Controllers:WaitForChild("ShowAway")) :: any
 local Tension = require(Controllers:WaitForChild("Tension")) :: any
 local Unleashed = require(Controllers:WaitForChild("Unleashed")) :: any
 local Winner = require(Controllers:WaitForChild("Winner")) :: any
@@ -2046,7 +2047,7 @@ local function draw(passed: number)
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
 	view.voted = player:GetAttribute("Voted") == true
 	view.surprise = surprise
-	view.say, view.hunted, view.huntedSide, view.after = Tension.line(now), danger, dangerSide, Tension.after()
+	view.say, view.hunted, view.huntedSide, view.after = Tension.line(now) or ShowAway.line(), danger, dangerSide, Tension.after()
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.storm = state:GetAttribute("Storm") == true
 	view.rivals = tonumber(state:GetAttribute("Rivals"))

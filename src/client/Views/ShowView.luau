@@ -1,8 +1,9 @@
 --!strict
--- One of the owner's shows, over the island: the sky it brings, the lights on the ground that say where
--- something will land, what lands there, and the money that falls in the gold rain. When and where all of it
--- is comes from Shared/Shows, so everyone sees the same; what it does to anybody's pets is the server's
--- (Services/Shows), and this only draws it.
+-- One of the owner's shows, over wherever this player is (the island, an arena or Vespera's Domain): the sky it
+-- brings, the lights on the ground that say where something will land, what lands there, and the money that falls
+-- in the gold rain. When and where all of it is comes from Shared/Shows, so everyone sees the same; what it does
+-- to anybody's pets is the server's (Services/Shows), and this only draws it. Where there's a battle on, that's
+-- still what's seen: the giants keep off, less comes down, and it doesn't shake the screen as hard.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -30,6 +31,11 @@ local NEON = Enum.Material.Neon
 local WHITE = Palette.White
 local C = Plot.CENTRE -- (the middle of wherever this player is: ShowView.place)
 local place = "home"
+-- How much room the giants leave a battle. (Hers has a palace and islands round it.)
+local ROOM: { [string]: TitanView.Room } = {
+	arena = { least = 205, swing = 36, sink = 0 },
+	domain = { least = 340, swing = 0, sink = 40 },
+}
 
 local root: Folder? = nil
 local function home(): Folder
@@ -152,7 +158,8 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The lights
 ---------------------------------------------------------------------------------------------------
-type Lit = { light: Shows.Light, folder: Folder, disc: Part, fill: Part, wall: Part, beams: { Beam }, ring: { Part }, gui: BillboardGui, count: TextLabel, line: TextLabel, said: number, inside: boolean }
+-- (`mine`: they can get to it from where they are.)
+type Lit = { light: Shows.Light, mine: boolean, folder: Folder, disc: Part, fill: Part, wall: Part, beams: { Beam }, ring: { Part }, gui: BillboardGui, count: TextLabel, line: TextLabel, said: number, inside: boolean }
 local lights: { [Shows.Light]: Lit } = {}
 
 local function shine(light: Shows.Light): Lit
@@ -191,10 +198,10 @@ local function shine(light: Shows.Light): Lit
 	line.Size, line.Position = UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 68)
 	Look.outline(line, 4)
 	folder.Parent = home()
-	return { light = light, folder = folder, disc = disc, fill = fill, wall = wall, beams = beams, ring = ring, gui = gui, count = count, line = line, said = -1, inside = false }
+	return { light = light, mine = true, folder = folder, disc = disc, fill = fill, wall = wall, beams = beams, ring = ring, gui = gui, count = count, line = line, said = -1, inside = false }
 end
 
-local function shineStep(l: Lit, t: number, at: Vector3?)
+local function shineStep(l: Lit, t: number, at: Vector3?, mine: boolean)
 	local light = l.light
 	local gone = t - light.at
 	local left = light.lands - t
@@ -224,6 +231,10 @@ local function shineStep(l: Lit, t: number, at: Vector3?)
 		l.count.Text = tostring(n)
 		l.line.Text = if inside then "STAY HERE!" else "STAND HERE!"
 	end
+	if mine ~= l.mine then
+		l.mine = mine
+		l.gui.Enabled = mine
+	end
 	if at then
 		l.gui.StudsOffsetWorldSpace = V(0, if inside then 13 else 10, 0)
 	end
@@ -233,8 +244,8 @@ end
 -- The gold rain
 ---------------------------------------------------------------------------------------------------
 type Gold = { folder: Folder, parts: { { part: Part, off: CFrame } }, pool: Part, rang: boolean }
-local coins: { [number]: Gold } = {}
-local had: { [number]: boolean } = {}
+local coins: { [Shows.Coin]: Gold } = {}
+local had: { [string]: boolean } = {} -- (by which it is, and in which part of the show)
 local DROP = 1.3
 local loose: { { part: Part, at: Vector3, fall: number, seed: number } } = {} -- and some that nobody can catch, far off
 
@@ -277,9 +288,11 @@ local function coinStep(g: Gold, spot: Vector3, t: number, now: number)
 end
 local function shower(now: number, on: boolean)
 	if on and #loose == 0 then
+		-- (Round a battle, not over it: there's enough falling there that can be caught.)
 		local random = Random.new(31)
-		for _ = 1, 46 do
-			local a, out = random:NextNumber(0, math.pi * 2), random:NextNumber(30, 200)
+		local near = if place == "home" then 30 else 116
+		for _ = 1, if place == "home" then 46 else 34 do
+			local a, out = random:NextNumber(0, math.pi * 2), random:NextNumber(near, near + 170)
 			table.insert(loose, { part = Kit.cylinder(home(), "Shower", random:NextNumber(1.6, 2.8), 0.4, CF(C), if random:NextNumber() < 0.4 then rgb(255, 232, 130) else Palette.Gold, { material = NEON, shadow = false }), at = C + V(math.sin(a) * out, 0, math.cos(a) * out), fall = random:NextNumber(46, 70), seed = random:NextNumber(0, 120) })
 		end
 	elseif not on and #loose > 0 then
@@ -294,17 +307,11 @@ local function shower(now: number, on: boolean)
 	end
 end
 -- One of theirs: the server says so.
-function ShowView.caught(n: number, at: Vector3?)
-	had[n] = true
-	local g = coins[n]
-	if g then
-		local p = g.pool.CFrame.Position
-		Effects.coins(p + V(0, 2, 0), 9)
-		Effects.sparkle(p + V(0, 2, 0), Palette.Gold, 12, 14, 0.5)
-		g.folder:Destroy()
-		coins[n] = nil
-	elseif at then
+function ShowView.caught(n: number, kind: string, at: Vector3?)
+	had[n .. kind] = true
+	if at then
 		Effects.coins(at, 9)
+		Effects.sparkle(at, Palette.Gold, 12, 14, 0.5)
 	end
 end
 
@@ -312,7 +319,7 @@ end
 -- All of it
 ---------------------------------------------------------------------------------------------------
 local last = 0 -- how far through it everything has been set going
-local playing = "" -- which one
+local playing, before = "", "" -- which one, and the last there was
 
 local function quiet()
 	for _, l in lights do
@@ -323,18 +330,27 @@ local function quiet()
 		g.folder:Destroy()
 	end
 	table.clear(coins)
-	table.clear(had)
 	shower(0, false)
 end
 -- Wherever this player is, by its name in Shared/Shows.PLACES: it's all built round the middle of that.
 function ShowView.place(name: string)
-	if name ~= place then
-		ShowView.clear()
-		place, C = name, Shows.middle(name)
-		TitanView.place(C)
+	if name == place then
+		return
 	end
+	local middle = Shows.middle(name)
+	if middle ~= C then
+		ShowView.clear()
+		C = middle
+		TitanView.place(C, if name == "home" then nil else ROOM[name] or ROOM.arena)
+	else
+		-- (One arena for another: it's the same sky over them both.)
+		quiet()
+		Strikes.clear()
+	end
+	place = name
+	Strikes.most = if name == "home" then 14 else S.Away.strikes
 end
--- They've gone somewhere it can't be seen from.
+-- They've gone somewhere else: none of it comes along.
 function ShowView.clear()
 	quiet()
 	Strikes.clear()
@@ -343,10 +359,9 @@ function ShowView.clear()
 		s.folder:Destroy()
 	end
 	table.clear(skies)
-	if up then
-		up = nil
-		Mood.leave()
-	end
+	up = nil
+	Mood.leave()
+	Mood.guest(nil, 0)
 	playing = ""
 end
 
@@ -363,8 +378,8 @@ function ShowView.kind(plan: Shows.Plan, t: number): string?
 	return nil
 end
 
--- `at`: where they're standing; `eye`: where it's seen from.
-function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)
+-- `at`: where they're standing; `eye`: where it's seen from. (`plan`: the one for this place.)
+local function step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)
 	local want = if plan then ShowView.kind(plan, t) else nil
 	if want ~= up then
 		up = want
@@ -376,7 +391,11 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 			end
 		end
 	end
-	Mood.show(want, dt)
+	if place == "home" then
+		Mood.show(want, dt)
+	else
+		Mood.guest(want, if place == "domain" then S.Away.domain else S.Away.light)
+	end
 	turn(now, dt)
 	for _, s in skies do
 		if s.live then
@@ -397,7 +416,13 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 		playing = id
 		last = t
 		quiet()
+		if before ~= id then
+			before = id
+			table.clear(had)
+		end
 	end
+	local hushed = Shows.hushed(place)
+	local waiting = Shows.waiting(place, at or eye)
 	-- (A screen that froze doesn't make up for it all at once.)
 	local from = math.max(last, t - 1)
 	last = math.max(last, t)
@@ -409,48 +434,62 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 		rain = rain or (act.kind == "Gold" and t > act.from and t < act.to)
 		for _, light in act.lights do
 			local l = lights[light]
-			if t >= light.at and t < light.lands then
+			-- (Whoever's waiting sees what lands on the floor as well, but it's not for them.)
+			local mine = waiting == (light.wait == true)
+			local seen = not hushed and (mine or waiting)
+			if seen and t >= light.at and t < light.lands then
 				if not l then
 					l = shine(light)
 					lights[light] = l
 				end
-				shineStep(l, t, at)
+				shineStep(l, t, at, mine)
 			elseif l then
 				l.folder:Destroy()
 				lights[light] = nil
 			end
 			local falls = Strikes.falls(light.kind)
-			if light.lands - falls > from and light.lands - falls <= t then
+			if seen and light.lands - falls > from and light.lands - falls <= t then
 				Strikes.add(light.kind, light.spot, now + (light.lands - t))
 				TitanView.fire(light.kind, light.spot)
 			end
 		end
-		for _, l in act.loose do
+		for k, l in act.loose do
 			local falls = Strikes.falls(l.kind)
+			if Effects.calm and k % 2 == 0 then
+				continue
+			end
 			if l.at - falls > from and l.at - falls <= t then
 				Strikes.add(l.kind, l.spot, now + (l.at - t))
 			end
 			if l.at > from and l.at <= t and (l.kind == "Thunder") then
 				lit, litAt = if Effects.calm then 0.4 else 1, l.spot
-				Mood.flash(if Effects.calm then 0.04 else 0.16)
+				-- (Nothing takes their eye off the ground while she's about.)
+				if place ~= "domain" then
+					Mood.flash(if Effects.calm then 0.04 elseif place == "home" then 0.16 else 0.08)
+				end
 			end
 		end
 		for n, c in act.coins do
-			local g = coins[n]
-			if t >= c.at - DROP and t < c.at + S.coinStays and not had[n] then
+			local g = coins[c]
+			if t >= c.at - DROP and t < c.at + S.coinStays and not hushed and waiting == (c.wait == true) and not had[n .. act.kind] then
 				if not g then
 					g = coin(c.spot)
-					coins[n] = g
+					coins[c] = g
 				end
 				coinStep(g, c.spot, t - c.at, now)
 			elseif g then
 				g.folder:Destroy()
-				coins[n] = nil
+				coins[c] = nil
 			end
 		end
 	end
 	shower(now, rain)
 	Strikes.step(now, eye)
+end
+function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at: Vector3?, eye: Vector3)
+	Effects.share = if place == "home" then 1 else S.Away.shake
+	step(now, dt, plan, t, at, eye)
+	Effects.share = 1
 end
 
 -- It has landed on somebody's pet: on the roof over it, and through that on to the pet itself.
@@ -468,7 +507,10 @@ end
 -- The nearest light they could stand in, for the way to it on the ground.
 function ShowView.nearest(at: Vector3, t: number): (Shows.Light?, number)
 	local best: Shows.Light?, gap = nil, math.huge
-	for light in lights do
+	for light, l in lights do
+		if not l.mine then
+			continue
+		end
 		local far = ((light.spot - at) * V(1, 0, 1)).Magnitude
 		-- (Not one they'd be too late for.)
 		if far < gap and far / 16 < light.lands - t + 1 then

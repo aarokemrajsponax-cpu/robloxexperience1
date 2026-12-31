@@ -707,6 +707,15 @@ local Config = {
 		coinReach = 5.5,
 		coinStays = 8,
 		instead = 45, -- (nobody's pet would be better for it: so many seconds' money)
+		-- (Where there's a battle on there's less of it all, so that's still what's seen.)
+		Away = {
+			light = 0.7, -- how much of a sky's light the arenas take, 0 to 1...
+			domain = 0.4, -- ...and Vespera's garden
+			shake = 0.35, -- how hard anything shakes the screen
+			strikes = 8, -- the most there can be on their way down at once
+			title = 2.2, -- seconds: how long a name's up...
+			quiet = 12.5, -- ...and none with less than this left of a round
+		},
 		-- `mutation`: what it leaves on a pet; without one it's money that comes down. What each looks like is a file
 		-- of its own in client/Fx/Sky.
 		Acts = {

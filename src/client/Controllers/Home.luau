@@ -90,6 +90,7 @@ local Poses = require(script.Parent.Poses)
 local Practice = require(script.Parent.Practice)
 local Reveal = require(script.Parent.Reveal)
 local Sense = require(script.Parent.Sense)
+local ShowAway = require(script.Parent.ShowAway)
 local ShowScene = require(script.Parent.ShowScene)
 
 local player = Players.LocalPlayer
@@ -871,18 +872,24 @@ function SHOW.mutated(e)
 	if Home.atHome() then
 		Herald.show({ title = title, line = "It makes " .. about.worth .. "x the money now.", colour = colour, pet = e.id, finish = e.coat, life = 3.6, sound = "revealBig" })
 	else
-		Toasts.show("The show made one of your pets " .. e.mutation .. "!", Palette.shade(colour, 0.3), nil, 5)
+		ShowAway.word(string.upper(e.mutation) .. " " .. string.upper(pet.name) .. "!", colour)
+		Sounds.play("revealBig", { volume = 0.6 })
+		Toasts.show("Your " .. pet.name .. " turned " .. e.mutation .. "! It makes " .. about.worth .. "x the money now.", Palette.shade(colour, 0.3), nil, 5)
 	end
 end
 function SHOW.struckMoney(e)
-	Toasts.show("Struck! +$" .. Short.money(e.amount), Palette.Gold)
+	if Home.atHome() then
+		Toasts.show("Struck! +$" .. Short.money(e.amount), Palette.Gold)
+	else
+		ShowAway.word("Struck! +$" .. Short.money(e.amount), Palette.Gold)
+	end
 	Sounds.play("coins")
 end
 -- A coin from the gold rain.
 function SHOW.caught(e)
 	local root = rootOf()
 	local at = if root then root.CFrame.Position else nil
-	ShowView.caught(e.n, at)
+	ShowView.caught(e.n, e.act, at)
 	if at then
 		Effects.word("+$" .. Short.money(e.amount), at + Vector3.new(0, 4, 0), Palette.Gold, 32)
 	end
@@ -1053,7 +1060,7 @@ function NEWS.show(e)
 		local title = about.name .. " in " .. (if wait > 90 then math.floor(wait / 60 + 0.5) .. " minutes!" else "a minute!")
 		big(title, about.line or (if first then first.line else ""), colour, { icon = "Star" }, title)
 	elseif not Home.atHome() then
-		Toasts.show(about.name .. " has started on the island!", Palette.shade(colour, 0.3), nil, 6)
+		Toasts.show(about.name .. " is starting. Look up!", Palette.shade(colour, 0.3), nil, 6)
 	end
 end
 -- Something from it has landed on a pet, theirs or somebody else's.
@@ -1880,22 +1887,25 @@ function Home.step(now: number, dt: number, phase: string?)
 		end
 	end
 	local running = Seasons.running(serverNow)
-	-- One of the owner's shows, if there's one on. (Up in the arena, or in her garden, it can't be seen.)
-	local plan, showT = Shows.now(serverNow)
-	local outside = home and not Court.inDomain()
+	-- One of the owner's shows, if there's one on: over wherever they are.
+	local place = ShowAway.place()
+	local plan, showT = Shows.now(serverNow, place)
+	local eye = if camera then camera.CFrame else CFrame.identity
 	Billing.step(dt)
-	if outside then
-		Steady.run("The show", ShowView.step, now, dt, plan, showT, if root then root.CFrame.Position else nil, if camera then camera.CFrame.Position else Vector3.zero)
+	ShowView.place(place)
+	Steady.run("The show", ShowView.step, now, dt, plan, showT, if root then root.CFrame.Position else nil, eye.Position)
+	if home then
+		ShowAway.stop()
 		local sky = if plan then ShowView.kind(plan, showT) else nil
 		float((sky == "Galaxy" or sky == "Chaos") and player:GetAttribute("Fly") ~= true, root)
-		Steady.run("The auras", AuraView.step, now, dt, sky, if camera then camera.CFrame.Position else Vector3.zero)
+		Steady.run("The auras", AuraView.step, now, dt, sky, eye.Position)
+		Weather.step(now, eye.Position, ShowView.air() or running.season)
 	else
-		ShowView.clear()
 		AuraView.clear()
 		float(false, nil)
+		Steady.run("The show from away", ShowAway.step, now, plan, showT, place, if root then root.CFrame.Position else eye.Position)
+		ShowAway.weather(now, place, eye, running.season)
 	end
-	-- (Her garden has a sky of its own.)
-	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() then nil else ShowView.air() or running.season)
 	if not Court.inDomain() then
 		Court.away(now, dt, serverNow, if ShowScene.filming() and camera then camera.CFrame.Position elseif root then root.CFrame.Position else nil, home, camera)
 	end
@@ -1972,14 +1982,11 @@ function Home.step(now: number, dt: number, phase: string?)
 	showing = showing or Practice.filming()
 	Steady.run("The prize", PrizeView.step, now, dt, Plot.frame(y.base), Cheer.lit(y.save), y.save.step ~= 0 and not Practice.took(), Practice.on(), if camera then camera.CFrame.Position else nil)
 	-- (Nobody's own things are cut off by it: not a menu, a chat, a machine, or somebody's first minutes.)
-	if not outside then
-		ShowScene.stop(camera)
-	end
 	Steady.run("The show's scene", ShowScene.step, {
 		now = now,
 		plan = plan,
 		t = showT,
-		free = arrived and outside and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and not Tour.on() and not fresh(),
+		free = arrived and not showing and not Doors.shutting() and not Doors.covered() and not Panel.current() and not Orin.chatting() and not training() and not Handset.on() and not Bandit.on() and not Tour.on() and not fresh(),
 		at = at,
 		camera = camera,
 		gui = player:FindFirstChild("PlayerGui"),

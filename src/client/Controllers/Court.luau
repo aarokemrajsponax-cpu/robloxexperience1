@@ -93,6 +93,10 @@ end
 function Court.ended(): boolean
 	return BossHud.ended()
 end
+-- Is nothing of hers over the screen: no film, nothing about how it ended?
+function Court.clear(): boolean
+	return film == nil and ending == nil and not ended and not BossHud.naming()
+end
 -- Whether buttons do anything: the battle is on, and she's finished coming in.
 function Court.fighting(): boolean
 	return inside and of("Stage") == "Fight" and film == nil

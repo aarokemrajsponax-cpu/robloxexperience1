@@ -417,6 +417,10 @@ function BossHud.title(over: string, big: string, under: string, life: number)
 		title = { age = 0, life = life }
 	end
 end
+-- Is there a name up?
+function BossHud.naming(): boolean
+	return title ~= nil
+end
 
 ---------------------------------------------------------------------------------------------------
 -- How it ended
