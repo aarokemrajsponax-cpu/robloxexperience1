@@ -42,10 +42,10 @@ local BEAT = 0.1
 local RoundService = {}
 
 -- Everything a round writes on a character, wiped when it's over.
-local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready" }
+local MARKS = { "Fighter", "Holding", "Weapon", "Mastery", "Trying", "Health", "Out", "Bubble", "Boost", "BoostReady", "Power", "PowerEnds", "Shield", "Grip", "Decoy", "Freeze", "Glitch", "Stuck", "Slot1", "Slot2", "Slot3", "Slot4", "Slot1Ready", "Slot2Ready", "Slot3Ready", "Slot4Ready", "Comeback" }
 
 type Phase = "Idle" | "Break" | "Look" | "Fight" | "Results"
-type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
+type Rider = { player: Player, body: Match.Body, track: Motion.Track, home: Vector3, whole: boolean, clear: Vector3?, wedged: number?, trying: string?, rank: number? } -- `whole`: in it from the start. `clear`: where they last stood outside every wall; `wedged`: inside one, since then
 
 local random = Random.new()
 local phase: Phase = "Idle"
@@ -467,8 +467,9 @@ local function seat(m: Match.Match, player: Player, home: Vector3, k: number, wh
 	local model = Bodies.modelOf(body.id, bots)
 	if model then
 		local rank = RoundService.mastery(player, weapon)
-		model:SetAttribute("Trying", lent)
-		model:SetAttribute("Mastery", if rank > 0 then rank else nil)
+		rider.trying, rider.rank = lent, if rank > 0 then rank else nil
+		model:SetAttribute("Trying", rider.trying)
+		model:SetAttribute("Mastery", rider.rank)
 	end
 end
 
@@ -1241,6 +1242,8 @@ local function onCharacter(player: Player, character: Model)
 			place(rider)
 			arm(m, id)
 			m.paces[id] = nil
+			character:SetAttribute("Trying", rider.trying)
+			character:SetAttribute("Mastery", rider.rank)
 		elseif not joinIn(player, os.clock()) then
 			toStand(player)
 		end
