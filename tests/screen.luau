@@ -8,6 +8,7 @@ local Look = Load.module("src/client/UI/Look")
 local Instance, Vector3, CFrame = Load.Instance, Load.Vector3, Load.CFrame
 local Vector2 = Load.roblox.Vector2
 local Hud = Load.module("src/client/UI/Hud")
+Load.module("src/client/UI/Menus") -- (it lends the Hud its pictures of pets)
 local Poses = Load.module("src/client/Controllers/Poses")
 local Config = Load.module("src/shared/Config")
 local dir = process.args[1]
@@ -162,6 +163,33 @@ for _, device in Draw.devices do
 		end
 	end
 	check(name .. ": four abilities, four buttons, and none on top of another", clear)
+	do
+		local pet = { pet = "hamster", charge = 0.55, wants = false, left = 0, of = 7 }
+		local four = { { name = "Hook", left = 0, of = 16, on = false }, { name = "Trap", left = 7.2, of = 24, on = false }, { name = "Swap", left = 0, of = 26, on = false }, { name = "Comet", left = 0, of = 34, on = false } }
+		show("pet-filling", { abilities = four, unleash = pet })
+		check(name .. ": their own pet's on a button, half awake", at("Unleash").Visible and text("Unleash/Does") == "Unleash" and at("Unleash"):GetAttribute("Level") == 55 and not at("Shine").Visible)
+		pet.charge = 1
+		show("pet-full", { abilities = four, unleash = pet, guide = { text = "Press it! Unleash your pet!", hot = true, button = "Unleash" } })
+		check(name .. ": ...full: there's no missing it", at("Shine").Visible and text("Unleash/Does") == "UNLEASH!" and at("Unleash").Size.X.Offset > 85 and at("Unleash/CueRing").Visible, at("Unleash").Size.X.Offset)
+		local free, big = true, at("Unleash")
+		for _, one in { "Ability1", "Ability2", "Ability3", "Ability4", "Boost", "Hit", "Grab" } do
+			local b = button(one)
+			if touch then
+				local gap = Vector2.new(b.Position.X.Offset - b.Size.X.Offset / 2 - big.Position.X.Offset + big.Size.X.Offset / 2, b.Position.Y.Offset - b.Size.Y.Offset / 2 - big.Position.Y.Offset + big.Size.Y.Offset / 2)
+				free = free and gap.Magnitude >= (b.Size.X.Offset + big.Size.X.Offset) / 2 + 2
+			end
+		end
+		free = free and (touch or (big.Position.X.Offset >= (7 * 78 - 10) / 2 + 6 and room.X / 2 + big.Position.X.Offset + big.Size.X.Offset <= room.X))
+		check(name .. ": ...and it isn't on top of any other", free)
+		pet.wants = true
+		show("pet-next", { abilities = four, unleash = pet })
+		check(name .. ": two giants out already: it says they're next", text("Unleash/Does") == "You're next!")
+		pet.wants, pet.charge, pet.left = false, 0, 3.6
+		show("pet-out", { abilities = four, unleash = pet })
+		check(name .. ": it's out, and for how long", text("Unleash/Face/Wait") == "4" and not at("Shine").Visible)
+		show("pet-none", { unleash = nil })
+		check(name .. ": (nowhere but in a battle)", not at("Unleash").Visible)
+	end
 	local you, fourth = at("You"), button("Ability4")
 	check(name .. ": ...nor over the health bar", not touch or room.X / 2 + you.Position.X.Offset + you.Size.X.Offset / 2 <= room.X + fourth.Position.X.Offset - fourth.Size.X.Offset)
 	Hud.news("You", "Bot Zuzu", true)

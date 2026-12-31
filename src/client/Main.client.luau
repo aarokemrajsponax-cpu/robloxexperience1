@@ -32,10 +32,13 @@ local Practice = require(Controllers:WaitForChild("Practice")) :: any
 local Coach = require(Controllers:WaitForChild("Coach")) :: any
 local Surprised = require(Controllers:WaitForChild("Surprised")) :: any
 local Tension = require(Controllers:WaitForChild("Tension")) :: any
+local Unleashed = require(Controllers:WaitForChild("Unleashed")) :: any
 local Winner = require(Controllers:WaitForChild("Winner")) :: any
 local Near = require(Views:WaitForChild("Near")) :: any
 local AbilityView = require(Views:WaitForChild("AbilityView")) :: any
 local ArenaView = require(Views:WaitForChild("ArenaView")) :: any
+local ClosingView = require(Views:WaitForChild("ClosingView")) :: any
+local GiantView = require(Views:WaitForChild("GiantView")) :: any
 local CocoonView = require(Views:WaitForChild("CocoonView")) :: any
 local StyleView = require(Views:WaitForChild("StyleView")) :: any
 local Plates = require(Views:WaitForChild("Plates")) :: any
@@ -188,7 +191,9 @@ local function near(also: boolean?): BasePart?
 	local now = os.clock()
 	local best: BasePart?, bestFar = nil, C.grabReach - 0.3
 	for _, o in cocoons() do
-		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and (also or (slippery[o:GetAttribute("Id")] or -math.huge) <= now) then
+		-- (What a giant has just shaken loose is its owner's to pick up first: Config.Unleash.first.)
+		local owed = o:GetAttribute("Owed")
+		if o:IsA("BasePart") and o:GetAttribute("State") ~= "held" and (owed == nil or owed == me) and (also or (slippery[o:GetAttribute("Id")] or -math.huge) <= now) then
 			local far = farFrom(r, o)
 			-- (Nothing's taken through a wall: Match says the same.)
 			local at = o.CFrame.Position
@@ -526,6 +531,24 @@ local function ability(slot: number)
 	press:FireServer("ability" .. slot)
 end
 
+-- Their own pet, as tall as a house. (Never refused without a word: not full yet, or two are out and theirs is next.)
+Unleashed.modelOf, Unleashed.nameOf = modelOf, nameOf
+Unleashed.own = function(): Model?
+	return player.Character
+end
+local function unleash()
+	if not fighting() or not playing() or mine("Out") or Court.inDomain() then
+		return
+	end
+	local v = Unleashed.view(player.Character, Workspace:GetServerTimeNow())
+	local why = Unleashed.why(v)
+	if why then
+		refuse(why)
+	elseif v and v.left <= 0 then
+		press:FireServer("unleash")
+	end
+end
+
 UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 	if taken then
 		return
@@ -548,6 +571,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		end
 	elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL2 then
 		boost()
+	elseif key == Enum.KeyCode.R or key == Enum.KeyCode.DPadUp then
+		unleash()
 	elseif key == Enum.KeyCode.One or key == Enum.KeyCode.ButtonL1 then
 		ability(1)
 	elseif key == Enum.KeyCode.Two or key == Enum.KeyCode.ButtonR1 then
@@ -591,6 +616,8 @@ Hud.onButton = function(name: string, down: boolean, finger: InputObject?)
 		grab(down)
 	elseif down and name == "Boost" then
 		boost()
+	elseif down and name == "Unleash" then
+		unleash()
 	elseif string.sub(name, 1, 7) == "Ability" then
 		if down then
 			ability(tonumber(string.sub(name, 8)) or 1)
@@ -1358,8 +1385,10 @@ function ON.bonk(e, _, own)
 	end
 end
 
-for kind, does in Surprised.on do
-	ON[kind] = does
+for _, from in { Surprised.on, Unleashed.on } do
+	for kind, does in from do
+		ON[kind] = does
+	end
 end
 Net.event("Fight").OnClientEvent:Connect(function(e: any)
 	-- (Nobody at home needs to hear the fight, and Vespera's is another one altogether.)
@@ -1632,7 +1661,7 @@ local function court(now: number, dt: number, serverNow: number, camera: Camera?
 	view.court, view.bare = true, how.bare
 	view.phase = if Court.fighting() and not how.down then "Fight" else ""
 	view.left, view.playing = 0, playing()
-	view.say, view.hunted, view.huntedSide = nil, nil, nil -- (the arena's: this is the same table)
+	view.say, view.hunted, view.huntedSide, view.unleash = nil, nil, nil, nil -- (the arena's: this is the same table)
 	Hud.update(view, dt)
 end
 
@@ -1740,6 +1769,8 @@ local function draw(dt: number)
 		Music.under = false
 		ArenaView.away()
 		Surprised.clear()
+		GiantView.clear()
+		ClosingView.clear()
 		Winner.stop(camera)
 		-- (Nor from her Domain to home. On the way in there, only what was the round's.)
 		if home or not domain then
@@ -1776,6 +1807,7 @@ local function draw(dt: number)
 	Steady.run("The arena", ArenaView.step, now, state, dt, Effects.calm)
 	Steady.run("The falls", Ragdoll.step, now)
 	Steady.run("The wraps", WrapView.step, now, Plates.fighters())
+	Steady.run("The giants", GiantView.step, now, serverNow, dt * Effects.slow(), Plates.fighters(), player.Character, if camera then camera.CFrame.Position else nil)
 	local surprise = nil
 	Steady.run("The surprise", function()
 		surprise = Surprised.step(now, serverNow, state, Effects.calm)
@@ -1784,6 +1816,7 @@ local function draw(dt: number)
 		return
 	end
 	local time = math.max(0, ends - serverNow)
+	Steady.run("The ring", ClosingView.step, now, dt, if phase == "Fight" then time else nil, tostring(state:GetAttribute("Map")), at, touch)
 	if phase ~= wasPhase then
 		if phase == "Look" then
 			streak, streakAt = 0, -math.huge
@@ -1921,6 +1954,7 @@ local function draw(dt: number)
 	})
 	-- Somebody new is told what might help, while they're on their feet.
 	view.under = Herald.foot()
+	view.unleash = if phase == "Fight" then Unleashed.view(player.Character, serverNow) else nil
 	view.dropping = if own and grabDown then (now - (grabDown :: number)) / DROP_HOLD else 0
 	view.first = you ~= nil and you.save.rides == 1
 	view.old = you ~= nil and you.save.rides > Config.First.told
@@ -1936,7 +1970,7 @@ local function draw(dt: number)
 			nameOf = nameOf, thief = Tension.marked(now),
 			hunted = danger,
 			shove = now - shoveAt >= C.shoveCooldown, boost = mine("BoostReady") == nil,
-			abilities = view.abilities,
+			abilities = view.abilities, unleash = view.unleash,
 			lost = Body.how.lost,
 		})
 	end)

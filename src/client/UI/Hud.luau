@@ -81,7 +81,11 @@ export type View = {
 	under: number?, -- how far down the screen a banner reaches, if one's up: the count goes under it
 	guide: { text: string, hot: boolean, button: string?, clock: boolean? }?, -- for somebody new: what to do this very moment, and which button does it (Controllers/Coach). `clock`: it's the time to watch
 	first: boolean?, -- their very first battle
+	unleash: Unleash?, -- the pet that comes out as a giant, and how full their meter is
 }
+-- `charge`: 0 to 1. `wants`: it's been pressed, with two giants out already, and is next. `left`: seconds more it's
+-- out, of `of`.
+export type Unleash = { pet: string, coat: string?, charge: number, wants: boolean, left: number, of: number }
 
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
@@ -98,6 +102,7 @@ local cardFits = 1 -- how big the results are, so that the longest of them still
 local FEED = 4.5 -- seconds a line of news stays
 local CALL = 1.9 -- and the big call across the screen
 local callAge = math.huge
+local callHigh = false -- it's in the place of the line and the cocoons, for as long as it's up
 local dropLook = false -- the grab button's dressed as the one that puts it down
 local covered = false
 local told: Steal? = nil -- what it says
@@ -157,7 +162,14 @@ local function eggIcon(parent: Instance, rarity: string): Picture
 	end, Vector3.new(0, 0.6, -16), Vector3.new(0, 0.2, 0), 24)
 end
 Hud.eggIcon = eggIcon
+-- (Set by UI/Menus: a pet's picture.)
+Hud.pet = function(_parent: Instance, _id: string, _dark: boolean?, _finish: string?): Picture?
+	return nil
+end
 
+local PRESS = Palette.Orange -- the one that lets their pet out
+local ASLEEP = Color3.fromRGB(96, 84, 150) -- ...while it's still filling
+local petSize = 78 -- how big that is
 local STRIKE = Color3.fromRGB(62, 50, 122) -- behind whatever they hit with: every weapon shows up on it
 
 -- One cocoon and who has it.
@@ -360,6 +372,8 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	across.SortOrder = Enum.SortOrder.LayoutOrder
 	across.Parent = row
 	parts.row = row
+	parts.rowPad = Instance.new("UIPadding")
+	parts.rowPad.Parent = row
 	parts.chips = {}
 	-- (What to do now: straight under the clock, and louder than who has what.)
 	parts.line = Look.text(top, "Line", if small then 20 else 28, true)
@@ -543,6 +557,20 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 			parts.buttons[b[1]] = made
 		end
 	end
+	-- (And the biggest of all: their own pet. Over Grab, where the thumb goes next; or at the end of the keys.)
+	do
+		petSize = if small then 78 else 92
+		local b: any = button(g, "Unleash", petSize, PRESS, if touch then nil else "R")
+		b.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0, 1)
+		b.Position = if small then UDim2.new(1, -16, 1, -182) elseif touch then UDim2.new(1, -60, 1, -318) else UDim2.new(0.5, 0, 1, -14)
+		b.ZIndex = 2
+		Look.shade(b.Face, Look.WHITE, Look.WHITE)
+		b.Does.ZIndex = 10 -- (over the ring)
+		parts.buttons.Unleash = b
+		parts.unleashShine = Look.beams(g, "Shine", petSize * 2.3, UDim2.new(), Palette.Yellow, 7)
+		parts.unleashShine.Visible = false
+		parts.unleashLooks = ""
+	end
 	picture(parts.buttons.Boost, "Boost", function(h)
 		icon(h, "Boost")
 	end)
@@ -639,7 +667,8 @@ end
 -- Two lines right across the screen, and the cocoon they're about. `low`: near the bottom, under whoever
 -- everybody's looking at.
 local function band(title: string, colour: Color3, line: string, rarity: string, low: boolean)
-	told, callAge = nil, 0
+	told, callAge, callHigh = nil, 0, false
+	parts.callTitle.TextSize = if small then 31 else 52
 	parts.call.Position = if low then UDim2.new(0.5, 0, 1, if small then -62 else -118) else UDim2.new(0.5, 0, 0, if small then 146 else 226)
 	parts.callTitle.Text, parts.callTitle.TextColor3 = title, colour
 	parts.callLine.Text = line
@@ -678,6 +707,25 @@ function Hud.kept(who: string, rarity: string)
 	end
 	local mine = who == "You"
 	band(if mine then "YOU KEPT IT!" else "TIME'S UP!", if mine then Palette.Yellow else Look.WHITE, if mine then "The " .. rarity .. " cocoon is yours!" else who .. " kept the " .. rarity .. " cocoon!", rarity, true)
+end
+-- Somebody's let their pet out: who, what, and what to do about it. (Up under the clock, and by itself: what they've
+-- to look at is standing in the middle of the screen.)
+function Hud.giant(title: string, line: string, pet: string, coat: string?, colour: Color3)
+	if not parts.call then
+		return
+	end
+	band(title, colour, line, "Common", false)
+	callHigh = true
+	parts.call.Position = UDim2.new(0.5, 0, 0, if small then 82 else 128)
+	for _, rule in parts.callRules do
+		rule.BackgroundColor3 = colour
+	end
+	-- (The longest names there are, right across a phone.)
+	local most = math.min(screenWide - (if small then 190 else 260), Look.wide(title, if small then 31 else 52, true))
+	parts.callTitle.TextSize = math.floor((if small then 31 else 52) * most / Look.wide(title, if small then 31 else 52, true))
+	parts.callEgg.Position = UDim2.new(0.5, -most / 2 - (if small then 4 else 8), 0.5, 0)
+	parts.callEgg:ClearAllChildren()
+	Hud.pet(parts.callEgg, pet, false, coat)
 end
 -- How much longer there's one to read.
 function Hud.calling(): number
@@ -945,7 +993,7 @@ function Hud.lineFor(v: View): (string, boolean)
 	elseif not v.playing then
 		return if v.phase == "Results" then "" else "You're in the next round", false
 	elseif v.guide and not v.out then
-		-- (News that won't wait goes over a hint that isn't about a button: "Last 20!", "Mia wants your cocoon!")
+		-- (News that won't wait goes over a hint that isn't about a button: "The ring's closing!", "Mia wants your cocoon!")
 		if v.say and v.say.hot and v.guide.button == nil then
 			return v.say.text, true
 		end
@@ -1026,6 +1074,68 @@ local function sayLine(line: string, now: boolean, tip: boolean, practice: boole
 	parts.lineScale.Scale = Glow.step(parts.lineGlow, dt, line, if now then 1 elseif tip then 0.85 else 0)
 end
 
+-- The pet waiting to be let out. It wakes as the meter fills: the shade on it sinks, and once it's full the button's
+-- half as big again and beating, with light turning behind it.
+local full, grew = false, 0
+local function unleashed(b: any, u: Unleash?, dt: number)
+	b.Visible = u ~= nil
+	local was = full
+	full = u ~= nil and u.charge >= 1 and u.left <= 0
+	grew = if full and not was then 0 else grew + dt
+	if not u then
+		parts.unleashShine.Visible = false
+		return
+	end
+	local looks = u.pet .. ":" .. (u.coat or "")
+	if parts.unleashLooks ~= looks then
+		parts.unleashLooks = looks
+		b:SetAttribute("Level", nil)
+		local holder = b.Face.Picture :: Frame
+		holder.Size, holder.Position = UDim2.fromScale(1.1, 1.1), UDim2.fromScale(-0.05, -0.2)
+		holder:ClearAllChildren()
+		Hud.pet(holder, u.pet, false, u.coat)
+	end
+	local lit = full or u.left > 0
+	local level = math.floor(math.clamp(if u.left > 0 then u.left / u.of elseif full then 1 else u.charge, 0, 1) * 100)
+	if b:GetAttribute("Level") ~= level or b:GetAttribute("Lit") ~= lit then
+		b:SetAttribute("Level", level)
+		b:SetAttribute("Lit", lit)
+		b.BackgroundColor3 = Palette.shade(if lit then PRESS else ASLEEP, -0.38)
+		b.UIStroke.Color = if lit then Look.WHITE else Look.INK
+		-- (Filling from the bottom, like a glass.)
+		local top, low, line = Palette.shade(ASLEEP, -0.25), PRESS, math.clamp(1 - level / 100, 0.002, 0.996)
+		b.Face:FindFirstChildOfClass("UIGradient").Color = if level >= 100
+			then ColorSequence.new(Palette.shade(PRESS, 0.3), PRESS)
+			else ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(line, top), ColorSequenceKeypoint.new(line + 0.002, Palette.Yellow), ColorSequenceKeypoint.new(1, low) })
+		local face = b.Face.Picture:FindFirstChild("Pet")
+		if face then
+			face.ImageColor3 = if lit then Look.WHITE else Color3.fromRGB(168, 160, 196)
+		end
+	end
+	local face = b.Face
+	face.Wait.Text = if u.left > 0 then tostring(math.ceil(u.left)) else ""
+	b.Does.Text = if u.wants then "You're next!" elseif full then "UNLEASH!" else "Unleash"
+	b.Does.TextSize = (if small then 14 else 16) + (if full and not u.wants then (if small then 3 else 5) else 0)
+	b.Does.TextColor3 = if full then Palette.Yellow else Look.WHITE
+	local size = petSize * (if full then (1.18 + 0.05 * math.sin(bump * 8)) * math.max(0.6, pop(math.min(1, 0.5 + grew / 0.4))) else 1)
+	b.Size = UDim2.fromOffset(size, size)
+	if not touch then
+		-- (At the end of the keys, however many there are.)
+		local keys = 3
+		for k = 1, Config.Slots do
+			keys += if parts.buttons["Ability" .. k].Visible then 1 else 0
+		end
+		b.Position = UDim2.new(0.5, (keys * (KEY + 10) - 10) / 2 + 14, 1, -14)
+	end
+	local shine = parts.unleashShine
+	shine.Visible = full
+	if full then
+		local half = size / 2
+		shine.Position = b.Position + UDim2.fromOffset(if touch then -half else half, -half)
+		shine.Rotation = bump * 40
+	end
+end
+
 function Hud.update(v: View, step: number?)
 	if not gui then
 		return
@@ -1046,7 +1156,7 @@ function Hud.update(v: View, step: number?)
 	parts.clock.TextColor3 = if final then Palette.Yellow else Look.WHITE
 	parts.clockEdge.Color = if final then Look.BAD else Look.WHITE
 	local line, now = Hud.lineFor(v)
-	sayLine(if v.over then "" else line, now, not v.old and v.playing and (v.phase == "Look" or fighting), practice, dt)
+	sayLine(if v.over or (callHigh and callAge < CALL) then "" else line, now, not v.old and v.playing and (v.phase == "Look" or fighting), practice, dt)
 	-- (Not once it's about to begin anyway.)
 	local votes, need = v.votes or 0, v.need or 1
 	local start = v.phase == "Break" and not court and votes < need and v.left > 4
@@ -1123,9 +1233,12 @@ function Hud.update(v: View, step: number?)
 	end
 
 	-- Who has each cocoon. (A lot of them: each a little narrower.)
-	parts.row.Visible = not practice and (v.phase == "Look" or fighting)
+	parts.row.Visible = not practice and (v.phase == "Look" or fighting) and not (callHigh and callAge < CALL)
 	local between = if small then 5 else 9
-	local chipWide = math.floor(math.min(if small then 132 else 168, (screenWide - 40) / math.max(1, #v.cocoons) - between))
+	-- (A phone's row stops short of the big button, when there are so many that it would reach it.)
+	local spare_ = if small and touch and #v.cocoons > 4 then 96 else 0
+	parts.rowPad.PaddingRight = UDim.new(0, spare_)
+	local chipWide = math.floor(math.min(if small then 132 else 168, (screenWide - 40 - spare_) / math.max(1, #v.cocoons) - between))
 	for k = 1, math.max(#v.cocoons, #parts.chips) do
 		local o = v.cocoons[k]
 		local f = parts.chips[k]
@@ -1277,8 +1390,9 @@ function Hud.update(v: View, step: number?)
 			b.UIStroke.Thickness = if a.on then 5 else 3
 		end
 	end
-	-- (The grab button breathes when there's something to grab.)
 	bump += dt
+	unleashed(bs.Unleash, if ready and not court and not practice then v.unleash else nil, dt)
+	-- (The grab button breathes when there's something to grab.)
 	local wants = v.near ~= nil and not hold
 	local base = if touch then (if small then 66 else 80) else KEY
 	local grown = base * (if wants then 1.08 + math.sin(bump * 9) * 0.05 else 1)
@@ -1286,7 +1400,7 @@ function Hud.update(v: View, step: number?)
 	-- (Whoever's new is shown which one it is: a ring round it, and which key it is in the line at the top.)
 	local press = if ready and v.guide then v.guide.button else nil
 	for name, b in bs do
-		Cue.on(b, press == name, bump, small, "none", touch) -- (a ring, and no arrow)
+		Cue.on(b, press == name or (name == "Unleash" and full), bump, small, if press == "Unleash" and name == press then (if touch then "left" else "top") else "none", touch) -- (a ring, and no arrow: but for the one that matters most)
 	end
 	Cue.on(parts.clockFace, v.guide ~= nil and v.guide.clock == true and not v.bare, bump, small, "none", true)
 

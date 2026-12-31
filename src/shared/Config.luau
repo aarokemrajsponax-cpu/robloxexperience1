@@ -93,7 +93,7 @@ local Config = {
 		lookTime = 6, -- everyone can move and see the cocoons, nobody can grab
 		fightTime = 90,
 		finalTime = 10, -- the countdown, with every holder marked
-		rushTime = 20, -- with this much left everyone's Boost is ready again, whoever they are
+		rushTime = 25, -- with this much left the ring starts to close (Closing.from), and everyone's Boost is ready to get in with
 		resultsTime = 9,
 		most = 8, -- fighters in a round
 		-- There are always fewer cocoons than people after one, or half the round has nobody to fight. Seven

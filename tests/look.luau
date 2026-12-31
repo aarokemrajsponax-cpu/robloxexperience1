@@ -1222,9 +1222,31 @@ function SHOW.giant()
 	W.CurrentCamera.CFrame = CF.lookAt(eye, feet + V.new(0, 4, 0))
 	local want, pawAt = tonumber(process.env.LOOK_T or "0.8"), tonumber(process.env.LOOK_PAW or "")
 	local all = { me, others[1], others[2], others[3] }
+	local Poses = Load.module("src/client/Controllers/Poses")
+	local U, stood, away = Config.Unleash, {}, {}
+	for k, m in others do
+		m:SetAttribute("Fighter", m.Name)
+		stood[k] = m.HumanoidRootPart.CFrame.Position
+		away[k] = ((stood[k] - feet) * V.new(1, 0, 1)).Unit
+	end
 	while Load.clock - t0 < want do
 		Load.clock += 1 / 30
 		local t = Load.clock - t0
+		-- (Whoever's near enough goes flying as it stomps, as the server would have them do.)
+		local air = math.clamp((t - U.rise) / U.flight, 0, 1)
+		for k, m in others do
+			if air > 0 and not m:GetAttribute("Thrown") then
+				m:SetAttribute("Thrown", true)
+				Poses.tumble(m.Name, away[k], U.flight)
+			end
+			local to = stood[k] + away[k] * U.throw * air + V.new(0, 4 * 9 * air * (1 - air), 0)
+			m:PivotTo(CF.lookAt(to, to - away[k]))
+			if t + 1 / 30 >= want then
+				posed(m, function()
+					Poses.step(m, 1 / 30)
+				end)
+			end
+		end
 		if pawAt and t >= pawAt then
 			pawAt = nil
 			GiantView.swipe(me, others[2].HumanoidRootPart.CFrame.Position - V.new(0, 3, 0), Config.Unleash.swipeWarn)
@@ -1240,6 +1262,25 @@ function SHOW.giant()
 		n += if d:IsA("BasePart") then 1 else 0
 	end
 	print("parts", n, "eye", eye, "feet", feet)
+end
+-- The ring, with LOOK_LEFT seconds to go.
+function SHOW.closing()
+	local Room = Load.module("src/shared/Room")
+	Room.use(process.env.LOOK_MAP or "Garden")
+	SHOW.arena()
+	local Bodies, Config, ClosingView = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Config"), Load.module("src/client/Views/ClosingView")
+	for k, at in { V.new(0, 0, 66), V.new(-9, 0, 40), V.new(14, 0, 30), V.new(-20, 0, 12) } do
+		local b = Bodies.bot("b" .. k, Config.Bots.cast[k].name, W, nil, Config.Bots.cast[k])
+		Bodies.place(b.model, V.new(at.X, (Room.ground(at.X, at.Z)), at.Z), V.new(0, 0, -1))
+	end
+	local left = tonumber(process.env.LOOK_LEFT or "14")
+	local at = Config.Closing.warn
+	while at > left do
+		Load.clock += 1 / 20
+		at -= 1 / 20
+		ClosingView.step(Load.clock, 1 / 20, at, process.env.LOOK_MAP or "Garden", V.new(0, 3, 66), false)
+	end
+	settle(W.Closing)
 end
 -- The raccoon with a new player's cocoon: AT seconds in, snatched SNATCH seconds in. (The camera it has then is
 -- printed: tools/view wants it told.)

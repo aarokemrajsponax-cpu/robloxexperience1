@@ -90,8 +90,23 @@ function Tension.even(now: number, id: unknown): boolean
 	local t = thief
 	return t ~= nil and t.id == id and now < t.till
 end
+-- The ring starts to close, and everybody's Boost is back to get in with.
 function Tension.rush(now: number, holding: boolean)
-	say(now, 3, 2.8, if holding then "Last " .. Config.Round.rushTime .. "! Boost is ready. RUN!" else "Last " .. Config.Round.rushTime .. "! Boost is ready. GO!", true)
+	say(now, 4, 2.8, if holding then "The ring's closing! Boost to the middle!" else "The ring's closing! They're all coming in!", true)
+end
+-- Caught outside it.
+function Tension.outside(now: number)
+	say(now, 5, 1.2, "Get back in the ring!", true)
+end
+-- Their meter's full; they've pressed it; somebody else has, a long way off.
+function Tension.charged(now: number)
+	say(now, 3, 2.4, "Your pet's ready! UNLEASH it!", true)
+end
+function Tension.quiet()
+	line = nil
+end
+function Tension.giant(now: number, text: string)
+	say(now, 2, 2.2, text, false)
 end
 function Tension.tighter(now: number)
 	say(now, 2, 2, "Your grip got tighter! Keep going!", false)

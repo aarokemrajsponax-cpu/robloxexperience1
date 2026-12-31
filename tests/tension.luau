@@ -303,7 +303,7 @@ local waiting = contest:boostReady("p501") > Load.clock + 2
 tick(1.3)
 boosted = contest:boostReady("p501") <= Load.clock
 check("with twenty seconds left everybody's Boost is back", waiting and match.rushed and boosted, tostring(waiting) .. " " .. tostring(boosted))
-check("...and the screen says so", string.find(find("Fight/Top/Line").Text, "^Last 20! Boost is ready") ~= nil, find("Fight/Top/Line").Text)
+check("...and the screen says so", string.find(find("Fight/Top/Line").Text, "^The ring's closing!") ~= nil, find("Fight/Top/Line").Text)
 local bots = 0
 for id in match.brains do
 	bots += if contest:boostReady(id) <= Load.clock or contest.fighters[id].boostAt > Load.clock - 2 then 0 else 1

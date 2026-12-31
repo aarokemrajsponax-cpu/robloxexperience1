@@ -297,6 +297,11 @@ end
 function Poses.knock(fighter: string, way: Vector3, much: number, stop: number?)
 	knocks[fighter] = { at = os.clock(), way = way, much = much, stop = stop or 0 }
 end
+-- Thrown (a giant's stomp): head over heels through the air, and on their feet again as they come down.
+local tumbles: { [string]: { at: number, way: Vector3, time: number, turns: number } } = {}
+function Poses.tumble(fighter: string, way: Vector3, time: number, turns: number?)
+	tumbles[fighter] = { at = os.clock(), way = way, time = time, turns = turns or 1 }
+end
 -- A body is a weight on a spring: hit, it goes over, comes back too far, and settles; and it leans the way
 -- it's running, and rocks as it stops.
 local SPRING, DRAG = 210, 12.5
@@ -398,6 +403,28 @@ local function pose(model: Model, rig: Rig, dt: number)
 		-- (On their feet again. Their own animations don't always say where the hips go.)
 		rig.outAt, rig.fellAt = nil, nil
 		turn(rig, "root", CFrame.new(), true)
+	end
+	local thrown = if type(fighter) == "string" then tumbles[fighter] else nil
+	if thrown and type(fighter) == "string" then
+		local x = (now - thrown.at) / thrown.time
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if x >= 1 or not (root and root:IsA("BasePart")) then
+			tumbles[fighter] = nil
+			turn(rig, "root", CFrame.new(), true)
+		else
+			local way = root.CFrame:VectorToObjectSpace(thrown.way)
+			local axis = Vector3.new(way.Z, 0, -way.X)
+			axis = if axis.Magnitude > 0.1 then axis.Unit else Vector3.new(1, 0, 0)
+			-- (Round fast to begin with, and slower as they come down.)
+			turn(rig, "root", CFrame.fromAxisAngle(axis, math.pi * 2 * thrown.turns * (1 - (1 - x) ^ 1.6)), true)
+			local loose = math.min(1, x * 6, (1 - x) * 5)
+			local kick = math.sin(now * 26) * 0.5
+			turn(rig, "right", aim(2.3 + kick, -0.9), true, loose)
+			turn(rig, "left", aim(2.3 - kick, 0.9), true, loose)
+			turn(rig, "rightHip", aim(0.6 - kick, -0.3), true, loose)
+			turn(rig, "leftHip", aim(-0.2 + kick, 0.3), true, loose)
+			return
+		end
 	end
 	-- (A computer player that's asleep, sitting up.)
 	if rig.computer and model:GetAttribute("Asleep") == true then
