@@ -54,6 +54,7 @@ function Roll.luck(id: string, finish: string?): number
 	return if inside >= 199 or ever >= 9990 then 3 elseif inside >= 39 or ever >= 1000 then 2 elseif inside >= 9.9 or ever >= 100 then 1 else 0
 end
 
+local FIRST = 24 -- somebody's very first is taller than a tree, whatever it is: it's what they'll remember
 -- `slow`: somebody's very first: all three cracks, whatever's in it.
 function Roll.plan(rarity: string, id: string, finish: string?, slow: boolean?): Plan
 	local about = Config.Rarities[rarity]
@@ -65,7 +66,7 @@ function Roll.plan(rarity: string, id: string, finish: string?, slow: boolean?):
 		local rung = math.max(1, math.floor(place * k / cracks + 0.5))
 		table.insert(lights, if k == cracks or rung >= place then rarity else Roll.LADDER[rung])
 	end
-	return { lights = lights, eye = place >= 3 and not slow, high = HIGH[place], stands = STANDS[place], luck = Roll.luck(id, finish) }
+	return { lights = lights, eye = place >= 3 and not slow, high = if slow then math.max(HIGH[place], FIRST) else HIGH[place], stands = STANDS[place], luck = Roll.luck(id, finish) }
 end
 
 return Roll

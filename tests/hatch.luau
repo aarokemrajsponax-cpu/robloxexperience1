@@ -66,7 +66,7 @@ do
 			if p.lights[#p.lights] ~= pet.rarity or #p.lights > Roll.CRACKS or slow and (#p.lights ~= Roll.CRACKS or p.eye) then
 				wrong = pet.id
 			end
-			high[pet.rarity] = p.high
+			high[pet.rarity] = if slow then high[pet.rarity] else p.high
 		end
 	end
 	for k = 2, #Roll.LADDER do
