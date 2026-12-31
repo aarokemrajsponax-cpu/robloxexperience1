@@ -84,6 +84,8 @@ hurts anybody. Loose cocoons come in with it (`src/shared/Closing.luau`, `Config
 seconds, when whoever's holding one hears nothing but their own heart, and the screen says how many are after them. A
 steal in the last three stops the world for a moment. The results can be read or skipped: once everybody who was in it
 has pressed Play again (or E), the next one starts. Whoever won nothing sees what they did, and one true thing about it.
+Having one is never the quiet part: held in peace for five to nine seconds (less, the better the others are), and somebody
+comes for it, right up to the end (`Config.First.peace`, `src/server/Rival.luau`; not in anybody's very first battle).
 `tests/pulse.luau` measures all of it with stand-ins: how many go home with a cocoon, how often they change hands, how
 long anybody goes with nothing happening to them.
 

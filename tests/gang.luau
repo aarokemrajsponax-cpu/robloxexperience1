@@ -137,4 +137,38 @@ do
 	Banter.clear()
 end
 
+-- Whoever's holding one isn't left in peace with it (Config.First.peace), in any battle but the first.
+do
+	local Q, Skill = Config.First.peace, Load.module("src/shared/Skill")
+	local worst, came, late, held = 0, 0, 0, 0
+	for s = 1, 12 do
+		Room.use(Room.ORDER[s % #Room.ORDER + 1])
+		local level = ({ 0.1, 0.5, 0.9 })[s % 3 + 1]
+		local after, alone = Skill.blend(Q.after, level), 0
+		local time_ = math.huge
+		Arena.round({ seed = s, levels = { 0, 0, 0, 0, 0, 0, 0 }, people = 1, objects = 4, first = 2 + s * 3, level = level, drive = Person.new("f1", 0.6, s).drive, onEvent = function(e)
+			if e.target == "f1" and (e.kind == "hurt" or e.kind == "safe") then
+				alone = 0
+			elseif e.kind == "hunt" and e.target == "f1" and e.power ~= "idle" then
+				came += 1
+				late += if time_ <= Q.stop then 1 else 0
+			end
+		end, watch = function(m, bodies, now)
+			time_ = if m.contest.open then time_ else math.huge
+			local me = m.contest.fighters.f1
+			local free, after_ = false, false
+			for id, brain in m.brains do
+				local them = m.contest.fighters[id]
+				free = free or (brain.sent == nil and not them.holding and not them.outUntil)
+				after_ = after_ or brain.sent == "f1"
+			end
+			alone = if me.holding and free and not after_ then alone + 0.05 else 0
+			held += if me.holding then 0.05 else 0
+			worst = math.max(worst, alone - after)
+		end })
+	end
+	print(string.format("  holding one: %.0f s in 12 battles, and somebody came for it %d times", held, came))
+	check("nobody holds one in peace for long: somebody comes", came >= 12 and worst < 5, came .. " " .. worst)
+end
+
 Load.done()

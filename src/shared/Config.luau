@@ -867,7 +867,7 @@ local Config = {
 	-- Which copy of the game this is, by when it was finished (Eastern time). Only the owner sees it, as the game
 	-- loads and in their panel: if a phone says an older one, the newest hasn't been published yet. Change it with
 	-- every push.
-	Update = "31 Dec 2026, 5:20pm ET",
+	Update = "31 Dec 2026, 5:56pm ET",
 
 	-- Friends on Roblox, on the same server: each one's pets earn this much more.
 	Friends = {
@@ -1220,6 +1220,9 @@ local Config = {
 		-- And from then on it goes by how good the others are (worst, middling, best): how many times in a battle
 		-- they get together, and how many of them. When, nobody can tell; and now and then it's one by himself.
 		pack = { times = { 0.4, 1.1, 2.6 }, most = { 1.5, 2.2, 3.6 }, at = { 74, 40 }, apart = 13, alone = 0.3 },
+		-- And in all but the very first: nobody stands about with a cocoon in peace. Not hit for `after` seconds (by how
+		-- good the others are, as above) with it in their hands, and somebody comes for it, for `long`.
+		peace = { after = { 9, 7, 5 }, long = 9, stop = 4 },
 	},
 
 	-- Vespera, the Hollow Monarch: the boss behind the great gate ---------------------------------
