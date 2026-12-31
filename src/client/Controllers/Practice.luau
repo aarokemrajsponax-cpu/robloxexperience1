@@ -410,6 +410,10 @@ function Practice.press(name: string)
 		if f.stage == "loose" and not f.grabAt then
 			f.grabAt = f.now
 			Poses.swing(ME, "Reach")
+		elseif f.stage == "chase" then
+			-- (He's still got it: say what to do about that, as a real battle does.)
+			Sounds.play("nope")
+			Effects.word("HIT HIM TO SHAKE IT LOOSE!", f.frame * V(f.pos.X, FLOOR + f.him.top + 2, f.pos.Z), Palette.White, 24)
 		end
 	elseif name == "Hit" then
 		if f.stage == "hold" then

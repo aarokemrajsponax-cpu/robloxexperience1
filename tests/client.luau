@@ -54,6 +54,9 @@ do
 		press("Panel/Shade/Window/Body/Redeem")
 		tick(0.6)
 	end
+	enter("")
+	local none = find("Panel/Shade/Window/Body/Answer/Text")
+	check("nothing typed: it says so, there and then", none ~= nil and none.Text == "Type a code in the box first!", none and none.Text)
 	enter("tyler7")
 	check("a code works for somebody who has only just got here, raccoon and all", open == "Codes" and save().money == before + 777 and find("Panel/Shade/Window/Body/Answer/Got") ~= nil, tostring(open) .. " " .. save().money - before)
 	enter("hatch")

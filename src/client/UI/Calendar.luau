@@ -245,11 +245,7 @@ function Calendar.codes(w: Panel.Window)
 		typed = box.Text
 	end)
 	local function send()
-		if string.find(typed, "%w") then
-			Calendar.onCode(typed)
-		else
-			Calendar.say({ ok = false, text = "Type a code in the box first!" })
-		end
+		Calendar.onCode(typed)
 	end
 	box.FocusLost:Connect(function(enter: boolean)
 		if enter then

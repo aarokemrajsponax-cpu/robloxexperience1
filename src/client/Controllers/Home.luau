@@ -264,7 +264,13 @@ local function play()
 end
 
 Calendar.onCode = function(code: string)
-	ask("code", code)
+	if string.find(code, "%w") then
+		ask("code", code)
+	else
+		Sounds.play("nope")
+		Calendar.say({ ok = false, text = "Type a code in the box first!" })
+		Menus.draw()
+	end
 end
 
 -- Roblox's own invite screen (it's not there for everyone: some accounts can't send them).

@@ -13,7 +13,7 @@ local args = process.args
 -- All of them, one after another, each from nothing
 ---------------------------------------------------------------------------------------------------
 if args[1] ~= "one" then
-	local many, from, minutes = tonumber(args[1]) or 5, tonumber(args[2]) or 1, args[3] or "2.5"
+	local many, from, minutes = tonumber(args[1]) or 4, tonumber(args[2]) or 1, args[3] or "2.5"
 	local tools = process.env.TOOLS
 	local lune = if tools and #tools > 0 then tools .. "/lune" else string.match(process.exec("sh", { "-c", "readlink /proc/$PPID/exe" }).stdout, "%S+") or "lune"
 	local bad = 0
@@ -1116,7 +1116,8 @@ local function tidy(seen, dt)
 		if k >= first and s.button and s.w * s.h < size.X * size.Y * 0.25 and s.w > 12 and s.h > 12 then
 			local top = under(seen, s.x + s.w / 2, s.y + s.h / 2)
 			-- (The phone's in their hand: it's in front of things.)
-			if top and top ~= s and top.button and top.of ~= s.of and top.of ~= "Phone" and top.w * top.h < size.X * size.Y * 0.25 then
+			-- (Nor on a phone held upright: Roblox keeps a game on its side unless it's told not to.)
+			if size.X > 500 and top and top ~= s and top.button and top.of ~= s.of and top.of ~= "Phone" and top.w * top.h < size.X * size.Y * 0.25 then
 				bad["one button on another: " .. s.path .. " under " .. top.path] = true
 			end
 			if s.w * s.h < s.whole * 0.6 and not s.o:FindFirstAncestorOfClass("ScrollingFrame") then
@@ -1341,6 +1342,13 @@ local function carefully(s)
 	if there(s.o) and s.o:FindFirstChildWhichIsA("GuiButton", true) then
 		whole = 1 -- (what other buttons are on: it's only there to be pressed instead of what's behind it)
 	end
+	-- (Words over their own head are words too.)
+	local Effects, spoke = Load.module("src/client/Fx/Effects"), false
+	local word = Effects.word
+	function Effects.word(...)
+		spoke = true
+		return word(...)
+	end
 	press(s, 1)
 	local prompts_, shots, played = #Load.prompts, #Load.captured, 0
 	for k = 1, 3 do
@@ -1354,7 +1362,8 @@ local function carefully(s)
 	end
 	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
 	-- own words for everything, when they're needed.)
-	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and not string.find(says, "VOTED") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
+	Effects.word = word
+	if played == 0 and not spoke and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and not string.find(says, "VOTED") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end
 end
@@ -2095,7 +2104,7 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	tidy(seen, now() - before)
 	stuck(scene(), seen, now() - before)
 	-- (Not till it's been put up again to fit the window it's in, which waits for whatever's being shown.)
-	if fitted > settled and Home and not Home.calm() then
+	if fitted >= settled and Home and not Home.calm() then
 		busy = now()
 	elseif now() - math.max(fitted, busy) > 2 then
 		settled = now()
