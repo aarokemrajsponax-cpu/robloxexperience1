@@ -181,7 +181,7 @@ end
 ---------------------------------------------------------------------------------------------------
 local parts, part = {}, nil
 local function begin(name)
-	part = { name = name, frames = {} }
+	part = { name = name, frames = {}, ticks = 0, tick = 0, tock = 0, said = 0, bytes = 0, most = 0, what = "", wrote = {} }
 	table.insert(parts, part)
 	root, at = fresh("frame"), nil
 	at = root
@@ -216,6 +216,58 @@ local function frameOver()
 	end
 	root = fresh("frame")
 	at = root
+end
+
+-- The server's side of it: how long each of its ticks is, and what it says to everybody. How big a message is, near
+-- enough; and what's written on things (attributes), which is sent to every screen each time it changes.
+local function size(v)
+	if type(v) == "table" then
+		local n = 2
+		for k, x in v do
+			n += size(k) + size(x)
+		end
+		return n
+	end
+	return if type(v) == "string" then #v + 2 elseif type(v) == "number" then 9 elseif type(v) == "boolean" then 2 elseif v == nil then 1 else 13
+end
+local written = {}
+local function changes(inst)
+	local was = written[Load.mark(inst)] or {}
+	for name, v in inst:GetAttributes() do
+		if was[name] ~= v and name ~= "TestMark" then
+			part.wrote[name] = (part.wrote[name] or 0) + 1
+		end
+		was[name] = v
+	end
+	written[Load.mark(inst)] = was
+end
+local heart = Load.heartbeat.Fire
+Load.heartbeat.Fire = function(...)
+	local had, start = #Load.sent, clock()
+	local out = table.pack(pcall(heart, ...))
+	if part then
+		local took = (clock() - start) * 1000
+		part.ticks += 1
+		part.tick += took
+		part.tock = math.max(part.tock, took)
+		for k = had + 1, #Load.sent do
+			local big = size(Load.sent[k].args)
+			part.said += 1
+			part.bytes += big
+			if big > part.most then
+				part.most, part.what = big, Load.sent[k].name
+			end
+		end
+		local round = Load.dm:GetService("ReplicatedStorage"):FindFirstChild("Round")
+		for _, list in { round and { round } or {}, Load.dm:GetService("Workspace").ComputerPlayers:GetChildren(), Load.dm:GetService("Workspace").Cocoons:GetChildren() } do
+			for _, inst in list do
+				changes(inst)
+			end
+		end
+	end
+	if not out[1] then
+		error(out[2], 0)
+	end
 end
 
 local Play
@@ -459,6 +511,24 @@ for _, p in parts do
 	worst, long, made = math.max(worst, p.worst), long + p.long, math.max(made, p.made)
 end
 print(string.format("%-18s %7d %5.1f ms %5.0f ms %8d %7d", "all of it", frames, all / frames, worst, long, made))
+print(string.format("\n%-18s %8s %8s %10s %9s  %s", "the server", "average", "worst", "messages", "bytes", "written on things (each a second)"))
+for _, p in parts do
+	local seconds = math.max(1, p.ticks) / 20
+	local names = {}
+	for name, n in p.wrote do
+		if n / seconds > 1 then
+			table.insert(names, { name = name, n = n / seconds })
+		end
+	end
+	table.sort(names, function(a, b)
+		return a.n > b.n
+	end)
+	local words = {}
+	for k = 1, math.min(6, #names) do
+		table.insert(words, string.format("%s %d", names[k].name, names[k].n + 0.5))
+	end
+	print(string.format("%-18s %5.1f ms %5.0f ms %8.1f/s %7.0f/s  %s  (biggest: %s %d)", p.name, p.tick / math.max(1, p.ticks) / p.slow, p.tock / p.slow, p.said / seconds, p.bytes / seconds, table.concat(words, ", "), p.what, p.most))
+end
 if deep then
 	for _, p in parts do
 		if not only or string.find(p.name, only, 1, true) then
