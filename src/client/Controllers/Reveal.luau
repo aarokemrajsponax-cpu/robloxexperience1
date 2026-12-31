@@ -27,6 +27,7 @@ local Plot = require(ReplicatedStorage.Shared.Plot)
 local Roll = require(ReplicatedStorage.Shared.Roll)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Buzz = require(script.Parent.Parent.Fx.Buzz)
+local Calls = require(script.Parent.Parent.Fx.Calls)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Share = require(script.Parent.Parent.Fx.Share)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
@@ -39,7 +40,6 @@ local Mood = require(script.Parent.Parent.Views.Mood)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local Shell = require(script.Parent.Parent.Views.Shell)
 local Swell = require(script.Parent.Parent.Views.Swell)
-local Voices = require(script.Parent.Parent.Fx.Voices)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 
@@ -56,7 +56,7 @@ local MIDDLE = 2.45 -- how high its middle is then, in its own size
 local YOU = V(3.3, 0, -10.6) -- where you stand
 local LOWER = 0.24 -- into the dark, and out on the grass by the end of it
 local HUSH = { 0.95, 0.62 } -- how long till the first crack can come: the first time, and after that
-local WAIT = { 1.5, 1 } -- a crack by itself
+local WAIT = { 1.5, 1, first = 0.85 } -- a crack by itself
 local GAP = 0.17 -- no two cracks nearer than this
 local HELD = 0.36 -- ...and holding on, one as often as that
 local TUMBLE = 0.72
@@ -70,15 +70,16 @@ local ROW = 14 -- seconds: another within this is one more in a row, and a littl
 local CROUCH, FLY = 0.05, 1
 local NIGHT = Color3.fromRGB(5, 4, 12)
 
+type Next = { e: Hatched, frame: CFrame, words: string? } -- (`words`: it's somebody's first, and what's said at the end of it)
 local gui: ScreenGui? = nil
 local parts: { [string]: any } = {}
 local small = false
-local queue: { { e: Hatched, frame: CFrame } } = {}
+local queue: { Next } = {}
 type Running = {
 	e: Hatched,
-	base: CFrame?, -- the base it's at (none for somebody's very first)
+	base: CFrame, -- the base it's at
 	at: CFrame, -- the grass it's on
-	from: CFrame?, -- the cocoon, before it moved
+	first: boolean, -- somebody's very first
 	plan: Roll.Plan,
 	film: Films.Film,
 	stage: "hush" | "shell" | "eye" | "out" | "yours" | "back",
@@ -119,7 +120,6 @@ type Running = {
 	look: Vector3,
 	tune: number?,
 	light: Mood.Light?,
-	done: ((pet: PetView.View?) -> ())?,
 }
 local running: Running? = nil
 -- On their way in to their stands.
@@ -369,7 +369,12 @@ local function build(r: Running, camera: Camera?)
 	end
 end
 
-local function set(e: Hatched, frame: CFrame, dark: boolean)
+local function begin(dark: boolean)
+	local about = table.remove(queue, 1)
+	if not about then
+		return
+	end
+	local e, frame, words = about.e, about.frame, about.words
 	local now = os.clock()
 	row = if now - last < ROW or dark then row + 1 else 0
 	local home = Instance.new("Folder")
@@ -378,28 +383,23 @@ local function set(e: Hatched, frame: CFrame, dark: boolean)
 	local told = seen >= USED
 	seen += 1
 	running = {
-		e = e, base = frame, at = frame * LAWN, from = nil,
-		plan = Roll.plan(e.rarity, e.id, e.finish), film = Films.of(e.rarity),
-		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(2, (if told then 1.05 else 1) + row * 0.25), 
+		e = e, base = frame, at = frame * LAWN, first = words ~= nil,
+		plan = Roll.plan(e.rarity, e.id, e.finish, words ~= nil), film = Films.of(e.rarity),
+		stage = "hush", t = if dark then LOWER else 0, age = 0, pace = math.min(2, (if told then 1.05 else 1) + row * 0.25),
 		built = 0, home = home, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
 		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
 		grown = 1, back = 0, wide = 1, face = frame,
-		stays = if Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
-		eye = nil, look = Vector3.zero, tune = nil, light = nil, done = nil,
+		stays = if words then 1.1 elseif Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
+		eye = nil, look = Vector3.zero, tune = nil, light = nil,
 	}
 	Headline.clear()
 	held = false
 	if gui then
 		gui.Enabled = true
 		parts.touch.Visible = true
+		parts.Line.Text = words or ""
 	end
-end
-local function begin(dark: boolean)
-	local first = table.remove(queue, 1)
-	if first then
-		set(first.e, first.frame, dark)
-		Reveal.onStart(first.e)
-	end
+	Reveal.onStart(e)
 end
 
 function Reveal.start(e: Hatched, base: CFrame)
@@ -409,41 +409,29 @@ function Reveal.start(e: Hatched, base: CFrame)
 	end
 end
 
--- Somebody's very first, out of a cocoon that's in their hands or right in front of them: three presses, about
--- four and a half seconds, no card and no money. The controller that calls this has to have the player standing
--- on open ground, call Reveal.step every frame after its own camera, and put nothing else on the screen.
---   from   where the cocoon is now (hide your own as you call this: it's this one from here on)
---   pet    what the server says is in it: { rarity, id, finish? }
---   words  the one line there is at the end ("Biscuit Pup is yours!" if there's none)
---   done   it's over, and the camera's theirs again. The pet is standing at their side, and it's yours now: go on
---          moving it with PetView.pose, or destroy its model once their own is there.
--- Reveal.stop(camera) ends it early, whenever you like; `done` is still called, with nothing.
-function Reveal.first(from_: CFrame, pet: { rarity: string, id: string, finish: string? }, words: string?, done: (pet: PetView.View?) -> ())
-	if running then
-		Reveal.stop(Workspace.CurrentCamera)
-	end
-	local who = Reveal.who()
-	local root = who and who:FindFirstChild("HumanoidRootPart")
-	-- (They're where they are; it opens in front of them, the way they're facing the cocoon.)
-	local stood = if root and root:IsA("BasePart") then root.CFrame else from_ * CF(0, 0, 4)
-	local flat = (from_.Position - stood.Position) * V(1, 0, 1)
-	local way = if flat.Magnitude > 1 then flat.Unit else (stood.LookVector * V(1, 0, 1) + V(0, 0, -1e-3)).Unit
-	local ground = stood.Position - V(0, 3, 0)
-	local at = CFrame.lookAt(ground, ground - way) * CF(-YOU.X, 0, 0) * CF(0, 0, -YOU.Z)
-	local e: Hatched = { nest = 0, rarity = pet.rarity, id = pet.id, uid = 0, new = true, out = false, finish = pet.finish }
-	set(e, at * LAWN:Inverse(), false)
-	local r = running
-	if r then
-		r.plan = Roll.plan(e.rarity, e.id, e.finish, true)
-		r.base, r.from = nil, from_
-		r.stays = 1.5
-		r.done = done
-		parts.Line.Text = words or (Pets.title(e.id, e.finish) .. " is yours!")
+-- Somebody's very first, the one they've only just snatched back: three quick cracks whatever's in it, about four
+-- and a half seconds (and under seven if they never touch it), no card, no money, and one line of words at the
+-- end ("Biscuit Pup is yours!" if there's none given). It's out on the same grass and ends the same way as any
+-- other, with onStart and onDone called and the pet on its way to its stand.
+--   e      what the server said, all of it
+--   base   the frame of their base
+function Reveal.first(e: Hatched, base: CFrame, words: string?)
+	table.insert(queue, { e = e, frame = base, words = words or (Pets.title(e.id, e.finish) .. " is yours!") })
+	if not running then
+		begin(false)
 	end
 end
 
 function Reveal.running(): boolean
 	return running ~= nil
+end
+-- How far it's got: which part of it, how long it's been in that, and how many cracks there are.
+function Reveal.at(): (string?, number, number)
+	local r = running
+	if not r then
+		return nil, 0, 0
+	end
+	return r.stage, r.t, r.cracks
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -504,6 +492,7 @@ local function burst(r: Running, now: number)
 	Sounds.play(if fine or e.finish then "revealBig" else "reveal")
 	Sounds.play("landBoom", { pitch = 0.8, volume = 0.7 })
 	r.flashed = -1
+	r.eye = nil -- (and with the flash you're far enough off to see all of it)
 	blaze(r, r.film.flash)
 	parts.flash.BackgroundColor3 = Look.WHITE
 	if r.film.flash > 0 then
@@ -521,7 +510,7 @@ end
 local function roar(r: Running)
 	local e = r.e
 	r.roared, r.blown = true, r.age
-	Voices.call(e.id, true)
+	Calls.call(e.id, true)
 	local light = PetView.glow(e.id, e.finish)
 	local foot = (r.at * CF(0, 0.6, r.back * 0.5)).Position
 	Effects.hoop(foot, Palette.White, 74, 0.9)
@@ -530,7 +519,7 @@ local function roar(r: Running)
 	Effects.shake(0.5 + r.plan.high * 0.012)
 	Effects.rumble(0.35 + r.plan.high * 0.012, math.min(1.1, r.plan.stands * 0.5))
 	Buzz.now(0.9, 0.35)
-	if r.done then
+	if r.first then
 		return
 	end
 	local about = Config.Rarities[e.rarity]
@@ -555,13 +544,13 @@ local function land(r: Running)
 	end
 	local at, light = r.face.Position + V(0, 1.5, 0), PetView.glow(e.id, e.finish)
 	Sounds.play("settle")
-	Voices.call(e.id, false)
+	Calls.call(e.id, false)
 	Sounds.play(if r.plan.eye or e.finish then "fanfare" else "hatch")
 	Effects.sparkle(at, light, 26, 14, 0.8)
 	Effects.ring(at - V(0, 1.2, 0), light, 9, 0.4)
 	Buzz.now(0.3, 0.08)
 	pet.glad = -math.huge -- (and now it's seen you)
-	if r.done then
+	if r.first then
 		return
 	end
 	say(e, e.finish)
@@ -604,15 +593,15 @@ local function finish(camera: Camera?)
 	if not r then
 		return
 	end
-	local e, pet, done = r.e, r.pet, r.done
-	local stand = if #queue == 0 and e.out and r.base and pet then Reveal.stand(e) else nil
-	if done or stand then
+	local e, pet = r.e, r.pet
+	local stand = if #queue == 0 and e.out and pet then Reveal.stand(e) else nil
+	if stand then
 		-- (Its own size exactly, however it got here.)
 		if r.body and pet then
 			Swell.to(r.body, 1)
 		end
 	end
-	clear(done ~= nil or stand ~= nil)
+	clear(stand ~= nil)
 	if #queue > 0 then
 		Reveal.onDone(e)
 		begin(true)
@@ -626,9 +615,7 @@ local function finish(camera: Camera?)
 	veil = 1
 	parts.touch.Visible = false
 	Sounds.play("close")
-	if done then
-		done(pet)
-	elseif stand and pet and r.base then
+	if stand and pet then
 		local trail = Instance.new("Trail")
 		for k, y in { 1.1, -0.9 } do
 			local a = Instance.new("Attachment")
@@ -776,9 +763,7 @@ function Reveal.stop(camera: Camera?)
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	from = nil
-	if r and r.done then
-		r.done(nil)
-	elseif r then
+	if r then
 		Reveal.onDone(r.e)
 	end
 end
@@ -814,13 +799,13 @@ end
 local function view(r: Running, shape: number, small_: boolean): (Vector3, Vector3, number)
 	local tan = 0.7 -- (half as high as a 70 degree view is, one stud away)
 	if r.stage == "yours" or r.stage == "back" then
-		local near = if shape < 1 then 13 else 9.6
+		local near = if shape < 1 then 12.5 else 8.4
 		local pet = r.pet
 		-- (Two of them, over the card.)
 		local tall = if pet then pet.top else 2
 		near += math.max(0, tall - 4) * 0.8
 		local mid = YOU + V(if small_ then 0 else -1.9 - tall * 0.16, 0, 0)
-		return mid + V(-1.6, 3.6, -near), mid + V(0, if small_ then (if shape < 1 then 3 else 2.4) else 1.4, 0), 9
+		return mid + V(-1.4, 3, -near), mid + V(0, if small_ then (if shape < 1 then 3 else 2.7) else 1, 0), 11
 	elseif r.stage == "out" then
 		local high, wide = r.plan.high, r.wide
 		-- (All of it, from down here where you are.)
@@ -837,6 +822,10 @@ local function view(r: Running, shape: number, small_: boolean): (Vector3, Vecto
 		return V(0.4, 1.8, -25), V(0, 6.5 + 9 * ease((r.t - 0.35) / 0.5), 0), 8
 	end
 	local up = MIDDLE * BIG
+	if eye and r.plan.eye and not r.film.stare then
+		-- (Right up to it.)
+		return V(-0.7, 6.4, -15.5), V(0, up + 1.9, 0), 8
+	end
 	return V(-0.6 - near * 1.2, 2.2 + near * 0.9, -far), V(0.5, up * 0.92, 0), if eye then 6 else 5
 end
 
@@ -848,7 +837,7 @@ end
 
 local function hint(r: Running, now: number)
 	local label = parts.Tap :: TextLabel
-	local on = (r.stage == "shell" or (r.stage == "hush" and r.t > LOWER)) and (seen <= USED or r.done ~= nil)
+	local on = (r.stage == "shell" or (r.stage == "hush" and r.t > LOWER)) and (seen <= USED or r.first)
 	label.Visible = on
 	if on then
 		local told, by = pcall(UserInputService.GetLastInputType, UserInputService)
@@ -879,8 +868,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 		return
 	end
 	local eyeAt = if camera then camera.CFrame.Position else (r.at * CF(0, 3, -22)).Position
-	local cut = r.from ~= nil -- nothing cuts: it's all right here
-	local usual = if seen <= 1 and not r.done then 1 else 2
+	local usual = if seen <= 1 or r.first then 1 else 2
 
 	-- What's next.
 	if r.stage == "hush" and r.t >= HUSH[usual] then
@@ -888,7 +876,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 		r.since = 0
 	end
 	if r.stage == "shell" then
-		local own = r.since >= WAIT[usual]
+		local own = r.since >= if r.first then WAIT.first else WAIT[usual]
 		local asked = r.asked > 0 and (r.cracks == 0 or r.since >= GAP * pace)
 		local on = holding() and r.since >= HELD * pace
 		if own or asked or on then
@@ -897,7 +885,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 		end
 	elseif r.stage == "eye" then
 		local long = if film.stare or plan.eye then film.look elseif film.own then 0.9 else 0.2
-		if r.done then
+		if r.first then
 			long = math.min(long, 0.3)
 		end
 		if r.t >= long then
@@ -936,10 +924,10 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	local evening, glow = film.night, PetView.glow(e.id, e.finish)
 	local out = r.stage == "out" or r.stage == "yours" or r.stage == "back"
 	r.sky = math.clamp(r.sky + (if out then step * 2.4 else 0), 0, 1)
-	local outside = cut or r.stage ~= "hush" or r.t >= LOWER
+	local outside = r.stage ~= "hush" or r.t >= LOWER
 	if outside then
 		r.light = if r.sky > 0 then Mood.mix(evening, Films.sky(evening, glow), ease(r.sky)) else evening
-		Mood.film(r.light :: Mood.Light, if cut and r.stage == "hush" then ease(r.t / 0.5) else 1)
+		Mood.film(r.light :: Mood.Light)
 	end
 
 	-- The beating of it.
@@ -956,10 +944,10 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	-- The cocoon: up out of its nest; and then out here, three times as big as you, and still coming up.
 	local stir = r.beat * r.beat
 	if not outside then
-		local nest = (r.base :: CFrame) * CF(Plot.Nests[e.nest] or Plot.Nests[1])
+		local nest = r.base * CF(Plot.Nests[e.nest] or Plot.Nests[1])
 		CocoonView.pose(cocoon, nest * CF(0, 5.4 + 3 * ease(r.t / LOWER), 0) * A(0, math.pi / 2, 0), now, 2)
 	elseif not (out and shell.gone) then
-		local x = if r.stage == "hush" then ease((r.t - (if cut then 0 else LOWER)) / 0.42) else 1
+		local x = if r.stage == "hush" then ease((r.t - LOWER) / 0.42) else 1
 		local size = 1 + (BIG - 1) * x
 		Swell.to(egg, size)
 		set.size = egg.by
@@ -970,10 +958,6 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 		local moved = film.move(set, r.age, now, cracks, r.since)
 		local near = V(0, stir * 0.35, -stir * (0.35 + cracks * 0.12))
 		local root = r.at * moved * CF(V(0, MIDDLE * size, 0) + near) * A(rock * 0.5, rock * 0.7, rock)
-		local start = r.from
-		if start and x < 1 then
-			root = start:Lerp(root, x)
-		end
 		if x < 1 then
 			CocoonView.pose(cocoon, root, now, 1.5)
 		else
@@ -1017,7 +1001,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 		local x = if r.stage == "back" then 1 else math.clamp(r.t / TUMBLE, 0, 1)
 		-- (Down to its own size in the air, over and over, and there.)
 		local to_ = YOU + (if tiny then V(0, 5.6, -0.3) else V(-2.6 - r.wide / r.grown * 0.75, 0, -0.9))
-		local go = V(0, 0, r.back):Lerp(to_, ease(x)) + V(0, math.sin(x * math.pi) * plan.high * 0.3, 0)
+		local go = V(0, 0, r.back):Lerp(to_, ease(x)) + V(0, math.sin(x * math.pi) * (2 + plan.high * 0.08), 0)
 		Swell.to(body, r.grown + (1 - r.grown) * ease(math.min(1, x * 1.18)))
 		-- (Turning over about its middle, not about its feet.)
 		local spin = CF(0, pet.top / 2, 0) * A(-math.pi * 4 * ease(x), 0, 0) * CF(0, -pet.top / 2, 0)
@@ -1056,7 +1040,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 			light.Brightness = if outside then shown else 0
 			if out then
 				local high = plan.high
-				sun.CFrame = if r.stage == "out" then r.at * CF(9, high * 0.55, r.back - math.max(16, high * 0.7)) else r.at * CF(YOU + V(-4, 8, -10))
+				sun.CFrame = if r.stage == "out" then r.at * CF(9, high * 0.55, r.back - math.max(16, high * 0.7)) else r.at * CF(YOU + V(-3, 5, -9))
 				light.Color = Palette.White:Lerp(glow, 0.2)
 			end
 		end
@@ -1073,10 +1057,6 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 			local eye, look, quick = view(r, if port.Y > 1 then port.X / port.Y else 1.7, tiny)
 			local was = r.eye
 			local k = 1 - math.exp(-dt * quick)
-			if not was and cut and from then
-				was = r.at:PointToObjectSpace(from.Position)
-				r.look = r.at:PointToObjectSpace((from * CF(0, 0, -12)).Position)
-			end
 			if was then
 				r.eye, r.look = was:Lerp(eye, k), r.look:Lerp(look, k)
 			else
@@ -1091,14 +1071,14 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	parts.flash.BackgroundTransparency = 1 - r.bright
 	Headline.step(dt)
 	hint(r, now)
-	local on = r.stage == "yours" and r.landed and not r.done
+	local on = r.stage == "yours" and r.landed and not r.first
 	local s = if r.landed then r.age - r.down else 0
 	parts.card.Visible, parts.foot.Visible = on, on
 	parts.new.Visible = on and e.new and s > 0.35
 	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 0.5
 	parts.go.TextTransparency = if s > 0.7 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
 	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1)))
-	local line = r.done ~= nil and r.landed
+	local line = r.first and r.landed
 	parts.Line.Visible = line
 	if line then
 		parts.LineScale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1)))
@@ -1116,7 +1096,7 @@ function Reveal.step(now: number, dt: number, camera: Camera?)
 	local dark = 0
 	if r and r.stage == "back" then
 		dark = r.t / DIP
-	elseif r and r.stage == "hush" and r.t < LOWER and not r.from then
+	elseif r and r.stage == "hush" and r.t < LOWER then
 		dark = ease(r.t / LOWER * 1.15)
 		veil = 1
 	elseif veil > 0 then

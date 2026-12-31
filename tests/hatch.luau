@@ -277,38 +277,34 @@ do
 	check("a screen turned round in the middle of it doesn't lose it", over - was == 1 and left() == before)
 end
 
--- Somebody's very first, out of what's in their hands.
+-- Somebody's very first, just snatched back: out on the grass like any other, only quicker, with no card.
 do
-	local got, was = nil, over
-	local from = CFrame.new(3, 6, -44)
-	camera.CFrame, camera.CameraType = home, Load.roblox.Enum.CameraType.Custom
-	Reveal.first(from, { rarity = "Common", id = "pup" }, nil, function(pet)
-		got = pet
-	end)
-	local t, money = 0, false
-	while Reveal.running() and t < 20 do
-		t += 1 / 30
-		if t > 0.7 and math.floor(t / 0.3) > math.floor((t - 1 / 30) / 0.3) then
-			Reveal.skip()
+	local function go(press)
+		Load.clock += 60
+		local was, card, line = over, false, nil
+		camera.CFrame, camera.CameraType = home, Load.roblox.Enum.CameraType.Custom
+		Reveal.first({ nest = 1, rarity = "Common", id = "pup", uid = 400, new = true, out = true }, Plot.frame(1))
+		local t, cracks = 0, 0
+		while Reveal.running() and t < 20 do
+			t += 1 / 30
+			if press and t > 0.7 and math.floor(t / press) > math.floor((t - 1 / 30) / press) then
+				Reveal.skip()
+			end
+			step(1 / 30)
+			local _, _, k = Reveal.at()
+			cracks = math.max(cracks, k)
+			card = card or part("Card").Visible
+			line = if part("Line").Visible then part("Line").Text else line
 		end
-		step(1 / 30)
-		money = money or part("Card").Visible
+		local running = t
+		for _ = 1, 60 do
+			step(1 / 30)
+		end
+		return running, cracks == 3 and not card and line == "Biscuit Pup is yours!" and over == was + 1 and left() == before and seen() and camera.CameraType.Name == "Custom", string.format("%d cracks, card %s, %s, done %d, %d left", cracks, tostring(card), tostring(line), over - was, left() - before)
 	end
-	check(string.format("somebody's first: three taps, %.1f seconds, no card, and the pet's handed over", t), t < 6 and not money and got ~= nil and got.model.Parent ~= nil and got.top > 1 and got.top < 6 and over == was and camera.CameraType.Name == "Custom")
-	if got then
-		got.model:Destroy()
-	end
-	for _ = 1, 20 do
-		step(1 / 30)
-	end
-	local gone = 0
-	Reveal.first(from, { rarity = "Common", id = "tabby" }, "It's yours!", function(pet)
-		gone += if pet then 100 else 1
-	end)
-	for _ = 1, 50 do
-		step(1 / 30)
-	end
-	Reveal.stop(camera)
-	check("...and left in the middle, it says so once", gone == 1 and left() == before and seen())
+	local t, ok, say = go(0.3)
+	check(string.format("somebody's first: three presses, one line of words, %.1f seconds", t), ok and t < 5.2, say)
+	t, ok, say = go(nil)
+	check(string.format("...and by itself in %.1f if they never touch it", t), ok and t < 7, say)
 end
 Load.done()

@@ -73,7 +73,7 @@ function Films.sky(night: Mood.Light, colour: Color3): Mood.Light
 	new.bright += 0.75
 	new.ambient, new.outdoor = night.ambient:Lerp(colour, 0.34), night.outdoor:Lerp(colour, 0.38)
 	new.top = night.top:Lerp(colour, 0.6)
-	new.airColour, new.airFade = night.airColour:Lerp(colour, 0.62), night.airFade:Lerp(colour, 0.4)
+	new.airColour, new.airFade = night.airColour:Lerp(colour, 0.86), night.airFade:Lerp(colour, 0.5)
 	new.haze, new.air, new.exposure = 2, 0.34, 0.1
 	return new
 end

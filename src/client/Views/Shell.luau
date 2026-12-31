@@ -20,7 +20,7 @@ local NEON = Enum.Material.Neon
 
 type Paint = { p: BasePart, fade: number }
 type Piece = { k: number, at: Vector3, away: Vector3, spin: Vector3, seed: number, off: number? } -- (`off`: when it came away)
-type Line = { p: BasePart, born: number }
+type Line = { p: BasePart, at: Vector3, born: number }
 type Hole = { at: Vector3, rays: Rays.Rays, born: number, lamp: SpotLight, aim: BasePart }
 type Eye = { ball: BasePart, iris: BasePart, pupil: BasePart, glint: BasePart, face: BasePart, welds: { [string]: Weld }, slit: boolean }
 
@@ -63,9 +63,10 @@ end
 local CRACKS: { { { number } } } = {
 	{ { -0.95, 1.5 }, { -0.62, 1.12 }, { -0.74, 0.8 }, { -0.36, 0.5 }, { -0.5, 0.12 }, { -0.2, -0.1 }, { -0.34, -0.42 } },
 	{ { 1.05, 0.7 }, { 0.72, 0.62 }, { 0.8, 0.2 }, { 0.5, 0.02 }, { 0.62, -0.42 }, { 0.26, -0.62 }, { 0.34, -1.1 }, { 0.02, -1.3 } },
-	{ { -1.1, -0.72 }, { -0.7, -0.3 }, { -0.5, -0.5 }, { -0.2, 0.1 }, { 0.06, -0.12 }, { 0.3, 0.5 }, { 0.52, 0.4 }, { 0.62, 0.96 }, { 0.96, 1.2 } },
+	{ { -1.1, -0.3 }, { -0.8, 0.2 }, { -0.56, 0.1 }, { -0.24, 0.66 }, { 0.06, 0.5 }, { 0.3, 1.05 }, { 0.56, 0.9 }, { 0.7, 1.3 }, { 1.05, 1.42 } },
 }
-local HOLES = { V(-0.62, 0.62, -1), V(0.74, -0.22, -1), V(0, 0.12, -1) }
+local EYE = V(0, 0.72, -0.34) -- (over whatever goes round the middle of it, and out in front of that)
+local HOLES = { V(-0.62, 0.62, -1), V(0.74, -0.22, -1), V(0, 0.7, -1) }
 
 -- (Made while the cocoon's still the size it was built, for when it's `size` times that.)
 function Shell.make(view: CocoonView.View, home: Instance, size: number, look: Eyes?): Shell
@@ -100,7 +101,7 @@ function Shell.make(view: CocoonView.View, home: Instance, size: number, look: E
 	-- (Whatever it is, curled up in there, with its back to us: a shadow against the light and no more. It's the
 	-- same for all of them, so it says nothing.)
 	for _, x in { { V(1.15, 1.7, 0.4), V(0.05, -0.35, -1.16) }, { V(0.85, 0.8, 0.36), V(-0.18, 0.72, -1.14) }, { V(0.3, 0.9, 0.3), V(0.6, -0.5, -1.12) } } do
-		local p = Kit.egg(view.built.model, "Stir", (x[1] :: Vector3) * size, root.CFrame * CF((x[2] :: Vector3) * size), DARK, { shadow = false, fade = 1 })
+		local p = Kit.egg(view.built.model, "Stir", x[1] :: Vector3, root.CFrame * CF(x[2] :: Vector3), DARK, { shadow = false, fade = 1 })
 		table.insert(s.stir, Rig.hang(root, p :: BasePart))
 		table.insert(s.rest, p :: BasePart)
 	end
@@ -150,7 +151,7 @@ function Shell.crack(s: Shell, k: number, of: number, now: number, wide: number)
 			local w = if n == 1 then thick * 2.1 else thick
 			local p = Kit.block(s.home, if n == 1 then "Split" else "Crack", V(w, long * 1.16 + w * 0.3, 0.12) * size, root.CFrame * CF(at * size) * face.Rotation * CF(0, 0, if n == 1 then 0.06 * size else 0), colour, { material = if n == 1 then nil else NEON, shadow = false, fade = 1 })
 			Rig.hang(root, p)
-			table.insert(s.lines, { p = p :: BasePart, born = born + k_ * 0.012 })
+			table.insert(s.lines, { p = p :: BasePart, at = at, born = born + k_ * 0.012 })
 		end
 	end
 	local middle = (#line + 1) / 2
@@ -183,7 +184,7 @@ function Shell.wake(s: Shell)
 	local root, size = s.view.rig.root, s.size
 	local welds = {}
 	local function put(name: string, wide: Vector3, z: number, colour: Color3, kit: Kit.Look?): BasePart
-		local p = Kit.egg(s.home, name, wide * size, root.CFrame * CF(0, 0.12 * size, z * size), colour, kit or { shadow = false }) :: BasePart
+		local p = Kit.egg(s.home, name, wide * size, root.CFrame * CF((EYE + V(0, 0, z)) * size), colour, kit or { shadow = false }) :: BasePart
 		welds[name] = Rig.hang(root, p)
 		return p
 	end
@@ -202,6 +203,14 @@ function Shell.wake(s: Shell)
 			p.Transparency = 1
 		end
 	end
+	-- (Nothing across it: that's all hole, there.)
+	for _, l in s.lines do
+		local at = l.at - EYE
+		if math.abs(at.X) < 1.05 and math.abs(at.Y) < 0.85 then
+			l.born = math.huge
+			l.p.Transparency = 1
+		end
+	end
 end
 -- `wide`: 0 shut, 1 open. `aside`: where it's looking, -1 to 1 (0: at you). `awe`: how far it's opened at the
 -- sight of you, 0 to 1.
@@ -214,7 +223,7 @@ function Shell.stare(s: Shell, wide: number, aside: number, awe: number)
 	local high = math.max(0.03, wide)
 	local function put(name: string, p: BasePart, size_: Vector3, x: number, y: number, z: number)
 		p.Size = size_ * size
-		e.welds[name].C0 = CF(V(x, 0.12 + y, z) * size)
+		e.welds[name].C0 = CF((EYE + V(x, y, z)) * size)
 	end
 	put("Ball", e.ball, V(1.36, 1.12 * high, 0.4), 0, 0, -1.5)
 	put("Iris", e.iris, V(1.02, 1.0 * high, 0.3), aside * 0.16, 0, -1.63)
@@ -295,8 +304,8 @@ function Shell.step(s: Shell, root: CFrame, now: number, dt: number, beat: numbe
 		local toward = eye - at.Position
 		toward = if toward.Magnitude > 0.1 then toward.Unit else V(0, 0, 1)
 		-- (Bursting out, and then what's left of it.)
-		local long = (if broken then 0 else 5 + 13 * math.exp(-t * 3.2) + beat * 2.5) * Effects.pop(math.clamp(t / 0.16, 0, 1))
-		Rays.pose(h.rays, CFrame.lookAt(at.Position + toward * 0.6, at.Position + toward * 4), long, now * 0.3 + n, if s.eye and n == #s.holes then 0.75 elseif Effects.calm then 0.5 else 0.12)
+		local long = (if broken then 0 elseif s.eye then 7 else 5 + 13 * math.exp(-t * 3.2) + beat * 2.5) * Effects.pop(math.clamp(t / 0.16, 0, 1))
+		Rays.pose(h.rays, CFrame.lookAt(at.Position + toward * 0.6, at.Position + toward * 4), long, now * 0.3 + n, if s.eye then 0.86 elseif Effects.calm then 0.5 else 0.12)
 		-- (And over the ground: from one side to the other, and then on you.)
 		local swing = math.clamp(t / 0.5, 0, 1)
 		local way = (1 - swing * swing * (3 - 2 * swing)) * (if n % 2 == 0 then 1.1 else -1.1)

@@ -186,11 +186,10 @@ function Mood.flash(much: number)
 end
 
 -- A cocoon being opened outside (Controllers/Reveal): the evening it opens in, over whatever light there is, for
--- as long as it's asked for (`much` of it, 0 to 1); and then what was under it, just as it would have been.
-function Mood.film(light: Light, much: number)
-	local under = now_ or own or read()
-	own = own or under
-	write(if much >= 1 then light else mix(under, light, much), 0)
+-- as long as it's asked for; and then what was under it, just as it would have been.
+function Mood.film(light: Light)
+	own = own or read()
+	write(light, 0)
 end
 function Mood.filmed()
 	local under = now_ or own

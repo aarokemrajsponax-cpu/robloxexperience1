@@ -7,7 +7,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sounds = require(script.Parent.Sounds)
 
-local Voices = {}
+local Calls = {}
 
 -- (A squeak, a roar, a rush of wings, or a bell for the ones too fine to shout.)
 local SQUEAKS: { [string]: number } = {
@@ -17,7 +17,7 @@ local SQUEAKS: { [string]: number } = {
 local BELLS = { unicorn = true, pegasus = true, stag = true, fawn = true, reindeer = true, qilin = true, swan = true, lamb = true, jelly = true, manta = true, duskmoth = true, lunamoth = true, monarch = true, peacock = true }
 
 -- `big`: it's as tall as a house just now.
-function Voices.call(id: string, big: boolean)
+function Calls.call(id: string, big: boolean)
 	local pet = Pets.byId[id]
 	if not pet then
 		return
@@ -39,4 +39,4 @@ function Voices.call(id: string, big: boolean)
 	end
 end
 
-return Voices
+return Calls
