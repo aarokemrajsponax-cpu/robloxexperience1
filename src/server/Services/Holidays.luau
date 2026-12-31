@@ -9,6 +9,7 @@ local Shared = require(ReplicatedStorage.Shared.Holidays)
 local Shows = require(script.Parent.Shows)
 
 local TELL = 60 -- it's announced this long before
+local SOON = 12 -- a countdown with less than this left isn't worth joining
 
 local Holidays = {}
 
@@ -34,8 +35,9 @@ function Holidays.step(dt: number)
 	if not due or due.at == had or now < due.at - TELL then
 		return
 	elseif Shows.on() then
-		-- (Another's on. If it's over in time, this one still begins on the dot; if not, there's the next hour.)
-		had = if now > due.at then due.at else had
+		-- (Another's on. If it's over in time, this one still begins on the dot; a countdown's joined half way, as long
+		-- as it isn't midnight yet; and if not, there's the next hour.)
+		had = if now > due.at + math.max(0, (Shared.lead(due.id) or 0) - SOON) then due.at else had
 		return
 	end
 	-- (A server that has only just started joins in where everybody else is.)
