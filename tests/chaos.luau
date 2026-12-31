@@ -106,6 +106,8 @@ Load.warned = function(text)
 			print("(destroyed) " .. string.sub(text, 1, 700))
 		end
 		return
+	elseif string.find(text, "from 'nil' into 'Ref'", 1, true) then
+		return -- (Nor may something point at nothing in Lune, as it may in Roblox.)
 	end
 	wrong("a warning", text, "warn " .. string.sub(string.gsub(text, "%d+", "#"), 1, 160))
 end
@@ -1066,7 +1068,7 @@ function check(dt)
 	lasts("the view's still narrowed or widened", quiet and math.abs(camera.FieldOfView - 70) > 12, 6, dt, function()
 		return camera.FieldOfView
 	end)
-	lasts("the game's been busy with something for ever", there == "home" and alive and not Home.calm() and not Load.module("src/client/Controllers/Practice").fighting(), 45, dt, spot)
+	lasts("the game's been busy with something for ever", there == "home" and alive and not Home.calm() and not Load.module("src/client/Controllers/Practice").fighting() and not Load.module("src/client/Controllers/Reveal").running(), 45, dt, spot)
 end
 
 -- The screen: never covered with nothing to press; never two great things at once.
