@@ -19,7 +19,7 @@ local WHO: { [string]: Who } = {
 	Host = { id = "11", pitch = 0, speed = 1.18, loud = 1.1 },
 }
 local LATE = { Orin = 1.6, Host = 0.35 } :: { [string]: number } -- not said at all if it isn't ready this soon
-local KEEP = 24 -- lines of each that are kept, to be said again without asking for them again
+local KEEP = 32 -- lines of each that are kept, to be said again without asking for them again
 local MOST = 280 -- letters
 local AGAIN = 60 -- one that couldn't be had may be asked for again after this long
 

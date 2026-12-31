@@ -98,7 +98,49 @@ local kept = 0
 for _, v in made do
 	kept += if v.VoiceId == "1" and not v.gone then 1 else 0
 end
-check("they don't pile up", kept <= 24, kept)
+check("they don't pile up", kept <= 32, kept)
+
+-- What he says, and when.
+Load.clock += 60
+local Caller = Load.module("src/client/Controllers/Caller")
+local all = 0
+for _, call in Caller.CALLS do
+	for _, s in call.says do
+		all += if #s <= 26 then 1 else 100
+	end
+end
+check("the announcer hasn't much to say, and there's room to keep it all", all <= 30, all)
+Caller.begin()
+n = #made
+for k = 1, 400 do
+	Load.clock += 0.05
+	Caller.step(Load.clock)
+	if k == 4 then
+		check("...asked for a bit at a time, not all at once", #made - n <= 2, #made - n)
+	end
+end
+n, played = #made, {}
+Caller.call("go")
+check("a battle begins", played[1] == "Snatch!")
+Caller.call("go")
+Caller.call("stole")
+check("...said once, and nothing small right on top of it", #played == 1, table.concat(played, " "))
+Caller.call("robbed")
+check("...but he's still busy with that when you're robbed", #played == 1)
+Load.clock += 3
+Caller.call("robbed")
+Caller.call("robbed")
+check("...a moment later he isn't, and it's said once", #played == 2 and (played[2] == "Stolen! Get it back!" or played[2] == "They've got your cocoon!"), table.concat(played, " "))
+for _, w in { "ten", "three", "two", "one", "won" } do
+	Load.clock += 1
+	Caller.call(w)
+end
+check("the last seconds are counted down over anything else", played[#played - 3] == "Three!" and played[#played - 1] == "One!" and #played == 7, table.concat(played, " "))
+check("...and nothing had to be asked for by then", #made == n, #made - n)
+Load.clock += 10
+Caller.begin()
+Caller.call("go")
+check("the next battle, it's all said again", played[#played] == "Snatch!" and #made == n)
 
 -- Off.
 Voice.say("Orin", "Can you hear me?")
