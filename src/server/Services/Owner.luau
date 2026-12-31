@@ -17,6 +17,7 @@ local Bases = require(script.Parent.Bases)
 local Data = require(script.Parent.Data)
 local Codes = require(script.Parent.Codes)
 local Court = require(script.Parent.Court)
+local Holidays = require(script.Parent.Holidays)
 local Party = require(script.Parent.Party)
 local Risk = require(script.Parent.Risk)
 local Season = require(script.Parent.Season)
@@ -87,6 +88,9 @@ function HEAR.show(m)
 end
 function HEAR.showStop()
 	Shows.stop()
+end
+function HEAR.holidays(m)
+	Holidays.set(m.value == true)
 end
 function HEAR.codes()
 	Codes.refresh()
@@ -279,6 +283,15 @@ function ACT.showStop(_player, about)
 	local ok, why = act({ act = "showStop" }, about.all == true)
 	Shows.forget()
 	return ok, if not on then "Nothing was on here." elseif ok then "Stopped." else why
+end
+
+-- Whether a holiday's own show starts by itself on the day (Services/Holidays): `value` is true or false.
+function ACT.holidays(_player, about)
+	if type(about.value) ~= "boolean" then
+		return false, "That can't be done."
+	end
+	local ok, why = act({ act = "holidays", value = about.value }, about.all == true)
+	return ok, if ok then (if about.value then "Holidays start by themselves." else "Only you start them now.") else why
 end
 
 local SAID = {
@@ -526,7 +539,7 @@ local function state(player: Player): { [string]: any }
 	for _, c in Codes.all() do
 		table.insert(codes, { code = c.code, money = c.def.money, cocoon = c.def.cocoon, most = c.def.most, left = if c.def.ends then c.def.ends - now else nil, own = c.own })
 	end
-	return { people = people, codes = codes, powers = powers[player] or plain(), fresh = Data.isNext(player), trying = Data.trying(player), forced = Season.isForced(), drops = Party.waiting(), banned = banned }
+	return { people = people, codes = codes, powers = powers[player] or plain(), fresh = Data.isNext(player), trying = Data.trying(player), forced = Season.isForced(), drops = Party.waiting(), holidays = Holidays.on(), banned = banned }
 end
 
 local working: { [Player]: boolean } = {}

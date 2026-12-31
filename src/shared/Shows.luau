@@ -34,7 +34,7 @@ export type Act = {
 	loose: { { at: number, spot: Vector3, kind: string } }, -- and out on the grass, for the look of it
 	coins: { Coin },
 }
-export type Plan = { id: string, place: string, name: string, acts: { Act }, starts: number, ends: number, over: number }
+export type Plan = { id: string, seed: number, place: string, name: string, acts: { Act }, starts: number, ends: number, over: number }
 
 Shows.STORMS = { "Thunder", "Blizzard", "Meteors" }
 local ALL = { "Thunder", "Blizzard", "Meteors", "Galaxy" }
@@ -144,12 +144,13 @@ function Shows.plan(id: string, seed: number, where: string?): Plan?
 		any[k], any[j] = any[j], any[k]
 	end
 	local mix = about.mix or ALL
-	local long = if #about.acts == 1 then S.alone else S.act
+	local each = if #about.acts == 1 then S.alone else S.act
 	local acts: { Act } = {}
 	local at, last = S.intro, ""
 	for _, name in about.acts do
 		local both = string.split(if name == "?" then table.remove(storms) :: string elseif name == "*" then table.remove(any) :: string else name, ":")
 		local kind, hunt = both[1], both[2]
+		local long = S.Acts[kind].long or each
 		local act: Act = { kind = kind, from = at, to = at + long, hunt = hunt, finds = {}, mix = mix, lights = {}, bases = {}, loose = {}, coins = {} }
 		local function of(): string
 			-- (In the last of a Mega Abuse each is whichever it likes, but never the same twice running.)
@@ -165,8 +166,8 @@ function Shows.plan(id: string, seed: number, where: string?): Plan?
 		end
 		if hunt then
 			act.finds = Hunts.finds(hunt, act.from, act.to, random, function(road)
-				return dropped(place, random:NextNumber(0, math.pi * 2), if road then random:NextNumber(96, 104) else random:NextNumber(29, 43))
-			end)
+				return dropped(place, random:NextNumber(0, math.pi * 2), if road then random:NextNumber(96, 104) else random:NextNumber(30, 43))
+			end, place)
 		end
 		if S.Acts[kind].mutation or kind == "Chaos" then
 			-- (One of each lot is on the road, by the bases, and the rest on the plaza.)
@@ -193,20 +194,22 @@ function Shows.plan(id: string, seed: number, where: string?): Plan?
 			local t, n = act.from + 1.2, 0
 			while t < act.to - 1.5 do
 				local a, far = random:NextNumber(0, math.pi * 2), random:NextNumber(52, 92)
-				local each = of()
+				local one = of()
 				n += 1
 				-- (Half as many where there's a battle to be seen.)
 				if place == "home" or n % 2 == 0 then
-					table.insert(act.loose, { at = t, spot = beyond(place, a, far, n), kind = each })
+					table.insert(act.loose, { at = t, spot = beyond(place, a, far, n), kind = one })
 				end
 				t += random:NextNumber(0.55, 1.4)
 			end
 		elseif not hunt then
-			local count = math.floor(S.coins * long / S.act)
+			-- (On New Year's Eve, not before midnight.)
+			local wait = S.Acts[kind].zero or 0
+			local count = math.floor(S.coins * (long - wait) / S.act)
 			for n = 1, count do
 				-- (Twice as many on the plaza as out along the road.)
 				local road = n % 3 == 0
-				table.insert(act.coins, { at = act.from + 2 + (n - 1) / count * (long - 5), spot = dropped(place, random:NextNumber(0, math.pi * 2), if road then random:NextNumber(96, 104) else random:NextNumber(29, 43)) })
+				table.insert(act.coins, { at = act.from + wait + 2 + (n - 1) / count * (long - wait - 5), spot = dropped(place, random:NextNumber(0, math.pi * 2), if road then random:NextNumber(96, 104) else random:NextNumber(29, 43)) })
 			end
 			for n = 1, count, 4 do
 				local by = seat(place, math.sin(n * 2.4), math.cos(n * 1.7))
@@ -218,7 +221,7 @@ function Shows.plan(id: string, seed: number, where: string?): Plan?
 		table.insert(acts, act)
 		at = act.to
 	end
-	local plan: Plan = { id = id, place = place, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
+	local plan: Plan = { id = id, seed = seed, place = place, name = about.name, acts = acts, starts = S.intro, ends = at, over = at + S.outro }
 	plans[place] = plan
 	return plan
 end
@@ -241,6 +244,16 @@ end
 function Shows.first(id: string): string?
 	local kind = string.split(S.List[id].acts[1], ":")[1]
 	return if S.Acts[kind] then kind else nil
+end
+-- When it's midnight, in a show that counts down to it: seconds from its start.
+function Shows.zero(plan: Plan): number?
+	for _, act in plan.acts do
+		local zero = S.Acts[act.kind].zero
+		if zero then
+			return act.from + zero
+		end
+	end
+	return nil
 end
 -- Which act that is.
 function Shows.act(plan: Plan, t: number): Act?

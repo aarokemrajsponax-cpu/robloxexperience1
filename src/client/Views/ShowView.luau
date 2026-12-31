@@ -410,10 +410,11 @@ local function step(now: number, dt: number, plan: Shows.Plan?, t: number, at: V
 		Mood.guest(want, if place == "domain" then S.Away.domain else S.Away.light)
 	end
 	turn(now, dt)
+	local zero = if plan then Shows.zero(plan) else nil
 	for _, s in skies do
 		s.t = if s.going then s.t + dt else t - s.began
 		if s.live then
-			s.live({ now = now, dt = dt, t = s.t, long = if s.act then s.act.to - s.began else S.act, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, act = s.act, began = s.began })
+			s.live({ now = now, dt = dt, t = s.t, long = if s.act then s.act.to - s.began else S.act, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, act = s.act, began = s.began, zero = if zero then zero - t else nil })
 		end
 	end
 	TitanView.step(now, plan, t, eye)

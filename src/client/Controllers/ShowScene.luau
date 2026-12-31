@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Plot = require(ReplicatedStorage.Shared.Plot)
+local Holidays = require(ReplicatedStorage.Shared.Holidays)
 local Shows = require(ReplicatedStorage.Shared.Shows)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Music = require(script.Parent.Parent.Fx.Music)
@@ -84,6 +85,20 @@ for id, x in {
 	Spooky = { "Cord", "Fire", "Don't be scared. It's only dark.", "RUN!" },
 	Fireworks = { "Rocket", "Royal", "I've only got one match.", "One was enough!" },
 	Raid = { "Tap", "Royal", "Has anybody seen my raccoons?", "They took EVERYTHING!" },
+	-- (The holidays.)
+	NewYear = { "Rocket", "Royal", "Is it midnight yet?", "Nearly! Get ready to count!" },
+	Snow = { "Globe", "Ice", "Everybody got their mittens?", "SNOW DAY!" },
+	Valentine = { "Lever", "Royal", "I've written a few letters.", "All right. A LOT of letters!" },
+	Lucky = { "Tap", "Royal", "I feel lucky today.", "Clovers! Everywhere!" },
+	Easter = { "Globe", "Royal", "I hid some eggs. I forget where.", "Go and find them!" },
+	BigStorm = { "Lever", "Storm", "The weather man said it's fine.", "The weather man was WRONG!" },
+	Beach = { "Tap", "Ice", "Who's got their swimsuit on?", "Last one in is a turtle!" },
+	Summer = { "Rocket", "Royal", "No school, no shoes...", "NO BEDTIME!" },
+	Stars = { "Cord", "Cosmic", "Everybody make a wish.", "That's a lot of wishes!" },
+	Fair = { "Lever", "Royal", "I grew these myself.", "I may have grown too many!" },
+	Halloween = { "Cord", "Fire", "I'm not scared. Are you scared?", "I'M SCARED!" },
+	Turkey = { "Lever", "Royal", "Who left the gate open?", "It was me. RUN, TURKEYS!" },
+	Christmas = { "Globe", "Ice", "I made a list. I lost the list.", "So it's presents for EVERYBODY!" },
 } :: { [string]: { string } } do
 	local like = ({ Button = "Admin", Mega = "Mega", Lever = "Thunder", Globe = "Blizzard", Rocket = "Meteors", Cord = "Galaxy", Tap = "Gold" })[x[1]] :: string
 	local s = table.clone(SCENES[like])
@@ -345,7 +360,7 @@ end
 
 -- Each part of a show says what it is as it begins; and at the end of a big one, what's left of it.
 local part: Shows.Act? = nil
-local ended = ""
+local ended, rung = "", ""
 local counted = 0
 local rockets = 0
 local function parts(c: Now, plan: Shows.Plan)
@@ -381,6 +396,14 @@ local function parts(c: Now, plan: Shows.Plan)
 		local left = math.max(1, math.floor(((about.boost or 0) * 60 - c.t) / 60 + 0.5))
 		Billing.title("WHAT A SHOW!", about.money .. "x money and " .. (about.luck or 1) .. "x luck for " .. left .. " more minutes", about.colour or Palette.Gold, true)
 		Sounds.play("fanfare")
+	end
+	-- Midnight, in a show that counts down to it: and if the clocks somewhere have just struck it too, that's said.
+	local zero = Shows.zero(plan)
+	if zero and c.t >= zero and c.t < zero + 2 and rung ~= seen and c.free then
+		rung = seen
+		local city, year = Holidays.midnight(Workspace:GetServerTimeNow())
+		Billing.title("HAPPY NEW YEAR!", if city then "Happy New Year, " .. city .. "!" else "Hello, " .. year .. "!", about.colour or Palette.Gold, true)
+		Billing.lines(0.6, Palette.Gold, 0.5)
 	end
 	ShowScene.rockets(c.now, plan, c.t, Plot.CENTRE, 50)
 end
