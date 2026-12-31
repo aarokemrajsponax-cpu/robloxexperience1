@@ -51,7 +51,8 @@ local function find(arena: Instance)
 		Room.use(map)
 	end
 	for _, p in arena:GetDescendants() do
-		if p:IsA("BasePart") then
+		-- (Thousands of parts, and next to none of them have anything written on them.)
+		if p:IsA("BasePart") and next(p:GetAttributes()) then
 			local function piece(name: string): Piece?
 				local k = p:GetAttribute(name)
 				if type(k) ~= "number" then
