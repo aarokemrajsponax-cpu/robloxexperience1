@@ -18,6 +18,7 @@ for a in args do
 end
 
 local Load = require("./load")
+local Vector3 = Load.Vector3
 Load.touch = args.touch == true
 local check = Load.check
 
@@ -134,7 +135,14 @@ do
 			for k, fn in m do
 				if type(fn) == "function" and type(k) == "string" and not table.isfrozen(m) then
 					local _, server, ours = from(fn)
-					m[k] = if ours then timed(name .. "." .. k, fn, server) else fn
+					local heard = timed(name .. "." .. k, fn, server)
+					-- (Not what the tests themselves ask: tests/draw.luau measures words with it.)
+					m[k] = if ours then function(...)
+						if at == root then
+							return fn(...)
+						end
+						return heard(...)
+					end else fn
 				end
 			end
 		end
@@ -142,12 +150,22 @@ do
 	end
 end
 
--- The same sum every time: half a millisecond on a quiet machine.
+-- The same work every time, of the sort these scripts do: about half a thousandth of a second on a quiet machine.
+local shed = Load.Instance.new("Folder")
 local function sum()
 	local start, n = clock(), 0
-	for k = 1, 150000 do
+	for k = 1, 30000 do
 		n += math.sqrt(k) % 3
 	end
+	for k = 1, 24 do
+		local p = Load.Instance.new("Part")
+		p.Name, p.Size, p.CFrame = "P", Vector3.new(1, k, 1), Load.CFrame.new(k, 0, 0) * Load.CFrame.Angles(0, k, 0)
+		p.Parent = shed
+	end
+	for _, p in shed:GetDescendants() do
+		n += p.CFrame.Position.X + p.Size.Y
+	end
+	shed:ClearAllChildren()
 	return clock() - start, n
 end
 local QUIET = 0.0005 -- what it takes on the machine the numbers in the README are from
@@ -168,7 +186,9 @@ local function begin(name)
 	root, at = fresh("frame"), nil
 	at = root
 	table.clear(pace)
-	sum()
+	for _ = 1, 5 do
+		table.insert(pace, (sum()))
+	end
 end
 local function finish()
 	local slow = busy()
@@ -214,7 +234,6 @@ local tick, find, press, use, save, stand, key = Play.tick, Play.find, Play.pres
 local ava = Play.ava
 local Workspace = Load.dm:GetService("Workspace")
 local Storage = Load.dm:GetService("ReplicatedStorage")
-local Vector3 = Load.Vector3
 local Plot, Config, Bases = Load.module("src/shared/Plot"), Load.module("src/shared/Config"), Load.module("src/server/Services/Bases")
 local Round, Panel = Load.module("src/server/Services/RoundService"), Load.module("src/client/UI/Panel")
 local Handset, Home = Load.module("src/client/Phone/Handset"), Load.module("src/client/Controllers/Home")
@@ -435,7 +454,7 @@ end
 print(string.format("%-18s %7s %8s %8s %7s %7s %6s", "", "frames", "average", "worst", ">33 ms", "made", "busy"))
 local all, frames, worst, long, made = 0, 0, 0, 0, 0
 for _, p in parts do
-	print(string.format("%-18s %7d %5.1f ms %5.0f ms %8d %7d %5.1fx", p.name, #p.frames, p.average, p.worst, p.long, p.made, p.slow))
+	print(string.format("%-18s %7d %5.1f ms %5.0f ms %8d %7d %5.2fx", p.name, #p.frames, p.average, p.worst, p.long, p.made, p.slow))
 	all, frames = all + p.average * #p.frames, frames + #p.frames
 	worst, long, made = math.max(worst, p.worst), long + p.long, math.max(made, p.made)
 end
@@ -457,6 +476,49 @@ if deep then
 			end
 		end
 	end
+end
+-- (A copy of something is what it was: every piece there, where it was, and the parts that move its own.)
+do
+	local Pet, Pets, Cocoon = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets"), Load.module("src/shared/Models/Cocoon")
+	local odd = nil
+	local function same(what, a, b)
+		local x, y = a.model:GetDescendants(), b.model:GetDescendants()
+		if #x ~= #y then
+			odd = odd or what .. " has " .. #y .. " of " .. #x
+			return
+		end
+		for k, one in x do
+			local two = y[k]
+			if one == two or one.Name ~= two.Name or one.ClassName ~= two.ClassName or (one:IsA("BasePart") and (one.CFrame ~= two.CFrame or one.Size ~= two.Size or one.Color ~= two.Color)) then
+				odd = odd or what .. ": " .. one.Name
+			end
+		end
+		local function through(p, q)
+			for k, v in p do
+				if typeof(v) == "Instance" then
+					local whose = if v == a.model then b.model else y[table.find(x, v)]
+					if q[k] ~= whose then
+						odd = odd or what .. ": " .. tostring(k)
+					end
+				elseif type(v) == "table" then
+					through(v, q[k])
+				elseif q[k] ~= v then
+					odd = odd or what .. ": " .. tostring(k)
+				end
+			end
+		end
+		through(a, b)
+	end
+	for _, pet in Pets.list do
+		for _, coat in { "", "Gold" } do
+			local with = if coat ~= "" then coat else nil
+			same(pet.id .. " " .. coat, Pet.build(pet.id, Load.CFrame.new(), nil, with), Pet.build(pet.id, Load.CFrame.new(), nil, with))
+		end
+	end
+	for rarity in Config.Rarities do
+		same(rarity, Cocoon.build(rarity, Load.CFrame.new()), Cocoon.build(rarity, Load.CFrame.new()))
+	end
+	check("a copied pet or cocoon is the same in every piece as one that's made", odd == nil, odd)
 end
 check("nothing broke, on any frame", next(Play.broken) == nil)
 Load.done()
