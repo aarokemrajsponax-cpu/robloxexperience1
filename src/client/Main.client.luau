@@ -1709,7 +1709,9 @@ local function stir(now: number, dt: number, serverNow: number, time: number, ca
 end
 
 -- (Each part on its own: whatever goes wrong in one, the rest of the screen carries on.)
-local function draw(dt: number)
+local LONGEST = 0.1 -- seconds: after a longer frame than this (something loading, say), everything carries on from where it was
+local function draw(passed: number)
+	local dt = math.min(passed, LONGEST)
 	local now = os.clock()
 	local serverNow = Workspace:GetServerTimeNow()
 	local camera = Workspace.CurrentCamera
@@ -1727,7 +1729,7 @@ local function draw(dt: number)
 	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)
 	local r = rootOf(player.Character)
 	local at = if r then r.CFrame.Position else nil
-	if at and wasAt and (at - wasAt).Magnitude > math.max(14, dt * 160) and not Doors.covered() then
+	if at and wasAt and (at - wasAt).Magnitude > math.max(14, passed * 160) and not Doors.covered() then
 		Blink.go()
 	end
 	wasAt = at
@@ -1992,7 +1994,8 @@ task.spawn(sturdy, player.Character)
 -- (After the camera has moved for this frame.)
 RunService:BindToRenderStep("Game", Enum.RenderPriority.Camera.Value + 1, draw)
 -- (After every character's own animation, before anything moves.)
-RunService.Stepped:Connect(function(_: number, dt: number)
+RunService.Stepped:Connect(function(_: number, passed: number)
+	local dt = math.min(passed, LONGEST)
 	if Home.atHome() then
 		Steady.run("The poses", Home.poses, os.clock())
 		if Practice.on() and player.Character then

@@ -130,9 +130,14 @@ Plates.thief = nil :: string?
 -- Told where somebody last was, when they've gone altogether.
 Plates.gone = nil :: ((at: Vector3) -> ())?
 
+local last = 0
 -- `me`: this player's fighter id. `near`: a cocoon they could pick up. `final`: the last ten
 -- seconds, when every holder is marked through walls.
 function Plates.update(me: string, near: BasePart?, final: boolean, names: (Model) -> string, drawn: (Instance) -> Model?)
+	-- (A bar goes down as fast on a slow phone as on a quick one.)
+	local now = os.clock()
+	local ease = 1 - 0.7 ^ (math.clamp(now - last, 0, 0.1) * 60)
+	last = now
 	local folder = Workspace:FindFirstChild("Cocoons")
 	local cocoons: { [number]: BasePart } = {}
 	for part in tags do
@@ -162,11 +167,11 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 	end
 	for model in plates do
 		if not model.Parent or model:GetAttribute("Fighter") == nil then
-			local last = plates[model]
-			last.gui:Destroy()
+			local old = plates[model]
+			old.gui:Destroy()
 			plates[model] = nil
 			if not model.Parent and Plates.gone then
-				Plates.gone(last.at)
+				Plates.gone(old.at)
 			end
 		end
 	end
@@ -191,7 +196,7 @@ function Plates.update(me: string, near: BasePart?, final: boolean, names: (Mode
 			end
 			local health = model:GetAttribute("Health")
 			local h = if type(health) == "number" then math.clamp(health / 100, 0, 1) else 1
-			plate.shown += (h - plate.shown) * 0.3
+			plate.shown += (h - plate.shown) * ease
 			plate.health.Size = UDim2.fromScale(plate.shown, 1)
 			plate.health.BackgroundColor3 = if h > 0.5 then Palette.Lime elseif h > 0.25 then Palette.Yellow else Palette.Red
 			local id = model:GetAttribute("Holding")
