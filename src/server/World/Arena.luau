@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Nav = require(ReplicatedStorage.Shared.Nav)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Room = require(ReplicatedStorage.Shared.Room)
 local Gadgets = require(script.Parent.Gadgets)
@@ -107,6 +108,8 @@ local function make(name: string): { folder: Model, wake: { () -> () } }
 		Gadgets.arrival(folder, at, look.theme)
 	end
 	Kit.tidy(folder, Vector3.zero, 700)
+	-- (Where a computer player can walk in it, worked out now. Left till somebody's in there, the whole server stops for it.)
+	Nav.sync()
 	Room.use(was)
 	return { folder = folder, wake = wake }
 end
