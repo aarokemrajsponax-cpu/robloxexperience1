@@ -803,8 +803,10 @@ do
 		tick(3)
 		still() -- (whoever was knocked out has got up since)
 		for _, o in m.contest.objects do
-			o.state, o.holder, o.last = "loose", nil, nil
+			o.state, o.holder, o.last, o.owedUntil = "loose", nil, nil, -math.huge
 		end
+		-- (Inside the ring, or the wind would have them both.)
+		m.bodies.p551.place(Vector3.new(0, (Room.ground(0, 24)), 24), Vector3.new(0, 0, -1))
 		local me, at = m.contest.fighters.p551, m.bodies.p551.feet()
 		me.outUntil, me.holding, me.health, me.effects = nil, nil, 100, {}
 		m.contest.objects[2].last, m.contest.objects[2].lockout = "bot2", {}
