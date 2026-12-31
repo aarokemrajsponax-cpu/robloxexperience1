@@ -71,10 +71,14 @@ local MUTATED: { [string]: { plain: { Color3 }, lit: Color3, shine: number, much
 	Frozen = { plain = { rgb(18, 62, 140), rgb(42, 118, 212), rgb(96, 178, 246), rgb(196, 234, 255) }, lit = rgb(170, 230, 255), shine = 0.14, much = 0.88 },
 	Molten = { plain = { rgb(12, 7, 10), rgb(26, 14, 18), rgb(46, 24, 26), rgb(96, 44, 34) }, lit = rgb(255, 128, 30), shine = 0, much = 0.93 },
 	Cosmic = { plain = { rgb(20, 8, 46), rgb(56, 22, 108), rgb(112, 52, 184), rgb(212, 158, 255) }, lit = rgb(255, 160, 242), shine = 0.05, much = 0.82 },
+	Bubbly = { plain = { rgb(8, 62, 92), rgb(18, 124, 150), rgb(66, 196, 206), rgb(206, 248, 246) }, lit = rgb(170, 246, 250), shine = 0.12, much = 0.84 },
+	Candied = { plain = { rgb(136, 34, 84), rgb(228, 82, 140), rgb(255, 142, 184), rgb(255, 226, 238) }, lit = rgb(255, 214, 228), shine = 0.1, much = 0.86 },
+	Blooming = { plain = { rgb(204, 128, 146), rgb(255, 192, 194), rgb(255, 228, 220), rgb(255, 252, 246) }, lit = rgb(255, 176, 200), shine = 0, much = 0.8 },
+	Haunted = { plain = { rgb(66, 58, 104), rgb(146, 138, 186), rgb(212, 210, 236), rgb(250, 250, 255) }, lit = rgb(255, 160, 72), shine = 0, much = 0.86 },
 }
 PetPen.MUTATED = MUTATED
 -- (These keep their own colour in any finish.)
-local KEEP = { Eye = true, Glint = true, Pupil = true, Star = true, Bolt = true, Ice = true, Crack = true, Flame = true, Orbit = true, World = true }
+local KEEP = { Eye = true, Glint = true, Pupil = true, Star = true, Bolt = true, Ice = true, Crack = true, Flame = true, Orbit = true, World = true, Trim = true }
 
 -- `whole`: how big the pet is, against what it's drawn at.
 function PetPen.new(m: Model, at: CFrame, pet: Pets.Pet, coat: string?, whole: number): Pen

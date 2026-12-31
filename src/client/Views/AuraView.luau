@@ -28,6 +28,11 @@ local LOOKS: { [string]: Look } = {
 	Fire = { main = M.Molten.main, glow = rgb(255, 214, 110), tip = rgb(255, 44, 30) },
 	Cosmic = { main = M.Cosmic.main, glow = M.Cosmic.glow, tip = rgb(96, 70, 255) },
 	Royal = { main = Palette.Gold, glow = rgb(255, 240, 180), tip = rgb(255, 120, 40) },
+	Sea = { main = M.Bubbly.main, glow = M.Bubbly.glow, tip = rgb(30, 110, 210) },
+	Sugar = { main = M.Candied.main, glow = M.Candied.glow, tip = rgb(120, 226, 190) },
+	Petal = { main = M.Blooming.main, glow = M.Blooming.glow, tip = rgb(255, 104, 160) },
+	Party = { main = rgb(255, 88, 180), glow = rgb(255, 206, 120), tip = rgb(120, 90, 255) },
+	Ghost = { main = rgb(96, 226, 140), glow = M.Haunted.glow, tip = M.Haunted.main },
 }
 AuraView.LOOKS = LOOKS
 -- The one that goes with each sky.
@@ -149,6 +154,10 @@ function AuraView.make(parent: Instance, kind: string, size: number, grand: bool
 			bit(Kit.ball(folder, "World", 0.75 * s, CF(), ({ rgb(255, 150, 210), rgb(130, 180, 255), rgb(255, 214, 120), WHITE })[k % 4 + 1], LIT), 3)
 		elseif kind == "Royal" then
 			bit(Kit.cylinder(folder, "Gold", 0.95 * s, 0.2 * s, CF(), look.main, { shine = 0.3, shadow = false }), 2.8)
+		elseif kind == "Petal" then
+			bit(Kit.egg(folder, "Petal", V(0.62, 0.12, 0.95) * s, CF(), if k % 2 == 0 then look.main else look.glow, { shadow = false }), 2.8)
+		elseif kind ~= "Storm" then
+			bit(Kit.ball(folder, "Mote", (0.4 + k % 3 * 0.16) * s, CF(), if k % 3 == 0 then look.tip elseif k % 3 == 1 then look.main else look.glow, LIT), 2.8)
 		end
 	end
 	-- (A storm has lightning instead: a few crooked lines up and down them, never the same twice.)

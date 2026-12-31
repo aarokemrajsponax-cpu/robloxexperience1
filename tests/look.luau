@@ -590,7 +590,7 @@ end
 function SHOW.mutations()
 	SHOW.floor(56, 60)
 	local Pet = Load.module("src/shared/Models/Pet")
-	for row, coat in { "+Shocked", "+Frozen", "+Molten", "+Cosmic", "Gold+Molten", "Starlit+Cosmic" } do
+	for row, coat in string.split(process.env.LOOK_COATS or "+Shocked,+Frozen,+Molten,+Cosmic,Gold+Molten,Starlit+Cosmic,+Bubbly,+Candied,+Blooming,+Haunted", ",") do
 		for k, id in { "pup", "fox", "panda", "lion", "dragon", "unicorn" } do
 			Pet.build(id, CF.new((k - 3.5) * 7.4, 0.85, row * 9 - 30) * CF.Angles(0, 0.35, 0), W, coat)
 		end
@@ -1842,8 +1842,8 @@ for _, b in W:GetDescendants() do
 				Kit.block(W, "Beam", V.new(b.Width0 + (b.Width1 - b.Width0) * t, (c - a).Magnitude / 12, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(-turned.LookVector), up, -turned.LookVector), b.Color.Keypoints[1].Value, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
 			end
 		end
-	elseif b:IsA("Beam") and b.Name == "Flame" then
-		-- (A tongue of somebody's aura: from one point to another, however it leans.)
+	elseif b:IsA("Beam") and (b.Name == "Flame" or b.Parent.Name == "Ray") then
+		-- (A tongue of somebody's aura, or a sky's own light: from one point to another, however it leans.)
 		local at = b.Parent.CFrame
 		local a, c = at * b.Attachment0.Position, at * b.Attachment1.Position
 		local up = (c - a).Unit
@@ -1857,7 +1857,7 @@ for _, b in W:GetDescendants() do
 				end
 			end
 			local colour = b.Color.Keypoints[1].Value:Lerp(b.Color.Keypoints[#b.Color.Keypoints].Value, t)
-			Kit.block(W, "Beam", V.new(math.max(0.02, b.Width0 + (b.Width1 - b.Width0) * t), (c - a).Magnitude / 8, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(V.new(0, 0, 1)).Unit, up), colour, { material = Load.roblox.Enum.Material.Neon, fade = see, shadow = false })
+			Kit.block(W, "Beam", V.new(math.max(0.02, b.Width0 + (b.Width1 - b.Width0) * t), (c - a).Magnitude / 8, 0.01), CF.fromMatrix(a + (c - a) * t, up:Cross(V.new(0, 0, 1)).Unit, up), colour, { material = Load.roblox.Enum.Material.Neon, fade = 1 - (1 - see) * dim, shadow = false })
 		end
 	elseif b:IsA("Beam") then
 		local from, high = b.Attachment0.Parent.CFrame.Position, b.Attachment1.Position.Y - b.Attachment0.Position.Y

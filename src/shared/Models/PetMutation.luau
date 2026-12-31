@@ -1,6 +1,7 @@
 --!strict
 -- What one of the owner's shows leaves on a pet (Config.Mutations): bolts and a storm-dark coat, ice growing
--- out of its back, cracks with fire in them, or a ring and stars of its own. It goes on over whatever the pet
+-- out of its back, cracks with fire in them, or a ring and stars of its own; bubbles and a starfish, icing, flowers,
+-- or ghost fire and a pair of bat's wings. It goes on over whatever the pet
 -- is, golden and starlit ones too, wherever there's room for it: never on the face, which stays the pet's.
 
 local Palette = require(script.Parent.Parent.Palette)
@@ -10,6 +11,7 @@ local PetMutation = {}
 
 type Pen = PetPen.Pen
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local rgb = Color3.fromRGB
 local rad, sin, cos = math.rad, math.sin, math.cos
 local LIT, ICE = PetPen.LIT, PetPen.ICE
 
@@ -166,6 +168,144 @@ function DRAW.Cosmic(P)
 	for k, s in { 0.52, 0.34 } do
 		local a = k * 2.5
 		P.egg("World", sin(a) * 2.65, 0, cos(a) * 2.65, s, s, s, if k == 1 then Palette.Gold else glow, if k == 1 then PetPen.METAL else LIT)
+	end
+end
+
+-- Bubbles on it and round it, and a starfish that's come along. (Everything from here on is called "Trim": it
+-- keeps its own colour, whatever the pet's cast in.)
+local CLEAR = { fade = 0.42, shine = 0.28, shadow = false }
+local function trim(P: Pen, cf: CFrame, x: number, y: number, z: number, colour: Color3, look: any)
+	P.egg("Trim", cf.X, cf.Y, cf.Z, x, y, z, colour, look, cf.Rotation)
+end
+local function bubble(P: Pen, at: CFrame, wide: number)
+	trim(P, at, wide, wide, wide, Palette.Mutation.Bubbly.glow, CLEAR)
+	trim(P, at * CF(-wide * 0.2, wide * 0.3, -wide * 0.2), wide * 0.24, wide * 0.24, wide * 0.24, Palette.White, LIT)
+end
+local BUBBLES: { { any } } = {
+	{ V(-0.6, 0.95, 0), 0.34 }, { V(-0.86, 0.6, 0.1), 0.22 }, { V(-0.3, 1, 0.26), 0.2 }, { V(0.3, 0.9, 0.7), 0.3 }, { V(-0.5, 0.7, 0.8), 0.36 }, { V(0.95, 0.4, 0.5), 0.24 }, { V(-0.95, 0.2, 0.4), 0.3 },
+}
+function DRAW.Bubbly(P)
+	each(P, function(s)
+		local big = math.min(s.size.X, s.size.Y, s.size.Z) / s.scale
+		for k, x in BUBBLES do
+			if not s.head or k <= 5 then
+				bubble(P, skin(s, x[1]) * CF(0, big * x[2] * 0.2, 0), big * x[2])
+			end
+		end
+		if s.head then
+			local star = skin(s, V(0.72, 0.9, -0.12)) * CF(0, big * 0.03, 0)
+			for k = 1, 5 do
+				trim(P, star * A(0, k * rad(72), 0) * CF(0, 0, -big * 0.12) * A(rad(-10), 0, 0), big * 0.15, big * 0.12, big * 0.32, Palette.Orange, PetPen.SOFT)
+			end
+			trim(P, star * CF(0, big * 0.04, 0), big * 0.1, big * 0.1, big * 0.1, Palette.Yellow, PetPen.SOFT)
+		end
+	end)
+	P.joint("coat", CF(0, 1.5, 0), 1 / (P.look.size or 1))
+	for k, x in { { 0.6, 0.5 }, { -0.3, 0.32 }, { 1, 0.4 }, { 0.1, 0.24 }, { -0.7, 0.44 }, { 1.4, 0.26 } } do
+		bubble(P, A(0, k * rad(60), 0) * CF(0, x[1], -2.4 + k % 2 * 0.4), x[2])
+	end
+end
+
+-- Icing, run down over the top of it, with sprinkles; and a lollipop behind its ear.
+local SPRINKLES = { V(0.3, 1, -0.1), V(-0.34, 1, 0.1), V(0.5, 0.8, 0.5), V(-0.1, 0.9, 0.5), V(-0.6, 0.76, 0.4), V(0.16, 0.7, 0.9), V(0.66, 0.9, 0), V(-0.7, 0.9, -0.1), V(0, 1, -0.3) }
+function DRAW.Candied(P)
+	local icing, pink = Palette.Mutation.Candied.glow, Palette.Mutation.Candied.main
+	local tints = { rgb(120, 226, 190), Palette.Yellow, rgb(232, 62, 82) }
+	each(P, function(s)
+		local r = s.size / 2 / s.scale
+		local big = math.min(r.X, r.Y, r.Z) * 2
+		local mid = CF(s.at.Position / s.scale) * s.at.Rotation
+		-- (On its head it stops short of the brow.)
+		local cap = mid * CF(0, r.Y * (if s.head then 0.42 else 0.22), r.Z * (if s.head then 0.06 else 0))
+		trim(P, cap, r.X * (if s.head then 1.72 else 1.93), r.Y * (if s.head then 1.34 else 1.68), r.Z * (if s.head then 1.76 else 1.93), icing, PetPen.SOFT)
+		for k = 1, 9 do
+			local a = k * rad(40) + 0.2
+			local low = if s.head then (if cos(a) < -0.3 then 0.95 else 0.55) else 0.32
+			trim(P, skin(s, V(sin(a), low - k % 2 * 0.08, cos(a))), big * 0.2, big * 0.13, big * (if k % 2 == 0 then 0.32 else 0.22), icing, PetPen.SOFT)
+		end
+		for k, way in SPRINKLES do
+			local cf = skin(s, way) * CF(0, big * 0.05, 0) * A(0, k * 1.7, 0)
+			P.block("Trim", cf.X, cf.Y, cf.Z, big * 0.055, big * 0.05, big * 0.17, tints[k % 3 + 1], PetPen.SOFT, cf.Rotation)
+		end
+		if s.head then
+			local pop = skin(s, V(0.66, 0.9, 0.24)) * CF(0, -big * 0.04, 0)
+			trim(P, pop * CF(0, big * 0.16, 0), big * 0.05, big * 0.5, big * 0.05, Palette.White, PetPen.SOFT)
+			trim(P, pop * CF(0, big * 0.44, 0), big * 0.4, big * 0.4, big * 0.12, pink, PetPen.SOFT)
+			for k = 1, 3 do
+				trim(P, pop * CF(0, big * 0.44, 0) * A(0, 0, k * rad(60)), big * 0.05, big * 0.37, big * 0.14, Palette.White, PetPen.SOFT)
+			end
+		end
+	end)
+end
+
+-- Flowers and leaves growing on its back, and a crown of petals.
+local function flower(P: Pen, at: CFrame, wide: number, petal: Color3)
+	for k = 1, 5 do
+		trim(P, at * A(0, k * rad(72), 0) * CF(0, wide * 0.1, -wide * 0.29) * A(rad(24), 0, 0), wide * 0.36, wide * 0.1, wide * 0.46, petal, PetPen.SOFT)
+	end
+	trim(P, at * CF(0, wide * 0.1, 0), wide * 0.26, wide * 0.2, wide * 0.26, Palette.Yellow, PetPen.SOFT)
+end
+local GROWS: { { any } } = { { V(0.1, 1, 0.1), 0.56 }, { V(-0.62, 0.8, 0.5), 0.46 }, { V(0.6, 0.72, 0.66), 0.5 }, { V(0.96, 0.4, -0.1), 0.42 }, { V(-0.96, 0.36, -0.2), 0.42 } }
+function DRAW.Blooming(P)
+	local main, pale = Palette.Mutation.Blooming.main, Palette.Mutation.Blooming.glow
+	local leaf = rgb(104, 182, 92)
+	each(P, function(s)
+		local big = math.min(s.size.X, s.size.Y, s.size.Z) / s.scale
+		local function sprig(at: CFrame, wide: number, petal: Color3, turn: number)
+			flower(P, at, wide, petal)
+			for side = -1, 1, 2 do
+				trim(P, at * A(0, turn + side * 0.9, 0) * CF(0, wide * 0.04, -wide * 0.62), wide * 0.26, wide * 0.1, wide * 0.66, leaf, PetPen.SOFT)
+			end
+		end
+		if s.head then
+			local top = skin(s, V(0, 1, 0.1))
+			for k = 1, 7 do
+				trim(P, top * A(0, k * rad(360 / 7), 0) * CF(0, big * 0.13, -big * 0.22) * A(rad(-26), 0, 0), big * 0.19, big * 0.36, big * 0.07, if k % 2 == 0 then pale else main, PetPen.SOFT)
+			end
+			sprig(skin(s, V(-0.72, 0.8, -0.16)), big * 0.44, main, 1.9)
+			return
+		end
+		for k, x in GROWS do
+			sprig(skin(s, x[1]), big * x[2], if k % 2 == 0 then pale else main, k)
+		end
+	end)
+end
+
+-- Ghost fire off its back, a small pair of bat's wings, and a ghost no bigger than an apple that follows it about.
+function DRAW.Haunted(P)
+	local hot, cold = Palette.Mutation.Haunted.main, Palette.Mutation.Haunted.glow
+	local dark = rgb(62, 44, 92)
+	local winged = false
+	each(P, function(s)
+		local big = math.min(s.size.X, s.size.Y, s.size.Z) / s.scale
+		for k, way in { V(0, 1, 0.3), V(0.5, 0.8, 0.8), V(-0.5, 0.8, 0.7), V(0.06, 0.5, 1) } do
+			if not s.head or k == 1 then
+				local high = big * (if k == 1 then 0.5 else 0.36)
+				local cf = skin(s, way) * CF(0, high * 0.3, 0)
+				trim(P, cf, high * 0.44, high, high * 0.44, if k % 2 == 1 then rgb(96, 226, 140) else hot, LIT)
+				trim(P, cf * CF(0, -high * 0.08, 0), high * 0.3, high * 0.66, high * 0.52, if k % 2 == 1 then cold else Palette.Yellow, LIT)
+			end
+		end
+		if not s.head and not winged then
+			winged = true
+			for side = -1, 1, 2 do
+				local at, w = skin(s, V(side * 0.62, 0.9, 0.1)).Position, big * 0.66
+				local up, tip, low = at + V(side * 0.5, 1.05, 0.25) * w, at + V(side * 1.5, 0.72, 0.5) * w, at + V(side * 0.72, 0.16, 0.45) * w
+				P.skin("Trim", at, up, low, dark)
+				P.skin("Trim", up, tip, low, dark)
+				P.bone("Trim", at, up, w * 0.13, dark, PetPen.SOFT)
+				P.bone("Trim", up, tip, w * 0.1, dark, PetPen.SOFT)
+			end
+		end
+	end)
+	P.joint("coat", CF(0, 0.9, 0), 1 / (P.look.size or 1))
+	local ghost = CF(0, 0, -2.4) * A(0, rad(90), 0)
+	trim(P, ghost, 0.66, 0.78, 0.66, Palette.White, PetPen.SOFT)
+	for k = -1, 1 do
+		trim(P, ghost * CF(k * 0.21, -0.36, 0.04), 0.24, 0.42, 0.32, Palette.White, PetPen.SOFT)
+	end
+	for side = -1, 1, 2 do
+		trim(P, ghost * CF(side * 0.14, 0.06, -0.3), 0.13, 0.22, 0.1, Palette.Ink, PetPen.SOFT)
 	end
 end
 
