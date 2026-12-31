@@ -95,15 +95,27 @@ local function wrong(what, detail, key)
 	end
 	known[key] = 1
 	table.insert(faults, what)
-	print(string.format("FAIL  seed %d at %s: %s%s", SEED, stamp(now()), what, if detail ~= nil then "  (" .. string.sub(tostring(detail), 1, 900) .. ")" else ""))
+	print(string.format("FAIL  seed %d at %s: %s%s", SEED, stamp(now()), what, if detail ~= nil then "  (" .. (string.gsub(string.sub(tostring(detail), 1, 900), "\n%s*%[C%][^\n]*", "")) .. ")" else ""))
 	print("        just before: " .. table.concat(done_, " | "))
 end
+local gone = 0 -- (Roblox lets what's been destroyed be read and written all the same. Lune doesn't.)
 Load.warned = function(text)
+	if string.find(text, "has been destroyed", 1, true) then
+		gone += 1
+		if loud then
+			print("(destroyed) " .. string.sub(text, 1, 700))
+		end
+		return
+	end
 	wrong("a warning", text, "warn " .. string.sub(string.gsub(text, "%d+", "#"), 1, 160))
 end
 Load.oops = function(why, server)
-	-- (Roblox lets what's been destroyed be read and written all the same. Lune doesn't.)
-	if not string.find(tostring(why), "has been destroyed", 1, true) then
+	if string.find(tostring(why), "has been destroyed", 1, true) then
+		gone += 1
+		if loud then
+			print("(destroyed) " .. string.sub(tostring(why), 1, 700))
+		end
+	else
 		wrong("an error on " .. (if server then "the server" else "their screen"), why, "oops " .. string.sub(string.gsub(tostring(why), "%d+", "#"), 1, 160))
 	end
 end
@@ -292,11 +304,18 @@ local function body(name)
 	return m
 end
 -- (A new body, the way Roblox gives one: the old one's gone first.)
+-- (Taken apart, and not destroyed: on Roblox what's gone can still be read, and here it can't.)
+local function apart(character)
+	for _, d in character:GetDescendants() do
+		d.Parent = nil
+	end
+	character.Parent = nil
+end
 local function spawn_(player)
 	local old = player.Character
 	if old then
 		signalOf(player, "CharacterRemoving"):Fire(old)
-		pcall(old.Destroy, old)
+		apart(old)
 	end
 	local new = body(player.Name)
 	player.Character = new
@@ -341,8 +360,7 @@ local function leaves(p)
 	local c = p.Character
 	if c then
 		signalOf(p, "CharacterRemoving"):Fire(c)
-		c:Destroy()
-		p.Character = nil
+		apart(c)
 	end
 	local kept = Load.saves[tostring(p.UserId)]
 	if before and kept then
@@ -462,19 +480,28 @@ local function fit(to)
 		end
 	end
 end
-local standing = {} -- everything that was in the world before they had a screen
-local function census(into)
-	table.clear(into)
-	for _, place in { Workspace, Lighting, SoundService, Storage } do
-		for _, d in place:GetDescendants() do
-			into[Load.mark(d)] = true
+-- What their own screen has put in the world: gone when they are.
+local theirs = {}
+function Load.onNew(made)
+	if not Load.server then
+		theirs[#theirs + 1] = made
+		if #theirs > 60000 then
+			local keep = {}
+			for _, x in theirs do
+				local ok, parent = pcall(function()
+					return x.Parent
+				end)
+				if ok and parent then
+					keep[#keep + 1] = x
+				end
+			end
+			theirs = keep
 		end
 	end
 end
 local function arrives()
 	fit(size)
 	Load.server = true
-	census(standing)
 	camera.CameraType, camera.FieldOfView, camera.CFrame = Enum.CameraType.Custom, 70, CFrame.new(0, 20, 60)
 	frame, prompts = nil, #Load.prompts
 	Load.services.RunService.BindToRenderStep = function(_, _, _, fn)
@@ -514,14 +541,10 @@ local function departs()
 	leaves(me)
 	me, gui, frame = nil, nil, nil
 	Load.cut()
-	for _, place in { Workspace, Lighting, SoundService, Storage } do
-		for _, d in place:GetDescendants() do
-			local ok, id = pcall(Load.mark, d)
-			if ok and not standing[id] and d ~= camera and d:FindFirstAncestorOfClass("Folder") == nil then
-				pcall(d.Destroy, d)
-			end
-		end
+	for _, x in theirs do
+		pcall(x.Destroy, x)
 	end
+	theirs = {}
 	Workspace.Gravity = GRAVITY
 end
 
@@ -640,8 +663,16 @@ local function under(seen, x, y)
 	return nil
 end
 -- Every button that can really be pressed, and what it says.
+local function there(o)
+	return (pcall(function()
+		return o.Name
+	end))
+end
 local function words(s)
 	local list = {}
+	if not there(s.o) then
+		return ""
+	end
 	if s.o.ClassName == "TextButton" and #s.o.Text > 0 then
 		table.insert(list, s.o.Text)
 	end
@@ -652,14 +683,23 @@ local function words(s)
 	end
 	return (string.gsub(table.concat(list, " / "), "\n", " "))
 end
+-- (`through`: there's something in front of it that nobody can see past, and a finger goes through all the same.)
 local function reach(seen)
 	local list = {}
+	local front, hides = 0, nil
+	for k, s in seen do
+		s.k = k
+		if s.w * s.h > size.X * size.Y * 0.45 and s.o.BackgroundTransparency < 0.1 and not s.button then
+			front, hides = k, s
+		end
+	end
 	for _, s in seen do
 		if s.button or s.box then
 			for _, at in { { 0.5, 0.5 }, { 0.15, 0.2 }, { 0.85, 0.8 } } do
 				local x, y = s.x + s.w * at[1], s.y + s.h * at[2]
 				if under(seen, x, y) == s then
 					s.px, s.py = x, y
+					s.through = if s.k < front and hides.of ~= s.of and x > hides.x and x < hides.x + hides.w and y > hides.y and y < hides.y + hides.h then hides else nil
 					table.insert(list, s)
 					break
 				end
@@ -692,9 +732,7 @@ local function fires(o, name, ...)
 end
 local function push(s, part)
 	local o = s.o
-	if not pcall(function()
-		return o.Name
-	end) then
+	if not there(o) then
 		return
 	end
 	local i = input(if touch then "Touch" else "MouseButton1", nil, s.px, s.py)
@@ -1001,6 +1039,45 @@ local function screen(seen, dt)
 		wrong("two great things on top of each other", table.concat(names, " and "), "two " .. table.concat(names))
 	end
 end
+-- Two buttons in one place, or one that's half off the edge; and words nobody would write.
+local odd = {}
+local function tidy(seen, dt)
+	local bad, first = {}, 1
+	-- (What's behind a window, or a film, is meant to be.)
+	for k, s in seen do
+		if s.w * s.h > size.X * size.Y * 0.9 and (s.button or s.o.BackgroundTransparency < 0.5) then
+			first = k
+		end
+	end
+	for k, s in seen do
+		if k >= first and s.button and s.w * s.h < size.X * size.Y * 0.25 and s.w > 12 and s.h > 12 then
+			local top = under(seen, s.x + s.w / 2, s.y + s.h / 2)
+			if top and top ~= s and top.button and top.of ~= s.of and top.w * top.h < size.X * size.Y * 0.25 then
+				bad["one button on another: " .. s.path .. " under " .. top.path] = true
+			end
+			if s.w * s.h < s.whole * 0.6 and not s.o:FindFirstAncestorOfClass("ScrollingFrame") then
+				bad["a button that's off the screen: " .. s.path] = true
+			end
+		elseif s.o.ClassName == "TextLabel" then
+			local text = s.o.Text
+			if string.find(text, "%f[%a]nan%f[%A]") or string.find(text, "%f[%a]inf%f[%A]") or string.find(text, "%f[%a]nil%f[%A]") or string.find(text, "table: 0x") or string.find(text, "%-%d+:") or string.find(text, "%$%-") then
+				wrong("words nobody would write", s.path .. " '" .. text .. "'", "odd " .. s.path)
+			end
+		end
+	end
+	for what in odd do
+		if not bad[what] then
+			odd[what] = nil
+		end
+	end
+	for what in bad do
+		odd[what] = (odd[what] or 0) + dt
+		if odd[what] > 2.5 then
+			odd[what] = -1e9
+			wrong(what, string.format("%d by %d", size.X, size.Y))
+		end
+	end
+end
 -- What the screen's like, thing by thing, for telling whether anything came of a press.
 local function sketch(seen)
 	local out = {}
@@ -1038,6 +1115,9 @@ local ask = Storage.Remotes.Ask
 local last = nil -- the button before this
 local function name(s)
 	local said_ = words(s)
+	if said_ == "" and there(s.o) and s.o.Parent then
+		said_ = "by " .. words({ o = s.o.Parent })
+	end
 	return s.path .. (if #said_ > 0 then " '" .. string.sub(said_, 1, 40) .. "'" else "")
 end
 local function spots()
@@ -1091,7 +1171,13 @@ end
 local RUBBISH = { "", " ", "asdfgh", "FREE ROBUX", "123456789012345678901234567890", "<b>hi</b>", "<font color='#f'>", "%d%s%n", "🥚🥚🥚", "\n\0", "nil", "WELCOME", "' or 1=1", string.rep("w", 300) }
 local ACTS
 local function press(s, times, slowly)
+	if not there(s.o) then
+		return
+	end
 	did((if times > 1 then times .. " times: " else "presses ") .. name(s))
+	if s.through then
+		wrong("a press goes through " .. s.through.path .. " to what's behind it", name(s), "through " .. s.through.path)
+	end
 	last = s
 	if s.box then
 		typing = s.o
@@ -1128,6 +1214,7 @@ local function carefully(s)
 	for _, path in changed(a, b) do
 		restless[path] = true
 	end
+	local says = words(s)
 	local n, whole = sent, s.w * s.h / (size.X * size.Y)
 	press(s, 1)
 	local prompts_, played = #Load.prompts, 0
@@ -1140,9 +1227,9 @@ local function carefully(s)
 			end
 		end
 	end
-	if played == 0 and sent == n and #Load.prompts == prompts_ and whole < 0.3 and me and pcall(function()
-		return s.o.Name
-	end) then
+	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
+	-- own words for everything, when they're needed.)
+	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and sent == n and #Load.prompts == prompts_ and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end
 end
@@ -1243,9 +1330,7 @@ ACTS = {
 		end
 	end },
 	again = { 4, function()
-		if last and pcall(function()
-			return last.o.Name
-		end) then
+		if last and there(last.o) then
 			local s = last
 			for _, now_ in reach(look()) do
 				if now_.o == s.o then
@@ -1421,7 +1506,7 @@ end
 
 -- Hands off, now and then: everything that's open is shut by whatever way out it shows, and then it has to be the
 -- game as it always is.
-local OUT = { "^X$", "^CLOSE", "NOT NOW", "NO THANKS", "LATER", "^NEXT", "^OK", "GOT IT", "^BACK", "SKIP", "CONTINUE", "^DONE", "LET'S GO", "HOME", "^LEAVE" }
+local OUT = { "^SURE", "^X$", "^CLOSE", "NOT NOW", "NO THANKS", "LATER", "^NEXT", "^OK", "GOT IT", "^BACK", "SKIP", "CONTINUE", "^DONE", "LET'S GO", "HOME", "^LEAVE" }
 local function way(seen)
 	local list = reach(seen)
 	for k = #list, 1, -1 do
@@ -1546,6 +1631,12 @@ end
 table.sort(list, function(a, b)
 	return a.name < b.name
 end)
+-- (Something's just begun, or just ended: the very moment for it to go wrong.)
+local UPSET = { { "die", 3 }, { "leave", 2 }, { "size", 3 }, { "away", 1 }, { "spike", 2 }, { "hitch", 1 }, { "press", 6 }, { "play", 4 }, { "key", 3 }, { "jumpTo", 2 }, { "again", 3 }, { "world", 2 } }
+local function state()
+	return tostring(place()) .. tostring(Storage.Round:GetAttribute("Phase")) .. tostring(Home.calm()) .. tostring(Load.module("src/client/UI/Panel").current())
+end
+local was = ""
 local nextRest, did_ = 40, 0
 local from = os.clock()
 while now() < MINUTES * 60 and not kicked and #faults < 12 do
@@ -1553,17 +1644,24 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	weighted(list)()
 	did_ += 1
 	tick(pick({ 0, 0, 0.05, 0.1, 0.3, 0.8 }))
-	if not me then
-		break
+	if not kicked and state() ~= was then
+		was = state()
+		if chance(0.45) then
+			tick(random:NextNumber(0, 2.5))
+			ACTS[weighted(UPSET)][2]()
+			did_ += 1
+			tick(0.05)
+		end
 	end
 	boxes()
 	audit()
 	local seen = look()
 	screen(seen, now() - before)
+	tidy(seen, now() - before)
 	if size.X > size.Y and did_ % 3 == 0 then
 		local cut = Draw.words(gui, Look)
 		if cut then
-			wrong("words that don't fit", cut, "words " .. string.match(cut, "^[^']*"))
+			wrong("words that don't fit", string.format("%s; %d by %d", cut, size.X, size.Y), "words " .. string.match(cut, "^[^']*"))
 		end
 	end
 	if now() > nextRest then
@@ -1576,5 +1674,5 @@ if #counts > 1 then
 	print(string.format("        listening %d+%d then %d+%d, on the screen %d then %d, in the world %d then %d, to come %d then %d", a.server, a.client, b.server, b.client, a.gui, b.gui, a.world, b.world, a.later, b.later))
 end
 local save = Bases.saveOf(me)
-print(string.format("\nplayed: %.1f minutes, %d things done, %d rounds, %d hatched, %.0f s of real time", now() / 60, did_, save and save.rides or -1, save and save.opened or -1, os.clock() - from))
+print(string.format("\nplayed: %.1f minutes, %d things done, %d rounds, %d hatched, %.0f s of real time%s", now() / 60, did_, save and save.rides or -1, save and save.opened or -1, os.clock() - from, if gone > 0 then "; " .. gone .. " times something destroyed was asked after" else ""))
 process.exit(if #faults > 0 then 1 else 0)

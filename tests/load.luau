@@ -661,6 +661,9 @@ local scripted = {
 		elseif class == "Humanoid" then
 			made.MoveDirection = roblox.Vector3.zero
 		end
+		if Load.onNew then
+			Load.onNew(made)
+		end
 		return made
 	end,
 }

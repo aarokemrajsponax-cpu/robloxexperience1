@@ -29,6 +29,7 @@ function Doors.mount(parent: Instance)
 	local function door(name: string, side: number): Frame
 		local f = Look.box(g, name, UDim2.fromScale(0.5, 1), UDim2.fromScale(if side < 0 then -0.5 else 1, 0), Palette.shade(Palette.Slate, -0.2))
 		Look.shade(f, Look.WHITE, Color3.fromRGB(170, 174, 200))
+		f.Active = true -- (a press stops here: not on what's behind it, which nobody can see)
 		local lip = Look.box(f, "Lip", UDim2.new(0, 8, 1, 0), if side < 0 then UDim2.new(1, -8, 0, 0) else nil, Palette.Glow)
 		lip.BackgroundTransparency = 0
 		for k = 1, 3 do
