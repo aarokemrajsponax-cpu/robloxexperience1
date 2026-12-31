@@ -174,8 +174,8 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 			local wings = {}
 			for n, side in { -1, 1 } do
 				wings[n] = crew.add(function(f)
-					-- (One flat corner of a wedge is all a bat's wing is, from here.)
-					Kit.wedge(f, "Wing", V(0.5, 6, 9.5) * size, CF(side * 4.7 * size, 0, 0) * A(0, side * math.pi / 2, 0) * A(0, 0, math.pi / 2), rgb(40, 24, 56), PLAIN)
+					-- (A flat wedge, wide at the body and swept back to a point.)
+					Kit.wedge(f, "Wing", V(0.5, 6, 9.5) * size, CF(side * 4.7 * size, 0, 0) * A(0, side * -math.pi / 2, 0) * A(0, 0, side * math.pi / 2), rgb(40, 24, 56), PLAIN)
 				end)
 			end
 			bats[k] = {
@@ -319,7 +319,7 @@ local Sky: SkyKit.Sky = {
 	light = { time = 0.3, bright = 1.8, ambient = rgb(106, 86, 132), outdoor = rgb(120, 94, 142), top = rgb(255, 196, 140), exposure = 0.08, air = 0.33, haze = 2, airColour = rgb(152, 82, 96), airFade = rgb(50, 26, 86), tint = rgb(255, 246, 240), contrast = 0.14, bloom = 0.5 },
 	air = "spirits",
 	strike = strike,
-	giant = { pet = "owl", coat = "+Haunted", size = 31, way = "fly", pitch = 1.1, far = 196, high = 40, speed = 0.2 },
+	giant = { pet = "owl", coat = "+Haunted", size = 27, way = "fly", pitch = 1.1, far = 222, high = 42, speed = 0.2 },
 	giantName = "GHOST OWL",
 	aura = "Ghost",
 	tune = "tempest",

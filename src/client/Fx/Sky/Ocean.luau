@@ -82,7 +82,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 			{ colour = rgb(255, 116, 122), fin = rgb(255, 206, 190), out = 66, high = 60, speed = 0.2, turn = 4.4 },
 		} do
 			local list = {}
-			for n = 1, 14 do
+			for n = 1, 12 do
 				local size = random:NextNumber(0.8, 1.2)
 				list[n] = {
 					one = crew.add(function(f)
@@ -144,7 +144,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 		end
 
 		local bubbles: { { one: Crew.One, at: Vector3, fast: number, seed: number } } = {}
-		for k = 1, 22 do
+		for k = 1, 14 do
 			local size = random:NextNumber(2.4, 6.5)
 			local a = k * 2.4
 			local out = if k % 2 == 0 then random:NextNumber(24, 110) else random:NextNumber(200, 240)

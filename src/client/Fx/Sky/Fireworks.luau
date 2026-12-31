@@ -14,7 +14,7 @@ local rgb = Color3.fromRGB
 local sin, cos, TAU = math.sin, math.cos, math.pi * 2
 local GOLD, ROSE, BLUE, PALE = rgb(255, 178, 60), rgb(255, 78, 122), rgb(84, 150, 255), rgb(255, 238, 206)
 
-local SHELLS, SPARKS, ROCKETS = 8, 34, 10
+local SHELLS, SPARKS, ROCKETS = 8, 34, 12
 local RISE = 1.15 -- seconds from the sea to where it opens
 local LAST = 7 -- seconds of everything at once, at the end
 
@@ -22,31 +22,32 @@ local LAST = 7 -- seconds of everything at once, at the end
 -- it is. `lie`: which way it lies, for the ones that draw a line (the rest point where they're going). In the shell's
 -- own space: it looks along -Z at whoever's in the middle.
 type Spark = { way: Vector3, wait: number, second: boolean, lie: Vector3? }
-type Shape = { sparks: { Spark }, life: number, drop: number, size: number }
+-- (`streak`: how big one spark is.)
+type Shape = { sparks: { Spark }, life: number, drop: number, size: number, streak: Vector3 }
 local function ball(k: number, count: number): Vector3
 	local y = 1 - (k - 0.5) / count * 2
 	local r, a = math.sqrt(1 - y * y), k * 2.39996
 	return V(cos(a) * r, y, sin(a) * r)
 end
 local SHAPES: { [string]: Shape } = {}
-local function shape(name: string, life: number, drop: number, size: number, spark: (k: number) -> Spark)
+local function shape(name: string, life: number, drop: number, size: number, streak: Vector3, spark: (k: number) -> Spark)
 	local sparks = {}
 	for k = 1, SPARKS do
 		sparks[k] = spark(k)
 	end
-	SHAPES[name] = { sparks = sparks, life = life, drop = drop, size = size }
+	SHAPES[name] = { sparks = sparks, life = life, drop = drop, size = size, streak = streak }
 end
-shape("Ball", 2.5, 9, 78, function(k)
+shape("Ball", 2.7, 9, 98, V(4.4, 4.4, 44), function(k)
 	return if k <= 25 then { way = ball(k, 25), wait = 0, second = false } else { way = ball(k - 25, 9) * 0.45, wait = 0, second = true }
 end)
-shape("Ring", 2.4, 7, 84, function(k)
+shape("Ring", 2.6, 7, 98, V(4.6, 4.6, 32), function(k)
 	if k <= 24 then
 		local a = k / 24 * TAU
 		return { way = A(0.95, 0, 0.3) * V(cos(a), 0, sin(a)), wait = 0, second = false, lie = A(0.95, 0, 0.3) * V(-sin(a), 0, cos(a)) }
 	end
 	return { way = ball(k - 24, 10) * 0.42, wait = 0, second = true }
 end)
-shape("Heart", 2.7, 5, 74, function(k)
+shape("Heart", 2.9, 5, 88, V(4.8, 4.8, 28), function(k)
 	if k <= 28 then
 		local a = (k - 0.5) / 28 * TAU
 		local function on(x: number): Vector3
@@ -56,11 +57,11 @@ shape("Heart", 2.7, 5, 74, function(k)
 	end
 	return { way = ball(k - 28, 6) * 0.3, wait = 0, second = true }
 end)
-shape("Willow", 3.3, 17, 80, function(k)
+shape("Willow", 3.6, 17, 100, V(3.6, 3.6, 58), function(k)
 	local way = ball(k, SPARKS)
 	return { way = V(way.X, way.Y * 0.62 + 0.3, way.Z) * (if k % 2 == 0 then 1 else 0.72), wait = 0, second = k % 5 == 0 }
 end)
-shape("Palm", 2.8, 15, 88, function(k)
+shape("Palm", 3, 15, 104, V(5, 5, 34), function(k)
 	if k <= 28 then
 		local a, n = (k - 1) // 4 / 7 * TAU + 0.3, (k - 1) % 4
 		return { way = V(cos(a), 0.72, sin(a)) * (0.52 + n * 0.16), wait = 0, second = n == 3 }
@@ -68,10 +69,10 @@ shape("Palm", 2.8, 15, 88, function(k)
 	return { way = V(0, (k - 28) * -0.14, 0), wait = 0, second = true }
 end)
 -- (A row of small ones, one after another.)
-shape("Row", 2.6, 6, 1, function(k)
+shape("Row", 2.6, 6, 1, V(4.4, 4.4, 26), function(k)
 	local n, j = (k - 1) // 5, (k - 1) % 5
 	local a = j / 5 * TAU + n
-	return { way = if k > 30 then Vector3.zero else V(cos(a), sin(a), 0) * 27, wait = n * 0.15, second = n % 2 == 1 }
+	return { way = if k > 30 then Vector3.zero else V(cos(a), sin(a), 0) * 32, wait = n * 0.15, second = n % 2 == 1 }
 end)
 
 type Shell = { at: number, slot: number, name: string, face: CFrame, one: Color3, two: Color3, spots: { Vector3 }?, loud: number }
@@ -145,7 +146,7 @@ local function plan(long: number): ({ Shell }, { Rocket })
 			end
 		else
 			for k = 0, 3 do
-				shell(t + k * 0.28, "Ball", turn + k * TAU / 4, 136, if k % 2 == 0 then BLUE else ROSE, PALE)
+				shell(t + k * 0.35, "Ball", turn + k * TAU / 4, 136, if k % 2 == 0 then BLUE else ROSE, PALE)
 			end
 		end
 		turn += 1.9
@@ -158,7 +159,7 @@ local function plan(long: number): ({ Shell }, { Rocket })
 	while t < long - 0.6 do
 		n += 1
 		shell(t, names[n % #names + 1], n * 2.39996, 108 + n * 29 % 68, ({ GOLD, ROSE, BLUE, PALE })[n % 4 + 1], if n % 4 == 3 then GOLD else PALE)
-		t += 0.31
+		t += 0.35 -- (under three a second: easy on the eyes)
 	end
 	return shells, rockets
 end
@@ -181,7 +182,6 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 				sparks = sparks, parts = parts,
 				flash = crew.add(function(f)
 					Kit.ball(f, "Flash", 34, CF(), PALE, Crew.lit(0.2))
-					Kit.ball(f, "Halo", 120, CF(), PALE, Crew.lit(0.86))
 				end),
 				-- (And its light on the water.)
 				sea = crew.add(function(f)
@@ -257,6 +257,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 					box.on = s
 					for j, p in box.parts do
 						p.Color = if how.sparks[j].second then s.two else s.one
+						p.Size = how.streak
 					end
 					box.lit.Color = s.one
 				end
@@ -306,7 +307,7 @@ local function live(folder: Folder): (n: SkyKit.Now) -> ()
 				end
 			end
 			glow = math.min(1, glow) * (if n.calm then 0.4 else 1)
-			crew.hide(ground, 1 - glow * 0.13)
+			crew.hide(ground, 1 - glow * 0.07)
 			local w = wash :: Part
 			w.Color = tint
 			lamp.Color, lamp.Brightness = tint, glow * 1.4 * n.here

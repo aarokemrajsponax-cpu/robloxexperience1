@@ -299,7 +299,7 @@ function DRAW.Haunted(P)
 		end
 	end)
 	P.joint("coat", CF(0, 0.9, 0), 1 / (P.look.size or 1))
-	local ghost = CF(0, 0, -2.4) * A(0, rad(90), 0)
+	local ghost = CF(0, 0, -2.4) * A(0, rad(25), 0)
 	trim(P, ghost, 0.66, 0.78, 0.66, Palette.White, PetPen.SOFT)
 	for k = -1, 1 do
 		trim(P, ghost * CF(k * 0.21, -0.36, 0.04), 0.24, 0.42, 0.32, Palette.White, PetPen.SOFT)
