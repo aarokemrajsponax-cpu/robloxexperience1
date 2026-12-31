@@ -59,10 +59,10 @@ local own: Light? = nil -- the island's
 local now_: Light? = nil -- as it is; nil when it's the island's
 local flash = 0
 
--- (The game's own: opening a cocoon, and a round's last seconds, put one of their own over the top.)
+-- (The game's own: a round's last seconds put one of their own over the top.)
 local function find(class: string): any
 	for _, e in Lighting:GetChildren() do
-		if e.ClassName == class and e.Name ~= "RevealDark" and e.Name ~= "FinalLight" then
+		if e.ClassName == class and e.Name ~= "FinalLight" then
 			return e
 		end
 	end
@@ -184,6 +184,20 @@ end
 function Mood.flash(much: number)
 	flash = math.max(flash, much)
 end
+
+-- A cocoon being opened outside (Controllers/Reveal): the evening it opens in, over whatever light there is, for
+-- as long as it's asked for; and then what was under it, just as it would have been.
+function Mood.film(light: Light)
+	own = own or read()
+	write(light, 0)
+end
+function Mood.filmed()
+	local under = now_ or own
+	if under then
+		write(under, 0)
+	end
+end
+Mood.mix = mix
 
 -- The island's own light again.
 function Mood.back()

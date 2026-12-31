@@ -74,6 +74,7 @@ local PrizeView = require(script.Parent.Parent.Views.PrizeView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local AuraView = require(script.Parent.Parent.Views.AuraView)
+local Afar = require(script.Parent.Parent.Views.Afar)
 local Strikes = require(script.Parent.Parent.Fx.Strikes)
 local Push = require(ReplicatedStorage.Shared.Push)
 local Trail = require(script.Parent.Parent.Views.Trail)
@@ -556,7 +557,11 @@ function SHOW.hatched(e)
 			HomeView.hide(tostring(e.uid), true)
 			return
 		end
-		Reveal.start(e, Plot.frame(y.base))
+		if y.save.rides == 0 and y.save.opened <= 1 then
+			Reveal.first(e, Plot.frame(y.base))
+		else
+			Reveal.start(e, Plot.frame(y.base))
+		end
 	end
 end
 function SHOW.collected(e)
@@ -950,6 +955,7 @@ function NEWS.hatched(e)
 	if not pet or e.who == player.UserId then
 		return -- (their own screen is showing it to them)
 	end
+	Afar.tell(e.who, e.id, e.finish, os.clock())
 	local title, tier = Pets.title(e.id, e.finish), Pets.tier(pet.rarity)
 	local one = Pets.oneIn(e.id, e.finish)
 	-- (One of the three finest kinds stops everybody, wherever they are.)
@@ -1703,7 +1709,7 @@ function Home.start(screen: Vector2, touch: boolean)
 	end
 	Bandit.onOpen = function(e)
 		if you then
-			Reveal.start(e, Plot.frame(you.base))
+			Reveal.first(e, Plot.frame(you.base))
 		end
 	end
 	Practice.onStart = Orin.robbed
@@ -1897,12 +1903,13 @@ function Home.step(now: number, dt: number, phase: string?)
 		float(false, nil)
 	end
 	-- (Her garden has a sky of its own.)
-	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() or Reveal.away() then nil else ShowView.air() or running.season)
+	Weather.step(now, if camera then camera.CFrame.Position else Vector3.zero, if Court.inDomain() then nil else ShowView.air() or running.season)
 	if not Court.inDomain() then
 		Court.away(now, dt, serverNow, if ShowScene.filming() and camera then camera.CFrame.Position elseif root then root.CFrame.Position else nil, home, camera)
 	end
 	if not home or not y then
 		Reveal.stop(camera)
+		Afar.clear()
 		Bandit.stop()
 		Practice.stop(player.Character)
 		PrizeView.step(now, dt, CFrame.identity, 0, false, false)
@@ -1926,6 +1933,11 @@ function Home.step(now: number, dt: number, phase: string?)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
+	if showing or not camera then
+		Afar.clear()
+	else
+		Afar.step(now, camera.CFrame.Position)
+	end
 	if showing then
 		Herald.over(FIVE) -- (they've gone and opened it)
 	end

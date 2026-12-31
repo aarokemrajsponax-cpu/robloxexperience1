@@ -98,8 +98,15 @@ check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon
 use()
 tick(0.5)
 check("opening: the camera moves in and everything else clears away", find("Reveal").Enabled and not find("Home").Enabled and camera.CameraType.Name == "Scriptable" and #save().pets == 2)
-tick(4.5)
-check("...the shapes go by and stop, it bursts, and there's the pet", (played.ding or 0) >= 4 and (played.crack or 0) >= 1 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible and find("Reveal/New").Visible)
+check("...you break it open", find("Reveal/Tap").Visible)
+for _ = 1, 50 do
+	tick(0.2)
+	if find("Reveal/Card").Visible then
+		break
+	end
+end
+tick(0.8)
+check("...it bursts, and there's the pet", (played.beat or 0) >= 1 and (played.crack or 0) >= 1 and (played.reveal or 0) >= 1 and find("Reveal/Card").Visible)
 press("Reveal/Next")
 tick(1.8)
 check("...a press carries on", not find("Reveal").Enabled and find("Home").Enabled and camera.CameraType.Name == "Custom")
