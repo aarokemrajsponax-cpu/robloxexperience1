@@ -628,7 +628,10 @@ local Config = {
 			-- A small thief with a large trout. Follows whoever's winning about, and robs them at the end.
 			{ name = "Bot Kevin", look = "mask", colour = "SlateLight", habit = "patient", way = "thief", weapon = "Trout", small = 0.78, quick = 0.8, nerve = 1.1, slip = 0.12, cross = 0.2, use = 1, pet = "fox" },
 		} :: { Character },
-		rouse = 0.12, -- how likely each beat, with its meter full and somebody worth it near, that it unleashes its pet
+		-- How likely each beat, with its meter full and somebody worth it near, that it unleashes its pet; and how
+		-- long it takes to see that somebody else has, and run from under it. (The worst of them never do.)
+		rouse = { 0.05, 0.12, 0.3 },
+		sees = { 2, 0.65, 0.3 },
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
 		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many

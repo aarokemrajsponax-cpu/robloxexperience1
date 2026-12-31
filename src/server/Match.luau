@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Nav = require(ReplicatedStorage.Shared.Nav)
 local Room = require(ReplicatedStorage.Shared.Room)
+local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
 local Swing = require(ReplicatedStorage.Shared.Swing)
@@ -91,10 +92,10 @@ type Self = {
 	-- hitting, a cocoon worth more than it looks, and ground to keep off. And who to tell of a swing.
 	prize: Vector3?,
 	crowned: number?,
-	danger: { { at: Vector3, reach: number } },
+	danger: { { at: Vector3, reach: number, quick: boolean? } },
 	pets: { [string]: string }, -- what each of them unleashes: its id, and its coat after a colon
 	giants: { [string]: Giants.Giant }, -- by whose they are
-	paws: { { at: Vector3, reach: number } }, -- where a giant's about to put its paw, for the computer players
+	paws: { { at: Vector3, reach: number, quick: boolean? } }, -- where a giant's about to put its paw, for the computer players
 	giantAt: number, -- when one of the computer players may next do it...
 	giantsDone: number, -- ...and how many of theirs there have been
 	learner: string?, -- somebody in their very first battle, who has theirs before anybody else...
@@ -866,10 +867,17 @@ local function follow(self: Match, body: Body, wish: BotBrain.Wish, now: number)
 	end
 	local feet, go = body.feet(), wish.go
 	-- (Inside the ring, if there is one: they go by where it'll be by the time they're there.)
+	-- (Brought in, it's on the floor that's there: the middle of an arena is higher than the rest of it, and
+	-- somewhere to go that's inside a step is a wall to run at.)
+	local asked = go
 	if feet and Closing.outside(feet, self.left - 1.5) > -3 then
+		asked = feet
 		go = Closing.inside(feet, self.left - 2.5, 9)
 	elseif go then
 		go = Closing.inside(go, self.left - 1.5, 4)
+	end
+	if go and go ~= asked then
+		go = Nav.safe(go.X, go.Z)
 	end
 	if not feet or not go then
 		self.paths[body.id] = nil
@@ -1055,6 +1063,14 @@ function Match.sight(self: Match, id: string, brain: BotBrain.Brain, now: number
 	if #self.paws > 0 then
 		danger = table.clone(self.danger)
 		table.move(self.paws, 1, #self.paws, #danger + 1, danger)
+	end
+	-- (Somebody's pet is about to come down: the ring on the floor shows how far, and the better ones look.)
+	for who, giant in self.giants do
+		local at = if who ~= id and not giant.stomped and giant.stompAt - now < Config.Unleash.rise - Skill.blend(Config.Bots.sees, brain.level) then self.bodies[who].feet() else nil
+		if at then
+			danger = if danger == self.danger then table.clone(danger) else danger
+			table.insert(danger, 1, { at = at, reach = Config.Unleash.reach, quick = true })
+		end
 	end
 	return {
 		now = now,

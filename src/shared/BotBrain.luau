@@ -65,7 +65,7 @@ export type View = {
 	-- What a surprise puts in the arena (Server/Surprises).
 	prize: Vector3?, -- something worth hitting
 	crowned: number?, -- a cocoon worth more than it looks
-	danger: { { at: Vector3, reach: number } }?, -- ground to keep off
+	danger: { { at: Vector3, reach: number, quick: boolean? } }?, -- ground to keep off (`quick`: there's no time to walk)
 	leave: ((object: number) -> boolean)?, -- a cocoon that's somebody else's to get back
 }
 export type Act = "grab" | "hit" | "shove" | "boost" | "unleash" | "ability1" | "ability2" | "ability3" | "ability4" | nil
@@ -183,6 +183,13 @@ local function flee(brain: Brain, here: Vector3, chasers: { Vector3 }, able: num
 	local best, bestScore = here, -math.huge
 	local function try(there: Vector3)
 		local p = Closing.inside(there, left - 2, 4)
+		if p ~= there then
+			local h, shut = Room.ground(p.X, p.Z)
+			if shut then
+				return
+			end
+			p = Vector3.new(p.X, h, p.Z)
+		end
 		local nearest, turn = math.huge, 0
 		for _, c in chasers do
 			nearest = math.min(nearest, flat(p, c))
@@ -223,10 +230,10 @@ local function beside(at: Vector3, angle: number, far: number): Vector3?
 end
 
 -- Off ground that something is about to land on, or blow across. (The better it is, the sooner it sees.)
-local function dodge(brain: Brain, view: View, here: Vector3): Vector3?
+local function dodge(brain: Brain, view: View, here: Vector3): (Vector3?, boolean)
 	local danger = view.danger
 	if not danger then
-		return nil
+		return nil, false
 	end
 	for _, d in danger do
 		if flat(here, d.at) < d.reach + Skill.blend(B.wary, brain.level) then
@@ -234,12 +241,12 @@ local function dodge(brain: Brain, view: View, here: Vector3): Vector3?
 			for _, turn in { 0, 0.7, -0.7, 1.4, -1.4 } do
 				local to = beside(here, out + turn, d.reach + 3)
 				if to then
-					return to
+					return to, d.quick == true
 				end
 			end
 		end
 	end
-	return nil
+	return nil, false
 end
 
 -- The highest place a cocoon could lie: the nearest of them, if there's more than one.
@@ -289,7 +296,7 @@ function BotBrain.rouse(brain: Brain, view: View): boolean
 	for id, other in view.contest.fighters do
 		local at = if id ~= brain.id and not other.outUntil then view.where(id) else nil
 		if at and (if me.holding then flat(here, at) < 10 else other.holding ~= nil and flat(here, at) < Config.Unleash.reach - 5) then
-			return brain.random:NextNumber() < B.rouse
+			return brain.random:NextNumber() < Skill.blend(B.rouse, brain.level)
 		end
 	end
 	return false
@@ -337,9 +344,9 @@ function BotBrain.think(brain: Brain, view: View): Wish
 			brain.foe, brain.foeUntil, brain.foeAgain = me.hurtBy, now + 4, now + 9
 		end
 	end
-	local safer = dodge(brain, view, here)
+	local safer, quick = dodge(brain, view, here)
 	if safer then
-		return { go = safer }
+		return { go = safer, act = if quick and view.contest:boostReady(brain.id) <= now then "boost" else nil }
 	end
 	if view.prize == nil then
 		brain.lured = nil
