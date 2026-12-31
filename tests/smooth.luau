@@ -595,5 +595,44 @@ do
 	end
 	check("a copied pet or cocoon is the same in every piece as one that's made", odd == nil, odd)
 end
+-- The limits. None of them is a time: a busy machine makes every frame long, but it doesn't make one of them thirty
+-- times as long as the rest. (What they were when this was written: 13 times, 922 things, 18 times, 5 messages.)
+do
+	local average = all / frames
+	local many, late, stuck, loud = nil, nil, nil, nil
+	for _, p in parts do
+		for _, f in p.frames do
+			if f.made > (if p.name == "joining" and f.n == 1 then 2500 else 1200) then
+				many = many or string.format("%s, frame %d: %d", p.name, f.n, f.made)
+			end
+		end
+		if p.worst > average * 30 then
+			late = late or string.format("%s: %.0f ms, and most are %.1f", p.name, p.worst, average)
+		end
+	end
+	local ticks, tick_ = 0, 0
+	for _, p in parts do
+		ticks, tick_ = ticks + p.ticks, tick_ + p.tick / p.slow
+	end
+	for _, p in parts do
+		if p.tock / p.slow > tick_ / ticks * 60 then
+			stuck = stuck or string.format("%s: %.0f ms, and most are %.1f", p.name, p.tock / p.slow, tick_ / ticks)
+		end
+		local seconds = math.max(1, p.ticks) / 20
+		if p.said / seconds > 15 or p.bytes / seconds > 8000 then
+			loud = loud or string.format("%s: %.0f messages and %.0f bytes a second", p.name, p.said / seconds, p.bytes / seconds)
+		end
+		for name, n in p.wrote do
+			-- (Eight people's worth, a couple of times a second each.)
+			if n / seconds > 16 then
+				loud = loud or string.format("%s: %s written %.0f times a second", p.name, name, n / seconds)
+			end
+		end
+	end
+	check("no frame makes a great many things at once (client/Spare is for that)", many == nil, many)
+	check("no frame's a freeze beside the rest of them", late == nil, late)
+	check("no tick of the server's one either", stuck == nil, stuck)
+	check("the server says no more than it needs to", loud == nil, loud)
+end
 check("nothing broke, on any frame", next(Play.broken) == nil)
 Load.done()

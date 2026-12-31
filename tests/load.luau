@@ -620,6 +620,7 @@ local function run(m)
 				}
 			end,
 		},
+		debug = setmetatable({ profilebegin = function() end, profileend = function() end }, { __index = debug }),
 		os = setmetatable({
 			clock = function()
 				return Load.clock + Load.passing()
