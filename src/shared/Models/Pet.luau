@@ -9,6 +9,7 @@
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
+local Again = require(script.Parent.Again)
 local PetAura = require(script.Parent.PetAura)
 local PetBody = require(script.Parent.PetBody)
 local PetFinest = require(script.Parent.PetFinest)
@@ -23,7 +24,8 @@ export type Joint = PetPen.Joint
 -- `gait`: how it gets about. `top`: how high it reaches, from the middle of its feet.
 export type Built = { model: Model, root: Part, joints: { [string]: Joint }, gait: string, top: number }
 
-function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Built
+local function make(id: string, coat: string?): Built
+	local at = CFrame.identity
 	local pet = Pets.byId[id] or Pets.list[1]
 	local m = Kit.model(nil, "Pet")
 	m:SetAttribute("Pet", pet.id)
@@ -42,10 +44,30 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Bu
 	end
 	PetAura.build(P, whole)
 	PetMutation.build(P)
-	if parent then
-		m.Parent = parent
-	end
 	return { model = m, root = root, joints = P.joints, gait = P.gait, top = top }
+end
+local function name(id: string, coat: string?): string
+	return "pet " .. id .. " " .. (coat or "")
+end
+function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Built
+	local built = Again.make(name(id, coat), function(): Built
+		return make(id, coat)
+	end)
+	if at ~= CFrame.identity then
+		for _, p in built.model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = at * p.CFrame
+			end
+		end
+	end
+	if parent then
+		built.model.Parent = parent
+	end
+	return built
+end
+-- Whether there's been one just like it lately (so another's no work).
+function Pet.known(id: string, coat: string?): boolean
+	return Again.has(name(id, coat))
 end
 
 -- Moves a picture's camera till the whole pet is in it, horns and wings and all: some are twice as wide or as

@@ -2,6 +2,7 @@
 -- The weapons, each a joke you can recognise at a glance. Built round their grip: the hand is at
 -- `at`, and the weapon points up its Y axis (forward, -Z, is the way it hits).
 
+local Again = require(script.Parent.Again)
 local Kit = require(script.Parent.Parent.Kit)
 local Mastery = require(script.Parent.Parent.Mastery)
 local Palette = require(script.Parent.Parent.Palette)
@@ -412,13 +413,19 @@ local function master(m: Model, at: CFrame, rank: number)
 end
 
 -- `rank`: how well whoever's holding it has mastered it, if they have.
-function Weapon.build(kind: string, at: CFrame, parent: Instance?, rank: number?): Model
+local function make(kind: string, at: CFrame, rank: number): Model
 	local m = Kit.model(nil, "Weapon")
 	m:SetAttribute("Kind", kind)
 	local grip = Kit.block(m, "Grip", Vector3.new(0.3, 0.3, 0.3), at, Palette.White, { fade = 1, shadow = false })
 	m.PrimaryPart = grip;
 	(BUILD[kind] or BUILD.Bat)(m, at)
-	master(m, at, rank or 0)
+	master(m, at, rank)
+	return m
+end
+function Weapon.build(kind: string, at: CFrame, parent: Instance?, rank: number?): Model
+	local m = if at == CFrame.identity then Again.make("weapon " .. kind .. " " .. (rank or 0), function(): { model: Model }
+		return { model = make(kind, at, rank or 0) }
+	end).model else make(kind, at, rank or 0)
 	if parent then
 		m.Parent = parent
 	end
