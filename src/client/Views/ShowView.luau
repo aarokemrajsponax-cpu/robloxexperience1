@@ -378,9 +378,10 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	end
 	Mood.show(want, dt)
 	turn(now, dt)
+	local zero = if plan then Shows.zero(plan) else nil
 	for _, s in skies do
 		if s.live then
-			s.live({ now = now, dt = dt, t = t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place })
+			s.live({ now = now, dt = dt, t = t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, zero = if zero then zero - t else nil })
 		end
 	end
 	TitanView.step(now, plan, t, eye)
