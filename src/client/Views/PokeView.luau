@@ -59,7 +59,7 @@ local function people(): { PokeKit.Person }
 	local function add(model: Model?, id: string, me: boolean, bot: boolean)
 		local root = rootOf(model)
 		if model and root then
-			table.insert(list, { model = model, root = root, id = id, me = me, bot = bot, fighting = bot or model:GetAttribute("Fighter") ~= nil })
+			table.insert(list, { model = model, root = root, id = id, me = me, bot = bot, fighting = mine ~= "home" and (bot or model:GetAttribute("Fighter") ~= nil) })
 		end
 	end
 	for _, p in Players:GetPlayers() do
