@@ -69,8 +69,8 @@ local function twister(): Twister
 		table.insert(tiers, { part = p, up = up, spin = 5.4 - 3.2 * up, turn = k * 1.9 })
 	end
 	-- The wind itself: bright strokes going round, thin at the ends.
-	for k = 0, 11 do
-		local up = 0.03 + k / 11 * 0.9
+	for k = 0, 9 do
+		local up = 0.03 + k / 9 * 0.9
 		local r = wide(up) * 1.05 + 1
 		for side = 0, 1 do
 			for n = -2, 2 do
@@ -216,7 +216,7 @@ end
 
 local Sky: SkyKit.Sky = {
 	build = function(add)
-		SkyKit.clouds(add, { rgb(74, 96, 98), rgb(96, 118, 112), rgb(58, 76, 86) }, 15, 188, 66, 0, 0.05)
+		SkyKit.clouds(add, { rgb(74, 96, 98), rgb(96, 118, 112), rgb(58, 76, 86) }, 12, 188, 72, 0, 0.05)
 	end,
 	live = function(folder)
 		local it: Twister? = nil

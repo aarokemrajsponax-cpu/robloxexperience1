@@ -113,7 +113,7 @@ local function hill(): Hill
 	local rivers: { River } = {}
 	for n, start in { -0.86, -0.22, 0.34, 0.96 } do
 		local a, wide = start, if n == 2 then 20 else 13
-		local steps = 9
+		local steps = 8
 		local was = skin(a, 1) + V(0, 3, 0)
 		for k = 1, steps do
 			a += random:NextNumber(-0.13, 0.13) + (if n == 2 then -0.03 else 0.03)
@@ -133,10 +133,10 @@ local function hill(): Hill
 		local off = CF(was.X, 40, was.Z) * CF(V(was.X, 0, was.Z).Unit * 12)
 		add(Kit.egg(folder, "Pool", V(wide * 4.6, 5, wide * 4.6), home * off, HOT, { material = NEON, fade = 0.25, shadow = false }), off)
 	end
-	for k = 0, 8 do
+	for k = 0, 6 do
 		-- Steam, all along its foot.
-		local a = (k / 8 - 0.5) * 3.4
-		local s = random:NextNumber(46, 74)
+		local a = (k / 6 - 0.5) * 3.2
+		local s = random:NextNumber(58, 88)
 		local off = CF(math.sin(a) * 172, 40 + random:NextNumber(-4, 8), -math.cos(a) * 172)
 		add(Kit.egg(folder, "Steam", V(s * 1.5, s * 0.6, s), home * off * A(0, -a, 0), if k % 2 == 0 then rgb(236, 190, 180) else rgb(206, 150, 148), { fade = 0.18, shadow = false }), off * A(0, -a, 0))
 	end
@@ -156,19 +156,19 @@ local function hill(): Hill
 
 	-- What it throws, and the ash that rolls up out of it.
 	local drops: { Drop } = {}
-	for k = 1, 30 do
+	for k = 1, 22 do
 		local s = random:NextNumber(4.6, 9.5)
 		local p = Kit.egg(folder, "Drop", V(s, s, s * random:NextNumber(2, 3.4)), home, if k % 3 == 0 then PALE elseif k % 3 == 1 then GLOW else HOT, LIT)
 		flock.add(p)
 		table.insert(drops, { part = p, late = random:NextNumber(0, 5), turn = random:NextNumber(0, math.pi * 2), out = random:NextNumber(8, 50), up = random:NextNumber(84, 142), long = random:NextNumber(3.6, 5.2) })
 	end
 	local puffs: { Puff } = {}
-	for k = 1, 17 do
+	for k = 1, 13 do
 		-- (Dark on top, and lit from under.)
 		local p, belly = Kit.egg(folder, "Ash", V(10, 10, 10), home, ASH, PLAIN), Kit.egg(folder, "Belly", V(10, 10, 10), home, HOT, { material = NEON, fade = 0.3, shadow = false })
 		flock.add(p)
 		flock.add(belly)
-		table.insert(puffs, { part = p, belly = belly, late = k / 17, turn = k * 2.4, size = random:NextNumber(0.85, 1.2) })
+		table.insert(puffs, { part = p, belly = belly, late = k / 13, turn = k * 2.4, size = random:NextNumber(0.85, 1.2) })
 	end
 	return { flock = flock, folder = folder, rock = rock, rivers = rivers, drops = drops, puffs = puffs, heart = heart, halo = halo }
 end
@@ -320,16 +320,16 @@ local Sky: SkyKit.Sky = {
 	build = function(add)
 		local random = Random.new(17)
 		local mouth = foot().Position
-		for k = 1, 13 do
+		for k = 1, 10 do
 			-- (Never between the island and its mouth.)
 			local a = TURN + 0.95 + (k * 0.618 % 1) * (math.pi * 2 - 1.9)
-			local out = 90 + k * 17
+			local out = 90 + k * 22
 			local at = CF(SkyKit.C + V(math.sin(a) * out, 184 + k % 3 * 16, math.cos(a) * out)) * A(0, a, 0)
 			local big = random:NextNumber(62, 86)
 			local near = 1 - math.clamp(((at.Position - mouth) * V(1, 0, 1)).Magnitude / 700, 0, 1)
-			for n, l in { { 0, 0.04, 0, 1.12, 0.62 }, { -0.62, -0.02, 0.12, 0.8, 0.6 }, { 0.58, 0, -0.1, 0.92, 0.58 }, { -0.14, 0.24, -0.08, 0.76, 0.8 }, { 0, -0.12, 0.02, 1.06, 0.5 } } do
+			for n, l in { { 0, 0.04, 0, 1.12, 0.62 }, { -0.62, -0.02, 0.12, 0.8, 0.6 }, { 0.5, 0.12, -0.1, 0.94, 0.68 }, { 0, -0.12, 0.02, 1.06, 0.5 } } do
 				local w = big * l[4]
-				local under = n == 5
+				local under = n == 4
 				local tint = if under then rgb(120, 58, 58):Lerp(rgb(255, 112, 62), near) else DARK:Lerp(ASH, random:NextNumber(0.1, 0.9))
 				add(Kit.egg(SkyKit.HOLD, "Cloud", V(w * 1.2, w * l[5], w), at * CF(l[1] * big, l[2] * big, l[3] * big), tint, PLAIN), { wheel = 0.006, cloud = true })
 			end
@@ -370,8 +370,8 @@ local Sky: SkyKit.Sky = {
 	light = { time = 18.2, bright = 1.5, ambient = rgb(112, 72, 84), outdoor = rgb(134, 82, 88), top = rgb(255, 150, 96), exposure = 0.04, air = 0.29, haze = 2, airColour = rgb(170, 70, 62), airFade = rgb(74, 26, 46), tint = rgb(255, 242, 234), contrast = 0.16, bloom = 0.55 },
 	air = "cinders",
 	strike = bomb,
-	giant = { pet = "bear", coat = "+Molten", size = 54, way = "walk", pitch = 0.6, far = 290, high = SEA - 14, speed = 0.045 },
-	giantName = "MAGMA BEAR",
+	giant = { pet = "tiger", coat = "+Molten", size = 54, way = "walk", pitch = 0.6, far = 290, high = SEA - 14, speed = 0.045 },
+	giantName = "MAGMA TIGER",
 	aura = "Fire",
 	tune = "tempest",
 }

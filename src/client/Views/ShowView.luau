@@ -389,7 +389,7 @@ function ShowView.step(now: number, dt: number, plan: Shows.Plan?, t: number, at
 	for _, s in skies do
 		s.t = if s.going then s.t + dt else t - s.began
 		if s.live then
-			s.live({ now = now, dt = dt, t = s.t, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, act = s.act, began = s.began })
+			s.live({ now = now, dt = dt, t = s.t, long = if s.act then s.act.to - s.began else S.act, here = smooth(s.here), eye = eye, calm = Effects.calm, place = place, act = s.act, began = s.began })
 		end
 	end
 	TitanView.step(now, plan, t, eye)

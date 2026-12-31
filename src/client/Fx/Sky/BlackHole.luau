@@ -29,8 +29,9 @@ local HIGH, OUT = 236, 372 -- ...how high, and how far off as it comes
 local CLOSER = 0.24 -- how much of the way here it comes in the end
 local R = 50 -- how big: everything else is so many of these
 
-local function hole(t: number): Vector3
-	local near = 1 - CLOSER * (1 - math.exp(-math.max(0, t) / 24))
+-- (`x`: how far through its part of the show, 0 to 1.)
+local function hole(x: number): Vector3
+	local near = 1 - CLOSER * math.clamp(x, 0, 1) ^ 0.7
 	return SkyKit.C + V(math.sin(TURN) * OUT, HIGH, math.cos(TURN) * OUT) * near
 end
 -- How the wheel of light lies: nearly edge on, and tipped to one side.
@@ -51,7 +52,7 @@ local function build(): Hole
 
 	-- The wheel: white hot by the hole and dark violet at its edge, faster the further in.
 	local bars: { Bar } = {}
-	for k, x in { { 1.5, 0.2, 26, 0 }, { 1.78, 0.34, 28, 0.06 }, { 2.16, 0.44, 30, 0.24 }, { 2.62, 0.5, 30, 0.46 }, { 3.14, 0.56, 30, 0.68 } } do
+	for k, x in { { 1.5, 0.2, 22, 0 }, { 1.78, 0.34, 24, 0.06 }, { 2.16, 0.44, 26, 0.24 }, { 2.62, 0.5, 26, 0.46 }, { 3.14, 0.56, 26, 0.68 } } do
 		local out, wide, count = x[1] * R, x[2] * R, x[3]
 		local tint = ({ CREAM, PEACH, ROSE, VIOLET, DEEP })[k]
 		for n = 1, count do
@@ -65,9 +66,9 @@ local function build(): Hole
 	-- What faces whoever's looking: the thin ring of light right round it, the far side of the wheel bent up over
 	-- the top of it, and the glow behind.
 	local front = Flock.group()
-	for n = 1, 40 do
-		local a = n / 40 * TAU
-		flock.add(Kit.block(folder, "Ring", V(R * 0.2, R * 0.045, R * 0.045), CF(), CREAM, lit(0)), front, A(0, 0, a) * CF(0, R * 1.07, 0))
+	for n = 1, 32 do
+		local a = n / 32 * TAU
+		flock.add(Kit.block(folder, "Ring", V(R * 0.24, R * 0.045, R * 0.045), CF(), CREAM, lit(0)), front, A(0, 0, a) * CF(0, R * 1.07, 0))
 	end
 	for n = 0, 25 do
 		local x = n / 25
@@ -123,7 +124,7 @@ end
 
 local function draw(h: Hole, n: SkyKit.Now)
 	local f, t = h.flock, n.t
-	local at = hole(t)
+	local at = hole(t / n.long)
 	-- (It opens: the wheel first drawn right in, then let out.)
 	local open = 0.25 + 0.75 * n.here
 	f.move(h.ball, CF(at))
@@ -162,12 +163,12 @@ end
 -- and for a moment there's a tiny black hole where it hit
 ---------------------------------------------------------------------------------------------------
 local FLIES = 1.7
-local TAIL = 13
+local TAIL = 10
 local star: Strikes.Kind = {
 	falls = FLIES, stays = 2.6,
 	make = function(f, at, seed, small)
 		local size = if small then 0.34 else 1
-		local from = if small then at + V(3, 17, 3) else hole(1e9)
+		local from = if small then at + V(3, 17, 3) else hole(1)
 		local round = seed * 2.4
 		local function where(k: number): Vector3
 			-- (Straight at it from far off, and then round and round, closer and closer.)
@@ -189,12 +190,12 @@ local star: Strikes.Kind = {
 		local pit = Kit.ball(f, "Pit", 1, CF(at), BLACK, { fade = 1, shadow = false })
 		local rings: { { part: Part, turn: number, wide: number, tip: CFrame } } = {}
 		for n, wide in { 4.6, 6.6 } do
-			for k = 1, 16 do
-				table.insert(rings, { part = Kit.block(f, "Wheel", V(TAU * wide / 16 * 1.14 * size, 0.24 * size, (if n == 1 then 0.7 else 1.1) * size), CF(at), if n == 1 then CREAM else ROSE, lit(1)), turn = k / 16 * TAU, wide = wide, tip = A(0.34, 0, 0.16) })
+			for k = 1, 11 do
+				table.insert(rings, { part = Kit.block(f, "Wheel", V(TAU * wide / 11 * 1.16 * size, 0.24 * size, (if n == 1 then 0.7 else 1.1) * size), CF(at), if n == 1 then CREAM else ROSE, lit(1)), turn = k / 11 * TAU, wide = wide, tip = A(0.34, 0, 0.16) })
 			end
 		end
 		local sparks: { Part } = {}
-		for k = 1, 9 do
+		for k = 1, 6 do
 			table.insert(sparks, Kit.egg(f, "Spark", V(0.7, 0.7, 3.4) * size, CF(at), if k % 2 == 0 then CREAM else rgb(190, 160, 255), lit(1)))
 		end
 		return function(t)
@@ -207,7 +208,7 @@ local star: Strikes.Kind = {
 			end
 			halo.CFrame, halo.Transparency = CF(there), if flying then 0.6 else 1
 			for n, p in tail do
-				local b = k - n * 0.016
+				local b = k - n * 0.019
 				if flying and b > 0 then
 					local spot = where(b)
 					p.CFrame = CFrame.lookAt(spot, where(b + 0.012) + V(0, 0.01, 0))
@@ -256,7 +257,7 @@ local Sky: SkyKit.Sky = {
 	-- Stars, all over: the ones it hasn't had yet.
 	build = function(add)
 		local random = Random.new(41)
-		for k = 1, 54 do
+		for k = 1, 44 do
 			local a, up = random:NextNumber(0, TAU), random:NextNumber(0.12, 1.25)
 			local s = random:NextNumber(1.6, 3.6)
 			local at = SkyKit.C + V(math.sin(a) * math.cos(up), math.sin(up), math.cos(a) * math.cos(up)) * 420
