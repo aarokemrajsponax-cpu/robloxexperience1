@@ -1338,7 +1338,7 @@ do
 	ask(cat, "open", 1)
 	tick(0.8)
 	local said = lastSent("Show")
-	check("a pet hatches, joins the collection and is told to its owner", #save.pets == 1 and #save.hatching == 0 and said.to == cat and said.args[1].kind == "hatched" and said.args[1].id == save.pets[1].id and said.args[1].new == true and shelf:GetAttribute("Pets") == "1:" .. save.pets[1].id .. ":1:" .. (save.pets[1].finish or ""))
+	check("a pet hatches, joins the collection and is told to its owner", #save.pets == 1 and #save.hatching == 0 and said.to == cat and said.args[1].kind == "hatched" and said.args[1].id == save.pets[1].id and said.args[1].new == true and shelf:GetAttribute("Pets") == "1:" .. save.pets[1].id .. ":1:" .. (save.pets[1].finish or "") .. ":")
 	check("...and walks with them from then on", cat:GetAttribute("Buddy") == save.pets[1].id .. ":" .. (save.pets[1].finish or "") .. ":1")
 	check("...and the arrow moves on", save.step == 2)
 	local income = Economy.income(save.pets, save.spaces)
@@ -1552,6 +1552,65 @@ do
 	ask(dan, "open", 4)
 	local heard = lastSent("News")
 	check("a Celestial pet is news for the whole server", heard ~= nil and heard.args[1].kind == "hatched" and heard.args[1].name == "Dan" and Load.module("src/shared/Pets").byId[heard.args[1].id].rarity == "Celestial")
+	-- World numbers: real ones, or none.
+	local first = save.pets[#save.pets]
+	check("with Roblox's count out of reach a fine pet has no number, and nobody's told one", first.no == nil and heard.args[1].no == nil and #shownSince("numbered", 1) == 0)
+	do
+		local counts = {}
+		Load.board = {
+			IncrementAsync = function(_, key, by)
+				counts[key] = (counts[key] or 0) + by
+				return counts[key]
+			end,
+			SetAsync = function() end,
+			GetSortedAsync = function()
+				return {
+					GetCurrentPage = function()
+						local list = {}
+						for key, value in counts do
+							table.insert(list, { key = key, value = value })
+						end
+						return list
+					end,
+				}
+			end,
+		}
+		for _, pet in Load.module("src/shared/Pets").list do
+			counts[pet.id] = 41
+		end
+		table.clear(Load.sent)
+		table.insert(save.hatching, { nest = 4, rarity = "Mythic", opens = 0, of = 5 })
+		ask(dan, "open", 4)
+		tick(0.5)
+		local pet, news, told = save.pets[#save.pets], lastSent("News"), shownSince("numbered", 1)
+		check("a Mythic pet gets the next number there is in the world, for good", pet.no == 42 and #told == 1 and told[1].uid == pet.uid and told[1].no == 42, pet.no)
+		check("...everyone's told it once, with its number", news.args[1].kind == "hatched" and news.args[1].id == pet.id and news.args[1].no == 42)
+		local where = Storage.Homes["Home" .. homeOf(dan).k]
+		check("...and it's on its stand for everybody", string.find(where:GetAttribute("Pets"), pet.uid .. ":" .. pet.id .. ":1:" .. (pet.finish or "") .. ":42", 1, true) ~= nil, where:GetAttribute("Pets"))
+		check("...the Pet Book knows how many there have been", Storage.Counts:GetAttribute(pet.id) == 42)
+		from = #Load.sent + 1
+		table.insert(save.hatching, { nest = 4, rarity = "Epic", opens = 0, of = 5 })
+		ask(dan, "open", 4)
+		tick(5)
+		check("an Epic one hasn't a number", save.pets[#save.pets].no == nil and #shownSince("numbered", from) == 0)
+		local twins = { uid = 9001, id = "dragon", level = 1, no = 12 }
+		for _, o in { twins, { uid = 9002, id = "dragon", level = 1, no = 7 }, { uid = 9003, id = "dragon", level = 1 } } do
+			table.insert(save.pets, o)
+		end
+		ask(dan, "fuse", 9001)
+		check("three fused keep the lowest number", twins.finish == "Gold" and twins.no == 7, twins.no)
+		-- (One that couldn't be had at the time is asked for again the next time they're here.)
+		local id = dan.UserId
+		quit(dan)
+		dan = join("Dan", id)
+		tick(9)
+		local again
+		for _, o in homeOf(dan).save.pets do
+			again = if o.uid == first.uid then o else again
+		end
+		check("a fine pet that went without gets its number the next time they come", again ~= nil and again.no == 42 and counts[first.id] == 42, again and again.no)
+		Load.board = nil
+	end
 	quit(dan)
 end
 do

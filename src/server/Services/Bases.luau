@@ -26,6 +26,7 @@ local Guard = require(script.Parent.Parent.Guard)
 local Motion = require(script.Parent.Parent.Motion)
 local Bodies = require(script.Parent.Bodies)
 local Data = require(script.Parent.Data)
+local Numbers = require(script.Parent.Numbers)
 
 local E = Config.Economy
 local Bases = {}
@@ -136,7 +137,7 @@ local function publish(home: Home)
 	end
 	local pets, nests = {}, {}
 	for _, pet in Economy.shown(home.save.pets, home.save.spaces) do
-		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level .. ":" .. (Pets.coat(pet) or ""))
+		table.insert(pets, pet.uid .. ":" .. pet.id .. ":" .. pet.level .. ":" .. (Pets.coat(pet) or "") .. ":" .. (pet.no or ""))
 	end
 	local buddy = Economy.buddy(home.save.pets, home.save.buddy)
 	home.player:SetAttribute("Buddy", if buddy then buddy.id .. ":" .. (Pets.coat(buddy) or "") .. ":" .. buddy.uid else nil)
@@ -362,6 +363,18 @@ local function stamp(home: Home, id: string, finish: string?)
 	show(home.player, "stamp", { id = id, finish = finish, amount = paid, page = if have == all and table.find(Economy.RARITIES, rarity) then rarity else nil })
 end
 
+-- A fine pet's number in the world (Services/Numbers), put on it when it comes. nil: it couldn't be had just
+-- now, and it's asked for again the next time they're here.
+local function number(home: Home, pet: Economy.Owned): number?
+	local n = Numbers.take(pet.id)
+	if not n or homes[home.player] ~= home or not table.find(home.save.pets, pet) then
+		return nil
+	end
+	pet.no = n
+	changed(home, true)
+	return n
+end
+
 local function hatch(home: Home, nest: number)
 	local s = home.save
 	for k, h in s.hatching do
@@ -387,8 +400,26 @@ local function hatch(home: Home, nest: number)
 			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, first = s.step == First.OPEN and #s.pets == 1, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
 			stamp(home, pet.id, finish)
 			-- (The best ones, the whole server hears about.)
-			if Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
-				news({ kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
+			local about = { kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish, no = nil :: number? }
+			if Pets.numbered(pet.rarity) and not Data.trying(home.player) then
+				-- (Told with its number, unless that's a long time coming.)
+				local told = false
+				local function tellAll(no: number?)
+					if not told then
+						told, about.no = true, no
+						news(about)
+					end
+				end
+				task.delay(Config.Numbers.wait, tellAll)
+				task.spawn(function()
+					local no = number(home, owned)
+					if no then
+						show(home.player, "numbered", { id = pet.id, uid = owned.uid, no = no })
+					end
+					tellAll(no)
+				end)
+			elseif Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
+				news(about)
 			end
 			fill(home)
 			if s.step == First.OPEN then
@@ -554,7 +585,8 @@ function ASK.sellPet(home, uid)
 		changed(home, true)
 	end
 end
--- Three alike become one in the next finish. It keeps the most any of them had learnt, and the best mutation.
+-- Three alike become one in the next finish. It keeps the most any of them had learnt, the best mutation and the
+-- lowest number.
 function ASK.fuse(home, uid)
 	local pet = petOf(home, uid)
 	local finish = pet and Economy.finer(pet.finish)
@@ -569,6 +601,7 @@ function ASK.fuse(home, uid)
 	for k = 1, Config.Fuse - 1 do
 		local other = twins[k]
 		pet.level = math.max(pet.level, other.level)
+		pet.no = if pet.no and other.no then math.min(pet.no, other.no) else pet.no or other.no
 		if other.mutation and Economy.takes(pet, other.mutation) then
 			pet.mutation = other.mutation
 		end
@@ -1001,6 +1034,19 @@ local function opened(player: Player, save: Data.Save)
 	publish(home)
 	tell(home)
 	Bases.onOpened(player)
+	-- (Any fine pet that hasn't its number: from before there were any, or when it couldn't be had.)
+	if not Data.trying(player) then
+		task.delay(6, function()
+			for _, pet in table.clone(save.pets) do
+				if homes[player] ~= home then
+					return
+				elseif not pet.no and Pets.numbered(Pets.byId[pet.id].rarity) then
+					number(home, pet)
+					task.wait(0.4)
+				end
+			end
+		end)
+	end
 end
 
 local function closed(player: Player, save: Data.Save)

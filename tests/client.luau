@@ -685,6 +685,65 @@ do
 		other:SetAttribute(name, was[i])
 	end
 end
+-- The big stand: the rarest pet anybody has out.
+do
+	local Rarest, Spare = Load.module("src/client/Views/RarestView"), Load.module("src/client/Spare")
+	local shelf = Storage:FindFirstChild("Homes")
+	local was = {}
+	for k = 1, Plot.COUNT do
+		local h = shelf:FindFirstChild("Home" .. k)
+		was[k] = { h:GetAttribute("Owner"), h:GetAttribute("OwnerName"), h:GetAttribute("Pets") }
+		for _, name in { "Owner", "OwnerName", "Pets" } do
+			h:SetAttribute(name, nil)
+		end
+	end
+	local function home(k, name, pets)
+		local h = shelf:FindFirstChild("Home" .. k)
+		h:SetAttribute("Owner", 70 + k)
+		h:SetAttribute("OwnerName", name)
+		h:SetAttribute("Pets", pets)
+	end
+	local yours, clock = 0, 100
+	local before = Rarest.onYours
+	Rarest.onYours = function()
+		yours += 1
+	end
+	local function look()
+		for _ = 1, 60 do
+			Spare.frame()
+			clock += 0.05
+			Rarest.step(clock, Plot.CENTRE, 1)
+		end
+	end
+	local lobby = Workspace:FindFirstChild("Lobby")
+	local board = lobby and lobby:FindFirstChild("Rarest") and lobby.Rarest:FindFirstChild("Board")
+	local function says(name)
+		return board and board:FindFirstChild(name, true).Text
+	end
+	local function up()
+		local f = Workspace:FindFirstChild("BigStand")
+		return f and #f:GetChildren() or 0
+	end
+	look()
+	check("the big stand's empty when nobody has a pet out", up() == 0 and (not board or says("Pet") == "Could be yours"))
+	home(1, "Me", "1:pup:9:Starlit:,2:dragon:1::30")
+	home(3, "Milo", "4:pup:1::,5:dragon:1::8")
+	look()
+	check("the rarest pet anybody has is on it: its kind first, and between two alike the lowest number", up() == 1 and Rarest.best(shelf).owner == 73 and Rarest.best(shelf).no == 8 and (not board or (says("Pet") == "Ember Dragon #8" and says("Whose") == "Milo's")), says("Pet"))
+	home(1, "Me", "1:pup:9:Starlit:,2:dragon:1::30,6:raven:1::")
+	look()
+	check("...and whoever gets a rarer one has the stand, and is told once", up() == 1 and yours == 1 and Rarest.best(shelf).id == "raven" and (not board or says("Whose") == "It's yours!"), yours)
+	home(3, "Milo", "")
+	look()
+	Rarest.stop()
+	check("...nobody's told again for somebody leaving, and off the island there's nothing there", yours == 1 and up() == 0)
+	Rarest.onYours = before
+	for k, w in was do
+		for i, name in { "Owner", "OwnerName", "Pets" } do
+			shelf:FindFirstChild("Home" .. k):SetAttribute(name, w[i])
+		end
+	end
+end
 -- The picture sheets: fetched at the start, and done without when Roblox won't hand one over.
 do
 	local Art = Load.module("src/shared/Art")

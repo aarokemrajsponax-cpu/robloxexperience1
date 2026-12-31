@@ -10,7 +10,7 @@ local Doors = {}
 local SHUT, OPEN = 0.5, 0.55
 local LEAST = 1.15 -- from starting to shut to starting to open: time to read where you're going
 local gui: ScreenGui? = nil
-local left: Frame, right: Frame, title: TextLabel, arrows: { Frame }
+local left: Frame, right: Frame, title: TextLabel, small: TextLabel, arrows: { Frame }
 local at = 0 -- 0 open, 1 shut
 local want = 0
 local since = 0
@@ -45,6 +45,12 @@ function Doors.mount(parent: Instance)
 	title.Position = UDim2.fromScale(0.5, 0.5)
 	title.ZIndex = 5
 	Look.outline(title, 5)
+	small = Look.text(g, "Small", 16, true, Look.LILAC)
+	small.AnchorPoint = Vector2.new(0.5, 1)
+	small.Position = UDim2.new(0.5, 0, 1, -34)
+	small.ZIndex = 5
+	small.Text = ""
+	Look.outline(small, 2)
 	arrows = {}
 	for k = 1, 3 do
 		local a = Look.box(g, "Arrow" .. k, UDim2.fromOffset(64, 34))
@@ -65,14 +71,17 @@ function Doors.shut(text: string, goingUp: boolean)
 	want, since, up, due, patient = 1, 0, goingUp, false, false
 	if title then
 		title.Text = text
+		small.Text = ""
 	end
 	if gui then
 		gui.Enabled = true
 	end
 end
 -- Shut from the first moment, while the game loads.
-function Doors.begin(text: string)
+-- (`note`: small, along the bottom.)
+function Doors.begin(text: string, note: string?)
 	Doors.shut(text, true)
+	small.Text = note or ""
 	at, since = 1, -4 -- (more time than usual for whatever is still loading)
 end
 -- Still shut, and this is why.
@@ -108,6 +117,7 @@ function Doors.step(dt: number)
 	left.Position = UDim2.fromScale(-0.5 + x * 0.5, 0)
 	right.Position = UDim2.fromScale(1 - x * 0.5, 0)
 	title.TextTransparency = 1 - math.clamp((at - 0.7) / 0.3, 0, 1)
+	small.TextTransparency = title.TextTransparency
 	for k, a in arrows do
 		local t = (since * 1.6 + k / 3) % 1
 		a.Rotation = if up then 0 else 180

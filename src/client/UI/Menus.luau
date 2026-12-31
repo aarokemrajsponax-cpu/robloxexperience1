@@ -323,7 +323,7 @@ local function mine(w: Panel.Window)
 		fuse.AnchorPoint = Vector2.new(1, 0)
 		fuse.Position = UDim2.new(1, -8, 0, 8)
 	end
-	local title = Pets.title(current.id, Pets.coat(current))
+	local title = Pets.title(current.id, Pets.coat(current)) .. (if current.no then " #" .. Short.exact(current.no) else "")
 	words(d, "Name", title, math.min(if w.small then 18 else 24, math.floor((side - 12) / (#title * 0.54))), artHigh, true)
 	words(d, "Rarity", Pets.tier(about.rarity) .. "  ·  Level " .. current.level .. " of " .. E.petLevels, if w.small then 13 else 16, artHigh + (if w.small then 21 else 29), true)
 	words(d, "Income", Short.money(Economy.petIncome(current)) .. " a second", if w.small then 16 else 20, artHigh + (if w.small then 38 else 52), true, GREEN)
@@ -516,6 +516,19 @@ local function book(w: Panel.Window)
 		name.Position, name.Size = UDim2.fromOffset(4, high - text), UDim2.fromOffset(pw - 8, if w.small then 18 else 30)
 		words(f, "Odds", string.format("%d%% chance", math.floor(o.chance * 100 + 0.5)), if w.small then 14 else 20, high - (if w.small then 34 else 64), true, Palette.Yellow)
 		words(f, "Income", Short.money(Economy.petIncome({ uid = 0, id = o.id, level = 1 })) .. "/s", if w.small then 13 else 17, high - (if w.small then 18 else 34), true, GREEN)
+		-- (The finest are counted, all over the world: what the next one to hatch will be. A real number, or none.)
+		local counts = ReplicatedStorage:FindFirstChild("Counts")
+		local ever = if Pets.numbered(p.rarity) and counts then counts:GetAttribute(p.id) else nil
+		if type(ever) == "number" then
+			local tall = if w.small then 16 else 24
+			local plate = Look.box(f, "Next", UDim2.fromOffset(math.min(pw - 10, if w.small then 92 else 142), tall), UDim2.new(0.5, 0, 0, high - text - tall - 1), Look.INK, 0.25)
+			plate.AnchorPoint = Vector2.new(0.5, 0)
+			plate.ZIndex = 3
+			Look.round(plate, -1)
+			local t = Look.text(plate, "Text", if w.small then 12 else 16, true, Palette.Yellow)
+			t.Size = UDim2.fromScale(1, 1)
+			t.Text = "Next is #" .. Short.exact(ever + 1)
+		end
 		if isNew then
 			local tag = Look.box(f, "New", UDim2.fromOffset(if w.small then 40 else 58, if w.small then 18 else 26), UDim2.fromOffset(5, 5), Palette.Yellow)
 			tag.ZIndex = 3
@@ -2627,7 +2640,7 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 			return table.concat(bits, " ")
 		end,
 	},
-	Owner = { title = "Owner", icon = "Crown", draw = OwnerPanel.draw, of = OwnerPanel.of },
+	Owner = { title = "Owner  -  " .. Config.Update, icon = "Crown", draw = OwnerPanel.draw, of = OwnerPanel.of },
 	Guide = { title = "How to play", icon = "Star", high = 470, draw = function(w)
 		tabs(w, { { "Mine", "The game" }, { "Twists", "Twists" }, { "Surprises", "Surprises" } })
 		if tab == "Twists" then

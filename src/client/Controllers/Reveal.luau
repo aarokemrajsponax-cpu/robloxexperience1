@@ -46,7 +46,7 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local Reveal = {}
 Reveal.sharing = false -- a picture's being taken of it
 
-export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string? }
+export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string?, no: number? }
 
 -- Where it happens: out in front of the base, on the avenue, looking back at the house (from the base's own frame).
 local LAWN = CF(0, 0, 11) * A(0, math.pi, 0)
@@ -170,6 +170,7 @@ local function say(e: Hatched, finish: string?)
 		elseif Config.Rarities[pet.rarity].event then string.format("Only from Vespera. %d%% of her cocoons have one.", math.floor(chance * 100 + 0.5))
 		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
 	)
+	parts.noText.Text = if e.no then "#" .. Short.exact(e.no) .. " EVER" else ""
 	parts.go.Text = (if e.out then "" else "It rests until there's a stand free.  ") .. "Press to carry on"
 end
 
@@ -284,6 +285,16 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	t.Size = UDim2.fromScale(1, 1)
 	t.Text = "NEW!"
 	parts.new = new
+	-- (The other corner: which one of its kind this is, in the whole world. Only the finest have a number.)
+	local no = Look.box(g, "Number", UDim2.fromOffset(if small then 116 else 176, if small then 32 else 48), UDim2.new(0.5, if fits < 1 then 0 else -(wide / 2 - (if small then 44 else 66)), 1, -high * fits - (if small then 12 else 38)), Look.INK)
+	no.AnchorPoint = Vector2.new(0.5, 0.5)
+	no.Rotation = if fits < 1 then 0 else -5
+	no.ZIndex = 3
+	Look.round(no, 12)
+	Look.edge(no, Palette.Yellow, 3)
+	parts.noText = Look.text(no, "Text", if small then 20 else 30, true, Palette.Yellow)
+	parts.noText.Size = UDim2.fromScale(1, 1)
+	parts.no = no
 	-- (Beside the card, under a thumb: only for a pet somebody would want to show.)
 	local send = Look.button(g, "Share", UDim2.fromOffset(if small then 104 else 150, if small then 46 else 62), Palette.Blue, "Share", if small then 20 else 27, Reveal.share)
 	send.AnchorPoint = Vector2.new(0, 1)
@@ -296,7 +307,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	send.Visible = false
 	parts.share = send
 	-- (Another size of screen, in the middle of one.)
-	parts.card.Visible, parts.foot.Visible, parts.new.Visible = false, false, false
+	parts.card.Visible, parts.foot.Visible, parts.new.Visible, parts.no.Visible = false, false, false, false
 	if running then
 		on.Enabled = true
 		say(running.e, running.e.finish)
@@ -434,6 +445,20 @@ function Reveal.first(e: Hatched, base: CFrame, words: string?)
 	table.insert(queue, { e = e, frame = base, words = words or (Pets.title(e.id, e.finish) .. " is yours!") })
 	if not running then
 		begin(false)
+	end
+end
+
+-- Its number in the world has come, a moment after it hatched: on the card, if that's still to be seen.
+function Reveal.number(uid: number, no: number)
+	for _, n in queue do
+		if n.e.uid == uid then
+			n.e.no = no
+		end
+	end
+	local r = running
+	if r and r.e.uid == uid then
+		r.e.no = no
+		parts.noText.Text = "#" .. Short.exact(no) .. " EVER"
 	end
 end
 
@@ -1093,6 +1118,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	local s = if r.landed then r.age - r.down else 0
 	parts.card.Visible, parts.foot.Visible = on, on
 	parts.new.Visible = on and e.new and s > 0.35
+	parts.no.Visible = on and e.no ~= nil and s > 0.35
 	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 0.5
 	parts.go.TextTransparency = if s > 0.7 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
 	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1))) * fits

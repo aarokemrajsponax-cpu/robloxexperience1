@@ -530,6 +530,7 @@ local function planting(parent: Instance)
 	for _, s in Plot.Shops do
 		shops[s.turn] = true
 	end
+	shops[Plot.Rarest.turn] = true
 	for k = 1, Plot.COUNT - 1 do
 		local turn, colour = k * 40 + 20, if k % 2 == 0 then Palette.Gold else Palette.Blossom
 		if shops[turn] then
@@ -661,6 +662,35 @@ local function park(parent: Instance)
 	end
 end
 
+-- The big stand, at the back of the plaza: steps, a gold hoop behind whatever's on it, and a sign for its name and
+-- whose it is. (What's on it is each screen's own to draw: client/Views/RarestView.)
+local function rarest(parent: Instance)
+	local R = Plot.Rarest
+	local c = Plot.around(R.turn, R.far)
+	local m = Kit.model(parent, "Rarest")
+	for n, s in { { 21, 1, 0.5 }, { 17.5, 1, 1.5 }, { 13.6, R.high - 2, (R.high + 2) / 2 } } do
+		Kit.cylinder(m, "Step", s[1], s[2], c * CF(0, s[3], 0), if n == 3 then Palette.Slate else Palette.Trim, { solid = true, shadow = false })
+		Kit.cylinder(m, "StepLine", s[1] + 0.3, 0.24, c * CF(0, s[3] + s[2] / 2 - 0.2, 0), Palette.Gold, GILT)
+	end
+	Kit.cylinder(m, "Top", 11.6, 0.2, c * CF(0, R.high + 0.05, 0), shade(Palette.Gold, 0.35), { material = Neon, fade = 0.35, shadow = false })
+	local mid = c * CF(0, R.high + 7.6, -5.4)
+	Kit.ring(m, "Hoop", 17.6, 1, 1.2, mid * A(math.rad(90), 0, 0), { Palette.Gold }, 28, GILT)
+	Kit.ring(m, "HoopGlow", 16.1, 0.4, 0.7, mid * A(math.rad(90), 0, 0), { Palette.Warm }, 28, { material = Neon, shadow = false })
+	Scenery.crown(m, mid * CF(0, 9.4, 0) * A(0, math.pi, 0), 5.4)
+	for _, s in { -1, 1 } do
+		Kit.cylinder(m, "Post", 1.7, 9, c * CF(s * 9.3, 6.4, 1.4), Palette.Trim, { shadow = false })
+		Kit.cylinder(m, "PostBand", 2.1, 0.5, c * CF(s * 9.3, 10.6, 1.4), Palette.Gold, GILT)
+		Scenery.lantern(m, c * CF(s * 9.3, 10.9, 1.4), 1.5)
+	end
+	-- (Leaning back, to be read from the path.)
+	Scenery.sign(m, "Board", V(15, 5, 0.5), c * CF(0, 4, 9.4) * A(0, math.pi, 0) * A(math.rad(16), 0, 0), {
+		{ name = "Heading", text = "RAREST PET HERE", size = 44, colour = Palette.Yellow, y = 0.03, high = 0.27 },
+		{ name = "Pet", text = "Could be yours", size = 72, y = 0.3, high = 0.38 },
+		{ name = "Whose", text = "", size = 46, colour = Palette.Lilac, y = 0.69, high = 0.27 },
+	}, Palette.Gold)
+	light(m, c.Position + V(0, R.high + 5, 0), 26)
+end
+
 function Lobby.build(parent: Instance): Model
 	local folder = Kit.place("Lobby")
 	local small = Instance.new("Folder")
@@ -677,6 +707,7 @@ function Lobby.build(parent: Instance): Model
 	end
 	fountain(folder, 20)
 	fountain(folder, -20)
+	rarest(folder)
 	welcome(folder)
 	planting(folder)
 	park(folder)

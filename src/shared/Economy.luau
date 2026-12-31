@@ -10,7 +10,7 @@ local Pets = require(script.Parent.Pets)
 local E = Config.Economy
 local Economy = {}
 
-export type Owned = { uid: number, id: string, level: number, finish: string?, mutation: string? }
+export type Owned = { uid: number, id: string, level: number, finish: string?, mutation: string?, no: number? } -- (`no`: its number in the world, Pets.numbered)
 export type Hatching = { nest: number, rarity: string, opens: number, of: number }
 
 -- Seconds till the last of these is ready.

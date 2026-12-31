@@ -487,6 +487,26 @@ function SHOW.holo()
 	local Holo = Load.module("src/client/Views/Holo")
 	Holo.step(1, V.new(0, 20, 1400), 4)
 end
+-- The big stand, with the rarest pet anybody has (LOOK_PET, or Holo's list).
+function SHOW.rarest()
+	SHOW.holo()
+	local home = Load.dm:GetService("ReplicatedStorage").Homes.Home3
+	home:SetAttribute("Pets", "1:" .. (process.env.LOOK_PET or "kraken") .. ":1::3")
+	local Rarest = Load.module("src/client/Views/RarestView")
+	local Spare = Load.module("src/client/Spare")
+	for k = 1, 60 do
+		Spare.frame()
+		Rarest.step(1 + k / 60, V.new(0, 20, 1400), 4)
+	end
+	-- (Nothing here works the welds, so they're worked out by hand: the root's first.)
+	for pass = 1, 2 do
+		for _, w in W.BigStand:GetDescendants() do
+			if w:IsA("Weld") and (w.Part0.Parent == nil or w.Part0.Anchored) == (pass == 1) then
+				w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+			end
+		end
+	end
+end
 -- What the world is furnished with, in a row.
 function SHOW.scenery()
 	SHOW.floor(40, 24)

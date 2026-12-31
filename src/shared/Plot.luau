@@ -114,6 +114,10 @@ Plot.Shops = {
 	{ name = "Leaders", title = "TOP PLAYERS", turn = 260, far = 72 },
 } :: { Shop }
 
+-- The big stand, with the rarest pet anybody here has on it (client/Views/RarestView): where, how high its top
+-- is, and how many times its own size a pet is up there.
+Plot.Rarest = { turn = 180, far = 71, high = 5.6, size = 2.7 }
+
 -- What there is to see on the island, for somebody who hasn't been out of their base much (Shared/Ideas): where
 -- to stand to look at it, and how near that has to be to count. `deep`: out past the shops, by the avenue.
 export type Sight = { id: string, at: Vector3, near: number, deep: boolean }

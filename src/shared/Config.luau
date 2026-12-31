@@ -671,6 +671,10 @@ local Config = {
 		Starlit = { order = 2, chance = 0.5, worth = 5, name = "Starlit" },
 	} :: { [string]: { order: number, chance: number, worth: number, name: string } },
 
+	-- World numbers: a pet from this kind up gets the next one there is as it hatches ("#3": the third of its
+	-- kind ever, on any server). Real ones only (Services/Numbers): nobody's shown one that was made up.
+	Numbers = { from = "Mythic", every = 150, wait = 4 },
+
 	-- Mutations: what the owner's shows leave on a pet (Config.Shows): they aren't hatched, and never sold.
 	-- `worth` is times what the pet would earn, on top of its finish. A pet has one, and only a better one
 	-- takes its place.
@@ -782,6 +786,10 @@ local Config = {
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever
 	-- owns the experience on Roblox.) It goes by the UserId: a name can be taken by someone else.
 	Owner = { userId = 11988396018, name = "Tyler" },
+	-- Which copy of the game this is, by when it was finished (Eastern time). Only the owner sees it, as the game
+	-- loads and in their panel: if a phone says an older one, the newest hasn't been published yet. Change it with
+	-- every push.
+	Update = "31 Dec 2026, 6pm",
 
 	-- Friends on Roblox, on the same server: each one's pets earn this much more.
 	Friends = {

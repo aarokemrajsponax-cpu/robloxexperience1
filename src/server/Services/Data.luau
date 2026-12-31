@@ -368,6 +368,7 @@ local function tidy(save: Save)
 			last = math.max(last, pet.uid)
 			pet.level = whole(pet.level, 1, E.petLevels, 1)
 			pet.finish = if type(pet.finish) == "string" and Config.Finishes[pet.finish] then pet.finish else nil
+			pet.no = if type(pet.no) == "number" and pet.no >= 1 and pet.no % 1 == 0 and Pets.numbered(Pets.byId[pet.id].rarity) then pet.no else nil
 			pet.mutation = if type(pet.mutation) == "string" and Config.Mutations[pet.mutation] then pet.mutation else nil
 		end
 	end

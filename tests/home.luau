@@ -552,6 +552,21 @@ for _, device in Draw.devices do
 	Menus.tab("Book")
 	draw("book-new")
 	check(name .. ": ...what's come since they last looked is marked, and the book opens at it", body().Pet1:FindFirstChild("Name").Text == "Halo Lamb" and body().Pet1:FindFirstChild("New") ~= nil and body().Pet2:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") ~= nil and body().Shelf.Rare:FindFirstChild("New") == nil)
+	-- (How many there have been in the world, when that's known.)
+	check(name .. ": ...nothing's said about how many there are till it's known", body().Pet1:FindFirstChild("Next") == nil)
+	do
+		local counts = Load.Instance.new("Folder")
+		counts.Name = "Counts"
+		counts:SetAttribute("lamb", 0)
+		counts:SetAttribute("swan", 12344)
+		counts.Parent = Load.dm:GetService("ReplicatedStorage")
+		press(body().Shelf.Epic)
+		check(name .. ": ...an Epic one isn't counted", body().Pet1:FindFirstChild("Next") == nil)
+		press(body().Shelf.Blessed)
+		draw("book-counts")
+		check(name .. ": ...and then the finest say what the next one's number will be", body().Pet1.Next.Text.Text == "Next is #1" and body().Pet2.Next.Text.Text == "Next is #12,345", body().Pet2.Next.Text.Text)
+		counts:Destroy()
+	end
 	press(body().Shelf.Epic)
 	press(body().Shelf.Blessed)
 	check(name .. ": ...until it's been seen", body().Pet1:FindFirstChild("New") == nil and body().Shelf.Epic:FindFirstChild("New") == nil)
@@ -1321,6 +1336,18 @@ for _, device in Draw.devices do
 		run(t + 0.2)
 	end
 	check(name .. ": anyone in a hurry can press through the lot", over and t < 3.6, t)
+	-- Its number in the world comes a moment after it hatches, and goes on the card.
+	over, t = false, 0
+	Load.clock += 60
+	Reveal.start({ nest = 2, rarity = "Mythic", id = "dragon", uid = 9, new = true, out = true }, Plot.frame(1))
+	run(1)
+	Reveal.number(8, 5)
+	Reveal.number(9, 1043)
+	till("yours", 1.4)
+	check(name .. ": a fine one's card says which one in the world it is", on("Number").Visible and on("Number").Text.Text == "#1,043 EVER", on("Number").Text.Text)
+	draw("reveal-number")
+	Reveal.skip()
+	run(t + 1)
 	-- A picture of a fine one, to somebody.
 	local function send()
 		return on("Share")
@@ -1445,6 +1472,10 @@ for _, device in Draw.devices do
 	end
 	check(name .. ": ...and open", not gui.Doors.Enabled)
 	-- (A save that's slow to open: shut until it does, and it says why.)
+	Doors.begin("STEAL A COCOON", "Update: x")
+	check(name .. ": the owner sees which copy of the game it is as it loads", Draw.on(gui, "Doors").Small.Text == "Update: x")
+	Doors.shut("GOING UP", true)
+	check(name .. ": ...and nothing of the kind on any other ride", Draw.on(gui, "Doors").Small.Text == "")
 	Doors.begin("STEAL A COCOON")
 	for _ = 1, 30 * 40 do
 		Doors.wait("OPENING YOUR BASE")

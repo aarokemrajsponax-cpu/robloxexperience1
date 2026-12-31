@@ -195,6 +195,12 @@ function Pets.tier(rarity: string): string
 	return if r and r.season then "Limited" elseif r and r.event then "Event" else rarity
 end
 
+-- Fine enough to have its own number in the world (Services/Numbers).
+function Pets.numbered(rarity: string?): boolean
+	local r = Config.Rarities[rarity or ""]
+	return r ~= nil and r.order >= Config.Rarities[Config.Numbers.from].order
+end
+
 -- Secret, Ethereal and Blessed: the ones over Celestial, that most days nobody sees.
 function Pets.finest(rarity: string?): boolean
 	local r = Config.Rarities[rarity or ""]

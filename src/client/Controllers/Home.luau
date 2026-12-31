@@ -71,6 +71,7 @@ local Holo = require(script.Parent.Parent.Views.Holo)
 local LobbyView = require(script.Parent.Parent.Views.LobbyView)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local PrizeView = require(script.Parent.Parent.Views.PrizeView)
+local RarestView = require(script.Parent.Parent.Views.RarestView)
 local ShowView = require(script.Parent.Parent.Views.ShowView)
 local StyleView = require(script.Parent.Parent.Views.StyleView)
 local AuraView = require(script.Parent.Parent.Views.AuraView)
@@ -574,6 +575,9 @@ function SHOW.hatched(e)
 		end
 	end
 end
+function SHOW.numbered(e)
+	Reveal.number(e.uid, e.no)
+end
 function SHOW.collected(e)
 	local root = rootOf()
 	if e.more then
@@ -953,9 +957,9 @@ function NEWS.hatched(e)
 	local one = Pets.oneIn(e.id, e.finish)
 	-- (One of the three finest kinds stops everybody, wherever they are.)
 	if Home.atHome() or Pets.finest(pet.rarity) then
-		Herald.show({ title = title, line = string.format("%s just hatched one! %s", e.name, if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
+		Herald.show({ title = title, line = string.format("%s just hatched %s! %s", e.name, if e.no then "#" .. Short.exact(e.no) .. " ever" else "one", if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
 	else
-		Toasts.show(string.format("%s hatched %s!", e.name, Short.one(title)), Palette.shade(Look.rarity(pet.rarity), 0.3))
+		Toasts.show(string.format("%s hatched %s!", e.name, if e.no then title .. " #" .. Short.exact(e.no) else Short.one(title)), Palette.shade(Look.rarity(pet.rarity), 0.3))
 	end
 end
 -- What the owner has put on, or said.
@@ -1671,7 +1675,7 @@ function Home.start(screen: Vector2, touch: boolean)
 		Sounds.play("ding")
 	end
 	-- (Shut while the base loads, before anything that waits for the world; they open on it.)
-	Doors.begin("STEAL A COCOON")
+	Doors.begin("STEAL A COCOON", if player.UserId == Config.Owner.userId then "Update: " .. Config.Update else nil)
 	Court.start(screen, touch)
 	Orin.start(parent, touch, screen, ask)
 	Body.start()
@@ -1697,6 +1701,9 @@ function Home.start(screen: Vector2, touch: boolean)
 		if you then
 			Reveal.first(e, Plot.frame(you.base))
 		end
+	end
+	RarestView.onYours = function(best)
+		Herald.show({ title = "The rarest pet here is yours!", line = "It's on the big stand, for everybody to see.", colour = Palette.Gold, pet = best.id, finish = best.finish, sound = "fanfare", life = 4.5 })
 	end
 	Practice.onStart = Orin.robbed
 	Practice.onWon = function()
@@ -1906,6 +1913,7 @@ function Home.step(now: number, dt: number, phase: string?)
 		Bandit.stop()
 		Practice.stop(player.Character)
 		PrizeView.step(now, dt, CFrame.identity, 0, false, false)
+		RarestView.stop()
 		Sense.left()
 		ShowScene.stop(camera)
 		HomeHud.show(false)
@@ -1931,6 +1939,10 @@ function Home.step(now: number, dt: number, phase: string?)
 	onPad = waiting
 	HomeView.step(now, serverNow, if camera then camera.CFrame.Position else at or Vector3.zero, y.base, math.floor(waiting), at)
 	Holo.step(now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
+	if not Reveal.running() then
+		-- (Not while theirs is still a surprise.)
+		Steady.run("The big stand", RarestView.step, now, if camera then camera.CFrame.Position else at or Vector3.zero, y.base)
+	end
 	Reveal.step(now, dt, camera)
 	local showing = Reveal.running()
 	if showing or not camera then

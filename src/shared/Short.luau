@@ -28,6 +28,12 @@ function Short.count(n: number): string
 	return (string.gsub(string.reverse(out), "^,", ""))
 end
 
+-- Every figure of it: "12,345".
+function Short.exact(n: number): string
+	local out = string.gsub(string.reverse(tostring(math.floor(n))), "(%d%d%d)", "%1,")
+	return (string.gsub(string.reverse(out), "^,", ""))
+end
+
 function Short.money(n: number): string
 	return "$" .. Short.number(n)
 end
