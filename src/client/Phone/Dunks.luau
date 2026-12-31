@@ -61,13 +61,18 @@ local Dunks: any = Arcade.app("Pet Dunks", {
 		local reach = across * 1.6 + 8
 		local COATS = { rgb(30, 28, 36), rgb(42, 39, 48), rgb(56, 51, 60) }
 		local seats = math.floor(reach / 2.7)
+		-- (One of each is made, and the rest are copies of it: there are hundreds.)
+		local seat = Kit.egg(world, "Fan", Vector3.one, CF(0, -90, 0), COATS[1], SOFT)
 		for row = 0, 2 do
 			for k = 0, seats - 1 do
 				-- (Bears, cats, bunnies, pups: { how wide an ear is, how long, how far apart, how far it leans })
 				local e = ({ { 0.85, 0.85, 0.78, 0.5 }, { 0.6, 1.15, 0.68, 0.3 }, { 0.5, 1.9, 0.42, 0.12 }, { 0.6, 1.4, 0.95, 2.5 } })[random:NextInteger(1, 4)]
 				local fan = { parts = {} :: { BasePart }, offs = {} :: { CFrame }, x = (k + row * 0.5) * reach / seats, y = GROUND + 0.5 + row * 1.9, z = -11 - row * 2, hop = random:NextNumber(0, 6) }
 				local function add(size: Vector3, off: CFrame)
-					table.insert(fan.parts, Kit.egg(world, "Fan", size, CF(), COATS[row + 1], SOFT))
+					local part = seat:Clone()
+					part.Size, part.Color = size, COATS[row + 1]
+					part.Parent = world
+					table.insert(fan.parts, part)
 					table.insert(fan.offs, off)
 				end
 				add(V(2.3, 2.1, 1.4), CF())
@@ -82,15 +87,21 @@ local Dunks: any = Arcade.app("Pet Dunks", {
 
 		local hoops: { Hoop } = {}
 		local SIDES = 18
+		local iron = Kit.cylinder(world, "Rim", THICK * 2, 1, CF(0, -90, 0), Palette.Orange, SOFT)
+		local string_ = Kit.cylinder(world, "Net", 0.09, 1, CF(0, -90, 0), Palette.White, SOFT)
+		local function another(of: BasePart): BasePart
+			local part = of:Clone()
+			part.Parent = world
+			return part
+		end
 		for k = 1, math.ceil((across + 8) / APART) + 2 do
 			local h: Hoop = { rim = {}, net = {}, board = {}, glow = Kit.ball(world, "Glow", 0.1, CF(0, -90, 0), Palette.Yellow, SOFT), x = 0, y = 0, wide = 2, n = 0, above = false, touched = false, done = false, swing = 9 }
 			for n = 1, SIDES do
-				h.rim[n] = Kit.cylinder(world, "Rim", THICK * 2, 1, CF(), Palette.Orange, SOFT)
+				h.rim[n] = another(iron)
 			end
 			for n = 1, 12 do
 				for m = 1, 3 do
-					local part: BasePart = Kit.cylinder(world, "Net", 0.09, 1, CF(), Palette.White, SOFT)
-					table.insert(h.net, { part = part, a = n / 12 * math.pi * 2, k = m })
+					table.insert(h.net, { part = another(string_), a = n / 12 * math.pi * 2, k = m })
 				end
 			end
 			hoops[k] = h

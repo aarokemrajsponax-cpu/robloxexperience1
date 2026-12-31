@@ -192,6 +192,19 @@ local function build(h: Host.Host, post: Post, k: number, y: number): Item
 	return item
 end
 
+local queue: { Post } = {} -- those still to be put at the foot of it, the next one first
+-- Puts the next one at the foot. Returns how far down it all goes now.
+local function more(): number
+	local h, s, last = host, list, items[#items]
+	local y = if last then last.at + last.high else 0
+	if h and s and #queue > 0 then
+		local item = build(h, table.remove(queue, 1) :: Post, #items + 1, y)
+		table.insert(items, item)
+		y += item.high
+		s.CanvasSize = UDim2.fromOffset(0, y + 4)
+	end
+	return y
+end
 -- Everything there is, from the top.
 local function lay()
 	local h, s = host, list
@@ -205,7 +218,6 @@ local function lay()
 		item.box:Destroy()
 	end
 	table.clear(items)
-	local y = 0
 	local all: { Post } = {}
 	for _, p in fresh do
 		table.insert(all, p)
@@ -213,12 +225,15 @@ local function lay()
 	for _, p in POSTS do
 		table.insert(all, p)
 	end
-	for k, p in all do
-		local item = build(h, p, k, y)
-		table.insert(items, item)
-		y += item.high
+	table.clear(queue)
+	for _, p in all do
+		table.insert(queue, p)
 	end
-	s.CanvasSize = UDim2.fromOffset(0, y + 4)
+	-- (As far as they can see. The rest come one after another, before they get there: more.)
+	local y = 0
+	while #queue > 0 and y < page + h.size.Y + 100 do
+		y = more()
+	end
 end
 
 function Gram.open(h: Host.Host)
@@ -282,6 +297,9 @@ function Gram.step(now: number, dt: number)
 	end
 	-- (A fiftieth of a second is a frame dropped: this has a tenth of that, on the one they're looking at first.)
 	local began = os.clock()
+	while #queue > 0 and os.clock() - began < 0.002 do
+		more()
+	end
 	local function grow(item: Item)
 		local p = item.playing
 		while p and not item.grown and os.clock() - began < 0.002 do
