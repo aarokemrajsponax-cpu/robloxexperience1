@@ -80,11 +80,13 @@ end
 function Open.near(name: string, room: number, x: number, z: number, taken: { Vector3 }, apart: number): Vector3
 	local best, gap = Vector3.zero, math.huge
 	for _, spot in Open.spots(name, room) do
-		local far = (V(spot.X, 0, spot.Z) - V(x, 0, z)).Magnitude
+		local sx, sz = spot.X, spot.Z
+		local far = (sx - x) * (sx - x) + (sz - z) * (sz - z)
 		if far < gap then
 			local free = true
 			for _, other in taken do
-				free = free and (V(other.X, 0, other.Z) - V(spot.X, 0, spot.Z)).Magnitude >= apart
+				local dx, dz = other.X - sx, other.Z - sz
+				free = free and dx * dx + dz * dz >= apart * apart
 			end
 			if free then
 				best, gap = spot, far
