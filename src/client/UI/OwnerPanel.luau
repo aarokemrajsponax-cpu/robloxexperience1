@@ -231,9 +231,10 @@ local function colourOf(id: string): Color3
 end
 -- (Written big on the show itself; on a small key it's easier read like this.)
 local function plainly(name: string): string
-	return (string.gsub(string.lower(name), "%a%w*", function(word: string): string
+	local said = string.gsub(string.lower(name), "%a%w*", function(word: string): string
 		return if word == "of" or word == "the" or word == "and" then word else string.upper(string.sub(word, 1, 1)) .. string.sub(word, 2)
-	end))
+	end)
+	return string.upper(string.sub(said, 1, 1)) .. string.sub(said, 2)
 end
 
 -- One of the owner's shows, picked from its lot: what it is, what's in it, and one button that starts it. Now, or
@@ -356,7 +357,7 @@ function DRAW.Shows(f, w, h, small)
 	do
 		local first = Shows.first(id)
 		local says = about.line or (if first then Config.Shows.Acts[first].line else "")
-		local tall = math.ceil(Look.tall(says, ls, false, room * 0.92) * 1.16) + 3
+		local tall = math.ceil(Look.tall(says, ls, false, room * 0.82) * 1.16) + 3
 		y -= tall + (if small then 3 else 8)
 		local line = words(c, "Line", says, ls, pad, y, room, false, Look.WHITE)
 		line.TextWrapped = true
@@ -465,16 +466,17 @@ function DRAW.Effects(f, w, h, small)
 		t.Text = about.name
 		t.AnchorPoint = Vector2.new(0, 0.5)
 		t.Size = UDim2.new(1, 0, 0, size + 4)
-		t.Position = UDim2.new(0, 0, if two then 0.34 else 0.5, 0)
+		t.Position = UDim2.new(0, 0, if two then 0.3 else 0.5, 0)
 		Look.outline(t, if small then 2 else 3)
 		if two then
-			local ls = if small then 11 else 14
+			local line = if about.twist then "For a minute" else about.line
+			local ls = math.clamp(math.floor((cw - 14) / math.max(1, Look.wide(line, 100, false)) * 100), 11, if small then 11 else 14)
 			local l = Look.text(face, "Line", ls, false, Look.WHITE)
-			l.Text = about.line
+			l.Text = line
 			l.TextWrapped = true
 			l.AnchorPoint = Vector2.new(0.5, 0.5)
 			l.Size = UDim2.new(1, -10, 0, ls * 2 + 4)
-			l.Position = UDim2.new(0.5, 0, 0.72, 0)
+			l.Position = UDim2.new(0.5, 0, 0.73, 0)
 		end
 	end
 end

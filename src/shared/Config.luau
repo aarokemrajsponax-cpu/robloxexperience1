@@ -769,8 +769,8 @@ local Config = {
 		-- `twist`: what it does to everybody for all of that. `pay`: money for everyone, the same for each. `holds`: how
 		-- long everybody on the island's held still.
 		Pokes = {
-			Launch = { order = 1, name = "Launch", line = "Everyone's thrown sky high", colour = Color3.fromRGB(94, 190, 255), seconds = 5 },
-			Boom = { order = 2, name = "Boom", line = "A shockwave, right out of you", colour = Color3.fromRGB(255, 142, 54), seconds = 3 },
+			Launch = { order = 1, name = "Launch", line = "Everyone flies up", colour = Color3.fromRGB(94, 190, 255), seconds = 5 },
+			Boom = { order = 2, name = "Boom", line = "A shockwave from you", colour = Color3.fromRGB(255, 142, 54), seconds = 3 },
 			Quake = { order = 3, name = "Quake", line = "The ground cracks open", colour = Color3.fromRGB(232, 128, 60), seconds = 4.6 },
 			Bolt = { order = 4, name = "Bolt", line = "Lightning in a ring", colour = Color3.fromRGB(255, 214, 40), seconds = 3.6 },
 			Meteor = { order = 5, name = "Meteor", line = "An enormous one, far off", colour = Color3.fromRGB(255, 106, 26), seconds = 9 },
@@ -782,7 +782,7 @@ local Config = {
 			Fireworks = { order = 11, name = "Fireworks", line = "Ten seconds of them", colour = Color3.fromRGB(255, 206, 92), seconds = 10 },
 			Coins = { order = 12, name = "Money rain", line = "The same for everyone", colour = Color3.fromRGB(255, 194, 46), seconds = 10, pay = 250 },
 			Bubble = { order = 13, name = "Bubbles", line = "Big ones, to pop", colour = Color3.fromRGB(120, 214, 236), seconds = 9 },
-			Dark = { order = 14, name = "Lights out", line = "It's dark, and everyone glows", colour = Color3.fromRGB(120, 110, 220), seconds = 8 },
+			Dark = { order = 14, name = "Lights out", line = "Dark, but we all glow", colour = Color3.fromRGB(120, 110, 220), seconds = 8 },
 			Freeze = { order = 15, name = "Freeze", line = "Everyone's a block of ice", colour = Color3.fromRGB(150, 220, 255), seconds = 4, holds = 2 },
 			Heads = { order = 16, name = "Big heads", line = "Big heads for a minute!", colour = Color3.fromRGB(255, 160, 92), seconds = 60, twist = "heads" },
 			Moon = { order = 17, name = "Moon jumps", line = "Moon jumps for a minute!", colour = Color3.fromRGB(196, 206, 255), seconds = 60, twist = "moon" },

@@ -441,6 +441,20 @@ for _, device in Draw.devices do
 		Herald.step(1 / 30)
 	end
 	check(name .. ": ...and is gone", Draw.on(gui, "Herald"):FindFirstChild("Notice") == nil)
+	-- (What's waiting for them if they come back: Controllers/SeeYou.)
+	for k, x in { { title = "+$183K by tomorrow!", line = "Your pets earn while you're away.", colour = Palette.Gold, pet = "eclipse" }, { title = "A present tomorrow!", line = "Come back for a Legendary cocoon.", colour = Palette.Rarity.Legendary.main, cocoon = "Legendary" }, { title = "It hatches while you're away!", line = "Legendary: ready in 5:20:00.", colour = Palette.Rarity.Legendary.main, cocoon = "Legendary" } } do
+		Herald.show(x)
+		for _ = 1, 14 do
+			Herald.step(1 / 30)
+		end
+		draw("seeyou" .. k)
+		local c = Draw.on(gui, "Herald").Notice
+		local room = c.Size.X.Offset - c.Title.Position.X.Offset - 14
+		check(name .. ": a reminder's all on its card: " .. x.title, Look.wide(c.Title.Text, c.Title.TextSize, true) <= room + 1 and Look.wide(c.Line.Text, c.Line.TextSize) <= room * (c.Line.Size.Y.Offset // c.Line.TextSize) and c.Title.TextSize >= 14, c.Title.TextSize)
+		for _ = 1, 240 do
+			Herald.step(1 / 30)
+		end
+	end
 	-- (One of the three finest kinds: bigger, and up for longer.)
 	Herald.show({ title = "First Light Swan", line = "SomebodyWithALongName just hatched one! 1 in 75,000", colour = Palette.Rarity.Blessed.main, pet = "swan" })
 	Herald.show({ title = "A SECRET cocoon!", line = "1 in 730. Follow the light!", colour = Palette.Rarity.Secret.main, cocoon = "Secret" })
@@ -706,6 +720,7 @@ for _, device in Draw.devices do
 		powers = { fly = true, run = 2, jump = 1, size = 1, hidden = false, aura = "Storm" },
 		forced = true,
 		drops = 0,
+		holidays = true,
 		banned = { { id = 9, name = "Somebody" } },
 	}, false)
 	local shelf = Load.dm:GetService("ReplicatedStorage"):FindFirstChild("Party") or Instance.new("Folder")
@@ -728,6 +743,9 @@ for _, device in Draw.devices do
 	draw("owner-skies")
 	press(body().Page.Tab4)
 	draw("owner-holidays")
+	press(body().Page.Auto.Switch)
+	check(name .. ": ...a holiday's show starts by itself, and that can be turned off", body().Page.Auto.Says.Text == "On the day, each starts by itself every hour" and wants[#wants].act == "holidays" and wants[#wants].value == false and wants[#wants].all == false)
+	table.remove(wants)
 	press(body().Page.Tab2)
 	draw("owner-mega")
 	press(body().Page.Wait3)
