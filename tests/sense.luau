@@ -283,7 +283,8 @@ for _, kind in Ideas.LIST do
 	s.vespera.tries, s.vespera.wins, s.styles, s.mind, other.Value = 0, 0, {}, Mind.new(), 20
 	WHEN[kind.id]()
 	changed()
-	tick(0.4)
+	-- (A storm's in the news first, once the server has seen it; and he waits for that to have gone.)
+	tick(if kind.id == "storm" then 3 else 0.4)
 	past()
 	Sense.reset()
 	local told = Sense.peek().told

@@ -324,6 +324,12 @@ with a notice first so people can come back for it):
   all over: run through one and it's yours, once each. One in every hunt is golden and gives an Epic cocoon; eight in one
   show is a full basket, for the season's own cocoon (or a Rare). The server works out who has what from where they
   stand (`src/shared/Hunts.luau`, `src/server/Services/Hunting.luau`).
+- **One tap.** Twenty things that go off the moment the owner presses them, whether a show's on or not, for a few
+  seconds each: Launch, Boom, Quake, Bolt, Meteor, Giant, Stampede (twenty raccoons), Spotlight, Dance, Confetti,
+  Fireworks, Money rain (the same $250 for everybody), Bubbles, Lights out, Freeze; and for a minute, Big heads, Moon
+  jumps, Fast, Tiny and Huge. In a battle everybody sees them, but nobody's thrown, held, sped up or made another size:
+  a fight stays fair. Some skies bring one of the last five along (`Config.Shows.Pokes` and `Twists`,
+  `src/server/Services/Pokes.luau`, `src/client/Views/PokeView.luau`).
 - **Holidays start by themselves** on the day, at twenty past every hour, on every server at once. New Year is on the
   hour, every hour, from midnight in Kiritimati to midnight behind the last of the world: a clock in the sky, the last
   twenty seconds in giant numbers, and the year in fireworks. There's a switch for all of it under Holidays
@@ -357,7 +363,7 @@ What happens when is worked out from one number in `src/shared/Shows.luau`, so e
 server (`src/server/Services/Shows.luau`) decides what's struck and what's caught from where people are. The skies are
 `src/client/Views/ShowView.luau` and one file each in `src/client/Fx/Sky`, what falls out of it `src/client/Fx/Strikes.luau`, the stage and what's on it
 `src/client/Views/StageView.luau`, and the titles `src/client/UI/Billing.luau`. Tested by `tests/shows.luau`,
-`tests/showsaway.luau` and `tests/holidays.luau`.
+`tests/showsaway.luau`, `tests/holidays.luau` and `tests/pokes.luau`.
 
 ## Orin
 
@@ -504,6 +510,7 @@ right. It opens:
 
 - **Shows:** every Admin Abuse, Mega Abuse, sky and holiday (see The owner's shows): pick one, see what's in it, START.
   And a way to stop what's on. For every server at once it asks twice.
+- **Effects:** the twenty one-tap ones, on this server or all of them.
 - **Boosts:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
   one for everybody. On this server or on all of them.
 - **Vespera:** open her gate now or close it, make the next battle gentler, harder or worth twice as
