@@ -29,6 +29,7 @@ OwnerPanel.me = { who = 1, name = "Tyler" }
 type Page = { name: string, says: string, icon: string }
 local PAGES: { Page } = {
 	{ name = "Shows", says = "Shows", icon = "Star" },
+	{ name = "Effects", says = "Effects", icon = "Boost" },
 	{ name = "Events", says = "Boosts", icon = "Coin" },
 	{ name = "People", says = "People", icon = "Friends" },
 	{ name = "Powers", says = "Powers", icon = "Mighty" },
@@ -37,7 +38,7 @@ local PAGES: { Page } = {
 	{ name = "Seasons", says = "Seasons", icon = "Time" },
 }
 if Config.Vespera.on then
-	table.insert(PAGES, 3, { name = "Vespera", says = "Vespera", icon = "Butterfly" })
+	table.insert(PAGES, 4, { name = "Vespera", says = "Vespera", icon = "Butterfly" })
 end
 local page = "Shows"
 local state: any = nil -- what the server last said
@@ -51,6 +52,8 @@ local sure: string? = nil -- a button that wants pressing twice
 local word = ""
 local gateLong = 60
 local wait = 0 -- how long until a show starts
+local group = "Admin" -- the shows being looked through...
+local picked: { [string]: string } = {} -- ...and which of each lot
 local code = { name = "", cash = "", days = 7, most = 0, cocoon = false }
 
 local GREY = Color3.fromRGB(74, 66, 122)
@@ -183,33 +186,62 @@ local HERE: { { any } } = { { "This server", false }, { "Every server", true } }
 ---------------------------------------------------------------------------------------------------
 local DRAW: { [string]: (f: Frame, w: number, h: number, small: boolean) -> () } = {}
 
--- What's pictured on each show: what Orin uses, or what it does to a pet.
-local PICTURE: { [string]: { prop: string?, pet: string? } } = {
-	Admin = { prop = "Button" }, Mega = { prop = "Mega" },
-	Thunder = { pet = "fox" }, Blizzard = { pet = "owl" }, Meteors = { pet = "dragon" }, Galaxy = { pet = "whale" },
+-- What's pictured for each sky: somebody it has got to, or what Orin starts it with.
+local PICTURE: { [string]: { pet: string?, coat: string?, prop: string?, icon: string? } } = {
+	Thunder = { pet = "fox" }, Blizzard = { pet = "owl" }, Meteors = { pet = "dragon" }, Galaxy = { pet = "whale" }, Gold = { icon = "Coin" },
+	Volcano = { pet = "turtle" }, Tornado = { prop = "Globe" }, BlackHole = { pet = "eclipse" }, Aliens = { pet = "axolotl" }, Ocean = { pet = "penguin" },
+	Candy = { pet = "bunny" }, Blossom = { pet = "fawn" }, Disco = { pet = "panda", coat = "Gold" }, Spooky = { pet = "bat" }, Fireworks = { prop = "Rocket" },
+	Raid = { pet = "raccoon", coat = "" },
 }
+-- And for the nights: the sky that gives each its name. (The first two are the buttons he presses.)
+local STAR: { [string]: string } = {
+	Invasion = "Aliens", Heist = "Raid", Eruption = "Volcano", Deep = "Ocean", Sugar = "Candy", Fright = "Spooky", Dance = "Disco", Chase = "Tornado",
+	Doom = "Volcano", Space = "Aliens", Party = "Disco", Clash = "Blizzard", Nightmare = "Spooky",
+}
+local PROP = { Admin = "Button", Mega = "Mega" }
 local function picture(parent: Instance, id: string)
-	local about, opens = PICTURE[id], Shows.first(id)
-	local first = if opens then Config.Shows.Acts[opens] else nil
-	local pet = about and about.pet
-	if about and about.prop then
-		local prop, big = about.prop, id == "Mega"
+	local about = Config.Shows.List[id]
+	local kind = STAR[id] or Shows.first(id)
+	local x = if kind then PICTURE[kind] else nil
+	local prop = PROP[id] or (if x then x.prop else nil)
+	if about.season then
+		Hud.eggIcon(parent, Seasons.byId[about.season].cocoon)
+	elseif prop then
+		local big = prop == "Mega"
 		Look.model(parent, "Picture", function(world)
 			StageView.prop(world, prop)
 		end, if big then Vector3.new(-6, 9.5, -19) else Vector3.new(-4, 6.6, -13.6), if big then Vector3.new(0, 1.7, -3.4) else Vector3.new(0, 1.35, -2.4), 26)
-	elseif pet and first then
+	elseif x and x.pet and kind then
+		local pet, coat = x.pet, x.coat or "+" .. tostring(Config.Shows.Acts[kind].mutation)
 		Pet.frame(Look.model(parent, "Picture", function(world)
-			Pet.build(pet, CFrame.new(), world, "+" .. tostring(first.mutation))
+			Pet.build(pet, CFrame.new(), world, coat)
 		end, Vector3.new(-2.6, 2.7, -9.4), Vector3.new(0, 1.85, 0), 23))
+	elseif x and x.icon then
+		Hud.icon(parent, x.icon)
 	else
-		Hud.icon(parent, "Coin")
+		-- (Nobody knows what's coming.)
+		local t = Look.text(parent, "Who", (parent :: Frame).Size.Y.Offset * 0.8, true, Look.WHITE)
+		t.Text = "?"
+		Look.outline(t, 3)
 	end
 end
+local function colourOf(id: string): Color3
+	local about, first = Config.Shows.List[id], Shows.first(id)
+	return about.colour or (if first then Config.Shows.Acts[first].colour else Palette.Gold)
+end
+-- (Written big on the show itself; on a small key it's easier read like this.)
+local function plainly(name: string): string
+	return (string.gsub(string.lower(name), "%a%w*", function(word: string): string
+		return if word == "of" or word == "the" or word == "and" then word else string.upper(string.sub(word, 1, 1)) .. string.sub(word, 2)
+	end))
+end
 
--- The owner's shows: the two big ones, and any sky by itself. Now, or once everybody's had time to come back.
+-- One of the owner's shows, picked from its lot: what it is, what's in it, and one button that starts it. Now, or
+-- once everybody's had time to come back.
+local GROUPS = { { "Admin Abuse", "Admin" }, { "Mega Abuse", "Mega" }, { "One sky", "Sky" }, { "Holidays", "Holiday" } } :: { { any } }
 function DRAW.Shows(f, w, h, small)
-	local gap = if small then 7 else 12
-	local row = if small then 32 else 44
+	local gap = if small then 6 else 12
+	local row = if small then 30 else 42
 	local now = Workspace:GetServerTimeNow()
 	local plan, t = Shows.now(now)
 	local on = if plan and t < plan.ends then plan else nil
@@ -239,19 +271,58 @@ function DRAW.Shows(f, w, h, small)
 			wait = v
 		end)
 	end
-	local start = if wait == 0 then "START" elseif wait == 60 then "START in 1 min" else "START in 5 min"
-	local function go(parent: Instance, id: string, x: number, y: number, kw: number, kh: number, long: boolean)
-		local text = if long then start else "Start"
-		if on then
-			key(parent, "Go", x, y, kw, kh, DARK, if on.id == id then "On now" else text, function() end)
-			return
+	local ids: { string } = {}
+	for id, about in Config.Shows.List do
+		if about.group == group then
+			table.insert(ids, id)
 		end
+	end
+	table.sort(ids, function(a, b)
+		return Config.Shows.List[a].order < Config.Shows.List[b].order
+	end)
+	choose(f, "Tab", 0, row + gap, w, row, GROUPS, group, function(v)
+		group, sure = v, nil
+	end)
+	local top = (row + gap) * 2
+	local high = h - top
+	-- (A holiday that's on its way comes first.)
+	local id = picked[group] or ids[1]
+	if group == "Holiday" and not picked[group] then
+		for _, x in ids do
+			id = if Config.Shows.List[x].season == Seasons.running(now).season.id then x else id
+		end
+	end
+	if not id then
+		return
+	end
+
+	-- The one that's picked.
+	local about = Config.Shows.List[id]
+	local colour = colourOf(id)
+	local bw = math.floor(w * 0.42)
+	local c = Look.box(f, "Big", UDim2.fromOffset(bw, high), UDim2.fromOffset(0, top), Look.WHITE)
+	Look.round(c, 14)
+	Look.shade(c, Palette.shade(colour, -0.5), Palette.shade(colour, -0.8))
+	Look.edge(c, colour, if small then 2 else 3)
+	local clip = Look.box(c, "Clip", UDim2.fromScale(1, 1))
+	clip.ClipsDescendants = true
+	Look.round(clip, 14)
+	local pad = if small then 8 else 16
+	local room = bw - pad * 2
+	local kh = if small then 34 else 50
+	local ls = if small then 11 else 15
+	-- (From the foot up: the button, what's in it, what it does, its name; and its picture has what's left.)
+	local y = high - kh - (if small then 7 else 14)
+	do
+		local start = if wait == 0 then "START" elseif wait == 60 then "START in 1 min" else "START in 5 min"
 		local function doIt()
 			ask({ act = "show", id = id, wait = wait, all = all })
 		end
-		-- (Every server there is hears of it: that's worth a second press.)
-		if all then
-			key(parent, "Go", x, y, kw, kh, if sure == "Show" .. id then Look.BAD else Palette.Lime, if sure == "Show" .. id then "Sure?" else text, function()
+		if on then
+			key(c, "Go", pad, y, room, kh, DARK, if on.id == id then "On now" else start, function() end)
+		elseif all then
+			-- (Every server there is hears of it: that's worth a second press.)
+			key(c, "Go", pad, y, room, kh, if sure == "Show" .. id then Look.BAD else Palette.Lime, if sure == "Show" .. id then "Sure?" else start, function()
 				if sure == "Show" .. id then
 					doIt()
 				else
@@ -260,28 +331,47 @@ function DRAW.Shows(f, w, h, small)
 				again()
 			end)
 		else
-			key(parent, "Go", x, y, kw, kh, Palette.Lime, text, doIt)
+			key(c, "Go", pad, y, room, kh, Palette.Lime, start, doIt)
 		end
 	end
-	local top = row + gap
-	local foot = math.floor((h - top - gap) * (if small then 0.47 else 0.45))
-	local bh = h - top - gap - foot
-	local half = (w - gap) / 2
-	local kh = if small then 32 else 46
-	for k, id in { "Admin", "Mega" } do
-		local about = Config.Shows.List[id]
-		local colour = about.colour or Palette.Gold
-		local c = Look.box(f, id, UDim2.fromOffset(half, bh), UDim2.fromOffset((k - 1) * (half + gap), top), Look.WHITE)
-		Look.round(c, 14)
-		Look.shade(c, Palette.shade(colour, -0.5), Palette.shade(colour, -0.8))
-		Look.edge(c, colour, if small then 2 else 3)
-		local clip = Look.box(c, "Clip", UDim2.fromScale(1, 1))
-		clip.ClipsDescendants = true
-		Look.round(clip, 14)
-		local side = math.min(bh * 1.05, half * 0.5)
-		local mid = UDim2.new(1, -side * 0.5 + (if small then 2 else 4), 0.5, 0)
-		local beams = Look.beams(clip, "Beams", side * 2.4, mid, colour, 7)
-		for _, b in beams:GetChildren() do
+	if #about.acts > 1 then
+		-- Its parts, in the order they come.
+		local ch, cg = if small then 15 else 24, if small then 3 else 5
+		local rows = math.ceil(#about.acts / 2)
+		y -= rows * (ch + cg) + (if small then 3 else 7)
+		for k, name in about.acts do
+			local kind = string.split(name, ":")[1]
+			local act = Config.Shows.Acts[kind]
+			local says = if act then act.name elseif name == "?" then "A storm" else "A surprise"
+			local cw = (room - cg) / 2
+			local chip = Look.box(c, "Part" .. k, UDim2.fromOffset(cw, ch), UDim2.fromOffset(pad + (k - 1) % 2 * (cw + cg), y + (k - 1) // 2 * (ch + cg)), Look.INK, 0.45)
+			Look.round(chip, ch / 2)
+			local dot = Look.box(chip, "Dot", UDim2.fromOffset(ch * 0.5, ch * 0.5), UDim2.new(0, ch * 0.28, 0.25, 0), if act then act.colour else Look.LILAC)
+			Look.round(dot, ch)
+			local size = math.min(if small then 10 else 14, math.floor((cw - ch * 1.2) / math.max(1, Look.wide(says, 100, false)) * 100))
+			local l = words(chip, "Name", says, size, ch * 0.95, 0, cw - ch, false)
+			l.Size = UDim2.new(1, -ch, 1, 0)
+		end
+	end
+	do
+		local first = Shows.first(id)
+		local says = about.line or (if first then Config.Shows.Acts[first].line else "")
+		local tall = math.ceil(Look.tall(says, ls, false, room * 0.92) * 1.16) + 3
+		y -= tall + (if small then 3 else 8)
+		local line = words(c, "Line", says, ls, pad, y, room, false, Look.WHITE)
+		line.TextWrapped = true
+		line.TextYAlignment = Enum.TextYAlignment.Top
+		line.Size = UDim2.fromOffset(room, tall)
+	end
+	do
+		local size = math.min(if small then 18 else 34, math.floor((room - 4) / math.max(1, Look.wide(about.name, 100, true)) * 100))
+		y -= size + (if small then 5 else 10)
+		Look.outline(words(c, "Name", about.name, size, pad, y, room, true), if small then 2.5 else 4)
+	end
+	if y > 34 then
+		local side = math.min(y - 4, room)
+		local mid = UDim2.new(0.5, 0, 0, y / 2 + 2)
+		for _, b in Look.beams(clip, "Beams", side * 2.2, mid, colour, 7):GetChildren() do
 			if b:IsA("Frame") then
 				b.BackgroundTransparency = 0.6
 			end
@@ -289,58 +379,86 @@ function DRAW.Shows(f, w, h, small)
 		local box = Look.box(clip, "PictureBox", UDim2.fromOffset(side, side), mid)
 		box.AnchorPoint = Vector2.new(0.5, 0.5)
 		picture(box, id)
-		local pad = if small then 9 else 16
-		local room = half - side * 0.94 - pad
-		local size = math.min(if small then 18 else 32, math.floor((room - 4) / math.max(1, Look.wide(about.name, 110, true)) * 100))
-		local name = words(c, "Name", about.name, size, pad, if small then 5 else 12, room, true)
-		Look.outline(name, if small then 2.5 else 4)
-		local ls = if small then 12 else 17
-		local line = words(c, "Line", (about.money or 1) .. "x money and " .. (about.luck or 1) .. "x luck for " .. (about.boost or 0) .. " min" .. (if small then "" else ". " .. #about.acts .. " parts" .. (if about.gift then ", and " .. (if string.find(about.gift, "^[AEIOU]") then "an " else "a ") .. about.gift .. " cocoon for everyone." else ".")), ls, pad, size + (if small then 12 else 24), room, false, Look.WHITE)
-		line.TextWrapped = true
-		line.TextYAlignment = Enum.TextYAlignment.Top
-		line.Size = UDim2.fromOffset(room, bh - kh - size - (if small then 20 else 44))
-		go(c, id, pad, bh - kh - (if small then 7 else 14), math.min(room, if small then 150 else 200), kh, true)
 	end
-	local names = {}
-	for id, about in Config.Shows.List do
-		if about.group == "Sky" and about.order <= 45 then
-			table.insert(names, id)
+
+	-- And the rest of its lot, to pick from.
+	local x0, gw = bw + gap, w - bw - gap
+	local across = if #ids > 12 then 4 elseif #ids > 4 then 3 else 2
+	local rows = math.max(2, math.ceil(#ids / across))
+	local g = if small then 4 else 8
+	local cw, ch = (gw - g * (across - 1)) / across, (high - g * (rows - 1)) / rows
+	for k, other in ids do
+		local col = colourOf(other)
+		local b, face = Look.brick(f, other, UDim2.fromOffset(cw, ch), Palette.shade(col, -0.45), function()
+			picked[group], sure = other, nil
+			again()
+		end)
+		b.Position = UDim2.fromOffset(x0 + (k - 1) % across * (cw + g), top + (k - 1) // across * (ch + g))
+		if other == id then
+			Look.edge(face, Palette.Yellow, if small then 3 else 4)
 		end
-	end
-	table.sort(names, function(a, b)
-		return Config.Shows.List[a].order < Config.Shows.List[b].order
-	end)
-	local cw = (w - gap * (#names - 1)) / #names
-	for k, id in names do
-		local act = Config.Shows.Acts[Shows.first(id) :: string]
-		local c = card(f, id, (k - 1) * (cw + gap), top + bh + gap, cw, foot, if on and on.id == id then Palette.Lime else nil)
-		local ks, ns = if small then 28 else 38, if small then 13 else 18
-		local under = if act.mutation then "Makes pets " .. act.mutation else "Coins to catch"
-		local us = math.min(if small then 12 else 14, math.floor((cw - 8) / (#under * 0.5)))
-		-- (On a phone, the picture says it by itself.)
-		local size = math.min(cw - 8, foot - ks - ns - (if small then 16 else us + 30))
-		if size > 26 then
-			local glow = Look.beams(c, "Beams", size * 1.5, UDim2.new(0.5, 0, 0, (if small then 3 else 6) + size / 2), act.colour, 6)
-			for _, b in glow:GetChildren() do
-				if b:IsA("Frame") then
-					b.BackgroundTransparency = 0.45
-				end
-			end
-			local disc = Look.box(c, "Disc", UDim2.fromOffset(size * 0.86, size * 0.86), UDim2.new(0.5, 0, 0, (if small then 3 else 6) + size / 2), act.colour, 0.55)
-			disc.AnchorPoint = Vector2.new(0.5, 0.5)
-			Look.round(disc, size)
-			local box = Look.box(c, "PictureBox", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, if small then 3 else 6))
+		local says = plainly(Config.Shows.List[other].name)
+		local size = math.min(if small then 11 else 16, math.floor((cw - 10) / math.max(1, Look.wide(says, 100, true)) * 100))
+		local side = math.min(cw - 8, ch - size - (if small then 9 else 16))
+		if side > 14 then
+			local box = Look.box(face, "PictureBox", UDim2.fromOffset(side, side), UDim2.new(0.5, 0, 0, if small then 0 else 2))
 			box.AnchorPoint = Vector2.new(0.5, 0)
-			picture(box, id)
+			picture(box, other)
 		end
-		local y = foot - ks - (if small then 6 else 9)
-		local n = words(c, "Name", act.name, math.min(ns, math.floor((cw - 8) / (#act.name * 0.6))), 4, y - ns - (if small then 7 else us + 14), cw - 8, true, Palette.shade(act.colour, 0.35))
-		n.TextXAlignment = Enum.TextXAlignment.Center
-		if not small then
-			local l = words(c, "Line", under, us, 4, y - us - 8, cw - 8, false, Look.LILAC)
-			l.TextXAlignment = Enum.TextXAlignment.Center
+		local l = Look.text(face, "Name", size, true)
+		l.Text = says
+		l.AnchorPoint = Vector2.new(0, 1)
+		l.Size = UDim2.new(1, 0, 0, size + 6)
+		l.Position = UDim2.new(0, 0, 1, if small then 0 else -3)
+		Look.outline(l, 2)
+	end
+end
+
+-- Things that go off the moment they're pressed, wherever anybody is.
+function DRAW.Effects(f, w, h, small)
+	local gap = if small then 5 else 10
+	local row = if small then 30 else 42
+	choose(f, "Where", 0, 0, w * 0.46, row, HERE, all, function(v)
+		all = v
+	end)
+	local says = "One press, and it happens. In battles too."
+	local fs = math.min(if small then 12 else 17, math.floor((w * 0.54 - gap * 2) / math.max(1, Look.wide(says, 100, false)) * 100))
+	local foot = words(f, "Foot", says, fs, w * 0.46 + gap * 1.5, 0, w * 0.54 - gap * 2, false, Look.LILAC)
+	foot.Size = UDim2.fromOffset(w * 0.54 - gap * 2, row)
+	local ids: { string } = {}
+	for id in Config.Shows.Pokes do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		return Config.Shows.Pokes[a].order < Config.Shows.Pokes[b].order
+	end)
+	local top = row + gap
+	local across = 4
+	local rows = math.ceil(#ids / across)
+	local cw, ch = (w - gap * (across - 1)) / across, (h - top - gap * (rows - 1)) / rows
+	for k, id in ids do
+		local about = Config.Shows.Pokes[id]
+		local b, face = Look.brick(f, id, UDim2.fromOffset(cw, ch), Palette.shade(about.colour, -0.25), function()
+			ask({ act = "poke", id = id, all = all })
+		end)
+		b.Position = UDim2.fromOffset((k - 1) % across * (cw + gap), top + (k - 1) // across * (ch + gap))
+		local size = math.min(if small then 15 else 24, math.floor((cw - 12) / math.max(1, Look.wide(about.name, 110, true)) * 100))
+		local two = ch > (if small then 40 else 60)
+		local t = Look.text(face, "Name", size, true)
+		t.Text = about.name
+		t.AnchorPoint = Vector2.new(0, 0.5)
+		t.Size = UDim2.new(1, 0, 0, size + 4)
+		t.Position = UDim2.new(0, 0, if two then 0.34 else 0.5, 0)
+		Look.outline(t, if small then 2 else 3)
+		if two then
+			local ls = if small then 11 else 14
+			local l = Look.text(face, "Line", ls, false, Look.WHITE)
+			l.Text = about.line
+			l.TextWrapped = true
+			l.AnchorPoint = Vector2.new(0.5, 0.5)
+			l.Size = UDim2.new(1, -10, 0, ls * 2 + 4)
+			l.Position = UDim2.new(0.5, 0, 0.72, 0)
 		end
-		go(c, id, 7, y, cw - 14, ks, false)
 	end
 end
 

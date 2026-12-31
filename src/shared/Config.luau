@@ -776,7 +776,7 @@ local Config = {
 			Fireworks = { group = "Sky", order = 55, name = "FIREWORKS", acts = { "Fireworks" }, lights = 0 },
 			Raid = { group = "Sky", order = 56, name = "RACCOON RAID", acts = { "Raid:Raccoons" }, lights = 0 },
 			-- The holidays.
-		} :: { [string]: { group: string, order: number, name: string, acts: { string }, mix: { string }?, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string? } },
+		} :: { [string]: { group: string, order: number, name: string, acts: { string }, mix: { string }?, lights: number, money: number?, luck: number?, boost: number?, gift: string?, colour: Color3?, line: string?, season: string? } },
 	},
 
 	-- Whose game this is: they have the owner's panel, and a crown over their head. (So does whoever
