@@ -595,8 +595,9 @@ do
 	end
 	check("a copied pet or cocoon is the same in every piece as one that's made", odd == nil, odd)
 end
--- The limits. None of them is a time: a busy machine makes every frame long, but it doesn't make one of them thirty
--- times as long as the rest. (What they were when this was written: 13 times, 922 things, 18 times, 5 messages.)
+-- The limits. None of them is a time: a busy machine makes every frame long, but it doesn't make one of them forty
+-- times as long as the rest. (What they were when this was written: 12 times, 924 things, 17 times and 5 messages a
+-- second; and with the machine as busy as it gets, 18 times and 51 times. The freezes they're for were near 200.)
 do
 	local average = all / frames
 	local many, late, stuck, loud = nil, nil, nil, nil
@@ -606,7 +607,7 @@ do
 				many = many or string.format("%s, frame %d: %d", p.name, f.n, f.made)
 			end
 		end
-		if p.worst > average * 30 then
+		if p.worst > average * 40 then
 			late = late or string.format("%s: %.0f ms, and most are %.1f", p.name, p.worst, average)
 		end
 	end
@@ -615,7 +616,7 @@ do
 		ticks, tick_ = ticks + p.ticks, tick_ + p.tick / p.slow
 	end
 	for _, p in parts do
-		if p.tock / p.slow > tick_ / ticks * 60 then
+		if p.tock / p.slow > tick_ / ticks * 100 then
 			stuck = stuck or string.format("%s: %.0f ms, and most are %.1f", p.name, p.tock / p.slow, tick_ / ticks)
 		end
 		local seconds = math.max(1, p.ticks) / 20
