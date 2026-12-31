@@ -820,6 +820,9 @@ local function view(r: Running, shape: number, small_: boolean): (Vector3, Vecto
 		local tall = if pet then pet.top else 2
 		near += math.max(0, tall - 4) * 0.8 + (if small_ then 1.4 else 0)
 		local mid = YOU + V(if small_ then 0 else -1.9 - tall * 0.16, 0, 0)
+		if r.first then
+			return mid + V(-1.4, 2.6, -near), mid + V(0, 2.5, 0), 11 -- (there's no card to keep clear of)
+		end
 		return mid + V(-1.4, 3, -near), mid + V(0, (if small_ then 3.4 else 1) - (if small and shape > 1 then 0.9 else 0), 0), 11
 	elseif r.stage == "out" then
 		-- (All of it, from down here where you are.)
