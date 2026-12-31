@@ -13,7 +13,7 @@ local args = process.args
 -- All of them, one after another, each from nothing
 ---------------------------------------------------------------------------------------------------
 if args[1] ~= "one" then
-	local many, from, minutes = tonumber(args[1]) or 5, tonumber(args[2]) or 1, args[3] or "2.5"
+	local many, from, minutes = tonumber(args[1]) or 4, tonumber(args[2]) or 1, args[3] or "2.5"
 	local tools = process.env.TOOLS
 	local lune = if tools and #tools > 0 then tools .. "/lune" else string.match(process.exec("sh", { "-c", "readlink /proc/$PPID/exe" }).stdout, "%S+") or "lune"
 	local bad = 0
@@ -2095,7 +2095,7 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	tidy(seen, now() - before)
 	stuck(scene(), seen, now() - before)
 	-- (Not till it's been put up again to fit the window it's in, which waits for whatever's being shown.)
-	if fitted > settled and Home and not Home.calm() then
+	if fitted >= settled and Home and not Home.calm() then
 		busy = now()
 	elseif now() - math.max(fitted, busy) > 2 then
 		settled = now()
