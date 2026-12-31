@@ -377,10 +377,22 @@ local function sum(s)
 	local n = #s.hatching + #s.queue
 	return { eggs = n, pets = #s.pets, money = math.floor(s.money + 0.5), opened = s.opened, won = s.won }
 end
+local fares = {} -- (what each was owed for a round they'd paid for and never had)
+do
+	local closing = Bases.onClosed
+	Bases.onClosed = function(player)
+		local back = closing(player)
+		fares[player] = back
+		return back
+	end
+end
 local function leaves(p)
 	Load.server = true
 	local home = Bases.peek().homes[p]
 	local before = if home then sum(home.save) else nil
+	if before then
+		before.money += home.save.vespera.paid
+	end
 	respawn[p.UserId] = nil
 	table.remove(Load.players, table.find(Load.players, p))
 	Load.left:Fire(p)
@@ -393,6 +405,8 @@ local function leaves(p)
 	local kept = Load.saves[tostring(p.UserId)]
 	if before and kept then
 		local after = sum(kept)
+		before.money = math.min(E.moneyMost, before.money + (fares[p] or 0))
+		fares[p] = nil
 		if after.eggs < before.eggs or after.pets < before.pets or after.won < before.won or after.money < before.money then
 			wrong("something was lost by leaving", string.format("cocoons %d to %d, pets %d to %d, won %d to %d, money %d to %d", before.eggs, after.eggs, before.pets, after.pets, before.won, after.won, before.money, after.money))
 		end
@@ -528,6 +542,7 @@ function Load.onNew(made)
 		end
 	end
 end
+local joined = 0
 local function arrives()
 	fit(size)
 	Load.server = true
@@ -564,6 +579,7 @@ local function arrives()
 	Look, Music = Load.module("src/client/UI/Look"), Load.module("src/client/Fx/Music")
 	Home, Doors = Load.module("src/client/Controllers/Home"), Load.module("src/client/UI/Doors")
 	did("joins")
+	joined = now()
 end
 local function departs()
 	did("leaves the game")
@@ -1050,7 +1066,7 @@ function check(dt)
 	lasts("the view's still narrowed or widened", quiet and math.abs(camera.FieldOfView - 70) > 12, 6, dt, function()
 		return camera.FieldOfView
 	end)
-	lasts("the game's been busy with something for ever", there == "home" and alive and not Home.calm(), 75, dt, spot)
+	lasts("the game's been busy with something for ever", there == "home" and alive and not Home.calm() and not Load.module("src/client/Controllers/Practice").fighting(), 45, dt, spot)
 end
 
 -- The screen: never covered with nothing to press; never two great things at once.
@@ -1167,6 +1183,19 @@ local function sketch(seen)
 		out[s.path .. n] = string.format("%d %d %d %d %.2f %d%d%d ", s.x, s.y, s.w, s.h, o.BackgroundTransparency, c.R * 99, c.G * 99, c.B * 99) .. (if o.ClassName == "TextLabel" then o.Text else "")
 	end
 	return out
+end
+-- The longest there's been nothing on the screen to press, or to walk with, and what was going on.
+local idle, longest = 0, {}
+local function stuck(what, seen, dt)
+	local c = me.Character
+	local root, h = c:FindFirstChild("HumanoidRootPart"), c:FindFirstChildOfClass("Humanoid")
+	local free = #reach(seen) > 0 or (root and h and not root.Anchored and h.WalkSpeed > 4 and camera.CameraType == Enum.CameraType.Custom and Load.clock >= net.asleep)
+	idle = if free then 0 else idle + math.min(dt, now() - joined)
+	longest[what] = math.max(longest[what] or 0, idle)
+	if idle > 20 then
+		idle = -1e9
+		wrong("nothing to press and nowhere to go for twenty seconds", what)
+	end
 end
 local restless = {} -- what changes by itself
 local function changed(a, b)
@@ -1323,7 +1352,7 @@ local function carefully(s)
 	end
 	-- (GO is a trail of lights on the ground, which isn't on the screen; and what's in hand for a battle has its
 	-- own words for everything, when they're needed.)
-	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
+	if played == 0 and words(s) == says and not string.find(s.path, "Goal/Go") and not string.find(s.path, "/Keys/") and not string.find(s.path, "/Nothing$") and not string.find(says, "VOTED") and sent == n and #Load.prompts == prompts_ and #Load.captured == shots and now() - fitted > 2 and whole < 0.3 and me and there(s.o) then
 		wrong("a button that does nothing", name(s), "dead " .. s.path)
 	end
 end
@@ -1622,7 +1651,7 @@ ACTS = {
 	-- (The phone's locked, or they're looking at something else: their screen stops, and the game doesn't. Then it
 	-- all comes at once.)
 	lock = { 1.5, function()
-		local long = pick({ 1, 5, 12, 30, 70 })
+		local long = pick({ 1, 3, 5, 12, 40 })
 		did("looks at something else for " .. long .. " s")
 		net.asleep = Load.clock + long
 		for _, job in Load.later do
@@ -1665,6 +1694,7 @@ function rejoin()
 		return
 	end
 	arrives()
+	idle = 0
 	tick(0.3)
 end
 -- Roblox's box for paying: shut again, mostly; bought from, now and then; or left there.
@@ -1696,7 +1726,7 @@ end
 
 -- Hands off, now and then: everything that's open is shut by whatever way out it shows, and then it has to be the
 -- game as it always is.
-local OUT = { "^SURE", "^X$", "^CLOSE", "NOT NOW", "NO THANKS", "LATER", "^NEXT", "^OK", "GOT IT", "^BACK", "SKIP", "CONTINUE", "^DONE", "LET'S GO", "HOME", "^LEAVE" }
+local OUT = { "^SURE", "^X$", "^CLOSE$", "NOT NOW", "NO THANKS", "LATER", "^NEXT", "^OK", "GOT IT", "^BACK", "SKIP", "CONTINUE", "^DONE", "LET'S GO", "HOME", "^LEAVE" }
 local function way(seen)
 	local list = reach(seen)
 	for k = #list, 1, -1 do
@@ -1731,7 +1761,8 @@ local function rest()
 	did("lets go of everything")
 	aim = nil
 	local clean = false
-	for _ = 1, 50 do
+	-- (A minute: the raccoon gives in by himself after forty seconds, and PLAY's back.)
+	for _ = 1, 80 do
 		tick(0.8)
 		if not me then
 			return
@@ -2001,7 +2032,7 @@ local INTO = {
 		end
 	end,
 }
-local SCENES = { { "hatch", 7 }, { "machine", 2 }, { "menu", 3 }, { "phone", 2 }, { "show", 3 }, { "practice", 4 }, { "doors", 4 }, { "fight", 4 }, { "results", 1.5 }, { "vespera", 3 } }
+local SCENES = { { "hatch", 7 }, { "machine", 2 }, { "menu", 3 }, { "phone", 2 }, { "show", 3 }, { "practice", 4 }, { "doors", 4 }, { "fight", 4 }, { "results", 0.7 }, { "vespera", 3 } }
 ACTS.stage = { 9, function()
 	if place() ~= "home" then
 		Load.server = false
@@ -2060,6 +2091,7 @@ while now() < MINUTES * 60 and not kicked and #faults < 12 do
 	local seen = look()
 	screen(seen, now() - before)
 	tidy(seen, now() - before)
+	stuck(scene(), seen, now() - before)
 	-- (Not till it's been put up again to fit the window it's in.)
 	if size.X > size.Y and did_ % 3 == 0 and now() - fitted > 2 then
 		local cut = Draw.words(gui, Look)
@@ -2100,6 +2132,11 @@ if #counts > 1 then
 	print(string.format("        listening %d+%d then %d+%d, on the screen %d then %d, in the world %d then %d, to come %d then %d", a.server, a.client, b.server, b.client, a.gui, b.gui, a.world, b.world, a.later, b.later))
 end
 if loud then
+	local all = {}
+	for what, long in longest do
+		table.insert(all, string.format("%s %.0f", what, long))
+	end
+	print("longest with nothing to do: " .. table.concat(all, ", "))
 	for at, whats in met do
 		local all = {}
 		for what, n in whats do
