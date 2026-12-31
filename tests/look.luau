@@ -1754,6 +1754,74 @@ function SHOW.show()
 	print("a light at", first and (first.spot - Plot.CENTRE), "seconds", want)
 	sky = Load.module("src/client/Views/Mood").LIGHTS[kind]
 end
+-- One of them where there's a battle on: LOOK_PLACE says where (an arena, or domain), LOOK_SKY which sky, LOOK_T how
+-- far into it. With LOOK_FIGHT, Vespera's there too. (It's all moved so the middle of the place is at nought.)
+function SHOW.away()
+	local place, kind = process.env.LOOK_PLACE or "Garden", process.env.LOOK_SKY or "Thunder"
+	local ShowView, Shows, Mood = Load.module("src/client/Views/ShowView"), Load.module("src/shared/Shows"), Load.module("src/client/Views/Mood")
+	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
+	local Room, away = Load.module("src/shared/Room"), Load.module("src/shared/Config").Shows.Away
+	local middle, own = Shows.middle(place), "Night"
+	if place ~= "domain" then
+		Room.use(place)
+		SHOW.arena()
+		own = place
+	elseif process.env.LOOK_FIGHT then
+		SHOW.battle()
+		for _, d in W:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = d.CFrame + middle end
+		end
+	else
+		SHOW.domain()
+		for _, d in W:GetDescendants() do
+			if d:IsA("BasePart") then d.CFrame = d.CFrame + middle end
+		end
+	end
+	local plan = Shows.plan(if kind == "Chaos" then "Mega" else kind, 7, place)
+	local act = plan.acts[#plan.acts]
+	local want = act.from + tonumber(process.env.LOOK_T or "12")
+	local stands = place == "domain" or process.env.LOOK_STAND ~= nil
+	local at = if not stands then Room.Arrivals[1] elseif place == "domain" then middle + Load.module("src/shared/Domain").Terrace.at else V.new(Room.Stand.x, Room.Stand.y, Room.Stand.z)
+	if place == "domain" and process.env.LOOK_FIGHT then
+		at = middle + V.new(0, 0, 30)
+		local her = Load.Instance.new("Folder")
+		her.Name = "Vespera"
+		her:SetAttribute("Stage", "Fight")
+		her.Parent = Load.dm:GetService("ReplicatedStorage")
+	end
+	ShowView.place(place)
+	local t = want - 6
+	while t < want do
+		t += 0.05
+		ShowView.step(t, 0.05, plan, t, at, at + V.new(0, 5, 0))
+		Load.module("src/client/Fx/Effects").step(nil, 0.05)
+	end
+	if W:FindFirstChild("Giants") then
+		settle(W.Giants)
+		settle(W.Giants)
+	end
+	if place ~= "domain" then
+		for k = 1, 7 do
+			local spot = Room.Spots[k + 1]
+			local side = V.new(if k % 2 == 0 then 6 else -5, 0, if k % 3 == 0 then 5 else -4)
+			local b = Bodies.bot("look" .. k, "Bot", W, Palette.Team[k])
+			Bodies.place(b.model, spot + side, -side.Unit)
+			Weapon.build(({ "Bat", "Pan", "Glove" })[k % 3 + 1], b.model:FindFirstChild("Right Arm").CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), W)
+		end
+	end
+	for _, l in act.lights do
+		if l.at <= want and l.lands > want then
+			print("a light at", l.spot - middle, if l.wait then "(where they wait)" else "")
+		end
+	end
+	for _, g in Load.module("src/client/Views/TitanView").list() do
+		print("the giant at", g.at.Position - middle)
+	end
+	for _, d in W:GetDescendants() do
+		if d:IsA("BasePart") then d.CFrame = d.CFrame - middle end
+	end
+	sky = Mood.under(Mood.LIGHTS[own], Mood.LIGHTS[kind], if place == "domain" then away.domain else away.light)
+end
 -- Orin on his stage: LOOK_PROP says what with, LOOK_T how long since it happened (before: less than nothing).
 function SHOW.stage()
 	local StageView, OrinView = Load.module("src/client/Views/StageView"), Load.module("src/client/Views/OrinView")

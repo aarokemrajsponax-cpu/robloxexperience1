@@ -350,6 +350,9 @@ function ShowView.place(name: string)
 	place = name
 	Strikes.most = if name == "home" then 14 else S.Away.strikes
 end
+function ShowView.where(): string
+	return place
+end
 -- They've gone somewhere else: none of it comes along.
 function ShowView.clear()
 	quiet()
