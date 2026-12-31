@@ -195,7 +195,7 @@ end
 -- (`part`: "down" or "up", for one that's held.)
 local function key(name, part)
 	if touch then
-		local b = find("Fight/" .. ({ E = "Grab", F = "Hit", Q = "Boost", One = "Ability1", Two = "Ability2" })[name])
+		local b = find("Fight/" .. ({ E = "Grab", F = "Hit", Q = "Boost", One = "Ability1", Two = "Ability2", R = "Unleash" })[name])
 		local input = { UserInputType = roblox.Enum.UserInputType.Touch }
 		if part ~= "up" then
 			Load.signalOf(b, "InputBegan"):Fire(input)

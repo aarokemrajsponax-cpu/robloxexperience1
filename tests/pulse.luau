@@ -30,6 +30,7 @@ for _, skill in { 0.1, 0.25, 0.5, 0.8 } do
 			Room.use(Room.ORDER[seed % #Room.ORDER + 1])
 			local save = { rides = battle, won = ever, levels = { speed = battle * 0.7 }, found = table.create(math.ceil(battle * 0.4), 1), skill = level, mind = mind }
 			local learning = First.learning(save)
+			-- (One fewer to fight while they're learning, and as many to go for: RoundService.sizes.)
 			local all = if learning then Config.Round.gentle else Config.Round.least
 			local weapons = { "Bat" }
 			for k = 2, all do
@@ -41,7 +42,7 @@ for _, skill in { 0.1, 0.25, 0.5, 0.8 } do
 			local last, start, hit = nil, nil, nil
 			local now_ = 0
 			local wins, match = Arena.round({
-				seed = seed, levels = table.create(all, 0), people = 1, objects = math.floor(all * Config.Round.cocoonsPerFighter + 0.5), fresh = learning, ease = First.ease(save), weapons = weapons,
+				seed = seed, levels = table.create(all, 0), people = 1, objects = math.floor(Config.Round.least * Config.Round.cocoonsPerFighter + 0.5), fresh = learning, ease = First.ease(save), weapons = weapons,
 				comeback = if slump >= from then math.min(W.most, W.first + (slump - from) * W.more) else nil,
 				drive = p.drive, level = Skill.of(save), first = battle, surprise = if battle == 2 then "Moth" else nil,
 				onEvent = function(e)
