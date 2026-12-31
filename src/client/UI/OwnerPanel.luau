@@ -387,6 +387,23 @@ function DRAW.Shows(f, w, h, small)
 	local rows = math.max(2, math.ceil(#ids / across))
 	local g = if small then 4 else 8
 	local cw, ch = (gw - g * (across - 1)) / across, (high - g * (rows - 1)) / rows
+	if group == "Holiday" and #ids % across > 0 and state then
+		-- (In the room that's left: whether each starts by itself, on its day.)
+		local col = #ids % across
+		local x, y0 = x0 + col * (cw + g), top + (rows - 1) * (ch + g)
+		local wide = w - x
+		local auto = state.holidays == true
+		local a = card(f, "Auto", x, y0, wide, ch)
+		local kw, tall = if small then 54 else 84, math.min(ch - 8, if small then 30 else 44)
+		local as = if small then 11 else 15
+		local says = if auto then "On the day, each starts by itself every hour" else "They only start when you press START"
+		local said = words(a, "Says", says, as, if small then 6 else 12, 0, wide - kw - (if small then 16 else 30), false)
+		said.TextWrapped = true
+		said.Size = UDim2.new(0, wide - kw - (if small then 16 else 30), 1, 0)
+		key(a, "Switch", wide - kw - (if small then 5 else 10), (ch - tall) / 2, kw, tall, if auto then Palette.Lime else GREY, if auto then "On" else "Off", function()
+			ask({ act = "holidays", value = not auto, all = all })
+		end)
+	end
 	for k, other in ids do
 		local col = colourOf(other)
 		local b, face = Look.brick(f, other, UDim2.fromOffset(cw, ch), Palette.shade(col, -0.45), function()

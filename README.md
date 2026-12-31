@@ -191,6 +191,13 @@ none of it for sale:
   the handle and a streak in its colour, and from Gold on the whole weapon turns to it and glitters. Each rank pays
   a little and makes their pets earn 1% more for good. A weapon that was only lent can't be mastered.
   (`Config.Mastery`, `Shared/Mastery`, `Models/Weapon`, `Views/WeaponView`.)
+- *World numbers.* Every Mythic pet or better has a number of its own, the first there ever was being #1: how many of
+  its kind have hatched, over every server there is, counted by Roblox and never made up (`Config.Numbers`,
+  `src/server/Services/Numbers.luau`). It's on the card as it hatches, in the news, by its name, and in the Pet Book,
+  which says what the next one's will be. Without a number to be had (in Studio, with no access to the store) it has none
+  until there is.
+- *The rarest pet here.* Behind the elevator there's a big gold stand, and on it, nearly three times life size, the rarest pet anybody
+  on the server has out, with whose it is. Hatch a rarer one and it's yours (`src/client/Views/RarestView.luau`).
 - *Golden and starlit pages.* The Pet Book keeps which pets somebody has ever had golden and starlit, hatched or
   fused. Every new one pays, and a whole kind in gold is worth 5% more money for good, and again in starlit.
   (`save.shine`, `Economy.setLift`; older saves start with what they own.)
@@ -298,21 +305,36 @@ All the numbers are in `Config.Vespera`; `on = false` there takes the whole even
 
 ## The owner's shows
 
-What the owner starts from their panel, for everyone on the island (this server or all of them; now, or in one or
-five minutes, with a notice first so people can come back for it):
+What the owner starts from their panel, for everyone (this server or all of them; now, or in one or five minutes,
+with a notice first so people can come back for it):
 
-| Show | What's in it |
+| On the panel | What's there |
 | --- | --- |
-| **Admin Abuse** | Two storms, gold rain and a galaxy. 2x money and luck for 10 minutes |
-| **Mega Abuse** | All three storms, gold rain, a galaxy, then everything at once. 3x money and 5x luck for 15 minutes, and an Epic cocoon for everybody at the end |
-| **Thunderstorm, Blizzard, Meteor Shower, Galaxy, Gold Rain** | One of them by itself |
+| **Admin Abuse** | Ten nights of four skies each: Admin Abuse, Alien Invasion, Raccoon Heist, Volcano Night, Under the Sea, Sugar Rush, Fright Night, Dance Party, Storm Chasers, and Mystery Abuse, which nobody knows beforehand. 2x money and luck for 10 minutes |
+| **Mega Abuse** | Seven nights of six skies, the last of them everything at once: Mega Abuse, End of the World, Space War, Biggest Party Ever, Fire and Ice, Nightmare, Mega Mystery. 3x money and 5x luck for 15 minutes, and an Epic cocoon for everybody at the end |
+| **One sky** | Any of the sixteen by itself: Thunderstorm, Blizzard, Meteor Shower, Galaxy, Gold Rain, Volcano, Tornado, Black Hole, Aliens, Under the Sea, Candy Storm, Blossom Storm, Dance Party, Fright Night, Fireworks, Raccoon Raid |
+| **Holidays** | Thirteen, one for each season of the calendar: New Year, Snow Day, Love Letters, Lucky Clovers, Egg Hunt, The Big Storm, Beach Day, Summer Party, Shooting Stars, Harvest Fair, Halloween, Turkey Trot, Gift Drop |
 
+- **Wherever they are.** The island, all three arenas, the stand where people wait, and Vespera's Domain each have the
+  sky, the lights to stand in and the coins, on open ground that can be got to (`src/shared/Open.luau`). In a battle it's
+  kept out of the way: fewer strikes and most of them beyond the walls, giants outside, softer light and small titles, so
+  cocoons and fighters are as easy to see as ever (`src/client/Controllers/ShowAway.luau`, and `Config.Shows.Away`). While
+  Vespera's fighting, nothing lands on her floor but what's hers.
+- **Hunts.** Raccoons with bags of money, turkeys, pumpkins, presents, love letters, clovers and painted eggs, loose
+  all over: run through one and it's yours, once each. One in every hunt is golden and gives an Epic cocoon; eight in one
+  show is a full basket, for the season's own cocoon (or a Rare). The server works out who has what from where they
+  stand (`src/shared/Hunts.luau`, `src/server/Services/Hunting.luau`).
+- **Holidays start by themselves** on the day, at twenty past every hour, on every server at once. New Year is on the
+  hour, every hour, from midnight in Kiritimati to midnight behind the last of the world: a clock in the sky, the last
+  twenty seconds in giant numbers, and the year in fireworks. There's a switch for all of it under Holidays
+  (`src/shared/Holidays.luau`).
 - **Mutations.** A storm drops lights to stand in: whoever is still in one when it's struck has one of their pets
-  changed for good. It also strikes a pet in every base now and then, whoever's there. Shocked pets earn 1.25x,
-  Frozen 1.5x, Molten 2x and Cosmic 3x (`Config.Mutations`), and a better one takes the place of a worse one, never the
-  other way round. Nothing here is sold for Robux, and none of it ever takes anything away.
+  changed for good. It also strikes a pet in every base now and then, whoever's there. There are nine:
+  Shocked (1.25x), Blooming (1.4x), Frozen (1.5x), Bubbly (1.6x), Candied (1.8x), Molten (2x), Haunted (2.25x), Alien
+  (2.5x) and Cosmic (3x), each with a look of its own on whatever pet it is (`Config.Mutations`,
+  `src/shared/Models/PetMutation.luau`). A better one takes the place of a worse one, never the other way round. Nothing here is sold for Robux, and none of it ever takes anything away.
 - **Gold rain** drops coins to run through, each worth a few seconds of what that player's pets earn.
-- **A giant comes with every sky**, as tall as a mountain: a Storm Lion wading round the island, a Frost Dragon, a Fire
+- **A giant comes with nearly every sky**, as tall as a mountain: a Storm Lion wading round the island, a Frost Dragon, a Fire
   Dragon, a Star Whale swimming overhead, a Golden Hamster whose every hop shakes the ground; and at the end of a Mega
   Abuse, four of them at once. Each comes up behind the houses and roars, and whatever lands on a light comes out of its
   mouth (`src/client/Views/TitanView.luau`).
@@ -332,9 +354,10 @@ five minutes, with a notice first so people can come back for it):
   in `src/client/Controllers/ShowScene.luau`, and their name in `Config.Shows.star`.
 
 What happens when is worked out from one number in `src/shared/Shows.luau`, so every screen and the server agree. The
-server (`src/server/Services/Shows.luau`) decides what's struck and what's caught from where people are. The sky is
-`src/client/Views/ShowView.luau`, what falls out of it `src/client/Fx/Strikes.luau`, the stage and what's on it
-`src/client/Views/StageView.luau`, and the titles `src/client/UI/Billing.luau`. Tested by `tests/shows.luau`.
+server (`src/server/Services/Shows.luau`) decides what's struck and what's caught from where people are. The skies are
+`src/client/Views/ShowView.luau` and one file each in `src/client/Fx/Sky`, what falls out of it `src/client/Fx/Strikes.luau`, the stage and what's on it
+`src/client/Views/StageView.luau`, and the titles `src/client/UI/Billing.luau`. Tested by `tests/shows.luau`,
+`tests/showsaway.luau` and `tests/holidays.luau`.
 
 ## Orin
 
@@ -479,8 +502,8 @@ is the short list in `src/client/Controllers/Caller.luau`; it's asked for as the
 Tyler (UserId 11988396018, in `Config.Owner`), and whoever owns the experience, see a crown at the top
 right. It opens:
 
-- **Shows:** Admin Abuse, Mega Abuse, or any sky by itself (see The owner's shows), and a way to stop what's on. For
-  every server at once it asks twice.
+- **Shows:** every Admin Abuse, Mega Abuse, sky and holiday (see The owner's shows): pick one, see what's in it, START.
+  And a way to stop what's on. For every server at once it asks twice.
 - **Boosts:** 2x or 3x money, 2x or 5x luck for up to an hour, a cocoon of any kind in the next round, or
   one for everybody. On this server or on all of them.
 - **Vespera:** open her gate now or close it, make the next battle gentler, harder or worth twice as
@@ -497,6 +520,11 @@ right. It opens:
 - **Speak:** a message on a card of your own, with your face and a crown, after Roblox's text filter. You see it as
   they will while you type, and there are a few lines ready to press.
 - **Codes** and **Seasons:** make or end a code; try any season on this server.
+
+Which copy of the game it is stands at the top of the panel, and along the bottom of the doors as the game loads, for
+the owner only (`Config.Update`: change it with every push). If a phone shows an older one, the newest hasn't been
+published yet, or that server started before it was: **File → Publish to Roblox**, then restart the old servers
+from the game's page on create.roblox.com.
 
 The server checks who's asking every time. In Studio, whoever presses Play sees the panel, to test it.
 
@@ -674,6 +702,11 @@ number in `src/server/BadgeList.luau` and publish. At 0 a badge isn't given. Who
 gets it next time they join. `Services/Badges` gives them out. They only work in the published game.
 
 ## A message that brings players back
+
+While they're here, a small notice says now and then what will be waiting for them if they come back: what their pets
+will really have made by tomorrow, tomorrow's present, or the cocoon that hatches in the meantime. The first is three
+minutes in, then one every eight, and only in a quiet moment: on the island with nothing else going on, or between
+battles; never in one (`Config.SeeYou`, `src/client/Controllers/SeeYou.luau`). And once they've gone:
 
 Eight hours after they've gone (all the time pets earn for while their owner's away), Roblox can tell a
 player *Your Masked Raven has been earning money while you were away. Come and get it!* Only players who press
