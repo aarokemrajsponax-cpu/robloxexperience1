@@ -125,22 +125,28 @@ for _, device in Draw.devices do
 	check(name .. ": looking: the clock, what to do, and what's in the arena", text("Top/Clock/Time") == "0:03" and text("Top/Line") == "Pick a cocoon to go for!" and text("Top/Cocoons/Cocoon1/Who") == "Bot Pip" and text("Top/Cocoons/Cocoon2/Who") == "Common")
 	check(name .. ": ...and three, two, one, large", at("Big").Visible and text("Big") == "3")
 	Hud.update(view({ left = 89.8 }))
-	check(name .. ": go!", text("Big") == "GO!")
+	check(name .. ": go!", text("Big") == "SNATCH!")
 	local where = { title = "The Observatory", line = "An open middle, and long terraces above it" }
-	show("intro", { phase = "Look", left = 4.6, round = 4, rivals = 3, twist = "Charged", place = where, cocoons = cocoons() })
-	check(name .. ": a round begins: which one, where, and what's different", at("Intro").Visible and text("Intro/Round") == "Round 4   ·   Sharp rivals: +20% money" and text("Intro/Place") == "The Observatory" and at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Full Charge" and not at("Intro/Line").Visible and not at("Big").Visible)
-	show("intro-storm", { phase = "Look", left = 4.6, round = 6, storm = true, place = where })
+	show("intro", { phase = "Look", left = 3.3, round = 4, rivals = 3, twist = "Charged", place = where, cocoons = cocoons() })
+	check(name .. ": a round begins: which one, where, and what's different", at("Intro").Visible and text("Intro/Round") == "Round 4   ·   Sharp rivals: +20% money" and text("Intro/Place") == "The Observatory" and at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Full Charge" and not at("Intro/Line").Visible)
+	show("intro-storm", { phase = "Look", left = 3.3, round = 6, storm = true, place = where })
 	check(name .. ": ...in a Cocoon Storm, that; and with a twist as well, both", at("Intro/Twist").Visible and text("Intro/Twist/Name") == "Cocoon Storm" and text("Intro/Twist/Line") == "Two great cocoons this round")
-	show("intro-both", { phase = "Look", left = 4.6, round = 7, rivals = 3, storm = true, twist = "Charged", place = where })
+	show("intro-both", { phase = "Look", left = 3.3, round = 7, rivals = 3, storm = true, twist = "Charged", place = where })
 	check(name .. ": (both)", text("Intro/Round") == "Round 7   ·   Cocoon Storm!" and text("Intro/Twist/Name") == "Full Charge")
-	show("intro-try", { phase = "Look", left = 4.6, round = 12, rivals = 3, trying = "Storm", place = where })
+	show("intro-try", { phase = "Look", left = 3.3, round = 12, rivals = 3, trying = "Storm", place = where })
 	check(name .. ": ...one round with a weapon that's sold: said as it begins, and beside the clock", text("Intro/Round") == "Round 12   ·   FREE TRY: Storm Hammer, this round only" and at("Top/Clock/Twist").Visible)
-	show("intro-comeback", { phase = "Look", left = 4.6, round = 9, rivals = 3, comeback = 75, place = where })
+	show("intro-comeback", { phase = "Look", left = 3.3, round = 9, rivals = 3, comeback = 75, place = where })
 	check(name .. ": ...somebody who's lost and lost is told what they've got for it", text("Intro/Round") == "Round 9   ·   COMEBACK! You're 75% stronger")
-	show("intro-plain", { phase = "Look", left = 4.6, round = 5, place = where })
+	show("intro-plain", { phase = "Look", left = 3.3, round = 5, place = where })
 	check(name .. ": ...or a plain one, with a word about the place", text("Intro/Round") == "Round 5" and at("Intro/Line").Visible and not at("Intro/Twist").Visible and not at("Top/Clock/Twist").Visible)
-	Hud.update(view({ phase = "Look", left = 2.9, twist = "Charged", place = where }))
-	check(name .. ": ...gone before the count", not at("Intro").Visible and at("Big").Visible)
+	show("intro-count", { phase = "Look", left = 1.6, twist = "Charged", place = where, cocoons = cocoons() })
+	do
+		local big, intro = at("Big"), at("Intro")
+		local low = big.Position.Y.Offset + big.TextSize * at("Big"):FindFirstChildOfClass("UIScale").Scale / 2
+		check(name .. ": ...under the count", intro.Visible and big.Visible and intro.Position.Y.Offset >= low - 14, intro.Position.Y.Offset - low)
+	end
+	Hud.update(view({ phase = "Look", left = 0.4, twist = "Charged", place = where }))
+	check(name .. ": ...gone before it's over", not at("Intro").Visible and at("Big").Visible)
 	show("fight", { health = 62, weapon = "Slap", cooldowns = { Boost = { left = 7.2, of = 12 } } })
 	check(name .. ": empty hands: grab one, with your health on screen", text("Top/Clock/Time") == "1:05" and text("Top/Line") == "Grab a cocoon!" and not at("You/Holding").Visible and text("You/Health/Number") == "62" and not at("Big").Visible)
 	check(name .. ": the boost shows how long until it's back", button("Boost").Face.Wait.Text == "8" and math.abs(button("Boost").Face.Cover.Size.Y.Scale - 0.6) < 1e-6)
@@ -249,6 +255,21 @@ for _, device in Draw.devices do
 	show("final", { left = 6.3, cocoons = cocoons(1), health = 38, holding = { rarity = "Rare", grip = 25, settled = 50 }, power = { name = "Mighty", left = 4 } })
 	check(name .. ": holding on tightens your grip, and it says so", text("You/Holding/Grip") == "Grip +50%")
 	check(name .. ": the last ten seconds count down, large", at("Big").Visible and text("Big") == "7")
+	show("last-hunted", { old = true, left = 4.4, cocoons = cocoons(1), holding = { rarity = "Rare", grip = 80, settled = 50 }, after = 3, hunted = 0.9 })
+	check(name .. ": holding one at the end: how many want it, and nothing else", text("Top/Line") == "3 of them after you! HOLD ON!" and not at("Feed").Visible, text("Top/Line"))
+	show("last-empty", { old = true, left = 2.2, cocoons = cocoons() })
+	check(name .. ": ...without one: what there still is to do", text("Top/Line") == "There's a loose one! GRAB IT!", text("Top/Line"))
+	Hud.giant("SOMEBODYWITHALONGNAME UNLEASHED A STARLIGHT KITSUNE!", "RUN!", "lion", nil, Look.GOLD)
+	for _ = 1, 8 do
+		Hud.update(view({ cocoons = cocoons() }), 1 / 30)
+	end
+	if dir then
+		Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-giant.json")
+	end
+	check(name .. ": somebody lets a giant out: who, what, and RUN, by itself under the clock", at("Call").Visible and text("Call/Words/Line") == "RUN!" and not at("Top/Line").Visible and not at("Top/Cocoons").Visible and Look.wide(text("Call/Words/Title"), at("Call/Words/Title").TextSize, true) < room.X - 150)
+	for _ = 1, 70 do
+		Hud.update(view({}), 1 / 30)
+	end
 	show("power", { power = { name = "Zoom", left = 6.4 }, boosting = true, weapon = "Pan" })
 	check(name .. ": a power says what it does and how long is left", at("You/Power").Visible and text("You/Power") == "Faster feet  7")
 	show("out", { health = 0, out = 1.9 })
@@ -400,7 +421,7 @@ for _, device in Draw.devices do
 			Hud.mount(gui_, touch, room_)
 			local g = Draw.on(gui_, "Fight")
 			local t, leave, row = g.Top.Line, g.Leave, g.Top.Cocoons
-			for _, words in { long, "All of them are after you now, all at once! RUN!!", "Stay close to this one. You can grab it at GO!", "They want it! Press Q and run!", "They teamed up! 3 against you! RUN!", "Press 1 for Slippery Grip!", "Tap Grab!" } do
+			for _, words in { long, "All of them are after you now, all at once! RUN!!", "Stay close to it. Grab it at SNATCH!", "They want it! Press Q and run!", "They teamed up! 3 against you! RUN!", "Press 1 for Slippery Grip!", "Tap Grab!" } do
 				for _, over in { { guide = { text = words, hot = true } }, { old = true, say = { text = words, hot = true } }, { old = true, say = { text = words, hot = false } } } do
 					for _ = 1, 40 do
 						Hud.update(view(over), 1 / 30)

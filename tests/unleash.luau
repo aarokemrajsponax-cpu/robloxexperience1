@@ -298,6 +298,7 @@ do
 	for seed = 1, 6 do
 		Room.use(Room.ORDER[seed % 3 + 1])
 		local out, most, early, outside, cocoons, began = {}, 0, 0, 0, 0, nil
+		local runs = {}
 		local fight = Config.Round.fightTime
 		Arena.round({
 			seed = seed, levels = table.create(7, 5),
@@ -313,7 +314,9 @@ do
 				early += if gone < U.botsFrom - 1 and next(m.giants) then 1 else 0
 				if fight - gone < 4 then
 					for _, b in bodies do
-						outside += if Closing.outside(b.at, fight - gone) > 6 and not m.contest.fighters[b.id].outUntil then 1 else 0
+						-- (Knocked out of it now and then, but never left there: the longest anybody is.)
+						runs[b.id] = if Closing.outside(b.at, fight - gone) > 6 and not m.contest.fighters[b.id].outUntil then (runs[b.id] or 0) + 1 else 0
+						outside = math.max(outside, runs[b.id])
 					end
 					for id in m.things do
 						cocoons += if Closing.outside(m:objectAt(id), fight - gone) > 6 then 1 else 0

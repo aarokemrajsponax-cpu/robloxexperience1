@@ -573,7 +573,8 @@ end
 
 -- The wait before a round. The arena it will be in comes out now (nobody is on its floor: whoever is
 -- staying on goes to the stand, where the whole of it can be seen).
-local function rest(now: number)
+-- `eager`: everybody who was in the last one asked for another before it was off the screen, so nobody waits.
+local function rest(now: number, eager: boolean?)
 	local map = RoundService.mapFor(number + 1)
 	if map ~= Room.map then
 		for player in aboard do
@@ -584,7 +585,7 @@ local function rest(now: number)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Twist", nil)
 	state:SetAttribute("Storm", nil)
-	enter("Break", now, howLong())
+	enter("Break", now, if eager then R.straight else howLong())
 end
 
 -- What's different about the next round, if anything: rolled by the chances in Config, never the
@@ -1411,13 +1412,28 @@ function RoundService.step(now: number, dt: number)
 				end
 			end
 		end
+		-- (They all want another: there's nobody left to read the results to.)
+		local still, more = 0, 0
+		for _, rider in riders do
+			local ticket = aboard[rider.player]
+			if ticket and not RoundService.going(rider.player) then
+				still += 1
+				more += if ticket.again then 1 else 0
+			end
+		end
+		local eager = still > 0 and more == still
+		if eager and endsAt - now > R.skip then
+			enter("Results", now, R.skip)
+		end
 		if now >= endsAt then
 			for player, ticket in aboard do
+				-- (Whoever pressed for another has as good as voted to start it.)
+				ticket.vote = ticket.vote or ticket.again
 				ticket.again = false
 				player:SetAttribute("Staying", nil)
 			end
 			clear()
-			rest(now)
+			rest(now, eager)
 		end
 	end
 end

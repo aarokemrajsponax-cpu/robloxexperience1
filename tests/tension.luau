@@ -76,7 +76,14 @@ do
 	Tension.reset()
 	s.cocoons[1].grip, s.left = 100, 45
 	run(0.1)
-	check("half way: how many are still free", line() == "Half way! 2 cocoons still free!", line())
+	check("half way: nothing's said, there's nothing to do about it", line() == nil, line())
+	Tension.reset()
+	s.holding, s.left = true, 8
+	s.rivals = { { id = "a", name = "Mia", at = V(18, 3, 0), idle = false }, { id = "b", name = "Bo", at = V(0, 3, -22), idle = false }, { id = "c", name = "Cy", at = V(0, 3, 60), idle = false }, { id = "d", name = "Di", at = V(4, 3, 0), idle = true } }
+	run(1)
+	check("how many are after what you're holding: whoever's near, and on their feet", Tension.after() == 2, Tension.after())
+	Tension.reset()
+	s.rivals, s.holding = { s.rivals[1] }, false
 	Tension.reset()
 	s.new, s.left = true, 80
 	s.cocoons[1].holder = "a"

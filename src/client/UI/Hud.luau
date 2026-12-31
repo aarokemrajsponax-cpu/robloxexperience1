@@ -73,6 +73,7 @@ export type View = {
 	say: { text: string, hot: boolean }?, -- something worth knowing just now (Controllers/Tension)
 	hunted: number?, -- how close somebody is to the cocoon in your hands, 0 to 1, and on which side, -1 to 1
 	huntedSide: number?,
+	after: number?, -- how many of them are
 	court: boolean?, -- facing Vespera: no clock and no cocoons, only you and your buttons (BossHud has the rest)
 	bare: boolean?, -- ...and just now nothing at all: a film, or how it ended
 	practice: boolean?, -- at home, with the raccoon (Controllers/Practice): only the count, and the two buttons there's a use for
@@ -442,22 +443,18 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	Look.outline(parts.callLine, if small then 2 else 2.5)
 	parts.call = call
 
-	-- As a round begins: which arena, and what's different this time. Gone before the count.
-	local intro = Look.box(g, "Intro", UDim2.fromOffset(if small then 420 else 620, if small then 118 else 176), UDim2.fromScale(0.5, if small then 0.5 else 0.44))
-	intro.AnchorPoint = Vector2.new(0.5, 0.5)
+	-- As a round begins: which arena, and what's different this time, under the count.
+	local intro = Look.box(g, "Intro", UDim2.fromOffset(if small then 420 else 620, if small then 96 else 146), UDim2.new(0.5, 0, 0, if small then 196 else 306))
+	intro.AnchorPoint = Vector2.new(0.5, 0)
 	intro.Visible = false
 	parts.introScale = Instance.new("UIScale")
 	parts.introScale.Parent = intro
 	parts.introRound = Look.text(intro, "Round", if small then 14 else 19, true, Color3.fromRGB(255, 226, 150))
 	Look.outline(parts.introRound, 2)
-	parts.introPlace = Look.text(intro, "Place", if small then 34 else 56, true)
-	parts.introPlace.Position = UDim2.fromOffset(0, if small then 17 else 23)
+	parts.introPlace = Look.text(intro, "Place", if small then 27 else 44, true)
+	parts.introPlace.Position = UDim2.fromOffset(0, if small then 16 else 22)
 	Look.outline(parts.introPlace, if small then 3 else 4)
-	local rule = Look.box(intro, "Rule", UDim2.fromOffset(0, 3), UDim2.new(0.5, 0, 0, if small then 60 else 90), Look.GOLD)
-	rule.AnchorPoint = Vector2.new(0.5, 0)
-	Look.round(rule, -1)
-	parts.introRule = rule
-	local card_ = Look.box(intro, "Twist", UDim2.fromOffset(if small then 360 else 500, if small then 46 else 66), UDim2.new(0.5, 0, 0, if small then 70 else 106), Look.NIGHTEST, 0.08)
+	local card_ = Look.box(intro, "Twist", UDim2.fromOffset(if small then 360 else 500, if small then 46 else 66), UDim2.new(0.5, 0, 0, if small then 50 else 78), Look.NIGHTEST, 0.08)
 	card_.AnchorPoint = Vector2.new(0.5, 0)
 	Look.round(card_, if small then 14 else 18)
 	Look.edge(card_, Look.GOLD, 2.5)
@@ -473,7 +470,7 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		t.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	parts.introPlain = Look.text(intro, "Line", if small then 16 else 21, true, Look.SOFT)
-	parts.introPlain.Position = UDim2.fromOffset(0, if small then 70 else 104)
+	parts.introPlain.Position = UDim2.fromOffset(0, if small then 49 else 76)
 	Look.outline(parts.introPlain, 2)
 	parts.intro, parts.introCard = intro, card_
 
@@ -642,6 +639,15 @@ function Hud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 		Hud.onButton("Home", true)
 	end)
 	parts.againButton.Position = UDim2.new(0, 16, 1, -bh - 12)
+	if not touch then
+		local cap = Look.box(parts.againButton, "Key", UDim2.fromOffset(24, 22), UDim2.fromOffset(-7, -10), Look.WHITE)
+		Look.round(cap, 7)
+		Look.edge(cap, Look.INK, 2)
+		cap.ZIndex = 10
+		local letter = Look.text(cap, "Letter", 14, true, Look.INK)
+		letter.Size = UDim2.fromScale(1, 1)
+		letter.Text = "E"
+	end
 	parts.homeButton.Position = UDim2.new(1, -16 - bw, 1, -bh - 12)
 
 	-- Going home early: top left, and it asks twice.
@@ -671,7 +677,7 @@ local function band(title: string, colour: Color3, line: string, rarity: string,
 	parts.callTitle.TextSize = if small then 31 else 52
 	parts.call.Position = if low then UDim2.new(0.5, 0, 1, if small then -62 else -118) else UDim2.new(0.5, 0, 0, if small then 146 else 226)
 	parts.callTitle.Text, parts.callTitle.TextColor3 = title, colour
-	parts.callLine.Text = line
+	parts.callLine.Text, parts.callLine.TextColor3 = line, Look.WHITE
 	for _, rule in parts.callRules do
 		rule.BackgroundColor3 = Look.rarity(rarity)
 	end
@@ -716,6 +722,7 @@ function Hud.giant(title: string, line: string, pet: string, coat: string?, colo
 	end
 	band(title, colour, line, "Common", false)
 	callHigh = true
+	parts.callLine.TextColor3 = if line == "RUN!" then Color3.fromRGB(255, 120, 104) else Look.WHITE
 	parts.call.Position = UDim2.new(0.5, 0, 0, if small then 82 else 128)
 	for _, rule in parts.callRules do
 		rule.BackgroundColor3 = colour
@@ -992,6 +999,20 @@ function Hud.lineFor(v: View): (string, boolean)
 		return ready .. " of " .. here .. " players ready. More players, faster start!", false
 	elseif not v.playing then
 		return if v.phase == "Results" then "" else "You're in the next round", false
+	elseif v.phase == "Fight" and v.left <= Config.Round.finalTime and not v.out and not v.court and not v.practice and not (v.guide and v.guide.button) and not (v.holding and v.holding.grip <= 45) then
+		-- (The last ten seconds: there's only one thing to know, and it's which side of it you're on.)
+		if v.say and v.say.hot then
+			return v.say.text, true
+		elseif v.holding then
+			local n = v.after or 0
+			return if n > 1 then n .. " of them after you! HOLD ON!" elseif n == 1 then "Somebody's after you! HOLD ON!" else "HOLD ON!", true
+		end
+		for _, o in v.cocoons do
+			if o.state ~= "held" then
+				return "There's a loose one! GRAB IT!", true
+			end
+		end
+		return "Last chance! Hit whoever's got one!", true
 	elseif v.guide and not v.out then
 		-- (News that won't wait goes over a hint that isn't about a button: "The ring's closing!", "Mia wants your cocoon!")
 		if v.say and v.say.hot and v.guide.button == nil then
@@ -1196,13 +1217,13 @@ function Hud.update(v: View, step: number?)
 		parts.introArt:ClearAllChildren()
 		icon(parts.introArt, changed.icon)
 	end
-	-- The arena's name as it begins: in with a pop, out as the count comes.
-	local opening = v.phase == "Look" and v.playing and v.left > 3 and v.place ~= nil and not v.bare
+	-- What there is to know as it begins, under the count: in with a pop, and out just before SNATCH.
+	local opening = v.phase == "Look" and v.playing and v.left > 0.5 and v.place ~= nil and not v.bare
 	introAge = if opening then introAge + dt else 0
 	parts.intro.Visible = opening
 	if opening and v.place then
 		local arrived = math.clamp(introAge / 0.45, 0, 1)
-		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 3) / 0.2, 0.05, 1)
+		parts.introScale.Scale = math.max(0.05, pop(arrived)) * math.clamp((v.left - 0.5) / 0.15, 0.05, 1)
 		local rung = Config.Skill.rungs[v.rivals or 0]
 		-- (Nobody's told theirs are the easy ones.)
 		parts.introRound.Text = "Round " .. (v.round or 1) .. (if lent then "   ·   FREE TRY: " .. Try.name(v.trying :: string) .. ", this round only" elseif storm and v.twist then "   ·   " .. Config.Storm.name .. "!" elseif v.comeback then string.format("   ·   COMEBACK! You're %d%% stronger", v.comeback) elseif rung and rung.pay > 0 then string.format("   ·   %s rivals: +%d%% money", rung.name, rung.pay * 100 + 0.5) else "")
@@ -1211,13 +1232,12 @@ function Hud.update(v: View, step: number?)
 			-- (What it's all about, and not what the place is called.)
 			parts.introRound.Text, parts.introPlace.Text = "Your first battle", "GRAB A COCOON!"
 		end
-		parts.introRule.Size = UDim2.fromOffset((if small then 240 else 360) * math.clamp((introAge - 0.2) / 0.5, 0, 1), 3)
 		parts.introCard.Visible = changed ~= nil
 		parts.introPlain.Visible = changed == nil
 		parts.introPlain.Text = if v.first then "Hold it till the clock hits 0, like with the raccoon!" else v.place.line
 	end
 	-- The news: each line fades after a few seconds.
-	parts.feed.Visible = fighting and not court
+	parts.feed.Visible = fighting and not court and not final
 	for k = #news, 1, -1 do
 		local n = news[k]
 		n.age += dt
@@ -1283,7 +1303,7 @@ function Hud.update(v: View, step: number?)
 	elseif final then
 		count = tostring(math.max(0, math.ceil(v.left)))
 	elseif fighting and not court and not practice and v.left > Config.Round.fightTime - 0.9 and not v.extended then
-		count = "GO!"
+		count = "SNATCH!"
 	end
 	callAge += dt
 	local calling = callAge < CALL and not court and not v.bare and v.results == nil and (fighting or v.phase == "Results")
@@ -1300,14 +1320,16 @@ function Hud.update(v: View, step: number?)
 	parts.big.Position = UDim2.new(0.5, 0, 0, math.max(if small then 150 else 236, clear))
 	parts.big.Visible = count ~= nil and not calling and not covered and (v.playing or final or v.over == true)
 	if count then
-		local key = if count == "GO!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
+		local key = if count == "SNATCH!" then 99 elseif count == "TIME!" then 98 else tonumber(count) or 0
 		if key ~= lastCount then
 			lastCount = key
 			countAge = 0
 			parts.big.TextColor3 = if final then (if key <= 3 then Look.BAD else Palette.Yellow) elseif key == 99 then Palette.Lime elseif key == 98 then Palette.Yellow else Look.WHITE
 		end
 		parts.big.Text = count
-		parts.bigScale.Scale = (if small then 1 else 1.3) * math.max(0.05, pop(countAge / 0.28))
+		-- (The last ten get bigger as there are fewer of them.)
+		local late = if final and not v.over then 1 + 0.5 * (1 - v.left / Config.Round.finalTime) else 1
+		parts.bigScale.Scale = (if small then 1 else 1.3) * late * math.max(0.05, pop(countAge / 0.28))
 	else
 		lastCount = -1
 	end

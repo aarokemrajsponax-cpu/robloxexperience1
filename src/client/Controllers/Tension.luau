@@ -35,20 +35,22 @@ local QUIET = 5 -- seconds between one of the smaller lines and the next
 local FINE = Config.Rarities.Epic.order
 
 local danger, side = 0, 0
+local CHASE = 26 -- studs: nearer than this and on their feet, they're after what you're holding
+local after, afterAt = 0, -math.huge -- how many are, and when it was last that many
 local was: { [string]: number } = {} -- how far off each rival was
 local pace: { [string]: number } = {} -- and how fast they're closing, studs a second
 local thief: { id: string, object: number, till: number }? = nil
 local line: { text: string, hot: boolean, rank: number, till: number }? = nil
 local saidAt = -math.huge
 local known: { [number]: string } = {} -- whose name has been called for each cocoon
-local half = false
 
 function Tension.reset()
 	danger, side = 0, 0
 	table.clear(was)
 	table.clear(pace)
 	table.clear(known)
-	thief, line, saidAt, half = nil, nil, -math.huge, false
+	thief, line, saidAt = nil, nil, -math.huge
+	after, afterAt = 0, -math.huge
 end
 
 -- One line at a time: what matters more takes its place, what matters less waits its turn and is dropped.
@@ -116,6 +118,10 @@ end
 function Tension.danger(): (number, number)
 	return danger, side
 end
+-- How many of them are after what this player's holding.
+function Tension.after(): number
+	return after
+end
 function Tension.marked(now: number): string?
 	local t = thief
 	return if t and now < t.till then t.id else nil
@@ -126,7 +132,7 @@ function Tension.line(now: number): Line?
 end
 
 local function hunted(s: Now)
-	local want, close, behind = 0, 0, false
+	local want, close, behind, near = 0, 0, false, 0
 	local here = s.at
 	if here and s.holding then
 		local worst = 0
@@ -137,6 +143,7 @@ local function hunted(s: Now)
 			if before and s.dt > 0 then
 				pace[r.id] = (pace[r.id] or 0) + ((before - far) / s.dt - (pace[r.id] or 0)) * math.min(1, s.dt * 5)
 			end
+			near += if not r.idle and far < CHASE then 1 else 0
 			if not r.idle then
 				-- (Somebody walking off the other way isn't after anybody, unless they could still reach.)
 				local coming = far < NEAR + 3 or (pace[r.id] or 0) > 2
@@ -155,6 +162,12 @@ local function hunted(s: Now)
 	else
 		table.clear(was)
 		table.clear(pace)
+	end
+	-- (Up at once; down only when it's been fewer for a moment, or the number would flicker.)
+	if near >= after or not s.holding then
+		after, afterAt = near, s.now
+	elseif s.now - afterAt > 0.6 then
+		after, afterAt = near, s.now
 	end
 	danger += (want - danger) * math.min(1, s.dt * (if want > danger then 6 else 3))
 	if danger < 0.01 then
@@ -187,20 +200,11 @@ function Tension.step(s: Now)
 	if s.new or s.busy then
 		return
 	end
-	local free, best = 0, nil :: Cocoon?
+	local best = nil :: Cocoon?
 	for _, c in s.cocoons do
-		free += if c.holder then 0 else 1
-		if best == nil or Config.Rarities[c.rarity].order > Config.Rarities[best.rarity].order then
+	if best == nil or Config.Rarities[c.rarity].order > Config.Rarities[best.rarity].order then
 			best = c
 		end
-	end
-	if not half and s.left <= Config.Round.fightTime / 2 then
-		half = true
-		if s.left > Config.Round.fightTime / 2 - 2 then
-			local what = if s.holding then "Don't let go!" elseif free == 0 then "Go and take one!" elseif free == 1 then "1 cocoon still free!" else free .. " cocoons still free!"
-			say(s.now, 2, 2.4, "Half way! " .. what, false)
-		end
-		return
 	end
 	if s.now - saidAt < QUIET then
 		return

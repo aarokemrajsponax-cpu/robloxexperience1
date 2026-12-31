@@ -47,10 +47,12 @@ check("every place has its own song", #wrong == 0, table.concat(wrong, ", "))
 local p = run("wait", 4)
 check("waiting: a song, all the way up", p and p.list == "wait" and p.up == 1 and p.sound.Volume > 0)
 local drop = lists.arena[1].drop
-p = run("arena", 1.5, Config.Round.lookTime)
-check("the fight's song is ready, and waits for its moment", drop < Config.Round.lookTime and p.held and p.sound.Volume == 0 and p.sound.PlayedTo == 0)
+-- (However long there is to look: with more of it than the song's opening, it waits; with less, it's caught up with.)
+local LOOK = 6
+p = run("arena", 1.5, LOOK)
+check("the fight's song is ready, and waits for its moment", drop < LOOK and p.held and p.sound.Volume == 0 and p.sound.PlayedTo == 0)
 do
-	local left = Config.Round.lookTime - 1.5
+	local left = LOOK - 1.5
 	p = run("arena", left, left)
 	check("...and comes in on GO", math.abs(p.sound.PlayedTo - drop) < 0.1 and p.up == 1 and not p.held, p.sound.PlayedTo)
 end

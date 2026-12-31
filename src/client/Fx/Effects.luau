@@ -369,8 +369,8 @@ end
 -- world and everything drawn in it all but stops. (Nobody's own legs, arms or view do: only what's drawn.)
 local HUSH, CRAWL = 0.34, 0.12
 local hush = 0
-function Effects.hush()
-	hush = HUSH + 0.3
+function Effects.hush(seconds: number?)
+	hush = (seconds or HUSH) + 0.3
 end
 -- How fast what's drawn is moving: 1 as usual.
 function Effects.slow(): number

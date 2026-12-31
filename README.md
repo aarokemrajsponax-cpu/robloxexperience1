@@ -62,6 +62,31 @@ and less after that. Both are columns of `Config.Rarities` (`prize`, `chance`), 
 shows counts both (`Pets.often`). It can be anywhere in the arena: in the middle, computer players got to it first
 nearly every time.
 
+**Unleash.** Everybody has a meter, and it's the big button with their own pet's face on it. Holding a cocoon, hits,
+grabs, steals and knock-outs fill it, and being robbed or knocked out fills it fastest, so whoever's having the worst
+of it is the next to do something about it: somebody new fills it once a battle or so, somebody good twice. Press it and
+the pet that walks with them leaps out, grows as tall as a house, roars and **stomps**: everybody within 24 studs is
+thrown back, whatever they were holding flies out of their hands, and for 0.8 seconds nobody but the one who did it can
+pick that up. (A Bubble Shield, or having just come back in, keeps you safe.) For seven seconds more it goes about with
+them, bringing its paw down on whoever has a cocoon (the mark on the floor says where, 0.7 seconds before), or stands
+guard over theirs, and they run faster and hit looser. Every pet is exactly as strong as every other; finer ones are only
+bigger to look at. Whoever has none is lent a hamster. Two giants at once at most, and a computer player's goes home if a
+person wants the place. The rules are in `src/shared/Contest.luau` and `src/server/Giants.luau`, the numbers are
+`Config.Unleash`, and what it looks like is `src/client/Views/GiantView.luau`.
+
+**The ring.** With 25 seconds left a wall of petals, sand or starlight comes in from the edge, and everybody's Boost is
+ready to get in with. By 8 seconds left there's a ring 58 studs across round the middle, and everybody's in it. Dashes
+on the floor show where it'll stop from 31 seconds. Outside it you're blown back in and your grip slips away; it never
+hurts anybody. Loose cocoons come in with it (`src/shared/Closing.luau`, `Config.Closing`,
+`src/client/Views/ClosingView.luau`).
+
+**The shape of a battle.** Three, two, one, SNATCH; the first giant about half a minute in; the ring; and the last ten
+seconds, when whoever's holding one hears nothing but their own heart, and the screen says how many are after them. A
+steal in the last three stops the world for a moment. The results can be read or skipped: once everybody who was in it
+has pressed Play again (or E), the next one starts. Whoever won nothing sees what they did, and one true thing about it.
+`tests/pulse.luau` measures all of it with stand-ins: how many go home with a cocoon, how often they change hands, how
+long anybody goes with nothing happening to them.
+
 **The Cocoon Storm.** For the first ten minutes of every hour, on every server at once, each round has two of
 those good cocoons and one more in all (`Config.Storm`; when it is comes from the clock alone, `src/shared/Storm.luau`).
 Everybody's told as it starts, the home screen counts down to it from a quarter of an hour before, and What's
@@ -542,6 +567,7 @@ to look at: there's no money in them.
 | Grab a cocoon | E | Grab | X |
 | Swing (empty hands), shove (holding) | Click or F | The weapon button | R2 |
 | Boost | Q | Boost | L2 |
+| Unleash your pet (the meter's full) | R | The button with your pet on it | D-pad up |
 | Abilities | 1 to 4 | The purple buttons | L1, R1, Y and B |
 | Put it down (the button turns orange while you hold one) | Hold E | Hold the Drop button | Hold X |
 | At home: open, train, use, talk | E | Tap the button that appears | X |
@@ -677,7 +703,7 @@ that's how the game knows whose owner panel to open.
 | `tests` | Whole rounds played offline, every trick a cheater's device could try (`attack.luau`), the real client run against the real server from first join on (`client.luau`) and through a whole battle with Vespera (`gate.luau`), a slow start, with the island still on its way (`late.luau`), a new player's first minutes with Orin (`guide.luau`), and somebody's who does nothing he says (`freely.luau`), his tour of the buttons on six sizes of screen (`tour.luau`), the rivals ganging up and waking up whoever stands about (`gang.luau`), what the game makes of ten made-up people by the way they move, and what it does about each (`body.luau`; `mind.luau` and `sense.luau` for what it remembers and what Orin says), when every sound, picture and word comes in their first half hour (`flow.luau`; add `print` to read it), how a fight feels in the hands on a poor connection (`feel.luau`), eight people playing at random (`soak.luau`), `hatch.luau` (every pet coming out of its cocoon), `music.luau` (the songs, and the drop landing on GO), `money.luau`, a model of how money grows, `fair.luau` and `crowd.luau` (people of every sort against computer players as good as they are), `week.luau` (eight robots, each with their own habits and moods, playing for a week, alone or together: `lune run tests/week.luau [seed] [how many] [days] [which one alone]`; it prints what they did, bought, liked and hated, but it's no forecast of how many real people come back), `unruly.luau` (twelve kinds of people who are hard to please: never read, wander off, press everything, stand about, refuse, quit; `lune run tests/unruly.luau <who> [minutes] [seed] [touch] [log]` prints how each got on), and two that print who wins: `tune.luau` (levels, weapons and powers against each other) and `first.luau` (somebody playing for the first time). `TOOLS=<folder> bash tools/check.sh` runs everything |
 
 The server decides everything. In a round a client only ever sends "grab", "action", "boost",
-"ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants
+"unleash", "ability1", "ability2" or "drop" (waiting for one, "start"); at home, the name of what it wants
 ("open", "train", "ride"...), and the server checks the distance, the price and the time.
 
 **Not ours:** the stud picture is "Studs" from the Creator Store (asset 6927295847, set in
@@ -685,7 +711,7 @@ The server decides everything. In a round a client only ever sends "grab", "acti
 (`src/client/Fx/Music.luau`) are licensed recordings on Roblox. The music is three pieces, all APM's: Classic
 Easter at home, Classic Chase in the arena, and Gregorio Allegri's Miserere mei, Deus for Vespera (three
 recordings, louder with each of her phases). The sounds are all from Pro Sound Effects, APM and Roblox,
-and none of them is a voice saying something. The fight's song is started so that the moment it all comes in lands on GO.
+and none of them is a voice saying something. The fight's song is started so that the moment it all comes in lands on SNATCH.
 A song that won't load is passed over; to change one, change its id (and its `volume` and `drop`).
 
 Saving uses [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris, under the Apache

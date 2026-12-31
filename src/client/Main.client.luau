@@ -80,7 +80,7 @@ local beatAt = -math.huge
 local grabDown: number? = nil
 local results: { any }? = nil
 local due: { at: number, show: () -> () }? = nil -- the results, once "TIME!" has been read
-local TIME_UP = 0.75
+local TIME_UP, READ = 0.75, 1.3 -- after the last second: a breath; and as long as anybody needs to read who kept the finest
 local landing: { [string]: number } = {} -- by fighter: when the blow on its way to them lands
 local wasAt: Vector3? = nil
 local pay: number? = nil
@@ -93,6 +93,7 @@ local fov = 70
 local tickAt = -1
 local rareAt: number? = nil -- when to say there's something special in this round
 local wasPhase = ""
+local hushed = false -- the lights are down for whoever's holding one at the end
 local domain = false -- in hers, the frame before?
 
 -- (Somebody who goes in the middle of a round goes in a puff, not between one frame and the next.)
@@ -566,7 +567,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
 		return
 	end
 	if key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonX then
-		if not Hud.start() then
+		-- (The same key all the way round: start one, pick one up, and go again.)
+		if results and playing() then
+			Home.again()
+		elseif not Hud.start() then
 			grab(true)
 		end
 	elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL2 then
@@ -749,7 +753,7 @@ local function chill()
 	end
 end
 local function heat(who: string, whom: string, there: Vector3?)
-	if (hot[whom] or 0) >= HOT and there then
+	if (hot[whom] or 0) >= HOT and there and (who == me or whom == me) then
 		Effects.word("SHUT DOWN!", there + Vector3.new(0, 7, 0), Palette.Sky, if who == me then 50 else 34)
 		Sounds.play("shieldEnd", if who == me then nil else { at = there })
 	end
@@ -765,11 +769,11 @@ local function heat(who: string, whom: string, there: Vector3?)
 		fire.Size, fire.Heat = 6, 9
 		fire.Parent = r
 		flames[who] = fire
-		Effects.word("ON FIRE!", at + Vector3.new(0, 6.6, 0), Palette.Orange, if who == me then 60 else 38)
 		Effects.column(at - Vector3.new(0, 3, 0), Palette.Orange, 0.8)
 		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Orange, 18, 0.45)
 		Sounds.play("boost", if who == me then nil else { at = at })
 		if who == me then
+			Effects.word("ON FIRE!", at + Vector3.new(0, 6.6, 0), Palette.Orange, 60)
 			Effects.punch(1)
 			Effects.shake(0.5)
 		end
@@ -1046,7 +1050,15 @@ end
 function ON.lastSteal(e, at, own)
 	local rarity = tostring(e.power)
 	Hud.call({ left = tonumber(e.amount) or 0, who = if own then "You" else tostring(e.name), whom = if e.from == me then "You" else tostring(e.fromName), rarity = rarity })
-	Effects.hush()
+	-- (Whoever it happened to, or whoever did it: the whole world stops for it.)
+	local close = own or e.from == me
+	Effects.hush(if close then 0.6 else nil)
+	if close then
+		Effects.impact(if own then Palette.Yellow else Palette.Red)
+		Effects.punch(1)
+		Effects.shake(1)
+		Music.duck(0.9, 1)
+	end
 	Sounds.stop("steal")
 	Sounds.play("lastSteal")
 	if at then
@@ -1088,7 +1100,8 @@ function ON.loose(e, _, own)
 	elseif own then
 		Effects.punch(0.8)
 	end
-	if there then
+	local r = rootOf(player.Character)
+	if there and (close or (r and (r.CFrame.Position - there).Magnitude < 60)) then
 		Effects.word(if put then "PUT DOWN" elseif lost then "DROPPED!" elseif own then "LOOSE! GRAB IT!" else "LOOSE!", there + Vector3.new(0, 5.5, 0), if lost and not put then Palette.Red elseif own then Palette.Yellow else Palette.White, if close then 38 else 24)
 		Effects.bits(there + Vector3.new(0, 4, 0), { Palette.Cream, Palette.White, Palette.Lilac }, 8, 16, 0.35)
 	end
@@ -1113,7 +1126,9 @@ function ON.portal(_, at, own)
 	if at then
 		Effects.sparkle(at, Palette.Sky, 26, 20, 1)
 		Effects.ring(at, Palette.Sky, 18, 0.5, CFrame.Angles(math.rad(90), 0, 0))
-		Effects.word(if own then "WHOOSH!" else "PORTAL USED", at + Vector3.new(0, 5, 0), Palette.Sky, 30)
+		if own then
+			Effects.word("WHOOSH!", at + Vector3.new(0, 5, 0), Palette.Sky, 30)
+		end
 	end
 	Sounds.play("portal", if own then nil else { at = at })
 end
@@ -1473,7 +1488,7 @@ Net.event("Results").OnClientEvent:Connect(function(m: any)
 	-- (A steal at the very end is read first.)
 	local s, x = m.lastSteal, m.surprise
 	due = {
-		at = os.clock() + math.max(TIME_UP, Hud.calling()),
+		at = os.clock() + math.max(TIME_UP, if type(s) == "table" then Hud.calling() else math.min(READ, Hud.calling())),
 		show = function()
 			results, best = list, top
 			pay = if type(m.pay) == "table" then m.pay[me] else nil
@@ -1768,6 +1783,10 @@ local function draw(dt: number)
 		Plates.thief = nil
 		Music.under = false
 		ArenaView.away()
+		if hushed then
+			hushed = false
+			Effects.gloom(0)
+		end
 		Surprised.clear()
 		GiantView.clear()
 		ClosingView.clear()
@@ -1892,10 +1911,17 @@ local function draw(dt: number)
 		beatAt = now + 0.45 + grip / 45 * 0.5
 		Sounds.play("beat", { pitch = 1.25 })
 	elseif phase == "Fight" and time <= Config.Round.finalTime and time > 0 and now >= beatAt then
-		-- (And everybody's, as the last ten run out.)
+		-- (And everybody's, as the last ten run out: but with a cocoon in your hands it's all there is to hear, twice
+		-- over like a real one, and the view jumps with it.)
 		local near_ = 1 - time / Config.Round.finalTime
-		beatAt = now + 1 - near_ * 0.55
-		Sounds.play("beat", { pitch = 1 + near_ * 0.25, volume = 0.5 + near_ * 0.5 })
+		beatAt = now + 1 - near_ * 0.5
+		if own then
+			Sounds.play("beat", { pitch = 0.95 + near_ * 0.25, volume = 1 + near_ * 0.6 })
+			task.delay(0.17, Sounds.play, "beat", { pitch = 1.15 + near_ * 0.25, volume = 0.8 + near_ * 0.5 })
+			Effects.punch(0.3 + 0.35 * near_)
+		else
+			Sounds.play("beat", { pitch = 1 + near_ * 0.25, volume = 0.4 + near_ * 0.4 })
+		end
 	elseif danger > 0.3 and phase == "Fight" and now >= beatAt then
 		-- (Or somebody's coming for it.)
 		beatAt = now + 1.05 - danger * 0.45
@@ -1925,6 +1951,15 @@ local function draw(dt: number)
 		Music.prepare("arena") -- (the next fight's song is there before it's wanted)
 	end
 	Effects.finale(build)
+	-- (Holding one through the last ten: the song sinks away under the heartbeat, and the light with it.)
+	local alone = final and own ~= nil and time > 0
+	if alone then
+		Music.duck(0.62, 0.25)
+	end
+	if alone ~= hushed then
+		hushed = alone
+		Effects.gloom(if alone then 0.3 else 0)
+	end
 	if final and playing() and time <= 5 and not mine("Out") then
 		-- (The last five: in and out with every tick, gold for whoever has one and red for whoever hasn't.)
 		local tick = time - math.floor(time)
@@ -1987,7 +2022,7 @@ local function draw(dt: number)
 	view.votes, view.need = tonumber(state:GetAttribute("Votes")), tonumber(state:GetAttribute("Need"))
 	view.voted = player:GetAttribute("Voted") == true
 	view.surprise = surprise
-	view.say, view.hunted, view.huntedSide = Tension.line(now), danger, dangerSide
+	view.say, view.hunted, view.huntedSide, view.after = Tension.line(now), danger, dangerSide, Tension.after()
 	view.twist, view.round = state:GetAttribute("Twist"), state:GetAttribute("Number")
 	view.storm = state:GetAttribute("Storm") == true
 	view.rivals = tonumber(state:GetAttribute("Rivals"))
