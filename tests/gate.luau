@@ -85,13 +85,16 @@ end
 tick(0.3)
 check("three o'clock: the gate opens by itself, with a sound", state:GetAttribute("Open") == true and (played.gateOpen or 0) >= 1)
 -- (Straight away, or as soon as whatever else was being said is over.)
-for _ = 1, 60 do
+local late = false
+for _ = 1, 100 do
 	tick(0.1)
+	late = late or string.find(text("Herald/Notice/Title") or "", "Vespera wakes", 1, true) ~= nil
 	if text("Herald/Notice/Title") == "VESPERA IS OPEN!" then
 		break
 	end
 end
 check("...and everyone is told", text("Herald/Notice/Title") == "VESPERA IS OPEN!", text("Herald/Notice/Title"))
+check("...and nobody's told she'll wake soon when she already has", not late)
 tick(6)
 check("...it's on the home screen too", find("Home/Vespera").Visible and text("Home/Vespera/Face/Line") == "Open now!")
 check("...and the light by it turns to dusk", Load.dm:GetService("Lighting").ClockTime ~= 14.2)

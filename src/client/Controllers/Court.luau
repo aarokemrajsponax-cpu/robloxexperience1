@@ -61,6 +61,7 @@ local ended = false -- the card is up
 local calledAt = -math.huge
 local beatAt = 0
 local guardedAt = 0
+local soon: string? = nil -- the last time it was said that she'll wake soon
 local told = 0 -- the day the open gate was last mentioned on this screen
 local arrived: number? = nil
 
@@ -910,11 +911,17 @@ function Court.news(e: any, big: Big)
 	local own = e.who == player.UserId
 	if e.what == "open" then
 		told = tonumber(of("Day")) or 0
+		-- (Whoever had a window open all this while needn't still hear that she'll wake soon.)
+		if soon then
+			Herald.over(soon)
+			soon = nil
+		end
 		big("VESPERA IS OPEN!", "The Hollow Monarch is awake. Go through her gate, and bring everyone!", PINK, { icon = "Butterfly" }, "Vespera's gate is open!")
 	elseif e.what == "soon" then
 		local left = math.max(0, (tonumber(e.at) or 0) - Workspace:GetServerTimeNow())
 		if left < 3600 then
-			big("Vespera wakes in " .. Short.time(left), "Her gate opens at " .. Eastern.clock(E.opens) .. " Eastern.", PINK, { icon = "Butterfly" }, "Vespera wakes in " .. Short.time(left))
+			soon = "Vespera wakes in " .. Short.time(left)
+			big(soon :: string, "Her gate opens at " .. Eastern.clock(E.opens) .. " Eastern.", PINK, { icon = "Butterfly" }, "Vespera wakes in " .. Short.time(left))
 		else
 			big("Vespera returns", "Her gate opens at " .. Eastern.clock(E.opens) .. " Eastern, every day.", PINK, { icon = "Butterfly" }, "Vespera's gate opens at " .. Eastern.clock(E.opens) .. " Eastern")
 		end
