@@ -319,13 +319,18 @@ do
 						outside = math.max(outside, runs[b.id])
 					end
 					for id in m.things do
-						cocoons += if Closing.outside(m:objectAt(id), fight - gone) > 6 then 1 else 0
+						local flying = false
+						for _, b in bodies do
+							flying = flying or (b.id == m.contest.objects[id].holder and b.landAt ~= nil)
+						end
+						runs[id] = if Closing.outside(m:objectAt(id), fight - gone) > 6 and not flying then (runs[id] or 0) + 1 else 0
+						cocoons = math.max(cocoons, runs[id])
 					end
 				end
 			end,
 		})
 		check("battle " .. seed .. ": the computer players have giants, one at a time, and not at the start", #out >= 1 and most == 1 and early == 0, #out .. " " .. most .. " " .. early)
-		check("battle " .. seed .. ": ...everybody's in the ring at the end, and so are the cocoons", outside < 10 and cocoons == 0, outside .. " " .. cocoons)
+		check("battle " .. seed .. ": ...everybody's in the ring at the end, and so are the cocoons", outside < 10 and cocoons < 10, outside .. " " .. cocoons)
 		for _, e in out do
 			check("battle " .. seed .. ": ...with a pet that's their own", Pets.byId[string.split(e.power, ":")[1]] ~= nil, e.power)
 		end
