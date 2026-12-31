@@ -1856,13 +1856,6 @@ Load.server = true
 table.insert(others, joins("Bo", 601))
 arrives()
 local Draw = require("./draw")
-local list = {}
-for name_, a in ACTS do
-	table.insert(list, { name_, a[1], name = name_ })
-end
-table.sort(list, function(a, b)
-	return a.name < b.name
-end)
 -- (Something's just begun, or just ended: the very moment for it to go wrong.)
 local UPSET = { { "die", 3 }, { "leave", 2 }, { "size", 3 }, { "away", 1 }, { "lock", 2 }, { "spike", 2 }, { "hitch", 1 }, { "press", 5 }, { "play", 5 }, { "home", 4 }, { "key", 2 }, { "jumpTo", 2 }, { "again", 3 }, { "world", 2 } }
 -- (What was going on when each thing was done: what there's been to interrupt, and what's interrupted it.)
@@ -1892,6 +1885,157 @@ local function state()
 	local round = Storage.Round
 	return scene() .. tostring(round:GetAttribute("Phase")) .. tostring(me.Character:GetAttribute("Holding") ~= nil) .. tostring((round:GetAttribute("EndsAt") or 0) - Workspace:GetServerTimeNow() < 3)
 end
+-- Straight into the middle of something, whatever it takes to get there, and then the worst that can be done to it:
+-- left to themselves they'd hardly ever be hatching just as the window's turned round.
+local function asks(what, about)
+	Load.server = false
+	ask:FireServer(what, about)
+end
+local function untilIt(most, is)
+	for _ = 1, most * 2 do
+		if not me or is() then
+			return me ~= nil
+		end
+		tick(0.5)
+	end
+	return false
+end
+local function use_()
+	if touch then
+		ACTS.use[2]()
+	else
+		key("E")
+	end
+end
+local function up()
+	asks("ride")
+	return untilIt(8, function()
+		return place() == "arena"
+	end)
+end
+local INTO = {
+	hatch = function(save, mine)
+		if #save.hatching == 0 then
+			Load.server = true
+			Bases.give(me, pick(KINDS))
+		end
+		for _, h in save.hatching do
+			h.opens = math.min(h.opens, Workspace:GetServerTimeNow())
+		end
+		Bases.touch(me)
+		local h = save.hatching[1]
+		if h then
+			be({ mine * (Plot.Nests[(h.nest - 1) % 5 + 1] + Vector3.new(-4, 0, 0)), "a nest that's ready" })
+			tick(0.4 + net.late * 2)
+			use_()
+		end
+	end,
+	machine = function(save, mine)
+		save.money += 1e5
+		be({ mine * (pick(Plot.Stations).at + Vector3.new(4, 0, 0)), "a machine" })
+		tick(0.3 + net.late * 2)
+		use_()
+	end,
+	menu = function()
+		for _, s in reach(look()) do
+			if string.find(s.path, "/Menus/") and chance(0.3) then
+				press(s, 1)
+				return
+			end
+		end
+	end,
+	phone = function()
+		ACTS.phone[2]()
+	end,
+	show = function()
+		Load.server = true
+		Shows.stop()
+		show()
+	end,
+	practice = function(save, mine)
+		if save.step ~= 0 then
+			return
+		end
+		save.step = First.FIGHT
+		Load.server = true
+		Bases.touch(me)
+		be({ mine * Vector3.new(0, 2, -42), "the hall" })
+		tick(random:NextNumber(1, 9))
+	end,
+	doors = function()
+		asks("ride")
+	end,
+	fight = function()
+		if up() then
+			signalOf(Storage.Remotes.Press, "OnServerEvent"):Fire(me, "start")
+			untilIt(40, function()
+				return Storage.Round:GetAttribute("Phase") == "Fight"
+			end)
+			for _ = 1, 6 do
+				if me and me.Character:GetAttribute("Holding") == nil then
+					ACTS.right[2]()
+				end
+			end
+		end
+	end,
+	results = function()
+		if up() then
+			signalOf(Storage.Remotes.Press, "OnServerEvent"):Fire(me, "start")
+			untilIt(140, function()
+				return Storage.Round:GetAttribute("Phase") == "Results"
+			end)
+		end
+	end,
+	vespera = function(save)
+		save.money += 1e7
+		Load.server = true
+		Court.open(10)
+		tick(0.5)
+		asks("vespera", "enter")
+		untilIt(8, function()
+			return place() == "domain"
+		end)
+		if chance(0.6) then
+			asks("vespera", "ready")
+			tick(random:NextNumber(2, 25))
+		end
+	end,
+}
+local SCENES = { { "hatch", 7 }, { "machine", 2 }, { "menu", 3 }, { "phone", 2 }, { "show", 3 }, { "practice", 4 }, { "doors", 4 }, { "fight", 4 }, { "results", 1.5 }, { "vespera", 3 } }
+ACTS.stage = { 9, function()
+	if place() ~= "home" then
+		Load.server = false
+		asks(if place() == "domain" then "vespera" else "home", if place() == "domain" then "leave" else nil)
+		if not untilIt(6, function()
+			return place() == "home"
+		end) then
+			return
+		end
+		tick(1.5)
+	end
+	local save, base = Bases.saveOf(me), me:GetAttribute("Base")
+	if not save or not base or First.locked(save) then
+		return
+	end
+	local what = weighted(SCENES)
+	did("straight into: " .. what)
+	INTO[what](save, Plot.frame(base))
+	books = nil
+	for _ = 1, random:NextInteger(1, 3) do
+		tick(random:NextNumber(0, 3))
+		if not me then
+			return
+		end
+		act(weighted(UPSET))
+	end
+end }
+local list = {}
+for name_, a in ACTS do
+	table.insert(list, { name_, a[1], name = name_ })
+end
+table.sort(list, function(a, b)
+	return a.name < b.name
+end)
 local was = ""
 local nextRest, did_ = 40, 0
 local from = os.clock()
