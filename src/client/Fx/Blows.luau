@@ -338,6 +338,25 @@ function Blows.hit(kind: string, at: Vector3, way: Vector3?, close: boolean, mor
 	return level
 end
 
+-- All of it: that, the word, and what flies off (feathers, coins, drops).
+function Blows.strike(kind: string, at: Vector3, way: Vector3?, close: boolean, more: boolean?): number
+	Effects.hit(kind, at, close, true)
+	return Blows.hit(kind, at, way, close, more)
+end
+
+-- A shove: a wave, as far as it reaches.
+function Blows.shove(at: Vector3, reach: number, close: boolean)
+	local level = Blows.level(at, close)
+	local s = if level >= 2 then Ink.begin(0.5, level) else nil
+	if not s then
+		return
+	end
+	local feet = at - FEET + V(0, 0.3, 0)
+	local foot, up = Ink.group(s, Ink.floor(feet)), Ink.group(s, CFrame.new(feet))
+	Marks.wall(up, { n = if level == 3 then 13 else 7, r0 = 1.5, r1 = reach, high = 2.6, w = 1.5, colour = Palette.Sky, life = 0.36, lean = 1 })
+	Marks.ring(foot, { r0 = 1.5, r1 = reach, w = 1.2, colour = WHITE, life = 0.38, edge = 0.45 })
+end
+
 ---------------------------------------------------------------------------------------------------
 -- The swing itself: an arc of light with a dark edge, ahead of whatever's in their hand
 ---------------------------------------------------------------------------------------------------
@@ -452,18 +471,6 @@ end
 ---------------------------------------------------------------------------------------------------
 -- The ones that matter
 ---------------------------------------------------------------------------------------------------
--- The colour goes out of everything for a beat. (Once a second at the very most; Effects has the last word.)
-local blank = -math.huge
-function Blows.blank(colour: Color3): boolean
-	local now = os.clock()
-	if now - blank < 1.05 then
-		return false
-	end
-	blank = now
-	Effects.impact(colour)
-	return true
-end
-
 type Top = { s: Ink.Show, g: Ink.Group, ground: Ink.Group, up: Ink.Group }
 -- White hot, black going round it, needles to the edge of the screen, and the floor in pieces.
 local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, level: number, size: number, life: number, whole: boolean?): Top?
@@ -544,13 +551,13 @@ function Blows.out(at: Vector3, way: Vector3?, own: boolean, me: boolean, more: 
 		end
 	end
 	if own or me then
-		Blows.blank(colour)
+		Effects.impact(colour)
 		Slashes.cut(if me then rgb(255, 214, 210) else WHITE, if own then 6 + many else 5, 1)
 		Slashes.ink(if own then 1 else 0.8)
 	end
 end
 -- And where they've come down: a thump, and stars going round their head for as long as they're lying there.
--- `where`: wherever they are by then.
+-- `where`: wherever they are by then; nil once they've been carried off.
 function Blows.dizzy(where: () -> Vector3?, seconds: number, close: boolean)
 	local at = where()
 	local level = if at then Blows.level(at, close) else 0
@@ -562,7 +569,7 @@ function Blows.dizzy(where: () -> Vector3?, seconds: number, close: boolean)
 		return
 	end
 	Marks.ring(Ink.group(s, Ink.floor(at - V(0, 2.5, 0))), { r0 = 1, r1 = 7, w = 0.8, colour = Palette.Cream, life = 0.4 })
-	local spot = at
+	local spot, up = at, true
 	for k = 1, 3 do
 		local g = Ink.group(s, CFrame.new(at))
 		local points = {}
@@ -576,12 +583,13 @@ function Blows.dizzy(where: () -> Vector3?, seconds: number, close: boolean)
 		local drawn = -1
 		Ink.each(s, function(t)
 			if k == 1 then
-				spot = where() or spot
+				local now = where()
+				up, spot = now ~= nil, now or spot
 			end
 			local a = t * 4.4 + k / 3 * TAU
 			local middle = spot + V(math.cos(a) * 2.3, 0.6 + math.sin(t * 7 + k) * 0.2, math.sin(a) * 2.3)
 			Ink.turn(g, Ink.facing(middle) * CFrame.Angles(0, 0, t * 2.6))
-			local size = math.floor(math.min(1, t * 6, (seconds - t) * 5) * 12 + 0.5) / 12
+			local size = if up then math.floor(math.min(1, t * 6, (seconds - t) * 5) * 12 + 0.5) / 12 else 0
 			if size ~= drawn then
 				drawn = size
 				for _, p in points do
@@ -657,7 +665,7 @@ function Blows.steal(at: Vector3, from: Vector3?, colour: Color3, own: boolean, 
 		end
 	end
 	if close then
-		Blows.blank(if own then KO else Palette.Red)
+		Effects.impact(if own then KO else Palette.Red)
 		Slashes.cut(if own then WHITE else rgb(255, 196, 190), if own then 11 else 8, 1.25)
 		Slashes.ink(if own then 1.3 else 1.2)
 	end
@@ -682,41 +690,35 @@ end
 -- Whoever it was, for an instant: a black shape with a white edge to it, and nothing else.
 local shade: Highlight? = nil
 local shadeTo = 0
-function Blows.shade(model: Model, seconds: number?)
-	if Effects.calm then
-		return
-	end
-	local h = shade
-	if not h or not h.Parent then
-		local new = Instance.new("Highlight")
-		new.Name = "Shade"
-		new.DepthMode = Enum.HighlightDepthMode.Occluded
-		new.FillTransparency, new.OutlineTransparency = 0, 0
-		new.FillColor, new.OutlineColor = BLACK, WHITE
-		new.Parent = Workspace
-		shade, h = new, new
-	end
-	if h then
-		h.Adornee = model
-		h.Enabled = true
-		shadeTo = os.clock() + (seconds or 0.11)
-	end
-end
-
-function Blows.step()
-	local h = shade
-	if h and h.Enabled and os.clock() >= shadeTo then
-		h.Enabled = false
-		h.Adornee = nil
-	end
-end
--- Nothing left of any of it.
-function Blows.clear()
-	blank = -math.huge
+local function bright()
 	if shade then
 		shade:Destroy()
 		shade = nil
 	end
+end
+function Blows.shade(model: Model, seconds: number?)
+	bright()
+	if Effects.calm then
+		return
+	end
+	local h = Instance.new("Highlight")
+	h.Name = "Shade"
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillTransparency, h.OutlineTransparency = 0, 0
+	h.FillColor, h.OutlineColor = BLACK, WHITE
+	h.Adornee = model
+	h.Parent = Workspace
+	shade, shadeTo = h, os.clock() + (seconds or 0.11)
+end
+
+function Blows.step()
+	if shade and os.clock() >= shadeTo then
+		bright()
+	end
+end
+-- Nothing left of any of it.
+function Blows.clear()
+	bright()
 	Slashes.clear()
 	Ink.away()
 end

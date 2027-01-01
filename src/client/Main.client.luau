@@ -46,9 +46,14 @@ local Plates = require(Views:WaitForChild("Plates")) :: any
 local PokeView = require(Views:WaitForChild("PokeView")) :: any
 local WrapView = require(Views:WaitForChild("WrapView")) :: any
 local Ragdoll = require(Views:WaitForChild("Ragdoll")) :: any
+local Blows = require(Fx:WaitForChild("Blows")) :: any
+local Casts = require(Fx:WaitForChild("Casts")) :: any
 local Effects = require(Fx:WaitForChild("Effects")) :: any
+local Ink = require(Fx:WaitForChild("Ink")) :: any
 local Music = require(Fx:WaitForChild("Music")) :: any
+local Slashes = require(Fx:WaitForChild("Slashes")) :: any
 local Sounds = require(Fx:WaitForChild("Sounds")) :: any
+local Tally = require(Fx:WaitForChild("Tally")) :: any
 local Around = require(UI:WaitForChild("Around")) :: any
 local Blink = require(UI:WaitForChild("Blink")) :: any
 local Doors = require(UI:WaitForChild("Doors")) :: any
@@ -319,18 +324,21 @@ local function feel(kind: string, id: string, there: Vector3)
 	local way = if here then flat(there - here) else nil
 	combo = if os.clock() - comboAt < 2.4 then combo + 1 else 1
 	comboAt = os.clock()
+	-- (Every third of them is a big one, whatever it's with.)
+	local big = heavy or combo % 3 == 0
 	if combo >= 3 then
 		Effects.word(combo .. " HITS!", there + Vector3.new(0, 5.2, 0), Palette.Yellow, 26 + math.min(combo, 12) * 2)
 	end
-	Effects.hit(kind, there, true)
+	Blows.strike(kind, there, way, true, combo % 3 == 0)
 	Sounds.play("hit_" .. kind, { pitch = 1 + math.min(combo - 1, 8) * 0.035 })
 	Sounds.play("body", { pitch = if heavy then 0.85 else 1 })
-	Effects.shake(if heavy then 0.55 else 0.3)
-	Effects.punch(if heavy then 0.9 else 0.55)
-	Poses.stop(me, if heavy then 0.1 else 0.05)
+	Effects.shake(if big then 0.55 else 0.3)
+	Effects.punch(if big then 0.9 else 0.55)
+	-- (Arms and all hang there as it lands; their legs and the game don't.)
+	Poses.stop(me, if big then 0.12 else 0.06)
 	if way then
-		Effects.kick(way, if heavy then 0.42 else 0.22)
-		Poses.knock(id, way, if heavy then 1 else 0.7, if heavy then 0.1 else 0.05)
+		Effects.kick(way, if big then 0.42 else 0.22)
+		Poses.knock(id, way, if big then 1 else 0.7, if big then 0.12 else 0.06)
 		slam(id, there, way, sent(kind, id), true)
 		skid(id, sent(kind, id))
 	end
@@ -387,6 +395,10 @@ local function action()
 		hitAt, wantHit = now, -math.huge
 		local kind = tostring(mine("Weapon") or "Bat")
 		Poses.swing(me, "hit")
+		local arm = rootOf(player.Character)
+		if arm then
+			Blows.swing(kind, arm, true)
+		end
 		Sounds.play("swing_" .. kind)
 		press:FireServer("action")
 		for _, id in meets(kind) do
@@ -640,6 +652,10 @@ end
 function ON.swing(e, at, own)
 	if not own then
 		Poses.swing(e.who, "hit")
+		local arm = rootOf(modelOf(e.who))
+		if arm then
+			Blows.swing(tostring(e.weapon), arm, false)
+		end
 		Sounds.play("swing_" .. tostring(e.weapon), { at = at })
 	end
 end
@@ -675,7 +691,7 @@ function ON.hurt(e, at, own)
 			end
 		elseif about then
 			local heavy = HEAVY[kind] == true
-			Effects.hit(kind, there, close)
+			Blows.strike(kind, there, way, close, false)
 			Sounds.play("hit_" .. kind, if close then nil else { at = there })
 			Poses.stop(tostring(e.who), if heavy then 0.1 else 0.05)
 			if to then
@@ -698,8 +714,10 @@ function ON.hurt(e, at, own)
 			if not (about and own) then
 				Effects.flash(model, if to then Palette.Red else Palette.White)
 			end
-			if much >= 1 then
-				Effects.number(much, there + Vector3.new(0, 2.2, 0), if to then Palette.Red else Palette.White, if much >= 15 then 34 else 26)
+			if much >= 1 and to then
+				Effects.number(much, there + Vector3.new(0, 2.2, 0), Palette.Red, if much >= 15 then 34 else 26)
+			elseif much >= 1 then
+				Tally.add(id, much, there + Vector3.new(0, 3.6, 0))
 			end
 		end
 		if to then
@@ -805,15 +823,25 @@ local function fall(e: any, there: Vector3?, own: boolean, fell: Model?, struck:
 			if streak > 1 then
 				Sounds.play("settle", { pitch = 0.9 + 0.12 * math.min(streak, 5) })
 			end
-			Effects.punch(0.8)
+			Effects.punch(1)
+			Effects.shake(0.7)
 			Effects.hush()
-			Effects.ring(there, Palette.Yellow, 22, 0.4)
+			if fell then
+				Blows.shade(fell)
+			end
 		end
-		Effects.word(word, there + Vector3.new(0, 4, 0), Palette.Yellow, if own and streak > 1 then 58 else 46)
-		Effects.bits(there, { Palette.Yellow, Palette.White }, 12, 26, 0.6, 0.9)
-		Effects.sparkle(there, Palette.Yellow, 14, 18, 0.7)
-		-- (And down they come.)
-		task.delay(Poses.FALL, Effects.dust, there - Vector3.new(0, 2.7, 0), 13)
+		Effects.word(word, there + Vector3.new(0, 4, 0), Palette.Yellow, if own then math.min(54 + streak * 6, 76) else 46)
+		local by = rootOf(struck)
+		Blows.out(there, if by and struck ~= fell then flat(there - by.CFrame.Position) else nil, own, e.target == me, if own then streak else 1)
+		-- (And down they come, with stars going round their head.)
+		task.delay(Poses.FALL, function()
+			Effects.dust(there - Vector3.new(0, 2.7, 0), 13)
+			if fell and Ragdoll.at(fell) then
+				Blows.dizzy(function()
+					return Ragdoll.at(fell)
+				end, 2, close)
+			end
+		end)
 	end
 	if e.target == me then
 		Surround.burst(Surround.BAD, 0.8, 0.8)
@@ -860,8 +888,7 @@ function ON.shove(e, at, own)
 		Poses.swing(e.who, "shove")
 	end
 	if at then
-		Effects.ring(at - Vector3.new(0, 1.6, 0), Palette.White, C.shoveReach * 2.2, 0.4)
-		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.Sky, C.shoveReach * 1.6, 0.34)
+		Blows.shove(at, C.shoveReach * 1.1, own)
 		Sounds.play("shove", if own then nil else { at = at })
 		-- (Theirs, and it's got you: said, so nobody wonders what sent them flying.)
 		local r = if own then nil else rootOf(player.Character)
@@ -914,7 +941,13 @@ function ON.grabbed(e, at, own)
 		end
 	end
 	if at then
-		Effects.sparkle(at + Vector3.new(0, 4, 0), Look.rarity(rarity), if own then 18 else 8, 14)
+		-- (Taken out of somebody's hands, there's nothing bigger in the game: for both of them, and it can be seen from
+		-- anywhere.)
+		if e.from ~= nil then
+			Blows.steal(at, where(e.from), Look.rarity(rarity), own, e.from == me)
+		else
+			Blows.grab(at, Look.rarity(rarity), own)
+		end
 		Sounds.play("grab", if own then nil else { at = at })
 	end
 	local up = (at or Vector3.zero) + Vector3.new(0, 7, 0)
@@ -924,22 +957,27 @@ function ON.grabbed(e, at, own)
 		local even = stolen and Tension.even(os.clock(), e.from)
 		grabDown, reaching, wantGrab, wantHit = nil, nil, -math.huge, -math.huge
 		settling = os.clock() + 0.25
-		Effects.word(if even then "REVENGE!" elseif stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 46 else 36)
-		Effects.punch(if stolen then 0.8 else 0.5)
+		Effects.word(if even then "REVENGE!" elseif stolen then "STOLEN!" else "GOT IT!", up, if stolen then Palette.Yellow else Look.rarity(rarity), if stolen then 68 else 36)
+		Effects.punch(if stolen then 1 else 0.5)
 		if stolen then
 			Surround.burst(Surround.GOOD, if even then 1 else 0.7, if even then 1.1 else 0.7)
 		end
 		if stolen and at then
-			Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 16, 0.5)
+			Effects.hush()
+			Effects.shake(0.8)
+			Poses.stop(me, 0.12)
 			Sounds.play("steal")
+			Sounds.play("landBoom", { pitch = 1.2, volume = 0.4 })
 		end
 		if stolen then
 			says(e.from, "lost")
 		end
 	elseif e.from == me and at then
-		Effects.word("TOOK YOURS!", up, Palette.Red, 34)
-		Surround.burst(Surround.BAD, 1, 1)
+		Effects.word("TOOK YOURS!", up, Palette.Red, 52)
+		Surround.burst(Surround.BAD, 1, 1.2)
+		Effects.hush()
 		Effects.shake(0.9)
+		Sounds.play("landBoom", { pitch = 0.9, volume = 0.4 })
 		Sounds.play("nope")
 		local model = modelOf(e.who)
 		if model then
@@ -1066,7 +1104,6 @@ function ON.lastSteal(e, at, own)
 	Sounds.play("lastSteal")
 	if at then
 		Effects.column(at - Vector3.new(0, 3, 0), Look.rarity(rarity), 1.3)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Look.rarity(rarity), 26, 0.6)
 	end
 end
 function ON.settled(_, _, own)
@@ -1106,7 +1143,16 @@ function ON.loose(e, _, own)
 	local r = rootOf(player.Character)
 	if there and (close or (r and (r.CFrame.Position - there).Magnitude < 60)) then
 		Effects.word(if put then "PUT DOWN" elseif lost then "DROPPED!" elseif own then "LOOSE! GRAB IT!" else "LOOSE!", there + Vector3.new(0, 5.5, 0), if lost and not put then Palette.Red elseif own then Palette.Yellow else Palette.White, if close then 38 else 24)
-		Effects.bits(there + Vector3.new(0, 4, 0), { Palette.Cream, Palette.White, Palette.Lilac }, 8, 16, 0.35)
+	end
+	if there and not put then
+		-- (Light where it went up, in its own colour; once the blow that did it has landed.)
+		local rarity = nil
+		for _, o in cocoons() do
+			if o:GetAttribute("Id") == e.object then
+				rarity = o:GetAttribute("Rarity")
+			end
+		end
+		task.delay(math.max(0, (landing[tostring(e.from)] or 0) - os.clock()), Blows.loose, there, Look.rarity(rarity), close, own)
 	end
 	Sounds.play("loose", if close then nil else { at = there })
 end
@@ -1164,98 +1210,9 @@ function ON.station(e, at, own)
 	Sounds.play("station", if own then nil else { at = at })
 end
 
--- An ability, used by anyone: how it looks and sounds the moment it goes off.
-local ICE, TEAL, HONEY = Color3.fromRGB(150, 214, 255), Color3.fromRGB(110, 236, 226), Color3.fromRGB(255, 184, 46)
-local CAST: { [string]: (e: any, at: Vector3, own: boolean) -> () } = {
-	Dash = function(e, at)
-		local reach = Config.Abilities.Dash.reach
-		local look = if typeof(e.look) == "Vector3" then e.look else Vector3.new(0, 0, -1)
-		for k = -1, 1 do
-			local side = Vector3.new(-look.Z, 0, look.X) * k * 1.1 + Vector3.new(0, k * k * -0.8, 0)
-			Effects.streak(at + side, at + side + look * reach * 0.8, if k == 0 then Palette.White else Palette.Sky, if k == 0 then 1 else 0.6, 0.4)
-		end
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Sky, 9, 0.3)
-	end,
-	Repel = function(_, at, own)
-		local across = Config.Abilities.Repel.reach * 2
-		Effects.dome(at, Palette.Orange, across, 0.4)
-		Effects.ring(at - Vector3.new(0, 2.2, 0), Palette.Orange, across, 0.45)
-		Effects.ring(at - Vector3.new(0, 1.2, 0), Palette.White, across * 0.7, 0.35)
-		Effects.bits(at, { Palette.Orange, Palette.Yellow }, 10, 34, 0.5, 0.5)
-		if own then
-			Effects.shake(0.5)
-		end
-	end,
-	Magnet = function(_, at)
-		Effects.ring(at, Palette.Red, 7, 0.35, CFrame.Angles(math.rad(90), 0, 0))
-		Effects.sparkle(at, Palette.Sky, 14, 12, 0.6)
-	end,
-	Wind = function(_, at)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Lime, 13, 0.5)
-		Effects.ring(at + Vector3.new(0, 0.4, 0), Palette.Lime, 9, 0.6)
-		Effects.sparkle(at, Palette.Lime, 26, 14, 1)
-	end,
-	Shield = function(_, at)
-		Effects.dome(at, Palette.Sky, 9.4, 0.3)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Sky, 13, 0.4)
-	end,
-	Decoy = function(_, at)
-		Effects.bits(at, { Palette.Purple, Palette.White }, 10, 16, 0.6, 0.5)
-		Effects.sparkle(at, Palette.Purple, 20, 14, 0.8)
-	end,
-	Grip = function(_, at)
-		Effects.ring(at + Vector3.new(0, 2, 0), Palette.Orange, 9, 0.35)
-		Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 16, 12, 0.7)
-	end,
-	Helper = function(_, at)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Yellow, 11, 0.4)
-	end,
-	Guard = function(_, at)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Gold, 13, 0.45)
-		Effects.sparkle(at, Palette.Violet, 16, 12, 0.7)
-	end,
-	Hop = function(_, at)
-		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.White, 12, 0.35)
-		Effects.ring(at - Vector3.new(0, 2.6, 0), Palette.Mint, 18, 0.5)
-		Effects.streak(at - Vector3.new(0, 2, 0), at + Vector3.new(0, 9, 0), Palette.Mint, 1.4, 0.4)
-		Effects.bits(at - Vector3.new(0, 2, 0), { Palette.White, Palette.Mint }, 10, 22, 0.5, 0.5)
-	end,
-	Hook = function(e, at)
-		local look = if typeof(e.look) == "Vector3" then e.look else Vector3.new(0, 0, -1)
-		Effects.streak(at, at + look * 10, Palette.Gold, 0.5, 0.2)
-	end,
-	Trap = function(_, at)
-		Effects.ring(at - Vector3.new(0, 2.7, 0), HONEY, 10, 0.4)
-		Effects.bits(at - Vector3.new(0, 1.6, 0), { HONEY, Palette.Yellow }, 9, 12, 0.6, 0.5)
-	end,
-	Swap = function(_, at)
-		Effects.ring(at, Palette.Pink, 8, 0.35, CFrame.Angles(math.rad(90), 0, 0))
-	end,
-	Comet = function(_, at)
-		Effects.streak(at + Vector3.new(0, 1, 0), at + Vector3.new(0, 26, 0), Palette.Orange, 0.8, 0.45)
-		Effects.sparkle(at + Vector3.new(0, 3, 0), Palette.Yellow, 18, 14, 0.7)
-	end,
-	-- (How far it reached is drawn on the ground, so everyone can see who was near enough.)
-	Freeze = function(_, at, own)
-		local across = (Config.Abilities.Freeze.reach or 0) * 2
-		Effects.dome(at, ICE, across, 0.45)
-		Effects.ring(at - Vector3.new(0, 2.4, 0), ICE, across, 0.5)
-		Effects.ring(at - Vector3.new(0, 2, 0), Palette.White, across * 0.7, 0.4)
-		Effects.sparkle(at, Palette.White, 34, 40, 0.8)
-		if own then
-			Effects.shake(0.4)
-		end
-	end,
-	Glitch = function(_, at, own)
-		local across = (Config.Abilities.Glitch.reach or 0) * 2
-		Effects.ring(at - Vector3.new(0, 2.4, 0), Palette.Violet, across, 0.3)
-		Effects.ring(at - Vector3.new(0, 1.4, 0), TEAL, across * 0.8, 0.4)
-		Effects.bits(at, { Palette.Violet, TEAL, Palette.White }, 18, 46, 0.45, 0.5)
-		if own then
-			Effects.shake(0.4)
-		end
-	end,
-}
+-- An ability, used by anyone: how it looks is Fx/Casts'. (And how much this player's own shakes the view.)
+local ICE, HONEY = Color3.fromRGB(150, 214, 255), Color3.fromRGB(255, 184, 46)
+local SHAKES: { [string]: number } = { Repel = 0.5, Freeze = 0.4, Glitch = 0.4, Hop = 0.25, Guard = 0.35 }
 -- Somebody was near enough to one.
 function ON.hacked(e, _, own)
 	local there = where(e.target)
@@ -1264,11 +1221,12 @@ function ON.hacked(e, _, own)
 	local close = own or e.target == me
 	if there then
 		Effects.word(if cold then "FROZEN!" else "GLITCHED!", there + Vector3.new(0, 4.6, 0), Palette.shade(colour, 0.3), if close then 32 else 22)
-		Effects.sparkle(there, colour, 14, 12, 0.6)
+		Casts.met(if cold then "Freeze" else "Glitch", there, nil, own, e.target == me)
 	end
 	if e.target == me then
 		Hud.hurt(0.3)
 		Effects.shake(0.5)
+		Surround.burst(colour, 0.9, 1)
 	end
 end
 -- Somebody has given the round more time.
@@ -1295,7 +1253,16 @@ function ON.ability(e, at, own)
 		Poses.swing(e.who, e.power)
 		Sounds.play(CASTS[e.power], if own then nil else { at = here })
 	end
-	CAST[e.power](e, here, own)
+	Casts.cast(e.power, here, if typeof(e.look) == "Vector3" then e.look else Vector3.new(0, 0, -1), own, rootOf(modelOf(e.who)))
+	local r = rootOf(player.Character)
+	if e.power == "Repel" and not own and r and not mine("Out") and (r.CFrame.Position - here).Magnitude <= (Config.Abilities.Repel.reach or 0) then
+		-- (It's sent them flying: and they know what did.)
+		Casts.met("Repel", r.CFrame.Position, here, false, true)
+		Surround.burst(Palette.Orange, 0.8, 0.8)
+	end
+	if own and SHAKES[e.power] then
+		Effects.shake(SHAKES[e.power])
+	end
 	if own then
 		Effects.word(string.upper(about.name) .. "!", here + Vector3.new(0, 5.5, 0), Palette.shade(Palette.Purple, 0.45), 30)
 	end
@@ -1311,13 +1278,11 @@ function ON.hooked(e, at, own)
 	local there = where(e.target)
 	if at and there then
 		local close = own or e.target == me
-		for k = 0, 1 do
-			Effects.streak(at, there, if k == 0 then Palette.Gold else Palette.White, 0.55 - k * 0.3, 0.3)
-		end
-		Effects.ring(there, Palette.Gold, 6, 0.25, CFrame.Angles(math.rad(90), 0, 0))
+		Casts.met("Hook", there, at, own, e.target == me)
 		Effects.word("YOINK!", there + Vector3.new(0, 3.4, 0), Palette.Gold, if close then 32 else 22)
 		if e.target == me then
 			Effects.shake(0.4)
+			Surround.burst(Palette.Gold, 0.8, 0.7)
 		end
 	end
 end
@@ -1327,18 +1292,13 @@ function ON.swapped(e, _, own)
 	if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then
 		return
 	end
-	for _, p in { a, b } do
-		local up = p + Vector3.new(0, 3, 0)
-		Effects.column(p, Palette.Pink, 0.45)
-		Effects.ring(p + Vector3.new(0, 0.4, 0), Palette.White, 9, 0.35)
-		Effects.sparkle(up, Palette.Pink, 16, 14, 0.6)
-	end
-	Effects.streak(a + Vector3.new(0, 3, 0), b + Vector3.new(0, 3, 0), Palette.Pink, 0.7, 0.35)
+	Casts.swapped(a + Vector3.new(0, 3, 0), b + Vector3.new(0, 3, 0), own or e.target == me)
 	if own or e.target == me then
 		Effects.punch(0.6)
 	end
 	if e.target == me then
-		Effects.word("SWAPPED!", b + Vector3.new(0, 7.5, 0), Palette.Pink, 30)
+		Effects.word("SWAPPED!", b + Vector3.new(0, 7.5, 0), Palette.Pink, 34)
+		Surround.burst(Palette.Pink, 0.8, 0.8)
 		Sounds.play("swap")
 	end
 end
@@ -1347,7 +1307,10 @@ function ON.snared(e, _, own)
 	if there then
 		local close = own or e.target == me
 		Effects.word("STUCK!", there + Vector3.new(0, 3.6, 0), HONEY, if close then 34 else 22)
-		Effects.bits(there - Vector3.new(0, 2, 0), { HONEY, Palette.Yellow }, 12, 16, 0.6, 0.6)
+		Casts.met("Trap", there, nil, own, e.target == me)
+		if e.target == me then
+			Surround.burst(HONEY, 0.8, 0.9)
+		end
 		Sounds.play("snared", if close then nil else { at = there })
 	end
 end
@@ -1360,13 +1323,13 @@ function ON.crash(e)
 	if typeof(e.at) ~= "Vector3" then
 		return
 	end
-	local at = e.at + Vector3.new(0, 1, 0)
-	local across = (Config.Abilities.Comet.wide or 9) * 2
-	Effects.dome(at, Palette.Orange, across, 0.4)
-	Effects.ring(at, Palette.Yellow, across, 0.45)
-	Effects.ring(at + Vector3.new(0, 0.6, 0), Palette.White, across * 0.7, 0.3)
-	Effects.column(at, Palette.Orange, 0.5)
-	Effects.bits(at, { Palette.Orange, Palette.Yellow, Palette.Red }, 18, 40, 0.8, 0.8)
+	local at, wide = e.at + Vector3.new(0, 1, 0), Config.Abilities.Comet.wide or 9
+	local near = rootOf(player.Character)
+	local struck = near ~= nil and not mine("Out") and (near.CFrame.Position - at).Magnitude <= wide + 2
+	Casts.crash(e.at, wide, e.who == me or struck)
+	if struck and e.who ~= me then
+		Surround.burst(Palette.Orange, 1, 0.9)
+	end
 	Sounds.play("crash", { at = at })
 	local r = rootOf(player.Character)
 	if r then
@@ -1380,8 +1343,7 @@ function ON.pulled(e)
 			local drawn = CocoonView.modelOf(o)
 			local from = drawn and drawn.PrimaryPart and drawn.PrimaryPart.CFrame.Position
 			if to and from then
-				Effects.streak(from, to, Palette.Sky, 0.9, 0.4)
-				Effects.streak(from, to, Palette.White, 0.4, 0.3)
+				Casts.pulled(from, to, e.who == me)
 			end
 		end
 	end
@@ -1392,12 +1354,12 @@ function ON.bonk(e, _, own)
 	local there = where(e.target)
 	if there and knight then
 		local close = own or e.target == me
-		Effects.ring(there, Palette.Violet, 7, 0.25, CFrame.Angles(math.rad(70), 0.4, 0))
+		Blows.hit("Moon", there, nil, close, false)
 		Effects.word("CLASH!", there + Vector3.new(0, 2.8, 0), Palette.Gold, if close then 30 else 20)
 		Sounds.play("hit_Moon", if close then { volume = 0.8 } else { at = there, volume = 0.8 })
 	elseif there then
 		local close = own or e.target == me
-		Effects.ring(there, Palette.Yellow, 5, 0.25, CFrame.Angles(math.rad(90), 0, 0))
+		Blows.hit("Glove", there, nil, close, false)
 		Effects.word("BOP!", there + Vector3.new(0, 2.8, 0), Palette.Yellow, if close then 26 else 18)
 		Sounds.play("hit_Glove", if close then { volume = 0.7 } else { at = there, volume = 0.7 })
 	end
@@ -1521,6 +1483,7 @@ end
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 Around.start(touch)
 GiantView.few = touch
+Ink.few, Tally.few = touch, touch
 local fitted, resized = room(), os.clock()
 local function putUp(first: boolean)
 	local size
@@ -1528,6 +1491,7 @@ local function putUp(first: boolean)
 	local parent = player:WaitForChild("PlayerGui")
 	Blink.mount(parent)
 	Surround.mount(parent, size)
+	Slashes.mount(parent, size)
 	Hud.unmount()
 	Hud.mount(parent, touch, size)
 	if first then
@@ -1559,19 +1523,10 @@ local outSince: number? = nil
 
 -- Something an ability made has just gone (or, for a helper, come).
 local function gone(what: string, at: Vector3)
+	Casts.over(what, at)
 	if what == "Shield" then
-		Effects.bits(at, { Palette.Sky, Palette.White }, 6, 16, 0.4, 0.4)
 		Sounds.play("shieldEnd", { at = at })
-	elseif what == "Decoy" then
-		Effects.bits(at, { Palette.Purple, Palette.White }, 8, 14, 0.5, 0.5)
-		Effects.sparkle(at, Palette.Purple, 12, 12, 0.6)
-	elseif what == "Helper" or what == "Guard" then
-		Effects.sparkle(at, if what == "Guard" then Palette.Violet else Palette.Yellow, 14, 12, 0.6)
-	elseif what == "Trap" then
-		Effects.bits(at, { HONEY, Palette.Yellow }, 8, 12, 0.5, 0.5)
 	elseif what == "Freeze" then
-		Effects.bits(at, { ICE, Palette.White }, 14, 24, 0.6, 0.7)
-		Effects.sparkle(at, Palette.White, 12, 14, 0.6)
 		Sounds.play("thaw", { at = at })
 	end
 end
@@ -1771,6 +1726,10 @@ local function draw(passed: number)
 		Around.quiet(Home.reading())
 	end
 	Steady.run("The effects", Effects.step, camera, dt)
+	Steady.run("The ink", Ink.step, dt)
+	Steady.run("The blows", Blows.step)
+	Steady.run("The slashes", Slashes.step, dt)
+	Steady.run("The tally", Tally.step, dt)
 	-- (Put down somewhere else all at once: the view blinks, rather than jumping.)
 	local r = rootOf(player.Character)
 	local at = if r then r.CFrame.Position else nil
@@ -1781,6 +1740,13 @@ local function draw(passed: number)
 	Steady.run("The blink", Blink.step, dt)
 	local home = Home.atHome()
 	Hud.show(not home or Home.fighting())
+	if not home or Home.fighting() then
+		-- (Made a little at a time, before anybody's hit anybody.)
+		Ink.ready()
+	else
+		Blows.clear()
+		Tally.clear()
+	end
 	Steady.run("The styles", StyleView.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	Steady.run("The little things", Near.step, now, if camera then camera.CFrame.Position else Vector3.zero)
 	if home or Court.inDomain() then
@@ -1847,6 +1813,8 @@ local function draw(passed: number)
 		if phase == "Look" then
 			streak, streakAt = 0, -math.huge
 			chill()
+			Ink.clear()
+			Tally.clear()
 			due = nil
 			table.clear(landing)
 			table.clear(felt)

@@ -35,15 +35,19 @@ Tally.peek = function(): { Count }
 	return counts
 end
 
-local function make(): Count
+local function home(): Folder
 	local f = folder
-	if not f or not f.Parent then
-		f = Instance.new("Folder")
-		f.Name = "Tally"
-		f.Parent = Workspace
-		folder = f
+	if f and f.Parent then
+		return f
 	end
-	local p = Kit.block(f, "Count", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, Palette.White, { fade = 1, shadow = false })
+	local new = Instance.new("Folder")
+	new.Name = "Tally"
+	new.Parent = Workspace
+	folder = new
+	return new
+end
+local function make(): Count
+	local p = Kit.block(home(), "Count", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, Palette.White, { fade = 1, shadow = false })
 	local gui = Instance.new("BillboardGui")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Size = UDim2.fromOffset(260, 130)
@@ -69,12 +73,17 @@ function Tally.add(who: string, much: number, at: Vector3)
 		end
 	end
 	if not c then
-		-- (One that's nobody's; or whichever's been up longest.)
-		if #counts < MOST[if Tally.few then 2 else 1] then
+		-- (One that's nobody's; or a new one; or whichever's been up longest.)
+		for _, x in counts do
+			if x.since == math.huge then
+				c = x
+			end
+		end
+		if not c and #counts < MOST[if Tally.few then 2 else 1] then
 			local new = make()
 			table.insert(counts, new)
 			c = new
-		else
+		elseif not c then
 			for _, x in counts do
 				if not c or x.since > c.since then
 					c = x

@@ -357,14 +357,38 @@ function Effects.finale(much: number)
 	grown = much
 end
 function Effects.flare()
-	glare = if Effects.calm then 0 else 1
+	if Effects.may() then
+		glare = if Effects.calm then 0 else 1
+	end
 end
 local WARM = Color3.fromRGB(255, 232, 204)
+-- HITS: how often the whole screen may change all at once, whoever's asking: three times in any second, never more.
+-- (For everybody's eyes, and for some people a good deal more than that.) True: go on, then.
+local FLASHES = 3
+local flashes: { number } = {}
+function Effects.may(): boolean
+	local now = os.clock()
+	while flashes[1] and now - flashes[1] >= 1 do
+		table.remove(flashes, 1)
+	end
+	if #flashes >= FLASHES then
+		return false
+	end
+	table.insert(flashes, now)
+	return true
+end
 -- The biggest there is, like a page of a comic: for an instant no colour at all, hard black and white; then
 -- all one colour; then the world again. (Once, never over and over; and only the colour with the calm setting.)
 local BLOW = 0.55
 local blow, blown = 0, Palette.White
+local APART = 0.9 -- seconds from one of these to the next: two together are one
+local blewAt = -math.huge
 function Effects.impact(colour: Color3)
+	local now = os.clock()
+	if now - blewAt < APART or not Effects.may() then
+		return
+	end
+	blewAt = now
 	blow, blown = if Effects.calm then BLOW - 0.2 else BLOW, colour
 end
 -- The breath after something nobody will believe: for a third of a second the colour goes out of the
@@ -579,14 +603,17 @@ local HITS: { [string]: { words: { string }, colour: Color3, across: number, siz
 	Pan = { words = { "CLANG!", "DONG!", "BONG!" }, colour = Palette.Red, across = 10, size = 40, like = "thud" },
 }
 Effects.hits = HITS
-function Effects.hit(weapon: string, at: Vector3, close: boolean)
+-- `drawn`: Fx/Blows is drawing it. There's only the word, then, and what flies off.
+function Effects.hit(weapon: string, at: Vector3, close: boolean, drawn: boolean?)
 	local h = HITS[weapon] or HITS.Bat
 	-- (A word for the big ones, and now and then: the blow itself says the rest.)
 	if h.like == "thud" or random:NextNumber() < 0.28 then
 		Effects.word(h.words[random:NextInteger(1, #h.words)], at + Vector3.new(0, 2.6, 0), h.colour, h.size)
 	end
-	Effects.spark(at, h.across)
-	Effects.burst(at, h.colour, h.across, if close and not Effects.calm then 7 else 5)
+	if not drawn then
+		Effects.spark(at, h.across)
+		Effects.burst(at, h.colour, h.across, if close and not Effects.calm then 7 else 5)
+	end
 	local many = if close then 7 else 3
 	if h.like == "drops" then
 		drops(at, many)
@@ -595,7 +622,9 @@ function Effects.hit(weapon: string, at: Vector3, close: boolean)
 	elseif h.like == "coins" then
 		coins(at, many + 2)
 	else
-		Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.42, 0.85)
+		if not drawn then
+			Effects.bits(at, { h.colour, Palette.White, Palette.shade(h.colour, 0.35) }, if h.like == "thud" then 3 elseif close then 6 else 3, 20, 0.42, 0.85)
+		end
 		if h.like == "thud" and close then
 			Effects.dust(at - Vector3.new(0, 2.7, 0), h.across)
 		end

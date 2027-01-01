@@ -130,11 +130,12 @@ local function close(s: Show)
 	table.clear(s.parts)
 	table.clear(s.steps)
 end
--- Room made for something that matters more: the least of them goes, and the oldest of those.
+-- Room made for something that matters more: the least of them goes, and the oldest of those. (Never one that began
+-- this very moment: that's the other half of the same thing.)
 local function spare(for_: Show): boolean
 	local worst: number? = nil
 	for k, s in live do
-		if s ~= for_ and (s.rank < for_.rank or (s.rank == for_.rank and s.rank == 3)) and (not worst or s.rank < live[worst].rank) then
+		if s ~= for_ and (s.rank < for_.rank or (s.rank == for_.rank and s.born < for_.born)) and (not worst or s.rank < live[worst].rank) then
 			worst = k
 		end
 	end

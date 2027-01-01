@@ -14,6 +14,7 @@ local Slashes = {}
 local CUTS, SWIRLS = 11, 5
 local IN, STAY, GO = 0.05, 0.05, 0.15 -- seconds: across, there, and thinned away
 local LAP = 0.016 -- from one to the next
+local AGAIN = 0.5 -- and from one lot of them to another, whoever's asking
 local SPLASH = 0.36
 
 type Cut = { frame: Frame, bars: { Frame }, at: number, thick: number, from: number }
@@ -94,7 +95,7 @@ end
 
 -- So many cuts across everything. `fat`: 1 as usual.
 function Slashes.cut(colour: Color3, count: number, fat: number?)
-	if Effects.calm or not gui then
+	if Effects.calm or not gui or cutting < AGAIN or not Effects.may() then
 		return
 	end
 	many = math.clamp(count, 1, CUTS)
@@ -167,9 +168,10 @@ function Slashes.step(dt: number)
 				end
 			end
 		end
-		if not on then
+		if cutting >= AGAIN then
 			cutting = math.huge
 		end
+		on = true
 	end
 	if inking < math.huge then
 		inking += dt
@@ -198,7 +200,7 @@ end
 
 function Slashes.clear()
 	cutting, inking = math.huge, math.huge
-	if gui then
+	if gui and gui.Enabled then
 		gui.Enabled = false
 		for _, c in cuts do
 			c.frame.Visible = false
