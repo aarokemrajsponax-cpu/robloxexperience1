@@ -224,7 +224,7 @@ async function build() {
 				const mesh = new THREE.Mesh(plane, mat);
 				mesh.matrixAutoUpdate = false;
 				mesh.matrix.copy(m);
-				mesh.renderOrder = 2;
+				mesh.renderOrder = s[0] > 1000 ? -1 : 2; // (a painted sky is behind everything, see-through things too)
 				mesh.userData.bottom = new THREE.Vector3().setFromMatrixPosition(m).y;
 				scene.add(mesh);
 				cuttable.push(mesh);
