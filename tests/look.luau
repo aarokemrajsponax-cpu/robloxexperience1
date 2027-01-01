@@ -1605,7 +1605,7 @@ function SHOW.hatch()
 	Reveal.stand = function()
 		return base * CF.new(Plot.Spots[2]) * CF.Angles(0, math.pi, 0)
 	end
-	(if env.FIRST then Reveal.first else Reveal.start)({ nest = 1, rarity = env.KIND or "Rare", id = env.PET or "owl", uid = 7, new = env.OLD == nil, out = true, finish = env.FINISH }, base)
+	(if env.FIRST then Reveal.first else Reveal.start)({ nest = 1, rarity = env.KIND or "Rare", id = env.PET or "owl", uid = 7, new = env.OLD == nil, out = true, finish = env.FINISH, size = env.SIZE, luck = { gates = tonumber(env.GATES or "3"), times = 9 ^ tonumber(env.GATES or "3") } }, base)
 	local want, more = string.match(env.AT or "out", "^(%a+%d?)%+?([%d%.]*)$")
 	local press, since, t = tonumber(env.PRESS or ""), nil, 0
 	while t < 30 do
@@ -1637,7 +1637,7 @@ function SHOW.hatch()
 	sky = { time = Lighting.ClockTime, bright = Lighting.Brightness, ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, top = Lighting.ColorShift_Top, exposure = Lighting.ExposureCompensation, haze = air.Haze, air = air.Density, airColour = air.Color, airFade = air.Decay }
 	local c = camera.CFrame
 	local ahead = c * V.new(0, 0, -10)
-	print(string.format('SHOT {"name":"%s","pos":[%.3f,%.3f,%.3f],"look":[%.3f,%.3f,%.3f],"fov":%g,"shadows":true,"exposure":-0.35,"bloom":0.35}', env.NAME or "hatch", c.X, c.Y, c.Z, ahead.X, ahead.Y, ahead.Z, camera.FieldOfView))
+	print(string.format('SHOT {"name":"%s","pos":[%.3f,%.3f,%.3f],"look":[%.3f,%.3f,%.3f],"fov":%g,"shadows":%s,"exposure":-0.35,"bloom":0.35}', env.NAME or "hatch", c.X, c.Y, c.Z, ahead.X, ahead.Y, ahead.Z, camera.FieldOfView, tostring(Reveal.at() ~= "ride")))
 	Draw.screen(gui, { view.X, view.Y }, string.gsub(out, "%.json$", "-ui.json"))
 end
 -- A workout on each machine, as Poses moves it.

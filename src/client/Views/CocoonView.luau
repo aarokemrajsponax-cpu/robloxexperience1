@@ -30,6 +30,7 @@ export type View = {
 	held: boolean?, -- somebody has it over their head
 	shaft: Shaft.Shaft?, -- the pillar of light over a rare one: you can see it from across the arena
 	glints: ParticleEmitter?,
+	plain: boolean?, -- it's wearing somebody else's colours just now (Views/Ride): leave them be
 	rate: number, -- of those, a second
 	strain: number, -- how near it is to slipping out of somebody's hands, 0 to 1, as drawn
 	jolt: number, -- just been hit: 1, dying away
@@ -165,7 +166,7 @@ function CocoonView.pose(view: View, at: CFrame, now: number, lit: number?)
 	local breath = 0.5 + 0.5 * math.sin((now + view.seed) * 2.4)
 	view.built.light.Brightness = (1 + breath * 0.9) * (lit or 1)
 	-- (The rarest one smoulders: a slow glow runs round its facets.)
-	if view.rarity == "Mythic" or view.rarity == "Celestial" then
+	if (view.rarity == "Mythic" or view.rarity == "Celestial") and not view.plain then
 		for k, f in view.built.facets do
 			local colour = f.colour:Lerp(Palette.Rarity[view.rarity].glow, 0.5 * math.max(0, math.sin(now * 1.8 - k * 0.7)) ^ 3)
 			for _, p in f.skin do
