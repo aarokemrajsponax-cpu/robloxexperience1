@@ -5,7 +5,8 @@
 -- its tail and blink its eyes (client/Views/PetView).
 --
 -- A pet can come in a finish: Gold (cast in it from nose to tail) or Starlit (night blue, full of stars); and
--- one of the owner's shows can leave a mutation on it (Models/PetMutation). `coat` says both (Pets.coat).
+-- one of the owner's shows can leave a mutation on it (Models/PetMutation). `coat` says both (Pets.coat). How big it
+-- came out is in that word as well, and makes no difference here: whoever puts it somewhere says how big it stands.
 
 local Kit = require(script.Parent.Parent.Kit)
 local Palette = require(script.Parent.Parent.Palette)
@@ -50,8 +51,9 @@ local function name(id: string, coat: string?): string
 	return "pet " .. id .. " " .. (coat or "")
 end
 function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Built
-	local built = Again.make(name(id, coat), function(): Built
-		return make(id, coat)
+	local bare = Pets.bare(coat)
+	local built = Again.make(name(id, bare), function(): Built
+		return make(id, bare)
 	end)
 	if at ~= CFrame.identity then
 		for _, p in built.model:GetDescendants() do
@@ -67,7 +69,7 @@ function Pet.build(id: string, at: CFrame, parent: Instance?, coat: string?): Bu
 end
 -- Whether there's been one just like it lately (so another's no work).
 function Pet.known(id: string, coat: string?): boolean
-	return Again.has(name(id, coat))
+	return Again.has(name(id, Pets.bare(coat)))
 end
 
 -- Moves a picture's camera till the whole pet is in it, horns and wings and all: some are twice as wide or as

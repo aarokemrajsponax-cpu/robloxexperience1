@@ -71,7 +71,10 @@ function materialFor(color, matName, transparency, reflectance) {
 	let m = materials.get(key);
 	if (m) return m;
 	const col = srgb(color);
-	if (matName === "Neon") {
+	if (matName === "Flat") {
+		// (A brush stroke: its own colour, whatever the light.)
+		m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), side: THREE.DoubleSide });
+	} else if (matName === "Neon") {
 		m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.6) });
 		m.userData.lit = true;
 	} else if (matName === "Glass") {
@@ -170,7 +173,7 @@ async function build() {
 	for (const p of world.parts) {
 		const [name, shape, size, cf, color, mat, t, refl, castShadow, studs] = p;
 		const geo = geometries[shape] || geometries.Block;
-		let material = materialFor(color, mat, t, refl);
+		let material = materialFor(color, name === "Flat" ? "Flat" : mat, t, refl);
 		if (studs && (shape === "Block" || !shape)) {
 			// BoxGeometry's faces: +X (Right), -X (Left), +Y (Top), -Y (Bottom), +Z (Back), -Z (Front).
 			const faces = [["R", size[2], size[1]], ["L", size[2], size[1]], ["T", size[0], size[2]], ["B", size[0], size[2]], ["K", size[0], size[1]], ["F", size[0], size[1]]];

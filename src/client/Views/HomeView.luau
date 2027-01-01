@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Palette = require(ReplicatedStorage.Shared.Palette)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
 local Short = require(ReplicatedStorage.Shared.Short)
 local Effects = require(script.Parent.Parent.Fx.Effects)
@@ -233,7 +234,7 @@ function HomeView.step(now: number, serverNow: number, eye: Vector3, own: number
 			if not view then
 				view = Spare.make("pet " .. k .. " " .. p.uid .. p.key, function(): PetView.View
 					-- (Tall light only at the back, where it has no pet behind it to wash out.)
-					return PetView.make(p.id, folder(), p.finish, { lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 })
+					return PetView.make(p.id, folder(), p.finish, { size = Pets.scale(p.finish, true), lit = n <= 6, shaft = if n > 13 then 11 else 5.5, soft = true, plain = n > 13 })
 				end)
 				p.view = view
 			end

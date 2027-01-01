@@ -80,6 +80,7 @@ local function sweep(kind: string, rank: number, grip: BasePart, tip: BasePart, 
 	t.LightEmission = about.lit
 	t.LightInfluence = 0
 	t.Lifetime = about.life
+	t.WidthScale = NumberSequence.new(1, 0.1) -- (to a point, like a stroke of a brush)
 	t.MinLength = 0.05
 	t.Enabled = false
 	t.Parent = grip

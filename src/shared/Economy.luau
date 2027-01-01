@@ -10,7 +10,7 @@ local Pets = require(script.Parent.Pets)
 local E = Config.Economy
 local Economy = {}
 
-export type Owned = { uid: number, id: string, level: number, finish: string?, mutation: string?, no: number? } -- (`no`: its number in the world, Pets.numbered)
+export type Owned = { uid: number, id: string, level: number, finish: string?, mutation: string?, size: string?, no: number? } -- (`size`: how big it came out, Config.Sizes; `no`: its number in the world, Pets.numbered)
 export type Hatching = { nest: number, rarity: string, opens: number, of: number }
 
 -- Seconds till the last of these is ready.
@@ -23,19 +23,27 @@ function Economy.longest(hatching: { Hatching }, now: number): number
 end
 
 -- What a pet earns at level 1: a golden one twice as much, a starlit one five times, and more again for a
--- mutation. (`finish` can say both: Pets.coat.)
+-- mutation, and for its size. (`finish` can say all three: Pets.coat.)
 local function plain(pet: Owned): number
-	local finish, coat = Pets.split(pet.finish)
+	local finish, coat, big = Pets.split(pet.finish)
 	local f = if finish then Config.Finishes[finish] else nil
 	local mutation = pet.mutation or coat
 	local m = if mutation then Config.Mutations[mutation] else nil
-	return Pets.income(pet.id) * (if f then f.worth else 1) * (if m then m.worth else 1)
+	local size = pet.size or big
+	local s = if size then Config.Sizes[size] else nil
+	return Pets.income(pet.id) * (if f then f.worth else 1) * (if m then m.worth else 1) * (if s then s.worth else 1)
 end
 -- Would it take this mutation? Only one that's better than what it has.
 function Economy.takes(pet: Owned, mutation: string): boolean
 	local has = if pet.mutation then Config.Mutations[pet.mutation] else nil
 	local new = Config.Mutations[mutation]
 	return new ~= nil and (has == nil or new.order > has.order)
+end
+
+-- The bigger of two sizes. (nil: the usual.)
+function Economy.bigger(a: string?, b: string?): string?
+	local x, y = if a then Config.Sizes[a] else nil, if b then Config.Sizes[b] else nil
+	return if x and y then (if x.order >= y.order then a else b) elseif x then a elseif y then b else nil
 end
 
 -- Money a second.
@@ -155,8 +163,8 @@ function Economy.nextKind(rarity: string): string?
 	return if k then Economy.RARITIES[k + 1] else nil
 end
 -- The pets of a kind that could be traded up, the ones that would be missed least first: spare ones of a
--- pet they've another of, then whichever earns least. Never a golden or a starlit one, never the one
--- that walks with them, and never the last pet they have.
+-- pet they've another of, then whichever earns least. Never a golden or a starlit one, or a Massive one or bigger,
+-- never the one that walks with them, and never the last pet they have.
 function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Owned }
 	local list: { Owned } = {}
 	if not Economy.nextKind(rarity) then
@@ -170,7 +178,7 @@ function Economy.tradable(pets: { Owned }, buddy: number, rarity: string): { Own
 			spare[pet.uid] = true
 		end
 		had[pet.id] = true
-		if Pets.byId[pet.id].rarity == rarity and not pet.finish and not pet.mutation and pet ~= with then
+		if Pets.byId[pet.id].rarity == rarity and not pet.finish and not pet.mutation and not (pet.size and Config.Sizes[pet.size].stays) and pet ~= with then
 			table.insert(list, pet)
 		end
 	end
@@ -207,7 +215,8 @@ function Economy.finer(finish: string?): string?
 	end
 	return nil
 end
--- The others that would go into fusing this pet: the least trained of the ones just like it.
+-- The others that would go into fusing this pet: the smallest of the ones just like it, and then the least trained.
+-- (What comes of it is as big as the biggest of the three.)
 function Economy.twins(pets: { Owned }, pet: Owned): { Owned }
 	local list: { Owned } = {}
 	for _, p in pets do
@@ -215,7 +224,13 @@ function Economy.twins(pets: { Owned }, pet: Owned): { Owned }
 			table.insert(list, p)
 		end
 	end
+	local function big(p: Owned): number
+		return if p.size then Config.Sizes[p.size].order else 0
+	end
 	table.sort(list, function(a, b)
+		if big(a) ~= big(b) then
+			return big(a) < big(b)
+		end
 		return if a.level ~= b.level then a.level < b.level else a.uid > b.uid
 	end)
 	return list

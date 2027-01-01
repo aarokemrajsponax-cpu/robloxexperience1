@@ -86,7 +86,7 @@ local function mine(): { Host.Mine }
 	local seen: { [string]: Host.Mine }, list: { Host.Mine } = {}, {}
 	for _, p in pets do
 		if Pets.byId[p.id] then
-			local coat = Pets.coat(p)
+			local coat = Pets.bare(Pets.coat(p)) -- (in the phone they're all one size)
 			local key = p.id .. (coat or "")
 			local had = seen[key]
 			if not had then
@@ -128,7 +128,7 @@ local function favourite(): Host.Mine
 		for _, p in save.pets do
 			if p.uid == save.buddy then
 				for _, one in list do
-					if one.id == p.id and one.finish == Pets.coat(p) then
+					if one.id == p.id and one.finish == Pets.bare(Pets.coat(p)) then
 						return one
 					end
 				end

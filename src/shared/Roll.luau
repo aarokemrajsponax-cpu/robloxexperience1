@@ -5,6 +5,7 @@
 -- only goes up, and the last crack is always exactly what this one is.
 
 local Config = require(script.Parent.Config)
+local Luck = require(script.Parent.Luck)
 local Pets = require(script.Parent.Pets)
 
 local Roll = {}
@@ -47,8 +48,9 @@ function Roll.luck(id: string, finish: string?): number
 	for _, other in Pets.byRarity[pet.rarity] do
 		all += other.share
 	end
-	local f = if finish then Config.Finishes[finish] else nil
-	local inside = all / pet.share * (if f then 100 / f.chance else 1)
+	local shine, _, size = Pets.split(finish)
+	local f = if shine then Config.Finishes[shine] else nil
+	local inside = all / pet.share * (if f then 100 / f.chance else 1) / (if size then Luck.odds(pet.rarity)[size] else 1)
 	local ever = Pets.oneIn(id, finish) or 0
 	-- (A hair under each, for what adding up in fractions loses.)
 	return if inside >= 199 or ever >= 9990 then 3 elseif inside >= 39 or ever >= 1000 then 2 elseif inside >= 9.9 or ever >= 100 then 1 else 0
