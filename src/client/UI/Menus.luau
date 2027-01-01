@@ -334,8 +334,9 @@ local function mine(w: Panel.Window)
 		fuse.Position = UDim2.new(1, -8, 0, 8)
 	end
 	if current.size then
-		local chip = LuckMenu.chip(d, current.size, if w.small then 22 else 30, UDim2.new(0.5, 0, 0, artHigh - 2))
-		chip.AnchorPoint = Vector2.new(0.5, 1)
+		-- (At its feet; on a phone in the corner, where it leaves the picture clear.)
+		local chip = LuckMenu.chip(d, current.size, if w.small then 22 else 30, if w.small then UDim2.fromOffset(8, 8) else UDim2.new(0.5, 0, 0, artHigh - 2))
+		chip.AnchorPoint = if w.small then Vector2.zero else Vector2.new(0.5, 1)
 	end
 	local title = Pets.title(current.id, Pets.bare(Pets.coat(current))) .. (if current.no then " #" .. Short.exact(current.no) else "")
 	words(d, "Name", title, math.min(if w.small then 18 else 24, math.floor((side - 12) / (#title * 0.54))), artHigh, true)

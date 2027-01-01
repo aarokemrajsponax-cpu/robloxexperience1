@@ -49,7 +49,7 @@ local function tag(view: PetView.View): BillboardGui?
 	local gui = Instance.new("BillboardGui")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(220, 36)
+	gui.Size = UDim2.fromOffset(320, 36)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, view.top + 1, 0)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 48

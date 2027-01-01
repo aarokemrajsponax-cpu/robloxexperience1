@@ -55,14 +55,14 @@ Load.clock = 1798171200 + 9 * 3600 -- (the 25th of December 2026)
 local pets, found = {}, {}
 for n, pet in Pets.list do
 	if pet.id ~= "peacock" and (n % 2 == 1 or n < 5) then
-		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1, finish = if n == 3 or n == 13 then "Gold" elseif n == 9 then "Starlit" else nil })
+		table.insert(pets, { uid = n, id = pet.id, level = n % 3 + 1, finish = if n == 3 or n == 13 then "Gold" elseif n == 9 then "Starlit" else nil, size = if n == 4 then "Big" elseif n == 2 then "Colossal" elseif n == 9 then "Titanic" else nil })
 		found[pet.id] = 1
 	end
 end
 local save = {
 	money = 12450, earned = 40000, pad = 0, pets = pets, hatching = {}, queue = {}, spaces = 7, buddy = 0,
 	levels = { speed = 2, strength = 1, power = 0, grip = 3 }, weapons = { Bat = true, Glove = true }, weapon = "Glove",
-	tries = {}, trying = "", triedAt = 0, found = found, shine = { Gold = { [pets[2].id] = true }, Starlit = {} }, mastery = { Bat = 460, Glove = 1700 }, more = { n = 0, did = 0, done = 0, swap = 0 }, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
+	tries = {}, trying = "", triedAt = 0, found = found, shine = { Gold = { [pets[2].id] = true }, Starlit = {} }, mastery = { Bat = 460, Glove = 1700 }, more = { n = 0, did = 0, done = 0, swap = 0 }, seasons = { winter2026 = { won = 9, got = 1, day = true, told = true } }, abilities = { Dash = true, Shield = true, Repel = true }, slots = { "Shield", "Dash", "", "" }, stars = 1, goals = { day = 20812, did = { Play = 2, Grab = 4, Open = 2, Hits = 25, Outs = 1, Hold = 41, Win = 1, Best = 1 }, paid = { Open = true, Hits = true }, gift = false }, presents = { day = 20811, got = 3 }, walk = { day = 0, steps = 0 }, styles = { Mist = true, Skyline = true, Motes = true }, trail = "Skyline", aura = "", wings = "", crown = "", vespera = { paid = 0, dust = 0, wins = 0, best = 0, day = 0, extra = 0 }, won = 9, opened = 9, rides = 12, step = 0, extra = 2, rush = 0, luck = {}, biggest = { [pets[1].id] = "Big", [pets[2].id] = "Colossal", [pets[5].id] = "Titanic" }, auto = false, orin = {}, settings = { music = 0.6, sounds = 1, calm = false, tips = true },
 }
 
 for _, device in Draw.devices do
@@ -1021,7 +1021,7 @@ for _, device in Draw.devices do
 		return true
 	end)())
 	Menus.tab("Mine")
-	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 149, 199, 249, 99, 149 }
+	local price = { 599, 799, 699, 999, 1499, 49, 199, 59, 249, 149, 99, 349, 999, 199, 249, 99, 149 }
 	for k, item in Products.list do
 		item.product = 900 + k
 	end
@@ -1257,6 +1257,65 @@ for _, device in Draw.devices do
 	Load.signalOf(body().Velvet.Wear, "Activated"):Fire()
 	check(name .. ": ...and one that's theirs is put on, not sold again", asked[#asked][1] == "style" and asked[#asked][2] == "Velvet" and body().Season:FindFirstChild("GetSeason") == nil)
 	save.styles.Velvet, save.styles[season.extra] = nil, nil
+	-- How big they come, for anybody; and the Luck Boosters, where they're allowed.
+	do
+		local Luck = Load.module("src/shared/Luck")
+		open("Pets")
+		Menus.pick(2)
+		draw("petSized")
+		check(name .. ": a pet that came out big says so, on its card and in the book", body().Picked:FindFirstChild("Big") ~= nil and body().Picked.Big.Text.Text == "Colossal")
+		Menus.tab("Book")
+		press(body().Shelf.Common)
+		draw("book-sizes")
+		Menus.tab("Sizes")
+		draw("sizes")
+		press(body().Blessed)
+		draw("sizes-blessed")
+		local all = true
+		for _, size in Luck.SIZES do
+			all = all and body()[size].Odds.Text == Luck.percent(Luck.odds("Blessed")[size])
+		end
+		check(name .. ": every size a pet can come out, and its real chance, in the Pets menu for anybody", all and not Menus.lucky())
+		open("Shop")
+		check(name .. ": Luck Boosters aren't in the shop where Roblox doesn't allow them", body().Parent.Head:FindFirstChild("TabLuck") == nil)
+		Menus.rush = function()
+			return true
+		end
+		Menus.tab("Luck")
+		draw("shopLuck")
+		check(name .. ": ...and where it does, each has its price, under every chance there is with it", priced(body().Luck1.GetLuck1, "99") and priced(body().Luck3.GetLuck3, "999") and body().Luck3.Titanic.Text == Luck.percent(Luck.odds(body().Kind:FindFirstChild("Name").Text, 1e7).Titanic))
+		Panel.close()
+		local was = save.hatching
+		save.hatching = { { nest = 2, rarity = "Rare", opens = Load.clock - 5, of = 60 }, { nest = 3, rarity = "Blessed", opens = Load.clock - 5, of = 60 } }
+		save.luck = { Luck1 = 2, Luck3 = 1 }
+		for _ = 1, 20 do
+			Panel.step(1 / 30)
+			Toasts.step(1)
+		end
+		view({ prompt = { title = "Open Rare cocoon", note = "", ready = true, luck = "Luck x10,000,000" } })
+		draw("luckButton")
+		check(name .. ": a cocoon that's ready has a button for its luck, clear of the one that opens it", home.Luck.Visible and not home.Rush.Visible and home.Luck.Position.Y.Offset <= home.Use.Position.Y.Offset - home.Use.Size.Y.Offset)
+		Menus.luck(2)
+		for _ = 1, 20 do
+			Panel.step(1 / 30)
+		end
+		draw("luck")
+		press(body().Luck3.Use)
+		draw("luckSure")
+		check(name .. ": ...which says what the booster does to this one, and asks twice", body().Luck3.Use.Face.Does.Text == "Sure?" and body().Plain.Titanic.Text == Luck.percent(Luck.odds("Rare").Titanic) and string.find(body().Foot.Line.Text, "Colossal or bigger", 1, true) ~= nil)
+		Panel.close()
+		Menus.luck(3)
+		for _ = 1, 20 do
+			Panel.step(1 / 30)
+		end
+		press(body().Luck1.Use)
+		draw("luckBlessed")
+		Panel.close()
+		save.hatching, save.luck = was, {}
+		Menus.rush = function()
+			return false
+		end
+	end
 	open("Weapons", "weaponsAll")
 	check(name .. ": the ones for Robux are beside the rest: theirs to use, and the others with a price", tag("Moon") == "Yours" and tag("Bat") == "Yours" and tag("Storm") == "799")
 	choose("Storm")

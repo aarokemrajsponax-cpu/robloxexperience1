@@ -37,7 +37,7 @@ local sure: string?, sureAt = nil, 0 -- the booster they've pressed once
 -- The name of a size on its own colour. It's as wide as its name.
 function LuckMenu.chip(parent: Instance, size: string, high: number, at: UDim2?): Frame
 	local text = math.max(12, math.floor(high * 0.72))
-	local f = Look.box(parent, "Size", UDim2.fromOffset(math.ceil(Look.wide(size, text, true)) + 12, high), at, Config.Sizes[size].colour)
+	local f = Look.box(parent, "Big", UDim2.fromOffset(math.ceil(Look.wide(size, text, true)) + 12, high), at, Config.Sizes[size].colour)
 	f.ZIndex = 3
 	Look.round(f, math.min(8, high // 3))
 	Look.edge(f, Look.INK, 2)
@@ -132,7 +132,9 @@ function LuckMenu.sizes(w: Panel.Window, save: any)
 		local at = high - text
 		put(f, "Worth", "x" .. s.worth .. " money", if small then 14 else 19, 0, at, each, if small then 18 else 26, GREEN)
 		put(f, "Odds", Luck.percent(odds[name]), if small then 17 else 26, 0, at + (if small then 18 else 27), each, if small then 21 else 32, Palette.Yellow)
-		put(f, "OneIn", "1 in " .. Short.count(1 / odds[name]), if small then 13 else 17, 0, at + (if small then 39 else 60), each, if small then 17 else 24, Look.WHITE, false)
+		-- (So lucky a kind that its pets are never as small as this; or this is what most of them are.)
+		local often = if odds[name] <= 0 then "Always bigger!" elseif odds[name] > 0.5 then "Most of them" else "1 in " .. Short.count(1 / odds[name])
+		put(f, "OneIn", often, if small then 13 else 17, 0, at + (if small then 39 else 60), each, if small then 17 else 24, Look.WHITE, false)
 	end
 	local f = strip(w, w.high - foot, foot)
 	local about = Config.Luck.gates[kind] or Config.Luck.other
@@ -218,7 +220,7 @@ function LuckMenu.boosters(w: Panel.Window, save: any)
 		put(who, "Yours", "Your cocoon:", if small then 13 else 18, size + 4, if small then 5 else 11, first - size - 8, if small then 17 else 24, Look.WHITE, false).TextXAlignment = Enum.TextXAlignment.Left
 		put(who, "Name", kind, if small then 18 else 26, size + 4, if small then 20 else 33, first - size - 8, if small then 23 else 32).TextXAlignment = Enum.TextXAlignment.Left
 	else
-		put(who, "Yours", "Chances for a", if small then 12 else 16, 46, if small then 4 else 12, first - 92, if small then 16 else 22, Look.WHITE, false)
+		put(who, "Yours", "Chances:", if small then 12 else 16, 46, if small then 4 else 12, first - 92, if small then 16 else 22, Look.WHITE, false)
 		put(who, "Name", kind, if small then 16 else 26, 46, if small then 19 else 33, first - 92, if small then 22 else 32)
 		for k, step in { -1, 1 } do
 			local b = Look.button(who, if step < 0 then "Before" else "After", UDim2.fromOffset(44, head), Palette.Blue, if step < 0 then "<" else ">", 20, function()
