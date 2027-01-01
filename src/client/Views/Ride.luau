@@ -432,14 +432,17 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 		p.CFrame = AWAY
 	end
 	RealmKit.step(s, now)
+	local falling = leg.kind == "down"
+	-- (A realm has its own way through it only on the way up: at the very top it hangs in the middle of it, and
+	-- coming down it goes past everything backwards.)
+	local own = not falling and leg.kind ~= "hang"
 	if realm.step then
-		realm.step(s, x, now)
+		realm.step(s, if own then x elseif falling then 1 - x else 0.5 + x * 0.1, now)
 	end
 
 	-- Where it is.
-	local falling = leg.kind == "down"
 	local place: CFrame
-	if realm.path and not falling then
+	if realm.path and own then
 		place = r.stage * realm.path(s, x, now)
 	elseif falling then
 		place = r.stage * CF(math.sin(now * 7) * 0.8, HIGH * (1 - x) + 4, math.cos(now * 6) * 0.8) * A(math.pi + math.sin(now * 8) * 0.2, now * 9, 0)
@@ -495,7 +498,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 
 	-- Whoever's looking.
 	local eye: Vector3, look: Vector3
-	if realm.view and not falling then
+	if realm.view and own then
 		eye, look = realm.view(s, x, now, here)
 	elseif falling then
 		-- (From under it, going down with it: all that fire's over it.)
