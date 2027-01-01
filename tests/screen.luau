@@ -259,14 +259,29 @@ for _, device in Draw.devices do
 	check(name .. ": holding one at the end: how many want it, and nothing else", text("Top/Line") == "3 of them after you! HOLD ON!" and not at("Feed").Visible, text("Top/Line"))
 	show("last-empty", { old = true, left = 2.2, cocoons = cocoons() })
 	check(name .. ": ...without one: what there still is to do", text("Top/Line") == "There's a loose one! GRAB IT!", text("Top/Line"))
-	Hud.giant("SOMEBODYWITHALONGNAME UNLEASHED A STARLIGHT KITSUNE!", "RUN!", "lion", nil, Look.GOLD)
+	-- (What a giant's about to do, and what to do about it: each of the ten, whole.)
+	local whole = true
+	for _, sign in Config.Unleash.signs do
+		for _, line in { sign.says, sign.does .. "!", "RUN! " .. sign.name .. " IS COMING!", "Watch out for " .. sign.name .. "!" } do
+			Hud.giant(sign.name .. "!", line, "lion", nil, Look.GOLD)
+			whole = whole and Look.wide(text("Call/Words/Title"), at("Call/Words/Title").TextSize, true) < room.X - 150 and Look.wide(line, at("Call/Words/Line").TextSize, true) < at("Call/Words").Size.X.Offset - 20
+		end
+	end
+	check(name .. ": what a giant's about to do fits, whichever it is", whole)
+	if dir then
+		for _ = 1, 8 do
+			Hud.update(view({ cocoons = cocoons() }), 1 / 30)
+		end
+		Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-sign.json")
+	end
+	Hud.giant("SOMEBODYWITHALONGNAME UNLEASHED A STARLIGHT KITSUNE!", "RUN! CRYSTAL RUSH IS COMING!", "lion", nil, Look.GOLD)
 	for _ = 1, 8 do
 		Hud.update(view({ cocoons = cocoons() }), 1 / 30)
 	end
 	if dir then
 		Draw.screen(gui, { w, h }, dir .. "/" .. name .. "-giant.json")
 	end
-	check(name .. ": somebody lets a giant out: who, what, and RUN, by itself under the clock", at("Call").Visible and text("Call/Words/Line") == "RUN!" and not at("Top/Line").Visible and not at("Top/Cocoons").Visible and Look.wide(text("Call/Words/Title"), at("Call/Words/Title").TextSize, true) < room.X - 150)
+	check(name .. ": somebody lets a giant out: who, what, and RUN, by itself under the clock", at("Call").Visible and text("Call/Words/Line") == "RUN! CRYSTAL RUSH IS COMING!" and not at("Top/Line").Visible and not at("Top/Cocoons").Visible and Look.wide(text("Call/Words/Title"), at("Call/Words/Title").TextSize, true) < room.X - 150)
 	for _ = 1, 70 do
 		Hud.update(view({}), 1 / 30)
 	end

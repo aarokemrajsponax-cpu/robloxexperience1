@@ -129,6 +129,11 @@ function Person.new(id, skill, seed, style, mark)
 				p.duckTill, p.duckTo = now + 0.5, here + (if away.Magnitude > 0.1 then away.Unit else Vector3.new(1, 0, 0)) * 12
 			end
 		end
+		-- (And out of whatever else is marked on the floor.)
+		local out = match:out(id, now, 0.28)
+		if out and now >= (p.duckTill or 0) and r:NextNumber() < 0.04 + 0.3 * skill then
+			p.duckTill, p.duckTo = now + 0.4, out
+		end
 		if now < (p.duckTill or 0) then
 			local to = Nav.safe(math.clamp(p.duckTo.X, -80, 80), math.clamp(p.duckTo.Z, -80, 80))
 			go(body, to)

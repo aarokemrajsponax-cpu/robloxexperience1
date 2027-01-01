@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Contest = require(ReplicatedStorage.Shared.Contest)
 local Nav = require(ReplicatedStorage.Shared.Nav)
 local Room = require(ReplicatedStorage.Shared.Room)
+local Signature = require(ReplicatedStorage.Shared.Signature)
 local Skill = require(ReplicatedStorage.Shared.Skill)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local BotBrain = require(ReplicatedStorage.Shared.BotBrain)
@@ -594,6 +595,7 @@ function Match.press(self: Match, id: string, button: string, now: number, objec
 			end
 		end
 		self.clock = math.max(self.clock, now)
+		fighter.rank = Signature.rank(self.pets[id])
 		self.contest:unleash(id, now)
 	elseif Contest.BUTTONS[button] then
 		self:ability(id, Contest.BUTTONS[button], now)
@@ -811,13 +813,14 @@ function Match.settle(self: Match)
 			self.report.grabs[event.object] = (self.report.grabs[event.object] or 0) + 1
 		elseif event.kind == "unleash" and event.who and self.bodies[event.who] then
 			local who, body = event.who, self.bodies[event.who]
-			self.giants[who] = Giants.new(self.clock)
+			local rank = self.contest.fighters[who].rank
+			self.giants[who] = Giants.new(self.clock, rank)
 			event.power, event.name, event.at = self.pets[who], body.name, body.feet()
 			self.taught = self.taught or who == self.learner
 			if body.bot then
 				self.giantsDone += 1
 			end
-			self.giantAt = self.clock + Config.Unleash.rise + Config.Unleash.time + Config.Unleash.botsWait
+			self.giantAt = self.clock + Config.Unleash.rise + Config.Unleash.time[rank] + Config.Unleash.botsWait
 			self:chill(self.clock)
 		end
 		local did = if event.who then self.report.did[event.who] else nil
@@ -962,6 +965,7 @@ local function giants(self: Match, now: number)
 	local field: Giants.Field = {
 		contest = self.contest,
 		left = self.left,
+		random = self.random,
 		ids = function(): { string }
 			local ids = {}
 			for id in self.bodies do
@@ -974,8 +978,8 @@ local function giants(self: Match, now: number)
 			local body = self.bodies[id]
 			return body and body.feet()
 		end,
-		bot = function(id: string): boolean
-			return self.bodies[id].bot
+		flying = function(id: string): boolean
+			return self.bodies[id].flying()
 		end,
 		throw = function(id: string, to: Vector3, time: number)
 			local feet = self.bodies[id].feet()
@@ -1000,7 +1004,7 @@ local function giants(self: Match, now: number)
 			self.giants[id] = nil
 		elseif giant.paw and giant.paw.lands - now < Config.Unleash.swipeWarn * 0.6 then
 			-- (They see it when anybody would, not the moment it's thought of.)
-			table.insert(self.paws, { at = giant.paw.at, reach = Config.Unleash.swipeReach })
+			table.insert(self.paws, { at = giant.paw.at, reach = Config.Unleash.swipeReach[giant.rank] })
 		end
 	end
 	-- The computer players have theirs one at a time, with a rest between; and in somebody's first battle, one
@@ -1058,6 +1062,19 @@ local function gust(self: Match, now: number, dt: number, left: number)
 	end
 end
 
+-- Where somebody would do better to be than where they are, with what a giant's about to do marked on the floor (`sees`:
+-- how long they take to take it in). Nil: they're all right.
+function Match.out(self: Match, id: string, now: number, sees: number): Vector3?
+	local feet = if next(self.giants) then self.bodies[id].feet() else nil
+	for who, giant in self.giants do
+		local to = if feet and who ~= id then Giants.out(giant, feet, now, sees) else nil
+		if to then
+			return to
+		end
+	end
+	return nil
+end
+
 -- What a computer player can see.
 function Match.sight(self: Match, id: string, brain: BotBrain.Brain, now: number, left: number): BotBrain.View
 	local danger = self.danger
@@ -1070,8 +1087,15 @@ function Match.sight(self: Match, id: string, brain: BotBrain.Brain, now: number
 		local at = if who ~= id and not giant.stomped and giant.stompAt - now < Config.Unleash.rise - Skill.blend(Config.Bots.sees, brain.level) then self.bodies[who].feet() else nil
 		if at then
 			danger = if danger == self.danger then table.clone(danger) else danger
-			table.insert(danger, 1, { at = at, reach = Config.Unleash.reach, quick = true })
+			table.insert(danger, 1, { at = at, reach = Config.Unleash.reach[giant.rank], quick = true })
 		end
+	end
+	-- (And its own attack: whichever way is out, they go as they would from a paw.)
+	local feet, out = self.bodies[id].feet(), self:out(id, now, Skill.blend(Config.Bots.reads, brain.level))
+	if feet and out then
+		local gap = level(out - feet)
+		danger = if danger == self.danger then table.clone(danger) else danger
+		table.insert(danger, 1, { at = feet - gap.Unit * 0.5, reach = math.max(0.6 - Skill.blend(Config.Bots.wary, brain.level), gap.Magnitude - 2), quick = true })
 	end
 	return {
 		now = now,

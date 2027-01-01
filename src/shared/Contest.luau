@@ -53,6 +53,7 @@ export type Fighter = {
 	effects: { [string]: number }, -- what's on them (a power, an ability), and until when
 	charge: number, -- how full their meter is, out of 100 (Config.Unleash)
 	wants: boolean, -- pressed, and there were two giants out already: theirs is next
+	rank: number, -- how rare the pet they let out is, 1 to 10 (Shared/Signature)
 	pending: { object: number, doneAt: number }?, -- picking something up
 }
 export type Object = {
@@ -83,6 +84,11 @@ export type Event = {
 	to: Vector3?,
 	name: string?, -- `who` and `from`, by name: either may have left by the time it's read
 	fromName: string?,
+	-- (A giant's own attack: what its luck was, where people were, which volley of it this is, and who it hit.)
+	seed: number?,
+	points: { Vector3 }?,
+	volley: number?,
+	hits: { string }?,
 }
 
 type Self = {
@@ -144,6 +150,7 @@ function Contest.addFighter(self: Contest, id: string, stats: Stats.Stats, weapo
 		effects = {},
 		charge = 0,
 		wants = false,
+		rank = 1,
 		pending = nil,
 	}
 end
@@ -221,7 +228,7 @@ function Contest.pace(self: Contest, id: string, now: number): number
 		end
 	end
 	if self:has(id, "Unleashed", now) then
-		speed *= U.run
+		speed *= U.run[self.fighters[id].rank]
 	end
 	if self:has(id, "Slow", now) then
 		speed *= 0.7
@@ -431,6 +438,9 @@ function Contest.harm(self: Contest, by: string?, target: string, damage: number
 			other.effects.Freeze = -math.huge
 		end
 	end
+	-- (With a giant at their side, they can take more of it: the finer, the more.)
+	local tough = if self:has(target, "Unleashed", now) then U.tough[other.rank] else 1
+	damage, grip = damage * tough, grip * tough
 	other.health -= damage
 	other.hurtAt = now
 	other.hurtBy = by
@@ -489,7 +499,7 @@ function Contest.hit(self: Contest, id: string, targets: { string }, now: number
 			break
 		end
 		if target ~= id then
-			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power * stronger(fighter) * (if self:has(id, "Unleashed", now) then U.loosens else 1), now, fighter.weapon)
+			did[target] = self:harm(id, target, weapon.damage * power, weapon.grip * power * stronger(fighter) * (if self:has(id, "Unleashed", now) then U.loosens[fighter.rank] else 1), now, fighter.weapon)
 		end
 	end
 	return did
@@ -533,27 +543,39 @@ function Contest.unleash(self: Contest, id: string, now: number): (boolean, stri
 	for _, what in { "Freeze", "Glitch", "Stuck" } do
 		fighter.effects[what] = -math.huge
 	end
-	fighter.effects.Unleashed = now + U.rise + U.time
+	fighter.effects.Unleashed = now + U.rise + U.time[fighter.rank]
 	fighter.bubbleUntil = math.max(fighter.bubbleUntil, now + U.rise)
 	tell(self, { kind = "unleash", who = id })
 	return true, nil
 end
 
--- The giant's foot comes down near somebody. Whatever they had flies out of their hands, however tight they were
--- holding it, and whoever's giant it is has the first go at it. (`harm` asks whether a bubble or a shield
--- stops it, as it does for everything.)
-function Contest.stomp(self: Contest, by: string, target: string, now: number): string
+-- Hit by a giant, whatever it did it with. Once they have been, no giant can touch them for a moment (`mercy`): they're
+-- sent flying, and it's theirs to run with what's left. (`harm` asks whether a bubble or a shield stops it, as it does
+-- for everything.) `all`: whatever they had flies out of their hands, however tight they were holding it. What does
+-- come loose is for whoever's giant it is to pick up first.
+function Contest.smite(self: Contest, by: string, target: string, damage: number, grip: number, now: number, all: boolean?): string
 	local other = self.fighters[target]
+	if self:has(target, "Mercy", now) then
+		return "miss"
+	end
 	local held = other and other.holding
-	local did = self:harm(by, target, U.damage, 0, now)
-	if held and other.holding == held and did == "hurt" then
+	local did = self:harm(by, target, damage, grip, now, "Giant")
+	if all and held and other.holding == held and did == "hurt" then
 		letGo(self, self.objects[held], now, true, by)
 		did = "loose"
 	end
+	if did == "hurt" or did == "loose" then
+		other.effects.Mercy = now + U.mercy
+	end
 	if held and (did == "loose" or did == "out") then
-		self.objects[held].owed, self.objects[held].owedUntil = by, now + U.first
+		self.objects[held].owed, self.objects[held].owedUntil = by, now + U.first[self.fighters[by].rank]
 	end
 	return did
+end
+-- Its foot comes down near them.
+function Contest.stomp(self: Contest, by: string, target: string, now: number): string
+	local giant = self.fighters[by]
+	return self:smite(by, target, U.damage[if giant then giant.rank else 1], 0, now, true)
 end
 
 -- The wind outside the ring (Shared/Closing) works at whatever they're holding, and at nothing else.

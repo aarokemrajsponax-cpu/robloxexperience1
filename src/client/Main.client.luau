@@ -694,11 +694,14 @@ function ON.hurt(e, at, own)
 		if type(e.object) == "number" and e.power ~= "firm" then
 			CocoonView.jolt(e.object)
 		end
+		if kind == "Giant" then
+			Unleashed.hurt(much, there)
+		end
 		if model and close then
 			if not (about and own) then
 				Effects.flash(model, if to then Palette.Red else Palette.White)
 			end
-			if much >= 1 then
+			if much >= 1 and kind ~= "Giant" then
 				Effects.number(much, there + Vector3.new(0, 2.2, 0), if to then Palette.Red else Palette.White, if much >= 15 then 34 else 26)
 			end
 		end

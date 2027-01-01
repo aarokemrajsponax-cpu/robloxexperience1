@@ -390,13 +390,20 @@ local OUT = Color3.fromRGB(104, 108, 184)
 function Effects.dark(much: number)
 	dark = if Effects.calm then much * 0.5 else much
 end
+-- And darker, in the colour of whatever a giant's about to do (0 to 1, for as long as it's said to be:
+-- Views/SignatureView).
+local storm, stormed = 0, Palette.White
+function Effects.tint(much: number, colour: Color3?)
+	storm = if Effects.calm then much * 0.4 else much
+	stormed = colour or stormed
+end
 local function light(dt: number)
 	glare = math.max(0, glare - dt * 2.4)
 	hush = math.max(0, hush - dt)
 	dim += math.clamp(gloom - dim, -dt * 3, dt * 6)
 	local e = final
 	blow = math.max(0, blow - dt)
-	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 and dark <= 0 and blow <= 0 then
+	if grown <= 0 and glare <= 0 and hush <= 0 and dim <= 0 and dark <= 0 and storm <= 0 and blow <= 0 then
 		if e and e.Enabled then
 			e.Enabled = false
 		end
@@ -416,6 +423,11 @@ local function light(dt: number)
 		e.Saturation = grown * 0.16 - math.min(1, hush / 0.3) * 0.75
 		e.TintColor = Palette.White:Lerp(WARM, grown):Lerp(NIGHT, dim):Lerp(OUT, dark)
 		e.Brightness = glare * glare * 0.22 - dim * 0.13 - dark * 0.1
+		if storm > 0 then
+			e.TintColor = e.TintColor:Lerp(stormed:Lerp(Palette.White, 0.25), storm * 0.5)
+			e.Brightness -= storm * 0.17
+			e.Contrast += storm * 0.16
+		end
 		if blow > 0 then
 			local t = BLOW - blow
 			if t < 0.09 then

@@ -1283,6 +1283,83 @@ function SHOW.giant()
 	end
 	print("parts", n, "eye", eye, "feet", feet)
 end
+-- What only its kind can do: KIND (1 to 10, a Common's to a Blessed one's), T seconds after it's begun. LOOK_PET for
+-- another pet than the first of that kind; LOOK_MAP where; LOOK_OWN=1 through the eyes of whoever's pet it is (and
+-- otherwise of whoever it's for); LOOK_FEW=1 as a phone has it; LOOK_PLAIN=1 on an empty floor, to see only it. The
+-- camera's printed.
+function SHOW.signature()
+	local Room = Load.module("src/shared/Room")
+	Room.use(process.env.LOOK_MAP or "Observatory")
+	if process.env.LOOK_PLAIN then
+		Load.module("src/shared/Kit").block(W, "Floor", V.new(400, 2, 400), CF.new(0, -1, 0), rgb(112, 176, 92), { studs = "T" })
+	else
+		SHOW.arena()
+	end
+	local Bodies, Config, Effects = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Config"), Load.module("src/client/Fx/Effects")
+	local GiantView, Signature, Blast = Load.module("src/client/Views/GiantView"), Load.module("src/shared/Signature"), Load.module("src/client/Fx/Blast")
+	local U, rank, want = Config.Unleash, tonumber(process.env.KIND or "1"), tonumber(process.env.T or "1")
+	GiantView.few = process.env.LOOK_FEW ~= nil
+	local pet = process.env.LOOK_PET or ({ "hamster", "fox", "panda", "stag", "lion", "dragon", "whale", "raven", "manta", "swan" })[rank] .. ":"
+	local function stand(k, at, look)
+		local b = Bodies.bot("b" .. k, Config.Bots.cast[k].name, W, nil, Config.Bots.cast[k])
+		Bodies.place(b.model, V.new(at.X, (Room.ground(at.X, at.Z)), at.Z), look)
+		b.model:SetAttribute("Fighter", b.model.Name)
+		return b.model
+	end
+	local feet, them = V.new(34, 0, -48), V.new(2, 0, -47)
+	local own = process.env.LOOK_OWN ~= nil
+	local me = stand(1, feet, V.new(-1, 0, 0))
+	local others = { stand(2, them, V.new(1, 0, 0)), stand(3, them + V.new(6, 0, 13), V.new(1, 0, -0.5)), stand(4, them + V.new(-14, 0, 4), V.new(1, 0, 0.3)) }
+	local server, t0 = 1000, Load.clock
+	me:SetAttribute("Pet", pet)
+	me:SetAttribute("Unleashed", server + U.rise + U.time[rank])
+	local eye, to = feet + V.new(15, 8.5, 0), feet + V.new(0, 4, 0)
+	if not own then
+		eye, to = them + V.new(-17, 8.5, -4), them + V.new(0, 5, 0)
+	end
+	W.CurrentCamera.CFrame = CF.lookAt(eye, to)
+	local cast = U.rise + U.signAfter
+	local s, sent, volley = U.signs[rank], false, 0
+	while Load.clock - t0 < cast + want do
+		Load.clock += 1 / 30
+		local t = Load.clock - t0
+		if t >= cast + volley * (s.every or 1) and volley < (s.volleys or 1) then
+			volley += 1
+			local gap = (them - feet) * V.new(1, 0, 1)
+			local at = if s.eye or s.rings or s.lanes or s.sweep then feet + gap.Unit * 9 else them
+			local points = { them, them + V.new(6, 0, 13), them + V.new(-14, 0, 4) }
+			for k, p in points do
+				points[k] = V.new(p.X + volley * 5 - 5, (Room.ground(p.X, p.Z)), p.Z + volley * 3 - 3)
+			end
+			GiantView.sign(me, V.new(at.X, (Room.ground(at.X, at.Z)), at.Z), gap.Unit, tonumber(process.env.SEED or "5"), if s.volleys or s.stars then points else nil)
+			sent = true
+		end
+		GiantView.step(Load.clock, server + t, 1 / 30, { me, others[1], others[2], others[3] }, me, eye)
+		Effects.step(nil, 1 / 30)
+	end
+	-- (The renderer knows nothing of Highlights, or of the light over everything: the one's painted on, the other's left.)
+	for _, d in W.Unleashed:GetDescendants() do
+		if d:IsA("Highlight") and d.FillTransparency < 0.5 then
+			for _, p in d.Parent:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Color, p.Material = d.FillColor, Load.roblox.Enum.Material.Neon
+				end
+			end
+		end
+	end
+	for _, m in W.Unleashed:GetChildren() do
+		settle(m)
+	end
+	local n = 0
+	for _, where in { "Unleashed", "Blast", "Effects" } do
+		local f, m = W:FindFirstChild(where), 0
+		for _, d in if f then f:GetDescendants() else {} do
+			m += if d:IsA("BasePart") and d.CFrame.Position.Y < 1000 then 1 else 0
+		end
+		n += m
+	end
+	print("parts", n, "eye", eye, "to", to, "busy", Blast.busy())
+end
 -- The ring, with LOOK_LEFT seconds to go.
 function SHOW.closing()
 	local Room = Load.module("src/shared/Room")

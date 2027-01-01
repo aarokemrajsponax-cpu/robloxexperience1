@@ -296,7 +296,7 @@ function BotBrain.rouse(brain: Brain, view: View): boolean
 	end
 	for id, other in view.contest.fighters do
 		local at = if id ~= brain.id and not other.outUntil then view.where(id) else nil
-		if at and (if me.holding then flat(here, at) < 10 else other.holding ~= nil and flat(here, at) < Config.Unleash.reach - 5) then
+		if at and (if me.holding then flat(here, at) < 10 else other.holding ~= nil and flat(here, at) < Config.Unleash.reach[me.rank] - 5) then
 			return brain.random:NextNumber() < Skill.blend(B.rouse, brain.level)
 		end
 	end

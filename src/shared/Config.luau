@@ -84,6 +84,15 @@ export type Surprise = {
 
 local SeasonList = require(script.Parent.SeasonList)
 
+-- A giant's own attack (Config.Unleash.signs; what the numbers at the end of each one mean is in Shared/Signature).
+export type Sign = {
+	name: string, says: string, does: string, damage: number, grip: number, throw: number, warn: number, times: number,
+	reach: number?, eye: number?, rings: number?, every: number?, wide: number?, lanes: number?, apart: number?, march: number?,
+	volleys: number?, most: number?, over: number?, sweep: number?, near: number?, stars: number?, around: number?, lasts: number?,
+	last: number?, pulls: number?, from: number?, tug: number?, speed: number?, gap: number?, hitsAll: boolean?, rays: number?,
+	long: number?, late: number?,
+}
+
 local Config = {
 	-- The round -----------------------------------------------------------------------------
 	Round = {
@@ -129,9 +138,10 @@ local Config = {
 		last = 3, -- a steal with this little left is the biggest thing that happens in a round
 	},
 
-	-- Unleash (Shared/Contest, Server/Giants) ---------------------------------------------------
+	-- Unleash (Shared/Contest, Shared/Signature, Server/Giants) ---------------------------------
 	-- Everybody has a meter. It fills with whatever they do, and most of all with what's done to them; full, their
-	-- own pet comes out as a giant. Every pet is as strong as every other: finer ones are only bigger to look at.
+	-- own pet comes out as a giant. They all stomp, and bring a paw down, and every kind has one attack that's its own:
+	-- the rarer the pet, the bigger all of it is. (Every list of ten here goes from Common to Blessed.)
 	Unleash = {
 		-- What fills it, out of 100.
 		hold = 1.5, -- every second with a cocoon in your hands
@@ -143,27 +153,54 @@ local Config = {
 		downed = 28, -- you were knocked out
 		most = 2, -- giants in the arena at once
 		rise = 0.9, -- seconds from the press to the stomp; nothing touches you until then
-		reach = 24, -- of the stomp, from where you're standing
-		throw = 17, -- how far it sends them
+		mercy = 1.3, -- hit by a giant, and no giant can hit you again for this long
 		flight = 0.75, -- seconds in the air
-		damage = 10,
-		first = 0.8, -- nobody but you can pick up what it shook loose for this long
-		time = 7, -- how long the giant stays after that
-		run = 1.22, -- times your speed while it's out
-		loosens = 1.4, -- times what your hits do to somebody's grip
+		-- What it shakes loose comes this much of the way back to you, and for this long nobody else can pick it up.
+		draws = { 0.1, 0.15, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76 },
+		first = { 0.8, 0.85, 0.9, 1, 1.05, 1.1, 1.2, 1.3, 1.4, 1.5 },
+		-- While it's out: times your speed, what your hits do to somebody's grip, and what theirs do to you.
+		run = { 1.2, 1.21, 1.22, 1.23, 1.24, 1.26, 1.28, 1.3, 1.32, 1.34 },
+		loosens = { 1.3, 1.35, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1 },
+		tough = { 1, 0.96, 0.92, 0.87, 0.82, 0.76, 0.7, 0.64, 0.57, 0.5 },
+		time = { 7, 7, 7, 7.3, 8, 8.4, 8.8, 9.2, 9.6, 10 }, -- how long the giant stays after the stomp
+		-- The stomp: how far it reaches from where you're standing, how far it sends them, what it does.
+		reach = { 22, 22.5, 23, 24, 25, 26, 27, 28, 29, 30 },
+		throw = { 15, 15.5, 16, 17, 17.5, 18, 18.5, 19, 19.5, 20 },
+		damage = { 8, 9, 10, 11, 12, 13, 14, 15, 16, 18 },
 		-- Its paw: where it's coming down is marked on the floor first, and it's no bigger than you can run out of.
-		swipeEvery = 1.9,
+		swipeEvery = { 2.1, 2.05, 2, 1.9, 1.85, 1.8, 1.75, 1.7, 1.65, 1.6 },
 		swipeWarn = 0.7,
-		swipeReach = 7,
+		swipeReach = { 6.4, 6.6, 6.8, 7, 7.3, 7.6, 7.9, 8.2, 8.5, 8.8 },
+		swipeDamage = { 12, 13, 14, 15, 16, 17, 18, 19, 20, 22 },
+		swipeGrip = { 62, 66, 70, 75, 80, 86, 92, 98, 104, 110 },
+		swipeThrow = 11,
 		seek = 30, -- it goes for a cocoon this near its owner;
 		guard = 15, -- or with one in their hands, for whoever comes this near them
-		swipeDamage = 14,
-		swipeGrip = 75,
-		swipeThrow = 11,
+		-- Its own attack: so long after the stomp, and again that long after that if it does it twice.
+		signAfter = 1.3,
+		signAgain = 4,
+		signSeek = 44, -- it's for somebody this near its owner,
+		leads = { 0, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 }, -- and aimed where they'll be in so many seconds
 		botsFrom = 20, -- seconds into a battle before a computer player does it...
 		botsWait = 13, -- ...and between one of theirs and the next
 		lent = "hamster", -- whoever has no pet yet is lent this one
-		tall = { 14, 14.6, 15.2, 16, 17, 18, 19, 19.4, 19.7, 20 }, -- studs, by how rare it is
+		tall = { 13.5, 14.5, 15.5, 16.5, 17.5, 19, 20.5, 22, 23, 24 }, -- studs
+		-- Each kind's own attack, and the rest of what it does is in Shared/Signature: where it lands and when.
+		-- `name`: what the screen shouts. `says`: what to do about it, to whoever it's for. `does`: what it is, for
+		-- whoever's pet it is. `damage`, `grip`, `throw`: what each blow of it does. `warn`: from the mark on the floor to
+		-- the first of them. `times`: how often one giant does it. `hitsAll`: wherever they are, it's coming.
+		signs = {
+			{ name = "BELLY FLOP", says = "Get out of the circle!", does = "Flops down with a boom", damage = 18, grip = 80, throw = 12, warn = 1, times = 1, reach = 10.5 },
+			{ name = "TORNADO", says = "Stand in the middle!", does = "Spins up a tornado", damage = 20, grip = 95, throw = 13, warn = 1, times = 1, reach = 16, eye = 6.5 },
+			{ name = "ICE BURST", says = "Step in behind it!", does = "Ice bursts out in rings", damage = 22, grip = 110, throw = 14, warn = 1.1, times = 1, reach = 21, rings = 3, every = 0.5 },
+			{ name = "CRYSTAL RUSH", says = "Step in between!", does = "Three rows of crystals", damage = 24, grip = 125, throw = 14, warn = 1, times = 1, reach = 44, wide = 6, lanes = 3, apart = 0.42, march = 0.9 },
+			{ name = "FIRE PILLARS", says = "Keep moving!", does = "Fire under their feet", damage = 24, grip = 130, throw = 13, warn = 0.95, times = 1, reach = 5.4, volleys = 3, every = 0.8, most = 5 },
+			{ name = "DOOM BEAM", says = "Get behind it!", does = "A beam that sweeps round", damage = 30, grip = 150, throw = 16, warn = 1.1, times = 1, reach = 36, over = 2.7, sweep = 1.1, near = 3 },
+			{ name = "STARFALL", says = "Watch the floor!", does = "It rains stars", damage = 30, grip = 160, throw = 16, warn = 1, times = 1, reach = 5.6, stars = 14, around = 30, lasts = 1.9, last = 10 },
+			{ name = "BLACK HOLE", says = "Run away from it!", does = "Pulls everybody in", damage = 34, grip = 190, throw = 20, warn = 2.9, times = 1, reach = 11, pulls = 36, from = 0.9, every = 0.55, tug = 2.7 },
+			{ name = "TIDAL WAVE", says = "Stand in a gap!", does = "A wave over everything", damage = 36, grip = 200, throw = 18, warn = 1.3, times = 1, speed = 64, gap = 10, every = 30, hitsAll = true },
+			{ name = "SUNFALL", says = "Run for it!", does = "A sun comes down", damage = 42, grip = 230, throw = 20, warn = 2.1, times = 1, reach = 21, rays = 8, wide = 5.5, long = 66, late = 0.35 },
+		} :: { Sign },
 	},
 
 	-- The arena closes in (Shared/Closing) ------------------------------------------------------
@@ -633,6 +670,7 @@ local Config = {
 		-- long it takes to see that somebody else has, and run from under it. (The worst of them never do.)
 		rouse = { 0.05, 0.12, 0.3 },
 		sees = { 2, 0.65, 0.3 },
+		reads = { 1.1, 0.5, 0.25 }, -- ...or what's marked on the floor, for what it does next
 		-- The cast's own ways. (Three marks: a better one wakes sooner, and moves in sooner.)
 		nap = { 79, 82, 86 }, -- the sleepy one wakes with this many seconds left
 		pounce = { 16, 22, 34 }, -- and the thief makes its move with this many
