@@ -1,8 +1,8 @@
 --!strict
 -- Unleashed (Config.Unleash): somebody's own pet leaps out of them, grows as tall as a house in three jumps, rears up,
 -- roars, and comes down with a stomp that cracks the floor and sends a wave out across the arena. Then it goes about
--- with them, bounding after whoever has a cocoon and slamming its paw down on them, and at the end it's a pet again,
--- trotting off home.
+-- with them, does the one thing only its kind can (Views/SignatureView), and bounds after whoever has a cocoon and slams
+-- its paw down on them; and at the end it's a pet again, trotting off home.
 --
 -- When all of that happens comes from the server's clock (the fighter's Unleashed attribute says when it ends), so
 -- every screen has it at the same moment. It's this screen's own, and nothing in it can be bumped into.
@@ -14,9 +14,12 @@ local Kit = require(ReplicatedStorage.Shared.Kit)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Room = require(ReplicatedStorage.Shared.Room)
+local Signature = require(ReplicatedStorage.Shared.Signature)
+local Blast = require(script.Parent.Parent.Fx.Blast)
 local Effects = require(script.Parent.Parent.Fx.Effects)
 local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local PetView = require(script.Parent.PetView)
+local SignatureView = require(script.Parent.SignatureView)
 
 local U = Config.Unleash
 local GiantView = {}
@@ -36,15 +39,17 @@ type Paw = { at: Vector3, from: Vector3, began: number, lands: number, hit: bool
 type Giant = {
 	model: Model, -- whose it is
 	mine: boolean,
-	pet: string, coat: string?, colour: Color3,
+	pet: string, coat: string?, colour: Color3, rank: number,
 	full: number, -- its size, when it's grown
 	view: PetView.View, size: number,
 	born: number, spot: Vector3, stage: number, roared: boolean, stomped: boolean,
 	at: Vector3, face: number, joy: number, strode: number,
 	paw: Paw?,
+	sign: SignatureView.Cast?,
 	leaving: number?,
 	mark: { BasePart }, -- how far the stomp will reach
 	aura: { root: BasePart, parts: { BasePart } }?,
+	shine: { light: Highlight, till: number }?, -- all one colour, for a beat
 	faint: boolean,
 }
 local here: { [Model]: Giant } = {}
@@ -202,39 +207,45 @@ local function near(at: Vector3): number
 	return if camera then math.clamp(1.25 - (camera.CFrame.Position - at).Magnitude / 90, 0, 1) else 0
 end
 
--- The foot comes down.
+-- The foot comes down. (The rarer the giant, the more goes up with it.)
 local function stomp(g: Giant, at: Vector3)
-	local colour = g.colour
-	local much = near(at)
-	Sounds.play("landBoom", { at = at, pitch = 0.62 })
-	Sounds.play("crumble", { at = at, pitch = 0.8 })
+	local colour, rank = g.colour, g.rank
+	local much, reach, big = near(at), U.reach[rank], rank / 10
+	Sounds.play("landBoom", { at = at, pitch = 0.74 - big * 0.2 })
+	Sounds.play("crumble", { at = at, pitch = 0.9 - big * 0.2 })
 	Effects.burst(at + V(0, 3, 0), WHITE, 40, 12)
 	Effects.dome(at, WHITE, 13, 0.16)
-	Effects.hoop(at + V(0, 2, 0), colour, U.reach * 2, 0.5)
+	Effects.hoop(at + V(0, 2, 0), colour, reach * 2, 0.5)
 	Effects.dust(at, 18)
 	Effects.dust(at, 34)
-	Effects.bits(at + V(0, 1, 0), { STONE[1], STONE[2], colour }, if GiantView.few then 12 else 22, 46, 1.3, 1.2)
+	Effects.bits(at + V(0, 1, 0), { STONE[1], STONE[2], colour }, if GiantView.few then 10 else 14 + rank, 46, 1.3, 1.2)
 	Effects.sparkle(at + V(0, 2, 0), colour, 40, 40, 0.9)
-	GiantView.crack(at, colour, U.reach * 0.95, if GiantView.few then 7 else 10, 4.5)
-	slabs(at, 12.5, if GiantView.few then 9 else 15, 5.2, 3.8)
+	GiantView.crack(at, colour, reach * 0.95, if GiantView.few then 7 else 10, 4.5)
+	slabs(at, 12.5, if GiantView.few then 9 else 15, 4.4 + big * 2, 3.8)
 	GiantView.wave(at, colour, 74, 0.95)
-	Effects.shake(1.2 * much)
-	Effects.rumble(0.8 * much, 0.6)
+	local show = Blast.show(os.clock())
+	Blast.star(show, 0, 0.36, at + V(0, 5, 0), 26 + rank * 3, 10, colour)
+	if rank >= 5 then
+		Blast.pillar(show, 0, 0.6, at, 4 + rank * 0.6, 60, WHITE, colour)
+	end
+	Effects.shake((0.9 + big * 0.5) * much)
+	Effects.rumble((0.5 + big * 0.5) * much, 0.6)
 	Effects.punch(much)
 end
 
 -- A paw: the same, but smaller.
 local function slam(g: Giant, at: Vector3)
-	local much = near(at)
-	Sounds.play("landBoom", { at = at, pitch = 0.95 })
-	Effects.burst(at + V(0, 2, 0), g.colour, 18, 8)
-	Effects.dome(at, g.colour, U.swipeReach * 2, 0.3)
+	local much, reach, big = near(at), U.swipeReach[g.rank], g.rank / 10
+	Sounds.play("landBoom", { at = at, pitch = 1.08 - big * 0.24 })
+	Effects.dome(at, g.colour, reach * 2, 0.3)
 	Effects.dust(at, 12)
 	Effects.dust(at, 18)
-	Effects.hoop(at + V(0, 0.4, 0), WHITE, U.swipeReach * 2.6, 0.35)
-	Effects.bits(at + V(0, 1, 0), { Palette.Cream, Palette.Sand }, 7, 26, 0.8, 0.8)
-	GiantView.crack(at, g.colour, U.swipeReach * 1.1, 6, 2.4)
-	Effects.shake(0.55 * much)
+	Effects.hoop(at + V(0, 0.4, 0), WHITE, reach * 2.6, 0.35)
+	Effects.bits(at + V(0, 1, 0), { Palette.Cream, Palette.Sand, g.colour }, 5 + g.rank // 2, 26, 0.8, 0.8)
+	GiantView.crack(at, g.colour, reach * 1.1, 6, 2.4)
+	local show = Blast.show(os.clock())
+	Blast.star(show, 0, 0.3, at + V(0, 2.5, 0), 15 + g.rank * 1.6, 10, g.colour)
+	Effects.shake((0.45 + big * 0.35) * much)
 end
 
 -- The pet ----------------------------------------------------------------------------------------------------
@@ -242,7 +253,7 @@ end
 -- How big it has to be to be this tall; though one that's all wings isn't made as wide as the arena.
 local WIDE = 25
 local known: { [string]: { top: number, wide: number } } = {}
-local function sizeOf(id: string, view: PetView.View): number
+local function sizeOf(id: string, coat: string?, view: PetView.View): number
 	local k = known[id]
 	if not k then
 		local wide = 1
@@ -255,10 +266,11 @@ local function sizeOf(id: string, view: PetView.View): number
 		k = { top = view.top / view.size, wide = wide / view.size }
 		known[id] = k
 	end
-	local about = Pets.byId[id]
-	local order = if about then Config.Rarities[about.rarity].order else 1
-	local tall = U.tall[math.clamp(order, 1, #U.tall)]
-	return math.min(tall / k.top, WIDE / k.wide)
+	-- (A bigger pet makes a bigger giant, to look at: a twentieth for every size up.)
+	local words: any, sizes: any = table.pack(Pets.split(coat)), (Config :: any).Sizes
+	local about = if sizes and words[3] then sizes[words[3]] else nil
+	local grown = 1 + 0.05 * (if about then tonumber(about.order) or 0 else 0)
+	return math.min(U.tall[Signature.rank(id)] / k.top, WIDE / k.wide) * grown
 end
 
 local function dress(g: Giant, size: number)
@@ -276,15 +288,15 @@ local function dress(g: Giant, size: number)
 end
 
 -- Marked on the floor before it lands: how far it'll reach. (It lights up all the way round as it's about to.)
-local function mark(at: Vector3, colour: Color3): { BasePart }
+local function mark(at: Vector3, colour: Color3, reach: number): { BasePart }
 	local parts: { BasePart } = {}
 	local count = 44
 	for k = 1, count do
 		local a = k / count * TAU
-		local x, z = at.X + math.sin(a) * U.reach, at.Z + math.cos(a) * U.reach
+		local x, z = at.X + math.sin(a) * reach, at.Z + math.cos(a) * reach
 		local y, shut = Room.ground(x, z)
 		if not shut then
-			table.insert(parts, Kit.block(stage(), "Mark", V(TAU * U.reach / count * 0.72, 0.16, 1), CF(x, y + 0.12, z) * A(0, a, 0), colour, { material = NEON, fade = 1, shadow = false }))
+			table.insert(parts, Kit.block(stage(), "Mark", V(TAU * reach / count * 0.72, 0.16, 1), CF(x, y + 0.12, z) * A(0, a, 0), colour, { material = NEON, fade = 1, shadow = false }))
 		end
 	end
 	return parts
@@ -320,7 +332,16 @@ local function burn(aura: { root: BasePart, parts: { BasePart } }, feet: Vector3
 	pool.CFrame = CF(feet + V(0, 0.12, 0)) * A(0, 0, math.pi / 2)
 end
 
+-- What it was in the middle of won't happen now. (If it has all landed, what's left of it may burn out.)
+local function call(g: Giant)
+	local sign = g.sign
+	if sign and os.clock() - sign.show.began < sign.plan.long then
+		SignatureView.stop(sign)
+	end
+	g.sign = nil
+end
 local function drop(g: Giant)
+	call(g)
 	g.view.model:Destroy()
 	for _, p in g.mark do
 		p:Destroy()
@@ -348,19 +369,19 @@ local function beside(root: BasePart, guards: boolean): Vector3
 end
 
 local function begin(model: Model, root: BasePart, pet: string, coat: string?, born: number, mine: boolean): Giant
-	local colour = GiantView.colour(pet, coat)
+	local colour, rank = GiantView.colour(pet, coat), Signature.rank(pet)
 	local view = PetView.make(pet, stage(), coat, { size = SMALL })
 	local feet = root.CFrame.Position - V(0, 3, 0)
 	local look = lookOf(root)
 	local right = V(-look.Z, 0, look.X)
 	local spot = feet + look * 17 + right * 5
 	local g: Giant = {
-		model = model, mine = mine, pet = pet, coat = coat, colour = colour,
-		full = sizeOf(pet, view), view = view, size = SMALL,
+		model = model, mine = mine, pet = pet, coat = coat, colour = colour, rank = rank,
+		full = sizeOf(pet, coat, view), view = view, size = SMALL,
 		born = born, spot = V(spot.X, floor(spot.X, spot.Z, feet.Y), spot.Z), stage = 0, roared = false, stomped = false,
 		-- (Side on to whoever it belongs to: they're the one it most has to be a sight for.)
 		at = feet, face = math.atan2(-look.X, -look.Z) - 2.45, joy = 0.7, strode = 0,
-		paw = nil, leaving = nil, mark = mark(feet, colour), aura = blaze(colour), faint = false,
+		paw = nil, sign = nil, leaving = nil, mark = mark(feet, colour, U.reach[rank]), aura = blaze(colour), faint = false,
 	}
 	Sounds.play("swish", { at = feet, pitch = 1.3 })
 	Effects.dome(feet + V(0, 3, 0), WHITE, 12, 0.25)
@@ -480,8 +501,21 @@ local function live(g: Giant, now: number, dt: number, root: BasePart?, camera: 
 			end
 		end
 		local paw = g.paw
+		local sign = g.sign
+		local signed: CFrame? = nil
+		if sign then
+			signed, joy = SignatureView.pose(sign, now, g.view.top)
+			if not signed then
+				g.sign = nil
+			end
+		end
 		local guards = g.model:GetAttribute("Holding") ~= nil
-		if paw and now < paw.lands + 0.3 then
+		if signed then
+			cf = signed
+			g.at = V(cf.X, floor(cf.X, cf.Z, g.at.Y), cf.Z)
+			local way = cf.LookVector
+			g.face = math.atan2(-way.X, -way.Z)
+		elseif paw and now < paw.lands + 0.3 then
 			-- Back on its haunches, and over it goes.
 			local x = math.clamp((now - paw.began) / (paw.lands - paw.began), 0, 1)
 			local gap = flat(paw.at - paw.from)
@@ -533,7 +567,12 @@ local function live(g: Giant, now: number, dt: number, root: BasePart?, camera: 
 	PetView.pose(g.view, cf, now, joy)
 	local aura = g.aura
 	if aura then
-		burn(aura, feet, now, smooth(t / 0.3) * (0.8 + 0.2 * smooth((U.rise + U.time - t) / 1)))
+		burn(aura, feet, now, smooth(t / 0.3) * (0.8 + 0.2 * smooth((U.rise + U.time[g.rank] - t) / 1)))
+	end
+	local shine = g.shine
+	if shine and now >= shine.till then
+		shine.light:Destroy()
+		g.shine = nil
 	end
 	clear(g, camera, own)
 	return true
@@ -547,20 +586,43 @@ function GiantView.swipe(model: Model, at: Vector3, warn: number)
 	end
 	local now = os.clock()
 	g.paw = { at = at, from = g.at, began = now, lands = now + warn, hit = false }
-	local colour = if g.mine then g.colour else Palette.Red
+	local colour, reach = if g.mine then g.colour else Palette.Red, U.swipeReach[g.rank]
 	local m = Instance.new("Model")
 	m.Name = "PawMark"
 	local disc = Kit.cylinder(m, "Fill", 1, 0.12, CF(at + V(0, 0.2, 0)), colour, { material = NEON, fade = 0.45, shadow = false })
-	Kit.ring(m, "Edge", U.swipeReach * 2, 0.5, 0.2, CF(at + V(0, 0.2, 0)), { colour }, 22, { material = NEON, shadow = false })
+	Kit.ring(m, "Edge", reach * 2, 0.5, 0.2, CF(at + V(0, 0.2, 0)), { colour }, 22, { material = NEON, shadow = false })
 	m.Parent = stage()
 	table.insert(scars, {
 		born = now, life = warn, model = m,
 		step = function(age: number)
-			local w = math.max(0.4, U.swipeReach * 2 * math.clamp(age / warn, 0, 1))
+			local w = math.max(0.4, reach * 2 * math.clamp(age / warn, 0, 1))
 			disc.Size = V(0.12, w, w)
 		end,
 	})
 	Sounds.play("swish", { at = at, pitch = 0.7 })
+end
+
+-- Its own attack (the server's "sign"): from here it's Views/SignatureView's, till it's done.
+function GiantView.sign(model: Model, at: Vector3, look: Vector3, seed: number, points: { Vector3 }?)
+	local g = here[model]
+	if not g or g.leaving then
+		return
+	end
+	local function spot(): Vector3
+		return g.at
+	end
+	local function shine(colour: Color3, seconds: number)
+		if g.view.model.Parent and not Effects.calm then
+			local h = Instance.new("Highlight")
+			h.Name = "Shine"
+			h.FillColor, h.OutlineColor = colour, Palette.Ink
+			h.FillTransparency, h.OutlineTransparency = 0, 0
+			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.Parent = g.view.model
+			g.shine = { light = h, till = os.clock() + seconds }
+		end
+	end
+	g.sign = SignatureView.begin(g.rank, at, look, seed, points, g.at, { spot = spot, top = g.view.top, shine = shine }, os.clock())
 end
 
 -- `fighters`: everybody in the round; `own`: this player's character.
@@ -577,7 +639,7 @@ function GiantView.step(now: number, serverNow: number, dt: number, fighters: { 
 			if not here[model] then
 				local bits = string.split(pet, ":")
 				if Pets.byId[bits[1]] then
-					here[model] = begin(model, root, bits[1], if bits[2] and bits[2] ~= "" then bits[2] else nil, now - (serverNow - (ends - U.rise - U.time)), model == own)
+					here[model] = begin(model, root, bits[1], if bits[2] and bits[2] ~= "" then bits[2] else nil, now - (serverNow - (ends - U.rise - U.time[Signature.rank(bits[1])])), model == own)
 				end
 			end
 		end
@@ -588,6 +650,7 @@ function GiantView.step(now: number, serverNow: number, dt: number, fighters: { 
 		local ends = model:GetAttribute("Unleashed")
 		if not g.leaving and (model.Parent == nil or type(ends) ~= "number" or ends <= serverNow) then
 			g.leaving = now
+			call(g)
 			for _, p in g.mark do
 				p:Destroy()
 			end
@@ -604,6 +667,8 @@ function GiantView.step(now: number, serverNow: number, dt: number, fighters: { 
 			here[model] = nil
 		end
 	end
+	Blast.few = GiantView.few
+	SignatureView.step(now, dt, camera, mine)
 	for i = #scars, 1, -1 do
 		local s = scars[i]
 		local age = now - s.born
@@ -631,6 +696,7 @@ function GiantView.clear()
 		s.model:Destroy()
 	end
 	table.clear(scars)
+	SignatureView.clear()
 end
 
 return GiantView

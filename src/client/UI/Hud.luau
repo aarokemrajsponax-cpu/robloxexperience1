@@ -724,7 +724,7 @@ function Hud.giant(title: string, line: string, pet: string, coat: string?, colo
 	end
 	band(title, colour, line, "Common", false)
 	callHigh = true
-	parts.callLine.TextColor3 = if line == "RUN!" then Color3.fromRGB(255, 120, 104) else Look.WHITE
+	parts.callLine.TextColor3 = if string.sub(line, 1, 4) == "RUN!" then Color3.fromRGB(255, 120, 104) else Look.WHITE
 	parts.call.Position = UDim2.new(0.5, 0, 0, if small then 82 else 128)
 	for _, rule in parts.callRules do
 		rule.BackgroundColor3 = colour
@@ -732,7 +732,7 @@ function Hud.giant(title: string, line: string, pet: string, coat: string?, colo
 	-- (The longest names there are, right across a phone.)
 	local most = math.min(screenWide - (if small then 190 else 260), Look.wide(title, if small then 31 else 52, true))
 	parts.callTitle.TextSize = math.floor((if small then 31 else 52) * most / Look.wide(title, if small then 31 else 52, true))
-	parts.callEgg.Position = UDim2.new(0.5, -most / 2 - (if small then 4 else 8), 0.5, 0)
+	parts.callEgg.Position = UDim2.new(0.5, -math.max(most, Look.wide(line, if small then 15 else 22, true)) / 2 - (if small then 4 else 8), 0.5, 0)
 	parts.callEgg:ClearAllChildren()
 	Hud.pet(parts.callEgg, pet, false, coat)
 end
