@@ -1345,4 +1345,44 @@ for _, s in SeasonList do
 	Config.Styles[s.extra] = { order = 8, kind = if s.kind == "trail" then "aura" else "trail", name = s.extra, price = 0, colour = s.glow, to = s.colour, season = s.id, premium = true }
 end
 
+-- SIZES AND LUCK -----------------------------------------------------------------------------------
+-- How big a pet comes out of its cocoon, and nothing else: which pet it is, and whether it's golden, have odds of
+-- their own. `chance`: how likely a size is with no luck at all, before a single gate. Real ones, and never used by
+-- themselves: every cocoon goes through a gate at least. `worth`: times what the pet earns. `scale`: times as big, as a
+-- giant; at home it's only some of that (Luck.home), or nobody else would fit on the stands. `show`: how much of a
+-- fuss is made of it (as in Rarities). `stays`: too fine to be traded up by mistake.
+Config.Sizes = {
+	Big = { order = 1, chance = 1 / 1_000, worth = 1.2, scale = 1.15, show = 0, colour = Color3.fromRGB(226, 234, 250) },
+	Huge = { order = 2, chance = 1 / 30_000, worth = 1.6, scale = 1.35, show = 1, colour = Color3.fromRGB(255, 218, 80) },
+	Massive = { order = 3, chance = 1 / 1_000_000, worth = 3, scale = 1.65, show = 2, stays = true, colour = Color3.fromRGB(255, 150, 54) },
+	Colossal = { order = 4, chance = 1 / 50_000_000, worth = 7, scale = 2.1, show = 3, stays = true, colour = Color3.fromRGB(255, 96, 96) },
+	Titanic = { order = 5, chance = 1 / 10_000_000_000, worth = 20, scale = 2.75, show = 4, stays = true, colour = Color3.fromRGB(214, 124, 255) },
+} :: { [string]: { order: number, chance: number, worth: number, scale: number, show: number, stays: boolean?, colour: Color3 } }
+-- On its way up a cocoon goes through luck gates, and each makes every one of those chances `each` times as likely:
+-- x9, x81, x729... `gates`: how many each kind is sure of, and how likely each one more is after that, up to `most`.
+-- (A finer kind never has less to hope for, and all of it together lifts what an average pet earns by about a sixth:
+-- tests/luck.luau holds both to it. `other`: a season's cocoon, or Vespera's.) The numbers on the screen are these
+-- numbers, multiplied. A Luck Booster for Robux (Shared/Products) multiplies them once more, for one cocoon. `hold`: how
+-- many of each somebody can have put by.
+Config.Luck = {
+	each = 9,
+	most = 8,
+	home = 0.26,
+	hold = 20,
+	gates = {
+		Common = { sure = 1, more = 0.2 },
+		Uncommon = { sure = 1, more = 0.25 },
+		Rare = { sure = 2, more = 0.21 },
+		Epic = { sure = 2, more = 0.24 },
+		Legendary = { sure = 2, more = 0.27 },
+		Mythic = { sure = 2, more = 0.3 },
+		Celestial = { sure = 3, more = 0.24 },
+		Secret = { sure = 3, more = 0.28 },
+		Ethereal = { sure = 4, more = 0.25 },
+		Blessed = { sure = 5, more = 0.3 },
+	} :: { [string]: { sure: number, more: number } },
+	other = { sure = 2, more = 0.25 },
+}
+---------------------------------------------------------------------------------------------------
+
 return Config

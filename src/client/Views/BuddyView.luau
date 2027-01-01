@@ -119,7 +119,7 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 			end
 			local finish = if bits[2] and bits[2] ~= "" then bits[2] else nil
 			local view = Spare.make("buddy " .. player.UserId .. key, function(): PetView.View
-				return PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE })
+				return PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE * Pets.scale(finish, true) })
 			end)
 			if not view then
 				continue

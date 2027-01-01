@@ -11,6 +11,7 @@ local First = require(ReplicatedStorage.Shared.First)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Mind = require(ReplicatedStorage.Shared.Mind)
 local Presents = require(ReplicatedStorage.Shared.Presents)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Seasons = require(ReplicatedStorage.Shared.Seasons)
 local Steady = require(ReplicatedStorage.Shared.Steady)
@@ -41,6 +42,7 @@ export type Save = {
 	slots: { string }, -- the abilities in use, one to a button ("" for none)
 	extra: number, -- Extra Times they have
 	rush: number, -- Hatch Nows paid for and not used yet
+	luck: { [string]: number }, -- Luck Boosters paid for and not used yet: how many of each (Shared/Products)
 	fresh: boolean, -- (the owner's) the next time they join, they're somebody new: Data.asNew
 	remind: boolean, -- they've asked for a message once they've been gone a while (Services/Remind)
 	remindAt: number, -- when the last one was set for
@@ -51,6 +53,7 @@ export type Save = {
 	trail: string,
 	aura: string,
 	found: { [string]: number }, -- how many of each pet have hatched
+	biggest: { [string]: string }, -- ...and the biggest each has ever come out (Config.Sizes); not in it: the usual size
 	shine: { [string]: { [string]: boolean } }, -- the ones they've ever had golden, and starlit
 	mastery: { [string]: number }, -- how much they've done with each weapon (Shared/Mastery)
 	more: Goals.More, -- the goal after the day's three
@@ -104,6 +107,7 @@ local TEMPLATE: Save = {
 	slots = { "", "", "", "" },
 	extra = 0,
 	rush = 0,
+	luck = {},
 	auto = false,
 	pack = false,
 	fresh = false,
@@ -114,6 +118,7 @@ local TEMPLATE: Save = {
 	trail = "",
 	aura = "",
 	found = {},
+	biggest = {},
 	shine = { Gold = {}, Starlit = {} },
 	mastery = {},
 	more = { n = 0, did = 0, done = 0, swap = 0 },
@@ -280,6 +285,15 @@ local function tidy(save: Save)
 	;(save :: any).silk = nil
 	save.extra = whole(save.extra, 0, Config.Extra.most, 0)
 	save.rush = whole(save.rush, 0, Config.Rush.most, 0)
+	-- (Never cut to what somebody can buy up to: every one of these was paid for.)
+	for id, count in save.luck do
+		local item = Products.byId[id]
+		if item and item.kind == "luck" then
+			save.luck[id] = whole(count, 0, 1e6, 0)
+		else
+			save.luck[id] = nil
+		end
+	end
 	save.auto = save.auto == true
 	save.pack = save.pack == true
 	save.remind = save.remind == true
@@ -329,6 +343,11 @@ local function tidy(save: Save)
 			save.shine[pet.finish][pet.id] = true
 		end
 	end
+	for id, size in save.biggest do
+		if not Pets.byId[id] or type(size) ~= "string" or not Config.Sizes[size] then
+			save.biggest[id] = nil
+		end
+	end
 	save.presents.day, save.presents.got = whole(save.presents.day, 0, 1e6, 0), whole(save.presents.got, 0, 1e6, 0)
 	save.walk.day, save.walk.steps = whole(save.walk.day, 0, 1e6, 0), whole(save.walk.steps, 0, Road.LONG, 0)
 	save.runaway.day, save.runaway.got = whole(save.runaway.day, 0, 1e6, 0), whole(save.runaway.got, 0, 1e3, 0)
@@ -370,6 +389,7 @@ local function tidy(save: Save)
 			pet.finish = if type(pet.finish) == "string" and Config.Finishes[pet.finish] then pet.finish else nil
 			pet.no = if type(pet.no) == "number" and pet.no >= 1 and pet.no % 1 == 0 and Pets.numbered(Pets.byId[pet.id].rarity) then pet.no else nil
 			pet.mutation = if type(pet.mutation) == "string" and Config.Mutations[pet.mutation] then pet.mutation else nil
+			pet.size = if type(pet.size) == "string" and Config.Sizes[pet.size] then pet.size else nil
 		end
 	end
 	save.buddy = whole(save.buddy, -1, 1e9, 0)
