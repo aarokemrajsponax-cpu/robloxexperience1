@@ -19,7 +19,7 @@ RealmKit.SOFT = { shadow = false } :: Kit.Look
 RealmKit.BLACK = rgb(10, 8, 16)
 
 -- Something that turns about its own middle, or sways: one root, and everything else hung from it.
-type Turner = { root: BasePart, at: CFrame, spin: Vector3, sway: Vector3, rate: number, seed: number, rise: number }
+type Turner = { root: BasePart, at: CFrame, spin: Vector3, sway: Vector3, rate: number, seed: number, rise: number, with: number }
 export type Scene = {
 	home: Folder,
 	base: CFrame, -- the foot of the column: +Y up it, and whoever's looking is towards -Z
@@ -27,7 +27,8 @@ export type Scene = {
 	random: Random,
 	turners: { Turner },
 	things: { [string]: any }, -- whatever a realm of its own needs to find again
-	at: Vector3, -- where the cocoon is (from `base`; as of the frame before)
+	at: Vector3, -- where the cocoon is, this frame (from `base`)
+	falling: boolean, -- it's on its way down
 }
 
 -- How a cocoon looks while it's in there.
@@ -50,6 +51,7 @@ export type Realm = {
 	-- Where the cocoon is instead of straight up the middle; and where whoever's looking is, and what at (all from `base`).
 	path: ((s: Scene, t: number, now: number) -> CFrame)?,
 	view: ((s: Scene, t: number, now: number, cocoon: Vector3) -> (Vector3, Vector3))?,
+	fall: ((s: Scene, t: number, now: number, cocoon: Vector3) -> (Vector3, Vector3))?, -- and the same on the way down
 	sound: { name: string, pitch: number?, volume: number? }?,
 }
 
@@ -84,8 +86,9 @@ function RealmKit.around(s: Scene, count: number, from: number, to: number, near
 end
 
 -- Hangs everything that `build` makes from a middle, and has it turn (`spin`: radians a second about each axis)
--- or sway (`sway`: radians either way, `rate` times a second).
-function RealmKit.turning(s: Scene, at: CFrame, about: { spin: Vector3?, sway: Vector3?, rate: number?, rise: number? }, build: (on: Model, at: CFrame) -> ()): BasePart
+-- or sway (`sway`: radians either way, `rate` times a second). `with`: how much of the climb it goes up too, 0 to 1:
+-- what's enormous and a long way off hardly seems to move.
+function RealmKit.turning(s: Scene, at: CFrame, about: { spin: Vector3?, sway: Vector3?, rate: number?, rise: number?, with: number? }, build: (on: Model, at: CFrame) -> ()): BasePart
 	local m = Kit.model(s.home, "Turner")
 	local root = Kit.block(m, "Middle", V(0.2, 0.2, 0.2), at, RealmKit.BLACK, { fade = 1, shadow = false })
 	build(m, at)
@@ -94,7 +97,7 @@ function RealmKit.turning(s: Scene, at: CFrame, about: { spin: Vector3?, sway: V
 			Rig.hang(root, d)
 		end
 	end
-	table.insert(s.turners, { root = root :: BasePart, at = at, spin = about.spin or Vector3.zero, sway = about.sway or Vector3.zero, rate = about.rate or 0.5, rise = about.rise or 0, seed = #s.turners * 1.7 })
+	table.insert(s.turners, { root = root :: BasePart, at = at, spin = about.spin or Vector3.zero, sway = about.sway or Vector3.zero, rate = about.rate or 0.5, rise = about.rise or 0, with = about.with or 0, seed = #s.turners * 1.7 })
 	return root
 end
 -- The same, for a realm that says for itself where its middle is (change `at` in what's handed back).
@@ -118,7 +121,7 @@ end
 function RealmKit.step(s: Scene, now: number)
 	for _, x in s.turners do
 		local w = math.sin(now * x.rate * math.pi * 2 + x.seed)
-		x.root.CFrame = x.at * CF(0, w * x.rise, 0) * A(x.spin.X * now + x.sway.X * w, x.spin.Y * now + x.sway.Y * w, x.spin.Z * now + x.sway.Z * w)
+		x.root.CFrame = (s.base * CF(0, s.at.Y * x.with, 0) * s.base:Inverse()) * x.at * CF(0, w * x.rise, 0) * A(x.spin.X * now + x.sway.X * w, x.spin.Y * now + x.sway.Y * w, x.spin.Z * now + x.sway.Z * w)
 	end
 end
 
@@ -212,6 +215,33 @@ function RealmKit.planet(on: Instance, cf: CFrame, across: number, colour: Color
 	Kit.ball(on, "Glow", across * 1.1, cf * CF(0, 0, across * 0.16), glow, { material = Neon, shadow = false, fade = 0.35 })
 	if ring then
 		Kit.ring(on, "Belt", across * 1.9, across * 0.24, across * 0.02, cf * A(0.5, 0, 0.3), { ring }, 24, { shadow = false, fade = 0.15 })
+	end
+end
+
+-- A bar of it from one place to another. (`round`: a long thin egg, like something grown or something shining.)
+function RealmKit.bar(on: Instance, a: Vector3, b: Vector3, wide: number, colour: Color3, look: Kit.Look?, round: boolean?): Part
+	local cf = CFrame.lookAt((a + b) / 2, b, if math.abs((b - a).Unit.Y) > 0.99 then V(1, 0, 0) else V(0, 1, 0))
+	local size = V(wide, wide, (b - a).Magnitude)
+	return if round then Kit.egg(on, "Bar", size, cf, colour, look or RealmKit.LIT) else Kit.block(on, "Bar", size, cf, colour, look or RealmKit.LIT)
+end
+-- A flat round plate, facing along `cf`'s look. One a little smaller in front of it makes it a ring, and as clean a
+-- one as there is: two parts instead of thirty.
+function RealmKit.disc(on: Instance, cf: CFrame, across: number, colour: Color3, look: Kit.Look?, deep: number?): Part
+	return Kit.cylinder(on, "Disc", across, deep or 1, cf * A(math.pi / 2, 0, 0), colour, look or RealmKit.LIT)
+end
+-- A planet with stripes: eggs inside one another, each a little wider and a good deal flatter than the last, so that
+-- it comes out of it only round the middle. `to`: how far from the middle each stripe goes, in degrees, widest first.
+function RealmKit.striped(on: Instance, cf: CFrame, across: number, pole: Color3, stripes: { { colour: Color3, to: number } }, look: Kit.Look?)
+	Kit.egg(on, "Planet", V(across, across, across), cf, pole, look or RealmKit.SOFT)
+	local wide, flat = 1, 1
+	for _, x in stripes do
+		-- (As far out as the last one is, just there.)
+		local a = math.rad(x.to)
+		local c, n = math.cos(a) ^ 2, math.sin(a) ^ 2
+		local out = c / wide ^ 2 + n / flat ^ 2
+		wide *= 1.007
+		flat = math.sqrt(n / (out - c / wide ^ 2))
+		Kit.egg(on, "Stripe", V(across * wide, across * flat, across * wide), cf, x.colour, look or RealmKit.SOFT)
 	end
 end
 

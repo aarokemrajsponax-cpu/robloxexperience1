@@ -355,7 +355,7 @@ function Finale.make(rarity: string, one: number?, size: string?, base: CFrame, 
 	local folder = Instance.new("Folder")
 	folder.Name = "Finale"
 	folder.Parent = home
-	local scene: RealmKit.Scene = { home = folder, base = stage, high = 60, random = Random.new(5), turners = {}, things = {} }
+	local scene: RealmKit.Scene = { home = folder, base = stage, high = 60, random = Random.new(5), turners = {}, things = {}, at = Vector3.zero, falling = false }
 	place.build(scene, main, glow)
 	local f: Finale = {
 		home = folder, stage = stage, scene = scene, place = place, sky = Backdrop.make(folder), pet = pet, body = body, top = pet.top / body.by,

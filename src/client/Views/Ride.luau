@@ -184,7 +184,7 @@ local function ready(r: Ride, name: string, now_: boolean?): Stage?
 		local realm = Realms.get(name)
 		local home = Instance.new("Folder")
 		home.Name = name
-		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {}, at = Vector3.zero }
+		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {}, at = Vector3.zero, falling = false }
 		realm.build(scene)
 		return { realm = realm, scene = scene }
 	end
@@ -431,14 +431,10 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	for _, p in r.tube do
 		p.CFrame = AWAY
 	end
-	RealmKit.step(s, now)
 	local falling = leg.kind == "down"
 	-- (A realm has its own way through it only on the way up: at the very top it hangs in the middle of it, and
 	-- coming down it goes past everything backwards.)
 	local own = not falling and leg.kind ~= "hang"
-	if realm.step then
-		realm.step(s, if own then x elseif falling then 1 - x else 0.5 + x * 0.1, now)
-	end
 
 	-- Where it is.
 	local place: CFrame
@@ -461,7 +457,11 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	Swell.to(r.egg, if falling then SIZE * 1.45 else SIZE)
 	CocoonView.pose(r.cocoon, place, now, 2.4)
 	r.at = place.Position
-	s.at = r.stage:PointToObjectSpace(r.at)
+	s.at, s.falling = r.stage:PointToObjectSpace(r.at), falling
+	RealmKit.step(s, now)
+	if realm.step then
+		realm.step(s, if own then x elseif falling then 1 - x else 0.5 + x * 0.1, now)
+	end
 
 	-- What goes with it.
 	local beam, core = r.beam, r.core
@@ -499,8 +499,9 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 
 	-- Whoever's looking.
 	local eye: Vector3, look: Vector3
-	if realm.view and own then
-		eye, look = realm.view(s, x, now, here)
+	local eyes: any = if falling then realm.fall elseif own then realm.view else nil
+	if eyes then
+		eye, look = eyes(s, x, now, here)
 	elseif falling then
 		-- (From under it, going down with it: all that fire's over it.)
 		eye, look = here + V(7, -8, -23), here + V(0, 6, 0)
