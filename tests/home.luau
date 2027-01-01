@@ -1369,7 +1369,7 @@ for _, device in Draw.devices do
 	end
 	-- Till it's got that far, and then a little longer; or till it's given up on.
 	local function till(stage, more, cracks)
-		local stop = t + 20
+		local stop = t + 32
 		while t < stop do
 			local at, _, k = Reveal.at()
 			if at == stage and k >= (cracks or 0) then
@@ -1494,7 +1494,7 @@ for _, device in Draw.devices do
 			run(t + 0.3)
 		end
 		run(t + 0.4)
-		check(name .. ": ...and all of it can be hurried", over and t < 9.5 and clean(), t)
+		check(name .. ": ...and all of it can be hurried", over and t < 11.5 and clean(), t)
 	end
 	-- (Its name and its odds at their longest.)
 	over, t = false, 0

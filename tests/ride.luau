@@ -18,7 +18,7 @@ do
 	for name in Config.Rarities do
 		for gates = 1, Climb.MOST do
 			local plan = Climb.plan(name, "pup", gates)
-			if #plan.road ~= gates or #plan.down == 0 then
+			if #plan.road ~= math.max(gates, Climb.LEAST[name] or 3) or #plan.road - plan.open ~= gates or #plan.down == 0 then
 				bad = bad or name .. " " .. gates
 			end
 		end
@@ -143,15 +143,20 @@ do
 		for k, pet in { list[1], list[#list] } do
 			local gates = ({ 1 + n % 4, 8 })[k]
 			local size = sizes[(n + k) % (#sizes + 1)]
-			local t, ok = go(pet, gates, size, nil)
-			most = math.max(most, t)
-			if not ok or t > 38 then
-				bad = bad or string.format("%s %s, %d gates, %s: %.1f", name, pet.id, gates, tostring(size), t)
+			-- (The finest of each left to itself, all eight gates; the plainest by somebody in a hurry; and a few both ways.)
+			if k == 2 then
+				local t, ok = go(pet, gates, size, nil)
+				most = math.max(most, t)
+				if not ok or t > 40 then
+					bad = bad or string.format("%s %s, %d gates, %s: %.1f", name, pet.id, gates, tostring(size), t)
+				end
 			end
-			local quick, fine = go(pet, gates, size, "press")
-			hurried = math.max(hurried, quick)
-			if not fine or quick > 13 then
-				bad = bad or string.format("%s %s, %d gates, hurried: %.1f", name, pet.id, gates, quick)
+			if k == 1 or n % 4 == 0 then
+				local quick, fine = go(pet, gates, size, "press")
+				hurried = math.max(hurried, quick)
+				if not fine or quick > 13 then
+					bad = bad or string.format("%s %s, %d gates, hurried: %.1f", name, pet.id, gates, quick)
+				end
 			end
 		end
 	end

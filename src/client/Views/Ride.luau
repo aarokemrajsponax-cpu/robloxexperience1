@@ -45,7 +45,7 @@ local RINGS = 4 -- of light, running up the tube
 local TONGUES = 27 -- of fire, on the way down
 local AWAY = CF(0, -440, 0)
 
-type Leg = { kind: "tube" | "up" | "step" | "top" | "hang" | "down", name: string, long: number, gate: number }
+type Leg = { kind: "tube" | "up" | "step" | "top" | "hang" | "down", name: string, long: number, gate: number, high: number }
 type Stage = { realm: RealmKit.Realm, scene: RealmKit.Scene }
 export type Ride = {
 	home: Folder,
@@ -93,22 +93,22 @@ end
 -- `gates`, `times`, `boost`: what the server used (Shared/Luck). `short`: only a taste of it.
 function Ride.make(rarity: string, id: string, luck: { gates: number, times: number, boost: number? }, base: CFrame, nest: number, home: Folder, cocoon: CocoonView.View, egg: Swell.Swell, pace: number, short: boolean?): Ride
 	local plan = Climb.plan(rarity, id, luck.gates, short)
-	local legs: { Leg } = { { kind = "tube", name = "", long = TUBE, gate = 0 } }
+	local legs: { Leg } = { { kind = "tube", name = "", long = TUBE, gate = 0, high = 0 } }
 	for k, name in plan.road do
 		local last = k == #plan.road and k > 1
-		table.insert(legs, { kind = "up", name = name, long = (if k == 1 then EACH.first elseif last then EACH.last else EACH.usual) * (Realms.get(name).long or 1), gate = k })
+		table.insert(legs, { kind = "up", name = name, long = (if k == 1 then EACH.first elseif last then EACH.last else EACH.usual) * (Realms.get(name).long or 1), gate = math.max(0, k - plan.open), high = k })
 	end
 	for k, name in plan.ladder do
-		table.insert(legs, { kind = "step", name = name, long = EACH.step * (if k == #plan.ladder then 1.9 else 1) * (Realms.get(name).long or 1), gate = 0 })
+		table.insert(legs, { kind = "step", name = name, long = EACH.step * (if k == #plan.ladder then 1.9 else 1) * (Realms.get(name).long or 1), gate = 0, high = 0 })
 	end
 	if plan.top then
-		table.insert(legs, { kind = "top", name = plan.top, long = 2.6 * (Realms.get(plan.top).long or 1), gate = 0 })
+		table.insert(legs, { kind = "top", name = plan.top, long = 2.6 * (Realms.get(plan.top).long or 1), gate = 0, high = 0 })
 	else
-		table.insert(legs, { kind = "hang", name = legs[#legs].name, long = HANG, gate = 0 })
+		table.insert(legs, { kind = "hang", name = legs[#legs].name, long = HANG, gate = 0, high = 0 })
 	end
 	local each = math.min(DROP.each, DROP.most / #plan.down)
 	for k, name in plan.down do
-		table.insert(legs, { kind = "down", name = name, long = if k == #plan.down then DROP.last else each, gate = 0 })
+		table.insert(legs, { kind = "down", name = name, long = if k == #plan.down then DROP.last else each, gate = 0, high = 0 })
 	end
 	local r: Ride = {
 		home = home, base = base, stage = base * CF(0, OVER, 0) * A(0, math.pi, 0), nest = nest, cocoon = cocoon, egg = egg,
@@ -253,6 +253,11 @@ local function enter(r: Ride)
 	end
 	if leg.kind == "up" then
 		local colour = Ascent.LUCKS[math.clamp(leg.gate, 1, #Ascent.LUCKS)]
+		-- (No luck in this one: only a ring of light to go through.)
+		local lucky = leg.gate > 0
+		if not lucky then
+			colour = st.realm.lines
+		end
 		r.gateAt = r.stage * CF(0, HIGH, 0) * A(0.5, 0, 0)
 		for _, p in r.gate do
 			p.Color = if p.Size.Z > 1 then colour else WHITE
@@ -262,7 +267,7 @@ local function enter(r: Ride)
 			p.CFrame = (r.gateAt :: CFrame) * A(0, (k - 1) / 16 * math.pi * 2, 0) * CF(0, 0, of / 2)
 		end
 		if r.sign then
-			r.sign.Text, r.sign.TextColor3 = "x9", colour
+			r.sign.Text, r.sign.TextColor3 = if lucky then "x9" else "", colour
 		end
 	else
 		r.gateAt = nil
@@ -283,11 +288,16 @@ end
 -- Out of the top of one leg, and into the next.
 local function onward(r: Ride)
 	local leg = r.legs[r.k]
-	if leg.kind == "up" then
+	if leg.kind == "up" and leg.gate == 0 then
+		Sounds.play("swish", { pitch = 0.9 + leg.high * 0.06, volume = 0.9 })
+		r.bright = math.max(r.bright, 0.32)
+		Effects.shake(0.3)
+		Effects.punch(0.5)
+	elseif leg.kind == "up" then
 		-- Through the gate.
 		r.gone += 1
 		local k = r.gone
-		Ascent.luck(if k == #r.plan.road then r.luck.times else 9 ^ k, k)
+		Ascent.luck(if k == #r.plan.road - r.plan.open then r.luck.times else 9 ^ k, k)
 		Sounds.play("ding", { pitch = ({ 0.7, 0.79, 0.88, 1.05, 1.18, 1.4, 1.57, 1.76 })[math.clamp(k, 1, 8)], volume = 0.8 })
 		Sounds.play("landBoom", { pitch = 1.3 - k * 0.05, volume = 0.3 + k * 0.05 })
 		r.bright = math.max(r.bright, 0.4 + k * 0.05)
@@ -478,7 +488,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	-- How high that is.
 	local here = r.stage:PointToObjectSpace(r.at)
 	if leg.kind == "up" then
-		Ascent.level(Climb.height(Climb.metres(leg.gate, x)), 0.5)
+		Ascent.level(Climb.height(Climb.metres(leg.high, x)), 0.5)
 	elseif leg.kind ~= "hang" then
 		Ascent.level(nil, 0.5)
 	end
