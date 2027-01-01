@@ -42,6 +42,7 @@ local HANG = 0.62 -- at the top, before it turns over
 local DROP = { each = 0.27, most = 2, last = 0.34 } -- coming down: a realm, all of it at most, and the last of it
 local LINES = 18
 local RINGS = 4 -- of light, running up the tube
+local TONGUES = 27 -- of fire, on the way down
 local AWAY = CF(0, -440, 0)
 
 type Leg = { kind: "tube" | "up" | "step" | "top" | "hang" | "down", name: string, long: number, gate: number }
@@ -156,8 +157,14 @@ local function tackle(r: Ride)
 	board.Parent = r.gate[1]
 	r.sign = sign
 	-- (Fire, for the way down: flames inside flames.)
-	for k = 1, 5 do
-		table.insert(r.fire, Kit.egg(r.home, "Fire", V(15 - k * 2.2, 44 - k * 6.4, 15 - k * 2.2), AWAY, WHITE, { material = Enum.Material.Neon, shadow = false, fade = if k == 5 then 0 else 0.5 }) :: BasePart)
+	-- (Tongues of it, each coming to a point, in three rings: red outside, then orange, then nearly white; and a few
+	-- black ones among the red, or it's only a glow.)
+	for k = 1, TONGUES do
+		local ring = (k - 1) % 3 + 1
+		local long = ({ 34, 25, 15 })[ring] * random:NextNumber(0.75, 1.2)
+		local wide = ({ 4.4, 3.6, 2.8 })[ring]
+		local colour = if k % 9 == 1 then Color3.fromRGB(20, 4, 6) else ({ Color3.fromRGB(255, 42, 12), Color3.fromRGB(255, 138, 20), Color3.fromRGB(255, 236, 150) })[ring]
+		table.insert(r.fire, Kit.wedge(r.home, "Fire", V(0.5, wide, long), AWAY, colour, RealmKit.LIT) :: BasePart)
 	end
 	-- (And the tube itself, over the nest.)
 	local glass = Kit.cylinder(r.home, "Glass", 9, 60, AWAY, Color3.fromRGB(190, 236, 255), { material = Enum.Material.Glass, shadow = false, fade = 0.72, shine = 0.2 })
@@ -188,6 +195,8 @@ local function ready(r: Ride, name: string, now_: boolean?): Stage?
 	return made
 end
 
+-- (Coming down it's so hot that it glows, whatever it's going through.)
+local HOT: RealmKit.Skin = { wrap = Color3.fromRGB(255, 120, 30), edge = Color3.fromRGB(150, 20, 10), glow = Color3.fromRGB(255, 244, 200), material = Enum.Material.Neon }
 local function wear(r: Ride, name: string, skin: RealmKit.Skin?)
 	if r.worn == name then
 		return
@@ -231,7 +240,11 @@ local function enter(r: Ride)
 		end
 	end
 	r.eye = nil
-	wear(r, leg.name, st.realm.skin)
+	if leg.kind == "down" then
+		wear(r, "fire", HOT)
+	else
+		wear(r, leg.name, st.realm.skin)
+	end
 	if leg.kind == "up" or leg.kind == "step" or leg.kind == "top" then
 		Ascent.realm(st.realm.name, st.realm.lines)
 		if st.realm.sound then
@@ -432,7 +445,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 		end
 		place = r.stage * CF(math.sin(now * 3) * 0.7, HIGH * y, math.cos(now * 2.3) * 0.7) * A(math.sin(now * 5) * 0.12, now * 5, math.cos(now * 4) * 0.12)
 	end
-	Swell.to(r.egg, SIZE)
+	Swell.to(r.egg, if falling then SIZE * 1.45 else SIZE)
 	CocoonView.pose(r.cocoon, place, now, 2.4)
 	r.at = place.Position
 
@@ -454,12 +467,11 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	end
 	for k, p in r.fire do
 		table.insert(moving, p)
-		-- (It streams up off it, and never lies still.)
-		local lick = 1 + 0.16 * math.sin(now * (23 + k * 7) + k)
-		table.insert(to, if falling then CF(r.at + V(math.sin(now * 31 + k) * 0.7, 15 - k * 2.1 + lick * 1.6, math.cos(now * 27 + k) * 0.7)) else AWAY)
-		if falling then
-			p.Color = ({ Color3.fromRGB(255, 70, 20), Color3.fromRGB(255, 120, 24), Color3.fromRGB(255, 170, 40), colour, WHITE })[k]
-		end
+		-- (It streams up off it, and never lies still. A wedge's point is at its near end: that's turned to the sky.)
+		local ring = (k - 1) % 3 + 1
+		local out = ({ 6, 4.4, 2.6 })[ring] + 0.4 * math.sin(now * (19 + k % 5 * 3) + k)
+		local up = p.Size.Z / 2 + 0.5 + 2.6 * math.sin(now * (23 + k % 7 * 4) + k * 2)
+		table.insert(to, if falling then CF(r.at) * A(0, k * 2.4 + now * 5, 0) * CF(0, up, out) * A(0.1 + 0.05 * math.sin(now * 17 + k), 0, 0) * A(math.pi / 2, 0, 0) else AWAY)
 	end
 	Workspace:BulkMoveTo(moving, to, Enum.BulkMoveMode.FireCFrameChanged)
 
@@ -476,8 +488,8 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	if realm.view and not falling then
 		eye, look = realm.view(s, x, now, here)
 	elseif falling then
-		-- (From over it, going down with it.)
-		eye, look = here + V(5, 9, -24), here + V(0, 1, 0)
+		-- (From under it, going down with it: all that fire's over it.)
+		eye, look = here + V(7, -8, -23), here + V(0, 6, 0)
 	elseif leg.kind == "hang" then
 		eye, look = here + V(-3, 5 * x, -21 + 4 * x), here
 	else

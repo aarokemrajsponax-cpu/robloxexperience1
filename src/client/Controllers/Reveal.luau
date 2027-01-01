@@ -939,6 +939,7 @@ end
 -- Down on the grass.
 local function hit(r: Running)
 	r.hit = true
+	Ascent.landed()
 	local light = Palette.Rarity[r.e.rarity].glow
 	local foot = (r.at * CF(0, 0.6, 0)).Position
 	Sounds.play("crash", { pitch = 0.8 })
@@ -1069,7 +1070,6 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	if r.stage == "hush" and r.t >= (if r.first then HUSH.first else HUSH[usual]) then
 		to(r, "shell")
 		r.since = 0
-		Ascent.hide("luck")
 	end
 	if r.stage == "shell" then
 		local own = r.since >= if r.first then WAIT.first else WAIT[usual]
