@@ -416,24 +416,26 @@ function Marks.pillar(g: Ink.Group, o: Pillar)
 	end)
 end
 
--- Ribbons going up round it, one after another.
-export type Coil = { n: number, r: number, high: number, w: number, colour: Color3, life: number, wait: number?, turns: number?, edge: number?, down: boolean? }
+-- Ribbons winding up round somebody, behind them and in front, two at a time. (Or down.)
+export type Coil = { n: number, r: number, high: number, w: number, colour: Color3, life: number, wait: number?, spin: number?, edge: number?, down: boolean?, pale: Color3?, flare: number? }
+local WRAP = 2.1 -- how far round one ribbon goes
+local BEND = 4 / 3 * math.tan(WRAP / 4)
 function Marks.coil(g: Ink.Group, o: Coil)
 	local list = {}
 	local edge = o.edge or 0.24
 	for k = 1, o.n do
 		local under = if edge > 0 then Ink.stroke(g, BLACK) else nil
-		local one = Ink.stroke(g, o.colour, WHITE, 1.5)
+		local one = Ink.stroke(g, if k % 2 == 0 then o.pale or WHITE else o.colour, nil, 1.3)
 		if not one then
 			break
 		end
 		table.insert(list, { one = one, under = under, k = k })
 	end
+	local drop = o.high * 0.2
 	Ink.each(g.show, function(t)
 		t -= o.wait or 0
 		local u = part(t, o.life)
 		for _, n in list do
-			-- (Each is a third of a turn round, seen from the side: it goes in front, and up.)
 			local x = u * 1.5 - (n.k - 1) / #list * 0.5
 			if t < 0 or x <= 0 or x >= 1 then
 				Ink.hide(n.one)
@@ -442,20 +444,23 @@ function Marks.coil(g: Ink.Group, o: Coil)
 				end
 				continue
 			end
-			local way = if n.k % 2 == 0 then 1 else -1
 			local y = o.high * (if o.down then 1 - x else x)
-			local r = o.r * (0.55 + 0.75 * math.sin(x * math.pi))
-			local a, b = V(-r * way, y, 0), V(r * way, y + r * 0.75, 0)
-			local w = o.w * math.sin(math.min(1, x * 1.15) * math.pi)
-			Ink.curve(n.one, a + V(0, 0, TOP), V(r * 0.5 * way, -r * 0.95, 0), b + V(0, 0, TOP), V(r * 0.2 * way, r * 1.1, 0), 0, w)
+			local r = o.r * (1 + (o.flare or 0.25) * x)
+			local a = n.k * math.pi + n.k // 2 * 0.9 + (o.spin or 7) * x
+			local b = a - WRAP
+			local w = o.w * math.sin(math.min(1, x * 1.1) * math.pi)
+			local y0 = y + (if o.down then drop else -drop)
+			local lift = (y - y0) / 3
+			local from, to = V(math.cos(b) * r, y0, math.sin(b) * r), V(math.cos(a) * r, y, math.sin(a) * r)
+			local out0, in1 = V(-math.sin(b) * r * BEND, lift, math.cos(b) * r * BEND), V(-math.sin(a) * r * BEND, lift, math.cos(a) * r * BEND)
+			Ink.curve(n.one, from + V(0, 0, -0.15), out0, to + V(0, 0, -0.15), in1, 0, w)
 			if n.under then
-				Ink.curve(n.under, a, V(r * 0.5 * way, -r * 0.95, 0), b, V(r * 0.2 * way, r * 1.1, 0), 0.06, w + edge * 1.6)
+				Ink.curve(n.under, from, out0, to, in1, 0.06, w + edge * 1.6)
 			end
 		end
 	end)
 end
 
----------------------------------------------------------------------------------------------------
 -- A circle of runes, turning on the floor. What's in the middle of it says whose it is.
 ---------------------------------------------------------------------------------------------------
 -- Lines in a circle one across either way: { x0, y0, x1, y1, how wide it ends (1) }.
@@ -469,6 +474,16 @@ local function poly(n: number, r: number, skip: number?, turn: number?): Sign
 	return list
 end
 Marks.poly = poly
+-- A star the way anybody draws one: just the outside of it.
+function Marks.outline(points: number, r: number, inner: number, turn: number?): Sign
+	local sign: Sign = {}
+	for k = 0, points * 2 - 1 do
+		local a, b = (turn or math.pi / 2) + k / points * math.pi, (turn or math.pi / 2) + (k + 1) / points * math.pi
+		local p, q = if k % 2 == 0 then r else inner, if k % 2 == 0 then inner else r
+		table.insert(sign, { math.cos(a) * p, math.sin(a) * p, math.cos(b) * q, math.sin(b) * q })
+	end
+	return sign
+end
 export type Rune = { r: number, colour: Color3, pale: Color3, sign: Sign, life: number, spin: number?, ticks: number?, wait: number?, plain: boolean?, w: number? }
 function Marks.rune(s: Ink.Show, at: Vector3, o: Rune, turn: number?)
 	-- (Two that turn against each other: the rim, and what's in it.)
@@ -538,6 +553,108 @@ function Marks.rune(s: Ink.Show, at: Vector3, o: Rune, turn: number?)
 			local tip = l[5] or 1
 			Ink.line(n.one, p + V(0, 0, MID), q + V(0, 0, MID), x * 0.95, x * 0.95 * tip)
 			Ink.line(n.under, p, q, x * 0.95 + 0.3 * (1 - gone), (x * 0.95 + 0.3 * (1 - gone)) * tip)
+		end
+	end)
+end
+
+-- A sign held up in the air for everybody to read: slammed in from twice the size, and gone. `tip` is its other colour.
+export type Held = { sign: Sign, r: number, w: number, colour: Color3, tip: Color3?, life: number, spin: number?, turn: number?, x: number?, y: number?, z: number?, wait: number?, grow: number?, rise: number?, edge: number?, drawn: number? }
+function Marks.held(g: Ink.Group, o: Held)
+	local edge, list = o.edge or 0.34, {}
+	for _, l in o.sign do
+		local under, one = Ink.stroke(g, BLACK), Ink.stroke(g, o.colour, o.tip, 1.5)
+		if under and one then
+			table.insert(list, { one = one, under = under, l = l })
+		end
+	end
+	Ink.each(g.show, function(t)
+		t -= o.wait or 0
+		local u = part(t, o.life)
+		if t < 0 or u >= 1 then
+			for _, n in list do
+				Ink.hide(n.one)
+				Ink.hide(n.under)
+			end
+			return
+		end
+		local slam = part(t, 0.09)
+		local r = o.r * (1.9 - 0.9 * slam * slam + (o.grow or 0.18) * out(u))
+		local a = (o.turn or 0) + (o.spin or 0) * out(u)
+		local c, s = math.cos(a) * r, math.sin(a) * r
+		local x, y, z = o.x or 0, (o.y or 0) + (o.rise or 0) * out(u), o.z or 0
+		local thin = (1 - u * u) * (0.4 + 0.6 * slam)
+		for k, n in list do
+			local l = n.l
+			local p, q = V(x + l[1] * c - l[2] * s, y + l[1] * s + l[2] * c, z), V(x + l[3] * c - l[4] * s, y + l[3] * s + l[4] * c, z)
+			-- (Drawn one line after another, if it's to be.)
+			if o.drawn then
+				q = p:Lerp(q, math.clamp(t / o.drawn * #list - (k - 1) + 1, 0, 1))
+			end
+			local tip, w, rim = l[5] or 1, o.w * thin, edge * thin
+			Ink.line(n.one, p + V(0, 0, MID), q + V(0, 0, MID), w, w * tip)
+			Ink.line(n.under, p, q, w + rim, w * tip + rim)
+		end
+	end)
+end
+
+-- Soft round puffs with a black rim, growing and gone. (A pillow; smoke.)
+export type Puffs = { n: number, r: number, colour: Color3, pale: Color3?, spread: number, life: number, wait: number?, rise: number?, flat: number? }
+function Marks.puffs(g: Ink.Group, o: Puffs)
+	for k = 1, o.n do
+		local ball, under = Ink.part(g.show, "Lozenge", if k % 3 == 0 then o.pale or o.colour else o.colour), Ink.part(g.show, "Lozenge", BLACK)
+		if not ball or not under then
+			break
+		end
+		local a = k / o.n * TAU + 0.4
+		local way, size = V(math.cos(a), math.sin(a) * (o.flat or 0.8), 0), o.r * (0.75 + 0.5 * ((k * 0.618) % 1))
+		Ink.each(g.show, function(t)
+			t -= (o.wait or 0) + k % 3 * 0.02
+			local u = part(t, o.life * (0.8 + 0.2 * (k % 3) / 2))
+			local gone = t < 0 or u >= 1
+			ball.Transparency, under.Transparency = if gone then 1 else 0, if gone then 1 else 0
+			if gone then
+				return
+			end
+			local e = out(u)
+			local w = size * (0.75 + 0.5 * e) * (1 - u ^ 4)
+			local at = way * o.spread * (0.35 + 0.75 * e) + V(0, (o.rise or 0) * u, 0)
+			ball.CFrame, under.CFrame = g.at * CFrame.new(at), g.at * CFrame.new(at + V(0, 0, 0.5))
+			ball.Size, under.Size = V(w, w, w * 0.4), V(w + 0.5, w + 0.5, w * 0.3)
+		end)
+	end
+end
+
+-- A wall of points round somebody, running outwards (or in) and falling as it goes: fire, or ice, or a wave.
+-- `g` is upright where they're standing. `lean`: how far out the tops go.
+export type Wall = { n: number, r0: number, r1: number, high: number, w: number, colour: Color3, pale: Color3?, life: number, lean: number?, wait: number?, stay: number?, edge: number? }
+function Marks.wall(g: Ink.Group, o: Wall)
+	local edge, list = o.edge or 0.4, {}
+	local start = random:NextNumber(0, TAU)
+	for k = 1, o.n do
+		local under, one = Ink.stroke(g, BLACK), Ink.stroke(g, o.colour, o.pale or WHITE, 1.3)
+		if not under or not one then
+			break
+		end
+		local a = start + (k + random:NextNumber(-0.2, 0.2)) / o.n * TAU
+		table.insert(list, { one = one, under = under, way = V(math.cos(a), 0, math.sin(a)), tall = if k % 2 == 0 then random:NextNumber(0.85, 1.1) else random:NextNumber(0.5, 0.7) })
+	end
+	local lean, stay = o.lean or 0.5, o.stay or 0
+	Ink.each(g.show, function(t)
+		t -= o.wait or 0
+		local u = part(t, o.life)
+		for _, n in list do
+			if t < 0 or u >= 1 then
+				Ink.hide(n.one)
+				Ink.hide(n.under)
+				continue
+			end
+			local r = o.r0 + (o.r1 - o.r0) * out(u)
+			local up = math.min(1, u * 7) * (1 - math.max(0, (u - stay) / (1 - stay)) ^ 1.6)
+			local tall, w = o.high * n.tall * up, o.w * (0.45 + 0.55 * up)
+			local foot = n.way * r
+			local head = foot + n.way * tall * lean + V(0, tall, 0)
+			Ink.line(n.one, foot + V(0, 0, MID * 1.5), head + V(0, 0, MID * 1.5), w, 0)
+			Ink.line(n.under, foot - V(0, 0.15, 0), head + (head - foot) * 0.09 + V(0, 0.1, 0), w + edge * up, 0)
 		end
 	end)
 end

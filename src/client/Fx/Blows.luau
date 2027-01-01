@@ -39,29 +39,9 @@ end
 type Blow = { s: Ink.Show, g: Ink.Group, at: Vector3, size: number, heavy: boolean, level: number, dir: number, bias: number, way: Vector3?, look: Look }
 type Look = { main: Color3, pale: Color3, deep: Color3, needles: number, long: number, wide: number, draw: (b: Blow) -> () }
 
+-- Flat on the floor under it.
 local function floor(b: Blow, turn: number?): Ink.Group
 	return Ink.group(b.s, Ink.floor(b.at - FEET, turn))
-end
--- A soft round puff with a black rim, growing and gone.
-local function puffs(b: Blow, n: number, r: number, colour: Color3, spread: number)
-	for k = 1, n do
-		local ball, under = Ink.part(b.s, "Lozenge", if k % 3 == 0 then b.look.pale else colour), Ink.part(b.s, "Lozenge", BLACK)
-		if not ball or not under then
-			break
-		end
-		local a = k / n * TAU + 0.4
-		local way, size = V(math.cos(a), math.sin(a) * 0.8, 0), r * (0.75 + 0.5 * ((k * 0.618) % 1))
-		Ink.each(b.s, function(t)
-			local u = Marks.part(t, 0.3 + 0.1 * (k % 3))
-			local e = Marks.out(u)
-			local w = size * (0.75 + 0.5 * e) * (1 - u ^ 4)
-			local at = way * spread * (0.35 + 0.75 * e)
-			ball.CFrame, under.CFrame = b.g.at * CFrame.new(at), b.g.at * CFrame.new(at + V(0, 0, 0.5))
-			ball.Size, under.Size = V(w, w, w * 0.4), V(w + 0.5, w + 0.5, w * 0.3)
-			local gone = u >= 1
-			ball.Transparency, under.Transparency = if gone then 1 else 0, if gone then 1 else 0
-		end)
-	end
 end
 -- A flat shape out of lozenges, with black under it, stamped there and gone: { x, y, wide, high, lean }.
 local function stamp(b: Blow, shape: { { number } }, scale: number, colour: Color3, life: number, lean: number?)
@@ -152,7 +132,7 @@ local LOOKS: { [string]: Look } = {
 	end },
 	-- It gives: no needles to speak of, puffs, and then the feathers.
 	Pillow = { main = rgb(120, 190, 255), pale = rgb(214, 234, 255), deep = Palette.Blue, needles = 6, long = 3.4, wide = 0.5, draw = function(b)
-		puffs(b, if b.level == 3 then 7 else 4, 2.1 * b.size, WHITE, 2.4 * b.size)
+		Marks.puffs(b.g, { n = if b.level == 3 then 7 else 4, r = 2.1 * b.size, colour = WHITE, pale = b.look.pale, spread = 2.4 * b.size, life = 0.5 })
 	end },
 	-- A hand. There's no doubt about it.
 	Slap = { main = Palette.Yellow, pale = WHITE, deep = Palette.Red, needles = 10, long = 6.4, wide = 0.8, draw = function(b)
@@ -241,22 +221,7 @@ local LOOKS: { [string]: Look } = {
 	end },
 	-- A star drawn in the air in one go, and little ones off it.
 	Wand = { main = rgb(255, 206, 70), pale = rgb(255, 244, 190), deep = rgb(176, 120, 240), needles = 5, long = 2.9, wide = 0.45, draw = function(b)
-		local star = Marks.poly(5, 1, 2, math.pi / 2)
-		for k, l in star do
-			local under, one = Ink.stroke(b.g, BLACK), Ink.stroke(b.g, WHITE, b.look.main, 1.9)
-			if under and one then
-				Ink.each(b.s, function(t)
-					local u = Marks.part(t, 0.42)
-					local turn, r = 1.1 * u, (3.3 + 1.1 * Marks.out(u)) * b.size
-					local c, s = math.cos(turn) * r, math.sin(turn) * r
-					local p, q = V(l[1] * c - l[2] * s, l[1] * s + l[2] * c, -0.2), V(l[3] * c - l[4] * s, l[3] * s + l[4] * c, -0.2)
-					local x = math.clamp(t / 0.1 * 5 - (k - 1) + 3, 0, 1)
-					local w = 0.5 * (1 - u * u) * b.size
-					Ink.line(one, p, p:Lerp(q, x), w, w)
-					Ink.line(under, p + V(0, 0, 0.2), p:Lerp(q, x) + V(0, 0, 0.2), w + 0.34 * (1 - u), w + 0.34 * (1 - u))
-				end)
-			end
-		end
+		Marks.held(b.g, { sign = Marks.outline(5, 1, 0.46), r = 3.7 * b.size, w = 0.5 * b.size, colour = b.look.pale, tip = b.look.main, life = 0.42, spin = 1.1, grow = 0.3, drawn = 0.1 })
 		for k = 1, if b.level == 3 then 3 else 0 do
 			local a = k / 3 * TAU + 0.5
 			Marks.glint(b.g, { r = 1.5 * b.size, w = 0.5, life = 0.26, colour = if k == 2 then b.look.deep else b.look.main, tall = 1, x = math.cos(a) * 4.4 * b.size, y = math.sin(a) * 3.6 * b.size, wait = 0.04 + k * 0.05, edge = 0.2 })
@@ -264,20 +229,8 @@ local LOOKS: { [string]: Look } = {
 	end },
 	-- A crown, for a moment, over whoever got it; and the jewel's red in the rays.
 	Scepter = { main = rgb(255, 186, 44), pale = rgb(255, 238, 176), deep = rgb(214, 30, 62), needles = 9, long = 5, wide = 0.8, draw = function(b)
-		local up = 3.9 * b.size
-		for _, l in CROWN do
-			local under, one = Ink.stroke(b.g, BLACK), Ink.stroke(b.g, b.look.main, b.look.pale, 1.6)
-			if under and one then
-				Ink.each(b.s, function(t)
-					local u = Marks.part(t, 0.55)
-					local r = (if t < 0.1 then Marks.pop(t / 0.1) * 0.5 + 0.55 else 1.05) * b.size
-					local lift = up + 1.2 * u
-					local w = 0.46 * (1 - u * u) * b.size
-					local p, q = V(l[1] * r, l[2] * r + lift, -0.3), V(l[3] * r, l[4] * r + lift, -0.3)
-					Ink.line(one, p, q, w, w)
-					Ink.line(under, p + V(0, 0, 0.2), q + V(0, 0, 0.2), w + 0.36 * (1 - u * u), w + 0.36 * (1 - u * u))
-				end)
-			end
+		if b.level >= 2 then
+			Marks.held(b.g, { sign = CROWN, r = b.size, w = 0.46 * b.size, colour = b.look.main, tip = b.look.pale, life = 0.6, y = 3.9 * b.size, rise = 1.2, z = -0.2 })
 		end
 		Marks.ring(b.g, { r0 = 1.5 * b.size, r1 = 5 * b.size, w = 0.6, colour = b.look.deep, life = 0.28 })
 	end },
@@ -429,6 +382,12 @@ function Blows.swing(kind: string, root: BasePart, close: boolean)
 		return cf * CFrame.Angles(0, math.pi / 2 + (arc.tilt or 0), 0)
 	end
 	local g = Ink.group(s, there())
+	-- (Each layer a little nearer whoever's looking than the one under it, whichever side that is.)
+	local function over(): Vector3
+		local camera = Workspace.CurrentCamera
+		local gap = if camera then g.at:PointToObjectSpace(camera.CFrame.Position) else Vector3.zAxis
+		return gap.Unit * 0.16
+	end
 	if arc.how == "out" then
 		-- (Straight at them, and lines left hanging along the way it went.)
 		for k = -1, 1 do
@@ -446,7 +405,8 @@ function Blows.swing(kind: string, root: BasePart, close: boolean)
 					local a, b = arc.from + (arc.to - arc.from) * gone * 0.9, arc.from + (arc.to - arc.from) * Marks.out(x)
 					local w = arc.w * (if k == 0 then 1 else 0.55) * (1 - gone)
 					Ink.turn(g, there())
-					Ink.line(one, V(a, y, 0), V(b, y * 0.7, 0), 0, w)
+					local near = over()
+					Ink.line(one, V(a, y, 0) + near, V(b, y * 0.7, 0) + near, 0, w)
 					Ink.line(under, V(a - 0.3, y, 0), V(b + 0.25, y * 0.7, 0), 0, w + 0.36 * (1 - gone))
 				end)
 			end
@@ -482,8 +442,9 @@ function Blows.swing(kind: string, root: BasePart, close: boolean)
 				Ink.hide(head)
 				return
 			end
-			Ink.arc(tail, 0, 0, -0.12 * n, r, from, mid, 0, w)
-			Ink.arc(head, 0, 0, -0.12 * n, r, mid, to, w, w * 0.16)
+			local near = over() * n
+			Ink.arc(tail, near.X, near.Y, near.Z, r, from, mid, 0, w)
+			Ink.arc(head, near.X, near.Y, near.Z, r, mid, to, w, w * 0.16)
 		end)
 	end
 end
@@ -505,7 +466,7 @@ end
 
 type Top = { s: Ink.Show, g: Ink.Group, ground: Ink.Group, up: Ink.Group }
 -- White hot, black going round it, needles to the edge of the screen, and the floor in pieces.
-local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, level: number, size: number, life: number): Top?
+local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, level: number, size: number, life: number, whole: boolean?): Top?
 	local s = Ink.begin(life, level)
 	if not s then
 		return nil
@@ -513,14 +474,16 @@ local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, lev
 	local g = Ink.group(s, Ink.facing(at) * CFrame.new(0, 0, -1.6))
 	local ground, up = Ink.group(s, Ink.floor(feet + V(0, 0.25, 0))), Ink.group(s, CFrame.new(feet) * CFrame.Angles(0, math.atan2(g.at.LookVector.X, g.at.LookVector.Z) + math.pi, 0))
 	local calm = Effects.calm
-	Ink.hold(s, if calm then 0 elseif level == 3 then 0.14 else 0.06)
-	Marks.cracks(ground, { n = if level == 3 then 8 else 4, r = 9 * size, w = 0.55, colour = colour, life = 1.1 })
+	Ink.hold(s, if calm then 0 elseif level == 3 then 0.11 else 0.05)
+	if not whole then
+		Marks.cracks(ground, { n = if level == 3 then 8 else 4, r = 9 * size, w = 0.55, colour = colour, life = 1.1 })
+	end
 	if not calm then
 		Marks.swirl(g, { n = if level == 3 then 9 else 4, r = 4.6 * size, w = 1.7 * size, life = 0.62, spin = 3.4, sweep = 2.1, grow = 0.95 })
 		Marks.swirl(g, { n = if level == 3 then 3 else 1, r = 3.7 * size, w = 0.9 * size, life = 0.5, spin = 4, sweep = 1.8, colour = pale, z = -0.3, grow = 0.8 })
 	end
 	Marks.star(g, { n = if calm then 8 elseif level == 3 then 17 else 9, r0 = 2 * size, r1 = 11.5 * size, w = 0.95 * size, colour = colour, life = 0.42, edge = 0.4 })
-	Marks.core(g, { r = 2.7 * size, life = 0.3, rim = 0.6, swell = 0.35 })
+	Marks.core(g, { r = 2.3 * size, life = 0.15, rim = 0.5, swell = 0.3 })
 	Marks.ring(ground, { r0 = 2, r1 = 15 * size, w = 1.3, colour = pale, life = 0.55, edge = 0.5 })
 	if level == 3 then
 		Marks.sparks(g, { n = if calm then 4 else 12, speed = 44, w = 0.6, colour = colour, tip = pale, life = 0.75, edge = true, r0 = 2 })
@@ -632,7 +595,11 @@ end
 
 -- Taken, right out of their hands. `from`: where whoever lost it is. `colour`: how rare it is.
 -- `own`: this player took it. `me`: it was this player's.
-local STAR = Marks.poly(5, 0.72, 2, math.pi / 2)
+-- (A crown, on the floor under whoever's got it now.)
+local CROWNED: { { number } } = {}
+for k, l in CROWN do
+	CROWNED[k] = { l[1] * 0.32, l[2] * 0.32 - 0.42, l[3] * 0.32, l[4] * 0.32 - 0.42 }
+end
 function Blows.steal(at: Vector3, from: Vector3?, colour: Color3, own: boolean, me: boolean)
 	local close = own or me
 	local level = Blows.level(at, close)
@@ -641,11 +608,11 @@ function Blows.steal(at: Vector3, from: Vector3?, colour: Color3, own: boolean, 
 	end
 	local feet = at - FEET
 	local glow = if me then Palette.Red elseif own then KO else colour
-	local t = top(at + V(0, 3.6, 0), feet, glow, colour, level, if level == 3 then 1.12 elseif level == 2 then 0.7 else 0.45, if level == 3 then 2 else 1.2)
+	local t = top(at + V(0, 3.6, 0), feet, glow, colour, level, if level == 3 then 1.12 elseif level == 2 then 0.7 else 0.45, if level == 3 then 2 else 1.2, level == 3)
 	if t then
 		Marks.pillar(t.up, { r = if level == 3 then 3 else 1.5, high = 95, colour = colour, life = if level == 3 then 1.15 else 0.8 })
 		if level == 3 then
-			Marks.rune(t.s, feet + V(0, 0.3, 0), { r = 9.5, colour = glow, pale = colour, sign = STAR, life = 1.8, spin = 1.8, w = 0.42 })
+			Marks.rune(t.s, feet + V(0, 0.3, 0), { r = 9.5, colour = glow, pale = colour, sign = CROWNED, life = 1.8, spin = 1.8, w = 0.42 })
 			Marks.coil(t.up, { n = 6, r = 3.4, high = 15, w = 1.2, colour = glow, life = 1, wait = 0.1 })
 			after(t, 9, 15, 7, colour, 0.3, 1.1)
 		end

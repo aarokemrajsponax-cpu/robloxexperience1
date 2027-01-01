@@ -1299,7 +1299,7 @@ function SHOW.fighting()
 				elseif s.kind == "grab" then
 					Blows.grab(here, colour, true)
 				elseif s.kind == "cast" and Casts then
-					Casts.still(s.which, { at = here, look = V.new(0, 0, 1), own = s.own, me = s.me, targets = { there, s.c.HumanoidRootPart.CFrame.Position }, model = s.a })
+					Casts.still(s.which, { at = here, look = V.new(0, 0, 1), own = s.own, targets = { there }, root = s.a.HumanoidRootPart })
 				end
 			end
 			if s.begun then
@@ -1309,9 +1309,6 @@ function SHOW.fighting()
 		Load.clock += dt
 		Effects.step(nil, dt)
 		Ink.step(dt)
-		if Casts then
-			Casts.step(dt)
-		end
 		now += dt
 	end
 	-- (The picture maker knows no ribbons: each is laid out as a row of flat pieces that face its own camera.)
