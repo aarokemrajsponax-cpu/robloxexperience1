@@ -211,26 +211,41 @@ five cocoons, up to a Legendary, and two lots of money worth half an hour and an
 earn. Then a fresh card. Days missed cost nothing: it counts days played, not days in a row. The page is
 under Goals; the numbers are `Config.Presents`, the server's side `Services/Presents`. Never sold for Robux.
 
-**Opening a cocoon.** Nothing rolls and nothing's called out: a creature comes out, and you're there with your hands
-on it. The screen blinks, and you're out on the grass in front of your own base, in the evening (on your screen
-only), with the cocoon three times as tall as you and a heartbeat in it. A press is a crack, and one comes by itself
-after a second or so: a piece flies past you, light comes out, and with each one the light goes up a kind, to what's
-really in there. A Common's open at the first. From Rare up everything stops, and an eye opens in the hole, looks
-about, and looks at you. Then it bursts and the pet stands there as big as a house, roars (it puts you back a step),
-and the sky takes its colour, with its kind, its real odds and GOLDEN or STARLIT under it. It sees you and comes
-tumbling down to its own size beside you, with its card; and you're back where you were at once, while it trots in to
-its stand and pays its first money. About four seconds for a Common to somebody who's seen a few, and seven to nine to
-the finest one's card; a press always moves it on, and several in a row get quicker. A Legendary or finer has an
-opening of its own: gold petals, fire under the ground, the moon behind the house, two eyes in the dark over the roof,
-still water, a sunrise. Everybody else on the island sees a pillar of light and the giant over your base for a moment.
-What comes when is worked out in `Shared/Roll` from what the server has already decided, and keeps to rules
-that matter with children playing: no light finer than what's in it is ever shown, it only goes up, nothing's ever
-"nearly had", and the numbers are the true ones. LUCKY! is said of about one in ten. With the calm setting there are no
-punches or buzzes and the flashes are faint. `Controllers/Reveal` is the order of it all and the camera (`Reveal.first`
-is somebody's very first: three quick cracks and one line of words), `Views/Shell` the cracks and the eye, `Views/Films`
-the finest ones' openings, `Views/Swell` makes a pet or a cocoon any size, `Views/Double` is the you that's in the
-picture, `Views/Afar` what the others see, `UI/Headline` the words and stamps, `Fx/Calls` what each pet sounds like, and
-`Fx/Buzz` shakes a gamepad or a phone. `tests/hatch.luau` opens every pet in the game, every way.
+**Opening a cocoon.** The screen blinks, a glass tube comes down over the nest, and the cocoon goes up it: out of the
+roof and through one place after another, each nothing like the last, and the cocoon wearing each of them. At the end
+of every one there's a gate, and every gate makes it nine times as lucky (x9, x81, x729...), with how high it is on a
+line across the screen. Nobody knows how many gates it'll get, so nobody knows how high it'll go. At the top it hangs,
+turns over, and comes all the way back down on fire, through all of it, and lands on the grass in front of your base as
+tall as a house. Then it's yours to crack: a press is a crack, and one comes by itself after a second or so, and the
+light in it goes up a kind with each, to what's really in there. Then there's only the black shape of it, with the light
+behind, bigger with every blow, and the odds of it climbing to exactly what they are. It bursts, the pet stands over
+the house and roars, and it comes tumbling down to its own size beside you with its card.
+
+- *Each kind has a way of its own.* A Common goes up through the clouds and the jungle. A Legendary or Mythic goes by the
+  deep, a funfair and the inside of a clock to a gate of gold and fire. Celestial: ribbons of light, living cells, an eye as
+  big as the sky, wheels inside wheels. Secret: a vault, a machine, a hall of mirrors, a whole universe. Ethereal: dreams,
+  and something enormous that catches it and throws it back. Blessed: a rocket past the Moon to the gates of heaven, and
+  down again to the core of the Earth. Anything that's in fewer than about a third of a fine cocoon goes on up twelve
+  dimensions as well, from a point to everything there is. Which goes where is `Shared/Climb`; the places are in
+  `Views/Lands`, each a colour, a light and up to ninety parts (`Views/RealmKit`).
+- *The luck is real.* The server decides how many gates, multiplies, and uses that number: it's how many times as likely
+  each **size** is. A pet can come out Big, Huge, Massive, Colossal or Titanic, and earns up to twenty times as much
+  (`Config.Sizes`, `Config.Luck`, `Shared/Luck`, `tests/luck.luau`). It's as big as that in your base, behind you and when you
+  unleash it, and everybody on the server hears about a Massive one or bigger. Which pet it is, and whether it's golden, have
+  odds of their own that no luck changes.
+- *How long it takes.* About nine seconds for a Common; up to about half a minute for the finest there is, with every gate. A press
+  always moves it on, **Skip** ends the trip, several in a row get quicker, and somebody's very first is short (under five
+  seconds with a press or two, under eight without).
+- *What it never does.* It never says a pet's rarer, bigger or luckier than it is, nothing's ever "nearly had", and no light finer
+  than what's in it is shown. The screen never flashes more than three times a second. With the calm setting there are no
+  punches or buzzes and the flashes are faint.
+
+`Controllers/Reveal` is the order of it all and the camera (`Reveal.first` is somebody's very first), `Views/Ride` the trip,
+`Views/Finale` the black shape and the odds, `UI/Ascent` the words and numbers on it, `Views/Shell` the cracks and the eye,
+`Views/Films` the finest ones' openings, `Views/Swell` makes a pet or a cocoon any size, `Views/Double` is the you that's in the
+picture, `Views/Afar` what everybody else on the island sees (a pillar of light, and the giant over your base), `UI/Headline` the
+words and stamps, `Fx/Calls` what each pet sounds like, and `Fx/Buzz` shakes a gamepad or a phone. `tests/hatch.luau` opens every
+pet in the game, every way; `tests/ride.luau` every kind with every number of gates; `tests/realms.luau` looks at every place.
 
 **Trading up.** Five pets of one kind of cocoon can be handed over for a cocoon of the next kind up, in the
 Pets menu: so the finest are something to work towards, and never only luck. The pets that would be missed
@@ -554,6 +569,7 @@ Everything below is on sale once its line has its number. To put another on sale
 | `Hatch` | **Hatch Now**: every cocoon waiting in your nests is ready to open at once | 59 |
 | `Auto` | **Auto Collect**: the money your pets make comes to you by itself, with no walk to the pad. Kept for good. | 249 |
 | `Call` | **Cocoon Storm**: ten minutes of it for the whole server, and everybody's told who started it. The same storm as the one every hour: two great cocoons a round, and one more in all, for whoever wins them | 149 |
+| `Luck1`, `Luck2`, `Luck3` | **Luck Boosters**: one cocoon opened with x1,000, x100,000 or x10,000,000 luck on top of its gates. It makes the *size* so many times as likely, not which pet it is. Each has to be made on Roblox first, with the name on its line | 99, 349, 999 |
 | `Pack` | **Pioneer Pet Pack** (the starter pack): three things to be had no other way. **Bandit**, the raccoon who robs every new player, on their side now: he runs along beside them everywhere, for all to see. His **Loot Bag**, a weapon that bonks two at once in a shower of gold bits (a little better than the Slugger). And his **scarf**, which flies out behind them. Once each, kept for good | 199 |
 | `Season` | The season's own trail or aura, sold only while that season is on. One product does all 13 | 249 |
 | `Velvet`, `Emerald` | A trail and an aura, always on sale | 99, 149 |
@@ -592,6 +608,11 @@ wait for cocoons a player already has, and never changes what comes out. Because
 it stays hidden (and so does the Cocoon Storm) wherever Roblox says paid random items aren't allowed (its PolicyService), and it's offered
 only when the longest wait is a minute or more. (`Config.Rush`) The gold bits from the Loot Bag are only
 to look at: there's no money in them.
+
+**Luck Boosters are paid random items** in Roblox's rules. So the chance of every size with that booster is on the screen, as a
+percentage, before it's bought and again before it's used, worked out by the same lines the server rolls with; and where
+Roblox says they aren't allowed they can't be seen, bought or used. One that's been paid for is kept until it's used, and it's
+used up only if the cocoon really opens. Keep all of that as it is.
 
 - **Prices.** Roblox sets what each player pays by where they are (Regional pricing, switched on for each
   product), shows anyone on a VPN the full price, and the game shows whatever Roblox says.

@@ -101,7 +101,11 @@ check("then it's ready", find("Home/Use/Face/Title").Text == "Open Common cocoon
 use()
 tick(0.5)
 check("opening: the camera moves in and everything else clears away", find("Reveal").Enabled and not find("Home").Enabled and camera.CameraType.Name == "Scriptable" and #save().pets == 2)
-check("...you break it open", find("Reveal/Tap").Visible)
+check("...up it goes, and there's a way to skip that", not find("Reveal/Tap").Visible and Load.module("src/client/Controllers/Reveal").at() == "ride")
+tick(0.4)
+press("Reveal/Leap")
+tick(1)
+check("...and down here you break it open", find("Reveal/Tap").Visible)
 for _ = 1, 50 do
 	tick(0.2)
 	if find("Reveal/Card").Visible then
@@ -263,11 +267,18 @@ do
 	for k = 1, 2 do
 		table.insert(save().pets, { uid = 800 + k, id = pets[1].id, level = 1 })
 	end
-	pets[1].finish = nil
+	pets[1].finish, pets[1].size = nil, nil
 	Load.module("src/server/Services/Bases").touch(ava)
 	tick(1)
 	press("Home/Menus/Pets")
 	tick(0.3)
+	-- (Whichever's first in the book depends on what hatched: theirs is pressed.)
+	for n, p in Load.module("src/shared/Economy").sorted(save().pets) do
+		if p.uid == pets[1].uid then
+			press("Panel/Shade/Window/Body/Pet" .. n)
+			tick(0.2)
+		end
+	end
 	press("Panel/Shade/Window/Body/Picked/Fuse")
 	press("Panel/Shade/Window/Body/Picked/Fuse")
 	tick(1)
