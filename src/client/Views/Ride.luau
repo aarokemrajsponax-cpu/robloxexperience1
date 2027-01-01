@@ -249,7 +249,7 @@ local function ready(r: Ride, name: string, now_: boolean?): Stage?
 		local realm = Realms.get(name)
 		local home = Instance.new("Folder")
 		home.Name = name
-		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {} }
+		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {}, at = Vector3.zero, falling = false }
 		realm.build(scene)
 		return { realm = realm, scene = scene }
 	end
@@ -478,10 +478,6 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	for _, p in r.tube do
 		p.CFrame = AWAY
 	end
-	RealmKit.step(s, now)
-	if realm.step then
-		realm.step(s, x, now)
-	end
 
 	-- Where it is.
 	local falling = leg.kind == "down"
@@ -505,6 +501,11 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	Swell.to(r.egg, SIZE)
 	CocoonView.pose(r.cocoon, place, now, 2.4)
 	r.at = place.Position
+	s.at, s.falling = r.stage:PointToObjectSpace(r.at), falling
+	RealmKit.step(s, now)
+	if realm.step then
+		realm.step(s, x, now)
+	end
 
 	-- What goes with it.
 	local beam, core = r.beam, r.core
@@ -543,8 +544,9 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 
 	-- Whoever's looking.
 	local eye: Vector3, look: Vector3
-	if realm.view and not falling then
-		eye, look = realm.view(s, x, now, here)
+	local own = if falling then realm.fall else realm.view
+	if own then
+		eye, look = own(s, x, now, here)
 	elseif falling then
 		-- (From over it, going down with it.)
 		eye, look = here + V(5, 9, -24), here + V(0, 1, 0)

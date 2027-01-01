@@ -3,12 +3,14 @@
 -- the clouds.
 
 local RealmKit = require(script.Parent.RealmKit)
+local Dream = require(script.Parent.Lands.Dream)
+local Heavens = require(script.Parent.Lands.Heavens)
 local Near = require(script.Parent.Lands.Near)
 
 local Realms = {}
 
 Realms.all = {} :: { [string]: RealmKit.Realm }
-for _, set in { Near } :: { { [string]: RealmKit.Realm } } do
+for _, set in { Near, Dream, Heavens } :: { { [string]: RealmKit.Realm } } do
 	for name, realm in set do
 		Realms.all[name] = realm
 	end
