@@ -98,6 +98,10 @@ function Luck.odds(rarity: string, boost: number?): Odds
 			end
 		end
 	end
+	for name, chance in out do
+		-- (Shares that come to a certainty come to exactly that.)
+		out[name] = if chance > 1 - 1e-12 then 1 else chance
+	end
 	known[key] = out
 	return out
 end

@@ -27,6 +27,7 @@ local Storm = require(ReplicatedStorage.Shared.Storm)
 local Try = require(ReplicatedStorage.Shared.Try)
 local Hud = require(script.Parent.Hud)
 local Look = require(script.Parent.Look)
+local LuckMenu = require(script.Parent.LuckMenu)
 local Spare = require(script.Parent.Parent.Spare)
 local Skin = require(script.Parent.Parent.Phone.Skin)
 local OwnerPanel = require(script.Parent.OwnerPanel)
@@ -90,7 +91,8 @@ local function view(key: string, world: Instance): { at: Vector3, back: number }
 	views[key] = v
 	return v
 end
-local function pet(parent: Instance, id: string, dark: boolean?, finish: string?): Hud.Picture
+local function pet(parent: Instance, id: string, dark: boolean?, coat: string?): Hud.Picture
+	local finish = Pets.bare(coat) -- (a picture's as big as its box, however big the pet is)
 	-- (Its drawn picture; a gold or starlit one is the model itself, in its own metal.)
 	local drawn = if finish then nil else Art.put(parent, "Pet", "pet " .. id)
 	if drawn then
@@ -218,6 +220,9 @@ local function mine(w: Panel.Window)
 				l.Size = UDim2.fromOffset(40, 18)
 				Look.outline(l, 2)
 			end
+			if p.size then
+				LuckMenu.chip(b, p.size, if w.small then 17 else 20, UDim2.fromOffset(5, if p.level > 1 then 21 else 5))
+			end
 			if at > save.spaces then
 				-- (In the collection, but there's no stand free for it.)
 				local r = words(b, "Resting", "Resting", if w.small then 13 else 13, 2, true, Look.SOFT)
@@ -301,8 +306,13 @@ local function mine(w: Panel.Window)
 			else
 				fusing = true
 				says.Text = "Sure?"
+				-- (It's as big as the biggest of the three.)
+				local size: string? = current.size
+				for k, other in Economy.twins(save.pets, current) do
+					size = if k < Config.Fuse then Economy.bigger(size, other.size) else size
+				end
 				local line = (d :: any).Income
-				line.Text = Config.Fuse .. " become 1 " .. Pets.title(current.id, finer)
+				line.Text = Config.Fuse .. " become 1 " .. Pets.title(current.id, Pets.coat({ finish = finer, size = size }))
 				line.TextColor3 = Palette.Yellow
 				-- (Said before it's done: one fine pet can earn less than three plain ones, if there's room for all three.)
 				local level, before, best = current.level, Economy.petIncome(current), current.mutation
@@ -315,7 +325,7 @@ local function mine(w: Panel.Window)
 						end
 					end
 				end
-				local after = Economy.petIncome({ uid = current.uid, id = current.id, level = level, finish = finer, mutation = best } :: any)
+				local after = Economy.petIncome({ uid = current.uid, id = current.id, level = level, finish = finer, mutation = best, size = size } :: any)
 				local sums = (d :: any).Rarity
 				sums.Text = Config.Fuse .. " earn " .. Short.money(before) .. "/s, it earns " .. Short.money(after) .. "/s"
 			end
@@ -323,7 +333,11 @@ local function mine(w: Panel.Window)
 		fuse.AnchorPoint = Vector2.new(1, 0)
 		fuse.Position = UDim2.new(1, -8, 0, 8)
 	end
-	local title = Pets.title(current.id, Pets.coat(current)) .. (if current.no then " #" .. Short.exact(current.no) else "")
+	if current.size then
+		local chip = LuckMenu.chip(d, current.size, if w.small then 22 else 30, UDim2.new(0.5, 0, 0, artHigh - 2))
+		chip.AnchorPoint = Vector2.new(0.5, 1)
+	end
+	local title = Pets.title(current.id, Pets.bare(Pets.coat(current))) .. (if current.no then " #" .. Short.exact(current.no) else "")
 	words(d, "Name", title, math.min(if w.small then 18 else 24, math.floor((side - 12) / (#title * 0.54))), artHigh, true)
 	words(d, "Rarity", Pets.tier(about.rarity) .. "  ·  Level " .. current.level .. " of " .. E.petLevels, if w.small then 13 else 16, artHigh + (if w.small then 21 else 29), true)
 	words(d, "Income", Short.money(Economy.petIncome(current)) .. " a second", if w.small then 16 else 20, artHigh + (if w.small then 38 else 52), true, GREEN)
@@ -529,6 +543,11 @@ local function book(w: Panel.Window)
 			t.Size = UDim2.fromScale(1, 1)
 			t.Text = "Next is #" .. Short.exact(ever + 1)
 		end
+		-- (The biggest they've had it.)
+		local biggest = (save.biggest or {})[o.id]
+		if biggest then
+			LuckMenu.chip(f, biggest, if w.small then 17 else 24, UDim2.fromOffset(5, if w.small then 27 else 36))
+		end
 		if isNew then
 			local tag = Look.box(f, "New", UDim2.fromOffset(if w.small then 40 else 58, if w.small then 18 else 26), UDim2.fromOffset(5, 5), Palette.Yellow)
 			tag.ZIndex = 3
@@ -656,6 +675,9 @@ local function trade(w: Panel.Window)
 			local art = Look.box(b, "Art", UDim2.fromOffset(size, size), UDim2.new(0.5, 0, 0, (high - (if w.small then 34 else 46)) / 2))
 			art.AnchorPoint = Vector2.new(0.5, 0.5)
 			pet(art, p.id)
+			if p.size then
+				LuckMenu.chip(b, p.size, if w.small then 17 else 22, UDim2.fromOffset(5, 5))
+			end
 			words(b, "Name", about.name, math.min(if w.small then 14 else 17, math.floor((pw - 8) / (#about.name * 0.56))), high - (if w.small then 34 else 46), true)
 			words(b, "Income", Short.money(Economy.petIncome(p)) .. "/s", if w.small then 13 else 15, high - (if w.small then 18 else 24), true, GREEN)
 			b.Activated:Connect(function()
@@ -804,6 +826,24 @@ local function get(item: Products.Item): Press
 			Menus.ask("buy", item.id)
 		end,
 	}
+end
+LuckMenu.cost = cost
+LuckMenu.ask = function(what: string, about: any)
+	Menus.ask(what, about)
+end
+LuckMenu.again = function()
+	Menus.draw(true)
+end
+-- Whether there are Luck Boosters to show this player: on sale or theirs, and allowed where they are.
+function Menus.lucky(): boolean
+	return save ~= nil and Menus.rush() and #LuckMenu.list(save) > 0
+end
+-- The chances for the cocoon in this nest, and what a booster does to them.
+function Menus.luck(nest: number)
+	if Menus.lucky() and Panel.current() ~= "Luck" then
+		LuckMenu.at(nest)
+		Menus.open("Luck")
+	end
 end
 -- For what only comes in the Starter Pack: its page, where all that's in it can be seen.
 local function inPack(): Press
@@ -1847,7 +1887,7 @@ end
 
 -- Whether there's a shop to show this player: something on sale, or bought already.
 function Menus.selling(): boolean
-	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
+	return Products.any() or (save ~= nil and (save.extra > 0 or save.rush > 0 or save.auto or Menus.lucky() or #premium("weapon", Config.Weapons, save.weapons) + #premium("ability", Config.Abilities, save.abilities) > 0))
 end
 local function shop(w: Panel.Window)
 	local pages = { { "Mine", "Powers" }, { "Boosts", "Boosts" }, { "Looks", "Looks" } }
@@ -1856,9 +1896,17 @@ local function shop(w: Panel.Window)
 	elseif tab == "Deals" then
 		tab = "Mine"
 	end
+	if Menus.lucky() then
+		table.insert(pages, { "Luck", "Luck" })
+	elseif tab == "Luck" then
+		tab = "Mine"
+	end
 	tabs(w, pages)
 	if tab == "Deals" then
 		dealsPage(w)
+	elseif tab == "Luck" then
+		LuckMenu.at(nil)
+		LuckMenu.boosters(w, save)
 	elseif tab == "Looks" then
 		looks(w)
 	elseif tab == "Boosts" then
@@ -2480,11 +2528,13 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 		spends = true,
 		across = 960,
 		draw = function(w)
-			tabs(w, { { "Mine", "My pets" }, { "Trade", "Trade up" }, { "Book", "Pet book" }, { "Special", "Event pets" } })
+			tabs(w, { { "Mine", "My pets" }, { "Trade", "Trade up" }, { "Book", "Pet book" }, { "Sizes", "Sizes" }, { "Special", "Event pets" } })
 			if tab == "Trade" then
 				trade(w)
 			elseif tab == "Book" then
 				book(w)
+			elseif tab == "Sizes" then
+				LuckMenu.sizes(w, save)
 			elseif tab == "Special" then
 				special(w)
 			else
@@ -2562,7 +2612,19 @@ local MENUS: { [string]: { title: string, icon: string, high: number?, across: n
 			table.sort(bits, function(a, b)
 				return tostring(a) < tostring(b)
 			end)
-			return tab .. table.concat(bits, " ") .. table.concat(save.slots, " ") .. save.trail .. save.weapon .. " " .. save.trying .. " " .. (asking or "")
+			return tab .. table.concat(bits, " ") .. table.concat(save.slots, " ") .. save.trail .. save.weapon .. " " .. save.trying .. " " .. (asking or "") .. LuckMenu.key(save)
+		end,
+	},
+	Luck = {
+		title = "Luck",
+		icon = "Star",
+		high = 500,
+		across = 1000,
+		draw = function(w)
+			LuckMenu.boosters(w, save)
+		end,
+		of = function()
+			return LuckMenu.key(save)
 		end,
 	},
 	Abilities = {

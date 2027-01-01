@@ -46,7 +46,7 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local Reveal = {}
 Reveal.sharing = false -- a picture's being taken of it
 
-export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string?, no: number? }
+export type Hatched = { nest: number, rarity: string, id: string, uid: number, new: boolean, out: boolean, finish: string?, set: string?, no: number?, size: string?, luck: { gates: number, times: number, boost: number? }? }
 
 -- Where it happens: out in front of the base, on the avenue, looking back at the house (from the base's own frame).
 local LAWN = CF(0, 0, 11) * A(0, math.pi, 0)

@@ -17,7 +17,7 @@ local Handset = require(script.Parent.Parent.Phone.Handset)
 
 local HomeHud = {}
 
-export type Prompt = { title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean? } -- (`rush`: what the button that ends the wait costs; `own`: they've one to use)
+export type Prompt = { title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean?, luck: string? } -- (`rush`: what the button that ends the wait costs; `own`: they've one to use; `luck`: what the Luck button by a ready one says)
 export type View = {
 	money: number,
 	income: number,
@@ -70,7 +70,7 @@ local came: { [string]: number } = {} -- the ones that turned up while they were
 local begun = false
 HomeHud.onNew = function() end -- some have, just now
 
--- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Base", "Phone", "Codes".
+-- Set by Controllers/Home: "Play", "Pets", "Goals", "Weapons", "Abilities", "Style", "Guide", "Settings", "Shop", "Calendar", "Friends", "Vespera", "Owner", "Skip", "Go", "Use", "Rush", "Luck", "Base", "Phone", "Codes".
 HomeHud.onButton = function(_name: string) end
 
 local function pop(t: number): number
@@ -536,6 +536,9 @@ function HomeHud.mount(parent: Instance, isTouch: boolean, screen: Vector2)
 	rush.button.Position = use.Position - UDim2.fromOffset(0, use.Size.Y.Offset + (if small then 9 else 14))
 	rush.button.Visible = false
 	parts.rush, parts.rushOffer = rush.button, rush
+	-- ...and by one that's ready: how big the pet might be, and what a booster does for that.
+	parts.luck, parts.luckText = Look.button(g, "Luck", UDim2.fromOffset(if small then 190 else 250, if small then 44 else 52), Look.VIOLET, "", if small then 16 else 21, push("Luck"))
+	parts.luck.AnchorPoint, parts.luck.Position, parts.luck.Visible = rush.button.AnchorPoint, rush.button.Position, false
 end
 
 -- Coins from a place on the screen into the money, top left. `many`: how many to draw.
@@ -969,6 +972,8 @@ function HomeHud.update(v: View, dt: number)
 	if p and p.rush then
 		Buy.price(parts.rushOffer, p.rush, p.own == true)
 	end
+	parts.luck.Visible = p ~= nil and p.luck ~= nil
+	parts.luckText.Text = p and p.luck or ""
 	promptAge += dt
 	if p then
 		if p.title ~= promptWas then
