@@ -1,6 +1,6 @@
 --!strict
 -- What's sold for Robux (Shared/Products says what, and at which product number): two weapons, three
--- powers, Extra Time, Hatch Now, a Cocoon Storm, things to wear, and the Starter Pack. Never money, and never cocoons.
+-- powers, Extra Time, Hatch Now, a Cocoon Storm, Luck Boosters, things to wear, and the Starter Pack. Never money, and never cocoons.
 --
 -- A purchase becomes a thing in one place, here, from the receipt Roblox's servers hand to ours. It's
 -- safe to be handed the same receipt any number of times: its number is kept in the player's save, in
@@ -49,6 +49,8 @@ local function owned(item: Products.Item, save: Data.Save, name: string?): boole
 	elseif item.kind == "hatch" then
 		-- (Nothing with a wait worth paying for, or one paid for already.)
 		return save.rush > 0 or Economy.longest(save.hatching, Workspace:GetServerTimeNow()) < Config.Rush.least
+	elseif item.kind == "luck" then
+		return (save.luck[item.id] or 0) >= Config.Luck.hold
 	elseif item.kind == "storm" then
 		local now = Workspace:GetServerTimeNow()
 		return (Storm.ends(now) or now) - now > Config.Storm.most
@@ -65,11 +67,11 @@ end
 
 -- Bought once, and kept for good? (The rest get used up.)
 local function lasts(item: Products.Item): boolean
-	return item.kind ~= "time" and item.kind ~= "hatch" and item.kind ~= "storm"
+	return item.kind ~= "time" and item.kind ~= "hatch" and item.kind ~= "storm" and item.kind ~= "luck"
 end
 -- Why there's no need to buy it just now.
 local function already(item: Products.Item, save: Data.Save): string
-	if item.kind == "time" then
+	if item.kind == "time" or item.kind == "luck" then
 		return "You've got as many of those as you can hold"
 	elseif item.kind == "storm" then
 		return "There's lots of storm left already"
@@ -97,7 +99,7 @@ function Shop.buy(player: Player, about: unknown)
 		-- (Not on sale: for nobody, and never for nothing.)
 		Bases.show(player, "no", { why = "That isn't on sale yet" })
 		return
-	elseif (item.kind == "hatch" or item.kind == "storm") and player:GetAttribute("Rush") ~= true then
+	elseif (item.kind == "hatch" or item.kind == "storm" or item.kind == "luck") and player:GetAttribute("Rush") ~= true then
 		Bases.show(player, "no", { why = "Roblox doesn't sell that where you are" })
 		return
 	end
@@ -142,7 +144,7 @@ function Shop.buy(player: Player, about: unknown)
 end
 
 -- A pet is a surprise, and a few countries don't let anybody pay towards one. Roblox knows which: there
--- (or if it can't say) Hatch Now isn't offered, and nor is a Cocoon Storm.
+-- (or if it can't say) Hatch Now isn't offered, and nor is a Cocoon Storm or a Luck Booster.
 local function allowed(player: Player)
 	local ok, policy = pcall(function()
 		return (PolicyService :: any):GetPolicyInfoForPlayerAsync(player)
@@ -154,6 +156,25 @@ end
 function Shop.rush(player: Player)
 	if not Bases.hurry(player) then
 		Bases.show(player, "no", { why = "Nothing is waiting to hatch" })
+	end
+end
+
+-- A Luck Booster they've paid for, used on the cocoon in one of their nests. Their screen says which booster and which
+-- nest, and no more than that: what it does is worked out here, and if nothing opens nothing's used.
+function Shop.luck(player: Player, about: unknown)
+	local id = if type(about) == "table" then Guard.name((about :: any).id) else nil
+	local nest = if type(about) == "table" then Guard.number((about :: any).nest, 1, Config.Economy.nests) else nil
+	local item = if id then Products.byId[id] else nil
+	local save = Bases.saveOf(player)
+	if not save or not item or item.kind ~= "luck" or not nest then
+		return
+	elseif (save.luck[item.id] or 0) < 1 then
+		Bases.show(player, "no", { why = "You haven't got one of those" })
+	elseif player:GetAttribute("Rush") ~= true then
+		-- (Bought somewhere else. It's theirs, and it waits for them.)
+		Bases.show(player, "no", { why = "Roblox doesn't allow that where you are. It's kept for you" })
+	elseif not Bases.lucky(player, nest, item) then
+		Bases.show(player, "no", { why = "That cocoon can't be opened just now. Your booster's kept" })
 	end
 end
 
@@ -237,6 +258,7 @@ function Shop.start()
 	Bases.more.buy = Shop.buy
 	Bases.more.extra = Shop.extra
 	Bases.more.rush = Shop.rush
+	Bases.more.luck = Shop.luck
 	MarketplaceService.ProcessReceipt = Shop.receipt
 	Bases.onOpened = function(player: Player)
 		task.spawn(Risk.arrived, player)

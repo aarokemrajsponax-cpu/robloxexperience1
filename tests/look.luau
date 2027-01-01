@@ -602,6 +602,27 @@ function SHOW.finishes()
 		end
 	end
 end
+-- The sizes, as they stand at home, a stand apart; and behind them, as giants beside each other.
+function SHOW.sizes()
+	SHOW.floor(90, 60)
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local apart = Load.module("src/shared/Plot").APART
+	for _, home in { true, false } do
+		for n, size in { "", "Big", "Huge", "Massive", "Colossal", "Titanic", "" } do
+			local coat = if size ~= "" then "@" .. size else nil
+			local id = if home then ({ "pup", "fox", "panda", "lion", "dragon", "unicorn", "swan" })[n] else "fox"
+			local times = Pets.scale(coat, home)
+			local at = CF.new((n - 4) * (if home then apart else 12), 0, if home then -16 else 8)
+			for _, p in Pet.build(id, at, W, coat).model:GetDescendants() do
+				if p:IsA("BasePart") then
+					local from = at:ToObjectSpace(p.CFrame)
+					p.Size *= times
+					p.CFrame = at * CF.new(from.Position * times) * from.Rotation
+				end
+			end
+		end
+	end
+end
 -- The owner's crown.
 function SHOW.crown()
 	Load.module("src/shared/Models/Crown").build(CF.new(), W)

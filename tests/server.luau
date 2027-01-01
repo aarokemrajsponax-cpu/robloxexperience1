@@ -2624,7 +2624,7 @@ do
 			table.insert(wrong, item.id)
 		end
 	end
-	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 14 and #wrong == 0, table.concat(wrong, ", "))
+	check("everything on sale opens its own window at its own number", selling >= 11 and #Products.list == 17 and #wrong == 0, table.concat(wrong, ", "))
 	a.wanted = ""
 	-- (From here on, made-up ones.)
 	for _, item in Products.list do
@@ -2682,7 +2682,7 @@ do
 			end
 		end
 		for _, item in Products.list do
-			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "storm", "pack", "season", "style" }, item.kind) then
+			if not table.find({ "weapon", "ability", "time", "hatch", "auto", "storm", "luck", "pack", "season", "style" }, item.kind) then
 				return false
 			end
 		end

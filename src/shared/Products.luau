@@ -9,15 +9,19 @@
 -- `robux` is only a price to start from: what anybody really pays is what you set on Roblox.
 -- `picture`: the product's own picture on Roblox, drawn big on its card in the shop.
 -- Money and cocoons are never sold. Hatch Now only ends the wait for cocoons a player already has: what
--- comes out is as it always was.
+-- comes out is as it always was. A Luck Booster is the one thing here that changes what comes out of one: how
+-- big the pet is. Roblox calls that a paid random item, so what each size's chance is with it, as a percentage, is on
+-- the screen wherever one can be bought or used (UI/Menus, worked out by Shared/Luck), and where Roblox
+-- doesn't allow it, it isn't there.
 
 export type Item = {
 	id: string,
-	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "storm", "pack", "season" or "style"
+	kind: string, -- "weapon", "ability", "time", "hatch", "auto", "storm", "luck", "pack", "season" or "style"
 	gives: string?, -- its name in Config (Weapons, Abilities or Styles)
 	count: number?, -- how many (Extra Time)
+	times: number?, -- how many times as lucky (a Luck Booster)
 	with: { { kind: string, gives: string } }?, -- what's in it (a pack)
-	title: string?, -- a pack's name, the same as its product's on Roblox
+	title: string?, -- a pack's name, or a Luck Booster's, the same as its product's on Roblox
 	product: number,
 	robux: number,
 	picture: number,
@@ -44,6 +48,10 @@ Products.list = {
 	-- Ten minutes of Cocoon Storm, for everybody in the server, and everybody's told who called it. Used up,
 	-- once a time. What it does is what the one every hour does: more to fight for, for whoever wins it.
 	{ id = "Call", kind = "storm", product = 3754902964, robux = 149, picture = 71744808682964 },
+	-- Luck Boosters: one cocoon, opened with every size so many times as likely (Shared/Luck). Used up, one a cocoon.
+	{ id = "Luck1", kind = "luck", times = 1_000, title = "x1,000 Luck", product = 0, robux = 99, picture = 0 },
+	{ id = "Luck2", kind = "luck", times = 100_000, title = "x100,000 Luck", product = 0, robux = 349, picture = 0 },
+	{ id = "Luck3", kind = "luck", times = 10_000_000, title = "x10,000,000 Luck", product = 0, robux = 999, picture = 0 },
 	-- The raccoon who robbed them on their first day, on their side now: Bandit himself, his bag of loot
 	-- for a weapon, and a scarf like his. None of it is to be had any other way. Once each, kept for good.
 	{ id = "Pack", kind = "pack", title = "Pioneer Pet Pack", with = { { kind = "style", gives = "Bandit" }, { kind = "weapon", gives = "Loot" }, { kind = "style", gives = "Scarf" } }, product = 3754493378, robux = 199, picture = 103653602149774 },
@@ -87,6 +95,14 @@ function Products.selling(kind: string, name: string): Item?
 		end
 	end
 	return nil
+end
+
+-- The Luck Boosters, weakest first.
+Products.boosters = {} :: { Item }
+for _, item in Products.list do
+	if item.kind == "luck" then
+		table.insert(Products.boosters, item)
+	end
 end
 
 -- Whether there's anything at all to buy.

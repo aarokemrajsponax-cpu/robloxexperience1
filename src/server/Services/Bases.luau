@@ -13,6 +13,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local First = require(ReplicatedStorage.Shared.First)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Ideas = require(ReplicatedStorage.Shared.Ideas)
+local Luck = require(ReplicatedStorage.Shared.Luck)
 local Mind = require(ReplicatedStorage.Shared.Mind)
 local OrinBook = require(ReplicatedStorage.Shared.OrinBook)
 local Pets = require(ReplicatedStorage.Shared.Pets)
@@ -376,32 +377,55 @@ local function number(home: Home, pet: Economy.Owned): number?
 	return n
 end
 
-local function hatch(home: Home, nest: number)
+-- A number from 0 to 1, as fine as a number gets: the chances it's held against can be one in a billion.
+local function fine(): number
+	return (random:NextInteger(0, 2 ^ 26 - 1) * 2 ^ 27 + random:NextInteger(0, 2 ^ 27 - 1)) / 2 ^ 53
+end
+
+-- `booster`: a Luck Booster (Shared/Products), for this one cocoon. Whoever asks has made sure there's one to use; it's
+-- taken here, with the cocoon, and not a moment before: whatever stops this stops both. Whether it opened.
+local function hatch(home: Home, nest: number, booster: Products.Item?): boolean
 	local s = home.save
 	for k, h in s.hatching do
 		if h.nest == nest then
 			if clock() < h.opens - 0.5 then
-				return
+				return false
 			end
 			if #s.pets >= E.petsMost then
 				show(home.player, "full", { most = E.petsMost })
-				return
+				return false
+			end
+			-- (Everything it's going to be first, and then it's done.)
+			local pet = Pets.inside(h.rarity, random:NextNumber())
+			local gates = Luck.gates(h.rarity, random:NextNumber())
+			local boost = if booster then booster.times else nil
+			local times = Luck.times(gates, boost)
+			local size = Luck.size(times, fine())
+			if booster then
+				local left = (s.luck[booster.id] or 0) - 1
+				if left < 0 then
+					return false
+				end
+				s.luck[booster.id] = left
 			end
 			table.remove(s.hatching, k)
-			local pet = Pets.inside(h.rarity, random:NextNumber())
 			local new = s.found[pet.id] == nil
 			s.found[pet.id] = (s.found[pet.id] or 0) + 1
 			s.opened += 1
 			local finish = Pets.finish(random:NextNumber(), Bases.luck)
-			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1, finish = finish }
+			local owned: Economy.Owned = { uid = s.nextPet, id = pet.id, level = 1, finish = finish, size = size }
+			if size then
+				s.biggest[pet.id] = Economy.bigger(s.biggest[pet.id], size) :: string
+			end
 			s.nextPet += 1
 			table.insert(s.pets, owned)
 			local out = table.find(Economy.shown(s.pets, s.spaces), owned) ~= nil
 			local have, all = Economy.set(s.found, h.rarity)
-			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, first = s.step == First.OPEN and #s.pets == 1, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
+			show(home.player, "hatched", { nest = nest, rarity = h.rarity, id = pet.id, uid = owned.uid, new = new, out = out, finish = finish, size = size, luck = { gates = gates, times = times, boost = boost }, first = s.step == First.OPEN and #s.pets == 1, set = if new and have == all and table.find(Economy.RARITIES, h.rarity) then h.rarity else nil })
 			stamp(home, pet.id, finish)
 			-- (The best ones, the whole server hears about.)
-			local about = { kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish, no = nil :: number? }
+			local coat = Pets.coat(owned)
+			local about = { kind = "hatched", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = coat, size = size, boost = boost, no = nil :: number? }
 			if Pets.numbered(pet.rarity) and not Data.trying(home.player) then
 				-- (Told with its number, unless that's a long time coming.)
 				local told = false
@@ -419,7 +443,7 @@ local function hatch(home: Home, nest: number)
 					end
 					tellAll(no)
 				end)
-			elseif Pets.show(pet.id, finish) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
+			elseif Pets.show(pet.id, coat) >= 2 or (finish and Config.Rarities[pet.rarity].order >= 3) then
 				news(about)
 			end
 			fill(home)
@@ -430,9 +454,10 @@ local function hatch(home: Home, nest: number)
 			step(home, First.OPEN)
 			changed(home, true)
 			Bases.onHatch(home.player)
-			return
+			return true
 		end
 	end
+	return false
 end
 
 -- They have their first cocoon back from the raccoon: it opens there and then, in their hands. (Seeing what comes
@@ -518,12 +543,21 @@ end
 function ASK.again(home)
 	Bases.onAgain(home.player)
 end
-function ASK.open(home, nest)
+local function byNest(home: Home, nest: unknown): boolean
 	local spot = if type(nest) == "number" then Plot.Nests[nest] else nil
 	-- (The first they've won opens by itself if they never go and do it, wherever they've got to: Controllers/Home.)
-	if spot and settled(home) and (near(home, spot, 26) or (home.save.opened <= 1 and not First.locked(home.save))) then
+	return spot ~= nil and settled(home) and (near(home, spot, 26) or (home.save.opened <= 1 and not First.locked(home.save)))
+end
+function ASK.open(home, nest)
+	if byNest(home, nest) then
 		hatch(home, nest)
 	end
+end
+-- The cocoon in this nest, opened with one of the Luck Boosters they have (Services/Shop): whether it was. Nothing's
+-- used if it wasn't.
+function Bases.lucky(player: Player, nest: unknown, booster: Products.Item): boolean
+	local home = homes[player]
+	return home ~= nil and byNest(home, nest) and (home.save.luck[booster.id] or 0) >= 1 and hatch(home, nest :: number, booster)
 end
 function ASK.train(home, kind)
 	local levels = home.save.levels :: any
@@ -586,8 +620,8 @@ function ASK.sellPet(home, uid)
 		changed(home, true)
 	end
 end
--- Three alike become one in the next finish. It keeps the most any of them had learnt, the best mutation and the
--- lowest number.
+-- Three alike become one in the next finish. It keeps the most any of them had learnt, the best mutation, the biggest
+-- size and the lowest number.
 function ASK.fuse(home, uid)
 	local pet = petOf(home, uid)
 	local finish = pet and Economy.finer(pet.finish)
@@ -606,6 +640,7 @@ function ASK.fuse(home, uid)
 		if other.mutation and Economy.takes(pet, other.mutation) then
 			pet.mutation = other.mutation
 		end
+		pet.size = Economy.bigger(pet.size, other.size)
 		if s.buddy == other.uid then
 			s.buddy = pet.uid
 		end
@@ -614,8 +649,8 @@ function ASK.fuse(home, uid)
 	pet.finish = finish
 	show(home.player, "fused", { id = pet.id, uid = pet.uid, finish = Pets.coat(pet) })
 	stamp(home, pet.id, finish)
-	if Pets.show(pet.id, finish) >= 3 then
-		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = finish })
+	if Pets.show(pet.id, Pets.coat(pet)) >= 3 then
+		news({ kind = "fused", who = home.player.UserId, name = home.player.DisplayName, id = pet.id, finish = Pets.coat(pet) })
 	end
 	changed(home, true)
 end
@@ -1230,6 +1265,9 @@ function Bases.keep(s: Data.Save, item: Products.Item, name: string?)
 		s.extra = math.min(Config.Extra.most, s.extra + (item.count or 1))
 	elseif item.kind == "hatch" then
 		s.rush = math.min(Config.Rush.most, s.rush + 1)
+	elseif item.kind == "luck" then
+		-- (Paid for is paid for: how many can be put by is asked before it's sold, and never here.)
+		s.luck[item.id] = (s.luck[item.id] or 0) + 1
 	elseif item.kind == "auto" then
 		s.auto = true
 	elseif item.kind == "pack" then

@@ -49,7 +49,7 @@ local function tag(view: PetView.View): BillboardGui?
 	local gui = Instance.new("BillboardGui")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(220, 36)
+	gui.Size = UDim2.fromOffset(320, 36)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, view.top + 1, 0)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 48
@@ -119,7 +119,7 @@ function BuddyView.step(now: number, dt: number, eye: Vector3, hidden: boolean)
 			end
 			local finish = if bits[2] and bits[2] ~= "" then bits[2] else nil
 			local view = Spare.make("buddy " .. player.UserId .. key, function(): PetView.View
-				return PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE })
+				return PetView.make(bits[1], folder(), finish, { lit = true, size = SIZE * Pets.scale(finish, true) })
 			end)
 			if not view then
 				continue
