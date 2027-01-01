@@ -37,19 +37,30 @@ local function ease(x: number): number
 	local k = math.clamp(x, 0, 1)
 	return k * k * (3 - 2 * k)
 end
--- What's just been hung (RealmKit.turning) goes up with the cocoon, `share` as fast as it does.
+-- What's just been hung (RealmKit.turning) goes up with the cocoon, `share` as fast as it does. (So it's moved by
+-- `follow` and not with everything else that turns, or it'd be a frame behind where it ought to be.)
 type Goes = { turner: any, at: CFrame, share: number }
 local function goes(s: R.Scene, share: number): Goes
-	local turner = s.turners[#s.turners]
+	local turner = table.remove(s.turners) :: any
+	local mine: R.Scene = s.things.mine or table.clone(s)
+	if not s.things.mine then
+		mine.turners, s.things.mine, s.things.goes = {}, mine, {}
+	end
+	turner.seed = #mine.turners * 1.7
+	table.insert(mine.turners, turner)
 	local g: Goes = { turner = turner, at = turner.at, share = share }
-	s.things.goes = s.things.goes or {}
 	table.insert(s.things.goes, g)
 	return g
 end
-local function follow(s: R.Scene, t: number)
-	for _, g: Goes in s.things.goes or {} do
+-- `also`: whatever else there is to do to any of them, before they're put where they are.
+local function follow(s: R.Scene, t: number, now: number, also: (() -> ())?)
+	for _, g: Goes in s.things.goes do
 		g.turner.at = g.at + V(0, (climb(t) - 0.5) * s.high * g.share, 0)
 	end
+	if also then
+		also()
+	end
+	R.step(s.things.mine, now)
 end
 
 -- A flat blade standing on `cf`, its point `long` up and its front towards +Z: a tongue of fire, a ray.
@@ -147,7 +158,7 @@ Fire.Deep = {
 			s.things.lids[if side < 0 then 1 else 2] = goes(s, 0.84)
 		end
 		-- (And its arms, in from every side.)
-		for k, x in { { 62, -66, 36, 0.45, -0.52, 26, 150, 9, 5 }, { 108, 46, 52, -2.25, 0.5, 26, 140, 8, 4 }, { 32, 104, 70, 1.9, 0.55, 22, 130, 8, 4 } } do
+		for k, x in { { 62, -66, 36, 0.45, -0.52, 26, 150, 9, 4 }, { 108, 46, 52, -2.25, 0.5, 26, 140, 8, 3 }, { 32, 104, 70, 1.9, 0.55, 22, 130, 8, 3 } } do
 			for side = -1, 1, 2 do
 				R.turning(s, face(s, side * x[1], mid + x[2] + side * 2, x[3] - side * 2), { sway = V(0, 0, 0.08), rate = 0.6 }, function(on, at)
 					tentacle(on, at * A(0, 0, -side * x[4]), x[6], x[7], -side * x[5], x[8], x[9], hide, tip, acid)
@@ -156,12 +167,13 @@ Fire.Deep = {
 			end
 		end
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
-		for k, g: Goes in s.things.lids or {} do
+	step = function(s, t, now)
+		follow(s, t, now, function()
 			local open = ease((t - 0.06) / 0.16)
-			g.turner.at += V(0, (if k == 1 then -1 else 1) * (2 + open * 44), 0)
-		end
+			for k, g: Goes in s.things.lids do
+				g.turner.at += V(0, (if k == 1 then -1 else 1) * (2 + open * 44), 0)
+			end
+		end)
 	end,
 }
 
@@ -176,8 +188,8 @@ Fire.Carnival = {
 	build = function(s)
 		local pink, cyan, gold = rgb(232, 8, 116), rgb(0, 140, 226), rgb(240, 150, 6)
 		R.turning(s, face(s, 0, s.high / 2 + 10, 118), { spin = V(0, 0, 0.9) }, function(on, at)
-			R.hoop(on, at, 168, 9, 4, { pink, cyan }, 20, LIT)
-			R.hoop(on, at, 78, 4, 3, { gold }, 12, LIT)
+			R.hoop(on, at, 168, 9, 4, { pink, cyan }, 18, LIT)
+			R.hoop(on, at, 78, 4, 3, { gold }, 10, LIT)
 			for k = 1, 5 do
 				Kit.block(on, "Spoke", V(2.6, 166, 2), at * A(0, 0, k / 5 * PI), rgb(90, 24, 200), LIT)
 			end
@@ -195,8 +207,8 @@ Fire.Carnival = {
 			end)
 		end
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
+	step = function(s, t, now)
+		follow(s, t, now)
 	end,
 }
 
@@ -252,8 +264,8 @@ Fire.Clockwork = {
 			end)
 		end
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
+	step = function(s, t, now)
+		follow(s, t, now)
 	end,
 }
 
@@ -293,8 +305,8 @@ Fire.Goldgate = {
 			Kit.cylinder(on, "Ring", 168, 6, at * CF(0, 0, -2) * flat, glow, LIT)
 			Kit.cylinder(on, "Ring", 161, 6, at * CF(0, 0, -1) * flat, black, SOFT)
 			Kit.cylinder(on, "Ring", 119, 6, at * flat, glow, LIT)
-			for k = 1, 10 do
-				sign(on, at * A(0, 0, (k - 1) / 10 * PI * 2) * CF(0, 70, 2.6), 15, 2.6, k, rgb(255, 176, 30))
+			for k = 1, 9 do
+				sign(on, at * A(0, 0, (k - 1) / 9 * PI * 2) * CF(0, 70, 2.6), 15, 2.6, k, rgb(255, 176, 30))
 			end
 			-- (What's behind it.)
 			Kit.cylinder(on, "Sun", 112, 6, at * CF(0, 0, 1) * flat, rgb(220, 60, 0), LIT)
@@ -329,12 +341,13 @@ Fire.Goldgate = {
 			goes(s, 0.8)
 		end
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
-		local open = ease((t - 0.3) / 0.36)
-		for k, g: Goes in s.things.doors or {} do
-			g.turner.at *= A(0, (if k == 1 then -1 else 1) * open * 1.9, 0)
-		end
+	step = function(s, t, now)
+		follow(s, t, now, function()
+			local open = ease((t - 0.3) / 0.36)
+			for k, g: Goes in s.things.doors do
+				g.turner.at *= A(0, (if k == 1 then -1 else 1) * open * 1.9, 0)
+			end
+		end)
 	end,
 }
 
@@ -395,12 +408,13 @@ Fire.Dragonbone = {
 			Kit.egg(on, "Throat", V(74, 62, 16), at * CF(0, 6, -6), blue, LIT)
 			Kit.egg(on, "Throat", V(44, 36, 16), at * CF(0, 6, 2), pale, LIT)
 		end)
-		s.things.jaw = { turner = s.turners[#s.turners], at = s.turners[#s.turners].at }
+		s.things.jaw = goes(s, 0)
 	end,
-	step = function(s, t, _now)
-		local jaw = s.things.jaw
-		-- (Wide open, and shut behind it.)
-		jaw.turner.at = jaw.at * A(0.68 - 0.5 * ease((t - 0.84) / 0.14), 0, 0)
+	step = function(s, t, now)
+		follow(s, t, now, function()
+			-- (Wide open, and shut behind it.)
+			s.things.jaw.turner.at *= A(0.68 - 0.5 * ease((t - 0.84) / 0.14), 0, 0)
+		end)
 	end,
 	path = function(_s, t, now)
 		local k = ease(t)
@@ -425,7 +439,7 @@ Fire.Nebula = {
 		-- (Nearest last: how far off it is, how high the hole in it is, and the two shades of it.)
 		for k, x in {
 			{ 168, 58, rgb(240, 110, 4), rgb(255, 146, 16) }, { 128, 62, rgb(210, 10, 96), rgb(240, 34, 126) },
-			{ 88, 56, rgb(110, 6, 168), rgb(140, 16, 200) }, { 50, 47, rgb(12, 12, 120), rgb(22, 30, 170) },
+			{ 88, 56, rgb(110, 6, 168), rgb(140, 16, 200) }, { 50, 54, rgb(12, 12, 120), rgb(22, 30, 170) },
 		} :: { { any } } do
 			R.turning(s, face(s, 0, mid, x[1]), { sway = V(0, 0, 0.05), rate = 0.3 + k * 0.05 }, function(on, at)
 				for n = 1, 14 do
@@ -453,8 +467,8 @@ Fire.Nebula = {
 			Kit.egg(s.home, "Star", V(long * 2, long * 0.14, long * 0.14), cf, WHITE, LIT)
 		end
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
+	step = function(s, t, now)
+		follow(s, t, now)
 	end,
 }
 
@@ -493,14 +507,15 @@ Fire.Nova = {
 			R.hoop(on, at, 132, 3.4, 3.4, { rgb(0, 90, 230), rgb(60, 170, 255) }, 20, LIT)
 		end)
 	end,
-	step = function(s, t, _now)
-		follow(s, t)
-		for _, x in s.things.shells or {} do
-			-- (How big it looks, out of one: a spark, and then nearly all of it at once.)
-			local k = math.clamp((t - 0.14 - x.slow * 0.3) / (0.34 + x.slow), 0, 1)
-			local size = 0.3 + 0.7 * (1 - (1 - k) ^ 3) + t * 0.16
-			x.g.turner.at *= CF(0, 0, -((x.near + 22) / size - 22))
-		end
+	step = function(s, t, now)
+		follow(s, t, now, function()
+			for _, x in s.things.shells do
+				-- (How big it looks, out of one: a spark, and then nearly all of it at once.)
+				local k = math.clamp((t - 0.14 - x.slow * 0.3) / (0.34 + x.slow), 0, 1)
+				local size = 0.3 + 0.7 * (1 - (1 - k) ^ 3) + t * 0.16
+				x.g.turner.at *= CF(0, 0, -((x.near + 22) / size - 22))
+			end
+		end)
 	end,
 }
 
