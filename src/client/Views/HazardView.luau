@@ -9,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Vespera = require(ReplicatedStorage.Shared.Vespera)
-local Effects = require(script.Parent.Parent.Fx.Effects)
+local Gales = require(script.Parent.Parent.Fx.Gales)
 
 local HazardView = {}
 
@@ -137,14 +137,11 @@ function DRAW.circle(h, use, y)
 		end
 	end, function()
 		if h.kind == "Petals" then
-			Effects.bits(at + V(0, 1, 0), { rgb(232, 110, 214), TEAL }, 4, 18, 0.6, 0.5)
+			Gales.petal(at, h.reach)
+		elseif storm then
+			Gales.storm(at, h.reach)
 		elseif h.kind == "Slash" then
-			for k = 0, 5 do
-				local a = k * math.pi / 3 + turn
-				local from = at + V(math.sin(a), 0.4, math.cos(a)) * h.reach * 0.5
-				Effects.streak(from, at + V(math.sin(a + 0.95) * h.reach, 2.4, math.cos(a + 0.95) * h.reach), if k % 2 == 0 then HOT else TEAL, 1.2, 0.3)
-			end
-			Effects.ring(at + V(0, 1.4, 0), HOT, h.reach * 2.2, 0.35)
+			Gales.slash(at, h.reach)
 		end
 	end, 0.32
 end
@@ -236,13 +233,9 @@ function DRAW.cone(h, use, y)
 		end
 	end, function()
 		if not sector then
-			for k = 0, 6 do
-				local a = math.rad(wide - k / 6 * wide * 2)
-				local way = (face * A(0, a, 0)).LookVector
-				Effects.streak(at + way * 5 + V(0, 1.5 + (k % 3), 0), at + way * h.reach + V(0, 2 + (k % 3), 0), if k % 2 == 0 then WHITE else TEAL, 1.4, 0.4)
-			end
+			Gales.gale(at, h.look, wide, h.reach)
 		else
-			Effects.bits(at + h.look * h.reach * 0.5, { rgb(110, 40, 150), ROSE }, 14, 30, 1, 0.8)
+			Gales.thorns(at, h.look, wide, h.reach)
 		end
 	end, 0.52
 end
@@ -297,8 +290,7 @@ function DRAW.line(h, use, y)
 		end
 	end, function()
 		if not h.turn then
-			Effects.streak(at + V(0, 3, 0), at + h.look * h.reach + V(0, 3, 0), VIOLET, 5, 0.5)
-			Effects.streak(at + V(0, 4, 0), at + h.look * h.reach + V(0, 4, 0), TEAL, 2, 0.4)
+			Gales.dive(at, h.look, h.reach, h.wide)
 		end
 	end, 0.32
 end
@@ -333,8 +325,7 @@ function DRAW.ring(h, use, y)
 			p.Transparency = if on then 0.2 else 1
 		end
 	end, function()
-		Effects.ring(at + V(0, 0.6, 0), WHITE, 26, 0.35)
-		Effects.bits(at + V(0, 0.6, 0), { HOT, VIOLET }, 8, 22, 0.6, 0.5)
+		Gales.wave(at)
 	end, 0
 end
 
