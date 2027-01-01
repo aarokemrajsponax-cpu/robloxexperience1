@@ -365,7 +365,7 @@ Heavens.Heaven = {
 	name = "HEAVEN'S GATES",
 	sky = { top = rgb(14, 50, 200), mid = rgb(50, 130, 255), low = rgb(255, 206, 130) },
 	light = R.light(rgb(186, 176, 180), rgb(255, 240, 210), { bright = 2.6, bloom = 0.6 }),
-	skin = { wrap = rgb(255, 186, 60), edge = rgb(190, 96, 20), glow = WHITE },
+	skin = { wrap = rgb(50, 110, 255), edge = rgb(20, 40, 170), glow = WHITE },
 	lines = rgb(255, 246, 214),
 	shot = "side",
 	long = 1.35,
@@ -457,8 +457,8 @@ local GLOBE, UNDER = 128, -345
 Heavens.Throw = {
 	name = "HANDS OF LIGHT",
 	sky = { top = rgb(6, 14, 90), mid = rgb(20, 70, 200), low = rgb(255, 170, 90), stars = 70 },
-	light = R.light(rgb(206, 190, 200), rgb(255, 236, 200), { bright = 2.4, bloom = 0.6 }),
-	skin = { wrap = WHITE, edge = rgb(255, 196, 90), glow = rgb(255, 246, 214) },
+	light = R.light(rgb(160, 156, 200), rgb(255, 230, 190), { bright = 2.4, bloom = 0.6 }),
+	skin = { wrap = rgb(96, 70, 240), edge = rgb(40, 20, 140), glow = rgb(255, 214, 110) },
 	lines = rgb(255, 240, 200),
 	shot = "front",
 	build = function(s)
@@ -482,26 +482,25 @@ Heavens.Throw = {
 			end
 			hands[side] = {
 				palm = R.turning(s, o, {}, function(on, at)
-					Kit.egg(on, "Halo", V(56, 74, 4), at * CF(side * 17, 8, 9), GOLD, glow(0.72))
-					Kit.egg(on, "Palm", V(27, 30, 11), at * CF(side * 13.5, 1, 0), PALE, SOFT)
+					Kit.egg(on, "Palm", V(25, 29, 10), at * CF(side * 13, 1, 0), PALE, SOFT)
 					Kit.egg(on, "Heel", V(20, 22, 13), at * CF(side * 13.5, -9, -0.6), PALE, SOFT)
 					R.bar(on, at * V(side * 13.5, -8, 0), at * V(side * 24, -84, 16), 15, PALE, SOFT, true)
-					R.hoop(on, CFrame.lookAt(at * V(side * 15.6, -23, 3), at * V(side * 24, -84, 16)), 14.5, 2.6, 5, { GOLD }, 8)
+					R.disc(on, CFrame.lookAt(at * V(side * 15.4, -22, 3), at * V(side * 24, -84, 16)), 17, GOLD, { shadow = false, shine = 0.15 }, 6)
 					R.bar(on, at * V(side * 22, -8, -2), at * V(side * 33, 5, -5), 7.6, PALE, SOFT, true)
-					R.bar(on, at * V(side * 32, 3, -4.6), at * V(side * 34, 17, -8), 6.4, GOLD, LIT, true)
+					R.bar(on, at * V(side * 32, 3, -4.6), at * V(side * 35, 18, -8), 6.2, GOLD, { shadow = false, shine = 0.15 }, true)
 				end),
 				near = R.turning(s, o, {}, function(on, at)
 					for k = 0, 3 do
 						local from, way = finger(k)
 						from -= V(0, 10, 0)
-						R.bar(on, at * (from - way * 5), at * (from + way * (15 + k % 3)), 7.6, PALE, SOFT, true)
+						R.bar(on, at * (from - way * 5), at * (from + way * (17 + k % 3 * 1.6)), 7, PALE, SOFT, true)
 					end
 				end),
 				tips = R.turning(s, o, {}, function(on, at)
 					for k = 0, 3 do
 						local from, way = finger(k)
-						from += way * (13 + k % 3) - V(0, 24, 0)
-						R.bar(on, at * (from - way * 2), at * (from + way * (12 + k % 3)), 6.4, GOLD, LIT, true)
+						from += way * (15 + k % 3 * 1.6) - V(0, 25, 0)
+						R.bar(on, at * (from - way * 2), at * (from + way * (14 + k % 3)), 5.9, GOLD, { shadow = false, shine = 0.15 }, true)
 					end
 				end),
 			}
@@ -543,7 +542,7 @@ Heavens.Throw = {
 		for side, h in s.things.hands do
 			local palm = s.base * CF(side * apart, held + wind * 34 - hit * 40, 5 + wind * 7 - hit * 6) * A(0.5 + wind * 0.45 - hit * 2.7, 0, -side * open * 0.12)
 			local near = palm * CF(0, 10, 0) * A(-bend, 0, 0)
-			h.palm.CFrame, h.near.CFrame, h.tips.CFrame = palm, near, near * CF(0, 14, 0) * A(-bend * 1.2, 0, 0)
+			h.palm.CFrame, h.near.CFrame, h.tips.CFrame = palm, near, near * CF(0, 15, 0) * A(-bend * 1.2, 0, 0)
 		end
 		local eye = s.at + V(0, 22, -12)
 		local middle = V(0, UNDER, 8)

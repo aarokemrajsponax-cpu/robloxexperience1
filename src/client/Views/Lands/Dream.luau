@@ -3,6 +3,7 @@
 -- top of them something that lives up there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local R = require(script.Parent.Parent.RealmKit)
 
@@ -240,6 +241,239 @@ Dream.Houses = {
 				Kit.ball(on, "Lamp", 5.6, at * CF(0.6, 24.6, 6), rgb(255, 220, 110), LIT)
 			end)
 		end
+	end,
+}
+
+-- What lives up there: as big as the sky, and made of it. Horns like the two ends of a moon, wings with stars in them,
+-- water where its heart is. It comes up out of the clouds, shuts its claws on the cocoon, carries it up, has a look at
+-- it, has a look at you, and throws it down.
+-- (When, in seconds of the two and six tenths: it's out of the cloud; its claws are shut; it turns to you; it draws
+-- back; it lets go.)
+local LONG, OUT, SHUT, YOU, BACK, GO = 2.6, 0.72, 0.94, 1.5, 1.92, 2.1
+local function ease(x: number): number
+	local k = math.clamp(x, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+local function between(a: number, b: number, x: number): number
+	return a + (b - a) * x
+end
+-- Where its claws hold it, whether or not there's anything in them.
+local function grip(T: number): Vector3
+	local up = math.clamp((T - SHUT) / (BACK - SHUT), 0, 1)
+	local beat = math.sin((T - SHUT) * math.pi * 2 / 0.44) * 5 * ease((T - SHUT) / 0.1) * (1 - ease((T - YOU) / 0.2))
+	local back, throw = ease((T - BACK) / (GO - BACK - 0.03)), ease((T - GO + 0.03) / 0.1)
+	-- (Held up beside its face, while it looks at you.)
+	local show = ease((T - YOU) / 0.2)
+	return V(-34 * show * (1 - back), 26 + 8 * ease(T / SHUT) + 150 * ease(up) + beat + show * 15 + back * 18 - throw * 62, back * 14 - show * 12 - throw * 6)
+end
+local function thrown(T: number): Vector3
+	if T < GO then
+		return grip(T)
+	end
+	local d = T - GO
+	return grip(GO) - V(0, 210 * d + 330 * d * d, math.min(d * 240, 44))
+end
+local S_, W_, F1, F2, F3, B_ = V(0, 0, 0), V(78, 56, 0), V(236, 92, 0), V(200, -14, 0), V(104, -62, 0), V(0, -32, 0)
+Dream.Claws = {
+	name = "THE NIGHT DRAGON",
+	sky = { top = rgb(8, 20, 110), mid = rgb(40, 120, 240), low = rgb(170, 236, 255), disc = { colour = rgb(196, 230, 255), size = 0.78, x = 0.5, y = 0.34, ring = rgb(90, 180, 255) }, stars = 40 },
+	light = R.light(rgb(130, 130, 200), rgb(200, 226, 255), { bright = 2.2 }),
+	skin = { wrap = rgb(255, 176, 50), edge = rgb(236, 70, 90), glow = rgb(255, 240, 170) }, -- (the one warm thing there)
+	lines = rgb(220, 246, 255),
+	shot = "front",
+	build = function(s)
+		-- (Every piece of it, with the joint it goes with and where it is from that.)
+		local all: { { p: BasePart, joint: string, off: CFrame } } = {}
+		local NIGHT, DUSK, WATER, HORN = rgb(34, 30, 112), rgb(64, 44, 168), rgb(0, 130, 255), rgb(214, 240, 255)
+		local function of(joint: string, make: (on: Instance) -> ())
+			local m = Kit.model(s.home, joint)
+			make(m)
+			for _, d in m:GetDescendants() do
+				if d:IsA("BasePart") then
+					table.insert(all, { p = d, joint = joint, off = d.CFrame })
+				end
+			end
+		end
+		of("head", function(on)
+			Kit.egg(on, "Skull", V(20, 17, 30), CF(0, 0, 3), NIGHT, SOFT)
+			Kit.wedge(on, "Muzzle", V(12.5, 11, 38), CF(0, -0.6, -17), DUSK, SOFT)
+			Kit.wedge(on, "Nose", V(8, 7, 30), CF(0, 2.4, -12), NIGHT, SOFT)
+			Kit.egg(on, "Throat", V(10, 3.4, 30), CF(0, -6, -16), WATER, LIT)
+			for side = -1, 1, 2 do
+				R.bar(on, V(side * 3, 3.2, -19), V(side * 13, 11, 3), 5, NIGHT, SOFT, true)
+				Kit.egg(on, "Eye", V(6.5, 3.2, 10), CF(side * 7.6, 2.8, -9) * A(0, side * 0.35, side * 0.42), WHITE, LIT)
+				R.bar(on, V(side * 8, -2, 4), V(side * 27, 4, 26), 7, DUSK, SOFT, true)
+				R.bar(on, V(side * 6, 6, 4), V(side * 22, 20, 12), 7.4, NIGHT, SOFT, true)
+				R.bar(on, V(side * 20, 17, 11), V(side * 27, 38, 10), 5.6, DUSK, SOFT, true)
+				R.bar(on, V(side * 27, 35, 10.5), V(side * 16, 54, 2), 3.6, HORN, LIT, true)
+				R.bar(on, V(side * 4.6, -5, -32), V(side * 4.2, -13, -33), 2.6, WHITE, SOFT, true)
+			end
+		end)
+		of("jaw", function(on)
+			Kit.egg(on, "Jaw", V(12, 6, 38), CF(0, -3, -13), NIGHT, SOFT)
+			Kit.egg(on, "Tongue", V(8, 3, 30), CF(0, -0.9, -13), WATER, LIT)
+		end)
+		of("body", function(on)
+			Kit.egg(on, "Chest", V(36, 46, 34), CF(), NIGHT, SOFT)
+			for k = 1, 3 do
+				-- (Plates down the front of it, with the water showing through.)
+				Kit.egg(on, "Plate", V(25 - math.abs(k - 2) * 5, 8, 8), CF(0, 24 - k * 12, -14.5 + math.abs(k - 2) * 2.6), WATER, LIT)
+			end
+		end)
+		for k = 1, 5 do
+			of("neck" .. k, function(on)
+				Kit.egg(on, "Neck", V(21 - k * 1.8, 21 - k * 1.8, 29), CF(), if k % 2 == 0 then DUSK else NIGHT, SOFT)
+			end)
+		end
+		for k = 1, 4 do
+			of("tail" .. k, function(on)
+				Kit.egg(on, "Tail", V(20 - k * 4, 20 - k * 4, 34), CF(), if k % 2 == 0 then DUSK else NIGHT, SOFT)
+			end)
+		end
+		for side = -1, 1, 2 do
+			local function at(v: Vector3, from: Vector3?): Vector3
+				local d = v - (from or Vector3.zero)
+				return V(d.X * side, d.Y, d.Z)
+			end
+			of("inner" .. side, function(on)
+				Kit.triangle(on, "Wing", at(S_), at(W_), at(F3 * 0.94), 1, rgb(30, 16, 120), LIT)
+				Kit.triangle(on, "Wing", at(S_), at(B_), at(F3 * 0.94), 1, rgb(18, 10, 84), LIT)
+				R.bar(on, at(S_ - V(6, 5, 0)), at(W_ + V(2, 2, 0)), 8, NIGHT, SOFT, true)
+				R.bar(on, at(W_), at(F3), 3, WATER, LIT, true)
+				Kit.ball(on, "Star", 2.6, CF(at(V(40, 4, -1.4))), WHITE, LIT)
+				Kit.ball(on, "Star", 1.8, CF(at(V(28, -18, -1.4))), WHITE, LIT)
+			end)
+			of("outer" .. side, function(on)
+				Kit.triangle(on, "Wing", at(W_, W_), at(F1 - V(6, 0, 0), W_), at(F2 * 0.95, W_), 1, rgb(74, 24, 190), LIT)
+				Kit.triangle(on, "Wing", at(W_, W_), at(F2 * 0.95, W_), at(F3 * 0.94, W_), 1, rgb(48, 20, 156), LIT)
+				R.bar(on, at(W_, W_), at(F1, W_), 5, NIGHT, SOFT, true)
+				R.bar(on, at(W_, W_), at(F2, W_), 3, WATER, LIT, true)
+				Kit.ball(on, "Star", 3, CF(at(V(92, 12, -1.4), W_)), WHITE, LIT)
+				Kit.ball(on, "Star", 2, CF(at(V(76, -16, -1.4), W_)), WHITE, LIT)
+			end)
+			of("foot" .. side, function(on)
+				Kit.egg(on, "Palm", V(10, 20, 14), CF(), NIGHT, SOFT)
+			end)
+			for k = 1, 2 do
+				-- (A talon: three pieces, each thinner, and only the point of it bright.)
+				of("talon" .. k .. side, function(on)
+					R.bar(on, V(0, 0, 3), V(0, 0, -11), 6.4, NIGHT, SOFT, true)
+				end)
+				of("bend" .. k .. side, function(on)
+					R.bar(on, V(0, 0, 2), V(0, 0, -10), 4.8, DUSK, SOFT, true)
+				end)
+				of("claw" .. k .. side, function(on)
+					R.bar(on, V(0, 0, 1.6), V(0, 0, -8), 2.7, HORN, LIT, true)
+				end)
+			end
+			of("thigh" .. side, function(on)
+				Kit.egg(on, "Thigh", V(15, 15, 34), CF(), NIGHT, SOFT)
+			end)
+			of("shin" .. side, function(on)
+				Kit.egg(on, "Shin", V(9, 9, 33), CF(), DUSK, SOFT)
+			end)
+		end
+		s.things.all = all
+		-- (The clouds it's under, and what it carries it up through.)
+		for k, x in { { -70, -16, 60, 150 }, { 66, -20, 66, 160 }, { 0, -28, 90, 210 }, { -96, 74, 100, 90 }, { 100, 104, 110, 96 }, { -84, 150, 96, 84 } } do
+			Kit.egg(s.home, "Cloud", V(x[4], x[4] * 0.3, x[4] * 0.5), s.base * CF(x[1], x[2], x[3]), if k % 2 == 0 then rgb(226, 244, 255) else rgb(170, 210, 255), SOFT)
+		end
+	end,
+	path = function(_, t, now)
+		local T = t * LONG
+		local spin = if T < SHUT then T * 3 elseif T < GO then SHUT * 3 else SHUT * 3 + (T - GO) * 16
+		return CF(thrown(T)) * A(if T > GO then (T - GO) * 8 else 0, spin, 0) * CF(0, math.sin(now * 2) * 0.1, 0)
+	end,
+	step = function(s, t, now)
+		local T = t * LONG
+		local hold = grip(T)
+		local out = math.clamp((T - 0.16) / (OUT - 0.16), 0, 1)
+		out = 1 - (1 - out) ^ 3
+		local spread = ease((T - 0.42) / 0.34)
+		local flap = (T - OUT - 0.08) * math.pi * 2 / 0.44
+		local beats = ease((T - OUT - 0.08) / 0.08) * (1 - ease((T - YOU) / 0.16))
+		local back, throw = ease((T - BACK) / (GO - BACK - 0.03)), ease((T - GO + 0.05) / 0.16)
+		-- (Its wings: up and folded; then out; then beating, the far half always a little behind; then up, and DOWN.)
+		local raise = between(1.2, 0.12, spread) + beats * (0.46 * math.cos(flap) - 0.06) + back * 0.5 - throw * 1.05
+		local fold = between(2.4, 0.04, spread) + beats * 0.45 * math.sin(flap) + throw * 0.3
+		local nominal = V(0, 34 + 150 * ease(math.clamp((T - SHUT) / (BACK - SHUT), 0, 1)), 0)
+		local chest = V(0, between(-120, nominal.Y + 37, out) - beats * 6 * math.sin(flap) + back * 8 - throw * 8, 36 - throw * 8)
+		local body = CF(chest) * A(-0.12 + back * 0.3 - throw * 0.5, 0, 0)
+		local J: { [string]: CFrame } = { body = body }
+
+		-- (Its head: over it; then round the side of it, for a good look; then at you.)
+		local look, you = ease((T - SHUT - 0.02) / 0.26), ease((T - YOU) / 0.2)
+		local over = chest + V(0, -6, -48)
+		local by = hold + V(40, 25, -8)
+		local face = nominal + V(0, 29, -34)
+		local where = over:Lerp(by, look):Lerp(face, you) + V(0, back * 10 + throw * 8, back * 8 + throw * 30)
+		local eyes = V(0, nominal.Y + 10, -96)
+		local at = eyes:Lerp(hold + V(0, 2, 0), look):Lerp(eyes, you):Lerp(hold - V(0, 60, 10), throw)
+		local head = CFrame.lookAt(where, at)
+		J.head = head
+		local roar = ease((T - YOU - 0.14) / 0.14) * (1 - ease((T - GO) / 0.3)) + ease((T - 0.5) / 0.14) * (1 - ease((T - 0.86) / 0.1))
+		J.jaw = head * CF(0, -5, 2) * A(-0.06 - roar * 0.62, 0, 0)
+		-- (A neck that bends to wherever its head is.)
+		local a, d = body * V(0, 16, -2), head * V(0, -1, 12)
+		local b, c = a + V(0, 24, 6), d + head.LookVector * -24 + V(0, 10, 6)
+		local function along(x: number): Vector3
+			local y = 1 - x
+			return a * y ^ 3 + b * 3 * y * y * x + c * 3 * y * x * x + d * x ^ 3
+		end
+		for k = 1, 5 do
+			local x = (k - 0.5) / 5
+			J["neck" .. k] = CFrame.lookAt(along(x), along(x + 0.1))
+		end
+		local was = body * V(0, -18, 8)
+		for k = 1, 4 do
+			local to = was + V(math.sin(now * 2.4 - k * 0.8) * (4 + k * 4), -24 + k * 2, 10 + k * 3)
+			J["tail" .. k] = CFrame.lookAt((was + to) / 2, to)
+			was = to
+		end
+
+		local shut = ease((T - SHUT + 0.14) / 0.14) * (1 - ease((T - GO + 0.01) / 0.07))
+		local reach = ease((T - 0.6) / (SHUT - 0.66))
+		for side = -1, 1, 2 do
+			local shoulder = body * CF(side * 13, 14, 2) * A(0, -side * (0.1 + 0.16 * beats * math.sin(flap) - throw * 0.3), side * raise)
+			J["inner" .. side] = shoulder
+			local hinge = V((F3.X - W_.X) * side, F3.Y - W_.Y, 0).Unit
+			J["outer" .. side] = shoulder * CF(W_.X * side, W_.Y, 0) * CFrame.fromAxisAngle(hinge, side * fold)
+			-- (Its claws: tucked up; out; shut round it, one hand's between the other's.)
+			local wide = 13 + (1 - shut) * 9
+			local tucked, there = body * V(side * 20, -24, -14), hold + V(side * wide, 1.2 - side * 1.5, 3)
+			local palm = CF(tucked:Lerp(there, reach)) * A(0.15 - (1 - reach) * 0.8, 0, side * 0.12)
+			J["foot" .. side] = palm
+			for k = 1, 2 do
+				-- (One over the top of it and one under, and room between to see what they've got.)
+				local up = 3 - k * 2
+				local first = palm * CF(-side, up * 7.4, -4) * A(up * between(0.35, 0.16, shut), side * between(-0.8, 0.1, shut), 0)
+				local second = first * CF(0, 0, -9.6) * A(-up * 0.12 * shut, side * between(0.3, 0.8, shut), 0)
+				J["talon" .. k .. side], J["bend" .. k .. side] = first, second
+				J["claw" .. k .. side] = second * CF(0, 0, -8.6) * A(-up * 0.2 * shut, side * between(0.3, 0.75, shut), 0)
+			end
+			local hip, ankle = body * V(side * 13, -19, 2), palm * V(side * 2, 6, 4)
+			local way = ankle - hip
+			local far = math.min(way.Magnitude, 55)
+			local bend = math.sqrt(math.max(0, 28 * 28 - far * far / 4))
+			local knee = (hip + ankle) / 2 + V(side * 0.8, 0.5, 0.33).Unit * bend
+			J["thigh" .. side] = CFrame.lookAt((hip + knee) / 2, knee)
+			J["shin" .. side] = CFrame.lookAt((knee + ankle) / 2, ankle)
+		end
+		local parts, to = {}, {}
+		for k, x in s.things.all do
+			parts[k], to[k] = x.p, s.base * J[x.joint] * x.off
+		end
+		Workspace:BulkMoveTo(parts, to, Enum.BulkMoveMode.FireCFrameChanged)
+	end,
+	view = function(_, t, _, c)
+		local T = t * LONG
+		local calm = V(0, 34 + 150 * ease(math.clamp((T - SHUT) / (BACK - SHUT), 0, 1)), 0)
+		local away, carried, you, gone = ease((T - 0.1) / 0.46), ease((T - SHUT) / 0.4), ease((T - YOU + 0.05) / 0.3), ease((T - GO + 0.02) / 0.26)
+		local eye = V(-5, 0, -25):Lerp(V(0, 2, -92), away):Lerp(V(-14, 4, -70), carried):Lerp(V(-6, 8, -92), you)
+		local look = V(0, 2, 0):Lerp(V(0, 26, 0), away):Lerp(V(9, 21, 0), carried):Lerp(V(-6, 36, 0), you)
+		local from = c:Lerp(calm, if T < GO then ease((T - 0.2) / 0.3) else 1)
+		-- (And then from underneath, well out in front: it's coming at you, with that over the two of you.)
+		return (from + eye):Lerp(c + V(7, -20, -34), gone), (from + look):Lerp(c + V(0, 21, 6), gone)
 	end,
 }
 
