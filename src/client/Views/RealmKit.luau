@@ -97,6 +97,24 @@ function RealmKit.turning(s: Scene, at: CFrame, about: { spin: Vector3?, sway: V
 	table.insert(s.turners, { root = root :: BasePart, at = at, spin = about.spin or Vector3.zero, sway = about.sway or Vector3.zero, rate = about.rate or 0.5, rise = about.rise or 0, seed = #s.turners * 1.7 })
 	return root
 end
+-- The same, for a realm that says for itself where its middle is (change `at` in what's handed back).
+function RealmKit.group(s: Scene, at: CFrame, build: (on: Model, at: CFrame) -> ()): Turner
+	RealmKit.turning(s, s.base * at, {}, build)
+	return s.turners[#s.turners]
+end
+-- How high the middle of something enormous is, if it's to stay in the picture: some of the way up with the cocoon.
+function RealmKit.beside(s: Scene, pace: number): number
+	return 30 + s.high / 2 * (1 - pace) + s.at.Y * pace
+end
+-- How far through it anybody's ever been: what has opened stays open, for the way down.
+function RealmKit.furthest(s: Scene, t: number): number
+	s.things.most = math.max(s.things.most or 0, t)
+	return s.things.most
+end
+function RealmKit.ease(x: number): number
+	local k = math.clamp(x, 0, 1)
+	return k * k * (3 - 2 * k)
+end
 function RealmKit.step(s: Scene, now: number)
 	for _, x in s.turners do
 		local w = math.sin(now * x.rate * math.pi * 2 + x.seed)

@@ -15,24 +15,8 @@ local TAU = math.pi * 2
 
 local Strange: { [string]: R.Realm } = {}
 
-local function ease(x: number): number
-	local k = math.clamp(x, 0, 1)
-	return k * k * (3 - 2 * k)
-end
--- How high the middle of something enormous is, if it's to stay in the picture: most of the way up with the cocoon.
-local function beside(s: R.Scene, pace: number): number
-	return 30 + 75 * (1 - pace) + s.at.Y * pace
-end
--- How far through it anybody's ever been: what has opened stays open, for the way down.
-local function furthest(s: R.Scene, t: number): number
-	s.things.most = math.max(s.things.most or 0, t)
-	return s.things.most
-end
--- Parts of something that's moved as one: `build` makes them round the middle it's given.
-local function group(s: R.Scene, at: CFrame, build: (on: Model, at: CFrame) -> ()): any
-	R.turning(s, s.base * at, {}, build)
-	return s.turners[#s.turners]
-end
+local ease, beside, furthest, group = R.ease, R.beside, R.furthest, R.group
+
 -- Some of a circle, in bars, round the look of `cf`. `from`, `to`: degrees, from straight up.
 local function curve(on: Instance, cf: CFrame, far: number, from: number, to: number, thick: number, bars: number, colour: Color3, look: Kit.Look?)
 	local step = math.rad(to - from) / bars
@@ -516,14 +500,14 @@ Strange.Aurora = {
 					-- (Where it's folded away from whoever's looking there's more of it to see through, and it's brighter.)
 					-- (And it thins out to nothing at both ends.)
 					local thin = math.min(0.7, 0.3 * math.abs(flat.X) / flat.Magnitude + (k * 0.618034 % 1) * 0.18 + 0.5 * math.abs(2 * k / folds - 1) ^ 5)
-					R.veil(on, cf * CFrame.lookAt((a + b) / 2, (a + b) / 2 + flat:Cross(V(0, 1, 0)) * (if flat.X < 0 then 1 else -1)), flat.Magnitude * 1.02, high * (0.8 + (k * 0.4142 % 1) * 0.4), { GREEN, GREEN, TEAL, TEAL, TEAL, VIOLET, VIOLET, VIOLET, RED, RED, RED }, { 1, thin * 0.7, 0.05 + thin, 0.14 + thin, 0.22 + thin, 0.3 + thin, 0.3 + thin, 0.3 + thin, 0.34 + thin * 0.9, 0.7 + thin * 0.3, 1 })
+					R.veil(on, cf * CFrame.lookAt((a + b) / 2, (a + b) / 2 + flat:Cross(V(0, 1, 0)) * (if flat.X < 0 then 1 else -1)), flat.Magnitude * 1.006, high * (0.8 + (k * 0.4142 % 1) * 0.4), { GREEN, GREEN, TEAL, VIOLET, VIOLET, VIOLET, RED, RED, RED }, { 1, thin * 0.6, 0.2 + thin, 0.24 + thin, 0.22 + thin, 0.24 + thin, 0.28 + thin, 0.6 + thin * 0.5, 1 })
 				end
 			end)
 		end
-		curtain("near", 20, 210, function(x)
+		curtain("near", 20, 165, function(x)
 			return V(250 - x * 520, math.sin(x * 9) * 16 + x * 44, 150 + math.sin(x * 15 + 0.6) * 38 - x * 50)
 		end)
-		curtain("far", 14, 170, function(x)
+		curtain("far", 14, 190, function(x)
 			return V(-380 + x * 760, math.sin(x * 9 + 2) * 14, 250 + math.sin(x * 12) * 40)
 		end)
 		s.things.world = group(s, CF(0, 0, 160), function(on, at)
