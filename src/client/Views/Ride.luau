@@ -249,7 +249,7 @@ local function ready(r: Ride, name: string, now_: boolean?): Stage?
 		local realm = Realms.get(name)
 		local home = Instance.new("Folder")
 		home.Name = name
-		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {} }
+		local scene: RealmKit.Scene = { home = home, base = r.stage, high = HIGH, random = Random.new(#name * 7 + string.byte(name)), turners = {}, things = {}, at = Vector3.zero }
 		realm.build(scene)
 		return { realm = realm, scene = scene }
 	end
@@ -505,6 +505,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	Swell.to(r.egg, SIZE)
 	CocoonView.pose(r.cocoon, place, now, 2.4)
 	r.at = place.Position
+	s.at = r.stage:PointToObjectSpace(r.at)
 
 	-- What goes with it.
 	local beam, core = r.beam, r.core

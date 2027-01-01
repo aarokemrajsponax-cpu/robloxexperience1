@@ -27,6 +27,7 @@ export type Scene = {
 	random: Random,
 	turners: { Turner },
 	things: { [string]: any }, -- whatever a realm of its own needs to find again
+	at: Vector3, -- where the cocoon is (from `base`; as of the frame before)
 }
 
 -- How a cocoon looks while it's in there.
@@ -101,6 +102,48 @@ function RealmKit.step(s: Scene, now: number)
 		local w = math.sin(now * x.rate * math.pi * 2 + x.seed)
 		x.root.CFrame = x.at * CF(0, w * x.rise, 0) * A(x.spin.X * now + x.sway.X * w, x.spin.Y * now + x.sway.Y * w, x.spin.Z * now + x.sway.Z * w)
 	end
+end
+
+-- A bar from one place to another (both from `base`), `wide` as it's seen and `deep` the other way.
+function RealmKit.rod(s: Scene, on: Instance, a: Vector3, b: Vector3, wide: number, deep: number, colour: Color3, look: Kit.Look?): Part
+	local along = (b - a).Unit
+	return Kit.block(on, "Rod", V(wide, deep, (b - a).Magnitude), s.base * CFrame.lookAt((a + b) / 2, b, if math.abs(along.Z) > 0.9 then V(0, 1, 0) else V(0, 0, 1)), colour, look or RealmKit.LIT)
+end
+-- A flat round plate, facing along `cf`'s look.
+function RealmKit.plate(on: Instance, cf: CFrame, across: number, thick: number, colour: Color3, look: Kit.Look?): Part
+	return Kit.cylinder(on, "Plate", across, thick, cf * A(math.pi / 2, 0, 0), colour, look or RealmKit.LIT)
+end
+
+-- Light standing on `cf` with nothing holding it up: brightest along its foot, and fading away to nothing. One
+-- part that isn't seen, painted on the side that whoever's looking is on. `colours` and `fades` go up it.
+function RealmKit.veil(on: Instance, cf: CFrame, wide: number, high: number, colours: { Color3 }, fades: { number }): Part
+	local p = Kit.block(on, "Veil", V(wide, high, 0.2), cf * CF(0, high / 2, 0), colours[1], { fade = 1, shadow = false })
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Paint"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(50, 200)
+	gui.LightInfluence = 0
+	gui.MaxDistance = 2000
+	local light = Instance.new("Frame")
+	light.Name = "Light"
+	light.Size = UDim2.fromScale(1, 1)
+	light.BorderSizePixel = 0
+	light.BackgroundColor3 = Color3.new(1, 1, 1)
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = -90
+	local c, f = {}, {}
+	for k, x in colours do
+		c[k] = ColorSequenceKeypoint.new((k - 1) / (#colours - 1), x)
+	end
+	for k, x in fades do
+		f[k] = NumberSequenceKeypoint.new((k - 1) / (#fades - 1), x)
+	end
+	shade.Color, shade.Transparency = ColorSequence.new(c), NumberSequence.new(f)
+	shade.Parent = light
+	light.Parent = gui
+	gui.Parent = p
+	return p
 end
 
 -- A spike standing on `cf`, its point `long` up. (`thin`: one blade of it, for far away; otherwise two, crossed.)
