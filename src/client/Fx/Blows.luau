@@ -473,7 +473,7 @@ end
 ---------------------------------------------------------------------------------------------------
 type Top = { s: Ink.Show, g: Ink.Group, ground: Ink.Group, up: Ink.Group }
 -- White hot, black going round it, needles to the edge of the screen, and the floor in pieces.
-local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, level: number, size: number, life: number, whole: boolean?): Top?
+local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, level: number, size: number, life: number, whole: boolean?, behind: Color3?): Top?
 	local s = Ink.begin(life, level)
 	if not s then
 		return nil
@@ -488,6 +488,9 @@ local function top(at: Vector3, feet: Vector3, colour: Color3, pale: Color3, lev
 	if not calm then
 		Marks.swirl(g, { n = if level == 3 then 9 else 4, r = 4.6 * size, w = 1.7 * size, life = 0.62, spin = 3.4, sweep = 2.1, grow = 0.95 })
 		Marks.swirl(g, { n = if level == 3 then 3 else 1, r = 3.7 * size, w = 0.9 * size, life = 0.5, spin = 4, sweep = 1.8, colour = pale, z = -0.3, grow = 0.8 })
+	end
+	if level >= 2 and not calm and not whole then
+		Marks.bang(g, { n = if level == 3 then 13 else 8, r = 8.2 * size, colour = behind or colour, life = 0.36, edge = 0.55 })
 	end
 	Marks.star(g, { n = if calm then 8 elseif level == 3 then 17 else 9, r0 = 2 * size, r1 = 11.5 * size, w = 0.95 * size, colour = colour, life = 0.42, edge = 0.4 })
 	Marks.core(g, { r = 2.3 * size, life = 0.15, rim = 0.5, swell = 0.3 })
@@ -533,7 +536,7 @@ function Blows.out(at: Vector3, way: Vector3?, own: boolean, me: boolean, more: 
 	end
 	local colour = if me then Palette.Red else KO
 	local many = math.clamp(more or 1, 1, 4)
-	local t = top(at, at - FEET, colour, rgb(255, 240, 190), level, (if level == 3 then 0.9 elseif level == 2 then 0.6 else 0.42) * (1 + (many - 1) * 0.1), 1.3)
+	local t = top(at, at - FEET, colour, Palette.Yellow, level, (if level == 3 then 0.95 elseif level == 2 then 0.62 else 0.42) * (1 + (many - 1) * 0.1), 1.3, false, if me then rgb(150, 16, 40) else rgb(255, 92, 20))
 	if t and way and level >= 2 then
 		-- (Right out of it, and up: three lines behind them as they go.)
 		local g = Ink.group(t.s, CFrame.new(at))
@@ -666,7 +669,7 @@ function Blows.steal(at: Vector3, from: Vector3?, colour: Color3, own: boolean, 
 	end
 	if close then
 		Effects.impact(if own then KO else Palette.Red)
-		Slashes.cut(if own then WHITE else rgb(255, 196, 190), if own then 11 else 8, 1.25)
+		Slashes.cut(if own then WHITE else rgb(255, 196, 190), if own then 9 else 7, 1)
 		Slashes.ink(if own then 1.3 else 1.2)
 	end
 end

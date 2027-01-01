@@ -1352,6 +1352,45 @@ function SHOW.fighting()
 	end
 	require("@lune/fs").writeFile(process.env.LOOK_CAM, "[" .. table.concat(shots, ",") .. "]")
 end
+-- What the biggest blows do to the screen itself, and the running total: LOOK_T seconds in, written to LOOK_CAM for
+-- tools/ui/render.py. (LOOK_LIST: `steal`, `robbed` or `out`, and then what's been done so far, hit by hit.)
+function SHOW.across()
+	local Slashes, Tally, Look = Load.module("src/client/Fx/Slashes"), Load.module("src/client/Fx/Tally"), Load.module("src/client/UI/Look")
+	local screen = Load.roblox.Instance.new("Folder")
+	local words = string.split(process.env.LOOK_LIST, " ")
+	Look.scale = 1
+	Slashes.mount(screen, Load.roblox.Vector2.new(1280, 720))
+	if words[1] == "steal" then
+		Slashes.cut(Palette.White, 11, 1.25)
+		Slashes.ink(1.3)
+	elseif words[1] == "robbed" then
+		Slashes.cut(Load.roblox.Color3.fromRGB(255, 196, 190), 8, 1.25)
+		Slashes.ink(1.2)
+	elseif words[1] == "out" then
+		Slashes.cut(Palette.White, 7, 1)
+		Slashes.ink(1)
+	end
+	local t = tonumber(process.env.LOOK_T)
+	for _ = 1, math.floor(t * 60 + 0.5) do
+		Slashes.step(1 / 60)
+	end
+	local gui = Load.roblox.Instance.new("ScreenGui")
+	gui.Name = "Counts"
+	gui.Parent = screen
+	local total = 0
+	for k = 2, #words do
+		total += tonumber(words[k])
+		Tally.clear()
+		Tally.add("x", total, V.new(0, 0, 0))
+		Tally.step(0.09 + k * 0.02)
+		local c = Tally.peek()[1]
+		local label = c.text
+		label.Parent = gui
+		label.Size = Load.roblox.UDim2.fromOffset(260, 130)
+		label.Position = Load.roblox.UDim2.fromOffset(60 + (k - 2) * 250, 560)
+	end
+	require("./draw").screen(screen, { 1280, 720 }, process.env.LOOK_CAM)
+end
 -- Somebody's pet, unleashed: LOOK_T seconds after the press; LOOK_PET whose coat's after a colon; LOOK_MAP where. The
 -- player's own camera is printed.
 function SHOW.giant()
