@@ -95,6 +95,9 @@ function Ascent.begin()
 	for _, s in slams do
 		s.on, s.label.Visible = false, false
 	end
+	if slams.luck then
+		slams.luck.label.Position = UDim2.new(0.5, 0, 1, if small then -54 else -112)
+	end
 	for _, p in parts.pips or {} do
 		p.BackgroundColor3, p.BackgroundTransparency = Look.INK, 0.35
 	end
@@ -115,6 +118,15 @@ function Ascent.luck(times: number, k: number)
 		if p then
 			p.BackgroundColor3, p.BackgroundTransparency = colour, 0
 		end
+	end
+end
+-- It's down: how lucky it is goes up to the top, out of the way of what there is to do, and stays there.
+function Ascent.landed()
+	local s = slams.luck
+	if s and s.on then
+		s.label.Position = UDim2.new(0.5, 0, 0, if small then 34 else 74)
+		s.label:SetAttribute("Fits", math.min(0.7, (s.label:GetAttribute("Fits") :: number) * 0.72))
+		s.age = 0
 	end
 end
 -- How high, and where on the screen the line is (0 to 1 down it). nil: no line.

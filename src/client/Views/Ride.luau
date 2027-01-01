@@ -21,6 +21,7 @@ local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Spare = require(script.Parent.Parent.Spare)
 local Ascent = require(script.Parent.Parent.UI.Ascent)
 local Look = require(script.Parent.Parent.UI.Look)
+local Backdrop = require(script.Parent.Backdrop)
 local CocoonView = require(script.Parent.CocoonView)
 local Mood = require(script.Parent.Mood)
 local RealmKit = require(script.Parent.RealmKit)
@@ -41,9 +42,10 @@ local HANG = 0.62 -- at the top, before it turns over
 local DROP = { each = 0.27, most = 2, last = 0.34 } -- coming down: a realm, all of it at most, and the last of it
 local LINES = 18
 local RINGS = 4 -- of light, running up the tube
+local TONGUES = 27 -- of fire, on the way down
 local AWAY = CF(0, -440, 0)
 
-type Leg = { kind: "tube" | "up" | "step" | "top" | "hang" | "down", name: string, long: number, gate: number }
+type Leg = { kind: "tube" | "up" | "step" | "top" | "hang" | "down", name: string, long: number, gate: number, high: number }
 type Stage = { realm: RealmKit.Realm, scene: RealmKit.Scene }
 export type Ride = {
 	home: Folder,
@@ -65,7 +67,7 @@ export type Ride = {
 	skin: { { p: BasePart, colour: Color3, material: Enum.Material, bright: number, lit: boolean } },
 	worn: string,
 	light: Mood.Light,
-	sky: { part: BasePart, gui: SurfaceGui, fade: UIGradient, disc: { Frame }, stars: { Frame }, bands: { Frame } }?,
+	sky: Backdrop.Backdrop?,
 	lines: { { p: BasePart, at: Vector3, fast: number } },
 	beam: BasePart?, core: BasePart?,
 	gate: { BasePart }, sign: TextLabel?, gateAt: CFrame?,
@@ -91,22 +93,22 @@ end
 -- `gates`, `times`, `boost`: what the server used (Shared/Luck). `short`: only a taste of it.
 function Ride.make(rarity: string, id: string, luck: { gates: number, times: number, boost: number? }, base: CFrame, nest: number, home: Folder, cocoon: CocoonView.View, egg: Swell.Swell, pace: number, short: boolean?): Ride
 	local plan = Climb.plan(rarity, id, luck.gates, short)
-	local legs: { Leg } = { { kind = "tube", name = "", long = TUBE, gate = 0 } }
+	local legs: { Leg } = { { kind = "tube", name = "", long = TUBE, gate = 0, high = 0 } }
 	for k, name in plan.road do
 		local last = k == #plan.road and k > 1
-		table.insert(legs, { kind = "up", name = name, long = (if k == 1 then EACH.first elseif last then EACH.last else EACH.usual) * (Realms.get(name).long or 1), gate = k })
+		table.insert(legs, { kind = "up", name = name, long = (if k == 1 then EACH.first elseif last then EACH.last else EACH.usual) * (Realms.get(name).long or 1), gate = math.max(0, k - plan.open), high = k })
 	end
 	for k, name in plan.ladder do
-		table.insert(legs, { kind = "step", name = name, long = EACH.step * (if k == #plan.ladder then 1.9 else 1) * (Realms.get(name).long or 1), gate = 0 })
+		table.insert(legs, { kind = "step", name = name, long = EACH.step * (if k == #plan.ladder then 1.9 else 1) * (Realms.get(name).long or 1), gate = 0, high = 0 })
 	end
 	if plan.top then
-		table.insert(legs, { kind = "top", name = plan.top, long = 2.6 * (Realms.get(plan.top).long or 1), gate = 0 })
+		table.insert(legs, { kind = "top", name = plan.top, long = 2.6 * (Realms.get(plan.top).long or 1), gate = 0, high = 0 })
 	else
-		table.insert(legs, { kind = "hang", name = legs[#legs].name, long = HANG, gate = 0 })
+		table.insert(legs, { kind = "hang", name = legs[#legs].name, long = HANG, gate = 0, high = 0 })
 	end
 	local each = math.min(DROP.each, DROP.most / #plan.down)
 	for k, name in plan.down do
-		table.insert(legs, { kind = "down", name = name, long = if k == #plan.down then DROP.last else each, gate = 0 })
+		table.insert(legs, { kind = "down", name = name, long = if k == #plan.down then DROP.last else each, gate = 0, high = 0 })
 	end
 	local r: Ride = {
 		home = home, base = base, stage = base * CF(0, OVER, 0) * A(0, math.pi, 0), nest = nest, cocoon = cocoon, egg = egg,
@@ -124,82 +126,9 @@ function Ride.make(rarity: string, id: string, luck: { gates: number, times: num
 	return r
 end
 
--- The sky: one wall behind everything, that's always straight ahead of whoever's looking.
-local DEEP = 430
-local function wall(r: Ride)
-	local part = Kit.block(r.home, "Sky", V(2000, 1000, 1), AWAY, WHITE, { shadow = false, fade = 1 }) -- (only what is painted on it is seen)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Paint"
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(1000, 500)
-	gui.LightInfluence = 0
-	gui.MaxDistance = 2000
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	local paint = Look.box(gui, "Sky", UDim2.fromScale(1, 1), nil, WHITE)
-	local fade = Look.shade(paint, WHITE, WHITE, 90)
-	local bands, stars, disc = {}, {}, {}
-	for k = 1, 2 do
-		-- (A sash of light, leaning across it.)
-		local b = Look.box(gui, "Band", UDim2.fromScale(1.5, 0.5), UDim2.fromScale(0.5, if k == 1 then 0.34 else 0.62), WHITE)
-		b.AnchorPoint = Vector2.new(0.5, 0.5)
-		b.Rotation = if k == 1 then -24 else -17
-		local soft = Look.shade(b, WHITE, WHITE, 90)
-		soft.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 1) })
-		b.ZIndex = 2
-		bands[k] = b
-	end
-	local random = Random.new(7)
-	for k = 1, 90 do
-		local size = if k % 9 == 0 then 4.5 elseif k % 3 == 0 then 2.6 else 1.6
-		local s = Look.box(gui, "Star", UDim2.fromOffset(size, size), UDim2.fromScale(random:NextNumber(0.14, 0.86), random:NextNumber(0.04, 0.96)), WHITE, if k % 4 == 0 then 0.35 else 0)
-		Look.round(s, -1)
-		s.ZIndex = 3
-		stars[k] = s
-	end
-	for k = 1, 4 do
-		local d = Look.box(gui, "Disc", UDim2.new(), nil, WHITE, ({ 0.88, 0.76, 0.55, 0 })[k])
-		d.AnchorPoint = Vector2.new(0.5, 0.5)
-		Look.round(d, -1)
-		d.ZIndex = 3 + k
-		disc[k] = d
-	end
-	gui.Parent = part
-	r.sky = { part = part :: BasePart, gui = gui, fade = fade, disc = disc, stars = stars, bands = bands }
-end
-local function paint(r: Ride, sky: RealmKit.Sky)
-	local w = r.sky
-	if not w then
-		return
-	end
-	w.fade.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, sky.top), ColorSequenceKeypoint.new(0.3, sky.top:Lerp(sky.mid, 0.3)), ColorSequenceKeypoint.new(0.56, sky.mid), ColorSequenceKeypoint.new(0.86, sky.low), ColorSequenceKeypoint.new(1, sky.low) })
-	for k, s in w.stars do
-		s.Visible = k <= (sky.stars or 0)
-	end
-	for k, b in w.bands do
-		local c = sky.bands and sky.bands[k]
-		b.Visible = c ~= nil
-		if c then
-			b.BackgroundColor3 = c
-		end
-	end
-	local about = sky.disc
-	for k, d in w.disc do
-		d.Visible = about ~= nil
-		if about then
-			-- (The wall's a good deal bigger than what's seen of it: this is where it is on the screen.)
-			local seen = 0.61
-			local size = about.size * seen * 500 * ({ 2.1, 1.6, 1.25, 1 })[k]
-			d.Size = UDim2.fromOffset(size, size)
-			d.Position = UDim2.fromScale(0.5 + (about.x - 0.5) * seen * 0.86, 0.5 + (about.y - 0.5) * seen)
-			d.BackgroundColor3 = if k == 4 then about.colour else about.ring or about.colour
-		end
-	end
-end
-
 -- Everything that goes with the cocoon, whichever realm it's in.
 local function tackle(r: Ride)
-	wall(r)
+	r.sky = Backdrop.make(r.home)
 	local random = Random.new(3)
 	for k = 1, LINES do
 		local turn, out = k * 2.4, 7 + random:NextNumber(0, 24)
@@ -228,8 +157,14 @@ local function tackle(r: Ride)
 	board.Parent = r.gate[1]
 	r.sign = sign
 	-- (Fire, for the way down: flames inside flames.)
-	for k = 1, 5 do
-		table.insert(r.fire, Kit.egg(r.home, "Fire", V(15 - k * 2.2, 44 - k * 6.4, 15 - k * 2.2), AWAY, WHITE, { material = Enum.Material.Neon, shadow = false, fade = if k == 5 then 0 else 0.5 }) :: BasePart)
+	-- (Tongues of it, each coming to a point, in three rings: red outside, then orange, then nearly white; and a few
+	-- black ones among the red, or it's only a glow.)
+	for k = 1, TONGUES do
+		local ring = (k - 1) % 3 + 1
+		local long = ({ 34, 25, 15 })[ring] * random:NextNumber(0.75, 1.2)
+		local wide = ({ 4.4, 3.6, 2.8 })[ring]
+		local colour = if k % 9 == 1 then Color3.fromRGB(20, 4, 6) else ({ Color3.fromRGB(255, 42, 12), Color3.fromRGB(255, 138, 20), Color3.fromRGB(255, 236, 150) })[ring]
+		table.insert(r.fire, Kit.wedge(r.home, "Fire", V(0.5, wide, long), AWAY, colour, RealmKit.LIT) :: BasePart)
 	end
 	-- (And the tube itself, over the nest.)
 	local glass = Kit.cylinder(r.home, "Glass", 9, 60, AWAY, Color3.fromRGB(190, 236, 255), { material = Enum.Material.Glass, shadow = false, fade = 0.72, shine = 0.2 })
@@ -260,6 +195,8 @@ local function ready(r: Ride, name: string, now_: boolean?): Stage?
 	return made
 end
 
+-- (Coming down it's so hot that it glows, whatever it's going through.)
+local HOT: RealmKit.Skin = { wrap = Color3.fromRGB(255, 120, 30), edge = Color3.fromRGB(150, 20, 10), glow = Color3.fromRGB(255, 244, 200), material = Enum.Material.Neon }
 local function wear(r: Ride, name: string, skin: RealmKit.Skin?)
 	if r.worn == name then
 		return
@@ -291,7 +228,9 @@ local function enter(r: Ride)
 		end
 		st.scene.home.Parent = r.home
 		r.on = st
-		paint(r, st.realm.sky)
+		if r.sky then
+			Backdrop.paint(r.sky, st.realm.sky)
+		end
 		r.light = st.realm.light
 		for _, l in r.lines do
 			l.p.Color = st.realm.lines
@@ -301,7 +240,11 @@ local function enter(r: Ride)
 		end
 	end
 	r.eye = nil
-	wear(r, leg.name, st.realm.skin)
+	if leg.kind == "down" then
+		wear(r, "fire", HOT)
+	else
+		wear(r, leg.name, st.realm.skin)
+	end
 	if leg.kind == "up" or leg.kind == "step" or leg.kind == "top" then
 		Ascent.realm(st.realm.name, st.realm.lines)
 		if st.realm.sound then
@@ -310,6 +253,11 @@ local function enter(r: Ride)
 	end
 	if leg.kind == "up" then
 		local colour = Ascent.LUCKS[math.clamp(leg.gate, 1, #Ascent.LUCKS)]
+		-- (No luck in this one: only a ring of light to go through.)
+		local lucky = leg.gate > 0
+		if not lucky then
+			colour = st.realm.lines
+		end
 		r.gateAt = r.stage * CF(0, HIGH, 0) * A(0.5, 0, 0)
 		for _, p in r.gate do
 			p.Color = if p.Size.Z > 1 then colour else WHITE
@@ -319,7 +267,7 @@ local function enter(r: Ride)
 			p.CFrame = (r.gateAt :: CFrame) * A(0, (k - 1) / 16 * math.pi * 2, 0) * CF(0, 0, of / 2)
 		end
 		if r.sign then
-			r.sign.Text, r.sign.TextColor3 = "x9", colour
+			r.sign.Text, r.sign.TextColor3 = if lucky then "x9" else "", colour
 		end
 	else
 		r.gateAt = nil
@@ -340,11 +288,16 @@ end
 -- Out of the top of one leg, and into the next.
 local function onward(r: Ride)
 	local leg = r.legs[r.k]
-	if leg.kind == "up" then
+	if leg.kind == "up" and leg.gate == 0 then
+		Sounds.play("swish", { pitch = 0.9 + leg.high * 0.06, volume = 0.9 })
+		r.bright = math.max(r.bright, 0.32)
+		Effects.shake(0.3)
+		Effects.punch(0.5)
+	elseif leg.kind == "up" then
 		-- Through the gate.
 		r.gone += 1
 		local k = r.gone
-		Ascent.luck(if k == #r.plan.road then r.luck.times else 9 ^ k, k)
+		Ascent.luck(if k == #r.plan.road - r.plan.open then r.luck.times else 9 ^ k, k)
 		Sounds.play("ding", { pitch = ({ 0.7, 0.79, 0.88, 1.05, 1.18, 1.4, 1.57, 1.76 })[math.clamp(k, 1, 8)], volume = 0.8 })
 		Sounds.play("landBoom", { pitch = 1.3 - k * 0.05, volume = 0.3 + k * 0.05 })
 		r.bright = math.max(r.bright, 0.4 + k * 0.05)
@@ -505,7 +458,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 		end
 		place = r.stage * CF(math.sin(now * 3) * 0.7, HIGH * y, math.cos(now * 2.3) * 0.7) * A(math.sin(now * 5) * 0.12, now * 5, math.cos(now * 4) * 0.12)
 	end
-	Swell.to(r.egg, SIZE)
+	Swell.to(r.egg, if falling then SIZE * 1.45 else SIZE)
 	CocoonView.pose(r.cocoon, place, now, 2.4)
 	r.at = place.Position
 
@@ -527,19 +480,18 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	end
 	for k, p in r.fire do
 		table.insert(moving, p)
-		-- (It streams up off it, and never lies still.)
-		local lick = 1 + 0.16 * math.sin(now * (23 + k * 7) + k)
-		table.insert(to, if falling then CF(r.at + V(math.sin(now * 31 + k) * 0.7, 15 - k * 2.1 + lick * 1.6, math.cos(now * 27 + k) * 0.7)) else AWAY)
-		if falling then
-			p.Color = ({ Color3.fromRGB(255, 70, 20), Color3.fromRGB(255, 120, 24), Color3.fromRGB(255, 170, 40), colour, WHITE })[k]
-		end
+		-- (It streams up off it, and never lies still. A wedge's point is at its near end: that's turned to the sky.)
+		local ring = (k - 1) % 3 + 1
+		local out = ({ 6, 4.4, 2.6 })[ring] + 0.4 * math.sin(now * (19 + k % 5 * 3) + k)
+		local up = p.Size.Z / 2 + 0.5 + 2.6 * math.sin(now * (23 + k % 7 * 4) + k * 2)
+		table.insert(to, if falling then CF(r.at) * A(0, k * 2.4 + now * 5, 0) * CF(0, up, out) * A(0.1 + 0.05 * math.sin(now * 17 + k), 0, 0) * A(math.pi / 2, 0, 0) else AWAY)
 	end
 	Workspace:BulkMoveTo(moving, to, Enum.BulkMoveMode.FireCFrameChanged)
 
 	-- How high that is.
 	local here = r.stage:PointToObjectSpace(r.at)
 	if leg.kind == "up" then
-		Ascent.level(Climb.height(Climb.metres(leg.gate, x)), 0.5)
+		Ascent.level(Climb.height(Climb.metres(leg.high, x)), 0.5)
 	elseif leg.kind ~= "hang" then
 		Ascent.level(nil, 0.5)
 	end
@@ -549,8 +501,8 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	if realm.view and own then
 		eye, look = realm.view(s, x, now, here)
 	elseif falling then
-		-- (From over it, going down with it.)
-		eye, look = here + V(5, 9, -24), here + V(0, 1, 0)
+		-- (From under it, going down with it: all that fire's over it.)
+		eye, look = here + V(7, -8, -23), here + V(0, 6, 0)
 	elseif leg.kind == "hang" then
 		eye, look = here + V(-3, 5 * x, -21 + 4 * x), here
 	else
@@ -560,7 +512,7 @@ function Ride.step(r: Ride, now: number, dt: number): CFrame?
 	local cam = CFrame.lookAt((r.stage * CF(eye + shaking * (if falling then 0.7 else 0.3))).Position, (r.stage * CF(look)).Position)
 	local sky = r.sky
 	if sky then
-		sky.part.CFrame = cam * CF(0, 0, -DEEP) * A(0, math.pi, 0)
+		Backdrop.follow(sky, cam)
 	end
 	return cam
 end

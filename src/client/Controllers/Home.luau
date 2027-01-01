@@ -37,6 +37,7 @@ local Herald = require(script.Parent.Parent.UI.Herald)
 local Billing = require(script.Parent.Parent.UI.Billing)
 local Dress = require(script.Parent.Parent.UI.Dress)
 local GateMenu = require(script.Parent.Parent.UI.GateMenu)
+local LuckMenu = require(script.Parent.Parent.UI.LuckMenu)
 local Domain = require(ReplicatedStorage.Shared.Domain)
 local Goals = require(ReplicatedStorage.Shared.Goals)
 local Ideas = require(ReplicatedStorage.Shared.Ideas)
@@ -102,7 +103,7 @@ local Home = {}
 
 type You = { base: number, at: number, income: number, padMost: number, boost: number?, save: any }
 local you: You? = nil
-local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean?, train: string? }? = nil
+local here: { act: () -> (), title: string, price: number?, note: string?, ready: boolean, rush: string?, own: boolean?, luck: string?, nest: number?, train: string? }? = nil
 local alert = false
 local staying = false -- in for another round
 local began = os.clock()
@@ -429,6 +430,10 @@ HomeHud.onButton = function(name: string)
 		if you and not training() then
 			ask(if you.save.rush > 0 then "rush" else "buy", if you.save.rush > 0 then nil else "Hatch")
 		end
+	elseif name == "Luck" then
+		if here and here.nest and not training() then
+			Menus.luck(here.nest)
+		end
 	elseif name == "Phone" then
 		once("phone")
 		Handset.open()
@@ -751,6 +756,8 @@ function SHOW.paid(e)
 		icon = "Hatch"
 		title = if e.used then "Ready to open!" else "Hatch Now is yours!"
 		line = if e.used then "Every cocoon in your nests." else "Kept for the next cocoon you're waiting for."
+	elseif item.kind == "luck" then
+		title, line, icon = (item.title or "") .. " is yours!", "Use it on one cocoon that's ready to open.", "Star"
 	elseif item.kind == "storm" then
 		return -- (told with everybody else)
 	elseif item.kind == "auto" then
@@ -1001,10 +1008,11 @@ function NEWS.hatched(e)
 	end
 	Afar.tell(e.who, e.id, e.finish, os.clock())
 	local title, tier = Pets.title(e.id, e.finish), Pets.tier(pet.rarity)
-	local one = Pets.oneIn(e.id, e.finish)
+	local one = Pets.oneIn(e.id, e.finish, e.boost)
+	local helped = if e.boost then " with x" .. Short.exact(e.boost) .. " luck" else ""
 	-- (One of the three finest kinds stops everybody, wherever they are.)
 	if Home.atHome() or Pets.finest(pet.rarity) then
-		Herald.show({ title = title, line = string.format("%s just hatched %s! %s", e.name, if e.no then "#" .. Short.exact(e.no) .. " ever" else "one", if one then "1 in " .. Short.count(one) else tier), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
+		Herald.show({ title = title, line = string.format("%s just hatched %s! %s", e.name, if e.no then "#" .. Short.exact(e.no) .. " ever" else "one", (if one then "1 in " .. Short.count(one) else tier) .. helped), colour = Look.rarity(pet.rarity), pet = e.id, finish = e.finish })
 	else
 		Toasts.show(string.format("%s hatched %s!", e.name, if e.no then title .. " #" .. Short.exact(e.no) else Short.one(title)), Palette.shade(Look.rarity(pet.rarity), 0.3))
 	end
@@ -1200,6 +1208,11 @@ local function rush(y: You, serverNow: number): string?
 	return if price then tostring(price) else "Buy"
 end
 
+-- The Luck button by a cocoon that's ready: the best booster they have, or that there are some.
+local function lucky(save: any): string
+	local best = LuckMenu.best(save)
+	return if best then "Luck " .. LuckMenu.times(best) else "Luck Boosters"
+end
 local function look(y: You, at: Vector3, serverNow: number)
 	here = nil
 	local best = 9.5
@@ -1219,6 +1232,8 @@ local function look(y: You, at: Vector3, serverNow: number)
 				ready = ready,
 				rush = if ready then nil else rush(y, serverNow),
 				own = s.rush > 0,
+				nest = h.nest,
+				luck = if ready and s.step == 0 and Menus.lucky() then lucky(s) else nil,
 				act = function()
 					ask("open", h.nest)
 				end,
@@ -1789,7 +1804,8 @@ function Home.start(screen: Vector2, touch: boolean)
 			HomeView.hide("nest" .. n, false)
 		end
 		HomeView.hide(tostring(e.uid), false)
-		Orin.hatched(Pets.title(e.id, e.finish), Pets.show(e.id, e.finish) >= 2)
+		local coat = Pets.coat(e :: any)
+		Orin.hatched(Pets.title(e.id, coat), Pets.show(e.id, coat) >= 2)
 		if e.set then
 			-- (The last of its kind they hadn't found.)
 			Sounds.play("win")

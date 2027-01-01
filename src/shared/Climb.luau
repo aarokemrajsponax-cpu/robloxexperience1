@@ -54,8 +54,13 @@ function Climb.deep(rarity: string, id: string): number
 	return math.clamp(math.ceil(LADDER.least + (#Climb.LADDER - LADDER.least) * (1 - share / LADDER.share) * 1.6), LADDER.least, #Climb.LADDER)
 end
 
+-- How many realms a kind goes through at the least, however few gates it gets: the finer, the longer the way. (The
+-- gates are in the last of them, so a gate's always still to come.)
+Climb.LEAST = { Common = 1, Uncommon = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 4, Celestial = 5, Secret = 5, Ethereal = 6, Blessed = 7 } :: { [string]: number }
+
 export type Plan = {
-	road: { string }, -- one a gate
+	road: { string },
+	open: number, -- how many of them, to begin with, have no gate at the end
 	top: string?,
 	ladder: { string },
 	down: { string },
@@ -64,11 +69,13 @@ export type Plan = {
 -- way up, and no further than the first two.
 function Climb.plan(rarity: string, id: string, gates: number, short: boolean?): Plan
 	local road = Climb.ROADS[rarity] or SEASONS
-	local n = math.clamp(math.floor(gates), 1, Climb.MOST)
+	local through = math.clamp(math.floor(gates), 1, Climb.MOST)
+	local n = math.max(through, Climb.LEAST[rarity] or 3)
 	if short then
-		n = math.min(n, 2)
+		through = math.min(through, 2)
+		n = through
 	end
-	local plan: Plan = { road = table.move(road, 1, n, 1, {}), top = nil, ladder = {}, down = {} }
+	local plan: Plan = { open = n - through, road = table.move(road, 1, n, 1, {}), top = nil, ladder = {}, down = {} }
 	if not short then
 		plan.top = Climb.TOPS[rarity]
 		plan.ladder = table.move(Climb.LADDER, 1, Climb.deep(rarity, id), 1, {})

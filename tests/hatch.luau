@@ -210,7 +210,7 @@ for k, how in { { "straight through", nil, 1 / 30 }, { "by somebody hammering on
 		for _, t in long do
 			slow = math.max(slow, t)
 		end
-		check(string.format("left to itself, a Common's in your hands in %.1f seconds and the finest in %.1f", long.Common, slow), long.Common < 5.5 and slow < 11)
+		check(string.format("left to itself, a Common's in your hands in %.1f seconds and the finest in %.1f", long.Common, slow), long.Common < 9.5 and slow < 12)
 	elseif k == 2 then
 		check(string.format("...and by somebody who's in a hurry, in %.1f and %.1f", long.Common, long.Secret), long.Common < 3 and long.Secret < 5)
 	end
@@ -289,7 +289,7 @@ do
 	for _ = 1, 60 do
 		step(1 / 30)
 	end
-	check(string.format("four in a row, one after another (%.0f seconds left to itself), and none slower than the last", t), over - was == 4 and quicker and t < 26 and left() == before)
+	check(string.format("four in a row, one after another (%.0f seconds left to itself), and none slower than the last", t), over - was == 4 and quicker and t < 27 and left() == before)
 end
 
 -- Left in the middle of it, at any moment, by any of them; and another size of screen in the middle of one.
@@ -353,9 +353,9 @@ do
 		return running, cracks == 3 and not card and line == "Biscuit Pup is yours!" and over == was + 1 and left() == before and seen() and camera.CameraType.Name == "Custom", string.format("%d cracks, card %s, %s, done %d, %d left", cracks, tostring(card), tostring(line), over - was, left() - before)
 	end
 	local t, ok, say = go(0.3)
-	check(string.format("somebody's first: three presses, one line of words, %.1f seconds", t), ok and t < 5.2, say)
+	check(string.format("somebody's first: three presses, one line of words, %.1f seconds", t), ok and t < 4.6, say)
 	t, ok, say = go(nil)
-	check(string.format("...and by itself in %.1f if they never touch it", t), ok and t < 7, say)
+	check(string.format("...and by itself in %.1f if they never touch it", t), ok and t < 7.9, say)
 end
 -- And what everybody else on the island sees of a fine one.
 do

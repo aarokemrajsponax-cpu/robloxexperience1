@@ -7,6 +7,8 @@
 --   shell  a press is a crack (each comes by itself after a second or so, and holding on does it too): a piece of
 --          it flies past you, light comes out, and the light goes up a kind, to what it is and never past it.
 --   eye    for a Rare or finer: everything stops. Something looks out, about, and at you.
+--   rise   the world goes, and there's only the shape of it with the light behind: bigger with every blow, and the
+--          odds of it climbing to exactly what they are (Views/Finale).
 --   out    it bursts, and the pet's there, as big as a house. It roars; the wind of it puts you back a step.
 --   yours  it sees you, and comes tumbling down to its own size, into your hands or to your side; and there's
 --          its card.
@@ -22,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Kit = require(ReplicatedStorage.Shared.Kit)
+local Luck = require(ReplicatedStorage.Shared.Luck)
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Plot = require(ReplicatedStorage.Shared.Plot)
@@ -35,9 +38,11 @@ local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Ascent = require(script.Parent.Parent.UI.Ascent)
 local Headline = require(script.Parent.Parent.UI.Headline)
 local Look = require(script.Parent.Parent.UI.Look)
+local Spare = require(script.Parent.Parent.Spare)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
 local Double = require(script.Parent.Parent.Views.Double)
 local Films = require(script.Parent.Parent.Views.Films)
+local Finale = require(script.Parent.Parent.Views.Finale)
 local Mood = require(script.Parent.Parent.Views.Mood)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local Ride = require(script.Parent.Parent.Views.Ride)
@@ -60,8 +65,8 @@ local YOU = V(3.3, 0, -10.6) -- where you stand
 local LOWER = 0.16 -- into the dark, and in front of its nest by the end of it
 local DROP = 0.2 -- out of the sky and down on the grass
 local FROM = 110 -- ...from as high as this
-local HUSH = { 0.95, 0.62 } -- how long till the first crack can come: the first time, and after that
-local WAIT = { 1.5, 1, first = 0.85 } -- a crack by itself
+local HUSH = { 0.95, 0.62, first = 0.5 } -- how long till the first crack can come: the first time, and after that
+local WAIT = { 1.5, 1, first = 0.55 } -- a crack by itself
 local GAP = 0.17 -- no two cracks nearer than this
 local HELD = 0.36 -- ...and holding on, one as often as that
 local TUMBLE = 0.72
@@ -70,6 +75,8 @@ local STAYS = { usual = 1.6, first = 3.2, new = 3.4, fine = 6 }
 local DIP = 0.14 -- the screen's dark for this long on the way back...
 local LIFT = 0.26 -- ...and clears in this
 local USED = 3 -- once they've seen so many, it doesn't dawdle
+-- (Somebody's very first is quick; so's a plain one, for somebody who's seen a few; and each of a row's quicker again.)
+local PACE = { first = 1.3, told = 1.05, plain = 1.25, row = 0.25, most = 1.9 }
 local ROW = 14 -- seconds: another within this is one more in a row, and a little quicker
 -- In at the door and up on its stand.
 local CROUCH, FLY = 0.05, 1
@@ -88,13 +95,14 @@ type Running = {
 	first: boolean, -- somebody's very first
 	plan: Roll.Plan,
 	film: Films.Film,
-	stage: "ride" | "hush" | "shell" | "eye" | "out" | "yours" | "back",
+	stage: "ride" | "hush" | "shell" | "eye" | "rise" | "out" | "yours" | "back",
 	t: number, -- in that
 	age: number, -- since it began
 	pace: number,
 	built: number,
 	home: Folder,
 	ride: Ride.Ride?,
+	finale: Finale.Finale?,
 	cocoon: CocoonView.View?,
 	egg: Swell.Swell?,
 	shell: Shell.Shell?,
@@ -154,14 +162,20 @@ Reveal.who = function(): Model?
 end
 
 -- What the card says.
-local function say(e: Hatched, finish: string?)
-	local pet = Pets.byId[e.id]
+-- Everything it has on, in one word: its finish and its size (Pets.coat).
+local function coat(e: Hatched): string?
+	return Pets.coat({ finish = e.finish, size = e.size })
+end
+local function say(e: Hatched)
+	local pet, finish = Pets.byId[e.id], coat(e)
+	local shine, _, size = Pets.split(finish)
 	local colour = Look.rarity(pet.rarity)
 	local name = Pets.title(e.id, finish)
 	parts.name.Text = name
 	parts.name.TextSize = math.min(if small then 34 else 54, math.floor((if small then 440 else 660) / (#name * 0.54)))
-	parts.name.TextColor3 = if finish then Palette.shade(PetView.glow(e.id, finish), 0.2) else Look.WHITE
-	local one = Pets.oneIn(e.id, finish)
+	parts.name.TextColor3 = if size then Palette.shade(Config.Sizes[size].colour, 0.1) elseif finish then Palette.shade(PetView.glow(e.id, finish), 0.2) else Look.WHITE
+	local boost = if e.luck then e.luck.boost else nil
+	local one = Pets.oneIn(e.id, finish, boost)
 	parts.rarity.Text = Pets.tier(pet.rarity) .. (if one then "  ·  1 in " .. Short.count(one) else "")
 	Look.deep(parts.pill, colour)
 	parts.edge.Color = if finish then PetView.glow(e.id, finish) else colour
@@ -172,7 +186,8 @@ local function say(e: Hatched, finish: string?)
 		chance = if o.id == e.id then o.chance else chance
 	end
 	parts.odds.Text = (
-		if finish then string.format("%s%% of pets hatch %s: it earns %d times as much.", tostring(Config.Finishes[finish].chance), string.lower(Config.Finishes[finish].name), Config.Finishes[finish].worth)
+		if size then string.format("%s of %s cocoons%s come out %s: it earns x%s.", Luck.percent(Luck.odds(e.rarity, boost)[size]), e.rarity, if boost then " with x" .. Short.exact(boost) .. " luck" else "", string.upper(size), tostring(Config.Sizes[size].worth))
+		elseif shine then string.format("%s%% of pets hatch %s: it earns %d times as much.", tostring(Config.Finishes[shine].chance), string.lower(Config.Finishes[shine].name), Config.Finishes[shine].worth)
 		elseif season then "Only from " .. e.rarity .. " cocoons, only in season."
 		elseif Config.Rarities[pet.rarity].event then string.format("Only from Vespera. %d%% of her cocoons have one.", math.floor(chance * 100 + 0.5))
 		else string.format("%d%% of %s cocoons have one.", math.floor(chance * 100 + 0.5), e.rarity)
@@ -316,9 +331,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.share = send
 	-- (Straight to the end of the way up, for whoever's seen enough of it.)
 	local leap = Look.button(g, "Leap", UDim2.fromOffset(if small then 84 else 128, if small then 38 else 54), Look.VIOLET, "Skip", if small then 18 else 26, function()
-		if running and running.ride then
-			Ride.skip(running.ride)
-		end
+		Reveal.leap()
 	end)
 	leap.AnchorPoint = Vector2.new(1, 1)
 	leap.Position = UDim2.new(1, if small then -14 else -34, 1, if small then -12 else -34)
@@ -329,7 +342,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.card.Visible, parts.foot.Visible, parts.new.Visible, parts.no.Visible = false, false, false, false
 	if running then
 		on.Enabled = true
-		say(running.e, running.e.finish)
+		say(running.e)
 	end
 end
 
@@ -387,13 +400,15 @@ local function build(r: Running, camera: Camera?)
 		r.cocoon, r.egg = cocoon, Swell.cocoon(cocoon)
 		r.ride = Ride.make(e.rarity, e.id, e.luck or { gates = 1, times = 9 }, r.base, e.nest, home, cocoon, r.egg :: Swell.Swell, r.pace, r.first or row > 0)
 	elseif r.built == 2 then
-		local pet = PetView.make(e.id, home, e.finish, { lit = true })
+		local pet = PetView.make(e.id, home, coat(e), { lit = true })
 		pet.glad = os.clock() -- (it doesn't jump up at the sight of you till it's down here with you)
 		r.pet, r.body = pet, Swell.pet(pet)
 		local shape = if camera and camera.ViewportSize.Y > 1 then camera.ViewportSize.X / camera.ViewportSize.Y else 1.7
 		local front, far = reach(pet, shape)
 		-- (As tall as its kind is; or a little less, if there isn't the room out there to see all of it.)
-		r.grown = math.min(r.plan.high / pet.top, 50 / math.max(0.1, far - front))
+		-- (And the bigger it came out, the higher it is over you.)
+		local tall = r.plan.high * (1 + 0.55 * (Pets.scale(coat(e)) - 1))
+		r.grown = math.min(tall / pet.top, 50 / math.max(0.1, far - front))
 		r.back = math.max(0, front * r.grown - 5)
 		r.far = math.max(far * r.grown, 21.5 + r.back) -- (and never so near that you're in the way)
 		PetView.pose(pet, CF(0, -440, 0), 0, 0)
@@ -430,12 +445,12 @@ local function begin(dark: boolean)
 	seen += 1
 	running = {
 		e = e, base = frame, at = frame * LAWN, first = words ~= nil,
-		plan = Roll.plan(e.rarity, e.id, e.finish, words ~= nil), film = Films.of(e.rarity),
-		stage = "ride", t = 0, age = 0, pace = math.min(1.6, (if told then 1.05 else 1) + row * 0.2),
-		built = 0, home = home, ride = nil, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
+		plan = Roll.plan(e.rarity, e.id, coat(e), words ~= nil), film = Films.of(e.rarity),
+		stage = "ride", t = 0, age = 0, pace = math.min(PACE.most, (if words then PACE.first elseif told and Config.Rarities[e.rarity].order <= 2 then PACE.plain elseif told then PACE.told else 1) + row * PACE.row),
+		built = 0, home = home, ride = nil, finale = nil, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
 		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
 		grown = 1, back = 0, far = 30, face = frame,
-		stays = if words then 1.1 elseif Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
+		stays = if words then 1.1 elseif Pets.show(e.id, coat(e)) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
 		hit = false, eye = nil, look = Vector3.zero, tune = nil, light = nil,
 	}
 	Headline.clear()
@@ -463,7 +478,7 @@ end
 --   e      what the server said, all of it
 --   base   the frame of their base
 function Reveal.first(e: Hatched, base: CFrame, words: string?)
-	table.insert(queue, { e = e, frame = base, words = words or (Pets.title(e.id, e.finish) .. " is yours!") })
+	table.insert(queue, { e = e, frame = base, words = words or (Pets.title(e.id, coat(e)) .. " is yours!") })
 	if not running then
 		begin(false)
 	end
@@ -480,6 +495,13 @@ function Reveal.number(uid: number, no: number)
 	if r and r.e.uid == uid then
 		r.e.no = no
 		parts.noText.Text = "#" .. Short.exact(no) .. " EVER"
+	end
+end
+
+-- Straight to the end of the way up.
+function Reveal.leap()
+	if running and running.ride then
+		Ride.skip(running.ride)
 	end
 end
 
@@ -544,13 +566,13 @@ local function burst(r: Running, now: number)
 	end
 	to(r, "out")
 	r.burst = now
-	local colour, light = Look.rarity(e.rarity), PetView.glow(e.id, e.finish)
+	local colour, light = Look.rarity(e.rarity), PetView.glow(e.id, coat(e))
 	local at = (r.at * CF(0, MIDDLE * BIG, 0)).Position
 	local fine = r.plan.eye
 	Shell.burst(shell, now)
 	r.film.open(set)
 	Sounds.stop("rise")
-	Sounds.play(if fine or e.finish then "revealBig" else "reveal")
+	Sounds.play(if fine or coat(e) then "revealBig" else "reveal")
 	Sounds.play("landBoom", { pitch = 0.8, volume = 0.7 })
 	r.flashed = -1
 	r.eye = nil -- (and with the flash you're far enough off to see all of it)
@@ -572,7 +594,7 @@ local function roar(r: Running)
 	local e = r.e
 	r.roared, r.blown = true, r.age
 	Calls.call(e.id, true)
-	local light = PetView.glow(e.id, e.finish)
+	local light = PetView.glow(e.id, coat(e))
 	local foot = (r.at * CF(0, 0.6, r.back * 0.5)).Position
 	-- (As far as whoever's looking, and not through them.)
 	Effects.hoop(foot, Palette.White, r.far * 1.2, 0.9)
@@ -581,13 +603,26 @@ local function roar(r: Running)
 	Effects.shake(0.5 + r.plan.high * 0.012)
 	Effects.rumble(0.35 + r.plan.high * 0.012, math.min(1.1, r.plan.stands * 0.5))
 	Buzz.now(0.9, 0.35)
+	-- (A fine one, or a big one: pillars of light all round it, one after another.)
+	local about, sized = Config.Rarities[e.rarity], if e.size then Config.Sizes[e.size].order else 0
+	local pillars = if r.first then 0 elseif about.order >= 5 or about.event or sized >= 3 then 9 elseif r.plan.eye or sized >= 1 then 5 else 0
+	for k = 1, pillars do
+		task.delay(k * 0.07, function()
+			local a = k / pillars * math.pi * 2
+			local p = foot + V(math.cos(a), 0, math.sin(a)) * (16 + k % 2 * 7)
+			Effects.streak(p, p + V(0, 90, 0), if k % 2 == 0 then light else Palette.White, 2.6, 0.6)
+			Effects.hoop(p, light, 9, 0.4)
+		end)
+	end
 	if r.first then
 		return
 	end
-	local about = Config.Rarities[e.rarity]
 	Headline.say(e.rarity, if about.chance > 0 then Pets.cocoonIn(e.rarity) else nil)
 	local f = if e.finish then Config.Finishes[e.finish] else nil
-	if f then
+	local big = if e.size then Config.Sizes[e.size] else nil
+	if big then
+		Headline.stamp("finish", string.upper(e.size :: string) .. (if f then " " .. string.upper(f.name) else "") .. "  x" .. big.worth * (if f then f.worth else 1), big.colour)
+	elseif f then
 		Headline.stamp("finish", string.upper(f.name) .. "  x" .. f.worth, light)
 	end
 	if r.plan.luck > 0 then
@@ -604,10 +639,10 @@ local function land(r: Running)
 	if not pet then
 		return
 	end
-	local at, light = r.face.Position + V(0, 1.5, 0), PetView.glow(e.id, e.finish)
+	local at, light = r.face.Position + V(0, 1.5, 0), PetView.glow(e.id, coat(e))
 	Sounds.play("settle")
 	Calls.call(e.id, false)
-	Sounds.play(if r.plan.eye or e.finish then "fanfare" else "hatch")
+	Sounds.play(if r.plan.eye or coat(e) then "fanfare" else "hatch")
 	Effects.sparkle(at, light, 26, 14, 0.8)
 	Effects.ring(at - V(0, 1.2, 0), light, 9, 0.4)
 	Buzz.now(0.3, 0.08)
@@ -615,7 +650,7 @@ local function land(r: Running)
 	if r.first then
 		return
 	end
-	say(e, e.finish)
+	say(e)
 end
 
 -- All of it out of the world and off the screen, at once. `keep`: but not the pet.
@@ -630,6 +665,9 @@ local function clear(keep: boolean?)
 	Sounds.stop("rise")
 	if r.ride then
 		Ride.clear(r.ride)
+	end
+	if r.finale then
+		Finale.clear(r.finale)
 	end
 	if r.shell then
 		Shell.clear(r.shell)
@@ -695,7 +733,7 @@ local function finish(camera: Camera?)
 			end
 		end
 		trail.Name = "Silk"
-		trail.Color = ColorSequence.new(PetView.glow(e.id, e.finish), Palette.White)
+		trail.Color = ColorSequence.new(PetView.glow(e.id, coat(e)), Palette.White)
 		trail.LightEmission, trail.LightInfluence = 0.7, 0
 		trail.Lifetime = 0.5
 		trail.Transparency = NumberSequence.new(0.25, 1)
@@ -743,16 +781,16 @@ local function trot(now: number, dt: number)
 		PetView.pose(p.pet, CF(at) * face:Lerp(p.to.Rotation, ease((x - 0.7) / 0.3)), now, if x > 0 and x < 1 then 0.7 else 0)
 		if p.age - p.spark > 0.07 and x < 1 then
 			p.spark = p.age
-			Effects.sparkle(at + V(0, 1.4, 0), PetView.glow(p.e.id, p.e.finish), 3, 5, 0.6)
+			Effects.sparkle(at + V(0, 1.4, 0), PetView.glow(p.e.id, coat(p.e)), 3, 5, 0.6)
 		end
 		if x >= 1 then
 			p.down = true
-			local light = PetView.glow(p.e.id, p.e.finish)
+			local light = PetView.glow(p.e.id, coat(p.e))
 			Sounds.play("settle")
 			Sounds.play("coins")
 			Effects.ring(stand, light, 11, 0.45)
 			Effects.sparkle(stand + V(0, 1, 0), light, 16, 12, 0.6)
-			Effects.word("+" .. Short.money(Economy.petIncome({ uid = 0, id = p.e.id, level = 1, finish = p.e.finish })), stand + V(0, 4.6, 0), Palette.Lime, 40)
+			Effects.word("+" .. Short.money(Economy.petIncome({ uid = 0, id = p.e.id, level = 1, finish = coat(p.e) })), stand + V(0, 4.6, 0), Palette.Lime, 40)
 			Reveal.onDone(p.e)
 		end
 	end
@@ -767,6 +805,10 @@ function Reveal.skip()
 	if r.stage == "ride" then
 		if r.ride then
 			Ride.press(r.ride)
+		end
+	elseif r.stage == "rise" then
+		if r.finale then
+			Finale.press(r.finale)
 		end
 	elseif r.stage == "hush" or r.stage == "shell" then
 		r.asked = math.min(r.asked + 1, 2)
@@ -920,6 +962,7 @@ end
 -- Down on the grass.
 local function hit(r: Running)
 	r.hit = true
+	Ascent.landed()
 	local light = Palette.Rarity[r.e.rarity].glow
 	local foot = (r.at * CF(0, 0.6, 0)).Position
 	Sounds.play("crash", { pitch = 0.8 })
@@ -978,6 +1021,34 @@ local function ride(r: Running, now: number, dt: number, camera: Camera?)
 	Ascent.step(dt)
 end
 
+-- The shape of it, and the odds going up (Views/Finale); and then it opens.
+local function rise(r: Running, now: number, dt: number, camera: Camera?)
+	local f = r.finale :: Finale.Finale
+	local cam = Finale.step(f, now, dt * r.pace)
+	if f.bright > 0 then
+		blaze(r, f.bright)
+		parts.flash.BackgroundColor3 = Look.WHITE
+		f.bright = 0
+	end
+	r.light = f.light
+	Mood.film(f.light)
+	if camera then
+		camera.CFrame = cam
+	end
+	if r.cocoon then
+		CocoonView.pose(r.cocoon, CF(0, -440, 0), now, 0)
+	end
+	r.bright = math.max(0, r.bright - dt * 2.4)
+	parts.flash.BackgroundTransparency = 1 - r.bright
+	Ascent.step(dt)
+	if Finale.done(f) then
+		Finale.clear(f)
+		r.finale = nil
+		r.flashed = -1
+		burst(r, now)
+	end
+end
+
 local function play(r: Running, now: number, dt: number, camera: Camera?)
 	local e, plan, film = r.e, r.plan, r.film
 	-- (It waits for its pieces to be there, and for a picture of it to be taken.)
@@ -1003,12 +1074,23 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	if r.stage == "ride" then
 		ride(r, now, step, camera)
 		return
+	elseif r.stage == "rise" then
+		rise(r, now, step, camera)
+		if r.stage == "rise" then
+			return
+		end
+	end
+	-- (What comes after the last crack, made while they're still at it.)
+	if r.stage == "shell" and not r.finale and not r.first and (row == 0 or plan.eye) then
+		r.finale = Spare.make("finale", function(): Finale.Finale
+			return Finale.make(e.rarity, Pets.oneIn(e.id, coat(e), if e.luck then e.luck.boost else nil), e.size, r.base, r.home, pet, body)
+		end)
 	end
 	local eyeAt = if camera then camera.CFrame.Position else (r.at * CF(0, 3, -22)).Position
 	local usual = if seen <= 1 or r.first then 1 else 2
 
 	-- What's next.
-	if r.stage == "hush" and r.t >= HUSH[usual] then
+	if r.stage == "hush" and r.t >= (if r.first then HUSH.first else HUSH[usual]) then
 		to(r, "shell")
 		r.since = 0
 	end
@@ -1026,7 +1108,13 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 			long = math.min(long, 0.3)
 		end
 		if r.t >= long then
-			burst(r, now)
+			if r.finale then
+				Ascent.hide("luck")
+				Finale.begin(r.finale)
+				to(r, "rise")
+			else
+				burst(r, now)
+			end
 		end
 	elseif r.stage == "out" then
 		if not r.roared and r.t >= COMES[film.come] * 0.85 then
@@ -1054,11 +1142,11 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	end
 	if r.tune and r.stage == "out" and r.t >= r.tune then
 		r.tune = nil
-		Headline.odds(Pets.oneIn(e.id, e.finish))
+		Headline.odds(Pets.oneIn(e.id, coat(e), if e.luck then e.luck.boost else nil))
 	end
 
 	-- The light of it.
-	local evening, glow = film.night, PetView.glow(e.id, e.finish)
+	local evening, glow = film.night, PetView.glow(e.id, coat(e))
 	local out = r.stage == "out" or r.stage == "yours" or r.stage == "back"
 	r.sky = math.clamp(r.sky + (if out then step * 2.4 else 0), 0, 1)
 	do
@@ -1217,7 +1305,7 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	parts.card.Visible, parts.foot.Visible = on, on
 	parts.new.Visible = on and e.new and s > 0.35
 	parts.no.Visible = on and e.no ~= nil and s > 0.35
-	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, e.finish) >= 2 and s > 0.5
+	parts.share.Visible = on and shares and not Reveal.sharing and Pets.show(e.id, coat(e)) >= 2 and s > 0.5
 	parts.go.TextTransparency = if s > 0.7 then 0.5 - 0.5 * math.abs(math.sin(now * 3)) else 1
 	parts.scale.Scale = math.max(0.05, Effects.pop(math.clamp(s / 0.26, 0, 1))) * fits
 	local line = r.first and r.landed
