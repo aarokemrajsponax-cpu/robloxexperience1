@@ -7,6 +7,8 @@
 --   shell  a press is a crack (each comes by itself after a second or so, and holding on does it too): a piece of
 --          it flies past you, light comes out, and the light goes up a kind, to what it is and never past it.
 --   eye    for a Rare or finer: everything stops. Something looks out, about, and at you.
+--   rise   the world goes, and there's only the shape of it with the light behind: bigger with every blow, and the
+--          odds of it climbing to exactly what they are (Views/Finale).
 --   out    it bursts, and the pet's there, as big as a house. It roars; the wind of it puts you back a step.
 --   yours  it sees you, and comes tumbling down to its own size, into your hands or to your side; and there's
 --          its card.
@@ -35,9 +37,11 @@ local Sounds = require(script.Parent.Parent.Fx.Sounds)
 local Ascent = require(script.Parent.Parent.UI.Ascent)
 local Headline = require(script.Parent.Parent.UI.Headline)
 local Look = require(script.Parent.Parent.UI.Look)
+local Spare = require(script.Parent.Parent.Spare)
 local CocoonView = require(script.Parent.Parent.Views.CocoonView)
 local Double = require(script.Parent.Parent.Views.Double)
 local Films = require(script.Parent.Parent.Views.Films)
+local Finale = require(script.Parent.Parent.Views.Finale)
 local Mood = require(script.Parent.Parent.Views.Mood)
 local PetView = require(script.Parent.Parent.Views.PetView)
 local Ride = require(script.Parent.Parent.Views.Ride)
@@ -60,8 +64,8 @@ local YOU = V(3.3, 0, -10.6) -- where you stand
 local LOWER = 0.16 -- into the dark, and in front of its nest by the end of it
 local DROP = 0.2 -- out of the sky and down on the grass
 local FROM = 110 -- ...from as high as this
-local HUSH = { 0.95, 0.62 } -- how long till the first crack can come: the first time, and after that
-local WAIT = { 1.5, 1, first = 0.85 } -- a crack by itself
+local HUSH = { 0.95, 0.62, first = 0.5 } -- how long till the first crack can come: the first time, and after that
+local WAIT = { 1.5, 1, first = 0.55 } -- a crack by itself
 local GAP = 0.17 -- no two cracks nearer than this
 local HELD = 0.36 -- ...and holding on, one as often as that
 local TUMBLE = 0.72
@@ -70,6 +74,8 @@ local STAYS = { usual = 1.6, first = 3.2, new = 3.4, fine = 6 }
 local DIP = 0.14 -- the screen's dark for this long on the way back...
 local LIFT = 0.26 -- ...and clears in this
 local USED = 3 -- once they've seen so many, it doesn't dawdle
+-- (Somebody's very first is quick; so's a plain one, for somebody who's seen a few; and each of a row's quicker again.)
+local PACE = { first = 1.3, told = 1.05, plain = 1.25, row = 0.25, most = 1.9 }
 local ROW = 14 -- seconds: another within this is one more in a row, and a little quicker
 -- In at the door and up on its stand.
 local CROUCH, FLY = 0.05, 1
@@ -88,13 +94,14 @@ type Running = {
 	first: boolean, -- somebody's very first
 	plan: Roll.Plan,
 	film: Films.Film,
-	stage: "ride" | "hush" | "shell" | "eye" | "out" | "yours" | "back",
+	stage: "ride" | "hush" | "shell" | "eye" | "rise" | "out" | "yours" | "back",
 	t: number, -- in that
 	age: number, -- since it began
 	pace: number,
 	built: number,
 	home: Folder,
 	ride: Ride.Ride?,
+	finale: Finale.Finale?,
 	cocoon: CocoonView.View?,
 	egg: Swell.Swell?,
 	shell: Shell.Shell?,
@@ -316,9 +323,7 @@ function Reveal.mount(parent: Instance, screen: Vector2)
 	parts.share = send
 	-- (Straight to the end of the way up, for whoever's seen enough of it.)
 	local leap = Look.button(g, "Leap", UDim2.fromOffset(if small then 84 else 128, if small then 38 else 54), Look.VIOLET, "Skip", if small then 18 else 26, function()
-		if running and running.ride then
-			Ride.skip(running.ride)
-		end
+		Reveal.leap()
 	end)
 	leap.AnchorPoint = Vector2.new(1, 1)
 	leap.Position = UDim2.new(1, if small then -14 else -34, 1, if small then -12 else -34)
@@ -431,8 +436,8 @@ local function begin(dark: boolean)
 	running = {
 		e = e, base = frame, at = frame * LAWN, first = words ~= nil,
 		plan = Roll.plan(e.rarity, e.id, e.finish, words ~= nil), film = Films.of(e.rarity),
-		stage = "ride", t = 0, age = 0, pace = math.min(1.6, (if told then 1.05 else 1) + row * 0.2),
-		built = 0, home = home, ride = nil, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
+		stage = "ride", t = 0, age = 0, pace = math.min(PACE.most, (if words then PACE.first elseif told and Config.Rarities[e.rarity].order <= 2 then PACE.plain elseif told then PACE.told else 1) + row * PACE.row),
+		built = 0, home = home, ride = nil, finale = nil, cocoon = nil, egg = nil, shell = nil, pet = nil, body = nil, set = nil, you = nil, sun = nil, hid = {},
 		cracks = 0, since = 0, asked = 0, beat = 0, next = 0.1, flashed = -1, bright = 0, roared = false, blown = 0, met = false, landed = false, down = 0, burst = nil, sky = 0,
 		grown = 1, back = 0, far = 30, face = frame,
 		stays = if words then 1.1 elseif Pets.show(e.id, e.finish) >= 2 then STAYS.fine elseif not told then STAYS.first elseif e.new then STAYS.new else STAYS.usual,
@@ -480,6 +485,13 @@ function Reveal.number(uid: number, no: number)
 	if r and r.e.uid == uid then
 		r.e.no = no
 		parts.noText.Text = "#" .. Short.exact(no) .. " EVER"
+	end
+end
+
+-- Straight to the end of the way up.
+function Reveal.leap()
+	if running and running.ride then
+		Ride.skip(running.ride)
 	end
 end
 
@@ -631,6 +643,9 @@ local function clear(keep: boolean?)
 	if r.ride then
 		Ride.clear(r.ride)
 	end
+	if r.finale then
+		Finale.clear(r.finale)
+	end
 	if r.shell then
 		Shell.clear(r.shell)
 	end
@@ -767,6 +782,10 @@ function Reveal.skip()
 	if r.stage == "ride" then
 		if r.ride then
 			Ride.press(r.ride)
+		end
+	elseif r.stage == "rise" then
+		if r.finale then
+			Finale.press(r.finale)
 		end
 	elseif r.stage == "hush" or r.stage == "shell" then
 		r.asked = math.min(r.asked + 1, 2)
@@ -978,6 +997,34 @@ local function ride(r: Running, now: number, dt: number, camera: Camera?)
 	Ascent.step(dt)
 end
 
+-- The shape of it, and the odds going up (Views/Finale); and then it opens.
+local function rise(r: Running, now: number, dt: number, camera: Camera?)
+	local f = r.finale :: Finale.Finale
+	local cam = Finale.step(f, now, dt * r.pace)
+	if f.bright > 0 then
+		blaze(r, f.bright)
+		parts.flash.BackgroundColor3 = Look.WHITE
+		f.bright = 0
+	end
+	r.light = f.light
+	Mood.film(f.light)
+	if camera then
+		camera.CFrame = cam
+	end
+	if r.cocoon then
+		CocoonView.pose(r.cocoon, CF(0, -440, 0), now, 0)
+	end
+	r.bright = math.max(0, r.bright - dt * 2.4)
+	parts.flash.BackgroundTransparency = 1 - r.bright
+	Ascent.step(dt)
+	if Finale.done(f) then
+		Finale.clear(f)
+		r.finale = nil
+		r.flashed = -1
+		burst(r, now)
+	end
+end
+
 local function play(r: Running, now: number, dt: number, camera: Camera?)
 	local e, plan, film = r.e, r.plan, r.film
 	-- (It waits for its pieces to be there, and for a picture of it to be taken.)
@@ -1003,14 +1050,26 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 	if r.stage == "ride" then
 		ride(r, now, step, camera)
 		return
+	elseif r.stage == "rise" then
+		rise(r, now, step, camera)
+		if r.stage == "rise" then
+			return
+		end
+	end
+	-- (What comes after the last crack, made while they're still at it.)
+	if r.stage == "shell" and not r.finale and not r.first and (row == 0 or plan.eye) then
+		r.finale = Spare.make("finale", function(): Finale.Finale
+			return Finale.make(e.rarity, Pets.oneIn(e.id, e.finish), e.size, r.base, r.home, pet, body)
+		end)
 	end
 	local eyeAt = if camera then camera.CFrame.Position else (r.at * CF(0, 3, -22)).Position
 	local usual = if seen <= 1 or r.first then 1 else 2
 
 	-- What's next.
-	if r.stage == "hush" and r.t >= HUSH[usual] then
+	if r.stage == "hush" and r.t >= (if r.first then HUSH.first else HUSH[usual]) then
 		to(r, "shell")
 		r.since = 0
+		Ascent.hide("luck")
 	end
 	if r.stage == "shell" then
 		local own = r.since >= if r.first then WAIT.first else WAIT[usual]
@@ -1026,7 +1085,12 @@ local function play(r: Running, now: number, dt: number, camera: Camera?)
 			long = math.min(long, 0.3)
 		end
 		if r.t >= long then
-			burst(r, now)
+			if r.finale then
+				Finale.begin(r.finale)
+				to(r, "rise")
+			else
+				burst(r, now)
+			end
 		end
 	elseif r.stage == "out" then
 		if not r.roared and r.t >= COMES[film.come] * 0.85 then

@@ -1435,7 +1435,7 @@ for _, device in Draw.devices do
 			run(t + 0.3)
 		end
 		run(t + 0.4)
-		check(name .. ": ...and all of it can be hurried", over and t < 7 and clean(), t)
+		check(name .. ": ...and all of it can be hurried", over and t < 9.5 and clean(), t)
 	end
 	-- (Its name and its odds at their longest.)
 	over, t = false, 0
