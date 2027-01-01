@@ -16,7 +16,7 @@ local Near: { [string]: R.Realm } = {}
 Near.Clouds = {
 	name = "ABOVE THE CLOUDS",
 	sky = { top = rgb(24, 96, 226), mid = rgb(86, 184, 255), low = rgb(255, 232, 190), disc = { colour = rgb(255, 250, 220), size = 0.34, x = 0.76, y = 0.3, ring = rgb(255, 226, 140) } },
-	light = R.light(rgb(150, 170, 210), rgb(255, 240, 210), { bright = 2.6 }),
+	light = R.light(rgb(206, 216, 238), rgb(255, 240, 210), { bright = 2.8 }),
 	skin = { wrap = rgb(255, 255, 255), edge = rgb(150, 200, 255), glow = rgb(190, 236, 255) },
 	lines = rgb(235, 248, 255),
 	shot = "side",

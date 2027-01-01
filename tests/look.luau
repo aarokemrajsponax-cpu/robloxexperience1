@@ -602,6 +602,27 @@ function SHOW.finishes()
 		end
 	end
 end
+-- The sizes, as they stand at home, a stand apart; and behind them, as giants beside each other.
+function SHOW.sizes()
+	SHOW.floor(90, 60)
+	local Pet, Pets = Load.module("src/shared/Models/Pet"), Load.module("src/shared/Pets")
+	local apart = Load.module("src/shared/Plot").APART
+	for _, home in { true, false } do
+		for n, size in { "", "Big", "Huge", "Massive", "Colossal", "Titanic", "" } do
+			local coat = if size ~= "" then "@" .. size else nil
+			local id = if home then ({ "pup", "fox", "panda", "lion", "dragon", "unicorn", "swan" })[n] else "fox"
+			local times = Pets.scale(coat, home)
+			local at = CF.new((n - 4) * (if home then apart else 12), 0, if home then -16 else 8)
+			for _, p in Pet.build(id, at, W, coat).model:GetDescendants() do
+				if p:IsA("BasePart") then
+					local from = at:ToObjectSpace(p.CFrame)
+					p.Size *= times
+					p.CFrame = at * CF.new(from.Position * times) * from.Rotation
+				end
+			end
+		end
+	end
+end
 -- The owner's crown.
 function SHOW.crown()
 	Load.module("src/shared/Models/Crown").build(CF.new(), W)
@@ -1216,6 +1237,180 @@ function SHOW.blows()
 			Poses.step(m, 0.05)
 		end)
 	end
+end
+-- HITS: how the fighting looks, moment by moment. LOOK_LIST is a row of them, each `kind/which/how/seconds`, each on
+-- its own patch of grass from its own player's camera (written to LOOK_CAM):
+--   swing/Bat/-/0.1   hit/Pan/more/0.08   loose/Epic/own/0.2   out/-/own/0.3   steal/Legendary/own/0.1 (or /me/)   cast/Repel/own/0.3
+function SHOW.fighting()
+	local Bodies, Weapon = Load.module("src/server/Services/Bodies"), Load.module("src/shared/Models/Weapon")
+	local Poses, Effects = Load.module("src/client/Controllers/Poses"), Load.module("src/client/Fx/Effects")
+	local Ink, Blows = Load.module("src/client/Fx/Ink"), Load.module("src/client/Fx/Blows")
+	local Casts = if require("@lune/fs").isFile("src/client/Fx/Casts.luau") then Load.module("src/client/Fx/Casts") else nil
+	local Cocoon, Config = Load.module("src/shared/Models/Cocoon"), Load.module("src/shared/Config")
+	local cast = Config.Bots.cast
+	for what in Ink.MOST do
+		Ink.MOST[what] = { 4000, 4000 }
+	end
+	local list = string.split(process.env.LOOK_LIST, " ")
+	local longest, scenes, shots, spare = 0, {}, {}, 12
+	for k, word in list do
+		local x = string.split(word, "/")
+		local s = { kind = x[1], which = x[2], how = x[3], t = tonumber(x[4]), at = V.new((k - 1) * 260, 0, 0), begun = false }
+		s.own, s.me = s.how ~= "me" and s.how ~= "far" and s.how ~= "near", s.how == "me"
+		longest = math.max(longest, s.t)
+		table.insert(scenes, s)
+		local function put(name, size, at, colour)
+			Kit.block(W, name, size, CF.new(s.at + at), colour, { studs = "T" })
+		end
+		put("Grass", V.new(150, 2, 110), V.new(0, -1, 10), Palette.Grass)
+		put("Path", V.new(26, 0.2, 110), V.new(0, 0, 10), Palette.Sand)
+		for n, b in { { -26, 7, 40, 14, 9 }, { 24, 10, 46, 18, 12 }, { -50, 16, 60, 20, 20 }, { 50, 5, 30, 12, 8 }, { 2, 8, 62, 30, 10 } } do
+			put("Wall", V.new(b[4], b[2], b[5]), V.new(b[1], b[2] / 2, b[3]), if n % 2 == 0 then Palette.Stone else Palette.StoneDark)
+		end
+		local function stand(id, who, at, look, kind)
+			local b = Bodies.bot(id, cast[who].name, W, nil, cast[who])
+			Bodies.place(b.model, s.at + at, look)
+			b.model:SetAttribute("Fighter", id)
+			if kind then
+				local arm = b.model:FindFirstChild("Right Arm")
+				if arm then
+					Weapon.build(kind, arm.CFrame * CF.new(0, -1, 0) * CF.Angles(math.rad(-90), 0, 0), b.model)
+				end
+			end
+			return b.model
+		end
+		s.a = stand("a" .. k, 1, V.new(0, 0, -2), V.new(0, 0, 1), if s.kind == "hit" or s.kind == "swing" then s.which else "Bat")
+		s.b = stand("b" .. k, 2, V.new(0.5, 0, if s.kind == "cast" then 9 else 4.5), V.new(0, 0, -1), nil)
+		if s.kind == "cast" then
+			s.c = stand("c" .. k, 4, V.new(-9, 0, 4), V.new(1, 0, -0.5), nil)
+		end
+		if s.kind == "steal" or s.kind == "loose" then
+			local who = if s.me then s.b elseif s.kind == "loose" then s.b else s.a
+			Cocoon.build(s.which, CF.new(who.HumanoidRootPart.CFrame.Position + V.new(0, 5.4, 0)), W)
+		end
+		local far = if s.how == "far" then 70 elseif s.how == "near" then 26 else 13.5
+		s.eye = s.at + (if s.me then V.new(5, 9.9, 4.5 + 12) else V.new(-far * 0.36, 3.4 + far * 0.48, -2 - far * 0.9))
+		s.look = s.at + V.new(0, 3.6, if s.me then 1 else 4)
+		table.insert(shots, string.format('{"name":"f%d","pos":[%f,%f,%f],"look":[%f,%f,%f],"fov":%s,"shadows":true,"bloom":%s}', k, s.eye.X, s.eye.Y, s.eye.Z, s.look.X, s.look.Y, s.look.Z, process.env.LOOK_FOV or "70", process.env.LOOK_BLOOM or "0.22"))
+	end
+	local now, dt = 0, 1 / 60
+	local Plates = Load.module("src/client/Views/Plates")
+	while now <= longest + dt / 2 do
+		for _, s in scenes do
+			if not s.begun and now >= longest - s.t - 1e-6 then
+				s.begun = true
+				W.CurrentCamera.CFrame = CF.lookAt(s.eye, s.look)
+				local there, here = s.b.HumanoidRootPart.CFrame.Position, s.a.HumanoidRootPart.CFrame.Position
+				local way = V.new(0.15, 0, 1).Unit
+				local colour = if Config.Rarities[s.which] then Palette.Rarity[s.which].main else Palette.Yellow
+				if s.kind == "hit" then
+					Blows.hit(s.which, there, way, s.own or s.me, s.how == "more")
+				elseif s.kind == "swing" then
+					Blows.swing(s.which, s.a.HumanoidRootPart, true)
+				elseif s.kind == "loose" then
+					Blows.loose(there, colour, s.own or s.me, s.own)
+				elseif s.kind == "out" then
+					Blows.out(there, way, s.own, s.me, 1)
+				elseif s.kind == "dizzy" then
+					Blows.dizzy(function()
+						return there
+					end, 2.4, true)
+				elseif s.kind == "steal" then
+					Blows.steal(if s.me then there else here, if s.me then here else there, colour, s.own, s.me)
+				elseif s.kind == "grab" then
+					Blows.grab(here, colour, true)
+				elseif s.kind == "cast" and Casts then
+					Casts.still(s.which, { at = here, look = V.new(0, 0, 1), own = s.own, targets = { there }, root = s.a.HumanoidRootPart })
+				end
+			end
+			if s.begun then
+				W.CurrentCamera.CFrame = CF.lookAt(s.eye, s.look)
+			end
+		end
+		Load.clock += dt
+		Effects.step(nil, dt)
+		Ink.step(dt)
+		now += dt
+	end
+	-- (The picture maker knows no ribbons: each is laid out as a row of flat pieces that face its own camera.)
+	local flat = { material = Load.roblox.Enum.Material.Neon, shadow = false }
+	for _, b in W.Ink:GetDescendants() do
+		if b:IsA("Beam") and b.Enabled then
+			local board = b.Parent.CFrame
+			local A, B = board * b.Attachment0.CFrame, board * b.Attachment1.CFrame
+			local p0, p3 = A.Position, B.Position
+			local p1, p2 = p0 + A.RightVector * b.CurveSize0, p3 - B.RightVector * b.CurveSize1
+			local eye, near = nil, math.huge
+			for _, s in scenes do
+				if math.abs(s.at.X - p0.X) < near then
+					eye, near = s.eye, math.abs(s.at.X - p0.X)
+				end
+			end
+			local c0, c1, see = b.Color.Keypoints[1].Value, b.Color.Keypoints[#b.Color.Keypoints].Value, b.Transparency.Keypoints[1].Value
+			local n = if b.CurveSize0 ~= 0 or b.CurveSize1 ~= 0 then 24 else 22
+			local function on(t)
+				local u = 1 - t
+				return p0 * u * u * u + p1 * 3 * u * u * t + p2 * 3 * u * t * t + p3 * t * t * t
+			end
+			for k = 1, n do
+				local p, q = on((k - 1) / n), on(k / n)
+				local t = (k - 0.5) / n
+				local w = b.Width0 + (b.Width1 - b.Width0) * t
+				if (q - p).Magnitude > 1e-3 and w > 0.01 and see < 0.97 then
+					local mid, along = (p + q) / 2, (q - p).Unit
+					local face = (eye - mid).Unit
+					local side = along:Cross(face)
+					if side.Magnitude > 1e-3 then
+						side = side.Unit
+						Kit.block(W, "Flat", V.new(w, (q - p).Magnitude * 1.08, 0.01), CF.fromMatrix(mid, side, along), c0:Lerp(c1, t), { material = flat.material, shadow = false, fade = see })
+					end
+				end
+			end
+		end
+	end
+	for _, b in W.Ink:GetDescendants() do
+		if b:IsA("Beam") then b:Destroy() end
+	end
+	require("@lune/fs").writeFile(process.env.LOOK_CAM, "[" .. table.concat(shots, ",") .. "]")
+end
+-- What the biggest blows do to the screen itself, and the running total: LOOK_T seconds in, written to LOOK_CAM for
+-- tools/ui/render.py. (LOOK_LIST: `steal`, `robbed` or `out`, and then what's been done so far, hit by hit.)
+function SHOW.across()
+	local Slashes, Tally, Look = Load.module("src/client/Fx/Slashes"), Load.module("src/client/Fx/Tally"), Load.module("src/client/UI/Look")
+	local screen = Load.roblox.Instance.new("Folder")
+	local words = string.split(process.env.LOOK_LIST, " ")
+	Look.scale = 1
+	Slashes.mount(screen, Load.roblox.Vector2.new(1280, 720))
+	if words[1] == "steal" then
+		Slashes.cut(Palette.White, 11, 1.25)
+		Slashes.ink(1.3)
+	elseif words[1] == "robbed" then
+		Slashes.cut(Load.roblox.Color3.fromRGB(255, 196, 190), 8, 1.25)
+		Slashes.ink(1.2)
+	elseif words[1] == "out" then
+		Slashes.cut(Palette.White, 7, 1)
+		Slashes.ink(1)
+	end
+	local t = tonumber(process.env.LOOK_T)
+	for _ = 1, math.floor(t * 60 + 0.5) do
+		Slashes.step(1 / 60)
+	end
+	local gui = Load.roblox.Instance.new("ScreenGui")
+	gui.Name = "Counts"
+	gui.Parent = screen
+	local total = 0
+	for k = 2, #words do
+		total += tonumber(words[k])
+		Tally.clear()
+		Tally.add("x", total, V.new(0, 0, 0))
+		Tally.step(0.09 + k * 0.02)
+		local c = Tally.peek()[1]
+		local label = c.text
+		label.Parent = gui
+		label.Size = Load.roblox.UDim2.fromOffset(260, 130)
+		label.Position = Load.roblox.UDim2.fromOffset(60 + (k - 2) * 250, 560)
+	end
+	require("./draw").screen(screen, { 1280, 720 }, process.env.LOOK_CAM)
 end
 -- Somebody's pet, unleashed: LOOK_T seconds after the press; LOOK_PET whose coat's after a colon; LOOK_MAP where. The
 -- player's own camera is printed.

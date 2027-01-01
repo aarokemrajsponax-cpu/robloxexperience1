@@ -25,6 +25,13 @@ for _, name in { "word", "number" } do
 		return was(text, ...)
 	end
 end
+-- (This player's own blows are added up by Fx/Tally, and that's where their numbers are.)
+local Tally = Load.module("src/client/Fx/Tally")
+local add = Tally.add
+Tally.add = function(...)
+	table.insert(log, { t = Load.clock, name = "number " })
+	return add(...)
+end
 -- When each of these happened, since `from`.
 local function times(name, from)
 	local out = {}

@@ -216,6 +216,11 @@ function Ragdoll.drop(character: Model, way: Vector3, much: number): boolean
 	return true
 end
 
+-- Where they're lying, while they are. (Fx/Blows has stars going round them.)
+function Ragdoll.at(character: Model): Vector3?
+	local b = bodies[character]
+	return if b then b.middle.CFrame.Position else nil
+end
 function Ragdoll.on(character: Model): boolean
 	return bodies[character] ~= nil
 end
