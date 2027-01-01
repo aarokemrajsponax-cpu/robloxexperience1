@@ -624,6 +624,8 @@ function Blows.steal(at: Vector3, from: Vector3?, colour: Color3, own: boolean, 
 		Marks.pillar(t.up, { r = if level == 3 then 3 else 1.5, high = 95, colour = colour, life = if level == 3 then 1.15 else 0.8 })
 		if level == 3 then
 			Marks.rune(t.s, feet + V(0, 0.3, 0), { r = 9.5, colour = glow, pale = colour, sign = CROWNED, life = 1.8, spin = 1.8, w = 0.42 })
+			-- (And out from under them, a wall of it, as far as anybody standing near.)
+			Marks.wall(t.up, { n = 14, r0 = 3.5, r1 = 15, high = 5.5, w = 2, colour = glow, pale = if me then rgb(255, 190, 180) else rgb(255, 244, 190), life = 0.7, lean = 0.55, wait = 0.06 })
 			Marks.coil(t.up, { n = 6, r = 3.4, high = 15, w = 1.2, colour = glow, life = 1, wait = 0.1 })
 			after(t, 9, 15, 7, colour, 0.3, 1.1)
 		end

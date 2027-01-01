@@ -160,15 +160,19 @@ end
 check("every ability has a show, a sign and a colour that's nobody else's", #dull == 0, table.concat(dull, "; "))
 check("...and they leave nothing behind", #left == 0, table.concat(left, ", "))
 
--- The moments that matter
+-- The moments that matter. (How big one is: how much of it there is, for how long. So many strokes, for a second.)
 local GOLD = Load.roblox.Color3.fromRGB(255, 196, 40)
 local function moment(name, does, least)
 	does()
 	step(0.1)
 	local n = strokes()
-	step(2.8)
+	local much = 0
+	for _ = 1, 28 do
+		much += strokes() * 0.1
+		step(0.1)
+	end
 	check(name .. " is a show, and then it's gone", n >= (least or 20) and quiet(), n)
-	return n
+	return much
 end
 local light = moment("a light hit", function()
 	Blows.hit("Bat", HERE, AWAY, true, false)
@@ -199,7 +203,22 @@ moment("stars round somebody's head", function()
 		return HERE
 	end, 2, true)
 end)
-check("nothing's bigger than a steal, for both of them", steal > out and steal > loose and robbed > out and out > light * 1.5, string.format("steal %d, robbed %d, out %d, loose %d, light %d", steal, robbed, out, loose, light))
+-- Vespera's, as they land
+local Gales = Load.module("src/client/Fx/Gales")
+for name, with in { slash = { 11 }, gale = { AWAY, 38, 40 }, thorns = { AWAY, 45, 46 }, dive = { AWAY, 44, 9 }, wave = {}, returned = { true } } do
+	moment("her " .. name, function()
+		Gales[name](HERE, table.unpack(with))
+	end, 16)
+end
+for k = 1, 30 do
+	Gales.storm(V(k, 0, 0), 6)
+	Gales.petal(V(0, 0, k), 5)
+end
+step(0.05)
+check("however many of her lights come down at once, only so many are drawn", #Ink.peek().live <= 7, #Ink.peek().live)
+step(1)
+check("...and they go", quiet())
+check("nothing's bigger than a steal, for both of them", steal > out and steal > loose and robbed > out and out > light * 1.5, string.format("steal %.0f, robbed %.0f, out %.0f, loose %.0f, light %.0f", steal, robbed, out, loose, light))
 for _, what in { "Shield", "Decoy", "Helper", "Guard", "Trap", "Freeze" } do
 	Casts.over(what, HERE)
 end
@@ -328,9 +347,19 @@ Effects.calm = true
 Blows.steal(HERE, V(0, 3, 6), GOLD, true, false)
 step(0.06)
 local calm = strokes()
+Effects.calm = false
+Ink.clear()
+Blows.steal(HERE, V(0, 3, 6), GOLD, true, false)
+step(0.06)
+local usual = strokes()
+Ink.clear()
+Slashes.clear()
+Effects.calm = true
+Blows.steal(HERE, V(0, 3, 6), GOLD, true, false)
+step(0.06)
 check("with the calm setting there's nothing across the screen", not gui.Enabled)
 check("...nothing hangs", Ink.peek().live[1].held == 0)
-check("...and there's less of it, but it's still there", calm < steal and calm > 20, calm .. " of " .. steal)
+check("...and there's less of it, but it's still there", calm < usual and calm > 20, calm .. " of " .. usual)
 step(3)
 check("...and then it's gone", quiet())
 Effects.calm = false

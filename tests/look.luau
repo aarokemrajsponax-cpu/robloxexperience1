@@ -1319,6 +1319,13 @@ function SHOW.fighting()
 					Blows.steal(if s.me then there else here, if s.me then here else there, colour, s.own, s.me)
 				elseif s.kind == "grab" then
 					Blows.grab(here, colour, true)
+				elseif s.kind == "vespera" then
+					local Gales, feet, on = Load.module("src/client/Fx/Gales"), V.new(s.at.X, 0.2, 6), V.new(0, 0, 1)
+					local does = { slash = { 11 }, gale = { on, 38, 40 }, thorns = { on, 45, 46 }, dive = { on, 44, 9 }, wave = {}, storm = { 6 }, petal = { 5 }, returned = { true } }
+					if s.which == "returned" then
+						feet += V.new(0, 9, 14)
+					end
+					Gales[s.which](feet, table.unpack(does[s.which]))
 				elseif s.kind == "cast" and Casts then
 					Casts.still(s.which, { at = here, look = V.new(0, 0, 1), own = s.own, targets = { there }, root = s.a.HumanoidRootPart })
 				end
